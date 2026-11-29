@@ -77,6 +77,7 @@ final class PartyRoom {
     private final Map<UUID, Boolean> capped = new HashMap<>();
     private final Map<UUID, double[]> lastAt = new HashMap<>();
     private final Map<UUID, Long> goalAt = new HashMap<>();
+    private final Map<UUID, Long> nookAt = new HashMap<>();
     private int ticks;
     /** Whether the Mini World's doorway stands (a saved room may have no Mini World), read once a second. */
     private boolean miniThere;
@@ -133,6 +134,20 @@ final class PartyRoom {
         return top;
     }
 
+    /**
+     * 0.61.0: whether feet at (x, y, z) are in the Mouse House's mouse hole (pure): its column, from a little under its
+     * floor to its slab (a body standing in the gap, or half through it).
+     */
+    static boolean inMouseHole(Box hole, double x, double y, double z) {
+        return hole != null && Math.floor(x) == hole.minX() && Math.floor(z) == hole.minZ() && y >= hole.minY() - 0.25
+                && y < hole.minY() + 1.0;
+    }
+
+    /** 0.61.0: whether feet at (x, y, z) are in the Mouse House: its hole or its room (pure). */
+    static boolean inMouseHouse(Box hole, Box nook, double x, double y, double z) {
+        return inMouseHole(hole, x, y, z) || (nook != null && nook.contains(x, y + 0.01, z));
+    }
+
     /** Whether feet at (x, y, z) are on the maze's gold middle (its block, standing on its floor) (pure). */
     static boolean atGoal(ClubhousePlanner.Place3 goal, double x, double y, double z) {
         return goal != null && Math.floor(x) == Math.floor(goal.x()) && Math.floor(z) == Math.floor(goal.z())
@@ -169,6 +184,8 @@ final class PartyRoom {
         }
         Box tramp = room.trampoline();
         ClubhousePlanner.Place3 goal = room.mazeGoal();
+        Box nook = room.mouseRoom();
+        ClubhousePlanner.Place3 treat = room.mouseTreat();
         boolean sparkle = ticks % 10 == 0;
         for (Player p : w.getPlayers()) {
             UUID id = p.getUniqueId();
@@ -192,6 +209,13 @@ final class PartyRoom {
                 if (last == null || now - last >= GOAL_MS) {
                     goalAt.put(id, now);
                     cheer(w, goal);
+                }
+            }
+            if (nook != null && treat != null && nook.contains(x, y + 0.01, z)) {
+                Long last = nookAt.get(id); // 0.61.0: through the mouse hole: the secret party
+                if (last == null || now - last >= GOAL_MS) {
+                    nookAt.put(id, now);
+                    cheer(w, treat);
                 }
             }
             if (sparkle && sizeBox != null) {
@@ -295,6 +319,7 @@ final class PartyRoom {
         capped.remove(id);
         lastAt.remove(id);
         goalAt.remove(id);
+        nookAt.remove(id);
     }
 
     /** Someone joined: never small (the modifier is never saved; this is only to be sure). */
@@ -317,5 +342,6 @@ final class PartyRoom {
         capped.clear();
         lastAt.clear();
         goalAt.clear();
+        nookAt.clear();
     }
 }

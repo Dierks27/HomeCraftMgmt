@@ -50,11 +50,22 @@ final class RegularWalk {
     private double z;
     private float yaw;
     private boolean jumped;
+    /** Blocks a tick: a person's pace ({@link #PER_TICK}), or 0.61.0's Hide and Seek's own (a slow look about). */
+    private final double perTick;
 
     RegularWalk(List<Leg> legs, float yaw) {
+        this(legs, yaw, PER_TICK);
+    }
+
+    /** A walk at {@code perTick} blocks a tick (0.61.0: Hide and Seek's NPC seeker looks about slower than a person). */
+    RegularWalk(List<Leg> legs, float yaw, double perTick) {
         if (legs == null || legs.isEmpty()) {
             throw new IllegalArgumentException("a walk needs a leg");
         }
+        if (!(perTick > 0)) {
+            throw new IllegalArgumentException("a walk needs a pace");
+        }
+        this.perTick = perTick;
         this.legs = List.copyOf(legs);
         WalkGrid.Point p = this.legs.getFirst().points().getFirst();
         x = p.x();
@@ -106,7 +117,7 @@ final class RegularWalk {
 
     /** Where the next step would take it (read only): for "is anyone standing there". */
     WalkGrid.Point peek() {
-        double[] p = ahead(PER_TICK);
+        double[] p = ahead(perTick);
         return new WalkGrid.Point(p[0], p[1], p[2]);
     }
 
@@ -128,7 +139,7 @@ final class RegularWalk {
             turnTo(true);
             return;
         }
-        double[] p = ahead(PER_TICK);
+        double[] p = ahead(perTick);
         x = p[0];
         y = p[1];
         z = p[2];
@@ -188,7 +199,7 @@ final class RegularWalk {
 
     /** How many ticks the walk takes (for tests and the status). */
     int ticks() {
-        RegularWalk copy = new RegularWalk(legs, yaw);
+        RegularWalk copy = new RegularWalk(legs, yaw, perTick);
         int n = 0;
         while (!copy.done() && n < 100_000) {
             copy.step();

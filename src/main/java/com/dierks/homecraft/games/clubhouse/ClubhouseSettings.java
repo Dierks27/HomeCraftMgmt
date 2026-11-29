@@ -43,16 +43,32 @@ import java.util.Map;
  *                       with {@code hcm.clubhouse.secretroom} in): each visitor's own trophies
  * @param parlor         0.43.0: the Game Parlor over the Arcade Room, through a door in the 19th Hole: the games of
  *                       chance as machines you tap
+ * @param miniDrinkSeconds 0.61.0: how long the bar's tiny drink lasts at most while its drinker is in the Party Room's
+ *                       Mini World (from the drink; it ends as they leave it, or after the bar's 20 seconds outside)
  */
 public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMinutes, boolean partyAfter,
                                 boolean raceNightAfter, boolean golfAfter, boolean soloFirst, boolean soloAfter,
                                 int firstSeconds, boolean boards, boolean arcadeRoom, List<String> arcadeGames,
-                                boolean trophyRoom, boolean secretRoom, boolean parlor) {
+                                boolean trophyRoom, boolean secretRoom, boolean parlor, int miniDrinkSeconds) {
 
     /** The leaves under {@code games.clubhouse}, in config order. */
     public static final List<String> KEYS = List.of("enabled", "origin", "max_minutes", "party_after",
             "race_night_after", "golf_after", "solo_first", "solo_after", "first_seconds", "boards",
-            "arcade_room.enabled", "arcade_room.games", "trophy_room.enabled", "secret_room.enabled", "parlor.enabled");
+            "arcade_room.enabled", "arcade_room.games", "trophy_room.enabled", "trophy_room.mini_drink_seconds",
+            "secret_room.enabled", "parlor.enabled");
+    /** 0.61.0: the tiny drink's longest in the Mini World (s), shipped, and its range. */
+    public static final int MINI_DRINK_SECONDS = 60;
+    public static final int MINI_DRINK_MIN = 20;
+    public static final int MINI_DRINK_MAX = 300;
+
+    /** 0.41.0 to 0.60.0's fifteen settings, with 0.61.0's tiny drink in the Mini World at its shipped length. */
+    public ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMinutes, boolean partyAfter,
+                             boolean raceNightAfter, boolean golfAfter, boolean soloFirst, boolean soloAfter,
+                             int firstSeconds, boolean boards, boolean arcadeRoom, List<String> arcadeGames,
+                             boolean trophyRoom, boolean secretRoom, boolean parlor) {
+        this(enabled, origin, maxMinutes, partyAfter, raceNightAfter, golfAfter, soloFirst, soloAfter, firstSeconds,
+                boards, arcadeRoom, arcadeGames, trophyRoom, secretRoom, parlor, MINI_DRINK_SECONDS);
+    }
 
     /**
      * The Arcade Room's shipped cabinets (0.41.0): the games a four-year-old plays on her own with a controller.
@@ -109,7 +125,8 @@ public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMi
         // the upstairs room over each follows it here (the tests' shape): the secret room the Trophy Room's, the
         // parlor the Arcade Room's
         return new ClubhouseSettings(enabled, origin, maxMinutes, partyAfter, raceNightAfter, golfAfter, soloFirst,
-                soloAfter, firstSeconds, boards, arcade, arcadeGames, trophy, trophy && secretRoom, arcade && parlor);
+                soloAfter, firstSeconds, boards, arcade, arcadeGames, trophy, trophy && secretRoom, arcade && parlor,
+                miniDrinkSeconds);
     }
 
     /** The rooms the plan builds, from the switches (0.43.0: the two upstairs too). */
@@ -159,10 +176,12 @@ public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMi
         boolean arcadeRoom = arcade.bool("enabled", d.arcadeRoom());
         List<String> arcadeGames = kidGames(arcade, arcade.stringList("games", d.arcadeGames()));
         boolean trophyRoom = k.child("trophy_room").bool("enabled", d.trophyRoom());
+        int miniDrink = k.child("trophy_room").whole("mini_drink_seconds", d.miniDrinkSeconds(), MINI_DRINK_MIN,
+                MINI_DRINK_MAX);
         boolean secretRoom = k.child("secret_room").bool("enabled", d.secretRoom());
         boolean parlor = k.child("parlor").bool("enabled", d.parlor());
         return new ClubhouseSettings(enabled, origin, maxMinutes, partyAfter, raceNightAfter, golfAfter, soloFirst,
-                soloAfter, firstSeconds, boards, arcadeRoom, arcadeGames, trophyRoom, secretRoom, parlor);
+                soloAfter, firstSeconds, boards, arcadeRoom, arcadeGames, trophyRoom, secretRoom, parlor, miniDrink);
     }
 
     /**

@@ -1,0 +1,78 @@
+package com.dierks.homecraft.games.clubhouse;
+
+import com.dierks.homecraft.games.gen.api.Box;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Where a round of Hide and Seek is played (0.61.0; pure): the Kids' Party Room alone, the Party Room and the Arcade
+ * Room (with the Foyer between their two archways, the only way from one to the other), or the whole Clubhouse
+ * downstairs. Never upstairs: the Game Parlor has the money games, and the secret room is a secret. A hider who leaves
+ * the area (through an archway, up the secret door, into the Parlor's nook) is put gently back inside it.
+ *
+ * <p>Every box comes from the planner ({@link ClubhousePlanner}), so the area follows the plan: the rooms' air, the
+ * archways' air and the main room's air, floor to ceiling.
+ */
+public enum HideArea {
+
+    /** The Kids' Party Room: the party floor, the trampoline, the Mini World, the trophy end. */
+    PARTY,
+    /** The Party Room, the Arcade Room and the Foyer between them. */
+    KIDS,
+    /** Everything downstairs: the main room, the Arcade Room and the Party Room. */
+    CLUBHOUSE;
+
+    /** How many rooms it is (a bigger number: a bigger area), the screen's count on its picture. */
+    public int size() {
+        return ordinal() + 1;
+    }
+
+    /** The boxes of air this area is, in the generated Clubhouse's box {@code box} (with its grown wing). */
+    public List<Box> boxes(Box box) {
+        List<Box> out = new ArrayList<>();
+        out.add(ClubhousePlanner.trophyInside(box));
+        if (this == PARTY) {
+            return out;
+        }
+        out.add(ClubhousePlanner.arcadeInside(box));
+        out.add(ClubhousePlanner.arch(box, ClubhousePlanner.ARCH_ARCADE_X0));
+        out.add(ClubhousePlanner.arch(box, ClubhousePlanner.ARCH_TROPHY_X0));
+        if (this == KIDS) {
+            out.add(foyer(box));
+        } else {
+            out.add(mainInside(box));
+        }
+        return out;
+    }
+
+    /** The Foyer's air: the main room's rows from the Foyer's first to its last, wall to wall. */
+    static Box foyer(Box box) {
+        return new Box(box.minX() + 1, box.minY() + 1, box.minZ() + ClubhousePlanner.FOYER_Z0, box.maxX() - 1,
+                box.minY() + ClubhousePlanner.SIDE_TOP, box.minZ() + ClubhousePlanner.MAIN_Z - 2);
+    }
+
+    /** The main room's air, wall to wall, floor to its ceiling. */
+    static Box mainInside(Box box) {
+        return new Box(box.minX() + 1, box.minY() + 1, box.minZ() + 1, box.maxX() - 1,
+                box.minY() + ClubhousePlanner.WALL_TOP, box.minZ() + ClubhousePlanner.MAIN_Z - 2);
+    }
+
+    /** Whether feet at (x, y, z) are inside any of {@code boxes}. */
+    public static boolean contains(List<Box> boxes, double x, double y, double z) {
+        if (boxes == null) {
+            return false;
+        }
+        for (Box b : boxes) {
+            if (b.contains(x, y, z)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The area after this one on the screen (round and round). */
+    public HideArea next() {
+        return values()[(ordinal() + 1) % values().length];
+    }
+}

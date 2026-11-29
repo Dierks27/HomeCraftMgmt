@@ -32,8 +32,11 @@ class SportsBarPlanTest {
     private static final Box OLD = Box.sized(MAIN.minX(), MAIN.minY(), MAIN.minZ(), 32, 16,
             ClubhouseSettings.OLD_SIZE_Z);
     private static final ClubhouseSite SITE = ClubhousePlanner.plan(BOX);
-    /** Plan 15's room, pinned before plan 16 (ClubhousePlannerTest's HASH until 0.60.0). */
-    static final String PLAN_15 = "8785b0ad0218";
+    /**
+     * Plan 15's room, pinned before plan 16 (ClubhousePlannerTest's HASH until 0.60.0: 8785b0ad0218), with plan 17's
+     * Party Room (0.61.0: the bigger Mini World, its blocks only in the Party Room): everything else is plan 15's.
+     */
+    static final String PLAN_15 = "85ddc7e14e43";
 
     private static final int F = ClubhousePlanner.UP_FLOOR;
 

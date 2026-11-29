@@ -2882,11 +2882,16 @@ games:
     trophy_room:
       # The all-time records as trophies, each with its holder's head beside it, and last week's
       # top three on a podium. Your own trophies sparkle when you walk in. false = not built.
+      # (In the grown Clubhouse this room is the Kids' Party Room with its Mini World.)
       enabled: true
+      # Seconds the bar's tiny drink (and the shrink bottles by the Mini World) lasts at most while
+      # you are in the Mini World (20-300); it ends as you leave it. Elsewhere it lasts 20 seconds.
+      mini_drink_seconds: 60
     secret_room:
       # A secret room over the Trophy Room with each player's own trophies (their bests, medals and
-      # firsts). Its way in is a dark door at the back of the Trophy Room, for every player (the
-      # permission hcm.clubhouse.secretroom, everyone's unless you take it away). false = not built.
+      # firsts). Its way in is a dark door at the back of the Trophy Room (in the grown Clubhouse, a
+      # tiny door at the back of the Mini World's cave), for every player (the permission
+      # hcm.clubhouse.secretroom, everyone's unless you take it away). false = not built.
       enabled: true
     parlor:
       # The Game Parlor over the Arcade Room, through a secret book in the 19th Hole (a crouched tap) (for
@@ -3129,3 +3134,35 @@ games:
     top: 20
     # The auto cash-out choices on the screen (up to 5, each above 1 and under the top).
     auto_cash_out: [1.5, 2, 3, 5, 10]
+  # Hide and Seek in the Clubhouse (0.61.0): free, just for fun, made for little ones who can't read
+  # yet. Tap the post on the Party Room's party floor (or its tile on the Games screen's Little ones
+  # tab, inside the Clubhouse): pick who looks (me, someone else, or an NPC helper), how many NPC
+  # helpers hide too, and where (the Party Room, the Party Room and the Arcade, or the whole
+  # Clubhouse downstairs), then the big green Go. The looker counts with eyes covered while everyone
+  # hides; a tap on a hider (or getting close to one you can see) finds them, and the found help look.
+  # Name tags are hidden during a round. No tokens, no money: nothing is won or lost.
+  hide_seek:
+    # false = no Hide and Seek (the post and the tile go away).
+    enabled: true
+    # Seconds the looker counts while everyone hides (5-90).
+    count_seconds: 30
+    # Seconds to find everyone before the hiders win (30-600).
+    seek_seconds: 180
+    # Seconds of cheering before the setup screen comes back (3-30).
+    end_seconds: 8
+    # Seconds into the looking before a hider still hidden giggles now and then (0-600).
+    hint_after_seconds: 45
+    # Seconds between two giggles of one hider (5-120); twice as often near the end.
+    hint_every_seconds: 15
+    # The looker hears a note every two seconds once the giggles start: higher when nearer someone.
+    warmer_colder: true
+    # How near (blocks) the looker must get to a hider they can see to find them without a tap (1-5).
+    find_reach: 2.5
+    # true = a hider who is found helps look for the others; false = they watch.
+    found_helps: true
+    # How fast an NPC looker walks (blocks a second, 0.8-2; a person walks about 4.3).
+    npc_speed: 1.6
+    # How near (blocks) an NPC looker must get to a hider it can see to find them (1-5).
+    npc_reach: 2.0
+    # The most NPC helpers that may hide in one round (0-3).
+    max_helpers: 3

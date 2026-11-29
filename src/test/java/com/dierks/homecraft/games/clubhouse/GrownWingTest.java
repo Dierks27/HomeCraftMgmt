@@ -170,17 +170,9 @@ class GrownWingTest {
             assertEquals(oldRow.get(n).z() + 16, row.get(n).z(), 1e-9, "against the back wall, 16 rows back");
         }
         assertEquals(ClubhousePlanner.parlorTicket(OLD).z() + 16, ClubhousePlanner.parlorTicket(BOX).z(), 1e-9);
-        List<ClubhousePlanner.Pedestal> ps = ClubhousePlanner.pedestals(BOX);
-        List<ClubhousePlanner.Pedestal> oldPs = ClubhousePlanner.pedestals(OLD);
-        assertEquals(oldPs.size(), ps.size(), "the podium's three and the eight records, in the same order");
-        for (int n = 0; n < ps.size(); n++) {
-            // plan 13 moved the podium back with the wall; plan 15 moved the records to the Party Room's trophy end
-            double dz = n < 3 ? 16 : ClubhousePlanner.PARTY_RECORD_Z[(n - 3) % 4] - ClubhousePlanner.RECORD_Z[(n - 3) % 4];
-            assertEquals(oldPs.get(n).trophy().z() + dz, ps.get(n).trophy().z(), 1e-9, "the podium at the back, the"
-                    + " records on the same side walls, at the trophy end: " + n);
-            assertEquals(oldPs.get(n).trophy().x(), ps.get(n).trophy().x(), 1e-9, "the same wall: " + n);
-            assertEquals(oldPs.get(n).trophy().yaw(), ps.get(n).trophy().yaw(), "facing the same way: " + n);
-        }
+        // plan 17: the grown wing's cups left the Party Room (they go upstairs); a wing at its old size keeps them all
+        assertTrue(ClubhousePlanner.pedestals(BOX).isEmpty(), "none in the grown wing for now");
+        assertEquals(3 + ClubhousePlanner.RECORD_PEDESTALS, ClubhousePlanner.pedestals(OLD).size());
         // the main room, and the Arcade Room's old north part (its cabinets, table and rug), block for block
         Map<Long, String> old = RegularSpots.blocks(OLD_SITE.plan());
         int same = 0;

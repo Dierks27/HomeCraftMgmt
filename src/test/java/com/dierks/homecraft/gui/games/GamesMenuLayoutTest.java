@@ -109,6 +109,7 @@ class GamesMenuLayoutTest {
         m.put("floor_is_lava", List.of(Game.Tab.TOGETHER));
         m.put("kid_races", List.of(Game.Tab.LITTLE));
         m.put("kid_bingo", List.of(Game.Tab.LITTLE));
+        m.put("hide_seek", List.of(Game.Tab.LITTLE));                     // 0.61.0, inside the Clubhouse
         return m;
     }
 

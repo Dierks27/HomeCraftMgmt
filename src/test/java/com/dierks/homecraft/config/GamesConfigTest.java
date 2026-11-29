@@ -179,7 +179,7 @@ class GamesConfigTest {
                 "ore_merge", "snake", "mini_match", "simon_says", "whack_a_zombie", "connect_four", "tic_tac_toe",
                 "trials", "golf", "cup", "fresh_courses", "race_night", "falling_floors", "clubhouse",
                 "hub", "floor_is_lava", "cpu", "kid_races", "sportsbook", "holdem", "bingo", "kid_bingo",
-                "video_poker", "creeper_fuse"), ids);
+                "video_poker", "creeper_fuse", "hide_seek"), ids);
         assertEquals(16, GameCatalog.SPECS.stream().filter(s -> s.kind() == GameKind.CHANCE).count(),
                 "sixteen games of chance: the first five, the three more slot machines after them, Deep Mine and"
                         + " Mob Slots, then Mob Races; the Sports Board; then 0.57.0's Texas Hold'em, Bingo Night, Video"
@@ -244,8 +244,9 @@ class GamesConfigTest {
         assertTrue(com.dierks.homecraft.games.chance.bingo.Bingo.SPEC.kind().chance());
         assertFalse(com.dierks.homecraft.games.kidbingo.KidBingo.SPEC.kind().chance(), "never a game of chance");
         List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
-        assertEquals(List.of("bingo", "kid_bingo"), blocks.subList(blocks.size() - 4, blocks.size() - 2),
-                "appended at the end of games: (0.57.0's Video Poker and Creeper Fuse after them)");
+        assertEquals(List.of("bingo", "kid_bingo"), blocks.subList(blocks.size() - 5, blocks.size() - 3),
+                "appended at the end of games: (0.57.0's Video Poker and Creeper Fuse after them, then 0.61.0's Hide"
+                        + " and Seek)");
         assertEquals(com.dierks.homecraft.games.chance.bingo.BingoSettings.KEYS,
                 new ArrayList<>(bundled().getConfigurationSection("games.bingo").getKeys(false)), "every key shipped");
         assertEquals(com.dierks.homecraft.games.kidbingo.KidBingoSettings.KEYS,
@@ -275,8 +276,9 @@ class GamesConfigTest {
         assertEquals(2000, cf.top());
         assertEquals(List.of(150, 200, 300, 500, 1000), cf.autoChoices());
         List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
-        assertEquals(List.of("kid_bingo", "video_poker", "creeper_fuse"), blocks.subList(blocks.size() - 3,
-                blocks.size()), "appended at the end of games: (after 0.57.0's Hold'em and the bingos)");
+        assertEquals(List.of("kid_bingo", "video_poker", "creeper_fuse"), blocks.subList(blocks.size() - 4,
+                blocks.size() - 1), "appended at the end of games: (after 0.57.0's Hold'em and the bingos; 0.61.0's"
+                + " Hide and Seek after them)");
         assertTrue(com.dierks.homecraft.games.chance.poker.VideoPoker.SPEC.kind().chance());
         assertTrue(com.dierks.homecraft.games.chance.fuse.CreeperFuse.SPEC.kind().chance());
         List<String> warns = new ArrayList<>();
@@ -319,7 +321,7 @@ class GamesConfigTest {
         assertTrue(com.dierks.homecraft.games.chance.sportsbook.Sportsbook.SPEC.kind().chance(),
                 "a game of chance: the play gate, Take a break and the Parlor's money rules all apply");
         List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
-        assertEquals("sportsbook", blocks.get(blocks.size() - 6),
+        assertEquals("sportsbook", blocks.get(blocks.size() - 7),
                 "appended at the end of games: (0.57.0's Hold'em, two bingos, Video Poker and Creeper Fuse after it)");
         assertEquals(List.of("enabled", "leagues", "refresh_minutes", "hours_ahead", "rtp", "settle_days", "api_base",
                 "live_scores", "score_seconds", "score_games"),

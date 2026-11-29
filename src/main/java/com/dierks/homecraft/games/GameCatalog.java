@@ -53,8 +53,8 @@ public final class GameCatalog {
      * The Floor Is Lava comes after them: a room of its own in the Games world. The NPC players (stage 1 of "CPU
      * players") are after them: a foundation every game asks, with no tile of its own. The Arcade Room's free kid race
      * (plan 11) follows them, then the Game Parlor's Sports Board (0.55.0), then 0.57.0's Texas Hold'em, Bingo Night,
-     * the Arcade Room's Picture Bingo, Video Poker and Creeper Fuse, last: each one's block was appended at the end of
-     * {@code games:} in its turn.
+     * the Arcade Room's Picture Bingo, Video Poker and Creeper Fuse; 0.61.0's Hide and Seek in the Clubhouse, last:
+     * each one's block was appended at the end of {@code games:} in its turn.
      */
     public static final List<GameSpec<?>> SPECS = List.of(OreSlots.SPEC, TwentyOne.SPEC, Wheel.SPEC,
             HigherLower.SPEC, CoinFlip.SPEC, NetherSlots.SPEC, Motherlode.SPEC, FarmSlots.SPEC,
@@ -68,7 +68,8 @@ public final class GameCatalog {
             com.dierks.homecraft.games.chance.bingo.Bingo.SPEC, com.dierks.homecraft.games.kidbingo.KidBingo.SPEC,
 
             com.dierks.homecraft.games.chance.poker.VideoPoker.SPEC,
-            com.dierks.homecraft.games.chance.fuse.CreeperFuse.SPEC);
+            com.dierks.homecraft.games.chance.fuse.CreeperFuse.SPEC,
+            com.dierks.homecraft.games.clubhouse.HideAndSeek.SPEC);
 
     /**
      * Words {@code /hcm play} keeps for itself, so no course may take them as its id

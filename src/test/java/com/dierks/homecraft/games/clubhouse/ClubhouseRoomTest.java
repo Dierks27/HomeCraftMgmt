@@ -478,10 +478,10 @@ class ClubhouseRoomTest {
             chairs.addAll(ClubhousePlanner.arcadeSeats(BOX)); // plan 13: the viewing stools and the bean bags
             chairs.addAll(ClubhousePlanner.trophySeats(BOX)); // and the Party Room's (plan 15; the Trophy Room's before)
             assertEquals(chairs, generated.seats(), "a cushion's place on every chair (26.3), the side rooms' too");
-            assertEquals(21 + 7 + 6, chairs.size() - ClubhousePlanner.seats(BOX).size(), "the Parlor's twenty-one (plan"
+            assertEquals(21 + 7 + 4, chairs.size() - ClubhousePlanner.seats(BOX).size(), "the Parlor's twenty-one (plan"
                     + " 15: the spare card table's four more), the Arcade Room's seven (three stools, four bean bags) and"
-                    + " the Party Room's six (four stools by the trampoline and the dance floor, two armchairs facing the"
-                    + " podium)");
+                    + " the Party Room's four (stools by the trampoline and the dance floor; plan 17: its two armchairs"
+                    + " went with the podium)");
         }
 
         ClubhouseRoom r = room();
@@ -673,7 +673,7 @@ class ClubhouseRoomTest {
         assertEquals(ClubhouseSettings.KID_GAMES.size(), r.cabinetPlaces(ClubhouseSettings.KID_GAMES).size(),
                 "plan 11: one place a game, never a game twice (the room fills the rest: KidSet.fill)");
         assertEquals(ClubhousePlanner.CABINETS, r.generatedCabinetPlaces().size());
-        assertEquals(11, r.pedestals().size(), "the podium's three and eight records");
+        assertEquals(0, r.pedestals().size(), "plan 17: the podium and the records left the Party Room (upstairs)");
         assertNotNull(r.doorSign("arcade"));
         assertNotNull(r.doorSign("trophy"));
     }

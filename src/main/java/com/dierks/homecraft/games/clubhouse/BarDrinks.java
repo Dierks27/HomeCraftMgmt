@@ -33,6 +33,14 @@ import java.util.concurrent.ThreadLocalRandom;
  * since leaving puts the player's own state back. Tiny you is a transient scale modifier (never saved with the
  * player), taken off when it runs out, when the player leaves the Clubhouse and when the Clubhouse stops.
  *
+ * <p><b>Tinier still in the Mini World</b> (0.61.0; the owner: "its really fun to drink the bottle of shrinking in the
+ * bar and then run into mini world and get even smaller!"): tiny you and the Mini World's size multiply, to about a
+ * quarter of a block tall. While its drinker is in the Mini World tiny you lasts longer, up to
+ * {@code games.clubhouse.trophy_room.mini_drink_seconds} from the drink ({@link #tinyLimit}), and ends as they leave it;
+ * five seconds before it wears off there, a soft chime and a few sparkles say so ({@link #warnAt}). The shrink-bottle
+ * stand by the Mini World's doorways gives tiny you every time ({@link #drinkTiny}). It never wears off inside the Mouse
+ * House's mouse hole: it waits until its drinker is through ({@code Clubhouse#inMouseHole}).
+ *
  * <p>Everything here runs on the main thread from the Clubhouse's tick.
  */
 final class BarDrinks {
@@ -46,6 +54,8 @@ final class BarDrinks {
     static final long TAP_MS = 1_200;
     /** Tiny you's size. */
     static final double TINY = 0.5;
+    /** 0.61.0: the warning before tiny you wears off in the Mini World comes this long before (ticks). */
+    static final int WARN_TICKS = 5 * 20;
 
     /** What a drink does. */
     enum Silly {
@@ -88,6 +98,28 @@ final class BarDrinks {
      * it. Taps too close together are one tap.
      */
     void drink(Player p, org.bukkit.block.Block shelf, int slot, long now) {
+        drink(p, shelf, slot, now, null);
+    }
+
+    /** 0.61.0: {@code p} tapped a bottle on the shrink-bottle stand: tiny you, every time. */
+    void drinkTiny(Player p, org.bukkit.block.Block shelf, int slot, long now) {
+        drink(p, shelf, slot, now, Silly.TINY);
+    }
+
+    /**
+     * How long tiny you lasts (ticks from its start) for a drinker who is ({@code inMini}) or isn't in the Mini World now
+     * (pure): {@code miniTicks} there (never less than outside), {@link #SILLY_TICKS} anywhere else.
+     */
+    static int tinyLimit(boolean inMini, int miniTicks) {
+        return inMini ? Math.max(SILLY_TICKS, miniTicks) : SILLY_TICKS;
+    }
+
+    /** Whether the wearing-off warning plays at {@code t} ticks into tiny you (pure): in the Mini World, once. */
+    static boolean warnAt(int t, boolean inMini, int miniTicks) {
+        return inMini && t == tinyLimit(true, miniTicks) - WARN_TICKS;
+    }
+
+    private void drink(Player p, org.bukkit.block.Block shelf, int slot, long now, Silly only) {
         UUID id = p.getUniqueId();
         Long last = tapAt.get(id);
         if (last != null && now - last < TAP_MS) {
@@ -102,7 +134,8 @@ final class BarDrinks {
         if (was != null) {
             end(p, was.silly); // a new drink replaces the last silly thing
         }
-        Silly s = pick(was == null ? null : was.silly, ThreadLocalRandom.current().nextInt(1 << 16));
+        Silly s = only != null ? only
+                : pick(was == null ? null : was.silly, ThreadLocalRandom.current().nextInt(1 << 16));
         drinkers.put(id, new Drinker(s));
         p.swingMainHand();
         gulp(p);
@@ -163,13 +196,24 @@ final class BarDrinks {
                 continue;
             }
             int t = d.age - start;
+            boolean tiny = d.silly == Silly.TINY;
+            boolean inMini = tiny && club.inMiniWorld(en.getKey());
+            int limit = tiny ? tinyLimit(inMini, club.settings().miniDrinkSeconds() * 20) : SILLY_TICKS;
             if (t == 0) {
                 begin(p, d.silly);
-            } else if (t >= SILLY_TICKS) {
+            } else if (t >= limit) {
+                if (tiny && club.inMouseHole(p)) {
+                    continue; // 0.61.0: never grows back in the mouse hole: as soon as they are through it
+                }
                 end(p, d.silly);
                 it.remove();
             } else {
                 during(p, d.silly, t);
+                if (tiny && warnAt(t, inMini, club.settings().miniDrinkSeconds() * 20)) {
+                    Location at = p.getLocation().add(0, 0.3, 0);
+                    p.playSound(at, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.9f, 0.7f); // 0.61.0: five seconds to go
+                    p.getWorld().spawnParticle(Particle.WAX_OFF, at, 10, 0.15, 0.2, 0.15, 0.0);
+                }
             }
         }
     }

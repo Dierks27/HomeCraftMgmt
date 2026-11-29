@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.60.0-sports-bar`
+- **Version:** `0.61.0-hide-and-seek`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,41 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.61.0: Hide and Seek, a bigger Mini World, and a remade Game Parlor.** The owner: "She did ask if there was a way to
+play hide and seek"; "Mini World is a HIT! Can we make it larger and a bit more fun areas?"; "the parlor is great - but we
+need to make the ceilings much taller ... the TV is in a weird spot ... Maybe we remake the parlor again to give it more
+space?" The Clubhouse rebuilds once (plan 17) and, where it can, claims 14 empty rows over itself for the taller Parlor.
+
+- **Hide and Seek.** Tap the pink toy box with the big eye on the Party Room's party floor (or Hide and Seek on the Games
+  screen's Little ones tab while you're in the Clubhouse). The screen is all pictures: who looks (your face, someone
+  else's, or an NPC helper), who plays (everyone who taps the green Join, plus up to three helpers), and where (the cake
+  for the Party Room, the jukebox for the Party Room and the Arcade, the door for the whole downstairs; never the Parlor).
+  The looker faces the wall with eyes covered and counts down from 30 while everyone hides. Name tags are hidden, and
+  anyone who wanders off is popped back in. Tap someone, or get close to someone you can see, to find them; whoever is
+  found helps look. After 45 seconds anyone still hidden giggles now and then, and the looker hears a note that gets
+  higher the closer they get. Find everyone in three minutes or the hiders win and glow where they hid; Play again is one
+  tap. Lilah can play alone: a helper looks for her slowly, or helpers hide for her to find. It's free. Settings are
+  under `games.hide_seek`.
+- **The bigger Mini World** runs to the back of the Party Room: a castle with a lookout and a slide, a giant toadstool,
+  a mossy cave with a tiny secret door (the way up to the secret trophy room now), and the **Mouse House**, whose mouse
+  hole is too small even for a Mini World visitor. Drink a shrink bottle (there's a shelf of them right by the Mini
+  World's doors), go in, and squeeze through to a secret party; the room is big enough to grow back in, and you leave by
+  the back window, a drop you can't climb back up. In the Mini World the shrink lasts up to a minute
+  (`games.clubhouse.trophy_room.mini_drink_seconds`), with a chime five seconds before it wears off.
+- **The Game Parlor, remade.** It takes the whole upstairs with a ceiling about three times as high, tall windows and
+  chandeliers. Mob Races' table (the same table) stands in the middle where you arrive; the machines run down one wall,
+  the card tables have their own corner. The sports bar has a 14-block counter with seven stools, and the **video wall
+  hangs high over it** (11 x 6), with the Sports Board under it, a score TV each side and the ticker along its bottom;
+  two rows of armchairs face it. A server that can't build higher keeps the old Parlor.
+- **If you made a Collins screen on the old video wall**, remake it: `/collins remove <name>`, look at `6110 176 8589`
+  and `/collins pos1`, look at `6110 181 8599` and `/collins pos2`, then `/collins create <name>` (default site; `/hcm
+  games clubhouse tv list` prints your corners and these steps).
+- **The secret trophy room** moved into a hidden attic over the Parlor, reached by the cave's tiny door. Its front half
+  is the trophy hall: last week's podium for "Photo time!" and the record pedestals.
+- **The Arcade Room:** the ball pit is full of shiny plastic balls in seven colours (no more apples), nothing on show
+  looks like food any more, and the mob heads in the display case face out and fit inside the glass. The Party Room's
+  balloons are proper round balloons that bob.
 
 **0.60.0: the sports bar.** The owner: "For the bar, can you make several TVs? ... a ticker that shows the scores of
 the games. Also, any place we can check our bets after the fact to show how we did?" The Clubhouse rebuilds once (plan 16).

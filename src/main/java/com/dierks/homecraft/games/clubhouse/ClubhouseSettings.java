@@ -74,6 +74,12 @@ public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMi
     public static final int SIZE_X = 32;
     public static final int SIZE_Y = 16;
     public static final int SIZE_Z = ClubhousePlanner.MAIN_Z + ClubhousePlanner.ANNEX_Z;
+    /**
+     * Plan 17: the box's height with the high Parlor ({@link #highBox}): the {@value #SIZE_Y} rows of the room before and
+     * the 14 over them, claimed on their own ({@link #loftBox}). A server that can't take those 14 rows keeps the room
+     * at {@value #SIZE_Y} high (plan 16's Parlor).
+     */
+    public static final int HIGH_Y = ClubhousePlanner.HIGH_Y;
     /** The box's depth before plan 13 (the main room and a 16-row wing). */
     public static final int OLD_SIZE_Z = ClubhousePlanner.MAIN_Z + ClubhousePlanner.OLD_ANNEX_Z;
 
@@ -203,6 +209,22 @@ public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMi
     /** The whole box (§1): 32 x 16 x 64 from {@link #origin}, the main room and the side rooms' grown wing. */
     public Box box() {
         return Box.sized(origin.get(0), origin.get(1), origin.get(2), SIZE_X, SIZE_Y, SIZE_Z);
+    }
+
+    /**
+     * Plan 17: the whole box with the high Parlor, 32 x {@value #HIGH_Y} x 64: {@link #box} and the rows over it
+     * ({@link #loftBox}).
+     */
+    public Box highBox() {
+        return Box.sized(origin.get(0), origin.get(1), origin.get(2), SIZE_X, HIGH_Y, SIZE_Z);
+    }
+
+    /**
+     * Plan 17: the 14 rows over {@link #box} (its whole footprint, 32 x 14 x 64): claimed on their own, once the wing's
+     * new rows are. Only the upstairs rises into them; over the main room they stay air.
+     */
+    public Box loftBox() {
+        return Box.sized(origin.get(0), origin.get(1) + SIZE_Y, origin.get(2), SIZE_X, HIGH_Y - SIZE_Y, SIZE_Z);
     }
 
     /** Plan 13: the box at its old size, 32 x 16 x 48 (the wing's first 16 rows): a room that can't take its new rows. */

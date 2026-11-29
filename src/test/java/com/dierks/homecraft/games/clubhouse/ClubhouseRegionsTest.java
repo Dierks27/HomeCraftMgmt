@@ -61,7 +61,8 @@ class ClubhouseRegionsTest {
         List<Regions.Extra> e = ClubhouseRegions.extras(ClubhouseSettings.defaults());
         assertEquals(1, e.size(), "one extra box");
         assertEquals("clubhouse", e.get(0).name(), "named for admins");
-        assertEquals(BOX, e.get(0).box(), "the configured box, on or off (its blocks may stand)");
+        assertEquals(ClubhouseSettings.defaults().highBox(), e.get(0).box(), "the configured box, on or off (its"
+                + " blocks may stand); plan 17: with the 14 rows over it the high Parlor may take");
         assertEquals(List.of(), ClubhouseRegions.extras(null), "none while the settings can't be read");
         SlotConfig moved = DailySettings.defaults().slots().get(0).withOrigin(new int[]{BOX.minX(), 160, BOX.minZ()});
         String p = Regions.extraProblem(e.get(0), List.of(moved), null);
@@ -132,10 +133,14 @@ class ClubhouseRegionsTest {
         for (Regions.Extra o : others) {
             assertTrue(o.box().gap(club.box()) >= Regions.APART, o.name() + " is " + o.box().gap(club.box()) + " away");
         }
-        assertEquals(club.box(), ClubhouseRegions.reach(club, shipped, others), "it may reach its whole box");
-        assertEquals(List.of(new Regions.Extra(ClubhouseRegions.NAME, club.box())),
+        assertEquals(List.of(), ClubhouseRegions.problems(club.loftBox(), shipped, others, List.of(), world()),
+                "plan 17: the 14 rows over it on their own, as the room asks before it claims them");
+        assertEquals(club.highBox(), ClubhouseRegions.reach(club, shipped, others), "it may reach its whole box (plan"
+                + " 17: the high one)");
+        assertEquals(List.of(new Regions.Extra(ClubhouseRegions.NAME, club.highBox())),
                 ClubhouseRegions.extras(club, shipped, others), "and the others keep clear of all of it");
         assertEquals(64, club.box().sizeZ());
+        assertEquals(ClubhousePlanner.HIGH_Y, club.highBox().sizeY());
     }
 
     /**
@@ -169,7 +174,8 @@ class ClubhouseRegionsTest {
         assertTrue(only(ClubhouseRegions.problems(wing, moved, ARENA, null, null)).contains(near.id()),
                 "but not of the new rows");
         assertEquals(club.oldBox(), ClubhouseRegions.reach(club, moved, ARENA), "a slot near the new rows");
-        assertEquals(club.box(), ClubhouseRegions.reach(club, shipped, ARENA), "shipped: the whole box");
+        assertEquals(club.highBox(), ClubhouseRegions.reach(club, shipped, ARENA), "shipped: the whole box (plan 17: the"
+                + " high one)");
         assertEquals(null, ClubhouseRegions.reach(null, shipped, ARENA), "no settings, no box");
         assertEquals(List.of(), ClubhouseRegions.extras(null, shipped, ARENA));
     }

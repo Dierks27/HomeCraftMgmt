@@ -62,6 +62,13 @@ public final class ClubhouseRoom {
      */
     public static final String WING_CLAIM_KEY = META_PREFIX + "wing.claim";
     /**
+     * Plan 17: the 14 rows over the box ({@link ClubhouseSettings#loftBox}), for the high Parlor, are claimed on their
+     * own too, the same way, once the wing's new rows are: kept clear of every other games area and inside the world's
+     * height, scanned, claimed only when empty. Until they are (or when they can't be), the room keeps its old height:
+     * plan 16's Parlor and secret room, block for block, and the room says why.
+     */
+    public static final String LOFT_CLAIM_KEY = META_PREFIX + "loft.claim";
+    /**
      * 0.41.0: the owner-built room's Arcade Room cabinets (one key: "game=world;x;y;z;yaw|game=..."), its trophy shelf
      * and its two door signs ({@code DOOR_KEY + "arcade"|"trophy"}).
      */
@@ -175,6 +182,9 @@ public final class ClubhouseRoom {
     /** Plan 13: the wing's 16 new rows, and the box at its old size (the main room and the first 16 rows). */
     private final Box wing;
     private final Box old;
+    /** Plan 17: the 14 rows over the box, and the whole box with them (the high Parlor's). */
+    private final Box loft;
+    private final Box high;
     private final ClubhousePlanner.Rooms rooms;
     private final String world;
     private final BuildBudget budget;
@@ -185,6 +195,8 @@ public final class ClubhouseRoom {
     private final ClubhouseSite mainSite;
     private final ClubhouseSite fullSite;
     private final ClubhouseSite oldSite;
+    /** Plan 17: the grown wing with the high Parlor and the attic over it. */
+    private final ClubhouseSite highSite;
     /** The room being built or standing: one of the two, or (0.42.0) the owner's saved room. */
     private ClubhouseSite site;
     /** 0.42.0: edit mode, the save in use (its id and site), and whether HCM's plan changed since it was taken. */
@@ -201,8 +213,14 @@ public final class ClubhouseRoom {
     /** Plan 13: whether the wing's new rows are part of the build (claimed), and why not when they are left out. */
     private boolean wingIn;
     private String wingOut;
-    /** What the running job is: a claim scan of the main box, of the annex, of the wing's new rows, or the build. */
-    private enum JobKind { SCAN_MAIN, SCAN_ANNEX, SCAN_WING, BUILD }
+    /** Plan 17: whether the rows over the box are part of the build (claimed), and why not when they are left out. */
+    private boolean loftIn;
+    private String loftOut;
+    /**
+     * What the running job is: a claim scan of the main box, of the annex, of the wing's new rows, (plan 17) of the rows
+     * over the box, or the build.
+     */
+    private enum JobKind { SCAN_MAIN, SCAN_ANNEX, SCAN_WING, SCAN_LOFT, BUILD }
     private JobKind jobKind;
 
     private Phase phase = Phase.WAITING;
@@ -241,6 +259,8 @@ public final class ClubhouseRoom {
     private boolean confirmAnnex;
     /** Plan 13: {@code rebuild confirm} claims the wing's new rows too, even with blocks in them. */
     private boolean confirmWing;
+    /** Plan 17: {@code rebuild confirm} claims the rows over the box too, even with blocks in them. */
+    private boolean confirmLoft;
     private boolean verified;
     // for status
     private int builds;
@@ -257,6 +277,8 @@ public final class ClubhouseRoom {
         this.full = settings.box();
         this.wing = settings.wingBox();
         this.old = settings.oldBox();
+        this.loft = settings.loftBox();
+        this.high = settings.highBox();
         this.rooms = settings.rooms();
         String w = host.worldName();
         this.world = w == null ? "" : w.trim();
@@ -264,19 +286,23 @@ public final class ClubhouseRoom {
         ClubhouseSite m;
         ClubhouseSite f;
         ClubhouseSite o;
+        ClubhouseSite h;
         try {
             m = ClubhousePlanner.plan(box, ClubhousePlanner.Rooms.NONE);
             f = ClubhousePlanner.plan(full, rooms);
             o = ClubhousePlanner.plan(old, rooms);
+            h = ClubhousePlanner.plan(high, rooms);
         } catch (RuntimeException e) {
             m = null;
             f = null;
             o = null;
+            h = null;
             planProblem = e.getMessage();
         }
         this.mainSite = m;
         this.fullSite = f;
         this.oldSite = o;
+        this.highSite = h;
         this.site = m;
     }
 
@@ -367,9 +393,11 @@ public final class ClubhouseRoom {
             try {
                 annexIn = claimText(world, annex).equals(host.meta(ANNEX_CLAIM_KEY));
                 wingIn = annexIn && claimText(world, wing).equals(host.meta(WING_CLAIM_KEY));
+                loftIn = wingIn && claimText(world, loft).equals(host.meta(LOFT_CLAIM_KEY));
             } catch (Exception e) {
                 annexIn = false;
                 wingIn = false;
+                loftIn = false;
             }
             site = chosenSite();
             phase = Phase.READY;
@@ -411,9 +439,12 @@ public final class ClubhouseRoom {
         }
     }
 
-    /** HCM's room for what is claimed: the main room, with its wing at the old size, or (plan 13) grown. */
+    /**
+     * HCM's room for what is claimed: the main room, with its wing at the old size, or (plan 13) grown, and (plan 17) with
+     * the high Parlor when the rows over the box are claimed too.
+     */
     private ClubhouseSite generatedSite() {
-        return !annexIn ? mainSite : wingIn ? fullSite : oldSite;
+        return !annexIn ? mainSite : !wingIn ? oldSite : loftIn ? highSite : fullSite;
     }
 
     private void close(String why) {
@@ -464,6 +495,10 @@ public final class ClubhouseRoom {
             }
             if (jobKind == JobKind.SCAN_WING) {
                 wingScanned(done);
+                return;
+            }
+            if (jobKind == JobKind.SCAN_LOFT) {
+                loftScanned(done);
                 return;
             }
             builds++;
@@ -553,6 +588,8 @@ public final class ClubhouseRoom {
         annexOut = null;
         wingIn = false;
         wingOut = null;
+        loftIn = false;
+        loftOut = null;
         String claim;
         try {
             claim = host.meta(ANNEX_CLAIM_KEY);
@@ -632,6 +669,8 @@ public final class ClubhouseRoom {
     private void afterAnnex(WorldPort port) {
         wingIn = false;
         wingOut = null;
+        loftIn = false;
+        loftOut = null;
         String claim;
         try {
             claim = host.meta(WING_CLAIM_KEY);
@@ -663,7 +702,7 @@ public final class ClubhouseRoom {
         confirmWing = false;
         if (claimed) {
             wingIn = true;
-            startJob(port, JobKind.BUILD);
+            afterWing(port);
             return;
         }
         if (wingOut != null) {
@@ -704,6 +743,92 @@ public final class ClubhouseRoom {
         host.logger().info("Clubhouse: claimed the side rooms' 16 new rows (" + wing.describe() + "): the Arcade Room"
                 + " and the Game Parlor grow");
         wingIn = true;
+        afterWing(port);
+    }
+
+    /**
+     * Plan 17: the wing's new rows are claimed, the 14 rows over the box next (the high Parlor's), the same way. Claimed
+     * before, they are built with the room (or cleared, the Parlor switched off); wanted (the Parlor is on) and clear
+     * of every other games area and inside the world's height, they are scanned, and claimed only when empty. Anything
+     * in their way keeps the room at its old height (plan 16's Parlor and secret room, block for block), with one
+     * console line saying why; nothing of anyone's is touched. {@code rebuild confirm} claims them anyway (never past
+     * another area or the world's height).
+     */
+    private void afterWing(WorldPort port) {
+        loftIn = false;
+        loftOut = null;
+        String claim;
+        try {
+            claim = host.meta(LOFT_CLAIM_KEY);
+        } catch (Exception e) {
+            // never built low under a Parlor that may stand high: wait for the database, as the wing's claim does
+            phase = Phase.WAITING;
+            waitingFor = "the claim of the rows over the Clubhouse can't be read from the database";
+            return;
+        }
+        boolean claimed = claimText(world, loft).equals(claim);
+        if (!rooms.parlor() && !claimed) {
+            startJob(port, JobKind.BUILD); // no Parlor wanted: the old height, the rows over it never touched
+            return;
+        }
+        List<String> problems = host.regionProblems(loft, world);
+        if (problems != null && !problems.isEmpty()) {
+            loftOut = "the 14 rows over it (" + loft.describe() + ") can't be used: " + problems.get(0);
+            keepOldHeight(port);
+            return;
+        }
+        if (!claimed && confirmLoft) {
+            try {
+                host.meta(LOFT_CLAIM_KEY, claimText(world, loft));
+                claimed = true;
+            } catch (Exception e) {
+                loftOut = "the claim of the rows over it can't be written to the database";
+            }
+        }
+        confirmLoft = false;
+        if (claimed) {
+            loftIn = true;
+            startJob(port, JobKind.BUILD);
+            return;
+        }
+        if (loftOut != null) {
+            keepOldHeight(port);
+            return;
+        }
+        startJob(port, JobKind.SCAN_LOFT);
+    }
+
+    /** The rows over the box can't be used now: the room is built at its old height, and the console says why. */
+    private void keepOldHeight(WorldPort port) {
+        host.logger().warning("Clubhouse: the Game Parlor keeps its old height - " + loftOut);
+        startJob(port, JobKind.BUILD);
+    }
+
+    /** The rows over the box are counted: empty, they are claimed and the Parlor built high; else the old height. */
+    private void loftScanned(BuildJob scan) {
+        WorldPort port = host.world(world);
+        if (port == null) {
+            phase = Phase.WAITING;
+            return;
+        }
+        if (scan.found() > 0) {
+            String first = scan.firstFound().isEmpty() ? "" : " (first at " + String.join(" ", scan.firstFound()) + ")";
+            loftOut = "the 14 rows over it have " + scan.found() + " block" + (scan.found() == 1 ? "" : "s")
+                    + " that aren't the Clubhouse's" + first + " - /hcm games clubhouse rebuild confirm clears them";
+            keepOldHeight(port);
+            return;
+        }
+        try {
+            host.meta(LOFT_CLAIM_KEY, claimText(world, loft));
+        } catch (Exception e) {
+            host.logger().log(Level.WARNING, "Clubhouse: could not record the claim of the rows over it", e);
+            loftOut = "the claim of the rows over it can't be written to the database";
+            keepOldHeight(port);
+            return;
+        }
+        host.logger().info("Clubhouse: claimed the 14 empty rows over it (" + loft.describe() + "): the Game Parlor"
+                + " grows high, and the secret room moves up into the attic");
+        loftIn = true;
         startJob(port, JobKind.BUILD);
     }
 
@@ -714,7 +839,7 @@ public final class ClubhouseRoom {
             site = chosenSite();
         }
         Box where = kind == JobKind.SCAN_ANNEX ? annex : kind == JobKind.SCAN_WING ? wing
-                : kind == JobKind.SCAN_MAIN ? box : site.box();
+                : kind == JobKind.SCAN_LOFT ? loft : kind == JobKind.SCAN_MAIN ? box : site.box();
         try {
             job = new BuildJob(port, where, jobScan ? null : site.plan(), jobScan ? BuildJob.Mode.SCAN
                     : BuildJob.Mode.CONVERGE);
@@ -788,7 +913,8 @@ public final class ClubhouseRoom {
     /** Before a build: anyone in the box (the side rooms' too) who isn't a visitor is moved out of its way. */
     private void moveStrays() {
         for (Person p : host.people()) {
-            if ((p.in(world, box) || p.in(world, annex) || p.in(world, wing)) && !visitor.test(p.id())) {
+            if ((p.in(world, box) || p.in(world, annex) || p.in(world, wing) || p.in(world, loft))
+                    && !visitor.test(p.id())) {
                 host.toSafety(p.id(), world);
             }
         }
@@ -833,6 +959,7 @@ public final class ClubhouseRoom {
         confirmClaim = true;
         confirmAnnex = rooms.any();
         confirmWing = rooms.any();
+        confirmLoft = rooms.parlor();
         settle();
         out.add("&aThe Clubhouse is being built and checked. &7/hcm games clubhouse status shows how it goes.");
         return out;
@@ -1198,7 +1325,9 @@ public final class ClubhouseRoom {
      */
     public List<ClubhousePlanner.Pedestal> pedestals() {
         if (!mine(handTrophyRoom)) {
-            return trophyBuilt() ? ClubhousePlanner.pedestals(site.box()) : List.of();
+            // plan 17: a grown wing's podium and record pedestals are in the trophy hall upstairs, with the secret room
+            return trophyBuilt() && (!ClubhousePlanner.grown(site.box()) || secretBuilt())
+                    ? ClubhousePlanner.pedestals(site.box()) : List.of();
         }
         Place at = handTrophyRoom;
         if (at == null || !at.world().equalsIgnoreCase(world())) {
@@ -2189,6 +2318,15 @@ public final class ClubhouseRoom {
         return wingOut;
     }
 
+    /** Plan 17: whether the rows over the box (the high Parlor's) are part of the generated room, and why not. */
+    public boolean loftIn() {
+        return loftIn;
+    }
+
+    public String loftOut() {
+        return loftOut;
+    }
+
     /** The room's world: the owner-built room's, or the Games world. */
     public String world() {
         return hand && handSpawn != null ? handSpawn.world() : world;
@@ -2516,7 +2654,9 @@ public final class ClubhouseRoom {
                 + (rooms.trophy() ? "the Trophy Room" : "") + ", "
                 + (wingIn ? new Box(annex.minX(), annex.minY(), annex.minZ(), wing.maxX(), wing.maxY(), wing.maxZ())
                 .describe() : annex.describe() + (wingOut == null ? ""
-                : " - at their old size: " + wingOut));
+                : " - at their old size: " + wingOut))
+                + (!rooms.parlor() || !wingIn ? "" : loftIn ? "; the high Game Parlor (" + loft.describe() + " over it)"
+                : loftOut == null ? "" : "; the Game Parlor at its old height: " + loftOut);
     }
 
     /** The build running now, or {@code null} (for the tests). */

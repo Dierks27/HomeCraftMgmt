@@ -540,21 +540,21 @@ class PartyRoomTest {
     /** The trophy end: every cup there, the podium where it was, the dark door where it was, armchairs facing it all. */
     @Test
     void everyCupIsAtTheTrophyEnd() {
+        // plan 17 (the Mini World grows over the trophy end): every cup, the podium's and the records', is in the trophy
+        // hall upstairs, the secret room's front half, through the dark door
+        Box hall = ClubhousePlanner.secretInside(BOX);
         List<ClubhousePlanner.Pedestal> ps = ClubhousePlanner.pedestals(BOX);
         assertEquals(3 + ClubhousePlanner.RECORD_PEDESTALS, ps.size());
         for (ClubhousePlanner.Pedestal p : ps) {
             for (ClubhousePlanner.Place3 c : List.of(p.trophy(), p.head())) {
-                assertTrue(c.z() >= BOX.minZ() + ClubhousePlanner.TROPHY_END_Z0, "at the trophy end: " + c);
-                assertTrue(ROOM.contains(c.x(), c.y(), c.z()), "in the room: " + c);
+                assertTrue(hall.contains(c.x(), c.y(), c.z()), "in the trophy hall upstairs: " + c);
+                assertTrue(!ROOM.contains(c.x(), c.y(), c.z()), "not in the Party Room: " + c);
             }
         }
         ClubhousePlanner.Place3 door = ClubhousePlanner.secretDoor(BOX);
-        assertTrue(door.z() >= BOX.minZ() + ClubhousePlanner.TROPHY_END_Z0, "the secret room's door too");
+        assertTrue(door.z() >= BOX.minZ() + ClubhousePlanner.TROPHY_END_Z0, "the secret room's door is at the trophy end");
         for (ClubhouseSite.Spot s : SITE.podium()) {
-            assertTrue(s.z() >= BOX.minZ() + ClubhousePlanner.TROPHY_END_Z0, "Photo time! there");
-        }
-        for (int i : ClubhousePlanner.PARTY_ARMCHAIR_X) {
-            assertEquals(ClubhousePlanner.chair("north"), rel(i, 1, ClubhousePlanner.PARTY_ARMCHAIR_Z), "facing the podium");
+            assertTrue(hall.contains(s.x(), s.y(), s.z()), "Photo time! in the trophy hall");
         }
         // reached from the archway on foot, past the Mini World by the garden path (never through it)
         RegularWays ways = RegularWays.of(SITE, ClubhousePlanner.Rooms.BOTH);
@@ -693,6 +693,9 @@ class PartyRoomTest {
         int up = BOX.minY() + ClubhousePlanner.UP_FLOOR + 1;
         ClubhouseSite.Spot in = ClubhousePlanner.secretArrival(BOX);
         for (int k = (int) Math.floor(in.z()); k < (int) Math.floor(cup.z()); k++) {
+            if (k == ClubhousePlanner.HALL_PODIUM_Z + BOX.minZ()) {
+                continue; // plan 17: the runner leads to the podium's 1st place, and on past it to the cup
+            }
             assertEquals(ClubhousePlanner.TROPHY_RUG, at((int) Math.floor(cup.x()), up, k), "the runner to the cup");
         }
         // the old size's room is as it was

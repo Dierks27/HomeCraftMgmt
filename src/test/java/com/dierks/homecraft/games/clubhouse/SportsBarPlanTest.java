@@ -157,6 +157,48 @@ class SportsBarPlanTest {
             }
         }
         assertEquals(tv.keySet(), done, "every TV block is in the plan");
+        // plan 17 moved the Party Room's podium and record pedestals up into the secret room's front half (the trophy
+        // hall): put them back where plan 15 had them, and the rug they stood on in the secret room
+        Map<String, String> all = new HashMap<>();
+        for (BlockOp op : ops) {
+            all.put(key(op.x() - BOX.minX(), op.y() - BOX.minY(), op.z() - BOX.minZ()), palette.get(op.state()));
+        }
+        int x0 = ClubhousePlanner.TROPHY_X0;
+        String[] top = {ClubhousePlanner.GOLD, ClubhousePlanner.IRON, ClubhousePlanner.COPPER};
+        int z1 = BOX.sizeZ() - 2;
+        for (int n = 0; n < 3; n++) {
+            for (int dx = 0; dx < 2; dx++) {
+                int i = x0 + ClubhousePlanner.HALL_PODIUM_X[n] + dx;
+                int k = ClubhousePlanner.HALL_PODIUM_Z;
+                for (int j = 1; j <= ClubhousePlanner.ROOM_PODIUM_HEIGHT[n]; j++) {
+                    all.remove(key(i, F + j, k));
+                    all.put(key(ClubhousePlanner.ROOM_PODIUM_X[n] + dx, j, z1),
+                            j < ClubhousePlanner.ROOM_PODIUM_HEIGHT[n] ? ClubhousePlanner.PLANKS : top[n]);
+                }
+                all.put(key(i, F + 1, k), Math.abs(i - ClubhousePlanner.SECRET_CX) <= 1 && k < ClubhousePlanner
+                        .GROWN_SECRET_CZ ? ClubhousePlanner.TROPHY_RUG : ClubhousePlanner.RUG);
+            }
+        }
+        for (int r = 0; r < ClubhousePlanner.HALL_RECORD_Z.length; r++) {
+            for (int dz = 0; dz < 2; dz++) {
+                for (int[] w : new int[][]{{x0 + 1, ClubhousePlanner.RECORD_WEST_X}, {x0 + 14, ClubhousePlanner.RECORD_EAST_X}}) {
+                    all.put(key(w[0], F + 1, ClubhousePlanner.HALL_RECORD_Z[r] + dz), ClubhousePlanner.RUG);
+                    all.put(key(w[1], 1, ClubhousePlanner.PARTY_RECORD_Z[r] + dz), ClubhousePlanner.PEDESTAL);
+                }
+            }
+        }
+        palette = new ArrayList<>();
+        ops = new ArrayList<>();
+        for (Map.Entry<String, String> e : all.entrySet()) {
+            String[] c = e.getKey().split(",");
+            int s = palette.indexOf(e.getValue());
+            if (s < 0) {
+                palette.add(e.getValue());
+                s = palette.size() - 1;
+            }
+            ops.add(new BlockOp(BOX.minX() + Integer.parseInt(c[0]), BOX.minY() + Integer.parseInt(c[1]),
+                    BOX.minZ() + Integer.parseInt(c[2]), (short) s));
+        }
         assertEquals(PLAN_15, Plan.hash(palette, ops, p.signs(), p.course()),
                 "with the TVs' and the video wall's blocks as they were, the room is plan 15's, block for block:"
                         + " the Sports Board, its counter and stools, the armchairs, every machine and Mob Races'"

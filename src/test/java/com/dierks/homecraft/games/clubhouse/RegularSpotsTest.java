@@ -80,8 +80,13 @@ class RegularSpotsTest {
             kinds.add(s.kind());
             chairs += s.kind() == RegularSpots.Kind.TABLE ? 1 : 0;
         }
-        assertEquals(EnumSet.allOf(RegularSpots.Kind.class), kinds, "the bar, the hall, the Arcade Room, the Trophy"
-                + " Room, the slot machines, the track and the table");
+        assertEquals(EnumSet.complementOf(EnumSet.of(RegularSpots.Kind.TROPHY)), kinds, "the bar, the hall, the Arcade"
+                + " Room, the slot machines, the track and the table; plan 17: no cup in the grown wing's Party Room (the"
+                + " bigger Mini World took its trophy end): they are in the trophy hall upstairs, behind the tiny door"
+                + " in the cave, where no regular goes");
+        assertTrue(RegularSpots.of(ClubhousePlanner.plan(ClubhouseSettings.defaults().oldBox()),
+                ClubhousePlanner.Rooms.BOTH).stream().anyMatch(s -> s.kind() == RegularSpots.Kind.TROPHY),
+                "a wing kept at its old size keeps its Trophy Room's places");
         assertEquals(4, chairs, "the Twenty-One table's four chairs");
         assertEquals(4, spots.stream().filter(s -> s.kind() == RegularSpots.Kind.BAR).count(), "the bar's stools");
     }

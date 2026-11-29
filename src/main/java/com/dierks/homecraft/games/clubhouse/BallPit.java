@@ -20,11 +20,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Function;
 
 /**
  * The Arcade Room's ball pit's balls move (0.59.0; the owner: "The ball pit in the arcade would be amazing if the balls
  * moved!! ... that was the thing she said when she jumped in! A BALL PIT!!"). The balls are {@link ClubDecor}'s displays
- * ({@code arcade.ball.*}): here each is only moved, never made or taken down.
+ * ({@code arcade.ball.*}): here each is only moved, never made or taken down. 0.61.0: a ball is two displays, the pack's
+ * plastic ball and its firework-star stand-in (each player is shown one), and both always move together.
  *
  * <ul>
  *   <li><b>Someone in the pit</b> (a player, or an NPC regular: anything alive whose feet are in it) pushes the balls
@@ -72,8 +74,21 @@ final class BallPit {
         this.decor = decor;
     }
 
-    /** A ball's place and its entity. */
-    record Ball(UUID id, double x, double y, double z, double r) {
+    /**
+     * A ball's place and its displays: its own ({@code id}) and (0.61.0) its stand-in for players without the pack
+     * ({@code plain}, or {@code null}), always moved together.
+     */
+    record Ball(UUID id, UUID plain, double x, double y, double z, double r) {
+    }
+
+    /** The balls standing now, by their own display (pure): each at its place, half its size its radius. */
+    static Map<UUID, Ball> balls(List<ClubDecor.Placed> placed) {
+        Map<UUID, Ball> balls = new HashMap<>();
+        for (ClubDecor.Placed b : placed) {
+            ClubhousePlanner.Prop p = b.prop();
+            balls.put(b.id(), new Ball(b.id(), b.plain(), p.x(), p.y(), p.z(), p.sx() / 2.0));
+        }
+        return balls;
     }
 
     // ---- pure -------------------------------------------------------------------------------------------------
@@ -145,11 +160,7 @@ final class BallPit {
         if (placed.isEmpty()) {
             return;
         }
-        Map<UUID, Ball> balls = new HashMap<>();
-        for (ClubDecor.Placed b : placed) {
-            ClubhousePlanner.Prop p = b.prop();
-            balls.put(b.id(), new Ball(b.id(), p.x(), p.y(), p.z(), p.sx() / 2.0));
-        }
+        Map<UUID, Ball> balls = balls(placed);
         backAt.keySet().retainAll(balls.keySet());
         int moves = 0;
         // 1) the balls whose time is up roll back to their places
@@ -223,14 +234,33 @@ final class BallPit {
                 && !(e instanceof Player p && p.getGameMode() == GameMode.SPECTATOR);
     }
 
-    /** Slide ball {@code b}'s display to (x, y, z) over {@code duration} ticks. False when it isn't there. */
+    /** Slide ball {@code b}'s displays to (x, y, z) over {@code duration} ticks. False when neither is there. */
     private static boolean move(World w, Ball b, double x, double y, double z, int duration) {
-        if (b == null || !(Bukkit.getEntity(b.id()) instanceof Display d) || !d.isValid()) {
+        return move(Bukkit::getEntity, w, b, x, y, z, duration);
+    }
+
+    /**
+     * Slide ball {@code b}'s display and (0.61.0) its stand-in, both, to (x, y, z) over {@code duration} ticks, each
+     * player seeing the one shown to them ({@link ClubDecor}); {@code entities} finds a display by its id. False when
+     * neither is there. One ball, however many displays: {@value #MOVES} balls a tick at most.
+     */
+    static boolean move(Function<UUID, Entity> entities, World w, Ball b, double x, double y, double z, int duration) {
+        if (b == null) {
+            return false;
+        }
+        boolean moved = slide(entities.apply(b.id()), w, x, y, z, duration);
+        if (b.plain() != null) {
+            moved |= slide(entities.apply(b.plain()), w, x, y, z, duration);
+        }
+        return moved;
+    }
+
+    private static boolean slide(Entity e, World w, double x, double y, double z, int duration) {
+        if (!(e instanceof Display d) || !d.isValid()) {
             return false;
         }
         d.setTeleportDuration(duration);
-        Location to = new Location(w, x, y, z, d.getYaw(), d.getPitch());
-        d.teleport(to);
+        d.teleport(new Location(w, x, y, z, d.getYaw(), d.getPitch()));
         return true;
     }
 

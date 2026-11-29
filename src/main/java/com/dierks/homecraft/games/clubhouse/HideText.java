@@ -1,0 +1,82 @@
+package com.dierks.homecraft.games.clubhouse;
+
+import java.util.List;
+
+/**
+ * Hide and Seek's words (0.61.0). Short and kind: a four-year-old hears the sounds and sees the sparkles, and a grown-up
+ * reads these. Nothing here is a game of chance's, and nobody is ever told they lost: the hiders "win", the seeker
+ * "found everyone".
+ */
+final class HideText {
+
+    static final String NAME = "Hide and Seek";
+
+    static final List<String> RULES = List.of("One looks, everyone else hides.",
+            "The looker counts with eyes covered.", "Tap someone (or get close) to find them.",
+            "Found? Help find the others!", "Free, just for fun.");
+
+    // ---- the count ----
+    static final String COVER = "&eCover your eyes!";
+    static final String COUNTING = "&7Counting...";
+    static final String HIDE = "&aHide!";
+    static final String HIDE_SMALL = "&7Quick, find a spot!";
+    static final String READY = "&6Ready or not!";
+    static final String READY_SMALL = "&7Here I come!";
+    static final String GO_FIND = "&aGo find them!";
+
+    // ---- the seeking ----
+    static final String FOUND_YOU = "&dFound you!";
+    static final String HELP_NOW = "&7Now help find the others!";
+    static final String WATCH_NOW = "&7Watch the others hide!";
+    static final String NEW_SEEKER = "&eYou look now!";
+    static final String PUT_BACK = "&eThe game is in here!";
+
+    // ---- the end ----
+    static final String ALL_FOUND = "&6Everyone found!";
+    static final String HIDERS_WIN = "&aThe hiders win!";
+    static final String HIDERS_WIN_SMALL = "&7Look where they hid!";
+    static final String STOPPED = "&7Hide and Seek stopped.";
+
+    // ---- the post and the screen ----
+    static final String NOT_HERE = "Hide and Seek is played in the Clubhouse's Party Room.";
+    static final String NO_ROOM = "Hide and Seek needs the Clubhouse's Party Room.";
+    static final String POST_LABEL = "&dHide and Seek";
+
+    private HideText() {
+    }
+
+    /** "Lilah found Pip!" (an NPC's name already tagged). */
+    static String found(String finder, String hider) {
+        return "&a" + finder + " &7found &a" + hider + "&7!";
+    }
+
+    /** "You found Pip!" */
+    static String youFound(String hider) {
+        return "&dYou found " + hider + "!";
+    }
+
+    /** "Well done, Lilah!" */
+    static String wellDone(String seeker) {
+        return "&7Well done, " + seeker + "!";
+    }
+
+    /** The action bar while the hiders hide: "Hide! 12". */
+    static String hideBar(int seconds) {
+        return "&aHide! &f" + seconds;
+    }
+
+    /** The action bar while looking: "Looking: 2 hiding - 1:40". */
+    static String seekBar(int hidden, String left) {
+        return "&e" + hidden + " still hiding &7- " + left;
+    }
+
+    /** "Pip is looking!" for an NPC seeker. */
+    static String npcLooks(String npc) {
+        return "&e" + npc + " &7is the looker!";
+    }
+
+    /** "Lilah is the looker!" */
+    static String looks(String who) {
+        return "&e" + who + " &7is the looker!";
+    }
+}

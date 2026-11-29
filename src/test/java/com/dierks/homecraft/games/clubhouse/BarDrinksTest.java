@@ -40,4 +40,31 @@ class BarDrinksTest {
         assertEquals(2, BarDrinks.slotAt("south", 0.95, 1.0));
         assertEquals(-1, BarDrinks.slotAt("up", 0.5, 0.5));
     }
+
+    /**
+     * 0.61.0 (the owner: "we only have a short window of the double shrink"): tiny you lasts up to the Mini World's
+     * length while its drinker is in the Mini World, the bar's 20 seconds anywhere else (so it ends at once on leaving
+     * the Mini World after those), with one warning five seconds before it wears off there.
+     */
+    @Test
+    void tinyYouLastsLongerInTheMiniWorldWithAWarning() {
+        int mini = ClubhouseSettings.MINI_DRINK_SECONDS * 20;
+        assertEquals(60 * 20, BarDrinks.tinyLimit(true, mini), "60 seconds from the drink in the Mini World");
+        assertEquals(BarDrinks.SILLY_TICKS, BarDrinks.tinyLimit(false, mini), "20 outside it");
+        assertEquals(BarDrinks.SILLY_TICKS, BarDrinks.tinyLimit(true, 10), "never shorter in it");
+        assertEquals(ClubhouseSettings.defaults().miniDrinkSeconds(), ClubhouseSettings.MINI_DRINK_SECONDS);
+        int warned = 0;
+        for (int t = 0; t < mini; t++) {
+            if (BarDrinks.warnAt(t, true, mini)) {
+                warned++;
+                assertEquals(mini - BarDrinks.WARN_TICKS, t, "five seconds before");
+            }
+            assertFalse(BarDrinks.warnAt(t, false, mini), "no warning outside it (it is the bar's 20 seconds)");
+        }
+        assertEquals(1, warned, "once");
+        // left the Mini World 30 seconds in: past the bar's 20, so it wears off now
+        assertTrue(30 * 20 >= BarDrinks.tinyLimit(false, mini));
+        assertTrue(30 * 20 < BarDrinks.tinyLimit(true, mini));
+        assertEquals(0.15, PartyRoom.MINI * BarDrinks.TINY, 1e-9, "both at once: about a quarter of a block tall");
+    }
 }

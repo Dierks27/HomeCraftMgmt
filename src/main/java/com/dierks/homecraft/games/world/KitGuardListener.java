@@ -180,6 +180,16 @@ public final class KitGuardListener implements Listener {
     }
 
     /**
+     * 0.61.0: {@code player} just tapped something a game answered that is not a block (Hide and Seek's tap on a hider):
+     * the client's own "use item" (or arm swing) that follows the tap is not also the held kit item's click.
+     */
+    public static void tappedEntity(java.util.UUID player) {
+        if (player != null) {
+            TAPPED_AT.put(player, System.currentTimeMillis());
+        }
+    }
+
+    /**
      * Blocks a game answers taps on (the Clubhouse's jukebox and bar shelves): while a player aims at one, a click is
      * the tap, never the held kit item, whatever extra click (an arm swing, a "use item") the client sends with it.
      */

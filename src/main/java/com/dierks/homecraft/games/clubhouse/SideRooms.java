@@ -360,7 +360,12 @@ final class SideRooms {
             ClubhousePlanner.Place3 in = room.secretDoor(); // 0.45.0: the dark door is the secret room's
             if (in != null) {
                 keep.add("sdoor");
-                put(w, "sdoor", "sdoor@" + in, in, () -> door(w, in, "secret:in", SECRET_PERMISSION));
+                // plan 17: in the grown wing a tiny door at the back of the Mini World's cave (half size: a door to
+                // whoever is small there)
+                boolean tiny = room.miniWorld() != null && room.miniWorld().contains(in.x() + 0.5, in.y(), in.z() + 0.5);
+                put(w, "sdoor", "sdoor@" + in + (tiny ? "#tiny" : ""), in,
+                        () -> tiny ? tinyDoor(w, in, "secret:in", SECRET_PERMISSION)
+                                : door(w, in, "secret:in", SECRET_PERMISSION));
             }
             ClubhousePlanner.Place3 out = room.secretExit();
             if (out != null) {
@@ -470,6 +475,45 @@ final class SideRooms {
         return new Shown(tap, all, List.of(), List.of());
     }
 
+    /** 0.61.0: how big the Mini World's tiny secret door is (of a door). */
+    static final float TINY_DOOR = 0.5f;
+
+    /**
+     * 0.61.0, the secret room's door in the Mini World's cave: a dark-oak door at half size against the cave's back
+     * (its block's {@code facing} side away), with a tap target its own size. Its tap is the dark door's.
+     */
+    private Shown tinyDoor(World w, ClubhousePlanner.Place3 at, String tap, String permissions) {
+        List<UUID> all = new ArrayList<>();
+        String facing = facing(at.yaw());
+        double bx = Math.floor(at.x());
+        double bz = Math.floor(at.z());
+        // a door's panel is on the side its facing is away from; along that side, the half-size door is centred
+        boolean alongZ = facing.equals("east") || facing.equals("west");
+        float off = (1 - TINY_DOOR) / 2;
+        float px = facing.equals("west") ? 1 - TINY_DOOR : alongZ ? 0 : off;
+        float pz = facing.equals("north") ? 1 - TINY_DOOR : alongZ ? off : 0;
+        for (int half = 0; half < 2; half++) {
+            String data = "minecraft:dark_oak_door[facing=" + facing + ",half=" + (half == 0 ? "lower" : "upper")
+                    + ",hinge=left,open=false,powered=false]";
+            float up = half * TINY_DOOR;
+            all.add(w.spawn(new Location(w, bx, at.y(), bz), BlockDisplay.class, e -> {
+                WorldEntities.tag(e, club, null);
+                e.setBlock(Bukkit.createBlockData(data));
+                e.setTransformation(new Transformation(new Vector3f(px, up, pz), new Quaternionf(),
+                        new Vector3f(TINY_DOOR, TINY_DOOR, TINY_DOOR), new Quaternionf()));
+                if (permissions != null) {
+                    gated(e, permissions);
+                }
+            }).getUniqueId());
+        }
+        Entity target = tapTarget(w, new Location(w, bx + 0.5, at.y(), bz + 0.5), 0.8f, 1.1f, tap);
+        if (permissions != null) {
+            gated(target, permissions);
+        }
+        all.add(target.getUniqueId());
+        return new Shown(tap, all, List.of(), List.of());
+    }
+
     /** A Game Parlor machine: its model or stand-in, its label, its tap target (the games of chance's own gate). */
     private Shown machine(World w, String gameId, ClubhousePlanner.Place3 at) {
         ClubModels.Model m = ClubModels.machineFor(gameId);
@@ -486,7 +530,7 @@ final class SideRooms {
                 hidden(e);
                 e.setItemStack(new ItemStack(m.fallback()));
                 e.setBillboard(Display.Billboard.CENTER);
-                e.setTransformation(scale(table ? 0.6f : 1.0f));
+                e.setTransformation(faceOut(m.fallback(), table ? 0.6f : 1.0f));
                 e.setBrightness(new Display.Brightness(15, 15));
             }).getUniqueId());
             if (!table) {
@@ -922,7 +966,7 @@ final class SideRooms {
                     e.setItemStack(new ItemStack(m.fallback()));
                     e.setBillboard(Display.Billboard.VERTICAL);
                 }
-                e.setTransformation(scale(size));
+                e.setTransformation(useModel ? scale(size) : faceOut(m.fallback(), size));
             }).getUniqueId());
             Game g = t.game() == null ? null : games.game(t.game());
             if (g != null) { // the game's Games-screen icon by its trophy: which game it is, with no reading
@@ -986,7 +1030,7 @@ final class SideRooms {
                 } else {
                     e.setItemStack(new ItemStack(grand.fallback()));
                     e.setBillboard(Display.Billboard.VERTICAL);
-                    e.setTransformation(scale(1.2f));
+                    e.setTransformation(faceOut(grand.fallback(), 1.2f));
                 }
                 e.setBrightness(new Display.Brightness(15, 15));
             }).getUniqueId());
@@ -1126,7 +1170,7 @@ final class SideRooms {
             hidden(e);
             e.setItemStack(new ItemStack(m.fallback()));
             e.setBillboard(Display.Billboard.CENTER);
-            e.setTransformation(scale(1.0f));
+            e.setTransformation(faceOut(m.fallback(), 1.0f));
             e.setBrightness(new Display.Brightness(15, 15));
         }).getUniqueId());
         Game g = club.games().game(gameId);
@@ -1161,7 +1205,7 @@ final class SideRooms {
             hidden(e);
             e.setItemStack(new ItemStack(m.fallback()));
             e.setBillboard(Display.Billboard.VERTICAL);
-            e.setTransformation(scale(0.9f));
+            e.setTransformation(faceOut(m.fallback(), 0.9f));
             e.setBrightness(new Display.Brightness(15, 15));
         }).getUniqueId());
         List<UUID> all = new ArrayList<>(models);
@@ -1264,6 +1308,14 @@ final class SideRooms {
     static void stillHead(ItemDisplay e, float yaw) {
         e.setBillboard(Display.Billboard.FIXED);
         e.setRotation(yaw, 0f);
+    }
+
+    /**
+     * 0.61.0: a billboarded stand-in's transformation: a mob or player head is turned round ({@link #headTurn}) so its
+     * face, not the back of its head, is toward whoever looks; anything else just scaled.
+     */
+    static Transformation faceOut(Material m, float s) {
+        return m != null && ClubDecor.isHead(m.name()) ? headTurn(s) : scale(s);
     }
 
     /**

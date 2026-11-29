@@ -1,0 +1,1286 @@
+package com.dierks.homecraft.games.clubhouse;
+
+import com.dierks.homecraft.arcade.TokenService;
+import com.dierks.homecraft.games.Game;
+import com.dierks.homecraft.games.GameContext;
+import com.dierks.homecraft.games.GameKind;
+import com.dierks.homecraft.games.GameSpec;
+import com.dierks.homecraft.games.GamesService;
+import com.dierks.homecraft.games.NoPush;
+import com.dierks.homecraft.games.Refusal;
+import com.dierks.homecraft.games.cpu.CpuPlayer;
+import com.dierks.homecraft.games.cpu.CpuPlayers;
+import com.dierks.homecraft.games.cpu.CpuRoster;
+import com.dierks.homecraft.games.cpu.NpcCrowd;
+import com.dierks.homecraft.games.cpu.WorldNpcs;
+import com.dierks.homecraft.games.gen.api.Box;
+import com.dierks.homecraft.games.world.KitGuardListener;
+import com.dierks.homecraft.games.world.WorldEntities;
+import com.dierks.homecraft.gui.MenuStyle;
+import com.dierks.homecraft.gui.Menus;
+import com.dierks.homecraft.util.Sounds;
+import com.dierks.homecraft.util.Text;
+import net.kyori.adventure.title.Title;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Interaction;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Mannequin;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.util.Transformation;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.SplittableRandom;
+import java.util.UUID;
+
+/**
+ * Hide and Seek in the Clubhouse (0.61.0; the owner: "The kids play room area was a hit with Lilah!!! She did ask if
+ * there was a way to play hide and seek"). Made for a four-year-old who can't read and plays with a controller, fun
+ * with two (a grown-up and a child), and playable alone with NPC helpers.
+ *
+ * <p><b>Starting.</b> A post on the Party Room's party floor (a toy box with a big eye over it: entities, so the plan is
+ * unchanged) and a tile on the Games screen's Little ones tab open the setup screen, all pictures: who looks (me,
+ * someone else, an NPC helper), who plays (the Clubhouse players who tapped Join, and up to three NPC helpers who hide),
+ * and where (the Party Room, the Party Room and the Arcade Room, or the whole Clubhouse downstairs; never the Parlor or
+ * the secret room). The first to open it is in at once; a big green Go starts the round ({@link HideLobby}).
+ *
+ * <p><b>A round</b> ({@link HideRound}): the looker faces the party floor's wall, kept still (the session's own hold)
+ * with their eyes covered (blindness), a big number counting down on their screen with a tick each second, while
+ * everyone else hides anywhere in the area; anyone who strays out of it is put gently back in. Then the looker looks: a
+ * tap on a hider (either click, no harm) finds them, and so does getting near one you can see ({@link HideRules#near}).
+ * A hider who is found gets hearts and a happy sound, and helps look for the rest. After a while a hider still hidden
+ * giggles now and then (a sound and a puff of notes), and the looker hears a note that gets higher the nearer they are
+ * to someone ("warmer, colder"). Everyone found, or the time up (the hiders win: they glow and their spots sparkle), a
+ * short celebration, then the setup screen again: Play again is one tap.
+ *
+ * <p><b>Name tags</b> show through walls, so while a round is on everyone in it is on a team whose name tags never show
+ * ({@link HideTags}); everything is put back after. <b>Always put back</b>: the blindness, the hold, the team and the
+ * glow come off when the round ends, when a player leaves the Clubhouse or the server (the Clubhouse tells this game
+ * first, {@link #left(GamesService, UUID, Player)}), and when the Clubhouse, this game or the server stops; the
+ * blindness is a short effect a session gives back anyway, and the team is emptied at every start. The Mini World's
+ * shrink is the Party Room's, and keeps working: hiding small is a fine trick.
+ *
+ * <p><b>Free.</b> No tokens, no money, no prize: nothing here touches either, and the NPC helpers ({@link HideNpcs})
+ * never do. Its tile and post show only inside the Clubhouse, with HCM's generated Party Room.
+ */
+public final class HideAndSeek implements Game, WorldNpcs.Host {
+
+    public static final GameSpec<HideSeekSettings> SPEC = new GameSpec<>(HideSeekSettings.ID, GameKind.TRIAL,
+            HideSeekSettings.KEYS, HideSeekSettings.defaults(), HideSeekSettings::parse, HideAndSeek::new, null);
+
+    /** The Games screen's tab its tile is on. */
+    public static final Tab TAB = Tab.LITTLE;
+    /** Two taps of the post closer than this are one (a right click sends two packets). */
+    static final long TAP_MS = 700;
+    /** How often (ticks) a stray is looked for, and a seeker's near-enough check runs. */
+    static final int KEEP_EVERY = 5;
+    static final int SEE_EVERY = 4;
+    /** The post's look: the box, the eye over it, the label over that. */
+    static final double EYE_UP = 1.45;
+    static final double LABEL_UP = 2.25;
+
+    static final Refusal NOT_HERE = Refusal.of(HideText.NOT_HERE);
+    static final Refusal NO_ROOM = Refusal.of(HideText.NO_ROOM);
+
+    private final GameContext ctx;
+    private final HideTags tags = HideTags.live();
+    private final HideNpcs npcs = new HideNpcs(this);
+    private final SplittableRandom rng = new SplittableRandom();
+    private HideLobby lobby;
+    private HideRound round;
+    /** Each open screen's repaint, by viewer. */
+    private final Map<UUID, Runnable> screens = new LinkedHashMap<>();
+    /** The team entry (the player's name) each real member was put on the team with. */
+    private final Map<UUID, String> entries = new HashMap<>();
+    /** Who this game blinded, and who it made glow (only these are taken off again). */
+    private final Set<UUID> blinded = new HashSet<>();
+    private final Set<UUID> glowing = new HashSet<>();
+    /** Each real member's last place in the area with their feet on the ground (a stray goes back there). */
+    private final Map<UUID, ClubhouseSite.Spot> lastGood = new HashMap<>();
+    /** When each hider last giggled (ms into the seeking). */
+    private final Map<UUID, Long> hinted = new HashMap<>();
+    private final Map<UUID, Long> tapAt = new HashMap<>();
+    private long warmAt;
+    private long ticks;
+    /** The start post's entities, and where it stands. */
+    private final List<UUID> post = new ArrayList<>();
+    private ClubhousePlanner.Place3 postAt;
+    private Interaction postTap;
+
+    public HideAndSeek(GameContext ctx) {
+        this.ctx = ctx;
+    }
+
+    public GamesService games() {
+        return ctx.games();
+    }
+
+    long now() {
+        return games().clock().nowMillis();
+    }
+
+    /** The live settings (read on every use). */
+    public HideSeekSettings settings() {
+        return games().settings(SPEC);
+    }
+
+    HideTags tags() {
+        return tags;
+    }
+
+    // ---- the Game -----------------------------------------------------------------------------------------------
+
+    @Override
+    public String id() {
+        return SPEC.id();
+    }
+
+    @Override
+    public GameKind kind() {
+        return SPEC.kind();
+    }
+
+    @Override
+    public String name() {
+        return HideText.NAME;
+    }
+
+    /** Never used: Hide and Seek moves no tokens. A source is only the ledger's label. */
+    @Override
+    public TokenService.Source source() {
+        return TokenService.Source.GAMES_KID_RACES;
+    }
+
+    @Override
+    public boolean configEnabled() {
+        return settings().enabled();
+    }
+
+    /** Never today's featured game: there is nothing to win. */
+    @Override
+    public boolean featurable() {
+        return false;
+    }
+
+    @Override
+    public List<String> aliases() {
+        return List.of("hide_and_seek", "hideandseek");
+    }
+
+    @Override
+    public List<String> rules() {
+        return HideText.RULES;
+    }
+
+    @Override
+    public ItemStack tile(Player viewer) {
+        List<String> lore = new ArrayList<>();
+        for (String line : rules()) {
+            lore.add("&7" + line);
+        }
+        lore.add("&7Tap the post in the Party Room.");
+        return Menus.icon(Material.ENDER_EYE, MenuStyle.named("&d", HideText.NAME, "free"),
+                lore.toArray(new String[0]));
+    }
+
+    /** Its tile is on the Little ones tab, shown where it can be played: to someone in the Clubhouse. */
+    @Override
+    public List<GameTile> tiles(Player viewer) {
+        if (viewer == null || box() == null || !Clubhouse.inside(games(), viewer.getUniqueId())) {
+            return List.of();
+        }
+        return List.of(new GameTile(TAB, tile(viewer), id(), 0));
+    }
+
+    /** The post's tap, the tile, or {@code /hcm play hide_seek}: the setup screen, in the Clubhouse. */
+    @Override
+    public void open(Player player, Runnable back) {
+        UUID id = player.getUniqueId();
+        if (!Clubhouse.inside(games(), id)) {
+            games().tell(player, NOT_HERE);
+            return;
+        }
+        if (box() == null) {
+            games().tell(player, NO_ROOM);
+            return;
+        }
+        if (lobby == null) {
+            lobby = new HideLobby(npcsWelcome(List.of(id)));
+        }
+        if (lobby.empty() && (round == null || !round.in(id))) {
+            lobby.join(id, player.getName()); // the first one in: tap the post, then Go
+            changed();
+        }
+        if (ctx.plugin() == null) {
+            return; // the framework's own tests: no screens
+        }
+        new com.dierks.homecraft.gui.games.hideseek.HideSeekMenu(ctx.plugin(), this, player, back).open(player);
+    }
+
+    @Override
+    public void start() {
+        stopAll(false);
+        if (ctx.plugin() == null) {
+            return;
+        }
+        WorldEntities.sweep(this); // a post a crash or a reload left
+        int left = tags.clearAll();
+        if (left > 0) {
+            games().logger().warning("Hide and Seek: " + left + " name(s) were still on the " + HideTags.TEAM
+                    + " team (a crash) - taken off it");
+        }
+        GamesService g = games();
+        g.on(this, PlayerMoveEvent.class, EventPriority.NORMAL, true, this::moved);
+        g.on(this, io.papermc.paper.event.player.PrePlayerAttackEntityEvent.class, EventPriority.HIGH, false, e -> {
+            if (tapped(e.getPlayer(), e.getAttacked())) {
+                e.setCancelled(true);
+            }
+        });
+        g.on(this, PlayerInteractEntityEvent.class, EventPriority.HIGH, false, e -> {
+            if (ours(e.getRightClicked())) {
+                e.setCancelled(true);
+                if (e.getHand() == EquipmentSlot.HAND) {
+                    tapped(e.getPlayer(), e.getRightClicked());
+                }
+            }
+        });
+        g.on(this, EntityDamageByEntityEvent.class, EventPriority.HIGH, false, e -> {
+            if (e.getDamager() instanceof Player p && ours(e.getEntity())) {
+                e.setCancelled(true);
+                tapped(p, e.getEntity()); // the same tap as the attack event's: once
+            }
+        });
+        g.every(this, 1, 1, this::tick);
+        g.every(this, 20, 20, this::second);
+    }
+
+    @Override
+    public void stop() {
+        stopAll(true);
+    }
+
+    /** Everything put back: the round (if one is on) ends at once, the post comes down, the setup is forgotten. */
+    private void stopAll(boolean tell) {
+        endNow(tell);
+        removePost();
+        lobby = null;
+        screens.clear();
+        tapAt.clear();
+        npcs.clear();
+    }
+
+    @Override
+    public void onQuit(Player player) {
+        left(player.getUniqueId(), player);
+    }
+
+    @Override
+    public WorldNpcs npcs() {
+        return npcs;
+    }
+
+    @Override
+    public List<String> statusLines() {
+        List<String> out = new ArrayList<>();
+        HideRound r = round;
+        out.add(r == null ? "Hide and Seek: no round" : "Hide and Seek: "
+                + r.phase().name().toLowerCase(java.util.Locale.ROOT) + " in "
+                + r.area().name().toLowerCase(java.util.Locale.ROOT) + ", " + r.hidden().size() + " hidden");
+        out.add(npcs.statusLine());
+        return out;
+    }
+
+    // ---- the Clubhouse -----------------------------------------------------------------------------------------
+
+    /**
+     * Someone left the Clubhouse (any way: home, a quit, sent home, the Clubhouse closing): out of the setup and the
+     * round, with everything this game did to them put back. The Clubhouse calls this before it takes them off its
+     * no-push team, so the name-tag team never crosses it.
+     */
+    static void left(GamesService games, UUID id, Player p) {
+        try {
+            if (games != null && games.game(SPEC.id()) instanceof HideAndSeek h) {
+                games.guard(h, () -> h.left(id, p));
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // the Clubhouse's own going out never stops for this game
+        }
+    }
+
+    /** The Clubhouse is stopping: the round ends now and everything is put back, before it lets everyone go. */
+    static void clubhouseStops(GamesService games) {
+        try {
+            if (games != null && games.game(SPEC.id()) instanceof HideAndSeek h) {
+                games.guard(h, () -> {
+                    h.endNow(true);
+                    h.lobby = null;
+                    h.changed();
+                });
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // as above
+        }
+    }
+
+    void left(UUID id, Player p) {
+        if (id == null) {
+            return;
+        }
+        if (lobby != null && lobby.leave(id)) {
+            if (lobby.empty() && round == null) {
+                lobby = null;
+            }
+            changed();
+        }
+        HideRound r = round;
+        if (r != null && r.member(id) != null) {
+            List<HideRound.Event> ev = r.leave(id, now());
+            release(id, p);
+            handle(ev);
+        }
+        screens.remove(id);
+        tapAt.remove(id);
+    }
+
+    /** The running Clubhouse, or {@code null}. */
+    private Clubhouse club() {
+        return Clubhouse.running(games());
+    }
+
+    /** The generated Clubhouse's box while its Party Room is built (the game's home), else {@code null}. */
+    Box box() {
+        Clubhouse c = club();
+        ClubhouseRoom r = c == null ? null : c.room();
+        return r == null || r.hand() || r.miniWorld() == null || r.site() == null ? null : r.site().box();
+    }
+
+    /** The Clubhouse's world, or {@code null}. */
+    World world() {
+        Clubhouse c = club();
+        ClubhouseRoom r = c == null ? null : c.room();
+        return r == null ? null : Bukkit.getWorld(r.world());
+    }
+
+    /** The Mini World's box (where a body is small), or {@code null}. */
+    Box miniWorld() {
+        Clubhouse c = club();
+        ClubhouseRoom r = c == null ? null : c.room();
+        return r == null ? null : r.miniWorld();
+    }
+
+    /** Whether {@code id} is a Clubhouse visitor who can play now (online, in it, not watching a race). */
+    private boolean here(UUID id) {
+        Player p = Bukkit.getPlayer(id);
+        return p != null && p.isOnline() && Clubhouse.hangingOut(games(), id) && p.getGameMode() != GameMode.SPECTATOR;
+    }
+
+    // ---- the setup (the screen's calls) -------------------------------------------------------------------------
+
+    /** The setup, or {@code null} while nobody has opened the screen. */
+    public HideLobby lobby() {
+        return lobby;
+    }
+
+    /** The round, or {@code null} while none is on. */
+    public HideRound round() {
+        return round;
+    }
+
+    /** The most NPC helpers that may hide. */
+    public int maxHelpers() {
+        return Math.min(settings().maxHelpers(), NpcCrowd.MAX_IN_GAME);
+    }
+
+    /** Whether NPC helpers may play with {@code players}: the NPC players are on and every one of them wants NPCs. */
+    public boolean npcsWelcome(List<UUID> players) {
+        CpuPlayers c = CpuPlayers.of(games());
+        return c != null && !players.isEmpty() && NpcCrowd.welcome(players, c::wants);
+    }
+
+    /** Whether NPC helpers may play with everyone in the setup now. */
+    public boolean npcsWelcome() {
+        return lobby != null && npcsWelcome(lobby.players());
+    }
+
+    /** {@code p} taps Join. */
+    public void join(Player p) {
+        if (lobby == null) {
+            lobby = new HideLobby(npcsWelcome(List.of(p.getUniqueId())));
+        }
+        if (lobby.join(p.getUniqueId(), p.getName())) {
+            chime(p, 1.4f);
+            changed();
+        }
+    }
+
+    /** {@code p} taps their own picture: out of the setup. */
+    public void unjoin(Player p) {
+        if (lobby != null && lobby.leave(p.getUniqueId())) {
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 1.0f);
+            changed();
+        }
+    }
+
+    /** {@code p} picks who looks. */
+    public void seeker(Player p, HideLobby.Seeker s) {
+        if (lobby != null && lobby.in(p.getUniqueId())) {
+            lobby.seeker(s, p.getUniqueId());
+            chime(p, 1.2f);
+            changed();
+        }
+    }
+
+    /** {@code p} sets how many NPC helpers hide. */
+    public void helpers(Player p, int n) {
+        if (lobby != null && lobby.in(p.getUniqueId())) {
+            lobby.helpers(n, maxHelpers());
+            chime(p, 1.6f);
+            changed();
+        }
+    }
+
+    /** {@code p} picks where. */
+    public void area(Player p, HideArea a) {
+        if (lobby != null && lobby.in(p.getUniqueId())) {
+            lobby.area(a);
+            chime(p, 1.0f);
+            changed();
+        }
+    }
+
+    /** {@code p}'s screen repaints when the setup or the round changes, until {@link #unwatch}. */
+    public void watch(UUID id, Runnable refresh) {
+        screens.put(id, refresh);
+    }
+
+    public void unwatch(UUID id) {
+        screens.remove(id);
+    }
+
+    private void changed() {
+        for (Runnable r : List.copyOf(screens.values())) {
+            r.run();
+        }
+    }
+
+    private static void chime(Player p, float pitch) {
+        try {
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.9f, pitch);
+        } catch (RuntimeException | LinkageError ignored) {
+            // a sound is decoration
+        }
+    }
+
+    /** What a grown-up reads when Go can't start a round: the reason, short. */
+    public static String whyText(HideLobby.Why why) {
+        return switch (why) {
+            case NOBODY -> "&7Tap Join first.";
+            case NO_HIDER -> "&7Someone needs to hide: add a helper, or ask a friend to join.";
+        };
+    }
+
+    /**
+     * {@code p} taps Go: the round starts now (who looks and who hides settled, the NPC helpers picked, everyone in
+     * place). False when it can't (they hear the refused sound and read why).
+     */
+    public boolean go(Player p) {
+        Clubhouse c = club();
+        Box box = box();
+        World w = world();
+        if (c == null || box == null || w == null || (round != null && round.phase() != HideRound.Phase.DONE)) {
+            refuse(p, null);
+            return false;
+        }
+        if (lobby == null || !lobby.in(p.getUniqueId())) {
+            join(p);
+        }
+        for (UUID id : lobby.players()) {
+            if (!here(id)) {
+                lobby.leave(id); // gone meanwhile, or watching a race
+            }
+        }
+        boolean welcome = npcsWelcome(lobby.players());
+        CpuPlayers cpu = welcome ? CpuPlayers.of(games()) : null;
+        HideLobby.Plan plan = lobby.cast(p.getUniqueId(), cpu != null, maxHelpers(), new java.util.Random(rng.nextLong()));
+        if (plan.why() != null) {
+            refuse(p, whyText(plan.why()));
+            changed();
+            return false;
+        }
+        HideLobby.Cast cast = plan.cast();
+        HideSeekSettings s = settings();
+        // the NPC helpers: claimed now, so no other game takes them while they play here
+        List<CpuPlayer> picked = new ArrayList<>();
+        int need = (cast.npcSeeker() ? 1 : 0) + cast.npcHiders();
+        if (need > 0 && cpu != null) {
+            for (CpuPlayer n : NpcCrowd.pick(cpu.roster(), new HashSet<>(cpu.busy()), need, cpu.rng())) {
+                if (cpu.claim(n, HideNpcs.WHERE)) {
+                    picked.add(n);
+                }
+            }
+        }
+        if (cast.npcSeeker() && picked.isEmpty()) {
+            refuse(p, "&7The helpers are busy right now.");
+            return false;
+        }
+        CpuPlayer npcSeeker = cast.npcSeeker() ? picked.remove(0) : null;
+        HideArea area = lobby.area();
+        List<HideSpots.Spot> spots = new ArrayList<>(HideSpots.of(area));
+        Collections.shuffle(spots, new java.util.Random(rng.nextLong()));
+        Map<CpuPlayer, HideSpots.Spot> npcHiders = new LinkedHashMap<>();
+        for (CpuPlayer n : picked) {
+            if (spots.isEmpty()) {
+                cpu.release(n, HideNpcs.WHERE);
+                continue;
+            }
+            npcHiders.put(n, spots.remove(0));
+        }
+        List<HideRound.Cast> hiders = new ArrayList<>();
+        for (UUID h : cast.hiders()) {
+            hiders.add(new HideRound.Cast(h, lobby.name(h), false));
+        }
+        for (CpuPlayer n : npcHiders.keySet()) {
+            hiders.add(new HideRound.Cast(n.id(), CpuRoster.tagged(cpu.name(n)), true));
+        }
+        if (hiders.isEmpty()) {
+            if (npcSeeker != null) {
+                cpu.release(npcSeeker, HideNpcs.WHERE);
+            }
+            refuse(p, whyText(HideLobby.Why.NO_HIDER));
+            return false;
+        }
+        HideRound.Cast seeker = npcSeeker != null
+                ? new HideRound.Cast(npcSeeker.id(), CpuRoster.tagged(cpu.name(npcSeeker)), true)
+                : new HideRound.Cast(cast.seeker(), lobby.name(cast.seeker()), false);
+        long now = now();
+        HideRound r = new HideRound(area, seeker, hiders, now, s.countMs(), s.seekMs(), s.endMs(), s.foundHelps());
+        round = r;
+        lobby.started(npcSeeker != null ? null : cast.seeker());
+        hinted.clear();
+        lastGood.clear();
+        warmAt = 0;
+        if (npcSeeker != null || !npcHiders.isEmpty()) {
+            npcs.begin(r, cpu, npcSeeker, npcHiders, c.room().site(), area.boxes(box));
+        }
+        String looker = seeker.name();
+        for (HideRound.Member m : r.members()) {
+            Player mp = m.npc() ? null : Bukkit.getPlayer(m.id());
+            if (mp == null) {
+                continue;
+            }
+            entries.put(m.id(), mp.getName());
+            tags.on(mp.getName());
+            mp.closeInventory();
+            mp.sendMessage(Text.of(HideText.looks(looker)));
+            if (m.id().equals(r.seeker())) {
+                c.moveTo(mp, HideSpots.count(box));
+                blind(mp, s.countMs());
+                title(mp, HideText.COVER, HideText.COUNTING, 0, 40, 10);
+            } else {
+                if (!HideArea.contains(area.boxes(box), mp.getX(), mp.getY(), mp.getZ())) {
+                    c.moveTo(mp, HideSpots.start(box));
+                }
+                if (mp.hasPotionEffect(PotionEffectType.GLOWING)) {
+                    mp.removePotionEffect(PotionEffectType.GLOWING); // a glowy drink would give them away
+                }
+                title(mp, HideText.HIDE, HideText.HIDE_SMALL, 0, 40, 10);
+            }
+            mp.playSound(mp.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1.0f, 1.2f);
+        }
+        changed();
+        return true;
+    }
+
+    private void refuse(Player p, String why) {
+        try {
+            Sounds.refused(p);
+        } catch (RuntimeException | LinkageError ignored) {
+            // a sound is decoration
+        }
+        if (why != null) {
+            p.sendActionBar(Text.of(why));
+        }
+    }
+
+    // ---- the round, every tick ----------------------------------------------------------------------------------
+
+    private void tick() {
+        ticks++;
+        HideRound r = round;
+        if (r == null) {
+            return;
+        }
+        long now = now();
+        handle(r.tick(now));
+        if (round == null || r.phase() == HideRound.Phase.DONE) {
+            return;
+        }
+        Clubhouse c = club();
+        Box box = box();
+        if (c == null || box == null) {
+            endNow(true); // the Clubhouse closed under the round
+            return;
+        }
+        if (r.playing() && ticks % KEEP_EVERY == 0) {
+            keepIn(c, r, r.area().boxes(box), box);
+        }
+        if (r.phase() == HideRound.Phase.SEEK) {
+            if (ticks % SEE_EVERY == 0) {
+                look(r, now);
+            }
+            if (round == r && r.phase() == HideRound.Phase.SEEK) {
+                giggles(r, now);
+                warmer(r, now);
+            }
+        }
+    }
+
+    /** Anyone in the round outside its area goes back in: where they last stood in it, else the dance floor. */
+    private void keepIn(Clubhouse c, HideRound r, List<Box> area, Box box) {
+        for (HideRound.Member m : r.members()) {
+            if (m.npc() || m.role() == HideRound.Role.OUT || r.counting(m.id())) {
+                continue;
+            }
+            Player p = Bukkit.getPlayer(m.id());
+            if (p == null) {
+                continue;
+            }
+            if (HideArea.contains(area, p.getX(), p.getY(), p.getZ())) {
+                if (p.isOnGround()) {
+                    lastGood.put(m.id(), new ClubhouseSite.Spot(p.getX(), p.getY(), p.getZ(), p.getYaw()));
+                }
+                continue;
+            }
+            ClubhouseSite.Spot back = lastGood.getOrDefault(m.id(), HideSpots.start(box));
+            c.moveTo(p, back);
+            p.playSound(p.getLocation(), Sound.ENTITY_CHICKEN_EGG, 0.8f, 1.2f);
+            p.sendActionBar(Text.of(HideText.PUT_BACK));
+        }
+    }
+
+    /** Every real finder near a hider they can see finds them. */
+    private void look(HideRound r, long now) {
+        World w = world();
+        if (w == null) {
+            return;
+        }
+        double reach = settings().findReach();
+        for (HideRound.Member f : r.finders()) {
+            Player p = f.npc() ? null : Bukkit.getPlayer(f.id());
+            if (p == null) {
+                continue;
+            }
+            for (HideRound.Member h : r.hidden()) {
+                WalkGrid.Point feet = feet(h);
+                BoundingBox bb = boxOf(h);
+                if (feet != null && bb != null
+                        && HideRules.near(p.getX(), p.getY(), p.getZ(), feet.x(), feet.y(), feet.z(), reach, HideRules.UP)
+                        && HideNpcs.seen(w, p.getEyeLocation(), bb, p)) {
+                    handle(r.find(h.id(), f.id(), now));
+                    return; // one at a time: a cheer each
+                }
+            }
+        }
+    }
+
+    /** A hider still hidden giggles now and then: a sound and a puff of notes where they are. */
+    private void giggles(HideRound r, long now) {
+        HideSeekSettings s = settings();
+        long seeking = r.seeking(now);
+        World w = world();
+        if (w == null) {
+            return;
+        }
+        for (HideRound.Member h : r.hidden()) {
+            long last = hinted.getOrDefault(h.id(), -1L);
+            if (!HideRules.hintNow(seeking, last, s.hintAfterMs(), s.hintEveryMs(), r.seekMs())) {
+                continue;
+            }
+            // each hider a little apart, so they don't all giggle at once
+            if (last < 0 && rng.nextInt(4) != 0) {
+                continue;
+            }
+            hinted.put(h.id(), seeking);
+            WalkGrid.Point at = feet(h);
+            if (at == null) {
+                continue;
+            }
+            Location l = new Location(w, at.x(), at.y() + 1.0, at.z());
+            w.playSound(l, Sound.ENTITY_ALLAY_AMBIENT_WITHOUT_ITEM, 1.0f, 1.5f + rng.nextFloat() * 0.3f);
+            w.spawnParticle(Particle.NOTE, l.clone().add(0, 0.8, 0), 3, 0.3, 0.2, 0.3, 1.0);
+            w.spawnParticle(Particle.CLOUD, l, 6, 0.25, 0.3, 0.25, 0.01);
+        }
+    }
+
+    /** Warmer and colder: every two seconds, once the giggles start, a note for each real looker. */
+    private void warmer(HideRound r, long now) {
+        HideSeekSettings s = settings();
+        if (!s.warmerColder() || r.seeking(now) < s.hintAfterMs() || now - warmAt < HideRules.WARM_EVERY_MS) {
+            return;
+        }
+        warmAt = now;
+        for (HideRound.Member f : r.finders()) {
+            Player p = f.npc() ? null : Bukkit.getPlayer(f.id());
+            if (p == null) {
+                continue;
+            }
+            double best = Double.MAX_VALUE;
+            for (HideRound.Member h : r.hidden()) {
+                WalkGrid.Point at = feet(h);
+                if (at != null) {
+                    best = Math.min(best, Math.hypot(at.x() - p.getX(), at.z() - p.getZ()));
+                }
+            }
+            if (best < Double.MAX_VALUE) {
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.45f, HideRules.pitch(best));
+            }
+        }
+    }
+
+    /** An NPC seeker found {@code hider} (from the NPC players' tick, run in this game's guard). */
+    void npcFound(UUID hider, UUID npc) {
+        HideRound r = round;
+        if (r != null) {
+            games().guard(this, () -> handle(r.find(hider, npc, now())));
+        }
+    }
+
+    /** Where a member's feet are now: a player's, or an NPC helper's body's. */
+    WalkGrid.Point feet(HideRound.Member m) {
+        if (m.npc()) {
+            return npcs.where(m.id());
+        }
+        Player p = Bukkit.getPlayer(m.id());
+        return p == null ? null : new WalkGrid.Point(p.getX(), p.getY(), p.getZ());
+    }
+
+    /** A member's body's box (a player's own, scaled when small; an NPC's mannequin's). */
+    BoundingBox boxOf(HideRound.Member m) {
+        if (m.npc()) {
+            Mannequin b = npcs.body(m.id());
+            if (b != null) {
+                return b.getBoundingBox();
+            }
+            WalkGrid.Point at = npcs.where(m.id());
+            return at == null ? null : new BoundingBox(at.x() - 0.3, at.y(), at.z() - 0.3, at.x() + 0.3,
+                    at.y() + 1.5, at.z() + 0.3);
+        }
+        Player p = Bukkit.getPlayer(m.id());
+        return p == null ? null : p.getBoundingBox();
+    }
+
+    // ---- a tap ------------------------------------------------------------------------------------------------
+
+    /** Whether {@code e} is the post, or a body in the round (a player's or an NPC helper's). */
+    private boolean ours(Entity e) {
+        if (e == null) {
+            return false;
+        }
+        if (e instanceof Interaction && id().equals(WorldEntities.gameId(e))) {
+            return true;
+        }
+        HideRound r = round;
+        if (r == null || !r.playing()) {
+            return false;
+        }
+        UUID target = e instanceof Player tp ? tp.getUniqueId() : npcs.npcOf(e);
+        return target != null && r.in(target);
+    }
+
+    /**
+     * A tap (either click) by {@code p} on {@code e}: the post opens the setup screen; a hider tapped by someone who may
+     * find finds them. Returns whether it was ours (the click does nothing else).
+     */
+    private boolean tapped(Player p, Entity e) {
+        if (p == null || !ours(e)) {
+            return false;
+        }
+        long now = now();
+        Long last = tapAt.get(p.getUniqueId());
+        KitGuardListener.tappedEntity(p.getUniqueId()); // the held kit item doesn't act on it too
+        if (last != null && now - last < TAP_MS) {
+            return true;
+        }
+        tapAt.put(p.getUniqueId(), now);
+        if (e instanceof Interaction) {
+            Location at = e.getLocation().add(0, 1.2, 0);
+            p.playSound(at, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.9f, 1.4f);
+            p.spawnParticle(Particle.HAPPY_VILLAGER, at, 10, 0.4, 0.6, 0.4, 0.0);
+            HideRound r = round;
+            if (r != null && r.in(p.getUniqueId()) && r.phase() != HideRound.Phase.DONE) {
+                return true; // in a round: the post just chimes
+            }
+            games().open(p, id(), null);
+            return true;
+        }
+        HideRound r = round;
+        UUID target = e instanceof Player tp ? tp.getUniqueId() : npcs.npcOf(e);
+        if (r != null && target != null && r.canFind(p.getUniqueId())) {
+            handle(r.find(target, p.getUniqueId(), now));
+        }
+        return true;
+    }
+
+    /** The counting seeker stays where they are (free to look about): the session's own hold. */
+    private void moved(PlayerMoveEvent e) {
+        HideRound r = round;
+        if (r != null && r.counting(e.getPlayer().getUniqueId())) {
+            games().sessions().hold(e);
+        }
+    }
+
+    // ---- what happened ----------------------------------------------------------------------------------------
+
+    private void handle(List<HideRound.Event> events) {
+        for (HideRound.Event ev : events) {
+            switch (ev.kind()) {
+                case SEEKING -> seeking();
+                case FOUND -> found(ev.who(), ev.by());
+                case NEW_SEEKER -> {
+                    Player p = Bukkit.getPlayer(ev.who());
+                    if (p != null) {
+                        title(p, HideText.NEW_SEEKER, "", 0, 40, 10);
+                    }
+                }
+                case ENDED -> ended();
+                case DONE -> finish(true);
+            }
+        }
+    }
+
+    /** The count is over: eyes open, "Ready or not!". */
+    private void seeking() {
+        HideRound r = round;
+        if (r == null) {
+            return;
+        }
+        for (HideRound.Member m : r.members()) {
+            Player p = m.npc() ? null : Bukkit.getPlayer(m.id());
+            if (p == null || m.role() == HideRound.Role.OUT) {
+                continue;
+            }
+            unblind(p);
+            boolean seeker = m.id().equals(r.seeker());
+            title(p, HideText.READY, seeker ? HideText.GO_FIND : HideText.READY_SMALL, 0, 30, 10);
+            p.playSound(p.getLocation(), Sound.ITEM_GOAT_HORN_SOUND_0, 0.7f, 1.2f);
+        }
+    }
+
+    /** {@code who} was found by {@code by}: hearts, a happy sound, a title each. */
+    private void found(UUID who, UUID by) {
+        HideRound r = round;
+        World w = world();
+        if (r == null || w == null) {
+            return;
+        }
+        HideRound.Member h = r.member(who);
+        HideRound.Member f = r.member(by);
+        WalkGrid.Point at = h == null ? null : feet(h);
+        if (at != null) {
+            Location l = new Location(w, at.x(), at.y() + 1.0, at.z());
+            w.spawnParticle(Particle.HEART, l.clone().add(0, 0.8, 0), 8, 0.4, 0.4, 0.4, 0.0);
+            w.spawnParticle(Particle.FIREWORK, l, 30, 0.3, 0.5, 0.3, 0.08);
+            w.playSound(l, Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.4f);
+            w.playSound(l, Sound.BLOCK_NOTE_BLOCK_CHIME, 1.0f, 1.8f);
+        }
+        if (h != null && h.npc()) {
+            npcs.found(who);
+        }
+        Player hp = Bukkit.getPlayer(who);
+        if (hp != null) {
+            title(hp, HideText.FOUND_YOU, settings().foundHelps() ? HideText.HELP_NOW : HideText.WATCH_NOW, 0, 40, 10);
+        }
+        Player fp = by == null ? null : Bukkit.getPlayer(by);
+        if (fp != null && h != null) {
+            title(fp, HideText.youFound(h.name()), "", 0, 30, 10);
+        }
+        String line = HideText.found(f == null ? "?" : f.name(), h == null ? "?" : h.name());
+        for (HideRound.Member m : r.members()) {
+            Player p = m.npc() || m.role() == HideRound.Role.OUT ? null : Bukkit.getPlayer(m.id());
+            if (p != null) {
+                p.sendMessage(Text.of(line));
+            }
+        }
+        hinted.remove(who);
+    }
+
+    /** The round is over: everyone found (a cheer for the looker), or the hiders win (they glow where they hid). */
+    private void ended() {
+        HideRound r = round;
+        World w = world();
+        if (r == null) {
+            return;
+        }
+        boolean allFound = r.outcome() == HideRound.Outcome.ALL_FOUND;
+        boolean timeUp = r.outcome() == HideRound.Outcome.TIME_UP;
+        if (!allFound && !timeUp) {
+            // too few left to play: nothing to cheer, so everything is put back at once
+            for (HideRound.Member m : r.members()) {
+                Player p = m.npc() || m.role() == HideRound.Role.OUT ? null : Bukkit.getPlayer(m.id());
+                if (p != null) {
+                    p.sendActionBar(Text.of(HideText.STOPPED));
+                }
+            }
+            r.abandon(now());
+            finish(true);
+            return;
+        }
+        HideRound.Member seeker = r.member(r.seeker());
+        for (HideRound.Member m : r.members()) {
+            Player p = m.npc() || m.role() == HideRound.Role.OUT ? null : Bukkit.getPlayer(m.id());
+            if (p == null) {
+                continue;
+            }
+            unblind(p);
+            if (allFound) {
+                title(p, HideText.ALL_FOUND, HideText.wellDone(seeker == null ? "" : seeker.name()), 0, 50, 15);
+                p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, 1.2f);
+            } else if (timeUp) {
+                title(p, HideText.HIDERS_WIN, HideText.HIDERS_WIN_SMALL, 0, 50, 15);
+                p.playSound(p.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 0.9f, 1.0f);
+            } else {
+                p.sendActionBar(Text.of(HideText.STOPPED));
+            }
+        }
+        if (timeUp) {
+            int ticksLong = (int) Math.min(Integer.MAX_VALUE, settings().endMs() / 50 + 20);
+            for (HideRound.Member h : r.hidden()) {
+                Player p = h.npc() ? null : Bukkit.getPlayer(h.id());
+                if (p != null) {
+                    p.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, ticksLong, 0, false, false, false));
+                    glowing.add(h.id());
+                }
+            }
+            npcs.reveal();
+        }
+        if (allFound && w != null && seeker != null) {
+            WalkGrid.Point at = feet(seeker);
+            if (at != null) {
+                Location l = new Location(w, at.x(), at.y() + 1.5, at.z());
+                w.spawnParticle(Particle.FIREWORK, l, 50, 0.6, 0.8, 0.6, 0.12);
+                w.spawnParticle(Particle.TOTEM_OF_UNDYING, l, 30, 0.5, 0.6, 0.5, 0.3);
+            }
+        }
+        changed();
+    }
+
+    /**
+     * The round is done: everything put back for everyone in it (the team, the blindness, the glow), the NPC helpers
+     * home, and ({@code again}) the setup screen for everyone still here, so Play again is one tap.
+     */
+    private void finish(boolean again) {
+        HideRound r = round;
+        if (r == null) {
+            return;
+        }
+        round = null;
+        List<Player> back = new ArrayList<>();
+        for (HideRound.Member m : r.members()) {
+            if (m.npc()) {
+                continue;
+            }
+            Player p = Bukkit.getPlayer(m.id());
+            release(m.id(), p);
+            if (again && p != null && m.role() != HideRound.Role.OUT && here(m.id())) {
+                back.add(p);
+            }
+        }
+        npcs.clear();
+        hinted.clear();
+        lastGood.clear();
+        if (lobby != null) {
+            for (Player p : back) {
+                lobby.join(p.getUniqueId(), p.getName());
+            }
+            for (UUID id : lobby.players()) { // and whoever joined for this round meanwhile
+                Player p = Bukkit.getPlayer(id);
+                if (again && p != null && !back.contains(p) && here(id)) {
+                    back.add(p);
+                }
+            }
+        }
+        changed();
+        if (again && ctx.plugin() != null) {
+            for (Player p : back) {
+                new com.dierks.homecraft.gui.games.hideseek.HideSeekMenu(ctx.plugin(), this, p, null).ended().open(p);
+            }
+        }
+    }
+
+    /** The round (if any) ends now, nothing to celebrate (the game or the Clubhouse stopping). */
+    private void endNow(boolean tell) {
+        HideRound r = round;
+        if (r == null) {
+            return;
+        }
+        r.abandon(now());
+        if (tell) {
+            for (HideRound.Member m : r.members()) {
+                Player p = m.npc() || m.role() == HideRound.Role.OUT ? null : Bukkit.getPlayer(m.id());
+                if (p != null) {
+                    p.sendActionBar(Text.of(HideText.STOPPED));
+                }
+            }
+        }
+        finish(false);
+    }
+
+    /** Everything this game did to {@code id} undone: off the team (back on their own), no blindness, no glow. */
+    private void release(UUID id, Player p) {
+        String entry = entries.remove(id);
+        if (entry == null && p != null) {
+            entry = p.getName();
+        }
+        if (entry != null) {
+            NoPush np = games().noPush();
+            tags.off(entry, team -> !NoPush.TEAM.equals(team) || (np != null && np.isOn(id)));
+        }
+        if (p != null) {
+            unblind(p);
+            if (glowing.remove(id)) {
+                p.removePotionEffect(PotionEffectType.GLOWING);
+            }
+        }
+        blinded.remove(id);
+        glowing.remove(id);
+        lastGood.remove(id);
+        hinted.remove(id);
+    }
+
+    private void blind(Player p, long ms) {
+        int t = (int) Math.min(Integer.MAX_VALUE, ms / 50 + 40);
+        p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, t, 0, false, false, false));
+        blinded.add(p.getUniqueId());
+    }
+
+    private void unblind(Player p) {
+        if (blinded.remove(p.getUniqueId())) {
+            p.removePotionEffect(PotionEffectType.BLINDNESS);
+        }
+    }
+
+    private static void title(Player p, String big, String small, int in, int stay, int out) {
+        p.showTitle(Title.title(Text.of(big), Text.of(small), Title.Times.times(Duration.ofMillis(in * 50L),
+                Duration.ofMillis(stay * 50L), Duration.ofMillis(out * 50L))));
+    }
+
+    // ---- once a second ----------------------------------------------------------------------------------------
+
+    private void second() {
+        drawPost();
+        if (lobby != null) {
+            boolean dropped = false;
+            for (UUID id : lobby.players()) {
+                if (!here(id) && (round == null || !round.in(id))) {
+                    dropped |= lobby.leave(id);
+                }
+            }
+            if (lobby.empty() && round == null) {
+                lobby = null;
+            }
+            if (dropped) {
+                changed();
+            }
+        }
+        HideRound r = round;
+        if (r == null) {
+            return;
+        }
+        long now = now();
+        for (HideRound.Member m : r.members()) {
+            if (m.role() == HideRound.Role.OUT) {
+                continue;
+            }
+            boolean gone = m.npc() ? !npcs.present(m.id()) : !here(m.id());
+            if (gone) {
+                Player p = m.npc() ? null : Bukkit.getPlayer(m.id());
+                List<HideRound.Event> ev = r.leave(m.id(), now);
+                if (!m.npc()) {
+                    release(m.id(), p);
+                }
+                handle(ev);
+                if (round != r) {
+                    return;
+                }
+            }
+        }
+        switch (r.phase()) {
+            case COUNT -> counting(r, now);
+            case SEEK -> seekingBar(r, now);
+            case END -> sparkles(r);
+            default -> {
+            }
+        }
+        if (r.playing()) {
+            for (HideRound.Member h : r.hidden()) {
+                Player p = h.npc() ? null : Bukkit.getPlayer(h.id());
+                if (p != null && !glowing.contains(h.id()) && p.hasPotionEffect(PotionEffectType.GLOWING)) {
+                    p.removePotionEffect(PotionEffectType.GLOWING); // a glowy drink would show them through walls
+                }
+            }
+        }
+    }
+
+    /** While counting: the looker's big number and a tick; the hiders' count on the action bar. */
+    private void counting(HideRound r, long now) {
+        int n = HideRules.shown(r.left(now));
+        for (HideRound.Member m : r.members()) {
+            Player p = m.npc() || m.role() == HideRound.Role.OUT ? null : Bukkit.getPlayer(m.id());
+            if (p == null) {
+                continue;
+            }
+            boolean seeker = m.id().equals(r.seeker());
+            if (seeker) {
+                if (!p.hasPotionEffect(PotionEffectType.BLINDNESS)) {
+                    blind(p, r.left(now));
+                }
+                title(p, "&e&l" + n, HideText.COUNTING, 0, 25, 0);
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1.0f, n <= 3 ? 1.6f : 1.0f);
+            } else {
+                p.sendActionBar(Text.of(HideText.hideBar(n)));
+                if (n <= 3) {
+                    p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.7f, 1.6f);
+                }
+            }
+        }
+    }
+
+    /** While looking: how many are still hiding and the time left, on everyone's action bar. */
+    private void seekingBar(HideRound r, long now) {
+        String line = HideText.seekBar(r.hidden().size(), HideRules.clock(r.left(now)));
+        for (HideRound.Member m : r.members()) {
+            Player p = m.npc() || m.role() == HideRound.Role.OUT ? null : Bukkit.getPlayer(m.id());
+            if (p != null) {
+                p.sendActionBar(Text.of(line));
+            }
+        }
+    }
+
+    /** The hiders won: their spots sparkle. */
+    private void sparkles(HideRound r) {
+        World w = world();
+        if (w == null || r.outcome() != HideRound.Outcome.TIME_UP) {
+            return;
+        }
+        for (HideRound.Member h : r.hidden()) {
+            WalkGrid.Point at = feet(h);
+            if (at != null) {
+                Location l = new Location(w, at.x(), at.y() + 0.5, at.z());
+                w.spawnParticle(Particle.END_ROD, l, 10, 0.3, 0.9, 0.3, 0.02);
+                w.spawnParticle(Particle.TOTEM_OF_UNDYING, l.clone().add(0, 1.2, 0), 8, 0.3, 0.3, 0.3, 0.2);
+            }
+        }
+    }
+
+    // ---- the start post ---------------------------------------------------------------------------------------
+
+    /** The post stands while the Party Room does (made again where it changed or a chunk unloaded it). */
+    private void drawPost() {
+        Box box = box();
+        World w = world();
+        ClubhousePlanner.Place3 at = box == null ? null : HideSpots.post(box);
+        if (at == null || w == null || !w.isChunkLoaded((int) Math.floor(at.x()) >> 4, (int) Math.floor(at.z()) >> 4)) {
+            removePost();
+            return;
+        }
+        boolean whole = at.equals(postAt) && !post.isEmpty();
+        for (UUID id : post) {
+            Entity e = Bukkit.getEntity(id);
+            whole &= e != null && e.isValid();
+        }
+        if (!whole) {
+            removePost();
+            makePost(w, at);
+        }
+        Location eye = new Location(w, at.x(), at.y() + EYE_UP, at.z());
+        boolean near = false;
+        for (Player p : w.getPlayers()) {
+            near |= p.getLocation().distanceSquared(eye) < 100;
+        }
+        if (near) {
+            w.spawnParticle(Particle.END_ROD, eye, 2, 0.3, 0.3, 0.3, 0.01);
+        }
+    }
+
+    private void makePost(World w, ClubhousePlanner.Place3 at) {
+        postAt = at;
+        postTap = w.spawn(new Location(w, at.x(), at.y(), at.z()), Interaction.class, e -> {
+            WorldEntities.tag(e, this, null);
+            e.setInteractionWidth(1.0f);
+            e.setInteractionHeight(2.0f);
+            e.setResponsive(true);
+        });
+        post.add(postTap.getUniqueId());
+        post.add(w.spawn(new Location(w, at.x() - 0.4, at.y(), at.z() - 0.4), BlockDisplay.class, e -> {
+            WorldEntities.tag(e, this, null);
+            e.setBlock(Material.PINK_SHULKER_BOX.createBlockData());
+            e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.8f, 0.8f, 0.8f),
+                    new Quaternionf()));
+        }).getUniqueId());
+        post.add(w.spawn(new Location(w, at.x(), at.y() + EYE_UP, at.z()), ItemDisplay.class, e -> {
+            WorldEntities.tag(e, this, null);
+            e.setItemStack(new ItemStack(Material.ENDER_EYE));
+            e.setBillboard(Display.Billboard.CENTER);
+            e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.9f, 0.9f, 0.9f),
+                    new Quaternionf()));
+            e.setBrightness(new Display.Brightness(15, 15));
+        }).getUniqueId());
+        post.add(w.spawn(new Location(w, at.x(), at.y() + LABEL_UP, at.z()), TextDisplay.class, e -> {
+            WorldEntities.tag(e, this, null);
+            e.setBillboard(Display.Billboard.CENTER);
+            e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.5f, 0.5f, 0.5f),
+                    new Quaternionf()));
+            e.setDefaultBackground(false);
+            e.setBackgroundColor(Color.fromARGB(110, 0, 0, 0));
+            e.setBrightness(new Display.Brightness(15, 15));
+            e.setAlignment(TextDisplay.TextAlignment.CENTER);
+            e.text(Text.of(HideText.POST_LABEL));
+        }).getUniqueId());
+    }
+
+    private void removePost() {
+        for (UUID id : post) {
+            Entity e = Bukkit.getServer() == null ? null : Bukkit.getEntity(id);
+            if (e != null) {
+                e.remove();
+            }
+        }
+        post.clear();
+        postAt = null;
+        postTap = null;
+    }
+
+    /** Whether the post stands now (the status, the live check). */
+    boolean postUp() {
+        return postTap != null && postTap.isValid();
+    }
+}

@@ -119,7 +119,14 @@ final class ClubDecor {
             e.setItemStack(new ItemStack(m));
             Quaternionf left = new Quaternionf();
             switch (p.look()) {
-                case "face" -> e.setBillboard(Display.Billboard.VERTICAL);
+                case "face" -> {
+                    e.setBillboard(Display.Billboard.VERTICAL);
+                    if (isHead(p.what())) {
+                        // 0.61.0 (the owner: the heads in the kids' room's display case face the wrong way): a
+                        // billboard shows its back (+Z) to whoever looks, and a head's face is on its other side
+                        left.rotateY((float) Math.PI);
+                    }
+                }
                 case "ball" -> e.setBillboard(Display.Billboard.CENTER); // plan 13: round from above too (the ball pit)
                 case "flat" -> left.rotateX((float) (-Math.PI / 2)); // lying on the table
                 case "lean" -> left.rotateZ((float) Math.toRadians(20)); // leaning on the green's edge
@@ -131,6 +138,11 @@ final class ClubDecor {
             e.setTransformation(new Transformation(new Vector3f(), left, new Vector3f(p.sx(), p.sy(), p.sz()),
                     new Quaternionf()));
         });
+    }
+
+    /** Whether a decor item is a mob or player head (its face is on the side a billboard turns away; pure). */
+    static boolean isHead(String material) {
+        return material != null && (material.endsWith("_HEAD") || material.endsWith("_SKULL"));
     }
 
     /**

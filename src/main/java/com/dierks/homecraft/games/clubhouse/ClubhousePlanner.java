@@ -2683,7 +2683,9 @@ public final class ClubhousePlanner {
      * break (ClubDecor draws them).
      *
      * @param key   a stable name ("bar.bottle.3")
-     * @param what  the item's or block's material name ({@code GLASS_BOTTLE}, {@code RED_WOOL})
+     * @param what  the item's or block's material name ({@code GLASS_BOTTLE}, {@code RED_WOOL}), or (0.61.0) a ball
+     *              of HCM's pack, {@code hcm:ball_<colour>} ({@link com.dierks.homecraft.pack.BallArt}): its model for a
+     *              player with the pack, a firework star of its colour for anyone else
      * @param block a block display (its corner at x, y, z) rather than an item display (its middle at x, y, z)
      * @param look  for an item: {@code face} (turns to whoever looks), {@code flat} (lying on the table), {@code
      *              wall} (flat against the wall, facing {@code yaw}), {@code lean} (leaning, facing {@code yaw}), {@code
@@ -2845,9 +2847,15 @@ public final class ClubhousePlanner {
         out.add(Prop.item("party.toy.marble", "HEART_OF_THE_SEA", x0 + 25.4, y0 + 1.32, lane + 1.3, 0f, 0.6f, "ball"));
     }
 
-    /** Plan 13: what the balls in the pit are (round, bright items, each drawn turned to whoever looks). */
-    static final String[] BALLS = {"SNOWBALL", "SLIME_BALL", "MAGMA_CREAM", "HEART_OF_THE_SEA", "CHORUS_FRUIT",
-            "APPLE", "ENDER_PEARL"};
+    /**
+     * Plan 13: what the balls in the pit are, each drawn turned to whoever looks. 0.61.0 (the owner: "Is there any way
+     * we can recolor the balls so we don't have to use apples in the ball pit? I ask because Lilah keeps asking if we
+     * can eat them."): real ball-pit balls, HCM's pack's {@code hcm:ball_<colour>} in seven bright colours, and for a
+     * player without the pack a firework star tinted the same colour ({@link com.dierks.homecraft.pack.BallArt}): no
+     * apple, no chorus fruit, nothing that looks like food.
+     */
+    static final String[] BALLS = com.dierks.homecraft.pack.BallArt.BALLS.stream()
+            .map(com.dierks.homecraft.pack.BallArt.Ball::modelId).toArray(String[]::new);
     /** A ball's size (its display's scale), and where the four of each block lie in it (x, z, a layer). */
     static final float BALL_SIZE = 0.5f;
     static final double[][] BALL_AT = {{0.27, 0.3, 0}, {0.74, 0.27, 1}, {0.3, 0.73, 1}, {0.72, 0.7, 0}};

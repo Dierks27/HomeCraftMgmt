@@ -275,7 +275,8 @@ class GrownWingTest {
         for (ClubhousePlanner.Prop p : balls) {
             assertFalse(p.block(), "an item display");
             assertEquals("ball", p.look(), "turned wholly to whoever looks");
-            assertNotNull(Material.matchMaterial(p.what()), p.what());
+            // 0.61.0: a ball of HCM's pack, a firework star of its colour without it (BallPitBallsTest has the rest)
+            assertNotNull(com.dierks.homecraft.pack.BallArt.named(p.what()), p.what());
             colours.add(p.what());
             assertTrue(p.x() > AX + ClubhousePlanner.PIT_X0 + 1 && p.x() < AX + ClubhousePlanner.PIT_X1, "in the pit");
             assertTrue(p.z() > z0 + ClubhousePlanner.PIT_Z0 + 1 && p.z() < z0 + ClubhousePlanner.PIT_Z1, "in the pit");

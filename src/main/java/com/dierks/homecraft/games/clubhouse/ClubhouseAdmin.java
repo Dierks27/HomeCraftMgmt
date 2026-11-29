@@ -390,10 +390,18 @@ final class ClubhouseAdmin implements GameAdmin {
         }
         // 0.58.0: the card games' 52 faces and back, one line for all of them
         java.util.Set<String> repainted = pack == null ? java.util.Set.of() : pack.repainted();
-        long ours = com.dierks.homecraft.pack.CardArt.names().stream().filter(owners::contains).count();
+        java.util.List<String> cards = com.dierks.homecraft.pack.CardArt.names();
+        long ours = cards.stream().filter(owners::contains).count();
         out.add("&ehcm:card_<rank>_<suit> &7(and &ehcm:card_back&7) - 53 flat 32 x 32 item icons, e.g. card_ace_spades,"
-                + " card_10_hearts, card_queen_clubs &8| &a" + ours + " yours&8, &a" + repainted.size()
+                + " card_10_hearts, card_queen_clubs &8| &a" + ours + " yours&8, &a"
+                + cards.stream().filter(repainted::contains).count()
                 + " repainted &7(a PNG at assets/hcm/textures/item/cards/<rank>_<suit>.png)");
+        // 0.61.0: the ball pit's seven balls
+        java.util.List<String> balls = com.dierks.homecraft.pack.BallArt.names();
+        out.add("&ehcm:ball_<colour> &7- the ball pit's " + balls.size() + " balls (red, yellow, blue, green, orange,"
+                + " pink, purple), flat 32 x 32 item icons &8| &a" + balls.stream().filter(owners::contains).count()
+                + " yours&8, &a" + balls.stream().filter(repainted::contains).count()
+                + " repainted &7(a PNG at assets/hcm/textures/item/balls/<colour>.png)");
         out.add(pack == null || !pack.active() ? "&cCraftBridge isn't taking HCM's models: everyone sees the vanilla"
                 + " stand-ins." : "&7Drop yours in plugins/CraftBridge/pack/sources/<folder>/assets/hcm/...");
         return out;

@@ -486,7 +486,7 @@ final class SideRooms {
                 hidden(e);
                 e.setItemStack(new ItemStack(m.fallback()));
                 e.setBillboard(Display.Billboard.CENTER);
-                e.setTransformation(scale(table ? 0.6f : 1.0f));
+                e.setTransformation(faceOut(m.fallback(), table ? 0.6f : 1.0f));
                 e.setBrightness(new Display.Brightness(15, 15));
             }).getUniqueId());
             if (!table) {
@@ -922,7 +922,7 @@ final class SideRooms {
                     e.setItemStack(new ItemStack(m.fallback()));
                     e.setBillboard(Display.Billboard.VERTICAL);
                 }
-                e.setTransformation(scale(size));
+                e.setTransformation(useModel ? scale(size) : faceOut(m.fallback(), size));
             }).getUniqueId());
             Game g = t.game() == null ? null : games.game(t.game());
             if (g != null) { // the game's Games-screen icon by its trophy: which game it is, with no reading
@@ -986,7 +986,7 @@ final class SideRooms {
                 } else {
                     e.setItemStack(new ItemStack(grand.fallback()));
                     e.setBillboard(Display.Billboard.VERTICAL);
-                    e.setTransformation(scale(1.2f));
+                    e.setTransformation(faceOut(grand.fallback(), 1.2f));
                 }
                 e.setBrightness(new Display.Brightness(15, 15));
             }).getUniqueId());
@@ -1126,7 +1126,7 @@ final class SideRooms {
             hidden(e);
             e.setItemStack(new ItemStack(m.fallback()));
             e.setBillboard(Display.Billboard.CENTER);
-            e.setTransformation(scale(1.0f));
+            e.setTransformation(faceOut(m.fallback(), 1.0f));
             e.setBrightness(new Display.Brightness(15, 15));
         }).getUniqueId());
         Game g = club.games().game(gameId);
@@ -1161,7 +1161,7 @@ final class SideRooms {
             hidden(e);
             e.setItemStack(new ItemStack(m.fallback()));
             e.setBillboard(Display.Billboard.VERTICAL);
-            e.setTransformation(scale(0.9f));
+            e.setTransformation(faceOut(m.fallback(), 0.9f));
             e.setBrightness(new Display.Brightness(15, 15));
         }).getUniqueId());
         List<UUID> all = new ArrayList<>(models);
@@ -1264,6 +1264,14 @@ final class SideRooms {
     static void stillHead(ItemDisplay e, float yaw) {
         e.setBillboard(Display.Billboard.FIXED);
         e.setRotation(yaw, 0f);
+    }
+
+    /**
+     * 0.61.0: a billboarded stand-in's transformation: a mob or player head is turned round ({@link #headTurn}) so its
+     * face, not the back of its head, is toward whoever looks; anything else just scaled.
+     */
+    static Transformation faceOut(Material m, float s) {
+        return m != null && ClubDecor.isHead(m.name()) ? headTurn(s) : scale(s);
     }
 
     /**

@@ -2760,8 +2760,8 @@ public final class ClubhousePlanner {
                 for (int c = 0; c < PLUSH_X.length; c++) {
                     for (int m = 0; m < 2; m++) {
                         out.add(Prop.item("arcade.plush." + c + "." + m, plushies[(2 * c + m) % plushies.length],
-                                x0 + ARCADE_X0 + PLUSH_X[c] + 0.3 + 0.4 * m, y0 + 2.35, z0 + back + 0.5, 0f, 0.4f,
-                                "face"));
+                                x0 + ARCADE_X0 + PLUSH_X[c] + 0.3 + 0.4 * m, y0 + 2.35, z0 + back + 0.5, 0f,
+                                headSize(plushies[(2 * c + m) % plushies.length], 0.4f), "face"));
                     }
                 }
             }
@@ -2910,6 +2910,18 @@ public final class ClubhousePlanner {
             "PLAYER_HEAD"};
     static final String[] PLUSH_HIGH = {"PUFFERFISH", "TROPICAL_FISH", "TURTLE_EGG", "RABBIT_FOOT", "SLIME_BALL",
             "COOKIE", "HONEYCOMB", "CAKE"};
+    /**
+     * 0.61.0 (the owner: shrink the heads a bit so they fit; the dragon's would stick out of the case): a mob head's size
+     * in the case, and the dragon's, whose head is twice as long as the others and turns with whoever looks.
+     */
+    static final float PLUSH_HEAD = 0.4f;
+    static final float PLUSH_DRAGON = 0.26f;
+
+    /** A plushie's size in a case: a dragon's head smaller, so its long snout stays inside the glass (pure). */
+    static float headSize(String what, float size) {
+        return "DRAGON_HEAD".equals(what) ? Math.min(size, PLUSH_DRAGON) : size;
+    }
+
     static final String[] RIBBONS = {"BLUE_WOOL", "RED_WOOL", "YELLOW_WOOL", "LIME_WOOL", "MAGENTA_WOOL"};
 
     /**
@@ -2928,7 +2940,7 @@ public final class ClubhousePlanner {
             double cx = x0 + c[0] + 0.5;
             double cz = z0 + c[1] + 0.5;
             out.add(Prop.item("arcade.plush." + n + ".low", PLUSH_LOW[n % PLUSH_LOW.length], cx, y0 + 2.25, cz, yaw,
-                    0.5f, "face"));
+                    headSize(PLUSH_LOW[n % PLUSH_LOW.length], PLUSH_HEAD), "face"));
             out.add(new Prop("arcade.shelf." + n, "WHITE_CONCRETE", true, x0 + c[0] + 0.04, y0 + 3.0, z0 + c[1] + 0.04,
                     0f, 0.92f, 0.05f, 0.92f, "block"));
             out.add(Prop.item("arcade.plush." + n + ".high", PLUSH_HIGH[n % PLUSH_HIGH.length], cx, y0 + 3.3, cz, yaw,

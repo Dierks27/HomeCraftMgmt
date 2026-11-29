@@ -1,16 +1,24 @@
 package com.dierks.homecraft.games.clubhouse;
 
 import com.dierks.homecraft.games.world.WorldEntities;
+import com.dierks.homecraft.pack.BallArt;
+import com.dierks.homecraft.pack.PackModels;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.FireworkEffect;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.FireworkEffectMeta;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -31,6 +39,12 @@ import java.util.UUID;
  *
  * <p>An owner-built room has none (its decoration is the owner's). A saved room (edit mode) keeps them where the
  * generated room has them.
+ *
+ * <p><b>0.61.0, the ball pit's balls</b> ({@code hcm:ball_<colour>}, {@link BallArt}) are drawn by HCM's pack. Each ball
+ * is two displays in one place, both hidden until a player's view is set ({@link #views}): its model, shown to players
+ * whose pack loaded ({@link PackModels#drawsFor(Player)}), and a firework star of its colour, shown to everyone else.
+ * Each player is sent only the one they see, so a client draws the pit's hundred-odd balls once; {@link BallPit} moves
+ * the two together.
  */
 final class ClubDecor {
 
@@ -38,8 +52,17 @@ final class ClubDecor {
     private final Map<String, Shown> shown = new HashMap<>();
     private int beat;
 
-    private record Shown(ClubhousePlanner.Prop prop, UUID id) {
+    /** A decoration standing: its display, and (0.61.0, a ball) its stand-in for players without the pack, or null. */
+    private record Shown(ClubhousePlanner.Prop prop, UUID id, UUID plain) {
     }
+
+    /** 0.61.0: each player's view of the balls as last set: who they were, model or stand-in, at which generation. */
+    private record Applied(Player player, boolean models, int generation) {
+    }
+
+    private final Map<UUID, Applied> applied = new HashMap<>();
+    /** Goes up whenever a ball's displays are made again: every view is set again. */
+    private int generation;
 
     ClubDecor(Clubhouse club) {
         this.club = club;
@@ -58,28 +81,36 @@ final class ClubDecor {
             keep.add(p.key());
             Shown s = shown.get(p.key());
             Entity e = s == null ? null : Bukkit.getEntity(s.id());
-            if (s != null && s.prop().equals(p) && e != null && e.isValid()) {
+            Entity plain = s == null || s.plain() == null ? null : Bukkit.getEntity(s.plain());
+            boolean whole = e != null && e.isValid() && (s.plain() == null || (plain != null && plain.isValid()));
+            if (s != null && s.prop().equals(p) && whole) {
                 continue; // as it is
             }
             if (!w.isChunkLoaded((int) Math.floor(p.x()) >> 4, (int) Math.floor(p.z()) >> 4)) {
                 continue;
             }
+            // whatever stood here comes down first: both displays of a ball, and an old one that changed (0.61.0: the
+            // pit's old apples and chorus fruit, made again as balls)
             if (e != null) {
                 e.remove();
             }
-            Entity made = spawn(w, p);
+            if (plain != null) {
+                plain.remove();
+            }
+            Shown made = spawn(w, p);
             if (made != null) {
-                shown.put(p.key(), new Shown(p, made.getUniqueId()));
+                shown.put(p.key(), made);
+                if (made.plain() != null) {
+                    generation++;
+                }
             }
         }
         for (String key : new HashSet<>(shown.keySet())) {
             if (!keep.contains(key)) {
-                Entity e = Bukkit.getEntity(shown.remove(key).id());
-                if (e != null) {
-                    e.remove();
-                }
+                take(shown.remove(key));
             }
         }
+        views(w);
         beat++; // every second (0.45.0: it only moved with someone in, so the shelves were stocked each second)
         if (beat % SHELF_EVERY == 0 && !room.editing()) {
             stockBar(room, w);
@@ -93,7 +124,18 @@ final class ClubDecor {
         }
     }
 
-    private Entity spawn(World w, ClubhousePlanner.Prop p) {
+    private Shown spawn(World w, ClubhousePlanner.Prop p) {
+        BallArt.Ball ball = p.block() ? null : BallArt.named(p.what());
+        if (ball != null) { // 0.61.0: the pack's ball and its stand-in, both hidden until each player's view is set
+            Entity model = item(w, p, ballModel(ball), true);
+            Entity plain = item(w, p, ballStandIn(ball), true);
+            return new Shown(p, model.getUniqueId(), plain.getUniqueId());
+        }
+        Entity made = entity(w, p);
+        return made == null ? null : new Shown(p, made.getUniqueId(), null);
+    }
+
+    private Entity entity(World w, ClubhousePlanner.Prop p) {
         Material m = Material.matchMaterial(p.what());
         if (m == null) {
             return null;
@@ -114,9 +156,17 @@ final class ClubDecor {
                         new Vector3f(p.sx(), p.sy(), p.sz()), new Quaternionf()));
             });
         }
+        return item(w, p, new ItemStack(m), false);
+    }
+
+    /** An item display of {@code item} as prop {@code p} says; {@code hidden}: nobody sees it until {@link #views}. */
+    private ItemDisplay item(World w, ClubhousePlanner.Prop p, ItemStack item, boolean hidden) {
         return w.spawn(new Location(w, p.x(), p.y(), p.z(), p.yaw(), 0f), ItemDisplay.class, e -> {
             WorldEntities.tag(e, club, null);
-            e.setItemStack(new ItemStack(m));
+            if (hidden) {
+                e.setVisibleByDefault(false);
+            }
+            e.setItemStack(item);
             Quaternionf left = new Quaternionf();
             switch (p.look()) {
                 case "face" -> {
@@ -156,8 +206,91 @@ final class ClubDecor {
         return new Transformation(middle.negate(), turn, new Vector3f(sx, sy, sz), new Quaternionf());
     }
 
-    /** A display standing now: its decoration and its entity. */
-    record Placed(ClubhousePlanner.Prop prop, UUID id) {
+    /**
+     * 0.61.0: a ball drawn by HCM's pack ({@code item_model hcm:ball_<colour>} on a plain paper): only players whose pack
+     * loaded are shown it.
+     */
+    static ItemStack ballModel(BallArt.Ball ball) {
+        ItemStack it = new ItemStack(Material.PAPER);
+        ItemMeta meta = it.getItemMeta();
+        if (meta != null) {
+            meta.setItemModel(NamespacedKey.fromString(ball.modelId()));
+            it.setItemMeta(meta);
+        }
+        return it;
+    }
+
+    /** 0.61.0: a ball for a player without the pack: a firework star tinted the ball's colour (round, and not food). */
+    static ItemStack ballStandIn(BallArt.Ball ball) {
+        ItemStack it = new ItemStack(BallArt.FALLBACK);
+        if (it.getItemMeta() instanceof FireworkEffectMeta meta) {
+            meta.setEffect(FireworkEffect.builder().withColor(Color.fromRGB(ball.rgb())).build());
+            it.setItemMeta(meta);
+        }
+        return it;
+    }
+
+    /**
+     * 0.61.0: each player in the room's world is shown either every ball's model (their pack loaded) or every ball's
+     * stand-in, and the other hidden; set again only when that changes, when they come back, or when a ball is made
+     * again.
+     */
+    private void views(World w) {
+        if (club.plugin() == null) {
+            return;
+        }
+        PackModels pack = club.plugin().packModels();
+        Set<UUID> here = new HashSet<>();
+        for (Player p : w.getPlayers()) {
+            here.add(p.getUniqueId());
+            boolean models = pack != null && pack.drawsFor(p);
+            Applied was = applied.get(p.getUniqueId());
+            if (was != null && was.player() == p && was.models() == models && was.generation() == generation) {
+                continue;
+            }
+            for (Shown s : shown.values()) {
+                if (s.plain() != null) {
+                    show(p, s.id(), models);
+                    show(p, s.plain(), !models);
+                }
+            }
+            applied.put(p.getUniqueId(), new Applied(p, models, generation));
+        }
+        applied.keySet().retainAll(here); // anyone away is set again when they come back
+    }
+
+    private void show(Player p, UUID id, boolean on) {
+        Entity e = Bukkit.getEntity(id);
+        if (e == null) {
+            return;
+        }
+        if (on) {
+            p.showEntity(club.plugin(), e);
+        } else {
+            p.hideEntity(club.plugin(), e);
+        }
+    }
+
+    /** A decoration's displays come down (both of a ball's). */
+    private static void take(Shown s) {
+        if (s == null) {
+            return;
+        }
+        Entity e = Bukkit.getEntity(s.id());
+        if (e != null) {
+            e.remove();
+        }
+        Entity plain = s.plain() == null ? null : Bukkit.getEntity(s.plain());
+        if (plain != null) {
+            plain.remove();
+        }
+    }
+
+    /**
+     * A display standing now: its decoration and its entity, and (0.61.0, a ball) its stand-in for players without the
+     * pack, or {@code null}.
+     */
+    record Placed(ClubhousePlanner.Prop prop, UUID id, UUID plain) {
     }
 
     /** 0.59.0: the displays standing now whose key starts with {@code prefix} (the ball pit's balls: {@link BallPit}). */
@@ -165,7 +298,7 @@ final class ClubDecor {
         java.util.List<Placed> out = new java.util.ArrayList<>();
         for (Map.Entry<String, Shown> e : shown.entrySet()) {
             if (e.getKey().startsWith(prefix)) {
-                out.add(new Placed(e.getValue().prop(), e.getValue().id()));
+                out.add(new Placed(e.getValue().prop(), e.getValue().id(), e.getValue().plain()));
             }
         }
         return out;
@@ -275,12 +408,11 @@ final class ClubDecor {
         potTap = null;
         potAt = null;
         for (Shown s : shown.values()) {
-            Entity e = Bukkit.getEntity(s.id());
-            if (e != null) {
-                e.remove();
-            }
+            take(s);
         }
         shown.clear();
+        applied.clear();
+        generation++;
     }
 
     int count() {

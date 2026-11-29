@@ -51,6 +51,10 @@ import java.util.zip.ZipFile;
  * for it; a drop-in with only a picture at {@code assets/hcm/textures/item/cards/<id>.png} repaints it, and HCM leaves
  * out just its own picture. Who sees the art is {@link #drawsFor}.
  *
+ * <p><b>0.61.0, the ball pit's balls</b> ({@link BallArt}): seven more flat icons, {@code hcm:ball_<colour>}, under the
+ * same rules (a drop-in item definition replaces a ball; a PNG at {@code assets/hcm/textures/item/balls/<colour>.png}
+ * repaints it).
+ *
  * <p>All on the main thread; a few hundred small files, the pictures painted once.
  */
 public final class PackModels {
@@ -84,13 +88,14 @@ public final class PackModels {
 
     // ---- pure ---------------------------------------------------------------------------------------
 
-    /** Every model name HCM puts in the pack: the Clubhouse's models and (0.58.0) the cards. */
+    /** Every model name HCM puts in the pack: the Clubhouse's models, (0.58.0) the cards and (0.61.0) the balls. */
     public static Set<String> modelNames() {
         Set<String> names = new TreeSet<>();
         for (ClubModels.Model m : ClubModels.all()) {
             names.add(m.name());
         }
         names.addAll(CardArt.names());
+        names.addAll(BallArt.names());
         return names;
     }
 
@@ -104,6 +109,7 @@ public final class PackModels {
             out.put(f.getKey(), f.getValue().getBytes(StandardCharsets.UTF_8));
         }
         out.putAll(CardArt.files(owners, repainted));
+        out.putAll(BallArt.files(owners, repainted)); // 0.61.0
         return out;
     }
 
@@ -340,6 +346,7 @@ public final class PackModels {
                 }
             }
             Set<String> cards = new TreeSet<>(CardArt.names());
+            Set<String> balls = new TreeSet<>(BallArt.names());
             for (String name : modelNames()) {
                 if (owners.contains(name)) {
                     Files.deleteIfExists(folder.resolve(ClubModels.itemPath(name)));
@@ -347,6 +354,9 @@ public final class PackModels {
                 }
                 if (cards.contains(name) && (owners.contains(name) || repainted.contains(name))) {
                     Files.deleteIfExists(folder.resolve(CardArt.texturePath(name)));
+                }
+                if (balls.contains(name) && (owners.contains(name) || repainted.contains(name))) {
+                    Files.deleteIfExists(folder.resolve(BallArt.texturePath(name)));
                 }
             }
         } catch (IOException e) {
@@ -449,7 +459,8 @@ public final class PackModels {
                                 + " drawn - " + why + ". HCM keeps its own placeholder for it until it's fixed.");
                     }
                 }
-                Set<String> pictures = CardArt.repaintedBy(paths);
+                Set<String> pictures = new TreeSet<>(CardArt.repaintedBy(paths));
+                pictures.addAll(BallArt.repaintedBy(paths)); // 0.61.0
                 seen.put(name, new Seen(stamp, good, pictures));
                 out.addAll(good);
                 repaints.addAll(pictures);

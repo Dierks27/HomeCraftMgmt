@@ -96,7 +96,7 @@ final class RegularSpots {
                 stand(out, b, Kind.ARCADE, x0 + RaceTrack.DEPTH, box.minY() + 1, k + 1, 90f, false);
             }
         }
-        if (rooms.trophy()) {
+        if (rooms.trophy() && !ClubhousePlanner.grown(box)) { // plan 17: a grown wing's are upstairs, in the trophy hall
             for (ClubhousePlanner.Pedestal p : ClubhousePlanner.pedestals(box)) {
                 before(out, b, Kind.TROPHY, p.trophy(), box.minY() + 1, false);
             }
@@ -108,7 +108,7 @@ final class RegularSpots {
             for (ClubhousePlanner.Place3 m : machines) {
                 before(out, b, Kind.SLOTS, m, floor, true);
             }
-            int x0 = box.minX() + ClubhousePlanner.ARCADE_X0 + ClubhousePlanner.TRACK_X0;
+            int x0 = box.minX() + ClubhousePlanner.ARCADE_X0 + ClubhousePlanner.trackX0(box);
             int north = box.minZ() + ClubhousePlanner.TRACK_Z0 - 1;
             int south = box.minZ() + ClubhousePlanner.TRACK_Z0 + RaceTrack.DEPTH;
             for (int x = x0; x < x0 + RaceTrack.LENGTH; x += 2) {

@@ -149,10 +149,10 @@ public final class ClubSave {
     }
 
     /**
-     * A save's file read into {@code box} (the room's box now: its corner; its width and height must be the save's, its
-     * depth may differ).
+     * A save's file read into {@code box} (the room's box now: its corner; its width must be the save's, its depth and
+     * (plan 17) its height may differ).
      *
-     * @throws IllegalArgumentException when the text isn't a save, or was taken of a box of another width or height
+     * @throws IllegalArgumentException when the text isn't a save, or was taken of a box of another width
      */
     public static Saved read(String text, Box box) {
         if (text == null) {
@@ -168,10 +168,15 @@ public final class ClubSave {
         // way round): the main room is the first rows of both, so the save still fits; blocks past the box are left
         // out and whatever the save doesn't cover comes from HCM's plan (merged). Before, such a save was refused and
         // HCM's room was built over the owner's.
-        if (size.length != 4 || Integer.parseInt(size[1]) != box.sizeX() || Integer.parseInt(size[2]) != box.sizeY()) {
-            throw new IllegalArgumentException("the save is of a " + String.join(" x ", size[1], size[2], size[3])
-                    + " box, the room is " + box.sizeX() + " x " + box.sizeY() + " x " + box.sizeZ());
+        // Plan 17: the height may differ too (a save of the room before the high Parlor read into the tall box, or the
+        // other way round): the rooms below are the same rows in both; blocks over the box are left out, and the
+        // upstairs regions have new names, so whatever the save doesn't cover comes from HCM's plan (merged)
+        if (size.length != 4 || Integer.parseInt(size[1]) != box.sizeX()) {
+            throw new IllegalArgumentException("the save is of a " + String.join(" x ", size.length > 1 ? size[1] : "?",
+                    size.length > 2 ? size[2] : "?", size.length > 3 ? size[3] : "?") + " box, the room is "
+                    + box.sizeX() + " x " + box.sizeY() + " x " + box.sizeZ());
         }
+        int savedHeight = Integer.parseInt(size[2]);
         int savedDepth = Integer.parseInt(size[3]);
         String gen = lines[n++].trim().substring("generated ".length()).trim();
         java.util.Set<String> regions = new java.util.TreeSet<>();
@@ -198,9 +203,11 @@ public final class ClubSave {
             int y = box.minY() + Integer.parseInt(p[1]);
             int z = box.minZ() + Integer.parseInt(p[2]);
             if (!box.contains(x, y, z)) {
-                if (savedDepth > box.sizeZ() && x >= box.minX() && x <= box.maxX() && y >= box.minY()
-                        && y <= box.maxY()) {
-                    continue; // a deeper save's annex, which the room doesn't have now
+                boolean deeper = savedDepth > box.sizeZ() && z > box.maxZ();
+                boolean higher = savedHeight > box.sizeY() && y > box.maxY();
+                if ((deeper || higher) && x >= box.minX() && x <= box.maxX() && y >= box.minY() && z >= box.minZ()
+                        && (y <= box.maxY() || higher) && (z <= box.maxZ() || deeper)) {
+                    continue; // a deeper save's annex, or a higher one's upstairs, which the room doesn't have now
                 }
                 throw new IllegalArgumentException("a block is outside the room");
             }

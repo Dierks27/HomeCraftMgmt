@@ -38,7 +38,7 @@ public final class ClubhouseRegions {
      */
     public static List<Regions.Extra> extras(ClubhouseSettings s) {
         try {
-            return s == null ? List.of() : List.of(new Regions.Extra(NAME, s.box()));
+            return s == null ? List.of() : List.of(new Regions.Extra(NAME, s.highBox()));
         } catch (RuntimeException e) {
             return List.of();
         }
@@ -51,12 +51,17 @@ public final class ClubhouseRegions {
      * Otherwise its old box ({@link ClubhouseSettings#oldBox}): the room keeps its old size there, and nothing else has
      * to keep clear of rows it will never build. The room asks the live server the same before it claims those rows,
      * and more (the hand-built courses, the world's edges), so it never takes rows another area was told were free.
+     * Plan 17: with the wing's rows, its high box ({@link ClubhouseSettings#highBox}) when the 14 rows over the box
+     * ({@link ClubhouseSettings#loftBox}) keep clear too; else the box at its old height.
      */
     public static Box reach(ClubhouseSettings s, DailySettings fresh, List<Regions.Extra> others) {
         if (s == null) {
             return null;
         }
-        return problems(s.wingBox(), fresh, others, null, null).isEmpty() ? s.box() : s.oldBox();
+        if (!problems(s.wingBox(), fresh, others, null, null).isEmpty()) {
+            return s.oldBox();
+        }
+        return problems(s.loftBox(), fresh, others, null, null).isEmpty() ? s.highBox() : s.box();
     }
 
     /**

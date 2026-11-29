@@ -174,10 +174,15 @@ class GrownWingTest {
         List<ClubhousePlanner.Pedestal> oldPs = ClubhousePlanner.pedestals(OLD);
         assertEquals(oldPs.size(), ps.size(), "the podium's three and the eight records, in the same order");
         for (int n = 0; n < ps.size(); n++) {
-            // plan 13 moved the podium back with the wall; plan 15 moved the records to the Party Room's trophy end
-            double dz = n < 3 ? 16 : ClubhousePlanner.PARTY_RECORD_Z[(n - 3) % 4] - ClubhousePlanner.RECORD_Z[(n - 3) % 4];
-            assertEquals(oldPs.get(n).trophy().z() + dz, ps.get(n).trophy().z(), 1e-9, "the podium at the back, the"
-                    + " records on the same side walls, at the trophy end: " + n);
+            // plan 13 moved the podium back with the wall; plan 15 moved the records to the Party Room's trophy end;
+            // plan 17 moved them all up to the trophy hall, the secret room's front half (the Mini World took the end),
+            // over the same walls
+            double z = BOX.minZ() + (n < 3 ? ClubhousePlanner.HALL_PODIUM_Z : ClubhousePlanner.HALL_RECORD_Z[(n - 3) % 4])
+                    + 0.5;
+            assertEquals(z, ps.get(n).trophy().z(), 1e-9, "the podium across the trophy hall, the records on its side"
+                    + " walls: " + n);
+            assertEquals(oldPs.get(n).trophy().y() + ClubhousePlanner.UP_FLOOR, ps.get(n).trophy().y(), 1e-9,
+                    "upstairs: " + n);
             assertEquals(oldPs.get(n).trophy().x(), ps.get(n).trophy().x(), 1e-9, "the same wall: " + n);
             assertEquals(oldPs.get(n).trophy().yaw(), ps.get(n).trophy().yaw(), "facing the same way: " + n);
         }
@@ -680,13 +685,13 @@ class GrownWingTest {
             }
             checked++;
         }
-        Box trophy = ClubhousePlanner.trophyInside(BOX);
+        Box trophy = ClubhousePlanner.secretInside(BOX); // plan 17: the trophy hall, upstairs
         for (ClubhousePlanner.Pedestal p : ClubhousePlanner.pedestals(BOX)) {
             for (ClubhousePlanner.Place3 c : List.of(p.trophy(), p.head())) {
                 int x = (int) Math.floor(c.x());
                 int y = (int) Math.floor(c.y());
                 int z = (int) Math.floor(c.z());
-                assertTrue(trophy.contains(x, y, z) && at(x, y, z) == null, "in the Trophy Room's air: " + c);
+                assertTrue(trophy.contains(x, y, z) && at(x, y, z) == null, "in the trophy hall's air: " + c);
                 assertTrue(lightAt(x, y, z) >= LIT, "lit: " + c);
             }
             checked++;

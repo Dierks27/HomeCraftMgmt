@@ -49,6 +49,13 @@ final class FloorPlans {
         List<Floor> out = new ArrayList<>();
         out.add(new Floor("downstairs: Arcade Room (west) and the east side room", 0, 0, 31, ClubhousePlanner.MAIN_Z - 1,
                 box.sizeZ() - 1, downstairs(box)));
+        if (ClubhousePlanner.high(box)) { // plan 17: the high Parlor upstairs, the secret room in the attic over it
+            out.add(new Floor("upstairs: the high Game Parlor (12 blocks of air to its beams)", ClubhousePlanner.UP_FLOOR,
+                    0, 31, ClubhousePlanner.MAIN_Z, box.sizeZ() - 1, upstairs(box)));
+            out.add(new Floor("the attic: the secret trophy room, over the Parlor's back half", ClubhousePlanner.ATTIC_FLOOR,
+                    0, 31, ClubhousePlanner.MAIN_Z, box.sizeZ() - 1, attic(box)));
+            return out;
+        }
         out.add(new Floor("upstairs: Game Parlor (west) and the secret trophy room (east)", ClubhousePlanner.UP_FLOOR,
                 0, 31, ClubhousePlanner.MAIN_Z, box.sizeZ() - 1, upstairs(box)));
         return out;
@@ -60,11 +67,8 @@ final class FloorPlans {
         for (ClubhousePlanner.Place3 c : ClubhousePlanner.cabinets(box)) {
             m.add(marker(box, c, "C" + n++, new Color(0xE040FB), "arcade cabinet place"));
         }
-        int p = 0;
-        for (ClubhousePlanner.Pedestal ped : ClubhousePlanner.pedestals(box)) {
-            m.add(marker(box, ped.trophy(), p < 3 ? "P" + (p + 1) : "R", new Color(0xFFC400),
-                    p < 3 ? "podium cup (1st, 2nd, 3rd)" : "record cup pedestal"));
-            p++;
+        if (!ClubhousePlanner.grown(box)) { // plan 17: a grown wing's are upstairs, in the trophy hall
+            pedestals(m, box);
         }
         m.add(marker(box, ClubhousePlanner.secretDoor(box), "SD", new Color(0x5D4037), "secret room's door"));
         seats(m, box, ClubhousePlanner.arcadeSeats(box));
@@ -101,16 +105,45 @@ final class FloorPlans {
         int[] vw = ClubhousePlanner.videoWall(box);
         if (vw != null) {
             m.add(new Marker(vw[0] - box.minX() + 0.5, (vw[2] + vw[5] + 1) / 2.0 - box.minZ(), "VW", new Color(0xFF1744),
-                    "video wall for a Collins screen (" + ClubhousePlanner.VIDEO_W + " x " + ClubhousePlanner.VIDEO_H
-                    + ", in the east wall)", 90f));
+                    "video wall for a Collins screen (" + (vw[5] - vw[2] + 1) + " x " + (vw[4] - vw[1] + 1) + ", y "
+                    + (vw[1] - box.minY()) + "-" + (vw[4] - box.minY()) + ")", 90f));
         }
         ClubhouseSite.Spot a = ClubhousePlanner.parlorArrival(box);
         m.add(new Marker(a.x() - box.minX(), a.z() - box.minZ(), "IN", Color.WHITE, "Parlor arrival", a.yaw()));
+        seats(m, box, ClubhousePlanner.parlorSeats(box));
+        if (ClubhousePlanner.high(box)) {
+            return m;
+        }
+        m.addAll(secretMarkers(box));
+        return m;
+    }
+
+    /** Plan 17: the attic's places. */
+    private static List<Marker> attic(Box box) {
+        return secretMarkers(box);
+    }
+
+    private static void pedestals(List<Marker> m, Box box) {
+        int p = 0;
+        for (ClubhousePlanner.Pedestal ped : ClubhousePlanner.pedestals(box)) {
+            m.add(marker(box, ped.trophy(), p < 3 ? "P" + (p + 1) : "R", new Color(0xFFC400),
+                    p < 3 ? "podium cup (1st, 2nd, 3rd)" : "record cup pedestal"));
+            p++;
+        }
+    }
+
+    private static List<Marker> secretMarkers(Box box) {
+        List<Marker> m = new ArrayList<>();
+        if (ClubhousePlanner.grown(box)) {
+            pedestals(m, box); // plan 17: the trophy hall in the secret room's front half
+        }
         ClubhouseSite.Spot s = ClubhousePlanner.secretArrival(box);
         m.add(new Marker(s.x() - box.minX(), s.z() - box.minZ(), "IN", Color.WHITE, "secret room arrival", s.yaw()));
         ClubhousePlanner.Place3 c = ClubhousePlanner.secretCentre(box);
         m.add(marker(box, c, "GC", new Color(0xFFD600), "the big gold cup"));
-        seats(m, box, ClubhousePlanner.parlorSeats(box));
+        for (ClubhousePlanner.Place3 t : ClubhousePlanner.secretShelf(box)) {
+            m.add(marker(box, t, "T", new Color(0xFFD600), "trophy place on a ledge"));
+        }
         return m;
     }
 
@@ -308,14 +341,96 @@ final class FloorPlans {
     static List<File> write(ClubhouseSite site, File dir, String prefix) throws IOException {
         List<File> out = new ArrayList<>();
         dir.mkdirs();
-        String[] names = {"down", "up"};
+        String[] names = {"down", "up", "attic"};
         List<Floor> fs = floors(site.box());
         for (int n = 0; n < fs.size(); n++) {
-            File file = new File(dir, prefix + "-" + names[n] + ".png");
+            File file = new File(dir, prefix + "-" + (n < names.length ? names[n] : "floor" + n) + ".png");
             ImageIO.write(draw(site, fs.get(n)), "png", file);
             out.add(file);
         }
+        String[] cutNames = {"side-across", "side-middle", "outside-east"};
+        List<Cut> cs = cuts(site.box());
+        for (int n = 0; n < cs.size(); n++) {
+            File file = new File(dir, prefix + "-" + cutNames[n] + ".png");
+            ImageIO.write(drawCut(site, cs.get(n)), "png", file);
+            out.add(file);
+        }
         return out;
+    }
+
+    // ---- side views (0.61.0: a vertical cut, to see the rooms' heights) -------------------------------------------
+
+    /**
+     * A side view: the plane {@code x = at} (looking east, z across) or {@code z = at} (looking south, x across), each
+     * cell the first block seen from the plane up to {@code depth} blocks on (darker the further it is), the box's whole
+     * height up.
+     */
+    record Cut(String name, boolean planeX, int at, int depth) {
+    }
+
+    /**
+     * The side views written with the floor plans: across the wing (z 50, looking south), down the Clubhouse's middle
+     * (x 16, looking east), and the outside from the east.
+     */
+    static List<Cut> cuts(Box box) {
+        return List.of(new Cut("side view across the wing (z = 50, looking south)", false, 50, 8),
+                new Cut("side view down the middle (x = 16, looking east)", true, 16, 6),
+                new Cut("outside, from the east (the east walls)", true, box.sizeX() - 1, 1));
+    }
+
+    static BufferedImage drawCut(ClubhouseSite site, Cut c) {
+        Box box = site.box();
+        Map<Long, String> b = RegularSpots.blocks(site.plan());
+        int across = c.planeX() ? box.sizeZ() : box.sizeX();
+        int up = box.sizeY();
+        int cell = 16;
+        int width = MARGIN * 2 + across * cell;
+        int height = MARGIN * 2 + up * cell + 20;
+        BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setColor(new Color(0x1E1E24));
+        g.fillRect(0, 0, width, height);
+        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
+        g.setColor(Color.WHITE);
+        g.drawString(c.name() + "  (plan " + ClubhousePlanner.ALGO + ", box " + box.sizeX() + " x " + box.sizeY()
+                + " x " + box.sizeZ() + ")", MARGIN, MARGIN - 10);
+        for (int h = 0; h < across; h++) {
+            for (int j = 0; j < up; j++) {
+                String seen = null;
+                int dist = 0;
+                for (int d = 0; d < c.depth(); d++) {
+                    int i = c.planeX() ? c.at() + d : h;
+                    int k = c.planeX() ? h : c.at() + d;
+                    String s = b.get(RegularSpots.key(box.minX() + i, box.minY() + j, box.minZ() + k));
+                    if (s != null && !invisible(s)) {
+                        seen = s;
+                        dist = d;
+                        break;
+                    }
+                }
+                int px = MARGIN + h * cell;
+                int py = MARGIN + (up - 1 - j) * cell;
+                Color col = seen == null ? new Color(0x101014) : colour(seen);
+                for (int n = 0; n < Math.min(dist, 3); n++) {
+                    col = col.darker();
+                }
+                g.setColor(col);
+                g.fillRect(px, py, cell, cell);
+                g.setColor(new Color(255, 255, 255, 14));
+                g.drawRect(px, py, cell, cell);
+            }
+        }
+        g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 10));
+        g.setColor(new Color(0xB0B0B0));
+        for (int h = 0; h < across; h += 4) {
+            g.drawString((c.planeX() ? "z" : "x") + h, MARGIN + h * cell + 1, MARGIN + up * cell + 14);
+        }
+        for (int j = 0; j < up; j += 2) {
+            g.drawString("" + j, 4, MARGIN + (up - 1 - j) * cell + 12);
+        }
+        g.dispose();
+        return img;
     }
 
     // ---- what a block looks like from above ------------------------------------------------------------------------

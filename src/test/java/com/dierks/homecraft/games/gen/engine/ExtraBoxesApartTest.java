@@ -104,7 +104,8 @@ class ExtraBoxesApartTest {
         Box arena = extras.get(0).box();
         Box room = extras.get(1).box();
         assertEquals(ff.box(), arena, "the arena as configured");
-        assertEquals(club.box(), room, "the Clubhouse as configured");
+        assertEquals(club.highBox(), room, "the Clubhouse as configured (plan 17: with the 14 rows over it the high Parlor"
+                + " may take)");
 
         // the two extra boxes, from each other
         assertTrue(arena.gap(room) >= Regions.APART, "the arena and the Clubhouse are " + arena.gap(room)

@@ -51,8 +51,9 @@ final class SportsBar {
     /** A TV's text size for each block across its screen, and the ticker's text size. */
     static final float TV_SCALE_PER_BLOCK = 0.42f;
     static final float TICKER_SCALE = 1.2f;
-    /** About how many letters the ticker shows at once. */
+    /** About how many letters the ticker shows at once on 0.60.0's ticker, {@value #TICKER_LONG} blocks long. */
     static final int TICKER_WIDTH = 40;
+    static final double TICKER_LONG = 8;
     /** How thick the ticker's strip is. */
     static final double TICKER_THICK = 0.08;
     /** About how tall one line of a text display is, in blocks, at size 1. */
@@ -71,6 +72,8 @@ final class SportsBar {
     private int ticks;
     private boolean anyoneInParlor;
     private String tickerText = ScoreScreens.NONE;
+    /** How many letters this room's ticker shows at once ({@link #letters}). */
+    private int tickerLetters = TICKER_WIDTH;
 
     private record Up(String sig, UUID text, List<UUID> all) {
     }
@@ -117,6 +120,7 @@ final class SportsBar {
         }
         ClubhousePlanner.Ticker tk = room.parlorTicker();
         if (tk != null) {
+            tickerLetters = letters(tk.length());
             keep.add("ticker");
             put(w, "ticker", tk.toString(), tk.at().x(), tk.at().z(), () -> ticker(w, tk));
         }
@@ -134,7 +138,7 @@ final class SportsBar {
                 break;
             }
         }
-        if (!ScoreScreens.scrolls(tickerText, TICKER_WIDTH)) {
+        if (!ScoreScreens.scrolls(tickerText, tickerLetters)) {
             setTicker(); // a line that fits stands still: put it up as it is
         }
     }
@@ -157,12 +161,20 @@ final class SportsBar {
         if (t == null) {
             return;
         }
-        String line = ScoreScreens.window(tickerText, tickerAt, TICKER_WIDTH);
+        String line = ScoreScreens.window(tickerText, tickerAt, tickerLetters);
         if (line.equals(said.get("ticker")) || !(Bukkit.getEntity(t.text()) instanceof TextDisplay d)) {
             return;
         }
         said.put("ticker", line);
         d.text(Component.text(line, NamedTextColor.YELLOW));
+    }
+
+    /**
+     * 0.61.0: how many letters a ticker {@code length} blocks long shows at once: as many to the block as 0.60.0's (the
+     * high Parlor's runs the video wall's whole width), never fewer.
+     */
+    static int letters(double length) {
+        return Math.max(TICKER_WIDTH, (int) Math.round(length * TICKER_WIDTH / TICKER_LONG));
     }
 
     private Sportsbook sportsbook() {
@@ -235,11 +247,26 @@ final class SportsBar {
     /** {@code tv list}. */
     List<String> list(ClubhouseRoom room) {
         List<String> out = new ArrayList<>(ClubTvs.lines(owned(room)));
-        int[] v = room.videoWall();
-        if (v != null) {
-            out.add("&6Video wall &7(for a Collins screen, in " + room.world() + "): look at one corner block and"
-                    + " &e/collins pos1&7, the other and &e/collins pos2&7: &f" + v[0] + " " + v[1] + " " + v[2]
-                    + " &7and &f" + v[3] + " " + v[4] + " " + v[5]);
+        out.addAll(videoWallLines(room.world(), room.videoWall(), room.loftIn()));
+        return out;
+    }
+
+    /**
+     * {@code tv list}'s video wall lines (pure): its two corner blocks for a Collins screen, and (0.61.0, the high
+     * Parlor) how to move a screen made on 0.60.0's wall, which is no longer there.
+     */
+    static List<String> videoWallLines(String world, int[] v, boolean high) {
+        List<String> out = new ArrayList<>();
+        if (v == null) {
+            return out;
+        }
+        out.add("&6Video wall &7(for a Collins screen, in " + world + "): look at one corner block and"
+                + " &e/collins pos1&7, the other and &e/collins pos2&7: &f" + v[0] + " " + v[1] + " " + v[2]
+                + " &7and &f" + v[3] + " " + v[4] + " " + v[5]);
+        if (high) {
+            out.add("&7It is high over the bar now (0.61.0). A Collins screen made on the old wall beside the race table"
+                    + " is left in the air: &e/collins remove <name>&7, then mark these two corners and &e/collins"
+                    + " create <name>&7.");
         }
         return out;
     }

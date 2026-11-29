@@ -40,8 +40,12 @@ class HighParlorTest {
     private static final ClubhouseSite SITE = ClubhousePlanner.plan(HIGH);
     private static final ClubhouseSite LOW_SITE = ClubhousePlanner.plan(LOW);
     private static final Map<Long, String> B = RegularSpots.blocks(SITE.plan());
-    /** Plan 17's high room, pinned. */
-    static final String HIGH_HASH = "70833e01c7c3";
+    /**
+     * Plan 17's high room, pinned: the merged plan 17, its ground floor from Hide and Seek's bigger Mini World (the cave,
+     * the castle, the Mouse House, the toadstool, the shrink-bottle stand), its upstairs from the High Parlor (the high
+     * Parlor, the attic and its trophy hall). The High Parlor's branch alone was 70833e01c7c3.
+     */
+    static final String HIGH_HASH = "deb0a4216ea4";
 
     private static final int F = ClubhousePlanner.UP_FLOOR;
     private static final int FEET = F + 1;
@@ -103,9 +107,6 @@ class HighParlorTest {
                 int top = wing ? F - 1 : ClubhousePlanner.ROOF;
                 for (int y = HIGH.minY(); y <= HIGH.minY() + top; y++) {
                     long key = RegularSpots.key(x, y, z);
-                    if (wing && isHallOrEnd(x - HIGH.minX(), z - HIGH.minZ())) {
-                        continue; // the trophy end: its podium and pedestals went upstairs (the tests below)
-                    }
                     assertEquals(low.get(key), B.get(key), "the same block below the upstairs at " + (x - HIGH.minX())
                             + "," + (y - HIGH.minY()) + "," + (z - HIGH.minZ()));
                 }
@@ -133,11 +134,6 @@ class HighParlorTest {
                 assertNotNull(at(31, j, ClubhousePlanner.MAIN_Z + a), "east wall");
             }
         }
-    }
-
-    /** The Party Room's old trophy end (now plain floor there) and nothing else. */
-    private static boolean isHallOrEnd(int i, int k) {
-        return i >= ClubhousePlanner.TROPHY_X0 && k >= ClubhousePlanner.TROPHY_END_Z0;
     }
 
     /**
@@ -373,8 +369,9 @@ class HighParlorTest {
 
     /**
      * The secret room in the attic: every trophy place (as many as plan 16's) on a ledge with air over it, the big cup's
-     * pedestal, its arrival and its way out; its entrance (the dark door in the Party Room) and the way back are where
-     * they were; it is shut off from the Parlor under it.
+     * pedestal, its arrival and its way out; its entrance (merged plan 17: the tiny dark door at the back of the Mini
+     * World's cave) and the way back (into the cave) are the same at either height; it is shut off from the Parlor under
+     * it.
      */
     @Test
     void theSecretRoomKeepsItsTrophyPlacesAndItsEntrance() {
@@ -399,8 +396,22 @@ class HighParlorTest {
                 >= 0, "room to arrive");
         assertTrue(in.contains(ClubhousePlanner.secretExit(HIGH).x(), ClubhousePlanner.secretExit(HIGH).y(),
                 ClubhousePlanner.secretExit(HIGH).z()), "its way out is in it");
-        assertEquals(ClubhousePlanner.secretDoor(LOW), ClubhousePlanner.secretDoor(HIGH), "the dark door is where it was");
-        assertEquals(ClubhousePlanner.secretReturn(LOW), ClubhousePlanner.secretReturn(HIGH), "and the way back");
+        // merged plan 17: the High Parlor kept the Party Room's dark door where it was, but Hide and Seek's bigger Mini
+        // World took that end, and its door is now the tiny one at the back of the cave; the tall box's is that one too,
+        // and the way back lands in the cave (only the arrival upstairs is the attic's)
+        ClubhousePlanner.Place3 door = ClubhousePlanner.secretDoor(HIGH);
+        assertEquals(HIGH.minX() + ClubhousePlanner.CAVE_X0, (int) Math.floor(door.x()), "the cave's tiny door, not the"
+                + " Party Room's old dark door: the Mini World took the trophy end");
+        assertEquals(HIGH.minY() + 1, (int) door.y(), "on the Party Room's floor");
+        assertEquals(HIGH.minZ() + ClubhousePlanner.CAVE_Z, (int) Math.floor(door.z()), "at the cave's back");
+        assertTrue(ClubhousePlanner.tinySecretDoor(HIGH), "the half-size door, at either height");
+        assertEquals(ClubhousePlanner.secretDoor(LOW), door, "the same cave door at either height");
+        ClubhouseSite.Spot back = ClubhousePlanner.secretReturn(HIGH);
+        assertEquals(ClubhousePlanner.secretReturn(LOW), back, "and the same way back, at either height");
+        assertTrue(ClubhousePlanner.miniWorld(HIGH).contains(back.x(), back.y(), back.z()), "back into the cave, in the"
+                + " Mini World: " + back);
+        assertTrue(arrive.y() > HIGH.minY() + ClubhousePlanner.HIGH_TOP, "the arrival is the attic's, over the high"
+                + " Parlor: " + arrive);
         for (int i = ClubhousePlanner.ATTIC_X0; i <= ClubhousePlanner.ATTIC_X0 + 15; i++) {
             for (int k = ClubhousePlanner.ATTIC_Z0; k < HIGH.sizeZ(); k++) {
                 String fl = at(i, ClubhousePlanner.ATTIC_FLOOR, k);
@@ -460,9 +471,10 @@ class HighParlorTest {
                 assertEquals(ClubhousePlanner.PEDESTAL, b.get(RegularSpots.key((int) Math.floor(q.x()),
                         (int) Math.round(q.y()) - 1, (int) Math.floor(q.z()))), "a record pedestal");
             }
-            // the trophy end downstairs is floor: no podium block, no pedestal there
+            // merged plan 17: no podium block and no pedestal left where the trophy end was (the Mini World's meadow now,
+            // south of its lane; the doll's house's iron fridge is north of it)
             for (int i = ClubhousePlanner.TROPHY_X0 + 1; i <= ClubhousePlanner.TROPHY_X0 + 14; i++) {
-                for (int k = ClubhousePlanner.TROPHY_END_Z0; k < box.sizeZ() - 1; k++) {
+                for (int k = ClubhousePlanner.LANE_Z1 + 1; k < box.sizeZ() - 1; k++) {
                     for (int j = 1; j <= 3; j++) {
                         String s = rel(b, box, i, j, k);
                         assertTrue(s == null || !(id(s).equals("minecraft:gold_block") || id(s).equals("minecraft:iron_block")
@@ -547,7 +559,7 @@ class HighParlorTest {
         assertEquals(RaceTrack.LENGTH, track, "both sides of the race table");
         assertEquals(4, table, "Twenty-One's chairs");
         assertTrue(spots.stream().noneMatch(s -> s.kind() == RegularSpots.Kind.TROPHY), "the trophy hall is upstairs,"
-                + " behind the dark door: no regular stands there");
+                + " behind the tiny door in the Mini World's cave: no regular stands there");
         Box parlor = ClubhousePlanner.parlorInside(HIGH);
         for (RegularSpots.Spot s : spots) {
             if (s.parlor()) {

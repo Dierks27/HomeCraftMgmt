@@ -32,8 +32,15 @@ class SportsBarPlanTest {
     private static final Box OLD = Box.sized(MAIN.minX(), MAIN.minY(), MAIN.minZ(), 32, 16,
             ClubhouseSettings.OLD_SIZE_Z);
     private static final ClubhouseSite SITE = ClubhousePlanner.plan(BOX);
-    /** Plan 15's room, pinned before plan 16 (ClubhousePlannerTest's HASH until 0.60.0). */
-    static final String PLAN_15 = "8785b0ad0218";
+    /**
+     * Plan 15's room, pinned before plan 16 (ClubhousePlannerTest's HASH until 0.60.0: 8785b0ad0218), with the merged
+     * plan 17's Party Room (0.61.0, the ground floor from Hide and Seek: the bigger Mini World over the old trophy end,
+     * its blocks only in the Party Room); the upstairs from the High Parlor changes nothing at this height but the
+     * trophy hall in the secret room's front half, which the test takes out again. Everything else is plan 15's. The
+     * same value as Hide and Seek's branch pinned on its own: with the hall taken out, the merged room at this height is
+     * that branch's, block for block.
+     */
+    static final String PLAN_15 = "85ddc7e14e43";
 
     private static final int F = ClubhousePlanner.UP_FLOOR;
 
@@ -157,23 +164,20 @@ class SportsBarPlanTest {
             }
         }
         assertEquals(tv.keySet(), done, "every TV block is in the plan");
-        // plan 17 moved the Party Room's podium and record pedestals up into the secret room's front half (the trophy
-        // hall): put them back where plan 15 had them, and the rug they stood on in the secret room
+        // merged plan 17 moved the Party Room's podium and record pedestals up into the secret room's front half (the
+        // trophy hall), and the bigger Mini World took their old places (PLAN_15 has its Party Room): take the hall out
+        // of the secret room again, the rug it stood on back
         Map<String, String> all = new HashMap<>();
         for (BlockOp op : ops) {
             all.put(key(op.x() - BOX.minX(), op.y() - BOX.minY(), op.z() - BOX.minZ()), palette.get(op.state()));
         }
         int x0 = ClubhousePlanner.TROPHY_X0;
-        String[] top = {ClubhousePlanner.GOLD, ClubhousePlanner.IRON, ClubhousePlanner.COPPER};
-        int z1 = BOX.sizeZ() - 2;
         for (int n = 0; n < 3; n++) {
             for (int dx = 0; dx < 2; dx++) {
                 int i = x0 + ClubhousePlanner.HALL_PODIUM_X[n] + dx;
                 int k = ClubhousePlanner.HALL_PODIUM_Z;
                 for (int j = 1; j <= ClubhousePlanner.ROOM_PODIUM_HEIGHT[n]; j++) {
                     all.remove(key(i, F + j, k));
-                    all.put(key(ClubhousePlanner.ROOM_PODIUM_X[n] + dx, j, z1),
-                            j < ClubhousePlanner.ROOM_PODIUM_HEIGHT[n] ? ClubhousePlanner.PLANKS : top[n]);
                 }
                 all.put(key(i, F + 1, k), Math.abs(i - ClubhousePlanner.SECRET_CX) <= 1 && k < ClubhousePlanner
                         .GROWN_SECRET_CZ ? ClubhousePlanner.TROPHY_RUG : ClubhousePlanner.RUG);
@@ -181,9 +185,8 @@ class SportsBarPlanTest {
         }
         for (int r = 0; r < ClubhousePlanner.HALL_RECORD_Z.length; r++) {
             for (int dz = 0; dz < 2; dz++) {
-                for (int[] w : new int[][]{{x0 + 1, ClubhousePlanner.RECORD_WEST_X}, {x0 + 14, ClubhousePlanner.RECORD_EAST_X}}) {
-                    all.put(key(w[0], F + 1, ClubhousePlanner.HALL_RECORD_Z[r] + dz), ClubhousePlanner.RUG);
-                    all.put(key(w[1], 1, ClubhousePlanner.PARTY_RECORD_Z[r] + dz), ClubhousePlanner.PEDESTAL);
+                for (int w : new int[]{x0 + 1, x0 + 14}) {
+                    all.put(key(w, F + 1, ClubhousePlanner.HALL_RECORD_Z[r] + dz), ClubhousePlanner.RUG);
                 }
             }
         }

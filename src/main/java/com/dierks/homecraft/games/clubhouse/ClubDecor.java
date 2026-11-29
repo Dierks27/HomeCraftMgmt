@@ -115,6 +115,7 @@ final class ClubDecor {
         if (beat % SHELF_EVERY == 0 && !room.editing()) {
             stockBar(room, w);
         }
+        bob(room, w);
         // a little steam off the Feast Pot while anyone is in, every other second
         Shown pot = shown.get("feast.pot");
         potTap(w, pot == null ? null : pot.prop());
@@ -375,6 +376,66 @@ final class ClubDecor {
                     // only an empty place: never over the owner's own item (a shelf block's, nobody's inventory)
                     onShelf.setItem(slot, bottle(n * 3 + slot));
                 }
+            }
+        }
+        stockStand(room, w); // 0.61.0
+    }
+
+    /**
+     * 0.61.0: the Party Room's balloons bob, a few hundredths of a block up and back down, each balloon by itself, while
+     * someone is in the Party Room (every two seconds, the display's own interpolation drawing the move: nothing is sent
+     * while nobody is there to see it).
+     */
+    private void bob(ClubhouseRoom room, World w) {
+        if ((beat & 1) != 0 || room.miniWorld() == null) {
+            return;
+        }
+        com.dierks.homecraft.games.gen.api.Box party = ClubhousePlanner.trophyInside(room.box());
+        boolean anyone = false;
+        for (org.bukkit.entity.Player p : w.getPlayers()) {
+            if (party.contains(p.getX(), p.getY(), p.getZ())) {
+                anyone = true;
+                break;
+            }
+        }
+        if (!anyone) {
+            return;
+        }
+        for (Shown s : shown.values()) {
+            ClubhousePlanner.Prop p = s.prop();
+            if (!ClubhousePlanner.balloonPart(p.key()) || !(Bukkit.getEntity(s.id()) instanceof BlockDisplay d)) {
+                continue;
+            }
+            boolean up = ((beat / 2) + Math.floorMod(ClubhousePlanner.balloonOf(p.key()).hashCode(), 2)) % 2 == 0;
+            d.setInterpolationDelay(0);
+            d.setInterpolationDuration(ClubhousePlanner.BALLOON_BOB_TICKS);
+            d.setTransformation(new Transformation(new Vector3f(0, up ? ClubhousePlanner.BALLOON_BOB : 0f, 0),
+                    new Quaternionf(), new Vector3f(p.sx(), p.sy(), p.sz()), new Quaternionf()));
+        }
+    }
+
+    /**
+     * 0.61.0, the shrink-bottle stand by the Mini World's doorways: its shelf holds three pink bottles, put on every empty
+     * place, as the bar's shelves are stocked. Each one is the bar's tiny drink ({@link BarDrinks#drinkTiny}).
+     */
+    private static void stockStand(ClubhouseRoom room, World w) {
+        int[] at = room.stand();
+        if (at == null || !w.isChunkLoaded(at[0] >> 4, at[2] >> 4)) {
+            return;
+        }
+        if (!(w.getBlockAt(at[0], at[1], at[2]).getState() instanceof org.bukkit.block.Shelf shelf)) {
+            return;
+        }
+        org.bukkit.inventory.Inventory onShelf = shelf.getInventory();
+        for (int slot = 0; slot < Math.min(3, onShelf.getSize()); slot++) {
+            ItemStack have = onShelf.getItem(slot);
+            if (have == null || have.getType().isAir()) {
+                ItemStack pink = new ItemStack(Material.POTION);
+                if (pink.getItemMeta() instanceof org.bukkit.inventory.meta.PotionMeta meta) {
+                    meta.setBasePotionType(org.bukkit.potion.PotionType.REGENERATION);
+                    pink.setItemMeta(meta);
+                }
+                onShelf.setItem(slot, pink);
             }
         }
     }

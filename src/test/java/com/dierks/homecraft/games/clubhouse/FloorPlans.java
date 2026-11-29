@@ -169,6 +169,25 @@ final class FloorPlans {
         m.add(new Marker((ClubhousePlanner.DANCE_X0 + ClubhousePlanner.DANCE_X1 + 1) / 2.0,
                 (ClubhousePlanner.DANCE_Z0 + ClubhousePlanner.DANCE_Z1 + 1) / 2.0, "PF", new Color(0xFFFFFF),
                 "party floor (kept open for party games)", 0f));
+        // plan 17: the Mini World's meadow, the stand, and Hide and Seek's places
+        m.add(new Marker(ClubhousePlanner.MOUSE_HOLE[0] + 0.5, ClubhousePlanner.MOUSE_HOLE[1] + 0.5, "MH",
+                new Color(0xFFD54F), "Mouse House's mouse hole (only the tiniest fit)", 0f));
+        m.add(new Marker(ClubhousePlanner.MOUSE_OUT[0] + 0.5, ClubhousePlanner.MOUSE_OUT[1] + 0.5, "MO",
+                new Color(0xFFB300), "Mouse House's window out (a two-block drop, one way)", 0f));
+        m.add(new Marker(ClubhousePlanner.CASTLE_X0 + 2.0, ClubhousePlanner.CASTLE_Z0 + 2.0, "CA", new Color(0xB0BEC5),
+                "castle: lookout up the stair, slide down", 0f));
+        m.add(new Marker(ClubhousePlanner.TOADSTOOL[0] + 0.5, ClubhousePlanner.TOADSTOOL[1] + 0.5, "TS",
+                new Color(0xFF1744), "toadstool (stand under its cap)", 0f));
+        m.add(new Marker(ClubhousePlanner.CAVE_X1 + 0.5, ClubhousePlanner.CAVE_Z + 0.5, "CV", new Color(0x8D6E63),
+                "cave (the secret room's tiny door at its back)", 0f));
+        int[] st = ClubhousePlanner.STAND;
+        m.add(new Marker(st[0] + 0.5, st[1] + 0.5, "SB", new Color(0xF48FB1), "shrink-bottle stand (tiny you)", 0f));
+        m.add(marker(box, HideSpots.post(box), "HS", new Color(0x7C4DFF), "Hide and Seek's post"));
+        for (HideSpots.Spot sp : HideSpots.of(HideArea.KIDS)) {
+            WalkGrid.Point pt = HideSpots.point(box, sp);
+            m.add(new Marker(pt.x() - box.minX(), pt.z() - box.minZ(), "h", new Color(0x7C4DFF),
+                    "an NPC helper's hiding spot", 0f));
+        }
         return m;
     }
 

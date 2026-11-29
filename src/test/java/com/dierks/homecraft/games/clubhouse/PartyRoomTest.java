@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -30,7 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * far end; and the live maths of the bounce, the size and the ball pit's balls.
  *
  * <p>Where a body can be is worked out here from the blocks' own shapes ({@link #surfaces}): every top a body could stand
- * on and how much room is over it. A body of full size needs 1.8 blocks, a small one ({@link PartyRoom#MINI}) 0.54;
+ * on and how much room is over it. A body of full size needs 1.8 blocks, a small one ({@link PartyRoom#MINI}) 0.54,
+ * and (0.61.0) one small and tiny from the bar's drink at once ({@link BarDrinks#TINY}) 0.27;
  * walking climbs a step of 0.6 at most and a hop a block and a quarter. Jumping and stepping are the same at any size
  * (26.2 reads both attributes as they are).
  */
@@ -46,6 +48,8 @@ class PartyRoomTest {
     private static final int FEET = FLOOR + 1;
     private static final double TALL = 1.8;
     private static final double SMALL = TALL * PartyRoom.MINI;
+    /** 0.61.0: the bar's tiny drink in the Mini World: both shrinks at once (about 0.15, a quarter of a block). */
+    private static final double TINY = TALL * PartyRoom.MINI * BarDrinks.TINY;
     private static final double STEP = 0.6;
     private static final double HOP = 1.25;
     private static final Box ROOM = ClubhousePlanner.trophyInside(BOX);
@@ -123,6 +127,11 @@ class PartyRoomTest {
         return id.endsWith("_fence") ? 1.5 : 1;
     }
 
+    /** 0.61.0: how far up its block the bottom of what is in it is: a top slab's is half way, anything else's 0. */
+    private static double bottom(String b) {
+        return b != null && ClubhousePlanner.id(b).endsWith("_slab") && b.contains("type=top") ? 0.5 : 0;
+    }
+
     /** A top to stand on: its column, its height, and the room over it (to the next thing above, or the box's top). */
     record Surface(int x, int z, double h, double room) {
     }
@@ -143,7 +152,7 @@ class PartyRoomTest {
                     continue; // the rest of its own block (over a carpet, a slab)
                 }
                 if (!passable(at(x, y2, z))) {
-                    over = y2 - h;
+                    over = y2 + bottom(at(x, y2, z)) - h; // 0.61.0: a top slab's bottom is half way up its block
                     break;
                 }
             }
@@ -284,8 +293,7 @@ class PartyRoomTest {
         assertTrue(lit * 3 >= tiles, "a light-up floor: " + lit + " of " + tiles);
         assertTrue(tiles >= 40, "room for the party games: " + tiles);
         List<ClubhousePlanner.Prop> decor = ClubhousePlanner.decor(BOX, ClubhousePlanner.Rooms.BOTH);
-        assertTrue(decor.stream().filter(p -> p.key().startsWith("party.balloon.") && !p.block()).count() >= 12,
-                "balloons");
+        balloonsReadAsBalloons(decor);
         assertTrue(decor.stream().filter(p -> p.key().startsWith("party.bunting.") && "diamond".equals(p.look())).count()
                 >= 40, "bunting");
         for (ClubhousePlanner.Prop p : decor) {
@@ -296,6 +304,76 @@ class PartyRoomTest {
         }
         assertTrue(ClubhousePlanner.decor(OLD, ClubhousePlanner.Rooms.BOTH).stream()
                 .noneMatch(p -> p.key().startsWith("party.")), "no party at the old size");
+    }
+
+    /**
+     * 0.61.0 (the owner: the balloons "are rough... they look pretty bad"): every balloon a body of solid colour taller
+     * than wide, round from every side (crossing boxes), a little wider over its middle, a knot under it, a shine near
+     * its top, a string from its weight to its knot; two or three a cluster at their own heights; all of a balloon's
+     * body bobbing together (the parts' keys say which balloon), never its string or its weight.
+     */
+    private static void balloonsReadAsBalloons(List<ClubhousePlanner.Prop> decor) {
+        Map<String, Map<String, ClubhousePlanner.Prop>> balloons = new HashMap<>();
+        for (ClubhousePlanner.Prop p : decor) {
+            if (p.key().startsWith("party.balloon.") && !p.key().endsWith(".weight")) {
+                assertTrue(p.block(), "a block display: " + p.key());
+                String of = ClubhousePlanner.balloonOf(p.key());
+                balloons.computeIfAbsent(of, k -> new HashMap<>()).put(p.key().substring(of.length() + 1), p);
+                assertEquals(!p.key().endsWith(".string"), ClubhousePlanner.balloonPart(p.key()), p.key());
+            }
+        }
+        assertFalse(ClubhousePlanner.balloonPart("party.balloon.0.weight"));
+        assertFalse(ClubhousePlanner.balloonPart("party.goal.cake"));
+        assertEquals(ClubhousePlanner.BALLOONS.length * ClubhousePlanner.BALLOON_AT.length, balloons.size());
+        assertTrue(ClubhousePlanner.BALLOON_AT.length >= 2 && ClubhousePlanner.BALLOON_AT.length <= 3);
+        Set<Double> heights = new HashSet<>();
+        for (double[] at : ClubhousePlanner.BALLOON_AT) {
+            heights.add(at[1]);
+        }
+        assertEquals(ClubhousePlanner.BALLOON_AT.length, heights.size(), "each at its own height");
+        for (Map.Entry<String, Map<String, ClubhousePlanner.Prop>> b : balloons.entrySet()) {
+            Map<String, ClubhousePlanner.Prop> parts = b.getValue();
+            assertEquals(Set.of("core", "belt_x", "belt_z", "crown", "knot", "shine", "string"), parts.keySet(), b.getKey());
+            double x0 = Double.MAX_VALUE;
+            double x1 = -Double.MAX_VALUE;
+            double y0 = Double.MAX_VALUE;
+            double y1 = -Double.MAX_VALUE;
+            double z0 = Double.MAX_VALUE;
+            double z1 = -Double.MAX_VALUE;
+            String colour = parts.get("core").what();
+            for (String part : List.of("core", "belt_x", "belt_z", "crown")) {
+                ClubhousePlanner.Prop p = parts.get(part);
+                assertEquals(colour, p.what(), "one colour");
+                x0 = Math.min(x0, p.x());
+                x1 = Math.max(x1, p.x() + p.sx());
+                y0 = Math.min(y0, p.y());
+                y1 = Math.max(y1, p.y() + p.sy());
+                z0 = Math.min(z0, p.z());
+                z1 = Math.max(z1, p.z() + p.sz());
+            }
+            assertTrue(colour.endsWith("_CONCRETE") && !colour.startsWith("WHITE") && !colour.startsWith("GRAY"),
+                    "a solid bright colour: " + colour);
+            assertNotNull(Material.matchMaterial(colour));
+            double h = y1 - y0;
+            assertTrue(h > x1 - x0 && h > z1 - z0, "taller than wide: " + b.getKey());
+            assertEquals(x1 - x0, z1 - z0, 1e-9, "as wide every way");
+            assertTrue(x1 - x0 >= 0.4, "big enough to read");
+            ClubhousePlanner.Prop core = parts.get("core");
+            ClubhousePlanner.Prop belt = parts.get("belt_x");
+            double mid = (y0 + y1) / 2;
+            assertTrue(belt.y() + belt.sy() / 2 >= core.y() + core.sy() / 2, "widest over its middle: an egg");
+            assertTrue(core.sx() < belt.sx() && core.sz() < parts.get("belt_z").sz(), "round: narrower at its ends");
+            ClubhousePlanner.Prop knot = parts.get("knot");
+            assertEquals(y0, knot.y() + knot.sy(), 1e-6, "the knot under it");
+            ClubhousePlanner.Prop shine = parts.get("shine");
+            assertEquals("WHITE_CONCRETE", shine.what());
+            assertTrue(shine.y() > mid, "the shine near its top");
+            ClubhousePlanner.Prop string = parts.get("string");
+            assertEquals(knot.y(), string.y() + string.sy(), 1e-6, "the string up to its knot");
+            assertTrue(string.sy() > 1.5, "a long string down to its weight");
+            assertTrue(ROOM.contains(core.x(), core.y(), core.z()), "in the room");
+        }
+        assertTrue(ClubhousePlanner.BALLOON_BOB > 0 && ClubhousePlanner.BALLOON_BOB < 0.1, "a gentle bob");
     }
 
     /**
@@ -345,7 +423,7 @@ class PartyRoomTest {
                 + reach);
         // stools facing it
         List<ClubhousePlanner.Seat> seats = ClubhousePlanner.trophySeats(BOX);
-        assertEquals(ClubhousePlanner.PARTY_STOOLS.length + 2, seats.size(), "the four stools and the two armchairs");
+        assertEquals(ClubhousePlanner.PARTY_STOOLS.length, seats.size(), "the four stools (plan 17: no armchairs)");
         for (int[] s : ClubhousePlanner.PARTY_STOOLS) {
             assertEquals(ClubhousePlanner.VIEW_STOOL, rel(s[0], 1, s[1]));
         }
@@ -363,7 +441,7 @@ class PartyRoomTest {
         int doors = 0;
         for (int x = MINI.minX(); x <= MINI.maxX(); x++) {
             for (int z = MINI.minZ(); z <= MINI.maxZ(); z++) {
-                boolean edge = x == MINI.minX() || z == MINI.minZ() || z == MINI.maxZ();
+                boolean edge = x == MINI.minX() || z == MINI.minZ(); // plan 17: its east and back are the room's
                 if (!edge) {
                     continue;
                 }
@@ -383,6 +461,8 @@ class PartyRoomTest {
             }
         }
         assertEquals(2, doors);
+        assertEquals(ROOM.maxX(), MINI.maxX(), "to the room's east wall");
+        assertEquals(ROOM.maxZ(), MINI.maxZ(), "plan 17: to the room's back wall");
         int[] lintel = ClubhousePlanner.miniLintel(BOX);
         assertEquals(ClubhousePlanner.ARCH, at(lintel[0], lintel[1], lintel[2]), "the lintel says the Mini World is there");
         assertEquals(Material.PURPLE_CONCRETE, Material.matchMaterial(ClubhousePlanner.ARCH));
@@ -417,9 +497,26 @@ class PartyRoomTest {
         // nobody, small or not, gets onto a hedge or a doorway's top
         Set<Surface> small = reached(all, start, SMALL, HOP);
         assertTrue(small.containsAll(walked));
+        // 0.61.0: small and tiny from the bar's drink at once, a quarter of a block: everywhere that body gets but the
+        // mouse hole, a full-size one fits too (the drink wearing off, or the Mini World's size coming off, sticks
+        // nobody); the mouse hole is the only way into the Mouse House, and nobody grows in it (BarDrinks)
+        Set<Surface> tiny = reached(all, start, TINY, HOP);
+        assertTrue(tiny.containsAll(small));
+        Box hole = ClubhousePlanner.mouseHole(BOX);
+        for (Surface s : tiny) {
+            if (s.x() == hole.minX() && s.z() == hole.minZ() && Math.abs(s.h() - hole.minY()) < 0.01) {
+                assertTrue(s.room() >= TINY && s.room() < SMALL, "the mouse hole: only the tiniest fit");
+                continue;
+            }
+            assertTrue(s.room() >= TALL, "a space only a tiny visitor fits at " + where(s.x(), s.z()) + " at "
+                    + (s.h() - FLOOR) + " (" + s.room() + " high): " + way(s));
+        }
         int furniture = 0;
-        for (Surface s : small) {
-            assertTrue(s.room() >= TALL, "a space only a small visitor fits at " + where(s.x(), s.z()) + " at "
+        for (Surface s : tiny) {
+            if (s.x() == hole.minX() && s.z() == hole.minZ() && Math.abs(s.h() - hole.minY()) < 0.01) {
+                continue; // the mouse hole: a step through a wall (the Mouse House's tests)
+            }
+            assertTrue(s.room() >= TINY, "a space only a small visitor fits at " + where(s.x(), s.z()) + " at "
                     + (s.h() - FLOOR) + " (" + s.room() + " high)");
             String under = at(s.x(), (int) Math.round(s.h()) - 1, s.z());
             boolean raised = s.h() > FEET + 0.5; // (the doorways' sills and the dance floor's tiles are in the floor)
@@ -537,35 +634,52 @@ class PartyRoomTest {
         assertEquals(5, rails);
     }
 
-    /** The trophy end: every cup there, the podium where it was, the dark door where it was, armchairs facing it all. */
+    /**
+     * Plan 17 (merged: the ground floor from Hide and Seek's bigger Mini World, the upstairs from the High Parlor): the
+     * cups left the Party Room (the Mini World runs to its back wall) for the trophy hall upstairs, the secret room's
+     * front half, and "Photo time!" with them; the secret room's door is a tiny one at the back of the Mini World's
+     * cave, its return a step out of it, both inside the Mini World; a wing at its old size keeps all of them.
+     */
     @Test
-    void everyCupIsAtTheTrophyEnd() {
-        // plan 17 (the Mini World grows over the trophy end): every cup, the podium's and the records', is in the trophy
-        // hall upstairs, the secret room's front half, through the dark door
+    void theCupsAreInTheTrophyHallAndTheSecretDoorIsTinyInTheCave() {
         Box hall = ClubhousePlanner.secretInside(BOX);
         List<ClubhousePlanner.Pedestal> ps = ClubhousePlanner.pedestals(BOX);
-        assertEquals(3 + ClubhousePlanner.RECORD_PEDESTALS, ps.size());
+        assertEquals(3 + ClubhousePlanner.RECORD_PEDESTALS, ps.size(), "the podium's three and the eight records");
         for (ClubhousePlanner.Pedestal p : ps) {
             for (ClubhousePlanner.Place3 c : List.of(p.trophy(), p.head())) {
                 assertTrue(hall.contains(c.x(), c.y(), c.z()), "in the trophy hall upstairs: " + c);
-                assertTrue(!ROOM.contains(c.x(), c.y(), c.z()), "not in the Party Room: " + c);
+                assertFalse(ROOM.contains(c.x(), c.y(), c.z()), "not in the Party Room: " + c);
             }
         }
-        ClubhousePlanner.Place3 door = ClubhousePlanner.secretDoor(BOX);
-        assertTrue(door.z() >= BOX.minZ() + ClubhousePlanner.TROPHY_END_Z0, "the secret room's door is at the trophy end");
-        for (ClubhouseSite.Spot s : SITE.podium()) {
-            assertTrue(hall.contains(s.x(), s.y(), s.z()), "Photo time! in the trophy hall");
+        assertEquals(3 + ClubhousePlanner.RECORD_PEDESTALS, ClubhousePlanner.pedestals(OLD).size(),
+                "a wing at its old size keeps its Trophy Room");
+        assertEquals(3, SITE.podium().size(), "Photo time!'s three places");
+        for (ClubhouseSite.Spot sp : SITE.podium()) {
+            assertTrue(hall.contains(sp.x(), sp.y(), sp.z()), "Photo time! in the trophy hall: " + sp);
         }
-        // reached from the archway on foot, past the Mini World by the garden path (never through it)
-        RegularWays ways = RegularWays.of(SITE, ClubhousePlanner.Rooms.BOTH);
-        WalkGrid g = ways.grid();
-        WalkGrid.Cell arch = g.at(BOX.minX() + ClubhousePlanner.ARCH_TROPHY_X0 + 1.5, FEET, BOX.minZ() + 32.5);
-        WalkGrid.Cell front = g.at(door.x(), FEET + RegularSpots.CARPET, door.z() - 1);
-        assertNotNull(arch);
-        assertNotNull(front);
-        List<WalkGrid.Cell> path = g.path(arch, front, Set.of());
-        assertNotNull(path, "the dark door reached");
-        assertTrue(path.stream().noneMatch(c -> MINI.contains(c.x(), c.y(), c.z())), "never through the Mini World");
+        for (int x = ROOM.minX(); x <= ROOM.maxX(); x++) {
+            for (int z = ROOM.minZ(); z <= ROOM.maxZ(); z++) {
+                for (int y = FEET; y <= FEET + 3; y++) {
+                    String b = at(x, y, z);
+                    assertFalse(ClubhousePlanner.PEDESTAL.equals(b) || ClubhousePlanner.GOLD.equals(b)
+                            || ClubhousePlanner.TROPHY_RUG.equals(b), "nothing of the trophy end at " + where(x, z));
+                }
+            }
+        }
+        assertTrue(ClubhousePlanner.trophySeats(BOX).size() == ClubhousePlanner.PARTY_STOOLS.length, "its stools");
+        ClubhousePlanner.Place3 door = ClubhousePlanner.secretDoor(BOX);
+        assertTrue(ClubhousePlanner.tinySecretDoor(BOX));
+        assertFalse(ClubhousePlanner.tinySecretDoor(OLD));
+        assertTrue(MINI.contains(door.x() + 0.5, door.y(), door.z() + 0.5), "in the Mini World");
+        assertEquals(BOX.minX() + ClubhousePlanner.CAVE_X0, (int) door.x(), "at the cave's back");
+        assertEquals(BOX.minZ() + ClubhousePlanner.CAVE_Z, (int) door.z());
+        assertFalse(WalkGrid.free(at((int) door.x() - 1, FEET, (int) door.z())), "against the hedge behind it");
+        ClubhouseSite.Spot back = ClubhousePlanner.secretReturn(BOX);
+        assertTrue(MINI.contains(back.x(), back.y(), back.z()), "back into the Mini World, small");
+        assertNull(at((int) Math.floor(back.x()), FEET, (int) Math.floor(back.z())), "room to stand");
+        assertNull(at((int) Math.floor(back.x()), FEET + 1, (int) Math.floor(back.z())));
+        ClubhousePlanner.Place3 oldDoor = ClubhousePlanner.secretDoor(OLD);
+        assertEquals(OLD.minZ() + ClubhousePlanner.z1(OLD), (int) oldDoor.z(), "the old room's dark door where it was");
     }
 
     /** The regulars never go into the Mini World: no place of theirs there, no cell of their grid. */
@@ -586,6 +700,159 @@ class PartyRoomTest {
         WalkGrid whole = WalkGrid.build(B, SITE.plan().half());
         assertNotNull(whole.at(BOX.minX() + ClubhousePlanner.MAZE_GOAL[0] + 0.5, FEET + RegularSpots.CARPET,
                 BOX.minZ() + ClubhousePlanner.MAZE_GOAL[1] + 0.5), "the maze is walkable, only not theirs");
+    }
+
+    /**
+     * Plan 17, the Mouse House (the owner's design): its mouse hole is the only way in, and only the tiniest (small and
+     * tiny from the bar's drink at once) fit through it, never one only Mini-World small; its room is two blocks high
+     * everywhere; its window out is reached from every place in it, at both sizes, and nobody comes back in by it, at
+     * any size, walking, hopping, or bounced off the trampoline; and its treat isn't seen from outside.
+     */
+    @Test
+    void theMouseHouseLetsOnlyTheTiniestInAndEveryoneOut() {
+        Map<Long, List<Surface>> all = surfaces(ROOM);
+        ClubhousePlanner.Place3 in = ClubhousePlanner.miniDoors(BOX).get(0);
+        Surface start = floorAt(all, (int) Math.floor(in.x()), (int) Math.floor(in.z()) - 1, FEET);
+        Box nook = ClubhousePlanner.mouseRoom(BOX);
+        Box hole = ClubhousePlanner.mouseHole(BOX);
+        Predicate<Surface> inNook = sf -> nook.contains(sf.x() + 0.5, sf.h() + 0.01, sf.z() + 0.5);
+        List<Surface> floor = new ArrayList<>();
+        for (List<Surface> col : all.values()) {
+            for (Surface sf : col) {
+                if (inNook.test(sf)) {
+                    floor.add(sf);
+                    assertTrue(sf.room() >= 2.0 - 1e-9, "two blocks high in the Mouse House at " + where(sf.x(), sf.z()));
+                }
+            }
+        }
+        assertTrue(floor.size() >= 4, "a room: " + floor.size());
+        assertTrue(MINI.contains(nook.minX(), nook.minY(), nook.minZ()) && MINI.contains(nook.maxX(), nook.maxY(),
+                nook.maxZ()), "inside the Mini World: anyone in it stays Mini-World small");
+        // the hole: half a block of room; the only way in
+        Surface gap = floorAt(all, hole.minX(), hole.minZ(), hole.minY());
+        assertEquals(0.5, gap.room(), 1e-9, "a half-block hole");
+        assertTrue(TINY < gap.room() && SMALL > gap.room(), "only the tiniest fit through");
+        Set<Surface> tiny = reached(all, start, TINY, HOP);
+        Set<Surface> small = reached(all, start, SMALL, HOP);
+        Set<Surface> full = reached(all, start, TALL, HOP);
+        assertTrue(tiny.containsAll(floor), "the tiniest get in, everywhere in it");
+        for (Set<Surface> outside : List.of(small, full)) {
+            assertTrue(outside.stream().noneMatch(inNook), "nobody bigger gets in");
+            assertFalse(outside.contains(gap), "nor into the hole");
+        }
+        // the hole stopped up: nobody at all gets in, at any size (the window is no way in)
+        Map<Long, List<Surface>> shut = new HashMap<>(all);
+        shut.put(key(hole.minX(), 0, hole.minZ()), all.get(key(hole.minX(), 0, hole.minZ())).stream()
+                .filter(sf -> sf != gap).toList());
+        for (double body : List.of(TINY, SMALL, TALL)) {
+            assertTrue(reached(shut, floorAt(shut, (int) Math.floor(in.x()), (int) Math.floor(in.z()) - 1, FEET), body,
+                    HOP).stream().noneMatch(inNook), "no way in but the hole, at " + body);
+        }
+        // the window out: from every place in the room, at both sizes, out to the meadow (two blocks down)
+        int[] w = ClubhousePlanner.MOUSE_OUT;
+        Surface window = floorAt(all, BOX.minX() + w[0], BOX.minZ() + w[1], FEET + ClubhousePlanner.MOUSE_UP);
+        Surface below = floorAt(all, BOX.minX() + w[0], BOX.minZ() + w[1] + 1, FEET);
+        assertTrue(window.h() - below.h() >= 1.5 + 1e-9 && window.h() - below.h() > HOP, "a drop nobody hops back up");
+        for (Surface sf : floor) {
+            for (double body : List.of(TINY, SMALL)) {
+                Set<Surface> out = reached(all, sf, body, HOP);
+                assertTrue(out.contains(below), "out by the window from " + where(sf.x(), sf.z()) + " at " + body);
+                assertTrue(out.contains(start), "and on out of the Mini World");
+            }
+        }
+        // round the window, nothing anyone stands on is within a hop of it (diagonals too): nobody climbs in by it
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = 0; dz <= 1; dz++) {
+                for (Surface sf : all.getOrDefault(key(window.x() + dx, 0, window.z() + dz), List.of())) {
+                    if (!inNook.test(sf) && sf != window && full.contains(sf)) {
+                        assertTrue(window.h() - sf.h() > HOP, "nothing to climb in from at " + where(sf.x(), sf.z()));
+                    }
+                }
+            }
+        }
+        // the trampoline's highest bounce is nowhere near it
+        Box t = ClubhousePlanner.trampoline(BOX);
+        assertTrue(Math.abs(window.z() - t.maxZ()) > 12, "far from the trampoline");
+        // the treat: in the room, out of sight of the hole (a pillar between) and of the window (below its sill)
+        ClubhousePlanner.Place3 treat = ClubhousePlanner.mouseTreat(BOX);
+        assertTrue(nook.contains(treat.x(), treat.y(), treat.z()));
+        int[] pil = ClubhousePlanner.MOUSE_PILLAR;
+        assertEquals(ClubhousePlanner.MOUSE_HOLE[0], pil[0], "the pillar between the hole and the treat");
+        assertTrue(pil[1] > ClubhousePlanner.MOUSE_HOLE[1] && pil[1] < ClubhousePlanner.MOUSE_TREAT[1]);
+        assertEquals(ClubhousePlanner.MOUSE_HOLE[0], ClubhousePlanner.MOUSE_TREAT[0]);
+        assertFalse(passable(rel(pil[0], ClubhousePlanner.MOUSE_UP + 1, pil[1])));
+        assertFalse(passable(rel(pil[0], ClubhousePlanner.MOUSE_UP + 2, pil[1])));
+        assertTrue(FEET + ClubhousePlanner.MOUSE_UP > FEET + 1.62, "its floor over a full-size eye on the meadow");
+        // live: who is in the hole and in the house
+        assertTrue(PartyRoom.inMouseHole(hole, hole.minX() + 0.5, hole.minY(), hole.minZ() + 0.5));
+        assertTrue(PartyRoom.inMouseHole(hole, hole.minX() + 0.1, hole.minY() + 0.3, hole.minZ() + 0.9));
+        assertFalse(PartyRoom.inMouseHole(hole, hole.minX() + 0.5, hole.minY(), hole.minZ() - 0.5), "on the doorstep");
+        assertFalse(PartyRoom.inMouseHole(hole, hole.minX() + 0.5, hole.minY(), hole.minZ() + 1.5), "in the room");
+        assertTrue(PartyRoom.inMouseHouse(hole, nook, hole.minX() + 0.5, hole.minY(), hole.minZ() + 1.5));
+        assertFalse(PartyRoom.inMouseHouse(hole, nook, below.x() + 0.5, below.h(), below.z() + 0.5), "out");
+        assertFalse(PartyRoom.inMouseHouse(null, null, 0, 0, 0));
+        ClubhouseSite.Spot out = ClubhousePlanner.mouseOut(BOX);
+        assertTrue(MINI.contains(out.x(), out.y(), out.z()), "put out onto the Mini World's floor");
+        assertTrue(full.contains(floorAt(all, (int) Math.floor(out.x()), (int) Math.floor(out.z()), FEET)),
+                "where anyone stands at full size");
+    }
+
+    /**
+     * Plan 17, the Mini World's meadow: the castle's lookout up its stair and down its slide, the toadstool to stand
+     * under, the cave two blocks high with the tiny door at its back, the shrink-bottle stand by the doorways.
+     */
+    @Test
+    void theMeadowHasACastleAToadstoolACaveAndTheStandIsByTheDoorways() {
+        Map<Long, List<Surface>> all = surfaces(ROOM);
+        ClubhousePlanner.Place3 in = ClubhousePlanner.miniDoors(BOX).get(0);
+        Surface start = floorAt(all, (int) Math.floor(in.x()), (int) Math.floor(in.z()) - 1, FEET);
+        Set<Surface> walked = walked(all, start);
+        // the lookout: walked to at full size, up the stair; over the hedges
+        int look = FEET + ClubhousePlanner.CASTLE_UP;
+        int seen = 0;
+        for (int i = ClubhousePlanner.CASTLE_X0; i <= ClubhousePlanner.MINI_X1; i++) {
+            for (int k = ClubhousePlanner.CASTLE_Z0; k <= ClubhousePlanner.MINI_Z1; k++) {
+                for (Surface sf : all.get(key(BOX.minX() + i, 0, BOX.minZ() + k))) {
+                    if (Math.abs(sf.h() - look) < 0.01) {
+                        assertTrue(walked.contains(sf), "the lookout walked to at " + i + "," + k);
+                        assertTrue(sf.room() >= TALL);
+                        seen++;
+                    }
+                }
+            }
+        }
+        assertTrue(seen >= 12, "a lookout: " + seen);
+        assertTrue(look + PartyRoom.MINI * 1.62 > FEET + 2, "a small visitor sees over the hedges from it");
+        // the slide's foot and the stair's foot are on the meadow
+        Surface slideFoot = floorAt(all, BOX.minX() + ClubhousePlanner.CASTLE_X0 - ClubhousePlanner.CASTLE_UP - 1,
+                BOX.minZ() + ClubhousePlanner.MINI_Z1, FEET + RegularSpots.CARPET);
+        assertTrue(walked.contains(slideFoot));
+        // the toadstool: three blocks to stand under its cap
+        int[] t = ClubhousePlanner.TOADSTOOL;
+        Surface under = floorAt(all, BOX.minX() + t[0] - 1, BOX.minZ() + t[1], FEET + RegularSpots.CARPET);
+        assertTrue(under.room() >= 2.9, "room under the cap: " + under.room());
+        assertTrue(walked.contains(under));
+        // the cave: two high, walked to its back
+        for (int i = ClubhousePlanner.CAVE_X0; i <= ClubhousePlanner.CAVE_X1; i++) {
+            Surface c = floorAt(all, BOX.minX() + i, BOX.minZ() + ClubhousePlanner.CAVE_Z, FEET);
+            assertEquals(2.0, c.room(), 1e-9, "two blocks high in the cave");
+            assertTrue(walked.contains(c));
+        }
+        // the stand: a shelf on the party floor, by both doorways, outside the Mini World
+        int[] st = ClubhousePlanner.stand(BOX);
+        assertTrue(at(st[0], st[1], st[2]).contains("_shelf"), "a shelf");
+        assertFalse(MINI.contains(st[0] + 0.5, st[1], st[2] + 0.5), "outside the Mini World");
+        for (ClubhousePlanner.Place3 d : ClubhousePlanner.miniDoors(BOX)) {
+            assertTrue(Math.hypot(d.x() - st[0], d.z() - st[2]) < 12, "near the doorway at " + d);
+        }
+        assertTrue(Math.hypot(in.x() - st[0], in.z() - st[2]) < 4, "right by the way in");
+        // the garden path ends at the side doorway; a hedge beyond it to the back wall, never climbed
+        int[] side = ClubhousePlanner.MINI_SIDE_DOOR;
+        assertTrue(walked.contains(floorAt(all, BOX.minX() + ClubhousePlanner.GARDEN_X1, BOX.minZ() + side[1],
+                FEET + RegularSpots.CARPET)), "the garden path to the side doorway");
+        for (int k = ClubhousePlanner.GARDEN_Z1 + 1; k <= ClubhousePlanner.MINI_Z1; k++) {
+            assertEquals(ClubhousePlanner.SHRUB, rel(ClubhousePlanner.GARDEN_X0, 2, k), "a hedge beyond it");
+        }
     }
 
     // ---- the live parts --------------------------------------------------------------------------------------------

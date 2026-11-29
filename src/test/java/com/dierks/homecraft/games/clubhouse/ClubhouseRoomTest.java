@@ -490,11 +490,11 @@ class ClubhouseRoomTest {
             chairs.addAll(ClubhousePlanner.arcadeSeats(HIGH)); // plan 13: the viewing stools and the bean bags
             chairs.addAll(ClubhousePlanner.trophySeats(HIGH)); // and the Party Room's (plan 15; the Trophy Room's before)
             assertEquals(chairs, generated.seats(), "a cushion's place on every chair (26.3), the side rooms' too");
-            assertEquals(32 + 7 + 6, chairs.size() - ClubhousePlanner.seats(BOX).size(), "the Parlor's thirty-two (plan"
+            assertEquals(32 + 7 + 4, chairs.size() - ClubhousePlanner.seats(BOX).size(), "the Parlor's thirty-two (plan"
                     + " 17, the high Parlor: the four card tables' sixteen chairs, the lounge's five armchairs, the bar's"
                     + " seven stools, the high tables' four; plan 16 had twenty-one), the Arcade Room's seven (three"
-                    + " stools, four bean bags) and the Party Room's six (four stools by the trampoline and the dance"
-                    + " floor, two armchairs facing the podium)");
+                    + " stools, four bean bags) and the Party Room's four (stools by the trampoline and the dance floor;"
+                    + " merged plan 17: its two armchairs went with the trophy end, which the bigger Mini World took)");
         }
 
         ClubhouseRoom r = room();
@@ -687,7 +687,8 @@ class ClubhouseRoomTest {
         assertEquals(ClubhouseSettings.KID_GAMES.size(), r.cabinetPlaces(ClubhouseSettings.KID_GAMES).size(),
                 "plan 11: one place a game, never a game twice (the room fills the rest: KidSet.fill)");
         assertEquals(ClubhousePlanner.CABINETS, r.generatedCabinetPlaces().size());
-        assertEquals(11, r.pedestals().size(), "the podium's three and eight records");
+        assertEquals(11, r.pedestals().size(), "the podium's three and eight records (merged plan 17: in the trophy hall"
+                + " upstairs, the secret room's front half, since the bigger Mini World took the Party Room's trophy end)");
         assertNotNull(r.doorSign("arcade"));
         assertNotNull(r.doorSign("trophy"));
     }

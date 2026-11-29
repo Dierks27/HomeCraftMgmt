@@ -78,14 +78,22 @@ public final class ClubhousePlanner {
      * ({@link #sportsTvs}): one in the east wall beside the Sports Board, and two hung from the beams either end of the
      * lounge, a screen on each side; and a video wall seven by four set into the east wall's bare north end, for the
      * owner's Collins screen ({@link #videoWall(Box)}). Nothing else moved, and a wing kept at its old size is still
-     * plan 12's room. 17 (0.61.0; the owner: "the parlor is great - but we need to make the ceilings much taller ...
-     * the TV is in a weird spot ... Maybe we remake the parlor again to give it more space?"): the high Parlor
-     * ({@link #highParlor}). The box grows {@value #HIGH_Y} high over its whole footprint (the 14 rows over it claimed on
-     * their own, {@code ClubhouseRoom#LOFT_CLAIM_KEY}); the Parlor takes the whole upstairs, 30 x 30 and 12 blocks of
-     * clear air under a beamed ceiling and a glass roof, laid out again with the video wall high over the sports bar's
-     * counter; the secret trophy room moves up into a hidden attic over the Parlor's back half ({@link #attic}), the
-     * same room. A box of the old height (its 14 rows not claimed) is still plan 16's room, block for block, and a wing
-     * kept at its old size is still plan 12's room.
+     * plan 12's room. 17 (0.61.0), two remakes in one plan. Downstairs (the owner: "Mini World is a HIT! Can we make it
+     * larger and a bit more fun areas?"): the grown wing's Mini World runs on south over what was the Party Room's trophy
+     * end, to the back wall ({@link #miniWorld(Builder)}): a meadow with the Mouse House (its mouse hole, a secret room
+     * only the tiniest fit into, and a slide-out window), the castle with its lookout and its slide, a toadstool, and a
+     * cave with the secret room's tiny door at its back; the garden path ends at the side doorway, and a shrink-bottle
+     * stand stands by the Mini World's doorways; the party floor, the trampoline, the maze and the doll's house are as
+     * they were. The podium and the record pedestals leave the Party Room for the trophy hall upstairs, in the secret
+     * room's front half ({@link #hallOfFame}). Upstairs (the owner: "the parlor is great - but we need to make the
+     * ceilings much taller ... the TV is in a weird spot ... Maybe we remake the parlor again to give it more space?"):
+     * the high Parlor ({@link #highParlor}). The box grows {@value #HIGH_Y} high over its whole footprint (the 14 rows
+     * over it claimed on their own, {@code ClubhouseRoom#LOFT_CLAIM_KEY}); the Parlor takes the whole upstairs, 30 x 30
+     * and 12 blocks of clear air under a beamed ceiling and a glass roof, laid out again with the video wall high over
+     * the sports bar's counter; the secret trophy room moves up into a hidden attic over the Parlor's back half
+     * ({@link #attic}), the same room with the trophy hall in its front half. A box of the old height (its 14 rows not
+     * claimed) keeps plan 16's Parlor and secret room where they were (the trophy hall in the secret room's front half),
+     * and a wing kept at its old size is still plan 12's room.
      */
     public static final int ALGO = 17;
     /** The plan's "slot" name. */
@@ -555,8 +563,9 @@ public final class ClubhousePlanner {
             }
         }
         if (grown(box) ? r.secret() : r.trophy()) {
-            // 0.42.0: "Photo time!" on the Trophy Room's podium; plan 17, a grown wing: in the trophy hall upstairs, at
-            // the secret room's front (with no secret room, on the main room's green, as with no Trophy Room)
+            // 0.42.0: "Photo time!" on the Trophy Room's podium; plan 17, a grown wing (its podium left the Party Room
+            // for the Mini World): in the trophy hall upstairs, at the secret room's front (the attic's in a tall box;
+            // with no secret room, on the main room's green, as with no Trophy Room)
             podium = roomPodium(box);
         }
         ClubhouseSite.Spot board = new ClubhouseSite.Spot(box.minX() + (PANEL_X0 + PANEL_X1 + 1) / 2.0,
@@ -582,7 +591,7 @@ public final class ClubhousePlanner {
                 + "foyer, the Great Hall with a podium of 3 and two banquet tables (feast tables, the Feast Pot), "
                 + "the 19th Hole with its bar and a jukebox, the Trophy Gallery with a putting green"
                 + (r.arcade() ? ", the Arcade Room" : "") + (r.trophy() ? grown(box)
-                ? ", the Kids' Party Room (a dance floor, a trampoline, the Mini World, the dark door at its end)"
+                ? ", the Kids' Party Room (a dance floor, a trampoline, the Mini World to its back wall)"
                 : ", the Trophy Room" : "")
                 + (r.secret() ? high(box) ? ", a secret room in the attic" : ", a secret room" : "")
                 + (r.parlor() ? high(box) ? ", the high Game Parlor" : ", the Game Parlor" : ""),
@@ -1435,10 +1444,12 @@ public final class ClubhousePlanner {
      *   <li><b>The Mini World</b> ({@link #miniWorld}, the middle): a hedge garden through a little purple doorway, where
      *   a visitor is small ({@code PartyRoom}); in it a hedge maze with a cake and a star at its middle, and a doll's
      *   house of two floors with chunky furniture to climb.</li>
-     *   <li><b>The garden path</b>: a gold runner down the west wall, past the Mini World, to the far end.</li>
-     *   <li><b>The trophy end</b> ({@link #trophyEnd}, the south): every cup in one place (the owner: "The rooms all have
-     *   to be organized"): the podium on the back wall where it was, the record pedestals in a row down both side walls
-     *   beside it, the secret room's dark door where it was, two armchairs facing the podium.</li>
+     *   <li><b>The garden path</b>: a gold runner down the west wall, past the maze to the side doorway.</li>
+     *   <li><b>The meadow</b> (plan 17, the Mini World's south half, where plan 15's trophy end was): the Mouse House
+     *   ({@link #mouseHouse}), the castle ({@link #castle}), the toadstool ({@link #toadstool}) and the cave
+     *   ({@link #cave}), with the secret room's tiny door at its back. The cups are in the trophy hall upstairs
+     *   ({@link #hallOfFame}).</li>
+     *   <li><b>The shrink-bottle stand</b> (plan 17, {@link #STAND}): a shelf of tiny-you bottles by the doorways.</li>
      * </ul>
      * Every place to stand is lit, every way is walked on foot (no jump needed), nothing anywhere is lower than two blocks
      * to stand under, so nobody is ever stuck whatever their size.
@@ -1447,9 +1458,11 @@ public final class ClubhousePlanner {
         sideShell(b, TROPHY_X0, PLANKS);
         danceFloor(b);
         trampoline(b);
-        rug(b, GARDEN_X0, GARDEN_X1, MINI_Z0, MINI_Z1, PATH_TROPHY, 3); // the gold path down the west wall
+        rug(b, GARDEN_X0, GARDEN_X1, MINI_Z0, GARDEN_Z1, PATH_TROPHY, 3); // the gold path to the side doorway
         miniWorld(b);
-        trophyEnd(b);
+        b.set(STAND[0], 1, STAND[1], shelf("east")); // plan 17: the shrink-bottle stand by the doorways
+        // plan 17: the podium and the record pedestals left the Party Room (the Mini World has its back wall now): they
+        // stand in the trophy hall upstairs, at the secret room's front ({@link #hallOfFame})
         for (int k : PARTY_BEAM_Z) {
             for (int i = TROPHY_X0 + 1; i <= TROPHY_X0 + 14; i++) {
                 b.set(i, SIDE_TOP, k, log("x"));
@@ -1543,17 +1556,16 @@ public final class ClubhousePlanner {
         for (int i = MAZE_X1 + 1; i <= MINI_X1; i++) {
             hedge(b, i, MINI_Z0); // the north hedge over the porch and the house
         }
-        for (int i = MINI_X0; i <= MINI_X1; i++) {
-            hedge(b, i, MINI_Z1); // the south hedge
+        for (int k = MAZE_Z1 + 1; k <= MINI_Z1; k++) {
+            hedge(b, MINI_X0, k); // the west hedge past the maze, to the back wall (plan 17)
         }
-        // its east end a block taller (a topiary post): the trophy end's first record pedestal is beside it, and from a
-        // pedestal's top the hedge would be one hop up
-        b.set(MINI_X1, 2, MINI_Z1, PLANTER);
-        b.set(MINI_X1, 3, MINI_Z1, SHRUB);
-        for (int k = MAZE_Z1 + 1; k < MINI_Z1; k++) {
-            hedge(b, MINI_X0, k); // the west hedge past the maze
+        for (int i = GARDEN_X0; i <= GARDEN_X1; i++) {
+            for (int k = GARDEN_Z1 + 1; k <= MINI_Z1; k++) {
+                hedge(b, i, k); // plan 17: the garden path ends at the side doorway; a hedge beyond it to the wall
+            }
         }
         rug(b, MINI_X0 + 1, MINI_X1, LANE_Z0, LANE_Z1, GREEN, 3); // the lane
+        rug(b, MINI_X0 + 1, MINI_X1, LANE_Z1 + 1, MINI_Z1, GREEN, 3); // plan 17: the meadow, to the back wall
         for (int k = MINI_Z0 + 1; k < STEP_Z[STEP_Z.length - 1]; k++) {
             b.set(PORCH_X, 1, k, GREEN); // the porch in front of the house
         }
@@ -1561,6 +1573,10 @@ public final class ClubhousePlanner {
         miniDoor(b, MINI_DOOR[0], MINI_DOOR[1], true);
         miniDoor(b, MINI_SIDE_DOOR[0], MINI_SIDE_DOOR[1], false);
         dollhouse(b);
+        mouseHouse(b);
+        castle(b);
+        toadstool(b);
+        cave(b);
     }
 
     /** A hedge block: moss, a flowering azalea on it (nothing stands on the azalea: no spawning there, no hopping). */
@@ -1699,17 +1715,116 @@ public final class ClubhousePlanner {
         }
     }
 
+    // ---- plan 17 (0.61.0): the Mini World's meadow ---------------------------------------------------
+
     /**
-     * The trophy end: the red rug over hidden lights and two armchairs. (Plans 15-16: also the podium on the back wall
-     * and a record pedestal pair at each of {@link #PARTY_RECORD_Z} on both side walls; plan 17 moved them up to the
-     * trophy hall, {@link #hallOfFame}, so the Mini World can grow over this end.)
+     * Plan 17, the Mouse House (by the side doorway, the owner's design): a little cheese-yellow house on a solid base,
+     * its one room up {@value #MOUSE_UP} blocks (the base is solid: nothing under it to crawl into). Its only way in is
+     * the mouse hole ({@link #MOUSE_HOLE}) at the top of two steps outside: a gap half a block high under a top slab, so
+     * only the tiniest visitor (the bar's tiny drink in the Mini World: a quarter of a block tall) gets through; a
+     * visitor only Mini-World small (more than half a block tall) does not. The room behind it is two blocks high
+     * everywhere, so anyone in it can grow back with room to spare; a pillar inside hides its treat from the hole. Its
+     * way out is a window in its back wall ({@link #MOUSE_OUT}) at the room's floor, a drop of two blocks to the meadow:
+     * nobody hops back up two blocks, at any size.
      */
-    private static void trophyEnd(Builder b) {
-        rug(b, TROPHY_X0 + 2, TROPHY_X0 + 13, TROPHY_END_Z0, b.z1, TROPHY_RUG, 3);
-        // plan 17: the podium and the record pedestals moved upstairs to the trophy hall ({@link #hallOfFame}); their
-        // places here are plain floor
-        for (int i : PARTY_ARMCHAIR_X) {
-            armchair(b, i, 1, PARTY_ARMCHAIR_Z, "north", "RED");
+    private static void mouseHouse(Builder b) {
+        for (int i = MOUSE_X0; i <= MOUSE_X1; i++) {
+            for (int k = MOUSE_Z0; k <= MOUSE_Z1; k++) {
+                b.set(i, 0, k, PLANKS); // no hidden light under it (the meadow's carpet has them)
+                boolean wall = i == MOUSE_X0 || i == MOUSE_X1 || k == MOUSE_Z0 || k == MOUSE_Z1;
+                for (int j = 1; j <= MOUSE_UP; j++) {
+                    b.set(i, j, k, MOUSE_WALL);
+                }
+                for (int j = MOUSE_UP + 1; j <= MOUSE_UP + 2; j++) {
+                    b.set(i, j, k, wall ? MOUSE_WALL : AIR);
+                }
+                b.set(i, MOUSE_UP + 3, k, MOUSE_ROOF);
+            }
+        }
+        b.set(MOUSE_LIGHT[0], MOUSE_UP, MOUSE_LIGHT[1], LIGHT); // a glowing tile in its floor
+        for (int j = MOUSE_UP + 1; j <= MOUSE_UP + 2; j++) {
+            b.set(MOUSE_PILLAR[0], j, MOUSE_PILLAR[1], MOUSE_WALL); // the treat out of sight of the hole
+            b.set(MOUSE_OUT[0], j, MOUSE_OUT[1], AIR); // the window out
+        }
+        b.set(MOUSE_HOLE[0], MOUSE_UP + 1, MOUSE_HOLE[1], MOUSE_HOLE_SLAB); // the mouse hole under it
+        // the two steps up to the hole's doorstep, from the lane's end
+        for (int i = MOUSE_STEP_X; i <= MOUSE_HOLE[0]; i++) {
+            b.set(i, 0, MOUSE_Z0 - 1, PLANKS);
+        }
+        b.set(MOUSE_STEP_X, 1, MOUSE_Z0 - 1, MOUSE_STAIRS);
+        b.set(MOUSE_STEP_X + 1, 1, MOUSE_Z0 - 1, MOUSE_WALL);
+        b.set(MOUSE_STEP_X + 1, 2, MOUSE_Z0 - 1, MOUSE_STAIRS);
+        for (int j = 1; j <= MOUSE_UP; j++) {
+            b.set(MOUSE_HOLE[0], j, MOUSE_Z0 - 1, MOUSE_WALL);
+        }
+    }
+
+    /**
+     * Plan 17, the castle (the meadow's back corner): a stone tower {@value #CASTLE_UP} blocks high, its top a lookout
+     * over the hedges with battlements, up by a stair on its north side, down by a slide along the back wall. A way a
+     * block wide between it and the Mouse House keeps the slide's foot and the Mouse House's window on the meadow. The tower
+     * is solid; every step is a stair (a block up at a time); nothing over the lookout lower than the roof's beams.
+     */
+    private static void castle(Builder b) {
+        for (int i = CASTLE_X0; i <= MINI_X1; i++) {
+            for (int k = CASTLE_Z0; k <= b.z1; k++) {
+                b.set(i, 0, k, PLANKS); // no hidden light under it
+                for (int j = 1; j <= CASTLE_UP; j++) {
+                    b.set(i, j, k, CASTLE_STONE);
+                }
+            }
+        }
+        b.set(CASTLE_LIGHT[0], CASTLE_UP, CASTLE_LIGHT[1], LIGHT); // a glowing tile in the lookout's floor
+        for (int[] m : MERLONS) {
+            b.set(m[0], CASTLE_UP + 1, m[1], CASTLE_STONE);
+        }
+        for (int n = 0; n < CASTLE_UP; n++) {
+            int k = CASTLE_Z0 - CASTLE_UP + n; // the stair up its north side, a block a step, south to the lookout
+            b.set(CASTLE_STAIR_X, 0, k, PLANKS);
+            for (int j = 1; j <= n; j++) {
+                b.set(CASTLE_STAIR_X, j, k, CASTLE_STONE);
+            }
+            b.set(CASTLE_STAIR_X, n + 1, k, CASTLE_STAIRS);
+        }
+        for (int n = 0; n < CASTLE_UP; n++) {
+            int i = CASTLE_X0 - 1 - n; // the slide down, west along the back wall
+            b.set(i, 0, b.z1, PLANKS);
+            for (int j = 1; j < CASTLE_UP - n; j++) {
+                b.set(i, j, b.z1, SLIDE_BASE);
+            }
+            b.set(i, CASTLE_UP - n, b.z1, SLIDE);
+        }
+    }
+
+    /** Plan 17, the toadstool: a giant red mushroom, its cap high over the meadow (three blocks to stand under). */
+    private static void toadstool(Builder b) {
+        b.set(TOADSTOOL[0], 0, TOADSTOOL[1], PLANKS);
+        for (int j = 1; j < TOADSTOOL_UP; j++) {
+            b.set(TOADSTOOL[0], j, TOADSTOOL[1], STEM);
+        }
+        for (int di = -1; di <= 1; di++) {
+            for (int dk = -1; dk <= 1; dk++) {
+                b.set(TOADSTOOL[0] + di, TOADSTOOL_UP, TOADSTOOL[1] + dk, CAP);
+            }
+        }
+        b.set(TOADSTOOL[0], TOADSTOOL_UP + 1, TOADSTOOL[1], CAP);
+    }
+
+    /**
+     * Plan 17, the cave: a mossy rock against the back wall with a tunnel two blocks high into it from the east, lit
+     * from its floor; at its back, the secret room's tiny door ({@link #secretDoor}: an entity, not a block).
+     */
+    private static void cave(Builder b) {
+        for (int i = CAVE_X0; i <= CAVE_X1; i++) {
+            for (int k = CAVE_Z0; k <= b.z1; k++) {
+                b.set(i, 0, k, PLANKS);
+                for (int j = 1; j <= 3; j++) {
+                    b.set(i, j, k, j == 3 ? CAVE_TOP : CAVE_ROCK);
+                }
+            }
+            b.set(i, 0, CAVE_Z, LIGHT);
+            b.set(i, 1, CAVE_Z, AIR);
+            b.set(i, 2, CAVE_Z, AIR);
         }
     }
 
@@ -1734,9 +1849,12 @@ public final class ClubhousePlanner {
     /** Plan 15, the Party Room's stools (x, z, the way the sitter faces): two facing the trampoline, two the dance floor. */
     static final int[][] PARTY_STOOLS = {{26, MAIN_Z + 8, 180}, {29, MAIN_Z + 8, 180}, {17, MAIN_Z + 3, -90},
             {17, MAIN_Z + 7, -90}};
-    /** Plan 15, the gold garden path (x) down the west wall, past the Mini World. */
+    /** Plan 15, the gold garden path (x) down the west wall, past the Mini World; plan 17: to the side doorway (z). */
     static final int GARDEN_X0 = 17;
     static final int GARDEN_X1 = 18;
+    static final int GARDEN_Z1 = MAIN_Z + 22;
+    /** Plan 17, the shrink-bottle stand (x, z): a shelf on the party floor by the garden path and the Mini World. */
+    static final int[] STAND = {GARDEN_X0, MAIN_Z + 10};
     /**
      * Plan 15, the Mini World: its hedge's corners (x, z: the west hedge, the north and south hedges), the maze's east
      * and south hedges, its doorways (the way in from the party floor and the side one onto the garden path), the maze's
@@ -1745,7 +1863,8 @@ public final class ClubhousePlanner {
     static final int MINI_X0 = 19;
     static final int MINI_X1 = 30;
     static final int MINI_Z0 = MAIN_Z + 11;
-    static final int MINI_Z1 = MAIN_Z + 22;
+    /** Plan 17: to the room's back wall (plan 15: z 54, the trophy end beyond it). */
+    static final int MINI_Z1 = MAIN_Z + ANNEX_Z - 2;
     static final int MAZE_X1 = 25;
     static final int MAZE_Z1 = MAIN_Z + 19;
     static final int[] MINI_DOOR = {20, MINI_Z0};
@@ -1783,12 +1902,57 @@ public final class ClubhousePlanner {
     static final String DOLL_STAIRS = "minecraft:birch_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]";
     static final String RAILING = "minecraft:birch_fence";
     static final int[] STEP_Z = {HOUSE_Z1, HOUSE_Z1 - 1, HOUSE_Z1 - 2, HOUSE_Z1 - 3};
-    /** Plan 15, the trophy end: its first row, the record pedestals' rows (each the cup's; its head the row after). */
-    static final int TROPHY_END_Z0 = MAIN_Z + 23;
-    static final int[] PARTY_RECORD_Z = {MAIN_Z + 23, MAIN_Z + 25, MAIN_Z + 27, MAIN_Z + 29};
-    /** Plan 15, the armchairs facing the podium (x; at one row). */
-    static final int[] PARTY_ARMCHAIR_X = {21, 26};
-    static final int PARTY_ARMCHAIR_Z = MAIN_Z + 26;
+    /**
+     * Plan 17, the Mouse House: its corners (x, z), how high its room's floor is, its blocks; the mouse hole (in its
+     * north wall, at the room's floor), the window out (in its back wall), the pillar inside, the treat's corner, the
+     * light in the floor, and the first of the two steps up to the hole (x; on the row in front of the house).
+     */
+    static final int MOUSE_X0 = 22;
+    static final int MOUSE_X1 = 25;
+    static final int MOUSE_Z0 = MAIN_Z + 23;
+    static final int MOUSE_Z1 = MAIN_Z + 27;
+    static final int MOUSE_UP = 2;
+    static final int[] MOUSE_HOLE = {23, MOUSE_Z0};
+    static final int[] MOUSE_OUT = {24, MOUSE_Z1};
+    static final int[] MOUSE_PILLAR = {23, MAIN_Z + 25};
+    static final int[] MOUSE_TREAT = {23, MAIN_Z + 26};
+    static final int[] MOUSE_LIGHT = {24, MAIN_Z + 25};
+    static final int MOUSE_STEP_X = 21;
+    static final String MOUSE_WALL = "minecraft:smooth_sandstone";
+    static final String MOUSE_ROOF = "minecraft:red_terracotta";
+    static final String MOUSE_HOLE_SLAB = "minecraft:smooth_sandstone_slab[type=top,waterlogged=false]";
+    static final String MOUSE_STAIRS = "minecraft:smooth_sandstone_stairs[facing=east,half=bottom,shape=straight,"
+            + "waterlogged=false]";
+    /**
+     * Plan 17, the castle: its tower's corners (x, z; to the room's east and back walls), its height, its battlements
+     * (x, z), the light in its lookout's floor, its blocks and its slide's.
+     */
+    static final int CASTLE_X0 = 27;
+    static final int CASTLE_Z0 = MAIN_Z + 27;
+    static final int CASTLE_UP = 3;
+    static final int[][] MERLONS = {{27, MAIN_Z + 27}, {29, MAIN_Z + 27}, {27, MAIN_Z + 29}};
+    /** Plan 17: the castle's stair (x; its three steps run south to the lookout's way in, between the merlons). */
+    static final int CASTLE_STAIR_X = 28;
+    static final int[] CASTLE_LIGHT = {29, MAIN_Z + 29};
+    static final String CASTLE_STONE = "minecraft:stone_bricks";
+    static final String CASTLE_STAIRS = "minecraft:stone_brick_stairs[facing=south,half=bottom,shape=straight,"
+            + "waterlogged=false]";
+    static final String SLIDE_BASE = "minecraft:yellow_concrete";
+    static final String SLIDE = "minecraft:smooth_quartz_stairs[facing=east,half=bottom,shape=straight,"
+            + "waterlogged=false]";
+    /** Plan 17, the toadstool: its stem (x, z), its cap's layer, its blocks. */
+    static final int[] TOADSTOOL = {28, MAIN_Z + 22};
+    static final int TOADSTOOL_UP = 4;
+    static final String STEM = "minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]";
+    static final String CAP = "minecraft:red_mushroom_block[down=true,east=true,north=true,south=true,up=true,"
+            + "west=true]";
+    /** Plan 17, the cave: its rock's columns (x), its first row (to the back wall), the tunnel's row, its blocks. */
+    static final int CAVE_X0 = 20;
+    static final int CAVE_X1 = 22;
+    static final int CAVE_Z0 = MAIN_Z + 28;
+    static final int CAVE_Z = MAIN_Z + 29;
+    static final String CAVE_ROCK = "minecraft:mossy_cobblestone";
+    static final String CAVE_TOP = "minecraft:mossy_stone_bricks";
     /** Plan 15, the Party Room's beams (rows clear of the doll's house), its banners (x, z) and their colours, lamps. */
     static final int[] PARTY_BEAM_Z = {MAIN_Z + 6, MAIN_Z + 24, MAIN_Z + 28};
     static final int[][] PARTY_BANNERS = {{17, MAIN_Z + 3}, {30, MAIN_Z + 3}, {17, MAIN_Z + 9}, {30, MAIN_Z + 9},
@@ -2395,8 +2559,8 @@ public final class ClubhousePlanner {
     /**
      * The attic (plan 17): the secret trophy room moved up over the high Parlor's back half, the same room as plan 15's
      * (the ledges, the big cup's pedestal, the runner, the planters by the door), 14 wide inside and 18 deep, its
-     * north wall at {@value #ATTIC_Z0}; its floor is the Parlor's ceiling there. Nothing leads to it: the dark door in
-     * the Party Room's trophy end takes its visitor up, as before.
+     * north wall at {@value #ATTIC_Z0}; its floor is the Parlor's ceiling there. Nothing leads to it: the tiny dark door
+     * at the back of the Mini World's cave ({@link #secretDoor}) takes its visitor up, and back down to the cave.
      */
     static final int ATTIC_X0 = 8;
     static final int ATTIC_Z0 = MAIN_Z;
@@ -2640,7 +2804,7 @@ public final class ClubhousePlanner {
      * high Parlor; in a room kept at its old height, the secret room over the Party Room), in front of its ledges. The
      * podium (as the Trophy Room's: 1st in the middle and highest, 2nd east, 3rd west) stands across the room's middle
      * facing the door, so "Photo time!" faces whoever comes in; a record pedestal pair (the cup, then its holder's head)
-     * at each of {@link #HALL_RECORD_Z} on both side walls. The dark door in the Party Room still leads up.
+     * at each of {@link #HALL_RECORD_Z} on both side walls. The tiny dark door in the Mini World's cave leads up.
      */
     private static void hallOfFame(Builder b, int x0, int floor) {
         String[] top = {GOLD, IRON, COPPER};
@@ -2941,14 +3105,56 @@ public final class ClubhousePlanner {
     /**
      * The way into the secret room (0.45.0, the owner: "Make the dark door the secret room and the star the casino"):
      * a dark-oak door standing against the Trophy Room's back wall, east of the podium, facing into the room; and
-     * where its visitor returns. (0.43.0-0.44.2: a gold star on that wall.)
+     * where its visitor returns. (0.43.0-0.44.2: a gold star on that wall.) Plan 17, a grown wing: a half-size door at
+     * the back of the Mini World's cave, and its visitor returns to the cave; up the stairs it leads to the secret room
+     * (the attic over the high Parlor in a tall box, {@link #secretArrival}).
      */
     public static Place3 secretDoor(Box box) {
+        if (grown(box)) { // plan 17: a tiny door at the back of the Mini World's cave, facing out of it (east)
+            return new Place3(box.minX() + CAVE_X0, box.minY() + 1, box.minZ() + CAVE_Z, -90f);
+        }
         return new Place3(box.minX() + TROPHY_X0 + 13, box.minY() + 1, box.minZ() + z1(box), 180f);
     }
 
     public static ClubhouseSite.Spot secretReturn(Box box) {
+        if (grown(box)) { // plan 17: back in the cave, a step out from its tiny door, facing out
+            return new ClubhouseSite.Spot(box.minX() + CAVE_X0 + 1.5, box.minY() + 1, box.minZ() + CAVE_Z + 0.5, -90f);
+        }
         return new ClubhouseSite.Spot(box.minX() + TROPHY_X0 + 13.5, box.minY() + 1, box.minZ() + z1(box) - 1.5, 0f);
+    }
+
+    /** Plan 17: whether the secret room's door in {@code box} is the Mini World's tiny one. */
+    public static boolean tinySecretDoor(Box box) {
+        return grown(box);
+    }
+
+    /** Plan 17: the shrink-bottle stand's shelf block in {@code box}: {x, y, z}. */
+    public static int[] stand(Box box) {
+        return new int[]{box.minX() + STAND[0], box.minY() + 1, box.minZ() + STAND[1]};
+    }
+
+    /** Plan 17: the mouse hole's air in {@code box} (the half block under its slab, and the column it is in). */
+    public static Box mouseHole(Box box) {
+        return new Box(box.minX() + MOUSE_HOLE[0], box.minY() + MOUSE_UP + 1, box.minZ() + MOUSE_HOLE[1],
+                box.minX() + MOUSE_HOLE[0], box.minY() + MOUSE_UP + 1, box.minZ() + MOUSE_HOLE[1]);
+    }
+
+    /** Plan 17: the Mouse House's room in {@code box} (its air, over its floor), the hole and the window not in it. */
+    public static Box mouseRoom(Box box) {
+        return new Box(box.minX() + MOUSE_X0 + 1, box.minY() + MOUSE_UP + 1, box.minZ() + MOUSE_Z0 + 1,
+                box.minX() + MOUSE_X1 - 1, box.minY() + MOUSE_UP + 2, box.minZ() + MOUSE_Z1 - 1);
+    }
+
+    /** Plan 17: where the Mouse House's treat is in {@code box} (its block's middle on the room's floor). */
+    public static Place3 mouseTreat(Box box) {
+        return new Place3(box.minX() + MOUSE_TREAT[0] + 0.5, box.minY() + MOUSE_UP + 1, box.minZ() + MOUSE_TREAT[1] + 0.5,
+                0f);
+    }
+
+    /** Plan 17: where someone at the mouse hole goes when they must be put out first: the lane, in front of its steps. */
+    public static ClubhouseSite.Spot mouseOut(Box box) {
+        return new ClubhouseSite.Spot(box.minX() + MOUSE_STEP_X - 0.5, box.minY() + 1, box.minZ() + LANE_Z1 + 0.5,
+                0f);
     }
 
     /**
@@ -3182,8 +3388,9 @@ public final class ClubhousePlanner {
     /**
      * The Trophy Room's pedestals in {@code box} (0.41.0): the podium's three (1st, 2nd, 3rd, facing north to the
      * archway) and then the {@value #RECORD_PEDESTALS} record pedestals (the west wall's north to south facing east,
-     * then the east wall's facing west). Plan 15: in the grown wing the records stand in the Party Room's trophy end,
-     * beside the podium ({@link #PARTY_RECORD_Z}), in the same order.
+     * then the east wall's facing west). Plan 17: in the grown wing (the Mini World runs to the Party Room's back wall)
+     * they stand in the trophy hall upstairs, at the secret room's front ({@link #hallAt}: the attic's in a tall box),
+     * in the same order.
      */
     public static List<Pedestal> pedestals(Box box) {
         List<Pedestal> out = new ArrayList<>();
@@ -3211,7 +3418,7 @@ public final class ClubhousePlanner {
                     new Place3(box.minX() + ROOM_PODIUM_X[n] + 1.5, y, z, 180f)));
         }
         for (int[] side : new int[][]{{RECORD_WEST_X, -90}, {RECORD_EAST_X, 90}}) {
-            for (int z : grown(box) ? PARTY_RECORD_Z : RECORD_Z) {
+            for (int z : RECORD_Z) {
                 double x = box.minX() + side[0] + 0.5;
                 out.add(new Pedestal(new Place3(x, box.minY() + 2, box.minZ() + z + 0.5, side[1]),
                         new Place3(x, box.minY() + 2, box.minZ() + z + 1.5, side[1])));
@@ -3329,14 +3536,33 @@ public final class ClubhousePlanner {
         return out;
     }
 
-    /** Plan 15: the balloon clusters (x, z: where their weight sits on the floor) and what the balloons are. */
+    /**
+     * Plan 15: the balloon clusters (x, z: where their weight sits on the floor) and what the balloons are. Plan 17: the
+     * two by the podium went with it; one by the Mouse House's steps and one by the castle, in the Mini World's meadow
+     * (giant balloons to whoever is small).
+     */
     static final double[][] BALLOONS = {{17.6, MAIN_Z + 0.6}, {24.4, MAIN_Z + 9.4}, {21.6, MAIN_Z + 10.4},
-            {19.4, MAIN_Z + 30.5}, {28.4, MAIN_Z + 30.5}};
-    static final String[] BALLOON_COLOURS = {"RED_DYE", "YELLOW_DYE", "LIGHT_BLUE_DYE", "LIME_DYE", "PINK_DYE",
-            "MAGENTA_DYE", "ORANGE_DYE"};
-    /** Each cluster's three balloons: where each floats from the weight (x, up, z), and how big they are. */
-    static final double[][] BALLOON_AT = {{0, 2.55, 0}, {0.32, 2.8, 0.22}, {-0.28, 3.0, -0.18}};
-    static final float BALLOON_SIZE = 0.85f;
+            {20.6, MAIN_Z + 25.6}, {30.3, MAIN_Z + 25.4}};
+    /** 0.61.0: solid bright colours, a balloon's body in concrete (0.59.0's were dye items, flat and hard to read). */
+    static final String[] BALLOON_COLOURS = {"RED_CONCRETE", "YELLOW_CONCRETE", "LIGHT_BLUE_CONCRETE", "LIME_CONCRETE",
+            "PINK_CONCRETE", "MAGENTA_CONCRETE", "ORANGE_CONCRETE"};
+    /** Each cluster's balloons: where each one's middle floats from the weight (x, up, z), each at its own height. */
+    static final double[][] BALLOON_AT = {{0, 2.55, 0}, {0.36, 2.85, 0.26}, {-0.32, 3.1, -0.22}};
+    /**
+     * 0.61.0, a balloon's body: overlapping boxes of its colour, so it reads round from every side and taller than wide,
+     * a little wider over its middle than under it (an egg's shape). Each is {width x, height, width z, how far its
+     * middle is over the balloon's middle}: a tall core, two crossing belts, a narrower crown. Under it a knot, and a
+     * white shine near its top.
+     */
+    static final double[][] BALLOON_BODY = {{0.30, 0.60, 0.30, 0.0}, {0.44, 0.36, 0.32, 0.05},
+            {0.32, 0.36, 0.44, 0.05}, {0.38, 0.16, 0.38, 0.19}};
+    static final double BALLOON_KNOT = 0.08;
+    /** A balloon's bottom (its core's) under its middle, and its widest half-width (its belts'). */
+    static final double BALLOON_HALF_H = 0.30;
+    static final double BALLOON_HALF_W = 0.22;
+    /** 0.61.0: how far a balloon bobs up and back (blocks), and how long each way takes (ticks). */
+    public static final float BALLOON_BOB = 0.05f;
+    public static final int BALLOON_BOB_TICKS = 40;
     /** The bunting: each string's row (z), its ends (x), its height; a flag every so far along it. */
     static final double[][] BUNTING = {{MAIN_Z + 4.5, 17, 31}, {MAIN_Z + 14.5, 17, 27}, {MAIN_Z + 26.5, 17, 31}};
     static final double BUNTING_Y = 5.7;
@@ -3346,9 +3572,9 @@ public final class ClubhousePlanner {
             "ORANGE_WOOL"};
 
     /**
-     * Plan 15, the Party Room's decoration: balloon clusters (bright round balloons turned to whoever looks, each on its
-     * white string down to a little gold weight) by the archway, the trampoline, the Mini World's door and either side
-     * of the podium; strings of bunting across the room (little flags turned on their corners, in the party colours);
+     * Plan 15, the Party Room's decoration: balloon clusters (0.61.0: each balloon a rounded, egg-shaped body of solid
+     * colour with a knot and a shine, {@link #balloon}, on its white string down to a little gold weight) by the archway,
+     * the trampoline, the Mini World's door, and (plan 17) by the Mouse House's steps and the castle; strings of bunting across the room (little flags turned on their corners, in the party colours);
      * the maze's prize, a cake with a candle and a star floating over it; and giant toys lying about the Mini World's
      * lane (a cookie, an apple, a marble), giant to whoever is small. Nothing here is a block, so nothing is in anyone's
      * way.
@@ -3364,15 +3590,8 @@ public final class ClubhousePlanner {
                     0.18f, 0.18f, 0.18f, "block"));
             for (int n = 0; n < BALLOON_AT.length; n++) {
                 double[] at = BALLOON_AT[n];
-                double bx = cx + at[0];
-                double bz = cz + at[2];
-                double by = y0 + 1 + at[1];
-                out.add(Prop.item("party.balloon." + c + "." + n, BALLOON_COLOURS[(c * 3 + n) % BALLOON_COLOURS.length],
-                        bx, by, bz, 0f, BALLOON_SIZE, "ball"));
-                double from = y0 + 1.18; // from the weight's top up to the balloon's bottom
-                double to = by - BALLOON_SIZE * 0.35;
-                out.add(new Prop("party.balloon." + c + "." + n + ".string", "WHITE_WOOL", true, bx - 0.012, from,
-                        bz - 0.012, 0f, 0.024f, (float) (to - from), 0.024f, "block"));
+                balloon(out, "party.balloon." + c + "." + n, BALLOON_COLOURS[(c * 3 + n) % BALLOON_COLOURS.length],
+                        cx + at[0], y0 + 1 + at[1], cz + at[2], y0 + 1.18);
             }
         }
         for (int s = 0; s < BUNTING.length; s++) {
@@ -3397,9 +3616,63 @@ public final class ClubhousePlanner {
         out.add(Prop.item("party.goal.star", "NETHER_STAR", gx + 0.5, y0 + 2.45, gz + 0.5, 0f, 0.7f, "ball"));
         // giant toys in the lane
         double lane = z0 + LANE_Z0;
-        out.add(Prop.item("party.toy.cookie", "COOKIE", x0 + 28.5, y0 + 1.08, lane + 1.0, 25f, 1.1f, "flat"));
-        out.add(Prop.item("party.toy.apple", "APPLE", x0 + 22.6, y0 + 1.5, lane + 0.7, 0f, 1.0f, "face"));
+        // 0.61.0: toys a child won't ask to eat (they were a cookie and an apple): a frisbee and a doll
+        out.add(Prop.item("party.toy.frisbee", "MUSIC_DISC_CAT", x0 + 28.5, y0 + 1.08, lane + 1.0, 25f, 1.1f, "flat"));
+        out.add(Prop.item("party.toy.doll", "TOTEM_OF_UNDYING", x0 + 22.6, y0 + 1.5, lane + 0.7, 0f, 1.0f, "face"));
         out.add(Prop.item("party.toy.marble", "HEART_OF_THE_SEA", x0 + 25.4, y0 + 1.32, lane + 1.3, 0f, 0.6f, "ball"));
+        // plan 17: the shrink-bottle stand's sign, a pink bottle turning over it
+        out.add(Prop.item("party.stand.bottle", "DRAGON_BREATH", x0 + STAND[0] + 0.5, y0 + 2.45, z0 + STAND[1] + 0.5, 0f,
+                0.6f, "ball"));
+        // plan 17: little mushrooms and flowers round the toadstool and by the cave
+        String[][] garden = {{"ALLIUM", "27.2", "57.6"}, {"CORNFLOWER", "29.6", "57.3"},
+                {"PINK_TULIP", "23.6", "60.7"}, {"AZURE_BLUET", "23.4", "62.4"}, {"POPPY", "20.4", "58.4"},
+                {"DANDELION", "21.4", "59.2"}, {"BLUE_ORCHID", "26.3", "54.6"}, {"OXEYE_DAISY", "29.8", "54.3"}};
+        for (int n = 0; n < garden.length; n++) {
+            out.add(Prop.item("party.garden." + n, garden[n][0], x0 + Double.parseDouble(garden[n][1]), y0 + 1.35,
+                    z0 + Double.parseDouble(garden[n][2]), 0f, 0.7f, "face"));
+        }
+        // plan 17: the Mouse House's treat, only seen from inside: a tiny present and a gold star over it
+        double tx = x0 + MOUSE_TREAT[0] + 0.5;
+        double ty = y0 + MOUSE_UP + 1;
+        double tz = z0 + MOUSE_TREAT[1] + 0.5;
+        out.add(new Prop("party.nook.present", "PINK_SHULKER_BOX", true, tx - 0.2, ty, tz - 0.2, 0f, 0.4f, 0.4f, 0.4f,
+                "block"));
+        out.add(new Prop("party.nook.ribbon", "YELLOW_CONCRETE", true, tx - 0.04, ty, tz - 0.21, 0f, 0.08f, 0.42f, 0.42f,
+                "block"));
+        out.add(Prop.item("party.nook.star", "NETHER_STAR", tx, ty + 0.85, tz, 0f, 0.4f, "ball"));
+    }
+
+    /**
+     * 0.61.0, one balloon with its middle at (bx, by, bz) and its string from {@code from} (the weight's top) up to its
+     * knot: the body's boxes ({@link #BALLOON_BODY}) in {@code colour}, the knot, the shine and the string. Its parts'
+     * keys are {@code key} and a part's name ({@link #balloonPart}).
+     */
+    static void balloon(List<Prop> out, String key, String colour, double bx, double by, double bz, double from) {
+        String[] part = {"core", "belt_x", "belt_z", "crown"};
+        for (int n = 0; n < BALLOON_BODY.length; n++) {
+            double[] b = BALLOON_BODY[n];
+            out.add(new Prop(key + "." + part[n], colour, true, bx - b[0] / 2, by + b[3] - b[1] / 2, bz - b[2] / 2, 0f,
+                    (float) b[0], (float) b[1], (float) b[2], "block"));
+        }
+        double bottom = by - BALLOON_HALF_H;
+        out.add(new Prop(key + ".knot", colour, true, bx - BALLOON_KNOT / 2, bottom - BALLOON_KNOT, bz - BALLOON_KNOT / 2,
+                0f, (float) BALLOON_KNOT, (float) BALLOON_KNOT, (float) BALLOON_KNOT, "block"));
+        out.add(new Prop(key + ".shine", "WHITE_CONCRETE", true, bx - 0.13, by + 0.1, bz - BALLOON_HALF_W - 0.012, 0f,
+                0.07f, 0.1f, 0.03f, "block"));
+        double to = bottom - BALLOON_KNOT;
+        out.add(new Prop(key + ".string", "WHITE_WOOL", true, bx - 0.012, from, bz - 0.012, 0f, 0.024f,
+                (float) (to - from), 0.024f, "block"));
+    }
+
+    /** 0.61.0: whether a decoration's key is part of a balloon that bobs (its body, knot or shine; not its string). */
+    public static boolean balloonPart(String key) {
+        return key != null && key.startsWith("party.balloon.") && !key.endsWith(".string") && !key.endsWith(".weight");
+    }
+
+    /** 0.61.0: the balloon a part's key is of ({@code party.balloon.2.1}), so its parts bob together. */
+    public static String balloonOf(String key) {
+        int last = key.lastIndexOf('.');
+        return last < 0 ? key : key.substring(0, last);
     }
 
     /**
@@ -3615,8 +3888,8 @@ public final class ClubhousePlanner {
 
     /**
      * The grown wing's east room's seats' cushions, only while it is built: plan 13's Trophy Room's two armchairs; plan
-     * 15's Party Room's four stools and two armchairs ({@link #PARTY_STOOLS}, {@link #PARTY_ARMCHAIR_X}). None in a wing
-     * at its old size.
+     * 15's Party Room's four stools ({@link #PARTY_STOOLS}; plan 17: its armchairs went with the trophy end). None in a
+     * wing at its old size.
      */
     public static List<Seat> trophySeats(Box box) {
         Builder b = new Builder(box);

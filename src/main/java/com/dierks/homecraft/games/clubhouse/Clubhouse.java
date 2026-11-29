@@ -14,6 +14,7 @@ import com.dierks.homecraft.games.NoPush;
 import com.dierks.homecraft.games.RestartHold;
 import com.dierks.homecraft.games.event.NightRunner;
 import com.dierks.homecraft.games.event.RaceNight;
+import com.dierks.homecraft.games.gen.api.Box;
 import com.dierks.homecraft.games.gen.engine.GenRegionGuard;
 import com.dierks.homecraft.games.trial.PartyLobby;
 import com.dierks.homecraft.games.trial.TimeTrials;
@@ -189,10 +190,16 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
                 && b.getWorld().getName().equalsIgnoreCase(r.world())) {
             return true;
         }
-        return b.getWorld().getName().equalsIgnoreCase(r.world()) && barShelf(r, b);
+        return b.getWorld().getName().equalsIgnoreCase(r.world()) && (barShelf(r, b) || standShelf(r, b));
     };
     /** The NPC regulars (NPC players as mannequins while someone is visiting). */
     private ClubRegulars regulars;
+
+    /** 0.61.0: whether {@code b} is the shrink-bottle stand's shelf by the Mini World. */
+    private static boolean standShelf(ClubhouseRoom r, org.bukkit.block.Block b) {
+        int[] at = r.stand();
+        return at != null && at[0] == b.getX() && at[1] == b.getY() && at[2] == b.getZ();
+    }
 
     /** Whether {@code b} is one of the back bar's shelves (the drinks), not any other shelf in the room. */
     private static boolean barShelf(ClubhouseRoom r, org.bukkit.block.Block b) {
@@ -506,9 +513,14 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             if (right) {
                 e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
             }
-            if (barShelf(r, b)) { // 0.51.1: a tap on a bottle is only that (the kit item in hand does nothing)
+            boolean stand = standShelf(r, b); // 0.61.0: the shrink-bottle stand by the Mini World
+            if (barShelf(r, b) || stand) { // 0.51.1: a tap on a bottle is only that (the kit item in hand does nothing)
                 e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
                 com.dierks.homecraft.games.world.KitGuardListener.tapOnly(e);
+            }
+            if (drinks != null && stand && (left || e.getHand() == org.bukkit.inventory.EquipmentSlot.HAND)) {
+                drinks.drinkTiny(e.getPlayer(), b, shelfSlot(b, e.getClickedPosition()), now());
+                return;
             }
             // 0.50.0: a bottle on the back bar is a drink (either click: a controller's tap too), once per tap
             if (drinks != null && (left || e.getHand() == org.bukkit.inventory.EquipmentSlot.HAND)
@@ -626,6 +638,12 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     }
 
     private void stopRoom() {
+        if (ctx.plugin() != null) {
+            HideAndSeek.clubhouseStops(games()); // 0.61.0: a round going ends, everything put back, before we let go
+            for (ClubVisits.Visit v : visits.all()) {
+                outOfMouseHouse(online(v.id())); // 0.61.0: nobody grows back in the mouse hole
+            }
+        }
         com.dierks.homecraft.games.world.KitGuardListener.noTapBlocks(tapBlock);
         if (drinks != null) {
             drinks.stop();
@@ -969,6 +987,10 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
 
     /** Out of the Clubhouse, however it happened: forgotten, off the no-push team. Never throws. */
     private void gone(UUID id, Player p) {
+        if (ctx.plugin() != null) {
+            HideAndSeek.left(games(), id, p); // 0.61.0: out of Hide and Seek first, its name-tag team before ours
+            outOfMouseHouse(p); // 0.61.0: out of the Mouse House before growing back
+        }
         if (drinks != null) {
             drinks.gone(id, p); // nobody leaves tiny
         }
@@ -2461,6 +2483,37 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (ok) {
             p.setFallDistance(0f);
             visits.recheck(p.getUniqueId(), now());
+        }
+    }
+
+    /** 0.61.0: whether {@code id} is small from the Party Room's Mini World now (the tiny drink lasts longer there). */
+    boolean inMiniWorld(UUID id) {
+        return party != null && party.small(id);
+    }
+
+    /** 0.61.0: whether {@code p}'s feet are in the Mouse House's mouse hole, where nobody grows back. */
+    boolean inMouseHole(Player p) {
+        ClubhouseRoom r = room;
+        Box hole = r == null ? null : r.mouseHole();
+        return hole != null && p != null && p.getWorld().getName().equalsIgnoreCase(r.world())
+                && PartyRoom.inMouseHole(hole, p.getX(), p.getY(), p.getZ());
+    }
+
+    /**
+     * 0.61.0: {@code p}, in the Mouse House (its room or its hole) as they leave the Clubhouse or it stops, is put on the
+     * lane in front of it first, so whatever makes them grow back next does it out in the Mini World. Nobody elsewhere
+     * (one already at home after their visit ended) is moved.
+     */
+    void outOfMouseHouse(Player p) {
+        ClubhouseRoom r = room;
+        if (p == null || r == null || !p.isOnline() || !p.getWorld().getName().equalsIgnoreCase(r.world())) {
+            return;
+        }
+        Box hole = r.mouseHole();
+        Box nook = r.mouseRoom();
+        ClubhouseSite.Spot out = r.mouseOut();
+        if (out != null && PartyRoom.inMouseHouse(hole, nook, p.getX(), p.getY(), p.getZ())) {
+            moveTo(p, out);
         }
     }
 

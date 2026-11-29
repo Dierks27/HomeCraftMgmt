@@ -1407,6 +1407,31 @@ public final class ClubhouseRoom {
         return partyBuilt() ? ClubhousePlanner.mazeGoal(site.box()) : null;
     }
 
+    /** Plan 17: the shrink-bottle stand's shelf block, or {@code null}. */
+    public int[] stand() {
+        return partyBuilt() ? ClubhousePlanner.stand(site.box()) : null;
+    }
+
+    /** Plan 17: the Mouse House's mouse hole (its half block of air), or {@code null}. */
+    public Box mouseHole() {
+        return partyBuilt() ? ClubhousePlanner.mouseHole(site.box()) : null;
+    }
+
+    /** Plan 17: the Mouse House's room, or {@code null}. */
+    public Box mouseRoom() {
+        return partyBuilt() ? ClubhousePlanner.mouseRoom(site.box()) : null;
+    }
+
+    /** Plan 17: where the Mouse House's treat is, or {@code null}. */
+    public ClubhousePlanner.Place3 mouseTreat() {
+        return partyBuilt() ? ClubhousePlanner.mouseTreat(site.box()) : null;
+    }
+
+    /** Plan 17: where someone in the Mouse House is put before they grow back on leaving, or {@code null}. */
+    public ClubhouseSite.Spot mouseOut() {
+        return partyBuilt() ? ClubhousePlanner.mouseOut(site.box()) : null;
+    }
+
     /** Plan 15: the trampoline's slime and the air over it, or {@code null}. */
     public Box trampoline() {
         return partyBuilt() ? ClubhousePlanner.trampoline(site.box()) : null;

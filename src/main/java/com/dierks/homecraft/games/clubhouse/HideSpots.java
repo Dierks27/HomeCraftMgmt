@@ -1,0 +1,120 @@
+package com.dierks.homecraft.games.clubhouse;
+
+import com.dierks.homecraft.games.gen.api.Box;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Hide and Seek's places in the generated Clubhouse (0.61.0; pure): where the game's start post stands on the party
+ * floor, where the seeker counts (facing the party floor's north wall), where a hider who strays is put back, and the
+ * NPC helpers' hiding spots. Every one is worked out from the planner's own numbers, so it follows the plan; the tests
+ * check that each is a place a body stands on the walk grid ({@link WalkGrid}): reachable on foot from the party floor,
+ * not a seat, with room over it, and inside its area.
+ *
+ * <p>The spots are the kinds of place a child hides: in the hedge maze (its dead end, its far corner), in the doll's
+ * house (the kitchen behind the table, the living room), at the far end of the Mini World's lane; in the Arcade Room the ball pit, behind the toy counter, behind
+ * the bean bags and between two cabinets; in the main room behind the bar, behind the armchair by the books, by the
+ * fireplace, in the putting green's corner and behind the card table. Plan 17 (the Mini World's meadow): in the cave,
+ * by the castle's slide, under the toadstool and behind the Mouse House.
+ */
+final class HideSpots {
+
+    /** One hiding spot: its short name (the status line, the tests), the block (x, z offsets) and which area it is in. */
+    record Spot(String name, int i, int k, HideArea room) {
+    }
+
+    /**
+     * Every NPC hiding spot, by the smallest area it is in. A spot in the Party Room is in every area; one in the Arcade
+     * Room in the two bigger ones; one in the main room only in the whole Clubhouse.
+     */
+    static final List<Spot> ALL = List.of(
+            // the Party Room: the Mini World's maze, the doll's house and the lane, the meadow
+            new Spot("maze dead end", ClubhousePlanner.MINI_X0 + 3, ClubhousePlanner.MINI_Z0 + 1, HideArea.PARTY),
+            new Spot("maze corner", ClubhousePlanner.MINI_X0 + 1, ClubhousePlanner.MAZE_Z1 - 1, HideArea.PARTY),
+            new Spot("doll's kitchen", ClubhousePlanner.HOUSE_X0 + 2, ClubhousePlanner.HOUSE_MID_Z - 1, HideArea.PARTY),
+            new Spot("doll's living room", ClubhousePlanner.HOUSE_X0 + 2, ClubhousePlanner.HOUSE_MID_Z + 2,
+                    HideArea.PARTY),
+            new Spot("lane end", ClubhousePlanner.MINI_X1, ClubhousePlanner.LANE_Z1, HideArea.PARTY),
+            // plan 17: the Mini World's meadow
+            new Spot("in the cave", ClubhousePlanner.CAVE_X0 + 1, ClubhousePlanner.CAVE_Z, HideArea.PARTY),
+            new Spot("by the slide", ClubhousePlanner.CASTLE_X0 - 2, ClubhousePlanner.CAVE_Z, HideArea.PARTY),
+            new Spot("under the toadstool", ClubhousePlanner.TOADSTOOL[0] - 1, ClubhousePlanner.TOADSTOOL[1],
+                    HideArea.PARTY),
+            new Spot("behind the mouse house", ClubhousePlanner.MOUSE_X0 + 1, ClubhousePlanner.MOUSE_Z1 + 1,
+                    HideArea.PARTY),
+            // the Arcade Room: the ball pit, the toy counter, the bean bags, the cabinets
+            new Spot("ball pit", ClubhousePlanner.ARCADE_X0 + ClubhousePlanner.PIT_X1 - 1,
+                    ClubhousePlanner.PIT_Z1 - 1, HideArea.KIDS),
+            new Spot("behind the toy counter", ClubhousePlanner.ARCADE_X0 + ClubhousePlanner.PLUSH_COUNTER_X[1],
+                    ClubhousePlanner.PLUSH_COUNTER_Z + 1, HideArea.KIDS),
+            new Spot("behind the bean bags", ClubhousePlanner.ARCADE_X0 + ClubhousePlanner.NOOK_X0, -1, HideArea.KIDS),
+            new Spot("between the cabinets", ClubhousePlanner.ARCADE_X0 + 1, ClubhousePlanner.MAIN_Z + 15,
+                    HideArea.KIDS),
+            // the main room: the bar, the reading nook, the fireplace, the putting green, the gallery
+            new Spot("behind the bar", 2, 5, HideArea.CLUBHOUSE),
+            new Spot("behind the reading chair", 2, 18, HideArea.CLUBHOUSE),
+            new Spot("by the fireplace", 3, ClubhousePlanner.CHIMNEY_Z0 + 2, HideArea.KIDS),
+            new Spot("putting green corner", 30, 1, HideArea.CLUBHOUSE),
+            new Spot("behind the card table", 30, 28, HideArea.KIDS));
+
+    private HideSpots() {
+    }
+
+    /** The NPC hiding spots a round in {@code area} may use. */
+    static List<Spot> of(HideArea area) {
+        List<Spot> out = new ArrayList<>();
+        for (Spot s : ALL) {
+            if (s.room().ordinal() <= area.ordinal()) {
+                out.add(s);
+            }
+        }
+        return out;
+    }
+
+    /** The block (x, z) of {@code s} in {@code box}: a {@code k} of -1 is the room's last row (its back wall's row). */
+    static int[] block(Box box, Spot s) {
+        int k = s.k() < 0 ? ClubhousePlanner.z1(box) : s.k();
+        return new int[]{box.minX() + s.i(), box.minZ() + k};
+    }
+
+    /** Where {@code s} is in {@code box}: its block's middle, on the floor (its feet; a carpet's top is near enough). */
+    static WalkGrid.Point point(Box box, Spot s) {
+        int[] b = block(box, s);
+        return new WalkGrid.Point(b[0] + 0.5, box.minY() + 1, b[1] + 0.5);
+    }
+
+    // ---- the party floor ----------------------------------------------------------------------------------------
+
+    /**
+     * The start post (x, z offsets): on the party floor's east edge, between the dance floor and the trampoline's rim,
+     * clear of the way to the trampoline and of the balloons; facing the dance floor (west).
+     */
+    static final int POST_X = ClubhousePlanner.PARTY_X1;
+    static final int POST_Z = ClubhousePlanner.MAIN_Z + 7;
+    static final float POST_YAW = 90f;
+    /** Where the seeker counts: against the party floor's north wall, facing it. */
+    static final int COUNT_X = 22;
+    static final int COUNT_Z = ClubhousePlanner.MAIN_Z;
+    static final float COUNT_YAW = 180f;
+    /** Where someone outside the area is put at the start (and a stray with nowhere better): the dance floor's middle. */
+    static final int START_X = 21;
+    static final int START_Z = ClubhousePlanner.MAIN_Z + 5;
+
+    /** The start post in {@code box}: its block's middle on the floor, facing the dance floor. */
+    static ClubhousePlanner.Place3 post(Box box) {
+        return new ClubhousePlanner.Place3(box.minX() + POST_X + 0.5, box.minY() + 1, box.minZ() + POST_Z + 0.5,
+                POST_YAW);
+    }
+
+    /** Where the seeker counts in {@code box}: facing the wall. */
+    static ClubhouseSite.Spot count(Box box) {
+        return new ClubhouseSite.Spot(box.minX() + COUNT_X + 0.5, box.minY() + 1, box.minZ() + COUNT_Z + 0.5,
+                COUNT_YAW);
+    }
+
+    /** Where a player outside the area is put at the start, and where a stray goes with nowhere better. */
+    static ClubhouseSite.Spot start(Box box) {
+        return new ClubhouseSite.Spot(box.minX() + START_X + 0.5, box.minY() + 1, box.minZ() + START_Z + 0.5, 90f);
+    }
+}

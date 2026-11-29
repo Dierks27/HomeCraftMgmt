@@ -38,7 +38,7 @@ class BallPitBallsTest {
      * item registry), so the edible items are named here: everything vanilla eats or drinks, and a cake, a cookie or a
      * pie as well.
      */
-    private static final Set<String> FOOD = Set.of("APPLE", "GOLDEN_APPLE", "ENCHANTED_GOLDEN_APPLE", "CHORUS_FRUIT",
+    static final Set<String> FOOD = Set.of("APPLE", "GOLDEN_APPLE", "ENCHANTED_GOLDEN_APPLE", "CHORUS_FRUIT",
             "COOKIE", "MELON_SLICE", "GLISTERING_MELON_SLICE", "SWEET_BERRIES", "GLOW_BERRIES", "BREAD", "CARROT",
             "GOLDEN_CARROT", "POTATO", "BAKED_POTATO", "POISONOUS_POTATO", "BEETROOT", "BEETROOT_SOUP",
             "MUSHROOM_STEW", "RABBIT_STEW", "SUSPICIOUS_STEW", "DRIED_KELP", "HONEY_BOTTLE", "PUMPKIN_PIE", "CAKE",

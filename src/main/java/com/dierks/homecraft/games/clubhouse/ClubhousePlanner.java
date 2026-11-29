@@ -2735,13 +2735,12 @@ public final class ClubhousePlanner {
         out.add(Prop.item("green.putter", "IRON_HOE", x0 + 29.6, y0 + 1.55, z0 + 1.8, 90f, 0.9f, "lean"));
         if (rooms != null && rooms.arcade() && box.sizeZ() > MAIN_Z) {
             int back = z1(box);
-            String[] prizes = {"CAKE", "GOLDEN_APPLE", "DIAMOND", "TOTEM_OF_UNDYING", "MUSIC_DISC_PIGSTEP",
-                    "FIREWORK_ROCKET"};
+            String[] prizes = ARCADE_PRIZES;
             for (int i = PRIZE_X0; i <= PRIZE_X1; i++) {
                 out.add(Prop.item("arcade.prize." + i, prizes[(i - PRIZE_X0) % prizes.length], x0 + i + 0.5,
                         y0 + 2.5, z0 + back + 0.5, 0f, 0.55f, "face"));
             }
-            String[] plush = {"SLIME_BALL", "COOKIE", "EMERALD", "PUFFERFISH"};
+            String[] plush = CLAW_PLUSH;
             int[] claws = clawX(box);
             for (int c = 0; c < claws.length; c++) {
                 for (int m = 0; m < 3; m++) {
@@ -2916,8 +2915,15 @@ public final class ClubhousePlanner {
     /** Plan 13: the plush case's toys, below (mob heads) and above (soft toys), and their ribbons' colours. */
     static final String[] PLUSH_LOW = {"CREEPER_HEAD", "PIGLIN_HEAD", "ZOMBIE_HEAD", "DRAGON_HEAD", "SKELETON_SKULL",
             "PLAYER_HEAD"};
-    static final String[] PLUSH_HIGH = {"PUFFERFISH", "TROPICAL_FISH", "TURTLE_EGG", "RABBIT_FOOT", "SLIME_BALL",
-            "COOKIE", "HONEYCOMB", "CAKE"};
+    static final String[] PLUSH_HIGH = {"NAUTILUS_SHELL", "HEART_OF_THE_SEA", "SHULKER_SHELL", "RABBIT_FOOT",
+            "SLIME_BALL", "FEATHER", "AMETHYST_SHARD", "PRISMARINE_CRYSTALS"};
+    /**
+     * 0.61.0 (the owner: Lilah keeps asking if she can eat them): nothing in the Arcade Room looks like food. The prize
+     * counter's prizes and the claw machines' plushies.
+     */
+    static final String[] ARCADE_PRIZES = {"NAUTILUS_SHELL", "AMETHYST_SHARD", "DIAMOND", "TOTEM_OF_UNDYING",
+            "MUSIC_DISC_PIGSTEP", "FIREWORK_ROCKET"};
+    static final String[] CLAW_PLUSH = {"SLIME_BALL", "FEATHER", "EMERALD", "HEART_OF_THE_SEA"};
     /**
      * 0.61.0 (the owner: shrink the heads a bit so they fit; the dragon's would stick out of the case): a mob head's size
      * in the case, and the dragon's, whose head is twice as long as the others and turns with whoever looks.

@@ -942,6 +942,18 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         }
         boolean allFound = r.outcome() == HideRound.Outcome.ALL_FOUND;
         boolean timeUp = r.outcome() == HideRound.Outcome.TIME_UP;
+        if (!allFound && !timeUp) {
+            // too few left to play: nothing to cheer, so everything is put back at once
+            for (HideRound.Member m : r.members()) {
+                Player p = m.npc() || m.role() == HideRound.Role.OUT ? null : Bukkit.getPlayer(m.id());
+                if (p != null) {
+                    p.sendActionBar(Text.of(HideText.STOPPED));
+                }
+            }
+            r.abandon(now());
+            finish(true);
+            return;
+        }
         HideRound.Member seeker = r.member(r.seeker());
         for (HideRound.Member m : r.members()) {
             Player p = m.npc() || m.role() == HideRound.Role.OUT ? null : Bukkit.getPlayer(m.id());

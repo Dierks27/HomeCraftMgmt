@@ -3058,25 +3058,29 @@ public final class ClubhousePlanner {
         out.add(Prop.item("party.goal.star", "NETHER_STAR", gx + 0.5, y0 + 2.45, gz + 0.5, 0f, 0.7f, "ball"));
         // giant toys in the lane
         double lane = z0 + LANE_Z0;
-        out.add(Prop.item("party.toy.cookie", "COOKIE", x0 + 28.5, y0 + 1.08, lane + 1.0, 25f, 1.1f, "flat"));
-        out.add(Prop.item("party.toy.apple", "APPLE", x0 + 22.6, y0 + 1.5, lane + 0.7, 0f, 1.0f, "face"));
+        // 0.61.0: toys a child won't ask to eat (they were a cookie and an apple): a frisbee and a doll
+        out.add(Prop.item("party.toy.frisbee", "MUSIC_DISC_CAT", x0 + 28.5, y0 + 1.08, lane + 1.0, 25f, 1.1f, "flat"));
+        out.add(Prop.item("party.toy.doll", "TOTEM_OF_UNDYING", x0 + 22.6, y0 + 1.5, lane + 0.7, 0f, 1.0f, "face"));
         out.add(Prop.item("party.toy.marble", "HEART_OF_THE_SEA", x0 + 25.4, y0 + 1.32, lane + 1.3, 0f, 0.6f, "ball"));
         // plan 17: the shrink-bottle stand's sign, a pink bottle turning over it
         out.add(Prop.item("party.stand.bottle", "DRAGON_BREATH", x0 + STAND[0] + 0.5, y0 + 2.45, z0 + STAND[1] + 0.5, 0f,
                 0.6f, "ball"));
         // plan 17: little mushrooms and flowers round the toadstool and by the cave
-        String[][] garden = {{"RED_MUSHROOM", "27.2", "57.6"}, {"BROWN_MUSHROOM", "29.6", "57.3"},
-                {"RED_MUSHROOM", "23.6", "60.7"}, {"BROWN_MUSHROOM", "23.4", "62.4"}, {"POPPY", "20.4", "58.4"},
+        String[][] garden = {{"ALLIUM", "27.2", "57.6"}, {"CORNFLOWER", "29.6", "57.3"},
+                {"PINK_TULIP", "23.6", "60.7"}, {"AZURE_BLUET", "23.4", "62.4"}, {"POPPY", "20.4", "58.4"},
                 {"DANDELION", "21.4", "59.2"}, {"BLUE_ORCHID", "26.3", "54.6"}, {"OXEYE_DAISY", "29.8", "54.3"}};
         for (int n = 0; n < garden.length; n++) {
             out.add(Prop.item("party.garden." + n, garden[n][0], x0 + Double.parseDouble(garden[n][1]), y0 + 1.35,
                     z0 + Double.parseDouble(garden[n][2]), 0f, 0.7f, "face"));
         }
-        // plan 17: the Mouse House's treat, only seen from inside: a tiny cake and a gold star over it
+        // plan 17: the Mouse House's treat, only seen from inside: a tiny present and a gold star over it
         double tx = x0 + MOUSE_TREAT[0] + 0.5;
         double ty = y0 + MOUSE_UP + 1;
         double tz = z0 + MOUSE_TREAT[1] + 0.5;
-        out.add(new Prop("party.nook.cake", "CAKE", true, tx - 0.2, ty, tz - 0.2, 0f, 0.4f, 0.4f, 0.4f, "block"));
+        out.add(new Prop("party.nook.present", "PINK_SHULKER_BOX", true, tx - 0.2, ty, tz - 0.2, 0f, 0.4f, 0.4f, 0.4f,
+                "block"));
+        out.add(new Prop("party.nook.ribbon", "YELLOW_CONCRETE", true, tx - 0.04, ty, tz - 0.21, 0f, 0.08f, 0.42f, 0.42f,
+                "block"));
         out.add(Prop.item("party.nook.star", "NETHER_STAR", tx, ty + 0.85, tz, 0f, 0.4f, "ball"));
     }
 

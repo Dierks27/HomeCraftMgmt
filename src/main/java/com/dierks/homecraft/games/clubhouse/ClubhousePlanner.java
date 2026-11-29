@@ -2362,11 +2362,14 @@ public final class ClubhousePlanner {
     static final int MEDIA_Z1 = MAIN_Z + 25;
     /** The Sports Board's place (x, z, yaw): its middle, on the media wall over the counter. */
     static final int[] HIGH_SPORTSBOOK = {29, MAIN_Z + 18, 90};
-    /** The video wall's screen: its first row (z), its foot's height, and its size (16:9-ish, a frame round it). */
-    static final int HIGH_VIDEO_Z0 = MAIN_Z + 12;
-    static final int HIGH_VIDEO_Y0 = UP_FLOOR + 5;
-    public static final int HIGH_VIDEO_W = 13;
-    public static final int HIGH_VIDEO_H = 7;
+    /**
+     * The video wall's screen: its first row (z), its foot's height, and its size (about 16:9, a frame round it). Its
+     * foot is over the Sports Board as drawn (the board, its name over it) and the ticker on the frame's foot row.
+     */
+    static final int HIGH_VIDEO_Z0 = MAIN_Z + 13;
+    static final int HIGH_VIDEO_Y0 = UP_FLOOR + 7;
+    public static final int HIGH_VIDEO_W = 11;
+    public static final int HIGH_VIDEO_H = 6;
     /** The score TVs in the media wall either side of the board: each screen's first row (z), two wide, two high. */
     static final int[] HIGH_WALL_TV_Z = {MAIN_Z + 12, MAIN_Z + 23};
     /** The hanging TV (a picture each side): its row (under a beam), its screen's first column (x) and its width. */

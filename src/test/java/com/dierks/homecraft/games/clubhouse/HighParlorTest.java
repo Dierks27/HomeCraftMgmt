@@ -41,7 +41,7 @@ class HighParlorTest {
     private static final ClubhouseSite LOW_SITE = ClubhousePlanner.plan(LOW);
     private static final Map<Long, String> B = RegularSpots.blocks(SITE.plan());
     /** Plan 17's high room, pinned. */
-    static final String HIGH_HASH = "3030443c5c8c";
+    static final String HIGH_HASH = "70833e01c7c3";
 
     private static final int F = ClubhousePlanner.UP_FLOOR;
     private static final int FEET = F + 1;
@@ -293,6 +293,10 @@ class HighParlorTest {
         assertTrue(tk.length() >= w, "the screen's whole width");
         ClubhousePlanner.Board board = ClubhousePlanner.parlorBoards(HIGH).get(0);
         assertTrue(board.at().y() + board.height() <= v[1], "the Sports Board under it, not over it");
+        // as drawn (SideRooms): the board's face, then its name over it, all under the ticker, which is under the screen
+        double drawnTop = board.at().y() + SideRooms.BOARD_UP + Math.min(board.height(), SideRooms.BOARD_TOP) + 0.15 + 0.5;
+        assertTrue(drawnTop <= tk.at().y(), "the board and its name are drawn under the ticker: " + drawnTop + " "
+                + tk.at().y());
         assertTrue(Math.abs(board.at().z() - (v[2] + v[5] + 1) / 2.0) < 1e-9, "under its middle");
         // the lounge's armchairs and the bar's stools face it (east) and see it: the line from their eyes to the
         // screen's middle crosses nothing but air
@@ -300,7 +304,9 @@ class HighParlorTest {
         double cz = (v[2] + v[5] + 1) / 2.0;
         int watchers = 0;
         for (ClubhousePlanner.Seat s : ClubhousePlanner.parlorSeats(HIGH)) {
-            boolean lounge = s.z() > v[2] && s.z() < v[5] + 1 && s.x() > HIGH.minX() + ClubhousePlanner.HIGH_LOUNGE_X0
+            boolean lounge = s.z() > HIGH.minZ() + ClubhousePlanner.HIGH_BAR_Z0
+                    && s.z() < HIGH.minZ() + ClubhousePlanner.HIGH_BAR_Z1 + 1
+                    && s.x() > HIGH.minX() + ClubhousePlanner.HIGH_LOUNGE_X0
                     && "RED".equals(s.color());
             if (!lounge) {
                 continue;
@@ -325,14 +331,14 @@ class HighParlorTest {
     @Test
     void theVideoWallsCornersForTheShippedSite() {
         Box shipped = ClubhouseSettings.defaults().highBox();
-        assertArrayEquals(new int[]{6110, 174, 8588, 6110, 180, 8600}, ClubhousePlanner.videoWall(shipped));
+        assertArrayEquals(new int[]{6110, 176, 8589, 6110, 181, 8599}, ClubhousePlanner.videoWall(shipped));
         List<String> lines = SportsBar.videoWallLines("games", ClubhousePlanner.videoWall(shipped), true);
-        assertTrue(lines.get(0).contains("6110 174 8588") && lines.get(0).contains("6110 180 8600"), lines.toString());
+        assertTrue(lines.get(0).contains("6110 176 8589") && lines.get(0).contains("6110 181 8599"), lines.toString());
         assertTrue(lines.get(1).contains("/collins remove <name>") && lines.get(1).contains("create"), lines.toString());
         assertEquals(1, SportsBar.videoWallLines("games", ClubhousePlanner.videoWall(ClubhouseSettings.defaults()
                 .box()), false).size(), "at the old height: where it is, nothing moved");
         assertTrue(SportsBar.videoWallLines("games", null, false).isEmpty());
-        assertEquals(65, SportsBar.letters(ClubhousePlanner.parlorTicker(shipped).length()), "a longer ticker shows more");
+        assertEquals(55, SportsBar.letters(ClubhousePlanner.parlorTicker(shipped).length()), "a longer ticker shows more");
         assertEquals(SportsBar.TICKER_WIDTH, SportsBar.letters(8), "0.60.0's as it was");
     }
 

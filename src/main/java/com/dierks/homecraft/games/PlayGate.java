@@ -247,6 +247,14 @@ public final class PlayGate {
             "kid_bingo", // 0.57.0: the Arcade Room's Picture Bingo, from its cabinet
             "hide_seek"); // 0.61.0: Hide and Seek, from its post in the Party Room or its Little ones tile
 
+    /** The Hub's game id (pinned to {@code Hub.SPEC} by PlayGateTest). */
+    public static final String HUB = "hub";
+    /**
+     * 0.62.0: the games a Hub visitor may open while visiting: the Snowball Fight, played in the Hub itself (pinned to
+     * its spec by PlayGateTest). Anything else waits until they leave, as before.
+     */
+    static final Set<String> FROM_HUB = Set.of("snowball");
+
     /**
      * Step 0: a player in a world session may only use that session's game; in the Clubhouse, also the
      * courses, mini golf and the cabinets (0.38.3: courses and golf are handed out from there, a cabinet is
@@ -274,6 +282,9 @@ public final class PlayGate {
     static Refusal session(Session s, Game game, boolean inParlor) {
         if (s == null || s.gameId().equals(game.id())) {
             return null;
+        }
+        if (HUB.equals(s.gameId()) && FROM_HUB.contains(game.id())) {
+            return null; // 0.62.0: the Snowball Fight is played in the Hub
         }
         if (!CLUBHOUSE.equals(s.gameId())) {
             return Refusal.IN_SESSION;

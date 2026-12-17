@@ -237,6 +237,8 @@ public final class HomeCraftManagement extends JavaPlugin {
     /** Thanksgiving (0.38.6): the Harvest Basket (the candy's engine, its own profile), the turkeys and the Feast. */
     private com.dierks.homecraft.arcade.candy.CandyService harvest;
     private com.dierks.homecraft.arcade.turkey.TurkeyService turkey;
+    /** Christmas (0.62.0): the presents, Santa's candy canes and the lines in chat (the Clubhouse draws it). */
+    private com.dierks.homecraft.arcade.christmas.ChristmasService christmas;
     private com.dierks.homecraft.arcade.feast.FeastService feast;
     /** 0.41.0: HCM's models in CraftBridge's pack (the Clubhouse's side rooms); never null after enable. */
     private com.dierks.homecraft.pack.PackModels packModels;
@@ -437,6 +439,9 @@ public final class HomeCraftManagement extends JavaPlugin {
         this.turkey = new com.dierks.homecraft.arcade.turkey.TurkeyService(
                 this, new com.dierks.homecraft.storage.AchievementDao(database));
         this.feast = new com.dierks.homecraft.arcade.feast.FeastService(this);
+        // Christmas (0.62.0): the Clubhouse decorated, a present each on Christmas morning, Santa on Christmas Eve.
+        this.christmas = new com.dierks.homecraft.arcade.christmas.ChristmasService(this,
+                new com.dierks.homecraft.storage.AchievementDao(database));
         // Daily/weekly quests (Phase 11) — repeatable token objectives; no listener,
         // progress is recorded from the existing market/printer/crate/pack hooks.
         this.quests = new com.dierks.homecraft.arcade.QuestService(
@@ -570,6 +575,7 @@ public final class HomeCraftManagement extends JavaPlugin {
         getServer().getPluginManager().registerEvents(harvest, this);
         getServer().getPluginManager().registerEvents(turkey, this);
         getServer().getPluginManager().registerEvents(feast, this);
+        getServer().getPluginManager().registerEvents(christmas, this); // the candy cane's treat, the lines, the pack
         // The +1 Home perk. LuckPerms and Essentials load before us (softdepend), so both the
         // tiers and the API are there to read now.
         this.homes = new com.dierks.homecraft.arcade.homes.HomeService(this);
@@ -611,6 +617,7 @@ public final class HomeCraftManagement extends JavaPlugin {
         this.harvest.start(); // the Harvest Basket's, only inside its own window
         this.turkey.start(); // the turkeys' 1-second task, only inside its window
         this.feast.start(); // the Feast Pot's name and the Feast's second, only inside its window
+        this.christmas.start(); // the Christmas lines' once-a-second check
         this.arcade.start();
         this.radar.start(); // the Mini Radar's once-a-second check (arcade.radar sets each radar's cadence)
         this.remotes.start(); // the holograms' pass, the sets of everyone on, and every Show Map's renderer
@@ -785,6 +792,10 @@ public final class HomeCraftManagement extends JavaPlugin {
             feast.stop(); // the Feast Pot's name comes down, before the database closes
             feast = null;
         }
+        if (christmas != null) {
+            christmas.stop();
+            christmas = null;
+        }
         if (tokens != null) {
             tokens.stop();
             tokens = null;
@@ -936,6 +947,9 @@ public final class HomeCraftManagement extends JavaPlugin {
             }
             if (feast != null) {
                 feast.start(); // the Feast under the new window, edition and goal
+            }
+            if (christmas != null) {
+                christmas.start(); // Christmas under the new settings
             }
             arcade.start();
             quests.start(); // re-arm the quest stat poll under any new config
@@ -2756,6 +2770,11 @@ public final class HomeCraftManagement extends JavaPlugin {
     /** The Harvest Basket (0.38.6): the candy's engine on its own profile; null before enable / after disable. */
     public com.dierks.homecraft.arcade.candy.CandyService harvest() {
         return harvest;
+    }
+
+    /** Christmas (0.62.0), or null before enable / after disable. */
+    public com.dierks.homecraft.arcade.christmas.ChristmasService christmas() {
+        return christmas;
     }
 
     /** Catch the Turkey (0.38.6), or null before enable / after disable. */

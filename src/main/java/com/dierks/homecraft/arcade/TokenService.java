@@ -113,7 +113,13 @@ public final class TokenService {
         // 0.57.0, the Game Parlor's Video Poker (Jacks or Better) and Creeper Fuse (a rising multiple, everyone in the
         // Parlor in the same fuse)
         ARCADE_VIDEO_POKER("Video Poker"),
-        ARCADE_CREEPER_FUSE("Creeper Fuse");
+        ARCADE_CREEPER_FUSE("Creeper Fuse"),
+        // 0.62.0, Christmas: the tokens in a player's present under the Clubhouse's tree, and with the first candy cane
+        // Santa gives them, each once a Christmas (a one-time reward row each). Nothing is staked: not a game of chance.
+        EVENT_CHRISTMAS("Christmas"),
+        // 0.62.0, the Hub's Snowball Fight at Christmas: a few tokens for playing a round and a few more for winning
+        // it, under its daily cap. A skill game's reward: nothing is ever put in.
+        GAMES_SNOWBALL("Snowball Fight");
 
         private final String label;
 

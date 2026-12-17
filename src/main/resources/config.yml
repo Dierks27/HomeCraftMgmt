@@ -1939,6 +1939,40 @@ arcade:
       tokens: 20
       # true = a helper in Creative is paid too (the visible moment is everyone's either way).
       creative_helpers_paid: true
+    # ---- Christmas (0.62.0). The Clubhouse dressed for Christmas: a big tree with twinkling lights in the
+    # Great Hall, a stocking with each player's name on the fireplace, lights on the bar, a wreath and
+    # snow falling outside. On Christmas morning a wrapped present with each player's name on it is under
+    # the tree: tap yours to open it (once each Christmas). On Christmas Eve Santa walks the Clubhouse:
+    # tap him for a candy cane. The first one each Christmas is a keepsake to keep; the rest are candy
+    # to eat, and each gives a little speed boost. Days are local ("MM-DD", every year; keep the quotes).
+    # Admins: /hcm christmas status|preview <MM-DD> [HH:mm]|preview off|present give <player>|
+    # reset <player>|santa now|santa stop.
+    christmas:
+      enabled: true
+      # The tree, stockings, lights, wreath and snow, from this day to this one (it runs over New Year).
+      decorations_from: "12-01"
+      decorations_to: "01-06"
+      # Presents under the tree from midnight on presents_from to the end of presents_to.
+      presents_from: "12-25"
+      presents_to: "01-01"
+      # Tokens in each present (0-500), once each Christmas.
+      present_tokens: 100
+      # Santa visits on santa_day, from santa_from to santa_to (local "HH:mm"; keep the quotes).
+      santa_day: "12-24"
+      santa_from: "09:00"
+      santa_to: "21:00"
+      # Tokens with the first candy cane each Christmas, the keepsake (0-100).
+      keepsake_tokens: 10
+      # Candy canes to eat from Santa a player can get in a day, after the keepsake (0-20).
+      canes_per_day: 3
+      # Eating a candy cane: Speed I for this many seconds (1-300), and nothing else.
+      cane_speed_seconds: 30
+      # A stocking and a present for each player seen in the last recent_days days (1-365), at most
+      # max_players (1-16; the mantel holds 10 stockings).
+      recent_days: 30
+      max_players: 16
+      # The Christmas morning and Santa lines in chat come no earlier than this local hour (0-23).
+      announce_from_hour: 7
 
 # ---------------------------------------------------------------------
 #  Games — play games of chance and skill games for tokens (never dollars).
@@ -3166,3 +3200,48 @@ games:
     npc_reach: 2.0
     # The most NPC helpers that may hide in one round (0-3).
     max_helpers: 3
+  # The Snowball Fight in the Hub (0.62.0), for Christmas: soft snowballs, points, no damage. Tap
+  # the snowman at the snowy square in the Hub (or its tile on the Games screen's Little ones or
+  # Together tab): everyone for themselves or red against green, 2, 3 or 5 minutes, and up to three
+  # NPC helpers. A hit is a point and a puff of snow; nobody is hurt, slowed or pushed. Everyone who
+  # plays to the end gets play_tokens, the winners win_tokens more, under daily_cap. The square is
+  # drawn with display entities only (never a block) and taken away when the season ends.
+  # Admins: /hcm games snowball status|on|off|auto|start|stop|here [clear]|rebuild.
+  snowball:
+    # false = no Snowball Fight (the square, the snowman and the tile go away).
+    enabled: true
+    # The season, each year (MM-dd). An end before the start runs over New Year.
+    season_from: "12-01"
+    season_to: "01-06"
+    # How far the snowy square reaches from its middle each way (6-16 blocks).
+    arena_size: 9
+    # Snowballs in hand at the start of a round (0-16), the most a player holds (1-16), and one
+    # more every refill_seconds (1-10).
+    start_snowballs: 8
+    max_snowballs: 16
+    refill_seconds: 2
+    # The most NPC helpers in one round (0-3).
+    max_helpers: 3
+    # true = NPC helpers throw at players less than at each other, at a player who is behind less
+    # again, and miss players more often.
+    gentle: true
+    # Players the helpers are extra gentle with (a little one): they aim at them least and miss.
+    gentle_players: []
+    # About how many seconds an NPC helper waits between throws (1-8).
+    npc_throw_seconds: 2.5
+    # How often (out of 100) a helper's throw is aimed well; the rest miss on purpose (0-100).
+    npc_accuracy: 35
+    # A player's throw this close to someone (degrees, 0-20) goes to them: a little help for small
+    # hands. 0 = none.
+    aim_help: 8.0
+    # How near (blocks, 0-1.5) a player's snowball must pass someone to count as a hit.
+    hit_reach: 0.6
+    # Seconds of cheering and fireworks before the setup screen comes back (3-30).
+    end_seconds: 8
+    # Tokens for everyone who plays a round to the end (0-20), and on top for the winners (0-20).
+    play_tokens: 2
+    win_tokens: 2
+    # The most tokens a player gets from snowball fights a day (0-100).
+    daily_cap: 12
+    # true = snow falls over the square.
+    snowfall: true

@@ -70,7 +70,13 @@ public enum RewardKind {
      * {@link SkillRewards#raceRef}). Capped: the game's {@code daily_cap} and the server's skill cap, so it can't be
      * farmed. Appended after every old kind: the kinds are stored by name.
      */
-    RACE_WIN;
+    RACE_WIN,
+    /**
+     * 0.62.0, the Hub's Snowball Fight: playing a round to its end, and winning it, each once per round (ref
+     * {@code snow:<start>:play} or {@code snow:<start>:win}, {@link SkillRewards#snowRef}). Capped: the game's
+     * {@code daily_cap} and the server's skill cap. Appended after every old kind: the kinds are stored by name.
+     */
+    ROUND_PRIZE;
 
     /** Whether it counts toward the daily caps (everything but a first clear and an event prize). */
     public boolean capped() {

@@ -110,6 +110,7 @@ class GamesMenuLayoutTest {
         m.put("kid_races", List.of(Game.Tab.LITTLE));
         m.put("kid_bingo", List.of(Game.Tab.LITTLE));
         m.put("hide_seek", List.of(Game.Tab.LITTLE));                     // 0.61.0, inside the Clubhouse
+        m.put("snowball", List.of(Game.Tab.LITTLE, Game.Tab.TOGETHER));   // 0.62.0, the Hub's, at Christmas
         return m;
     }
 

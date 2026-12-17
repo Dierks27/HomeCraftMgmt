@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.61.0-hide-and-seek`
+- **Version:** `0.62.0-christmas`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,30 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.62.0: Christmas.** The owner: "I don't know if something was supposed to happen for Christmas, but nothing has
+happened for events or anything like that on the server." Nothing to do on upgrade; no rebuild (the Clubhouse plan is
+unchanged). New config blocks `arcade.events.christmas` and `games.snowball` are added to existing configs automatically.
+
+- **Christmas in the Clubhouse (December 1 to January 6).** A big tree with twinkling lights and a gold star in the Great
+  Hall, a stocking with each player's name on the fireplace, lights on the bar, a wreath in the Foyer, and snow falling
+  outside the windows.
+- **Santa (Christmas Eve, 9 in the morning to 9 at night).** He walks around the Clubhouse and waves. Tap him for a candy
+  cane: your first one is a keepsake to keep forever, and after that he gives up to three real candy canes a day. Eating
+  one gives Speed I for 30 seconds (also inside the Clubhouse; not in races or games). With the pack the canes are
+  striped (`hcm:candy_cane`, `hcm:candy_cane_keepsake`); without it they show as a stick and an apple.
+- **Christmas morning (December 25 to January 1).** A wrapped present with your name under the tree, with a sparkle over
+  yours. Tap it for a Christmas Star keepsake and 100 tokens, once per Christmas.
+- **Snowball Fight (in the Hub, December 1 to January 6).** A snowy square with snow forts appears next to a snowman.
+  Tap the snowman, or the snowball on the Games screen, and pick with pictures: everyone for themselves or red against
+  green, 2, 3 or 5 minutes, and up to three NPC helpers. Click to throw soft snowballs; a hit is a point and a puff of
+  snow, and nobody gets hurt or slowed. Helpers throw gently and go easiest on players listed in
+  `games.snowball.gentle_players`. Fireworks for the winners, a few tokens for everyone (12 a day at most), and Play
+  again is one tap. The square is made of display entities only, so no blocks in the Hub change.
+- **Admin:** `/hcm christmas status | preview <MM-DD> [HH:mm] | preview off | present give <player> | reset <player> |
+  santa now|stop|auto`, and `/hcm snowball status|on|off|auto|start|stop|here [clear]|rebuild`. Previews pay no tokens
+  and don't use up anyone's real present.
+- **Fix:** NPC players no longer all switch off when a mannequin is given a held item or wings.
 
 **0.61.0: Hide and Seek, a bigger Mini World, and a remade Game Parlor.** The owner: "She did ask if there was a way to
 play hide and seek"; "Mini World is a HIT! Can we make it larger and a bit more fun areas?"; "the parlor is great - but we

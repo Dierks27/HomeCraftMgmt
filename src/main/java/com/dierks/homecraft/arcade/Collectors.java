@@ -155,8 +155,8 @@ public final class Collectors {
     }
 
     /**
-     * True for an id no config row may use: a collector's, a Halloween candy or bag id, or a Thanksgiving treat or
-     * feather id (those are known by their own item key, so a config row with such an id could never be what it
+     * True for an id no config row may use: a collector's, a Halloween candy or bag id, a Thanksgiving treat or
+     * feather id, or (0.62.0) a Christmas candy cane or star id (those are known by their own item key, so a config row with such an id could never be what it
      * says).
      */
     public static boolean reserved(String id) {
@@ -165,7 +165,7 @@ public final class Collectors {
         }
         String n = id.trim().toLowerCase(Locale.ROOT);
         return isCollectorId(n) || n.startsWith("candy_") || n.startsWith("bag_trick_or_treat_")
-                || n.startsWith("harvest_") || n.startsWith("turkey_feather_");
+                || n.startsWith("harvest_") || n.startsWith("turkey_feather_") || n.startsWith("xmas_");
     }
 
     /** The one warning for a config row {@link #reserved} skips. */

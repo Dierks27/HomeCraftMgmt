@@ -1939,6 +1939,40 @@ arcade:
       tokens: 20
       # true = a helper in Creative is paid too (the visible moment is everyone's either way).
       creative_helpers_paid: true
+    # ---- Christmas (0.62.0). The Clubhouse dressed for Christmas: a big tree with twinkling lights in the
+    # Great Hall, a stocking with each player's name on the fireplace, lights on the bar, a wreath and
+    # snow falling outside. On Christmas morning a wrapped present with each player's name on it is under
+    # the tree: tap yours to open it (once each Christmas). On Christmas Eve Santa walks the Clubhouse:
+    # tap him for a candy cane. The first one each Christmas is a keepsake to keep; the rest are candy
+    # to eat, and each gives a little speed boost. Days are local ("MM-DD", every year; keep the quotes).
+    # Admins: /hcm christmas status|preview <MM-DD> [HH:mm]|preview off|present give <player>|
+    # reset <player>|santa now|santa stop.
+    christmas:
+      enabled: true
+      # The tree, stockings, lights, wreath and snow, from this day to this one (it runs over New Year).
+      decorations_from: "12-01"
+      decorations_to: "01-06"
+      # Presents under the tree from midnight on presents_from to the end of presents_to.
+      presents_from: "12-25"
+      presents_to: "01-01"
+      # Tokens in each present (0-500), once each Christmas.
+      present_tokens: 100
+      # Santa visits on santa_day, from santa_from to santa_to (local "HH:mm"; keep the quotes).
+      santa_day: "12-24"
+      santa_from: "09:00"
+      santa_to: "21:00"
+      # Tokens with the first candy cane each Christmas, the keepsake (0-100).
+      keepsake_tokens: 10
+      # Candy canes to eat from Santa a player can get in a day, after the keepsake (0-20).
+      canes_per_day: 3
+      # Eating a candy cane: Speed I for this many seconds (1-300), and nothing else.
+      cane_speed_seconds: 30
+      # A stocking and a present for each player seen in the last recent_days days (1-365), at most
+      # max_players (1-16; the mantel holds 10 stockings).
+      recent_days: 30
+      max_players: 16
+      # The Christmas morning and Santa lines in chat come no earlier than this local hour (0-23).
+      announce_from_hour: 7
 
 # ---------------------------------------------------------------------
 #  Games — play games of chance and skill games for tokens (never dollars).

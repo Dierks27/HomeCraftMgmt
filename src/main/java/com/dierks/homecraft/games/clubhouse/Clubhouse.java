@@ -194,6 +194,8 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     };
     /** The NPC regulars (NPC players as mannequins while someone is visiting). */
     private ClubRegulars regulars;
+    /** 0.62.0: Christmas in the room: the snow, the sparkles, Santa and the taps (its decoration is {@link #decor}'s). */
+    private ClubChristmas christmas;
 
     /** 0.61.0: whether {@code b} is the shrink-bottle stand's shelf by the Mini World. */
     private static boolean standShelf(ClubhouseRoom r, org.bukkit.block.Block b) {
@@ -430,6 +432,9 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (regulars != null) {
             out.add(regulars.statusLine());
         }
+        if (christmas != null) {
+            out.add(christmas.statusLine()); // 0.62.0
+        }
         return out;
     }
 
@@ -456,6 +461,8 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         sideRooms = new SideRooms(this);
         sportsBar = new SportsBar(this);
         decor = new ClubDecor(this);
+        christmas = new ClubChristmas(this, decor); // 0.62.0
+        decor.extra(christmas::props);
         drinks = new BarDrinks(this);
         party = new PartyRoom(this);
         ballPit = new BallPit(decor);
@@ -531,6 +538,11 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         // 0.41.0: a cabinet in the Arcade Room answers either click (a controller's too). The games' guard cancels
         // any touch of a game entity first, so these read cancelled events as well, and cancel them themselves.
         g.on(this, org.bukkit.event.player.PlayerInteractEntityEvent.class, EventPriority.HIGH, false, e -> {
+            if (christmas != null && christmas.tapped(e.getPlayer(), e.getRightClicked(),
+                    e.getHand() == org.bukkit.inventory.EquipmentSlot.HAND, now())) { // 0.62.0: Santa, a present
+                e.setCancelled(true);
+                return;
+            }
             if (decor != null && decor.isPot(e.getRightClicked())) { // 0.42.0: the real Feast Pot
                 e.setCancelled(true);
                 if (e.getHand() == org.bukkit.inventory.EquipmentSlot.HAND) {
@@ -551,6 +563,10 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             }
         });
         g.on(this, io.papermc.paper.event.player.PrePlayerAttackEntityEvent.class, EventPriority.HIGH, false, e -> {
+            if (christmas != null && christmas.tapped(e.getPlayer(), e.getAttacked(), true, now())) {
+                e.setCancelled(true);
+                return;
+            }
             if (decor != null && decor.isPot(e.getAttacked())) {
                 e.setCancelled(true);
                 feastPot(e.getPlayer());
@@ -565,6 +581,11 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             }
         });
         g.on(this, EntityDamageByEntityEvent.class, EventPriority.HIGH, false, e -> {
+            if (christmas != null && e.getDamager() instanceof Player tapper
+                    && christmas.tapped(tapper, e.getEntity(), true, now())) {
+                e.setCancelled(true);
+                return;
+            }
             if (decor != null && decor.isPot(e.getEntity())) {
                 e.setCancelled(true);
                 if (e.getDamager() instanceof Player p) {
@@ -671,6 +692,9 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         }
         if (regulars != null) {
             regulars.remove();
+        }
+        if (christmas != null) {
+            christmas.remove(); // 0.62.0: Santa goes
         }
         if (ctx.plugin() != null) {
             games().noCheers(cheerListener);
@@ -997,6 +1021,9 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (party != null) {
             party.gone(id, p); // 0.59.0: nor small from the Mini World
         }
+        if (christmas != null) {
+            christmas.gone(id); // 0.62.0
+        }
         arriving.remove(id);
         kits.remove(id);
         toldGuarded.remove(id);
@@ -1050,6 +1077,31 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (regulars != null) {
             regulars.tick(); // the NPC regulars walk a step a tick
         }
+        if (christmas != null && r != null && r.open()) {
+            christmas.tick(r, now(), visitorsHere()); // 0.62.0: Santa's steps and the snow
+        }
+    }
+
+    /** 0.62.0: the real players visiting now (online). */
+    private List<Player> visitorsHere() {
+        List<Player> here = new ArrayList<>();
+        for (ClubVisits.Visit v : visits.all()) {
+            Player p = online(v.id());
+            if (p != null) {
+                here.add(p);
+            }
+        }
+        return here;
+    }
+
+    /** 0.62.0: the room now, or {@code null}. */
+    ClubhouseRoom liveRoom() {
+        return room;
+    }
+
+    /** 0.62.0: where no regular walks in {@code r} besides the plan's own: the Christmas tree while it stands. */
+    List<com.dierks.homecraft.games.gen.api.Box> christmasKeepOut(ClubhouseRoom r) {
+        return christmas == null ? List.of() : christmas.keepOut(r);
     }
 
     /**
@@ -1106,6 +1158,9 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             }
             if (regulars != null) {
                 regulars.remove();
+            }
+            if (christmas != null) {
+                christmas.remove(); // 0.62.0
             }
             wasOpen = false;
             return;
@@ -1168,6 +1223,9 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         }
         if (sportsBar != null) {
             sportsBar.second(r, now); // 0.60.0: the sports corner's TVs and score ticker
+        }
+        if (christmas != null) {
+            christmas.second(r, now, visitorsHere()); // 0.62.0: first, so the decoration below is today's
         }
         if (decor != null) {
             decor.second(r, visits.size() > 0); // 0.42.0
@@ -1302,6 +1360,9 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         }
         if (decor != null) {
             decor.remove();
+        }
+        if (christmas != null) {
+            christmas.remove(); // 0.62.0
         }
         room = newRoom();
         room.start();
@@ -1755,6 +1816,12 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     public static ClubDoor door(GamesService games) {
         Clubhouse c = running(games);
         return c == null ? null : c.guarded();
+    }
+
+    /** 0.62.0, for {@code /hcm christmas status}: Christmas in the Clubhouse now, or {@code null} when it isn't open. */
+    public static String christmasLine(GamesService games) {
+        Clubhouse c = running(games);
+        return c == null || c.christmas == null ? null : c.christmas.statusLine();
     }
 
     /** The Clubhouse when it is on and its room open, or {@code null}. */

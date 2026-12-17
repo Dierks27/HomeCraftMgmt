@@ -63,14 +63,45 @@ final class ClubDecor {
     private final Map<UUID, Applied> applied = new HashMap<>();
     /** Goes up whenever a ball's displays are made again: every view is set again. */
     private int generation;
+    /** 0.62.0: decoration that comes and goes with the date (Christmas's), for a room ({@code null}: none). */
+    private java.util.function.Function<ClubhouseRoom, List<ClubhousePlanner.Prop>> extra;
+    /** 0.62.0: each twinkling light's brightness as last set (true: full). */
+    private final Map<String, Boolean> twinkled = new HashMap<>();
 
     ClubDecor(Clubhouse club) {
         this.club = club;
     }
 
+    /** 0.62.0: decoration by the date for the room open now, drawn with the room's own (Christmas, {@link ChristmasDecor}). */
+    void extra(java.util.function.Function<ClubhouseRoom, List<ClubhousePlanner.Prop>> more) {
+        this.extra = more;
+    }
+
+    /** The room's own decoration and (0.62.0) the date's. */
+    private List<ClubhousePlanner.Prop> props(ClubhouseRoom room) {
+        if (room == null) {
+            return List.of();
+        }
+        List<ClubhousePlanner.Prop> own = room.decor();
+        List<ClubhousePlanner.Prop> more = List.of();
+        if (extra != null && !own.isEmpty()) { // only in HCM's own room (an owner-built one has no decor of ours)
+            try {
+                more = extra.apply(room);
+            } catch (RuntimeException e) {
+                more = List.of(); // the date's decoration is never the room's trouble
+            }
+        }
+        if (more.isEmpty()) {
+            return own;
+        }
+        List<ClubhousePlanner.Prop> all = new java.util.ArrayList<>(own);
+        all.addAll(more);
+        return all;
+    }
+
     /** Once a second while the room is open. */
     void second(ClubhouseRoom room, boolean anyoneIn) {
-        List<ClubhousePlanner.Prop> props = room == null ? List.of() : room.decor();
+        List<ClubhousePlanner.Prop> props = props(room);
         World w = room == null ? null : Bukkit.getWorld(room.world());
         if (w == null || props.isEmpty()) {
             remove();
@@ -116,6 +147,7 @@ final class ClubDecor {
             stockBar(room, w);
         }
         bob(room, w);
+        twinkle(anyoneIn); // 0.62.0: the Christmas lights
         // a little steam off the Feast Pot while anyone is in, every other second
         Shown pot = shown.get("feast.pot");
         potTap(w, pot == null ? null : pot.prop());
@@ -137,17 +169,35 @@ final class ClubDecor {
     }
 
     private Entity entity(World w, ClubhousePlanner.Prop p) {
+        if (!p.block() && "label".equals(p.look())) {
+            return label(w, p); // 0.62.0: a name over a present or under a stocking
+        }
+        if (!p.block() && "tap".equals(p.look())) {
+            return tap(w, p); // 0.62.0: a present's tap target
+        }
         Material m = Material.matchMaterial(p.what());
         if (m == null) {
             return null;
         }
         if (p.block()) {
-            if ("diamond".equals(p.look())) {
+            boolean lit = lit(p.look());
+            String look = shape(p.look());
+            if ("diamond".equals(look)) {
                 // 0.59.0: a bunting flag, turned on its corner about its middle (its place is its middle)
                 return w.spawn(new Location(w, p.x(), p.y(), p.z(), p.yaw(), 0f), BlockDisplay.class, e -> {
                     WorldEntities.tag(e, club, null);
                     e.setBlock(m.createBlockData());
                     e.setTransformation(diamond(p.sx(), p.sy(), p.sz()));
+                    bright(e, lit);
+                });
+            }
+            if ("turn".equals(look)) {
+                // 0.62.0: standing on its place by its middle, turned about the upright (the tree's tiers, a present)
+                return w.spawn(new Location(w, p.x(), p.y(), p.z()), BlockDisplay.class, e -> {
+                    WorldEntities.tag(e, club, null);
+                    e.setBlock(m.createBlockData());
+                    e.setTransformation(turned(p.yaw(), p.sx(), p.sy(), p.sz()));
+                    bright(e, lit);
                 });
             }
             return w.spawn(new Location(w, p.x(), p.y(), p.z()), BlockDisplay.class, e -> {
@@ -155,6 +205,7 @@ final class ClubDecor {
                 e.setBlock(m.createBlockData());
                 e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
                         new Vector3f(p.sx(), p.sy(), p.sz()), new Quaternionf()));
+                bright(e, lit);
             });
         }
         return item(w, p, new ItemStack(m), false);
@@ -189,6 +240,103 @@ final class ClubDecor {
             e.setTransformation(new Transformation(new Vector3f(), left, new Vector3f(p.sx(), p.sy(), p.sz()),
                     new Quaternionf()));
         });
+    }
+
+    /** 0.62.0: whether a block decoration's look is lit ({@code "turn+lit"}): drawn at full brightness, day or night. */
+    static boolean lit(String look) {
+        return look != null && look.endsWith("+lit");
+    }
+
+    /** 0.62.0: a block decoration's look without its {@code +lit}. */
+    static String shape(String look) {
+        return lit(look) ? look.substring(0, look.length() - "+lit".length()) : look;
+    }
+
+    private static void bright(Display d, boolean lit) {
+        if (lit) {
+            d.setBrightness(new Display.Brightness(15, 15));
+        }
+    }
+
+    /**
+     * 0.62.0: a block {@code sx} x {@code sy} x {@code sz} standing on the display's place by its middle, turned
+     * {@code yaw} degrees about the upright (pure): the display draws {@code turn * (scale * v) + shift}, so the shift is
+     * the turned half-footprint taken back.
+     */
+    static Transformation turned(float yaw, float sx, float sy, float sz) {
+        Quaternionf turn = new Quaternionf().rotateY((float) Math.toRadians(-yaw));
+        Vector3f half = turn.transform(new Vector3f(sx / 2, 0, sz / 2));
+        return new Transformation(half.negate(), turn, new Vector3f(sx, sy, sz), new Quaternionf());
+    }
+
+    /** 0.62.0: a name in the air (legacy colour codes), turned to whoever looks, readable day or night. */
+    private org.bukkit.entity.TextDisplay label(World w, ClubhousePlanner.Prop p) {
+        return w.spawn(new Location(w, p.x(), p.y(), p.z()), org.bukkit.entity.TextDisplay.class, e -> {
+            WorldEntities.tag(e, club, null);
+            e.text(com.dierks.homecraft.util.Text.of(p.what()));
+            e.setBillboard(Display.Billboard.CENTER);
+            e.setDefaultBackground(false);
+            e.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+            e.setShadowed(true);
+            e.setSeeThrough(false);
+            e.setBrightness(new Display.Brightness(15, 15));
+            e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
+                    new Vector3f(p.sx(), p.sy(), p.sz()), new Quaternionf()));
+        });
+    }
+
+    /** 0.62.0: a tap target {@code sx} wide and {@code sy} high, its bottom's middle on the place. */
+    private org.bukkit.entity.Interaction tap(World w, ClubhousePlanner.Prop p) {
+        return w.spawn(new Location(w, p.x(), p.y(), p.z()), org.bukkit.entity.Interaction.class, i -> {
+            WorldEntities.tag(i, club, null);
+            i.setInteractionWidth(p.sx());
+            i.setInteractionHeight(p.sy());
+            i.setResponsive(true);
+        });
+    }
+
+    /**
+     * 0.62.0: the Christmas lights twinkle while anyone is in: each second about one in four is dimmed, a different few
+     * each time ({@link #twinkleOn}); only a light that changes is sent. With nobody in, they are left as they are.
+     */
+    private void twinkle(boolean anyoneIn) {
+        if (!anyoneIn) {
+            return;
+        }
+        int n = 0;
+        for (Map.Entry<String, Shown> e : shown.entrySet()) {
+            if (!e.getKey().startsWith(ChristmasDecor.LIGHT)) {
+                continue;
+            }
+            boolean on = twinkleOn(n++, beat);
+            if (Boolean.valueOf(on).equals(twinkled.get(e.getKey()))) {
+                continue;
+            }
+            if (Bukkit.getEntity(e.getValue().id()) instanceof Display d) {
+                d.setBrightness(on ? new Display.Brightness(15, 15) : new Display.Brightness(4, 4));
+                twinkled.put(e.getKey(), on);
+            }
+        }
+        twinkled.keySet().retainAll(shown.keySet());
+    }
+
+    /** Whether light {@code n} shines full at second {@code beat} (pure): about three in four, a different few each time. */
+    static boolean twinkleOn(int n, int beat) {
+        return Math.floorMod(n * 5 + beat * 3 + (n * n) % 7, 4) != 0;
+    }
+
+    /** 0.62.0: the key of the decoration {@code e} is (or is part of), or {@code null}. */
+    String keyOf(Entity e) {
+        if (e == null) {
+            return null;
+        }
+        UUID id = e.getUniqueId();
+        for (Map.Entry<String, Shown> s : shown.entrySet()) {
+            if (id.equals(s.getValue().id()) || id.equals(s.getValue().plain())) {
+                return s.getKey();
+            }
+        }
+        return null;
     }
 
     /** Whether a decor item is a mob or player head (its face is on the side a billboard turns away; pure). */
@@ -473,6 +621,7 @@ final class ClubDecor {
         }
         shown.clear();
         applied.clear();
+        twinkled.clear();
         generation++;
     }
 

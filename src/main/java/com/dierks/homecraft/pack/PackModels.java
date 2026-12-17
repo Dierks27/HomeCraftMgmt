@@ -55,6 +55,10 @@ import java.util.zip.ZipFile;
  * same rules (a drop-in item definition replaces a ball; a PNG at {@code assets/hcm/textures/item/balls/<colour>.png}
  * repaints it).
  *
+ * <p><b>0.62.0, Santa's candy canes</b> ({@link CandyCaneArt}): {@code hcm:candy_cane} and
+ * {@code hcm:candy_cane_keepsake}, two more flat icons under the same rules (a PNG at
+ * {@code assets/hcm/textures/item/candy/<name>.png} repaints one).
+ *
  * <p>All on the main thread; a few hundred small files, the pictures painted once.
  */
 public final class PackModels {
@@ -96,6 +100,7 @@ public final class PackModels {
         }
         names.addAll(CardArt.names());
         names.addAll(BallArt.names());
+        names.addAll(CandyCaneArt.NAMES); // 0.62.0
         return names;
     }
 
@@ -110,6 +115,7 @@ public final class PackModels {
         }
         out.putAll(CardArt.files(owners, repainted));
         out.putAll(BallArt.files(owners, repainted)); // 0.61.0
+        out.putAll(CandyCaneArt.files(owners, repainted)); // 0.62.0
         return out;
     }
 
@@ -347,6 +353,7 @@ public final class PackModels {
             }
             Set<String> cards = new TreeSet<>(CardArt.names());
             Set<String> balls = new TreeSet<>(BallArt.names());
+            Set<String> canes = new TreeSet<>(CandyCaneArt.NAMES);
             for (String name : modelNames()) {
                 if (owners.contains(name)) {
                     Files.deleteIfExists(folder.resolve(ClubModels.itemPath(name)));
@@ -357,6 +364,9 @@ public final class PackModels {
                 }
                 if (balls.contains(name) && (owners.contains(name) || repainted.contains(name))) {
                     Files.deleteIfExists(folder.resolve(BallArt.texturePath(name)));
+                }
+                if (canes.contains(name) && (owners.contains(name) || repainted.contains(name))) {
+                    Files.deleteIfExists(folder.resolve(CandyCaneArt.texturePath(name)));
                 }
             }
         } catch (IOException e) {
@@ -461,6 +471,7 @@ public final class PackModels {
                 }
                 Set<String> pictures = new TreeSet<>(CardArt.repaintedBy(paths));
                 pictures.addAll(BallArt.repaintedBy(paths)); // 0.61.0
+                pictures.addAll(CandyCaneArt.repaintedBy(paths)); // 0.62.0
                 seen.put(name, new Seen(stamp, good, pictures));
                 out.addAll(good);
                 repaints.addAll(pictures);

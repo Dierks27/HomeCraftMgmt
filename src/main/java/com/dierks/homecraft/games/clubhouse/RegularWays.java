@@ -38,8 +38,20 @@ final class RegularWays {
      * place in it, and a walk round a player on the garden path never goes through its maze.
      */
     static RegularWays of(ClubhouseSite site, ClubhousePlanner.Rooms rooms) {
+        return of(site, rooms, List.of());
+    }
+
+    /**
+     * {@link #of(ClubhouseSite, ClubhousePlanner.Rooms)} with no cell in any of {@code more} either (0.62.0: the
+     * Christmas tree and its presents, while they stand).
+     */
+    static RegularWays of(ClubhouseSite site, ClubhousePlanner.Rooms rooms, List<Box> more) {
         Box box = site.box();
-        WalkGrid g = WalkGrid.of(site.plan(), rooms.trophy() ? ClubhousePlanner.keepOut(box) : List.of());
+        List<Box> out = new java.util.ArrayList<>(rooms.trophy() ? ClubhousePlanner.keepOut(box) : List.of());
+        if (more != null) {
+            out.addAll(more);
+        }
+        WalkGrid g = WalkGrid.of(site.plan(), List.copyOf(out));
         WalkGrid.Cell up = null;
         WalkGrid.Cell from = null;
         if (rooms.parlor()) {

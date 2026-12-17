@@ -1,0 +1,681 @@
+package com.dierks.homecraft.arcade.christmas;
+
+import com.dierks.homecraft.HomeCraftManagement;
+import com.dierks.homecraft.arcade.TokenService;
+import com.dierks.homecraft.arcade.christmas.ChristmasRules.Seen;
+import com.dierks.homecraft.config.ChristmasConfig.Christmas;
+import com.dierks.homecraft.games.GamesService;
+import com.dierks.homecraft.games.PlayGate;
+import com.dierks.homecraft.games.RewardKind;
+import com.dierks.homecraft.games.clubhouse.Clubhouse;
+import com.dierks.homecraft.games.event.Announcer;
+import com.dierks.homecraft.games.gen.NewCoursesNudge;
+import com.dierks.homecraft.pack.PackModels;
+import com.dierks.homecraft.storage.AchievementDao;
+import com.dierks.homecraft.util.Fireworks;
+import com.dierks.homecraft.util.Text;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.title.Title;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.sql.SQLException;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Christmas (0.62.0; the owner: "I don't know if something was supposed to happen for Christmas, but nothing has
+ * happened for events or anything like that on the server"): the dates, the presents, Santa's candy canes and the lines
+ * in chat. The Clubhouse draws it all ({@code ClubChristmas}: the tree, the stockings, the presents, Santa, the snow) and
+ * asks here what is up now ({@link #view}), and hands its taps here.
+ *
+ * <ul>
+ *   <li><b>A present each.</b> From Christmas morning (local midnight) to {@code presents_to}, a present under the tree
+ *   for each player seen in the last {@code recent_days} days (at most {@code max_players}, more as people come on).
+ *   Tapping yours opens it, once a Christmas, kept in {@code player_counters} so a restart can't give it twice: a
+ *   Christmas Star to keep and {@code present_tokens} tokens (a one-time reward row: never paid twice).</li>
+ *   <li><b>Santa's candy canes.</b> The first a player gets each Christmas is the Candy Cane Keepsake (with
+ *   {@code keepsake_tokens}, once); after that up to {@code canes_per_day} Candy Canes a day to eat. Eating one gives
+ *   Speed I for {@code cane_speed_seconds}, and nothing else ({@link #onEat}).</li>
+ *   <li><b>The lines in chat.</b> One on Christmas morning and one when Santa comes, each with a clickable "Go to the
+ *   Clubhouse", to whoever Race Night's lines would reach ({@link Announcer#hears}: news on, allowed to play, in a
+ *   world games are played in, not in a game); never before {@code announce_from_hour}.</li>
+ *   <li><b>Trying it early.</b> An admin's preview ({@code /hcm christmas preview 12-25}) moves Christmas's clock (only
+ *   Christmas's) to that day; Santa can be called or sent away ({@code santa now|stop}). Anything given then is marked
+ *   under the edition {@value ChristmasRules#TEST} and pays no tokens, so nobody's real present is spent.</li>
+ * </ul>
+ * Main thread only.
+ */
+public final class ChristmasService implements Listener {
+
+    /** What a tap on your present did. */
+    public enum Open { OPENED, ALREADY, NO_ROOM, NOT_NOW, NOT_LISTED, TROUBLE }
+
+    /** What a tap on Santa did. */
+    public enum Gift { KEEPSAKE, CANE, ENOUGH, NO_ROOM, NOT_NOW, TROUBLE }
+
+    /**
+     * Christmas as the Clubhouse draws it now.
+     *
+     * @param decorations the Clubhouse is decorated
+     * @param presents    the presents are under the tree
+     * @param santa       Santa is visiting
+     * @param edition     what things are marked under now (a year, or {@value ChristmasRules#TEST})
+     * @param year        the Christmas's year (on its items)
+     * @param listed      who has a stocking and a present, in name order
+     * @param unopened    whose present is still under the tree
+     */
+    public record View(boolean decorations, boolean presents, boolean santa, String edition, int year,
+                       List<Seen> listed, Set<UUID> unopened) {
+        /** Nothing of Christmas. */
+        public static final View NONE = new View(false, false, false, "", 0, List.of(), Set.of());
+
+        /** The name on a player's stocking and present, or {@code null}. */
+        public String nameOf(UUID id) {
+            for (Seen s : listed) {
+                if (s.id().equals(id)) {
+                    return s.name();
+                }
+            }
+            return null;
+        }
+    }
+
+    /** The lines in chat, and the link they carry. */
+    static final String MORNING_LINE = "&c&lMerry Christmas! &fThere's a present for everyone under the Clubhouse tree. ";
+    static final String SANTA_LINE = "&c&lHo ho ho! &fSanta is at the Clubhouse with candy canes! ";
+    static final String PRESENT_NUDGE = "&fThere's a present with your name on it under the Clubhouse tree! ";
+    static final String LINK = "&a&l[Go to the Clubhouse]";
+    static final String LINK_HOVER = "&7Click to go to the Clubhouse";
+    static final String CLUBHOUSE = "/hcm play clubhouse";
+    /** The list of who has a present is read again this often (and at once when someone new comes on). */
+    static final long RECENT_MS = 60_000;
+
+    private final HomeCraftManagement plugin;
+    private final AchievementDao counters;
+    private BukkitTask task;
+    /** The preview: Christmas's clock this far from the real one, while {@link #previewing}. */
+    private long offsetMs;
+    private boolean previewing;
+    /** {@code null}: Santa by the clock; true: called early; false: sent away. */
+    private Boolean santaOverride;
+    private List<Seen> recent = List.of();
+    private long recentAt;
+    /** Whose present is opened, under {@link #openedEdition}. */
+    private final Set<UUID> opened = new HashSet<>();
+    private String openedEdition;
+    private View view;
+    private long viewAt = Long.MIN_VALUE;
+    private long morningSaid = Long.MIN_VALUE;
+    private long santaSaid = Long.MIN_VALUE;
+    /** Each player's own lines said (on joining): "present:day", "santa:day". */
+    private final Map<UUID, Set<String>> told = new HashMap<>();
+
+    public ChristmasService(HomeCraftManagement plugin, AchievementDao counters) {
+        this.plugin = plugin;
+        this.counters = counters;
+    }
+
+    // ---- start and stop ---------------------------------------------------------------------------------------------
+
+    /** The once-a-second check for the lines in chat (and a fresh view). */
+    public void start() {
+        stop();
+        view = null;
+        recentAt = 0;
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::second, 40L, 20L);
+    }
+
+    public void stop() {
+        if (task != null) {
+            task.cancel();
+            task = null;
+        }
+    }
+
+    public Christmas settings() {
+        return plugin.config().christmas();
+    }
+
+    // ---- the clock ----------------------------------------------------------------------------------------------
+
+    /** Christmas's local time now: the real clock, or the preview's. */
+    public LocalDateTime now() {
+        return LocalDateTime.ofInstant(Instant.ofEpochMilli(plugin.clock().nowMillis() + (previewing ? offsetMs : 0)),
+                plugin.clock().zone());
+    }
+
+    private LocalDateTime realNow() {
+        return LocalDateTime.ofInstant(Instant.ofEpochMilli(plugin.clock().nowMillis()), plugin.clock().zone());
+    }
+
+    /** Whether things given now are a try-out: a preview, or Santa called outside his real visit. */
+    public boolean testing() {
+        return previewing || (Boolean.TRUE.equals(santaOverride) && !ChristmasRules.santa(settings(), realNow()));
+    }
+
+    /** Whether Santa is visiting now (by the clock, or as an admin said). */
+    public boolean santaOn() {
+        if (!settings().enabled()) {
+            return false;
+        }
+        return santaOverride != null ? santaOverride : ChristmasRules.santa(settings(), now());
+    }
+
+    /** The edition things are marked under now. */
+    public String edition() {
+        return ChristmasRules.edition(testing(), now().toLocalDate());
+    }
+
+    /** Move Christmas's clock to {@code to} (local). */
+    public void preview(LocalDateTime to) {
+        long target = to.atZone(plugin.clock().zone()).toInstant().toEpochMilli();
+        offsetMs = target - plugin.clock().nowMillis();
+        previewing = true;
+        changed();
+    }
+
+    /** Christmas's clock back to the real one. */
+    public void previewOff() {
+        previewing = false;
+        offsetMs = 0;
+        changed();
+    }
+
+    public boolean previewing() {
+        return previewing;
+    }
+
+    /** Santa called ({@code true}), sent away ({@code false}), or by the clock again ({@code null}). */
+    public void santa(Boolean override) {
+        santaOverride = override;
+        changed();
+    }
+
+    public Boolean santaOverride() {
+        return santaOverride;
+    }
+
+    private void changed() {
+        view = null;
+        openedEdition = null;
+        morningSaid = Long.MIN_VALUE;
+        santaSaid = Long.MIN_VALUE;
+        told.clear();
+    }
+
+    // ---- what the Clubhouse draws -------------------------------------------------------------------------------
+
+    /** Christmas now, worked out at most once a second. */
+    public View view() {
+        long ms = plugin.clock().nowMillis();
+        View v = view;
+        if (v != null && ms - viewAt < 1000 && ms >= viewAt) {
+            return v;
+        }
+        v = compute();
+        view = v;
+        viewAt = ms;
+        return v;
+    }
+
+    private View compute() {
+        Christmas c = settings();
+        LocalDateTime t = now();
+        LocalDate d = t.toLocalDate();
+        boolean decor = ChristmasRules.decorations(c, d);
+        boolean santa = santaOn();
+        if (!decor && !santa) {
+            return View.NONE;
+        }
+        String ed = edition();
+        List<Seen> list = recent(c);
+        boolean presents = ChristmasRules.presents(c, d);
+        Set<UUID> unopened = new LinkedHashSet<>();
+        if (presents) {
+            readOpened(list, ed);
+            for (Seen s : list) {
+                if (ChristmasRules.presentShown(true, true, opened.contains(s.id()))) {
+                    unopened.add(s.id());
+                }
+            }
+        }
+        return new View(decor, presents, santa, ed, ChristmasRules.season(d), list, Set.copyOf(unopened));
+    }
+
+    /** Who has a stocking and a present, read again each minute, or at once when someone not on it is on. */
+    private List<Seen> recent(Christmas c) {
+        long ms = plugin.clock().nowMillis();
+        boolean fresh = ms - recentAt < RECENT_MS && ms >= recentAt;
+        if (fresh) {
+            Set<UUID> have = new HashSet<>();
+            for (Seen s : recent) {
+                have.add(s.id());
+            }
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                if (!have.contains(p.getUniqueId()) && recent.size() < c.maxPlayers()) {
+                    fresh = false; // someone new came on: their present appears now
+                    break;
+                }
+            }
+        }
+        if (fresh) {
+            return recent;
+        }
+        List<Seen> all = new ArrayList<>();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            all.add(new Seen(p.getUniqueId(), p.getName(), ms, true));
+        }
+        try {
+            for (OfflinePlayer op : Bukkit.getOfflinePlayers()) {
+                if (op.getName() != null && !op.isBanned()) {
+                    all.add(new Seen(op.getUniqueId(), op.getName(), op.getLastSeen(), false));
+                }
+            }
+        } catch (RuntimeException e) {
+            // the ones on now still have theirs
+        }
+        recent = List.copyOf(ChristmasRules.recent(all, ms, c.recentDays(), c.maxPlayers()));
+        recentAt = ms;
+        openedEdition = null; // read again for the new list
+        return recent;
+    }
+
+    private void readOpened(List<Seen> list, String edition) {
+        if (edition.equals(openedEdition)) {
+            return;
+        }
+        opened.clear();
+        for (Seen s : list) {
+            try {
+                if (counters.counter(s.id(), ChristmasRules.presentKey(edition)) > 0) {
+                    opened.add(s.id());
+                }
+            } catch (SQLException e) {
+                opened.add(s.id()); // can't tell: no present shown, never one given twice
+            }
+        }
+        openedEdition = edition;
+    }
+
+    // ---- the present ----------------------------------------------------------------------------------------------
+
+    /** {@code p} tapped their own present: open it, once a Christmas. */
+    public Open openPresent(Player p) {
+        View v = view();
+        if (!v.presents()) {
+            return Open.NOT_NOW;
+        }
+        if (v.nameOf(p.getUniqueId()) == null) {
+            return Open.NOT_LISTED;
+        }
+        return give(p, v.edition(), v.year(), testing());
+    }
+
+    /**
+     * {@code /hcm christmas present give}: {@code p}'s present now, wherever they are. Outside the real presents' days
+     * (or in a preview) it is a try-out, marked under {@value ChristmasRules#TEST} with no tokens.
+     */
+    public Open givePresent(Player p) {
+        boolean real = !previewing && ChristmasRules.presents(settings(), realNow().toLocalDate());
+        LocalDate d = (real ? realNow() : now()).toLocalDate();
+        return give(p, real ? ChristmasRules.edition(false, d) : ChristmasRules.TEST, ChristmasRules.season(d), !real);
+    }
+
+    private Open give(Player p, String edition, int year, boolean test) {
+        UUID id = p.getUniqueId();
+        String key = ChristmasRules.presentKey(edition);
+        try {
+            if (counters.counter(id, key) > 0) {
+                opened.add(id);
+                return Open.ALREADY;
+            }
+            ItemStack star = ChristmasItems.star(year);
+            if (!fits(p.getInventory(), star)) {
+                return Open.NO_ROOM;
+            }
+            if (counters.addCounter(id, key, 1) != 1) { // marked first: a crash never gives it twice
+                opened.add(id);
+                return Open.ALREADY;
+            }
+            opened.add(id);
+            view = null;
+            p.getInventory().addItem(star);
+            int tokens = settings().presentTokens();
+            if (!test && tokens > 0) {
+                pay(p, tokens, ChristmasRules.presentRef(edition), "Christmas present");
+            }
+            plugin.getLogger().info(p.getName() + " opened their Christmas present (" + edition + ")"
+                    + (test ? " - a try-out, no tokens" : ""));
+            merryChristmas(p);
+            return Open.OPENED;
+        } catch (SQLException | RuntimeException e) {
+            plugin.getLogger().warning("Christmas: could not open " + p.getName() + "'s present: " + e.getMessage());
+            return Open.TROUBLE;
+        }
+    }
+
+    /** The moment for the one who opened it: a title, a jingle and sparkles in view. */
+    private void merryChristmas(Player p) {
+        try {
+            p.showTitle(Title.title(Text.of("&c&lMerry Christmas!"), Text.of("&fA present just for you!"),
+                    Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(700))));
+            jingle(p, p.getLocation());
+            p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
+            Fireworks.burstInView(p);
+            p.sendMessage(Text.of("&c&lMerry Christmas! &fYou got a &6Christmas Star&f!"));
+        } catch (RuntimeException ignored) {
+            // cosmetic
+        }
+    }
+
+    // ---- Santa's candy canes ------------------------------------------------------------------------------------
+
+    /** {@code p} tapped Santa: the keepsake first, then candy canes to eat, a few a day. */
+    public Gift santaGives(Player p) {
+        if (!santaOn()) {
+            return Gift.NOT_NOW;
+        }
+        Christmas c = settings();
+        String edition = edition();
+        LocalDate d = now().toLocalDate();
+        int year = ChristmasRules.season(d);
+        UUID id = p.getUniqueId();
+        boolean model = draws(p);
+        try {
+            boolean had = counters.counter(id, ChristmasRules.keepsakeKey(edition)) > 0;
+            String canes = ChristmasRules.canesKey(edition, d.toEpochDay());
+            long today = counters.counter(id, canes);
+            ChristmasRules.Cane cane = ChristmasRules.cane(had, today, c.canesPerDay());
+            if (cane == ChristmasRules.Cane.KEEPSAKE) {
+                ItemStack keep = ChristmasItems.keepsake(year, model);
+                if (!fits(p.getInventory(), keep)) {
+                    return Gift.NO_ROOM;
+                }
+                if (counters.addCounter(id, ChristmasRules.keepsakeKey(edition), 1) == 1) {
+                    p.getInventory().addItem(keep);
+                    if (!testing() && c.keepsakeTokens() > 0) {
+                        pay(p, c.keepsakeTokens(), ChristmasRules.keepsakeRef(edition), "Santa's candy cane");
+                    }
+                    p.sendMessage(Text.of("&fSanta gave you a &cCandy Cane Keepsake&f! It's yours to keep."));
+                    return Gift.KEEPSAKE;
+                }
+                cane = ChristmasRules.cane(true, today, c.canesPerDay()); // had it after all (two taps at once)
+            }
+            if (cane == ChristmasRules.Cane.ENOUGH) {
+                p.sendMessage(Text.of("&fSanta waves! &7That's all the candy canes for today. Come back tomorrow!"));
+                return Gift.ENOUGH;
+            }
+            ItemStack sweet = ChristmasItems.cane(year, model);
+            if (!fits(p.getInventory(), sweet)) {
+                return Gift.NO_ROOM;
+            }
+            counters.addCounter(id, canes, 1);
+            p.getInventory().addItem(sweet);
+            p.sendMessage(Text.of("&fSanta gave you a &cCandy Cane&f! Eat it to zoom!"));
+            return Gift.CANE;
+        } catch (SQLException | RuntimeException e) {
+            plugin.getLogger().warning("Christmas: Santa could not give " + p.getName() + " a candy cane: "
+                    + e.getMessage());
+            return Gift.TROUBLE;
+        }
+    }
+
+    /** Eating a candy cane: Speed I for a little while, and nothing else (a burst of hearts, a happy sound). */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onEat(PlayerItemConsumeEvent event) {
+        if (!ChristmasItems.isCane(event.getItem())) {
+            return;
+        }
+        Player p = event.getPlayer();
+        ChristmasRules.Treat t = ChristmasRules.treat(settings());
+        p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, t.ticks(), t.amplifier(), false, true, true));
+        try {
+            Location head = p.getEyeLocation().add(0, 0.4, 0);
+            p.getWorld().spawnParticle(Particle.HEART, head, 5, 0.3, 0.2, 0.3, 0);
+            p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_BURP, 0.6f, 1.3f);
+            p.sendMessage(Text.of("&cYum! &7You feel zoomy!"));
+        } catch (RuntimeException ignored) {
+            // cosmetic: the speed is what counts
+        }
+    }
+
+    // ---- the pack: a candy cane is drawn only for a holder who draws it -------------------------------------------
+
+    /** Whether {@code p} is drawn HCM's pack models now. */
+    private boolean draws(Player p) {
+        PackModels pack = plugin.packModels();
+        return pack != null && pack.drawsFor(p);
+    }
+
+    /** Their pack loaded (the canes get their pictures) or won't (the canes go back to their plain items). */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPack(PlayerResourcePackStatusEvent event) {
+        PlayerResourcePackStatusEvent.Status s = event.getStatus();
+        boolean on;
+        if (s == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED) {
+            PackModels pack = plugin.packModels();
+            on = pack != null && pack.active() && !com.dierks.homecraft.util.Bedrock.is(event.getPlayer());
+        } else if (s == PlayerResourcePackStatusEvent.Status.DECLINED
+                || s == PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD
+                || s == PlayerResourcePackStatusEvent.Status.INVALID_URL
+                || s == PlayerResourcePackStatusEvent.Status.FAILED_RELOAD
+                || s == PlayerResourcePackStatusEvent.Status.DISCARDED) {
+            on = false;
+        } else {
+            return; // on its way: the answer comes next
+        }
+        drawCanes(event.getPlayer(), on);
+    }
+
+    /** Every candy cane {@code p} carries drawn by the pack ({@code on}) or as its plain item. */
+    void drawCanes(Player p, boolean on) {
+        try {
+            PlayerInventory inv = p.getInventory();
+            ItemStack[] all = inv.getContents();
+            for (int i = 0; i < all.length; i++) {
+                ItemStack it = all[i];
+                if (it != null && ChristmasItems.isAnyCane(it)) {
+                    ItemStack was = it.clone();
+                    ChristmasItems.withModel(it, on);
+                    if (!it.equals(was)) {
+                        inv.setItem(i, it);
+                    }
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // the canes keep the look they had
+        }
+    }
+
+    // ---- the lines in chat ----------------------------------------------------------------------------------------
+
+    private void second() {
+        Christmas c = settings();
+        if (!c.enabled()) {
+            return;
+        }
+        LocalDateTime t = now();
+        long day = t.toLocalDate().toEpochDay();
+        if (ChristmasRules.morningLine(c, t) && morningSaid != day) {
+            morningSaid = day;
+            shout(MORNING_LINE, "present:" + day);
+        }
+        boolean santa = santaOn();
+        boolean santaSay = Boolean.TRUE.equals(santaOverride) || ChristmasRules.santaLine(c, t);
+        if (santa && santaSay && santaSaid != day) {
+            santaSaid = day;
+            shout(SANTA_LINE, "santa:" + day);
+        }
+    }
+
+    /** Everyone the line may reach reads it, with the link. */
+    private void shout(String line, String mark) {
+        if (Clubhouse.door(plugin.games()) == null) {
+            return; // no Clubhouse open to go to
+        }
+        for (Player p : List.copyOf(Bukkit.getOnlinePlayers())) {
+            if (mayHear(p)) {
+                told.computeIfAbsent(p.getUniqueId(), k -> new HashSet<>()).add(mark);
+                p.sendMessage(withLink(line));
+            }
+        }
+    }
+
+    /** The line and its "Go to the Clubhouse" link. */
+    static Component withLink(String line) {
+        return Text.of(line).append(Text.of(LINK).clickEvent(ClickEvent.runCommand(CLUBHOUSE))
+                .hoverEvent(HoverEvent.showText(Text.of(LINK_HOVER))));
+    }
+
+    /** Whether {@code p} may hear a Christmas line: as Race Night's ({@link Announcer#hears}). */
+    private boolean mayHear(Player p) {
+        GamesService games = plugin.games();
+        if (games == null) {
+            return false;
+        }
+        try {
+            Announcer.Who who = new Announcer.Who(newsOn(games, p.getUniqueId()),
+                    p.hasPermission(PlayGate.PERMISSION_PLAY), games.gate().worldAllowed(p.getWorld()),
+                    games.sessions().session(p) != null, false);
+            return Announcer.hears(Announcer.Line.HEADS_UP, who, 0);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static boolean newsOn(GamesService games, UUID player) {
+        try {
+            return !"off".equalsIgnoreCase(games.dao().pref(player, NewCoursesNudge.PREF_NEWS));
+        } catch (SQLException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** A player who comes on hears what is going on, once a day: their present waiting, Santa visiting. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent event) {
+        Player p = event.getPlayer();
+        drawCanes(p, draws(p));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> nudge(p), 100L);
+    }
+
+    private void nudge(Player p) {
+        if (!p.isOnline() || !settings().enabled() || Clubhouse.door(plugin.games()) == null || !mayHear(p)) {
+            return;
+        }
+        LocalDateTime t = now();
+        long day = t.toLocalDate().toEpochDay();
+        Set<String> mine = told.computeIfAbsent(p.getUniqueId(), k -> new HashSet<>());
+        View v = view();
+        if (ChristmasRules.presentNudge(settings(), t) && v.unopened().contains(p.getUniqueId())
+                && mine.add("present:" + day)) {
+            p.sendMessage(withLink(PRESENT_NUDGE));
+        }
+        if (santaOn() && mine.add("santa:" + day)) {
+            p.sendMessage(withLink(SANTA_LINE));
+        }
+    }
+
+    // ---- admin --------------------------------------------------------------------------------------------------
+
+    /** {@code /hcm christmas reset <player>}: their present, keepsake and today's candy canes, this Christmas and the try-out's. */
+    public int reset(UUID player) throws SQLException {
+        LocalDate d = now().toLocalDate();
+        LocalDate real = realNow().toLocalDate();
+        Set<String> keys = new LinkedHashSet<>();
+        for (String ed : List.of(String.valueOf(ChristmasRules.season(d)), String.valueOf(ChristmasRules.season(real)),
+                ChristmasRules.TEST)) {
+            keys.add(ChristmasRules.presentKey(ed));
+            keys.add(ChristmasRules.keepsakeKey(ed));
+            keys.add(ChristmasRules.canesKey(ed, d.toEpochDay()));
+            keys.add(ChristmasRules.canesKey(ed, real.toEpochDay()));
+        }
+        int n = 0;
+        for (String k : keys) {
+            n += counters.clearCounter(player, k) ? 1 : 0;
+        }
+        opened.remove(player);
+        openedEdition = null;
+        view = null;
+        return n;
+    }
+
+    /** What {@code player} has had this Christmas (under the edition now): present opened, keepsake, canes today. */
+    public long[] marks(UUID player) throws SQLException {
+        String ed = edition();
+        long day = now().toLocalDate().toEpochDay();
+        return new long[]{counters.counter(player, ChristmasRules.presentKey(ed)),
+                counters.counter(player, ChristmasRules.keepsakeKey(ed)),
+                counters.counter(player, ChristmasRules.canesKey(ed, day))};
+    }
+
+    // ---- helpers --------------------------------------------------------------------------------------------------
+
+    /** Pay a one-time reward (a row of its own: the database never pays it twice), and say so. */
+    private void pay(Player p, int tokens, String ref, String detail) {
+        GamesService games = plugin.games();
+        if (games == null || plugin.tokens() == null || !plugin.config().arcade().enabled()) {
+            return;
+        }
+        try {
+            long now = plugin.clock().nowMillis();
+            int paid = games.dao().payReward(p.getUniqueId(), "christmas", TokenService.Source.EVENT_CHRISTMAS,
+                    plugin.clock().dayKey(), RewardKind.EVENT_PRIZE, ref, tokens, -1, -1, true, detail, now);
+            if (paid > 0) {
+                p.sendMessage(Text.of("&e+" + paid + " token" + (paid == 1 ? "" : "s") + " &7(Christmas)"));
+                p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.4f);
+            }
+        } catch (SQLException | RuntimeException e) {
+            plugin.getLogger().warning("Christmas: could not pay " + p.getName() + " " + tokens + " tokens: "
+                    + e.getMessage());
+        }
+    }
+
+    /** Whether {@code item} goes into the inventory whole: an empty place, or a stack of the same with room. */
+    static boolean fits(PlayerInventory inv, ItemStack item) {
+        for (ItemStack have : inv.getStorageContents()) {
+            if (have == null || have.getType().isAir()) {
+                return true;
+            }
+            if (have.isSimilar(item) && have.getAmount() + item.getAmount() <= have.getMaxStackSize()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A little jingle: three bells, up. */
+    public static void jingle(Player p, Location at) {
+        p.playSound(at, Sound.BLOCK_NOTE_BLOCK_BELL, 0.8f, 1.0f);
+        p.playSound(at, Sound.BLOCK_NOTE_BLOCK_BELL, 0.8f, 1.26f);
+        p.playSound(at, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.5f);
+    }
+}

@@ -208,7 +208,9 @@ public final class NpcBodies {
         boolean wings = want == Pose.FALL_FLYING;
         if (wings != b.wings) {
             m.getEquipment().setChestplate(wings ? new ItemStack(Material.ELYTRA) : null);
-            m.getEquipment().setChestplateDropChance(0f);
+            if (m instanceof org.bukkit.entity.Mob) { // never for a mannequin: the server refuses it (see hold)
+                m.getEquipment().setChestplateDropChance(0f);
+            }
             b.wings = wings;
         }
         if (want == b.pose) {
@@ -259,7 +261,11 @@ public final class NpcBodies {
         Mannequin m = body(key);
         if (m != null) {
             m.getEquipment().setItemInMainHand(item == null ? null : new ItemStack(item));
-            m.getEquipment().setItemInMainHandDropChance(0f);
+            // 0.62.0 (found by the Snowball Fight's live check): a mannequin is not a mob, and the server refuses a
+            // drop chance for it (it drops nothing anyway); asking threw, and switched the NPC players off
+            if (m instanceof org.bukkit.entity.Mob) {
+                m.getEquipment().setItemInMainHandDropChance(0f);
+            }
         }
     }
 

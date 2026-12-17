@@ -302,6 +302,7 @@ public final class Hub implements Game {
         } catch (RuntimeException ignored) {
             // decoration
         }
+        com.dierks.homecraft.games.snow.SnowballFight.arrived(games(), p); // 0.62.0: came for the Snowball Fight
     }
 
     /** The kit: Your Bag (slot 4) and Leave (slot 8); anything else in the inventory is the Bag's. */
@@ -323,6 +324,9 @@ public final class Hub implements Game {
     public void onKitUse(Player player, String action, boolean leftClick) {
         if (BAG.equals(action) && inside(player)) {
             new BagMenu(plugin(), this, player).open(player);
+        } else if (com.dierks.homecraft.games.snow.SnowballFight.KIT.equals(action)) {
+            // 0.62.0: the Snowball Fight's snowballs are a Hub kit item; the throw runs in that game's own guard
+            com.dierks.homecraft.games.snow.SnowballFight.thrown(games(), player);
         }
     }
 
@@ -348,6 +352,8 @@ public final class Hub implements Game {
     @Override
     public void onSessionEnd(Player player, EndReason reason) {
         kitted.remove(player.getUniqueId());
+        // 0.62.0: out of the Snowball Fight too (its own guard; never stops the visit's end)
+        com.dierks.homecraft.games.snow.SnowballFight.left(games(), player.getUniqueId(), player);
     }
 
     /** Whether feet at {@code y} have fallen out of a world whose floor is {@code minHeight} (pure). */
@@ -358,6 +364,7 @@ public final class Hub implements Game {
     @Override
     public void onQuit(Player player) {
         kitted.remove(player.getUniqueId());
+        com.dierks.homecraft.games.snow.SnowballFight.left(games(), player.getUniqueId(), player); // 0.62.0
     }
 
     // ---- what others ask ----------------------------------------------------------------------------

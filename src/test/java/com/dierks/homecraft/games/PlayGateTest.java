@@ -283,6 +283,20 @@ class PlayGateTest {
                 "hide_seek");
         assertEquals(7, PlayGate.FROM_CLUBHOUSE.size(), "and no other TRIAL-kind game (Race Night, Falling Floors)");
         assertEquals(GameKind.GOLF, com.dierks.homecraft.games.golf.MiniGolf.SPEC.kind(), "golf passes by its kind");
+        assertEquals(com.dierks.homecraft.games.hub.Hub.SPEC.id(), PlayGate.HUB, "the Hub");
+        assertEquals(java.util.Set.of(com.dierks.homecraft.games.snow.SnowballFight.SPEC.id()), PlayGate.FROM_HUB,
+                "0.62.0: only the Snowball Fight is opened from inside the Hub");
+    }
+
+    @Test
+    void aHubVisitorMayOpenTheSnowballFightAndNothingElse() {
+        Game snow = new TestGame("snowball", GameKind.TRIAL, "Snowball Fight",
+                com.dierks.homecraft.arcade.TokenService.Source.GAMES_SNOWBALL);
+        assertNull(PlayGate.session(in("hub"), snow), "the Snowball Fight is played in the Hub");
+        assertEquals(Refusal.IN_SESSION, PlayGate.session(in("hub"), snake), "a cabinet still waits until they leave");
+        assertEquals(Refusal.IN_SESSION, PlayGate.session(in("trials"), snow), "on a course: it waits");
+        assertEquals(Refusal.NOT_IN_CLUBHOUSE, PlayGate.session(in("clubhouse"), snow),
+                "from the Clubhouse: leave it first");
     }
 
     /** Put {@code n} tokens into a game of chance today (a ledger debit under a chance source). */

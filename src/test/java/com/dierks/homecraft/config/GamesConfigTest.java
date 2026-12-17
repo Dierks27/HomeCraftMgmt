@@ -179,7 +179,7 @@ class GamesConfigTest {
                 "ore_merge", "snake", "mini_match", "simon_says", "whack_a_zombie", "connect_four", "tic_tac_toe",
                 "trials", "golf", "cup", "fresh_courses", "race_night", "falling_floors", "clubhouse",
                 "hub", "floor_is_lava", "cpu", "kid_races", "sportsbook", "holdem", "bingo", "kid_bingo",
-                "video_poker", "creeper_fuse", "hide_seek"), ids);
+                "video_poker", "creeper_fuse", "hide_seek", "snowball"), ids);
         assertEquals(16, GameCatalog.SPECS.stream().filter(s -> s.kind() == GameKind.CHANCE).count(),
                 "sixteen games of chance: the first five, the three more slot machines after them, Deep Mine and"
                         + " Mob Slots, then Mob Races; the Sports Board; then 0.57.0's Texas Hold'em, Bingo Night, Video"
@@ -244,9 +244,9 @@ class GamesConfigTest {
         assertTrue(com.dierks.homecraft.games.chance.bingo.Bingo.SPEC.kind().chance());
         assertFalse(com.dierks.homecraft.games.kidbingo.KidBingo.SPEC.kind().chance(), "never a game of chance");
         List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
-        assertEquals(List.of("bingo", "kid_bingo"), blocks.subList(blocks.size() - 5, blocks.size() - 3),
+        assertEquals(List.of("bingo", "kid_bingo"), blocks.subList(blocks.size() - 6, blocks.size() - 4),
                 "appended at the end of games: (0.57.0's Video Poker and Creeper Fuse after them, then 0.61.0's Hide"
-                        + " and Seek)");
+                        + " and Seek, then 0.62.0's Snowball Fight)");
         assertEquals(com.dierks.homecraft.games.chance.bingo.BingoSettings.KEYS,
                 new ArrayList<>(bundled().getConfigurationSection("games.bingo").getKeys(false)), "every key shipped");
         assertEquals(com.dierks.homecraft.games.kidbingo.KidBingoSettings.KEYS,
@@ -276,9 +276,9 @@ class GamesConfigTest {
         assertEquals(2000, cf.top());
         assertEquals(List.of(150, 200, 300, 500, 1000), cf.autoChoices());
         List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
-        assertEquals(List.of("kid_bingo", "video_poker", "creeper_fuse"), blocks.subList(blocks.size() - 4,
-                blocks.size() - 1), "appended at the end of games: (after 0.57.0's Hold'em and the bingos; 0.61.0's"
-                + " Hide and Seek after them)");
+        assertEquals(List.of("kid_bingo", "video_poker", "creeper_fuse"), blocks.subList(blocks.size() - 5,
+                blocks.size() - 2), "appended at the end of games: (after 0.57.0's Hold'em and the bingos; 0.61.0's"
+                + " Hide and Seek and 0.62.0's Snowball Fight after them)");
         assertTrue(com.dierks.homecraft.games.chance.poker.VideoPoker.SPEC.kind().chance());
         assertTrue(com.dierks.homecraft.games.chance.fuse.CreeperFuse.SPEC.kind().chance());
         List<String> warns = new ArrayList<>();
@@ -321,8 +321,9 @@ class GamesConfigTest {
         assertTrue(com.dierks.homecraft.games.chance.sportsbook.Sportsbook.SPEC.kind().chance(),
                 "a game of chance: the play gate, Take a break and the Parlor's money rules all apply");
         List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
-        assertEquals("sportsbook", blocks.get(blocks.size() - 7),
-                "appended at the end of games: (0.57.0's Hold'em, two bingos, Video Poker and Creeper Fuse after it)");
+        assertEquals("sportsbook", blocks.get(blocks.size() - 8),
+                "appended at the end of games: (0.57.0's Hold'em, two bingos, Video Poker and Creeper Fuse after it,"
+                        + " then Hide and Seek and the Snowball Fight)");
         assertEquals(List.of("enabled", "leagues", "refresh_minutes", "hours_ahead", "rtp", "settle_days", "api_base",
                 "live_scores", "score_seconds", "score_games"),
                 com.dierks.homecraft.games.chance.sportsbook.SportsbookSettings.KEYS);
@@ -876,5 +877,43 @@ class GamesConfigTest {
         warns.clear();
         assertEquals(List.of(1, 2, 3), n.ladder("flat", List.of(1, 2, 3), 100, false), "not strictly rising");
         assertEquals(1, warnsNaming(warns, "games.x.flat"), warns.toString());
+    }
+
+    /**
+     * 0.62.0: the Snowball Fight ships on, for the Christmas season (1 Dec to 6 Jan), last in the {@code games:} block,
+     * with every key; junk is clamped with a WARN, and its prizes fit inside the server's skill cap.
+     */
+    @Test
+    void theSnowballFightShipsLastAndReadsBack() throws Exception {
+        GamesConfig.Parsed parsed = GamesConfig.parse(bundled(), w -> { });
+        com.dierks.homecraft.games.snow.SnowballSettings s =
+                parsed.settings(com.dierks.homecraft.games.snow.SnowballFight.SPEC);
+        assertEquals(com.dierks.homecraft.games.snow.SnowballSettings.defaults(), s);
+        assertTrue(s.enabled());
+        assertEquals("12-01", s.seasonFrom());
+        assertEquals("01-06", s.seasonTo());
+        assertTrue(s.dailyCap() <= parsed.common().skillDailyCap(), "inside the server's skill cap");
+        assertTrue(s.playTokens() > 0, "everyone who plays gets something");
+        List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
+        assertEquals("snowball", blocks.get(blocks.size() - 1), "appended at the end of games:");
+        assertEquals(com.dierks.homecraft.games.snow.SnowballSettings.KEYS,
+                new ArrayList<>(bundled().getConfigurationSection("games.snowball").getKeys(false)), "every key shipped");
+        List<String> warns = new ArrayList<>();
+        Map<String, Object> junk = new java.util.LinkedHashMap<>();
+        junk.put("season_from", "Christmas");
+        junk.put("arena_size", 99);
+        junk.put("start_snowballs", 16);
+        junk.put("max_snowballs", 10);
+        junk.put("max_helpers", 7);
+        junk.put("npc_accuracy", -5);
+        com.dierks.homecraft.games.snow.SnowballSettings read = com.dierks.homecraft.games.snow.SnowballSettings
+                .parse(new GamesConfig.Node("games.snowball", junk, warns::add), s);
+        assertEquals("12-01", read.seasonFrom(), "a day that isn't one: the shipped one");
+        assertEquals(16, read.arenaSize());
+        assertEquals(10, read.maxSnowballs());
+        assertEquals(10, read.startSnowballs(), "never more to start than the most");
+        assertEquals(3, read.maxHelpers());
+        assertEquals(0, read.npcAccuracy());
+        assertFalse(warns.isEmpty());
     }
 }

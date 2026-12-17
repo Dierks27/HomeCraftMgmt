@@ -281,6 +281,11 @@ public final class SkillRewards {
         return "race:" + startedAt;
     }
 
+    /** 0.62.0, a Snowball Fight round's prize ({@code part}: {@code play} or {@code win}): {@code snow:<start>:<part>}. */
+    public static String snowRef(long startedAt, String part) {
+        return "snow:" + startedAt + ":" + part;
+    }
+
     /** A hole-in-one on a hole today: {@code hio:<course>:<hole>:<day>}. */
     public static String holeInOneRef(String course, int hole, long day) {
         return "hio:" + course + ":" + hole + ":" + day;

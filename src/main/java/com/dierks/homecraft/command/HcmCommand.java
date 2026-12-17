@@ -226,6 +226,12 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
             case "hub" -> gamesCommand.play(sender, new String[]{"play", "hub"}); // 0.44.0: one word to the Hub
             case "leave" -> gamesCommand.leave(sender, args);
             case "games" -> gamesCommand.admin(sender, args);
+            case "snowball" -> { // 0.62.0: /hcm snowball <word> is /hcm games snowball <word>
+                String[] rest = new String[args.length + 1];
+                rest[0] = "games";
+                System.arraycopy(args, 0, rest, 1, args.length);
+                gamesCommand.admin(sender, rest);
+            }
             case "config" -> {
                 if (denyUnless(sender, "hcm.admin")) {
                     return true;
@@ -2318,7 +2324,7 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
             if (sender.hasPermission("hcm.admin")) {
-                addMatches(out, args[0], "admin", "reload", "give", "market", "display", "mini", "museum", "printer", "packs", "binder", "auction", "arcade", "balance", "tokens", "quests", "courier", "backup", "hunt", "candy", "harvest", "turkey", "feast", "trail", "looks", "account", "achievements", "guide", "config", "homes");
+                addMatches(out, args[0], "admin", "reload", "give", "market", "display", "mini", "museum", "printer", "packs", "binder", "auction", "arcade", "balance", "tokens", "quests", "courier", "backup", "hunt", "candy", "harvest", "turkey", "feast", "trail", "looks", "account", "achievements", "guide", "config", "homes", "snowball");
             } else {
                 addMatches(out, args[0], "market", "mini", "museum", "packs", "binder", "auction", "arcade", "candy", "harvest", "turkey", "feast", "balance", "tokens", "quests", "courier", "trail", "looks", "achievements", "guide");
             }

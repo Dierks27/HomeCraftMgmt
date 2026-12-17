@@ -3166,3 +3166,48 @@ games:
     npc_reach: 2.0
     # The most NPC helpers that may hide in one round (0-3).
     max_helpers: 3
+  # The Snowball Fight in the Hub (0.62.0), for Christmas: soft snowballs, points, no damage. Tap
+  # the snowman at the snowy square in the Hub (or its tile on the Games screen's Little ones or
+  # Together tab): everyone for themselves or red against green, 2, 3 or 5 minutes, and up to three
+  # NPC helpers. A hit is a point and a puff of snow; nobody is hurt, slowed or pushed. Everyone who
+  # plays to the end gets play_tokens, the winners win_tokens more, under daily_cap. The square is
+  # drawn with display entities only (never a block) and taken away when the season ends.
+  # Admins: /hcm games snowball status|on|off|auto|start|stop|here [clear]|rebuild.
+  snowball:
+    # false = no Snowball Fight (the square, the snowman and the tile go away).
+    enabled: true
+    # The season, each year (MM-dd). An end before the start runs over New Year.
+    season_from: "12-01"
+    season_to: "01-06"
+    # How far the snowy square reaches from its middle each way (6-16 blocks).
+    arena_size: 9
+    # Snowballs in hand at the start of a round (0-16), the most a player holds (1-16), and one
+    # more every refill_seconds (1-10).
+    start_snowballs: 8
+    max_snowballs: 16
+    refill_seconds: 2
+    # The most NPC helpers in one round (0-3).
+    max_helpers: 3
+    # true = NPC helpers throw at players less than at each other, at a player who is behind less
+    # again, and miss players more often.
+    gentle: true
+    # Players the helpers are extra gentle with (a little one): they aim at them least and miss.
+    gentle_players: []
+    # About how many seconds an NPC helper waits between throws (1-8).
+    npc_throw_seconds: 2.5
+    # How often (out of 100) a helper's throw is aimed well; the rest miss on purpose (0-100).
+    npc_accuracy: 35
+    # A player's throw this close to someone (degrees, 0-20) goes to them: a little help for small
+    # hands. 0 = none.
+    aim_help: 8.0
+    # How near (blocks, 0-1.5) a player's snowball must pass someone to count as a hit.
+    hit_reach: 0.6
+    # Seconds of cheering and fireworks before the setup screen comes back (3-30).
+    end_seconds: 8
+    # Tokens for everyone who plays a round to the end (0-20), and on top for the winners (0-20).
+    play_tokens: 2
+    win_tokens: 2
+    # The most tokens a player gets from snowball fights a day (0-100).
+    daily_cap: 12
+    # true = snow falls over the square.
+    snowfall: true

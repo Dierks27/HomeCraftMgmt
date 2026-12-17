@@ -128,6 +128,8 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
     static final double NPC_REACH = 0.15;
     /** A failed look for a place is tried again after this long. */
     static final long FIND_AGAIN_MS = 120_000;
+    /** ... and after this long when some of the ground near the arrival spot wasn't loaded yet. */
+    static final long FIND_SOON_MS = 10_000;
     /** How far above or below the arrival spot the square's floor may be. */
     static final int FIND_UP_DOWN = 6;
     /** How far from the square someone must be to see the snow falling and the snowman sparkle. */
@@ -174,6 +176,7 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
     private String foundWorld;
     private int[] found;
     private long findFailedAt;
+    private long findAgainMs = FIND_SOON_MS;
     /** The square as drawn now, and its entities. */
     private SnowArena arena;
     private final List<UUID> parts = new ArrayList<>();
@@ -392,6 +395,13 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
         SnowRound r = round;
         out.add(r == null ? "round: none" : "round: " + r.phase().name().toLowerCase(java.util.Locale.ROOT) + ", "
                 + r.members().size() + " in, " + SnowText.clock(r.left(now())) + " left");
+        if (r != null) {
+            List<String> scores = new ArrayList<>();
+            for (SnowRound.Member m : r.members()) {
+                scores.add(Text.plain(m.name()) + " " + r.score(m.id()) + " (hit " + r.hitsTaken(m.id()) + ")");
+            }
+            out.add("scores: " + String.join(", ", scores) + "; snowballs in the air: " + shots.size());
+        }
         out.add(npcs.statusLine());
         return out;
     }
@@ -530,14 +540,22 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
             return new SnowArena(w.getName(), found[0] + 0.5, found[1], found[2] + 0.5, r);
         }
         long now = now();
-        if (now - findFailedAt < FIND_AGAIN_MS
+        if (now - findFailedAt < findAgainMs || Hub.visitors(games()).isEmpty()
                 || !w.isChunkLoaded(arrival.getBlockX() >> 4, arrival.getBlockZ() >> 4)) {
-            return null;
+            return null; // looked only while someone is in the Hub (its chunks are loaded then)
         }
-        int[] f = ArenaFinder.find((x, z) -> floor(w, x, z, arrival.getBlockY()), arrival.getBlockX(),
-                arrival.getBlockY(), arrival.getBlockZ(), r, FIND_UP_DOWN);
+        boolean[] unloaded = {false};
+        int[] f = ArenaFinder.find((x, z) -> {
+            if (!w.isChunkLoaded(x >> 4, z >> 4)) {
+                unloaded[0] = true;
+                return ArenaFinder.Ground.NONE;
+            }
+            return floor(w, x, z, arrival.getBlockY());
+        }, arrival.getBlockX(), arrival.getBlockY(), arrival.getBlockZ(), r, FIND_UP_DOWN);
         if (f == null) {
             findFailedAt = now;
+            // ground not loaded yet (someone just arrived): soon again; else only now and then (a look costs)
+            findAgainMs = unloaded[0] ? FIND_SOON_MS : FIND_AGAIN_MS;
             if (warned.add("nofind")) {
                 games().logger().info("Snowball Fight: no flat open place near the Hub's arrival spot yet - stand on"
                         + " one and use /hcm games snowball here.");

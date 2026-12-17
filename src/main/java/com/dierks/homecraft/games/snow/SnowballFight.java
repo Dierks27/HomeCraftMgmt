@@ -127,7 +127,7 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
     /** How near a helper's snowball must pass someone (blocks): their own box, near enough. */
     static final double NPC_REACH = 0.15;
     /** A failed look for a place is tried again after this long. */
-    static final long FIND_AGAIN_MS = 30_000;
+    static final long FIND_AGAIN_MS = 120_000;
     /** How far above or below the arrival spot the square's floor may be. */
     static final int FIND_UP_DOWN = 6;
     /** How far from the square someone must be to see the snow falling and the snowman sparkle. */

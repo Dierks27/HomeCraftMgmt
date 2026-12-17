@@ -89,7 +89,12 @@ public final class ChristmasRules {
 
     /** The candy canes a player had from Santa on local epoch day {@code day}. */
     public static String canesKey(String edition, long day) {
-        return "xmas_canes_" + edition + "_" + day;
+        return canesPrefix(edition) + day;
+    }
+
+    /** What every day's candy cane count of a Christmas starts with (an admin's reset forgets them all). */
+    public static String canesPrefix(String edition) {
+        return "xmas_canes_" + edition + "_";
     }
 
     /** The one-time token reward's ref for a present (the database refuses a second row). */

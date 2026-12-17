@@ -606,21 +606,18 @@ public final class ChristmasService implements Listener {
 
     // ---- admin --------------------------------------------------------------------------------------------------
 
-    /** {@code /hcm christmas reset <player>}: their present, keepsake and today's candy canes, this Christmas and the try-out's. */
+    /**
+     * {@code /hcm christmas reset <player>}: their present, keepsake and candy canes (every day's), this Christmas's (by
+     * Christmas's clock and by the real one) and the try-out's.
+     */
     public int reset(UUID player) throws SQLException {
-        LocalDate d = now().toLocalDate();
-        LocalDate real = realNow().toLocalDate();
-        Set<String> keys = new LinkedHashSet<>();
-        for (String ed : List.of(String.valueOf(ChristmasRules.season(d)), String.valueOf(ChristmasRules.season(real)),
-                ChristmasRules.TEST)) {
-            keys.add(ChristmasRules.presentKey(ed));
-            keys.add(ChristmasRules.keepsakeKey(ed));
-            keys.add(ChristmasRules.canesKey(ed, d.toEpochDay()));
-            keys.add(ChristmasRules.canesKey(ed, real.toEpochDay()));
-        }
+        Set<String> editions = new LinkedHashSet<>(List.of(String.valueOf(ChristmasRules.season(now().toLocalDate())),
+                String.valueOf(ChristmasRules.season(realNow().toLocalDate())), ChristmasRules.TEST));
         int n = 0;
-        for (String k : keys) {
-            n += counters.clearCounter(player, k) ? 1 : 0;
+        for (String ed : editions) {
+            n += counters.clearCounter(player, ChristmasRules.presentKey(ed)) ? 1 : 0;
+            n += counters.clearCounter(player, ChristmasRules.keepsakeKey(ed)) ? 1 : 0;
+            n += counters.clearCounters(player, ChristmasRules.canesPrefix(ed));
         }
         opened.remove(player);
         openedEdition = null;

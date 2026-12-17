@@ -35,8 +35,31 @@ public final class ArenaFinder {
     public static int[] find(Ground ground, int ax, int ay, int az, int r, int upDown) {
         int span = FURTHEST + r + 1;
         int size = span * 2 + 1;
+        return find(ground, ax, ay, az, r, upDown, span, new int[size * size], new boolean[size * size]);
+    }
+
+    /**
+     * {@link #find} at {@code r}, else at a smaller size, two blocks at a time down to {@code smallest}: a Hub
+     * without room for the whole square still gets a smaller one. {@code {x, y, z, r}}, or {@code null}. The ground
+     * is read once for every size.
+     */
+    public static int[] findAny(Ground ground, int ax, int ay, int az, int r, int smallest, int upDown) {
+        int span = FURTHEST + r + 1;
+        int size = span * 2 + 1;
         int[] heights = new int[size * size];
         boolean[] read = new boolean[size * size];
+        for (int rr = r; rr >= Math.min(r, smallest); rr -= 2) {
+            int[] f = find(ground, ax, ay, az, rr, upDown, span, heights, read);
+            if (f != null) {
+                return new int[] {f[0], f[1], f[2], rr};
+            }
+        }
+        return null;
+    }
+
+    private static int[] find(Ground ground, int ax, int ay, int az, int r, int upDown, int span, int[] heights,
+                              boolean[] read) {
+        int size = span * 2 + 1;
         int nearest = r + NEAREST_EXTRA;
         for (int ring = nearest; ring <= FURTHEST; ring += STEP) {
             for (int dx = -ring; dx <= ring; dx += STEP) {

@@ -537,7 +537,7 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
             return new SnowArena(w.getName(), at[0], at[1], at[2], r);
         }
         if (found != null && w.getName().equalsIgnoreCase(foundWorld) && foundFor == r) {
-            return new SnowArena(w.getName(), found[0] + 0.5, found[1], found[2] + 0.5, r);
+            return new SnowArena(w.getName(), found[0] + 0.5, found[1], found[2] + 0.5, found[3]);
         }
         long now = now();
         if (now - findFailedAt < findAgainMs || Hub.visitors(games()).isEmpty()
@@ -545,13 +545,13 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
             return null; // looked only while someone is in the Hub (its chunks are loaded then)
         }
         boolean[] unloaded = {false};
-        int[] f = ArenaFinder.find((x, z) -> {
+        int[] f = ArenaFinder.findAny((x, z) -> {
             if (!w.isChunkLoaded(x >> 4, z >> 4)) {
                 unloaded[0] = true;
                 return ArenaFinder.Ground.NONE;
             }
             return floor(w, x, z, arrival.getBlockY());
-        }, arrival.getBlockX(), arrival.getBlockY(), arrival.getBlockZ(), r, FIND_UP_DOWN);
+        }, arrival.getBlockX(), arrival.getBlockY(), arrival.getBlockZ(), r, SnowballSettings.SIZE_MIN, FIND_UP_DOWN);
         if (f == null) {
             findFailedAt = now;
             // ground not loaded yet (someone just arrived): soon again; else only now and then (a look costs)
@@ -566,8 +566,9 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
         foundWorld = w.getName();
         foundFor = r;
         games().logger().info("Snowball Fight: its snowy place is at " + f[0] + "," + f[1] + "," + f[2] + " in "
-                + w.getName() + ".");
-        return new SnowArena(w.getName(), f[0] + 0.5, f[1], f[2] + 0.5, r);
+                + w.getName() + " (" + f[3] + " blocks each way" + (f[3] < r ? ": the most room there is near the"
+                + " arrival spot" : "") + ").");
+        return new SnowArena(w.getName(), f[0] + 0.5, f[1], f[2] + 0.5, f[3]);
     }
 
     private int foundFor;

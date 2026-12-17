@@ -166,4 +166,17 @@ class SnowArenaTest {
         ArenaFinder.Ground roofs = (x, z) -> 90;
         assertNull(ArenaFinder.find(roofs, 0, 70, 0, 9, 6), "far above the arrival: a roof, not the floor");
     }
+
+    @Test
+    void aHubWithLessRoomGetsASmallerSquare() {
+        // flat ground only in a 15 by 16 yard north of the arrival (z -30 to -15), bumps everywhere else
+        ArenaFinder.Ground yard = (x, z) -> (z >= -30 && z <= -15 && x >= -7 && x <= 7) ? 70 : 70 + ((x + z) & 1);
+        assertNull(ArenaFinder.find(yard, 0, 70, 0, 9, 6), "no room for the whole square");
+        int[] at = ArenaFinder.findAny(yard, 0, 70, 0, 9, 6, 6);
+        assertNotNull(at, "a smaller one fits");
+        assertEquals(7, at[3], "the biggest that fits, two at a time");
+        assertEquals(-22, at[2]);
+        assertArrayEquals(new int[] {at[0], at[1], at[2]}, ArenaFinder.find(yard, 0, 70, 0, 7, 6));
+        assertNull(ArenaFinder.findAny((x, z) -> ArenaFinder.Ground.NONE, 0, 70, 0, 9, 6, 6), "none at all");
+    }
 }

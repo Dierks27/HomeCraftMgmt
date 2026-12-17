@@ -20,7 +20,6 @@ import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.trim.ArmorTrim;
 import org.bukkit.inventory.meta.trim.TrimMaterial;
@@ -359,29 +358,22 @@ final class ClubSanta {
             made.setCustomNameVisible(true);
             made.customName(Text.of(NAME));
             made.setDescription(Text.of("&fHo ho ho!"));
-            dress(made.getEquipment());
+            dress(made);
         });
         body = m.getUniqueId();
         leaving = false;
     }
 
     /** The suit: the Santa Cap's look on his head, red with white trim, black boots, a bell and his sack. */
-    private static void dress(EntityEquipment eq) {
-        if (eq == null) {
-            return;
-        }
-        eq.setHelmet(leather(Material.LEATHER_HELMET, RED, "rib"));
-        eq.setChestplate(leather(Material.LEATHER_CHESTPLATE, RED, "rib"));
-        eq.setLeggings(leather(Material.LEATHER_LEGGINGS, RED, "coast"));
-        eq.setBoots(leather(Material.LEATHER_BOOTS, BLACK, null));
-        eq.setItemInMainHand(new ItemStack(Material.BELL));
-        eq.setItemInOffHand(new ItemStack(Material.RED_BUNDLE));
-        eq.setHelmetDropChance(0f);
-        eq.setChestplateDropChance(0f);
-        eq.setLeggingsDropChance(0f);
-        eq.setBootsDropChance(0f);
-        eq.setItemInMainHandDropChance(0f);
-        eq.setItemInOffHandDropChance(0f);
+    private static void dress(Mannequin m) {
+        // his own equipment (a mannequin's: nobody's inventory)
+        m.getEquipment().setHelmet(leather(Material.LEATHER_HELMET, RED, "rib"));
+        m.getEquipment().setChestplate(leather(Material.LEATHER_CHESTPLATE, RED, "rib"));
+        m.getEquipment().setLeggings(leather(Material.LEATHER_LEGGINGS, RED, "coast"));
+        m.getEquipment().setBoots(leather(Material.LEATHER_BOOTS, BLACK, null));
+        m.getEquipment().setItemInMainHand(new ItemStack(Material.BELL));
+        m.getEquipment().setItemInOffHand(new ItemStack(Material.RED_BUNDLE));
+        // no drop chances: a mannequin is no mob (it never drops anything, and the setters refuse it)
     }
 
     /** A piece of the suit: leather dyed {@code rgb}, with the white quartz trim in {@code pattern} (none for null). */

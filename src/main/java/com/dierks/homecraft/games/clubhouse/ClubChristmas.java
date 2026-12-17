@@ -44,6 +44,9 @@ final class ClubChristmas {
     private final Map<UUID, Long> taps = new HashMap<>();
     private ChristmasService.View view = ChristmasService.View.NONE;
     private int ticks;
+    /** After trouble, nothing moves until then (a minute), and what went wrong (said once). */
+    private long restUntil;
+    private String trouble;
 
     ClubChristmas(Clubhouse club, ClubDecor decor) {
         this.club = club;
@@ -86,8 +89,38 @@ final class ClubChristmas {
         return List.of(ChristmasDecor.keepOut(room.site().box()));
     }
 
-    /** Once a second while the room is open, with the visitors in it. */
+    /**
+     * Once a second while the room is open, with the visitors in it. Christmas's trouble is never the Clubhouse's:
+     * anything that goes wrong takes Santa down with one WARN, and the moving parts rest a minute (the decoration
+     * stays, {@link ClubDecor}'s).
+     */
     void second(ClubhouseRoom room, long now, Collection<Player> visitors) {
+        if (now < restUntil) {
+            return;
+        }
+        try {
+            secondSafe(room, now, visitors);
+        } catch (RuntimeException | LinkageError e) {
+            trouble(now, e);
+        }
+    }
+
+    private void trouble(long now, Throwable e) {
+        restUntil = now + 60_000;
+        String what = String.valueOf(e);
+        if (!what.equals(trouble)) {
+            trouble = what;
+            club.log().log(java.util.logging.Level.WARNING, "Clubhouse: Christmas's Santa, snow or sparkles went wrong;"
+                    + " the room stays open and they are tried again in a minute", e);
+        }
+        try {
+            santa.remove();
+        } catch (RuntimeException | LinkageError ignored) {
+            // a game entity left behind is swept at the next start or chunk load
+        }
+    }
+
+    private void secondSafe(ClubhouseRoom room, long now, Collection<Player> visitors) {
         ChristmasService s = service();
         try {
             view = s == null ? ChristmasService.View.NONE : s.view();
@@ -128,6 +161,17 @@ final class ClubChristmas {
 
     /** Every tick: Santa's steps, and the snow. */
     void tick(ClubhouseRoom room, long now, Collection<Player> visitors) {
+        if (now < restUntil) {
+            return;
+        }
+        try {
+            tickSafe(room, now, visitors);
+        } catch (RuntimeException | LinkageError e) {
+            trouble(now, e);
+        }
+    }
+
+    private void tickSafe(ClubhouseRoom room, long now, Collection<Player> visitors) {
         santa.tick(now);
         if (++ticks % SNOW_EVERY != 0 || !view.decorations() || !ours(room)) {
             return;
@@ -166,6 +210,15 @@ final class ClubChristmas {
      * a present. @return whether it was one (the caller cancels the event)
      */
     boolean tapped(Player p, Entity e, boolean act, long now) {
+        try {
+            return tappedSafe(p, e, act, now);
+        } catch (RuntimeException | LinkageError ex) {
+            trouble(now, ex);
+            return false;
+        }
+    }
+
+    private boolean tappedSafe(Player p, Entity e, boolean act, long now) {
         if (santa.is(e)) {
             if (act && once(p, now)) {
                 santaTap(p, now);
@@ -268,7 +321,11 @@ final class ClubChristmas {
 
     /** Santa goes at once (the room closed or moved, the Clubhouse stopped); the decoration is {@link ClubDecor}'s. */
     void remove() {
-        santa.remove();
+        try {
+            santa.remove();
+        } catch (RuntimeException | LinkageError ignored) {
+            // swept at the next start
+        }
         view = ChristmasService.View.NONE;
     }
 

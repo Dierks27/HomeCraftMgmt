@@ -88,6 +88,19 @@ public final class AchievementDao {
         }
     }
 
+    /** 0.62.0: forget a plugin counter (an admin's reset); true when there was one. */
+    public boolean clearCounter(UUID player, String counter) throws SQLException {
+        Connection c = conn();
+        synchronized (c) {
+            try (PreparedStatement ps = c.prepareStatement(
+                    "DELETE FROM player_counters WHERE player=? AND counter=?")) {
+                ps.setString(1, player.toString());
+                ps.setString(2, counter);
+                return ps.executeUpdate() > 0;
+            }
+        }
+    }
+
     /** Record a biome the player has entered; true the first time ever. */
     public boolean addBiome(UUID player, String biome, long now) throws SQLException {
         Connection c = conn();

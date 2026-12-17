@@ -475,24 +475,22 @@ public final class ChristmasService implements Listener {
         return pack != null && pack.drawsFor(p);
     }
 
-    /** Their pack loaded (the canes get their pictures) or won't (the canes go back to their plain items). */
+    /**
+     * Their pack loaded (the canes get their pictures) or won't (the canes go back to their plain items): looked at a
+     * tick later, by the status the player has then ({@link PackModels#drawsFor}).
+     */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPack(PlayerResourcePackStatusEvent event) {
         PlayerResourcePackStatusEvent.Status s = event.getStatus();
-        boolean on;
-        if (s == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED) {
-            PackModels pack = plugin.packModels();
-            on = pack != null && pack.active() && !com.dierks.homecraft.util.Bedrock.is(event.getPlayer());
-        } else if (s == PlayerResourcePackStatusEvent.Status.DECLINED
-                || s == PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD
-                || s == PlayerResourcePackStatusEvent.Status.INVALID_URL
-                || s == PlayerResourcePackStatusEvent.Status.FAILED_RELOAD
-                || s == PlayerResourcePackStatusEvent.Status.DISCARDED) {
-            on = false;
-        } else {
+        if (s == PlayerResourcePackStatusEvent.Status.ACCEPTED || s == PlayerResourcePackStatusEvent.Status.DOWNLOADED) {
             return; // on its way: the answer comes next
         }
-        drawCanes(event.getPlayer(), on);
+        Player p = event.getPlayer();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (p.isOnline()) {
+                drawCanes(p, draws(p));
+            }
+        });
     }
 
     /** Every candy cane {@code p} carries drawn by the pack ({@code on}) or as its plain item. */
@@ -536,13 +534,14 @@ public final class ChristmasService implements Listener {
         }
     }
 
-    /** Everyone the line may reach reads it, with the link. */
+    /** Everyone the line may reach reads it, with the link (in a try-out, only the admins). */
     private void shout(String line, String mark) {
         if (Clubhouse.door(plugin.games()) == null) {
             return; // no Clubhouse open to go to
         }
+        boolean tryOut = previewing || santaOverride != null;
         for (Player p : List.copyOf(Bukkit.getOnlinePlayers())) {
-            if (mayHear(p)) {
+            if (mayHear(p) && (!tryOut || p.hasPermission("hcm.admin"))) {
                 told.computeIfAbsent(p.getUniqueId(), k -> new HashSet<>()).add(mark);
                 p.sendMessage(withLink(line));
             }
@@ -588,7 +587,8 @@ public final class ChristmasService implements Listener {
     }
 
     private void nudge(Player p) {
-        if (!p.isOnline() || !settings().enabled() || Clubhouse.door(plugin.games()) == null || !mayHear(p)) {
+        if (!p.isOnline() || !settings().enabled() || Clubhouse.door(plugin.games()) == null || !mayHear(p)
+                || ((previewing || santaOverride != null) && !p.hasPermission("hcm.admin"))) {
             return;
         }
         LocalDateTime t = now();

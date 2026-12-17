@@ -212,8 +212,9 @@ public final class ChristmasRules {
             if (md == null || (md.getMonthValue() == 2 && md.getDayOfMonth() == 29)) {
                 return null;
             }
-            date = md.atYear(now.getYear());
-            if (date.isBefore(now.toLocalDate().minusDays(180))) {
+            LocalDate from = now.toLocalDate().minusDays(180);
+            date = md.atYear(now.getYear() - 1);
+            while (date.isBefore(from)) {
                 date = date.plusYears(1);
             }
         }

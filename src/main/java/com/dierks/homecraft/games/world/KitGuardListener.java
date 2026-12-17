@@ -632,7 +632,8 @@ public final class KitGuardListener implements Listener {
         if (a == Action.RIGHT_CLICK_BLOCK) {
             e.setUseInteractedBlock(Event.Result.DENY);
         }
-        if ((a == Action.RIGHT_CLICK_BLOCK || a == Action.RIGHT_CLICK_AIR) && !KitItems.isKit(e.getItem())) {
+        if ((a == Action.RIGHT_CLICK_BLOCK || a == Action.RIGHT_CLICK_AIR) && !KitItems.isKit(e.getItem())
+                && !canesHere(e.getPlayer(), e.getItem())) { // 0.62.0: a candy cane is eaten in the Clubhouse
             e.setUseItemInHand(Event.Result.DENY);
         }
     }

@@ -580,9 +580,22 @@ public final class KitGuardListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onConsume(PlayerItemConsumeEvent e) {
-        if (inSession(e.getPlayer())) {
+        if (inSession(e.getPlayer()) && !canesHere(e.getPlayer(), e.getItem())) {
             e.setCancelled(true);
         }
+    }
+
+    /**
+     * 0.62.0: Santa's candy canes may be eaten in the Clubhouse, where he gives them out (a little speed boost while you
+     * visit; it ends with the visit, as the bar's drinks do). Never in a race, a round or any other game.
+     */
+    private boolean canesHere(Player p, org.bukkit.inventory.ItemStack item) {
+        if (!com.dierks.homecraft.arcade.christmas.ChristmasItems.isCane(item)) {
+            return false;
+        }
+        Session s = sessions.session(p);
+        return s != null && s.phase() == Session.Phase.ACTIVE
+                && com.dierks.homecraft.games.clubhouse.Clubhouse.SPEC.id().equals(s.gameId());
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -619,7 +632,8 @@ public final class KitGuardListener implements Listener {
         if (a == Action.RIGHT_CLICK_BLOCK) {
             e.setUseInteractedBlock(Event.Result.DENY);
         }
-        if ((a == Action.RIGHT_CLICK_BLOCK || a == Action.RIGHT_CLICK_AIR) && !KitItems.isKit(e.getItem())) {
+        if ((a == Action.RIGHT_CLICK_BLOCK || a == Action.RIGHT_CLICK_AIR) && !KitItems.isKit(e.getItem())
+                && !canesHere(e.getPlayer(), e.getItem())) { // 0.62.0: a candy cane is eaten in the Clubhouse
             e.setUseItemInHand(Event.Result.DENY);
         }
     }

@@ -93,6 +93,12 @@ public final class Keys {
      * Feast Pot can welcome it by this key while it refuses every other prize.
      */
     public static NamespacedKey HARVEST_ITEM;
+    /**
+     * {@code hcm:xmas_item} - on a Christmas item (0.62.0, and only there): what it is ({@code "cane"}, a candy cane to
+     * eat; {@code "keepsake"}, the first candy cane of a Christmas; {@code "star"}, the present's keepsake). Christmas
+     * things are known by this key, never by an id prefix.
+     */
+    public static NamespacedKey XMAS_ITEM;
     /** On a token-prize item: what it does when used (BOOST, RADAR, LURE, FIREWORK, HAT, TROPHY). */
     public static NamespacedKey PRIZE_KIND;
     /** On a boost item: the potion effect key, its amplifier and minutes. */
@@ -273,6 +279,7 @@ public final class Keys {
         TOKEN_PRIZE = java.util.Objects.requireNonNull(NamespacedKey.fromString("hcm:token_prize"));
         CANDY_ITEM = java.util.Objects.requireNonNull(NamespacedKey.fromString("hcm:candy_item"));
         HARVEST_ITEM = java.util.Objects.requireNonNull(NamespacedKey.fromString("hcm:harvest_item"));
+        XMAS_ITEM = java.util.Objects.requireNonNull(NamespacedKey.fromString("hcm:xmas_item"));
         PRIZE_KIND = new NamespacedKey(plugin, "prize_kind");
         BOOST_EFFECT = new NamespacedKey(plugin, "boost_effect");
         BOOST_AMPLIFIER = new NamespacedKey(plugin, "boost_amplifier");

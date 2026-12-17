@@ -1,0 +1,204 @@
+package com.dierks.homecraft.arcade.christmas;
+
+import com.dierks.homecraft.pack.CandyCaneArt;
+import com.dierks.homecraft.util.Keys;
+import com.dierks.homecraft.util.Text;
+import com.dierks.homecraft.util.TokenPrizes;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.FoodProperties;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Material;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Christmas's items (0.62.0): Santa's candy canes and the present's keepsake, each with the Christmas's year.
+ *
+ * <ul>
+ *   <li><b>The Candy Cane Keepsake</b>: the first candy cane Santa gives a player each Christmas. Kept, never eaten: a
+ *   stick underneath (a stick can't be eaten or placed), glinting.</li>
+ *   <li><b>The Candy Cane</b>: every one after it. Real candy, like the Halloween candy apple: an apple underneath
+ *   (the candy apple's own base), edible when full, and eating one gives a little speed boost
+ *   ({@link ChristmasRules#treat}).</li>
+ *   <li><b>The Christmas Star</b>: what is in each player's present. A nether star (nothing to eat, nothing to place).</li>
+ * </ul>
+ *
+ * <p><b>The pictures.</b> A candy cane is drawn by HCM's pack ({@link CandyCaneArt}: {@code item_model hcm:candy_cane},
+ * {@code hcm:candy_cane_keepsake}) for a player whose pack loaded; anyone else sees its plain base item, never a missing
+ * model. So the model goes on a cane only for a holder who draws it ({@link #withModel}), and comes off (or back on) as
+ * their pack's status changes ({@code ChristmasService}).
+ *
+ * <p>All three carry {@code hcm:token_prize}, so every money, craft, brew and trade surface refuses them (a stick is never
+ * crafted into a tool, an apple never into a golden apple), and {@code hcm:xmas_item}, what each is. None carries
+ * {@code prize_kind}, so the prize listener's right-click leaves them alone.
+ */
+public final class ChristmasItems {
+
+    /** The id prefixes ({@code Collectors.reserved} keeps config rows off {@code xmas_}). */
+    static final String CANE_PREFIX = "xmas_cane_";
+    static final String KEEPSAKE_PREFIX = "xmas_cane_keepsake_";
+    static final String STAR_PREFIX = "xmas_star_";
+
+    /** What {@code hcm:xmas_item} holds. */
+    public static final String CANE = "cane";
+    public static final String KEEPSAKE = "keepsake";
+    public static final String STAR = "star";
+
+    /** The bases: what a player without the pack sees. */
+    public static final Material CANE_BASE = Material.APPLE;
+    public static final Material KEEPSAKE_BASE = Material.STICK;
+    public static final Material STAR_BASE = Material.NETHER_STAR;
+
+    /** The candy cane's food: a little, edible when full (the treat is the speed). */
+    static final int NUTRITION = 2;
+    static final float SATURATION = 1.0f;
+
+    private ChristmasItems() {
+    }
+
+    // ---- the words (pure) -----------------------------------------------------------------------------------------
+
+    /** The keepsake's name, with the year (it is kept, so the year tells one Christmas's from the next). */
+    public static String keepsakeName(int year) {
+        return "&fCandy Cane Keepsake " + year;
+    }
+
+    /** The candy cane's name. */
+    public static String caneName() {
+        return "&cCandy Cane";
+    }
+
+    /** The star's name, with the year. */
+    public static String starName(int year) {
+        return "&6Christmas Star " + year;
+    }
+
+    /** The keepsake's lore. */
+    static List<String> keepsakeLore(int year) {
+        return List.of("&7Christmas " + year, "&7From Santa, to keep!", "&aYours for good!", "&8Arcade prize");
+    }
+
+    /** The candy cane's lore. */
+    static List<String> caneLore(int year) {
+        return List.of("&7Christmas " + year, "&7From Santa!", "&7Eat it to zoom!", "&8Arcade prize");
+    }
+
+    /** The star's lore. */
+    static List<String> starLore(int year) {
+        return List.of("&7Christmas " + year, "&7From your present under the tree!", "&aYours for good!",
+                "&8Arcade prize");
+    }
+
+    /** The prize ids. */
+    static String caneId(int year) {
+        return CANE_PREFIX + year;
+    }
+
+    static String keepsakeId(int year) {
+        return KEEPSAKE_PREFIX + year;
+    }
+
+    static String starId(int year) {
+        return STAR_PREFIX + year;
+    }
+
+    // ---- the items ----------------------------------------------------------------------------------------------
+
+    /** The Candy Cane Keepsake of Christmas {@code year}, drawn by the pack when {@code model}. */
+    public static ItemStack keepsake(int year, boolean model) {
+        ItemStack item = item(KEEPSAKE_BASE, keepsakeName(year), keepsakeLore(year), keepsakeId(year), KEEPSAKE, true);
+        return withModel(item, model);
+    }
+
+    /** One Candy Cane of Christmas {@code year} to eat, drawn by the pack when {@code model}. */
+    public static ItemStack cane(int year, boolean model) {
+        ItemStack item = item(CANE_BASE, caneName(), caneLore(year), caneId(year), CANE, false);
+        // on last, after the meta, as the candy apple's is
+        item.setData(DataComponentTypes.FOOD, FoodProperties.food().nutrition(NUTRITION).saturation(SATURATION)
+                .canAlwaysEat(true).build());
+        return withModel(item, model);
+    }
+
+    /** The Christmas Star of Christmas {@code year}: the present's keepsake. */
+    public static ItemStack star(int year) {
+        return item(STAR_BASE, starName(year), starLore(year), starId(year), STAR, true);
+    }
+
+    private static ItemStack item(Material base, String name, List<String> lore, String id, String kind,
+                                  boolean glint) {
+        ItemStack item = new ItemStack(base);
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return item;
+        }
+        meta.displayName(Text.of(name));
+        List<Component> lines = new ArrayList<>();
+        for (String line : lore) {
+            lines.add(Text.of(line));
+        }
+        meta.lore(lines);
+        TokenPrizes.tag(meta, id);
+        meta.getPersistentDataContainer().set(Keys.XMAS_ITEM, PersistentDataType.STRING, kind);
+        if (glint) {
+            meta.setEnchantmentGlintOverride(true);
+        }
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    /** The pack model a candy cane of this kind is drawn as, or {@code null} for anything else. */
+    public static String modelOf(String kind) {
+        if (CANE.equals(kind)) {
+            return CandyCaneArt.modelId(CandyCaneArt.CANE);
+        }
+        return KEEPSAKE.equals(kind) ? CandyCaneArt.modelId(CandyCaneArt.KEEPSAKE) : null;
+    }
+
+    /**
+     * {@code item} (a candy cane) drawn by HCM's pack ({@code on}) or as its plain base item; anything else, or a cane
+     * already so, is returned as it is. Changes {@code item} in place.
+     */
+    public static ItemStack withModel(ItemStack item, boolean on) {
+        String model = modelOf(kind(item));
+        if (model == null) {
+            return item;
+        }
+        Key want = on ? Key.key(model) : null;
+        Key have = item.getData(DataComponentTypes.ITEM_MODEL);
+        boolean drawn = have != null && have.asString().equals(model);
+        if (on && !drawn) {
+            item.setData(DataComponentTypes.ITEM_MODEL, want);
+        } else if (!on && drawn) {
+            item.resetData(DataComponentTypes.ITEM_MODEL);
+        }
+        return item;
+    }
+
+    /** What a Christmas item is ({@link #CANE}, {@link #KEEPSAKE}, {@link #STAR}), or {@code null} for anything else. */
+    public static String kind(ItemStack item) {
+        if (item == null || Keys.XMAS_ITEM == null || item.getType().isAir()) {
+            return null;
+        }
+        try {
+            return item.getPersistentDataContainer().get(Keys.XMAS_ITEM, PersistentDataType.STRING);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** A candy cane to eat. */
+    public static boolean isCane(ItemStack item) {
+        return CANE.equals(kind(item));
+    }
+
+    /** Either candy cane (the ones the pack draws). */
+    public static boolean isAnyCane(ItemStack item) {
+        String k = kind(item);
+        return CANE.equals(k) || KEEPSAKE.equals(k);
+    }
+}

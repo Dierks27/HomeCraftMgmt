@@ -339,6 +339,7 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
             case "harvest" -> HarvestCommand.handle(plugin, sender, args);
             case "turkey" -> TurkeyCommand.handle(plugin, sender, args);
             case "feast" -> FeastCommand.handle(plugin, sender, args);
+            case "christmas" -> ChristmasCommand.handle(plugin, sender, args);
             case "backup" -> handleBackup(sender, args);
             case "auction", "auctions" -> {
                 if (!(sender instanceof Player player)) {
@@ -586,6 +587,27 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
             "turkey", TurkeyCommand.VERBS,
             "feast", FeastCommand.VERBS);
     static final Set<String> THANKSGIVING_NAMED = Set.of("harvest now", "harvest hat", "harvest add", "turkey now");
+
+    /** 0.62.0: {@code /hcm christmas}'s words for the tab list. */
+    private void christmasTab(List<String> out, String[] args) {
+        String verb = args[1].toLowerCase(Locale.ROOT);
+        if (args.length == 2) {
+            addMatches(out, args[1], ChristmasCommand.VERBS.toArray(new String[0]));
+        } else if (args.length == 3 && verb.equals("preview")) {
+            addMatches(out, args[2], "12-24", "12-25", "12-01", "off");
+        } else if (args.length == 3 && verb.equals("santa")) {
+            addMatches(out, args[2], "now", "stop", "auto");
+        } else if (args.length == 3 && verb.equals("present")) {
+            addMatches(out, args[2], "give");
+        } else if ((args.length == 3 && verb.equals("reset")) || (args.length == 4 && verb.equals("present"))) {
+            String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                if (p.getName().toLowerCase(Locale.ROOT).startsWith(typed)) {
+                    out.add(p.getName());
+                }
+            }
+        }
+    }
 
     /** {@code /hcm candy}'s admin words (hcm.admin). With no word it is the player's own count (hcm.arcade.use). */
     static final List<String> CANDY_VERBS = List.of("now", "status", "clear", "bag", "add");
@@ -1921,12 +1943,15 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(Text.of("&e/hcm harvest now [player]|status|clear|hat <player>|add <player> <n> &7- the Harvest Basket"));
             sender.sendMessage(Text.of("&e/hcm turkey now [player]|status|clear &7- Catch the Turkey"));
             sender.sendMessage(Text.of("&e/hcm feast pot [clear]|status|test|reset confirm &7- the Family Feast"));
+            sender.sendMessage(Text.of("&e/hcm christmas status|preview <MM-DD> [HH:mm]|preview off|present give <player>"
+                    + "|reset <player>|santa now|stop|auto &7- Christmas"));
         }
         if (sender.hasPermission("hcm.arcade.use")) {
             sender.sendMessage(Text.of("&e/hcm candy &7- your candy apples and the next shower"));
             sender.sendMessage(Text.of("&e/hcm harvest &7- your Harvest Basket treats and the next shower"));
             sender.sendMessage(Text.of("&e/hcm turkey &7- the next turkey and your catches today"));
             sender.sendMessage(Text.of("&e/hcm feast &7- the Family Feast table and your gifts"));
+            sender.sendMessage(Text.of("&e/hcm christmas &7- your Christmas present and Santa's candy canes"));
         }
     }
 
@@ -2324,9 +2349,9 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
             if (sender.hasPermission("hcm.admin")) {
-                addMatches(out, args[0], "admin", "reload", "give", "market", "display", "mini", "museum", "printer", "packs", "binder", "auction", "arcade", "balance", "tokens", "quests", "courier", "backup", "hunt", "candy", "harvest", "turkey", "feast", "trail", "looks", "account", "achievements", "guide", "config", "homes", "snowball");
+                addMatches(out, args[0], "admin", "reload", "give", "market", "display", "mini", "museum", "printer", "packs", "binder", "auction", "arcade", "balance", "tokens", "quests", "courier", "backup", "hunt", "candy", "harvest", "turkey", "feast", "christmas", "trail", "looks", "account", "achievements", "guide", "config", "homes", "snowball");
             } else {
-                addMatches(out, args[0], "market", "mini", "museum", "packs", "binder", "auction", "arcade", "candy", "harvest", "turkey", "feast", "balance", "tokens", "quests", "courier", "trail", "looks", "achievements", "guide");
+                addMatches(out, args[0], "market", "mini", "museum", "packs", "binder", "auction", "arcade", "candy", "harvest", "turkey", "feast", "christmas", "balance", "tokens", "quests", "courier", "trail", "looks", "achievements", "guide");
             }
             if (sender.hasPermission(GamesCommand.PLAY)) {
                 addMatches(out, args[0], "play", "leave", "hub");
@@ -2399,6 +2424,9 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
                     out.add(p.getName());
                 }
             }
+        } else if (args.length >= 2 && args.length <= 4 && args[0].equalsIgnoreCase("christmas")
+                && sender.hasPermission("hcm.admin")) {
+            christmasTab(out, args); // 0.62.0
         } else if (args.length == 2 && sender.hasPermission("hcm.admin") && THANKSGIVING_VERBS.containsKey(
                 args[0].toLowerCase(Locale.ROOT))) {
             addMatches(out, args[1], THANKSGIVING_VERBS.get(args[0].toLowerCase(Locale.ROOT)).toArray(new String[0]));

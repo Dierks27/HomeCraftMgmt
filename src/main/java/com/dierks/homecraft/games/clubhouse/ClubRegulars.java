@@ -124,6 +124,8 @@ final class ClubRegulars {
     private List<RegularSpots.Spot> spots = List.of();
     /** The ways about the room ({@code null}: none, they step). */
     private RegularWays ways;
+    /** 0.62.0: where no regular walks besides the plan's own (the Christmas tree while it stands). */
+    private List<Box> keepOf = List.of();
     private String worldName;
     /** When each door is free for the next regular to walk in at (by the door cell's key). */
     private final Map<Long, Long> doorFree = new HashMap<>();
@@ -178,7 +180,13 @@ final class ClubRegulars {
             siteOf = room.site();
             roomsOf = rooms;
             spots = RegularSpots.of(siteOf, rooms);
-            ways = waysOf(siteOf, rooms);
+            keepOf = club.christmasKeepOut(room);
+            ways = waysOf(siteOf, rooms, keepOf);
+        }
+        List<Box> keep = club.christmasKeepOut(room);
+        if (!keep.equals(keepOf)) { // 0.62.0: the tree went up (or came down): the ways round it, walks as they are
+            keepOf = keep;
+            ways = waysOf(siteOf, rooms, keep);
         }
         why = null;
         worldName = w.getName();
@@ -272,9 +280,9 @@ final class ClubRegulars {
         return b.at != null ? b.at : b.to;
     }
 
-    private static RegularWays waysOf(ClubhouseSite site, ClubhousePlanner.Rooms rooms) {
+    private static RegularWays waysOf(ClubhouseSite site, ClubhousePlanner.Rooms rooms, List<Box> keep) {
         try {
-            return RegularWays.of(site, rooms);
+            return RegularWays.of(site, rooms, keep);
         } catch (RuntimeException e) {
             return null; // no walks: they step, as they always have
         }
@@ -838,6 +846,7 @@ final class ClubRegulars {
         roomsOf = null;
         spots = List.of();
         ways = null;
+        keepOf = List.of();
         doorFree.clear();
     }
 

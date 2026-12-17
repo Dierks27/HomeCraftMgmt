@@ -34,7 +34,7 @@ class TokenSourceTest {
                         "ARCADE_NETHER_SLOTS", "ARCADE_MOTHERLODE", "ARCADE_FARM_SLOTS",
                         "ARCADE_DEEP_MINE", "ARCADE_MOB_SLOTS", "ARCADE_MOB_RACES", "GAMES_KID_RACES",
                         "ARCADE_SPORTSBOOK", "ARCADE_HOLDEM", "ARCADE_BINGO", "GAMES_KID_BINGO",
-                        "ARCADE_VIDEO_POKER", "ARCADE_CREEPER_FUSE", "GAMES_SNOWBALL"),
+                        "ARCADE_VIDEO_POKER", "ARCADE_CREEPER_FUSE", "EVENT_CHRISTMAS", "GAMES_SNOWBALL"),
                 Arrays.stream(TokenService.Source.values()).map(Enum::name).toList(),
                 "a new source goes at the end; an old one is never renamed or moved");
     }
@@ -89,8 +89,15 @@ class TokenSourceTest {
         assertSame(TokenService.Source.GAMES_SNOWBALL, TokenService.Source.of("GAMES_SNOWBALL"), "stored by name");
         assertEquals("Snowball Fight", TokenService.Source.GAMES_SNOWBALL.label());
         assertFalse(GamesDao.CHANCE_SOURCES.contains("GAMES_SNOWBALL"), "nothing is put in: not a game of chance");
-        assertEquals(TokenService.Source.values().length - 1, TokenService.Source.GAMES_SNOWBALL.ordinal(),
-                "appended last");
+        assertEquals(TokenService.Source.EVENT_CHRISTMAS.ordinal() + 1, TokenService.Source.GAMES_SNOWBALL.ordinal(),
+                "appended after Christmas's");
+    }
+
+    @Test
+    void christmasIsItsOwnPlainLineAndNotAGameOfChance() {
+        assertSame(TokenService.Source.EVENT_CHRISTMAS, TokenService.Source.of("EVENT_CHRISTMAS"), "stored by name");
+        assertEquals("Christmas", TokenService.Source.EVENT_CHRISTMAS.label());
+        assertFalse(GamesDao.CHANCE_SOURCES.contains("EVENT_CHRISTMAS"), "nothing is staked");
     }
 
     @Test

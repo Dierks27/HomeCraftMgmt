@@ -197,7 +197,9 @@ class CardArtTest {
     void allOfHcmsFilesAreTheClubhousesAndTheCards() {
         Map<String, byte[]> files = PackModels.files(Set.of(), Set.of());
         // 0.61.0: and the ball pit's balls, three files each like a card (BallArtTest)
-        assertEquals(2 * ClubModels.all().size() + 3 * 53 + 3 * BallArt.BALLS.size(), files.size());
+        // 0.62.0: and Santa's two candy canes, three files each (CandyCaneArtTest)
+        assertEquals(2 * ClubModels.all().size() + 3 * 53 + 3 * BallArt.BALLS.size()
+                + 3 * CandyCaneArt.NAMES.size(), files.size());
         assertTrue(files.containsKey("assets/hcm/items/cabinet_whack.json"));
         assertTrue(files.containsKey("assets/hcm/items/card_king_hearts.json"));
         assertTrue(PackModels.modelNames().containsAll(CardArt.names()));

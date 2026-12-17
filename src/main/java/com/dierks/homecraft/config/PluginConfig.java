@@ -1024,6 +1024,8 @@ public final class PluginConfig {
     private CandyConfig.Candy harvest = CandyConfig.HARVEST_DEFAULTS.withEnabled(false);
     private TurkeyConfig.Turkey turkey = TurkeyConfig.Turkey.OFF;
     private FeastConfig.Feast feast = FeastConfig.Feast.OFF;
+    /** Christmas (0.62.0): off until {@link #load()} has read it. */
+    private ChristmasConfig.Christmas christmas = ChristmasConfig.Christmas.OFF;
     private Map<String, Icon> arcadeIcons = Map.of();
     private Reveal reveal = new Reveal(60, 24, 6);
     private Map<String, AchievementDef> achievements;
@@ -1243,6 +1245,11 @@ public final class PluginConfig {
     /** The Family Feast (0.38.6): {@code arcade.events.feast}. Never null; switched off until loaded. */
     public FeastConfig.Feast feast() {
         return feast;
+    }
+
+    /** Christmas (0.62.0): {@code arcade.events.christmas}. Never null; switched off until loaded. */
+    public ChristmasConfig.Christmas christmas() {
+        return christmas;
     }
 
     /** One-time achievement definitions keyed by id (Phase 9). */
@@ -1522,6 +1529,7 @@ public final class PluginConfig {
                 "the Harvest Basket", log::warning);
         this.turkey = TurkeyConfig.parse(c, log::warning);
         this.feast = FeastConfig.parse(c, log::warning);
+        this.christmas = ChristmasConfig.parse(c, log::warning);
         this.arcadeIcons = readArcadeIcons(c);
         this.reveal = new Reveal(
                 Math.max(10, c.getInt("arcade.reveal.spin_ticks", 60)),

@@ -235,7 +235,16 @@ class ConfigMigrationTest {
         }
         assertEquals(12 + 13 + 21 + 8, leaves.size() + thanksgiving, "candy, harvest (0.48.1: random_a_day), turkey (0.44.0: random_times, the"
                 + " quiet hours and the catch-up turkey) and feast");
-        assertEquals(leaves.size() + thanksgiving, added.size(), "and nothing else: " + added);
+        // 0.62.0: and Christmas's section, all new keys too: backfilled with its comments, no revision
+        List<String> christmas = new ArrayList<>(shipped.getConfigurationSection(
+                com.dierks.homecraft.config.ChristmasConfig.PATH).getKeys(false));
+        assertEquals(15, christmas.size(), "Christmas's leaves: " + christmas);
+        for (String leaf : christmas) {
+            String path = com.dierks.homecraft.config.ChristmasConfig.PATH + "." + leaf;
+            assertTrue(added.contains(path), path + " is backfilled");
+            assertEquals(shipped.getComments(path), onDisk.getComments(path), path + "'s comment");
+        }
+        assertEquals(leaves.size() + thanksgiving + christmas.size(), added.size(), "and nothing else: " + added);
         assertFalse(shipped.getComments("arcade.events").isEmpty(), "the section ships with its block");
         assertEquals(shipped.getComments("arcade.events"), onDisk.getComments("arcade.events"));
 

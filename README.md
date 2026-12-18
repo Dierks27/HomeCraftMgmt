@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.62.0-christmas`
+- **Version:** `0.63.0-kitchen`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,51 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.63.0: The Kitchen and the farm.** The owner: "I think we need to add a bunch of food to minecraft - These foods are
+getting pretty boring." Nothing to do on upgrade. The database moves to v44 (a `farm_plants` table) by itself, and the new
+config blocks `kitchen:` and `food.farm` are added to existing configs automatically.
+
+- **33 new foods and 15 ingredients.** Meals (pizza, cheeseburger, tacos, spaghetti, sushi, fried chicken, chicken noodle
+  soup, grilled cheese, hot dog, fries, mac and cheese, fried rice), breakfast (pancakes, waffles, bacon and eggs,
+  cereal, donuts, toast with jam), treats (ice cream, strawberry ice cream, glow cupcakes, brownies, strawberry
+  shortcake, popcorn, s'mores, carrot cake) and drinks (hot chocolate, berry lemonade, strawberry smoothie, apple juice,
+  chocolate milk, milkshake). 22 of them need no farming.
+- **Recipes:** every recipe is in everyone's vanilla recipe book from the moment they join. Click one to fill the grid.
+  Cook in a furnace, a smoker or on a campfire: raw pizza becomes pizza, batter becomes pancakes, and a marshmallow
+  toasts only on a campfire. Bowls and bottles come back.
+- **Effects:** ten foods give a short, harmless effect, all level I for 10 to 60 seconds:
+  - taco: Fire Resistance
+  - sushi: Water Breathing
+  - carrot cake: Night Vision
+  - popcorn: Jump Boost
+  - hot chocolate: Regeneration
+  - smoothie: Speed
+  - berry lemonade: Dolphin's Grace
+  - cereal: Haste
+  - soup: Absorption
+  - glow cupcake: Glowing
+
+  Nothing from the Kitchen can be eaten in an HCM game, sold to the market, or used in vanilla recipes.
+- **Six new crops:** tomato, lettuce, corn, rice, strawberry and chili pepper.
+  - **Seeds:** break grass and ferns to find them. Each is easiest to find where it would grow: rice by water, chilis
+    where it's hot, corn on the plains, strawberries in the woods, lettuce in cool places. Village chests have some too.
+  - **Planting:** right-click farmland with seeds. Rice needs water within 4 blocks. Planting respects land protection.
+  - **Growing:** bone meal hurries a plant. Plants take about 20 minutes to ripen and keep growing while nobody is near.
+  - **Picking:** right-click a ripe plant. Tomatoes, strawberries and chilis grow back; lettuce, corn and rice replant
+    themselves. Break a ripe plant for its crop and a seed or two. Trampled farmland knocks a plant off, but you get it
+    back.
+  - Plants are display entities on real farmland, so no block's look changes.
+- **Pictures:** with HCM's pack, every food, ingredient, seed and plant stage has its own painted picture. Without the
+  pack you see a similar vanilla item or crop.
+- **Settings:** `kitchen:` (`enabled`, `effects`, `effect_seconds`, `disabled`) and `food.farm` (`enabled`, `worlds`,
+  `grow_minutes`, the seed chances, `rice_needs_water`, `right_click_harvest`, `max_plants_per_chunk`).
+- **Admin commands:**
+  - `/hcm food list`
+  - `/hcm food give <player> <id> [n]`
+  - `/hcm farm give <player> <seed|produce> <id> [n]`
+  - `/hcm farm status`
+  - `/hcm farm grow [radius]`
 
 **0.62.0: Christmas.** The owner: "I don't know if something was supposed to happen for Christmas, but nothing has
 happened for events or anything like that on the server." Nothing to do on upgrade; no rebuild (the Clubhouse plan is

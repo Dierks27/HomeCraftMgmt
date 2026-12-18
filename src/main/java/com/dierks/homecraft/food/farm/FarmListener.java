@@ -7,6 +7,7 @@ import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
@@ -57,7 +58,8 @@ import java.util.UUID;
  *   is not used on any block (no wheat from tomato seeds), and no farm item is ever placed as its base block (a lettuce is
  *   no dripleaf, a strawberry no berry bush).</li>
  *   <li><b>The plant</b>: right-click with bone meal grows it a stage; right-click when ripe picks it; left-click breaks
- *   it. Each only where the player could build.</li>
+ *   it. Each only where the player could build; planting, bone meal and breaking not in adventure mode (picking is, as
+ *   picking sweet berries is).</li>
  *   <li><b>Its farmland</b> stays farmland under it (it never dries out to dirt); trampled, broken, pushed or blown up,
  *   or with water or a block in the plant's place, the plant pops off with what breaking it gives.</li>
  *   <li><b>Its entities</b> come and go with the chunk; a leftover is swept when its chunk's entities load; each player
@@ -177,13 +179,13 @@ public final class FarmListener implements Listener {
         if (plant == null || !once(p)) {
             return;
         }
-        if (mayTouch(p, plant)) {
+        if (FarmService.builder(p) && mayTouch(p, plant)) {
             farm.breakPlant(p, plant);
         }
     }
 
     private void feed(Player p, Plant plant, EquipmentSlot hand) {
-        if (!mayTouch(p, plant)) {
+        if (!FarmService.builder(p) || !mayTouch(p, plant)) {
             return;
         }
         if (farm.feed(p, plant)) {
@@ -254,10 +256,13 @@ public final class FarmListener implements Listener {
         }
     }
 
-    /** Nothing changes a plant's place (a villager planting wheat there); trampled farmland pops the plant. */
+    /**
+     * No mob changes a plant's place (a farmer villager planting wheat there); falling sand or gravel landing on it pops
+     * it (below), as it would a vanilla crop. Trampled farmland pops the plant.
+     */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onChangeGuard(EntityChangeBlockEvent e) {
-        if (farm.at(e.getBlock()) != null) {
+        if (!(e.getEntity() instanceof FallingBlock) && farm.at(e.getBlock()) != null) {
             e.setCancelled(true);
         }
     }
@@ -265,6 +270,13 @@ public final class FarmListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onTrample(EntityChangeBlockEvent e) {
         Block b = e.getBlock();
+        if (e.getEntity() instanceof FallingBlock) {
+            Plant landedOn = farm.at(b);
+            if (landedOn != null) {
+                farm.pop(landedOn, "a block fell on it");
+            }
+            return;
+        }
         if (b.getType() == Material.FARMLAND && e.getTo() != Material.FARMLAND) {
             Plant plant = farm.onSoil(b);
             if (plant != null) {

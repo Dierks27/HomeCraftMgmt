@@ -466,8 +466,9 @@ public final class FarmService {
 
     // ---- the clock ----------------------------------------------------------------------------------------------------
 
-    /** Every two seconds: the plants whose next stage has come grow (only those). */
+    /** Every two seconds: the plants whose next stage has come grow (only those), and the patrol's few are looked at. */
     void tick() {
+        patrol();
         long now = now();
         int guard = 0;
         while (!queue.isEmpty() && queue.peek().at() <= now && guard++ < 2_000) {
@@ -497,10 +498,49 @@ public final class FarmService {
         }
     }
 
+    /** The patrol's place in the standing plants, and how many it looks at each tick. */
+    private final List<Plant.Pos> patrolRound = new ArrayList<>();
+    private int patrolAt;
+    static final int PATROL_EACH_TICK = 8;
+
+    /**
+     * A few standing plants each tick, round and round (a few hundred take a minute or so): one whose farmland went
+     * without an event (WorldEdit, {@code /fill}, another plugin) pops off, and one whose entities were killed is shown
+     * again. Eight block lookups every two seconds, however big the farm.
+     */
+    private void patrol() {
+        if (patrolAt >= patrolRound.size()) {
+            patrolRound.clear();
+            patrolRound.addAll(views.keySet());
+            patrolAt = 0;
+        }
+        for (int i = 0; i < PATROL_EACH_TICK && patrolAt < patrolRound.size(); i++) {
+            Plant.Pos pos = patrolRound.get(patrolAt++);
+            PlantViews.View v = views.get(pos);
+            World w = Bukkit.getWorld(pos.world());
+            if (v == null || w == null || !w.isChunkLoaded(pos.x() >> 4, pos.z() >> 4)) {
+                continue;
+            }
+            Plant p = plant(pos);
+            if (p == null) {
+                continue;
+            }
+            if (!soilOk(w, pos)) {
+                pop(p, "its farmland is gone");
+            } else if (!v.whole()) {
+                hide(pos);
+                show(w, p);
+            }
+        }
+    }
+
     // ---- the actions --------------------------------------------------------------------------------------------------
 
     /** Why {@code player} can't plant {@code crop} on {@code soil} now, or null when they can (nothing is changed). */
     String refusal(Player player, Block soil, Crop crop) {
+        if (!builder(player)) {
+            return "You can't plant in " + player.getGameMode().name().toLowerCase(java.util.Locale.ROOT) + " mode.";
+        }
         if (!settings.enabled()) {
             return "The farm is switched off.";
         }
@@ -522,6 +562,11 @@ public final class FarmService {
             return "Rice needs water nearby! Plant it within 4 blocks of water.";
         }
         return null;
+    }
+
+    /** Whether {@code p} may change blocks at all (survival or creative; adventure and spectator players may not). */
+    static boolean builder(Player p) {
+        return p != null && (p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.CREATIVE);
     }
 
     /** {@code player} plants {@code crop} on {@code soil} with the seeds in {@code hand}; true when it was planted. */

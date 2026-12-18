@@ -18,14 +18,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 0.63.0, the six crops ({@link Crop}) against the Kitchen's contract ({@link FoodTag}): the same ids in the same order,
- * seeds ids by {@link FoodTag#seedsOf}, short English names, one vanilla base each that no two share, the market doesn't
- * trade by type, and (for the seeds) no two look alike; tomatoes, lettuce, corn and strawberries eaten raw, rice and
+ * seeds ids by {@link FoodTag#seedsOf}, short English names, one vanilla base each that no two share, that neither the
+ * market (by type) nor a Kitchen recipe (plain) takes, and (for the seeds) no two look alike; tomatoes, lettuce, corn and strawberries eaten raw, rice and
  * chilis not; and a stand-in look for every stage.
  */
 class CropTest {
 
     /** What the market's catalog buys and sells by type (a crop on one of these would sell as it). */
     private static final Set<Material> MARKET = Set.of(Material.WHEAT, Material.CARROT, Material.POTATO);
+    /**
+     * What the Kitchen's recipes take plain, or its own dishes are made of, as its branch has them (its
+     * {@code FoodCatalogTest} checks the real list after the merge): a produce base must be none of these, or the
+     * recipe book could fill a tomato where an apple goes.
+     */
+    private static final Set<Material> KITCHEN_PLAIN = Set.of(Material.APPLE, Material.SWEET_BERRIES, Material.SUGAR,
+            Material.GOLDEN_CARROT, Material.GLOW_BERRIES, Material.WHEAT, Material.CARROT, Material.RED_DYE,
+            Material.BROWN_DYE, Material.HONEYCOMB, Material.SNOWBALL, Material.COCOA_BEANS, Material.EGG,
+            Material.DRIED_KELP, Material.BONE_MEAL, Material.MAGMA_CREAM, Material.CLAY_BALL);
     private static final Pattern BLOCK = Pattern.compile("minecraft:[a-z_]+(\\[[a-z_]+=[a-z0-9_]+(,[a-z_]+=[a-z0-9_]+)*\\])?");
 
     @Test
@@ -54,18 +63,19 @@ class CropTest {
 
     @Test
     void basesThatLookLikeTheThing() {
-        assertEquals(Material.APPLE, Crop.TOMATO.produceBase());
+        assertEquals(Material.BEETROOT, Crop.TOMATO.produceBase());
         assertEquals(Material.BIG_DRIPLEAF, Crop.LETTUCE.produceBase());
-        assertEquals(Material.GOLDEN_CARROT, Crop.CORN.produceBase());
-        assertEquals(Material.SUGAR, Crop.RICE.produceBase());
-        assertEquals(Material.SWEET_BERRIES, Crop.STRAWBERRY.produceBase());
-        assertEquals(Material.BEETROOT, Crop.CHILI_PEPPER.produceBase());
+        assertEquals(Material.YELLOW_DYE, Crop.CORN.produceBase());
+        assertEquals(Material.WHITE_DYE, Crop.RICE.produceBase());
+        assertEquals(Material.NETHER_WART, Crop.STRAWBERRY.produceBase());
+        assertEquals(Material.ORANGE_DYE, Crop.CHILI_PEPPER.produceBase());
         Set<Material> produce = new HashSet<>();
         Set<Material> seeds = new HashSet<>();
         for (Crop c : Crop.values()) {
             assertTrue(produce.add(c.produceBase()), "one base each: " + c);
             assertTrue(seeds.add(c.seedsBase()), "no two seeds look alike: " + c);
             assertFalse(MARKET.contains(c.produceBase()), c + " would sell to the market as " + c.produceBase());
+            assertFalse(KITCHEN_PLAIN.contains(c.produceBase()), c + " would fill a Kitchen recipe's " + c.produceBase());
             assertFalse(MARKET.contains(c.seedsBase()), c + "'s seeds would sell as " + c.seedsBase());
             assertTrue(c.seedsBase().name().endsWith("_SEEDS") || c.seedsBase() == Material.PITCHER_POD,
                     c + "'s seeds look like seeds");

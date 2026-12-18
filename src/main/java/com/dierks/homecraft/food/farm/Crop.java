@@ -10,12 +10,14 @@ import java.util.Locale;
  * 0.63.0, the Kitchen's six crops ({@link FoodTag#PRODUCE}, in its order): what each is called, the vanilla items its
  * produce and seeds are made from, how it grows and what it gives.
  *
- * <p><b>The bases</b> (what a player without HCM's pack sees; with the pack the food helper paints the icons). Each is
- * the vanilla item that looks most like the thing and that the market doesn't trade by type: a tomato is an apple, a
- * lettuce a big dripleaf leaf, an ear of corn a golden carrot, rice sugar (white grains), a strawberry sweet berries and
- * a chili pepper a beetroot. The seeds are the six vanilla seeds, one each, so even without the pack no two look the
- * same. {@link FarmListener} keeps the vanilla side of them away: none is ever placed or planted as its vanilla block, no
- * vanilla recipe or brewing stand takes one, and no villager picks one up.
+ * <p><b>The bases</b> (what a player without HCM's pack sees; with the pack the Kitchen paints the icons). Each is the
+ * vanilla item that looks most like the thing among those that neither the market (which trades by type) nor any
+ * Kitchen recipe takes plain, so the recipe book never mistakes a tomato for an apple or rice for sugar: a tomato is a
+ * beetroot, a lettuce a big dripleaf leaf, an ear of corn yellow dye, rice white dye (a little heap of it), a strawberry
+ * a nether wart (a red berry cluster) and a chili pepper orange dye. The seeds are the six vanilla seeds, one each, so
+ * even without the pack no two look the same. {@link FarmListener} keeps the vanilla side of them away: none is ever
+ * placed or planted as its vanilla block, used as a dye, taken by a vanilla recipe or a brewing stand, or picked up by a
+ * villager.
  *
  * <p><b>Eating raw.</b> Tomatoes, lettuce, corn and strawberries can be eaten raw, lightly, like vanilla's raw veg; rice
  * and chili peppers can't (the Kitchen cooks them).
@@ -26,17 +28,17 @@ import java.util.Locale;
  */
 public enum Crop {
 
-    TOMATO("tomato", "Tomato", "&c", Material.APPLE, Material.BEETROOT_SEEDS, 2, 1.2f, false, 1.0,
+    TOMATO("tomato", "Tomato", "&c", Material.BEETROOT, Material.BEETROOT_SEEDS, 2, 1.2f, false, 1.0,
             Look.TOMATO, 2, 2, 3, 1, 2),
     LETTUCE("lettuce", "Lettuce", "&a", Material.BIG_DRIPLEAF, Material.WHEAT_SEEDS, 1, 0.6f, false, 0.8,
             Look.LETTUCE, 0, 1, 1, 1, 1),
-    CORN("corn", "Corn", "&e", Material.GOLDEN_CARROT, Material.PUMPKIN_SEEDS, 2, 1.2f, false, 1.2,
+    CORN("corn", "Corn", "&e", Material.YELLOW_DYE, Material.PUMPKIN_SEEDS, 2, 1.2f, false, 1.2,
             Look.CORN, 0, 1, 2, 1, 2),
-    RICE("rice", "Rice", "&f", Material.SUGAR, Material.MELON_SEEDS, 0, 0f, true, 1.1,
+    RICE("rice", "Rice", "&f", Material.WHITE_DYE, Material.MELON_SEEDS, 0, 0f, true, 1.1,
             Look.RICE, 0, 2, 3, 1, 2),
-    STRAWBERRY("strawberry", "Strawberry", "&c", Material.SWEET_BERRIES, Material.PITCHER_POD, 2, 0.4f, false, 0.9,
+    STRAWBERRY("strawberry", "Strawberry", "&c", Material.NETHER_WART, Material.PITCHER_POD, 2, 0.4f, false, 0.9,
             Look.STRAWBERRY, 2, 2, 3, 2, 3),
-    CHILI_PEPPER("chili_pepper", "Chili Pepper", "&4", Material.BEETROOT, Material.TORCHFLOWER_SEEDS, 0, 0f, false,
+    CHILI_PEPPER("chili_pepper", "Chili Pepper", "&4", Material.ORANGE_DYE, Material.TORCHFLOWER_SEEDS, 0, 0f, false,
             1.0, Look.CHILI, 2, 1, 3, 1, 2);
 
     /** The stages: a sprout, leafy, flowering, ripe. */

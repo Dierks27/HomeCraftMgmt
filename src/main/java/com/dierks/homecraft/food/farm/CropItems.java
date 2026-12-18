@@ -14,7 +14,8 @@ import java.util.List;
 /**
  * 0.63.0: the farm's items, for the Kitchen and the farm alike: each crop's produce ({@code tomato}) and its seeds
  * ({@code tomato_seeds}), tagged with their food id ({@link FoodTag#tag}) on a vanilla base that looks like the thing
- * ({@link Crop#produceBase}, {@link Crop#seedsBase}), with a short English name.
+ * ({@link Crop#produceBase}, {@link Crop#seedsBase}), with a short English name. The name is the item's own name
+ * ({@code item_name}), not a custom one, so vanilla's recipe book counts a tomato as an ingredient the player has.
  *
  * <p>Recognise them only by their id ({@link FoodTag#id}, {@link #crop}, {@link #seedsCrop}), never by comparing whole
  * items: the Kitchen sets or clears each item's pack model ({@code hcm:<id>}) with its holder's pack, and paints the
@@ -53,7 +54,7 @@ public final class CropItems {
     public static ItemStack produce(Crop crop, int amount) {
         ItemStack item = new ItemStack(crop.produceBase(), Math.max(1, amount));
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(Text.of(crop.colour() + crop.displayName()));
+        meta.itemName(Text.of(crop.colour() + crop.displayName())); // an item name: the recipe book counts it
         item.setItemMeta(meta);
         FoodTag.tag(item, crop.id());
         // the food last, after the meta (as the candy cane's): raw veg is a little food, rice and chilis none
@@ -75,7 +76,7 @@ public final class CropItems {
     public static ItemStack seeds(Crop crop, int amount) {
         ItemStack item = new ItemStack(crop.seedsBase(), Math.max(1, amount));
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(Text.of("&f" + crop.seedsName()));
+        meta.itemName(Text.of("&f" + crop.seedsName()));
         meta.lore(List.of(Text.of(crop.wantsWater() ? "&7Plant on farmland near water" : "&7Plant on farmland")));
         item.setItemMeta(meta);
         FoodTag.tag(item, crop.seedsId());
@@ -90,6 +91,11 @@ public final class CropItems {
     /** The crop whose seeds {@code item} are, or null. */
     public static Crop seedsCrop(ItemStack item) {
         return Crop.bySeeds(FoodTag.id(item));
+    }
+
+    /** Whether {@code item} is a farm item made of a dye (corn, rice, chili): it must never dye anything. */
+    public static boolean dyeBased(ItemStack item) {
+        return item != null && item.getType().name().endsWith("_DYE") && isFarmItem(item);
     }
 
     /** Whether {@code item} is any crop's produce or seeds (the farm's own items). */

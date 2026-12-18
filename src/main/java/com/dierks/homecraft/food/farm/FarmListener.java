@@ -4,6 +4,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Keyed;
 import org.bukkit.Material;
+import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Entity;
@@ -118,6 +119,25 @@ public final class FarmListener implements Listener {
                 e.setUseItemInHand(Event.Result.DENY);
                 feed(p, plant, e.getHand() == null ? EquipmentSlot.HAND : e.getHand());
             }
+        }
+    }
+
+    /** Corn, rice and chilis are made of dyes: they never dye a sheep, a collar ... */
+    @EventHandler(priority = EventPriority.LOW)
+    public void onDyeEntity(PlayerInteractEntityEvent e) {
+        ItemStack hand = e.getHand() == EquipmentSlot.OFF_HAND ? e.getPlayer().getInventory().getItemInOffHand()
+                : e.getPlayer().getInventory().getItemInMainHand();
+        if (CropItems.dyeBased(hand) && !farm.isFarmEntity(e.getRightClicked())) {
+            e.setCancelled(true);
+        }
+    }
+
+    /** ... or a sign's words. */
+    @EventHandler(priority = EventPriority.LOW)
+    public void onDyeSign(PlayerInteractEvent e) {
+        if (e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null
+                && Tag.ALL_SIGNS.isTagged(e.getClickedBlock().getType()) && CropItems.dyeBased(e.getItem())) {
+            e.setUseInteractedBlock(Event.Result.DENY);
         }
     }
 
@@ -404,7 +424,7 @@ public final class FarmListener implements Listener {
 
     // ---- the vanilla side of the farm's items -------------------------------------------------------------------------
 
-    /** No vanilla recipe takes a farm item (a tomato is no apple for a golden apple, rice no sugar for a cake). */
+    /** No vanilla recipe takes a farm item (a tomato is no beetroot for soup, rice no white dye for a bed). */
     @EventHandler(priority = EventPriority.HIGH)
     public void onCraft(PrepareItemCraftEvent e) {
         if (vanilla(e.getRecipe()) && holdsFarmItem(e.getInventory().getMatrix())) {
@@ -420,7 +440,7 @@ public final class FarmListener implements Listener {
         }
     }
 
-    /** No brewing stand takes one (corn is no golden carrot for night vision, rice no sugar for swiftness). */
+    /** No brewing stand takes one (a strawberry is no nether wart for an awkward potion). */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBrew(BrewEvent e) {
         if (CropItems.isFarmItem(e.getContents().getIngredient())) {

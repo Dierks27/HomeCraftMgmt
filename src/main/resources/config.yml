@@ -3245,3 +3245,37 @@ games:
     daily_cap: 12
     # true = snow falls over the square.
     snowfall: true
+
+# ---------------------------------------------------------------------
+#  The Kitchen (0.63.0): new foods, and new crops to farm.
+# ---------------------------------------------------------------------
+food:
+  # The farm: tomatoes, lettuce, corn, rice, strawberries and chili peppers. Seeds come from
+  # breaking grass and ferns (each seed most often where it would grow: rice by water, chilis
+  # where it's hot, corn on the plains, strawberries in the woods) and from village chests.
+  # Right-click farmland with seeds to plant; bone meal grows a plant a stage; right-click a
+  # ripe plant to pick it (tomatoes, strawberries and chilis grow back, the rest replant);
+  # break a ripe plant for its produce and more seeds. Plants are display entities over the
+  # farmland, kept in the database; they grow by the clock, also while nobody is near.
+  # Admins: /hcm farm give <player> <seed|produce> <id> [n] | status | grow [radius].
+  farm:
+    # false = no seeds drop and nothing new is planted (growing plants stay, and can be broken).
+    enabled: true
+    # The worlds the farm is in. Empty = the economy's worlds (worlds.economy_enabled).
+    worlds: []
+    # About how many minutes from planting to ripe (1-1440). Each crop a little faster or
+    # slower (lettuce quickest, corn slowest); bone meal skips a stage.
+    grow_minutes: 20
+    # The chance breaking short grass or a fern drops one of the seeds (0-1; vanilla wheat
+    # seeds are 0.125). At 0.06 a player breaking grass finds one within a minute or so.
+    grass_seed_chance: 0.06
+    # The same for tall grass or a large fern (0-1).
+    tall_grass_seed_chance: 0.08
+    # The chance a village house's chest has 1-3 seeds in it (0-1).
+    village_chest_chance: 0.5
+    # true = rice is only planted with water within 4 blocks (the water that keeps farmland wet).
+    rice_needs_water: true
+    # true = right-clicking a ripe plant picks it.
+    right_click_harvest: true
+    # The most plants one chunk holds (1-1024): each plant is a few display entities.
+    max_plants_per_chunk: 128

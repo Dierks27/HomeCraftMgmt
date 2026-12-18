@@ -59,6 +59,10 @@ import java.util.zip.ZipFile;
  * {@code hcm:candy_cane_keepsake}, two more flat icons under the same rules (a PNG at
  * {@code assets/hcm/textures/item/candy/<name>.png} repaints one).
  *
+ * <p><b>0.63.0, the farm's growing plants</b> ({@link CropArt}): {@code hcm:crop_<id>_<stage>}, four stages of six crops,
+ * each vanilla's crop model with its own picture at {@code assets/hcm/textures/block/crops/<name>.png} (under
+ * {@code block/}, so the model's planes find it in the block atlas), under the same rules.
+ *
  * <p>All on the main thread; a few hundred small files, the pictures painted once.
  */
 public final class PackModels {
@@ -101,6 +105,7 @@ public final class PackModels {
         names.addAll(CardArt.names());
         names.addAll(BallArt.names());
         names.addAll(CandyCaneArt.NAMES); // 0.62.0
+        names.addAll(CropArt.names()); // 0.63.0: the farm's growing plants
         return names;
     }
 
@@ -116,6 +121,7 @@ public final class PackModels {
         out.putAll(CardArt.files(owners, repainted));
         out.putAll(BallArt.files(owners, repainted)); // 0.61.0
         out.putAll(CandyCaneArt.files(owners, repainted)); // 0.62.0
+        out.putAll(CropArt.files(owners, repainted)); // 0.63.0
         return out;
     }
 
@@ -354,6 +360,7 @@ public final class PackModels {
             Set<String> cards = new TreeSet<>(CardArt.names());
             Set<String> balls = new TreeSet<>(BallArt.names());
             Set<String> canes = new TreeSet<>(CandyCaneArt.NAMES);
+            Set<String> crops = new TreeSet<>(CropArt.names());
             for (String name : modelNames()) {
                 if (owners.contains(name)) {
                     Files.deleteIfExists(folder.resolve(ClubModels.itemPath(name)));
@@ -367,6 +374,9 @@ public final class PackModels {
                 }
                 if (canes.contains(name) && (owners.contains(name) || repainted.contains(name))) {
                     Files.deleteIfExists(folder.resolve(CandyCaneArt.texturePath(name)));
+                }
+                if (crops.contains(name) && (owners.contains(name) || repainted.contains(name))) {
+                    Files.deleteIfExists(folder.resolve(CropArt.texturePath(name)));
                 }
             }
         } catch (IOException e) {
@@ -472,6 +482,7 @@ public final class PackModels {
                 Set<String> pictures = new TreeSet<>(CardArt.repaintedBy(paths));
                 pictures.addAll(BallArt.repaintedBy(paths)); // 0.61.0
                 pictures.addAll(CandyCaneArt.repaintedBy(paths)); // 0.62.0
+                pictures.addAll(CropArt.repaintedBy(paths)); // 0.63.0
                 seen.put(name, new Seen(stamp, good, pictures));
                 out.addAll(good);
                 repaints.addAll(pictures);

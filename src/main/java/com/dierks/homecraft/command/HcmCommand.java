@@ -340,6 +340,7 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
             case "turkey" -> TurkeyCommand.handle(plugin, sender, args);
             case "feast" -> FeastCommand.handle(plugin, sender, args);
             case "christmas" -> ChristmasCommand.handle(plugin, sender, args);
+            case "farm" -> FarmCommand.handle(plugin, sender, args); // 0.63.0: the Kitchen's farm
             case "backup" -> handleBackup(sender, args);
             case "auction", "auctions" -> {
                 if (!(sender instanceof Player player)) {
@@ -2364,11 +2365,14 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
             }
             if (sender.hasPermission("hcm.admin")) {
                 addMatches(out, args[0], "trades");
+                addMatches(out, args[0], "farm"); // 0.63.0
             }
             if (sender.hasPermission(com.dierks.homecraft.graves.GraveService.USE)
                     || sender.hasPermission(com.dierks.homecraft.graves.GraveService.ADMIN)) {
                 addMatches(out, args[0], "graves");
             }
+        } else if (args[0].equalsIgnoreCase("farm")) {
+            out.addAll(FarmCommand.complete(sender, args)); // 0.63.0
         } else if (List.of("graves", "grave").contains(args[0].toLowerCase(Locale.ROOT))) {
             out.addAll(gravesCommand.complete(sender, args));
         } else if (List.of("play", "leave", "games").contains(args[0].toLowerCase(Locale.ROOT))) {

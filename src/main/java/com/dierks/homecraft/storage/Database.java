@@ -1113,6 +1113,24 @@ public final class Database {
             //   so My picks shows how the game ended. NULL for a pick settled before 0.60.0, or with no score read.
             """
             ALTER TABLE sports_picks ADD COLUMN final_score TEXT
+            """,
+            // v44 — the Kitchen's farm (0.63.0): one row per growing plant, at the block over its farmland. crop is its
+            //   produce id (tomato, lettuce, corn, rice, strawberry, chili_pepper); stage 0 (a sprout) to 3 (ripe) as it
+            //   was at since (epoch millis): the stage now is worked out from these and the clock, so nothing is written
+            //   while a plant grows, only when it is planted, fed bone meal, picked or gone (the row is deleted).
+            """
+            CREATE TABLE IF NOT EXISTS farm_plants (
+                world      TEXT    NOT NULL,
+                x          INTEGER NOT NULL,
+                y          INTEGER NOT NULL,
+                z          INTEGER NOT NULL,
+                crop       TEXT    NOT NULL,
+                stage      INTEGER NOT NULL DEFAULT 0,
+                since      INTEGER NOT NULL,
+                planter    TEXT    NOT NULL DEFAULT '',
+                planted_at INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (world, x, y, z)
+            )
             """
     };
 

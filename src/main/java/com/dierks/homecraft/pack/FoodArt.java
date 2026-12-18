@@ -825,6 +825,7 @@ public final class FoodArt {
     private static void tortilla(Paint p) {
         p.fill(circle(16, 16, 13), 0xF3DC9B);
         p.edge(circle(16, 16, 13), 0xE0C27A);
+        p.fill(ellipse(12, 11, 5, 2.5), 0xFAEBC0);
         for (int[] s : new int[][]{{10, 10}, {19, 8}, {23, 15}, {13, 18}, {20, 22}, {9, 21}, {16, 13}, {25, 20}}) {
             p.fill(circle(s[0], s[1], 1.1), 0xC9933F);
         }

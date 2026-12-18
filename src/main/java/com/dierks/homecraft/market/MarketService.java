@@ -940,7 +940,8 @@ public final class MarketService {
     private int countMaterial(Player player, Material material) {
         int count = 0;
         for (ItemStack stack : player.getInventory().getStorageContents()) {
-            if (stack != null && stack.getType() == material && !com.dierks.homecraft.util.TokenPrizes.carries(stack)) {
+            if (stack != null && stack.getType() == material && !com.dierks.homecraft.util.TokenPrizes.carries(stack)
+                    && com.dierks.homecraft.food.KitchenItems.idOf(stack) == null) { // 0.63: a pizza is no pumpkin pie
                 count += stack.getAmount();
             }
         }
@@ -962,7 +963,8 @@ public final class MarketService {
         ItemStack[] contents = player.getInventory().getStorageContents();
         for (int i = 0; i < contents.length && remaining > 0; i++) {
             ItemStack stack = contents[i];
-            if (stack == null || stack.getType() != material || com.dierks.homecraft.util.TokenPrizes.carries(stack)) {
+            if (stack == null || stack.getType() != material || com.dierks.homecraft.util.TokenPrizes.carries(stack)
+                    || com.dierks.homecraft.food.KitchenItems.idOf(stack) != null) {
                 continue;
             }
             int amount = stack.getAmount();

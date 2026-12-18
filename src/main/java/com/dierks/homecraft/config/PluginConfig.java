@@ -1026,6 +1026,8 @@ public final class PluginConfig {
     private FeastConfig.Feast feast = FeastConfig.Feast.OFF;
     /** Christmas (0.62.0): off until {@link #load()} has read it. */
     private ChristmasConfig.Christmas christmas = ChristmasConfig.Christmas.OFF;
+    /** The Kitchen (0.63): off until {@link #load()} has read it. */
+    private KitchenConfig.Kitchen kitchen = KitchenConfig.Kitchen.OFF;
     private Map<String, Icon> arcadeIcons = Map.of();
     private Reveal reveal = new Reveal(60, 24, 6);
     private Map<String, AchievementDef> achievements;
@@ -1250,6 +1252,11 @@ public final class PluginConfig {
     /** Christmas (0.62.0): {@code arcade.events.christmas}. Never null; switched off until loaded. */
     public ChristmasConfig.Christmas christmas() {
         return christmas;
+    }
+
+    /** The Kitchen (0.63): {@code kitchen:}. Never null; switched off until loaded. */
+    public KitchenConfig.Kitchen kitchen() {
+        return kitchen;
     }
 
     /** One-time achievement definitions keyed by id (Phase 9). */
@@ -1530,6 +1537,8 @@ public final class PluginConfig {
         this.turkey = TurkeyConfig.parse(c, log::warning);
         this.feast = FeastConfig.parse(c, log::warning);
         this.christmas = ChristmasConfig.parse(c, log::warning);
+        this.kitchen = KitchenConfig.parse(c, id -> com.dierks.homecraft.food.FoodCatalog.get(id) != null,
+                log::warning);
         this.arcadeIcons = readArcadeIcons(c);
         this.reveal = new Reveal(
                 Math.max(10, c.getInt("arcade.reveal.spin_ticks", 60)),

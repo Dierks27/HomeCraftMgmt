@@ -241,6 +241,8 @@ public final class Keys {
     public static NamespacedKey GOLEM_NAME;
     /** On a "#N" hologram over a linked chest: its viewer's uuid (String). Never persistent; swept on load. */
     public static NamespacedKey GOLEM_MARKER;
+    /** On a food, ingredient, produce or seed item of the Kitchen (0.63): its catalog id (String). See {@code food.FoodTag}. */
+    public static NamespacedKey FOOD;
 
     private Keys() {
     }
@@ -316,5 +318,6 @@ public final class Keys {
         GOLEM_WORLD = new NamespacedKey(plugin, "golem_world");
         GOLEM_NAME = new NamespacedKey(plugin, "golem_name");
         GOLEM_MARKER = new NamespacedKey(plugin, "golem_marker");
+        FOOD = new NamespacedKey(plugin, "food");
     }
 }

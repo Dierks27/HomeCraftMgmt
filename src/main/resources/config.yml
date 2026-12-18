@@ -3245,3 +3245,17 @@ games:
     daily_cap: 12
     # true = snow falls over the square.
     snowfall: true
+
+# ---------------------------------------------------------------------
+#  The Kitchen (0.63)
+#  32 new foods to craft and cook: meals, breakfast, treats and drinks, made
+#  from vanilla things and the new crops. Every recipe is in everyone's vanilla
+#  recipe book (click it to fill the grid); cooking goes in a furnace, a smoker
+#  or on a campfire. A few foods give a little treat when eaten. Nothing from
+#  the Kitchen can be eaten in an HCM game. /hcm food list shows the ids.
+# ---------------------------------------------------------------------
+kitchen:
+  enabled: true                 # false: no Kitchen recipes and no treats (foods already made can still be eaten)
+  effects: true                 # the little treats: a short Speed, Jump Boost, Night Vision, Fire Resistance ...
+  effect_seconds: 0             # 0 = each food's own (10-60 s); 5-60 = every treat lasts this many seconds
+  disabled: []                  # foods to leave out (no recipe, no treat), e.g. [taco, sushi_roll]

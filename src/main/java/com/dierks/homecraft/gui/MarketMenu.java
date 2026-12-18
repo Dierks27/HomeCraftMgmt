@@ -246,7 +246,8 @@ public final class MarketMenu extends Menu {
     private static int countHeld(Player player, Material material) {
         int count = 0;
         for (ItemStack stack : player.getInventory().getStorageContents()) {
-            if (stack != null && stack.getType() == material && !com.dierks.homecraft.util.TokenPrizes.carries(stack)) {
+            if (stack != null && stack.getType() == material && !com.dierks.homecraft.util.TokenPrizes.carries(stack)
+                    && com.dierks.homecraft.food.KitchenItems.idOf(stack) == null) { // 0.63: the Kitchen's aren't sold
                 count += stack.getAmount();
             }
         }

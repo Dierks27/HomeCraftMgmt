@@ -340,6 +340,7 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
             case "turkey" -> TurkeyCommand.handle(plugin, sender, args);
             case "feast" -> FeastCommand.handle(plugin, sender, args);
             case "christmas" -> ChristmasCommand.handle(plugin, sender, args);
+            case "food", "kitchen" -> FoodCommand.handle(plugin, sender, args); // 0.63: the Kitchen
             case "backup" -> handleBackup(sender, args);
             case "auction", "auctions" -> {
                 if (!(sender instanceof Player player)) {
@@ -1945,6 +1946,7 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(Text.of("&e/hcm feast pot [clear]|status|test|reset confirm &7- the Family Feast"));
             sender.sendMessage(Text.of("&e/hcm christmas status|preview <MM-DD> [HH:mm]|preview off|present give <player>"
                     + "|reset <player>|santa now|stop|auto &7- Christmas"));
+            sender.sendMessage(Text.of("&e/hcm food list|give <player> <id> [n] &7- the Kitchen's foods"));
         }
         if (sender.hasPermission("hcm.arcade.use")) {
             sender.sendMessage(Text.of("&e/hcm candy &7- your candy apples and the next shower"));
@@ -2349,7 +2351,7 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
             if (sender.hasPermission("hcm.admin")) {
-                addMatches(out, args[0], "admin", "reload", "give", "market", "display", "mini", "museum", "printer", "packs", "binder", "auction", "arcade", "balance", "tokens", "quests", "courier", "backup", "hunt", "candy", "harvest", "turkey", "feast", "christmas", "trail", "looks", "account", "achievements", "guide", "config", "homes", "snowball");
+                addMatches(out, args[0], "admin", "reload", "give", "market", "display", "mini", "museum", "printer", "packs", "binder", "auction", "arcade", "balance", "tokens", "quests", "courier", "backup", "hunt", "candy", "harvest", "turkey", "feast", "christmas", "trail", "looks", "account", "achievements", "guide", "config", "homes", "snowball", "food");
             } else {
                 addMatches(out, args[0], "market", "mini", "museum", "packs", "binder", "auction", "arcade", "candy", "harvest", "turkey", "feast", "christmas", "balance", "tokens", "quests", "courier", "trail", "looks", "achievements", "guide");
             }
@@ -2427,6 +2429,8 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
         } else if (args.length >= 2 && args.length <= 4 && args[0].equalsIgnoreCase("christmas")
                 && sender.hasPermission("hcm.admin")) {
             christmasTab(out, args); // 0.62.0
+        } else if (args.length >= 2 && (args[0].equalsIgnoreCase("food") || args[0].equalsIgnoreCase("kitchen"))) {
+            out.addAll(FoodCommand.complete(sender, args)); // 0.63
         } else if (args.length == 2 && sender.hasPermission("hcm.admin") && THANKSGIVING_VERBS.containsKey(
                 args[0].toLowerCase(Locale.ROOT))) {
             addMatches(out, args[1], THANKSGIVING_VERBS.get(args[0].toLowerCase(Locale.ROOT)).toArray(new String[0]));

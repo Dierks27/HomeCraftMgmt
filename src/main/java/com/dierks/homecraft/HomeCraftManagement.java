@@ -239,6 +239,8 @@ public final class HomeCraftManagement extends JavaPlugin {
     private com.dierks.homecraft.arcade.turkey.TurkeyService turkey;
     /** Christmas (0.62.0): the presents, Santa's candy canes and the lines in chat (the Clubhouse draws it). */
     private com.dierks.homecraft.arcade.christmas.ChristmasService christmas;
+    /** The Kitchen (0.63): its recipes, the treats and the foods' pictures. */
+    private com.dierks.homecraft.food.KitchenService kitchen;
     private com.dierks.homecraft.arcade.feast.FeastService feast;
     /** 0.41.0: HCM's models in CraftBridge's pack (the Clubhouse's side rooms); never null after enable. */
     private com.dierks.homecraft.pack.PackModels packModels;
@@ -576,6 +578,12 @@ public final class HomeCraftManagement extends JavaPlugin {
         getServer().getPluginManager().registerEvents(turkey, this);
         getServer().getPluginManager().registerEvents(feast, this);
         getServer().getPluginManager().registerEvents(christmas, this); // the candy cane's treat, the lines, the pack
+        // The Kitchen (0.63): its recipes (in everyone's recipe book), their checks by food id, the treats, the pictures.
+        this.kitchen = new com.dierks.homecraft.food.KitchenService(this);
+        getServer().getPluginManager().registerEvents(kitchen, this);
+        getServer().getPluginManager().registerEvents(new com.dierks.homecraft.food.KitchenGuard(kitchen), this);
+        getServer().getPluginManager().registerEvents(new com.dierks.homecraft.food.KitchenBook(kitchen), this);
+        kitchen.start();
         // The +1 Home perk. LuckPerms and Essentials load before us (softdepend), so both the
         // tiers and the API are there to read now.
         this.homes = new com.dierks.homecraft.arcade.homes.HomeService(this);
@@ -796,6 +804,10 @@ public final class HomeCraftManagement extends JavaPlugin {
             christmas.stop();
             christmas = null;
         }
+        if (kitchen != null) {
+            kitchen.stop(); // the Kitchen's recipes out
+            kitchen = null;
+        }
         if (tokens != null) {
             tokens.stop();
             tokens = null;
@@ -897,6 +909,9 @@ public final class HomeCraftManagement extends JavaPlugin {
             config.keepGames(gamesBefore);
         }
         recipeManager.registerRecipes();
+        if (kitchen != null) {
+            kitchen.start(); // 0.63: the Kitchen's recipes under the new settings
+        }
         if (golems != null) {
             golems.reload(); // the switch and the brush's recipe
         }
@@ -2775,6 +2790,11 @@ public final class HomeCraftManagement extends JavaPlugin {
     /** Christmas (0.62.0), or null before enable / after disable. */
     public com.dierks.homecraft.arcade.christmas.ChristmasService christmas() {
         return christmas;
+    }
+
+    /** The Kitchen (0.63), or null before enable / after disable. */
+    public com.dierks.homecraft.food.KitchenService kitchen() {
+        return kitchen;
     }
 
     /** Catch the Turkey (0.38.6), or null before enable / after disable. */

@@ -13,7 +13,7 @@ import java.util.Map;
 
 /**
  * The Kitchen's catalog (0.63, the owner: "I think we need to add a bunch of food to minecraft - These foods are getting
- * pretty boring"): 32 foods in four groups (meals, breakfast, treats and drinks) and the ingredients they are cooked
+ * pretty boring"): 33 foods in four groups (meals, breakfast, treats and drinks) and the ingredients they are cooked
  * from. Every recipe is in {@link KitchenRecipes}; the crops' produce (tomato, lettuce, corn, rice, strawberry, chili
  * pepper) is grown by {@code food.farm} and is not listed here.
  *

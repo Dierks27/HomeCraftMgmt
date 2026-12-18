@@ -239,7 +239,11 @@ public final class HomeCraftManagement extends JavaPlugin {
     private com.dierks.homecraft.arcade.turkey.TurkeyService turkey;
     /** Christmas (0.62.0): the presents, Santa's candy canes and the lines in chat (the Clubhouse draws it). */
     private com.dierks.homecraft.arcade.christmas.ChristmasService christmas;
+    /** The Kitchen (0.63): its recipes, the treats and the foods' pictures. */
+    private com.dierks.homecraft.food.KitchenService kitchen;
     private com.dierks.homecraft.arcade.feast.FeastService feast;
+    /** The Kitchen's farm (0.63.0): six new crops on farmland. Null before enable / after disable. */
+    private com.dierks.homecraft.food.farm.FarmService farm;
     /** 0.41.0: HCM's models in CraftBridge's pack (the Clubhouse's side rooms); never null after enable. */
     private com.dierks.homecraft.pack.PackModels packModels;
     private com.dierks.homecraft.courier.CourierService courier;
@@ -576,6 +580,16 @@ public final class HomeCraftManagement extends JavaPlugin {
         getServer().getPluginManager().registerEvents(turkey, this);
         getServer().getPluginManager().registerEvents(feast, this);
         getServer().getPluginManager().registerEvents(christmas, this); // the candy cane's treat, the lines, the pack
+        // The Kitchen's farm (0.63.0): seeds from grass, planting, growing, picking; started once the worlds are up.
+        this.farm = new com.dierks.homecraft.food.farm.FarmService(this,
+                new com.dierks.homecraft.food.farm.FarmDao(database));
+        getServer().getPluginManager().registerEvents(new com.dierks.homecraft.food.farm.FarmListener(farm), this);
+        // The Kitchen (0.63): its recipes (in everyone's recipe book), their checks by food id, the treats, the pictures.
+        this.kitchen = new com.dierks.homecraft.food.KitchenService(this);
+        getServer().getPluginManager().registerEvents(kitchen, this);
+        getServer().getPluginManager().registerEvents(new com.dierks.homecraft.food.KitchenGuard(kitchen), this);
+        getServer().getPluginManager().registerEvents(new com.dierks.homecraft.food.KitchenBook(kitchen), this);
+        kitchen.start();
         // The +1 Home perk. LuckPerms and Essentials load before us (softdepend), so both the
         // tiers and the API are there to read now.
         this.homes = new com.dierks.homecraft.arcade.homes.HomeService(this);
@@ -651,6 +665,13 @@ public final class HomeCraftManagement extends JavaPlugin {
                 org.bukkit.World w = getServer().getWorld(pb.world());
                 if (w != null && w.isChunkLoaded(pb.x() >> 4, pb.z() >> 4)) {
                     pallets.refreshSkin(new org.bukkit.Location(w, pb.x(), pb.y(), pb.z()));
+                }
+            }
+            if (farm != null) {
+                try {
+                    farm.start(); // the plants of the loaded chunks shown, leftovers swept, the growth queue
+                } catch (RuntimeException e) {
+                    getLogger().log(java.util.logging.Level.SEVERE, "The farm could not start.", e);
                 }
             }
             if (games != null) {
@@ -796,6 +817,14 @@ public final class HomeCraftManagement extends JavaPlugin {
             christmas.stop();
             christmas = null;
         }
+        if (farm != null) {
+            farm.stop(); // the plants' entities go (the plants stay in the database)
+            farm = null;
+        }
+        if (kitchen != null) {
+            kitchen.stop(); // the Kitchen's recipes out
+            kitchen = null;
+        }
         if (tokens != null) {
             tokens.stop();
             tokens = null;
@@ -897,6 +926,9 @@ public final class HomeCraftManagement extends JavaPlugin {
             config.keepGames(gamesBefore);
         }
         recipeManager.registerRecipes();
+        if (kitchen != null) {
+            kitchen.start(); // 0.63: the Kitchen's recipes under the new settings
+        }
         if (golems != null) {
             golems.reload(); // the switch and the brush's recipe
         }
@@ -962,6 +994,9 @@ public final class HomeCraftManagement extends JavaPlugin {
         }
         if (graves != null) {
             graves.reload(); // on/off, the unlock and expiry times, the worlds
+        }
+        if (farm != null) {
+            farm.reload(); // food.farm: on/off, the worlds, the growing time, the seed chances
         }
         if (games != null) {
             try {
@@ -2775,6 +2810,16 @@ public final class HomeCraftManagement extends JavaPlugin {
     /** Christmas (0.62.0), or null before enable / after disable. */
     public com.dierks.homecraft.arcade.christmas.ChristmasService christmas() {
         return christmas;
+    }
+
+    /** The Kitchen's farm (0.63.0), or null before enable / after disable. */
+    public com.dierks.homecraft.food.farm.FarmService farm() {
+        return farm;
+    }
+
+    /** The Kitchen (0.63), or null before enable / after disable. */
+    public com.dierks.homecraft.food.KitchenService kitchen() {
+        return kitchen;
     }
 
     /** Catch the Turkey (0.38.6), or null before enable / after disable. */

@@ -23,13 +23,17 @@ import java.util.Map;
  */
 final class Produce {
 
-    /** The stand-in bases, until {@code CropItems} is merged: dyes and a beetroot, nothing a recipe takes plain. */
+    /**
+     * The stand-in bases, until {@code CropItems} is merged: the same bases the crops' branch gives its produce today (a
+     * beetroot tomato, big dripleaf lettuce, yellow dye corn, white dye rice, nether wart strawberry, orange dye chili),
+     * none of them a thing a Kitchen recipe takes plain.
+     */
     static final Map<String, Material> STAND_IN = Map.of(
             "tomato", Material.BEETROOT,
-            "lettuce", Material.GREEN_DYE,
+            "lettuce", Material.BIG_DRIPLEAF,
             "corn", Material.YELLOW_DYE,
             "rice", Material.WHITE_DYE,
-            "strawberry", Material.PINK_DYE,
+            "strawberry", Material.NETHER_WART,
             "chili_pepper", Material.ORANGE_DYE);
 
     /** The stand-ins' names. */

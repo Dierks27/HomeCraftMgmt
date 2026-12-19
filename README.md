@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.64.1-drink-names`
+- **Version:** `0.64.2-on-the-ground`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,17 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.64.2: Foods keep their picture on the ground, and plants have names.** The owner: "When you break the lettuce
+after it grows, it turns into a vine of some sort... Until you pick it up", and a what-am-I-looking-at mod "has no idea
+what our items are". The pack does not change. Nothing to do on upgrade.
+
+- **On the ground.** A dropped Kitchen item (a harvested crop, a tossed food) used to be stripped to its plain base, so
+  lettuce lay there as a big dripleaf. With the recipes' pictures on (`kitchen.book_pictures`, the default) it now keeps
+  its picture on the ground too. With the pictures off it is the plain base, as before.
+- **Plant names.** Each growing plant's hit box carries the crop's name (Lettuce, Tomato and so on). The game shows it
+  as a name tag while you look straight at the plant, and a look-at mod that reads entity names can show it. It is never
+  always-visible, so a field isn't a wall of labels.
 
 **0.64.1: Drinks have their own names.** The owner, with a screenshot of the Cookbook: Apple Juice's tooltip read
 "Uncraftable Potion". A drink is a potion bottle underneath, and while a potion carries potion contents the game names

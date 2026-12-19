@@ -553,12 +553,17 @@ public final class KitchenService implements Listener {
         }
     }
 
-    /** On the ground, everyone sees it: the plain base. */
+    /**
+     * On the ground, everyone sees the same item. 0.64.2: with the recipes' pictures on ({@link #pictured}) that is the
+     * drawn look, as a recipe's result is; the owner broke ripe lettuce and saw "a vine of some sort" (the big dripleaf
+     * it is made on) until they picked it up. With the pictures off it is the plain base, as before, so a player
+     * without the pack never sees a missing model on the ground.
+     */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDrop(ItemSpawnEvent event) {
         Item item = event.getEntity();
         ItemStack s = item.getItemStack();
-        if (KitchenItems.idOf(s) != null && KitchenItems.withModel(s, false)) {
+        if (KitchenItems.idOf(s) != null && KitchenItems.withModel(s, pictured)) {
             item.setItemStack(s);
         }
     }

@@ -6,12 +6,9 @@ import com.dierks.homecraft.util.Text;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.Consumable;
 import io.papermc.paper.datacomponent.item.FoodProperties;
-import io.papermc.paper.datacomponent.item.PotionContents;
-import io.papermc.paper.datacomponent.item.TooltipDisplay;
 import io.papermc.paper.datacomponent.item.UseRemainder;
 import io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation;
 import net.kyori.adventure.key.Key;
-import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -90,14 +87,11 @@ public final class KitchenItems {
             }
         }
         if (d.base() == Material.POTION) {
-            // a drink's colour in its bottle, and no "No Effects" line
-            PotionContents.Builder pc = PotionContents.potionContents();
-            if (d.tint() >= 0) {
-                pc.customColor(Color.fromRGB(d.tint()));
-            }
-            item.setData(DataComponentTypes.POTION_CONTENTS, pc.build());
-            item.setData(DataComponentTypes.TOOLTIP_DISPLAY, TooltipDisplay.tooltipDisplay()
-                    .addHiddenComponents(DataComponentTypes.POTION_CONTENTS).build());
+            // 0.64.1: no potion contents at all. While a potion has them the game names it after them and ignores the
+            // item's own name (PotionItem.getName), so every drink read "Uncraftable Potion"; without them the name is
+            // the drink's, and there is no "No Effects" line to hide. The cost is the bottle's own colour for a player
+            // without the pack (Dish.tint is no longer shown); a pack player sees the drink's picture either way.
+            item.unsetData(DataComponentTypes.POTION_CONTENTS);
         }
         return item;
     }

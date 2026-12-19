@@ -65,6 +65,9 @@ import java.util.zip.ZipFile;
  * <p><b>0.63, the Kitchen's foods</b> ({@link FoodArt}): every food, ingredient, produce and seed packet,
  * {@code hcm:<id>}, under the same rules (a PNG at {@code assets/hcm/textures/item/food/<id>.png} repaints one).
  *
+ * <p><b>0.64.0, the Cookbook</b>: two more of {@link FoodArt}'s flat icons, {@code hcm:cookbook} (the Cookbook item)
+ * and {@code hcm:cookbook_arrow} (the arrow on its pages), under the same rules.
+ *
  * <p>All on the main thread; a few hundred small files, the pictures painted once.
  */
 public final class PackModels {

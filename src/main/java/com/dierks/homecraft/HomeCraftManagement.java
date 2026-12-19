@@ -589,6 +589,8 @@ public final class HomeCraftManagement extends JavaPlugin {
         getServer().getPluginManager().registerEvents(kitchen, this);
         getServer().getPluginManager().registerEvents(new com.dierks.homecraft.food.KitchenGuard(kitchen), this);
         getServer().getPluginManager().registerEvents(new com.dierks.homecraft.food.KitchenBook(kitchen), this);
+        // 0.64.0: the Cookbook you hold (a right-click opens the picture Cookbook)
+        getServer().getPluginManager().registerEvents(new com.dierks.homecraft.food.CookbookListener(this), this);
         kitchen.start();
         // The +1 Home perk. LuckPerms and Essentials load before us (softdepend), so both the
         // tiers and the API are there to read now.
@@ -704,6 +706,9 @@ public final class HomeCraftManagement extends JavaPlugin {
             packModels.enable();
         } catch (Throwable t) {
             getLogger().warning("Pack: couldn't add HCM's models: " + t.getMessage());
+        }
+        if (kitchen != null) {
+            kitchen.packChanged(); // 0.64.0: the Kitchen started before the pack: its recipes get their pictures now
         }
         getServer().getScheduler().runTaskTimer(this, () -> {
             try {

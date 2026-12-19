@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.63.1-pack-check`
+- **Version:** `0.64.0-cookbook`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,33 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.64.0: The Cookbook, and every food shown as itself.** The owner couldn't find brownies or apple juice: "JEI doesnt
+even show the apple juice or the brownies at all"; "make the cookbook an item so you can open it and read it like a recipe
+book". The foods were there, but the recipe book and JEI drew them as their plain base items (a brownie as a cookie made
+from bone meal and two bricks). **On upgrade: the pack changes (two new pictures), so a server that hosts the pack zip
+itself (`resource-pack.url` in CraftBridge) must upload the new `plugins/CraftBridge/pack/craftbridge-java.zip`.**
+
+- **Recipe book and JEI.** With `kitchen.book_pictures` on (the default) and HCM's models in the pack, every Kitchen
+  recipe's result carries its picture, and the ingredient slots show the tomato, cheese and dough. A recipe's result and
+  the food a pack player holds are the same item, so they stack and JEI matches them. A player without the pack never
+  holds a missing model, but does see the missing-model cube in the recipe book: switch `book_pictures` off if someone
+  plays without the pack.
+  - Ingredients are matched by food id with Paper's predicate choice where the server's Paper build has it (a steady
+    picture); on an older build the slot alternates between the picture and the plain base, and the start-up log says so.
+  - The two-second look-over and opening a chest, furnace or smoker now settle any Kitchen item onto its current
+    definition.
+- **CraftBridge 0.20 and its client mod (optional).** HCM tells CraftBridge which items are its foods, lists all 61 of
+  them per player look (dishes, ingredients, crops, seed packets, the Cookbook) and describes every recipe's slots, so JEI
+  lists the crops and seeds too and shows each recipe's real ingredients. Silent on CraftBridge 0.19 or without it.
+- **The Cookbook.** A picture menu with six sections (Meals, Breakfast, Treats, Drinks, Ingredients, Garden), pages you
+  turn with arrows, and a page per food: what goes in, where it is made, what comes out. Tap an ingredient to see how
+  that is made. The Garden shows each crop over its seed packet and how to get it: grass, seed packet, farmland (rice:
+  with water), ripe plant, produce. Nothing can be taken out.
+  - **Ways in:** `/hcm cookbook` (anyone; permission `hcm.cookbook.use`), the Cookbook item, and a Cookbook site on the
+    PC.
+  - **The Cookbook item:** craft it from a book and wheat; right-click to read. It doesn't open in an HCM game, and it
+    can't be enchanted, shelved, renamed or sold. Admins: `/hcm cookbook give <player> [n]`.
 
 **0.63.1: The pack's pictures for everyone who has the pack.** The owner: "All my textures are weird", with the ball
 pit showing firework stars, and the same for Lilah. HCM decided who sees its art from the last answer a player's game

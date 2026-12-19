@@ -26,6 +26,10 @@ import java.util.Set;
  * matches by material only, so {@link #accepts} then checks every item by its {@link FoodTag} id: a tagged part needs
  * an item with exactly that id, a plain part needs an item with no food id at all. A plain beetroot is never a tomato,
  * and a pizza is never a plain pumpkin pie.
+ *
+ * <p>0.64.0: with the recipe book's pictures on ({@code kitchen.book_pictures}) a tagged part is registered as an exact
+ * choice of the item's two looks instead of its base material ({@link KitchenRules#looks}), so the book draws the
+ * tomato and the server itself already refuses a plain beetroot. The check by food id here is the same either way.
  */
 public final class KitchenRecipes {
 

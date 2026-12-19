@@ -74,6 +74,8 @@ public final class PackModels {
     /** CraftBridge's plugin name and its API's class. */
     static final String CRAFTBRIDGE = "CraftBridge";
     static final String API = "com.dierks.craftbridge.api.CraftBridgePack";
+    /** 0.63.1: CraftBridge's pack feature, asked who loaded the pack ({@link #craftBridgeSees}). */
+    static final String PACK_FEATURE = "com.dierks.craftbridge.pack.ResourcePackFeature";
 
     /** {@code assets/hcm/items/<name>.json} anywhere in a source (a zip may have one extra folder). */
     private static final Pattern ITEM = Pattern.compile("(?:^|.*/)assets/" + ClubModels.NS + "/items/([a-z0-9_./-]+)\\.json$");
@@ -138,15 +140,60 @@ public final class PackModels {
         return packOn && !bedrock && status == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED;
     }
 
-    /** {@link #drawsFor(boolean, boolean, PlayerResourcePackStatusEvent.Status)} for a player online now. */
+    /**
+     * Whether a player online now is drawn HCM's art.
+     *
+     * <p><b>0.63.1:</b> CraftBridge is asked first ({@code ResourcePackFeature.seesModels}): whether this player loaded
+     * <i>its</i> pack. {@link Player#getResourcePackStatus()} is the last answer to <i>any</i> plugin's pack, so another
+     * plugin's pack failing (the server sends more than one) put a player who had CraftBridge's pack on the stand-ins.
+     * Only when CraftBridge can't be asked (an older or different version) is the player's last pack status used.
+     */
     public boolean drawsFor(Player p) {
         if (p == null || !registered) {
             return false;
         }
         try {
-            return drawsFor(true, Bedrock.is(p), p.getResourcePackStatus());
+            if (Bedrock.is(p)) {
+                return false;
+            }
+            Boolean sees = craftBridgeSees(p);
+            return sees != null ? sees : drawsFor(true, false, p.getResourcePackStatus());
         } catch (RuntimeException | LinkageError e) {
             return false; // a server without the status: the vanilla item, never a missing model
+        }
+    }
+
+    /** CraftBridge's {@code feature(Class)} and {@code ResourcePackFeature}/{@code seesModels(Player)}, found once. */
+    private Method cbFeature;
+    private Class<?> cbPackFeature;
+    private Method cbSees;
+    private boolean cbMissing;
+
+    /**
+     * CraftBridge's own answer to "did this player load the pack", or {@code null} when it can't be asked. A pack
+     * feature that is switched off answers {@code false}.
+     */
+    Boolean craftBridgeSees(Player p) {
+        if (cbMissing) {
+            return null;
+        }
+        Plugin cb = Bukkit.getPluginManager().getPlugin(CRAFTBRIDGE);
+        if (cb == null || !cb.isEnabled()) {
+            return null;
+        }
+        try {
+            if (cbSees == null) {
+                cbPackFeature = Class.forName(PACK_FEATURE, true, cb.getClass().getClassLoader());
+                cbFeature = cb.getClass().getMethod("feature", Class.class);
+                cbSees = cbPackFeature.getMethod("seesModels", Player.class);
+            }
+            Object feature = cbFeature.invoke(cb, cbPackFeature);
+            return feature != null && Boolean.TRUE.equals(cbSees.invoke(feature, p));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            cbMissing = true;
+            log.log(Level.WARNING, "Pack: couldn't ask CraftBridge who loaded the pack; going by each player's pack "
+                    + "status instead (" + e + ")");
+            return null;
         }
     }
 

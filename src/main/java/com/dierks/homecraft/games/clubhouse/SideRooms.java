@@ -933,7 +933,7 @@ final class SideRooms {
         List<ClubhousePlanner.Place3> shelf = room.secretShelf();
         boolean models;
         try {
-            models = seesModels(packOn(), p.getResourcePackStatus());
+            models = sees(p);
         } catch (RuntimeException | LinkageError e) {
             models = false;
         }
@@ -1423,6 +1423,12 @@ final class SideRooms {
         return packOn && status == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED;
     }
 
+    /** 0.63.1: whether {@code p} sees the models, as {@link PackModels#drawsFor(Player)} says (CraftBridge asked first). */
+    private boolean sees(Player p) {
+        PackModels pm = club.plugin() == null ? null : club.plugin().packModels();
+        return pm != null && pm.active() && pm.drawsFor(p);
+    }
+
     private boolean packOn() {
         PackModels pm = club.plugin() == null ? null : club.plugin().packModels();
         return pm != null && pm.active();
@@ -1434,7 +1440,7 @@ final class SideRooms {
         for (Player p : w.getPlayers()) {
             boolean models;
             try {
-                models = seesModels(packOn, p.getResourcePackStatus());
+                models = packOn && sees(p);
             } catch (RuntimeException | LinkageError e) {
                 models = false;
             }

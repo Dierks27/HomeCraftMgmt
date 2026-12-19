@@ -44,7 +44,11 @@ class FoodArtTest {
             want.add(p);
             want.add(FoodTag.seedsOf(p));
         }
-        assertEquals(want, new TreeSet<>(FoodArt.names()), "the dishes, the produce and the seeds, nothing else");
+        want.add(FoodArt.COOKBOOK); // 0.64.0: the Cookbook item, and the arrow on its pages
+        want.add(FoodArt.ARROW);
+        assertEquals("cookbook", FoodArt.COOKBOOK);
+        assertEquals("hcm:cookbook", FoodArt.modelId(com.dierks.homecraft.food.CookbookItem.ID));
+        assertEquals(want, new TreeSet<>(FoodArt.names()), "the dishes, the produce, the seeds and the Cookbook's two");
         assertEquals(List.of(), FoodArt.missing());
         assertTrue(PackModels.modelNames().containsAll(FoodArt.names()), "in the pack's names, so a drop-in counts");
         assertEquals("hcm:pizza", FoodArt.modelId("pizza"));

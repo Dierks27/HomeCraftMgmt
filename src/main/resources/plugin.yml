@@ -83,6 +83,8 @@ commands:
       /hcm config reset <section> [confirm]  - admin: put arcade/games/packs/hunt/effects/clock back to defaults
       /hcm homes refresh [player]  - admin: recheck the +1 Home perk
       /hcm guide [page]      - How It Works (tokens, minis, wild, arcade, games)
+      /hcm cookbook          - the picture Cookbook: every food, and how it is made
+      /hcm cookbook give <player> [n]  - admin: the Cookbook item (right-click it to read)
       /hcm tokens            - show your Arcade token balance
       /hcm tokens give|set|take <player> <n>  - admin: adjust tokens
       /hcm tokens audit [days] [player]  - admin: tokens earned/spent by source
@@ -303,6 +305,9 @@ permissions:
     default: true
   hcm.guide.use:
     description: Open the How It Works guide (/hcm guide).
+    default: true
+  hcm.cookbook.use:
+    description: Open the picture Cookbook (/hcm cookbook).
     default: true
   hcm.courier.use:
     description: >-

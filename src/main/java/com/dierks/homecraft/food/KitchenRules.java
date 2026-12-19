@@ -2,6 +2,7 @@ package com.dierks.homecraft.food;
 
 import com.dierks.homecraft.config.KitchenConfig;
 
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -21,6 +22,32 @@ public final class KitchenRules {
     public static final int MAX_SECONDS = 60;
 
     private KitchenRules() {
+    }
+
+    /**
+     * 0.64.0, whether the Kitchen's recipes carry the foods' pack pictures (pure): {@code kitchen.book_pictures} on, the
+     * Kitchen on and HCM's models in the pack. Without the pack no client could draw them, so the recipes stay plain.
+     */
+    public static boolean bookPictures(KitchenConfig.Kitchen k, boolean packActive) {
+        return k != null && k.enabled() && k.bookPictures() && packActive;
+    }
+
+    /**
+     * 0.64.0, the model a recipe's result carries (pure): {@code hcm:<id>} with the book's pictures on, else none. It is
+     * exactly what a pack player's own copy of the food carries ({@link KitchenItems#modelFor}), so the two are the same
+     * item.
+     */
+    public static String resultModel(KitchenRecipe recipe, boolean pictured) {
+        return recipe == null ? null : KitchenItems.modelFor(recipe.result(), pictured);
+    }
+
+    /**
+     * 0.64.0, the looks a part is registered with as an exact choice (pure), in the order the recipe book shows them:
+     * drawn ({@code true}) first, then plain, for a Kitchen item or produce while the recipes carry pictures. Empty for
+     * a plain vanilla part, and for every part without the pictures: registered by its materials, as before.
+     */
+    public static List<Boolean> looks(KitchenRecipe.Part part, boolean pictured) {
+        return pictured && part != null && part.tagged() ? List.of(true, false) : List.of();
     }
 
     /** Whether a treat is allowed at all: a safe effect, 10-60 s. */

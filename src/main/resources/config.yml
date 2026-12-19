@@ -3259,6 +3259,14 @@ kitchen:
   effects: true                 # the little treats: a short Speed, Jump Boost, Night Vision, Fire Resistance ...
   effect_seconds: 0             # 0 = each food's own (10-60 s); 5-60 = every treat lasts this many seconds
   disabled: []                  # foods to leave out (no recipe, no treat), e.g. [taco, sushi_roll]
+  # true = the Kitchen's recipes carry the foods' painted pictures, so JEI's item list and the
+  # recipe book show a pizza, a brownie and a glass of apple juice instead of a pumpkin pie, a
+  # cookie and a potion bottle, and the recipe book's ingredient slots show the tomato, the
+  # cheese and the dough (JEI builds its list from the recipes' results). Only while HCM's
+  # pictures are in CraftBridge's pack. A player WITHOUT the pack then sees the missing-model
+  # cube (purple and black) in the recipe book and in a furnace's output slot; the food in
+  # their hands is still drawn plain. false = recipes show the plain vanilla stand-ins.
+  book_pictures: true
 
 # ---------------------------------------------------------------------
 #  The Kitchen's farm (0.63): new crops to grow for the Kitchen's recipes.

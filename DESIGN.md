@@ -1,8 +1,9 @@
-# HomeCraft Management — Plugin Design Specification (v17.69)
+# HomeCraft Management — Plugin Design Specification (v17.70)
 > **Purpose of this document:** the build spec for a custom Paper plugin. It is written to be handed to Claude Code (or any implementer) as the source of truth. Design decisions still open are marked **[DECISION]** with a recommended default.
 >
 > **v11 changelog:** Rebranded the online store from "Amazon" to **Crate** (`[www.Crate.craft](https://www.Crate.craft)`), with **Rush** (fast shipping), the **Pallet** (player seller box) and the **Locker** (delivery holding). Added the **Crate Marketplace** (universal player-to-player selling — *everything* is sellable, incl. Minis), **auto-categorization into departments** using the game's own item categories, an **admin ban list**, and the **PC-as-a-browser / "Sites"** architecture. Added **in-game economy displays** (TVs/tickers/boards) and a consolidated **Economy Risks & Safeguards** section. Recorded the **Phase 2.5.1 pricing fix** (proportional elasticity + integrated bulk pricing). Marked Phases 2.5 and 3 done.
 >
+> **v17.70 changelog (0.64.1-drink-names):** `KitchenItems.make` unsets `POTION_CONTENTS` on drinks (`PotionItem.getName` names a potion after its contents and ignores `item_name`, so drinks read "Uncraftable Potion"); `Dish.tint` is no longer shown. No pack change.
 > **v17.69 changelog (0.64.0-cookbook):**
 > - **Pictures in the book:** `kitchen.book_pictures` (default true). `KitchenItems.look` (= `make` + `item_model`) is both a recipe's registered result and a pack player's held item; `KitchenItems.settled` converges held and stored items onto it.
 > - **Ingredients:** matched by food id through Paper's `RecipeChoice.predicateChoice(predicate, example)` found by reflection; fallback `ExactChoice` of both looks.

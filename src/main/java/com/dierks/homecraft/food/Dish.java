@@ -15,7 +15,8 @@ import org.bukkit.Material;
  * @param saturation saturation it gives
  * @param seconds    how long eating (or drinking) it takes
  * @param treat      the little effect eating it gives, or {@code null}
- * @param tint       a drink's colour (0xRRGGBB) in its bottle without the pack, or -1
+ * @param tint       a drink's colour (0xRRGGBB), or -1 (0.64.1: no longer shown in the bottle, see
+ *                   {@code KitchenItems.make}: a potion with contents is named after them, not after the drink)
  * @param lore       one short line, or {@code null}: Lilah can't read, the picture carries it
  */
 public record Dish(String id, String name, Group group, Material base, Style style, int nutrition, float saturation,

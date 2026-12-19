@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.64.0-cookbook`
+- **Version:** `0.64.1-drink-names`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,13 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.64.1: Drinks have their own names.** The owner, with a screenshot of the Cookbook: Apple Juice's tooltip read
+"Uncraftable Potion". A drink is a potion bottle underneath, and while a potion carries potion contents the game names
+it after them and ignores the item's own name. Drinks no longer carry potion contents, so all six show their names
+(Apple Juice, Hot Chocolate and so on) in the Cookbook, the inventory, the recipe book and JEI. Drinks already in
+inventories and chests are fixed by the look-over within a couple of seconds. A player without the pack now sees a
+plain bottle rather than one in the drink's colour. The pack does not change. Nothing to do on upgrade.
 
 **0.64.0: The Cookbook, and every food shown as itself.** The owner couldn't find brownies or apple juice: "JEI doesnt
 even show the apple juice or the brownies at all"; "make the cookbook an item so you can open it and read it like a recipe

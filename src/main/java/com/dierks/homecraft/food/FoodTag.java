@@ -11,7 +11,8 @@ import java.util.List;
  * The shared contract of the Kitchen (0.63): every new food, ingredient, crop produce and seed item carries its catalog
  * id under {@link Keys#FOOD}. Recipes and the pack's model switch recognise items by this id, never by exact item
  * equality (the item model is set or cleared with the player's pack status, so two copies of a tomato can differ).
- * Ids are lowercase snake case and double as pack model names ({@code hcm:<id>}).
+ * Ids are lowercase snake case and double as pack model names ({@code hcm:<id>}). 0.64.0: the Cookbook you hold
+ * ({@link CookbookItem}, id {@code cookbook}) carries the tag too, so the Kitchen's look-over and guards hold for it.
  */
 public final class FoodTag {
 

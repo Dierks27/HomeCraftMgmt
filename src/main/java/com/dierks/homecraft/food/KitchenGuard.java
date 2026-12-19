@@ -44,7 +44,8 @@ import java.util.List;
  * beetroot is never a tomato, and a pizza never a pumpkin pie. A crafted result gets the crafter's pack look.
  *
  * <p><b>The guards.</b> A Kitchen item (or produce) is never an ingredient in anyone else's recipe: crafting (a tomato
- * into a golden apple), a crafter, a furnace, a brewing stand, an anvil, a grindstone or a smithing table. The crops'
+ * into a golden apple), a crafter, a furnace, a brewing stand, an anvil, a grindstone, a smithing table or (0.64.0, the
+ * Cookbook being a book) an enchanting table. The crops'
  * own recipes ({@code farm_} keys) are theirs. A Kitchen dish (not produce or seeds, the crops' business) is never
  * placed as a block, fed to an animal or used on a block, and an ingredient that isn't eaten does nothing when used (a
  * batter is no bone meal, cheese no honeycomb).
@@ -264,6 +265,24 @@ public final class KitchenGuard implements Listener {
                 event.setCancelled(true);
                 return;
             }
+        }
+    }
+
+    /**
+     * 0.64.0: nothing of the Kitchen is enchanted. The Cookbook is a book underneath, and an enchanting table would take
+     * the levels and the lapis for a book the look-over then makes a plain Cookbook again.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPrepareEnchant(org.bukkit.event.enchantment.PrepareItemEnchantEvent event) {
+        if (KitchenItems.idOf(event.getItem()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEnchant(org.bukkit.event.enchantment.EnchantItemEvent event) {
+        if (KitchenItems.idOf(event.getItem()) != null) {
+            event.setCancelled(true);
         }
     }
 

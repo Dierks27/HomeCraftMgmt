@@ -42,12 +42,20 @@ public final class KitchenItems {
     }
 
     /**
-     * {@code amount} of the dish or produce {@code id}, with no model (the plain base: what a recipe's result is), or
-     * {@code null} for an unknown id.
+     * {@code amount} of the dish, produce or (0.64.0) seed packet {@code id}, or the Cookbook, with no model (the plain
+     * base), or {@code null} for an unknown id. This is the one item every copy of {@code id} is: {@link #look} only
+     * adds the pack's model to it.
      */
     public static ItemStack make(String id, int amount) {
         Dish d = FoodCatalog.get(id);
         if (d == null) {
+            if (CookbookItem.ID.equals(id)) {
+                return CookbookItem.item(amount); // 0.64.0
+            }
+            com.dierks.homecraft.food.farm.Crop seeds = com.dierks.homecraft.food.farm.Crop.bySeeds(id);
+            if (seeds != null) {
+                return com.dierks.homecraft.food.farm.CropItems.seeds(seeds, amount); // 0.64.0: for the Cookbook
+            }
             return Produce.item(id, amount);
         }
         ItemStack item = new ItemStack(d.base(), Math.max(1, amount));
@@ -126,6 +134,72 @@ public final class KitchenItems {
             return null;
         }
         return new KitchenRecipes.Slot(item.getType(), idOf(item));
+    }
+
+    // ---- 0.64.0: one exact item per id and look -------------------------------------------------------------------
+
+    /**
+     * The pack's model for {@code id} when the look is {@code on} ({@code hcm:<id>}), or {@code null}: the one thing a
+     * drawn item has that a plain one hasn't. Pure.
+     */
+    public static String modelFor(String id, boolean on) {
+        return on && FoodArt.draws(id) ? FoodArt.modelId(id) : null;
+    }
+
+    /**
+     * 0.64.0, the one exact item for {@code id} in a look: {@link #make} and, when {@code on}, the pack's model, nothing
+     * else. A recipe's result in the recipe book, the ingredient pictures it takes, a crafted result, {@code /hcm food
+     * give} and the two-second look-over all come from here, so a pizza in a player's hand has exactly the components of
+     * the pizza a recipe makes. JEI (through CraftBridge) tells Kitchen items apart by their whole component patch, so
+     * its "show recipe" on a held food only finds the food when the two are the same.
+     */
+    public static ItemStack look(String id, int amount, boolean on) {
+        ItemStack item = make(id, amount);
+        String model = modelFor(id, on);
+        if (item != null && model != null) {
+            item.setData(DataComponentTypes.ITEM_MODEL, Key.key(model));
+        }
+        return item;
+    }
+
+    private static final java.util.Map<String, ItemStack> PLAIN = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<String, ItemStack> DRAWN = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** One of {@code id} in a look, made once and kept to compare with (never handed out: {@link #look} is). */
+    private static ItemStack kept(String id, boolean on) {
+        java.util.Map<String, ItemStack> map = on ? DRAWN : PLAIN;
+        ItemStack have = map.get(id);
+        if (have == null) {
+            have = look(id, 1, on);
+            if (have != null) {
+                map.put(id, have);
+            }
+        }
+        return have;
+    }
+
+    /**
+     * What {@code item} should be for a holder whose pack look is {@code on}, or {@code null} when it is exactly that
+     * already (or carries no food id): {@link #look} of its id, as many as there are. An item of an id nobody makes any
+     * more only has its model put on or taken off. So an item made by an older version, or one that picked up a stray
+     * difference, becomes the one a recipe takes and JEI knows.
+     */
+    public static ItemStack settled(ItemStack item, boolean on) {
+        String id = idOf(item);
+        if (id == null) {
+            return null;
+        }
+        ItemStack want = kept(id, on && FoodArt.draws(id));
+        if (want == null) {
+            ItemStack copy = item.clone();
+            return withModel(copy, on) ? copy : null;
+        }
+        if (item.isSimilar(want)) {
+            return null;
+        }
+        ItemStack out = want.clone();
+        out.setAmount(item.getAmount());
+        return out;
     }
 
     /**

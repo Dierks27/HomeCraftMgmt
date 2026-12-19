@@ -59,10 +59,26 @@ import java.util.Set;
  * its own button rather than one button cycling through them all. Re-registered on {@code /hcm reload}, and unlocked for
  * every player on join (as {@code RecipeManager}'s blocks are).
  *
+ * <p><b>0.64.0, pictures in the recipe book and JEI</b> ({@code kitchen.book_pictures}, while HCM's models are in the
+ * pack: {@link #pictured}). The owner looked for the foods in JEI and found cookies, bread and pumpkin pies: CraftBridge
+ * builds JEI's list from every recipe's result, and a result had no model. Now a recipe's result is the food's drawn
+ * look ({@link KitchenItems#look}: {@code hcm:<id>}), and each Kitchen ingredient it takes is registered as an exact
+ * choice that shows the drawn item and takes the Kitchen's own item in either look ({@link #choice}: by food id where
+ * Paper can, else an exact choice of the two looks), so the book's ingredient slots show the tomato and the cheese. The
+ * server then finds a recipe only for the Kitchen's own items (a plain beetroot is no longer even a candidate);
+ * {@link KitchenGuard} still checks every item by its food id. Off, or without the pack, the recipes are registered as
+ * before: plain results, ingredients by their base material.
+ *
+ * <p><b>0.64.0, the Cookbook</b> ({@link CookbookItem}): its recipe is registered and unlocked with the Kitchen's.
+ * <b>JEI</b> ({@link KitchenJei}): after each registration CraftBridge's client mod is told the Kitchen's items and what
+ * each recipe really takes.
+ *
  * <p><b>The pack.</b> The model ({@code hcm:<id>}) is on an item only while its holder draws HCM's pack
  * ({@link PackModels#drawsFor}): on join, when the pack's status changes, on pickup, on a crafted result, when a chest is
  * opened, and every two seconds for anything else (a furnace's output taken, a trade). An item on the ground or in a
- * furnace has none: whoever looks sees the plain base, never a missing model.
+ * furnace has none: whoever looks sees the plain base, never a missing model. (0.64.0: with the recipe book's pictures
+ * on, a furnace's output is the recipe's own result, drawn; it has to be, or the furnace would stop after one.)
+ * 0.64.0: the look-over settles each item on the one exact item of its id ({@link KitchenItems#settled}).
  */
 public final class KitchenService implements Listener {
 
@@ -75,9 +91,15 @@ public final class KitchenService implements Listener {
     /** The keys registered now, and their recipe. */
     private final Map<NamespacedKey, KitchenRecipe> registered = new LinkedHashMap<>();
     private BukkitTask sweep;
+    /** 0.64.0: whether the recipes registered now carry the pack's pictures ({@link KitchenRules#bookPictures}). */
+    private boolean pictured;
+
+    /** 0.64.0: the Kitchen in JEI, through CraftBridge's client mod. */
+    private final KitchenJei jei;
 
     public KitchenService(HomeCraftManagement plugin) {
         this.plugin = plugin;
+        this.jei = new KitchenJei(plugin, this);
     }
 
     /** The settings of the day. */
@@ -134,14 +156,39 @@ public final class KitchenService implements Listener {
         return new NamespacedKey(plugin, "x").getNamespace();
     }
 
+    /** 0.64.0: whether the recipes registered now carry the pack's pictures. */
+    public boolean pictured() {
+        return pictured;
+    }
+
+    /** Whether HCM's models are in the pack now. */
+    private boolean packActive() {
+        PackModels pack = plugin.packModels();
+        return pack != null && pack.active();
+    }
+
+    /**
+     * 0.64.0: HCM's models went into the pack (or didn't) after the recipes were registered: on enable the Kitchen
+     * starts before the pack does. The recipes are registered again when that changes what they should carry.
+     */
+    public void packChanged() {
+        if (KitchenRules.bookPictures(settings(), packActive()) != pictured) {
+            registerRecipes();
+        }
+    }
+
     void registerRecipes() {
         unregister();
         KitchenConfig.Kitchen k = settings();
+        pictured = KitchenRules.bookPictures(k, packActive());
         if (!k.enabled()) {
             plugin.getLogger().info("Kitchen: off (kitchen.enabled) - no Kitchen recipes.");
+            jei.sync(registered, !Bukkit.getOnlinePlayers().isEmpty());
             return;
         }
         int added = 0;
+        byFoodId = 0;
+        byExactLook = 0;
         List<String> skipped = new ArrayList<>();
         for (KitchenRecipe r : KitchenRecipes.ALL) {
             if (!k.on(r.result())) {
@@ -155,9 +202,18 @@ public final class KitchenService implements Listener {
                         + e.getMessage());
             }
         }
+        try {
+            added += register(CookbookItem.RECIPE); // 0.64.0: the Cookbook you hold
+        } catch (RuntimeException e) {
+            plugin.getLogger().warning("Kitchen: the Cookbook's recipe could not be added: " + e.getMessage());
+        }
         plugin.getLogger().info("Kitchen: " + added + " recipe(s) in the recipe book"
+                + (pictured ? ", with their pictures" + (byExactLook > 0 ? " (Kitchen ingredients are matched as"
+                + " exact items: this Paper build has no predicateChoice, a later 26.2 build matches them by food id)"
+                : "") : "")
                 + (skipped.isEmpty() ? "" : " (left out: " + String.join(", ", skipped) + ")") + ".");
         selfCheck();
+        jei.sync(registered, !Bukkit.getOnlinePlayers().isEmpty()); // 0.64.0: JEI's list and its recipes' real parts
         if (!Bukkit.getOnlinePlayers().isEmpty()) {
             try {
                 Bukkit.updateRecipes();
@@ -171,7 +227,7 @@ public final class KitchenService implements Listener {
     }
 
     private int register(KitchenRecipe r) {
-        ItemStack result = KitchenItems.make(r.result(), r.amount());
+        ItemStack result = KitchenItems.look(r.result(), r.amount(), pictured);
         if (result == null) {
             throw new IllegalStateException("no item " + r.result());
         }
@@ -208,12 +264,87 @@ public final class KitchenService implements Listener {
         return added;
     }
 
-    private static RecipeChoice choice(Part p) {
+    /**
+     * What a part is registered as. A plain part, and every part while the recipes carry no pictures: its materials. A
+     * Kitchen item or produce with the pictures on, so the recipe book shows its picture:
+     * <ul>
+     *   <li>where this Paper build has it ({@link #BY_ID}: {@code RecipeChoice.predicateChoice}, 26.2's later builds), a
+     *       choice that matches by the item's food id and shows the drawn item. Any copy of the food is taken, whatever
+     *       its look, and the book shows one steady picture;</li>
+     *   <li>otherwise an exact choice of its two looks ({@link KitchenRules#looks}), the drawn one first: the server
+     *       takes whichever look the item in the grid has, and the book's slot alternates between the two.</li>
+     * </ul>
+     * Whatever goes wrong building either leaves the part registered by its materials, as before 0.64.0.
+     */
+    private RecipeChoice choice(Part p) {
         List<Material> m = KitchenRecipes.materials(p);
         if (m.isEmpty()) {
             throw new IllegalStateException("no material for " + p);
         }
+        List<Boolean> looks = KitchenRules.looks(p, pictured);
+        if (!looks.isEmpty()) {
+            try {
+                List<ItemStack> exact = new ArrayList<>();
+                for (boolean on : looks) {
+                    ItemStack it = KitchenItems.look(p.food(), 1, on);
+                    if (it != null) {
+                        exact.add(it);
+                    }
+                }
+                if (exact.size() == looks.size()) {
+                    RecipeChoice byId = byId(p.food(), exact.getFirst());
+                    if (byId != null) {
+                        byFoodId++;
+                        return byId;
+                    }
+                    RecipeChoice either = new RecipeChoice.ExactChoice(exact);
+                    byExactLook++;
+                    return either;
+                }
+            } catch (RuntimeException | LinkageError e) {
+                plugin.getLogger().fine("Kitchen: " + p + " is registered by its material: " + e);
+            }
+        }
         return new RecipeChoice.MaterialChoice(m);
+    }
+
+    /** How many parts the recipes registered now match by food id, and how many as an exact item of either look. */
+    private int byFoodId;
+    private int byExactLook;
+
+    /**
+     * Paper's {@code RecipeChoice#predicateChoice} (a predicate and the item to show), or {@code null} on a build without it. Found by
+     * name: HCM compiles against 26.2 build 107, which hasn't got it; a server on a later build has.
+     */
+    private static final java.lang.invoke.MethodHandle BY_ID = findPredicateChoice();
+
+    private static java.lang.invoke.MethodHandle findPredicateChoice() {
+        try {
+            return java.lang.invoke.MethodHandles.publicLookup().findStatic(RecipeChoice.class, "predicateChoice",
+                    java.lang.invoke.MethodType.methodType(
+                            Class.forName("org.bukkit.inventory.RecipeChoice$PredicateChoice"),
+                            java.util.function.Predicate.class, ItemStack.class));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
+    /** Whether this server's Paper build can match a recipe's part by food id and still show its picture. */
+    static boolean matchesByFoodId() {
+        return BY_ID != null;
+    }
+
+    /** A choice that takes any item carrying food id {@code id} and shows {@code drawn}, or {@code null}. */
+    private static RecipeChoice byId(String id, ItemStack drawn) {
+        if (BY_ID == null) {
+            return null;
+        }
+        try {
+            java.util.function.Predicate<ItemStack> is = stack -> id.equals(KitchenItems.idOf(stack));
+            return (RecipeChoice) BY_ID.invoke(is, drawn.clone());
+        } catch (Throwable t) {
+            return null; // the exact choice instead
+        }
     }
 
     private void unregister() {
@@ -238,7 +369,10 @@ public final class KitchenService implements Listener {
             }
             ItemStack[] grid = new ItemStack[9];
             for (int i = 0; i < r.parts().size(); i++) {
-                grid[i] = new ItemStack(KitchenRecipes.materials(r.parts().get(i)).getFirst());
+                Part part = r.parts().get(i);
+                // 0.64.0: a Kitchen part as the item itself (plain), which an exact choice takes and a material one too
+                ItemStack own = part.tagged() ? KitchenItems.make(part.food(), 1) : null;
+                grid[i] = own != null ? own : new ItemStack(KitchenRecipes.materials(part).getFirst());
             }
             try {
                 Recipe found = Bukkit.getCraftingRecipe(grid, w);
@@ -350,23 +484,33 @@ public final class KitchenService implements Listener {
         return item;
     }
 
-    /** Everything {@code p} carries with the look their pack draws. */
+    /**
+     * Everything {@code p} carries with the look their pack draws. 0.64.0: each settled on the one exact item of its id
+     * in that look ({@link KitchenItems#settled}), so what a player holds is what the recipes take and JEI knows.
+     */
     void draw(Player p) {
         if (p == null || !p.isOnline()) {
             return;
         }
         try {
-            boolean on = draws(p);
-            Inventory inv = p.getInventory();
-            ItemStack[] all = inv.getContents();
-            for (int i = 0; i < all.length; i++) {
-                ItemStack it = all[i];
-                if (it != null && KitchenItems.idOf(it) != null && KitchenItems.withModel(it, on)) {
-                    inv.setItem(i, it);
-                }
-            }
+            settle(p.getInventory(), draws(p));
         } catch (RuntimeException ignored) {
             // the items keep the look they had until the next sweep
+        }
+    }
+
+    /** Every Kitchen item in {@code inv} settled on its look ({@code on}: drawn). */
+    private static void settle(Inventory inv, boolean on) {
+        ItemStack[] all = inv.getContents();
+        for (int i = 0; i < all.length; i++) {
+            ItemStack it = all[i];
+            if (it == null || it.getType().isAir()) {
+                continue;
+            }
+            ItemStack fixed = KitchenItems.settled(it, on);
+            if (fixed != null) {
+                inv.setItem(i, fixed);
+            }
         }
     }
 
@@ -431,17 +575,41 @@ public final class KitchenService implements Listener {
             return;
         }
         try {
-            boolean on = draws(p);
-            Inventory inv = event.getInventory();
-            ItemStack[] all = inv.getContents();
-            for (int i = 0; i < all.length; i++) {
-                ItemStack it = all[i];
-                if (it != null && KitchenItems.idOf(it) != null && KitchenItems.withModel(it, on)) {
-                    inv.setItem(i, it);
-                }
-            }
+            settle(event.getInventory(), draws(p));
         } catch (RuntimeException ignored) {
             // the look is cosmetic
         }
+    }
+
+    /** The cookers whose output slot holds what a recipe made. */
+    private static final Set<InventoryType> COOKERS = Set.of(InventoryType.FURNACE, InventoryType.SMOKER,
+            InventoryType.BLAST_FURNACE);
+
+    /**
+     * 0.64.0, a furnace or smoker opened: what is in its output gets the look the recipes make now (drawn with the
+     * book's pictures on, plain without). A furnace only cooks on while its output is exactly its recipe's result, so a
+     * pizza cooked before the pictures were switched on (or off) would hold it up until somebody took it out.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onOpenCooker(InventoryOpenEvent event) {
+        if (!COOKERS.contains(event.getInventory().getType())
+                || !(event.getInventory() instanceof org.bukkit.inventory.FurnaceInventory furnace)) {
+            return;
+        }
+        try {
+            ItemStack out = furnace.getResult();
+            ItemStack fixed = out == null || out.getType().isAir() ? null : KitchenItems.settled(out, pictured);
+            if (fixed != null) {
+                furnace.setResult(fixed);
+            }
+        } catch (RuntimeException ignored) {
+            // the output stays as it is until somebody takes it
+        }
+    }
+
+    /** Taken out of a furnace: the taker's look, a tick later (not the two seconds of the look-over). */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onExtract(org.bukkit.event.inventory.FurnaceExtractEvent event) {
+        drawSoon(event.getPlayer());
     }
 }

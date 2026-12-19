@@ -37,13 +37,23 @@ public final class KitchenConfig {
      * @param effects       whether the foods with a treat give it (a short Speed, Jump Boost, Night Vision ...)
      * @param effectSeconds 0: each treat lasts its food's own time (10-60 s); 5-60: every treat lasts this long
      * @param disabled      dish ids left out: no recipe makes them and they give no treat
+     * @param bookPictures  0.64.0: whether the Kitchen's recipes carry the foods' pack pictures (their results, and the
+     *                      Kitchen ingredients they take), so the recipe book and JEI show a pizza and not a pumpkin
+     *                      pie. Only while HCM's models are in the pack; a player without the pack sees the
+     *                      missing-model cube in the recipe book when it is on
      */
-    public record Kitchen(boolean enabled, boolean effects, int effectSeconds, Set<String> disabled) {
+    public record Kitchen(boolean enabled, boolean effects, int effectSeconds, Set<String> disabled,
+                          boolean bookPictures) {
 
         /** The shipped settings. */
-        public static final Kitchen DEFAULTS = new Kitchen(true, true, 0, Set.of());
+        public static final Kitchen DEFAULTS = new Kitchen(true, true, 0, Set.of(), true);
         /** Until config.yml has been read: switched off. */
-        public static final Kitchen OFF = new Kitchen(false, true, 0, Set.of());
+        public static final Kitchen OFF = new Kitchen(false, true, 0, Set.of(), true);
+
+        /** The settings with the shipped {@code book_pictures} (on). */
+        public Kitchen(boolean enabled, boolean effects, int effectSeconds, Set<String> disabled) {
+            this(enabled, effects, effectSeconds, disabled, true);
+        }
 
         public Kitchen {
             disabled = disabled == null ? Set.of() : Collections.unmodifiableSet(new TreeSet<>(disabled));
@@ -108,6 +118,19 @@ public final class KitchenConfig {
             w.accept(PATH + ".disabled names no such food: " + String.join(", ", unknown)
                     + " (/hcm food list shows the ids).");
         }
-        return new Kitchen(enabled, effects, seconds, disabled);
+        boolean bookPictures = d.bookPictures();
+        Object pictures = root.get(PATH + ".book_pictures");
+        if (pictures instanceof Boolean b) {
+            bookPictures = b;
+        } else if (pictures != null) {
+            String word = String.valueOf(pictures).trim().toLowerCase(Locale.ROOT);
+            if (word.equals("true") || word.equals("false")) {
+                bookPictures = word.equals("true");
+            } else {
+                w.accept(PATH + ".book_pictures '" + pictures + "' is not true or false; using " + d.bookPictures()
+                        + ".");
+            }
+        }
+        return new Kitchen(enabled, effects, seconds, disabled, bookPictures);
     }
 }

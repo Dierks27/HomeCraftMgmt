@@ -137,6 +137,22 @@ class DepartmentIconsTest {
         }
     }
 
+    /** 0.64.0: the PC's Cookbook site wears an icon of its own too: no department's, no chrome, no other Site's. */
+    @Test
+    void theCookbookSiteIconIsNoTabAndNoChrome() throws Exception {
+        Material icon = SiteLauncherMenu.COOKBOOK_ICON;
+        assertFalse(MENU_CHROME.contains(icon), "the Cookbook site would look like a button: " + icon);
+        for (String tab : shippedTabs()) {
+            assertFalse(DepartmentIcons.of(tab) == icon, "the Cookbook site wears the '" + tab + "' tab's icon");
+        }
+        assertFalse(icon == DepartmentIcons.FALLBACK);
+        for (Material other : List.of(Material.COMPASS, Material.EMERALD, Material.CHEST, Material.PAPER,
+                Material.PLAYER_HEAD, Material.CHEST_MINECART, SiteLauncherMenu.TRADE_ICON, Material.KNOWLEDGE_BOOK,
+                Material.FILLED_MAP)) {
+            assertFalse(icon == other, "another Site's icon: " + other);
+        }
+    }
+
     /** The fallback is what an admin's own department gets, so it has to be visible too. */
     @Test
     void anUnknownDepartmentGetsTheFallback() {

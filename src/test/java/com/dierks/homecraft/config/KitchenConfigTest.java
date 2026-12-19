@@ -54,6 +54,25 @@ class KitchenConfigTest {
         assertEquals(0, d.effectSeconds(), "each food's own length");
         assertEquals(Set.of(), d.disabled());
         assertFalse(Kitchen.OFF.enabled(), "off until config.yml is read");
+        assertTrue(d.bookPictures(), "0.64.0: the recipe book and JEI show the foods' pictures");
+        assertTrue(bundled().isBoolean("kitchen.book_pictures"), "the key ships, so the backfill adds it");
+        assertTrue(String.join(" ", bundled().getComments("kitchen.book_pictures")).contains("missing-model"),
+                "and its comment says what a player without the pack sees");
+    }
+
+    @Test
+    void bookPictures() throws Exception {
+        List<String> warnings = new ArrayList<>();
+        assertFalse(parse("kitchen:\n  book_pictures: false\n", warnings).bookPictures());
+        assertTrue(parse("kitchen:\n  book_pictures: true\n", warnings).bookPictures());
+        assertTrue(parse("kitchen:\n  enabled: true\n", warnings).bookPictures(), "a missing key is the shipped value");
+        assertFalse(parse("kitchen:\n  book_pictures: 'false'\n", warnings).bookPictures(), "the word, quoted");
+        assertEquals(List.of(), warnings);
+        assertTrue(parse("kitchen:\n  book_pictures: maybe\n", warnings).bookPictures(), "nonsense is the shipped value");
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertTrue(warnings.get(0).contains("kitchen.book_pictures"), warnings.get(0));
+        assertTrue(new Kitchen(true, true, 0, Set.of()).bookPictures(), "the four-setting form keeps it on");
+        assertFalse(new Kitchen(true, true, 0, Set.of(), false).bookPictures());
     }
 
     @Test

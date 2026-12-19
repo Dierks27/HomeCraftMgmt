@@ -43,6 +43,12 @@ public final class SiteLauncherMenu extends Menu {
      */
     static final Material TRADE_ICON = Material.BUNDLE;
 
+    /**
+     * The Cookbook site's icon (0.64.0): a cake. Like every Site's, it is neither a department tab's nor a piece of the
+     * menu chrome ({@code DepartmentIconsTest}).
+     */
+    static final Material COOKBOOK_ICON = Material.CAKE;
+
     /** One destination on the launcher. */
     private record Site(Material icon, String name, String blurb, Consumer<Player> open) {
     }
@@ -111,6 +117,10 @@ public final class SiteLauncherMenu extends Menu {
                 "How tokens, Minis, wild Minis and the Arcade work.",
                 p -> new com.dierks.homecraft.gui.arcade.GuideMenu(plugin, p,
                         com.dierks.homecraft.gui.arcade.GuideMenu.TOKENS, this::reopen).open(p)));
+        if (plugin.config().kitchen().enabled()) { // 0.64.0: every food by its picture, and how it is made
+            out.add(new Site(COOKBOOK_ICON, "&6Cookbook", "Every food by its picture, and how to make it.",
+                    p -> com.dierks.homecraft.gui.food.CookbookMenu.open(plugin, p, this::reopen)));
+        }
         if (plugin.config().courier().enabled()) {
             out.add(new Site(Material.FILLED_MAP, "&2Courier",
                     "Take a delivery run and get paid for the trip.",

@@ -73,6 +73,11 @@ public final class FoodArt {
     static final int WAFFLE = 0xD99A4E;
     static final int PAPER = 0xEFE4C8;
 
+    /** 0.64.0: the Cookbook item's picture ({@code hcm:cookbook}): an open book with a slice of pizza on its page. */
+    public static final String COOKBOOK = "cookbook";
+    /** 0.64.0: the fat arrow the Cookbook's pages point with ({@code hcm:cookbook_arrow}), a menu picture only. */
+    public static final String ARROW = "cookbook_arrow";
+
     private static final Map<String, Consumer<Paint>> PAINTERS = new LinkedHashMap<>();
 
     static {
@@ -139,6 +144,9 @@ public final class FoodArt {
         for (String produce : FoodTag.PRODUCE) {
             PAINTERS.put(FoodTag.seedsOf(produce), p -> seeds(p, produce));
         }
+        // ---- 0.64.0: the Cookbook you hold, and the arrow its pages point with ----
+        PAINTERS.put(COOKBOOK, FoodArt::cookbook);
+        PAINTERS.put(ARROW, FoodArt::arrow);
     }
 
     private FoodArt() {
@@ -146,7 +154,7 @@ public final class FoodArt {
 
     // ---- names ---------------------------------------------------------------------------------------------------
 
-    /** Every picture's name: each dish of the catalog, each produce and each seed packet. */
+    /** Every picture's name: each dish of the catalog, each produce and each seed packet, and (0.64.0) the Cookbook's two. */
     public static List<String> names() {
         return List.copyOf(PAINTERS.keySet());
     }
@@ -238,6 +246,42 @@ public final class FoodArt {
             }
         }
         return out;
+    }
+
+    // ---- 0.64.0: the Cookbook ----------------------------------------------------------------------------------------
+
+    /** An open book lying flat: a red cover, two cream pages, a pizza slice on the left one, writing on the right. */
+    private static void cookbook(Paint p) {
+        int cover = 0xC0392B;
+        int page = 0xFFF6DD;
+        p.fill(poly(1, 9, 16, 12, 31, 9, 31, 26, 16, 29, 1, 26), cover); // the cover, a little wider than the pages
+        p.fill(poly(3, 7, 16, 10, 16, 26.5, 3, 23.5), page); // the left page
+        p.fill(poly(16, 10, 29, 7, 29, 23.5, 16, 26.5), page); // the right page
+        p.fill(poly(3, 22, 16, 25, 16, 26.5, 3, 23.5), shade(page, 0.82)); // the pages' edge
+        p.fill(poly(16, 25, 29, 22, 29, 23.5, 16, 26.5), shade(page, 0.82));
+        p.fill(rect(15.5, 10, 16.5, 27), shade(page, 0.7)); // the fold
+        // the left page's picture: a slice of pizza
+        p.fill(poly(5, 11, 14, 13, 9, 21.5), CHEESE);
+        p.fill(poly(4.5, 10, 14.5, 12.2, 14.2, 14, 4.8, 12), CRUST);
+        p.fill(circle(8.5, 14.5, 1.3), 0xB3202A);
+        p.fill(circle(11.2, 16, 1.2), 0xB3202A);
+        // the right page: a little red tomato over three lines of writing
+        p.fill(circle(22.5, 13.5, 2.8), TOMATO);
+        p.fill(rect(21, 10, 24, 11), LEAF);
+        p.dot(21, 12, 0xFF8A80);
+        for (int y : new int[]{18, 20, 22}) {
+            p.fill(rect(19, y, y == 22 ? 24 : 27, y + 1), 0x9A8F7A);
+        }
+        p.fill(poly(14.5, 26, 17.5, 26, 17.5, 31, 16, 29.5, 14.5, 31), 0xF2C230); // the ribbon
+    }
+
+    /** A fat arrow pointing right: "these make that". Green, with a lighter top edge. */
+    private static void arrow(Paint p) {
+        int green = 0x5FBF3A;
+        Paint.Shape a = poly(3, 12, 17, 12, 17, 5, 30, 16, 17, 27, 17, 20, 3, 20);
+        p.fill(a, green);
+        p.fill(poly(4, 13, 18, 13, 18, 8, 22, 11.5, 18, 15, 4, 15), shade(green, 1.35));
+        p.fill(poly(3, 18.5, 17, 18.5, 17, 20, 3, 20), shade(green, 0.8));
     }
 
     // ---- the meals ---------------------------------------------------------------------------------------------------

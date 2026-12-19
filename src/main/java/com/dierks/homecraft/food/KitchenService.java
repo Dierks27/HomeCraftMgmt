@@ -63,12 +63,15 @@ import java.util.Set;
  * pack: {@link #pictured}). The owner looked for the foods in JEI and found cookies, bread and pumpkin pies: CraftBridge
  * builds JEI's list from every recipe's result, and a result had no model. Now a recipe's result is the food's drawn
  * look ({@link KitchenItems#look}: {@code hcm:<id>}), and each Kitchen ingredient it takes is registered as an exact
- * choice of the item's two looks (drawn first, then plain), so the book's ingredient slots show the tomato and the
- * cheese and the server takes either look. The server then finds a recipe only for the Kitchen's own items (a plain
- * beetroot is no longer even a candidate); {@link KitchenGuard} still checks every item by its food id. Off, or without
- * the pack, the recipes are registered as before: plain results, ingredients by their base material.
+ * choice that shows the drawn item and takes the Kitchen's own item in either look ({@link #choice}: by food id where
+ * Paper can, else an exact choice of the two looks), so the book's ingredient slots show the tomato and the cheese. The
+ * server then finds a recipe only for the Kitchen's own items (a plain beetroot is no longer even a candidate);
+ * {@link KitchenGuard} still checks every item by its food id. Off, or without the pack, the recipes are registered as
+ * before: plain results, ingredients by their base material.
  *
  * <p><b>0.64.0, the Cookbook</b> ({@link CookbookItem}): its recipe is registered and unlocked with the Kitchen's.
+ * <b>JEI</b> ({@link KitchenJei}): after each registration CraftBridge's client mod is told the Kitchen's items and what
+ * each recipe really takes.
  *
  * <p><b>The pack.</b> The model ({@code hcm:<id>}) is on an item only while its holder draws HCM's pack
  * ({@link PackModels#drawsFor}): on join, when the pack's status changes, on pickup, on a crafted result, when a chest is
@@ -91,8 +94,12 @@ public final class KitchenService implements Listener {
     /** 0.64.0: whether the recipes registered now carry the pack's pictures ({@link KitchenRules#bookPictures}). */
     private boolean pictured;
 
+    /** 0.64.0: the Kitchen in JEI, through CraftBridge's client mod. */
+    private final KitchenJei jei;
+
     public KitchenService(HomeCraftManagement plugin) {
         this.plugin = plugin;
+        this.jei = new KitchenJei(plugin, this);
     }
 
     /** The settings of the day. */
@@ -176,9 +183,12 @@ public final class KitchenService implements Listener {
         pictured = KitchenRules.bookPictures(k, packActive());
         if (!k.enabled()) {
             plugin.getLogger().info("Kitchen: off (kitchen.enabled) - no Kitchen recipes.");
+            jei.sync(registered, !Bukkit.getOnlinePlayers().isEmpty());
             return;
         }
         int added = 0;
+        byFoodId = 0;
+        byExactLook = 0;
         List<String> skipped = new ArrayList<>();
         for (KitchenRecipe r : KitchenRecipes.ALL) {
             if (!k.on(r.result())) {
@@ -198,9 +208,12 @@ public final class KitchenService implements Listener {
             plugin.getLogger().warning("Kitchen: the Cookbook's recipe could not be added: " + e.getMessage());
         }
         plugin.getLogger().info("Kitchen: " + added + " recipe(s) in the recipe book"
-                + (pictured ? ", with their pictures" : "")
+                + (pictured ? ", with their pictures" + (byExactLook > 0 ? " (Kitchen ingredients are matched as"
+                + " exact items: this Paper build has no predicateChoice, a later 26.2 build matches them by food id)"
+                : "") : "")
                 + (skipped.isEmpty() ? "" : " (left out: " + String.join(", ", skipped) + ")") + ".");
         selfCheck();
+        jei.sync(registered, !Bukkit.getOnlinePlayers().isEmpty()); // 0.64.0: JEI's list and its recipes' real parts
         if (!Bukkit.getOnlinePlayers().isEmpty()) {
             try {
                 Bukkit.updateRecipes();
@@ -253,9 +266,15 @@ public final class KitchenService implements Listener {
 
     /**
      * What a part is registered as. A plain part, and every part while the recipes carry no pictures: its materials. A
-     * Kitchen item or produce with the pictures on: an exact choice of its two looks ({@link KitchenRules#looks}), the
-     * drawn one first, so the recipe book shows its picture and the server takes whichever look the item in the grid
-     * has.
+     * Kitchen item or produce with the pictures on, so the recipe book shows its picture:
+     * <ul>
+     *   <li>where this Paper build has it ({@link #BY_ID}: {@code RecipeChoice.predicateChoice}, 26.2's later builds), a
+     *       choice that matches by the item's food id and shows the drawn item. Any copy of the food is taken, whatever
+     *       its look, and the book shows one steady picture;</li>
+     *   <li>otherwise an exact choice of its two looks ({@link KitchenRules#looks}), the drawn one first: the server
+     *       takes whichever look the item in the grid has, and the book's slot alternates between the two.</li>
+     * </ul>
+     * Whatever goes wrong building either leaves the part registered by its materials, as before 0.64.0.
      */
     private RecipeChoice choice(Part p) {
         List<Material> m = KitchenRecipes.materials(p);
@@ -264,18 +283,68 @@ public final class KitchenService implements Listener {
         }
         List<Boolean> looks = KitchenRules.looks(p, pictured);
         if (!looks.isEmpty()) {
-            List<ItemStack> exact = new ArrayList<>();
-            for (boolean on : looks) {
-                ItemStack it = KitchenItems.look(p.food(), 1, on);
-                if (it != null) {
-                    exact.add(it);
+            try {
+                List<ItemStack> exact = new ArrayList<>();
+                for (boolean on : looks) {
+                    ItemStack it = KitchenItems.look(p.food(), 1, on);
+                    if (it != null) {
+                        exact.add(it);
+                    }
                 }
-            }
-            if (exact.size() == looks.size()) {
-                return new RecipeChoice.ExactChoice(exact);
+                if (exact.size() == looks.size()) {
+                    RecipeChoice byId = byId(p.food(), exact.getFirst());
+                    if (byId != null) {
+                        byFoodId++;
+                        return byId;
+                    }
+                    RecipeChoice either = new RecipeChoice.ExactChoice(exact);
+                    byExactLook++;
+                    return either;
+                }
+            } catch (RuntimeException | LinkageError e) {
+                plugin.getLogger().fine("Kitchen: " + p + " is registered by its material: " + e);
             }
         }
         return new RecipeChoice.MaterialChoice(m);
+    }
+
+    /** How many parts the recipes registered now match by food id, and how many as an exact item of either look. */
+    private int byFoodId;
+    private int byExactLook;
+
+    /**
+     * Paper's {@code RecipeChoice#predicateChoice} (a predicate and the item to show), or {@code null} on a build without it. Found by
+     * name: HCM compiles against 26.2 build 107, which hasn't got it; a server on a later build has.
+     */
+    private static final java.lang.invoke.MethodHandle BY_ID = findPredicateChoice();
+
+    private static java.lang.invoke.MethodHandle findPredicateChoice() {
+        try {
+            return java.lang.invoke.MethodHandles.publicLookup().findStatic(RecipeChoice.class, "predicateChoice",
+                    java.lang.invoke.MethodType.methodType(
+                            Class.forName("org.bukkit.inventory.RecipeChoice$PredicateChoice"),
+                            java.util.function.Predicate.class, ItemStack.class));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
+    /** Whether this server's Paper build can match a recipe's part by food id and still show its picture. */
+    static boolean matchesByFoodId() {
+        return BY_ID != null;
+    }
+
+    /** A choice that takes any item carrying food id {@code id} and shows {@code drawn}, or {@code null}. */
+    private static RecipeChoice byId(String id, ItemStack drawn) {
+        if (BY_ID == null) {
+            return null;
+        }
+        try {
+            java.util.function.Predicate<ItemStack> is = stack -> id.equals(KitchenItems.idOf(stack));
+            return (RecipeChoice) BY_ID.invoke(is, drawn.clone());
+        } catch (Throwable t) {
+            return null; // the exact choice instead
+        }
     }
 
     private void unregister() {

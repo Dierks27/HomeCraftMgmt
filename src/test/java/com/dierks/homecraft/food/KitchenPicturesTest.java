@@ -90,6 +90,12 @@ class KitchenPicturesTest {
                 "a registered recipe's result is the look");
         assertTrue(service.contains("ItemStack it = KitchenItems.look(p.food(), 1, on);"),
                 "and so is each ingredient picture");
+        assertTrue(service.contains("RecipeChoice byId = byId(p.food(), exact.getFirst());"),
+                "the drawn look is the one shown where Paper matches by food id");
+        assertTrue(service.contains("id.equals(KitchenItems.idOf(stack))"), "matched by food id, whatever the look");
+        // compiled against 26.2 build 107, which has no predicateChoice: looked up by name, never linked
+        assertFalse(service.contains("RecipeChoice.predicateChoice("), "never called directly: it would not link on 107");
+        assertTrue(service.contains("findStatic(RecipeChoice.class, \"predicateChoice\""), "looked up by name");
         assertTrue(service.contains("ItemStack fixed = KitchenItems.settled(it, on);"),
                 "the look-over settles a held food on it");
         String settled = between(items, "public static ItemStack settled(ItemStack item, boolean on) {", "\n    }\n");

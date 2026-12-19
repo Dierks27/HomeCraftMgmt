@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.64.2-on-the-ground`
+- **Version:** `0.64.3-jade-labels`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,14 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.64.3: Jade knows the crops.** The owner uses Jade, and looking at a growing plant told them nothing. Jade skips
+interaction entities, so the name 0.64.2 put on a plant's hit box never reaches it. Jade does show a block as the item of
+a display entity inside that block's cube (its "datapack blocks"), so each plant now has an unseen label display in the
+middle of its farmland block: the crop's item, named "Lettuce" or "Lettuce (ripe)", marked with Jade's `$jade:stack`,
+and drawn with the pack's picture when HCM's models are in the pack. Looking at the soil a plant grows in shows the
+crop in Jade. Looking only at the plant's leaves with nothing but sky behind them still shows nothing: the plant is
+not a block. The pack does not change. Nothing to do on upgrade.
 
 **0.64.2: Foods keep their picture on the ground, and plants have names.** The owner: "When you break the lettuce
 after it grows, it turns into a vine of some sort... Until you pick it up", and a what-am-I-looking-at mod "has no idea

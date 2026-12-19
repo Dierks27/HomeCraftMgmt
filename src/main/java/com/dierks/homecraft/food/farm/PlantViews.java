@@ -68,7 +68,11 @@ final class PlantViews {
         BlockDisplay plain;
         ItemDisplay fruit;
         Interaction hit;
+        /** 0.64.3: the plant's label for a look-at mod (Jade), unseen, inside the farmland's block. */
+        ItemDisplay label;
         int stage = -1;
+        /** Whether the label's item carries the pack's picture (HCM's models are in the pack). */
+        boolean labelModel;
 
         View(Plant.Pos pos) {
             this.pos = pos;
@@ -76,8 +80,8 @@ final class PlantViews {
 
         /** Every entity it has now. */
         List<Entity> entities() {
-            List<Entity> out = new ArrayList<>(4);
-            for (Entity e : new Entity[]{model, plain, fruit, hit}) {
+            List<Entity> out = new ArrayList<>(5);
+            for (Entity e : new Entity[]{model, plain, fruit, hit, label}) {
                 if (e != null) {
                     out.add(e);
                 }
@@ -88,7 +92,8 @@ final class PlantViews {
         /** Whether its entities are all still there (an admin's {@code /kill} takes them). */
         boolean whole() {
             return hit != null && hit.isValid() && plain != null && plain.isValid()
-                    && (model == null || model.isValid()) && (fruit == null || fruit.isValid());
+                    && (model == null || model.isValid()) && (fruit == null || fruit.isValid())
+                    && (label == null || label.isValid());
         }
     }
 
@@ -135,6 +140,20 @@ final class PlantViews {
             e.customName(net.kyori.adventure.text.Component.text(crop.displayName()));
             e.setCustomNameVisible(false);
         });
+        v.labelModel = models;
+        try {
+            // Jade shows a block as the item of a display entity inside that block's cube ("datapack blocks"), and it
+            // skips interaction entities, so the name on the hit box above never reaches it. The label sits in the
+            // middle of the farmland's block, drawn at no size: looking at the soil a plant grows in shows the crop.
+            v.label = w.spawn(new Location(w, p.x() + 0.5, p.y() - 0.5, p.z() + 0.5), ItemDisplay.class, e -> {
+                mark(e, p.pos());
+                e.setItemStack(labelItem(crop, stage, models));
+                e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0f, 0f, 0f),
+                        new Quaternionf()));
+            });
+        } catch (RuntimeException ex) {
+            v.label = null; // a label is a nicety: the plant stands without it
+        }
         v.stage = stage;
         fruit(w, v, crop, stage);
         return v;
@@ -157,6 +176,9 @@ final class PlantViews {
         }
         if (v.hit != null && v.hit.isValid()) {
             v.hit.setInteractionHeight(hitHeight(crop, stage));
+        }
+        if (v.label != null && v.label.isValid()) {
+            v.label.setItemStack(labelItem(crop, stage, v.labelModel));
         }
         v.stage = stage;
         return fruit(w, v, crop, stage);
@@ -201,6 +223,7 @@ final class PlantViews {
         v.plain = null;
         v.fruit = null;
         v.hit = null;
+        v.label = null;
     }
 
     /** {@code p} sees {@code v} as the picture ({@code models}) or as the stand-in. */
@@ -241,6 +264,38 @@ final class PlantViews {
         ItemStack it = new ItemStack(crop.seedsBase());
         it.setData(DataComponentTypes.ITEM_MODEL, Key.key(CropArt.modelId(crop.id(), stage)));
         return it;
+    }
+
+    /** Jade's own mark on an item that stands for a server-made block ({@code $jade:stack} in its custom data). */
+    static final String JADE_STACK = "$jade:stack";
+
+    /**
+     * 0.64.3, the label's item: the crop's produce, named for the plant ("Lettuce", "Lettuce (ripe)"), with Jade's mark
+     * so Jade picks it over anything else in the block, and with the pack's picture when HCM's models are in the pack
+     * (Jade draws it as the icon). It carries no food id: it is never anyone's item.
+     */
+    static ItemStack labelItem(Crop crop, int stage, boolean models) {
+        ItemStack it;
+        try {
+            it = Bukkit.getItemFactory().createItemStack(crop.produceBase().getKey() + "[minecraft:custom_data={\""
+                    + JADE_STACK + "\":{id:\"homecraft:" + crop.id() + "\"}}]");
+        } catch (RuntimeException | LinkageError e) {
+            it = new ItemStack(crop.produceBase()); // without the mark Jade still takes an item with a model
+        }
+        org.bukkit.inventory.meta.ItemMeta meta = it.getItemMeta();
+        if (meta != null) {
+            meta.itemName(net.kyori.adventure.text.Component.text(labelName(crop, stage)));
+            it.setItemMeta(meta);
+        }
+        if (models) {
+            it.setData(DataComponentTypes.ITEM_MODEL, Key.key(com.dierks.homecraft.pack.FoodArt.modelId(crop.id())));
+        }
+        return it;
+    }
+
+    /** The label's words (pure): the crop, and "(ripe)" once it is. */
+    static String labelName(Crop crop, int stage) {
+        return crop.displayName() + (stage >= Crop.RIPE ? " (ripe)" : "");
     }
 
     /** The stand-in's block. */

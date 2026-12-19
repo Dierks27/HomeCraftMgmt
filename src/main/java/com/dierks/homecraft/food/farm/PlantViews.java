@@ -130,6 +130,10 @@ final class PlantViews {
             e.setInteractionWidth(HIT_WIDTH);
             e.setInteractionHeight(hitHeight(crop, stage));
             e.setResponsive(true);
+            // 0.64.2: the plant's name, for the game's own "looked at" name tag and for a what-am-I-looking-at mod;
+            // never always-visible, so a field isn't a wall of labels
+            e.customName(net.kyori.adventure.text.Component.text(crop.displayName()));
+            e.setCustomNameVisible(false);
         });
         v.stage = stage;
         fruit(w, v, crop, stage);

@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.63.0-kitchen`
+- **Version:** `0.63.1-pack-check`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,13 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.63.1: The pack's pictures for everyone who has the pack.** The owner: "All my textures are weird", with the ball
+pit showing firework stars, and the same for Lilah. HCM decided who sees its art from the last answer a player's game
+gave to *any* resource pack. The server sends more than one pack, so one of the others failing put everyone on the
+plain stand-ins (balls as firework stars, foods as their base items, the side rooms' stand-ins) even when CraftBridge's
+pack had loaded. HCM now asks CraftBridge whether the player loaded its pack, and only goes by the last answer when
+CraftBridge can't be asked. Nothing to do on upgrade.
 
 **0.63.0: The Kitchen and the farm.** The owner: "I think we need to add a bunch of food to minecraft - These foods are
 getting pretty boring." Nothing to do on upgrade. The database moves to v44 (a `farm_plants` table) by itself, and the new

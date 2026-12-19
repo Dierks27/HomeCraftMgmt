@@ -171,6 +171,38 @@ class NpcTableTest {
         throw new AssertionError("no plain deal");
     }
 
+    /** A shoe whose first deal to {@code seats} seats is the Arcade's two-card 21: every hand settles as dealt. */
+    private static long arcadeShoe(int seats) {
+        List<TwentyOneHand.Terms> terms = new ArrayList<>();
+        for (int i = 0; i < seats; i++) {
+            terms.add(TwentyOneSettings.defaults().odds(5).terms());
+        }
+        for (long seed = 1; seed < 10_000; seed++) {
+            TableRound r = new TableRound(new TwentyOneHand.Shoe(seed, 0), terms);
+            if (r.over() && r.hand(0).result() == TwentyOneHand.Result.ARCADE_TWENTY_ONE) {
+                return seed;
+            }
+        }
+        throw new AssertionError("no deal the Arcade wins outright");
+    }
+
+    /**
+     * NPCs sit down at the empty table and are playing a show round, every NPC with a move left. The show's shoe is
+     * seeded: in play it is a random one, and about one deal in twenty settles as it is dealt.
+     */
+    private void aShowRoundInPlay() {
+        npcs.audience = true;
+        for (int i = 0; i < 600 && table.phase() != Phase.PLAYING; i++) {
+            if (table.npcCount() > 0) {
+                table.seedNextShoe(plainShoe(table.npcCount()));
+            }
+            seconds(1);
+        }
+        assertTrue(table.npcCount() > 0, "NPCs sat down at the empty table while someone was in the Parlor");
+        assertEquals(Phase.PLAYING, table.phase(), "and played a round of their own");
+        assertFalse(table.hasReal());
+    }
+
     // ---- joining ------------------------------------------------------------------------------------------
 
     @Test
@@ -291,27 +323,44 @@ class NpcTableTest {
 
     @Test
     void aShowAtTheEmptyTableIsDroppedTheMomentARealPlayerSits() throws Exception {
-        npcs.audience = true;
-        for (int i = 0; i < 600 && table.phase() != Phase.PLAYING; i++) {
-            seconds(1);
-        }
-        assertTrue(table.npcCount() > 0, "NPCs sat down at the empty table while someone was in the Parlor");
-        assertEquals(Phase.PLAYING, table.phase(), "and played a round of their own");
-        assertFalse(table.hasReal());
+        aShowRoundInPlay();
         Fake alex = player("Alex");
         assertNotNull(sit(alex));
         assertEquals(Phase.OPEN, table.phase(), "Alex never waits on a show: its round is over at once");
+        // Alex's first deal is from a fresh shoe (a new session at the table), a random one in play. This one leaves
+        // every seat a move; the next test deals the other kind, the round that is over as it is dealt.
+        table.seedNextShoe(plainShoe(table.seats().size()));
         table.ready(alex.player, true);
-        // the shoe is mid-way through the show's cards, so the deal is random: a dealer's two-card 21 settles the
-        // round as it is dealt and the table is OPEN again at once. Either way Alex was dealt in straight away.
-        assertTrue(table.seat(alex.id).hand() >= 0, "Alex's cards come at once (the NPCs are always ready)");
+        assertEquals(Phase.PLAYING, table.phase(), "Alex's cards come at once (the NPCs are always ready)");
+        assertTrue(table.seat(alex.id).hand() >= 0);
         assertEquals(1, count("SELECT COUNT(*) FROM game_rounds WHERE player = '" + alex.id + "'"),
                 "Alex's round was opened");
-        if (table.phase() == Phase.OPEN) {
-            assertEquals(1, count("SELECT COUNT(*) FROM game_rounds WHERE player = '" + alex.id
-                    + "' AND state = 'SETTLED'"), "a table OPEN again means Alex's round is already settled");
-        } else {
-            assertEquals(Phase.PLAYING, table.phase());
+        assertEquals(0, count("SELECT COUNT(*) FROM game_rounds WHERE state = 'SETTLED'"), "and is in play");
+    }
+
+    @Test
+    void aDealTheArcadeWinsOutrightStillDealsAlexInAtOnceAfterAShow() throws Exception {
+        aShowRoundInPlay();
+        Fake alex = player("Alex");
+        assertNotNull(sit(alex));
+        // the Arcade's two-card 21: every hand settles as it is dealt, so the table is taking stakes again at once
+        table.seedNextShoe(arcadeShoe(table.seats().size()));
+        table.ready(alex.player, true);
+        Seat mine = table.seat(alex.id);
+        assertTrue(mine.hand() >= 0, "Alex was dealt in straight away all the same");
+        assertTrue(table.round().over());
+        assertEquals(Phase.OPEN, table.phase(), "the round was over as it was dealt");
+        assertEquals(1, count("SELECT COUNT(*) FROM game_rounds WHERE player = '" + alex.id + "'"),
+                "Alex's round was opened");
+        assertEquals(1, count("SELECT COUNT(*) FROM game_rounds WHERE player = '" + alex.id
+                + "' AND state = 'SETTLED'"), "and settled in the same deal");
+        assertEquals(200 - mine.stake() + table.round().hand(mine.hand()).payout(), host.balanceOf(alex.id),
+                "paid once, as the hand says");
+        assertFalse(mine.ready(), "Alex says Ready again for the next one");
+        for (Seat s : table.seats()) {
+            if (s.npc() != null) {
+                assertTrue(s.ready(), "the NPCs are ready for it already");
+            }
         }
     }
 

@@ -46,9 +46,13 @@ class FoodArtTest {
         }
         want.add(FoodArt.COOKBOOK); // 0.64.0: the Cookbook item, and the arrow on its pages
         want.add(FoodArt.ARROW);
+        want.addAll(List.of(FoodArt.PREV, FoodArt.NEXT, FoodArt.BACK, FoodArt.CLOSE)); // the Cookbook's own buttons
+        assertEquals(List.of("cookbook_prev", "cookbook_next", "cookbook_back", "cookbook_close"),
+                List.of(FoodArt.PREV, FoodArt.NEXT, FoodArt.BACK, FoodArt.CLOSE));
         assertEquals("cookbook", FoodArt.COOKBOOK);
         assertEquals("hcm:cookbook", FoodArt.modelId(com.dierks.homecraft.food.CookbookItem.ID));
-        assertEquals(want, new TreeSet<>(FoodArt.names()), "the dishes, the produce, the seeds and the Cookbook's two");
+        assertEquals(want, new TreeSet<>(FoodArt.names()),
+                "the dishes, the produce, the seeds, the Cookbook's two and its buttons");
         assertEquals(List.of(), FoodArt.missing());
         assertTrue(PackModels.modelNames().containsAll(FoodArt.names()), "in the pack's names, so a drop-in counts");
         assertEquals("hcm:pizza", FoodArt.modelId("pizza"));
@@ -94,6 +98,41 @@ class FoodArtTest {
             int colours = new HashSet<>(Arrays.stream(px).filter(p -> p >>> 24 == 255).boxed().toList()).size();
             assertTrue(colours >= 4, name + " has some colour to it: " + colours);
         }
+    }
+
+    @Test
+    void thePageArrowsPointTheirOwnWay() {
+        // the page before points left and the page after right: one is the other in a mirror
+        int[] prev = FoodArt.paint(FoodArt.PREV);
+        int[] next = FoodArt.paint(FoodArt.NEXT);
+        for (int y = 0; y < N; y++) {
+            for (int x = 0; x < N; x++) {
+                assertEquals(prev[y * N + x] >>> 24, next[y * N + (N - 1 - x)] >>> 24, "the same button, turned: " + x + "," + y);
+            }
+        }
+        // the arrow's head is its tallest part: left of the middle on the one, right of it on the other
+        assertTrue(tallestRed(prev) < N / 2, "previous points left: " + tallestRed(prev));
+        assertTrue(tallestRed(next) >= N / 2, "next points right: " + tallestRed(next));
+        // and the owner's pictures in the jar are the same two, each its own
+        assertFalse(Arrays.equals(FoodArt.bundled(FoodArt.PREV), FoodArt.bundled(FoodArt.NEXT)));
+    }
+
+    /** The column where the arrow (anything red, on its cream button) is tallest. */
+    private static int tallestRed(int[] px) {
+        int best = -1;
+        int most = 0;
+        for (int x = 0; x < N; x++) {
+            int n = 0;
+            for (int y = 0; y < N; y++) {
+                int p = px[y * N + x];
+                n += p >>> 24 == 255 && (p >>> 16 & 0xFF) - (p >>> 8 & 0xFF) > 40 ? 1 : 0;
+            }
+            if (n > most) {
+                most = n;
+                best = x;
+            }
+        }
+        return best;
     }
 
     @Test

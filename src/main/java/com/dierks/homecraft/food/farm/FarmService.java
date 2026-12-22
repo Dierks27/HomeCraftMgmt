@@ -247,14 +247,20 @@ public final class FarmService {
 
     /** Whether the farm is in {@code w} (the settings' worlds, or the economy's). */
     public boolean inWorld(World w) {
-        List<String> economy = List.of();
-        try {
-            economy = plugin.config().worlds().economyEnabled();
-        } catch (RuntimeException ignored) {
-            // no economy settings: every world
-        }
-        return w != null && settings.inWorld(w.getName(), economy);
+        return w != null && settings.inWorld(w.getName(), economyWorlds());
     }
+
+    private List<String> economyWorlds() {
+        try {
+            return plugin.config().worlds().economyEnabled();
+        } catch (RuntimeException ignored) {
+            return List.of(); // no economy settings: every world
+        }
+    }
+
+    /** When each admin was last told why the farm is not in a world ({@link FarmSettings#adminHint}): not every click. */
+    private final Map<UUID, Long> hinted = new HashMap<>();
+    private static final long HINT_EVERY_MS = 30_000;
 
     // ---- the index ----------------------------------------------------------------------------------------------------
 
@@ -545,7 +551,11 @@ public final class FarmService {
             return "The farm is switched off.";
         }
         if (!inWorld(soil.getWorld())) {
-            return "Nothing grows from these seeds in this world.";
+            List<String> here = new ArrayList<>();
+            for (World w : Bukkit.getWorlds()) {
+                here.add(w.getName());
+            }
+            return settings.notHere(economyWorlds(), here);
         }
         if (soil.getType() != Material.FARMLAND) {
             return "Seeds go on farmland: till the ground with a hoe first.";
@@ -574,6 +584,16 @@ public final class FarmService {
         String no = refusal(player, soil, crop);
         if (no != null) {
             player.sendActionBar(com.dierks.homecraft.util.Text.of("&e" + no));
+            if (settings.enabled() && builder(player) && !inWorld(soil.getWorld()) && player.hasPermission("hcm.admin")) {
+                // an admin can put it right: say which setting, in chat where it stays to be read
+                long now = System.currentTimeMillis();
+                Long last = hinted.get(player.getUniqueId());
+                if (last == null || now - last >= HINT_EVERY_MS) {
+                    hinted.put(player.getUniqueId(), now);
+                    player.sendMessage(com.dierks.homecraft.util.Text.of("&e"
+                            + settings.adminHint(soil.getWorld().getName(), economyWorlds())));
+                }
+            }
             if (crop.wantsWater() && no.startsWith("Rice")) {
                 soil.getWorld().spawnParticle(Particle.DRIPPING_WATER, soil.getLocation().add(0.5, 1.2, 0.5), 8,
                         0.3, 0.2, 0.3, 0);

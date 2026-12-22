@@ -77,6 +77,15 @@ public final class FoodArt {
     public static final String COOKBOOK = "cookbook";
     /** 0.64.0: the fat arrow the Cookbook's pages point with ({@code hcm:cookbook_arrow}), a menu picture only. */
     public static final String ARROW = "cookbook_arrow";
+    /**
+     * The Cookbook's own buttons, menu pictures only: the page before and the page after ({@code hcm:cookbook_prev},
+     * {@code hcm:cookbook_next}: a red arrow on a cream button), Back ({@code hcm:cookbook_back}: a blue arrow turning
+     * round) and Close ({@code hcm:cookbook_close}). A viewer without the pack keeps the plain vanilla arrow and barrier.
+     */
+    public static final String PREV = "cookbook_prev";
+    public static final String NEXT = "cookbook_next";
+    public static final String BACK = "cookbook_back";
+    public static final String CLOSE = "cookbook_close";
 
     private static final Map<String, Consumer<Paint>> PAINTERS = new LinkedHashMap<>();
 
@@ -147,6 +156,11 @@ public final class FoodArt {
         // ---- 0.64.0: the Cookbook you hold, and the arrow its pages point with ----
         PAINTERS.put(COOKBOOK, FoodArt::cookbook);
         PAINTERS.put(ARROW, FoodArt::arrow);
+        // ---- the Cookbook's buttons ----
+        PAINTERS.put(PREV, p -> turnButton(p, false));
+        PAINTERS.put(NEXT, p -> turnButton(p, true));
+        PAINTERS.put(BACK, FoodArt::backButton);
+        PAINTERS.put(CLOSE, FoodArt::closeButton);
     }
 
     private FoodArt() {
@@ -154,7 +168,10 @@ public final class FoodArt {
 
     // ---- names ---------------------------------------------------------------------------------------------------
 
-    /** Every picture's name: each dish of the catalog, each produce and each seed packet, and (0.64.0) the Cookbook's two. */
+    /**
+     * Every picture's name: each dish of the catalog, each produce and each seed packet, (0.64.0) the Cookbook's two,
+     * and the Cookbook's four buttons.
+     */
     public static List<String> names() {
         return List.copyOf(PAINTERS.keySet());
     }
@@ -311,6 +328,51 @@ public final class FoodArt {
         p.fill(a, green);
         p.fill(poly(4, 13, 18, 13, 18, 8, 22, 11.5, 18, 15, 4, 15), shade(green, 1.35));
         p.fill(poly(3, 18.5, 17, 18.5, 17, 20, 3, 20), shade(green, 0.8));
+    }
+
+    /** A round button: its face, a darker lower rim. */
+    private static void button(Paint p, int face) {
+        p.fill(circle(16, 16, 14), shade(face, 0.82));
+        p.fill(circle(16, 15, 13), face);
+    }
+
+    /** The page before (pointing left) or after (right): a red arrow on a cream button. */
+    private static void turnButton(Paint p, boolean next) {
+        button(p, 0xFFF3D6);
+        int red = 0xD9433A;
+        double[] arrow = {7, 16, 16, 7.5, 16, 12.5, 25, 12.5, 25, 19.5, 16, 19.5, 16, 24.5};
+        double[] light = {10, 15, 16, 9.5, 16, 13.5, 24, 13.5, 24, 15};
+        if (next) {
+            for (int i = 0; i < arrow.length; i += 2) {
+                arrow[i] = 32 - arrow[i];
+            }
+            for (int i = 0; i < light.length; i += 2) {
+                light[i] = 32 - light[i];
+            }
+        }
+        p.fill(poly(arrow), red);
+        p.fill(poly(light), shade(red, 1.25));
+        p.edge(poly(arrow), shade(red, 0.6));
+    }
+
+    /** Back: a blue arrow that goes right, turns round and comes back pointing left, on a cream button. */
+    private static void backButton(Paint p) {
+        button(p, 0xFFF3D6);
+        int blue = 0x2F6FD6;
+        Paint.Shape bend = round(11, 8, 25, 21, 6.5).minus(round(11, 11.5, 21.5, 17.5, 3)).minus(rect(0, 11.5, 15, 32));
+        Paint.Shape head = poly(7, 19.2, 15, 13.5, 15, 25);
+        Paint.Shape all = bend.or(head);
+        p.fill(all, blue);
+        p.fill(rect(12, 9, 22, 10.5), shade(blue, 1.35));
+        p.edge(all, shade(blue, 0.6));
+    }
+
+    /** Close: a white cross on a red button. */
+    private static void closeButton(Paint p) {
+        button(p, 0xD9433A);
+        Paint.Shape cross = line(11, 10, 21, 20, 3.2).or(line(21, 10, 11, 20, 3.2));
+        p.fill(cross, 0xFFFFFF);
+        p.fill(circle(11, 9, 1.5), 0xEE7A6E);
     }
 
     // ---- the meals ---------------------------------------------------------------------------------------------------

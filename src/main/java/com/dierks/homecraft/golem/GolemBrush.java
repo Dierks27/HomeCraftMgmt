@@ -1,5 +1,7 @@
 package com.dierks.homecraft.golem;
 
+import com.dierks.homecraft.crafting.BukkitRecipes;
+import com.dierks.homecraft.crafting.RecipeLedger;
 import com.dierks.homecraft.util.Keys;
 import com.dierks.homecraft.util.Text;
 import net.kyori.adventure.text.Component;
@@ -10,13 +12,14 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemRarity;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.Recipe;
 import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
@@ -30,8 +33,8 @@ import java.util.logging.Logger;
  * {@code craftbridge:golem_marker} tag), are not the brush. Given, never bought: not a token prize, never money.
  *
  * <p>Its recipe is a {@link ShapedRecipe} of the plugin's own ({@link #register}), registered by
- * {@link GolemService#start}, again on a reload, and removed on disable; never through {@code RecipeManager}, so
- * nothing in {@code recipes:} changes.
+ * {@link GolemService#start}, again on a reload when it changed, and removed on disable; never through
+ * {@code RecipeManager}, so nothing in {@code recipes:} changes.
  */
 public final class GolemBrush {
 
@@ -76,53 +79,57 @@ public final class GolemBrush {
 
     // ---- the recipe ------------------------------------------------------------------------------
 
+    /** This owner's name in the plugin's {@code crafting.RecipeLedger}. */
+    static final String OWNER = "golem brush";
+
     /**
-     * (Re)register the brush's recipe under {@code key} from {@code config}: removed first, skipped while the recipe
-     * is off, the shipped recipe when the configured shape can't be one (a WARN). After a reload with players on, the
-     * recipe list is pushed to them and the recipe unlocked in their books, as {@code RecipeManager} does.
+     * (Re)register the brush's recipe under {@code key} from {@code config}: none while the recipe is off, the shipped
+     * recipe when the configured shape can't be one (a WARN). It goes through the plugin's {@code RecipeLedger}
+     * (after 0.65.1), so a reload that leaves the recipe as it was does not touch the server; when it did change the
+     * server sends it to the players itself, and it is unlocked in their books.
      */
-    public static boolean register(JavaPlugin plugin, NamespacedKey key, GolemConfig config, Logger log) {
-        Bukkit.removeRecipe(key);
-        if (!config.recipeEnabled()) {
-            return false;
-        }
-        List<String> shape = config.shape();
-        Map<Character, List<Material>> ingredients = config.ingredients();
-        String problem = GolemConfig.problem(shape, ingredients.keySet());
-        if (problem != null) {
-            log.warning("golem.recipe.shape is unusable - " + problem + ". Using the shipped Copper Golem Brush recipe.");
-            shape = GolemConfig.DEFAULT_SHAPE;
-            ingredients = GolemConfig.defaultIngredients();
-        }
-        try {
-            ShapedRecipe recipe = new ShapedRecipe(key, item(1));
-            recipe.shape(shape.toArray(new String[0]));
-            try {
-                recipe.setGroup("homecraft");
-                recipe.setCategory(org.bukkit.inventory.recipe.CraftingBookCategory.MISC);
-            } catch (Throwable ignored) {
-                // older API without categories - the recipe still registers
+    public static void register(RecipeLedger<Recipe> ledger, NamespacedKey key, GolemConfig config, Logger log) {
+        Map<NamespacedKey, RecipeLedger.Want<Recipe>> wants = new LinkedHashMap<>();
+        if (config.recipeEnabled()) {
+            List<String> shape = config.shape();
+            Map<Character, List<Material>> ingredients = config.ingredients();
+            String problem = GolemConfig.problem(shape, ingredients.keySet());
+            if (problem != null) {
+                log.warning("golem.recipe.shape is unusable - " + problem + ". Using the shipped Copper Golem Brush recipe.");
+                shape = GolemConfig.DEFAULT_SHAPE;
+                ingredients = GolemConfig.defaultIngredients();
             }
-            for (Map.Entry<Character, List<Material>> e : ingredients.entrySet()) {
-                if (shape.stream().anyMatch(row -> row.indexOf(e.getKey()) >= 0)) {
-                    recipe.setIngredient(e.getKey(), new RecipeChoice.MaterialChoice(e.getValue()));
+            try {
+                ItemStack result = item(1);
+                ShapedRecipe recipe = new ShapedRecipe(key, result);
+                recipe.shape(shape.toArray(new String[0]));
+                try {
+                    recipe.setGroup("homecraft");
+                    recipe.setCategory(org.bukkit.inventory.recipe.CraftingBookCategory.MISC);
+                } catch (Throwable ignored) {
+                    // older API without categories - the recipe still registers
                 }
+                Map<Character, List<Material>> used = new java.util.TreeMap<>();
+                for (Map.Entry<Character, List<Material>> e : ingredients.entrySet()) {
+                    if (shape.stream().anyMatch(row -> row.indexOf(e.getKey()) >= 0)) {
+                        recipe.setIngredient(e.getKey(), new RecipeChoice.MaterialChoice(e.getValue()));
+                        used.put(e.getKey(), List.copyOf(e.getValue()));
+                    }
+                }
+                wants.put(key, new RecipeLedger.Want<>(List.of(List.copyOf(shape), used, BukkitRecipes.print(result)),
+                        recipe));
+            } catch (RuntimeException ex) {
+                log.warning("The Copper Golem Brush recipe could not be registered (" + ex.getMessage()
+                        + "); /hcm give golem_brush still hands one out.");
             }
-            if (!Bukkit.addRecipe(recipe)) {
-                log.warning("The Copper Golem Brush recipe was rejected by the server; /hcm give golem_brush still"
-                        + " hands one out.");
-                return false;
-            }
-        } catch (RuntimeException ex) {
-            log.warning("The Copper Golem Brush recipe could not be registered (" + ex.getMessage()
-                    + "); /hcm give golem_brush still hands one out.");
-            return false;
         }
-        if (!Bukkit.getOnlinePlayers().isEmpty()) {
-            try {
-                Bukkit.updateRecipes();
-            } catch (Throwable ignored) {
-                // older API without a resend hook - clients pick it up on relog
+        ledger.sync(OWNER, wants, done -> {
+            for (String why : done.failed().values()) {
+                log.warning("The Copper Golem Brush recipe was rejected by the server (" + why + "); /hcm give"
+                        + " golem_brush still hands one out.");
+            }
+            if (done.added().isEmpty()) {
+                return;
             }
             for (Player p : Bukkit.getOnlinePlayers()) {
                 try {
@@ -131,14 +138,13 @@ public final class GolemBrush {
                     // the book is a nicety
                 }
             }
-        }
-        return true;
+        });
     }
 
     /** The recipe gone (disable, or switched off). */
-    public static void unregister(NamespacedKey key) {
+    public static void unregister(RecipeLedger<Recipe> ledger) {
         try {
-            Bukkit.removeRecipe(key);
+            ledger.release(OWNER);
         } catch (RuntimeException ignored) {
             // the server is going, or it was never there
         }

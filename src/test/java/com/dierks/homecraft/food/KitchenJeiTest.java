@@ -184,4 +184,17 @@ class KitchenJeiTest {
         assertFalse(service.contains("import com.dierks.craftbridge") || jei.contains("import com.dierks.craftbridge"),
                 "CraftBridge is never a compile dependency");
     }
+
+    @Test
+    void theSameListIsNotSentToPlayersTwice() throws Exception {
+        // /hcm reload with nothing about the Kitchen changed: CraftBridge is told again, the players are not
+        Object first = List.of("recipes", "items");
+        assertTrue(KitchenJei.resend(true, null, first), "the first time, with someone online");
+        assertFalse(KitchenJei.resend(true, first, List.of("recipes", "items")), "the same again: nobody is sent it");
+        assertTrue(KitchenJei.resend(true, first, List.of("recipes", "other items")), "something changed");
+        assertFalse(KitchenJei.resend(false, first, List.of("recipes", "other items")), "nobody online to send it to");
+        String src = java.nio.file.Files.readString(java.nio.file.Path.of(
+                "src/main/java/com/dierks/homecraft/food/KitchenJei.java"));
+        assertTrue(src.contains("resend(refresh, lastTold, now));"), "and that decides what sync asks for");
+    }
 }

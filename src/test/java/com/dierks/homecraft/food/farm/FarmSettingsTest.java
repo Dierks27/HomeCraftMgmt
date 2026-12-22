@@ -104,4 +104,33 @@ class FarmSettingsTest {
         assertTrue(own.inWorld("farm", List.of("world")));
         assertFalse(own.inWorld("world", List.of("world")), "the farm's own list wins");
     }
+
+    @Test
+    void whySeedsWontGrowHereSaysWhereTheyDo() {
+        FarmSettings economy = FarmSettings.DEFAULTS;
+        assertEquals("Seeds don't grow in this world. They grow in: sandbox.",
+                economy.notHere(List.of("Sandbox"), List.of("sandbox", "sandbox_nether", "hcm_games")),
+                "by the server's own spelling of the name");
+        assertEquals("Seeds don't grow in this world. They grow in: world, farm.",
+                economy.notHere(List.of("world", "farm", "gone"), List.of("farm", "world", "other")));
+        // a fresh server whose world is not called "world": the config names no world this server has
+        String lost = economy.notHere(List.of("world"), List.of("sandbox", "sandbox_nether", "sandbox_the_end"));
+        assertEquals("Seeds can't grow here yet: the farm isn't set up for this world. Ask an admin.", lost);
+        FarmSettings own = new FarmSettings(true, List.of("farm"), 20, 0.06, 0.08, 0.5, true, true, 128);
+        assertEquals("Seeds don't grow in this world. They grow in: farm.", own.notHere(List.of("world"),
+                List.of("world", "farm")), "the farm's own list decides");
+        assertEquals(List.of("farm"), own.deciding(List.of("world")));
+        assertEquals(List.of("world"), economy.deciding(List.of("world")));
+        assertEquals(List.of(), economy.deciding(null));
+    }
+
+    @Test
+    void anAdminIsToldWhichSettingAndWhatToDo() {
+        String hint = FarmSettings.DEFAULTS.adminHint("sandbox", List.of("world"));
+        assertEquals("The farm is not on in the world 'sandbox': worlds.economy_enabled in config.yml is [world]. Add"
+                + " sandbox to it (or name the farm's own worlds in food.farm.worlds), then /hcm reload.", hint);
+        FarmSettings own = new FarmSettings(true, List.of("farm"), 20, 0.06, 0.08, 0.5, true, true, 128);
+        assertEquals("The farm is not on in the world 'sandbox': food.farm.worlds in config.yml is [farm]. Add sandbox"
+                + " to it, then /hcm reload.", own.adminHint("sandbox", List.of("world")));
+    }
 }

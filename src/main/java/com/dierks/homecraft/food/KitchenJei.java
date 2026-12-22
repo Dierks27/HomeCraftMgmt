@@ -50,6 +50,8 @@ public final class KitchenJei {
     private final Set<NamespacedKey> described = new LinkedHashSet<>();
     private boolean said;
     private boolean failed;
+    /** What CraftBridge was last told ({@link #told}), so the same thing again is not sent to players again. */
+    private Object lastTold;
 
     KitchenJei(Plugin plugin, KitchenService kitchen) {
         this.plugin = plugin;
@@ -173,7 +175,10 @@ public final class KitchenJei {
                 recipes.put(e.getKey(), slots(e.getValue()));
             }
             Set<NamespacedKey> gone = new LinkedHashSet<>(described);
-            int n = tell(link, plugin, List.of(Keys.FOOD), this::itemsFor, recipes, gone, refresh);
+            Object now = told(recipes);
+            int n = tell(link, plugin, List.of(Keys.FOOD), this::itemsFor, recipes, gone,
+                    resend(refresh, lastTold, now));
+            lastTold = now;
             described.clear();
             described.addAll(recipes.keySet());
             if (!said) {
@@ -189,9 +194,44 @@ public final class KitchenJei {
         }
     }
 
+    /**
+     * Whether players are sent JEI's list and recipes again (pure): someone is online, and what CraftBridge is told
+     * differs from what it was told last. A {@code /hcm reload} that changes nothing about the Kitchen used to send
+     * every player the same list again, and JEI on the client starts over at each one.
+     */
+    static boolean resend(boolean playersOnline, Object before, Object now) {
+        return playersOnline && !java.util.Objects.equals(before, now);
+    }
+
+    /** What CraftBridge is told now, to compare with last time: every recipe's slots, and the list both ways it is drawn. */
+    private Object told(Map<NamespacedKey, List<List<ItemStack>>> recipes) {
+        List<Object> out = new ArrayList<>();
+        for (Map.Entry<NamespacedKey, List<List<ItemStack>>> e : recipes.entrySet()) {
+            List<Object> slots = new ArrayList<>();
+            for (List<ItemStack> slot : e.getValue()) {
+                slots.add(prints(slot));
+            }
+            out.add(List.of(e.getKey(), slots));
+        }
+        out.add(prints(items(false)));
+        out.add(prints(items(true)));
+        return out;
+    }
+
+    private static List<Object> prints(Collection<ItemStack> items) {
+        List<Object> out = new ArrayList<>();
+        for (ItemStack it : items) {
+            out.add(com.dierks.homecraft.crafting.BukkitRecipes.print(it));
+        }
+        return out;
+    }
+
     /** Every Kitchen item as {@code p} sees it: drawn by the pack for a player whose pack loaded, plain otherwise. */
     Collection<ItemStack> itemsFor(Player p) {
-        boolean draws = p != null && kitchen.draws(p);
+        return items(p != null && kitchen.draws(p));
+    }
+
+    private List<ItemStack> items(boolean draws) {
         List<ItemStack> out = new ArrayList<>();
         for (String id : listed(id -> kitchen.settings().on(id))) {
             ItemStack item = KitchenItems.look(id, 1, draws);

@@ -159,7 +159,7 @@ class CropArtTest {
     }
 
     @Test
-    void theFilesAreVanillasCropModelWithTheStagesPicture() {
+    void theFilesAreVanillasPlantModelWithTheStagesPicture() {
         Map<String, byte[]> files = CropArt.files(Set.of(), Set.of());
         assertEquals(24 * 3, files.size());
         String name = CropArt.name("corn", 3);
@@ -168,8 +168,22 @@ class CropArtTest {
         assertEquals("hcm:item/placeholder/" + name, def.getAsJsonObject("model").get("model").getAsString());
         JsonObject model = JsonParser.parseString(new String(files.get(ClubModels.placeholderModelPath(name)),
                 StandardCharsets.UTF_8)).getAsJsonObject();
-        assertEquals("minecraft:block/crop", model.get("parent").getAsString(), "four crossed planes, like wheat");
-        assertEquals("hcm:block/crops/" + name, model.getAsJsonObject("textures").get("crop").getAsString());
+        // two planes corner to corner, like a flower: no plane is seen edge-on from the front (vanilla's crop model,
+        // used until 0.65.1, showed two as thin green strips beside the plant on a real client)
+        assertEquals("minecraft:block/cross", model.get("parent").getAsString());
+        assertEquals("hcm:block/crops/" + name, model.getAsJsonObject("textures").get("cross").getAsString(),
+                "under the name vanilla's cross model reads");
+        assertEquals("hcm:block/crops/" + name, model.getAsJsonObject("textures").get("particle").getAsString());
+        assertFalse(model.getAsJsonObject("textures").has("crop"));
+        assertFalse(model.has("elements"), "vanilla's own planes: how they are written differs between 26.2 and 26.3");
+        // in a menu slot the planes are seen from the front, 14.4 of 16 wide: widened back to the slot
+        com.google.gson.JsonArray gui = model.getAsJsonObject("display").getAsJsonObject("gui").getAsJsonArray("scale");
+        assertEquals(1.0, gui.get(0).getAsDouble() * 14.4 / 16, 0.001);
+        assertEquals(1.0, gui.get(1).getAsDouble(), 0.0);
+        for (String stage : CropArt.names()) {
+            assertTrue(new String(files.get(ClubModels.placeholderModelPath(stage)), StandardCharsets.UTF_8)
+                    .startsWith("{\"parent\":\"minecraft:block/cross\""), stage);
+        }
         assertEquals("assets/hcm/textures/block/crops/crop_corn_3.png", CropArt.texturePath(name),
                 "under block/: the block atlas, which the model's planes read on 26.x");
         assertTrue(files.containsKey(CropArt.texturePath(name)));
@@ -208,5 +222,19 @@ class CropArtTest {
         assertTrue(Files.exists(dir.resolve(ClubModels.itemPath(name))));
         PackModels.write(dir, PackModels.files(Set.of(name), Set.of()), Set.of(name), Set.of());
         assertFalse(Files.exists(dir.resolve(ClubModels.itemPath(name))), "replaced: all of it comes out");
+    }
+
+    @Test
+    void thePlantsNamespaceHasANameForJade() {
+        // Jade's box under a plant ended with "homecraft" (the namespace the plant's label carries): the pack names it
+        Map<String, byte[]> files = PackModels.files(Set.of(), Set.of());
+        assertEquals("assets/hcm/lang/en_us.json", PackModels.LANG_PATH);
+        JsonObject lang = JsonParser.parseString(new String(files.get(PackModels.LANG_PATH), StandardCharsets.UTF_8))
+                .getAsJsonObject();
+        assertEquals("HomeCraft Management", lang.get("jade.modName.homecraft").getAsString());
+        assertEquals(1, lang.size(), "and nothing else: no vanilla word is changed");
+        assertEquals("homecraft", PackModels.MOD_NAMESPACE);
+        assertArrayEquals(files.get(PackModels.LANG_PATH), PackModels.files(Set.of("pizza"), Set.of("donut"))
+                .get(PackModels.LANG_PATH), "whatever the owner's drop-ins replace");
     }
 }

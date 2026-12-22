@@ -25,7 +25,7 @@ import java.util.function.Predicate;
  * food's own page ({@link #sheet}): what goes in laid out as in a crafting grid, an arrow, where it is made (a crafting
  * table; a furnace, a smoker, a campfire), an arrow and what comes out. A crop's page is the way from grass to plate:
  * grass, its seed packet, farmland (rice: with water under it), the ripe plant and the produce. An ingredient that has
- * a page of its own opens it ({@link Cell#opens}).
+ * a page of its own opens it ({@link Cell#opens}). Back goes to the screen the reader came from ({@link Reading}).
  *
  * <p>Every screen is {@link #SIZE} slots. Row 0 is the header ({@link #TABS}, {@link #HOME}), the bottom row the way
  * around, as {@code gui.MenuStyle} has it for every HCM screen.
@@ -412,6 +412,109 @@ public final class Cookbook {
             }
         }
         return List.copyOf(out);
+    }
+
+    // ---- the way back ------------------------------------------------------------------------------------------------
+
+    /** The page number that means the contents page. */
+    public static final int CONTENTS_PAGE = -1;
+    /** The most screens Back remembers; older ones are forgotten. */
+    public static final int TRAIL_MAX = 32;
+
+    /**
+     * One screen of the book.
+     *
+     * @param page  the page of tiles ({@link #CONTENTS_PAGE}: the contents page), when {@code sheet} is null
+     * @param sheet the id whose own page it is ({@link #sheetId}), or {@code null}
+     * @param way   which of that food's ways is shown (0 on a page of tiles)
+     */
+    public record Place(int page, String sheet, int way) {
+
+        /** The contents page. */
+        public static final Place CONTENTS = new Place(CONTENTS_PAGE, null, 0);
+
+        /** The {@code n}-th page of tiles, from 0. */
+        public static Place page(int n) {
+            return n < 0 ? CONTENTS : new Place(n, null, 0);
+        }
+
+        /** {@code id}'s own page (a seed packet's is its crop's), its first way. */
+        public static Place sheet(String id) {
+            return new Place(CONTENTS_PAGE, sheetId(id), 0);
+        }
+
+        /** Whether this is the contents page. */
+        public boolean contents() {
+            return sheet == null && page < 0;
+        }
+    }
+
+    /**
+     * Where a reader is, and the screens they came through to get there (pure): the Cookbook's Back.
+     *
+     * <p><b>The rule.</b>
+     * <ol>
+     *   <li>The book opens at the contents page with an empty trail.</li>
+     *   <li>Every move to another screen puts the screen being left on the end of the trail: a tap on a section, on a
+     *       food, on an ingredient or a seed packet, and every turn of a page with an arrow, on the pages of tiles and
+     *       on a food's own page alike ({@link #to}).</li>
+     *   <li>Back shows the last screen on the trail and takes it off ({@link #back}). So Back always shows the screen
+     *       the reader was looking at just before this one, however they got here.</li>
+     *   <li>Going to the contents page (the Cookbook in the header, the first page's "back to the Cookbook" arrow)
+     *       empties the trail: it is the front of the book, and Back there leaves the book.</li>
+     *   <li>"Another way" shows the same food made another way without adding to the trail ({@link #way}): Back still
+     *       goes to where the reader came to this food from.</li>
+     *   <li>The trail keeps the last {@link #TRAIL_MAX} screens. With nothing on it, Back shows the contents page, and
+     *       from the contents page it leaves the book.</li>
+     * </ol>
+     *
+     * <p>Before this the previous and next arrows of a food's page handed the new page the old page's Back, so the page
+     * turned from was never remembered: from Brownie to Batter (a tap), on to Toasted Marshmallow (the left arrow), Back
+     * showed Brownie.
+     *
+     * @param here  the screen shown
+     * @param trail the screens before it, oldest first
+     */
+    public record Reading(Place here, List<Place> trail) {
+
+        public Reading {
+            here = here == null ? Place.CONTENTS : here;
+            trail = List.copyOf(trail);
+        }
+
+        /** A book just opened. */
+        public static Reading start() {
+            return new Reading(Place.CONTENTS, List.of());
+        }
+
+        /** After moving to {@code next} (rules 2 and 4); the same screen again changes nothing. */
+        public Reading to(Place next) {
+            if (next == null || next.equals(here)) {
+                return this;
+            }
+            if (next.contents()) {
+                return start();
+            }
+            List<Place> longer = new ArrayList<>(trail);
+            longer.add(here);
+            while (longer.size() > TRAIL_MAX) {
+                longer.removeFirst();
+            }
+            return new Reading(next, longer);
+        }
+
+        /** The same food made another way (rule 5); on a page of tiles nothing changes. */
+        public Reading way(int way) {
+            return here.sheet() == null ? this : new Reading(new Place(here.page(), here.sheet(), way), trail);
+        }
+
+        /** After Back (rules 3 and 6), or {@code null} when Back leaves the book. */
+        public Reading back() {
+            if (!trail.isEmpty()) {
+                return new Reading(trail.getLast(), trail.subList(0, trail.size() - 1));
+            }
+            return here.contents() ? null : start();
+        }
     }
 
     /** Every id the book shows anywhere on its pages of tiles. */

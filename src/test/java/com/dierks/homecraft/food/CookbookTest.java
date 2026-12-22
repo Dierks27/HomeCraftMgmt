@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -284,5 +285,128 @@ class CookbookTest {
             }
         }
         return false;
+    }
+
+    // ---- Back: the screen you came from ----------------------------------------------------------------------------
+
+    private static Cookbook.Place sheet(String id) {
+        return Cookbook.Place.sheet(id);
+    }
+
+    @Test
+    void backAfterAnArrowGoesToThePageTurnedFrom() {
+        // what a real client showed: Brownie, a tap on Batter, the left arrow to Toasted Marshmallow, then Back.
+        // Before, the arrow handed the new page the old page's Back, and Back showed Brownie.
+        Cookbook.Reading r = Cookbook.Reading.start()
+                .to(Cookbook.Place.page(2))
+                .to(sheet("brownie"))
+                .to(sheet("batter")) // a tap on the ingredient
+                .to(sheet("toasted_marshmallow")); // the left arrow
+        assertEquals(sheet("toasted_marshmallow"), r.here());
+        r = r.back();
+        assertEquals(sheet("batter"), r.here(), "the page the arrow was pressed on, not the one before it");
+        r = r.back();
+        assertEquals(sheet("brownie"), r.here());
+        r = r.back();
+        assertEquals(Cookbook.Place.page(2), r.here(), "the page of tiles Brownie was tapped on");
+        r = r.back();
+        assertTrue(r.here().contents(), "the front of the book");
+        assertNull(r.back(), "and from there Back leaves the book");
+    }
+
+    @Test
+    void everyMoveIsUndoneByOneBack() {
+        // whatever the way there (a tile, an ingredient, a section, an arrow): Back shows the screen left
+        List<Cookbook.Place> walk = List.of(Cookbook.Place.page(0), Cookbook.Place.page(1), Cookbook.Place.page(3),
+                sheet("pizza"), sheet("dough"), sheet("cheese"), Cookbook.Place.page(1), sheet("tomato"),
+                sheet("tomato_seeds"), sheet("lettuce"));
+        Cookbook.Reading r = Cookbook.Reading.start();
+        for (Cookbook.Place next : walk) {
+            Cookbook.Reading before = r;
+            r = r.to(next);
+            if (!next.equals(before.here())) {
+                assertEquals(before, r.back(), "one Back after going to " + next);
+            } else {
+                assertEquals(before, r, "the same screen again changes nothing");
+            }
+        }
+        // and all the way out, each Back one step, in the order walked
+        int steps = 0;
+        while (r != null) {
+            r = r.back();
+            steps++;
+        }
+        assertEquals(10, steps, "nine moves (the seed packet's page is the tomato's: no move), and one more to leave");
+    }
+
+    @Test
+    void aSeedPacketsPageIsItsCrops() {
+        assertEquals(sheet("tomato"), sheet("tomato_seeds"));
+        Cookbook.Reading r = Cookbook.Reading.start().to(sheet("tomato"));
+        assertEquals(r, r.to(sheet("tomato_seeds")), "already there: nothing to go back to");
+    }
+
+    @Test
+    void theContentsPageIsTheFrontOfTheBook() {
+        Cookbook.Reading r = Cookbook.Reading.start().to(Cookbook.Place.page(1)).to(sheet("pizza")).to(sheet("dough"));
+        assertEquals(3, r.trail().size());
+        r = r.to(Cookbook.Place.CONTENTS); // the Cookbook in the header
+        assertEquals(Cookbook.Reading.start(), r, "the trail is emptied");
+        assertNull(r.back(), "Back there leaves the book: no walking back into where you were");
+        assertTrue(Cookbook.Place.page(-1).contents());
+        assertTrue(Cookbook.Place.page(Cookbook.CONTENTS_PAGE).contents());
+        assertFalse(Cookbook.Place.page(0).contents());
+        assertFalse(sheet("pizza").contents());
+    }
+
+    @Test
+    void anotherWayIsTheSamePage() {
+        Cookbook.Reading r = Cookbook.Reading.start().to(Cookbook.Place.page(0)).to(sheet("toast"));
+        Cookbook.Reading other = r.way(1).way(2);
+        assertEquals(2, other.here().way());
+        assertEquals("toast", other.here().sheet());
+        assertEquals(r.trail(), other.trail(), "nothing added");
+        assertEquals(Cookbook.Place.page(0), other.back().here(), "Back still goes to where Toast was opened from");
+        Cookbook.Reading tiles = Cookbook.Reading.start().to(Cookbook.Place.page(0));
+        assertEquals(tiles, tiles.way(3), "a page of tiles has no ways");
+        // going on from the second way and back comes back to the second way
+        Cookbook.Reading on = r.way(1).to(sheet("cheese")).back();
+        assertEquals(1, on.here().way());
+    }
+
+    @Test
+    void theTrailForgetsTheOldestAndNeverRunsOut() {
+        List<String> order = Cookbook.order(ALL);
+        assertTrue(order.size() > Cookbook.TRAIL_MAX, "enough pages to turn");
+        Cookbook.Reading r = Cookbook.Reading.start().to(sheet(order.getFirst()));
+        for (int i = 1; i < order.size(); i++) {
+            r = r.to(sheet(order.get(i))); // the right arrow, to the end of the book
+            assertTrue(r.trail().size() <= Cookbook.TRAIL_MAX);
+        }
+        assertEquals(Cookbook.TRAIL_MAX, r.trail().size());
+        // Back walks the same pages in reverse, as far as it remembers
+        for (int i = order.size() - 2; i >= order.size() - 1 - Cookbook.TRAIL_MAX; i--) {
+            r = r.back();
+            assertEquals(Cookbook.sheetId(order.get(i)), r.here().sheet());
+        }
+        assertEquals(List.of(), r.trail());
+        r = r.back();
+        assertTrue(r.here().contents(), "with nothing remembered, Back shows the front of the book");
+        assertNull(r.back());
+        assertThrows(UnsupportedOperationException.class, () -> Cookbook.Reading.start().trail().add(sheet("pizza")));
+    }
+
+    @Test
+    void theMenuGoesByTheTrail() throws Exception {
+        // the menu's buttons all go through the trail: no button hands a page another page's Back any more
+        String src = java.nio.file.Files.readString(java.nio.file.Path.of(
+                "src/main/java/com/dierks/homecraft/gui/food/CookbookMenu.java"));
+        assertFalse(src.contains("private final Runnable back;"), "no Back handed from screen to screen");
+        assertTrue(src.contains("private final Reading reading;"), "each screen knows the way it was come to");
+        assertEquals(2, src.split("new CookbookMenu\\(", -1).length - 1, "made in two places: the first screen, and show()");
+        assertTrue(src.contains("show(reading.to(to));"), "every move puts the screen left on the trail");
+        assertTrue(src.contains("e -> go(Place.sheet(prev))") && src.contains("e -> go(Place.sheet(next))"),
+                "the arrows of a food's page among them");
+        assertTrue(src.contains("Reading before = reading.back();"), "and Back takes the last one off");
     }
 }

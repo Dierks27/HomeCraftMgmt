@@ -1026,6 +1026,8 @@ public final class PluginConfig {
     private FeastConfig.Feast feast = FeastConfig.Feast.OFF;
     /** Christmas (0.62.0): off until {@link #load()} has read it. */
     private ChristmasConfig.Christmas christmas = ChristmasConfig.Christmas.OFF;
+    /** Christmas's little events (0.66.0: the Elf, the reindeer hunt, cookies for Santa): off until loaded. */
+    private ChristmasConfig.Fun christmasFun = ChristmasConfig.Fun.OFF;
     /** The Kitchen (0.63): off until {@link #load()} has read it. */
     private KitchenConfig.Kitchen kitchen = KitchenConfig.Kitchen.OFF;
     private Map<String, Icon> arcadeIcons = Map.of();
@@ -1252,6 +1254,11 @@ public final class PluginConfig {
     /** Christmas (0.62.0): {@code arcade.events.christmas}. Never null; switched off until loaded. */
     public ChristmasConfig.Christmas christmas() {
         return christmas;
+    }
+
+    /** 0.66.0: the Elf, the reindeer hunt and cookies for Santa ({@code arcade.events.christmas}). Never null. */
+    public ChristmasConfig.Fun christmasFun() {
+        return christmasFun;
     }
 
     /** The Kitchen (0.63): {@code kitchen:}. Never null; switched off until loaded. */
@@ -1537,6 +1544,7 @@ public final class PluginConfig {
         this.turkey = TurkeyConfig.parse(c, log::warning);
         this.feast = FeastConfig.parse(c, log::warning);
         this.christmas = ChristmasConfig.parse(c, log::warning);
+        this.christmasFun = ChristmasConfig.parseFun(c, log::warning);
         this.kitchen = KitchenConfig.parse(c, id -> com.dierks.homecraft.food.FoodCatalog.get(id) != null,
                 log::warning);
         this.arcadeIcons = readArcadeIcons(c);

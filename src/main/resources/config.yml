@@ -1946,7 +1946,7 @@ arcade:
     # tap him for a candy cane. The first one each Christmas is a keepsake to keep; the rest are candy
     # to eat, and each gives a little speed boost. Days are local ("MM-DD", every year; keep the quotes).
     # Admins: /hcm christmas status|preview <MM-DD> [HH:mm]|preview off|present give <player>|
-    # reset <player>|santa now|santa stop.
+    # reset <player>|santa now|santa stop|elf where|elf move|reindeer where|reindeer reset <player>.
     christmas:
       enabled: true
       # The tree, stockings, lights, wreath and snow, from this day to this one (it runs over New Year).
@@ -1973,6 +1973,36 @@ arcade:
       max_players: 16
       # The Christmas morning and Santa lines in chat come no earlier than this local hour (0-23).
       announce_from_hour: 7
+      # The Elf: a little elf hides somewhere new in the Clubhouse each local day, from `from` to `to`.
+      # Tap it once a day for a candy cane and `tokens` tokens (0-50). No sound leads to it: you look.
+      # Admins: /hcm christmas elf where|move.
+      elf:
+        enabled: true
+        from: "12-01"
+        to: "01-01"
+        tokens: 3
+      # Rudolph's reindeer hunt: eight little reindeer hidden in the Clubhouse, from `from` to `to`.
+      # Finding all eight gives Rudolph's Red Nose to keep and `tokens` tokens (0-500), once each
+      # Christmas. Admins: /hcm christmas reindeer where|reset <player>.
+      reindeer:
+        enabled: true
+        from: "12-01"
+        to: "01-01"
+        tokens: 40
+      # Cookies for Santa: a plate by the fireplace from plate_from. Tap it holding a cookie, a milk
+      # bucket, a candy cane or a Kitchen treat or drink to leave one. From thanks_from's midnight to
+      # the end of thanks_to it shows crumbs, and a tap gives whoever left something Santa's thank-you:
+      # `canes` candy canes (0-8) and `tokens` tokens (0-200), once each Christmas.
+      cookies:
+        enabled: true
+        plate_from: "12-23"
+        thanks_from: "12-25"
+        thanks_to: "01-01"
+        tokens: 15
+        canes: 2
+      # One short jingle and a picture hint (no chat) when a player comes into the Clubhouse: the elf
+      # to find, the reindeer left, Santa visiting, a present or a thank-you waiting.
+      arrival_hint: true
 
 # ---------------------------------------------------------------------
 #  Games — play games of chance and skill games for tokens (never dollars).

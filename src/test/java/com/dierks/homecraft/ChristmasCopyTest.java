@@ -32,7 +32,9 @@ class ChristmasCopyTest {
         Path base = PlayerCopyTest.BASE;
         return List.of(base.resolve("arcade/christmas"), base.resolve("command/ChristmasCommand.java"),
                 base.resolve("games/clubhouse/ChristmasDecor.java"), base.resolve("games/clubhouse/ClubChristmas.java"),
-                base.resolve("games/clubhouse/ClubSanta.java"), base.resolve("pack/CandyCaneArt.java"));
+                base.resolve("games/clubhouse/ClubSanta.java"), base.resolve("pack/CandyCaneArt.java"),
+                base.resolve("games/clubhouse/ClubFun.java"), base.resolve("games/clubhouse/ClubElf.java"),
+                base.resolve("games/clubhouse/ChristmasFunDecor.java")); // 0.66.0
     }
 
     @Test

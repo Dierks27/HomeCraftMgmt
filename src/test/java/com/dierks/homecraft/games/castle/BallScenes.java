@@ -76,6 +76,19 @@ final class BallScenes {
         return this;
     }
 
+    /** On until the eye is over the tile of a step that is shown. */
+    private BallScenes shown(int nth) {
+        while (ball.rules().phase() == Phase.DANCE) { // stand still: it is shown again
+            stage.run(1);
+        }
+        for (int bars = -3; bars < nth; ) {
+            bars += ball.band().bar() ? 1 : 0;
+            stage.run(1);
+        }
+        stage.run(12);
+        return this;
+    }
+
     private void draw(View v, File to, int w, int h) throws IOException {
         CastleScenes.draw(stage, lilah, v, to, w, h);
     }
@@ -94,22 +107,28 @@ final class BallScenes {
         rest.draw(from(50.2, 44.6, -120, -2, 80), new File(dir, "ball-coming-in.png"), w, h);
         rest.draw(from(57.5, 34.6, 180, 4, 74), new File(dir, "ball-frogs.png"), w, h);
         rest.draw(new View(51.9, 17.9, 43.2, 139, 14, 62, ALL), new File(dir, "ball-level.png"), w, h);
-        BallScenes turtle = new BallScenes(3, SkillLevel.EASY, true, false).begin(0);
+        BallScenes turtle = new BallScenes(3, SkillLevel.EASY, true, false);
+        turtle.stage.where.put(turtle.lilah, FakeStage.SITE.spot("waltz").plus(-2, 0, -6.6).turned(180));
+        turtle.begin(0);
+        turtle.draw(new View(54.6, 18.7, 31.4, -24, 20, 80, ALL), new File(dir, "ball-shoes-on-their-way.png"), w, h);
+        turtle.stage.run(50);
         turtle.draw(from(57.5, 33, 0, 12, 80), new File(dir, "ball-begin-here.png"), w, h);
         turtle.start().steps(5);
+        turtle.stage.run(50);
         turtle.draw(door, new File(dir, "ball-turtle.png"), w, h);
         turtle.draw(from(57.5, 43.6, 180, 0, 74), new File(dir, "ball-as-she-sees-it.png"), w, h);
         BallScenes rabbit = new BallScenes(5, SkillLevel.NORMAL, true, false).begin(1);
         rabbit.start().steps(6);
-        while (rabbit.ball.rules().phase() == Phase.DANCE) { // stand still: it is shown again
-            rabbit.stage.run(1);
-        }
-        rabbit.stage.run(46);
+        rabbit.shown(-1);
+        rabbit.draw(from(57.5, 46.4, 180, 6, 78), new File(dir, "ball-look-the-eye-opens.png"), w, h);
+        rabbit.stage.run(Tune.DANUBE.bar());
         rabbit.draw(from(57.5, 46.4, 180, 6, 78), new File(dir, "ball-look.png"), w, h);
         BallScenes two = new BallScenes(7, SkillLevel.EASY, true, true).begin(1).start().steps(8);
+        two.stage.run(50);
         two.draw(door, new File(dir, "ball-for-two.png"), w, h);
         two.draw(new View(57.5, 27.5, 47.5, 180, 58, 70, ALL), new File(dir, "ball-from-above.png"), w, h);
         BallScenes gold = new BallScenes(3, SkillLevel.EASY, true, false).begin(2).start().steps(12);
+        gold.stage.run(50);
         gold.draw(door, new File(dir, "ball-gold.png"), w, h);
         gold.stand(gold.lilah, Colour.PINK, BallRules.MIDDLE);
         gold.stage.run(90);
@@ -120,6 +139,7 @@ final class BallScenes {
         gold.stage.run(14);
         gold.draw(from(57.5, 40.5, 180, 0, 80), new File(dir, "ball-bow.png"), w, h);
         BallScenes plain = new BallScenes(3, SkillLevel.EASY, false, true).begin(1).start().steps(5);
+        plain.stage.run(50);
         plain.draw(door, new File(dir, "ball-without-pack.png"), w, h);
     }
 }

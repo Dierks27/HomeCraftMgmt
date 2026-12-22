@@ -34,6 +34,8 @@ class BallRulesTest {
         final BallRules rules;
         final Map<UUID, Integer> room = new LinkedHashMap<>();
         final List<Event> events = new ArrayList<>();
+        /** Who is on the move all the time. */
+        final Set<UUID> moving = new HashSet<>();
 
         Floor(long seed) {
             rules = new BallRules(new Random(seed));
@@ -41,7 +43,7 @@ class BallRulesTest {
 
         Floor run(int ticks) {
             for (int i = 0; i < ticks; i++) {
-                List<Event> now = rules.tick(room);
+                List<Event> now = rules.tick(room, moving);
                 events.addAll(now);
             }
             return this;
@@ -60,7 +62,7 @@ class BallRulesTest {
             for (UUID id : who) {
                 room.put(id, -1);
             }
-            rules.call(level);
+            rules.call(level, room.size());
             run(1);
             for (int i = 0; i < who.length && i < 2; i++) {
                 room.put(who[i], rules.start(Colour.values()[i]));
@@ -158,14 +160,14 @@ class BallRulesTest {
         Floor easy = new Floor(1);
         easy.begin(SkillLevel.EASY, LILAH);
         assertTrue(easy.rules.glows() && easy.rules.single());
-        assertFalse(easy.rules.again());
+        assertNull(easy.rules.again());
         Floor normal = new Floor(1);
         normal.begin(SkillLevel.NORMAL, LILAH);
         assertFalse(normal.rules.glows());
         assertEquals(List.of(0, 1, 2), normal.rules.todo());
         normal.step();
         assertEquals(List.of(1, 2), normal.rules.todo());
-        assertTrue(normal.rules.again());
+        assertEquals(What.SHOW, normal.rules.again());
         assertEquals(Phase.SHOW, normal.rules.phase());
         assertEquals(1, normal.rules.step(), "nothing is undone");
     }
@@ -183,7 +185,7 @@ class BallRulesTest {
     void crossingATileIsNoMistakeAndStayingOnOneIsOnlyABoop() {
         Floor f = new Floor(3);
         f.begin(SkillLevel.NORMAL, LILAH);
-        f.run(BallRules.AGAIN / 2); // where she stands anyway is no mistake
+        f.run(BallRules.AGAIN / 3); // where she stands anyway is no mistake
         assertFalse(f.saw(What.WRONG));
         int wrong = wrongFor(f, LILAH);
         f.room.put(LILAH, wrong);
@@ -240,26 +242,121 @@ class BallRulesTest {
     }
 
     @Test
-    void nothingIsTimedAndWhatWasForgottenIsShownAgain() {
-        Floor f = new Floor(6);
-        f.begin(SkillLevel.NORMAL, LILAH);
-        f.room.put(LILAH, -1);
-        int shows = 0;
-        for (int i = 0; i < 40; i++) {
-            f.run(BallRules.AGAIN);
-            assertEquals(Phase.SHOW, f.rules.phase());
-            f.rules.shown();
-            shows++;
+    void nothingIsTimedAndWhatWasForgottenIsShownAgainAndThenGlows() {
+        for (SkillLevel level : List.of(SkillLevel.NORMAL, SkillLevel.HARD)) {
+            int again = level == SkillLevel.HARD ? BallRules.AGAIN_HARD : BallRules.AGAIN;
+            Floor f = new Floor(6);
+            f.begin(level, LILAH);
+            f.room.put(LILAH, -1);
+            for (int i = 0; i < 2; i++) {
+                f.run(again);
+                assertEquals(Phase.SHOW, f.rules.phase());
+                f.rules.shown();
+            }
+            f.run(again);
+            assertTrue(f.rules.glows(), "the third time it waits for her");
+            assertEquals(1, f.count(What.HELP));
+            f.run(20_000);
+            assertEquals(Phase.DANCE, f.rules.phase());
+            assertTrue(f.rules.glows());
+            f.step();
+            assertEquals(1, f.rules.step(), "minutes later it goes on as if nothing had been");
         }
-        assertEquals(shows + 1, f.count(What.SHOW));
-        f.step();
-        assertEquals(1, f.rules.step(), "minutes later it goes on as if nothing had been");
         Floor easy = new Floor(6);
         easy.begin(SkillLevel.EASY, LILAH);
         easy.room.put(LILAH, -1);
         easy.run(20_000);
         assertEquals(Phase.DANCE, easy.rules.phase());
         assertTrue(easy.rules.glows());
+    }
+
+    @Test
+    void askingToSeeItAgainIsATryAsWell() {
+        Floor f = new Floor(6);
+        f.begin(SkillLevel.NORMAL, LILAH);
+        for (int i = 0; i < 2; i++) {
+            assertEquals(What.SHOW, f.rules.again());
+            assertNull(f.rules.again(), "while it is shown there is nothing to ask for");
+            f.rules.shown();
+        }
+        assertEquals(What.HELP, f.rules.again());
+        assertTrue(f.rules.glows());
+        assertNull(f.rules.again());
+    }
+
+    @Test
+    void itIsNotShownAgainWhileSheIsOnHerWay() {
+        Floor f = new Floor(6);
+        f.begin(SkillLevel.NORMAL, LILAH);
+        f.room.put(LILAH, wrongFor(f, LILAH));
+        f.moving.add(LILAH);
+        for (int i = 0; i < BallRules.AGAIN / 40 + 1; i++) { // here and there, never for long
+            f.room.put(LILAH, i % 2 == 0 ? wrongFor(f, LILAH) : 4 == f.rules.target(Colour.PINK) ? 0 : 4);
+            f.run(40);
+        }
+        assertEquals(Phase.DANCE, f.rules.phase());
+        f.step();
+        assertEquals(1, f.rules.step());
+    }
+
+    /** She takes the lights for the turtle's and goes after them: no mistake, but twice of that and they wait for her. */
+    @Test
+    void whoeverHopsAfterTheLightsIsHelpedSoon() {
+        for (long seed = 0; seed < 100; seed++) {
+            for (SkillLevel level : List.of(SkillLevel.NORMAL, SkillLevel.HARD)) {
+                Floor f = new Floor(seed);
+                f.begin(level, LILAH);
+                int ticks = 0;
+                while (f.rules.step() < BallRules.STEPS) {
+                    if (f.rules.phase() == Phase.SHOW) {
+                        for (int s : f.rules.todo()) {
+                            f.rules.showing(s);
+                            f.run(12);
+                            f.room.put(LILAH, f.rules.tile(s, Colour.PINK));
+                            f.run(12);
+                            ticks += 24;
+                        }
+                        f.rules.shown();
+                    } else if (f.rules.glows()) {
+                        f.room.put(LILAH, f.rules.target(Colour.PINK));
+                    }
+                    f.run(1);
+                    ticks++;
+                    assertTrue(ticks < 20 * 180, "seed " + seed + " " + level + " at " + f.rules.step());
+                }
+                assertEquals(0, f.count(What.WRONG));
+            }
+        }
+    }
+
+    @Test
+    void whoeverOnlyPractisesAndThenKnowsItIsNotHelped() {
+        Floor f = new Floor(2);
+        f.begin(SkillLevel.NORMAL, LILAH);
+        for (int i = 0; i < BallRules.STEPS; i++) {
+            f.step();
+            assertFalse(f.saw(What.HELP));
+        }
+    }
+
+    @Test
+    void onlyWhoeverStopsOnAWrongTileMeantIt() {
+        Floor f = new Floor(3);
+        f.begin(SkillLevel.NORMAL, LILAH);
+        f.moving.add(LILAH);
+        f.room.put(LILAH, wrongFor(f, LILAH));
+        f.run(BallRules.LINGER - 5);
+        assertFalse(f.saw(What.WRONG), "she is still walking, in little pushes");
+        f.moving.clear();
+        f.run(BallRules.SETTLE + 1);
+        assertEquals(1, f.count(What.WRONG));
+        f.rules.shown();
+        f.moving.add(LILAH);
+        f.room.put(LILAH, -1);
+        f.run(1);
+        f.room.put(LILAH, wrongFor(f, LILAH));
+        f.run(BallRules.LINGER + 2);
+        assertEquals(2, f.count(What.WRONG), "however she fidgets, in the end it is the tile she is on");
     }
 
     @Test
@@ -301,11 +398,64 @@ class BallRulesTest {
     }
 
     @Test
+    void steppingOffForAMomentDoesNotStartTheWaitingAnew() {
+        Floor f = new Floor(9);
+        f.room.put(LILAH, -1);
+        f.room.put(DAD, -1);
+        f.rules.call(SkillLevel.EASY, 2);
+        f.run(1);
+        for (int i = 0; i < 4 && f.rules.phase() == Phase.CALL; i++) {
+            f.room.put(LILAH, BallRules.START);
+            f.run(BallRules.CALLING / 3);
+            f.room.put(LILAH, -1);
+            f.run(10);
+            if (f.rules.phase() == Phase.CALL) {
+                f.rules.call(SkillLevel.EASY, 2); // and the frog is tapped again
+            }
+        }
+        assertNotEquals(Phase.CALL, f.rules.phase());
+        assertEquals(Colour.PINK, f.rules.colour(LILAH));
+    }
+
+    @Test
+    void whoeverComesTooLateToBeginStillCan() {
+        for (SkillLevel level : SkillLevel.values()) {
+            for (boolean during : new boolean[]{false, true}) {
+                Floor f = new Floor(9);
+                f.room.put(LILAH, -1);
+                f.room.put(DAD, -1);
+                f.rules.call(level, 2);
+                f.room.put(LILAH, BallRules.START);
+                f.run(BallRules.CALLING + 1);
+                assertFalse(f.rules.two());
+                assertEquals(1, f.rules.start(Colour.BLUE), "his place is still open");
+                assertEquals(-1, f.rules.start(Colour.PINK));
+                if (!during) {
+                    f.rules.shown();
+                }
+                f.room.put(DAD, 1);
+                f.run(BallRules.JOIN + 1);
+                if (level == SkillLevel.EASY) {
+                    f.rules.shown();
+                    f.step();
+                }
+                assertTrue(f.rules.two(), level + " " + during);
+                assertEquals(-1, f.rules.start(Colour.BLUE));
+                f.rules.shown();
+                for (int i = 0; i < 13 && f.rules.phase() != Phase.FINALE; i++) {
+                    f.step();
+                }
+                assertEquals(Set.of(LILAH, DAD), Set.copyOf(f.rules.danced()));
+            }
+        }
+    }
+
+    @Test
     void oneOfTwoWhoOnlyWatchesIsNotWaitedForLong() {
         Floor f = new Floor(9);
         f.room.put(LILAH, -1);
         f.room.put(DAD, -1);
-        f.rules.call(SkillLevel.EASY);
+        f.rules.call(SkillLevel.EASY, 2);
         f.run(1);
         assertEquals(BallRules.START, f.rules.start(Colour.PINK));
         assertEquals(1, f.rules.start(Colour.BLUE));
@@ -325,7 +475,7 @@ class BallRulesTest {
         Floor f = new Floor(9);
         f.room.put(LILAH, -1);
         f.room.put(DAD, -1);
-        f.rules.call(SkillLevel.EASY);
+        f.rules.call(SkillLevel.EASY, 2);
         f.run(1);
         f.room.put(LILAH, 1);
         f.run(BallRules.CALLING + 2);
@@ -378,7 +528,7 @@ class BallRulesTest {
                     }
                     f.room.put(stays, f.rules.target(f.rules.colour(stays)));
                     f.run(how == 0 ? 1 : how == 1 ? BallRules.AWAY + 2 : 1);
-                    for (int i = 0; i < 4 && f.rules.step() == step && f.rules.phase() != Phase.FINALE; i++) {
+                    for (int i = 0; i < 5 && f.rules.step() == step && f.rules.phase() != Phase.FINALE; i++) {
                         if (f.rules.phase() == Phase.SHOW) {
                             f.rules.shown(); // meanwhile it was shown again
                         }
@@ -399,20 +549,182 @@ class BallRulesTest {
     }
 
     @Test
-    void whoeverIsOnTheFloorTakesThePlaceOfOneWhoIsNot() {
+    void whoeverMovesAboutOnTheFloorTakesThePlaceOfOneWhoIsLongGone() {
         Floor f = new Floor(11);
         f.begin(SkillLevel.NORMAL, DAD);
         f.step();
         f.room.put(DAD, -1); // you do it
-        f.room.put(LILAH, 0);
-        f.run(BallRules.TAKEN + 2);
+        f.room.put(LILAH, wrongFor(f, DAD));
+        f.moving.add(LILAH);
+        for (int i = 0; i <= BallRules.TAKEN && f.rules.colour(LILAH) == null; i++) {
+            f.run(1);
+            if (f.rules.phase() == Phase.SHOW) {
+                f.rules.shown();
+            }
+        }
         assertEquals(LILAH, f.rules.dancer(Colour.PINK));
-        assertEquals(Phase.SHOW, f.rules.phase(), "she has seen none of it");
         f.rules.shown();
         while (f.rules.phase() != Phase.FINALE) {
             f.step();
         }
         assertEquals(Set.of(DAD, LILAH), Set.copyOf(f.rules.danced()), "he danced a step as well");
+    }
+
+    /** She goes to the frog, or to look at the lamps, and somebody stands on the floor meanwhile: it is still her ball. */
+    @Test
+    void nobodyWhoOnlyStandsThereKeepsHerFromHerBall() {
+        for (SkillLevel level : SkillLevel.values()) {
+            for (int at = 0; at <= BallRules.STEPS; at++) {
+                for (boolean moves : new boolean[]{false, true}) {
+                    Floor f = new Floor(at);
+                    f.begin(level, LILAH);
+                    for (int i = 0; i < at; i++) {
+                        f.step();
+                    }
+                    f.room.put(DAD, at < BallRules.STEPS ? wrongFor(f, LILAH) : 0);
+                    if (moves) {
+                        f.moving.add(DAD);
+                    }
+                    f.room.put(LILAH, -1);
+                    for (int i = 0; i < 3 * BallRules.TAKEN; i++) {
+                        f.run(1);
+                        if (f.rules.phase() == Phase.SHOW) {
+                            f.rules.shown();
+                        }
+                    }
+                    f.moving.clear();
+                    assertEquals(at, f.rules.step());
+                    if (!moves) {
+                        assertEquals(LILAH, f.rules.dancer(Colour.PINK), "he never wanted it");
+                    }
+                    // back again, she goes where she should, and he just stands there
+                    for (int i = 0; i < 60 && f.rules.phase() != Phase.FINALE; i++) {
+                        if (f.rules.phase() == Phase.SHOW) {
+                            f.rules.shown();
+                        }
+                        if (f.rules.phase() == Phase.DANCE || f.rules.phase() == Phase.GOLD) {
+                            Colour c = f.rules.colour(LILAH);
+                            f.room.put(LILAH, f.rules.target(c != null ? c : Colour.PINK));
+                        }
+                        f.run(BallRules.JOIN);
+                        f.moving.add(LILAH);
+                    }
+                    assertEquals(Phase.FINALE, f.rules.phase(), level + " " + at + " " + moves);
+                    assertTrue(f.rules.danced().contains(LILAH));
+                }
+            }
+        }
+    }
+
+    @Test
+    void aGrownUpWhoBeganAndStandsAboutDoesNotBlockIt() {
+        Floor f = new Floor(4);
+        f.begin(SkillLevel.EASY, DAD);
+        f.step();
+        f.room.put(LILAH, -1);
+        f.run(400);
+        for (int i = 0; i < 40 && f.rules.phase() != Phase.FINALE; i++) {
+            Colour c = f.rules.colour(LILAH);
+            f.room.put(LILAH, f.rules.target(c != null ? c : Colour.PINK));
+            f.run(BallRules.JOIN);
+            f.rules.shown();
+        }
+        assertEquals(Phase.FINALE, f.rules.phase());
+        assertEquals(LILAH, f.rules.dancer(Colour.PINK));
+    }
+
+    @Test
+    void theOneWhoHelpedWithAStepDoesNotKeepThePlace() {
+        Floor f = new Floor(5);
+        f.begin(SkillLevel.NORMAL, LILAH);
+        f.room.put(DAD, f.rules.target(Colour.PINK)); // look, here
+        f.run(10);
+        assertEquals(1, f.rules.step());
+        f.room.put(LILAH, f.rules.target(Colour.PINK)); // ah
+        f.run(10);
+        assertEquals(2, f.rules.step(), "hers again, at once");
+        assertEquals(LILAH, f.rules.dancer(Colour.PINK));
+    }
+
+    @Test
+    void theGoldIsForWhoeverDancedAStep() {
+        Floor f = new Floor(12);
+        f.begin(SkillLevel.NORMAL, LILAH);
+        for (int i = 0; i < BallRules.STEPS; i++) {
+            f.step();
+        }
+        f.room.put(LILAH, -1);
+        f.room.put(DAD, BallRules.MIDDLE);
+        f.run(1000);
+        assertEquals(Phase.GOLD, f.rules.phase(), "it waits for her, however long she looks at the lamps");
+        f.room.put(LILAH, BallRules.MIDDLE);
+        f.run(1);
+        assertEquals(Phase.FINALE, f.rules.phase());
+        assertEquals(List.of(LILAH), List.copyOf(f.rules.danced()));
+
+        Floor alone = new Floor(12);
+        alone.begin(SkillLevel.NORMAL, DAD);
+        for (int i = 0; i < BallRules.STEPS; i++) {
+            alone.step();
+        }
+        alone.room.clear();
+        alone.rules.left(DAD);
+        alone.room.put(LILAH, BallRules.MIDDLE);
+        alone.run(1);
+        assertEquals(Phase.FINALE, alone.rules.phase(), "he went home: then it is hers");
+        assertEquals(List.of(LILAH), List.copyOf(alone.rules.danced()));
+
+        Floor hall = new Floor(12);
+        hall.begin(SkillLevel.NORMAL, DAD);
+        for (int i = 0; i < BallRules.STEPS; i++) {
+            hall.step();
+        }
+        hall.room.clear(); // he only went out of the room
+        hall.room.put(LILAH, BallRules.MIDDLE);
+        hall.run(BallRules.INVITED);
+        assertEquals(Phase.GOLD, hall.rules.phase());
+        hall.run(2);
+        assertEquals(Phase.FINALE, hall.rules.phase(), "she really means it, and he isn't there");
+        assertEquals(Set.of(LILAH, DAD), Set.copyOf(hall.rules.danced()));
+    }
+
+    /** On the fox each of two saw only every other step: whoever goes on alone is shown it all at once. */
+    @Test
+    void whenAPartnerGoesTheOtherSeesTheWholeOfIt() {
+        for (int how = 0; how < 3; how++) {
+            Floor f = new Floor(13);
+            f.begin(SkillLevel.HARD, LILAH, DAD);
+            if (how == 2) { // while it is shown
+                assertEquals(What.SHOW, f.rules.again());
+                f.rules.showing(0);
+                f.rules.showing(1);
+            }
+            f.events.clear();
+            if (how == 1) {
+                f.room.put(DAD, -1);
+                f.room.put(LILAH, f.rules.target(Colour.PINK));
+                f.run(BallRules.AWAY + 2);
+                assertEquals(1, f.rules.step());
+            } else {
+                f.room.remove(DAD);
+                f.rules.left(DAD);
+                f.run(2);
+                f.rules.shown();
+                f.run(1);
+            }
+            assertEquals(1, f.count(What.SHOW), "" + how);
+            assertEquals(how == 2 ? Phase.SHOW : how == 0 ? Phase.DANCE : Phase.SHOW, f.rules.phase());
+            f.rules.shown();
+            f.run(20);
+            assertEquals(1, f.count(What.SHOW), "once is enough");
+        }
+        Floor rabbit = new Floor(13);
+        rabbit.begin(SkillLevel.NORMAL, LILAH, DAD);
+        rabbit.events.clear();
+        rabbit.room.remove(DAD);
+        rabbit.rules.left(DAD);
+        rabbit.run(5);
+        assertFalse(rabbit.saw(What.SHOW), "on the rabbit both have seen it");
     }
 
     @Test
@@ -471,7 +783,7 @@ class BallRulesTest {
         for (long seed = 0; seed < 1500; seed++) {
             Random r = new Random(seed);
             Floor f = new Floor(seed);
-            f.rules.call(SkillLevel.values()[r.nextInt(3)]);
+            f.rules.call(SkillLevel.values()[r.nextInt(3)], 3);
             List<UUID> all = List.of(LILAH, DAD, GRAN);
             for (int i = 0; i < 120; i++) {
                 UUID who = all.get(r.nextInt(3));
@@ -508,7 +820,8 @@ class BallRulesTest {
                     f.rules.shown();
                 }
                 Colour c = f.rules.colour(LILAH);
-                f.room.put(LILAH, c != null && f.rules.target(c) >= 0 ? f.rules.target(c) : BallRules.START);
+                f.room.put(LILAH, c != null && f.rules.target(c) >= 0 ? f.rules.target(c)
+                        : f.rules.phase() == Phase.GOLD ? BallRules.MIDDLE : BallRules.START);
                 f.run(BallRules.TAKEN + BallRules.CALLING + 2);
             }
             assertEquals(Phase.FINALE, f.rules.phase(), "seed " + seed);

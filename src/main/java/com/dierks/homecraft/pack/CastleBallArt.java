@@ -150,23 +150,27 @@ public final class CastleBallArt {
 
     // ---- the floor --------------------------------------------------------------------------------------------------------------
 
-    /** One glowing tile: a frame, a lighter field, and its picture. */
+    /**
+     * One glowing tile: a frame, a lighter field, and its picture. The white one lies under everybody's feet, so it is flatter:
+     * a coloured one laid over it hides it whole.
+     */
     private static Art tile(String name, int main, int light, int dark, int picture, double[][] shape, Material plain) {
         Model m = new Model("castle_tile_" + name, main, light, dark, picture);
         m.glow(!name.equals("grey"));
+        double k = name.equals("white") ? 0.2 : 1; // how far the picture stands up
         double e = 23.2;
         double f = 20.4;
         m.box(-e, 0, -e, e, 0.45, -f, 2).box(-e, 0, f, e, 0.45, e, 2).box(-e, 0, -f, -f, 0.45, f, 2)
                 .box(f, 0, -f, e, 0.45, f, 2);
         m.box(-f, 0, -f, f, 0.3, f, 0);
-        fill(m, star(8, 20, 16.5), 18, 0, 0, true, 0.3, 0.42, 1); // a softer glow in the middle
+        fill(m, star(8, 20, 16.5), 18, 0, 0, true, 0.3, 0.3 + 0.12 * k, 1); // a softer glow in the middle
         for (int x = -1; x <= 1; x += 2) {
             for (int z = -1; z <= 1; z += 2) {
-                m.block(x * 18.2, 0.3, z * 18.2, 2.2, 0.3, 2.2, 3);
+                m.block(x * 18.2, 0.3, z * 18.2, 2.2, 0.3 * k, 2.2, 3);
             }
         }
-        fill(m, scaled(shape, 1.14), 17, 0, 0, true, 0.42, 0.62, 2);
-        fill(m, shape, 17, 0, 0, true, 0.62, 0.86, 3);
+        fill(m, scaled(shape, 1.14), 17, 0, 0, true, 0.3 + 0.12 * k, 0.3 + 0.32 * k, 2);
+        fill(m, shape, 17, 0, 0, true, 0.3 + 0.32 * k, 0.3 + 0.56 * k, 3);
         return m.plain(plain, 0, 0, 0, 2.9, 0.055, 2.9).done();
     }
 

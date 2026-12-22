@@ -6,7 +6,7 @@ import com.dierks.homecraft.games.castle.CastleLevels.Easing;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -35,13 +35,18 @@ import java.util.UUID;
  * should at the same moment, in any order. On the fox each is shown only every other step ({@link #shownTo}) and has to
  * look what the other does.
  *
- * <p><b>Nothing is timed.</b> A tile somebody only crosses means nothing; one they stay on for a moment that isn't theirs
- * is a wrong step, which costs nothing: what is left of the group is shown again, and after three wrong ones in a row the
- * rest of it glows one tile at a time. No step is ever undone.
+ * <p><b>Nothing is timed.</b> A tile somebody only crosses means nothing; one they stop on that isn't theirs is a wrong step,
+ * which costs nothing: what is left of the group is shown again. No step is ever undone.
+ *
+ * <p><b>Nobody stays stuck.</b> A wrong step is a try, and so is a pattern that had to be shown again, and one that
+ * somebody hopped after while it was being shown: they take the lights for the turtle's, which wait for them. After three
+ * tries without a right step the rest of the group does wait for them, glowing one tile at a time.
  *
  * <p><b>Nobody can hold it up.</b> A dancer who walks off while the other waits, or stands about for {@value #IDLE} ticks,
- * is danced on without; somebody else on the floor takes the place of one who is gone; a second one who comes onto the
- * floor dances from the next group on. The ball is as hard as it is for the gentlest who is there.
+ * is danced on without. Whoever comes to the right tile while a lone dancer isn't there takes the step and the place with
+ * it, so a grown-up who only wanted to help never keeps it. Somebody who moves about on the floor takes the place of one
+ * who is long gone, and a second one dances along from the next group on. The gold is for whoever danced a step. The ball
+ * is as hard as it is for the gentlest who is there.
  */
 final class BallRules {
 
@@ -50,23 +55,35 @@ final class BallRules {
     static final int MIDDLE = 4;
     /** Where the first dancer begins: at the back, with the whole floor and the stage before her. */
     static final int START = 7;
-    /** Stay so long on a tile that isn't yours and it is a wrong step (ticks); a walk across one is shorter. */
-    static final int SETTLE = 16;
+    /** Stand still so long on a tile that isn't yours and it is a wrong step (ticks). */
+    static final int SETTLE = 14;
     /** On the turtle even longer: she may well be looking about. */
     static final int SETTLE_EASY = 30;
+    /** Or stay on it so long, still or not. */
+    static final int LINGER = 80;
     /** Somebody who may dance as well is waited for so long at the start; later they can still come in. */
-    static final int CALLING = 160;
+    static final int CALLING = 50;
+    /** Whoever is off the place to begin for less than this hasn't gone away. */
+    static final int WANDER = 60;
     /** Nobody has stepped right for so long: what was to be remembered is shown again (rabbit, fox). */
-    static final int AGAIN = 200;
-    static final int AGAIN_HARD = 400;
+    static final int AGAIN = 160;
+    static final int AGAIN_HARD = 300;
+    /** But not while they are on their way: they have stood still for so long, or it is twice as late. */
+    static final int PAUSE = 30;
     /** A partner off the floor for so long is danced on without. */
     static final int AWAY = 160;
-    /** So long, and somebody else on the floor takes the place. */
-    static final int TAKEN = 60;
+    /** So long, and somebody else who moves about on the floor takes the place: there is time to walk to a frog and back. */
+    static final int TAKEN = 240;
     /** A partner who hasn't moved for so long, while they are waited for, is danced on without. */
     static final int IDLE = 600;
-    /** On the floor for so long and there is a place: they dance along. */
+    /** Nobody who danced is in the room: somebody else who came to the gold and stays so long may have it. */
+    static final int INVITED = 60;
+    /** On the floor for so long and there is a place: they dance along, if they moved within {@link #ACTIVE}. */
     static final int JOIN = 20;
+    static final int ACTIVE = 100;
+    /** One of two who has been off the floor, or stood still, for so long has their step taken by a third on that tile. */
+    static final int OFF = 20;
+    static final int LAZY = 100;
     /** Nobody in the room for so long: the ball is over. */
     static final int EMPTY = 1200;
     /** The same wrong tile again within so long is the same mistake. */
@@ -94,7 +111,7 @@ final class BallRules {
     enum What {
         /** The dance begins: they stand where they should. */
         BEGIN,
-        /** One of two is where they should be, and waits. */
+        /** Somebody is where they should be, and waits for the other. */
         THERE,
         /** A step: a phrase, a lamp. */
         STEP,
@@ -117,30 +134,57 @@ final class BallRules {
     record Event(What what, UUID who, int tile) {
     }
 
-    private static final class Dancer {
+    /** Somebody in the ballroom, or a dancer wherever they are. */
+    private static final class Person {
         final UUID id;
+        boolean here = true;
         int tile = -1;
-        /** Ticks on that tile, and off the floor. */
+        /** Ticks on that tile, without moving, on the floor, and off it. */
         int stay;
+        int still;
+        int on;
         int off;
         /** Where they stood when this step began: that never counts as wrong, until they leave it. */
         int free = -1;
+        /** They were waited for in vain: until they move again nobody asks them. */
+        boolean tired;
+
+        Person(UUID id) {
+            this.id = id;
+        }
+
+        void now(int t, boolean moved) {
+            boolean m = moved || t != tile;
+            stay = t == tile ? stay + 1 : 0;
+            still = m ? 0 : still + 1;
+            on = t < 0 ? 0 : on + 1;
+            off = t < 0 ? off + 1 : 0;
+            tired &= !m;
+            tile = t;
+            if (t != free) {
+                free = -1;
+            }
+        }
+    }
+
+    private static final class Dancer {
+        final Person who;
         boolean there;
         /** Ticks the other has waited for them. */
         int waited;
         int wrongTile = -1;
         int wrongAt = -SAME;
+        /** Steps they danced after what was being shown, one after the other. */
+        int followed;
 
-        Dancer(UUID id) {
-            this.id = id;
+        Dancer(Person who) {
+            this.who = who;
         }
     }
 
     private final Random random;
     private final EnumMap<Colour, Dancer> dancers = new EnumMap<>(Colour.class);
-    /** How long everybody else has been on the floor, and those who were given up on: until they move again. */
-    private final Map<UUID, Integer> onFloor = new HashMap<>();
-    private final Map<UUID, Integer> gaveUp = new HashMap<>();
+    private final Map<UUID, Person> people = new LinkedHashMap<>();
     private final Set<UUID> danced = new LinkedHashSet<>();
     private final Easing easing = new Easing();
     private Phase phase = Phase.REST;
@@ -152,11 +196,19 @@ final class BallRules {
     /** The first dancer's last tile. */
     private int last = START;
     private int before = -1;
+    /** Ticks somebody stood ready to begin, and nobody did. */
     private int calling;
+    private int nobody;
     /** Who stands on a place to begin, waiting for the other. */
     private final EnumMap<Colour, UUID> ready = new EnumMap<>(Colour.class);
     private int inRoom;
     private int quiet;
+    /** The step that is being shown, or -1. */
+    private int shown = -1;
+    /** Somebody hasn't seen all of it, and dances it alone now. */
+    private boolean half;
+    /** The help began, and nobody was told yet. */
+    private boolean helps;
     private int empty;
     private int now;
 
@@ -166,19 +218,26 @@ final class BallRules {
 
     // ---- beginning and ending --------------------------------------------------------------------------------------------------
 
-    /** A frog was tapped. @param level how hard it is for the gentlest in the room */
-    void call(SkillLevel level) {
-        rest();
+    /**
+     * A frog was tapped. Whoever stands ready already goes on standing ready.
+     *
+     * @param level how hard it is for the gentlest in the room
+     * @param room  how many are in it
+     */
+    void call(SkillLevel level, int room) {
+        if (phase != Phase.CALL) {
+            rest();
+        }
         this.level = level;
         phase = Phase.CALL;
+        inRoom = room;
     }
 
     /** No ball any more. */
     void rest() {
         phase = Phase.REST;
         dancers.clear();
-        onFloor.clear();
-        gaveUp.clear();
+        people.clear();
         danced.clear();
         easing.reset();
         step = 0;
@@ -187,9 +246,13 @@ final class BallRules {
         last = START;
         before = -1;
         calling = 0;
+        nobody = 0;
         ready.clear();
         inRoom = 0;
         quiet = 0;
+        shown = -1;
+        half = false;
+        helps = false;
         empty = 0;
     }
 
@@ -218,13 +281,13 @@ final class BallRules {
     /** Who dances in this colour, or {@code null}. */
     UUID dancer(Colour c) {
         Dancer d = dancers.get(c);
-        return d == null ? null : d.id;
+        return d == null ? null : d.who.id;
     }
 
     /** The colour somebody dances in, or {@code null}. */
     Colour colour(UUID id) {
         for (Map.Entry<Colour, Dancer> e : dancers.entrySet()) {
-            if (e.getValue().id.equals(id)) {
+            if (e.getValue().who.id.equals(id)) {
                 return e.getKey();
             }
         }
@@ -240,9 +303,18 @@ final class BallRules {
         return List.copyOf(danced);
     }
 
-    /** The place to begin for a colour, or -1 when nobody is wanted there. */
+    /**
+     * The place to begin for a colour, or -1 when nobody is wanted there. When one has begun alone and another is in the
+     * room, theirs stays open until the first step.
+     */
     int start(Colour c) {
-        return phase != Phase.CALL ? -1 : c == Colour.PINK ? START : inRoom >= 2 ? turned(START) : -1;
+        int at = c == Colour.PINK ? START : turned(START);
+        boolean open = switch (phase) {
+            case CALL -> c == Colour.PINK || inRoom >= 2;
+            case SHOW, DANCE -> step == 0 && inRoom >= 2 && !dancers.containsKey(c);
+            default -> false;
+        };
+        return open ? at : -1;
     }
 
     /** The other end of the floor: where the second dancer goes when the first goes to {@code tile}. */
@@ -322,6 +394,7 @@ final class BallRules {
         }
         group = tiles;
         easing.reset();
+        helps = false;
         show(out);
     }
 
@@ -344,9 +417,21 @@ final class BallRules {
     }
 
     private void show(List<Event> out) {
+        shows();
+        out.add(new Event(What.SHOW, null, -1));
+    }
+
+    private void shows() {
         phase = Phase.SHOW;
         quiet = 0;
-        out.add(new Event(What.SHOW, null, -1));
+        shown = -1;
+        half = false;
+        dancers.values().forEach(d -> d.followed = 0);
+    }
+
+    /** This step is being shown now. */
+    void showing(int s) {
+        shown = s;
     }
 
     /** It has been shown: now they dance. */
@@ -354,29 +439,54 @@ final class BallRules {
         if (phase == Phase.SHOW) {
             phase = Phase.DANCE;
             quiet = 0;
-            dancers.values().forEach(d -> d.free = d.tile); // whoever followed the lights did nothing wrong
+            for (Dancer d : dancers.values()) {
+                d.who.free = d.who.tile; // whoever followed the lights did nothing wrong
+            }
+            if (!glows() && dancers.values().stream().anyMatch(d -> d.followed >= 2)) {
+                helps = easing.wrong();
+            }
         }
     }
 
-    /** Somebody asks to see it again. @return whether there is anything to show */
-    boolean again() {
-        if (phase == Phase.DANCE && !glows()) {
-            phase = Phase.SHOW;
-            quiet = 0;
-            return true;
+    /**
+     * Somebody asks to see it again, which is a try as well.
+     *
+     * @return {@link What#SHOW}: it is to be shown; {@link What#HELP}: from now on it glows; {@code null}: it does already,
+     *         or nothing is to be remembered
+     */
+    What again() {
+        if (phase != Phase.DANCE || glows()) {
+            return null;
         }
-        return false;
+        if (easing.wrong()) {
+            helped();
+            return What.HELP;
+        }
+        shows();
+        return What.SHOW;
+    }
+
+    /** Now that it glows, whoever is waited for has a while again. */
+    private void helped() {
+        quiet = 0;
+        dancers.values().forEach(d -> d.waited = Math.min(d.waited, IDLE / 2));
     }
 
     // ---- every tick ---------------------------------------------------------------------------------------------------------------------
 
+    /** {@link #tick(Map, Set)} with everybody standing still who stays on their tile. */
+    List<Event> tick(Map<UUID, Integer> room) {
+        return tick(room, Set.of());
+    }
+
     /**
      * A twentieth of a second goes by.
      *
-     * @param room everybody in the ballroom, each with the tile they stand on, or -1
+     * @param room   everybody in the ballroom, each with the tile they stand on, or -1
+     * @param moving those of them who are on the move
      * @return what happened, in order
      */
-    List<Event> tick(Map<UUID, Integer> room) {
+    List<Event> tick(Map<UUID, Integer> room, Set<UUID> moving) {
         List<Event> out = new ArrayList<>();
         now++;
         if (phase == Phase.REST) {
@@ -389,85 +499,115 @@ final class BallRules {
             out.add(new Event(What.ENDED, null, -1));
             return out;
         }
-        for (Dancer d : dancers.values()) {
-            int t = room.getOrDefault(d.id, -1);
-            d.stay = t == d.tile ? d.stay + 1 : 0;
-            d.off = t < 0 ? d.off + 1 : 0;
-            d.tile = t;
-            if (t != d.free) {
-                d.free = -1;
-            }
+        room.keySet().forEach(id -> people.computeIfAbsent(id, Person::new));
+        people.values().removeIf(p -> !room.containsKey(p.id) && colour(p.id) == null);
+        for (Person p : people.values()) {
+            p.here = room.containsKey(p.id);
+            p.now(room.getOrDefault(p.id, -1), moving.contains(p.id));
         }
-        onFloor.keySet().retainAll(room.keySet());
-        room.forEach((id, t) -> {
-            Integer stuck = gaveUp.get(id);
-            if (stuck != null && stuck != t) {
-                gaveUp.remove(id);
-            }
-            onFloor.merge(id, 1, (a, b) -> t < 0 || gaveUp.containsKey(id) ? 0 : a + b);
-        });
         switch (phase) {
-            case CALL -> calling(room, out);
+            case CALL -> calling(out);
+            case SHOW -> {
+                if (!late(out)) {
+                    follow();
+                }
+            }
             case DANCE -> {
-                if (replace(room, out) && !glows()) {
+                if (late(out)) {
+                    break;
+                }
+                if (helps) {
+                    helps = false;
+                    helped();
+                    out.add(new Event(What.HELP, null, -1));
+                }
+                if (replace(out) && !glows()) {
                     show(out); // whoever is new here has seen none of it
                 } else {
                     dancing(out);
                 }
             }
-            case GOLD -> {
-                replace(room, out);
-                gold(out);
-            }
+            case GOLD -> gold(out);
             default -> {
             }
         }
         return out;
     }
 
-    private void calling(Map<UUID, Integer> room, List<Event> out) {
-        EnumMap<Colour, UUID> on = new EnumMap<>(Colour.class);
+    private void calling(List<Event> out) {
+        EnumMap<Colour, Person> on = new EnumMap<>(Colour.class);
         for (Colour c : Colour.values()) {
             int at = start(c);
-            room.forEach((id, t) -> {
-                if (at >= 0 && t == at) {
-                    on.putIfAbsent(c, id);
+            for (Person p : people.values()) {
+                if (at >= 0 && p.tile == at) {
+                    on.putIfAbsent(c, p);
                 }
-            });
+            }
         }
-        calling = on.isEmpty() ? 0 : calling + 1;
-        if (on.isEmpty() || on.size() < Math.min(2, room.size()) && calling < CALLING) {
-            on.forEach((c, id) -> {
-                if (!id.equals(ready.get(c))) {
-                    out.add(new Event(What.THERE, id, start(c)));
+        nobody = on.isEmpty() ? nobody + 1 : 0;
+        calling = nobody >= WANDER ? 0 : on.isEmpty() ? calling : calling + 1;
+        if (on.isEmpty() || on.size() < Math.min(2, inRoom) && calling < CALLING) {
+            on.forEach((c, p) -> {
+                if (!p.id.equals(ready.get(c))) {
+                    out.add(new Event(What.THERE, p.id, start(c)));
                 }
             });
             ready.clear();
-            ready.putAll(on);
+            on.forEach((c, p) -> ready.put(c, p.id));
             return;
         }
         ready.clear();
-        on.forEach((c, id) -> dancers.put(c, dancer(id, room.get(id))));
-        for (Dancer d : dancers.values()) {
-            out.add(new Event(What.BEGIN, d.id, d.tile));
-        }
+        on.forEach((c, p) -> {
+            dancers.put(c, new Dancer(p));
+            out.add(new Event(What.BEGIN, p.id, p.tile));
+        });
         nextGroup(out);
     }
 
-    private static Dancer dancer(UUID id, int tile) {
-        Dancer d = new Dancer(id);
-        d.tile = tile;
-        d.free = tile;
-        return d;
+    /**
+     * One has begun alone, and before the first step another stands on the other place: what was to be remembered begins
+     * anew for two. (The turtle's next tile stays where it is, and they dance along from the step after.)
+     */
+    private boolean late(List<Event> out) {
+        if (step > 0 || single() || dancers.size() != 1) {
+            return false;
+        }
+        for (Colour c : Colour.values()) {
+            int at = start(c);
+            for (Person p : people.values()) {
+                if (at >= 0 && p.tile == at && p.stay >= JOIN / 2 && colour(p.id) == null) {
+                    dancers.put(c, new Dancer(p));
+                    out.add(new Event(What.JOINED, p.id, at));
+                    last = START;
+                    before = -1;
+                    nextGroup(out);
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
-    /** Somebody on the floor who isn't dancing, or {@code null}. */
-    private UUID waiting(int ticks) {
-        UUID best = null;
-        for (Map.Entry<UUID, Integer> e : onFloor.entrySet()) {
-            if (e.getValue() >= ticks && colour(e.getKey()) == null
-                    && (best == null || e.getValue() > onFloor.get(best))) {
-                best = e.getKey();
+    /** Who dances after the lights while they are shown? It is no mistake, but they may have taken "look" for "step". */
+    private void follow() {
+        if (single() || shown < 0) {
+            return;
+        }
+        dancers.forEach((c, d) -> {
+            int next = step + d.followed;
+            if (next <= shown && d.who.tile == tile(next, c)) {
+                d.followed++;
+            }
+        });
+    }
+
+    /** Somebody on the floor who isn't dancing but could, or {@code null}. @param idle also one who only stands there */
+    private Person waiting(boolean idle) {
+        Person best = null;
+        for (Person p : people.values()) {
+            if (p.on >= JOIN && colour(p.id) == null && !p.tired && (idle || p.still < ACTIVE)
+                    && (best == null || p.on > best.on)) {
+                best = p;
             }
         }
         return best;
@@ -475,41 +615,70 @@ final class BallRules {
 
     /** Between two groups there is room for a partner. */
     private void join(List<Event> out) {
-        UUID who = dancers.size() == 1 ? waiting(JOIN) : null;
-        if (who != null) {
-            Colour free = dancers.containsKey(Colour.PINK) ? Colour.BLUE : Colour.PINK;
-            dancers.put(free, new Dancer(who));
-            out.add(new Event(What.JOINED, who, -1));
+        Person p = dancers.size() == 1 ? waiting(false) : null;
+        if (p != null) {
+            dancers.put(dancers.containsKey(Colour.PINK) ? Colour.BLUE : Colour.PINK, new Dancer(p));
+            out.add(new Event(What.JOINED, p.id, -1));
         }
     }
 
-    /** Whoever is off the floor a while gives their place to somebody who is on it. @return whether anybody did */
-    private boolean replace(Map<UUID, Integer> room, List<Event> out) {
+    /** Whoever is long off the floor gives their place to somebody who is on it. @return whether anybody did */
+    private boolean replace(List<Event> out) {
         boolean any = false;
         for (Colour c : Colour.values()) {
             Dancer d = dancers.get(c);
-            UUID who = d == null || d.off < TAKEN ? null : waiting(JOIN);
-            if (who != null) {
-                out.add(new Event(What.GONE, d.id, -1));
-                dancers.put(c, dancer(who, room.get(who)));
-                out.add(new Event(What.JOINED, who, -1));
+            Person p = d == null || d.who.off < TAKEN ? null : waiting(!d.who.here);
+            if (p != null) {
+                instead(c, p, out);
+                p.free = p.tile;
                 any = true;
             }
         }
         return any;
     }
 
+    private void instead(Colour c, Person p, List<Event> out) {
+        out.add(new Event(What.GONE, dancers.get(c).who.id, -1));
+        dancers.put(c, new Dancer(p));
+        out.add(new Event(What.JOINED, p.id, -1));
+    }
+
+    /**
+     * Somebody else is on the right tile and the dancer isn't: it is theirs now, and the place with it. Beside a lone dancer
+     * that is whoever came there since the last step; one of two, or whoever stood there already, takes the place only of a
+     * dancer who isn't dancing.
+     */
+    private void takeOver(List<Event> out) {
+        for (Colour c : Colour.values()) {
+            Dancer d = dancers.get(c);
+            int target = d == null ? -1 : tile(step, c);
+            if (d == null || d.who.tile == target) {
+                continue;
+            }
+            boolean away = d.who.off >= OFF || d.who.still >= LAZY;
+            for (Person p : people.values()) {
+                if (p.tile == target && colour(p.id) == null && p.stay >= JOIN / 4
+                        && (dancers.size() == 1 && p.tile != p.free || away && p.still <= d.who.still)) {
+                    instead(c, p, out);
+                    break;
+                }
+            }
+        }
+    }
+
     private void dancing(List<Event> out) {
+        takeOver(out);
         int settle = level == SkillLevel.EASY ? SETTLE_EASY : SETTLE;
         for (Map.Entry<Colour, Dancer> e : dancers.entrySet()) {
             Dancer d = e.getValue();
+            Person p = d.who;
             int target = tile(step, e.getKey());
-            if (d.tile == target) {
+            if (p.tile == target) {
                 if (!d.there && dancers.size() > 1) {
-                    out.add(new Event(What.THERE, d.id, target));
+                    out.add(new Event(What.THERE, p.id, target));
                 }
                 d.there = true;
-            } else if (d.tile >= 0 && d.tile != d.free && !d.there && d.stay >= settle) {
+            } else if (p.tile >= 0 && p.tile != p.free && !d.there && (p.still >= settle || p.stay >= LINGER)) {
                 wrong(d, out);
                 if (phase != Phase.DANCE) {
                     return;
@@ -517,14 +686,14 @@ final class BallRules {
             }
         }
         if (all(c -> tile(step, c), out)) {
-            dancers.values().forEach(d -> danced.add(d.id));
+            dancers.values().forEach(d -> danced.add(d.who.id));
             int first = dancers.containsKey(Colour.PINK) ? tile(step, Colour.PINK) : tile(step, Colour.BLUE);
             step++;
             quiet = 0;
             easing.right();
+            people.values().forEach(p -> p.free = p.tile);
             for (Dancer d : dancers.values()) {
                 d.there = false;
-                d.free = d.tile;
                 d.waited = 0;
             }
             out.add(new Event(What.STEP, null, first));
@@ -534,18 +703,38 @@ final class BallRules {
             } else if (step == groupAt + group.size()) {
                 nextGroup(out);
             }
-        } else if (!glows() && ++quiet >= (level == SkillLevel.HARD ? AGAIN_HARD : AGAIN)) {
+        }
+        if (phase != Phase.DANCE || glows()) {
+            return;
+        }
+        if (half) {
             show(out);
+        } else if (tooLong()) {
+            if (easing.wrong()) {
+                helped();
+                out.add(new Event(What.HELP, null, -1));
+            } else {
+                show(out);
+            }
         }
     }
 
+    /** Nobody has stepped right for a while, and nobody is just going to. */
+    private boolean tooLong() {
+        int again = level == SkillLevel.HARD ? AGAIN_HARD : AGAIN;
+        return ++quiet >= again && (quiet >= 2 * again
+                || dancers.values().stream().allMatch(d -> d.who.tile < 0 || d.who.still >= PAUSE));
+    }
+
     private void wrong(Dancer d, List<Event> out) {
-        d.free = d.tile;
-        out.add(new Event(What.WRONG, d.id, d.tile));
-        boolean same = d.wrongTile == d.tile && now - d.wrongAt < SAME;
-        d.wrongTile = d.tile;
+        int at = d.who.tile;
+        d.who.free = at;
+        out.add(new Event(What.WRONG, d.who.id, at));
+        boolean same = d.wrongTile == at && now - d.wrongAt < SAME;
+        d.wrongTile = at;
         d.wrongAt = now;
         if (!same && group.size() > 1 && easing.wrong()) {
+            helped();
             out.add(new Event(What.HELP, null, -1));
         }
         if (!glows()) {
@@ -553,18 +742,27 @@ final class BallRules {
         }
     }
 
+    /** The gold is for whoever danced a step. When none of them is there any more, it is for whoever comes to it. */
     private void gold(List<Event> out) {
         for (Dancer d : dancers.values()) {
-            if (d.tile == MIDDLE && !d.there) {
+            if (d.who.tile == MIDDLE && !d.there) {
                 d.there = true;
                 if (dancers.size() > 1) {
-                    out.add(new Event(What.THERE, d.id, MIDDLE));
+                    out.add(new Event(What.THERE, d.who.id, MIDDLE));
                 }
             }
         }
-        if (all(c -> MIDDLE, out)) {
+        boolean here = people.values().stream().anyMatch(p -> p.here && danced.contains(p.id));
+        List<Person> on = new ArrayList<>();
+        for (Person p : people.values()) {
+            if (p.tile == MIDDLE && (danced.contains(p.id) || colour(p.id) != null || danced.isEmpty()
+                    || !here && p.free != MIDDLE && p.stay >= INVITED)) {
+                on.add(p);
+            }
+        }
+        if (all(c -> MIDDLE, out) || !on.isEmpty() && (on.size() >= dancers.size() || !here)) {
             phase = Phase.FINALE;
-            dancers.values().forEach(d -> danced.add(d.id));
+            on.forEach(p -> danced.add(p.id));
             out.add(new Event(What.FINISHED, null, MIDDLE));
         }
     }
@@ -573,22 +771,21 @@ final class BallRules {
     private boolean all(java.util.function.ToIntFunction<Colour> to, List<Event> out) {
         boolean somebody = false;
         for (Map.Entry<Colour, Dancer> e : dancers.entrySet()) {
-            somebody |= e.getValue().tile == to.applyAsInt(e.getKey());
+            somebody |= e.getValue().who.tile == to.applyAsInt(e.getKey());
         }
         boolean all = !dancers.isEmpty();
         for (Colour c : List.copyOf(dancers.keySet())) {
             Dancer d = dancers.get(c);
-            if (d.tile == to.applyAsInt(c)) {
+            if (d.who.tile == to.applyAsInt(c)) {
                 d.waited = 0;
                 continue;
             }
             if (somebody) {
                 d.waited++;
-                if (d.off >= AWAY && d.waited >= AWAY || d.waited >= IDLE && d.stay >= IDLE) {
-                    dancers.remove(c);
-                    gaveUp.put(d.id, d.tile);
-                    onFloor.put(d.id, 0);
-                    out.add(new Event(What.GONE, d.id, -1));
+                if (d.who.off >= AWAY && d.waited >= AWAY || d.waited >= IDLE && d.who.still >= IDLE) {
+                    gone(c);
+                    d.who.tired = true;
+                    out.add(new Event(What.GONE, d.who.id, -1));
                     continue;
                 }
             }
@@ -597,16 +794,27 @@ final class BallRules {
         return all;
     }
 
+    /** One of two dances no more: the other may have seen only every other step of what has been shown. */
+    private void gone(Colour c) {
+        if (two() && level == SkillLevel.HARD && !single()) {
+            for (int s = step; s < (phase == Phase.SHOW ? shown + 1 : groupAt + group.size()); s++) {
+                half |= s % 2 == c.ordinal();
+            }
+        }
+        dancers.remove(c);
+    }
+
     /** They left the castle: nobody waits for them, and the other dances on from the same step. */
     void left(UUID id) {
         danced.remove(id);
-        onFloor.remove(id);
-        gaveUp.remove(id);
         Colour c = colour(id);
-        if (c != null && (dancers.size() > 1 || phase == Phase.FINALE)) {
-            dancers.remove(c);
-        } else if (c != null) {
-            dancers.get(c).off = TAKEN; // whoever comes onto the floor next has the place
+        if (c == null) {
+            people.remove(id);
+        } else if (dancers.size() > 1 || phase == Phase.FINALE) {
+            gone(c);
+            people.remove(id);
+        } else {
+            dancers.get(c).who.off = TAKEN; // whoever is on the floor next has the place
         }
     }
 }

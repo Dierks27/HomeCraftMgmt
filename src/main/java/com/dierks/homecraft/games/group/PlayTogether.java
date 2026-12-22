@@ -266,6 +266,9 @@ public final class PlayTogether implements Game {
         return t == null ? List.of() : t.still(l.pick, l.coming);
     }
 
+    /** Who was told "you sit this one out" when they tapped it (their followers hear it when the others set off). */
+    private final Set<UUID> toldSitting = new HashSet<>();
+
     /** Names of the players seen this run, so a line can name someone who has just gone offline. */
     private static final Map<UUID, String> SEEN = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -384,6 +387,8 @@ public final class PlayTogether implements Game {
             closePrompt(id);
         }
         waiting.clear();
+        replays.clear();
+        toldSitting.clear();
         launches.clear();
         after.clear();
         afterOf.clear();
@@ -403,6 +408,8 @@ public final class PlayTogether implements Game {
     public void onQuit(Player player) {
         UUID id = player.getUniqueId();
         waiting.remove(id);
+        replays.remove(id);
+        toldSitting.remove(id);
         soloPick.remove(id);
         soloLast.remove(id);
         after.remove(id);
@@ -554,6 +561,7 @@ public final class PlayTogether implements Game {
      */
     public void tap(Player p, GroupCatalog.Entry e, Runnable back) {
         UUID id = p.getUniqueId();
+        replays.remove(id); // a fresh pick is never a "Play again"
         Groups.Group g = groups.of(id);
         Groups.Pick pick = e.pick();
         if (g != null && !g.isLeader(id)) {
@@ -741,6 +749,7 @@ public final class PlayTogether implements Game {
             return;
         }
         closePrompt(p.getUniqueId());
+        toldSitting.add(p.getUniqueId()); // said here, at once: not again when the others set off
         p.sendMessage(Text.of("&7You sit this one out. You're still in the group, and in the next game."));
         Player leader = games().online(g.leader());
         if (leader != null) {
@@ -825,6 +834,7 @@ public final class PlayTogether implements Game {
             return;
         }
         String problem = taker.start(leader, l.pick, ready);
+        replays.remove(l.leader); // "Play again" was for this start only (a game that has no setup never asks)
         if (problem != null) {
             abandon(l, problem);
             return;
@@ -1140,7 +1150,7 @@ public final class PlayTogether implements Game {
                 if (group != null && group.pick() != null) {
                     for (UUID m : group.members()) {
                         Player p = games().online(m);
-                        if (p != null && group.sitting(m) && !m.equals(group.leader())) {
+                        if (p != null && group.sitting(m) && !m.equals(group.leader()) && !toldSitting.remove(m)) {
                             p.sendMessage(Text.of("&7You sit " + group.pick().name() + " out. You're in the next game."));
                         }
                     }

@@ -85,7 +85,8 @@ public final class PlayTogetherMenu extends GameMenu {
         GroupCatalog.Entry again = GroupCatalog.find(catalog, last);
         if (again != null && again.ready()) {
             for (int i = 0; i < AGAIN_WIDE; i++) {
-                all.add(new Tile(0, Material.LIME_CONCRETE, "&a&l▶ Play again &7- " + last.name(), "again", again));
+                all.add(new Tile(0, Material.LIME_CONCRETE, "&a&l▶ Play again &7- " + last.name()
+                        + (leads ? "" : " &7(ask " + leader + ")"), "again", again));
             }
         }
         for (GroupCatalog.Entry e : catalog) {

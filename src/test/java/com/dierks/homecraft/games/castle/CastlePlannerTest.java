@@ -48,7 +48,7 @@ class CastlePlannerTest {
 
     @Test
     void theGoldenHashPinsTheCastle() {
-        assertEquals("0a035d2c3780", SITE.plan().hash(), "the castle is pinned: a change is a decision (and, once it has"
+        assertEquals("9b29872ae58c", SITE.plan().hash(), "the castle is pinned: a change is a decision (and, once it has"
                 + " shipped, a new CastlePlanner.ALGO)");
         assertEquals(1, CastlePlanner.ALGO);
         assertEquals(SITE.plan().hash(), CastlePlanner.plan(BOX).plan().hash(), "the same box, the same castle");

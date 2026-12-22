@@ -66,7 +66,6 @@ public final class CastleSite {
     public static final String FOOD = "food:";
     public static final String PEEK = "peek:";
     public static final String FLOWER = "flower:";
-    public static final String UNICORN = "unicorn";
 
     /** The named places, in one bag for the planner to fill. */
     static final class Places {

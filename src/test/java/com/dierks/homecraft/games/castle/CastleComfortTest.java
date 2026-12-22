@@ -138,6 +138,14 @@ class CastleComfortTest {
         assertEquals(CastleIdle.Do.HOME, i.second(LILAH, 2, 64, 1, t0 + 178 * CastleIdle.MINUTE, 60));
     }
 
+    @Test
+    void nothingWildLivesOnTheIsland() {
+        assertTrue(Castle.stray(org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.NATURAL), "sheep, bats, slimes");
+        assertTrue(Castle.stray(org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.JOCKEY));
+        assertFalse(Castle.stray(org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.CUSTOM), "the castle's own may");
+        assertFalse(Castle.stray(org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.COMMAND), "and an admin's");
+    }
+
     // ---- taps ----------------------------------------------------------------------------------------------------------
 
     @Test

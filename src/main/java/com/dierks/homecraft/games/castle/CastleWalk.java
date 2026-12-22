@@ -12,7 +12,8 @@ import java.util.Set;
  * Where a body can stand and walk among the castle's blocks, on paper: a floor is the top of something with two blocks
  * of room over it (1.8, as a player is tall); a walk goes from floor to floor beside it, up at most a step
  * ({@value #STEP}, what the game climbs without a jump) and down at most a block; a hop goes up as high as a jump
- * and down as far as anyone likes. All in offsets from the box's corner.
+ * and down as far as anyone likes. A stair is walked onto from its low side or its flanks at half its height, and from
+ * its high side only at its top. All in offsets from the box's corner.
  *
  * <p>{@link #reach} is every floor walked to from the first arrival spot; {@link #hopped} everything a player who also
  * jumps can get to. Nothing in either may be outside the island's hedge, and from every floor walked to there is a walk
@@ -45,12 +46,12 @@ final class CastleWalk {
             }
         }
         Stand from = new Stand(x, z, y);
-        this.reach = Collections.unmodifiableSet(flood(from, STEP, 1.0));
+        this.reach = Collections.unmodifiableSet(flood(from, STEP, 1.0, true));
         List<List<Double>> hops = new ArrayList<>();
         for (int i = 0; i < b.sx * b.sz; i++) {
             hops.add(new ArrayList<>(0));
         }
-        for (Stand s : flood(from, JUMP, 64)) {
+        for (Stand s : flood(from, JUMP, 64, false)) {
             hops.get(s.x() * b.sz + s.z()).add(s.y());
         }
         this.hopped = hops;
@@ -72,7 +73,7 @@ final class CastleWalk {
 
     /** Every floor from which {@code to} can be walked back to, among those walked to. */
     Set<Stand> back(Stand to) {
-        Set<Stand> all = flood(to, 1.0, STEP);
+        Set<Stand> all = flood(to, 1.0, STEP, true);
         all.retainAll(reach);
         return all;
     }
@@ -119,8 +120,12 @@ final class CastleWalk {
         return true;
     }
 
-    /** Everything got to from {@code from}: up at most {@code up}, down at most {@code down}, floor to floor beside it. */
-    private Set<Stand> flood(Stand from, double up, double down) {
+    /**
+     * Everything got to from {@code from}: up at most {@code up}, down at most {@code down}, floor to floor beside it.
+     *
+     * @param feet on foot, so a stair's high side is a wall to whoever is at half its height
+     */
+    private Set<Stand> flood(Stand from, double up, double down, boolean feet) {
         Set<Stand> seen = new LinkedHashSet<>();
         boolean there = false;
         for (double f : floors(from.x(), from.z())) {
@@ -148,7 +153,8 @@ final class CastleWalk {
                 int z = s.z() + d[1];
                 for (double f : floors(x, z)) {
                     double rise = f - s.y();
-                    if (rise > up + 1e-6 || -rise > down + 1e-6) {
+                    if (rise > up + 1e-6 || -rise > down + 1e-6
+                            || feet && (behind(s.x(), s.z(), s.y(), d[0], d[1]) || behind(x, z, f, -d[0], -d[1]))) {
                         continue;
                     }
                     // the lower side needs room for the body at the higher one's height
@@ -167,6 +173,21 @@ final class CastleWalk {
             }
         }
         return seen;
+    }
+
+    /** Whether feet at half a stair's height are asked to pass through its high side, which is the way (dx, dz). */
+    private boolean behind(int x, int z, double y, int dx, int dz) {
+        String s = y == Math.floor(y) ? null : b.get(x, (int) Math.floor(y), z);
+        if (!CastleBlocks.step(s)) {
+            return false;
+        }
+        String facing = CastleBuilder.prop(s, "facing");
+        return switch (facing) {
+            case "north" -> dz < 0;
+            case "south" -> dz > 0;
+            case "east" -> dx > 0;
+            default -> dx < 0;
+        };
     }
 
     /** A stair stood on at half its height has its own upper half in the way of no one. */

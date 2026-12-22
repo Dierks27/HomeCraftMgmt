@@ -257,7 +257,10 @@ public final class CastlePlanner {
         return n < 7 ? QUARTZ : BRICKS;
     }
 
-    /** Four walls: a carved foot, white stone, a pink band under the top, and pillars at the corners. */
+    /**
+     * Four walls: a carved foot, white stone, a pink band under the top, and pillars at the corners. A wing's wall that is
+     * already the hall's stays the hall's.
+     */
     private void shell(int x0, int x1, int z0, int z1, int high) {
         for (int x = x0; x <= x1; x++) {
             for (int z = z0; z <= z1; z++) {
@@ -267,7 +270,7 @@ public final class CastlePlanner {
                     continue;
                 }
                 for (int y = FEET; y < FEET + high; y++) {
-                    b.put(x, y, z, y == FEET ? CARVED : ex && ez ? PILLAR : y == FEET + high - 2 ? BAND
+                    b.ifAir(x, y, z, y == FEET ? CARVED : ex && ez ? PILLAR : y == FEET + high - 2 ? BAND
                             : stone(x, y, z));
                 }
             }
@@ -1300,6 +1303,9 @@ public final class CastlePlanner {
         }
         trail(new double[][]{{36, 85}, {30, 83}, {25, 80}, {20, 79}});
         trail(new double[][]{{44, 85}, {51, 84}, {57, 81}, {60, 78}});
+        // a walk all the way round the castle, over the lawns between the walls and the hedge
+        trail(new double[][]{{37, 60}, {20, 60.5}, {9, 60}, {4.8, 54}, {4.6, 40}, {7.5, 26}, {15, 14.5}, {28, 8}, {40, 7.5},
+                {54, 9}, {65, 15.5}, {73, 27}, {75.4, 40}, {75, 54}, {71, 60}, {58, 60.5}, {43, 60}});
         for (int dx = -5; dx <= 5; dx++) { // the arrival plaza: a rose in the ground
             for (int dz = -5; dz <= 5; dz++) {
                 if (!disc(dx, dz, 5)) {
@@ -1326,7 +1332,7 @@ public final class CastlePlanner {
                 for (int i = 0; i + 1 < line.length; i++) {
                     near = Math.min(near, far(x, z, line[i], line[i + 1]));
                 }
-                if (near <= 1.25 && GRASS.equals(b.get(x, GROUND, z))) {
+                if (near <= 1.25 && GRASS.equals(b.get(x, GROUND, z)) && !rim(x, z)) {
                     b.put(x, GROUND, z, hash(x, 5, z, 0, 3) == 0 ? BRICKS : QUARTZ);
                     keep(x, z);
                 }
@@ -1421,12 +1427,12 @@ public final class CastlePlanner {
                 places.flowers.add(cell(x, GROUND, z));
             }
         }
-        int[][] trees = {{14, 70}, {66, 70}, {24, 87}, {57, 88}, {40, 20}, {52, 18}, {31, 13}, {6, 47}, {74, 43}};
+        int[][] trees = {{14, 70}, {66, 70}, {24, 87}, {57, 88}, {40, 20}, {53, 18}, {27, 15}, {9, 44}, {71, 41}};
         for (int[] t : trees) {
             tree(t[0], t[1], 5 + hash(t[0], 2, t[1], 0, 2));
         }
-        int[][] lamps = {{22, 71}, {58, 71}, {20, 60}, {60, 60}, {28, 80}, {52, 80}, {8, 60}, {73, 60}, {7, 40},
-                {73, 36}, {20, 14}, {60, 14}, {46, 12}, {9, 28}, {68, 18}, {30, 90}, {50, 90}, {10, 68}, {70, 66},
+        int[][] lamps = {{22, 71}, {58, 71}, {20, 60}, {60, 60}, {28, 80}, {52, 80}, {11, 63}, {69, 63}, {7, 38},
+                {72, 34}, {20, 9}, {60, 9}, {48, 13}, {33, 12}, {6, 25}, {70, 18}, {30, 90}, {50, 90}, {10, 68}, {70, 66},
                 {40, 25}};
         for (int[] l : lamps) {
             if (oval(l[0], l[1]) < 0.9 && b.air(l[0], FEET, l[1]) && GRASS.equals(b.get(l[0], GROUND, l[1]))) {
@@ -1434,6 +1440,7 @@ public final class CastlePlanner {
             }
         }
         stable();
+        arbour();
         // roses climb the great tower and the tea room's west wall
         for (int dx = -9; dx <= 9; dx++) {
             for (int dz = -9; dz <= 9; dz++) {
@@ -1569,6 +1576,42 @@ public final class CastlePlanner {
         }
         b.put(60, FEET + 6, 74, CHAIN);
         b.put(60, FEET + 5, 74, HANGING);
+    }
+
+    /** A little round pavilion behind the castle, on the walk round it, looking at the rose window. */
+    private void arbour() {
+        int x0 = 40;
+        int z0 = 8;
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                if (disc(dx, dz, 3)) {
+                    b.put(x0 + dx, GROUND, z0 + dz, disc(dx, dz, 1) ? "pink_wool" : ring(dx, dz, 3, 2) ? QUARTZ : CHERRY);
+                    b.put(x0 + dx, FEET, z0 + dz, null);
+                }
+                if (disc(dx, dz, 4)) {
+                    keep(x0 + dx, z0 + dz);
+                }
+            }
+        }
+        for (int[] c : new int[][]{{-2, -2}, {2, -2}, {-2, 2}, {2, 2}}) {
+            for (int y = FEET; y <= FEET + 3; y++) {
+                b.put(x0 + c[0], y, z0 + c[1], y == FEET ? CARVED : PILLAR);
+            }
+            b.put(x0 + c[0] * 3 / 2, FEET, z0 + c[1] * 3 / 2, ROSES);
+        }
+        for (int k = -1; k <= 1; k++) {
+            b.put(x0 + k, FEET, z0 - 3, stair("cherry", 0, false));
+        }
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                if (ring(dx, dz, 3.2, 1)) {
+                    b.put(x0 + dx, FEET + 4, z0 + dz, ring(dx, dz, 3.2, 2) ? stair("smooth_quartz", inward(dx, dz), true)
+                            : QUARTZ);
+                }
+            }
+        }
+        cone(x0, z0, 3.6, FEET + 5, 5);
+        b.put(x0, FEET + 4, z0, HANGING);
     }
 
     /** Two pink doors that go home: one in the garden, seen from where one arrives, and one in the hall. */

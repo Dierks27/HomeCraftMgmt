@@ -35,6 +35,7 @@ import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.hanging.HangingPlaceEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
@@ -73,7 +74,8 @@ import java.util.logging.Logger;
  *
  * <p><b>Nothing here can hurt or trap anyone.</b> The world session refuses every hurt, hunger and flame; a long drop
  * becomes a slow float ({@link SafeFall}); a roof or a ledge nobody can climb to, the clouds below, or anywhere outside
- * the box puts her back on the plaza. The box is guarded like the playroom's: nobody changes a block, admins too.
+ * the box puts her back on the plaza. The box is guarded like the playroom's: nobody changes a block, admins too, and
+ * nothing wild spawns in it ({@link #stray}).
  */
 public final class Castle implements Game {
 
@@ -201,6 +203,13 @@ public final class Castle implements Game {
         service = new CastleService(host);
         GenRegionGuard.register(g, this, () -> (world, x, y, z) -> inBox(world, x, y, z), log());
         guardEdits(g);
+        g.on(this, CreatureSpawnEvent.class, EventPriority.LOWEST, true, e -> {
+            Location l = e.getLocation();
+            if (stray(e.getSpawnReason()) && l.getWorld() != null
+                    && inBox(l.getWorld().getName(), l.getBlockX(), l.getBlockY(), l.getBlockZ())) {
+                e.setCancelled(true);
+            }
+        });
         taps.start(g);
         g.every(this, 1, 1, this::tick);
         g.every(this, 20, 20, this::second);
@@ -653,6 +662,14 @@ public final class Castle implements Game {
                 e -> refuseEdit(e, e.getPlayer(), e.getEntity().getLocation().getBlock()));
         g.on(this, EntityPlaceEvent.class, p, true,
                 e -> refuseEdit(e, e.getPlayer(), e.getEntity().getLocation().getBlock()));
+    }
+
+    /**
+     * Whether a creature comes by itself: nothing wild lives on the island (a world whose mobs are on would put sheep on
+     * its lawns and bats in its hollow). What the castle or an admin puts there stays.
+     */
+    static boolean stray(CreatureSpawnEvent.SpawnReason why) {
+        return why != CreatureSpawnEvent.SpawnReason.CUSTOM && why != CreatureSpawnEvent.SpawnReason.COMMAND;
     }
 
     private void refuseEdit(Cancellable e, Player player, Block block) {

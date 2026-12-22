@@ -37,6 +37,7 @@ final class CastleDrawings {
         VIEWS.put("tower-room", new View(24.6, 40.1, 34.6, 127, 5, 82, all));
         VIEWS.put("balcony", new View(20.5, 39.62, 39.2, -32, 24, 72, all));
         VIEWS.put("garden", new View(12, 24, 86, 222, 14, 70, all));
+        VIEWS.put("back-garden", new View(28.5, 22, 3.5, -32, 14, 74, all));
         VIEWS.put("gate", new View(40.5, 17.62, 68, 180, -18, 75, all));
         VIEWS.put("stair", new View(25.5, 17.62, 32.5, 95, -20, 85, all));
         VIEWS.put("plan-ground", new View(40, 116, 48.01, 180, 89.9, 54, 21));

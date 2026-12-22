@@ -110,6 +110,23 @@ class GroupCatalogTest {
         assertEquals(8, all.get(0).max(), "a race fits the grid");
     }
 
+    /** A room with a number of its own says so on its picture, so nobody is left behind at home when the others go. */
+    @Test
+    void aRoomThatTakesFewerThanTheGroupSaysSo() {
+        Fake f = new Fake();
+        f.castle = new GroupCatalog.Room(true, null, 6);
+        f.lava = new GroupCatalog.Room(true, null, 12);
+        List<GroupCatalog.Entry> all = GroupCatalog.build(f, 8, 4, 8);
+        GroupCatalog.Entry castle = GroupCatalog.find(all, new Groups.Pick("CASTLE", GroupCatalog.CASTLE, "", ""));
+        assertEquals(6, castle.max());
+        assertNull(GroupCatalog.problem(castle, 6));
+        assertEquals("Rosebell Castle fits 6 players - you are 7.", GroupCatalog.problem(castle, 7));
+        GroupCatalog.Entry lava = GroupCatalog.find(all, new Groups.Pick("LAVA", GroupCatalog.LAVA, "", ""));
+        assertEquals(8, lava.max(), "never more than a group may be");
+        f.castle = new GroupCatalog.Room(true, null, 1);
+        assertNotNull(GroupCatalog.problem(GroupCatalog.find(GroupCatalog.build(f, 8, 4, 8), castle.pick()), 2));
+    }
+
     @Test
     void aGameThatIsSwitchedOffHasNoPictureAtAll() {
         Fake off = new Fake();

@@ -125,7 +125,8 @@ final class Takers {
                 if (l == null) {
                     return GroupCatalog.Room.OFF;
                 }
-                return new GroupCatalog.Room(true, l.ready() ? null : "the playroom is being tidied up");
+                return new GroupCatalog.Room(true, l.ready() ? null : "the playroom is being tidied up",
+                        games().settings(FloorIsLava.SPEC).maxPlayers());
             }
 
             @Override
@@ -139,7 +140,8 @@ final class Takers {
                 if (c == null) {
                     return GroupCatalog.Room.OFF;
                 }
-                return new GroupCatalog.Room(true, c.ready() ? null : "the castle is being polished");
+                return new GroupCatalog.Room(true, c.ready() ? null : "the castle is being polished",
+                        games().settings(Castle.SPEC).maxPlayers());
             }
         };
         TimeTrials t = trials();

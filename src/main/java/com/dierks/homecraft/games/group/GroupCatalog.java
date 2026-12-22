@@ -80,11 +80,17 @@ public final class GroupCatalog {
      *
      * @param on  whether its switch is on (off: no entry at all)
      * @param why why it can't be played this minute, or {@code null} (on and ready)
+     * @param fits how many it takes, for a room with a number of its own (a bigger group reads it on the picture)
      */
-    public record Room(boolean on, String why) {
+    public record Room(boolean on, String why, int fits) {
 
         public static final Room OFF = new Room(false, null);
         public static final Room READY = new Room(true, null);
+
+        /** A room that takes any group. */
+        public Room(boolean on, String why) {
+            this(on, why, Integer.MAX_VALUE);
+        }
     }
 
     /** What is open right now. */
@@ -179,7 +185,7 @@ public final class GroupCatalog {
 
     private static void room(List<Entry> out, Room r, Kind kind, String gameId, String name, String icon, int max) {
         if (r != null && r.on()) {
-            out.add(new Entry(kind, gameId, "", name, icon, 1, max, r.why()));
+            out.add(new Entry(kind, gameId, "", name, icon, 1, Math.min(max, r.fits()), r.why()));
         }
     }
 

@@ -42,6 +42,23 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
+      # Maven Central answers GitHub's runners "429 Too Many Requests" now and then, and the
+      # cache above misses whenever build.gradle changes (every version bump), so a run can
+      # die resolving dependencies before a single test runs (0.38.4, 0.59.0, 0.65.1). This
+      # step only fetches and compiles, trying up to three times a minute apart; the real
+      # build below then runs once with everything already downloaded, so a failing test is
+      # never retried.
+      - name: Fetch dependencies and compile (retried on a download failure)
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew compileTestJava --no-daemon \
+              "-Dorg.gradle.java.installations.paths=${{ steps.jdk25.outputs.path }}" \
+              -Dorg.gradle.java.installations.auto-download=false && exit 0
+            echo "::warning::attempt $attempt failed; waiting before trying again"
+            sleep 60
+          done
+          exit 1
+
       - name: Build shaded jar
         run: >
           ./gradlew build --no-daemon --stacktrace

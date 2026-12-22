@@ -14,7 +14,6 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -60,9 +59,11 @@ import org.joml.Vector3f;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -95,6 +96,13 @@ public final class UnicornService implements Listener {
     /** Clicks of the horn nearer together than this are one call (ticks). */
     static final int CALL_GAP_TICKS = 8;
     static final int FLOWER_TICKS = 50;
+    /**
+     * The ground a flower blooms on. Named one by one: the {@code dirt} block tag is only the three dirts on 26.2 (grass
+     * is not in it), which the live check found when no flower ever bloomed on a meadow.
+     */
+    static final Set<Material> BLOOMS_ON = Set.of(Material.GRASS_BLOCK, Material.DIRT, Material.COARSE_DIRT,
+            Material.ROOTED_DIRT, Material.PODZOL, Material.MYCELIUM, Material.MOSS_BLOCK, Material.PALE_MOSS_BLOCK,
+            Material.MUD, Material.SNOW_BLOCK);
     static final int MAX_FLOWERS = 14;
     static final float HORN_SIZE = 0.55f;
     static final float HORN_TILT = (float) Math.toRadians(30);
@@ -221,6 +229,7 @@ public final class UnicornService implements Listener {
             }
             return no;
         }
+        giveHorn(p); // a horn that was lost (thrown away, left in a chest) is hers again when she calls another way
         Out o = out.get(p.getUniqueId());
         AbstractHorse h = o == null ? null : horse(o);
         if (o != null && h == null) {
@@ -344,6 +353,10 @@ public final class UnicornService implements Listener {
             made.getInventory().setSaddle(new ItemStack(Material.SADDLE));
             made.getInventory().setArmor(UnicornItems.coat());
             tune(made);
+            var health = made.getAttribute(Attribute.MAX_HEALTH);
+            if (health != null) {
+                made.setHealth(health.getValue());
+            }
         });
         try {
             Bukkit.getMobGoals().removeAllGoals(h); // it stands where it is left, and follows only its owner
@@ -659,14 +672,13 @@ public final class UnicornService implements Listener {
                 w.spawnParticle(Particle.WAX_OFF, at, 1, 0.3, 0.3, 0.3, 0);
             }
         }
-        if (settings.flowers() && ++o.sinceFlower >= 3 && o.flowers.size() < MAX_FLOWERS && h.isOnGround()) {
+        if (settings.flowers() && ++o.sinceFlower >= 3 && o.flowers.size() < MAX_FLOWERS) {
             o.sinceFlower = 0;
             Location at = now.clone().add(back.clone().multiply(1.3)).add((rng.nextDouble() - 0.5) * 1.2, 0,
                     (rng.nextDouble() - 0.5) * 1.2);
             Block feet = at.getBlock();
             Block under = feet.getRelative(0, -1, 0);
-            if (feet.getType().isAir() && (Tag.DIRT.isTagged(under.getType()) || under.getType() == Material.MOSS_BLOCK
-                    || under.getType() == Material.SNOW_BLOCK)) {
+            if (feet.getType().isAir() && BLOOMS_ON.contains(under.getType())) {
                 Location spot = new Location(w, at.getX(), feet.getY(), at.getZ());
                 Material flower = FLOWERS[rng.nextInt(FLOWERS.length)];
                 BlockDisplay d = w.spawn(spot, BlockDisplay.class, made -> {
@@ -977,6 +989,32 @@ public final class UnicornService implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onOwnerDeath(PlayerDeathEvent e) {
         dismiss(e.getEntity().getUniqueId());
+    }
+
+    /**
+     * Her horn stays with her through a death: it is taken out of what drops (before a grave gathers it) and kept, so
+     * she can call her unicorn the moment she is back. A second horn she carried is simply gone.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onOwnerDrops(PlayerDeathEvent e) {
+        if (e.getKeepInventory()) {
+            return;
+        }
+        try {
+            boolean kept = false;
+            for (Iterator<ItemStack> it = e.getDrops().iterator(); it.hasNext();) {
+                ItemStack item = it.next();
+                if (UnicornItems.isCall(item)) {
+                    it.remove();
+                    if (!kept) {
+                        e.getItemsToKeep().add(item);
+                        kept = true;
+                    }
+                }
+            }
+        } catch (RuntimeException ex) {
+            // the horn drops like anything else; /hcm unicorn gives her a new one
+        }
     }
 
     /** A join: whatever the player came back sitting on, if it is a unicorn, is a leftover. */

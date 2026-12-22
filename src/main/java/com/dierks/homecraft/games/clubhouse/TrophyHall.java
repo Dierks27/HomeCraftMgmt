@@ -346,6 +346,7 @@ final class TrophyHall {
             set(u, 1, z - 1, STEP);
             set(u, 1, z + 1, QUARTZ);
         }
+        both(6, 1, z - 1, step("south")); // up to 1st with no jump: half a block at a time, from the front
         both(3, 1, z, CHISELED);
         both(3, 2, z, ClubhousePlanner.STANDING);
         both(6, 1, z, QUARTZ);

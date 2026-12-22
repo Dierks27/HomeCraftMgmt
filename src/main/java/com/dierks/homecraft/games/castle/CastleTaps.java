@@ -20,7 +20,8 @@ import java.util.function.Predicate;
  * One router for every tap in the castle: a click on a block, either button (a controller's tap is one of them), is
  * looked up among the plan's tap cells ({@link CastleSite#tap}) and given to whoever answers that key, once
  * ({@value #GAP_MS} ms between two answers of the same thing to the same player, since one tap can arrive as two clicks).
- * Nothing in a tapped block's place opens, and the item in hand is not used as well.
+ * Nothing in a tapped block's place opens, and the item in hand is not used as well. Somebody in the box without a visit
+ * has no taps, and no block here is used by them either.
  *
  * <p>Tap targets are real blocks, mostly unseen barriers, so nothing overlaps and none costs an entity. Only keys
  * somebody answers count as taps: a flower bed nobody looks after yet leaves the Home item working when it is aimed at.
@@ -55,13 +56,21 @@ final class CastleTaps {
         last.clear();
     }
 
-    private void clicked(PlayerInteractEvent e) {
+    void clicked(PlayerInteractEvent e) {
         Action a = e.getAction();
         if (a != Action.RIGHT_CLICK_BLOCK && a != Action.LEFT_CLICK_BLOCK) {
             return;
         }
         Player p = e.getPlayer();
         if (!castle.visiting(p.getUniqueId())) {
+            Block b = e.getClickedBlock();
+            if (a == Action.RIGHT_CLICK_BLOCK && b != null
+                    && castle.inBox(b.getWorld().getName(), b.getX(), b.getY(), b.getZ())) {
+                // somebody here without a visit (an admin's /hcm games castle tp): no session keeps them from sleeping
+                // in the bed, which would move their spawn here, or from emptying a flower pot
+                e.setUseInteractedBlock(Event.Result.DENY);
+                castle.guarded(p);
+            }
             return;
         }
         castle.stirred(p);

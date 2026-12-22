@@ -12,7 +12,6 @@ import com.dierks.homecraft.games.GamesService;
 import com.dierks.homecraft.games.Refusal;
 import com.dierks.homecraft.games.RestartHold;
 import com.dierks.homecraft.games.clubhouse.ClubDoor;
-import com.dierks.homecraft.games.clubhouse.ClubRoute;
 import com.dierks.homecraft.games.clubhouse.ClubVisits;
 import com.dierks.homecraft.games.clubhouse.Clubhouse;
 import com.dierks.homecraft.games.gen.engine.GenRegionGuard;
@@ -48,11 +47,10 @@ import org.bukkit.potion.PotionEffectType;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 
 /**
@@ -97,10 +95,10 @@ public final class Castle implements Game {
     private final CastleIdle idle = new CastleIdle();
     /** What there is to do, in the order they are ticked. The activities to come are added here. */
     private final List<CastleRoom> rooms = new ArrayList<>();
+    /** Who comes in and how they go back: home, or to the Clubhouse they came from. */
+    private CastleVisits visits = new CastleVisits(this, this::service, rooms, new LiveVisits());
     private CastleService service;
     private LiveCastleHost host;
-    /** Who was handed out from the Clubhouse: they go back there, not home. */
-    private final Set<UUID> fromClub = new HashSet<>();
     private final Map<UUID, Long> toldGuarded = new HashMap<>();
     private long ticks;
 
@@ -241,7 +239,7 @@ public final class Castle implements Game {
         doors.clear();
         falls.clear();
         idle.clear();
-        fromClub.clear();
+        visits.clear();
         toldGuarded.clear();
     }
 
@@ -260,7 +258,7 @@ public final class Castle implements Game {
         }
         for (UUID id : in) {
             Player p = Bukkit.getPlayer(id);
-            if (p != null && inside(p)) {
+            if (p != null && visits.inside(p)) {
                 fall(s, p);
                 home(p);
             }
@@ -362,21 +360,9 @@ public final class Castle implements Game {
         s.check();
         long now = games().clock().nowMillis();
         RestartHold hold = games().restartHold();
-        boolean closing = ClubVisits.closedForRestart(now, hold.holding(now), hold.next(now));
-        for (UUID id : s.visitors()) {
-            Player p = Bukkit.getPlayer(id);
-            if (p == null || !inside(p)) {
-                s.left(id); // their session ended somewhere we weren't told
-                forget(id);
-                continue;
-            }
-            if (closing) {
-                p.sendMessage(Text.of(CastleText.RESTART_HOME));
-                games().sessions().leave(p, EndReason.FINISH); // home: the Clubhouse is closing too
-                continue;
-            }
+        for (Player p : visits.second(ClubVisits.closedForRestart(now, hold.holding(now), hold.next(now)))) {
             Location l = p.getLocation();
-            switch (idle.second(id, l.getX(), l.getY(), l.getZ(), now, settings().idleMinutes())) {
+            switch (idle.second(p.getUniqueId(), l.getX(), l.getY(), l.getZ(), now, settings().idleMinutes())) {
                 case WARN -> {
                     p.sendMessage(Text.of(CastleText.IDLE_SOON));
                     sound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f, 1f);
@@ -408,12 +394,7 @@ public final class Castle implements Game {
             return false;
         }
         log().info("Rosebell Castle: its settings changed - starting it again");
-        for (UUID id : s.visitors()) {
-            Player p = Bukkit.getPlayer(id);
-            if (p != null) {
-                sendBack(p);
-            }
-        }
+        visits.allOut();
         s.stop();
         service = new CastleService(h);
         service.start();
@@ -429,26 +410,7 @@ public final class Castle implements Game {
      * @return whether they are on their way (told why when not)
      */
     public boolean visit(Player p) {
-        CastleService s = service;
-        UUID id = p.getUniqueId();
-        if (s == null) {
-            return refuse(p, CastleText.CLOSED);
-        }
-        String why = s.joinRefusal(id);
-        if (why != null) {
-            return refuse(p, why);
-        }
-        World w = s.world().isEmpty() ? null : Bukkit.getWorld(s.world());
-        CastleSite.Spot spot = s.arrival();
-        if (w == null || spot == null) {
-            return refuse(p, CastleText.FIXING);
-        }
-        Location at = new Location(w, spot.x(), spot.y(), spot.z(), spot.yaw(), spot.pitch());
-        ClubDoor club = Clubhouse.door(games());
-        if (club != null && club.seatable(id)) {
-            return fromClubhouse(club, p, at);
-        }
-        return games().sessions().enter(p, this, CastleService.REF, at, this::arrived);
+        return visits.visit(p);
     }
 
     /** One of a group on its way to play together: the gate, then in as anyone comes in. */
@@ -461,54 +423,11 @@ public final class Castle implements Game {
         return visit(p);
     }
 
-    /**
-     * The hand-out from the Clubhouse, as the Floor Is Lava's: nothing is taken or moved before the entry check passes;
-     * the session becomes this game's in place, then the session's own teleport takes them to the plaza. A move that
-     * can't be made hands them straight back: they are still in the Clubhouse.
-     */
-    private boolean fromClubhouse(ClubDoor club, Player p, Location at) {
-        UUID id = p.getUniqueId();
-        if (!ClubRoute.sameWorld(club, at.getWorld().getName())) {
-            return refuse(p, CastleText.NO_ROOM);
-        }
-        Refusal closed = games().sessions().entryRefusal(this);
-        if (closed != null) {
-            games().tell(p, closed);
-            return false;
-        }
-        if (!club.handOut(p, this, CastleService.REF)) {
-            return refuse(p, CastleText.NO_ROOM);
-        }
-        fromClub.add(id);
-        boolean moving = games().sessions().teleport(p, at, ok -> {
-            if (ok) {
-                arrived(p);
-            } else {
-                fromClub.remove(id);
-                club.handBack(p, ClubVisits.Kind.VISIT);
-                refuse(p, CastleText.NO_ROOM);
-            }
-        });
-        if (!moving) {
-            fromClub.remove(id);
-            club.handBack(p, ClubVisits.Kind.VISIT);
-            return refuse(p, CastleText.NO_ROOM);
-        }
-        return true;
-    }
-
-    /** On the plaza, with a session: counted in, the kit, a bell and a few petals; or back again if it closed meanwhile. */
-    private void arrived(Player p) {
+    /** On the plaza and counted in: the kit, a bell and a few petals. */
+    private void welcome(Player p, boolean fromClub) {
         p.setFallDistance(0f);
-        CastleService s = service;
-        String why = s == null ? CastleText.CLOSED : s.joined(p.getUniqueId());
-        if (why != null) {
-            p.sendMessage(Text.of(why));
-            sendBack(p);
-            return;
-        }
         idle.stirred(p.getUniqueId(), games().clock().nowMillis());
-        giveKit(p);
+        giveKit(p, fromClub);
         p.sendMessage(Text.of(CastleText.WELCOME));
         try {
             p.showTitle(Title.title(Text.of(CastleText.WELCOME_BIG), Text.of(CastleText.WELCOME_SMALL),
@@ -518,17 +437,14 @@ public final class Castle implements Game {
         } catch (RuntimeException | LinkageError ignored) {
             // decoration
         }
-        for (CastleRoom room : rooms) {
-            room.came(p);
-        }
     }
 
     /** The kit: Home in the last pocket, and an empty hand to tap with. */
-    private void giveKit(Player p) {
+    private void giveKit(Player p, boolean fromClub) {
         games().sessions().stripKit(p);
         PlayerInventory inv = p.getInventory();
         KitItems.put(inv, HOME_SLOT, KitItems.item(this, HOME, Material.CHERRY_DOOR, CastleText.KIT_HOME,
-                fromClub.contains(p.getUniqueId()) ? "&7Back to the Clubhouse." : "&7Home, with your things."));
+                fromClub ? "&7Back to the Clubhouse." : "&7Home, with your things."));
         inv.setHeldItemSlot(0);
     }
 
@@ -552,64 +468,26 @@ public final class Castle implements Game {
 
     /** A visit is over: back to the Clubhouse if they came from it, else home with their things. */
     public void sendBack(Player p) {
-        Session sess = games().sessions().session(p);
-        if (sess == null || !id().equals(sess.gameId())) {
-            return;
-        }
-        if (!backToClub(p)) {
-            games().sessions().leave(p, EndReason.FINISH);
-        }
+        visits.sendBack(p);
     }
 
-    /**
-     * Back to the Clubhouse, for a visitor who was handed out from it: the castle forgets them and the session is handed
-     * back in place. False (nothing changed for them) when they didn't come from it, it is closed or closing for a
-     * restart, or it couldn't take them: the caller sends them home.
-     */
-    private boolean backToClub(Player p) {
-        UUID id = p.getUniqueId();
-        if (!fromClub.contains(id)) {
-            return false;
-        }
-        ClubDoor club = Clubhouse.door(games());
-        if (club == null || club.closingForRestart() || !ClubRoute.sameWorld(club, p.getWorld().getName())) {
-            return false;
-        }
-        gone(p); // the castle first: the session isn't ending, so nothing else tells it
-        calm(p);
-        return club.takeIn(p, ClubVisits.Kind.VISIT, CastleText.BACK_IN_CLUB);
+    /** {@link #sendBack}, and out of the castle at once: it is closing, and waits for nobody's trip. */
+    void sendOut(UUID id) {
+        visits.sendOut(id);
     }
 
     @Override
     public void onQuit(Player player) {
-        gone(player);
+        visits.gone(player.getUniqueId());
     }
 
     @Override
     public void onSessionEnd(Player player, EndReason reason) {
-        gone(player);
+        visits.gone(player.getUniqueId());
     }
 
-    /** A visitor is out, whatever way: nobody waits for them. (A session's end has already put their own effects back.) */
-    private void gone(Player p) {
-        UUID id = p.getUniqueId();
-        forget(id);
-        CastleService s = service;
-        if (s != null && s.visiting(id)) {
-            s.left(id);
-            for (CastleRoom room : rooms) {
-                room.left(id);
-            }
-            if (s.visitors().isEmpty()) {
-                for (CastleRoom room : rooms) {
-                    room.stop();
-                }
-            }
-        }
-    }
-
+    /** Nothing of theirs is waited for any more. */
     private void forget(UUID id) {
-        fromClub.remove(id);
         toldGuarded.remove(id);
         doors.forget(id);
         falls.forget(id);
@@ -642,7 +520,7 @@ public final class Castle implements Game {
 
     // ---- the box's own words for an edit ------------------------------------------------------------------------------------------------
 
-    private boolean inBox(String world, int x, int y, int z) {
+    boolean inBox(String world, int x, int y, int z) {
         CastleService s = service;
         return s != null && s.holds(world, x, y, z);
     }
@@ -678,12 +556,17 @@ public final class Castle implements Game {
         }
         e.setCancelled(true);
         if (player != null) {
-            long now = System.currentTimeMillis();
-            Long last = toldGuarded.get(player.getUniqueId());
-            if (last == null || now - last >= 2_000L) {
-                toldGuarded.put(player.getUniqueId(), now);
-                player.sendActionBar(Text.of(CastleText.GUARDED));
-            }
+            guarded(player);
+        }
+    }
+
+    /** "Nothing here can be changed", at most every other second. */
+    void guarded(Player player) {
+        long now = System.currentTimeMillis();
+        Long last = toldGuarded.get(player.getUniqueId());
+        if (last == null || now - last >= 2_000L) {
+            toldGuarded.put(player.getUniqueId(), now);
+            player.sendActionBar(Text.of(CastleText.GUARDED));
         }
     }
 
@@ -717,20 +600,98 @@ public final class Castle implements Game {
         idle.stirred(p.getUniqueId(), games().clock().nowMillis());
     }
 
-    /** Whether {@code p} is in the castle's own session now. */
-    private boolean inside(Player p) {
-        Session s = games().sessions().session(p);
-        return s != null && s.phase() == Session.Phase.ACTIVE && id().equals(s.gameId());
+    /** The server as the visits see it. */
+    private final class LiveVisits implements CastleVisits.Live {
+
+        private static Location location(String world, CastleSite.Spot at) {
+            return new Location(Bukkit.getWorld(world), at.x(), at.y(), at.z(), at.yaw(), at.pitch());
+        }
+
+        @Override
+        public ClubDoor club() {
+            return Clubhouse.door(games());
+        }
+
+        @Override
+        public Player player(UUID id) {
+            return Bukkit.getPlayer(id);
+        }
+
+        @Override
+        public boolean world(String name) {
+            return Bukkit.getWorld(name) != null;
+        }
+
+        @Override
+        public Refusal closed() {
+            return games().sessions().entryRefusal(Castle.this);
+        }
+
+        @Override
+        public boolean enter(Player p, String world, CastleSite.Spot at, Consumer<Player> in) {
+            return games().sessions().enter(p, Castle.this, CastleService.REF, location(world, at), in);
+        }
+
+        @Override
+        public boolean move(Player p, String world, CastleSite.Spot at, Consumer<Boolean> there) {
+            return games().sessions().teleport(p, location(world, at), there);
+        }
+
+        @Override
+        public Session session(Player p) {
+            return games().sessions().session(p);
+        }
+
+        @Override
+        public void leave(Player p, EndReason why) {
+            games().sessions().leave(p, why);
+        }
+
+        @Override
+        public void tell(Player p, String line) {
+            p.sendMessage(Text.of(line));
+        }
+
+        @Override
+        public void refuse(Player p, String line) {
+            tell(p, line);
+            try {
+                Sounds.refused(p);
+            } catch (RuntimeException | LinkageError ignored) {
+                // a sound is decoration
+            }
+        }
+
+        @Override
+        public void refuse(Player p, Refusal why) {
+            games().tell(p, why);
+        }
+
+        @Override
+        public void welcome(Player p, boolean fromClub) {
+            Castle.this.welcome(p, fromClub);
+        }
+
+        @Override
+        public void calm(Player p) {
+            Castle.calm(p);
+        }
+
+        @Override
+        public void forget(UUID id) {
+            Castle.this.forget(id);
+        }
     }
 
-    private static boolean refuse(Player p, String line) {
-        p.sendMessage(Text.of(line));
-        try {
-            Sounds.refused(p);
-        } catch (RuntimeException | LinkageError ignored) {
-            // a sound is decoration
-        }
-        return false;
+    /**
+     * For the tests: a castle that stands ({@code running}), with a server of theirs and one more thing to do in it. The
+     * framework calls it as it always does.
+     */
+    CastleVisits bench(CastleService running, CastleVisits.Live live, CastleRoom room) {
+        service = running;
+        rooms.add(room);
+        visits = new CastleVisits(this, this::service, rooms, live);
+        return visits;
     }
 
     private static void sound(Player p, Sound sound, float volume, float pitch) {

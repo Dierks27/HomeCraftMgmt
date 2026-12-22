@@ -192,10 +192,7 @@ final class LiveCastleHost implements CastleHost {
 
     @Override
     public void sendBack(UUID player) {
-        Player p = Bukkit.getPlayer(player);
-        if (p != null) {
-            game.sendBack(p);
-        }
+        game.sendOut(player);
     }
 
     @Override

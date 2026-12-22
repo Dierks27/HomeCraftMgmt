@@ -389,7 +389,7 @@ class ChristmasFunDecorTest {
 
     @Test
     void thePlanIsUntouched() {
-        assertEquals(17, ClubhousePlanner.ALGO, "plan 17 still: the little events are displays, never blocks");
+        assertEquals(18, ClubhousePlanner.ALGO, "plan 18 (the podium moved), and no more: the little events are displays, never blocks");
     }
 
     // ---- the Elf -----------------------------------------------------------------------------------------------------

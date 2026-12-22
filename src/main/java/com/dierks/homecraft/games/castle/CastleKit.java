@@ -43,6 +43,8 @@ final class CastleKit {
     private final Random random;
     private final List<CastleSet> sets = new ArrayList<>();
     private CastleEvening evening;
+    private Supplier<CastleSettings> settings = CastleSettings::defaults;
+    private LadyThimble hostess;
 
     CastleKit(Supplier<CastleSite> site, Supplier<List<Player>> visitors, CastleStage stage, CastleTaps taps,
               CastleLevels levels, CastleScreens screens, Random random) {
@@ -83,6 +85,24 @@ final class CastleKit {
     /** The screens with pictures to choose from. */
     CastleScreens screens() {
         return screens;
+    }
+
+    /** The castle's settings as they are now ({@code games.castle}). */
+    CastleSettings settings() {
+        return settings.get();
+    }
+
+    void settings(Supplier<CastleSettings> settings) {
+        this.settings = settings;
+    }
+
+    /** Lady Thimble, for something she does herself ({@link LadyThimble#attend}); {@code null} when nobody made her. */
+    LadyThimble hostess() {
+        return hostess;
+    }
+
+    void hostess(LadyThimble lady) {
+        this.hostess = lady;
     }
 
     Random random() {

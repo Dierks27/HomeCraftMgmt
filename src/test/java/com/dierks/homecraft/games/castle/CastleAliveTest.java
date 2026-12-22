@@ -97,6 +97,31 @@ class CastleAliveTest {
         assertTrue(stage.standing.isEmpty());
     }
 
+    @Test
+    void sheComesToThePedestalWhenSheIsWantedAndLeadsOnAfterwards() {
+        lady(true);
+        Player lilah = stage.join("Lilah", true);
+        assertTrue(stage.kit.hostess() != null && stage.kit.hostess().attend(null, 1) != null);
+        stage.run(20 * 90); // as if nothing had been: she waits at the tea party
+        assertTrue(off(lady(), 29.5, 49.5) < 0.1, "" + lady());
+        stage.walk(lilah, 40.5, 16, 40);
+        stage.kit.evening().finished(List.of(lilah), CastleActivity.TEA);
+        offered.add(CastleActivity.BALL);
+        stage.kit.hostess().attend(stage.where(lilah), 5);
+        for (int i = 0; i < 4; i++) {
+            stage.run(20);
+            assertTrue(off(lady(), 37.5, 36.5) < 0.1, "beside the pedestal at once, and she stays: " + lady());
+        }
+        for (int i = 0; i < 40; i++) {
+            stage.run(20);
+            stage.where.put(lilah, lady().plus(1, 0, 1));
+        }
+        assertTrue(off(lady(), 51.5, 44.5) < 0.1, "then on to the ball: " + lady());
+        stage.leave(lilah);
+        assertTrue(stage.kit.hostess().attend(null, 5) == null, "nobody visits: she isn't here");
+        assertTrue(stage.standing.isEmpty());
+    }
+
     private Shown shown(String model) {
         return (Shown) stage.standing.values().stream().filter(s -> s.thing instanceof Shown d && ("hcm:" + model).equals(
                 d.model())).findFirst().orElseThrow().thing;

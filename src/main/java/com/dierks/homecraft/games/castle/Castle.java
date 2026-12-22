@@ -128,6 +128,7 @@ public final class Castle implements Game {
             }
         }), new LiveCastleScreens(this, stage), new Random());
         this.toy = new CastleToy(stage, taps, () -> ready() ? CastleToySpot.place(games()) : null, this::fromToy);
+        kit.settings(this::settings);
         rooms.addAll(rooms(kit, System::currentTimeMillis));
     }
 

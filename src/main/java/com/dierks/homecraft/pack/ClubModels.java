@@ -12,9 +12,9 @@ import java.util.Map;
  * The Clubhouse side rooms' models (0.41.0): HCM's first use of the {@code item_model} component. Every model is an
  * item display whose item carries {@code item_model = hcm:<name>}; the pack has an item definition for each name.
  *
- * <p><b>Two sources for each name.</b> HCM ships a simple placeholder for every name in its own CraftBridge source
- * ({@link #placeholderFiles}), built from vanilla textures only, so the rooms look right before the owner's models
- * exist. The owner's Blockbench models go in as a drop-in source; for every name the drop-in has
+ * <p><b>Two sources for each name.</b> HCM ships its own model for every name in its own CraftBridge source
+ * ({@link #placeholderFiles}): a machine painted in code ({@link MachineArt}, its pictures {@link #pictures}), or, for a
+ * name nobody has painted, a simple placeholder built from vanilla textures only. The owner's Blockbench models go in as a drop-in source; for every name the drop-in has
  * ({@code assets/hcm/items/<name>.json}) HCM leaves its own placeholder out, so the two never conflict
  * ({@link PackModels}).
  *
@@ -230,8 +230,24 @@ public final class ClubModels {
         return out;
     }
 
-    /** A placeholder model: boxes in vanilla textures, in the {@link Kind}'s size, its front to the north. */
+    /**
+     * The painted machines' pictures ({@link MachineArt}) by path, for {@link #placeholderFiles}' models: none of a name
+     * in {@code owners} (the owner's drop-in has it), none whose own path is in {@code repainted} (the drop-in has that
+     * very file).
+     */
+    public static Map<String, byte[]> pictures(java.util.Set<String> owners, java.util.Set<String> repainted) {
+        return MachineArt.pictures(owners, repainted);
+    }
+
+    /**
+     * HCM's own model for a name: the painted machine ({@link MachineArt}) where there is one, else a placeholder: boxes in
+     * vanilla textures, in the {@link Kind}'s size, its front to the north.
+     */
     static String model(Model m) {
+        String painted = MachineArt.json(m.name());
+        if (painted != null) {
+            return painted;
+        }
         List<String> parts = new ArrayList<>();
         String tex;
         switch (m.kind()) {

@@ -272,6 +272,9 @@ the old trophy room: "it looks really rough still".
   shelves for every cup on blue walls, window seats that face the winners, and a big cup before a sunrise window. The
   Clubhouse rebuilds itself once (plan 19). The dome needs nine empty rows above the Clubhouse; where they are not free
   the hall is built without it. A Clubhouse you saved yourself keeps its own.
+- **Every machine, cabinet and cup in the Clubhouse has a model of its own:** a hammer over Whack-a-Zombie, a snake round
+  Snake, a barn on Farm Slots, a real wheel, a popping row of colours for Simon Says, and cups with a star, a gem and a
+  heart. Your own models still win over them. A picture repainted from an older version may no longer fit.
 - **Settings:** `games.castle` (`enabled`, `origin`, `max_players`, `idle_minutes`), added to an existing file by itself, as
   is `castle` in `dressup.show_in` (revision 30). Admins: `/hcm games castle status|rebuild|claim [confirm]|tp`.
 - **Going back to 0.68.1:** put back the config.yml and the database copy from before the update along with the jar. The

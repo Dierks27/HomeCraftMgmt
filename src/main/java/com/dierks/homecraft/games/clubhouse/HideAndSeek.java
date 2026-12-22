@@ -8,6 +8,7 @@ import com.dierks.homecraft.games.GameSpec;
 import com.dierks.homecraft.games.GamesService;
 import com.dierks.homecraft.games.NoPush;
 import com.dierks.homecraft.games.Refusal;
+import com.dierks.homecraft.games.SkillLevel;
 import com.dierks.homecraft.games.cpu.CpuPlayer;
 import com.dierks.homecraft.games.cpu.CpuPlayers;
 import com.dierks.homecraft.games.cpu.CpuRoster;
@@ -52,7 +53,6 @@ import org.joml.Vector3f;
 
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -81,6 +81,14 @@ import java.util.UUID;
  * giggles now and then (a sound and a puff of notes), and the looker hears a note that gets higher the nearer they are
  * to someone ("warmer, colder"). Everyone found, or the time up (the hiders win: they glow and their spots sparkle), a
  * short celebration, then the setup screen again: Play again is one tap.
+ *
+ * <p><b>0.66.0, two more picture choices</b> on the setup screen, each kept for the next round's screen. <b>How clever
+ * the NPC helpers are</b> ({@link SkillLevel}: Easy as it was, Normal the default, Hard; {@link HideNpcs}), which also
+ * says how much the game hints: Easy giggles and plays warmer-and-colder as above, Normal only giggles now and then in
+ * the last third of the seeking, Hard gives no hint at all ({@link HideRules#hintNow(SkillLevel, long, long, long, long,
+ * long)}). And <b>what someone found does</b>: helps look (as above), or sits out: they are taken home to the dance
+ * floor ({@link HideSpots#watch}) and kept on it until the round ends, so they can watch and can't give anyone away by
+ * standing next to them; a found helper walks there too. They are in the next round like everyone else.
  *
  * <p><b>Name tags</b> show through walls, so while a round is on everyone in it is on a team whose name tags never show
  * ({@link HideTags}); everything is put back after. <b>Always put back</b>: the blindness, the hold, the team and the
@@ -131,6 +139,18 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     private final Map<UUID, Long> tapAt = new HashMap<>();
     private long warmAt;
     private long ticks;
+    /** 0.66.0: when each player found in a round where the found sit out is taken home (ms), and who has been. */
+    private final Map<UUID, Long> homeAt = new HashMap<>();
+    private final Set<UUID> atHome = new HashSet<>();
+    /** The spots each NPC helper hid in lately (by its key, newest last), and the ones anybody used last round. */
+    private final Map<String, java.util.ArrayDeque<Long>> hidIn = new HashMap<>();
+    private Set<Long> lastSpots = new HashSet<>();
+    /** This round's NPC hiders' keys, by id. */
+    private final Map<UUID, String> npcKeys = new HashMap<>();
+    /** How many rounds back a helper won't hide in the same spot. */
+    static final int SPOT_MEMORY = 4;
+    /** How long after "Found you!" someone sitting out is taken home (ms): the hearts are seen first. */
+    static final long HOME_AFTER_MS = 1_500;
     /** The start post's entities, and where it stands. */
     private final List<UUID> post = new ArrayList<>();
     private ClubhousePlanner.Place3 postAt;
@@ -234,7 +254,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
             return;
         }
         if (lobby == null) {
-            lobby = new HideLobby(npcsWelcome(List.of(id)));
+            lobby = newLobby(id);
         }
         if (lobby.empty() && (round == null || !round.in(id))) {
             lobby.join(id, player.getName()); // the first one in: tap the post, then Go
@@ -296,6 +316,8 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         screens.clear();
         tapAt.clear();
         npcs.clear();
+        hidIn.clear();
+        lastSpots = new HashSet<>();
     }
 
     @Override
@@ -312,9 +334,11 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     public List<String> statusLines() {
         List<String> out = new ArrayList<>();
         HideRound r = round;
-        out.add(r == null ? "Hide and Seek: no round" : "Hide and Seek: "
+        out.add(r == null ? "Hide and Seek: no round" + (lobby == null ? "" : " (the setup: " + lobby.skill().id()
+                + ", the found " + (lobby.foundHelps() ? "help look" : "sit out") + ")") : "Hide and Seek: "
                 + r.phase().name().toLowerCase(java.util.Locale.ROOT) + " in "
-                + r.area().name().toLowerCase(java.util.Locale.ROOT) + ", " + r.hidden().size() + " hidden");
+                + r.area().name().toLowerCase(java.util.Locale.ROOT) + ", " + r.hidden().size() + " hidden, "
+                + r.skill().id() + ", the found " + (r.foundHelps() ? "help look" : "sit out"));
         out.add(npcs.statusLine());
         return out;
     }
@@ -434,12 +458,18 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     /** {@code p} taps Join. */
     public void join(Player p) {
         if (lobby == null) {
-            lobby = new HideLobby(npcsWelcome(List.of(p.getUniqueId())));
+            lobby = newLobby(p.getUniqueId());
         }
         if (lobby.join(p.getUniqueId(), p.getName())) {
             chime(p, 1.4f);
             changed();
         }
+    }
+
+    /** A new setup for {@code first}: config's skill level and config's choice for the found. */
+    private HideLobby newLobby(UUID first) {
+        HideSeekSettings s = settings();
+        return new HideLobby(npcsWelcome(List.of(first)), s.skill(), s.foundHelps());
     }
 
     /** {@code p} taps their own picture: out of the setup. */
@@ -473,6 +503,24 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         if (lobby != null && lobby.in(p.getUniqueId())) {
             lobby.area(a);
             chime(p, 1.0f);
+            changed();
+        }
+    }
+
+    /** {@code p} picks how clever the NPC helpers are (0.66.0). */
+    public void skill(Player p, SkillLevel level) {
+        if (lobby != null && lobby.in(p.getUniqueId()) && level != null) {
+            lobby.skill(level);
+            chime(p, 0.9f + 0.3f * level.number());
+            changed();
+        }
+    }
+
+    /** {@code p} picks what someone found does (0.66.0): help look, or sit out and watch. */
+    public void foundHelps(Player p, boolean helps) {
+        if (lobby != null && lobby.in(p.getUniqueId())) {
+            lobby.foundHelps(helps);
+            chime(p, helps ? 1.5f : 1.1f);
             changed();
         }
     }
@@ -554,15 +602,19 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         }
         CpuPlayer npcSeeker = cast.npcSeeker() ? picked.remove(0) : null;
         HideArea area = lobby.area();
-        List<HideSpots.Spot> spots = new ArrayList<>(HideSpots.of(area));
-        Collections.shuffle(spots, new java.util.Random(rng.nextLong()));
-        Map<CpuPlayer, HideSpots.Spot> npcHiders = new LinkedHashMap<>();
+        SkillLevel skill = lobby.skill();
+        // 0.66.0: the hiding spots are worked out from the room; no two helpers share one, and none hides where it
+        // did lately while there is somewhere else
+        List<HideNooks.Nook> pool = HideNooks.of(c.room().site(), area);
+        Map<CpuPlayer, HideNooks.Nook> npcHiders = new LinkedHashMap<>();
         for (CpuPlayer n : picked) {
-            if (spots.isEmpty()) {
+            HideNooks.Nook nook = HideNooks.pick(pool, npcHiders.values(), hidIn.get(n.key()), lastSpots, skill,
+                    new java.util.Random(rng.nextLong()));
+            if (nook == null) {
                 cpu.release(n, HideNpcs.WHERE);
                 continue;
             }
-            npcHiders.put(n, spots.remove(0));
+            npcHiders.put(n, nook);
         }
         List<HideRound.Cast> hiders = new ArrayList<>();
         for (UUID h : cast.hiders()) {
@@ -582,14 +634,25 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
                 ? new HideRound.Cast(npcSeeker.id(), CpuRoster.tagged(cpu.name(npcSeeker)), true)
                 : new HideRound.Cast(cast.seeker(), lobby.name(cast.seeker()), false);
         long now = now();
-        HideRound r = new HideRound(area, seeker, hiders, now, s.countMs(), s.seekMs(), s.endMs(), s.foundHelps());
+        HideRound r = new HideRound(area, seeker, hiders, now, s.countMs(), s.seekMs(), s.endMs(), lobby.foundHelps(),
+                skill);
         round = r;
+        homeAt.clear();
+        atHome.clear();
+        npcKeys.clear();
+        if (!npcHiders.isEmpty()) {
+            lastSpots = new HashSet<>();
+            for (Map.Entry<CpuPlayer, HideNooks.Nook> e : npcHiders.entrySet()) {
+                npcKeys.put(e.getKey().id(), e.getKey().key());
+                remember(e.getKey().key(), e.getValue());
+            }
+        }
         lobby.started(npcSeeker != null ? null : cast.seeker());
         hinted.clear();
         lastGood.clear();
         warmAt = 0;
         if (npcSeeker != null || !npcHiders.isEmpty()) {
-            npcs.begin(r, cpu, npcSeeker, npcHiders, c.room().site(), area.boxes(box));
+            npcs.begin(r, cpu, npcSeeker, npcHiders, c.room().site(), area.boxes(box), s.level(skill), pool);
         }
         String looker = seeker.name();
         for (HideRound.Member m : r.members()) {
@@ -618,6 +681,29 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         }
         changed();
         return true;
+    }
+
+    /** NPC {@code key} hid in {@code nook}: not there again for a few rounds, and nobody there next round. */
+    private void remember(String key, HideNooks.Nook nook) {
+        if (key == null || nook == null) {
+            return;
+        }
+        java.util.ArrayDeque<Long> mine = hidIn.computeIfAbsent(key, k -> new java.util.ArrayDeque<>());
+        mine.remove(nook.key());
+        mine.addLast(nook.key());
+        while (mine.size() > SPOT_MEMORY) {
+            mine.removeFirst();
+        }
+        lastSpots.add(nook.key());
+    }
+
+    /** Whether a hider is sneaking (quiet): a player holding sneak; an NPC helper always creeps. */
+    boolean sneaking(HideRound.Member m) {
+        if (m.npc()) {
+            return true;
+        }
+        Player p = Bukkit.getPlayer(m.id());
+        return p != null && p.isSneaking();
     }
 
     private void refuse(Player p, String why) {
@@ -674,6 +760,10 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
             if (p == null) {
                 continue;
             }
+            if (r.watching(m.id())) {
+                keepHome(c, p, box); // found, and the found sit out: on the dance floor
+                continue;
+            }
             if (HideArea.contains(area, p.getX(), p.getY(), p.getZ())) {
                 if (p.isOnGround()) {
                     lastGood.put(m.id(), new ClubhouseSite.Spot(p.getX(), p.getY(), p.getZ(), p.getYaw()));
@@ -684,6 +774,45 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
             c.moveTo(p, back);
             p.playSound(p.getLocation(), Sound.ENTITY_CHICKEN_EGG, 0.8f, 1.2f);
             p.sendActionBar(Text.of(HideText.PUT_BACK));
+        }
+    }
+
+    /**
+     * 0.66.0: someone found in a round where the found sit out. A moment after "Found you!" they are taken home to the
+     * dance floor, and kept on it (put gently back, as a stray is) until the round ends: a clear place to watch from,
+     * where they can't give a hider away by standing next to them.
+     */
+    private void keepHome(Clubhouse c, Player p, Box box) {
+        UUID id = p.getUniqueId();
+        Long at = homeAt.get(id);
+        if (at == null) {
+            homeAt.put(id, now() + HOME_AFTER_MS); // found some other way: the same moment's grace
+            return;
+        }
+        if (now() < at) {
+            return;
+        }
+        Box home = HideSpots.watch(box);
+        boolean first = atHome.add(id);
+        if (!first && home.contains(p.getX(), p.getY(), p.getZ())) {
+            if (p.isOnGround()) {
+                lastGood.put(id, new ClubhouseSite.Spot(p.getX(), p.getY(), p.getZ(), p.getYaw()));
+            }
+            return;
+        }
+        if (first) {
+            lastGood.remove(id);
+            if (home.contains(p.getX(), p.getY(), p.getZ())) {
+                return; // found on the dance floor: they are home
+            }
+        }
+        c.moveTo(p, first ? HideSpots.watchSpot(box) : lastGood.getOrDefault(id, HideSpots.watchSpot(box)));
+        p.playSound(p.getLocation(), first ? Sound.BLOCK_NOTE_BLOCK_CHIME : Sound.ENTITY_CHICKEN_EGG, 0.8f, 1.2f);
+        if (first) {
+            p.spawnParticle(Particle.HAPPY_VILLAGER, p.getLocation().add(0, 1, 0), 12, 0.4, 0.5, 0.4, 0.0);
+            title(p, HideText.WATCH_TITLE, HideText.WATCH_HERE, 0, 40, 10);
+        } else {
+            p.sendActionBar(Text.of(HideText.WATCH_HERE));
         }
     }
 
@@ -722,7 +851,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         }
         for (HideRound.Member h : r.hidden()) {
             long last = hinted.getOrDefault(h.id(), -1L);
-            if (!HideRules.hintNow(seeking, last, s.hintAfterMs(), s.hintEveryMs(), r.seekMs())) {
+            if (!HideRules.hintNow(r.skill(), seeking, last, s.hintAfterMs(), s.hintEveryMs(), r.seekMs())) {
                 continue;
             }
             // each hider a little apart, so they don't all giggle at once
@@ -744,7 +873,8 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     /** Warmer and colder: every two seconds, once the giggles start, a note for each real looker. */
     private void warmer(HideRound r, long now) {
         HideSeekSettings s = settings();
-        if (!s.warmerColder() || r.seeking(now) < s.hintAfterMs() || now - warmAt < HideRules.WARM_EVERY_MS) {
+        if (!HideRules.warmer(r.skill(), s.warmerColder()) || r.seeking(now) < s.hintAfterMs()
+                || now - warmAt < HideRules.WARM_EVERY_MS) {
             return;
         }
         warmAt = now;
@@ -917,7 +1047,10 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         }
         Player hp = Bukkit.getPlayer(who);
         if (hp != null) {
-            title(hp, HideText.FOUND_YOU, settings().foundHelps() ? HideText.HELP_NOW : HideText.WATCH_NOW, 0, 40, 10);
+            title(hp, HideText.FOUND_YOU, r.foundHelps() ? HideText.HELP_NOW : HideText.WATCH_NOW, 0, 40, 10);
+            if (!r.foundHelps()) {
+                homeAt.put(who, now() + HOME_AFTER_MS); // sits out: taken home to the dance floor in a moment
+            }
         }
         Player fp = by == null ? null : Bukkit.getPlayer(by);
         if (fp != null && h != null) {
@@ -1014,9 +1147,15 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
                 back.add(p);
             }
         }
+        for (Map.Entry<UUID, String> e : npcKeys.entrySet()) {
+            remember(e.getValue(), npcs.nook(e.getKey())); // where it ended up, if it sneaked off
+        }
+        npcKeys.clear();
         npcs.clear();
         hinted.clear();
         lastGood.clear();
+        homeAt.clear();
+        atHome.clear();
         if (lobby != null) {
             for (Player p : back) {
                 lobby.join(p.getUniqueId(), p.getName());
@@ -1074,6 +1213,8 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         glowing.remove(id);
         lastGood.remove(id);
         hinted.remove(id);
+        homeAt.remove(id);
+        atHome.remove(id);
     }
 
     private void blind(Player p, long ms) {

@@ -1,5 +1,7 @@
 package com.dierks.homecraft.games.clubhouse;
 
+import com.dierks.homecraft.games.SkillLevel;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -111,6 +113,7 @@ public final class HideRound {
     private final long seekMs;
     private final long endMs;
     private final boolean foundHelps;
+    private final SkillLevel skill;
     private UUID seeker;
     private Phase phase = Phase.COUNT;
     private long phaseAt;
@@ -125,6 +128,13 @@ public final class HideRound {
      */
     public HideRound(HideArea area, Cast seeker, List<Cast> hiders, long now, long countMs, long seekMs, long endMs,
                      boolean foundHelps) {
+        this(area, seeker, hiders, now, countMs, seekMs, endMs, foundHelps, SkillLevel.EASY);
+    }
+
+    /** {@link #HideRound(HideArea, Cast, List, long, long, long, long, boolean)} at a skill level (0.66.0). */
+    public HideRound(HideArea area, Cast seeker, List<Cast> hiders, long now, long countMs, long seekMs, long endMs,
+                     boolean foundHelps, SkillLevel skill) {
+        this.skill = skill == null ? SkillLevel.EASY : skill;
         if (seeker == null || hiders == null || hiders.isEmpty()) {
             throw new IllegalArgumentException("a round needs a seeker and a hider");
         }
@@ -154,6 +164,22 @@ public final class HideRound {
 
     public Phase phase() {
         return phase;
+    }
+
+    /** Whether someone found helps look for the others in this round (else they sit out and watch). */
+    public boolean foundHelps() {
+        return foundHelps;
+    }
+
+    /** How clever this round's NPC helpers are, and how much the game hints. */
+    public SkillLevel skill() {
+        return skill;
+    }
+
+    /** Whether {@code id} was found and is sitting out: watching from home, not looking (never with {@code foundHelps}). */
+    public boolean watching(UUID id) {
+        Member m = member(id);
+        return m != null && m.role == Role.FOUND && !foundHelps && playing();
     }
 
     public Outcome outcome() {

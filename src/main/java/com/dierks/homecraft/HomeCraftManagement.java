@@ -600,6 +600,8 @@ public final class HomeCraftManagement extends JavaPlugin {
         getServer().getPluginManager().registerEvents(kitchen, this);
         getServer().getPluginManager().registerEvents(new com.dierks.homecraft.food.KitchenGuard(kitchen), this);
         getServer().getPluginManager().registerEvents(new com.dierks.homecraft.food.KitchenBook(kitchen), this);
+        // an ingredient that hands something back when it is used up (the jam's bottle)
+        getServer().getPluginManager().registerEvents(new com.dierks.homecraft.food.KitchenRemainderListener(this), this);
         // 0.64.0: the Cookbook you hold (a right-click opens the picture Cookbook)
         getServer().getPluginManager().registerEvents(new com.dierks.homecraft.food.CookbookListener(this), this);
         // (the Kitchen starts below, once the pack has: its recipes are registered once, with their pictures)

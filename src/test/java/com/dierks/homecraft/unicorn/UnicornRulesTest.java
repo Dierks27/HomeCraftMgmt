@@ -116,4 +116,26 @@ class UnicornRulesTest {
         assertEquals(1, book.size());
         assertEquals(dads, book.of(dad), "and nobody else's is touched");
     }
+
+    /**
+     * The meadow blooms. The live check found no flower ever came up behind the unicorn: the rule asked the
+     * {@code dirt} block tag, and on 26.2 that tag is dirt, coarse dirt and rooted dirt only (the 26.2 jar's
+     * {@code data/minecraft/tags/block/dirt.json}). The ground is named block by block instead, and every name must be
+     * a material of this API.
+     */
+    @Test
+    void flowersBloomOnGrassWhichTheDirtTagDoesNotHold() {
+        for (String ground : new String[] {"GRASS_BLOCK", "DIRT", "PODZOL", "MOSS_BLOCK", "SNOW_BLOCK", "MUD"}) {
+            assertTrue(UnicornRules.bloomsOn(ground), ground);
+            assertNotNull(org.bukkit.Material.getMaterial(ground), ground + " is a block of this API");
+        }
+        for (String name : UnicornRules.BLOOMS_ON) {
+            org.bukkit.Material m = org.bukkit.Material.getMaterial(name);
+            assertNotNull(m, name + " is a material of this API");
+        }
+        for (String not : new String[] {"STONE", "WATER", "AIR", "OAK_PLANKS", "FARMLAND", "SAND", "GRASS_BLOCKS"}) {
+            assertFalse(UnicornRules.bloomsOn(not), not);
+        }
+        assertFalse(UnicornRules.bloomsOn(null));
+    }
 }

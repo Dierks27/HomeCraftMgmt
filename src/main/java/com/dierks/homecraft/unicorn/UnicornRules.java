@@ -1,5 +1,6 @@
 package com.dierks.homecraft.unicorn;
 
+import java.util.Set;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -134,6 +135,20 @@ public final class UnicornRules {
             return Follow.STAY;
         }
         return distance > FOLLOW_JUMP ? Follow.STEP_BESIDE : Follow.WALK;
+    }
+
+    // ---- flowers --------------------------------------------------------------------------------------------------
+
+    /**
+     * The ground a flower blooms on, by its block's name. Named one by one: the {@code dirt} block tag is only the
+     * three dirts on 26.2 (grass is not in it), which the live check found when no flower ever bloomed on a meadow.
+     */
+    static final Set<String> BLOOMS_ON = Set.of("GRASS_BLOCK", "DIRT", "COARSE_DIRT", "ROOTED_DIRT", "PODZOL",
+            "MYCELIUM", "MOSS_BLOCK", "PALE_MOSS_BLOCK", "MUD", "SNOW_BLOCK");
+
+    /** Whether a flower may bloom on a block of this material ({@code Material.name()}). */
+    public static boolean bloomsOn(String material) {
+        return material != null && BLOOMS_ON.contains(material);
     }
 
     // ---- one each --------------------------------------------------------------------------------------------------

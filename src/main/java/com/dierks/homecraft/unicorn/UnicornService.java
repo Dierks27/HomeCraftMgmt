@@ -63,7 +63,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -96,13 +95,6 @@ public final class UnicornService implements Listener {
     /** Clicks of the horn nearer together than this are one call (ticks). */
     static final int CALL_GAP_TICKS = 8;
     static final int FLOWER_TICKS = 50;
-    /**
-     * The ground a flower blooms on. Named one by one: the {@code dirt} block tag is only the three dirts on 26.2 (grass
-     * is not in it), which the live check found when no flower ever bloomed on a meadow.
-     */
-    static final Set<Material> BLOOMS_ON = Set.of(Material.GRASS_BLOCK, Material.DIRT, Material.COARSE_DIRT,
-            Material.ROOTED_DIRT, Material.PODZOL, Material.MYCELIUM, Material.MOSS_BLOCK, Material.PALE_MOSS_BLOCK,
-            Material.MUD, Material.SNOW_BLOCK);
     static final int MAX_FLOWERS = 14;
     static final float HORN_SIZE = 0.55f;
     static final float HORN_TILT = (float) Math.toRadians(30);
@@ -678,7 +670,7 @@ public final class UnicornService implements Listener {
                     (rng.nextDouble() - 0.5) * 1.2);
             Block feet = at.getBlock();
             Block under = feet.getRelative(0, -1, 0);
-            if (feet.getType().isAir() && BLOOMS_ON.contains(under.getType())) {
+            if (feet.getType().isAir() && UnicornRules.bloomsOn(under.getType().name())) {
                 Location spot = new Location(w, at.getX(), feet.getY(), at.getZ());
                 Material flower = FLOWERS[rng.nextInt(FLOWERS.length)];
                 BlockDisplay d = w.spawn(spot, BlockDisplay.class, made -> {

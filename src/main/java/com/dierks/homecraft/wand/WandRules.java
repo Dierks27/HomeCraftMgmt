@@ -609,6 +609,48 @@ public final class WandRules {
         return RAINBOW_BANDS * (points + 1) * 20 / RAINBOW_EVERY;
     }
 
+    // ---- where the Rainbow stands (0.68.1) -----------------------------------------------------------------------------
+
+    /** How far in front of her the bow stands where nothing is in the way, and at the least (blocks). */
+    public static final double BOW_AWAY = 7.5;
+    public static final double BOW_NEAR = 3.0;
+    /** How far apart the bow's bands are, for a bow of the full size (blocks). */
+    public static final double BOW_BAND = 0.3;
+
+    /**
+     * A rainbow standing ACROSS the caster's view, so that she sees a bow and not its edge: a half circle whose feet
+     * stand to her left and right.
+     *
+     * @param away   how far in front of her it stands
+     * @param half   half its width, which is its height too
+     * @param lift   how far over her own feet it stands (looking up at the sky lifts it into view)
+     * @param band   how far apart its bands are
+     */
+    public record Bow(double away, double half, double lift, double band) {
+
+        /** The point {@code t} (0 her left foot of it, 1 her right) of band {@code b}: {to her right, up}. */
+        public double[] at(int b, double t) {
+            double r = half - b * band;
+            double a = Math.PI * t;
+            return new double[]{-r * Math.cos(a), lift + r * Math.sin(a)};
+        }
+    }
+
+    /**
+     * The bow for a caster with {@code ahead} blocks free in front of her (up to {@link #BOW_AWAY}), {@code aside} to
+     * the nearer side of where it would stand and {@code above} over the floor there, looking {@code up} degrees up.
+     * In the open it is wide enough to fill a good part of her view and small enough to be seen whole; in a room it is
+     * smaller and nearer.
+     */
+    public static Bow bow(double ahead, double aside, double above, double up) {
+        double away = Math.max(BOW_NEAR, Math.min(BOW_AWAY, ahead - 0.6));
+        double half = away * 0.56;
+        half = Math.max(1.6, Math.min(half, Math.min(aside, above) - 0.25));
+        double look = Math.tan(Math.toRadians(Math.max(0, Math.min(45, up)))) * away;
+        double lift = Math.max(0, Math.min(look - 1.0, above - half - 0.25));
+        return new Bow(away, half, lift, BOW_BAND * half / (BOW_AWAY * 0.56));
+    }
+
     // ---- giving a wand ------------------------------------------------------------------------------------------------
 
     /**

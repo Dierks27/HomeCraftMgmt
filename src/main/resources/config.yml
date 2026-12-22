@@ -3477,7 +3477,7 @@ wand:
       enabled: true           # a little snow flurry
       cooldown_seconds: 6
     rainbow:
-      enabled: true           # a rainbow from you to where you point
+      enabled: true           # a rainbow in front of you, from one side to the other
       cooldown_seconds: 6
     tiny:
       enabled: true           # an animal, or you yourself, are tiny for a little while

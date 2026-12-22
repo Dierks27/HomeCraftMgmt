@@ -48,7 +48,7 @@ public enum Spell {
     /** A little snow flurry. */
     SNOW("snow", 10, "Snow", "\u2744", "&f", 0xCDEBFF, Touch.NOTHING, 6.0, Material.SNOWBALL,
             Quest.cast("grow", 3)),
-    /** A rainbow from her to where she points. */
+    /** A rainbow across the view in front of her. */
     RAINBOW("rainbow", 11, "Rainbow", "\u2600", "&6", 0xFFA53B, Touch.NOTHING, 6.0, Material.GLOWSTONE_DUST,
             Quest.cast("fireworks", 9)),
     /** An animal, or she herself, is tiny for a little while. */

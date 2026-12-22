@@ -472,6 +472,32 @@ class WandRulesTest {
         assertEquals(6, WandRules.RAINBOW_BANDS);
     }
 
+    @Test
+    void theRainbowStandsAcrossHerViewWholeAndNeverInAWall() {
+        double eye = 1.62;
+        WandRules.Bow open = WandRules.bow(8.5, 7.5, 15, 0);
+        double top = Math.toDegrees(Math.atan2(open.at(0, 0.5)[1] - eye, open.away()));
+        double side = Math.toDegrees(Math.atan2(open.at(0, 1)[0], open.away()));
+        assertTrue(top > 12 && top < 30, "its top is well up in a view 35 degrees high: " + top);
+        assertTrue(side > 24 && side < 42, "its feet are to both sides, inside the view: " + side);
+        assertEquals(-open.at(0, 0)[0], open.at(0, 1)[0], 1e-9, "as far to her left as to her right");
+        assertEquals(0, open.at(0, 0)[1], 1e-9, "its feet are on the ground");
+        for (int b = 1; b < WandRules.RAINBOW_BANDS; b++) {
+            assertTrue(open.at(b, 0.5)[1] < open.at(b - 1, 0.5)[1] - 0.2, "each colour its own band inside the last");
+        }
+        assertTrue(open.at(WandRules.RAINBOW_BANDS - 1, 0.5)[1] > 2, "and a bow is left under them");
+        WandRules.Bow room = WandRules.bow(4.6, 2.5, 3.5, 0);
+        assertEquals(4.0, room.away(), 1e-9, "in front of the wall");
+        assertTrue(room.half() < 2.5, "between the side walls");
+        assertTrue(room.at(0, 0.5)[1] < 3.5, "under the ceiling");
+        assertTrue(room.at(WandRules.RAINBOW_BANDS - 1, 0.5)[1] > 0.5, "still a bow");
+        WandRules.Bow sky = WandRules.bow(8.5, 7.5, 15, 40);
+        double mid = Math.toDegrees(Math.atan2(sky.at(0, 0.5)[1] - eye, sky.away()));
+        assertTrue(mid > 40 - 30 && mid < 40 + 30, "she looks up and it is up there: " + mid);
+        assertEquals(0, WandRules.bow(8.5, 7.5, 15, -60).lift(), 1e-9, "never into the ground");
+        assertTrue(WandRules.bow(0.5, 0.2, 2, 0).half() >= 1.6, "her nose to a wall: small, not nothing");
+    }
+
     // ---- the recipe and the wand's look ------------------------------------------------------------------------------
 
     @Test

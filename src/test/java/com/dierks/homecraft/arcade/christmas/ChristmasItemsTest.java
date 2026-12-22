@@ -58,7 +58,8 @@ class ChristmasItemsTest {
         assertEquals("&7Christmas 2026", ChristmasItems.noseLore(2026).getFirst());
         assertEquals("&8Arcade prize", ChristmasItems.noseLore(2026).getLast());
         assertTrue(Collectors.reserved(ChristmasItems.noseId(2026)), "a config row can't take it");
-        assertNull(ChristmasItems.modelOf(ChristmasItems.NOSE), "vanilla's own look: the pack is unchanged");
+        assertEquals("hcm:rudolph_nose", ChristmasItems.modelOf(ChristmasItems.NOSE), "a shiny red ball in the pack");
+        assertEquals("minecraft:red_dye", ChristmasItems.NOSE_PLAIN.asString(), "and really red without it");
     }
 
     @Test

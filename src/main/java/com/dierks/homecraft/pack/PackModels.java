@@ -77,6 +77,9 @@ import java.util.zip.ZipFile;
  * unicorn's coat are drawn from, and the unicorn's horn. A drop-in PNG, equipment asset or worn model at the same
  * pack path replaces HCM's (the repaint is keyed by that path); a drop-in {@code items/<name>.json} replaces a name.
  *
+ * <p><b>Pictures for play</b> ({@link PlayArt}, 0.68.1): Rudolph's red nose, the two golf tiles and the dimmed snowball,
+ * under the same rules (a PNG at {@code assets/hcm/textures/item/play/<name>.png} repaints one).
+ *
  * <p>All on the main thread; a few hundred small files, the pictures painted once.
  */
 public final class PackModels {
@@ -125,6 +128,7 @@ public final class PackModels {
         names.addAll(FoodArt.names()); // 0.63
         names.addAll(WandArt.names()); // the Magic Wand
         names.addAll(DressArt.names()); // dress-up and the unicorn
+        names.addAll(PlayArt.NAMES); // 0.68.1: Rudolph's nose, the golf tiles
         return names;
     }
 
@@ -145,6 +149,7 @@ public final class PackModels {
         out.putAll(WandArt.files(owners, repainted)); // the Magic Wand
         out.put(LANG_PATH, lang());
         out.putAll(DressArt.files(owners, repainted)); // dress-up and the unicorn
+        out.putAll(PlayArt.files(owners, repainted)); // 0.68.1
         return out;
     }
 
@@ -586,6 +591,7 @@ public final class PackModels {
                 pictures.addAll(FoodArt.repaintedBy(paths)); // 0.63
                 pictures.addAll(WandArt.repaintedBy(paths)); // the Magic Wand
                 pictures.addAll(DressArt.repaintedBy(paths)); // dress-up and the unicorn (keyed by the pack path)
+                pictures.addAll(PlayArt.repaintedBy(paths)); // 0.68.1
                 seen.put(name, new Seen(stamp, good, pictures));
                 out.addAll(good);
                 repaints.addAll(pictures);

@@ -27,6 +27,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerResourcePackStatusEvent;
@@ -505,14 +506,22 @@ public final class ChristmasService implements Listener {
         });
     }
 
-    /** Every candy cane {@code p} carries drawn by the pack ({@code on}) or as its plain item. */
+    /** 0.68.1: one taken out of a chest it lay in since before its look changed gets it as the chest closes. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onClose(InventoryCloseEvent event) {
+        if (event.getPlayer() instanceof Player p && event.getReason() != InventoryCloseEvent.Reason.DISCONNECT) {
+            drawCanes(p, draws(p));
+        }
+    }
+
+    /** Every candy cane (and Rudolph's nose) {@code p} carries drawn by the pack ({@code on}) or as its plain item. */
     void drawCanes(Player p, boolean on) {
         try {
             PlayerInventory inv = p.getInventory();
             ItemStack[] all = inv.getContents();
             for (int i = 0; i < all.length; i++) {
                 ItemStack it = all[i];
-                if (it != null && ChristmasItems.isAnyCane(it)) {
+                if (it != null && ChristmasItems.isDrawn(it)) {
                     ItemStack was = it.clone();
                     ChristmasItems.withModel(it, on);
                     if (!it.equals(was)) {

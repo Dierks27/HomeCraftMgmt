@@ -34,7 +34,8 @@ import java.util.function.Predicate;
  *
  * <p><b>Leaving.</b> {@link #leave} (the button, the command) takes a member out, with anyone who follows them; a
  * member who goes offline ({@link #offline}) is out too. A leader who goes passes the group to the next member who
- * follows nobody in it ({@link NewLeader}); a group left with one member ends ({@link Ended}).
+ * follows nobody at all, else to the next who follows nobody in it ({@link NewLeader}): a small follower leads only
+ * when everyone left is one. A group left with one member ends ({@link Ended}).
  */
 public final class Groups {
 
@@ -802,10 +803,15 @@ public final class Groups {
         }
         if (!g.members.contains(g.leader)) {
             UUID next = null;
-            for (UUID m : g.members) {
-                if (followedIn(g, m) == null) {
+            for (UUID m : g.members) { // first, someone who follows nobody at all: a little follower doesn't lead
+                if (family.followed(m) == null) {
                     next = m;
                     break;
+                }
+            }
+            for (UUID m : g.members) { // else someone whose own grown-up isn't here
+                if (next == null && followedIn(g, m) == null) {
+                    next = m;
                 }
             }
             g.leader = next != null ? next : g.members.iterator().next();

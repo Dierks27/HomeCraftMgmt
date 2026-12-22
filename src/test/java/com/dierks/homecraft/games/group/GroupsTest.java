@@ -330,6 +330,25 @@ class GroupsTest {
     }
 
     @Test
+    void whenHerOwnGrownUpGoesTheLeadPassesToAFriendNotToTheLittleFollower() {
+        family.follow(LILAH, DAD);
+        online(DAD, LILAH, FRIEND); // a family group at once: Dad, Lilah
+        befriend(DAD, FRIEND);
+        assertEquals(List.of(DAD, LILAH, FRIEND), groups.of(DAD).members());
+        List<Groups.Event> off = groups.offline(DAD);
+        assertEquals(FRIEND, first(off, Groups.NewLeader.class).leader(),
+                "Lilah follows nobody who is still here, but she is someone's follower: the friend leads");
+        assertEquals(List.of(LILAH, FRIEND), groups.of(LILAH).members(), "and she is still in the group, not alone");
+        // only followers left: then one of them does lead, rather than nobody
+        groups.reset();
+        family.follow(FRIEND, DAD);
+        online(DAD, LILAH, FRIEND);
+        assertEquals(List.of(DAD, LILAH, FRIEND), groups.of(DAD).members());
+        off = groups.offline(DAD);
+        assertEquals(LILAH, first(off, Groups.NewLeader.class).leader(), "everyone left is a follower: the first leads");
+    }
+
+    @Test
     void aLeaderWhoLeavesTakesTheirFollowersAlongAsAGroupOfTheirOwn() {
         family.follow(LILAH, DAD);
         online(DAD, LILAH, FRIEND, OTHER);

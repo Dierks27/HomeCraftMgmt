@@ -67,14 +67,14 @@ public final class PartyLobby {
 
     /** Why a lobby said no, in plain words the caller colours. */
     public enum Why {
-        FULL("That party is full."),
-        ALREADY_IN("You're already in this party."),
-        IN_ANOTHER("You're in another party - leave it first."),
-        NOT_IN("You're not in that party."),
-        NOT_HOST("Only the party's host can start."),
-        NOT_OPEN("That party has already started."),
-        CLOSED("That party has ended."),
-        TOO_FEW("Invite a friend first - a party needs 2 players.");
+        FULL("That game is full."),
+        ALREADY_IN("You're already in it."),
+        IN_ANOTHER("You're still in another game."),
+        NOT_IN("You're not in that game."),
+        NOT_HOST("Only the group's leader can start."),
+        NOT_OPEN("It has already started."),
+        CLOSED("That game has ended."),
+        TOO_FEW("It needs 2 players - ask a friend to play together.");
 
         private final String message;
 
@@ -145,6 +145,18 @@ public final class PartyLobby {
     /** Who hosts now (the one who may start), or {@code null} once it closed. */
     public UUID host() {
         return host;
+    }
+
+    /**
+     * 0.67.0: the group's leader changed: {@code player} (already in the line-up) hosts it now. False, and nothing
+     * changes, when they aren't in it.
+     */
+    public boolean host(UUID player) {
+        if (player == null || !members.contains(player) || state == State.CLOSED) {
+            return false;
+        }
+        host = player;
+        return true;
     }
 
     /** The most players it holds. */
@@ -292,6 +304,11 @@ public final class PartyLobby {
 
     /** Why {@code by} can't start the party now, or {@code null} when they can. Changes nothing. */
     public Why canStart(UUID by) {
+        return canStart(by, MIN_PLAYERS);
+    }
+
+    /** {@link #canStart(UUID)} for a game that {@code min} players can play (0.67.0: a drop together needs one). */
+    public Why canStart(UUID by, int min) {
         if (state == State.CLOSED) {
             return Why.CLOSED;
         }
@@ -304,7 +321,7 @@ public final class PartyLobby {
         if (!isHost(by)) {
             return Why.NOT_HOST;
         }
-        if (members.size() + npcs.size() < MIN_PLAYERS) { // stage 2: a lone player may race the NPCs with them
+        if (members.size() + npcs.size() < Math.max(1, min)) { // stage 2: a lone player may race the NPCs with them
             return Why.TOO_FEW;
         }
         return null;
@@ -315,7 +332,12 @@ public final class PartyLobby {
      * ready to leave the shared warm-up). {@code null} when it started, else why not (nothing changes).
      */
     public Why start(UUID by) {
-        Why no = canStart(by);
+        return start(by, MIN_PLAYERS);
+    }
+
+    /** {@link #start(UUID)} for a game that {@code min} players can play. */
+    public Why start(UUID by, int min) {
+        Why no = canStart(by, min);
         if (no != null) {
             return no;
         }

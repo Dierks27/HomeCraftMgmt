@@ -54,7 +54,9 @@ public final class GameCatalog {
      * players") are after them: a foundation every game asks, with no tile of its own. The Arcade Room's free kid race
      * (plan 11) follows them, then the Game Parlor's Sports Board (0.55.0), then 0.57.0's Texas Hold'em, Bingo Night,
      * the Arcade Room's Picture Bingo, Video Poker and Creeper Fuse; 0.61.0's Hide and Seek in the Clubhouse; 0.62.0's
-     * Snowball Fight in the Hub, last: each one's block was appended at the end of {@code games:} in its turn.
+     * Snowball Fight in the Hub; 0.67.0's playing together ({@code group}: the groups and the Play together screen, a
+     * foundation like the NPC players, with one tile), last: each one's block was appended at the end of {@code games:}
+     * in its turn.
      */
     public static final List<GameSpec<?>> SPECS = List.of(OreSlots.SPEC, TwentyOne.SPEC, Wheel.SPEC,
             HigherLower.SPEC, CoinFlip.SPEC, NetherSlots.SPEC, Motherlode.SPEC, FarmSlots.SPEC,
@@ -70,7 +72,8 @@ public final class GameCatalog {
             com.dierks.homecraft.games.chance.poker.VideoPoker.SPEC,
             com.dierks.homecraft.games.chance.fuse.CreeperFuse.SPEC,
             com.dierks.homecraft.games.clubhouse.HideAndSeek.SPEC,
-            com.dierks.homecraft.games.snow.SnowballFight.SPEC);
+            com.dierks.homecraft.games.snow.SnowballFight.SPEC,
+            com.dierks.homecraft.games.group.PlayTogether.SPEC);
 
     /**
      * Words {@code /hcm play} keeps for itself, so no course may take them as its id

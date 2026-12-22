@@ -66,7 +66,7 @@ public final class ClubhouseText {
 
     // ---- the kit --------------------------------------------------------------------------------
 
-    public static final String KIT_PARTY = "&dParty &7- open your party screen";
+    public static final String KIT_PARTY = "&aGo! &7- your race's screen";
     public static final String KIT_RESULTS = "&eResults &7- the last race";
     /** 0.38.3: the same item while the player's own solo run or round here is newer than the last race's. */
     public static final String KIT_RESULTS_MINE = "&eResults &7- your last run";
@@ -86,7 +86,7 @@ public final class ClubhouseText {
     public static final String WAIT_HOVER = "Hang out with the other racers until it starts";
 
     /** What the host reads after a party race that came back to the Clubhouse. */
-    public static final String RACE_AGAIN = "&dRace again? &7Tap Party, then Race again!";
+    public static final String RACE_AGAIN = "&dAgain? &7Tap Play together, then Play again!";
 
     // ---- 0.38.3: through the Clubhouse (courses and mini golf) ----------------------------------
 
@@ -156,5 +156,5 @@ public final class ClubhouseText {
     }
 
     /** Kit slot 1, while not in a party: a challenge is a party race of two with anyone online. */
-    public static final String KIT_CHALLENGE = "&6Challenge &7- race anyone online";
+    public static final String KIT_CHALLENGE = "&dPlay together &7- pick a game for your group";
 }

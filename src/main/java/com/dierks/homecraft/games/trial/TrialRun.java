@@ -114,6 +114,9 @@ final class TrialRun {
     /** A dropper run's own rules and state (its practice drop, splashes, hops, bonks), else {@code null}. */
     DropperRun drop;
 
+    /** 0.67.0: the group this Dropper run drops with ({@link DropTogether}), set before the run is armed, or null. */
+    DropTogether together;
+
     /** Race mode (EVENTS-DROPPER-SPEC §A.4.11): the racer's side of a race, or {@code null} for a normal run. */
     RaceRun race;
 

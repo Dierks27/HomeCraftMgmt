@@ -225,6 +225,8 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
             case "play" -> gamesCommand.play(sender, args);
             case "hub" -> gamesCommand.play(sender, new String[]{"play", "hub"}); // 0.44.0: one word to the Hub
             case "leave" -> gamesCommand.leave(sender, args);
+            case "group" -> gamesCommand.group(sender, args); // 0.67.0: playing together
+            case "together" -> gamesCommand.group(sender, new String[]{"group"});
             case "games" -> gamesCommand.admin(sender, args);
             case "snowball" -> { // 0.62.0: /hcm snowball <word> is /hcm games snowball <word>
                 String[] rest = new String[args.length + 1];
@@ -2358,7 +2360,7 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
                 addMatches(out, args[0], "market", "mini", "museum", "packs", "binder", "auction", "arcade", "candy", "harvest", "turkey", "feast", "christmas", "balance", "tokens", "quests", "courier", "trail", "looks", "achievements", "guide", "cookbook");
             }
             if (sender.hasPermission(GamesCommand.PLAY)) {
-                addMatches(out, args[0], "play", "leave", "hub");
+                addMatches(out, args[0], "play", "leave", "hub", "together", "group");
             }
             if (sender.hasPermission(GamesCommand.ADMIN)) {
                 addMatches(out, args[0], "games");
@@ -2378,6 +2380,8 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
             out.addAll(FarmCommand.complete(sender, args)); // 0.63.0
         } else if (List.of("graves", "grave").contains(args[0].toLowerCase(Locale.ROOT))) {
             out.addAll(gravesCommand.complete(sender, args));
+        } else if (args[0].equalsIgnoreCase("group")) {
+            out.addAll(gamesCommand.completeGroup(sender, args)); // 0.67.0
         } else if (List.of("play", "leave", "games").contains(args[0].toLowerCase(Locale.ROOT))) {
             out.addAll(gamesCommand.complete(sender, args));
         } else if (List.of("looks", "look", "account").contains(args[0].toLowerCase(Locale.ROOT))) {

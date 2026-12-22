@@ -5,6 +5,7 @@ import com.dierks.homecraft.games.golf.GolfCourse;
 import com.dierks.homecraft.games.golf.GolfGroup;
 import com.dierks.homecraft.games.golf.GolfTogether;
 import com.dierks.homecraft.games.golf.MiniGolf;
+import com.dierks.homecraft.games.group.PlayTogether;
 import com.dierks.homecraft.games.trial.PartyLobby;
 import com.dierks.homecraft.gui.MenuStyle;
 import com.dierks.homecraft.gui.Menus;
@@ -19,18 +20,20 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * A golf party's screen (27, EVENTS-OWNER-DECISIONS D4): who's in and who's ready, and the buttons
- * to invite, get ready, start and leave. What "Play with friends" opens.
+ * A golf line-up's screen (27; EVENTS-OWNER-DECISIONS D4's party, and from 0.67.0 a group's SETUP STEP for a round):
+ * who's coming and the leader's one big Go. What "Play together" on a golf course, or a golf tile on the Play together
+ * screen, opens.
  *
  * <pre>
- *  4  the course and how many are in
- *  10-13 the players: the host first, "ready" in the NAME
- *  15 Invite a friend     16 Ready / Not ready
- *  20 Start (the host)    22 Back/Close     24 Leave the party
+ *  4  the course and how many are coming
+ *  10-13 the players: the leader first
+ *  15 Ask a friend (into the GROUP)
+ *  19-21 Go (the leader; the group's Go)    22 Back/Close     24 Pick another game / End the round
  * </pre>
  *
- * Every build paints every slot; the facts are in the item NAMES. The layout is {@link #tiles}
- * (pure, tested); the screen paints it and wires the clicks.
+ * There is no "Ready" and no "Leave the party" any more: a line-up follows the group and holds nobody. Every build
+ * paints every slot; the facts are in the item NAMES. The layout is {@link #tiles} (pure, tested); the screen paints
+ * it and wires the clicks.
  */
 public final class GolfPartyMenu extends GameMenu {
 
@@ -38,9 +41,10 @@ public final class GolfPartyMenu extends GameMenu {
     public static final int HEADER = 4;
     public static final int FIRST_MEMBER = 10;
     public static final int INVITE = 15;
-    public static final int READY = 16;
+    /** The big green Go: 20 and the slot each side of it (a thumb can't miss it). */
     public static final int START = 20;
     public static final int EXIT = 22;
+    /** "Pick another game" (back to Play together), or the leader's "End the round" while one is on. */
     public static final int LEAVE = 24;
 
     /** One player in the party. */
@@ -55,7 +59,7 @@ public final class GolfPartyMenu extends GameMenu {
      * @param startBlock why the viewer can't start now ({@code null}: they can)
      */
     public record View(String course, int holes, int par, List<Member> members, int max, boolean youHost,
-                       boolean youReady, boolean open, String startBlock) {
+                       boolean open, String startBlock) {
 
         public View {
             members = List.copyOf(members);
@@ -93,7 +97,8 @@ public final class GolfPartyMenu extends GameMenu {
             if (t.slot() == EXIT || t.material() == Material.GRAY_STAINED_GLASS_PANE) {
                 continue;
             }
-            set(t.slot(), Menus.icon(t.material(), t.name(), t.lore().toArray(new String[0])), e -> click(t.slot(), l));
+            set(t.slot(), Menus.glint(Menus.icon(t.material(), t.name(), t.lore().toArray(new String[0])),
+                    t.material() == Material.LIME_CONCRETE), e -> click(t.slot(), l));
         }
     }
 
@@ -102,7 +107,7 @@ public final class GolfPartyMenu extends GameMenu {
         UUID me = viewer.getUniqueId();
         List<Member> members = new ArrayList<>();
         for (UUID id : l.members()) {
-            members.add(new Member(GolfTogether.name(id), l.isHost(id), l.isReady(id), id.equals(me)));
+            members.add(new Member(GolfTogether.name(id), l.isHost(id), true, id.equals(me)));
         }
         com.dierks.homecraft.games.cpu.CpuPlayers npcs = com.dierks.homecraft.games.cpu.CpuPlayers.any(plugin.games());
         for (UUID id : l.npcs()) { // stage 2: the party's NPC players, after its members
@@ -114,28 +119,39 @@ public final class GolfPartyMenu extends GameMenu {
         }
         PartyLobby.Why why = l.canStart(me);
         return new View(c == null ? l.course() : c.name(), c == null ? 0 : c.holes().size(), c == null ? 0 : c.par(),
-                members, l.max(), l.isHost(me), l.isReady(me), l.state() == PartyLobby.State.OPEN,
+                members, l.max(), l.isHost(me), l.state() == PartyLobby.State.OPEN,
                 why == null ? null : why.message());
     }
 
     private void click(int slot, PartyLobby l) {
+        PlayTogether together = PlayTogether.of(plugin.games());
         switch (slot) {
-            case INVITE -> golf.together().invite(viewer, partyId, this::reopen);
-            case READY -> {
-                golf.together().ready(viewer, !l.isReady(viewer.getUniqueId()));
-                reopen();
+            case INVITE -> {
+                if (together != null && l.state() == PartyLobby.State.OPEN) {
+                    new com.dierks.homecraft.gui.games.group.GroupAskMenu(plugin, together, viewer, 0, this::reopen)
+                            .open(viewer);
+                }
             }
-            case START -> {
-                if (l.canStart(viewer.getUniqueId()) != null) {
-                    Sounds.refused(viewer);
+            case START - 1, START, START + 1 -> {
+                PartyLobby.Why why = l.canStart(viewer.getUniqueId());
+                if (why != null) {
+                    plugin.games().tell(viewer, com.dierks.homecraft.games.Refusal.of(why.message())); // never silent
                     return;
                 }
                 viewer.closeInventory();
-                golf.together().start(viewer);
+                if (together != null) {
+                    plugin.games().guard(together, () -> together.go(viewer)); // the group's Go
+                } else {
+                    golf.together().start(viewer);
+                }
             }
             case LEAVE -> {
-                golf.together().leave(viewer);
-                viewer.closeInventory();
+                if (l.state() == PartyLobby.State.PLAYING && l.isHost(viewer.getUniqueId())) {
+                    golf.together().endNow(viewer);
+                    viewer.closeInventory();
+                } else if (together != null) {
+                    plugin.games().guard(together, () -> together.open(viewer, null));
+                }
             }
             default -> {
                 // looking only
@@ -153,48 +169,52 @@ public final class GolfPartyMenu extends GameMenu {
     public static List<Tile> tiles(View v, boolean hasBack) {
         Tile[] out = new Tile[SIZE];
         out[HEADER] = new Tile(HEADER, Material.SNOWBALL, "&dGolf together &7- " + v.course() + ", " + v.members().size()
-                + " of " + v.max() + " in", List.of("&7" + MiniGolf.holes(v.holes()) + ", par " + v.par() + ".",
+                + " coming", List.of("&7" + MiniGolf.holes(v.holes()) + ", par " + v.par() + ".",
                 "&7Everyone plays the same hole at once,", "&7each with their own ball.",
                 "&7Each round counts on its own, as always."));
         for (int i = 0; i < GolfGroup.MAX; i++) {
             int slot = FIRST_MEMBER + i;
             if (i < v.members().size()) {
                 Member m = v.members().get(i);
-                String facts = (m.host() ? "host" : "") + (m.host() && m.ready() ? ", " : "") + (m.ready() ? "ready" : "");
                 out[slot] = new Tile(slot, Material.PLAYER_HEAD, (m.you() ? "&a" : "&f") + m.name()
-                        + (m.you() ? " &7(you)" : "") + (facts.isEmpty() ? "" : " &7- " + facts),
-                        List.of(m.ready() ? "&aReady to play." : "&7Not ready yet."));
+                        + (m.you() ? " &7(you)" : "") + (m.host() ? " &7- leader" : ""),
+                        List.of(v.open() ? "&aComing along." : "&ePlaying now."));
             } else {
                 out[slot] = new Tile(slot, Material.LIGHT_GRAY_STAINED_GLASS_PANE, "&7A free spot",
-                        List.of("&7Invite a friend to fill it."));
+                        List.of("&7Ask a friend to fill it."));
             }
         }
-        int reals = 0; // stage 2: an NPC gives its place to a friend, so only real players fill the party
+        int reals = 0; // stage 2: an NPC gives its place to a friend, so only real players fill the round
         for (Member m : v.members()) {
             reals += m.name().contains(com.dierks.homecraft.games.cpu.CpuRoster.MARKER) ? 0 : 1;
         }
         boolean full = reals >= v.max();
-        out[INVITE] = !v.open() ? new Tile(INVITE, Material.GRAY_DYE, "&7Playing now", List.of("&7Invite after the round."))
-                : full ? new Tile(INVITE, Material.GRAY_DYE, "&7The party is full &8(" + v.max() + ")", List.of())
-                : new Tile(INVITE, Material.WRITABLE_BOOK, "&bInvite a friend", List.of("&7Pick someone to ask.",
-                "&7They get a Play? screen", "&7(or [Accept] in chat).", "&eClick to pick"));
-        out[READY] = v.youReady()
-                ? new Tile(READY, Material.LIME_DYE, "&aYou're ready", List.of("&eClick if you're not"))
-                : new Tile(READY, Material.GRAY_DYE, "&7Not ready &8- click when you are", List.of("&7So the host knows."));
+        out[INVITE] = !v.open() ? new Tile(INVITE, Material.GRAY_DYE, "&7Playing now", List.of("&7Ask after the round."))
+                : full ? new Tile(INVITE, Material.GRAY_DYE, "&7The round is full &8(" + v.max() + ")", List.of())
+                : new Tile(INVITE, Material.WRITABLE_BOOK, "&a&l+ Ask a friend", List.of("&7Pick someone to ask.",
+                "&7They join your group with one tap,", "&7and are in this round.", "&eClick to pick"));
         String host = null;
         for (Member m : v.members()) {
             if (m.host()) {
                 host = m.name();
             }
         }
-        out[START] = v.startBlock() == null
-                ? new Tile(START, Material.LIME_CONCRETE, "&aStart &7- everyone to hole 1", List.of(
+        Tile go = !v.open() ? new Tile(START, Material.CLOCK, "&ePlaying now &7- " + v.course(), List.of())
+                : v.startBlock() == null
+                ? new Tile(START, Material.LIME_CONCRETE, "&a&l▶ Go! &7- everyone to hole 1", List.of(
                 "&7Everyone goes to the course with", "&7just their clubs. Things are kept", "&7safe until you're back.",
-                "&eClick to start"))
-                : new Tile(START, Material.GRAY_DYE, v.youHost() ? "&7" + v.startBlock()
-                : "&7Waiting for " + (host == null ? "the host" : host) + " to start", List.of("&7Only the host starts."));
+                "&eClick to go"))
+                : new Tile(START, Material.GRAY_DYE, v.youHost() ? "&7Go &8- " + v.startBlock()
+                : "&7Waiting for " + (host == null ? "the leader" : host) + "'s Go", List.of("&7Only the leader taps Go."));
+        out[START] = go;
+        if (go.material() == Material.LIME_CONCRETE) { // one big green Go, three slots wide
+            out[START - 1] = new Tile(START - 1, go.material(), go.name(), go.lore());
+            out[START + 1] = new Tile(START + 1, go.material(), go.name(), go.lore());
+        }
         out[EXIT] = new Tile(EXIT, Material.BARRIER, hasBack ? "&cBack" : "&cClose", List.of());
-        out[LEAVE] = new Tile(LEAVE, Material.RED_CONCRETE, "&cLeave the party", List.of("&7You can always make another."));
+        out[LEAVE] = !v.open() && v.youHost() ? new Tile(LEAVE, Material.RED_CONCRETE, "&c&lEnd the round",
+                List.of("&7Everyone still playing stops."))
+                : new Tile(LEAVE, Material.CAKE, "&dPick another game", List.of("&7Back to Play together."));
         List<Tile> all = new ArrayList<>();
         for (int i = 0; i < SIZE; i++) {
             all.add(out[i] != null ? out[i] : new Tile(i, Material.GRAY_STAINED_GLASS_PANE, " ", List.of()));

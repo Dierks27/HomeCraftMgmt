@@ -2541,8 +2541,9 @@ games:
     min_seconds: 5
     # Starting a course offers "Warm up (3:00)" or "Go straight to the timed run": free laps first,
     # never timed or rewarded (a Dropper offers one practice drop). Seconds; 0 = no warm-ups.
+    # A race together (a group's) goes straight to its 3-2-1 unless the leader picks the warm-up.
     warmup_seconds: 180
-    # "Race with friends": the most racers in one party race on a course (2-12).
+    # "Play together" on a course: the most racers in one race (2-12). See games.group for groups.
     party_max: 8
     # Ride along: a boat driver may take one passenger in the back seat. A passenger doesn't change a
     # boat's speed, so a run with a rider counts as normal. false = runs with a rider are just for fun
@@ -3245,6 +3246,37 @@ games:
     daily_cap: 12
     # true = snow falls over the square.
     snowfall: true
+  # Playing together (0.67): ONE group for every game. /hcm together (also /hcm group, the Together
+  # tab's first tile, and "Play together" in the Clubhouse's kit) opens one screen of pictures:
+  # every game a group can play (the courses, the Droppers, golf, Hide and Seek, the Snowball Fight
+  # in season, The Floor Is Lava, Falling Floors). The leader taps one and everyone is taken there
+  # from wherever they are; afterwards they are still a group, back on the same screen with a big
+  # "Play again". A group is made when a second player joins and ends when it would hold one:
+  # nobody is ever the host of a leftover group. Leaving: the red button on that screen,
+  # /hcm group leave, or logging off.
+  # Family: /hcm group family <follower> <followed> (admin; or a tap on a member's picture on the
+  # screen) sets up "Lilah follows Dad" once. From then on, whenever both are online they are a
+  # group by themselves, and she goes wherever he goes: no ask, no countdown, nothing to tap. It
+  # runs one way: her tap on a game only ASKS him, and he taps one big Go.
+  # Friends are asked with one picture (join, or no thanks), with no cooldown; a grey name on the
+  # Ask screen always says why. After the leader's Go they get go_seconds and "Not this one".
+  group:
+    # false = no groups and no Play together screen (each game is still played by its own way in).
+    enabled: true
+    # The most players in one group (2-12). A game that fits fewer says so on its picture.
+    max_players: 8
+    # After the leader's Go, how long friends see "Not this one" before they go along (0-30 seconds;
+    # 0 = at once). Family followers never wait.
+    go_seconds: 5
+    # How long an ask waits for its answer (15-600 seconds). It can be sent again at once.
+    ask_seconds: 120
+    # A race together waits for EVERY racer still going (nobody is cut off behind a fast one). It
+    # ends this many minutes after Go at the latest (5-60); the leader can end it sooner.
+    race_minutes: 20
+    # A drop together (the Droppers): whoever splashes waits in the pool. This many seconds after
+    # the first splash (5-120), everyone goes to the next level together; someone who hasn't landed
+    # by then is simply carried along (their own run isn't timed that drop).
+    drop_wait_seconds: 20
 
 # ---------------------------------------------------------------------
 #  The Kitchen (0.63)

@@ -127,7 +127,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     static final String GO_NOW = "go_now";
     static final String STAY = "stay";
     static final String GAMES = "games";
-    /** 0.38.4: "Challenge - race anyone online" (slot 1, while not in a party). */
+    /** 0.67.0: "Play together" (slot 1; the action keeps 0.38.4's name, when it was "Challenge"). */
     static final String CHALLENGE = "challenge";
     static final String LEAVE = "leave";
     /**
@@ -817,7 +817,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             case GO_NOW -> goNext(player);
             case STAY -> stay(player);
             case GAMES -> games().openGamesScreen(player, null);
-            case CHALLENGE -> com.dierks.homecraft.games.trial.PartyRaces.challengeFromClub(games(), player); // 0.38.4
+            case CHALLENGE -> openTogether(player); // 0.67.0: Play together (it was "Challenge")
             default -> {
                 // "leave" is the kit guard's
             }
@@ -1406,6 +1406,11 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (games().parties().of(id) != null || (watch != null && watch.watching(id))) {
             return true;
         }
+        com.dierks.homecraft.games.group.PlayTogether together =
+                com.dierks.homecraft.games.group.PlayTogether.of(games());
+        if (together != null && together.busy(id)) {
+            return true; // 0.67.0: a group's game on its way (the countdown, the gathering) is not sitting idle
+        }
         if (games().inParlor(id) && games().game(ClubhouseRoom.MOB_RACES)
                 instanceof com.dierks.homecraft.games.chance.mobraces.MobRaces races
                 && races.phase() != com.dierks.homecraft.games.chance.mobraces.MobRaces.Phase.IDLE) {
@@ -1434,10 +1439,11 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             return; // spectator mode can't use items: the action bar says how to come back
         }
         boolean party = raceLobby(id) != null;
+        boolean together = com.dierks.homecraft.games.group.PlayTogether.of(games()) != null;
         LiveRace live = followed();
         ClubNext next = lobby.next(id);
         boolean own = ownNewer(id);
-        String sig = (party ? "P" : "C") + (own ? "M" : "R") + (live != null ? "W" + live.key() : "")
+        String sig = (party ? "P" : "C") + (together ? "T" : "") + (own ? "M" : "R") + (live != null ? "W" + live.key() : "")
                 + (next != null ? "N" + next.gameId() + ":" + next.ref() : "") + "G"
                 + (settings().boards() ? "S" : "");
         if (sig.equals(kits.get(id)) || !inOurSession(p)) {
@@ -1447,12 +1453,12 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         games().sessions().stripKit(p); // the kit only: anything delivered mid-session stays, banked at the end (#3)
         PlayerInventory inv = p.getInventory();
         if (party) {
-            KitItems.put(inv, 0, KitItems.item(this, PARTY, Material.CAKE, ClubhouseText.KIT_PARTY,
-                    "&7Who's in, who's ready,", "&7and the host's Start."));
+            KitItems.put(inv, 0, KitItems.item(this, PARTY, Material.LIME_CONCRETE, ClubhouseText.KIT_PARTY,
+                    "&7Who's coming, and the", "&7leader's big green Go."));
         }
-        if (!party) { // 0.38.4: a challenge is a party race of two with anyone online
-            KitItems.put(inv, 1, KitItems.item(this, CHALLENGE, Material.GOLDEN_BOOTS, ClubhouseText.KIT_CHALLENGE,
-                    "&7Pick a course, then anyone", "&7who's free. They meet you here."));
+        if (together) { // 0.67.0: one screen for every game a group can play (it was "Challenge")
+            KitItems.put(inv, 1, KitItems.item(this, CHALLENGE, Material.CAKE, ClubhouseText.KIT_CHALLENGE,
+                    "&7Pick a picture, and everyone", "&7in your group goes there."));
         }
         KitItems.put(inv, 2, own
                 ? KitItems.item(this, RESULTS, Material.BOOK, ClubhouseText.KIT_RESULTS_MINE, "&7Your time, and Play again.")
@@ -1478,14 +1484,24 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         inv.setHeldItemSlot(next != null ? 3 : 2);
     }
 
-    /** The kit's Party: the party race's lobby screen. */
+    /** The kit's line-up item: the race's (or the drop's) setup screen. */
     private void openParty(Player p) {
         TimeTrials t = trials();
         if (t == null || raceLobby(p.getUniqueId()) == null) {
-            p.sendMessage(Text.of("&7You're not in a party."));
+            openTogether(p);
             return;
         }
         games().guard(t, () -> t.party().openLobby(p, null));
+    }
+
+    /** The kit's Play together (0.67.0): the one screen a group picks its games on. */
+    private void openTogether(Player p) {
+        com.dierks.homecraft.games.group.PlayTogether t = com.dierks.homecraft.games.group.PlayTogether.of(games());
+        if (t == null) {
+            p.sendMessage(Text.of("&7Playing together is switched off right now."));
+            return;
+        }
+        games().guard(t, () -> t.open(p, null));
     }
 
     /**

@@ -9,8 +9,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Every open {@link PartyLobby} (EVENTS-OWNER-DECISIONS D4), with the one rule that spans lobbies: a
- * player is in at most one party at a time. Pure; one instance per coordinator (party races in Time
+ * Every open {@link PartyLobby} (EVENTS-OWNER-DECISIONS D4; 0.67.0: a lobby is a group's LINE-UP for one course, made
+ * by {@link #lineUp} from who is in the group, never by invites), with the one rule that spans lobbies: a
+ * player is in at most one line-up at a time. Pure; one instance per coordinator (party races in Time
  * Trials, golf together in Mini Golf), or one shared by both, since the rule holds either way.
  *
  * <p>Nothing here touches tokens, sessions or invites. A coordinator sends the invite, and on
@@ -77,6 +78,58 @@ public final class Parties {
             byId.remove(lobby.id());
         }
         return left;
+    }
+
+    /**
+     * 0.67.0, a group's line-up for one course: the lobby {@code host} leads on {@code course}, holding exactly
+     * {@code members} (as far as they fit). There is no invite and nothing to answer: the group layer says who plays,
+     * and this follows. The host's lobby on the same course is kept (its NPCs, its last results); any other lobby the
+     * host or a member was in is left, so nobody is ever held by a line-up from an earlier game. A member whose own
+     * line-up is still playing is left where they are (they join the next one).
+     *
+     * @return the line-up, or {@code null} while the host's own last game is still going
+     */
+    public PartyLobby lineUp(PartyLobby.Kind kind, String course, UUID host, int max, List<UUID> members) {
+        if (host == null || kind == null || course == null) {
+            return null;
+        }
+        PartyLobby mine = of(host);
+        if (mine != null && mine.state() == PartyLobby.State.PLAYING) {
+            return null;
+        }
+        if (mine != null && !(mine.kind() == kind && mine.course().equalsIgnoreCase(course.trim()) && mine.isHost(host))) {
+            leave(host);
+            mine = null;
+        }
+        if (mine == null) {
+            mine = create(kind, course, host, max);
+            if (mine == null) {
+                return null;
+            }
+        }
+        List<UUID> want = members == null ? List.of() : members;
+        for (UUID m : want) {
+            if (m == null || m.equals(host)) {
+                continue;
+            }
+            PartyLobby other = of(m);
+            if (other == mine) {
+                continue;
+            }
+            if (other != null) {
+                if (other.state() == PartyLobby.State.PLAYING) {
+                    continue;
+                }
+                leave(m);
+            }
+            join(mine.id(), m);
+        }
+        for (UUID in : mine.members()) {
+            if (!in.equals(host) && !want.contains(in)) {
+                leave(in);
+            }
+        }
+        return mine;
     }
 
     /** Close a party for good: everyone in it is out, and it is forgotten. */

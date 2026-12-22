@@ -337,7 +337,7 @@ final class TrophyHall {
     }
 
     /**
-     * The stage: one step across its whole front (copper before 3rd), a step up to the gold either side of it, a lamp at
+     * The stage: one step across its whole front (copper before 3rd), stairs up to the gold either side of it, a lamp at
      * each end; the champion's arch behind 1st place, deep blue velvet in it, lit from inside.
      */
     private void stage() {
@@ -350,7 +350,7 @@ final class TrophyHall {
         both(3, 1, z, CHISELED);
         both(3, 2, z, ClubhousePlanner.STANDING);
         both(6, 1, z, QUARTZ);
-        both(6, 2, z, step("east"));
+        both(6, 2, z, step("south"));
         both(7, 1, z, CHISELED);
         both(7, 2, z, GOLD);
         for (int u = 4; u <= 5; u++) {

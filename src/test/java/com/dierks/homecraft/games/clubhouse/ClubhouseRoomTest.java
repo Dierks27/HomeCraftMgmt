@@ -964,7 +964,7 @@ class ClubhouseRoomTest {
         assertTrue(host.asked.contains(DOME_ROWS), "asked about every other area and the world's height first");
         assertEquals(DOME, r.site().box());
         assertEquals(r.site().plan().ops().size(), host.world.count(DOME), "every block is plan 19's");
-        assertTrue(host.logged.stream().anyMatch(l -> l.contains("the trophy hall gets its glass dome")),
+        assertTrue(host.logged.stream().anyMatch(l -> l.contains("for the trophy hall's glass dome")),
                 host.logged.toString());
         assertTrue(r.statusLines().stream().anyMatch(l -> l.contains("the trophy hall's dome (")),
                 r.statusLines().toString());

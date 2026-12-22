@@ -1024,7 +1024,7 @@ public final class ClubhouseRoom {
             return;
         }
         host.logger().info("Clubhouse: claimed the " + TrophyHall.DOME_ROWS + " empty rows over the attic ("
-                + domeRows.describe() + "): the trophy hall gets its glass dome");
+                + domeRows.describe() + ") for the trophy hall's glass dome");
         domeIn = true;
         startJob(port, JobKind.BUILD);
     }

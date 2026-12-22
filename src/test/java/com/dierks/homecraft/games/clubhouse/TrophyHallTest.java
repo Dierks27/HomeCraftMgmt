@@ -34,7 +34,7 @@ class TrophyHallTest {
             CORNER.minZ()), 30, true, true, true);
     private static final Box DOME = S.domeBox();
     /** The whole room with the dome, pinned. */
-    static final String DOME_HASH = "bf51ab83bf6e";
+    static final String DOME_HASH = "afd595d71e50";
 
     private record Room(String name, ClubhouseSite site, Map<Long, String> b, TrophyHall.Form form) {
         static Room of(String name, Box box) {
@@ -220,8 +220,8 @@ class TrophyHallTest {
             for (int[] side : new int[][]{{6, 7}, {9, 8}}) { // the floor, 0.5 and 1 (stairs), 1.5 and 2 (stairs), the gold
                 assertTrue(r.at(side[0], 1, 47).matches(".*stairs.facing=south,half=bottom,shape=straight.*"));
                 assertEquals(TrophyHall.QUARTZ, r.at(side[0], 1, 48));
-                assertTrue(r.at(side[0], 2, 48).matches(".*stairs.facing=" + (side[0] < 8 ? "east" : "west")
-                        + ",half=bottom,shape=straight.*"), "the last step, up toward the gold");
+                assertTrue(r.at(side[0], 2, 48).matches(".*stairs.facing=south,half=bottom,shape=straight.*"),
+                        "the same way on: each tread as wide as the block, so a body fits on it");
                 assertEquals(ClubhousePlanner.GOLD, r.at(side[1], 2, 48));
             }
             // shut in: no air inside the hall touches the air outside it

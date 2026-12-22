@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.66.1-own-items`
+- **Version:** `0.67.0-magic-wand`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,35 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.67.0: the Magic Wand, dress-up and the unicorn.** For a small princess. Everything here is for looks and for fun: no
+spell or costume hurts anyone, breaks a block or helps in a game.
+- **The Magic Wand.** Craft it from a stick, an amethyst shard and glow berries. **Right-click casts** the chosen spell.
+  **F** (swap hands) opens the spell wheel: tap a picture to choose. Sneaking and turning the mouse wheel changes the
+  spell without opening anything. If the thing you click has its own use (a door, a chest, a ripe tomato, your horse),
+  that happens and nothing is cast.
+- **13 spells:** Sparkle, Bubbles, Bloom, Butterflies, Fireworks, Rainbow Sheep, Float, Happy Hop, Grow, Snow, Rainbow, Tiny
+  and Giant. The first two are known from the start. The **Spell School** (the purple book in the wheel) teaches the
+  others one at a time, each for a small task shown in pictures.
+- A wand is never lost: it stays with you through a death, and one on the ground doesn't vanish or burn. It rests at
+  home: it does nothing in the Clubhouse, the Hub and the games.
+- **The Wardrobe.** `/hcm wardrobe`, or tap the tall gold mirror in the Clubhouse's Foyer. Every crown, dress, pair of
+  shoes and set of wings is a picture: bright if it is yours, a dark shape if not yet. Tap a bright one to wear it, tap
+  it again to take it off, tap the hanger to take everything off. Everyone starts with the Gold Crown and the Pink Dress.
+- **Getting more.** Tap a dark shape to see how. Some cost tokens (20 to 80). Four are earned: pick 10 flowers for the
+  Flower Crown, feed 6 animals for the Meadow Dress, jump 100 times for the Glass Slippers, and look in the Clubhouse's
+  mirror once for the Star Tiara.
+- **Real armour stays on and keeps working** under a costume; it is only drawn as the dress. A costume is never dropped
+  or lost. Players without the server's pack see gold and dyed leather instead.
+- **The unicorn** costs 150 tokens in the Wardrobe. Right-click the Unicorn Horn (never used up) or type `/hcm unicorn`:
+  it appears beside you, saddled, and only you can ride it. It can't be hurt. Its rider falls as on any horse: nothing up
+  to six blocks, hurt beyond that (`unicorn.soft_landing: true` takes falls away altogether). It trots off when you log
+  off or go into a game, and doesn't come into the Clubhouse or the Hub.
+- **Admins:** `/hcm wand give <player>`, `unlock <player> <spell|all>`, `reset`, `status`; `/hcm wardrobe give|take <player>
+  <piece|all>`, `list`, `status`; `/hcm unicorn give|take <player>`, `dismiss [player|all]`, `status`. Switches, prices
+  and times are under `wand:`, `dressup:` and `unicorn:` in config.yml, added to an existing file by themselves. If the
+  unicorn's horn floats or sinks, nudge `unicorn.horn_forward` and `horn_up`. (The Wardrobe has nothing to do with **My
+  Looks**, the Arcade's hats and trails.)
 
 **0.66.1: the Kitchen's food is only ever the Kitchen's food, and `/hcm reload` is quiet.** Found by playing with a real
 game client.

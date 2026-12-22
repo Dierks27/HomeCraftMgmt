@@ -28,17 +28,9 @@ class PartyRaceV2Test {
     private final AtomicLong tick = new AtomicLong(1_000);
 
     @Test
-    void aV2PartyRaceWindowGrowsWithTheRun() {
-        assertEquals(150, PartyRace.finishWindowSeconds(MountainRunsV2.road()), "1.25 x 120 s");
-        assertEquals(PartyRace.FINISH_WINDOW_SECONDS, PartyRace.finishWindowSeconds(MountainRuns.medium()),
-                "the spiral keeps 120 s");
-        assertEquals(PartyRace.FINISH_WINDOW_SECONDS, PartyRace.finishWindowSeconds(MountainRunsV2.of(null)),
-                "and a hand-built track");
-        assertEquals(120, PartyRace.FINISH_WINDOW_SECONDS, "the party race's own window, as before");
-    }
-
-    @Test
-    void aV2PartyRaceEndsAtItsOwnWindow() {
+    void aV2RaceTogetherNeverCutsTheSlowRiderOff() {
+        // 0.67.0: no race together has a finish window any more (it was max(120 s, 1.25 T_m) here, red-team F03, so a
+        // slow young rider could still finish: the same promise, now kept for every course and every pace)
         Course run = MountainRunsV2.road();
         PartyRace r = new PartyRace(7, run, List.of(new PartyRace.Racer(SAM, "Sam"), new PartyRace.Racer(AVA, "Ava")),
                 0, tick::get, line -> { });
@@ -49,9 +41,13 @@ class PartyRaceV2Test {
         r.tick(g);
         tick.set(g + 2_820);
         r.finished(AVA, 141_000, true, null); // the leader, at 0.85 of model speed
-        assertEquals(PartyRace.Step.NONE, r.tick(g + 2_820 + 120 * 20L), "120 s after the first finish: still on");
-        assertEquals(PartyRace.Step.NONE, r.tick(g + 2_820 + 150 * 20L - 1), "until its 150 s window closes");
-        assertEquals(PartyRace.Step.END, r.tick(g + 2_820 + 150 * 20L), "then it ends");
+        assertEquals(PartyRace.Step.NONE, r.tick(g + 2_820 + 150 * 20L), "150 s after the first finish (its old"
+                + " window): still on");
+        assertEquals(PartyRace.Step.NONE, r.tick(g + 2_820 + 600 * 20L), "ten minutes after it: still on");
+        r.finished(SAM, 800_000, true, null); // a rider at a small child's pace
+        assertEquals(PartyRace.Step.END, r.tick(g + 16_100), "it ends when the slow rider is in");
+        assertEquals(PartyRace.Result.FINISHED, r.results().get(1).result(), "and their finish counted");
+        assertEquals(150, PartyRace.finishWindowSeconds(run), "the old window is still worked out, and ends nothing");
     }
 
     @Test

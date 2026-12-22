@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -151,5 +152,77 @@ class PartyLobbyTest {
         parties.clear();
         assertEquals(0, parties.size(), "the games stopping drops every party");
         assertFalse(parties.leave(sam).wasIn(), "and nobody is in one");
+    }
+
+    // ---- 0.67.0: a line-up follows the group --------------------------------------------------------------
+
+    @Test
+    void aLineUpHoldsExactlyWhoTheGroupSaysWithNothingToAnswer() {
+        Parties parties = new Parties();
+        UUID host = new UUID(0, 1);
+        UUID a = new UUID(0, 2);
+        UUID b = new UUID(0, 3);
+        PartyLobby l = parties.lineUp(PartyLobby.Kind.RACE, "loop", host, 8, List.of(host, a, b));
+        assertEquals(List.of(host, a, b), l.members(), "everyone in the group is in, the host first");
+        assertTrue(l.isHost(host));
+        assertSame(l, parties.lineUp(PartyLobby.Kind.RACE, "LOOP", host, 8, List.of(host, a)),
+                "the same course again: the same line-up (its NPCs and results kept)");
+        assertEquals(List.of(host, a), l.members(), "whoever left the group is out of it");
+        assertNull(parties.of(b));
+    }
+
+    @Test
+    void aNewPickReplacesTheOldLineUpAndNobodyIsEverHeldByOne() {
+        Parties parties = new Parties();
+        UUID host = new UUID(0, 1);
+        UUID a = new UUID(0, 2);
+        PartyLobby race = parties.lineUp(PartyLobby.Kind.RACE, "loop", host, 8, List.of(host, a));
+        PartyLobby golf = parties.lineUp(PartyLobby.Kind.GOLF, "meadow", host, 4, List.of(host, a));
+        assertNotSame(race, golf, "another game: another line-up");
+        assertSame(golf, parties.of(host));
+        assertSame(golf, parties.of(a), "the member came along: never IN_ANOTHER, never left behind in the old one");
+        assertEquals(PartyLobby.State.CLOSED, race.state(), "the old one is gone");
+        assertEquals(1, parties.size());
+
+        // someone with a line-up of their own (alone, with NPCs) who joins a group is simply moved
+        UUID solo = new UUID(0, 9);
+        PartyLobby own = parties.lineUp(PartyLobby.Kind.RACE, "loop", solo, 8, List.of(solo));
+        parties.lineUp(PartyLobby.Kind.GOLF, "meadow", host, 4, List.of(host, a, solo));
+        assertSame(golf, parties.of(solo));
+        assertEquals(PartyLobby.State.CLOSED, own.state());
+    }
+
+    @Test
+    void aLineUpThatIsPlayingIsNeverPulledApart() {
+        Parties parties = new Parties();
+        UUID host = new UUID(0, 1);
+        UUID a = new UUID(0, 2);
+        UUID other = new UUID(0, 3);
+        PartyLobby race = parties.lineUp(PartyLobby.Kind.RACE, "loop", host, 8, List.of(host, a));
+        assertNull(race.start(host));
+        assertNull(parties.lineUp(PartyLobby.Kind.GOLF, "meadow", host, 4, List.of(host, a)),
+                "the leader can't line up the next game while this one is on");
+        PartyLobby theirs = parties.lineUp(PartyLobby.Kind.GOLF, "meadow", other, 4, List.of(other, a));
+        assertFalse(theirs.has(a), "and a racer is left in their race, to join the next game");
+        assertSame(race, parties.of(a));
+    }
+
+    @Test
+    void aDropTogetherMayStartWithOneAndARaceStillNeedsTwo() {
+        PartyLobby l = new PartyLobby(1, PartyLobby.Kind.RACE, "drop", sam, 8);
+        assertEquals(PartyLobby.Why.TOO_FEW, l.canStart(sam), "a race needs two");
+        assertNull(l.canStart(sam, 1), "a drop together may be dropped alone");
+        assertNull(l.start(sam, 1));
+        assertEquals(PartyLobby.State.PLAYING, l.state());
+    }
+
+    @Test
+    void theLineUpsHostFollowsTheGroupsLeader() {
+        PartyLobby l = new PartyLobby(1, PartyLobby.Kind.RACE, "loop", sam, 8);
+        UUID ava = new UUID(0, 77);
+        assertFalse(l.host(ava), "someone who isn't in it can't host it");
+        l.join(ava);
+        assertTrue(l.host(ava));
+        assertEquals(PartyLobby.Why.NOT_HOST, l.canStart(sam, 1), "the old leader no longer starts it");
     }
 }

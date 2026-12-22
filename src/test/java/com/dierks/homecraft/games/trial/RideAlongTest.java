@@ -158,9 +158,16 @@ class RideAlongTest {
         assertNull(RideAlong.riderRefusal(games, trials, driver, kid, RideAlong.Purpose.PARTY), "Kid may ride");
         assertNotNull(RideAlong.riderRefusal(games, trials, driver, driver, RideAlong.Purpose.SOLO), "never yourself");
         games.parties().create(PartyLobby.Kind.RACE, LOOP.id(), kid.getUniqueId(), 8);
-        assertTrue(RideAlong.riderRefusal(games, trials, driver, kid, RideAlong.Purpose.PARTY).contains("in a party"),
-                "someone in a party race is a racer, never a rider");
+        assertTrue(RideAlong.riderRefusal(games, trials, driver, kid, RideAlong.Purpose.PARTY)
+                        .contains("racing in another game"), "someone in another race's line-up is a racer, never a rider");
         games.parties().leave(kid.getUniqueId());
+        // 0.67.0: the driver's own group is lined up with them, so one of them may ride instead of racing
+        games.parties().lineUp(PartyLobby.Kind.RACE, LOOP.id(), driver.getUniqueId(), 8,
+                List.of(driver.getUniqueId(), kid.getUniqueId()));
+        assertNull(RideAlong.riderRefusal(games, trials, driver, kid, RideAlong.Purpose.PARTY),
+                "someone in the driver's own line-up, before Go, may be asked to ride");
+        games.parties().leave(kid.getUniqueId());
+        games.parties().leave(driver.getUniqueId());
         trials.riders().paired(driver, kid, LOOP.id(), null);
         assertEquals("You have a rider already.",
                 RideAlong.driverRefusal(games, trials, driver, LOOP.id(), RideAlong.Purpose.SOLO), "one back seat");

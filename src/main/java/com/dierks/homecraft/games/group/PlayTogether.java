@@ -266,8 +266,21 @@ public final class PlayTogether implements Game {
         return t == null ? List.of() : t.still(l.pick, l.coming);
     }
 
+    /** Names of the players seen this run, so a line can name someone who has just gone offline. */
+    private static final Map<UUID, String> SEEN = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static void seen(Player p) {
+        if (p != null && p.getName() != null) {
+            SEEN.put(p.getUniqueId(), p.getName());
+        }
+    }
+
     /** A player's name, online or not; "someone" when unknown. */
     public static String name(UUID id) {
+        String known = id == null ? null : SEEN.get(id);
+        if (known != null) {
+            return known;
+        }
         try {
             Player p = Bukkit.getPlayer(id);
             if (p != null) {
@@ -357,6 +370,7 @@ public final class PlayTogether implements Game {
         games().every(this, EVERY, EVERY, this::tick);
         try {
             for (Player p : Bukkit.getOnlinePlayers()) {
+                seen(p);
                 handle(groups.online(p.getUniqueId())); // a reload: whoever is here is a group again
             }
         } catch (RuntimeException | LinkageError e) {
@@ -381,6 +395,7 @@ public final class PlayTogether implements Game {
     @Override
     public void onJoin(Player player) {
         groups.max(settings().maxPlayers());
+        seen(player);
         handle(groups.online(player.getUniqueId()));
     }
 
@@ -487,6 +502,8 @@ public final class PlayTogether implements Game {
 
     /** {@code from} asks {@code to} into their group. Refused with the reason, never silently. */
     public boolean ask(Player from, Player to) {
+        seen(from);
+        seen(to);
         if (to == null) {
             refuse(from, "That player isn't online.");
             return false;

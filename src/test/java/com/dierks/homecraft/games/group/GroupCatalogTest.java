@@ -1,0 +1,241 @@
+package com.dierks.homecraft.games.group;
+
+import com.dierks.homecraft.games.arena.FallingFloors;
+import com.dierks.homecraft.games.clubhouse.HideAndSeek;
+import com.dierks.homecraft.games.golf.MiniGolf;
+import com.dierks.homecraft.games.lava.FloorIsLava;
+import com.dierks.homecraft.games.snow.SnowballFight;
+import com.dierks.homecraft.games.trial.TimeTrials;
+import com.dierks.homecraft.gui.games.group.GroupAskMenu;
+import com.dierks.homecraft.gui.games.group.PlayTogetherMenu;
+import org.bukkit.Material;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The Play together catalog (0.67.0): every together-game that is switched on has its picture, one that is switched
+ * off has none, and one that is on but can't be played this minute keeps its picture with the reason in its name.
+ * And the screen's own grid: Play again first, a member's tap asks the leader, a grey name on the Ask screen says why.
+ */
+class GroupCatalogTest {
+
+    /** A source with everything on. */
+    private static final class Fake implements GroupCatalog.Source {
+        List<GroupCatalog.Course> courses = List.of(new GroupCatalog.Course("fresh_parkour_easy", "Parkour: Easy", false,
+                "FEATHER"), new GroupCatalog.Course("fresh_dropper_easy", "Dropper: Easy", true, "WATER_BUCKET"),
+                new GroupCatalog.Course("sky_rings", "Sky Rings", false, "ELYTRA"),
+                new GroupCatalog.Course("fresh_dropper", "The Dropper", true, "WATER_BUCKET"));
+        List<GroupCatalog.Course> golf = List.of(new GroupCatalog.Course("meadow", "Mini Golf: Meadow", false, "SNOWBALL"));
+        GroupCatalog.Room hide = GroupCatalog.Room.READY;
+        GroupCatalog.Room snow = GroupCatalog.Room.READY;
+        GroupCatalog.Room lava = GroupCatalog.Room.READY;
+        GroupCatalog.Room floors = GroupCatalog.Room.READY;
+
+        @Override
+        public List<GroupCatalog.Course> courses() {
+            return courses;
+        }
+
+        @Override
+        public List<GroupCatalog.Course> golf() {
+            return golf;
+        }
+
+        @Override
+        public GroupCatalog.Room hideSeek() {
+            return hide;
+        }
+
+        @Override
+        public GroupCatalog.Room snowball() {
+            return snow;
+        }
+
+        @Override
+        public GroupCatalog.Room lava() {
+            return lava;
+        }
+
+        @Override
+        public GroupCatalog.Room floors() {
+            return floors;
+        }
+    }
+
+    private static Set<GroupCatalog.Kind> kinds(List<GroupCatalog.Entry> entries) {
+        Set<GroupCatalog.Kind> out = EnumSet.noneOf(GroupCatalog.Kind.class);
+        for (GroupCatalog.Entry e : entries) {
+            out.add(e.kind());
+        }
+        return out;
+    }
+
+    @Test
+    void everyTogetherGameThatIsOnHasItsPicture() {
+        List<GroupCatalog.Entry> all = GroupCatalog.build(new Fake(), 8, 4, 8);
+        assertEquals(EnumSet.allOf(GroupCatalog.Kind.class), kinds(all), "every kind of together-game is on it");
+        assertEquals(9, all.size(), "2 races, 2 droppers, 1 golf course, 4 rooms");
+        List<String> names = new ArrayList<>();
+        for (GroupCatalog.Entry e : all) {
+            names.add(e.name());
+            assertTrue(e.ready(), e.name() + " can be played");
+            assertNotNull(Material.matchMaterial(e.icon()), e.name() + " has a picture: " + e.icon());
+            assertEquals(1, e.min(), e.name() + " can also be picked alone");
+        }
+        assertEquals(List.of("Parkour: Easy", "Sky Rings", "Dropper: Easy", "The Dropper", "Mini Golf: Meadow",
+                "Hide and Seek", "Snowball Fight", "The Floor Is Lava", "Falling Floors"), names,
+                "the races, then the Droppers, then golf, then the games with a room of their own");
+        assertEquals(4, all.get(4).max(), "golf fits 4");
+        assertEquals(8, all.get(0).max(), "a race fits the grid");
+    }
+
+    @Test
+    void aGameThatIsSwitchedOffHasNoPictureAtAll() {
+        Fake off = new Fake();
+        off.courses = List.of();
+        off.golf = List.of();
+        off.hide = GroupCatalog.Room.OFF;
+        off.snow = GroupCatalog.Room.OFF; // also: out of season
+        off.lava = GroupCatalog.Room.OFF;
+        off.floors = GroupCatalog.Room.OFF;
+        assertTrue(GroupCatalog.build(off, 8, 4, 8).isEmpty(), "nothing on: nothing listed");
+        for (GroupCatalog.Kind one : List.of(GroupCatalog.Kind.HIDE_SEEK, GroupCatalog.Kind.SNOWBALL,
+                GroupCatalog.Kind.LAVA, GroupCatalog.Kind.FLOORS)) {
+            Fake f = new Fake();
+            switch (one) {
+                case HIDE_SEEK -> f.hide = GroupCatalog.Room.OFF;
+                case SNOWBALL -> f.snow = GroupCatalog.Room.OFF;
+                case LAVA -> f.lava = GroupCatalog.Room.OFF;
+                default -> f.floors = GroupCatalog.Room.OFF;
+            }
+            Set<GroupCatalog.Kind> shown = kinds(GroupCatalog.build(f, 8, 4, 8));
+            assertFalse(shown.contains(one), one + " is off: no tile");
+            assertEquals(GroupCatalog.Kind.values().length - 1, shown.size(), "and only that one is missing");
+        }
+    }
+
+    @Test
+    void aGameThatIsOnButCantBePlayedRightNowKeepsItsPictureAndSaysWhy() {
+        Fake f = new Fake();
+        f.hide = new GroupCatalog.Room(true, "its Party Room isn't built yet");
+        GroupCatalog.Entry hide = null;
+        for (GroupCatalog.Entry e : GroupCatalog.build(f, 8, 4, 8)) {
+            if (e.kind() == GroupCatalog.Kind.HIDE_SEEK) {
+                hide = e;
+            }
+        }
+        assertNotNull(hide, "still listed");
+        assertFalse(hide.ready());
+        assertEquals("&7Hide and Seek &8- its Party Room isn't built yet", GroupText.entryName(hide), "why, in its NAME");
+        assertEquals("its Party Room isn't built yet", GroupCatalog.problem(hide, 2), "and told on a tap");
+    }
+
+    @Test
+    void aGroupTooBigForAGameIsToldHowManyFit() {
+        List<GroupCatalog.Entry> all = GroupCatalog.build(new Fake(), 8, 4, 8);
+        GroupCatalog.Entry golf = all.get(4);
+        assertNull(GroupCatalog.problem(golf, 4));
+        assertEquals("Mini Golf: Meadow fits 4 players - you are 5.", GroupCatalog.problem(golf, 5));
+        assertEquals("That one is closed right now.", GroupCatalog.problem(null, 2), "a game that closed meanwhile");
+    }
+
+    @Test
+    void theCatalogNamesTheGamesByTheirOwnIds() {
+        assertEquals(TimeTrials.SPEC.id(), GroupCatalog.TRIALS);
+        assertEquals(MiniGolf.SPEC.id(), GroupCatalog.GOLF);
+        assertEquals(HideAndSeek.SPEC.id(), GroupCatalog.HIDE_SEEK);
+        assertEquals(SnowballFight.SPEC.id(), GroupCatalog.SNOWBALL);
+        assertEquals(FloorIsLava.SPEC.id(), GroupCatalog.LAVA);
+        assertEquals(FallingFloors.SPEC.id(), GroupCatalog.FLOORS);
+        assertEquals(List.of(GroupCatalog.HIDE_SEEK, GroupCatalog.SNOWBALL, GroupCatalog.LAVA, GroupCatalog.FLOORS),
+                GroupCatalog.ROOM_GAMES);
+    }
+
+    @Test
+    void aPickFindsItsEntryAgainForPlayAgain() {
+        List<GroupCatalog.Entry> all = GroupCatalog.build(new Fake(), 8, 4, 8);
+        Groups.Pick parkour = all.get(0).pick();
+        assertEquals("RACE", parkour.kind());
+        assertEquals(all.get(0), GroupCatalog.find(all, parkour));
+        assertNull(GroupCatalog.find(all, new Groups.Pick("RACE", "trials", "gone", "Gone")), "a course that closed");
+        assertNull(GroupCatalog.find(all, null));
+        Groups.Pick little = new Groups.Pick("LAVA", GroupCatalog.LAVA, "little", "The Floor Is Lava: Little");
+        assertEquals(GroupCatalog.Kind.LAVA, GroupCatalog.find(all, little).kind(),
+                "a room game's pick keeps the mode chosen there, and still finds its one tile (Play again)");
+    }
+
+    // ---- the screen's grid ------------------------------------------------------------------------------
+
+    @Test
+    void playAgainIsTheFirstBigTileAfterAGameAndEveryOtherGameIsBesideIt() {
+        List<GroupCatalog.Entry> all = GroupCatalog.build(new Fake(), 8, 4, 8);
+        Groups.Pick last = all.get(2).pick(); // the easy Dropper
+        List<PlayTogetherMenu.Tile> grid = PlayTogetherMenu.grid(all, last, true, "Dad", 0);
+        assertEquals(all.size() + PlayTogetherMenu.AGAIN_WIDE, grid.size(), "Play again, and all the others");
+        assertEquals(3, PlayTogetherMenu.AGAIN_WIDE, "one big button, three slots wide");
+        PlayTogetherMenu.Tile again = grid.get(0);
+        assertEquals(PlayTogetherMenu.FIRST_GAME, again.slot());
+        assertEquals("again", again.action());
+        assertEquals(Material.LIME_CONCRETE, again.material(), "big and green");
+        assertEquals("&a&l▶ Play again &7- Dropper: Easy", again.name());
+        for (int i = 0; i < PlayTogetherMenu.AGAIN_WIDE; i++) {
+            assertEquals("again", grid.get(i).action(), "every slot of the big button plays again");
+            assertEquals(PlayTogetherMenu.FIRST_GAME + i, grid.get(i).slot());
+            assertEquals(again.name(), grid.get(i).name());
+        }
+        for (int i = PlayTogetherMenu.AGAIN_WIDE; i < grid.size(); i++) {
+            assertEquals("pick", grid.get(i).action());
+            assertEquals(PlayTogetherMenu.FIRST_GAME + i, grid.get(i).slot(), "side by side, no gaps");
+        }
+        assertEquals(all.size(), PlayTogetherMenu.grid(all, null, true, "Dad", 0).size(), "no last game: no Play again");
+    }
+
+    @Test
+    void aMembersTileAsksTheLeaderAndAGreyOneDoesNothingButSayWhy() {
+        Fake f = new Fake();
+        f.lava = new GroupCatalog.Room(true, "the playroom is being tidied up");
+        List<GroupCatalog.Entry> all = GroupCatalog.build(f, 8, 4, 8);
+        List<PlayTogetherMenu.Tile> member = PlayTogetherMenu.grid(all, null, false, "Dad", 0);
+        assertEquals("&aParkour: Easy &7- ask Dad", member.get(0).name(), "a member's tap asks; it never moves the leader");
+        PlayTogetherMenu.Tile lava = member.get(7);
+        assertEquals(Material.GRAY_DYE, lava.material());
+        assertEquals("", lava.action());
+        assertEquals("&7The Floor Is Lava &8- the playroom is being tidied up", lava.name());
+    }
+
+    @Test
+    void moreGamesThanFitGoOnASecondPage() {
+        List<GroupCatalog.Course> many = new ArrayList<>();
+        for (int i = 0; i < 40; i++) {
+            many.add(new GroupCatalog.Course("c" + i, "Course " + i, false, "FEATHER"));
+        }
+        Fake f = new Fake();
+        f.courses = many;
+        List<GroupCatalog.Entry> all = GroupCatalog.build(f, 8, 4, 8);
+        assertEquals(2, PlayTogetherMenu.pages(all, null));
+        assertEquals(PlayTogetherMenu.PER_PAGE, PlayTogetherMenu.grid(all, null, true, "", 0).size());
+        assertEquals(all.size() - PlayTogetherMenu.PER_PAGE, PlayTogetherMenu.grid(all, null, true, "", 1).size());
+    }
+
+    @Test
+    void theAskScreenListsEveryoneAndAGreyNameAlwaysSaysWhyWithAPicture() {
+        assertEquals("&aSam &7- tap to ask", GroupAskMenu.nameFor("Sam", null));
+        assertNull(GroupAskMenu.reasonIcon(null), "someone who can be asked wears their own head");
+        assertEquals("&eSam &7- asked, waiting (tap to take it back)", GroupAskMenu.nameFor("Sam", Groups.Why.ASKED));
+        for (Groups.Why why : Groups.Why.values()) {
+            assertTrue(GroupAskMenu.nameFor("Sam", why).contains(why == Groups.Why.ASKED ? "asked" : why.words()),
+                    why + " is in the NAME");
+            assertNotNull(GroupAskMenu.reasonIcon(why), why + " has a picture");
+        }
+    }
+}

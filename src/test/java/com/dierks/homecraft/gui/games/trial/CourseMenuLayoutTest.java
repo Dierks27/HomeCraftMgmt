@@ -38,9 +38,9 @@ class CourseMenuLayoutTest {
 
     @Test
     void raceWithFriendsTheCupAndTakeARiderEachHaveTheirOwnSlotOnTheBottomRow() {
-        assertEquals(20, CourseMenu.PARTY_SLOT, "Race with friends: left of the way out");
-        assertEquals(19, CourseMenu.CHALLENGE_SLOT, "Challenge someone (0.38.4): left of Race with friends");
-        assertFalse(CourseMenu.FIXED_SLOTS.contains(CourseMenu.CHALLENGE_SLOT), "on a slot of its own");
+        assertEquals(20, CourseMenu.PARTY_SLOT, "Play together (0.67.0: one button where Race with friends and"
+                + " Challenge someone were): left of the way out");
+        assertFalse(CourseMenu.FIXED_SLOTS.contains(CourseMenu.PARTY_SLOT), "on a slot of its own");
         assertEquals(24, CupLink.SLOT, "the Cup: right of the way out");
         assertEquals(26, CourseMenu.RIDER_SLOT, "Take a rider (a boat course): the bottom row's right end");
         assertEquals(List.of(4, 11, 12, 13, 14, 15, 16, 21, 22), CourseMenu.FIXED_SLOTS,
@@ -55,24 +55,21 @@ class CourseMenuLayoutTest {
     }
 
     @Test
-    void theChallengeTileSaysWhereTheirYesTakesThem() {
-        String[] on = ChallengePickerMenu.challengeLore(true);
-        String[] off = ChallengePickerMenu.challengeLore(false);
-        assertEquals(3, on.length);
-        assertEquals(3, off.length);
-        assertEquals(on[0], off[0], "the first line is the same: pick a player who's free");
-        assertTrue(Text.plain(String.join(" ", on)).contains("meet you in the Clubhouse"),
-                "the Clubhouse running: they meet you there");
-        assertTrue(Text.plain(String.join(" ", off)).contains("join your party screen"),
-                "the Clubhouse off: their Yes opens the party screen, as any party invite");
-        assertFalse(String.join(" ", off).contains("Clubhouse"), "and no Clubhouse is promised");
+    void theGoTileIsBigAndSaysWhatItStarts() {
+        // 0.67.0: "Challenge someone" is gone (ask someone into your group, then pick the course); the line-up's
+        // one button is a big Go, three slots wide, and it says Go again after a race
+        assertEquals("&a&l▶ Go! &7- race together", PartyMenu.startName(false, false));
+        assertEquals("&a&l▶ Go again! &7- race together", PartyMenu.startName(true, false), "after a race of this line-up");
+        assertEquals("&a&l▶ Go! &7- drop together", PartyMenu.startName(false, true), "a Dropper says what it is");
+        assertEquals(3, PartyMenu.GO_SLOTS.length, "three slots wide: a thumb can't miss it");
+        assertEquals(13, PartyMenu.GO_SLOTS[1], "centred where Start always was");
     }
 
     @Test
-    void aDropperOffersNoPartyRaceAndNoWarmUp() {
+    void aDropperHasItsGroupModeButNoWarmUp() {
         TimeTrialsSettings on = TimeTrialsSettings.defaults();
         assertTrue(on.warmupsOn(), "warm-ups ship on (3:00)");
-        assertFalse(PartyRaces.offered(TrialKind.DROPPER), "no Race with friends on a Dropper's screen");
+        assertTrue(PartyRaces.offered(TrialKind.DROPPER), "0.67.0: Play together on a Dropper's screen (drop together)");
         assertFalse(Warmup.offered(on, false, TrialKind.DROPPER), "and never Warm up (3:00): it has its practice drop");
         for (TrialKind k : TrialKind.values()) {
             if (k != TrialKind.DROPPER) {
@@ -87,7 +84,7 @@ class CourseMenuLayoutTest {
     void thePartyScreenHasTheCupItemOnASlotOfItsOwn() {
         // /hcm play race <course> opens the party screen: a party race's finish counts for the Cup like any
         // run, so it shows the course screen's own Cup item (CupLink.button, the prompt in its NAME)
-        Set<Integer> taken = new HashSet<>(List.of(4, 11, 13, 15, 38, 40, 42, 49));
+        Set<Integer> taken = new HashSet<>(List.of(4, 11, 12, 13, 14, 15, 38, 42, 49));
         for (int m : PartyMenu.MEMBER_SLOTS) {
             taken.add(m);
         }
@@ -99,17 +96,18 @@ class CourseMenuLayoutTest {
     @Test
     void thePartyScreensFinalMapGivesTheCupAndTheClubhouseEachASlotOfItsOwn() {
         assertEquals(44, PartyMenu.CUP_SLOT, "the Cup at 44");
-        assertEquals(36, PartyMenu.CLUB_SLOT, "Go to the Clubhouse at 36");
         assertEquals(37, PartyMenu.WATCH_SLOT, "Watch at 37");
         assertEquals(39, PartyMenu.RIDER_SLOT, "Take a rider at 39");
         assertEquals(List.of(19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34),
                 java.util.Arrays.stream(PartyMenu.MEMBER_SLOTS).boxed().toList(), "the members' two rows of seven");
-        // the party, last race, Start, Leave, Invite, Ready, Warm up first, and the way out (54 - 5)
-        List<Integer> map = new java.util.ArrayList<>(List.of(4, 11, 13, 15, 38, 40, 42, 49));
+        // 0.67.0: the line-up, last race, the big Go (three slots), End the race, Ask a friend, Warm up first, and
+        // the way out (54 - 5); no Leave, no Ready and no "Go to the Clubhouse" any more
+        List<Integer> map = new java.util.ArrayList<>(List.of(4, 11, 12, 13, 14, 15, 38, 42, 49));
+        assertEquals(List.of(12, 13, 14), java.util.Arrays.stream(PartyMenu.GO_SLOTS).boxed().toList(), "the big Go");
         for (int m : PartyMenu.MEMBER_SLOTS) {
             map.add(m);
         }
-        map.addAll(List.of(PartyMenu.CUP_SLOT, PartyMenu.CLUB_SLOT, PartyMenu.WATCH_SLOT, PartyMenu.RIDER_SLOT));
+        map.addAll(List.of(PartyMenu.CUP_SLOT, PartyMenu.WATCH_SLOT, PartyMenu.RIDER_SLOT));
         Set<Integer> taken = new HashSet<>();
         for (int slot : map) {
             assertTrue(slot >= 0 && slot < 54, slot + " is on the 54-slot screen");
@@ -121,26 +119,27 @@ class CourseMenuLayoutTest {
         assertEquals(26, taken.size(), "twenty-six items, twenty-six slots; every other slot is filler");
     }
     @Test
-    void whileThePartyIsRacingTheClubhouseItemsHideLikeTheOtherPreRaceItems() {
-        assertEquals(Set.of(PartyMenu.CLUB_SLOT, PartyMenu.WATCH_SLOT, PartyMenu.RIDER_SLOT),
-                PartyMenu.clubSlots(true, true, false, false), "before the race: Go, Watch and Take a rider");
+    void whileTheRaceIsOnTheClubhouseItemsHideLikeTheOtherPreRaceItems() {
+        assertEquals(Set.of(PartyMenu.WATCH_SLOT, PartyMenu.RIDER_SLOT),
+                PartyMenu.clubSlots(true, true, false, false), "before the race: Watch and Take a rider (0.67.0: no"
+                        + " \"Go to the Clubhouse\" - the group is taken there by Go)");
         assertEquals(Set.of(PartyMenu.WATCH_SLOT), PartyMenu.clubSlots(true, true, true, false),
-                "racing: Go and Take a rider hide (as Invite, Ready, Warm up and the Cup do); Watch stays for a"
+                "racing: Take a rider hides (as Ask a friend, Warm up and the Cup do); Watch stays for a"
                         + " member who isn't in the race, since watching live is for a race going on");
         assertEquals(Set.of(), PartyMenu.clubSlots(true, true, true, true), "a racer mid-race sees none of them");
         assertEquals(Set.of(PartyMenu.RIDER_SLOT), PartyMenu.clubSlots(false, true, false, false),
-                "with the Clubhouse closed there is no Go or Watch");
-        assertEquals(Set.of(PartyMenu.CLUB_SLOT, PartyMenu.WATCH_SLOT), PartyMenu.clubSlots(true, false, false, false),
+                "with the Clubhouse closed there is no Watch");
+        assertEquals(Set.of(PartyMenu.WATCH_SLOT), PartyMenu.clubSlots(true, false, false, false),
                 "not a boat course: no Take a rider");
     }
 
     @Test
-    void raceAgainIsSaidOnlyWhileTheClubhouseIsOpen() {
-        assertEquals("&aStart the race!", PartyMenu.startName(false, true), "the first race");
-        assertEquals("&aRace again!", PartyMenu.startName(true, true), "after a race, everyone is seated again from"
-                + " the Clubhouse");
-        assertEquals("&aStart the race!", PartyMenu.startName(true, false), "the Clubhouse off: the racers went home,"
-                + " so it's a new start as before (#10)");
+    void theGoTileSaysGoInBigLettersAndWhatItStarts() {
+        assertEquals("&a&l▶ Go! &7- race together", PartyMenu.startName(false, false), "the first race");
+        assertEquals("&a&l▶ Go again! &7- race together", PartyMenu.startName(true, false), "after a race of this"
+                + " line-up");
+        assertEquals("&a&l▶ Go! &7- drop together", PartyMenu.startName(false, true), "a Dropper says what it is");
+        assertEquals(3, PartyMenu.GO_SLOTS.length, "one big button, three slots wide");
     }
     @Test
     void everyCombinationOfAdminBoatCupAndPartyGivesEachItemItsOwnSlot() {
@@ -148,9 +147,9 @@ class CourseMenuLayoutTest {
         // Weekly Cup (when it runs one), Take a rider (a boat course, the Clubhouse open) and Admin tools
         // (an admin on a Fresh course); a Fresh boat course seen by an admin can show all four at once
         List<Integer> extras = List.of(CourseMenu.PARTY_SLOT, CupLink.SLOT, CourseMenu.RIDER_SLOT,
-                com.dierks.homecraft.gui.games.daily.FreshAdmin.SLOT, CourseMenu.CHALLENGE_SLOT);
-        assertEquals(List.of(20, 24, 26, 18, 19), extras, "the final bottom-row map: 18 admin, 19 challenge, 20 party,"
-                + " 22 out, 24 Cup, 26 rider");
+                com.dierks.homecraft.gui.games.daily.FreshAdmin.SLOT);
+        assertEquals(List.of(20, 24, 26, 18), extras, "the final bottom-row map: 18 admin, 20 Play together,"
+                + " 22 out, 24 Cup, 26 rider (19, once Challenge someone, is free again)");
         for (int mask = 0; mask < 1 << extras.size(); mask++) {
             Set<Integer> taken = new HashSet<>(CourseMenu.FIXED_SLOTS);
             for (int b = 0; b < extras.size(); b++) {

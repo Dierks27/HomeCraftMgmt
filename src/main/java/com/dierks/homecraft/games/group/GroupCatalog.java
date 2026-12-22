@@ -145,6 +145,12 @@ public final class GroupCatalog {
                 return e;
             }
         }
+        for (Entry e : entries) {
+            // a game with a room of its own has one entry; its pick may carry what was chosen there (a lava mode)
+            if (e.ref().isEmpty() && e.gameId().equals(pick.gameId()) && ROOM_GAMES.contains(e.gameId())) {
+                return e;
+            }
+        }
         return null;
     }
 

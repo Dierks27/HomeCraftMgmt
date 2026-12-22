@@ -2541,9 +2541,8 @@ games:
     min_seconds: 5
     # Starting a course offers "Warm up (3:00)" or "Go straight to the timed run": free laps first,
     # never timed or rewarded (a Dropper offers one practice drop). Seconds; 0 = no warm-ups.
-    # A race together (a group's) goes straight to its 3-2-1 unless the leader picks the warm-up.
     warmup_seconds: 180
-    # "Play together" on a course: the most racers in one race (2-12). See games.group for groups.
+    # "Race with friends": the most racers in one party race on a course (2-12).
     party_max: 8
     # Ride along: a boat driver may take one passenger in the back seat. A passenger doesn't change a
     # boat's speed, so a run with a rider counts as normal. false = runs with a rider are just for fun
@@ -3271,7 +3270,9 @@ games:
     # How long an ask waits for its answer (15-600 seconds). It can be sent again at once.
     ask_seconds: 120
     # A race together waits for EVERY racer still going (nobody is cut off behind a fast one). It
-    # ends this many minutes after Go at the latest (5-60); the leader can end it sooner.
+    # ends this many minutes after Go at the latest (5-60); the leader can end it sooner. It goes
+    # straight to its 3-2-1 unless the leader picks the warm-up (games.trials.warmup_seconds), and
+    # games.trials.party_max is still the most racers in one race.
     race_minutes: 20
     # A drop together (the Droppers): whoever splashes waits in the pool. This many seconds after
     # the first splash (5-120), everyone goes to the next level together; someone who hasn't landed

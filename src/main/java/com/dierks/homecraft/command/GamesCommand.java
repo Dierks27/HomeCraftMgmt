@@ -474,6 +474,9 @@ public final class GamesCommand {
             switch (verb) {
                 case "" -> {
                     com.dierks.homecraft.games.Refusal r = games.canOpen(player, t);
+                    if (r == com.dierks.homecraft.games.Refusal.IN_SESSION && t.busy(player.getUniqueId())) {
+                        r = null; // in the group's own game: the screen says what is on, and holds the leader's End
+                    }
                     if (r != null) {
                         games.tell(player, r);
                     } else {

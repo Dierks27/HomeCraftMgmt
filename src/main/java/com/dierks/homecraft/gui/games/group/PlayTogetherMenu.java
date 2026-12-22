@@ -42,6 +42,8 @@ public final class PlayTogetherMenu extends GameMenu {
     public static final int ASK = 8;
     public static final int FIRST_GAME = 9;
     public static final int PER_PAGE = 36;
+    /** "Play again" is this many slots wide: one big green button, the first thing on the screen. */
+    public static final int AGAIN_WIDE = 3;
     public static final int LEAVE = 47;
     public static final int END = 51;
     /** Where "what is on" is drawn while a game is on. */
@@ -74,15 +76,17 @@ public final class PlayTogetherMenu extends GameMenu {
     // ---- the grid (pure) --------------------------------------------------------------------------------
 
     /**
-     * The games grid for one page: Play again first when there is a last game that can still be played, then the
-     * catalog in its order. {@code leads}: the viewer picks (a leader, or alone); otherwise each tile asks the leader.
+     * The games grid for one page: Play again first ({@link #AGAIN_WIDE} slots wide) when there is a last game that
+     * can still be played, then the catalog in its order. {@code leads}: the viewer picks (a leader, or alone); otherwise each tile asks the leader.
      */
     public static List<Tile> grid(List<GroupCatalog.Entry> catalog, Groups.Pick last, boolean leads, String leader,
                                   int page) {
         List<Tile> all = new ArrayList<>();
         GroupCatalog.Entry again = GroupCatalog.find(catalog, last);
         if (again != null && again.ready()) {
-            all.add(new Tile(0, Material.LIME_CONCRETE, "&a&l▶ Play again &7- " + last.name(), "again", again));
+            for (int i = 0; i < AGAIN_WIDE; i++) {
+                all.add(new Tile(0, Material.LIME_CONCRETE, "&a&l▶ Play again &7- " + last.name(), "again", again));
+            }
         }
         for (GroupCatalog.Entry e : catalog) {
             Material m = Material.matchMaterial(e.icon());
@@ -102,7 +106,7 @@ public final class PlayTogetherMenu extends GameMenu {
     /** How many pages the grid has. */
     public static int pages(List<GroupCatalog.Entry> catalog, Groups.Pick last) {
         GroupCatalog.Entry again = GroupCatalog.find(catalog, last);
-        int n = catalog.size() + (again != null && again.ready() ? 1 : 0);
+        int n = catalog.size() + (again != null && again.ready() ? AGAIN_WIDE : 0);
         return Math.max(1, (n + PER_PAGE - 1) / PER_PAGE);
     }
 

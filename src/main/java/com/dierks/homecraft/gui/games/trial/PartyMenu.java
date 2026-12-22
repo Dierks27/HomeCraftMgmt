@@ -44,8 +44,7 @@ public final class PartyMenu extends GameMenu {
     static final int[] MEMBER_SLOTS = {19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34};
     /** This week's Cup on the party's course (the course screen's own Cup item). */
     public static final int CUP_SLOT = 44;
-    /** WP-CH: "Go to the Clubhouse" and "Watch", while the Clubhouse is open. */
-    public static final int CLUB_SLOT = 36;
+    /** WP-CH: "Watch", while the Clubhouse is open (0.67.0: "Go to the Clubhouse" is gone - Go takes the group). */
     public static final int WATCH_SLOT = 37;
     /** WP-CH: "Take a rider (back seat)" on a boat course's party. */
     public static final int RIDER_SLOT = 39;
@@ -209,11 +208,11 @@ public final class PartyMenu extends GameMenu {
     }
 
     /**
-     * Which of the Clubhouse's items show (WP-CH), like the other pre-race items: before the race, Go
-     * to the Clubhouse (36), Watch (37) and, on a boat course, Take a rider (39). While the party is
-     * racing, Go and Take a rider are hidden as Invite, Ready, Warm up and the Cup are (nobody joins a
-     * race under way, and a driver can't take a rider mid-race); Watch stays for a member who isn't in
-     * the race, since watching live is for a race going on, and is hidden from a racer.
+     * Which of the Clubhouse's items show (WP-CH), like the other pre-race items: before the race, Watch (37)
+     * and, on a boat course, Take a rider (39). While the race is on, Take a rider is hidden as Ask a friend,
+     * Warm up and the Cup are (nobody joins a race under way, and a driver can't take a rider mid-race); Watch
+     * stays for a member who isn't in the race, since watching live is for a race going on, and is hidden from
+     * a racer.
      */
     static java.util.Set<Integer> clubSlots(boolean clubhouseOpen, boolean ridersOffered, boolean racing,
                                             boolean viewerRacing) {

@@ -111,6 +111,44 @@ public final class WandRules {
         return Click.CAST;
     }
 
+    /** What happens to a right-click ({@link Click}) in the end. */
+    public enum Press {
+        /** Not touched: the block's own business. */
+        LEAVE,
+        /** The wand's click, so the block never gets it, but nothing is cast this time. */
+        KEEP,
+        /** The wand's click, and a cast. */
+        CAST
+    }
+
+    /**
+     * What to do with a right-click. A click that is the wand's is taken away from the block <b>every time</b>, also
+     * when nothing may be cast: while the wand rests after a spell the server already says "this item can't be used"
+     * and still offers the block the click, and a decorated pot, a shelf or a charged respawn anchor would act on it.
+     *
+     * @param click  whose click it is
+     * @param denied the item's own use is refused already (the wand is resting, or another plugin said no)
+     * @param held   the button is still down from a click that something else answered ({@link #samePress})
+     */
+    public static Press press(Click click, boolean denied, boolean held) {
+        if (click != Click.CAST) {
+            return Press.LEAVE;
+        }
+        return denied || held ? Press.KEEP : Press.CAST;
+    }
+
+    /** A held button clicks about every 200 ms: a click this soon after the last one is still the same press. */
+    public static final long SAME_PRESS_MS = 300;
+
+    /**
+     * Whether a click at {@code now} still belongs to the press that something else answered at {@code answeredAt}
+     * (null: none). A ripe plant or a bush of berries is picked by the first click of a press and is an ordinary plant
+     * for the next one a moment later, so without this a finger that stays on the button picks and casts.
+     */
+    public static boolean samePress(Long answeredAt, long now) {
+        return answeredAt != null && now >= answeredAt && now - answeredAt <= SAME_PRESS_MS;
+    }
+
     // ---- the cooldown ------------------------------------------------------------------------------------------------
 
     /** A click that comes this soon after a refused one says nothing (a held button clicks five times a second). */

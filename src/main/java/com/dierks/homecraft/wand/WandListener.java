@@ -76,7 +76,10 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -87,8 +90,10 @@ import java.util.concurrent.ThreadLocalRandom;
  * at a block or at an animal. Whose click it is, is {@link WandTaps}: if the thing clicked has a use of its own (a
  * chest, a berry bush with berries, cake, a ripe plant of the farm, her dog, her horse), that use happens and nothing
  * is cast; anything else is a cast, and a cast cancels the click, so the wand is never put on a shelf, into a
- * decorated pot or an item frame. In an HCM game, or with the wand switched off, none of this happens: the event is
- * not touched at all, and the games' own guard decides.
+ * decorated pot or an item frame, not even while the wand rests after a spell and nothing can be cast. A press the
+ * thing answered stays the thing's for as long as the button is down ({@link WandRules#samePress}): the berries come
+ * off the bush, and the click after it does not cast at the bare bush. In an HCM game, or with the wand switched off,
+ * none of this happens: the event is not touched at all, and the games' own guard decides.
  *
  * <p><b>Choosing</b>: swapping hands (F) with the wand in the main hand opens the spell wheel and the swap is
  * refused; sneaking and turning the hotbar dials through the spells. A Bedrock player has no swap key, so for them a
@@ -113,6 +118,11 @@ public final class WandListener implements Listener {
 
     private final HomeCraftManagement plugin;
     private final WandService wand;
+    /** When something other than the wand last answered each player's click (ms), or the same press went on. */
+    private final Map<UUID, Long> answered = new HashMap<>();
+    /** The click on an entity being handled, and what the entity was before anybody acted on it ({@link #onAskEntity}). */
+    private PlayerInteractEntityEvent asked;
+    private Clicked askedWhat;
 
     public WandListener(HomeCraftManagement plugin, WandService wand) {
         this.plugin = plugin;
@@ -127,6 +137,20 @@ public final class WandListener implements Listener {
     /** The wand is just an item here: switched off, or an HCM game's business. */
     private boolean idle(Player p) {
         return !wand.settings().enabled() || wand.inGame(p);
+    }
+
+    /** Something else answered {@code p}'s click: the rest of this press isn't the wand's either. */
+    private void answered(Player p) {
+        answered.put(p.getUniqueId(), System.currentTimeMillis());
+    }
+
+    /** Whether {@code p}'s click is still the press something else answered; if so, the press goes on from here. */
+    private boolean stillPressed(Player p) {
+        if (!WandRules.samePress(answered.get(p.getUniqueId()), System.currentTimeMillis())) {
+            return false;
+        }
+        answered(p);
+        return true;
     }
 
     // ---- casting -----------------------------------------------------------------------------------------------------
@@ -188,26 +212,34 @@ public final class WandListener implements Listener {
         if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) {
             return;
         }
-        if (!WandItem.is(event.getItem()) || event.useItemInHand() == Event.Result.DENY) {
+        if (!WandItem.is(event.getItem())) {
             return;
         }
         Player p = event.getPlayer();
         if (idle(p)) {
             return;
         }
+        // The server says so itself while the wand rests after a spell, and still offers the block the click: so this
+        // only means "no cast", never "nothing to do" (a pot would swallow the wand, a charged anchor blow up).
+        boolean denied = event.useItemInHand() == Event.Result.DENY;
         Block clicked = action == Action.RIGHT_CLICK_BLOCK ? event.getClickedBlock() : null;
         if (event.getHand() == EquipmentSlot.OFF_HAND) {
-            offHand(p, event, clicked);
+            offHand(p, event, clicked, denied);
             return;
         }
         boolean hcmBlock = clicked != null && plugin.blockService().at(clicked.getLocation()).isPresent();
         WandRules.Click click = WandRules.click(true, true, clicked != null,
                 clicked != null && answersTap(p, clicked, event.getItem()), p.isSneaking(), hcmBlock);
         if (click != WandRules.Click.CAST) {
+            answered(p);
             return; // the block's own tap
         }
+        WandRules.Press press = WandRules.press(click, denied, stillPressed(p));
         event.setCancelled(true); // never shelved, never potted, never used on the block
         event.setUseItemInHand(Event.Result.DENY);
+        if (press != WandRules.Press.CAST) {
+            return; // resting, or the button is still down from picking the berries
+        }
         if (p.isSneaking() && Bedrock.is(p)) {
             SpellWheelMenu.open(plugin, p); // Bedrock has no swap-hands key
             return;
@@ -219,9 +251,12 @@ public final class WandListener implements Listener {
      * A click with a wand that sits in the off hand, where it doesn't cast. It is never silently dead: with an empty
      * main hand it moves over, ready for the next click; with something else there she gets the soft puff.
      */
-    private void offHand(Player p, PlayerInteractEvent event, Block clicked) {
+    private void offHand(Player p, PlayerInteractEvent event, Block clicked, boolean denied) {
         if (clicked != null && WandTaps.takes(clicked.getType().name())) {
             event.setCancelled(true); // not into a pot or onto a shelf from this hand either
+        }
+        if (denied) {
+            return;
         }
         PlayerInventory inv = p.getInventory();
         ItemStack main = inv.getItemInMainHand();
@@ -300,24 +335,57 @@ public final class WandListener implements Listener {
         }
     }
 
+    /**
+     * First of all, before anybody acts on the click: what is it she clicked on? The farm picks a ripe plant in this
+     * very event, at the same priority as {@link #onUseEntity} and ahead of it, and the plant is a growing one again by
+     * the time the wand is asked; so the answer is kept from here, and one click never picks and casts.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onAskEntity(PlayerInteractEntityEvent event) {
+        asked = null;
+        askedWhat = null;
+        Player p = event.getPlayer();
+        if (!WandItem.is(inHand(p, event.getHand())) || idle(p)) {
+            return;
+        }
+        askedWhat = whatOrNull(p, event.getRightClicked());
+        asked = event;
+    }
+
+    /** {@link #what}, or null when it can't be told. */
+    private Clicked whatOrNull(Player p, Entity clicked) {
+        try {
+            return what(p, clicked);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onUseEntity(PlayerInteractEntityEvent event) {
+        boolean known = asked == event;
+        Clicked before = askedWhat;
+        asked = null;
+        askedWhat = null;
         Player p = event.getPlayer();
         if (!WandItem.is(inHand(p, event.getHand())) || idle(p)) {
             return;
         }
         Entity clicked = event.getRightClicked();
-        EntityTap tap;
-        try {
-            tap = WandTaps.entity(what(p, clicked));
-        } catch (RuntimeException e) {
-            tap = EntityTap.THEIRS; // can't tell: its own business
-        }
+        Clicked what = known ? before : whatOrNull(p, clicked);
+        EntityTap tap = what == null ? EntityTap.THEIRS : WandTaps.entity(what); // can't tell: its own business
         if (tap == EntityTap.GUARD_AND_CAST) {
             event.setCancelled(true); // it would take the wand, from either hand
         }
-        if (tap == EntityTap.THEIRS || event.getHand() != EquipmentSlot.HAND) {
+        if (event.getHand() != EquipmentSlot.HAND) {
             return;
+        }
+        if (tap == EntityTap.THEIRS) {
+            answered(p);
+            return;
+        }
+        if (stillPressed(p)) {
+            return; // the finger that picked the plant is still on the button
         }
         wand.cast(p, clicked);
     }
@@ -399,6 +467,7 @@ public final class WandListener implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         wand.cursorBack(event.getPlayer());
         wand.left(event.getPlayer());
+        answered.remove(event.getPlayer().getUniqueId());
     }
 
     /** Another world: nobody takes a size along (a game's world least of all). */

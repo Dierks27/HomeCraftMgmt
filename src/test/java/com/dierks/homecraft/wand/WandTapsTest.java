@@ -1,9 +1,13 @@
 package com.dierks.homecraft.wand;
 
+import com.dierks.homecraft.food.farm.FarmListener;
 import com.dierks.homecraft.wand.WandTaps.Clicked;
 import com.dierks.homecraft.wand.WandTaps.EntityTap;
 import com.dierks.homecraft.wand.WandTaps.When;
 import org.bukkit.Material;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -148,5 +152,49 @@ class WandTapsTest {
         }
         assertEquals(1, java.util.Arrays.stream(Clicked.values())
                 .filter(c -> WandTaps.entity(c) == EntityTap.GUARD_AND_CAST).count());
+    }
+
+    /** What a click with the wand on {@code block} comes to while the wand rests ({@code denied}) or not. */
+    private static WandRules.Press press(String block, boolean denied, boolean held) {
+        return WandRules.press(WandRules.click(true, true, true, theirs(block), false, false), denied, held);
+    }
+
+    @Test
+    void aRestingWandIsKeptOutOfEveryBlockToo() {
+        // after a cast the server says "this item can't be used" and still offers the block the click
+        for (String block : List.of("DECORATED_POT", "OAK_SHELF", "RESPAWN_ANCHOR")) {
+            assertSame(WandRules.Press.CAST, press(block, false, false), block);
+            assertSame(WandRules.Press.KEEP, press(block, true, false), block + ": taken from the block, nothing cast");
+        }
+        // and a chest still opens with a resting wand in the hand
+        assertSame(WandRules.Press.LEAVE, press("CHEST", true, false));
+        assertSame(WandRules.Press.LEAVE, press("CHEST", false, true));
+        assertSame(WandRules.Press.LEAVE, WandRules.press(WandRules.Click.NONE, true, true));
+    }
+
+    @Test
+    void aPressSomethingElseAnsweredStaysThatThings() {
+        // she picks the berries and her finger stays down: the bare bush is not cast at a moment later
+        assertSame(WandRules.Press.KEEP, WandRules.press(WandRules.Click.CAST, false, true));
+        assertTrue(WandRules.samePress(1_000L, 1_000));
+        assertTrue(WandRules.samePress(1_000L, 1_200), "a held button clicks every 200 ms");
+        assertTrue(WandRules.samePress(1_000L, 1_000 + WandRules.SAME_PRESS_MS));
+        assertFalse(WandRules.samePress(1_000L, 1_001 + WandRules.SAME_PRESS_MS), "a new click is a cast");
+        assertFalse(WandRules.samePress(1_000L, 900), "a clock set back never holds a cast up");
+        assertFalse(WandRules.samePress(null, 1_000));
+    }
+
+    @Test
+    void theWandLooksAtAPlantBeforeTheFarmPicksIt() throws NoSuchMethodException {
+        // the farm picks in this same event, and the plant is a growing one again afterwards: ask first, act last
+        EventPriority asks = priority(WandListener.class, "onAskEntity");
+        EventPriority picks = priority(FarmListener.class, "onUse");
+        EventPriority casts = priority(WandListener.class, "onUseEntity");
+        assertTrue(asks.getSlot() < picks.getSlot(), "the wand asks what it is before the farm picks");
+        assertTrue(casts.getSlot() >= picks.getSlot(), "and casts no sooner than the farm has acted");
+    }
+
+    private static EventPriority priority(Class<?> listener, String method) throws NoSuchMethodException {
+        return listener.getMethod(method, PlayerInteractEntityEvent.class).getAnnotation(EventHandler.class).priority();
     }
 }

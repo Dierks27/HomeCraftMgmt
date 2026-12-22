@@ -13,8 +13,10 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -22,6 +24,9 @@ import java.util.UUID;
  * or not: a bush lets butterflies fly, a rabbit peep out or a bee grumble; a book flutters off its shelf, or sneezes, or a
  * kitten was asleep behind it; a vase wobbles and a daisy, a chick or bubbles come out; a hat box puts something silly on
  * your head for ten seconds; and a toy hops out of a toy chest and in again.
+ *
+ * <p>Whoever taps again before a place is done sees the end of it all the same: what is out hops and squeaks, and the next
+ * thing it can do comes with the first tap after that.
  *
  * <p>What a place does next depends on nothing but how often it was tapped. <b>This class doesn't know where a jewel is</b>
  * and is never told, so it can't give one away; and nothing here happens at a place nobody taps.
@@ -57,6 +62,8 @@ final class PeekPlaces {
     private final CastleSet set;
     /** How often each place was tapped: what it does next, and which of its shows is the one that still counts. */
     private final Map<Integer, Integer> taps = new HashMap<>();
+    /** The places in the middle of something. */
+    private final Set<Integer> busy = new HashSet<>();
     /** Which hat each player got last, so an older one's time running out doesn't take a newer one off. */
     private final Map<UUID, Integer> hats = new HashMap<>();
     private int hatNo;
@@ -88,17 +95,50 @@ final class PeekPlaces {
         }
         Spot them = from == null ? kit.stage().where(p) : from;
         PeekPlace place = places().get(n);
+        if (busy.contains(n)) {
+            again(n, place, top(n, them));
+            return;
+        }
         int nth = taps.merge(n, 1, Integer::sum) - 1;
         clear(n);
         Spot top = top(n, them);
-        switch (place.kind()) {
+        busy.add(n);
+        int ticks = switch (place.kind()) {
             case BUSH -> bush(n, top, (n + nth) % 3);
             case CASE -> shelf(n, top, (n + nth) % 3);
             case VASE -> vase(n, place, top, (n + nth) % 3);
             case HAT_BOX -> hatBox(n, place, top, p);
             case CHEST -> chest(n, place, top, Toy.values()[(n + nth) % Toy.values().length]);
+        };
+        set.after(ticks, () -> busy.remove(n));
+    }
+
+    /** Tapped in the middle of it: that goes on, and what is out of it hops. */
+    private void again(int n, PeekPlace place, Spot top) {
+        for (String what : OUT) {
+            set.props().bounce(name(n) + what);
+            Figure f = set.figures().get(name(n) + what);
+            if (f != null) {
+                f.hop(1);
+            }
+        }
+        switch (place.kind()) {
+            case BUSH -> {
+                sound(top, "block.azalea_leaves.hit", 1.3);
+                kit.stage().sparkle(top.plus(0, 0.2, 0), Particle.CHERRY_LEAVES, 6, 0.4, 0);
+            }
+            case CASE -> sound(top, "item.book.page_turn", 1.6);
+            case VASE -> {
+                kit.stage().wobble(place.at());
+                sound(top, "block.decorated_pot.insert_fail", 1.3);
+            }
+            case HAT_BOX -> sound(top, "entity.slime.squish_small", 1.9);
+            case CHEST -> sound(top, "block.note_block.bit", 1.8);
         }
     }
+
+    /** What all can come out of a place, by name. */
+    private static final List<String> OUT = List.of("fly0", "fly1", "fly2", "bee", "who", "book", "daisy", "hat", "toy");
 
     private String name(int n) {
         return "peek." + n + ".";
@@ -118,7 +158,7 @@ final class PeekPlaces {
         }
     }
 
-    /** In so many ticks, unless it was tapped again before. */
+    /** In so many ticks, unless it does the next thing already. */
     private void after(int n, int ticks, Runnable what) {
         int now = taps.get(n);
         set.after(ticks, () -> {
@@ -134,7 +174,9 @@ final class PeekPlaces {
 
     // ---- bushes ------------------------------------------------------------------------------------------------------------------
 
-    private void bush(int n, Spot top, int which) {
+    // each of these says how long it takes (ticks)
+
+    private int bush(int n, Spot top, int which) {
         sound(top, "block.azalea_leaves.break", 1);
         kit.stage().sparkle(top.plus(0, 0.3, 0), Particle.CHERRY_LEAVES, 24, 0.5, 0);
         switch (which) {
@@ -143,8 +185,11 @@ final class PeekPlaces {
                 for (int i = 0; i < CastleHuntArt.BUTTERFLIES.size(); i++) {
                     butterfly(n, top, i);
                 }
+                return 76;
             }
-            case 1 -> animal(n, top, Body.animal(EntityType.RABBIT, 1.3).young(), "entity.rabbit.ambient", 1.3);
+            case 1 -> {
+                return animal(n, top, Body.animal(EntityType.RABBIT, 1.3).young(), "entity.rabbit.ambient", 1.3);
+            }
             default -> {
                 Spot in = top.plus(0, -0.5, 0);
                 Figure bee = set.figures().add(name(n) + "bee", Body.animal(EntityType.BEE, 0.8), in);
@@ -153,6 +198,7 @@ final class PeekPlaces {
                     sound(top, "block.azalea_leaves.hit", 1.2);
                     set.figures().remove(name(n) + "bee");
                 });
+                return 86;
             }
         }
     }
@@ -191,7 +237,7 @@ final class PeekPlaces {
     }
 
     /** Somebody small pops up out of it, looks about, and is gone again. */
-    private void animal(int n, Spot top, Body body, String voice, double pitch) {
+    private int animal(int n, Spot top, Body body, String voice, double pitch) {
         String name = name(n) + "who";
         Spot in = top.plus(0, -0.7, 0);
         Figure f = set.figures().add(name, body, in);
@@ -205,11 +251,12 @@ final class PeekPlaces {
             kit.stage().sparkle(top, Particle.POOF, 4, 0.15, 0.01);
             set.figures().remove(name);
         }));
+        return 68;
     }
 
     // ---- bookcases -----------------------------------------------------------------------------------------------------------------
 
-    private void shelf(int n, Spot top, int which) {
+    private int shelf(int n, Spot top, int which) {
         String book = name(n) + "book";
         Spot in = top.ahead(0.35, 0).plus(0, -0.55, 0);
         sound(top, "block.chiseled_bookshelf.pickup", 1.1);
@@ -230,6 +277,7 @@ final class PeekPlaces {
                     set.props().take(book);
                     sound(top, "block.chiseled_bookshelf.insert", 1.1);
                 });
+                return 7 + way.size() * 5;
             }
             case 1 -> { // dust: it sneezes three times
                 Spot on = top.plus(0, 0.02, 0);
@@ -248,14 +296,17 @@ final class PeekPlaces {
                     set.props().take(book);
                     sound(top, "block.chiseled_bookshelf.insert", 1.1);
                 });
+                return 69;
             }
-            default -> animal(n, top, Body.animal(EntityType.CAT, 1.1).young(), "entity.cat.ambient", 1.5);
+            default -> {
+                return animal(n, top, Body.animal(EntityType.CAT, 1.1).young(), "entity.cat.ambient", 1.5);
+            }
         }
     }
 
     // ---- vases --------------------------------------------------------------------------------------------------------------------------
 
-    private void vase(int n, PeekPlace place, Spot top, int which) {
+    private int vase(int n, PeekPlace place, Spot top, int which) {
         kit.stage().wobble(place.at());
         sound(top, "block.decorated_pot.insert_fail", 1);
         switch (which) {
@@ -277,8 +328,11 @@ final class PeekPlaces {
                     sound(top, "block.note_block.xylophone", 1.1);
                 });
                 after(n, 70, () -> set.props().take(name));
+                return 71;
             }
-            case 1 -> animal(n, top, Body.animal(EntityType.CHICKEN, 1.3).young(), "entity.chicken.ambient", 1.7);
+            case 1 -> {
+                return animal(n, top, Body.animal(EntityType.CHICKEN, 1.3).young(), "entity.chicken.ambient", 1.7);
+            }
             default -> {
                 for (int k = 0; k < 8; k++) {
                     double up = 0.2 + k * 0.17;
@@ -288,13 +342,14 @@ final class PeekPlaces {
                     });
                 }
                 after(n, 48, () -> sound(top, "entity.player.burp", 1.7));
+                return 54;
             }
         }
     }
 
     // ---- hat boxes ----------------------------------------------------------------------------------------------------------------------
 
-    private void hatBox(int n, PeekPlace place, Spot top, Player p) {
+    private int hatBox(int n, PeekPlace place, Spot top, Player p) {
         kit.stage().lid(place.at(), true);
         int no = hatNo++;
         Hat hat = HATS.get(no % HATS.size());
@@ -329,12 +384,13 @@ final class PeekPlaces {
                 }
             });
         });
-        after(n, 50, () -> kit.stage().lid(place.at(), false));
+        after(n, 40, () -> kit.stage().lid(place.at(), false));
+        return 41;
     }
 
     // ---- toy chests ---------------------------------------------------------------------------------------------------------------------
 
-    private void chest(int n, PeekPlace place, Spot top, Toy toy) {
+    private int chest(int n, PeekPlace place, Spot top, Toy toy) {
         kit.stage().lid(place.at(), true);
         String name = name(n) + "toy";
         Spot in = top.plus(0, -0.55, 0);
@@ -357,9 +413,17 @@ final class PeekPlaces {
             set.props().take(name);
             kit.stage().lid(place.at(), false);
         });
+        return 67;
     }
 
     // ---- coming and going ---------------------------------------------------------------------------------------------------------------
+
+    /** Whatever silly hat {@code p} has on comes off now: there is a crown for that head. */
+    void hatOff(Player p) {
+        if (hats.remove(p.getUniqueId()) != null) {
+            kit.stage().hat(p, null, null);
+        }
+    }
 
     /** They went home, hat and all. */
     void left(UUID player) {
@@ -369,6 +433,7 @@ final class PeekPlaces {
     /** Nobody is there any more. */
     void stop() {
         taps.clear();
+        busy.clear();
         hats.clear();
     }
 }

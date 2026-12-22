@@ -45,6 +45,8 @@ class DressRulesTest {
         assertEquals(Mode.WORN, DressRules.mode(true, false, null, true, false, true, SHOW));
         assertEquals(Mode.SHOWN, DressRules.mode(true, false, "clubhouse", false, true, true, SHOW));
         assertEquals(Mode.SHOWN, DressRules.mode(true, false, "hub", false, true, true, SHOW));
+        assertEquals(Mode.SHOWN, DressRules.mode(true, false, "castle", false, true, true,
+                DressSettings.DEFAULTS.showIn()), "a princess has her dress on in the castle");
         assertEquals(Mode.HANDS_OFF, DressRules.mode(true, false, "parkour", false, true, true, SHOW),
                 "a race's inventory is the race's, and nobody is dressed in it");
         assertEquals(Mode.HANDS_OFF, DressRules.mode(true, false, "clubhouse", false, true, true, Set.of()),

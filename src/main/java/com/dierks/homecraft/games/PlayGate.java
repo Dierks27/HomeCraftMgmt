@@ -246,7 +246,8 @@ public final class PlayGate {
             "kid_races", // 0.54.0: the Arcade Room's own race (the live test found its table refused: "isn't played")
             "kid_bingo", // 0.57.0: the Arcade Room's Picture Bingo, from its cabinet
             "hide_seek", // 0.61.0: Hide and Seek, from its post in the Party Room or its Little ones tile
-            "group"); // 0.68.0: the Play together screen, from the Clubhouse's kit
+            "group", // 0.68.0: the Play together screen, from the Clubhouse's kit
+            "castle"); // Rosebell Castle: its visitor is handed out to it and comes back
 
     /** The Hub's game id (pinned to {@code Hub.SPEC} by PlayGateTest). */
     public static final String HUB = "hub";

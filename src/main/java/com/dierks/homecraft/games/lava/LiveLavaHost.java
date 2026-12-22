@@ -178,7 +178,7 @@ final class LiveLavaHost implements LavaHost {
         return LavaRegions.problems(box, d, others(games()), handBuilt(), facts);
     }
 
-    /** The other boxes the room keeps apart from: the Falling Floors arena's and the Clubhouse's, as configured. */
+    /** The other boxes the room keeps apart from: the arena's, the Clubhouse's and the castle's, as configured. */
     static List<Regions.Extra> others(GamesService g) {
         List<Regions.Extra> out = new ArrayList<>();
         try {
@@ -209,6 +209,7 @@ final class LiveLavaHost implements LavaHost {
                 // as above
             }
         }
+        out.addAll(com.dierks.homecraft.games.castle.CastleRegions.live(g)); // Rosebell Castle's, where it fits itself
         return out;
     }
 

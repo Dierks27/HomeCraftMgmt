@@ -38,6 +38,7 @@ public final class GroupText {
             case SNOWBALL -> "&7In the Hub.";
             case LAVA -> "&7In its playroom.";
             case FLOORS -> "&7In its arena.";
+            case CASTLE -> "&7A visit to the castle together.";
         };
     }
 }

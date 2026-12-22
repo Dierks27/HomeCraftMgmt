@@ -48,7 +48,8 @@ class DressSettingsTest {
         assertEquals(UnicornSettings.DEFAULTS, UnicornSettings.parse(null, null));
         assertEquals(List.of(), warns);
         assertTrue(DressSettings.DEFAULTS.enabled());
-        assertEquals(Set.of("clubhouse", "hub"), DressSettings.DEFAULTS.showIn());
+        assertEquals(Set.of("clubhouse", "hub", com.dierks.homecraft.games.castle.Castle.SPEC.id()),
+                DressSettings.DEFAULTS.showIn(), "the lobbies, and Rosebell Castle");
         assertFalse(DressSettings.OFF.enabled(), "before config.yml is read nobody is dressed");
         assertFalse(UnicornSettings.OFF.enabled());
     }

@@ -101,7 +101,7 @@ class ShopMigrationTest {
         List<String> log = HomeCraftManagement.migrateConfig(c, "world");
         assertEquals(List.of(), warns(log), "nothing the owner changed: no WARN");
         assertCounterAndCrateAreBundled(c, "0.37.2");
-        assertEquals(29, c.getInt("config_revision"), "and on through revisions 23, 24, 25, 26, 27 and 28"
+        assertEquals(30, c.getInt("config_revision"), "and on through revisions 23, 24, 25, 26, 27 and 28"
                 + " (GrandShowMigrationTest, FireworkRemoteMigrationTest; Sky Rings and the Long Drop;"
                 + " ThanksgivingMigrationTest)");
         List<String> counter = log.stream().filter(l -> l.startsWith("Config migration: Prize Counter - ")).toList();
@@ -119,7 +119,7 @@ class ShopMigrationTest {
         assertEquals(ThanksgivingMigrationTest.NO_WINDOWS, log.subList(7, 10), "and revision 26's three: " + log);
         assertEquals(List.of(TurkeyMinisMigration.RETEXTURED, TurkeyMinisMigration.ADDED), log.subList(10, 12), "and revision 29's two: " + log);
         assertEquals(13, log.size(), "and nothing else but the revision: " + log);
-        assertEquals("Config migration: config_revision 21 → 29.", log.get(12));
+        assertEquals("Config migration: config_revision 21 → 30.", log.get(12));
         assertEquals(List.of(), HomeCraftManagement.migrateConfig(c, "world"), "a second start runs nothing");
     }
 
@@ -279,7 +279,7 @@ class ShopMigrationTest {
                 && ArcadeConfigMigration.sameRows(counter24, rows(at24, PRIZES)), "from 24 only 25's and 26's steps"
                 + " run, which touch neither the crate nor the counter");
         YamlConfiguration at27 = LayoutFixtures.v0372();
-        at27.set("config_revision", 29);
+        at27.set("config_revision", 30);
         String before = at27.saveToString();
         assertEquals(List.of(), HomeCraftManagement.migrateConfig(at27, "world"), "no step runs from 29");
         assertEquals(before, at27.saveToString());

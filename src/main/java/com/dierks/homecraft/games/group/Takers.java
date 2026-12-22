@@ -3,6 +3,7 @@ package com.dierks.homecraft.games.group;
 import com.dierks.homecraft.games.EndReason;
 import com.dierks.homecraft.games.Game;
 import com.dierks.homecraft.games.GamesService;
+import com.dierks.homecraft.games.castle.Castle;
 import com.dierks.homecraft.games.clubhouse.HideSeekGroup;
 import com.dierks.homecraft.games.golf.GolfCourse;
 import com.dierks.homecraft.games.golf.GolfGroup;
@@ -59,6 +60,10 @@ final class Takers {
     private FloorIsLava lava() {
         Game g = games().game(GroupCatalog.LAVA);
         return g instanceof FloorIsLava l && games().enabled(l) ? l : null;
+    }
+
+    private Castle castle() {
+        return Castle.running(games());
     }
 
     private Game floors() {
@@ -126,6 +131,15 @@ final class Takers {
             @Override
             public GroupCatalog.Room floors() {
                 return Takers.this.floors() == null ? GroupCatalog.Room.OFF : GroupCatalog.Room.READY;
+            }
+
+            @Override
+            public GroupCatalog.Room castle() {
+                Castle c = Takers.this.castle();
+                if (c == null) {
+                    return GroupCatalog.Room.OFF;
+                }
+                return new GroupCatalog.Room(true, c.ready() ? null : "the castle is being polished");
             }
         };
         TimeTrials t = trials();
@@ -266,6 +280,7 @@ final class Takers {
             case SNOWBALL -> snow() == null ? null : snowball;
             case LAVA -> lava() == null ? null : lavaRoom;
             case FLOORS -> floors() == null ? null : fallingFloors;
+            case CASTLE -> castle() == null ? null : castleVisit;
         };
     }
 
@@ -622,6 +637,63 @@ final class Takers {
         @Override
         public List<String> still(Groups.Pick pick, List<UUID> coming) {
             return namesIn(coming, GroupCatalog.FLOORS);
+        }
+    };
+
+    /** Rosebell Castle: everyone goes, from wherever they are; the visit is on while anyone who came is still in it. */
+    private final PlayTogether.Taker castleVisit = new PlayTogether.Taker() {
+        @Override
+        public PlayTogether.Place place() {
+            return PlayTogether.Place.FREE;
+        }
+
+        @Override
+        public void setup(Player leader, Groups.Pick pick, List<UUID> members, Runnable back) {
+            together.go(leader); // nothing to choose
+        }
+
+        @Override
+        public String start(Player leader, Groups.Pick pick, List<Player> ready) {
+            Castle c = castle();
+            if (c == null) {
+                return "The castle is closed right now.";
+            }
+            return games().guard(c, () -> {
+                boolean any = false;
+                for (Player p : ready) {
+                    boolean in = c.groupPlay(p);
+                    any |= in;
+                    if (!in && p.getUniqueId().equals(leader.getUniqueId())) {
+                        return ""; // told why
+                    }
+                }
+                return any ? null : "";
+            }, "The castle is taking a break.");
+        }
+
+        @Override
+        public boolean running(Groups.Pick pick, List<UUID> coming, PlayTogether.Launch launch) {
+            return anyIn(coming, GroupCatalog.CASTLE);
+        }
+
+        @Override
+        public boolean end(Player leader, Groups.Pick pick, List<UUID> coming) {
+            Castle c = castle();
+            if (c == null) {
+                return false;
+            }
+            for (UUID id : coming) {
+                Player p = games().online(id);
+                if (p != null && inGame(id, GroupCatalog.CASTLE)) {
+                    games().guard(c, () -> c.sendBack(p));
+                }
+            }
+            return true;
+        }
+
+        @Override
+        public List<String> still(Groups.Pick pick, List<UUID> coming) {
+            return namesIn(coming, GroupCatalog.CASTLE);
         }
     };
 

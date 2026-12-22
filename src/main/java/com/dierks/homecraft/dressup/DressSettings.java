@@ -20,7 +20,8 @@ import java.util.function.Consumer;
  *
  * @param enabled the switch: off, nobody is dressed and the Wardrobe says it is closed (what is owned is kept)
  * @param worlds  the worlds an outfit is worn in (lower case); empty: the economy's worlds
- * @param showIn  the world games an outfit is shown in, by equipment packets only ({@code clubhouse}, {@code hub})
+ * @param showIn  the world games an outfit is shown in, by equipment packets only ({@code clubhouse}, {@code hub},
+ *                {@code castle})
  * @param mirror  whether the mirror stands in the Clubhouse
  * @param prices  each sold piece's price in tokens (0: not sold)
  * @param goals   how many each picture goal takes
@@ -35,7 +36,7 @@ public record DressSettings(boolean enabled, Set<String> worlds, Set<String> sho
     static final int MAX_GOAL = 10_000;
 
     /** The shipped settings. */
-    public static final DressSettings DEFAULTS = new DressSettings(true, Set.of(), Set.of("clubhouse", "hub"), true,
+    public static final DressSettings DEFAULTS = new DressSettings(true, Set.of(), Set.of("clubhouse", "hub", "castle"), true,
             shippedPrices(), shippedGoals());
     /** Until config.yml has been read: switched off. */
     public static final DressSettings OFF = new DressSettings(false, Set.of(), Set.of(), false, shippedPrices(),

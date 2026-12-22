@@ -37,7 +37,7 @@ import java.util.function.Consumer;
  * reorganization of the Arcade now that we have added all the stuff"), in zones that read as rows even on Bedrock:
  *
  * <pre>
- *  row 0  [0 The Hub] border ........ [4 Wallet] ........ [8 wild Mini]
+ *  row 0  [0 The Hub] [1 the castle] border [4 Wallet] ........ [8 wild Mini]
  *  row 1  [9 Play]  10-16 the doors that are open, side by side: All games · Today's pick · Cabinets · Courses ·
  *                   Mini golf · Together · The Clubhouse;  17 High scores      (border while the games are off)
  *  row 2  [18 Prize Counter]  19 Boosts · 20 Hunt Gear · 21 Fireworks &amp; Trails · 22 Looks · 23 Perks ·
@@ -77,6 +77,8 @@ public final class ArcadeMenu extends Menu {
     /** 0.44.0: the Hub's button, top left, while it can be visited. */
     static final int HUB = 0;
     static final int WILD = 8;
+    /** Rosebell Castle's button, beside the Hub's, while it can be visited. */
+    static final int CASTLE = 1;
     /**
      * The Play row, while the games are on: its label (9), the doors packed from 10 to 16 ({@link #DOORS}), and High
      * scores at the end (17).
@@ -169,6 +171,7 @@ public final class ArcadeMenu extends Menu {
         if (play) {
             play(games);
             hub(games);
+            castle(games);
         }
         prizeTabs();
         List<Button> luckRow = new ArrayList<>();
@@ -285,6 +288,24 @@ public final class ArcadeMenu extends Menu {
         set(HUB, Menus.glint(Menus.icon(Material.BEACON, "&b&lThe Hub", "&7The big spawn, where the events are.",
                 "&7What you win comes home", "&7in Your Bag.", "&eClick to go"), true), e -> {
             if (!games.open(player, com.dierks.homecraft.games.hub.Hub.SPEC.id(), this::reopen) && isOpenFor(player)) {
+                refresh();
+            }
+        });
+    }
+
+    /**
+     * Rosebell Castle's button, beside the Hub's, while it is on and built: one tap goes, through the gate, as
+     * {@code /hcm play castle} does; a refusal says why.
+     */
+    private void castle(GamesService games) {
+        if (!com.dierks.homecraft.games.castle.Castle.offered(games)) {
+            return; // off, building or closed: the slot stays border
+        }
+        int here = com.dierks.homecraft.games.castle.Castle.running(games).here();
+        set(CASTLE, Menus.glint(Menus.icon(com.dierks.homecraft.games.castle.Castle.ICON, "&d&l"
+                        + com.dierks.homecraft.games.castle.CastleText.NAME + (here == 0 ? "" : " &7- " + here + " inside"),
+                "&7A castle on its own island.", "&7One tap on a pink door", "&7takes you home.", "&eClick to go"), true), e -> {
+            if (!games.open(player, com.dierks.homecraft.games.castle.Castle.SPEC.id(), this::reopen) && isOpenFor(player)) {
                 refresh();
             }
         });

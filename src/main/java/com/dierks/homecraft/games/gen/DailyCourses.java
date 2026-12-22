@@ -404,6 +404,20 @@ public final class DailyCourses implements Game {
     }
 
     /**
+     * {@link #extraBoxes(DailySettings, FallingFloorsSettings, ClubhouseSettings, com.dierks.homecraft.games.lava.LavaSettings)}
+     * and Rosebell Castle's box ({@code games.castle.origin}) after them, but only where the castle itself fits among all
+     * of these ({@link com.dierks.homecraft.games.castle.CastleRegions#extras}): it never closes a neighbour.
+     */
+    public static List<Regions.Extra> extraBoxes(DailySettings fresh, FallingFloorsSettings ff,
+                                                 ClubhouseSettings clubhouse,
+                                                 com.dierks.homecraft.games.lava.LavaSettings lava,
+                                                 com.dierks.homecraft.games.castle.CastleSettings castle) {
+        List<Regions.Extra> out = new ArrayList<>(extraBoxes(fresh, ff, clubhouse, lava));
+        out.addAll(com.dierks.homecraft.games.castle.CastleRegions.extras(castle, fresh, ff, clubhouse, lava));
+        return List.copyOf(out);
+    }
+
+    /**
      * Plan 13: the Clubhouse's box as every other games area keeps apart from it ({@link ClubhouseRegions#reach}):
      * its whole box when its grown wing keeps clear of Fresh Courses ({@code fresh}), the arena and the lava playroom
      * as configured, else its old box. Any of these whose settings can't be read ({@code null}) is left out.
@@ -597,7 +611,8 @@ public final class DailyCourses implements Game {
         @Override
         public List<Regions.Extra> extras() {
             return extraBoxes(DailyCourses.this.settings(), games().settings(FallingFloors.SPEC),
-                    games().settings(Clubhouse.SPEC), games().settings(com.dierks.homecraft.games.lava.FloorIsLava.SPEC));
+                    games().settings(Clubhouse.SPEC), games().settings(com.dierks.homecraft.games.lava.FloorIsLava.SPEC),
+                    games().settings(com.dierks.homecraft.games.castle.Castle.SPEC));
         }
 
         @Override

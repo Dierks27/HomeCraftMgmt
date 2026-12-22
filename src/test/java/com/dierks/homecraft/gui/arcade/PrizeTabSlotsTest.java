@@ -85,7 +85,7 @@ class PrizeTabSlotsTest {
         assertArrayEquals(new int[] {28, 29, 30, 31, 32, 33, 34, 35}, ArcadeMenu.LUCK_ROW, "row 3 after its label");
         assertTrue(ArcadeMenu.HUB_CRATES + 5 <= ArcadeMenu.LUCK_ROW.length,
                 "three crates, All crates, the ticket, Card Packs, Games of luck and Take a break all fit");
-        Set<Integer> taken = new HashSet<>(Set.of(ArcadeMenu.WALLET, ArcadeMenu.WILD, 18, 27, 36, 37, 38, 39, 40, 41,
+        Set<Integer> taken = new HashSet<>(Set.of(ArcadeMenu.HUB, ArcadeMenu.CASTLE, ArcadeMenu.WALLET, ArcadeMenu.WILD, 18, 27, 36, 37, 38, 39, 40, 41,
                 49));
         for (int s : ArcadeMenu.PLAY) {
             assertTrue(taken.add(s), "slot " + s + " is used twice");

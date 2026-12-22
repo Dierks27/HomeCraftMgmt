@@ -48,6 +48,9 @@ import static com.dierks.homecraft.pack.Paint.shade;
  *   <li><b>The unicorn</b>: a {@code horse_body} layer ({@code .../horse_body/unicorn.png}, 64 x 64) worn as the horse's
  *   armour (a rainbow mane and tail, golden hooves, a star and sparkles over a white horse), the horn's box model
  *   ({@code hcm:unicorn_horn}) and the picture of the item that calls it ({@code hcm:unicorn_call}).</li>
+ *   <li><b>The dresses' real skirts</b> ({@link SkirtArt}): a flared box model for each dress ({@code hcm:skirt_pink}),
+ *   and one spread over a lap ({@code hcm:skirt_pink_seated}), for a client with CraftBridge Client, which draws it on
+ *   the wearer's body. Nobody else ever sees them, and the painted dress is the same for everyone.</li>
  *   <li>Two menu pictures: {@code hcm:wardrobe_mirror} and {@code hcm:wardrobe_off} (a hanger: take everything off).</li>
  * </ul>
  *
@@ -92,7 +95,7 @@ public final class DressArt {
 
     /**
      * Every model name here ({@code hcm:<name>}, an item definition each): each piece and its silhouette, the three
-     * extra pictures and the horn.
+     * extra pictures, the horn, and the dresses' skirts.
      */
     public static List<String> names() {
         List<String> out = new ArrayList<>();
@@ -103,6 +106,7 @@ public final class DressArt {
         out.addAll(EXTRA_ICONS);
         out.add(CALL + "_shadow");
         out.add(HORN);
+        out.addAll(SkirtArt.names());
         return out;
     }
 
@@ -1063,6 +1067,18 @@ public final class DressArt {
                 + NS + ":item/" + DIR + "/" + HORN + "\"}}\n"), HORN, What.NAME));
         out.add(new PackFile(wornModelPath(HORN), utf8(modelJson(HORN, horn)), HORN, What.PATH));
         out.add(new PackFile(sheetPath(HORN), png(sheet(horn.swatches()), 16, 16), HORN, What.PATH));
+        // the dresses' real skirts: two box models each, standing and seated, in one sheet (drawn by CraftBridge Client)
+        for (Piece p : DressCatalog.of(Kind.DRESS)) {
+            String skirt = SkirtArt.name(p.id());
+            for (boolean seated : new boolean[]{false, true}) {
+                String name = seated ? skirt + SkirtArt.SEATED : skirt;
+                out.add(new PackFile(ClubModels.itemPath(name), utf8("{\"model\":{\"type\":\"minecraft:model\","
+                        + "\"model\":\"" + NS + ":item/" + DIR + "/" + name + "\"}}\n"), name, What.NAME));
+                out.add(new PackFile(wornModelPath(name), utf8(SkirtArt.json(p.id(), seated)), name, What.PATH));
+            }
+            out.add(new PackFile(sheetPath(skirt), png(SkirtArt.sheet(p), SkirtArt.SHEET, SkirtArt.SHEET), null,
+                    What.PATH));
+        }
         a = Collections.unmodifiableList(out);
         all = a;
         return a;

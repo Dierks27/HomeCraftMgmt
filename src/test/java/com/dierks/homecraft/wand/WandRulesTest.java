@@ -13,6 +13,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -257,6 +258,22 @@ class WandRulesTest {
         assertNull(WandRules.sheepColour("  "));
         assertNull(WandRules.sheepColour("RAINBOW"), "an unreadable mark changes nothing");
         assertSame(DyeColor.LIGHT_GRAY, WandRules.sheepColour(" LIGHT_GRAY "));
+    }
+
+    @Test
+    void shearsTakeTheSheepsOwnWool() {
+        // the game picked the wool of the colour the sheep happened to show
+        assertEquals("BLUE_WOOL", WandRules.ownWool("MAGENTA_WOOL", DyeColor.BLUE));
+        assertEquals("LIGHT_BLUE_WOOL", WandRules.ownWool("RED_WOOL", DyeColor.LIGHT_BLUE));
+        assertEquals("WHITE_WOOL", WandRules.ownWool("WHITE_WOOL", DyeColor.WHITE));
+        // anything else among the drops is nobody's business
+        assertEquals("STRING", WandRules.ownWool("STRING", DyeColor.BLUE));
+        assertEquals("WOOL_CARPET", WandRules.ownWool("WOOL_CARPET", DyeColor.BLUE));
+        assertEquals("RED_WOOL", WandRules.ownWool("RED_WOOL", null));
+        assertNull(WandRules.ownWool(null, DyeColor.BLUE));
+        for (DyeColor c : DyeColor.values()) {
+            assertNotNull(org.bukkit.Material.getMaterial(WandRules.ownWool("WHITE_WOOL", c)), c.name());
+        }
     }
 
     @Test

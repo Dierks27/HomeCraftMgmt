@@ -342,6 +342,18 @@ public final class WandRules {
     }
 
     /**
+     * The wool a shearing of a rainbow sheep really gives: the game has already picked the wool of the colour the sheep
+     * happened to show, so every wool among the drops ({@code type} names, e.g. {@code MAGENTA_WOOL}) becomes the sheep's
+     * own; anything else (a mod's extra drop) is left as it is.
+     */
+    public static String ownWool(String type, DyeColor own) {
+        if (type == null || own == null || !type.endsWith("_WOOL")) {
+            return type;
+        }
+        return own.name() + "_WOOL";
+    }
+
+    /**
      * Whether a rainbow is over now: its minute is up, the sheep is gone (dead or unloaded), or the wand was switched
      * off. Whenever it ends, and however, the sheep gets {@link #sheepColour} back.
      */

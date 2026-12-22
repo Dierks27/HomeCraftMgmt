@@ -320,12 +320,16 @@ public final class WandEffects {
 
         /** The modifier off, with a little puff when it was there. Safe to call twice. */
         void off() {
+            off(target());
+        }
+
+        /** {@link #off()} for a target already in hand (one leaving: it may not be found by its id any more). */
+        void off(LivingEntity t) {
             if (off) {
                 return;
             }
             off = true;
             sized.remove(id, this);
-            LivingEntity t = target();
             if (t != null && unscale(t)) {
                 WandSpells.puff(t);
             }
@@ -360,10 +364,9 @@ public final class WandEffects {
     void unsize(LivingEntity target) {
         Sized s = sized.get(target.getUniqueId());
         if (s != null) {
-            s.off();
-        } else {
-            unscale(target);
+            s.off(target);
         }
+        unscale(target);
     }
 
     /** The wand's own modifier off; true when it was on. Never touches anyone else's. */
@@ -462,12 +465,16 @@ public final class WandEffects {
 
         /** Its own colour back, and the mark off. Safe to call twice. */
         void restore() {
+            backTo(sheep());
+        }
+
+        /** {@link #restore()} for a sheep already in hand (one unloading: it may not be found by its id any more). */
+        void backTo(Sheep s) {
             if (over) {
                 return;
             }
             over = true;
             rainbows.remove(id, this);
-            Sheep s = sheep();
             if (s != null) {
                 WandEffects.restore(s);
             }
@@ -497,9 +504,10 @@ public final class WandEffects {
     void endRainbow(Entity sheep) {
         Rainbow r = sheep == null ? null : rainbows.get(sheep.getUniqueId());
         if (r != null) {
-            r.restore();
-        } else if (sheep instanceof Sheep s) {
-            restore(s);
+            r.backTo(sheep instanceof Sheep s ? s : null);
+        }
+        if (sheep instanceof Sheep s) {
+            restore(s); // whatever the clock knew: a sheep carrying its own colour gets it back
         }
     }
 

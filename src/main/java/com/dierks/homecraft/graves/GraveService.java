@@ -398,9 +398,10 @@ public final class GraveService {
         }
     }
 
-    /** Prizes, game kit items and courier packages: their own modules decide, never the grave. */
+    /** Prizes, game kit items, courier packages and the Magic Wand: their own modules decide, never the grave. */
     static boolean ownHandling(ItemStack item) {
-        return TokenPrizes.is(item) || KitItems.isKit(item) || CourierPackage.is(item);
+        return TokenPrizes.is(item) || KitItems.isKit(item) || CourierPackage.is(item)
+                || com.dierks.homecraft.wand.WandItem.is(item);
     }
 
     /** A death inside a world game: the Games revive it or bank it themselves. */

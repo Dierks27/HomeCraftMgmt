@@ -26,6 +26,7 @@ import org.bukkit.block.BlockState;
 import org.bukkit.block.data.Ageable;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Animals;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
@@ -137,12 +138,15 @@ final class WandSpells {
             // no ray: the open air
         }
         double reach = hit == null ? REACH : Math.min(REACH, hit.getHitPosition().distance(eye.toVector()));
-        LivingEntity target = hint instanceof LivingEntity l && l.isValid() && l.getWorld().equals(w)
-                && l.getLocation().distanceSquared(eye) <= REACH * REACH ? l : null;
+        // An armor stand is furniture or floating words (a grave's name, a hologram), never somebody a spell is cast at:
+        // the ray goes through it, so the words over a grave don't swallow a spell meant for the sky.
+        LivingEntity target = hint instanceof LivingEntity l && !(l instanceof ArmorStand) && l.isValid()
+                && l.getWorld().equals(w) && l.getLocation().distanceSquared(eye) <= REACH * REACH ? l : null;
         if (target == null) {
             try {
                 RayTraceResult seen = w.rayTraceEntities(eye, dir, reach, 0.35, e -> e != p
-                        && e instanceof LivingEntity && !(e instanceof Player o && (o.getGameMode()
+                        && e instanceof LivingEntity && !(e instanceof ArmorStand)
+                        && !(e instanceof Player o && (o.getGameMode()
                         == GameMode.SPECTATOR || !p.canSee(o))));
                 target = seen != null && seen.getHitEntity() instanceof LivingEntity l ? l : null;
             } catch (RuntimeException ignored) {

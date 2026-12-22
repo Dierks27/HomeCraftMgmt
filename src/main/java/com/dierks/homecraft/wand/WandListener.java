@@ -225,6 +225,25 @@ public final class WandListener implements Listener {
         wand.effects().unsize(event.getPlayer());
     }
 
+    /**
+     * The wand stays with its witch through a death: it is taken out of what falls (or goes to a grave) and handed
+     * back with the respawn, the way a prize is. A death that keeps the inventory keeps it anyway.
+     */
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    public void onDeathKeepWand(PlayerDeathEvent event) {
+        if (event.getKeepInventory()) {
+            return;
+        }
+        java.util.Iterator<ItemStack> drops = event.getDrops().iterator();
+        while (drops.hasNext()) {
+            ItemStack drop = drops.next();
+            if (WandItem.is(drop)) {
+                drops.remove();
+                event.getItemsToKeep().add(drop);
+            }
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerDeath(PlayerDeathEvent event) {
         wand.effects().unsize(event.getPlayer());
@@ -312,11 +331,15 @@ public final class WandListener implements Listener {
 
     // ---- a rainbow sheep is its own colour to everything that asks ---------------------------------------------------
 
-    /** Shears take the sheep's own wool: its colour is back before the shearing reads it. */
+    /**
+     * Shears take the sheep's own wool. The game has picked the wool before anybody is asked (the colour the sheep
+     * happened to show), so the sheep goes back to its own colour and the wool among the drops is made that colour.
+     */
     @EventHandler(priority = EventPriority.LOWEST)
     public void onShear(PlayerShearEntityEvent event) {
         if (wand.effects().rainbow(event.getEntity())) {
             wand.effects().endRainbow(event.getEntity());
+            event.setDrops(ownWool(event.getEntity(), event.getDrops()));
         }
     }
 
@@ -324,7 +347,28 @@ public final class WandListener implements Listener {
     public void onDispenserShear(BlockShearEntityEvent event) {
         if (wand.effects().rainbow(event.getEntity())) {
             wand.effects().endRainbow(event.getEntity());
+            event.setDrops(ownWool(event.getEntity(), event.getDrops()));
         }
+    }
+
+    /** {@code drops} with every wool in {@code sheep}'s own colour (it has just been given back). */
+    private static java.util.List<ItemStack> ownWool(org.bukkit.entity.Entity sheep, java.util.List<ItemStack> drops) {
+        if (!(sheep instanceof org.bukkit.entity.Sheep s) || s.getColor() == null || drops == null) {
+            return drops;
+        }
+        java.util.List<ItemStack> out = new java.util.ArrayList<>(drops.size());
+        for (ItemStack drop : drops) {
+            ItemStack d = drop;
+            if (drop != null) {
+                String own = WandRules.ownWool(drop.getType().name(), s.getColor());
+                Material wool = own.equals(drop.getType().name()) ? null : Material.getMaterial(own);
+                if (wool != null) {
+                    d = drop.withType(wool);
+                }
+            }
+            out.add(d);
+        }
+        return out;
     }
 
     /** A dye on a rainbow sheep is the sheep's own colour from then on. */

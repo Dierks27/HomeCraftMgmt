@@ -102,7 +102,7 @@ public final class PlanView {
     }
 
     /** One block state as it is drawn. */
-    private record Look(String id, List<Quad> quads, boolean opaque, boolean see, int glow) {
+    private record Look(String id, List<Quad> quads, boolean opaque, boolean see, int glow, int flat) {
 
         /** Whether no light passes it. */
         boolean dark() {
@@ -135,7 +135,7 @@ public final class PlanView {
         this.sy = b.sizeY();
         this.sz = b.sizeZ();
         this.cells = new short[sx * sy * sz];
-        looks.add(new Look("air", List.of(), false, true, 0));
+        looks.add(new Look("air", List.of(), false, true, 0, 0));
         List<Integer> of = new ArrayList<>();
         for (String s : plan.palette()) {
             of.add(looks.size());
@@ -164,6 +164,9 @@ public final class PlanView {
         for (int x = 0; x < sx; x++) {
             for (int z = 0; z < sz; z++) {
                 for (int y = sy - 1; y >= 0 && !get(x, y, z).dark(); y--) {
+                    if (y + 1 < sy && shut(x, y, z, y + 1)) {
+                        break;
+                    }
                     sky[at(x, y, z)] = 15;
                     q.add(new int[]{x, y, z});
                 }
@@ -172,6 +175,9 @@ public final class PlanView {
         for (int x = 0; x < sx; x++) { // the sky round the island
             for (int z = 0; z < sz; z++) {
                 for (int y = 0; y < sy && !get(x, y, z).dark(); y++) {
+                    if (y > 0 && shut(x, y - 1, z, y)) {
+                        break;
+                    }
                     if (sky[at(x, y, z)] == 0) {
                         sky[at(x, y, z)] = 13;
                         q.add(new int[]{x, y, z});
@@ -209,10 +215,18 @@ public final class PlanView {
                         || light[at(x, y, z)] >= l) {
                     continue;
                 }
+                if (d[1] > 0 && shut(c[0], c[1], c[2], y) || d[1] < 0 && shut(x, y, z, c[1])) {
+                    continue; // a slab's or a stair's whole side lets no light up or down
+                }
                 light[at(x, y, z)] = (byte) l;
                 q.add(new int[]{x, y, z});
             }
         }
+    }
+
+    /** Whether no light passes between the block at (x, low, z) and the one over it: a slab's or stair's whole side. */
+    private boolean shut(int x, int low, int z, int high) {
+        return get(x, low, z).flat() > 0 || get(x, high, z).flat() < 0;
     }
 
     private static double curve(double level) {
@@ -788,7 +802,7 @@ public final class PlanView {
             }
         }
         if (id.equals("barrier") || id.equals("light")) {
-            return new Look(id, List.of(), false, true, id.equals("light") ? Integer.parseInt(props.get("level")) : 0);
+            return new Look(id, List.of(), false, true, id.equals("light") ? Integer.parseInt(props.get("level")) : 0, 0);
         }
         List<Quad> quads = new ArrayList<>(special(id, props));
         if (quads.isEmpty()) {
@@ -832,7 +846,8 @@ public final class PlanView {
             }
             full = faces >= 6;
         }
-        return new Look(id, quads, full, see, glow(id, "true".equals(props.get("lit")), props));
+        return new Look(id, quads, full, see, glow(id, "true".equals(props.get("lit")), props), !id.endsWith("_slab") && !id.endsWith("_stairs") ? 0
+                : "bottom".equals(props.getOrDefault("type", props.get("half"))) ? -1 : 1);
     }
 
     /** How much light a block gives. */

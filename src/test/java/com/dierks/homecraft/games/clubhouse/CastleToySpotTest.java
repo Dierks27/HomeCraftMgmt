@@ -56,6 +56,8 @@ class CastleToySpotTest {
             assertTrue(stands.size() > 300, "the whole floor is looked from: " + stands.size());
             assertNull(CastleToySpot.inFront(s, box, others, stands, sight), "in nobody's way");
             WalkGrid.Point toy = new WalkGrid.Point(x, s.y(), z);
+            assertTrue(stands.stream().anyMatch(p -> Math.hypot(p.x() - x, p.z() - z) < 2.5 && sight.sees(p, toy)),
+                    "and it can be walked up to");
             ClubhouseSite.Spot first = site.spawns().get(0); // whoever comes alone, looking north
             assertTrue(sight.sees(new WalkGrid.Point(first.x(), first.y(), first.z()), toy)
                     && Math.abs(Math.toDegrees(Math.atan2(x - first.x(), first.z() - z))) < 30, "before her eyes as she comes");

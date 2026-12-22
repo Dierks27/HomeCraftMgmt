@@ -37,6 +37,8 @@ final class HideText {
     static final String ALL_FOUND = "&6Everyone found!";
     static final String HIDERS_WIN = "&aThe hiders win!";
     static final String HIDERS_WIN_SMALL = "&7Look where they hid!";
+    /** For someone found who sat out: nobody hidden is found any more, and they didn't win. */
+    static final String ROUND_OVER = "&eAll done!";
     static final String STOPPED = "&7Hide and Seek stopped.";
 
     // ---- the post and the screen ----

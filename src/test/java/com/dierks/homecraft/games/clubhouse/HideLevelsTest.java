@@ -214,15 +214,34 @@ class HideLevelsTest {
             r.find(LILAH, SUNNY, 5_000);
             assertTrue(r.tick(5_050).isEmpty(), "Dad still hides: the round goes on");
             r.find(DAD, SUNNY, 9_000);
-            List<HideRound.Event> ev = r.tick(9_050);
+            // the chair and "Found you!" stay in front of whoever was found last before anything else happens
+            for (long t : new long[]{9_050, 10_500, 9_000 + HideRound.FOUND_SHOW_MS - 1}) {
+                assertTrue(r.tick(t).isEmpty(), "just found: the round goes on at " + t);
+                assertEquals(HideRound.Phase.SEEK, r.phase());
+                assertEquals(!helps, r.watching(DAD));
+            }
+            List<HideRound.Event> ev = r.tick(9_000 + HideRound.FOUND_SHOW_MS);
             if (helps) {
                 assertTrue(ev.isEmpty(), "they help look for Pip: the round goes on");
+                assertFalse(r.satOut(LILAH), "helping isn't sitting out");
                 continue;
             }
             assertEquals(List.of(HideRound.Event.Kind.ENDED), ev.stream().map(HideRound.Event::kind).toList());
             assertEquals(HideRound.Outcome.TIME_UP, r.outcome(), "Pip shows where he hid");
             assertFalse(r.watching(LILAH), "and nobody is kept on the dance floor");
+            assertTrue(r.satOut(LILAH) && r.satOut(DAD), "they were found: not told they won");
+            assertFalse(r.satOut(PIP) || r.satOut(SUNNY), "Pip was never found, and Sunny looked");
         }
+        // the picture is as long as the wait
+        assertEquals(HideRound.FOUND_SHOW_MS, HideAndSeek.PICTURE_TICKS * 50L);
+        // the last one still hidden leaves long after the other was found: nothing to wait for
+        HideRound left = new HideRound(HideArea.PARTY, new HideRound.Cast(SUNNY, "Sunny", true), List.of(
+                new HideRound.Cast(LILAH, "Lilah", false), new HideRound.Cast(DAD, "Dad", false),
+                new HideRound.Cast(PIP, "Pip", true)), 0, 1_000, 180_000, 5_000, false, SkillLevel.NORMAL);
+        left.tick(1_000);
+        left.find(LILAH, SUNNY, 5_000);
+        left.leave(DAD, 60_000);
+        assertEquals(1, left.tick(60_050).size(), "only helpers left: over at once");
         // a real looker still looks for the helpers, whoever sits out
         HideRound dadLooks = round(false, SkillLevel.NORMAL);
         dadLooks.tick(1_000);

@@ -161,7 +161,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     /** The picture each player has in front of them now ({@link #picture}), by player. */
     private final Map<UUID, Picture> pictures = new HashMap<>();
     /** How long one stays (ticks), how far ahead of the eyes it floats and how big it is (blocks). */
-    static final int PICTURE_TICKS = 60;
+    static final int PICTURE_TICKS = (int) (HideRound.FOUND_SHOW_MS / 50);
     static final double PICTURE_AHEAD = 1.6;
     static final float PICTURE_SIZE = 0.5f;
     /** The start post's entities, and where it stands. */
@@ -1153,6 +1153,10 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
             if (allFound) {
                 title(p, HideText.ALL_FOUND, HideText.wellDone(seeker == null ? "" : seeker.name()), 0, 50, 15);
                 p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, 1.2f);
+            } else if (r.satOut(m.id())) {
+                // found: not one of the winners, so no winners' title or fireworks, just a gentle end
+                title(p, HideText.ROUND_OVER, HideText.HIDERS_WIN_SMALL, 0, 50, 15);
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f, 1.0f);
             } else if (timeUp) {
                 title(p, HideText.HIDERS_WIN, HideText.HIDERS_WIN_SMALL, 0, 50, 15);
                 p.playSound(p.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 0.9f, 1.0f);

@@ -16,8 +16,8 @@ import java.util.UUID;
  *   <li><b>Counting</b> ({@link Phase#COUNT}): the seeker is kept still with their eyes covered while everyone hides.</li>
  *   <li><b>Seeking</b> ({@link Phase#SEEK}): the seeker looks. A hider who is found ({@link #find}) helps look for the
  *   others (with {@code foundHelps}; else they watch).</li>
- *   <li><b>The end</b> ({@link Phase#END}): everyone found ({@link Outcome#ALL_FOUND}), the time up (or an NPC looking for
- *   NPCs only, every player found and sitting out) and the hiders still hidden win ({@link Outcome#TIME_UP}), or too few left to play ({@link Outcome#TOO_FEW}); a short celebration, then
+ *   <li><b>The end</b> ({@link Phase#END}): everyone found ({@link Outcome#ALL_FOUND}), the time up (or, three seconds after
+ *   the last player was found, an NPC looking for NPCs only while they all sit out) and the hiders still hidden win ({@link Outcome#TIME_UP}), or too few left to play ({@link Outcome#TOO_FEW}); a short celebration, then
  *   {@link Phase#DONE}.</li>
  * </ol>
  *
@@ -107,6 +107,12 @@ public final class HideRound {
     public record Cast(UUID id, String name, boolean npc) {
     }
 
+    /**
+     * How long someone just found sees what happens now (ms), {@link HideAndSeek}'s picture and "Found you!": a round
+     * with only NPCs left playing ends no sooner.
+     */
+    static final long FOUND_SHOW_MS = 3_000;
+
     private final HideArea area;
     private final Map<UUID, Member> members = new LinkedHashMap<>();
     private final long countMs;
@@ -178,8 +184,13 @@ public final class HideRound {
 
     /** Whether {@code id} was found and is sitting out: watching from home, not looking (never with {@code foundHelps}). */
     public boolean watching(UUID id) {
+        return satOut(id) && playing();
+    }
+
+    /** Whether {@code id} was found and sat out, the round still going or over: not one of the hiders who won. */
+    public boolean satOut(UUID id) {
         Member m = member(id);
-        return m != null && m.role == Role.FOUND && !foundHelps && playing();
+        return m != null && m.role == Role.FOUND && !foundHelps;
     }
 
     public Outcome outcome() {
@@ -305,7 +316,7 @@ public final class HideRound {
         if (phase == Phase.SEEK) {
             if (hidden().isEmpty()) {
                 end(Outcome.ALL_FOUND, now, out);
-            } else if (now >= phaseAt + seekMs || onlyNpcsLeft()) {
+            } else if (now >= phaseAt + seekMs || onlyNpcsLeft(now)) {
                 end(Outcome.TIME_UP, now, out);
             }
         }
@@ -320,10 +331,18 @@ public final class HideRound {
     /**
      * Whether nobody real is playing any more: an NPC looks, only NPCs still hide, and the found sit out. The round ends
      * then (those still hidden show where they were), so no child is kept on the dance floor while helpers look for
-     * helpers.
+     * helpers; but not before whoever was found last has seen that they were ({@link #FOUND_SHOW_MS}).
      */
-    private boolean onlyNpcsLeft() {
-        return !foundHelps && npcSeeker() && hidden().stream().allMatch(Member::npc);
+    private boolean onlyNpcsLeft(long now) {
+        if (foundHelps || !npcSeeker() || !hidden().stream().allMatch(Member::npc)) {
+            return false;
+        }
+        for (Member m : members.values()) {
+            if (!m.npc && m.role == Role.FOUND && now < m.foundAt + FOUND_SHOW_MS) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

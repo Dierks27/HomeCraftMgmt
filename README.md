@@ -257,6 +257,9 @@ game client.
 - **Strawberry Jam is no longer a honey bottle.** The recipe viewer (JEI) listed the jam in every recipe that takes
   honey, because underneath it was one. Every Kitchen food, ingredient, crop and seed packet that some vanilla recipe
   could use is now built on an item no vanilla recipe, furnace or composter uses. They look and are named the same.
+- **The jam jar comes back.** A recipe that uses Strawberry Jam gives its glass bottle back, one for each jam used, also
+  from a Crafter.
+- **Santa called in early** (`/hcm christmas santa now`) no longer makes the Christmas-morning presents a try-out.
 - **Food you already have changes by itself** when you pick it up, open the chest it is in, or join. A stack never
   grows past its limit. If the start-up log says Kitchen recipes are "matched as exact items", open the chests and
   crafters of any automatic kitchen once.

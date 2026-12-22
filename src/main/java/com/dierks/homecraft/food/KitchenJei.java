@@ -51,7 +51,7 @@ public final class KitchenJei {
     private boolean said;
     private boolean failed;
     /** What CraftBridge was last told ({@link #told}), so the same thing again is not sent to players again. */
-    private Object lastTold;
+    private final Told lastTold = new Told();
 
     KitchenJei(Plugin plugin, KitchenService kitchen) {
         this.plugin = plugin;
@@ -156,10 +156,12 @@ public final class KitchenJei {
     // ---- the server ------------------------------------------------------------------------------------------------
 
     /**
-     * After the Kitchen's recipes were registered (on enable, on {@code /hcm reload}, when the pack's models arrive):
-     * tell CraftBridge. {@code refresh}: players are online, so they are sent the list and the recipes again.
+     * After the Kitchen's recipes were registered (on enable, on {@code /hcm reload}): tell CraftBridge.
+     *
+     * @param playersOnline  someone is on to be sent the list and the recipes again
+     * @param recipesChanged the ledger put a Kitchen recipe on the server or took one off just now
      */
-    void sync(Map<NamespacedKey, KitchenRecipe> registered, boolean refresh) {
+    void sync(Map<NamespacedKey, KitchenRecipe> registered, boolean playersOnline, boolean recipesChanged) {
         if (failed) {
             return;
         }
@@ -175,10 +177,8 @@ public final class KitchenJei {
                 recipes.put(e.getKey(), slots(e.getValue()));
             }
             Set<NamespacedKey> gone = new LinkedHashSet<>(described);
-            Object now = told(recipes);
             int n = tell(link, plugin, List.of(Keys.FOOD), this::itemsFor, recipes, gone,
-                    resend(refresh, lastTold, now));
-            lastTold = now;
+                    lastTold.resend(playersOnline, recipesChanged, told(recipes)));
             described.clear();
             described.addAll(recipes.keySet());
             if (!said) {
@@ -195,12 +195,34 @@ public final class KitchenJei {
     }
 
     /**
-     * Whether players are sent JEI's list and recipes again (pure): someone is online, and what CraftBridge is told
-     * differs from what it was told last. A {@code /hcm reload} that changes nothing about the Kitchen used to send
-     * every player the same list again, and JEI on the client starts over at each one.
+     * What CraftBridge was told last, and with it whether players are sent JEI's list and recipes again (pure).
+     *
+     * <p>They are when someone is online and either
+     * <ul>
+     *   <li>what CraftBridge is told differs from last time (a food left out, another look for an item), or</li>
+     *   <li>a Kitchen recipe itself went on or off the server. What is told does not show that: the described slots
+     *       and the list are word for word the same with and without {@code kitchen.book_pictures}. CraftBridge
+     *       builds each player's exact recipes from the server's recipes, and 0.20.1 sends them again only when
+     *       asked here (a later one also notices by itself, and sends once for both).</li>
+     * </ul>
+     * A {@code /hcm reload} that changes nothing about the Kitchen is neither, and nobody is sent anything: it used to
+     * send every player the same list again, and JEI on the client starts over at each one.
+     *
+     * <p>The second case is the safe side, not a difference a player sees today. Measured with CraftBridge 0.20.1 and
+     * a client whose pack loaded: what it is sent for the Kitchen is byte for byte the same with the pictures on and
+     * off, because CraftBridge draws a recipe's result as that player's own tile. The asking costs one catalog per
+     * linked player, which the mod compares with what JEI has and then leaves JEI alone.
      */
-    static boolean resend(boolean playersOnline, Object before, Object now) {
-        return playersOnline && !java.util.Objects.equals(before, now);
+    static final class Told {
+
+        private Object last;
+
+        /** Whether to ask for the resend now; {@code now} is remembered as what was told. */
+        boolean resend(boolean playersOnline, boolean recipesChanged, Object now) {
+            boolean differs = !java.util.Objects.equals(last, now);
+            last = now;
+            return playersOnline && (recipesChanged || differs);
+        }
     }
 
     /** What CraftBridge is told now, to compare with last time: every recipe's slots, and the list both ways it is drawn. */

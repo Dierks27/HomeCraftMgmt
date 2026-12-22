@@ -175,7 +175,7 @@ class KitchenJeiTest {
         String service = KitchenPicturesTest.source("food/KitchenService.java");
         int register = service.indexOf("void registerRecipes() {");
         int selfCheck = service.indexOf("selfCheck();", register);
-        int sync = service.indexOf("jei.sync(registered, !Bukkit.getOnlinePlayers().isEmpty());", selfCheck);
+        int sync = service.indexOf("jei.sync(registered, ", selfCheck);
         assertTrue(register >= 0 && selfCheck > register && sync > selfCheck, "after the recipes are registered");
         String jei = KitchenPicturesTest.source("food/KitchenJei.java");
         assertTrue(jei.contains("List.of(Keys.FOOD)"), "the food id is the identity");
@@ -186,15 +186,47 @@ class KitchenJeiTest {
     }
 
     @Test
-    void theSameListIsNotSentToPlayersTwice() throws Exception {
+    void theSameListIsNotSentToPlayersTwice() {
         // /hcm reload with nothing about the Kitchen changed: CraftBridge is told again, the players are not
-        Object first = List.of("recipes", "items");
-        assertTrue(KitchenJei.resend(true, null, first), "the first time, with someone online");
-        assertFalse(KitchenJei.resend(true, first, List.of("recipes", "items")), "the same again: nobody is sent it");
-        assertTrue(KitchenJei.resend(true, first, List.of("recipes", "other items")), "something changed");
-        assertFalse(KitchenJei.resend(false, first, List.of("recipes", "other items")), "nobody online to send it to");
-        String src = java.nio.file.Files.readString(java.nio.file.Path.of(
-                "src/main/java/com/dierks/homecraft/food/KitchenJei.java"));
-        assertTrue(src.contains("resend(refresh, lastTold, now));"), "and that decides what sync asks for");
+        KitchenJei.Told told = new KitchenJei.Told();
+        assertTrue(told.resend(true, false, List.of("recipes", "items")), "the first time, with someone online");
+        assertFalse(told.resend(true, false, List.of("recipes", "items")), "the same again: nobody is sent it");
+        assertFalse(told.resend(true, false, List.of("recipes", "items")), "nor at the reload after that");
+        assertTrue(told.resend(true, false, List.of("recipes", "other items")), "something changed");
+        assertFalse(told.resend(true, false, List.of("recipes", "other items")), "and then it is the same again");
+    }
+
+    @Test
+    void nobodyOnlineIsSentNothingAndTheNextReloadDoesNotMakeUpForIt() {
+        KitchenJei.Told told = new KitchenJei.Told();
+        assertFalse(told.resend(false, false, List.of("recipes", "items")), "on enable: nobody is on");
+        assertFalse(told.resend(false, true, List.of("recipes", "other items")), "nobody to send a change to");
+        // whoever joins after that is sent everything on joining; a reload then with nothing changed sends nothing
+        assertFalse(told.resend(true, false, List.of("recipes", "other items")));
+    }
+
+    /**
+     * {@code kitchen.book_pictures} switched off and {@code /hcm reload}: every Kitchen recipe goes on the server again
+     * with a plain result, while what CraftBridge is told (the slots, the list in both looks) is word for word the same.
+     * CraftBridge 0.20.1 builds a player's exact recipes from the server's and sends them only when asked, so it is
+     * asked whenever the recipes changed, as it was at every reload before the same list stopped being sent twice.
+     */
+    @Test
+    void recipesPutOnTheServerAgainAreSentAlthoughTheListIsTheSame() {
+        KitchenJei.Told told = new KitchenJei.Told();
+        Object same = List.of("recipes", "items");
+        assertTrue(told.resend(true, false, same));
+        assertTrue(told.resend(true, true, List.of("recipes", "items")), "the recipes changed under the same list");
+        assertFalse(told.resend(true, false, List.of("recipes", "items")), "the reload after it changes nothing");
+        assertTrue(told.resend(true, true, List.of("recipes", "other items")), "both at once is still one asking");
+    }
+
+    @Test
+    void theKitchenSaysWhetherItsRecipesChanged() throws Exception {
+        // wiring that needs a server to run: what the ledger did to the Kitchen's recipes reaches the decision above
+        String service = KitchenPicturesTest.source("food/KitchenService.java");
+        assertTrue(service.contains("jei.sync(registered, !Bukkit.getOnlinePlayers().isEmpty(), done.changed());"));
+        String jei = KitchenPicturesTest.source("food/KitchenJei.java");
+        assertTrue(jei.contains("lastTold.resend(playersOnline, recipesChanged, told(recipes))"));
     }
 }

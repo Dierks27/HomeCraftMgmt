@@ -720,6 +720,8 @@ public final class HomeCraftManagement extends JavaPlugin {
             // registered once. (It used to start earlier and register all 61 a second time here.)
             kitchen.start();
         }
+        // Every recipe, built a second time, must come out the same: a /hcm reload leaves alone only those that do.
+        com.dierks.homecraft.crafting.RecipeSelfTest.run(this);
         getServer().getScheduler().runTaskTimer(this, () -> {
             try {
                 packModels.check();

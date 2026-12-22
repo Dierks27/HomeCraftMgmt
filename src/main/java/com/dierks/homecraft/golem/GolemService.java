@@ -199,6 +199,16 @@ public final class GolemService implements Listener {
         }
     }
 
+    /**
+     * The brush's recipe asked for once more under the settings read last, and nothing else: the start-up check that
+     * every recipe builds the same twice ({@code crafting.RecipeSelfTest}). Off: nothing is asked.
+     */
+    public void recipeAgain() {
+        if (config != null && config.enabled()) {
+            GolemBrush.register(plugin.recipes(), recipeKey, config, plugin.getLogger());
+        }
+    }
+
     /** The rest of {@link #start} after a reload switched the brush on. */
     private void start2() {
         for (World w : plugin.getServer().getWorlds()) {

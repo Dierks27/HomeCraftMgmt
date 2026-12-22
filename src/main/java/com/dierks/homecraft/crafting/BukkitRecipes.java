@@ -94,7 +94,8 @@ public final class BukkitRecipes implements RecipeLedger.Server<Recipe> {
      * What makes a recipe's result this item, for {@link RecipeLedger.Want#print}: the item itself, but a head by its
      * skin and not by its profile's id. {@code util.Heads} gives every head it builds a new random id, so two builds of
      * the same Personal Computer are never equal as items, and comparing them would put every skinned block's recipe
-     * on the server again at each reload.
+     * on the server again at each reload. {@link RecipeSelfTest} checks at every start-up that each of the plugin's
+     * recipes, built twice, does give equal prints.
      */
     public static Object print(ItemStack item) {
         if (item == null) {

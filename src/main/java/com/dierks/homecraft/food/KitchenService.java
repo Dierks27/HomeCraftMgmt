@@ -242,7 +242,8 @@ public final class KitchenService implements Listener {
         if (done.changed()) {
             selfCheck();
         }
-        jei.sync(registered, !Bukkit.getOnlinePlayers().isEmpty()); // 0.64.0: JEI's list and its recipes' real parts
+        // 0.64.0: JEI's list and its recipes' real parts; sent to players again when either or the recipes changed
+        jei.sync(registered, !Bukkit.getOnlinePlayers().isEmpty(), done.changed());
         if (done.changed()) {
             // the server sent the changed recipes to everyone itself; what is new is unlocked in their books
             for (Player p : Bukkit.getOnlinePlayers()) {

@@ -13,6 +13,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -42,6 +43,8 @@ class RecipeLedgerTest {
         int sends;
         /** Whether a recipe went on that it has not taken stock of (a bulk call that stopped part-way). */
         boolean loose;
+        /** How many times it was asked whether a recipe is there. */
+        int looks;
 
         Fake(boolean bulk) {
             this.bulk = bulk;
@@ -65,6 +68,7 @@ class RecipeLedgerTest {
 
         @Override
         public boolean present(NamespacedKey key) {
+            looks++;
             return on.containsKey(key);
         }
 
@@ -454,6 +458,153 @@ class RecipeLedgerTest {
         assertEquals(List.of(), server.calls);
     }
 
+    // ---- the rehearsal: does every recipe build the same twice? ------------------------------------------------------
+
+    /** Recipes whose print is made new at each build, as an item with a random id in it is. */
+    private static Map<NamespacedKey, RecipeLedger.Want<Rec>> unsteadyWants(String prefix, int n) {
+        Map<NamespacedKey, RecipeLedger.Want<Rec>> out = new LinkedHashMap<>();
+        for (int i = 0; i < n; i++) {
+            NamespacedKey key = key(prefix + i);
+            out.put(key, new RecipeLedger.Want<>(List.of("head", java.util.UUID.randomUUID()), new Rec(key, "head")));
+        }
+        return out;
+    }
+
+    @Test
+    void aRehearsalOfSteadyRecipesIsCleanAndTouchesNothing() {
+        Fake server = new Fake(true);
+        RecipeLedger<Rec> ledger = new RecipeLedger<>(server);
+        ledger.sync("blocks", wants("block_", 32, "v1"), null);
+        ledger.sync("kitchen", wants("food_", 61, "v1"), null);
+        ledger.sync("golem brush", wants("brush_", 1, "v1"), null);
+        int sends = server.sends;
+        int calls = server.calls.size();
+        int looks = server.looks;
+        List<RecipeLedger.Outcome> told = new ArrayList<>();
+        RecipeLedger.Rehearsal found = ledger.rehearse(() -> {
+            ledger.sync("blocks", wants("block_", 32, "v1"), told::add);
+            ledger.sync("kitchen", wants("food_", 61, "v1"), told::add);
+            ledger.sync("golem brush", wants("brush_", 1, "v1"), told::add);
+        });
+        assertTrue(found.clean());
+        assertEquals(new RecipeLedger.Rehearsal(List.of(), 94, List.of()), found);
+        assertTrue(found.line(12).startsWith("all 94 recipes build the same twice"), found.line(12));
+        assertEquals(sends, server.sends, "no player is sent anything");
+        assertEquals(calls, server.calls.size(), "the server is not touched");
+        assertEquals(looks, server.looks, "nor asked");
+        assertTrue(told.isEmpty(), "no owner hears an outcome: nothing was carried out");
+        // and the ledger is as it was: the reload after it still leaves everything alone, and still sees a change
+        assertEquals(new RecipeLedger.Summary(0, 0, 94, 0, 0), ledger.batch(() -> {
+            ledger.sync("blocks", wants("block_", 32, "v1"), null);
+            ledger.sync("kitchen", wants("food_", 61, "v1"), null);
+            ledger.sync("golem brush", wants("brush_", 1, "v1"), null);
+        }));
+        Map<NamespacedKey, RecipeLedger.Want<Rec>> edited = wants("food_", 61, "v1");
+        change(edited, "food_7", "v2");
+        assertEquals(new RecipeLedger.Summary(1, 0, 60, 0, 2), ledger.batch(() -> ledger.sync("kitchen", edited, null)));
+    }
+
+    @Test
+    void aRecipeThatBuildsDifferentlyEachTimeIsNamed() {
+        for (boolean bulk : new boolean[]{true, false}) {
+            Fake server = new Fake(bulk);
+            RecipeLedger<Rec> ledger = new RecipeLedger<>(server);
+            ledger.batch(() -> {
+                ledger.sync("blocks", unsteadyWants("pc_", 3), null);
+                ledger.sync("kitchen", wants("food_", 61, "v1"), null);
+            });
+            int sends = server.sends;
+            RecipeLedger.Rehearsal found = ledger.rehearse(() -> {
+                ledger.sync("blocks", unsteadyWants("pc_", 3), null);
+                ledger.sync("kitchen", wants("food_", 61, "v1"), null);
+            });
+            assertFalse(found.clean());
+            assertEquals(List.of(key("pc_0"), key("pc_1"), key("pc_2")), found.unsteady());
+            assertEquals(61, found.steady());
+            assertEquals(sends, server.sends, "finding out cost nothing");
+            String line = found.line(2);
+            assertTrue(line.startsWith("3 of 64 recipes do not build the same twice (pc_0, pc_1, and 1 more)"), line);
+            assertTrue(line.contains("Every /hcm reload takes these off the server and puts them on again"), line);
+            // what the rehearsal foretells: the reload that changes nothing does send them, every time
+            for (int reload = 0; reload < 2; reload++) {
+                int before = server.sends;
+                RecipeLedger.Summary done = ledger.batch(() -> {
+                    ledger.sync("blocks", unsteadyWants("pc_", 3), null);
+                    ledger.sync("kitchen", wants("food_", 61, "v1"), null);
+                });
+                assertEquals(new RecipeLedger.Summary(3, 0, 61, 0, bulk ? 2 : 6), done);
+                assertEquals(bulk ? 2 : 6, server.sends - before, "the storm, for exactly the recipes it named");
+            }
+        }
+    }
+
+    @Test
+    void aRecipeWantedOneTimeAndNotTheOtherIsNamed() {
+        Fake server = new Fake(true);
+        RecipeLedger<Rec> ledger = new RecipeLedger<>(server);
+        ledger.sync("kitchen", wants("food_", 3, "v1"), null);
+        Map<NamespacedKey, RecipeLedger.Want<Rec>> other = wants("food_", 2, "v1");
+        change(other, "food_new", "v1");
+        RecipeLedger.Rehearsal found = ledger.rehearse(() -> ledger.sync("kitchen", other, null));
+        assertEquals(List.of(key("food_new"), key("food_2")), found.unsteady(), "the one more, then the one fewer");
+        assertEquals(2, found.steady());
+        // an owner that lets go of its recipes in the rehearsal wanted them the first time and not now
+        RecipeLedger.Rehearsal let = ledger.rehearse(() -> ledger.release("kitchen"));
+        assertEquals(3, let.unsteady().size());
+        assertEquals(3, server.on.size(), "and they are still on the server: a rehearsal carries nothing out");
+        assertEquals(3, ledger.held("kitchen").size());
+    }
+
+    @Test
+    void aRecipeTheServerRefusedIsComparedToo() {
+        Fake server = new Fake(true);
+        server.bad.add("bad");
+        RecipeLedger<Rec> ledger = new RecipeLedger<>(server);
+        Map<NamespacedKey, RecipeLedger.Want<Rec>> wants = wants("food_", 3, "v1");
+        change(wants, "food_bad", "bad");
+        ledger.sync("kitchen", wants, null);
+        assertEquals(3, server.on.size());
+        Map<NamespacedKey, RecipeLedger.Want<Rec>> again = wants("food_", 3, "v1");
+        change(again, "food_bad", "bad");
+        assertEquals(new RecipeLedger.Rehearsal(List.of(), 4, List.of()), ledger.rehearse(
+                () -> ledger.sync("kitchen", again, null)), "refused with the same print: steady, and not tried again");
+    }
+
+    @Test
+    void anOwnerTheRehearsalForgotIsNamed() {
+        Fake server = new Fake(true);
+        RecipeLedger<Rec> ledger = new RecipeLedger<>(server);
+        ledger.sync("blocks", wants("block_", 2, "v1"), null);
+        ledger.sync("wand", wants("wand_", 1, "v1"), null);
+        ledger.sync("golem brush", Map.of(), null); // switched off: it holds nothing, so there is nothing to forget
+        RecipeLedger.Rehearsal found = ledger.rehearse(() -> ledger.sync("blocks", wants("block_", 2, "v1"), null));
+        assertFalse(found.clean(), "a clean answer would be about two recipes of three");
+        assertEquals(List.of("wand"), found.notAsked());
+        assertEquals(List.of(), found.unsteady());
+        assertEquals("Not looked at: the recipes of wand.", found.line(12));
+    }
+
+    @Test
+    void aRehearsalIsNotMadeInsideABatchOrAnother() {
+        Fake server = new Fake(true);
+        RecipeLedger<Rec> ledger = new RecipeLedger<>(server);
+        ledger.batch(() -> assertThrows(IllegalStateException.class, () -> ledger.rehearse(() -> {
+        })));
+        ledger.rehearse(() -> assertThrows(IllegalStateException.class, () -> ledger.rehearse(() -> {
+        })));
+        // work that throws ends the rehearsal all the same: the next wish is carried out
+        assertThrows(IllegalArgumentException.class, () -> ledger.rehearse(() -> {
+            throw new IllegalArgumentException("an owner fell over");
+        }));
+        ledger.sync("kitchen", wants("food_", 2, "v1"), null);
+        assertEquals(2, server.on.size());
+        // a batch inside a rehearsal carries nothing out either
+        RecipeLedger.Rehearsal found = ledger.rehearse(() -> assertEquals(RecipeLedger.Summary.NONE,
+                ledger.batch(() -> ledger.sync("kitchen", wants("food_", 2, "v2"), null))));
+        assertEquals(2, found.unsteady().size());
+        assertEquals("v1", server.on.get(key("food_0")).body());
+    }
+
     // ---- CraftBridge's JEI recipe sync, asked by name --------------------------------------------------------------------
 
     // ---- the plugin goes through the ledger ------------------------------------------------------------------------------
@@ -503,6 +654,20 @@ class RecipeLedgerTest {
                 "after the pack: whether the recipes carry pictures is known");
         assertFalse(plugin.contains("packChanged"), "no second registration");
         assertFalse(source("food/KitchenService.java").contains("packChanged"));
+    }
+
+    @Test
+    void theSelfTestRunsAtStartUpAfterEveryOwner() throws Exception {
+        // wiring that needs a server to run: the rehearsal compares with what the owners registered, so it comes last
+        String plugin = source("HomeCraftManagement.java");
+        String startUp = plugin.substring(plugin.indexOf("public void onEnable()"),
+                plugin.indexOf("recipesDone = recipes.batch(() -> {"));
+        int selfTest = startUp.indexOf("RecipeSelfTest.run(this);");
+        assertTrue(selfTest > 0, "run at start-up");
+        for (String owner : List.of("this.recipeManager.registerRecipes();", "this.golems.start();", "kitchen.start();")) {
+            int at = startUp.indexOf(owner);
+            assertTrue(at > 0 && at < selfTest, "after " + owner);
+        }
     }
 
     @Test

@@ -31,6 +31,11 @@ import java.util.function.Consumer;
  * are: several owners' wishes made inside one {@link #batch} are carried out together. A reload that changes nothing
  * touches the server not at all.
  *
+ * <p><b>What it rests on.</b> All of this holds only while the same recipe built twice gives equal prints. One whose
+ * print differs at each build (a head with a new random profile id in it, a random modifier id) goes off and on again
+ * at every reload, and the storm is back for it. {@link #rehearse} finds those without touching the server: the
+ * plugin runs it once at start-up ({@code RecipeSelfTest}) and says which recipes they are.
+ *
  * @param <R> the server's recipe type ({@code org.bukkit.inventory.Recipe}; anything in a test)
  */
 public final class RecipeLedger<R> {
@@ -128,6 +133,50 @@ public final class RecipeLedger<R> {
         }
     }
 
+    /**
+     * What a {@link #rehearse} found.
+     *
+     * @param unsteady the recipes a reload that changes nothing would put on the server again: the print of this
+     *                 build is not equal to the print the ledger has, or the recipe was wanted one time and not the
+     *                 other
+     * @param steady   how many gave an equal print again
+     * @param notAsked the owners that have recipes with the ledger and did not ask for any in the rehearsal: their
+     *                 recipes were not looked at
+     */
+    public record Rehearsal(List<NamespacedKey> unsteady, int steady, List<String> notAsked) {
+
+        /** Whether every recipe looked at built the same again, and every owner was looked at. */
+        public boolean clean() {
+            return unsteady.isEmpty() && notAsked.isEmpty();
+        }
+
+        /** One line for the log ({@code shown}: how many keys are named at most). */
+        public String line(int shown) {
+            if (clean()) {
+                return "all " + steady + " recipes build the same twice: a /hcm reload that changes none of them sends"
+                        + " players nothing.";
+            }
+            StringBuilder out = new StringBuilder();
+            if (!unsteady.isEmpty()) {
+                out.append(unsteady.size()).append(" of ").append(unsteady.size() + steady)
+                        .append(" recipes do not build the same twice (");
+                for (int i = 0; i < unsteady.size() && i < shown; i++) {
+                    out.append(i == 0 ? "" : ", ").append(unsteady.get(i).getKey());
+                }
+                if (unsteady.size() > shown) {
+                    out.append(", and ").append(unsteady.size() - shown).append(" more");
+                }
+                out.append("). Every /hcm reload takes these off the server and puts them on again, and the server"
+                        + " sends every player its recipes each time, although nothing changed.");
+            }
+            if (!notAsked.isEmpty()) {
+                out.append(out.isEmpty() ? "" : " ").append("Not looked at: the recipes of ")
+                        .append(String.join(", ", notAsked)).append(".");
+            }
+            return out.toString();
+        }
+    }
+
     private record Staged<R>(Map<NamespacedKey, Want<R>> wants, Consumer<Outcome> after) {
     }
 
@@ -140,6 +189,8 @@ public final class RecipeLedger<R> {
     /** Per owner: the print of each recipe the server refused. */
     private final Map<String, Map<NamespacedKey, Object>> refused = new LinkedHashMap<>();
     private Map<String, Staged<R>> staged = new LinkedHashMap<>();
+    /** While {@link #rehearse} runs: what each owner asks for, written down here and not carried out. */
+    private Map<String, Map<NamespacedKey, Want<R>>> rehearsed;
     private int depth;
     private Summary last = Summary.NONE;
 
@@ -153,6 +204,10 @@ public final class RecipeLedger<R> {
      * twice in one batch, the later wish counts and only its {@code after} is told.
      */
     public void sync(String owner, Map<NamespacedKey, Want<R>> wants, Consumer<Outcome> after) {
+        if (rehearsed != null) {
+            rehearsed.put(owner, new LinkedHashMap<>(wants));
+            return;
+        }
         batch(() -> staged.put(owner, new Staged<>(new LinkedHashMap<>(wants), after)));
     }
 
@@ -180,6 +235,10 @@ public final class RecipeLedger<R> {
      * go with the server, and taking them off would send every player the recipes once more on their way out.
      */
     public void release(String owner) {
+        if (rehearsed != null) {
+            rehearsed.put(owner, Map.of());
+            return;
+        }
         if (server.stopping()) {
             held.remove(owner);
             refused.remove(owner);
@@ -192,6 +251,70 @@ public final class RecipeLedger<R> {
     public List<NamespacedKey> held(String owner) {
         Map<NamespacedKey, Object> have = held.get(owner);
         return have == null ? List.of() : List.copyOf(have.keySet());
+    }
+
+    /**
+     * The owners build their recipes once more, as a reload makes them ({@code work}: every {@link #sync} and
+     * {@link #release} in it is only written down), and each print is compared with the one the ledger has from the
+     * build before. Nothing is carried out: the server is not asked or touched, no owner hears an outcome, and what the
+     * ledger holds stays as it was.
+     *
+     * @return what a reload that changes nothing would do to the recipes (see {@link Rehearsal})
+     * @throws IllegalStateException inside a {@link #batch}, or inside another rehearsal
+     */
+    public Rehearsal rehearse(Runnable work) {
+        if (depth > 0 || rehearsed != null) {
+            throw new IllegalStateException("a rehearsal is not made inside a batch or another rehearsal");
+        }
+        Map<String, Map<NamespacedKey, Want<R>>> asked = new LinkedHashMap<>();
+        rehearsed = asked;
+        try {
+            work.run();
+        } finally {
+            rehearsed = null;
+        }
+        List<NamespacedKey> unsteady = new ArrayList<>();
+        int steady = 0;
+        for (Map.Entry<String, Map<NamespacedKey, Want<R>>> e : asked.entrySet()) {
+            Map<NamespacedKey, Object> before = known(e.getKey());
+            for (Map.Entry<NamespacedKey, Want<R>> w : e.getValue().entrySet()) {
+                Object print = w.getValue().print();
+                if (print != null && print.equals(before.get(w.getKey()))) {
+                    steady++;
+                } else {
+                    unsteady.add(w.getKey()); // another print, or not wanted the first time
+                }
+            }
+            for (NamespacedKey key : before.keySet()) {
+                if (!e.getValue().containsKey(key)) {
+                    unsteady.add(key); // wanted the first time and not now
+                }
+            }
+        }
+        List<String> notAsked = new ArrayList<>();
+        for (String owner : owners()) {
+            if (!asked.containsKey(owner) && !known(owner).isEmpty()) {
+                notAsked.add(owner);
+            }
+        }
+        return new Rehearsal(List.copyOf(unsteady), steady, List.copyOf(notAsked));
+    }
+
+    /** Every recipe {@code owner} last asked for, with its print: the ones on the server and the ones it refused. */
+    private Map<NamespacedKey, Object> known(String owner) {
+        Map<NamespacedKey, Object> out = new LinkedHashMap<>(held.getOrDefault(owner, Map.of()));
+        out.putAll(refused.getOrDefault(owner, Map.of()));
+        return out;
+    }
+
+    private List<String> owners() {
+        List<String> out = new ArrayList<>(held.keySet());
+        for (String owner : refused.keySet()) {
+            if (!out.contains(owner)) {
+                out.add(owner);
+            }
+        }
+        return out;
     }
 
     // ---- carrying it out ---------------------------------------------------------------------------------------------

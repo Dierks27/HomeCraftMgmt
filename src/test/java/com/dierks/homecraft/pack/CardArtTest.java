@@ -202,7 +202,9 @@ class CardArtTest {
         // 0.63.0: and the farm's growing plants, three files a stage (CropArtTest)
         assertEquals(2 * ClubModels.all().size() + 3 * 53 + 3 * BallArt.BALLS.size()
                 + 3 * CandyCaneArt.NAMES.size() + 3 * FoodArt.names().size() + 3 * CropArt.names().size()
-                + 1, // and one language file: the name Jade shows for the plants' namespace (CropArtTest)
+                + 3 * WandArt.names().size() // and the Magic Wand's pictures, three files each (WandArtTest)
+                + 1 // and one language file: the name Jade shows for the plants' namespace (CropArtTest)
+                + DressArt.files(Set.of(), Set.of()).size(), // dress-up and the unicorn (DressArtTest)
                 files.size());
         assertTrue(files.containsKey("assets/hcm/items/cabinet_whack.json"));
         assertTrue(files.containsKey("assets/hcm/items/card_king_hearts.json"));

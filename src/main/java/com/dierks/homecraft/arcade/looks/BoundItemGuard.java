@@ -3,6 +3,7 @@ package com.dierks.homecraft.arcade.looks;
 import com.dierks.homecraft.HomeCraftManagement;
 import com.dierks.homecraft.arcade.PrizeService;
 import com.dierks.homecraft.gui.Menu;
+import com.dierks.homecraft.unicorn.UnicornItems;
 import com.dierks.homecraft.util.Keys;
 import com.dierks.homecraft.util.Sounds;
 import com.dierks.homecraft.util.Text;
@@ -11,6 +12,7 @@ import io.papermc.paper.persistence.PersistentDataContainerView;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.DoubleChest;
+import org.bukkit.block.data.Powerable;
 import org.bukkit.entity.Allay;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
@@ -69,6 +71,10 @@ import java.util.logging.Level;
  * is: never placed, dropped, put in a container or given to an entity. Only Creative puts a key inside one, and the
  * player's own sweeps keep it there; one that reaches a container's close or the ground anyway has its keys taken
  * out, and the rest of what it holds stays.
+ *
+ * <p>The Unicorn Horn ({@link UnicornItems#isCall}) is guarded as a key is: a new one is handed out free whenever its
+ * owner calls without one, so one that could be left in a chest would be a chest full of them. It is no key otherwise
+ * (no sweep of My Looks, no owner on it): only {@link #stays} knows it.
  */
 public final class BoundItemGuard implements Listener {
 
@@ -90,14 +96,15 @@ public final class BoundItemGuard implements Listener {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onDrop(PlayerDropItemEvent event) {
         ItemStack stack = event.getItemDrop().getItemStack();
-        boolean bound = PrizeService.bound(stack);
+        boolean bound = stays(stack);
         List<LookRules.Found> inside = bound ? List.of() : keysInside(stack);
         if (!bound && inside.isEmpty()) {
             return;
         }
         event.setCancelled(true);
         Player player = event.getPlayer();
-        player.sendMessage(Text.of(bound ? "&7Your " + name(stack) + " stays with you. Take it off in My Looks."
+        player.sendMessage(Text.of(UnicornItems.isCall(stack) ? "&7Your Unicorn Horn stays with you."
+                : bound ? "&7Your " + name(stack) + " stays with you. Take it off in My Looks."
                 : "&7Your " + name(inside.get(0).key().id()) + " is inside that, and it stays with you. Take it out"
                 + " first."));
         Sounds.refused(player);
@@ -112,9 +119,9 @@ public final class BoundItemGuard implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onItemSpawn(ItemSpawnEvent event) {
         ItemStack stack = event.getEntity().getItemStack();
-        if (GuardRules.spawnRefused(PrizeService.bound(stack), preview(stack))) {
+        if (GuardRules.spawnRefused(stays(stack), preview(stack))) {
             event.setCancelled(true);
-            plugin.getLogger().fine("A bound key (" + TokenPrizes.prizeId(stack) + ") was about to land - removed.");
+            plugin.getLogger().fine("A bound key (" + sweptId(stack) + ") was about to land - removed.");
             return;
         }
         // a bundle or a shulker box with a key inside lands without it: the rest of what it holds stays (GUARD-1)
@@ -203,11 +210,11 @@ public final class BoundItemGuard implements Listener {
             return;
         }
         ItemStack[] contents = top.getContents();
-        List<Integer> swept = GuardRules.sweptSlots(Arrays.asList(contents), PrizeService::bound);
+        List<Integer> swept = GuardRules.sweptSlots(Arrays.asList(contents), BoundItemGuard::stays);
         for (int slot : swept) {
-            String id = TokenPrizes.prizeId(contents[slot]);
+            String id = sweptId(contents[slot]);
             top.setItem(slot, null);
-            plugin.getLogger().warning(GuardRules.sweptWarning(type.name(), id == null ? "?" : id,
+            plugin.getLogger().warning(GuardRules.sweptWarning(type.name(), id,
                     event.getPlayer().getName()));
         }
         // and the keys inside a bundle or a shulker box left there (GUARD-1): taken out, the rest stays
@@ -252,6 +259,9 @@ public final class BoundItemGuard implements Listener {
                 : event.getHand());
         if (GuardRules.entityRefused(kind, carriesKey(hand))) {
             event.setCancelled(true);
+            if (UnicornItems.isCall(hand)) {
+                return; // no word: a click with the horn calls the unicorn, whatever it is on (UnicornService.onTap)
+            }
             event.getPlayer().sendMessage(Text.of("&7That stays with you."));
             Sounds.refused(event.getPlayer());
             resync(event.getPlayer());
@@ -283,12 +293,17 @@ public final class BoundItemGuard implements Listener {
         }
         Player player = event.getPlayer();
         PlayerInventory inv = player.getInventory();
-        boolean handBound = carriesKey(event.getItem());
+        // The Unicorn Horn is always about, so it stops only the click that would really take it: with it in the hand
+        // (never at a bookshelf, which takes books alone), or in the hot bar at a powered shelf, which swaps the lot.
+        boolean powered = block.getBlockData() instanceof Powerable p && p.isPowered();
+        boolean handBound = carriesKey(event.getItem())
+                && !(m == Material.CHISELED_BOOKSHELF && UnicornItems.isCall(event.getItem()));
         boolean anyHotbar = false;
-        for (int i = 0; i < 9 && !anyHotbar; i++) {
-            anyHotbar = carriesKey(inv.getItem(i));
+        for (int i = 0; i < 10 && !anyHotbar; i++) {
+            ItemStack about = i < 9 ? inv.getItem(i) : inv.getItemInOffHand();
+            anyHotbar = carriesKey(about) && (powered || !UnicornItems.isCall(about));
         }
-        if (GuardRules.blockUseRefused(name, handBound, anyHotbar || carriesKey(inv.getItemInOffHand()))) {
+        if (GuardRules.blockUseRefused(name, handBound, anyHotbar)) {
             event.setUseInteractedBlock(Event.Result.DENY);
             event.setUseItemInHand(Event.Result.DENY);
             player.sendMessage(Text.of("&7That stays with you."));
@@ -327,7 +342,18 @@ public final class BoundItemGuard implements Listener {
 
     /** A key, or a bundle or a shulker box with one inside (GUARD-1): what the guard keeps with its owner. */
     static boolean carriesKey(ItemStack item) {
-        return PrizeService.bound(item) || !keysInside(item).isEmpty();
+        return stays(item) || !keysInside(item).isEmpty();
+    }
+
+    /** What stays with its owner: a bound key, or the Unicorn Horn. */
+    static boolean stays(ItemStack item) {
+        return PrizeService.bound(item) || UnicornItems.isCall(item);
+    }
+
+    /** What the log calls it. */
+    private static String sweptId(ItemStack item) {
+        String id = TokenPrizes.prizeId(item);
+        return id != null ? id : UnicornItems.isCall(item) ? "Unicorn Horn" : "?";
     }
 
     /** The keys inside a bundle or a shulker box, found by the sweep's own walk; empty for anything else. */

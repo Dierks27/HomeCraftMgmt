@@ -258,6 +258,15 @@ class VanillaUsesTest {
         assertEquals(List.of(), wrong, "a Kitchen or farm item on a base vanilla uses (JEI would list the item there)");
     }
 
+    /** The Magic Wand is tagged as the foods are: its base is no Kitchen item's, and vanilla uses it for nothing. */
+    @Test
+    void theMagicWandsBaseIsItsOwn() {
+        Material wand = com.dierks.homecraft.wand.WandItem.BASE;
+        assertFalse(bases().containsValue(wand), "a Kitchen item sits on " + wand);
+        assertEquals(List.of(), of(uses(), wand, SHOWN), "JEI would list the wand there");
+        assertEquals(List.of(), of(uses(), wand, DOES));
+    }
+
     /** And the base does nothing by itself: no villager buys it, it places no block, it has no right-click. */
     @Test
     void noBaseDoesAnythingByItself() {

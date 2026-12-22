@@ -1,11 +1,14 @@
 package com.dierks.homecraft.graves;
 
+import com.dierks.homecraft.dressup.DressRules;
+import com.dierks.homecraft.dressup.DressRules.Facts;
 import com.dierks.homecraft.graves.GraveItems.Entry;
 import com.dierks.homecraft.graves.GraveItems.Slotted;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -137,6 +140,55 @@ class GraveItemsTest {
         GraveItems.Plan<String> plan = GraveItems.plan(grave, slot -> !filled.contains(slot));
         assertEquals(Map.of(1, "pick", 38, "chestplate"), plan.intoSlots());
         assertEquals(List.of("sword", "helmet"), plan.anywhere());
+    }
+
+    /**
+     * An outfit worn over real armour, a death, the respawn, the grave. The death took the armour (slots 36 to 39)
+     * into the grave and the Wardrobe filled the emptied slots with its placeholders at the respawn, so before the
+     * fix every armour slot read as taken: the armour went to the bag (or, with a full bag, to the ground) while she
+     * still looked fully dressed. Each slot is asked here the way {@code GraveService.give} asks it
+     * ({@code DressItems.free}, which is {@link DressRules#free} of what is there): a placeholder is nobody's item.
+     */
+    @Test
+    void armourGoesBackOnOverTheWardrobesPlaceholders() {
+        Map<Integer, Facts> now = new HashMap<>();
+        now.put(39, Facts.placeholder("crown_gold", true, true));
+        now.put(38, Facts.placeholder("dress_pink", true, true));
+        now.put(37, Facts.placeholder("dress_pink", true, true));
+        now.put(36, Facts.placeholder("shoes_ruby", false, true));
+        now.put(0, Facts.OTHER); // something she picked up on the way back
+        List<Slotted<String>> grave = List.of(new Slotted<>(39, "helmet"), new Slotted<>(38, "chestplate"),
+                new Slotted<>(37, "leggings"), new Slotted<>(36, "boots"), new Slotted<>(0, "sword"),
+                new Slotted<>(1, "bread"));
+        GraveItems.Plan<String> plan = GraveItems.plan(grave,
+                slot -> DressRules.free(now.getOrDefault(slot, Facts.EMPTY)));
+        assertEquals(Map.of(39, "helmet", 38, "chestplate", 37, "leggings", 36, "boots", 1, "bread"),
+                plan.intoSlots(), "all four pieces are worn again, over the placeholders");
+        assertEquals(List.of("sword"), plan.anywhere(), "a slot she really filled since is still hers");
+
+        // real armour she has put on since (restyled as the dress, or plain) is never overwritten
+        now.put(38, Facts.skinned("dress_pink", false));
+        now.put(36, Facts.armour(false));
+        plan = GraveItems.plan(grave, slot -> DressRules.free(now.getOrDefault(slot, Facts.EMPTY)));
+        assertEquals(Map.of(39, "helmet", 37, "leggings", 1, "bread"), plan.intoSlots());
+        assertEquals(List.of("chestplate", "boots", "sword"), plan.anywhere());
+    }
+
+    /**
+     * A keep-inventory death that still makes a grave (the gamerule, with {@code keep_inventory_makes_grave}): the
+     * Unicorn Horn is one of the things with their own handling, so it stays with her and she can call her unicorn the
+     * moment she is back, instead of finding it in the grave after a second one was handed out.
+     */
+    @Test
+    void theUnicornHornStaysWithHerWhenAKeepInventoryDeathMakesAGrave() {
+        List<String> inv = inventory();
+        inv.set(0, "sword");
+        inv.set(4, "horn:unicorn");
+        inv.set(39, "helmet");
+        GraveItems.FromInventory<String> fi = GraveItems.fromInventory(inv, s -> false,
+                s -> s.startsWith("prize:") || s.startsWith("horn:"), s -> false);
+        assertEquals(List.of(new Slotted<>(0, "sword"), new Slotted<>(39, "helmet")), fi.toGrave());
+        assertEquals(List.of("horn:unicorn"), fi.toKeep());
     }
 
     @Test

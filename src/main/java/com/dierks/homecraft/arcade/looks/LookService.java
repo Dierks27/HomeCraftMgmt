@@ -576,7 +576,7 @@ public final class LookService {
             }
         }
         ItemStack head = inv.getHelmet();
-        boolean empty = head == null || head.getType().isAir();
+        boolean empty = headFree(head);
         boolean headKey = !empty && PrizeService.bound(head);
         boolean cosmetic = !empty && !headKey && PrizeItems.kindOf(head) == PrizeType.HAT;
         boolean binding = !empty && head.containsEnchantment(Enchantment.BINDING_CURSE);
@@ -641,7 +641,7 @@ public final class LookService {
             }
         }
         ItemStack old = inv.getHelmet();
-        boolean hasOld = old != null && !old.getType().isAir();
+        boolean hasOld = !headFree(old);
         if (hasOld && old.containsEnchantment(Enchantment.BINDING_CURSE) && !PrizeService.bound(old)) {
             return "What's on your head can't come off.";
         }
@@ -663,6 +663,15 @@ public final class LookService {
         sweep(player);
         Sounds.received(player);
         return null;
+    }
+
+    /**
+     * Whether a head with {@code helmet} on it is a bare head to a hat: nothing there, or only one of the Wardrobe's
+     * placeholders (a crown that is no item of hers). The hat goes on over it, exactly as on a bare head; the crown
+     * stays chosen and shows again when the head is free.
+     */
+    static boolean headFree(ItemStack helmet) {
+        return com.dierks.homecraft.dressup.DressItems.free(helmet);
     }
 
     /** A key for {@code right}: a rental's {@link PrizeItems#lookKey}; a Keeper's {@link PrizeItems#keeperItem}, its number kept. */
@@ -713,7 +722,7 @@ public final class LookService {
         int slot = LookRules.capSlot(cap.id(), ids, TokenPrizes.prizeId(inv.getItemInOffHand()));
         if (slot >= 0) {
             ItemStack it = inv.getItem(slot).clone();
-            boolean empty = head == null || head.getType().isAir();
+            boolean empty = headFree(head);
             if (!empty && head.containsEnchantment(Enchantment.BINDING_CURSE)) {
                 return "What's on your head can't come off.";
             }
@@ -970,7 +979,7 @@ public final class LookService {
     private void capFallback(Player player) {
         PlayerInventory inv = player.getInventory();
         ItemStack head = inv.getHelmet();
-        if (head != null && !head.getType().isAir()) {
+        if (!headFree(head)) {
             return;
         }
         ItemStack[] bag = inv.getStorageContents();

@@ -3333,3 +3333,144 @@ food:
     right_click_harvest: true
     # The most plants one chunk holds (1-1024): each plant is a few display entities.
     max_plants_per_chunk: 128
+
+# ---------------------------------------------------------------------
+#  The Magic Wand
+#  A wand to keep in the hotbar: point and right-click to cast the chosen
+#  spell. Every spell is harmless: sparkles, bubbles, flowers that fade,
+#  fireworks that hurt nobody, a rainbow sheep, a little hop. Swap hands
+#  (F) with the wand in your hand opens the spell wheel, all pictures; the
+#  Spell School there teaches the other spells one at a time, each for a
+#  small picture quest. Made from a stick, an amethyst shard and glow
+#  berries (in everyone's recipe book). Never works in an HCM game.
+#  Admins: /hcm wand give <player> | unlock <player> <spell|all> |
+#  reset <player> | status [player].
+# ---------------------------------------------------------------------
+wand:
+  enabled: true                 # false: a wand does nothing at all, and its recipe is gone
+  # The worlds the wand works in. Empty = the economy's worlds (worlds.economy_enabled).
+  # It never works in a Games world or in an HCM game, whatever is named here.
+  worlds: []
+  # true = sneaking and turning the hotbar (the mouse wheel, a controller's bumpers) with the
+  # wand in hand dials through the learned spells without opening anything.
+  sneak_scroll: true
+  bloom_seconds: 12             # how long Bloom's flowers stand (3-60)
+  rainbow_sheep_seconds: 60     # how long a sheep is a rainbow (3-300); it always gets its own colour back
+  size_seconds: 30              # how long Tiny and Giant last (3-120); the size always comes off again
+  float_seconds: 6              # how long Float's slow fall lasts (3-15)
+  # Each spell: its switch (false leaves it out of the wheel and the Spell School skips it) and
+  # how many seconds before it can be cast again (0.5-3600). The wait shows as the sweep over
+  # the wand in the hotbar. Grow's cooldown is long on purpose: it is a treat, not a farm
+  # (never below 5).
+  spells:
+    sparkle:
+      enabled: true           # a trail of stars along where you point (known from the start)
+      cooldown_seconds: 1
+    bubbles:
+      enabled: true           # bubbles that float up and pop (known from the start)
+      cooldown_seconds: 2
+    bloom:
+      enabled: true           # flowers come up on the grass for a little while, and fade (never real blocks)
+      cooldown_seconds: 3
+    butterflies:
+      enabled: true           # butterflies flutter about
+      cooldown_seconds: 4
+    fireworks:
+      enabled: true           # a firework burst that hurts nobody and breaks nothing
+      cooldown_seconds: 3
+    rainbow_sheep:
+      enabled: true           # a sheep turns every colour, then is its own colour again
+      cooldown_seconds: 5
+    float:
+      enabled: true           # a gentle hop and a slow, feathery fall, with a soft landing
+      cooldown_seconds: 8
+    happy_hop:
+      enabled: true           # the animals nearby do a happy little hop
+      cooldown_seconds: 4
+    grow:
+      enabled: true           # a crop grows ONE stage (vanilla crops and the farm's plants), only where you could build
+      cooldown_seconds: 30
+    snow:
+      enabled: true           # a little snow flurry
+      cooldown_seconds: 6
+    rainbow:
+      enabled: true           # a rainbow from you to where you point
+      cooldown_seconds: 6
+    tiny:
+      enabled: true           # an animal, or you yourself, are tiny for a little while
+      cooldown_seconds: 5
+    giant:
+      enabled: true           # an animal, or you yourself, are a giant for a little while
+      cooldown_seconds: 5
+
+# ---------------------------------------------------------------------
+#  Dress-up: the Wardrobe
+#  Crowns and tiaras, dresses, sparkly shoes and fairy wings to put on, as
+#  pictures: /hcm wardrobe, or tap the mirror in the Clubhouse. They are for
+#  looks only (no protection), are never dropped or lost on death, and sit
+#  with real armour: an empty armour slot shows the piece, plain armour in
+#  the slot is drawn as the piece and keeps working, and nothing of dress-up
+#  can be taken out, traded or kept. Everyone starts with the Gold Crown and
+#  the Pink Dress; the rest is bought with tokens or earned by a small goal.
+#  A player without the hcm.wardrobe.use permission is not dressed at all.
+#  Players without the server's pack see gold, chain and dyed leather instead.
+#  Admins: /hcm wardrobe give|take <player> <piece|all> | list | status [player].
+# ---------------------------------------------------------------------
+dressup:
+  enabled: true                 # false: nobody is dressed and the Wardrobe is closed (what is owned is kept)
+  # The worlds an outfit is worn in. Empty = the economy's worlds (worlds.economy_enabled).
+  worlds: []
+  # The games an outfit is also SHOWN in (by packets only: a game's inventory is never touched).
+  # Only the Clubhouse and the Hub are sensible here; in every other game nobody is dressed.
+  show_in: [clubhouse, hub]
+  mirror: true                  # the mirror in the Clubhouse's Foyer (tap it for the Wardrobe)
+  # What each piece costs in tokens (0-10000; 0 = not for sale, an admin gives it).
+  prices:
+    tiara_silver: 30
+    hat_princess: 50
+    dress_purple: 40
+    dress_blue: 40
+    dress_yellow: 40
+    dress_rainbow: 80
+    shoes_ruby: 20
+    shoes_gold: 20
+    wings_fairy: 60
+    wings_butterfly: 60
+  # The small goals (1-10000): pick this many flowers for the Flower Crown, feed this many
+  # animals for the Meadow Dress, jump this many times for the Glass Slippers. (The Star Tiara
+  # is for the first look in the mirror.)
+  goals:
+    flowers: 10
+    animals: 6
+    jumps: 100
+
+# ---------------------------------------------------------------------
+#  The unicorn
+#  A white horse with a horn, a pastel mane and a sparkle trail, called with
+#  the Unicorn Horn (right-click; never used up) or /hcm unicorn. It appears
+#  beside its owner tamed and saddled, comes when called again, and goes when
+#  they log off, change world or leave it far behind. One each. It can't be
+#  hurt, leashed, bred or kept, drops nothing, and only its owner rides it.
+#  Not in HCM games, the Clubhouse or the Hub. Its horn stays with its
+#  owner (no chest, no dropping) and can't be sold. A player without the
+#  hcm.unicorn.use permission can't call or ride one.
+#  Admins: /hcm unicorn give|take <player> | dismiss [player|all] | status.
+# ---------------------------------------------------------------------
+unicorn:
+  enabled: true                 # false: no unicorn can be called (who has one keeps it)
+  price: 150                    # tokens in the Wardrobe (0-100000; 0 = not for sale, an admin gives it)
+  # The worlds a unicorn can be called in. Empty = the economy's worlds (worlds.economy_enabled).
+  worlds: []
+  speed: 0.2                    # how fast it runs (0.05-0.4; a vanilla horse is 0.11-0.34, a player walks at 0.1)
+  jump: 0.6                     # how high it jumps (0.3-1.0; 0.6 clears about two blocks)
+  horn: true                    # the 3D horn on its head (false: the coat and mane only)
+  horn_forward: 1.1             # where the horn sits: blocks in front of the saddle (-2 to 3) ...
+  horn_up: 0.64                 # ... and above it (-2 to 3). Nudge these if the horn floats or sinks.
+  trail: true                   # sparkles behind it while it runs
+  flowers: true                 # flowers bloom behind it for a moment (pictures only; no blocks change)
+  follow: true                  # it walks after its owner while they are on foot
+  come_distance: 24             # called from further than this (6-128 blocks), it appears beside you instead of walking
+  # Falls. The unicorn itself is never hurt. false: its rider falls as on any horse (nothing up to
+  # six blocks, hurt beyond that), so it is no free way down a cliff in survival. true: a rider on
+  # it never takes fall damage at all, which is kinder to a small child and an advantage to anyone else.
+  soft_landing: false

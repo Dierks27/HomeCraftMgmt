@@ -1241,7 +1241,7 @@ public final class PrizeService {
      *                          rented look's window LIVE or KEPT
      * @param until             a rented look the receiver has: its last day ("18 Jan"), else null
      * @param cap               the present is a collector cap (a trail, a ball and a rented hat need no room)
-     * @param headEmpty         the receiver's helmet slot is empty
+     * @param headEmpty         the receiver's helmet slot is empty, or holds only a Wardrobe placeholder
      * @param bagHasRoom        the receiver has a free bag slot
      */
     public record GiftFacts(boolean giverMaySpend, boolean keeper, boolean giftingOn, boolean giftable,
@@ -1324,7 +1324,8 @@ public final class PrizeService {
                 receiverId != null && receiverId.equals(giver.getUniqueId()),
                 online && plugin.sandbox().allowed(r.getWorld()), online && gamesWorld(r.getWorld()),
                 online && (!homeFromGames(r) || r.isDead()), online && hasIt, online ? until : null,
-                p.collector() != null && p.type() == PrizeType.HAT, helmet == null || helmet.getType().isAir(),
+                p.collector() != null && p.type() == PrizeType.HAT,
+                com.dierks.homecraft.dressup.DressItems.free(helmet),
                 inv != null && inv.firstEmpty() != -1,
                 plugin.tokens().balance(giver.getUniqueId()), cost, name, Text.plain(p.display()));
     }
@@ -1643,7 +1644,8 @@ public final class PrizeService {
     public static CapPlacement wearOrGive(Player player, ItemStack cap, boolean gift) {
         PlayerInventory inv = player.getInventory();
         ItemStack old = inv.getHelmet();
-        boolean empty = old == null || old.getType().isAir();
+        // a Wardrobe placeholder (a crown) is no helmet of hers: the cap goes on over it, as on a bare head
+        boolean empty = com.dierks.homecraft.dressup.DressItems.free(old);
         CapPlacement place = capPlacement(empty, !empty && old.containsEnchantment(Enchantment.BINDING_CURSE), gift);
         ItemStack one = cap.clone();
         one.setAmount(1);
@@ -1753,10 +1755,14 @@ public final class PrizeService {
         };
     }
 
-    /** Room for a collector cap: an empty head, or a free bag slot (for the cap, or the old helmet). */
-    private static boolean capRoom(Player player) {
-        ItemStack helmet = player.getInventory().getHelmet();
-        return helmet == null || helmet.getType().isAir() || player.getInventory().firstEmpty() != -1;
+    /**
+     * Room for a collector cap: a bare head, or a free bag slot (for the cap, or the old helmet). A Wardrobe
+     * placeholder (a crown) is a bare head here as it is to {@link #wearOrGive}, so a cap that would go straight on
+     * is never refused for a full bag.
+     */
+    public static boolean capRoom(Player player) {
+        PlayerInventory inv = player.getInventory();
+        return com.dierks.homecraft.dressup.DressItems.free(inv.getHelmet()) || inv.firstEmpty() != -1;
     }
 
     /** Home from every game: no session, nothing on the way, no saved-state row sending them back. */

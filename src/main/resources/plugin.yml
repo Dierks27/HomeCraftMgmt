@@ -85,6 +85,12 @@ commands:
       /hcm guide [page]      - How It Works (tokens, minis, wild, arcade, games)
       /hcm cookbook          - the picture Cookbook: every food, and how it is made
       /hcm cookbook give <player> [n]  - admin: the Cookbook item (right-click it to read)
+      /hcm wand              - the Magic Wand's spell wheel (or swap hands with the wand in your hand)
+      /hcm wand give <player> | unlock <player> <spell|all> | reset <player> | status [player]  - admin: the Magic Wand
+      /hcm wardrobe          - the dress-up Wardrobe: crowns, dresses, shoes and wings to put on
+      /hcm wardrobe give|take <player> <piece|all>  - admin: a piece of the Wardrobe (list, status [player])
+      /hcm unicorn           - call your unicorn (the same as its horn); /hcm unicorn dismiss sends it off
+      /hcm unicorn give|take <player>  - admin: the unicorn (dismiss [player|all], status)
       /hcm tokens            - show your Arcade token balance
       /hcm tokens give|set|take <player> <n>  - admin: adjust tokens
       /hcm tokens audit [days] [player]  - admin: tokens earned/spent by source
@@ -308,6 +314,15 @@ permissions:
     default: true
   hcm.cookbook.use:
     description: Open the picture Cookbook (/hcm cookbook).
+    default: true
+  hcm.wand.use:
+    description: Cast spells with the Magic Wand and open its spell wheel (/hcm wand).
+    default: true
+  hcm.wardrobe.use:
+    description: Open the dress-up Wardrobe (/hcm wardrobe, the Clubhouse's mirror) and wear its pieces. Without it a player is not dressed and the mirror does nothing for them.
+    default: true
+  hcm.unicorn.use:
+    description: Call and ride your unicorn (its horn, /hcm unicorn, the Wardrobe's tile). Without it no unicorn comes and one that is out is sent away.
     default: true
   hcm.courier.use:
     description: >-

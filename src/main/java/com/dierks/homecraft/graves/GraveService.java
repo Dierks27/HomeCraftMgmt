@@ -398,9 +398,15 @@ public final class GraveService {
         }
     }
 
-    /** Prizes, game kit items and courier packages: their own modules decide, never the grave. */
+    /**
+     * Prizes, game kit items, courier packages, the Magic Wand and the Unicorn Horn: their own modules decide, never the grave. (The
+     * horn stays with its owner through a death; at an ordinary death the unicorns' own listener has taken it out of
+     * the drops already, and at a keep-inventory death that makes a grave this is what keeps it out of the grave.)
+     */
     static boolean ownHandling(ItemStack item) {
-        return TokenPrizes.is(item) || KitItems.isKit(item) || CourierPackage.is(item);
+        return TokenPrizes.is(item) || KitItems.isKit(item) || CourierPackage.is(item)
+                || com.dierks.homecraft.wand.WandItem.is(item)
+                || com.dierks.homecraft.unicorn.UnicornItems.isCall(item);
     }
 
     /** A death inside a world game: the Games revive it or bank it themselves. */
@@ -834,10 +840,10 @@ public final class GraveService {
             items.add(new GraveItems.Slotted<>(toSlots ? e.slot() : -1, item));
         }
         PlayerInventory inv = to.getInventory();
-        GraveItems.Plan<ItemStack> plan = GraveItems.plan(items, slot -> {
-            ItemStack in = inv.getItem(slot);
-            return in == null || in.getType().isAir();
-        });
+        // A dress-up placeholder in an armour slot is nobody's item (the Wardrobe put it in the slot the death emptied):
+        // the slot counts as empty, the armour goes back on over it, and the Wardrobe restyles the armour a tick later.
+        GraveItems.Plan<ItemStack> plan = GraveItems.plan(items,
+                slot -> com.dierks.homecraft.dressup.DressItems.free(inv.getItem(slot)));
         for (Map.Entry<Integer, ItemStack> e : plan.intoSlots().entrySet()) {
             try {
                 inv.setItem(e.getKey(), e.getValue());

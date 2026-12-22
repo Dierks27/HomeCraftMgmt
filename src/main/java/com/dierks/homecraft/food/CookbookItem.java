@@ -3,7 +3,6 @@ package com.dierks.homecraft.food;
 import com.dierks.homecraft.food.KitchenRecipe.Kind;
 import com.dierks.homecraft.food.KitchenRecipe.Part;
 import com.dierks.homecraft.util.Text;
-import io.papermc.paper.datacomponent.DataComponentTypes;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -14,14 +13,15 @@ import java.util.Set;
 
 /**
  * 0.64.0, the Cookbook you hold (the owner: "make the cookbook an item so you can open it and read it like a recipe
- * book"): a vanilla book named Cookbook, tagged with the Kitchen's own tag ({@link FoodTag}, id {@value #ID}).
+ * book"): a vanilla item ({@link #BASE}) named Cookbook, tagged with the Kitchen's own tag ({@link FoodTag}, id
+ * {@value #ID}).
  * Right-clicking it, in the air or on a block, opens the picture Cookbook ({@code gui.food.CookbookMenu}), the same
  * one {@code /hcm cookbook} opens. It is never used up.
  *
  * <p><b>Tagged as a Kitchen item</b>, so everything the Kitchen already does for its items holds for it too: its
- * picture ({@code hcm:cookbook}, {@code pack.FoodArt}) is on it only for a holder whose pack loaded and a plain book
- * otherwise ({@link KitchenItems#settled}); it is never an ingredient in anyone else's recipe (no bookshelf, no
- * enchanting table's book), never fuel, never renamed on an anvil and never sold to Crate as a plain book
+ * picture ({@code hcm:cookbook}, {@code pack.FoodArt}) is on it only for a holder whose pack loaded and its plain
+ * base otherwise ({@link KitchenItems#settled}; a Cookbook made as a book becomes this one there); it is never an
+ * ingredient in anyone else's recipe, never fuel, never renamed on an anvil and never sold to Crate
  * ({@link KitchenGuard}).
  *
  * <p><b>Its recipe</b> is one of the Kitchen's ({@link #RECIPE}: a book and wheat, shapeless, so it fits the
@@ -29,15 +29,18 @@ import java.util.Set;
  * Kitchen recipe takes a book and wheat alone.
  *
  * <p><b>In an HCM game</b> it doesn't open ({@link #opens}): a session takes only its own screens, and outside items
- * do nothing there. A plain book can't stand on a lectern, and a tap on a chiseled bookshelf opens the Cookbook
- * instead of shelving it.
+ * do nothing there. A tap on a chiseled bookshelf opens the Cookbook (one made as a book would otherwise be shelved).
  */
 public final class CookbookItem {
 
     /** Its {@link FoodTag} id, and its pack model's name ({@code hcm:cookbook}). */
     public static final String ID = "cookbook";
-    /** The vanilla item underneath: what a player without HCM's pack sees. */
-    public static final Material BASE = Material.BOOK;
+    /**
+     * The vanilla item underneath: what a player without HCM's pack sees, a sheet of paper (a banner pattern that
+     * prints nothing, {@link Bases#inert}). It was a book, and JEI then showed the Cookbook under the bookshelf, the
+     * enchanting table and the book and quill, as it shows every variant of a book; no vanilla recipe takes this one.
+     */
+    public static final Material BASE = Material.GUSTER_BANNER_PATTERN;
     /** Its name, '&amp;'-coded. */
     public static final String NAME = "&6Cookbook";
     /** Its one line. */
@@ -58,8 +61,8 @@ public final class CookbookItem {
         meta.lore(List.of(Text.of(LORE)));
         item.setItemMeta(meta);
         FoodTag.tag(item, ID);
-        item.setData(DataComponentTypes.MAX_STACK_SIZE, 1);
-        return item;
+        Bases.inert(item);
+        return Bases.stack(item, 1);
     }
 
     /** Whether {@code item} is a Cookbook (by its tag; a plain book isn't). */

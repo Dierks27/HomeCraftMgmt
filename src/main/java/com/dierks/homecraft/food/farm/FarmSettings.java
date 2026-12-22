@@ -52,6 +52,46 @@ public record FarmSettings(boolean enabled, List<String> worlds, double growMinu
                 riceNeedsWater, rightClickHarvest, maxPlantsPerChunk);
     }
 
+    /** The worlds that decide where the farm is: its own list, or the economy's when that is empty. */
+    public List<String> deciding(List<String> economyWorlds) {
+        return worlds.isEmpty() ? (economyWorlds == null ? List.of() : List.copyOf(economyWorlds)) : worlds;
+    }
+
+    /**
+     * What a player is told when their seeds won't grow in the world they stand in (pure): where they do grow, by the
+     * names of the worlds that are on this server; and when none of the worlds named in the config is, that it is the
+     * settings that are wrong and who can put them right. A fresh server whose world was not called "world" refused
+     * every seed with "Nothing grows from these seeds in this world." and nothing to go by.
+     *
+     * @param serverWorlds the names of the worlds on the server
+     */
+    public String notHere(List<String> economyWorlds, java.util.Collection<String> serverWorlds) {
+        List<String> real = new ArrayList<>();
+        for (String w : deciding(economyWorlds)) {
+            for (String s : serverWorlds) {
+                if (w != null && w.equalsIgnoreCase(s) && !real.contains(s)) {
+                    real.add(s);
+                }
+            }
+        }
+        if (real.isEmpty()) {
+            return "Seeds can't grow here yet: the farm isn't set up for this world. Ask an admin.";
+        }
+        return "Seeds don't grow in this world. They grow in: " + String.join(", ", real) + ".";
+    }
+
+    /**
+     * What an admin is told on top of {@link #notHere}: the world's name, the setting that leaves it out and what it
+     * says now, and how to put it in.
+     */
+    public String adminHint(String world, List<String> economyWorlds) {
+        boolean own = !worlds.isEmpty();
+        String key = own ? PATH + ".worlds" : "worlds.economy_enabled";
+        return "The farm is not on in the world '" + world + "': " + key + " in config.yml is ["
+                + String.join(", ", deciding(economyWorlds)) + "]. Add " + world + " to it"
+                + (own ? "" : " (or name the farm's own worlds in " + PATH + ".worlds)") + ", then /hcm reload.";
+    }
+
     /** Whether the farm is in {@code world}, the economy's worlds being {@code economyWorlds}. */
     public boolean inWorld(String world, List<String> economyWorlds) {
         if (world == null) {

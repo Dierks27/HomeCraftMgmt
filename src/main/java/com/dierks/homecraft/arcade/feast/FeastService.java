@@ -5,6 +5,8 @@ import com.dierks.homecraft.arcade.HolidayShows;
 import com.dierks.homecraft.arcade.candy.CandyItems;
 import com.dierks.homecraft.arcade.candy.HarvestItems;
 import com.dierks.homecraft.config.FeastConfig;
+import com.dierks.homecraft.food.FoodCatalog;
+import com.dierks.homecraft.food.KitchenItems;
 import com.dierks.homecraft.games.world.KitItems;
 import com.dierks.homecraft.golem.GolemRules;
 import com.dierks.homecraft.mini.MiniService;
@@ -485,14 +487,16 @@ public final class FeastService implements Listener, FeastHost {
             showBar(p);
             return;
         }
-        String type = held.getType().name();
-        FeastRules.Refusal no = FeastRules.refusal(type, HarvestItems.isHarvest(held), TokenPrizes.carries(held),
+        // A Kitchen or farm item is what its food id says, never what it is built on (a pizza is a poisonous potato
+        // underneath, tomato sauce a beetroot soup); anything without one is scored by its material, as ever.
+        String food = KitchenItems.idOf(held);
+        int each = FeastRules.points(held.getType().name(), food != null, FoodCatalog.get(food));
+        FeastRules.Refusal no = FeastRules.refusal(each, HarvestItems.isHarvest(held), TokenPrizes.carries(held),
                 CandyItems.isCandy(held), KitItems.isKit(held), named(held), true);
         if (no != FeastRules.Refusal.NONE) {
             softNo(p);
             return;
         }
-        int each = FeastRules.points(type);
         FeastCore.Gift g = core.give(p.getUniqueId(), each, held.getAmount(),
                 FeastRules.wholeStack(p.isSneaking(), Bedrock.is(p)), p.getGameMode() == GameMode.CREATIVE);
         switch (g.outcome()) {

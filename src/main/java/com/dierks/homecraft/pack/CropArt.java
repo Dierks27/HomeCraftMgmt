@@ -23,10 +23,12 @@ import java.util.zip.Deflater;
  *
  * <p><b>In the pack</b>: for each stage an item definition {@code assets/hcm/items/crop_<id>_<stage>.json}
  * ({@code hcm:crop_tomato_3}), its model under {@code models/item/placeholder/} and its picture at
- * {@code textures/block/crops/crop_<id>_<stage>.png}. The model is vanilla's own crop model ({@code minecraft:block/crop},
- * the four crossed planes wheat and carrots stand in), so a plant drawn by an item display stands on the farmland exactly
- * like a vanilla crop. Its picture lives under {@code textures/block/}, so it is in the block atlas the model's planes
- * read. The owner's drop-in can replace a stage (an item definition of that name) or only repaint it (a PNG at the same
+ * {@code textures/block/crops/crop_<id>_<stage>.png}. The model is vanilla's own plant model
+ * ({@link #PARENT}: {@code minecraft:block/cross}, the two planes crossed corner to corner that a flower or a sapling is),
+ * because each picture is one plant in the middle of its square. Until 0.65.1 it was {@code minecraft:block/crop}, the
+ * four planes wheat stands in: two of the four are always seen edge-on from the front, and a real client showed them as
+ * two thin dark-green strips at the sides of every plant. Its picture lives under {@code textures/block/}, so it is in
+ * the block atlas the model's planes read. The owner's drop-in can replace a stage (an item definition of that name) or only repaint it (a PNG at the same
  * path), as every other HCM picture.
  *
  * <p>Pure: no server.
@@ -526,6 +528,20 @@ public final class CropArt {
 
     // ---- the pack's files ---------------------------------------------------------------------------------------------
 
+    /**
+     * Every stage's model is this vanilla one with the stage's picture: two planes from corner to corner of the block,
+     * its whole height. Vanilla's own file is used (never a copy of its planes) because how a model's planes are
+     * written differs between 26.2 and 26.3.
+     */
+    public static final String PARENT = "minecraft:block/cross";
+    /** The name {@link #PARENT} knows its picture by. */
+    public static final String TEXTURE_KEY = "cross";
+    /**
+     * How the model sits in a menu slot (and in Jade's box), where it is looked at from the front: the crossed planes
+     * are 14.4 of the block's 16 wide seen that way, so they are widened back to the slot's width.
+     */
+    static final String DISPLAY = "\"display\":{\"gui\":{\"scale\":[1.1111,1,1]}}";
+
     /** Where a stage's picture lives: {@code assets/hcm/textures/block/crops/<name>.png}. */
     public static String texturePath(String name) {
         return "assets/" + ClubModels.NS + "/textures/block/crops/" + name + ".png";
@@ -575,8 +591,9 @@ public final class CropArt {
             String texture = ClubModels.NS + ":block/crops/" + name;
             out.put(ClubModels.itemPath(name), ("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"" + ClubModels.NS
                     + ":item/placeholder/" + name + "\"}}\n").getBytes(StandardCharsets.UTF_8));
-            out.put(ClubModels.placeholderModelPath(name), ("{\"parent\":\"minecraft:block/crop\",\"textures\":"
-                    + "{\"crop\":\"" + texture + "\",\"particle\":\"" + texture + "\"}}\n")
+            out.put(ClubModels.placeholderModelPath(name), ("{\"parent\":\"" + PARENT + "\",\"textures\":"
+                    + "{\"" + TEXTURE_KEY + "\":\"" + texture + "\",\"particle\":\"" + texture + "\"},"
+                    + DISPLAY + "}\n")
                     .getBytes(StandardCharsets.UTF_8));
             if (repainted == null || !repainted.contains(name)) {
                 out.put(texturePath(name), stage.getValue());

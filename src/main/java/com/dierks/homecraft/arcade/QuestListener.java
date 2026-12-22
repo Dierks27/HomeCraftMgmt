@@ -2,6 +2,8 @@ package com.dierks.homecraft.arcade;
 
 import com.dierks.homecraft.HomeCraftManagement;
 import com.dierks.homecraft.config.PluginConfig.QuestType;
+import com.dierks.homecraft.food.KitchenItems;
+import com.dierks.homecraft.food.KitchenRecipes;
 import com.dierks.homecraft.storage.PlacedNaturalDao;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
@@ -117,11 +119,34 @@ public final class QuestListener implements Listener {
             return;
         }
         Material type = event.getItemType();
-        if (type.isEdible()) {
+        if (cookedFood(type, foodId(event))) {
             plugin.quests().record(event.getPlayer(), QuestType.COOK_FOOD, event.getItemAmount());
         } else if (ORE_PRODUCTS.contains(type)) {
             plugin.quests().record(event.getPlayer(), QuestType.SMELT_ORE, event.getItemAmount());
         }
+    }
+
+    /** The Kitchen's food id on what was taken out, or null: none, or a server whose event doesn't hand the stack. */
+    private static String foodId(FurnaceExtractEvent event) {
+        try {
+            return KitchenItems.idOf(event.getItemStack());
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
+    /**
+     * Whether what came out of a furnace is cooked food ("Cook 16 food"): a food the Kitchen cooks, or a vanilla food.
+     * A Kitchen food is known by its food id ({@code food}, null: none), or by the item its recipe's result is made on
+     * when only the material is known. Its material alone says nothing: toast, a fried egg and hot chocolate are made
+     * on items vanilla doesn't eat, so {@code isEdible()} is asked last, for vanilla's own food. Nothing else a
+     * furnace makes (an ingot, glass, charcoal) is food.
+     */
+    static boolean cookedFood(Material type, String food) {
+        if (food != null) {
+            return KitchenRecipes.cooked(food);
+        }
+        return KitchenRecipes.cooksInto(type) || type.isEdible();
     }
 
     /** Planted and harvested crops: the vanilla crops tag, plus the ones it leaves out. */

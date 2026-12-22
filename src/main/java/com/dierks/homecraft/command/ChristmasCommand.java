@@ -26,10 +26,10 @@ import java.util.UUID;
  * are never paid again); {@code santa now} calls Santa to the Clubhouse, {@code santa stop} sends him away,
  * {@code santa auto} leaves him to the clock.
  *
- * <p>A preview, or Santa called outside his real visit, is a try-out: what is given is marked under
- * {@value ChristmasRules#TEST} and pays no tokens. (0.66.0: the Elf, the reindeer and the plate are a try-out only in a
- * preview, never because Santa was called; and {@code reset} keeps the real treat a player left for Santa.) The
- * permission and the word are checked before the plugin is touched.
+ * <p>A preview is a try-out: what is given is marked under {@value ChristmasRules#TEST} and pays no tokens. So are the
+ * candy canes of a Santa called outside his real visit, and only those (0.66.0: the presents, the Elf, the reindeer and
+ * the plate are a try-out only in a preview, never because Santa was called; and {@code reset} keeps the real treat a
+ * player left for Santa.) The permission and the word are checked before the plugin is touched.
  */
 public final class ChristmasCommand {
 
@@ -109,10 +109,7 @@ public final class ChristmasCommand {
                 + c.santaTo() + " &7- " + (v.santa() ? "&avisiting" : "&7not visiting")
                 + (xmas.santaOverride() == null ? "" : xmas.santaOverride() ? " &e(called: santa now)"
                 : " &e(sent away: santa stop)")));
-        // 0.66.0: Santa called in early is his own try-out; the Elf, the reindeer and the plate stay under the year
-        String little = plugin.christmasFun() == null ? xmas.edition() : plugin.christmasFun().edition();
-        sender.sendMessage(Text.of("&7Marked under &f" + xmas.edition() + (xmas.testing() ? " &e(a try-out: no tokens)"
-                : "") + (little.equals(xmas.edition()) ? "" : "&7; the Elf, the reindeer and the plate under &f" + little)
+        sender.sendMessage(Text.of(markedLine(xmas.edition(), xmas.testing(), xmas.presentEdition())
                 + "&7. Stockings and presents for: &f" + names(v)));
         String club = com.dierks.homecraft.games.clubhouse.Clubhouse.christmasLine(plugin.games());
         sender.sendMessage(Text.of("&7" + (club == null ? "The Clubhouse isn't open." : club)));
@@ -129,6 +126,15 @@ public final class ChristmasCommand {
         for (String line : com.dierks.homecraft.games.clubhouse.Clubhouse.christmasFunLines(plugin.games())) {
             sender.sendMessage(Text.of("&7" + line));
         }
+    }
+
+    /**
+     * What things are marked under. 0.66.0: Santa called in early is a try-out of his candy canes only ({@code canes});
+     * the presents, the Elf, the reindeer and the plate stay under the year ({@code rest}).
+     */
+    static String markedLine(String canes, boolean tryOut, String rest) {
+        return "&7Marked under &f" + canes + (tryOut ? " &e(a try-out: no tokens)" : "")
+                + (rest.equals(canes) ? "" : "&7; the presents, the Elf, the reindeer and the plate under &f" + rest);
     }
 
     /** One of the little events' status lines: its switch, its days, what it gives. */
@@ -289,11 +295,12 @@ public final class ChristmasCommand {
 
     /**
      * What {@code santa now} tells the admin. Called in outside his own visit ({@code tryOut}), Santa's candy canes
-     * are a try-out; the Elf, the reindeer and the plate never are for this (0.66.0), and the way back is always said.
+     * are a try-out; the presents, the Elf, the reindeer and the plate never are for this (0.66.0), and the way back is
+     * always said.
      */
     static String santaNowLine(boolean tryOut) {
         return "&aSanta is on his way to the Clubhouse" + (tryOut ? " &7(a try-out: his candy canes are marked as a test,"
-                + " no tokens; the Elf, the reindeer and the plate carry on for real)" : "")
+                + " no tokens; the presents, the Elf, the reindeer and the plate carry on for real)" : "")
                 + ". &7/hcm christmas santa auto puts him back on the clock.";
     }
 

@@ -262,7 +262,7 @@ final class PlantViews {
     static ItemStack modelItem(Crop crop, int stage) {
         ItemStack it = new ItemStack(crop.seedsBase());
         it.setData(DataComponentTypes.ITEM_MODEL, Key.key(CropArt.modelId(crop.id(), stage)));
-        return it;
+        return com.dierks.homecraft.food.Bases.inert(it); // only a picture: nothing of the item underneath
     }
 
     /** Jade's own mark on an item that stands for a server-made block ({@code $jade:stack} in its custom data). */
@@ -277,7 +277,8 @@ final class PlantViews {
         ItemStack it;
         try {
             it = Bukkit.getItemFactory().createItemStack(crop.produceBase().getKey() + "[minecraft:custom_data={\""
-                    + JADE_STACK + "\":{id:\"homecraft:" + crop.id() + "\"}}]");
+                    + JADE_STACK + "\":{id:\"" + com.dierks.homecraft.pack.PackModels.MOD_NAMESPACE + ":" + crop.id()
+                    + "\"}}]");
         } catch (RuntimeException | LinkageError e) {
             it = new ItemStack(crop.produceBase()); // without the mark Jade still takes an item with a model
         }
@@ -289,7 +290,9 @@ final class PlantViews {
         if (models) {
             it.setData(DataComponentTypes.ITEM_MODEL, Key.key(com.dierks.homecraft.pack.FoodArt.modelId(crop.id())));
         }
-        return it;
+        // last, after the meta: the label is a name and a picture, with nothing of the item underneath (its base is
+        // the produce's, a music disc: no song's name under the crop's in a look-at mod's box)
+        return com.dierks.homecraft.food.Bases.inert(it);
     }
 
     /** The label's words (pure): the crop, and "(ripe)" once it is. */
@@ -311,10 +314,17 @@ final class PlantViews {
         return (float) Math.max(1.0, crop.look().height(stage));
     }
 
+    /**
+     * How far the picture is let down: farmland is a sixteenth short of a block, and the pack's plant model
+     * ({@code pack.CropArt#PARENT}) starts at the bottom of its own block (vanilla's crop model, used until 0.65.1,
+     * had this sixteenth built in).
+     */
+    static final float SINK = 1 / 16f;
+
     /** The picture: a block's size, standing on the farmland (its middle is the display's place). */
     static Transformation modelTransform(Crop crop, int stage) {
         float h = modelHeight(crop, stage);
-        return new Transformation(new Vector3f(0, (h - 1) / 2f, 0), new Quaternionf(), new Vector3f(1, h, 1),
+        return new Transformation(new Vector3f(0, (h - 1) / 2f - SINK, 0), new Quaternionf(), new Vector3f(1, h, 1),
                 new Quaternionf());
     }
 

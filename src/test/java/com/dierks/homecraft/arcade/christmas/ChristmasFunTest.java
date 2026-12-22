@@ -262,6 +262,28 @@ class ChristmasFunTest {
     }
 
     @Test
+    void aPresentIsNeverATryOutBecauseSantaWasCalled() throws IOException {
+        // `santa now` left on overnight made Christmas morning's present a test: a star, no tokens, wrapped again after
+        String s = Files.readString(Path.of("src/main/java/com/dierks/homecraft/arcade/christmas/ChristmasService.java"));
+        assertTrue(body(s, "String presentEdition()").contains("ChristmasRules.edition(previewing, "));
+        assertTrue(body(s, "Open openPresent(").contains("give(p, v.edition(), v.year(), previewing)"));
+        assertTrue(body(s, "View compute()").contains("String ed = presentEdition();"), "still wrapped or not");
+        assertTrue(body(s, "long[] marks(").contains("presentKey(presentEdition())"), "what a player is told");
+        assertTrue(body(s, "void second()").contains("shout(MORNING_LINE, \"present:\" + day, previewing)"),
+                "everyone hears of the presents");
+        for (String m : List.of("Open openPresent(", "View compute()")) {
+            assertFalse(body(s, m).contains("testing()") || body(s, m).contains(" edition()"), m);
+        }
+    }
+
+    /** The source of the method whose signature has {@code signature}, up to its closing brace. */
+    private static String body(String source, String signature) {
+        int at = source.indexOf(signature);
+        assertTrue(at >= 0, signature);
+        return source.substring(at, source.indexOf("\n    }\n", at));
+    }
+
+    @Test
     void anAdminsResetKeepsTheRealTreatAndForgetsATryOuts() {
         assertFalse(ChristmasFun.resetForgetsTreat("2026"), "from Christmas morning it could never be put back");
         assertFalse(ChristmasFun.resetForgetsTreat("2027"));

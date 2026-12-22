@@ -192,6 +192,33 @@ class GolemRulesTest {
     }
 
     @Test
+    void aKitchenItemInItsHandIsNamedAsTheFoodNeverAsTheItemUnderneath() {
+        // a pizza is built on a poisonous potato and jam on a music disc: the tag used to say so
+        assertEquals("Pizza", GolemRules.held("POISONOUS_POTATO",
+                com.dierks.homecraft.food.KitchenItems.plainName("pizza")));
+        assertEquals("Strawberry Jam", GolemRules.held("MUSIC_DISC_MALL",
+                com.dierks.homecraft.food.KitchenItems.plainName("jam")));
+        assertEquals("Tomato Seeds", GolemRules.held("MOJANG_BANNER_PATTERN",
+                com.dierks.homecraft.food.KitchenItems.plainName("tomato_seeds")));
+        assertEquals("&6Bolt&7 - holding Pizza",
+                GolemRules.tag("Bolt", 3, GolemRules.held("POISONOUS_POTATO", "Pizza")));
+        // anything with no food id: its material, as before
+        assertEquals("Poisonous potato", GolemRules.held("POISONOUS_POTATO", null), "a plain one is what it is");
+        assertEquals("Oak log", GolemRules.held("OAK_LOG", null));
+        assertEquals("Cobblestone", GolemRules.held("COBBLESTONE", " "));
+        assertEquals("", GolemRules.held(null, null));
+    }
+
+    @Test
+    void theServiceNamesWhatIsHeldByItsFoodId() throws java.io.IOException {
+        String src = java.nio.file.Files.readString(java.nio.file.Path.of(
+                "src/main/java/com/dierks/homecraft/golem/GolemService.java"));
+        assertTrue(src.contains("GolemRules.held(in.getType().name(), "
+                + "com.dierks.homecraft.food.KitchenItems.plainNameOf(in));"), "the food's name goes first");
+        assertFalse(src.contains("GolemRules.pretty(in.getType().name())"), "never the material alone");
+    }
+
+    @Test
     void theBaseIsTheGolemsOwnNameAndNeverOneOfOurTags() {
         assertEquals("Rusty", GolemRules.base(null, null), "no name: the default");
         assertEquals("Rusty", GolemRules.base("  ", null));

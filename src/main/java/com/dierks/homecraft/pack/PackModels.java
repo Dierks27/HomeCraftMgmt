@@ -131,7 +131,29 @@ public final class PackModels {
         out.putAll(CandyCaneArt.files(owners, repainted)); // 0.62.0
         out.putAll(CropArt.files(owners, repainted)); // 0.63.0
         out.putAll(FoodArt.files(owners, repainted)); // 0.63
+        out.put(LANG_PATH, lang());
         return out;
+    }
+
+    /**
+     * The namespace HCM's server-made things carry where a client mod asks "which mod is this from" (the farm's plants
+     * tell Jade they are {@code homecraft:<crop>}, {@code food.farm.PlantViews}).
+     */
+    public static final String MOD_NAMESPACE = "homecraft";
+    /** The name shown for it. */
+    public static final String MOD_NAME = "HomeCraft Management";
+    /** The pack's one language file. CraftBridge merges every source's language files key by key. */
+    public static final String LANG_PATH = "assets/" + ClubModels.NS + "/lang/en_us.json";
+
+    /**
+     * The language file: one line, the name Jade shows for {@link #MOD_NAMESPACE}. No mod is called "homecraft" on a
+     * client, so Jade's box under a plant ended with the bare word; Jade looks a namespace's name up under
+     * {@code jade.modName.<namespace>} before it falls back to that. English is every language's fallback, so one
+     * file serves them all. (Jade's tooltip only: an item HCM makes from a vanilla one is still "Minecraft" to Jade
+     * and to JEI, which go by the item's own id.)
+     */
+    static byte[] lang() {
+        return ("{\"jade.modName." + MOD_NAMESPACE + "\":\"" + MOD_NAME + "\"}\n").getBytes(StandardCharsets.UTF_8);
     }
 
     /**

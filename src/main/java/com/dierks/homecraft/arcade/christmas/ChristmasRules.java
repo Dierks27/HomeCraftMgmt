@@ -21,8 +21,8 @@ import java.util.UUID;
  *
  * <p><b>A Christmas</b> is named by its year, the year its December is in: 1 January 2027 is still Christmas 2026
  * ({@link #season}). Everything given once a Christmas (a present, the keepsake candy cane) is marked under that name,
- * its <b>edition</b>; an admin's preview or Santa called early uses the edition {@value #TEST} instead, so trying it out
- * never spends anyone's real present.
+ * its <b>edition</b>; an admin's preview uses the edition {@value #TEST} instead, and so do the candy canes of a Santa
+ * called early, so trying it out never spends anyone's real present or keepsake.
  */
 public final class ChristmasRules {
 

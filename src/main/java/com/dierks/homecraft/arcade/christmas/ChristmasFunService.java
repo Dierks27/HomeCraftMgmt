@@ -126,7 +126,7 @@ public final class ChristmasFunService {
 
     /**
      * Whether what the little events give now is a try-out (marked apart, no tokens): only while an admin previews
-     * another day. Never because Santa was called ({@link ChristmasService#testing} is his and the presents' own).
+     * another day. Never because Santa was called ({@link ChristmasService#testing} is his candy canes' alone).
      */
     public boolean tryOut() {
         return xmas.previewing();

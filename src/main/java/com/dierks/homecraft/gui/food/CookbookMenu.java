@@ -4,6 +4,8 @@ import com.dierks.homecraft.HomeCraftManagement;
 import com.dierks.homecraft.food.Cookbook;
 import com.dierks.homecraft.food.Cookbook.Cell;
 import com.dierks.homecraft.food.Cookbook.Page;
+import com.dierks.homecraft.food.Cookbook.Place;
+import com.dierks.homecraft.food.Cookbook.Reading;
 import com.dierks.homecraft.food.Cookbook.Section;
 import com.dierks.homecraft.food.Cookbook.Sheet;
 import com.dierks.homecraft.food.CookbookItem;
@@ -37,8 +39,8 @@ import java.util.function.Predicate;
  *
  * <p>Read like a book: a contents page with the six sections, pages turned with the arrows in the bottom corners, and
  * each food's recipe on a page of its own (a tap on a food opens it; a tap on an ingredient that is made in the Kitchen,
- * or grown, opens that one's page; Back goes to where you came from). Written for a four-year-old who can't read: every
- * tile is the thing itself, drawn by the pack for a viewer whose pack loaded and as its vanilla stand-in otherwise, and
+ * or grown, opens that one's page; Back goes to the screen you came from, also after turning pages: {@link Reading}).
+ * Written for a four-year-old who can't read: every tile is the thing itself, drawn by the pack for a viewer whose pack loaded and as its vanilla stand-in otherwise, and
  * the only words are the things' own names when the mouse is on them.
  *
  * <p>Nothing leaves it: like every {@link Menu}, each click and drag is cancelled ({@code gui.MenuListener}).
@@ -46,29 +48,33 @@ import java.util.function.Predicate;
 public final class CookbookMenu extends Menu {
 
     /** The contents page. */
-    private static final int CONTENTS = -1;
+    private static final int CONTENTS = Cookbook.CONTENTS_PAGE;
 
     private final Player player;
+    /** The screen shown and the screens the reader came through: what Back goes by ({@link Reading}). */
+    private final Reading reading;
     /** The page of tiles shown ({@link #CONTENTS} for the contents page), when {@link #sheetId} is null. */
     private final int page;
     /** The food whose own page is shown, or null. */
     private final String sheetId;
     private final int way;
-    /** Where Back goes from here: the screen before, or (the contents page only) wherever the book was opened from. */
-    private final Runnable back;
+    /** Where Back on the contents page goes: wherever the book was opened from (the PC), or null to close. */
+    private final Runnable leave;
     private final Predicate<String> on;
     private final List<Page> pages;
     private final boolean draws;
 
-    private CookbookMenu(HomeCraftManagement plugin, Player player, int page, String sheetId, int way, Runnable back) {
+    private CookbookMenu(HomeCraftManagement plugin, Player player, Reading reading, Runnable leave) {
         super(plugin);
         this.player = player;
-        this.back = back;
+        this.reading = reading;
+        this.leave = leave;
         this.on = id -> plugin.config().kitchen().on(id);
         this.pages = Cookbook.pages(on);
-        this.page = sheetId != null ? CONTENTS : Math.max(CONTENTS, Math.min(pages.size() - 1, page));
-        this.sheetId = sheetId == null ? null : Cookbook.sheetId(sheetId);
-        this.way = way;
+        Place here = reading.here();
+        this.sheetId = here.sheet() == null ? null : Cookbook.sheetId(here.sheet());
+        this.page = sheetId != null ? CONTENTS : Math.max(CONTENTS, Math.min(pages.size() - 1, here.page()));
+        this.way = here.way();
         KitchenService kitchen = plugin.kitchen();
         this.draws = kitchen != null && kitchen.draws(player);
         init(Cookbook.SIZE, Text.of(title()));
@@ -83,7 +89,7 @@ public final class CookbookMenu extends Menu {
             player.sendMessage(Text.of("&7The Kitchen is closed."));
             return false;
         }
-        new CookbookMenu(plugin, player, CONTENTS, null, 0, back).open(player);
+        new CookbookMenu(plugin, player, Reading.start(), back).open(player);
         return true;
     }
 
@@ -138,6 +144,26 @@ public final class CookbookMenu extends Menu {
         return item;
     }
 
+    /**
+     * A button that turns the page (back or on): the pack's painted arrow ({@code hcm:cookbook_prev},
+     * {@code hcm:cookbook_next}) for a viewer whose pack loaded, the plain vanilla arrow it is made of for anyone else.
+     */
+    private ItemStack turn(ItemStack button, boolean next) {
+        if (draws) {
+            button.setData(DataComponentTypes.ITEM_MODEL, Key.key(FoodArt.modelId(next ? FoodArt.NEXT : FoodArt.PREV)));
+        }
+        return button;
+    }
+
+    /** Back or Close: the pack's painted button ({@code hcm:cookbook_back}, {@code hcm:cookbook_close}), or the barrier. */
+    private ItemStack exit(boolean back) {
+        ItemStack button = Menus.exit(back);
+        if (draws) {
+            button.setData(DataComponentTypes.ITEM_MODEL, Key.key(FoodArt.modelId(back ? FoodArt.BACK : FoodArt.CLOSE)));
+        }
+        return button;
+    }
+
     /** The arrow between the pictures: the pack's fat green one, a vanilla arrow without the pack. */
     private ItemStack arrow() {
         ItemStack item = Menus.icon(Material.ARROW, "&f→");
@@ -154,7 +180,7 @@ public final class CookbookMenu extends Menu {
         if (draws) {
             item.setData(DataComponentTypes.ITEM_MODEL, Key.key(CropArt.modelId(crop.id(), Crop.RIPE)));
         }
-        return item;
+        return com.dierks.homecraft.food.Bases.inert(item); // a picture only: nothing of the item underneath
     }
 
     /** A plain vanilla thing, as itself; when another does as well (salmon or cod), one line says so. */
@@ -176,18 +202,30 @@ public final class CookbookMenu extends Menu {
 
     // ---- the screens -------------------------------------------------------------------------------------------------
 
-    private CookbookMenu at(int page) {
-        return new CookbookMenu(plugin, player, page, null, 0, back);
+    /** On to another screen: this one goes on the trail (the contents page empties it), so Back comes back here. */
+    private void go(Place to) {
+        show(reading.to(to));
+    }
+
+    private void show(Reading next) {
+        new CookbookMenu(plugin, player, next, leave).open(player);
     }
 
     /** {@code id}'s own page, its Back coming here. */
     private void openSheet(String id) {
-        new CookbookMenu(plugin, player, CONTENTS, id, 0, () -> reopen().open(player)).open(player);
+        go(Place.sheet(id));
     }
 
-    /** This screen again (for the Back of a page opened from it). */
-    private CookbookMenu reopen() {
-        return new CookbookMenu(plugin, player, page, sheetId, way, back);
+    /** Back: the screen the reader came from; from the front of the book, out of it (to the PC, or closed). */
+    private void back(org.bukkit.event.inventory.InventoryClickEvent e) {
+        Reading before = reading.back();
+        if (before != null) {
+            show(before);
+        } else if (leave != null) {
+            leave.run();
+        } else {
+            e.getWhoClicked().closeInventory();
+        }
     }
 
     @Override
@@ -210,19 +248,13 @@ public final class CookbookMenu extends Menu {
         for (int i = 0; i < sections.length && i < Cookbook.CONTENTS.length; i++) {
             int first = Cookbook.pageOf(pages, sections[i]);
             if (first >= 0) {
-                set(Cookbook.CONTENTS[i], sectionTile(sections[i], false), e -> at(first).open(player));
+                set(Cookbook.CONTENTS[i], sectionTile(sections[i], false), e -> go(Place.page(first)));
             }
         }
         if (!pages.isEmpty()) {
-            set(MenuStyle.NEXT, Menus.nextPage(1, pages.size()), e -> at(0).open(player));
+            set(MenuStyle.NEXT, turn(Menus.nextPage(1, pages.size()), true), e -> go(Place.page(0)));
         }
-        set(MenuStyle.EXIT, Menus.exit(back != null), e -> {
-            if (back != null) {
-                back.run();
-            } else {
-                e.getWhoClicked().closeInventory();
-            }
-        });
+        set(MenuStyle.EXIT, exit(leave != null), this::back); // the front of the book: Back leaves it
     }
 
     private void buildPage() {
@@ -234,14 +266,14 @@ public final class CookbookMenu extends Menu {
             set(p.slots().get(i), food(id, 1), opens ? e -> openSheet(id) : null);
         }
         if (page > 0) {
-            set(MenuStyle.PREV, Menus.prevPage(page, pages.size()), e -> at(page - 1).open(player));
+            set(MenuStyle.PREV, turn(Menus.prevPage(page, pages.size()), false), e -> go(Place.page(page - 1)));
         } else {
-            set(MenuStyle.PREV, Menus.icon(Material.ARROW, "&f◀ Cookbook"), e -> at(CONTENTS).open(player));
+            set(MenuStyle.PREV, turn(Menus.icon(Material.ARROW, "&f◀ Cookbook"), false), e -> go(Place.CONTENTS));
         }
         if (page < pages.size() - 1) {
-            set(MenuStyle.NEXT, Menus.nextPage(page + 2, pages.size()), e -> at(page + 1).open(player));
+            set(MenuStyle.NEXT, turn(Menus.nextPage(page + 2, pages.size()), true), e -> go(Place.page(page + 1)));
         }
-        set(MenuStyle.EXIT, Menus.exit(true), e -> at(CONTENTS).open(player));
+        set(MenuStyle.EXIT, exit(true), this::back);
     }
 
     /** A page's header: the six sections (this one lit), the Cookbook in the middle (back to the contents). */
@@ -253,9 +285,9 @@ public final class CookbookMenu extends Menu {
             if (first < 0) {
                 continue;
             }
-            set(Cookbook.TABS[i], sectionTile(s, s == here), s == here ? null : e -> at(first).open(player));
+            set(Cookbook.TABS[i], sectionTile(s, s == here), s == here ? null : e -> go(Place.page(first)));
         }
-        set(Cookbook.HOME, food(CookbookItem.ID, 1), e -> at(CONTENTS).open(player));
+        set(Cookbook.HOME, food(CookbookItem.ID, 1), e -> go(Place.CONTENTS));
     }
 
     private void buildSheet() {
@@ -282,27 +314,21 @@ public final class CookbookMenu extends Menu {
         }
         if (sheet.ways() > 1) {
             set(8, Menus.count(Menus.icon(Material.BOOK, "&fAnother way"), sheet.way() + 1),
-                    e -> new CookbookMenu(plugin, player, CONTENTS, sheetId, sheet.way() + 1, back).open(player));
+                    e -> show(reading.way(sheet.way() + 1))); // the same food: nothing new to go back to
         }
-        // the page before and the page after, in the book's order: the same Back as this page
+        // the page before and the page after, in the book's order; Back from either comes back to this page
         List<String> order = Cookbook.order(on);
         int i = order.indexOf(sheetId);
         if (i > 0) {
             String prev = order.get(i - 1);
-            set(MenuStyle.PREV, Menus.icon(Material.ARROW, "&f◀ " + name(prev)),
-                    e -> new CookbookMenu(plugin, player, CONTENTS, prev, 0, back).open(player));
+            set(MenuStyle.PREV, turn(Menus.icon(Material.ARROW, "&f◀ " + name(prev)), false),
+                    e -> go(Place.sheet(prev)));
         }
         if (i >= 0 && i < order.size() - 1) {
             String next = order.get(i + 1);
-            set(MenuStyle.NEXT, Menus.icon(Material.ARROW, "&f" + name(next) + " ▶"),
-                    e -> new CookbookMenu(plugin, player, CONTENTS, next, 0, back).open(player));
+            set(MenuStyle.NEXT, turn(Menus.icon(Material.ARROW, "&f" + name(next) + " ▶"), true),
+                    e -> go(Place.sheet(next)));
         }
-        set(MenuStyle.EXIT, Menus.exit(true), e -> {
-            if (back != null) {
-                back.run();
-            } else {
-                at(CONTENTS).open(player);
-            }
-        });
+        set(MenuStyle.EXIT, exit(true), this::back);
     }
 }

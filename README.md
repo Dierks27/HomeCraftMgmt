@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.66.0-christmas-fun`
+- **Version:** `0.66.1-own-items`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -252,6 +252,30 @@ launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for go
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
 
+**0.66.1: the Kitchen's food is only ever the Kitchen's food, and `/hcm reload` is quiet.** Found by playing with a real
+game client.
+- **Strawberry Jam is no longer a honey bottle.** The recipe viewer (JEI) listed the jam in every recipe that takes
+  honey, because underneath it was one. Every Kitchen food, ingredient, crop and seed packet that some vanilla recipe
+  could use is now built on an item no vanilla recipe, furnace or composter uses. They look and are named the same.
+- **The jam jar comes back.** A recipe that uses Strawberry Jam gives its glass bottle back, one for each jam used, also
+  from a Crafter.
+- **Santa called in early** (`/hcm christmas santa now`) no longer makes the Christmas-morning presents a try-out.
+- **Food you already have changes by itself** when you pick it up, open the chest it is in, or join. A stack never
+  grows past its limit. If the start-up log says Kitchen recipes are "matched as exact items", open the chests and
+  crafters of any automatic kitchen once.
+- A Copper Golem sorts by the item underneath, so it puts some different dishes in the same chest.
+- **What went by the item underneath now goes by the food:** the "Cook 16 food" quest, the Marketplace's department and
+  label (a listing made earlier moves to Food when it is restocked), a golem's "holding" tag, and the Feast pot.
+- **`/hcm reload` leaves recipes that did not change alone.** It used to put all 94 back one at a time, and the server
+  told every player each time: a game with JEI froze for most of a minute. A reload that changes no recipe now sends
+  nothing. A start-up line says whether every recipe builds the same twice, which is what this goes by.
+- **The Cookbook** has its own buttons (page back, page on, Back, Close), and Back goes to the screen you came from,
+  also after turning pages.
+- **Plants** no longer show a thin green strip on each side, and Jade names the plugin properly under them.
+- **The farm on a server whose world is not called "world":** a new config takes the server's real world name. An older
+  config that names no world you have gets one warning in the log with the line to write.
+- **From the console:** `hcm farm grow <player> [radius]` and `hcm farm grow <world> <x> <y> <z> [radius]`.
+
 **0.66.0: Christmas little events, and the food art touched up.** The owner: "this Christmas event has been less than
 impressive... something quick and simple for the next 3 days." Three small things to find in the Clubhouse, none with a
 sound or glow that leads to it (he asked for no homing hint: "it's just too easy").
@@ -274,9 +298,9 @@ sound or glow that leads to it (he asked for no homing hint: "it's just too easy
   `/hcm christmas reindeer where|reset <player>`; `/hcm christmas status` lists all three (and says in red if fewer
   than eight reindeer have a place, which can only happen in a room you saved yourself), and everything works under
   `/hcm christmas preview` without paying tokens (a preview still takes a candy cane held in the hand). Calling Santa
-  early with `/hcm christmas santa now` is a try-out of his candy canes only: the Elf, the reindeer and the plate
-  carry on for real. `/hcm christmas reset <player>` keeps the treat that player left for Santa. The Clubhouse itself
-  is not rebuilt, and the resource pack gains nothing for these.
+  early with `/hcm christmas santa now` is a try-out of his candy canes only: the presents, the Elf, the reindeer and
+  the plate carry on for real. `/hcm christmas reset <player>` keeps the treat that player left for Santa. The Clubhouse
+  itself is not rebuilt, and the resource pack gains nothing for these.
 - **Food art:** 39 of the owner's pictures get small repairs (stray specks, off-colour pixels in the outlines, the
   brownie's yellow fringe, the rice sack's halo); the pancakes' see-through gaps are shadow, the sushi roll's empty
   side is filled, the strawberry has pink cheeks, the ice cream cone loses its sticker border; s'mores, waffles,
@@ -405,7 +429,7 @@ config blocks `kitchen:` and `food.farm` are added to existing configs automatic
   - `/hcm food give <player> <id> [n]`
   - `/hcm farm give <player> <seed|produce> <id> [n]`
   - `/hcm farm status`
-  - `/hcm farm grow [radius]`
+  - `/hcm farm grow [radius]` (from the console: `<player> [radius]` or `<world> <x> <y> <z> [radius]`)
 
 **0.62.0: Christmas.** The owner: "I don't know if something was supposed to happen for Christmas, but nothing has
 happened for events or anything like that on the server." Nothing to do on upgrade; no rebuild (the Clubhouse plan is

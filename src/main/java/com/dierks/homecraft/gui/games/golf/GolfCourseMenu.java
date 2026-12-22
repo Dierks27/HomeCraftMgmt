@@ -128,9 +128,10 @@ public final class GolfCourseMenu extends GameMenu {
                 Sounds.refused(viewer);
             }
         });
-        set(FRIENDS, Menus.icon(Material.CAKE, "&bPlay with friends &7- up to " + GolfGroup.MAX,
-                "&7Everyone plays the same hole at", "&7once, each with their own ball.", "&7Invite friends, then Start.",
-                "&eClick to make a party"), e -> golf.together().openLobby(viewer, c.id(), this::reopen));
+        set(FRIENDS, Menus.icon(Material.CAKE, "&dPlay together &7- up to " + GolfGroup.MAX,
+                "&7Everyone plays the same hole at", "&7once, each with their own ball.",
+                "&7Your group comes along; alone,", "&7an NPC may join you.",
+                "&eClick to set it up"), e -> golf.playTogether(viewer, c.id(), this::reopen));
         set(BALL, GolfBallMenu.currentTile(golf, viewer),
                 e -> new GolfBallMenu(plugin, golf, viewer, 0, this::reopen).open(viewer));
         set(RULES, rulesTile(golf.rules()), null);

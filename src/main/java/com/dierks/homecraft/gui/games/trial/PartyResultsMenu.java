@@ -1,6 +1,10 @@
 package com.dierks.homecraft.gui.games.trial;
 
 import com.dierks.homecraft.HomeCraftManagement;
+import com.dierks.homecraft.games.group.GroupCatalog;
+import com.dierks.homecraft.games.group.Groups;
+import com.dierks.homecraft.games.group.PlayTogether;
+import com.dierks.homecraft.games.trial.PartyLobby;
 import com.dierks.homecraft.games.trial.PartyRace;
 import com.dierks.homecraft.games.trial.RaceStandings;
 import com.dierks.homecraft.games.trial.TimeTrials;
@@ -20,8 +24,8 @@ import java.util.List;
  * they are home.
  *
  * <p>4 the race; 19-25 and 28-34 everyone, finishers first by time ("1st Sam - 0:41.2"), then who
- * was still racing, whose race didn't count, who left and who sat it out; 40 back to the party to
- * race again; 49 Close. Each line's facts are in its NAME for Bedrock. A party race pays nothing of
+ * was still racing, whose race didn't count, who left and who sat it out; 40 race again: the leader's
+ * opens the line-up with its Go, anyone else's asks the leader for the race (0.67.0); 49 Close. Each line's facts are in its NAME for Bedrock. A party race pays nothing of
  * its own: each finish was already the racer's normal run on the course.
  */
 public final class PartyResultsMenu extends GameMenu {
@@ -51,11 +55,30 @@ public final class PartyResultsMenu extends GameMenu {
             }
             set(PartyMenu.MEMBER_SLOTS[slot++], icon(l), null);
         }
-        if (trials.party().lobby(viewer.getUniqueId()) != null) {
-            set(40, Menus.icon(Material.LIME_CONCRETE, "&aBack to the party &7- race again"),
-                    e -> trials.party().openLobby(viewer, null));
+        PartyLobby lobby = trials.party().lobby(viewer.getUniqueId());
+        PlayTogether together = PlayTogether.of(plugin.games());
+        Groups.Group group = together == null ? null : together.group(viewer.getUniqueId());
+        boolean opens = lobby != null && (together == null || lobby.isHost(viewer.getUniqueId()));
+        if (opens || (lobby != null && group != null)) { // someone who has left the group has nobody to race again with
+            set(AGAIN, Menus.icon(Material.LIME_CONCRETE, againName(opens, group == null ? ""
+                    : PlayTogether.name(group.leader()))), e -> {
+                if (opens) {
+                    trials.party().openLobby(viewer, null);
+                    return;
+                }
+                viewer.closeInventory(); // they see who is being asked
+                plugin.games().guard(together, () -> together.goLineUp(viewer, GroupCatalog.TRIALS, lobby.course()));
+            });
         }
         exitTile();
+    }
+
+    /** "Race again". */
+    static final int AGAIN = 40;
+
+    /** Its NAME: the leader's ({@code opens}) shows the line-up; anyone else's tap asks the leader. */
+    static String againName(boolean opens, String leader) {
+        return "&a&lRace again &7- " + (opens ? "who's coming, and Go" : "ask " + leader);
     }
 
     /** One racer's line: their place and time in the NAME. */

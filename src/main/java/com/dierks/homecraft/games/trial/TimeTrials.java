@@ -506,6 +506,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
     public void stop() {
         race.stop(); // WP-R1
         party.stop();
+        dropsTogether.stop();
         riders.stop(); // WP-CH
         for (TrialRun run : new ArrayList<>(runs.values())) {
             Player p = online(run.player); // guarded: never a throw out of a stop (and no server in a test)
@@ -1123,10 +1124,48 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
         return in;
     }
 
+    /**
+     * 0.67.0, a drop together: straight to the Dropper's first ledge, from home (a session of their own) or from the
+     * Clubhouse (a hand-out), never through the Clubhouse's waiting room, a warm-up choice or a practice drop. The
+     * run made there joins the group's drop ({@link DropsTogether#take}). False (told why) when they can't come.
+     */
+    boolean beginTogether(Player player, Course course) {
+        World world = course.ready() ? Bukkit.getWorld(course.world()) : null;
+        if (world == null) {
+            games().tell(player, Refusal.of("That course isn't ready right now."));
+            return false;
+        }
+        if (race.refuseSolo(player, course.id())) {
+            return false;
+        }
+        warmups.forget(player);
+        com.dierks.homecraft.games.clubhouse.ClubDoor club = com.dierks.homecraft.games.clubhouse.Clubhouse.door(games());
+        if (club != null && club.seatable(player.getUniqueId())) {
+            Refusal r = ClubSolo.seat(club, player, this, course.id(), course.world(), () -> sessions().entryRefusal(this),
+                    q -> readyFromClub(q, course));
+            if (r != null) {
+                games().tell(player, r);
+                return false;
+            }
+            return true;
+        }
+        Course.Spot s = course.start();
+        Location start = new Location(world, s.x(), s.y(), s.z(), s.yaw(), s.pitch());
+        return sessions().enter(player, this, course.id(), start, p -> ready(p, course, false));
+    }
+
+    /** The Dropper's group mode (0.67.0). */
+    public DropsTogether dropsTogether() {
+        return dropsTogether;
+    }
+
+    private final DropsTogether dropsTogether = new DropsTogether(this);
+
     /** In, saved, cleared: the kit, the boat, and the countdown. */
     private void ready(Player p, Course course, boolean test) {
         end(p);
         TrialRun run = new TrialRun(p.getUniqueId(), course, test, COUNTDOWN_TICKS + 1);
+        run.together = dropsTogether.take(p.getUniqueId());
         runs.put(p.getUniqueId(), run);
         loadSplits(run); // 0.38.4
         arm(p, run, true);
@@ -1155,6 +1194,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
         end(p);
         TrialRun run = new TrialRun(p.getUniqueId(), course, false, COUNTDOWN_TICKS + 1);
         run.fromClub = true;
+        run.together = dropsTogether.take(p.getUniqueId());
         runs.put(p.getUniqueId(), run);
         loadSplits(run); // 0.38.4
         Location start = backTo(run, -1);
@@ -1365,6 +1405,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
         race.sweepArrivals(); // WP-R1: a racer whose entry was dropped on the way in never holds a race up
         if (++riderTicks % 20 == 0) {
             riders.second(); // WP-CH: a rider out of the boat is put back
+            dropsTogether.second(); // 0.67.0: a drop together that is over
         }
         if (runs.isEmpty()) {
             return;
@@ -2328,6 +2369,13 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
                 sound(() -> Sounds.received(p));
             }
             case VOID, STALE -> {
+                if (run.drop != null && run.drop.carried()) {
+                    // 0.67.0: carried along in a drop together: never a red "didn't count" for a small child
+                    p.sendMessage(Text.of(DropperText.HELPED));
+                    title(p, DropperText.HELPED_TITLE, DropperText.HELPED_SUBTITLE, 50);
+                    sound(() -> Sounds.received(p));
+                    break;
+                }
                 log().info("Time trials: " + p.getName() + (Bedrock.is(p) ? " (Bedrock)" : "") + "'s run on "
                         + run.course.id() + " in " + TrialText.time(ms) + " didn't count - " + verdict.reason());
                 p.sendMessage(Text.of("&cThat run didn't count. &7(" + verdict.reason() + ")"));
@@ -2772,7 +2820,26 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
 
     /** "Race with friends" on a course screen, or {@code /hcm play race <course>} (D4): the party's lobby. */
     public void raceWithFriends(Player player, String courseId, Runnable back) {
-        party.open(player, courseId, back);
+        Course c = openCourse(courseId);
+        com.dierks.homecraft.games.group.PlayTogether together =
+                com.dierks.homecraft.games.group.PlayTogether.of(games());
+        if (c == null || together == null) {
+            games().tell(player, Refusal.of(c == null ? "That course is closed right now."
+                    : "Playing together is switched off right now."));
+            return;
+        }
+        // 0.67.0: "Play together" on a course is a pick on the Play together screen: the group's, or theirs alone
+        boolean dropper = c.kind() == TrialKind.DROPPER;
+        com.dierks.homecraft.games.group.GroupCatalog.Entry entry = new com.dierks.homecraft.games.group.GroupCatalog.Entry(
+                dropper ? com.dierks.homecraft.games.group.GroupCatalog.Kind.DROPPER
+                        : com.dierks.homecraft.games.group.GroupCatalog.Kind.RACE,
+                id(), c.id(), c.name(), icon(c.kind()).name(), 1, settings().partyMax(), null);
+        games().guard(together, () -> together.tap(player, entry, back));
+    }
+
+    /** Whether {@code player} is paired as someone's rider (riding in the back seat instead of racing). */
+    public boolean isRider(UUID player) {
+        return riders.isRider(player);
     }
 
     /** The party races (D4), for their screens. */

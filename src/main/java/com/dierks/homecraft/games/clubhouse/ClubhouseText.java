@@ -20,7 +20,12 @@ public final class ClubhouseText {
             + " go straight to the grid.";
     public static final String WAIT_NIGHT = "&bYou're waiting in the Clubhouse. &7We'll take you to the track when"
             + " Race Night starts.";
-    public static final String SPECTATING = "&7You're watching from the Clubhouse. &7You won't be put in a race.";
+    public static final String SPECTATING = "&7You're watching from the Clubhouse, not racing.";
+    /** 0.67.0: Watch, tapped on a race's (or a drop's) screen before it starts: "You'll watch River Run ...". */
+    public static String watchingNext(String course) {
+        return "&7You'll watch &f" + course + " &7from the Clubhouse. You're in the game after it.";
+    }
+
     public static final String BACK_PARTY = "&dBack in the Clubhouse! &7Look at the board for the results.";
     public static final String BACK_GOLF = "&dBack in the Clubhouse! &7The board shows how your group did.";
     public static final String NIGHT_OVER = "&6Race Night is over - great racing! &7Everyone to the Clubhouse!";
@@ -32,7 +37,7 @@ public final class ClubhouseText {
             + " there from home.";
     public static final String NO_GRID = "Couldn't get you to the grid - you're still in the Clubhouse.";
     public static final String ALREADY = "&7You're in the Clubhouse already.";
-    public static final String NOT_SPECTATOR = "&7You're racing next time - you'll go straight to the grid.";
+    public static final String NOT_SPECTATOR = "&7You're in the next one - you'll go straight to it.";
 
     // ---- timeouts and the restart ---------------------------------------------------------------
 
@@ -66,7 +71,7 @@ public final class ClubhouseText {
 
     // ---- the kit --------------------------------------------------------------------------------
 
-    public static final String KIT_PARTY = "&dParty &7- open your party screen";
+    public static final String KIT_PARTY = "&aGo! &7- your race's screen";
     public static final String KIT_RESULTS = "&eResults &7- the last race";
     /** 0.38.3: the same item while the player's own solo run or round here is newer than the last race's. */
     public static final String KIT_RESULTS_MINE = "&eResults &7- your last run";
@@ -77,6 +82,8 @@ public final class ClubhouseText {
     // ---- the Watch and Go buttons -----------------------------------------------------------------
 
     public static final String GO_BUTTON = "&6Go to the Clubhouse &7- wait there";
+    /** 0.67.0: the same button once tapped, on that race's screen: one more tap and they race after all. */
+    public static final String WATCH_UNDO = "&aYou're watching this one &7- tap to play it after all";
     public static final String WATCH_BUTTON = "&bWatch &7- from the Clubhouse, not racing";
     public static final String WAIT_BUTTON = "&6Wait in the Clubhouse &7- we take you to the track";
 
@@ -86,7 +93,7 @@ public final class ClubhouseText {
     public static final String WAIT_HOVER = "Hang out with the other racers until it starts";
 
     /** What the host reads after a party race that came back to the Clubhouse. */
-    public static final String RACE_AGAIN = "&dRace again? &7Tap Party, then Race again!";
+    public static final String RACE_AGAIN = "&dAgain? &7Tap Play together, then Play again!";
 
     // ---- 0.38.3: through the Clubhouse (courses and mini golf) ----------------------------------
 
@@ -156,5 +163,5 @@ public final class ClubhouseText {
     }
 
     /** Kit slot 1, while not in a party: a challenge is a party race of two with anyone online. */
-    public static final String KIT_CHALLENGE = "&6Challenge &7- race anyone online";
+    public static final String KIT_CHALLENGE = "&dPlay together &7- pick a game for your group";
 }

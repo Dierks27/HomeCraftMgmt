@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -63,7 +64,9 @@ public final class GamesCommand {
     public static final String ADMIN = "hcm.games.admin";
 
     /** What a player in a world session may still use under {@code /hcm}. */
-    static final Set<String> IN_SESSION = Set.of("play", "leave", "games", "help");
+    static final Set<String> IN_SESSION = Set.of("play", "leave", "games", "help", "group", "together");
+    /** The {@code /hcm group} words (0.67.0), in the order help and tab completion list them. */
+    static final List<String> GROUP_WORDS = List.of("leave", "ask", "yes", "no", "notthis", "go", "end", "who", "family");
     /** The {@code /hcm games} verbs, in the order help and tab completion list them. */
     static final List<String> VERBS = List.of("status", "check", "feature", "break", "scores", "saved", "boat",
             "movement", "parlor");
@@ -355,6 +358,9 @@ public final class GamesCommand {
         }
         List<String> parts = new ArrayList<>();
         for (String game : Invites.FRIEND_GAMES) {
+            if (game.equals("trials") || game.equals("golf")) {
+                continue; // 0.67.0: nothing sends these any more ("Play together asks" covers races and golf)
+            }
             parts.add(inviteState(games, id, game));
         }
         parts.add(inviteState(games, id, Invites.COIN_FLIP));
@@ -408,9 +414,8 @@ public final class GamesCommand {
 
     private static String inviteState(GamesService games, UUID player, String gameId) {
         String name = switch (gameId) { // what the invite is for, as the player knows it
-            case "trials" -> "Party races";
+            case "group" -> "Play together asks"; // 0.67.0
             case "rider" -> "Ride along"; // WP-CH
-            case "golf" -> "Golf together"; // final gate: /hcm play invites on|off covers it
             default -> {
                 Game g = games.game(gameId);
                 yield g != null ? g.name() : gameId;
@@ -435,6 +440,181 @@ public final class GamesCommand {
             return;
         }
         WorldSessions.leaveCommand(plugin, player); // says "You're not in a game." when there is nothing
+    }
+
+    // ---------------------------------------------------------------------
+    //  /hcm group …, /hcm together (0.67.0)
+    // ---------------------------------------------------------------------
+
+    /**
+     * {@code /hcm group} and {@code /hcm together}: the Play together screen; {@code leave}, {@code ask <player>},
+     * {@code yes|no} (an ask), {@code notthis} (sit a game out), {@code go} (the leader, on a member's pick),
+     * {@code end} (the leader ends the game going on), {@code who}; and the admin's {@code family}.
+     * {@code args} is the whole {@code /hcm} argument list.
+     */
+    public void group(CommandSender sender, String[] args) {
+        String verb = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "";
+        if (verb.equals("family")) {
+            family(sender, args);
+            return;
+        }
+        Player player = self(sender, "Only players play together - from the console: /hcm group family ...");
+        if (player == null || deny(sender, PLAY)) {
+            return;
+        }
+        GamesService games = running(sender);
+        com.dierks.homecraft.games.group.PlayTogether t = games == null ? null
+                : com.dierks.homecraft.games.group.PlayTogether.of(games);
+        if (t == null) {
+            if (games != null) {
+                player.sendMessage(Text.of("&cPlaying together is switched off right now."));
+            }
+            return;
+        }
+        games.guard(t, () -> {
+            switch (verb) {
+                case "" -> {
+                    com.dierks.homecraft.games.Refusal r = games.canOpen(player, t);
+                    if (r == com.dierks.homecraft.games.Refusal.IN_SESSION && t.busy(player.getUniqueId())) {
+                        r = null; // in the group's own game: the screen says what is on, and holds the leader's End
+                    }
+                    if (r != null) {
+                        games.tell(player, r);
+                    } else {
+                        t.open(player, null);
+                    }
+                }
+                case "leave" -> t.leave(player);
+                case "ask", "invite" -> {
+                    if (args.length < 3) {
+                        player.sendMessage(Text.of("&cWho? &7/hcm group ask <player>"));
+                    } else {
+                        Player to = Bukkit.getPlayerExact(args[2]);
+                        if (to == null) {
+                            t.refuse(player, args[2] + " isn't online.");
+                        } else {
+                            t.ask(player, to);
+                        }
+                    }
+                }
+                case "yes", "join", "accept" -> t.answer(player, true);
+                case "no", "deny" -> {
+                    if (t.groups().askFor(player.getUniqueId()) != null) {
+                        t.answer(player, false);
+                    } else {
+                        t.declineSuggestion(player);
+                    }
+                }
+                case "notthis", "sit", "skip" -> t.notThisOne(player);
+                case "go" -> t.acceptSuggestion(player);
+                case "end" -> t.end(player);
+                case "who", "list" -> {
+                    com.dierks.homecraft.games.group.Groups.Group g = t.group(player.getUniqueId());
+                    if (g == null) {
+                        player.sendMessage(Text.of("&7You're not in a group. &8(/hcm together, then Ask a friend)"));
+                    } else {
+                        List<String> names = new ArrayList<>();
+                        for (UUID m : g.members()) {
+                            names.add((g.isLeader(m) ? "&6★ " : "&f") + com.dierks.homecraft.games.group.PlayTogether.name(m));
+                        }
+                        player.sendMessage(Text.of("&dYour group: " + String.join("&7, ", names)));
+                    }
+                }
+                default -> player.sendMessage(Text.of("&7/hcm together &8| &7/hcm group leave &8| &7ask <player> &8|"
+                        + " &7yes &8| &7no &8| &7notthis &8| &7go &8| &7end &8| &7who"));
+            }
+        });
+    }
+
+    /**
+     * {@code /hcm group family list | <follower> <followed> | <follower> off} (admin,
+     * {@code hcm.group.family}): who follows whom. A follower is in the followed player's group whenever both are
+     * online and goes where they go, with nothing to tap.
+     */
+    private void family(CommandSender sender, String[] args) {
+        if (deny(sender, com.dierks.homecraft.games.group.PlayTogether.PERMISSION_FAMILY)) {
+            return;
+        }
+        GamesService games = running(sender);
+        com.dierks.homecraft.games.group.PlayTogether t = games == null ? null
+                : com.dierks.homecraft.games.group.PlayTogether.of(games);
+        if (t == null) {
+            if (games != null) {
+                sender.sendMessage(Text.of("&cPlaying together is switched off (games.group.enabled)."));
+            }
+            return;
+        }
+        if (args.length < 3 || args[2].equalsIgnoreCase("list")) {
+            Map<UUID, UUID> all = t.family().all();
+            sender.sendMessage(Text.of(all.isEmpty() ? "&7Nobody follows anybody yet. &8/hcm group family <follower>"
+                    + " <followed>" : "&dFamily (who follows whom):"));
+            for (Map.Entry<UUID, UUID> e : all.entrySet()) {
+                sender.sendMessage(Text.of("  &f" + com.dierks.homecraft.games.group.PlayTogether.name(e.getKey())
+                        + " &7follows &f" + com.dierks.homecraft.games.group.PlayTogether.name(e.getValue())));
+            }
+            return;
+        }
+        if (args.length < 4) {
+            sender.sendMessage(Text.of("&cUsage: &7/hcm group family <follower> <followed> &8| &7<follower> off &8| &7list"));
+            return;
+        }
+        UUID follower = known(args[2]);
+        if (follower == null) {
+            sender.sendMessage(Text.of("&cNo player called " + args[2] + " has been here."));
+            return;
+        }
+        if (args[3].equalsIgnoreCase("off") || args[3].equalsIgnoreCase("none")) {
+            boolean did = games.guard(t, () -> t.unfollow(follower), false);
+            sender.sendMessage(Text.of(did ? "&7" + args[2] + " follows nobody now." : "&7" + args[2]
+                    + " wasn't following anybody."));
+            return;
+        }
+        UUID followed = known(args[3]);
+        if (followed == null) {
+            sender.sendMessage(Text.of("&cNo player called " + args[3] + " has been here."));
+            return;
+        }
+        String no = games.guard(t, () -> t.follow(follower, followed), "It couldn't be saved.");
+        sender.sendMessage(Text.of(no != null ? "&c" + no : "&d" + args[2] + " follows " + args[3] + " now: &7whenever"
+                + " both are online they are a group, and " + args[2] + " goes where " + args[3] + " goes."));
+    }
+
+    /** The id of a player who is online or has been here, by name; else {@code null}. */
+    private static UUID known(String name) {
+        Player online = Bukkit.getPlayerExact(name);
+        if (online != null) {
+            return online.getUniqueId();
+        }
+        org.bukkit.OfflinePlayer off = Bukkit.getOfflinePlayerIfCached(name);
+        return off == null ? null : off.getUniqueId();
+    }
+
+    /** Tab completion for {@code /hcm group ...} ({@code args} is the whole {@code /hcm} list). */
+    public List<String> completeGroup(CommandSender sender, String[] args) {
+        List<String> out = new ArrayList<>();
+        if (!sender.hasPermission(PLAY)) {
+            return out;
+        }
+        String last = args[args.length - 1];
+        boolean admin = sender.hasPermission(com.dierks.homecraft.games.group.PlayTogether.PERMISSION_FAMILY);
+        if (args.length == 2) {
+            for (String w : GROUP_WORDS) {
+                if (!w.equals("family") || admin) {
+                    match(out, last, w);
+                }
+            }
+        } else if (args.length == 3 && args[1].equalsIgnoreCase("ask")) {
+            players(out, last);
+        } else if (args[1].equalsIgnoreCase("family") && admin) {
+            if (args.length == 3) {
+                match(out, last, "list");
+                players(out, last);
+            } else if (args.length == 4) {
+                match(out, last, "off");
+                players(out, last);
+            }
+        }
+        return out;
     }
 
     // ---------------------------------------------------------------------
@@ -887,7 +1067,10 @@ public final class GamesCommand {
             out.add("&e/hcm play break &7- Take a break: your own limits on games of chance");
             out.add("&e/hcm play accept|deny &7- answer a game invite");
             out.add("&e/hcm play invites [on|off] &7- invites to friend games");
-            out.add("&e/hcm play race <course> &7- race a course with friends (free, just for fun)"); // WP-R1 (D4)
+            out.add("&e/hcm together &7- Play together: pick a game for your group (also /hcm group)"); // 0.67.0
+            out.add("&e/hcm group ask <player> &7- ask someone into your group; &e/hcm group yes|no &7- answer");
+            out.add("&e/hcm group leave &7- leave your group; &e/hcm group notthis &7- sit one game out");
+            out.add("&e/hcm play race <course> &7- play a course together (free, just for fun)"); // WP-R1 (D4)
             out.add("&e/hcm play news [on|off] &7- a line in chat when new courses are up");
             out.add("&e/hcm play cup [on|off] &7- the Weekly Cup on the course screens");
             out.add("&e/hcm play clubhouse &7- hang out in the Clubhouse (and back from watching)"); // WP-CH

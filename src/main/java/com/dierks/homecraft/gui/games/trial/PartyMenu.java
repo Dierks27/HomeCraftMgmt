@@ -3,6 +3,10 @@ package com.dierks.homecraft.gui.games.trial;
 import com.dierks.homecraft.HomeCraftManagement;
 import com.dierks.homecraft.games.clubhouse.Clubhouse;
 import com.dierks.homecraft.games.clubhouse.ClubhouseText;
+import com.dierks.homecraft.games.Refusal;
+import com.dierks.homecraft.games.group.PlayTogether;
+import com.dierks.homecraft.games.trial.TrialKind;
+import org.bukkit.inventory.ItemStack;
 import com.dierks.homecraft.games.cup.live.CupLink;
 import com.dierks.homecraft.games.trial.Course;
 import com.dierks.homecraft.games.trial.PartyLobby;
@@ -21,17 +25,18 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * A party race's lobby (54, owner decision D4): who's in, who's ready, and the host's Start.
+ * A line-up's screen (54; owner decision D4's lobby, and from 0.67.0 a group's SETUP STEP for a race or a drop
+ * together): who's coming and the leader's one big Go.
  *
- * <p>4 the party ("Party race: River Run - 3 of 8 in", free and just for fun); 11 the last race's
- * results; 13 Start (the host's; greyed with the reason in its NAME otherwise); 15 Leave the party;
- * 19-25 and 28-34 everyone in, in join order, the host marked and ready or not in each NAME; 36 Go
- * to the Clubhouse and 37 Watch, while the Clubhouse is open (WP-CH); 38 Invite a friend; 39 Take a
- * rider, on a boat course while ride along is on (WP-CH); 40 Ready; 42 Warm up first (the host's
- * choice); 44 this week's Cup on the course, when it runs one ({@link CupLink#button}: "Enter this
- * week's Cup: 5 tokens..." in its NAME, since a party race's finish counts for the Cup like any run);
- * 49 the way out; 45 and 53 stay filler. It repaints every second, so a friend who joins shows up at
- * once. Every key fact is in an item NAME for Bedrock.
+ * <p>4 what it is ("Race together: River Run - 3 coming", free and just for fun); 11 the last race's results; 12-14
+ * the big green Go (the leader's: it is the group's Go, so friends get their countdown and family just comes; grey
+ * with the reason in its NAME otherwise); 15 End the race (the leader's, while one is on: a race waits for everyone);
+ * 19-25 and 28-34 everyone coming, in order, the leader marked; 37 Watch, while the Clubhouse is open (WP-CH); 38 Ask
+ * a friend (they join the GROUP, with one tap); 39 Take a rider, on a boat course while ride along is on (WP-CH); 42
+ * straight to the 3-2-1, or a warm-up first (the leader's choice; never on a Dropper); 44 this week's Cup on the
+ * course, when it runs one; 49 the way out. There is no "Leave the party" and no "Ready": nobody is kept in a
+ * line-up (it follows the group), and the Go doesn't wait on anyone tapping a word. It repaints every second. Every
+ * key fact is in an item NAME for Bedrock.
  */
 public final class PartyMenu extends GameMenu {
 
@@ -39,8 +44,7 @@ public final class PartyMenu extends GameMenu {
     static final int[] MEMBER_SLOTS = {19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34};
     /** This week's Cup on the party's course (the course screen's own Cup item). */
     public static final int CUP_SLOT = 44;
-    /** WP-CH: "Go to the Clubhouse" and "Watch", while the Clubhouse is open. */
-    public static final int CLUB_SLOT = 36;
+    /** WP-CH: "Watch", while the Clubhouse is open (0.67.0: "Go to the Clubhouse" is gone - Go takes the group). */
     public static final int WATCH_SLOT = 37;
     /** WP-CH: "Take a rider (back seat)" on a boat course's party. */
     public static final int RIDER_SLOT = 39;
@@ -56,7 +60,7 @@ public final class PartyMenu extends GameMenu {
         super(plugin, trials, viewer, back);
         this.trials = trials;
         this.party = trials.party();
-        init(54, Text.of(MenuStyle.title("Race with friends")));
+        init(54, Text.of(MenuStyle.title("Play together")));
     }
 
     @Override
@@ -70,17 +74,21 @@ public final class PartyMenu extends GameMenu {
         fill();
         PartyLobby lobby = party.lobby(viewer.getUniqueId());
         if (lobby == null) {
-            set(22, Menus.icon(Material.PAPER, "&7You're not in a party any more"), null);
+            set(22, Menus.icon(Material.PAPER, "&7That game has moved on &8- pick one on Play together"), null);
             exitTile();
             return;
         }
         UUID me = viewer.getUniqueId();
         boolean host = lobby.isHost(me);
-        boolean racing = party.racing(lobby);
+        boolean racing = party.busy(me);
+        Course raced = trials.course(lobby.course());
+        boolean dropper = raced != null && raced.kind() == TrialKind.DROPPER;
         String course = party.courseName(lobby);
-        set(4, Menus.icon(Material.CAKE, "&dParty race: " + course + " &7- " + lobby.size() + " of " + lobby.max() + " in",
-                "&7Free, just for fun: no entry, no prizes.", "&7Your time also counts on the course,",
-                "&7like any run.", "&7Host: &f" + party.name(lobby.host())), null);
+        PlayTogether together = PlayTogether.of(plugin.games());
+        set(4, Menus.icon(Material.CAKE, (dropper ? "&dDrop together: " : "&dRace together: ") + course + " &7- "
+                + lobby.size() + " coming", "&7Free, just for fun: no entry, no prizes.",
+                "&7Your time also counts on the course,", "&7like any run.", "&7Leader: &f" + party.name(lobby.host())),
+                null);
 
         List<PartyRace.Line> last = party.lastResults(lobby);
         if (!last.isEmpty()) {
@@ -91,75 +99,90 @@ public final class PartyMenu extends GameMenu {
         }
 
         if (racing) {
-            set(13, Menus.icon(Material.CLOCK, "&eRacing now &7- " + course), null);
+            List<String> still = party.stillRacing(lobby);
+            set(13, Menus.icon(Material.CLOCK, (dropper ? "&eDropping now &7- " : "&eRacing now &7- ") + course
+                    + (still.isEmpty() ? "" : " &7(still going: " + String.join(", ", still) + ")")), null);
+            if (host) { // 0.67.0: the race waits for everyone; this is the leader's clear way to end it
+                set(15, Menus.icon(Material.RED_CONCRETE, dropper ? "&c&lEnd the drop" : "&c&lEnd the race",
+                        "&7Everyone still going stops.", "&7What they hadn't finished doesn't count."), e -> {
+                    party.endNow(viewer);
+                    refresh();
+                });
+            }
         } else if (host) {
             String problem = party.startProblem(viewer);
             if (problem == null) {
-                set(13, Menus.glint(Menus.icon(Material.LIME_CONCRETE, startName(!last.isEmpty(),
-                                Clubhouse.offered(plugin.games())),
-                        "&7Everyone free goes to the grid.", "&7One 3-2-1 for all."), true), e -> {
-                    viewer.closeInventory();
-                    party.start(viewer);
-                });
+                ItemStack go = Menus.glint(Menus.icon(Material.LIME_CONCRETE, startName(!last.isEmpty(), dropper),
+                        dropper ? "&7Everyone to the first ledge." : "&7Everyone goes to the grid.",
+                        "&7One 3-2-1 for all."), true);
+                for (int slot : GO_SLOTS) { // one big green Go, three slots wide
+                    set(slot, go, e -> {
+                        viewer.closeInventory();
+                        if (together != null) {
+                            plugin.games().guard(together, () -> together.goLineUp(viewer,
+                                    com.dierks.homecraft.games.group.GroupCatalog.TRIALS, lobby.course()));
+                        } else {
+                            party.start(viewer);
+                        }
+                    });
+                }
             } else {
-                set(13, Menus.icon(Material.GRAY_DYE, "&7Start &8- " + problem), null);
+                set(13, Menus.icon(Material.GRAY_DYE, "&7Go &8- " + problem, "&7Alone? An NPC racer joins you",
+                        "&7in a moment (if they are on)."), e -> plugin.games().tell(viewer, Refusal.of(problem)));
             }
         } else {
-            set(13, Menus.icon(Material.GRAY_DYE, "&7Waiting for " + party.name(lobby.host()) + " to start"), null);
+            set(13, Menus.icon(Material.GRAY_DYE, "&7Waiting for " + party.name(lobby.host()) + "'s Go"), null);
         }
-
-        set(15, Menus.icon(Material.RED_CONCRETE, "&cLeave the party", "&7The others carry on."), e -> {
-            party.leave(viewer);
-            viewer.closeInventory();
-        });
 
         List<UUID> members = lobby.members();
         for (int i = 0; i < members.size() && i < MEMBER_SLOTS.length; i++) {
             UUID id = members.get(i);
-            boolean ready = lobby.isReady(id);
-            String name = party.name(id) + (lobby.isHost(id) ? " &6(host)" : "");
-            set(MEMBER_SLOTS[i], racing ? Menus.icon(Material.OAK_BOAT, "&e" + name + " &7- racing")
-                    : ready ? Menus.icon(Material.LIME_DYE, "&a" + name + " &7- ready")
-                    : Menus.icon(Material.GRAY_DYE, "&f" + name + " &7- not ready yet"), null);
+            String name = party.name(id) + (lobby.isHost(id) ? " &6(leader)" : "");
+            if (!racing && Clubhouse.watchesNext(plugin.games(), id, lobby.course())) {
+                set(MEMBER_SLOTS[i], Menus.icon(Material.SPYGLASS, "&b" + name + " &7- watching this one"), null);
+                continue;
+            }
+            set(MEMBER_SLOTS[i], racing ? Menus.icon(dropper ? Material.WATER_BUCKET : Material.OAK_BOAT, "&e" + name
+                    + (dropper ? " &7- dropping" : " &7- racing")) : Menus.icon(Material.LIME_DYE, "&a" + name + " &7- coming"),
+                    null);
         }
         npcTiles(lobby, members.size(), racing); // stage 2
 
         if (!racing) {
             int left = lobby.max() - lobby.size();
-            if (left > 0) {
-                set(38, Menus.icon(Material.WRITABLE_BOOK, "&aInvite a friend &7- " + left + " place"
-                                + (left == 1 ? "" : "s") + " left", "&7They get a Play? screen, or",
-                        "&7[Accept] in chat."), e -> party.invite(viewer, this::reopen));
-            } else {
-                set(38, Menus.icon(Material.BOOK, "&7The party is full"), null);
+            if (together != null) {
+                set(38, left > 0 ? Menus.icon(Material.WRITABLE_BOOK, "&a&l+ Ask a friend &7- " + left + " place"
+                        + (left == 1 ? "" : "s") + " left", "&7They join your group with one tap,", "&7and are in this "
+                        + (dropper ? "drop." : "race.")) : Menus.icon(Material.BOOK, "&7The " + (dropper ? "drop" : "race")
+                        + " is full"), left > 0 ? e -> new com.dierks.homecraft.gui.games.group.GroupAskMenu(plugin,
+                        together, viewer, 0, this::reopen).open(viewer) : null);
             }
-            boolean ready = lobby.isReady(me);
-            set(40, Menus.icon(ready ? Material.LIME_CONCRETE : Material.YELLOW_CONCRETE,
-                    ready ? "&aYou're ready &7- click to undo" : "&eClick when you're ready"), e -> {
-                party.toggleReady(viewer);
-                refresh();
-            });
-            boolean warm = party.warmup(lobby);
-            int seconds = trials.settings().warmupSeconds();
-            String warmName = !trials.settings().warmupsOn() ? "&7Warm up first: off on this server"
-                    : warm ? "&bWarm up first: on &7(" + Warmup.clock(seconds) + ")" : "&7Warm up first: off";
-            set(42, Menus.icon(Material.CLOCK, warmName, host ? "&7Click to change." : "&7The host chooses.",
-                    "&7Free " + Warmup.lapsWord(trials.course(lobby.course())) + " before the grid,", // "runs" downhill
-                    "&7never timed or counted."), host ? e -> {
-                party.toggleWarmup(viewer);
-                refresh();
-            } : null);
-            CupLink.Button b = cupButton(lobby);
-            if (b != null) {
-                set(CUP_SLOT, b.icon(), e -> b.click().run());
+            if (!dropper) {
+                boolean warm = party.warmup(lobby);
+                int seconds = trials.settings().warmupSeconds();
+                String warmName = !trials.settings().warmupsOn() ? "&7Straight to the 3-2-1 &8(warm-ups are off here)"
+                        : warm ? "&bWarm up first: on &7(" + Warmup.clock(seconds) + ")"
+                        : "&aStraight to the 3-2-1 &7- no warm-up";
+                set(42, Menus.icon(Material.CLOCK, warmName, host ? "&7Click to change." : "&7The leader chooses.",
+                        "&7A warm-up is free " + Warmup.lapsWord(raced) + " before the grid,", // "runs" downhill
+                        "&7never timed or counted."), host ? e -> {
+                    party.toggleWarmup(viewer);
+                    refresh();
+                } : null);
+                CupLink.Button b = cupButton(lobby);
+                if (b != null) {
+                    set(CUP_SLOT, b.icon(), e -> b.click().run());
+                }
             }
         }
-        Course raced = trials.course(lobby.course());
         clubButtons(clubSlots(Clubhouse.offered(plugin.games()), raced != null
                 && com.dierks.homecraft.games.trial.RideAlong.offered(plugin.games(), raced.kind()), racing,
-                trials.onRun(me)), raced); // WP-CH
+                trials.onRun(me)), raced, racing); // WP-CH
         exitTile();
     }
+
+    /** The big green Go: the middle of the second row, three slots wide. */
+    static final int[] GO_SLOTS = {12, 13, 14};
 
     /**
      * Stage 2: the party's NPC players after its members, each "Pip ⚙ NPC ★ - ready" (the gear, the word and its
@@ -182,27 +205,23 @@ public final class PartyMenu extends GameMenu {
     }
 
     /**
-     * The Start tile's NAME: "Race again!" only after a race while the Clubhouse is open (everyone
-     * still there is seated again from it); with the Clubhouse off it is always "Start the race!"
-     * (the Clubhouse review, #10).
+     * The Go tile's NAME (0.67.0): "Go!" in big letters, "Go again!" after a race of this line-up; a Dropper's says
+     * what it is.
      */
-    static String startName(boolean raced, boolean clubhouseOpen) {
-        return raced && clubhouseOpen ? "&aRace again!" : "&aStart the race!";
+    static String startName(boolean raced, boolean dropper) {
+        return "&a&l▶ " + (raced ? "Go again!" : "Go!") + (dropper ? " &7- drop together" : " &7- race together");
     }
 
     /**
-     * Which of the Clubhouse's items show (WP-CH), like the other pre-race items: before the race, Go
-     * to the Clubhouse (36), Watch (37) and, on a boat course, Take a rider (39). While the party is
-     * racing, Go and Take a rider are hidden as Invite, Ready, Warm up and the Cup are (nobody joins a
-     * race under way, and a driver can't take a rider mid-race); Watch stays for a member who isn't in
-     * the race, since watching live is for a race going on, and is hidden from a racer.
+     * Which of the Clubhouse's items show (WP-CH), like the other pre-race items: before the race, Watch (37)
+     * and, on a boat course, Take a rider (39). While the race is on, Take a rider is hidden as Ask a friend,
+     * Warm up and the Cup are (nobody joins a race under way, and a driver can't take a rider mid-race); Watch
+     * stays for a member who isn't in the race, since watching live is for a race going on, and is hidden from
+     * a racer.
      */
     static java.util.Set<Integer> clubSlots(boolean clubhouseOpen, boolean ridersOffered, boolean racing,
                                             boolean viewerRacing) {
         java.util.Set<Integer> out = new java.util.TreeSet<>();
-        if (clubhouseOpen && !racing) {
-            out.add(CLUB_SLOT);
-        }
         if (clubhouseOpen && !viewerRacing) {
             out.add(WATCH_SLOT);
         }
@@ -213,20 +232,20 @@ public final class PartyMenu extends GameMenu {
     }
 
     /** WP-CH: the Clubhouse's items in {@code slots}. */
-    private void clubButtons(java.util.Set<Integer> slots, Course c) {
-        if (slots.contains(CLUB_SLOT)) {
-            set(CLUB_SLOT, Menus.icon(Material.OAK_DOOR, ClubhouseText.GO_BUTTON, "&7Hang out with friends until",
-                    "&7the race; you go straight to the grid."), e -> {
-                viewer.closeInventory();
-                Clubhouse.go(plugin.games(), viewer);
-            });
-        }
+    private void clubButtons(java.util.Set<Integer> slots, Course c, boolean racing) {
         if (slots.contains(WATCH_SLOT)) {
-            set(WATCH_SLOT, Menus.icon(Material.SPYGLASS, ClubhouseText.WATCH_BUTTON, "&7Watch the race and the results",
-                    "&7without racing this time."), e -> {
-                viewer.closeInventory();
-                Clubhouse.watch(plugin.games(), viewer);
-            });
+            boolean next = !racing && c != null; // before it starts: this one only, and a second tap takes it back
+            boolean on = next && Clubhouse.watchesNext(plugin.games(), viewer.getUniqueId(), c.id());
+            set(WATCH_SLOT, Menus.glint(Menus.icon(Material.SPYGLASS, on ? ClubhouseText.WATCH_UNDO
+                    : ClubhouseText.WATCH_BUTTON, "&7Watch this one and the results", "&7without playing this time."), on),
+                    e -> {
+                        viewer.closeInventory();
+                        if (next) {
+                            Clubhouse.watchNext(plugin.games(), viewer, c.id(), c.name());
+                        } else {
+                            Clubhouse.watch(plugin.games(), viewer);
+                        }
+                    });
         }
         if (slots.contains(RIDER_SLOT) && c != null) {
             set(RIDER_SLOT, Menus.icon(Material.OAK_BOAT, com.dierks.homecraft.games.trial.RideAlong.BUTTON,
@@ -248,18 +267,19 @@ public final class PartyMenu extends GameMenu {
     }
 
     /**
-     * "Race with friends" on a course's screen (D4): "&amp;dRace with friends &amp;7- free, up to 8", or the
-     * party the viewer is already in.
+     * "Play together" on a course's screen (0.67.0; it was "Race with friends" and "Challenge someone"): the key
+     * fact in the NAME, and who would come.
      */
-    public static org.bukkit.inventory.ItemStack tile(TimeTrials trials, Player viewer) {
-        PartyLobby mine = trials.party().lobby(viewer.getUniqueId());
-        if (mine != null) {
-            return Menus.icon(Material.CAKE, "&dYour party &7- " + trials.party().courseName(mine) + ", "
-                    + mine.size() + " of " + mine.max() + " in", "&7Click to open it.");
-        }
-        return Menus.icon(Material.CAKE, "&dRace with friends &7- free, up to " + trials.settings().partyMax(),
-                "&7Invite friends and race together,", "&7one 3-2-1 for everyone.",
-                "&7Your time counts as a normal run.", "&7No entry and no prizes - just fun.");
+    public static org.bukkit.inventory.ItemStack tile(HomeCraftManagement plugin, TimeTrials trials, Player viewer,
+                                                     Course course) {
+        boolean dropper = course != null && course.kind() == TrialKind.DROPPER;
+        PlayTogether together = PlayTogether.of(plugin.games());
+        int group = together == null ? 1 : together.members(viewer.getUniqueId()).size();
+        return Menus.icon(Material.CAKE, "&dPlay together &7- " + (group > 1 ? "your group of " + group
+                : "free, up to " + trials.settings().partyMax()), dropper ? "&7Drop together: everyone in the shaft,"
+                : "&7Race together: one 3-2-1 for everyone,", dropper ? "&7and whoever lands waits for the others."
+                : "&7and nobody is cut off at the end.", "&7Your time counts as a normal run.",
+                "&7No entry and no prizes - just fun.");
     }
 
     private void reopen() {

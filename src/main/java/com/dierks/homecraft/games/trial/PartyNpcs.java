@@ -287,13 +287,13 @@ public final class PartyNpcs implements WorldNpcs {
                 CpuPlayer joined = CpuRoster.byId(ch.joined());
                 if (c.claim(joined, where)) {
                     say(lobby, "&b" + CpuRoster.tagged(c.name(joined)) + " &e" + joined.level().starText()
-                            + " &bjoined the party! &7Start when you like - or wait for a friend.");
+                            + " &bjoins your race! &7Tap Go when you like - or ask a friend.");
                 } else {
                     lobby.removeNpc(ch.joined()); // it went somewhere else this very moment
                 }
             }
             if (!ch.left().isEmpty()) {
-                say(lobby, "&7The NPCs left the party.");
+                say(lobby, "&7The NPCs left the race.");
             }
             List<UUID> now2 = lobby.npcs();
             List<UUID> was = seen.put(lobby.id(), now2);

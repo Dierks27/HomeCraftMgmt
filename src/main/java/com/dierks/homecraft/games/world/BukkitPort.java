@@ -331,7 +331,7 @@ final class BukkitPort implements SessionCore.Port<Player, ItemStack> {
         Entity body = p; // Player#isOnGround is deprecated (the client says it); good enough for a refusal
         return new SessionCore.Standing(p.isDead(), p.isSleeping(), p.isGliding(), vehicle != null, ownBoat,
                 otherScreen, p.getFallDistance(), body.isOnGround(), p.getFireTicks(), p.isInLava(), p.isInWater(),
-                sinceHurt);
+                sinceHurt, p.isFlying() || p.isClimbing());
     }
 
     @Override

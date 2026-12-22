@@ -127,7 +127,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     static final String GO_NOW = "go_now";
     static final String STAY = "stay";
     static final String GAMES = "games";
-    /** 0.38.4: "Challenge - race anyone online" (slot 1, while not in a party). */
+    /** 0.67.0: "Play together" (slot 1; the action keeps 0.38.4's name, when it was "Challenge"). */
     static final String CHALLENGE = "challenge";
     static final String LEAVE = "leave";
     /**
@@ -242,9 +242,14 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
 
     /**
      * Someone on their way into the Clubhouse's own session: why they come, whether to watch live at once,
-     * and (0.38.3) the course or round they go on to after the countdown, or {@code null}.
+     * (0.38.3) the course or round they go on to after the countdown, or {@code null}, and (0.67.0) the course
+     * whose next race they asked to watch, or {@code null}.
      */
-    private record Arrival(ClubVisits.Kind kind, boolean spectator, boolean watch, ClubNext next) {
+    private record Arrival(ClubVisits.Kind kind, boolean spectator, boolean watch, ClubNext next, String watchNext) {
+
+        Arrival(ClubVisits.Kind kind, boolean spectator, boolean watch, ClubNext next) {
+            this(kind, spectator, watch, next, null);
+        }
 
         Arrival(ClubVisits.Kind kind, boolean spectator) {
             this(kind, spectator, false);
@@ -817,7 +822,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             case GO_NOW -> goNext(player);
             case STAY -> stay(player);
             case GAMES -> games().openGamesScreen(player, null);
-            case CHALLENGE -> com.dierks.homecraft.games.trial.PartyRaces.challengeFromClub(games(), player); // 0.38.4
+            case CHALLENGE -> openTogether(player); // 0.67.0: Play together (it was "Challenge")
             default -> {
                 // "leave" is the kit guard's
             }
@@ -849,16 +854,77 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
 
     /** A Watch button: into the Clubhouse as a spectator (never seated), or one already here stops racing. */
     public void spectate(Player p) {
+        spectate(p, null, null);
+    }
+
+    /**
+     * {@link #spectate(Player)}; 0.67.0: with a {@code course}, for the next race (or drop) on it, which hasn't
+     * started: they watch that one, and are in the game after it.
+     */
+    private void spectate(Player p, String course, String courseName) {
         UUID id = p.getUniqueId();
         if (visits.in(id)) {
-            visits.spectator(id, true);
-            p.sendMessage(Text.of(ClubhouseText.SPECTATING));
+            if (course == null) {
+                visits.spectator(id, true);
+            } else {
+                visits.watchNext(id, course);
+            }
+            p.sendMessage(Text.of(course == null ? ClubhouseText.SPECTATING : ClubhouseText.watchingNext(courseName)));
             if (raceFor(id) != null) {
                 watchNow(p, null); // a race is going: Watch live starts at once
             }
             return;
         }
-        enter(p, kindFor(id), true, raceFor(id) != null);
+        if (enter(p, kindFor(id), true, raceFor(id) != null) && course != null) {
+            arriving.computeIfPresent(id, (k, a) -> new Arrival(a.kind(), true, a.watch(), a.next(), course));
+            p.sendMessage(Text.of(ClubhouseText.watchingNext(courseName)));
+        }
+    }
+
+    /**
+     * 0.67.0, a group's Go on {@code course} ({@code null}: a game that isn't a race or a drop): {@code p} plays it,
+     * unless they tapped Watch for this very one before it started. A Watch for an earlier race is over (they were
+     * left out of every later race and drop until they went home). Watching live is over either way: it was some
+     * other race. Nothing for anyone who isn't in the Clubhouse or on their way in.
+     */
+    public static void joinIn(GamesService games, Player p, String course) {
+        Clubhouse c = running(games);
+        if (c == null || p == null) {
+            return;
+        }
+        games.guard(c, () -> c.goingTo(p, course));
+    }
+
+    private void goingTo(Player p, String course) {
+        UUID id = p.getUniqueId();
+        arriving.computeIfPresent(id, (k, a) -> !a.spectator() || ClubVisits.watchesIt(a.watchNext(), course) ? a
+                : new Arrival(a.kind(), false, false, a.next()));
+        if (!visits.in(id)) {
+            return;
+        }
+        visits.go(id, course);
+        if (watch != null && watch.watching(id)) {
+            watch.stop(p, null);
+        }
+    }
+
+    /** 0.67.0: the race {@code player} asked to watch has started: the next Go takes them along again. */
+    public static void watchUsed(GamesService games, UUID player) {
+        Clubhouse c = running(games);
+        if (c != null && player != null) {
+            c.visits.watchUsed(player);
+            c.arriving.computeIfPresent(player, (k, a) -> new Arrival(a.kind(), a.spectator(), a.watch(), a.next()));
+        }
+    }
+
+    /** 0.67.0: whether {@code player} tapped Watch for the next race (or drop) on {@code course}. */
+    public static boolean watchesNext(GamesService games, UUID player, String course) {
+        Clubhouse c = running(games);
+        if (c == null || player == null) {
+            return false;
+        }
+        Arrival a = c.arriving.get(player);
+        return ClubVisits.watchesIt(a != null ? a.watchNext() : c.visits.watchNext(player), course);
     }
 
     private boolean enter(Player p, ClubVisits.Kind kind, boolean spectator) {
@@ -914,7 +980,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             games().sessions().leave(p, EndReason.FINISH);
             return;
         }
-        String line = a.spectator() ? ClubhouseText.SPECTATING : switch (a.kind()) {
+        String line = a.watchNext() != null ? null : a.spectator() ? ClubhouseText.SPECTATING : switch (a.kind()) {
             case PARTY -> ClubhouseText.WAIT_PARTY;
             case NIGHT -> ClubhouseText.WAIT_NIGHT;
             default -> ClubhouseText.WELCOME;
@@ -925,6 +991,9 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             line = ClubhouseText.offToLine(a.next().name());
         }
         welcome(p, a.kind(), a.spectator(), line);
+        if (a.watchNext() != null) {
+            visits.watchNext(p.getUniqueId(), a.watchNext()); // they were told what they'll watch when they tapped it
+        }
         if (a.next() != null) {
             title(p, ClubhouseText.offTo(a.next().name()), ClubhouseText.OFF_TO_SMALL);
         }
@@ -1406,6 +1475,11 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (games().parties().of(id) != null || (watch != null && watch.watching(id))) {
             return true;
         }
+        com.dierks.homecraft.games.group.PlayTogether together =
+                com.dierks.homecraft.games.group.PlayTogether.of(games());
+        if (together != null && together.busy(id)) {
+            return true; // 0.67.0: a group's game on its way (the countdown, the gathering) is not sitting idle
+        }
         if (games().inParlor(id) && games().game(ClubhouseRoom.MOB_RACES)
                 instanceof com.dierks.homecraft.games.chance.mobraces.MobRaces races
                 && races.phase() != com.dierks.homecraft.games.chance.mobraces.MobRaces.Phase.IDLE) {
@@ -1423,7 +1497,8 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     // ---- the kit --------------------------------------------------------------------------------
 
     /**
-     * The kit, key facts in the NAMES: 0 Party (while in a party race's lobby), 2 Results, 3 Go now (0.38.3,
+     * The kit, key facts in the NAMES: 0 Go! (their race's screen, for its leader only: nobody else's tap there
+     * does anything), 1 Play together, 2 Results, 3 Go now (0.38.3,
      * while on the way to a course or a round), 4 Watch live (while a race is going), 5 Stay here (with Go
      * now), 6 Games (0.38.3: pick a game), 7 My stats (0.38.3, the boards'), 8 Leave game (two clicks, the
      * kit guard's). Given again only when it changes.
@@ -1433,11 +1508,13 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (watch != null && watch.watching(id)) {
             return; // spectator mode can't use items: the action bar says how to come back
         }
-        boolean party = raceLobby(id) != null;
+        PartyLobby line = raceLobby(id);
+        boolean party = line != null && line.isHost(id);
+        boolean together = com.dierks.homecraft.games.group.PlayTogether.of(games()) != null;
         LiveRace live = followed();
         ClubNext next = lobby.next(id);
         boolean own = ownNewer(id);
-        String sig = (party ? "P" : "C") + (own ? "M" : "R") + (live != null ? "W" + live.key() : "")
+        String sig = (party ? "P" : "C") + (together ? "T" : "") + (own ? "M" : "R") + (live != null ? "W" + live.key() : "")
                 + (next != null ? "N" + next.gameId() + ":" + next.ref() : "") + "G"
                 + (settings().boards() ? "S" : "");
         if (sig.equals(kits.get(id)) || !inOurSession(p)) {
@@ -1447,12 +1524,12 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         games().sessions().stripKit(p); // the kit only: anything delivered mid-session stays, banked at the end (#3)
         PlayerInventory inv = p.getInventory();
         if (party) {
-            KitItems.put(inv, 0, KitItems.item(this, PARTY, Material.CAKE, ClubhouseText.KIT_PARTY,
-                    "&7Who's in, who's ready,", "&7and the host's Start."));
+            KitItems.put(inv, 0, KitItems.item(this, PARTY, Material.LIME_CONCRETE, ClubhouseText.KIT_PARTY,
+                    "&7Who's coming, and the", "&7leader's big green Go."));
         }
-        if (!party) { // 0.38.4: a challenge is a party race of two with anyone online
-            KitItems.put(inv, 1, KitItems.item(this, CHALLENGE, Material.GOLDEN_BOOTS, ClubhouseText.KIT_CHALLENGE,
-                    "&7Pick a course, then anyone", "&7who's free. They meet you here."));
+        if (together) { // 0.67.0: one screen for every game a group can play (it was "Challenge")
+            KitItems.put(inv, 1, KitItems.item(this, CHALLENGE, Material.CAKE, ClubhouseText.KIT_CHALLENGE,
+                    "&7Pick a picture, and everyone", "&7in your group goes there."));
         }
         KitItems.put(inv, 2, own
                 ? KitItems.item(this, RESULTS, Material.BOOK, ClubhouseText.KIT_RESULTS_MINE, "&7Your time, and Play again.")
@@ -1478,14 +1555,24 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         inv.setHeldItemSlot(next != null ? 3 : 2);
     }
 
-    /** The kit's Party: the party race's lobby screen. */
+    /** The kit's line-up item: the race's (or the drop's) setup screen. */
     private void openParty(Player p) {
         TimeTrials t = trials();
         if (t == null || raceLobby(p.getUniqueId()) == null) {
-            p.sendMessage(Text.of("&7You're not in a party."));
+            openTogether(p);
             return;
         }
         games().guard(t, () -> t.party().openLobby(p, null));
+    }
+
+    /** The kit's Play together (0.67.0): the one screen a group picks its games on. */
+    private void openTogether(Player p) {
+        com.dierks.homecraft.games.group.PlayTogether t = com.dierks.homecraft.games.group.PlayTogether.of(games());
+        if (t == null) {
+            p.sendMessage(Text.of("&7Playing together is switched off right now."));
+            return;
+        }
+        games().guard(t, () -> t.open(p, null));
     }
 
     /**
@@ -2430,6 +2517,26 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             return;
         }
         games.guard(c, () -> c.spectate(p));
+    }
+
+    /**
+     * 0.67.0: Watch on a race's (or a drop's) own screen before it starts: they watch that one, and only that one.
+     * Tapped again it is taken back, and they are in it after all.
+     */
+    public static void watchNext(GamesService games, Player p, String course, String courseName) {
+        Clubhouse c = running(games);
+        if (c == null) {
+            refuse(p, ClubhouseText.CLOSED);
+            return;
+        }
+        games.guard(c, () -> {
+            if (watchesNext(games, p.getUniqueId(), course)) {
+                c.goingTo(p, null);
+                p.sendMessage(Text.of(ClubhouseText.NOT_SPECTATOR));
+            } else {
+                c.spectate(p, course, courseName);
+            }
+        });
     }
 
     /** Whether the player is in the Clubhouse now (any reason). */

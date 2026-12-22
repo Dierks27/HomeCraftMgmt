@@ -21,10 +21,10 @@ import java.util.function.LongSupplier;
  * <p><b>Its life.</b> {@link State#SEATING} while the racers are taken in (two a tick), then the
  * optional shared warm-up ({@link State#WARMUP}: free laps from the course's start, "Ready" to be
  * done early), then everyone to the grid and one go tick for all ({@link State#GRID}), then
- * {@link State#RACING} until everyone is in (finished, left or voided), or
- * {@value #FINISH_WINDOW_SECONDS} seconds after the first finisher (on a Mountain Run v2, at least 1.25 of its
- * model time: {@link #finishWindowSeconds}, red-team F03), or {@value #MAX_RACE_MINUTES} minutes after Go;
- * then {@link State#DONE} and the group's results.
+ * {@link State#RACING} until everyone is in (finished, left or voided). 0.67.0: there is no cut-off after the first
+ * finisher any more (it cut a small, slow racer off two minutes behind a fast one): the race waits for everyone, up
+ * to one generous limit ({@code games.group.race_minutes}, {@value #MAX_RACE_MINUTES} as shipped), and the leader
+ * can end it ({@link #endNow}); then {@link State#DONE} and the group's results.
  *
  * <p><b>Fair and free.</b> Everyone starts on the same tick with the same clock (race mode's shared
  * Go). Positions are {@link RaceStandings}'. Each racer's finish is ALSO a normal counted run on the
@@ -72,10 +72,13 @@ public final class PartyRace implements RaceLink {
     static final long GRID_SETTLE = 40;
     /** From the grid to Go: 5 seconds, the last 3 counted down. */
     static final long GO_DELAY = 100;
-    /** The race ends this long after the first finisher (a Mountain Run v2's may be longer). */
+    /**
+     * What a party race's finish window was before 0.67.0 (it ended this long after the first finisher, cutting a
+     * slow racer off). Kept only for {@link #finishWindowSeconds}, which nothing ends a race by any more.
+     */
     static final int FINISH_WINDOW_SECONDS = NightRules.PARTY_WINDOW_SECONDS;
-    /** ...or this long after Go. */
-    static final int MAX_RACE_MINUTES = 10;
+    /** The race ends this long after Go at the latest, unless told otherwise ({@code games.group.race_minutes}). */
+    static final int MAX_RACE_MINUTES = 20;
 
     /** A racer, in grid order (pole first). */
     record Racer(UUID id, String name) {
@@ -122,8 +125,10 @@ public final class PartyRace implements RaceLink {
     private final Consumer<String> say;
     private final Map<UUID, Entry> entries = new LinkedHashMap<>();
     private final int warmupSeconds;
-    /** This race's finish window ({@link #finishWindowSeconds} of its course). */
-    private final int windowSeconds;
+    /** The race ends this many minutes after Go at the latest. */
+    private final int maxMinutes;
+    /** The leader ended it ({@link #endNow}). */
+    private boolean endedEarly;
     private State state = State.SEATING;
     private long goTick = Long.MAX_VALUE;
     private long warmupUntil;
@@ -138,6 +143,15 @@ public final class PartyRace implements RaceLink {
      */
     PartyRace(long lobbyId, Course base, List<Racer> racers, int warmupSeconds, LongSupplier ticks,
               Consumer<String> say) {
+        this(lobbyId, base, racers, warmupSeconds, MAX_RACE_MINUTES, ticks, say);
+    }
+
+    /**
+     * {@link #PartyRace(long, Course, List, int, LongSupplier, Consumer)} ending {@code maxMinutes} after Go at the
+     * latest (0.67.0: a group race waits for every racer; this is its one generous limit).
+     */
+    PartyRace(long lobbyId, Course base, List<Racer> racers, int warmupSeconds, int maxMinutes, LongSupplier ticks,
+              Consumer<String> say) {
         this.lobbyId = lobbyId;
         this.base = base;
         this.perLap = Laps.period(base.checkpoints());
@@ -150,7 +164,7 @@ public final class PartyRace implements RaceLink {
             entries.putIfAbsent(r.id(), new Entry(r.id(), r.name(), i++));
         }
         this.warmupSeconds = Math.max(0, warmupSeconds);
-        this.windowSeconds = finishWindowSeconds(base);
+        this.maxMinutes = Math.max(1, maxMinutes);
         if (this.warmupSeconds > 0) {
             // counted from after the seating, so the last racer in gets it all too
             warmupUntil = ticks.getAsLong() + seatingTicks(entries.size()) + this.warmupSeconds * 20L;
@@ -328,8 +342,8 @@ public final class PartyRace implements RaceLink {
                 }
             }
             case RACING -> {
-                boolean window = firstFinish >= 0 && now >= firstFinish + windowSeconds * 20L;
-                if (in() == 0 || window || now >= goTick + MAX_RACE_MINUTES * 60L * 20L) {
+                // 0.67.0: no cut-off after the first finisher: it waits for everyone still racing, up to its limit
+                if (in() == 0 || endedEarly || now >= goTick + maxMinutes * 60L * 20L) {
                     end();
                     return Step.END;
                 }
@@ -339,6 +353,37 @@ public final class PartyRace implements RaceLink {
             }
         }
         return Step.NONE;
+    }
+
+    /**
+     * 0.67.0, the leader's "End the race": it ends at its next tick, whoever is still going ("still racing" in the
+     * results, nothing more counted for them). Only once the race is under way; false before that.
+     */
+    boolean endNow() {
+        if (state != State.RACING && state != State.GRID && state != State.WARMUP) {
+            return false;
+        }
+        endedEarly = true;
+        if (state != State.RACING) {
+            end();
+        }
+        return true;
+    }
+
+    /** Who is still racing (seated, not finished or out): the names the leader's screen waits for. */
+    List<String> stillRacing() {
+        List<String> out = new ArrayList<>();
+        for (Entry e : entries.values()) {
+            if (!e.npc && e.seated && e.state == RaceStandings.State.RACING && e.result == null) {
+                out.add(e.name);
+            }
+        }
+        return out;
+    }
+
+    /** How many minutes after Go it ends at the latest. */
+    int maxMinutes() {
+        return maxMinutes;
     }
 
     /** Call the race off now (the course closed, the coordinator stopping): {@link State#DONE}. */

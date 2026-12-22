@@ -281,11 +281,14 @@ class PlayGateTest {
                 "0.57.0: Picture Bingo (its Arcade Room cabinet, played on its screen inside the Clubhouse)");
         assertTrue(PlayGate.FROM_CLUBHOUSE.contains(com.dierks.homecraft.games.clubhouse.HideAndSeek.SPEC.id()),
                 "hide_seek");
-        assertEquals(7, PlayGate.FROM_CLUBHOUSE.size(), "and no other TRIAL-kind game (Race Night, Falling Floors)");
+        assertTrue(PlayGate.FROM_CLUBHOUSE.contains(com.dierks.homecraft.games.group.PlayTogether.SPEC.id()),
+                "0.67.0: the Play together screen (the Clubhouse's kit opens it; it holds no session of its own)");
+        assertEquals(8, PlayGate.FROM_CLUBHOUSE.size(), "and no other TRIAL-kind game (Race Night, Falling Floors)");
         assertEquals(GameKind.GOLF, com.dierks.homecraft.games.golf.MiniGolf.SPEC.kind(), "golf passes by its kind");
         assertEquals(com.dierks.homecraft.games.hub.Hub.SPEC.id(), PlayGate.HUB, "the Hub");
-        assertEquals(java.util.Set.of(com.dierks.homecraft.games.snow.SnowballFight.SPEC.id()), PlayGate.FROM_HUB,
-                "0.62.0: only the Snowball Fight is opened from inside the Hub");
+        assertEquals(java.util.Set.of(com.dierks.homecraft.games.snow.SnowballFight.SPEC.id(),
+                        com.dierks.homecraft.games.group.PlayTogether.SPEC.id()), PlayGate.FROM_HUB,
+                "0.62.0: only the Snowball Fight is opened from inside the Hub (0.67.0: and the Play together screen)");
     }
 
     @Test

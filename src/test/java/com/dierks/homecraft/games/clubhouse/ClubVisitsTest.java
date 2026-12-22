@@ -182,6 +182,34 @@ class ClubVisitsTest {
     }
 
     @Test
+    void aWatchTappedForACoursesNextRaceIsForThatOneRace() {
+        ClubVisits v = new ClubVisits();
+        v.enter(ava, "Ava", ClubVisits.Kind.PARTY, 0);
+        v.watchNext(ava, "loop");
+        assertTrue(v.go(ava, "Loop"), "the race she asked to watch");
+        assertTrue(v.get(ava).spectator(), "she is kept off its grid");
+        assertTrue(v.go(ava, "loop"), "a Go that came to nothing used nothing up");
+        v.watchUsed(ava); // it started
+        assertTrue(v.get(ava).spectator(), "still not put in it");
+        assertFalse(v.go(ava, "loop"), "Race again: the next one is hers");
+        assertFalse(v.get(ava).spectator());
+
+        v.watchNext(ava, "loop");
+        assertFalse(v.go(ava, "river"), "another course than the one she asked to watch");
+        assertFalse(v.get(ava).spectator());
+        assertNull(v.watchNext(ava));
+
+        v.spectator(ava, true); // Watch while a race is on
+        assertFalse(v.go(ava, "loop"), "that race is over by the next Go: she plays");
+        v.watchNext(ava, "loop");
+        assertFalse(v.go(ava, null), "Hide and Seek is nothing to watch");
+        assertFalse(v.go(ben, "loop"), "not here");
+        v.watchNext(ava, "loop");
+        v.spectator(ava, false);
+        assertNull(v.watchNext(ava), "taken back");
+    }
+
+    @Test
     void visitorsKindsSpectatorsSpotsAndLeaving() {
         ClubVisits v = new ClubVisits();
         ClubVisits.Visit a = v.enter(ava, "Ava", ClubVisits.Kind.VISIT, 0);

@@ -396,6 +396,30 @@ public final class FloorIsLava implements Game, com.dierks.homecraft.games.cpu.W
     }
 
     /**
+     * 0.67.0, a group comes to play {@code mode}: the gate, then into the room as the mode screen's choice would
+     * ({@link #play}); and while the Clubhouse is open in this world they go back to it afterwards, whether they came
+     * from it or from home, so the group ends up in one place.
+     *
+     * @return whether the player is on their way (told why when not)
+     */
+    public boolean groupPlay(Player p, LavaMode mode) {
+        Refusal refusal = games().canOpen(p, this);
+        if (refusal != null) {
+            games().tell(p, refusal);
+            return false;
+        }
+        if (!join(p, mode, false)) {
+            return false;
+        }
+        ClubDoor club = Clubhouse.door(games());
+        LavaService s = service;
+        if (club != null && s != null && ClubRoute.sameWorld(club, s.world())) {
+            fromClub.add(p.getUniqueId());
+        }
+        return true;
+    }
+
+    /**
      * Into the room. A Clubhouse visitor's session is handed over in place and moved here; anyone else gets a
      * world session of their own.
      *

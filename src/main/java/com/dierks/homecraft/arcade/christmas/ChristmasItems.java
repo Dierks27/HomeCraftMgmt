@@ -48,11 +48,17 @@ public final class ChristmasItems {
     public static final String CANE = "cane";
     public static final String KEEPSAKE = "keepsake";
     public static final String STAR = "star";
+    /** 0.66.0: Rudolph's Red Nose, for finding all eight reindeer. */
+    public static final String NOSE = "nose";
 
     /** The bases: what a player without the pack sees. */
     public static final Material CANE_BASE = Material.APPLE;
     public static final Material KEEPSAKE_BASE = Material.STICK;
     public static final Material STAR_BASE = Material.NETHER_STAR;
+    /** 0.66.0: the nose is a red firework star (round, nothing to eat, nothing to place or use). */
+    public static final Material NOSE_BASE = Material.FIREWORK_STAR;
+    static final String NOSE_PREFIX = "xmas_nose_";
+    static final int NOSE_RED = 0xE02020;
 
     /** The candy cane's food: a little, edible when full (the treat is the speed). */
     static final int NUTRITION = 2;
@@ -94,6 +100,20 @@ public final class ChristmasItems {
                 "&8Arcade prize");
     }
 
+    /** 0.66.0: the nose's name, with the year. */
+    public static String noseName(int year) {
+        return "&cRudolph's Red Nose " + year;
+    }
+
+    /** The nose's lore. */
+    static List<String> noseLore(int year) {
+        return List.of("&7Christmas " + year, "&7For finding all eight reindeer!", "&aYours for good!", "&8Arcade prize");
+    }
+
+    static String noseId(int year) {
+        return NOSE_PREFIX + year;
+    }
+
     /** The prize ids. */
     static String caneId(int year) {
         return CANE_PREFIX + year;
@@ -127,6 +147,19 @@ public final class ChristmasItems {
     /** The Christmas Star of Christmas {@code year}: the present's keepsake. */
     public static ItemStack star(int year) {
         return item(STAR_BASE, starName(year), starLore(year), starId(year), STAR, true);
+    }
+
+    /**
+     * 0.66.0, Rudolph's Red Nose of Christmas {@code year}: the keepsake for finding all eight reindeer. A firework star
+     * tinted red, glinting; no picture of its own in the pack, so everyone sees the same.
+     */
+    public static ItemStack nose(int year) {
+        ItemStack item = item(NOSE_BASE, noseName(year), noseLore(year), noseId(year), NOSE, true);
+        if (item.getItemMeta() instanceof org.bukkit.inventory.meta.FireworkEffectMeta meta) {
+            meta.setEffect(org.bukkit.FireworkEffect.builder().withColor(org.bukkit.Color.fromRGB(NOSE_RED)).build());
+            item.setItemMeta(meta);
+        }
+        return item;
     }
 
     private static ItemStack item(Material base, String name, List<String> lore, String id, String kind,

@@ -239,6 +239,8 @@ public final class HomeCraftManagement extends JavaPlugin {
     private com.dierks.homecraft.arcade.turkey.TurkeyService turkey;
     /** Christmas (0.62.0): the presents, Santa's candy canes and the lines in chat (the Clubhouse draws it). */
     private com.dierks.homecraft.arcade.christmas.ChristmasService christmas;
+    /** Christmas's little events (0.66.0): the Elf, the reindeer hunt, cookies for Santa (the Clubhouse draws them). */
+    private com.dierks.homecraft.arcade.christmas.ChristmasFunService christmasFun;
     /** The Kitchen (0.63): its recipes, the treats and the foods' pictures. */
     private com.dierks.homecraft.food.KitchenService kitchen;
     private com.dierks.homecraft.arcade.feast.FeastService feast;
@@ -446,6 +448,8 @@ public final class HomeCraftManagement extends JavaPlugin {
         // Christmas (0.62.0): the Clubhouse decorated, a present each on Christmas morning, Santa on Christmas Eve.
         this.christmas = new com.dierks.homecraft.arcade.christmas.ChristmasService(this,
                 new com.dierks.homecraft.storage.AchievementDao(database));
+        this.christmasFun = new com.dierks.homecraft.arcade.christmas.ChristmasFunService(this, this.christmas,
+                new com.dierks.homecraft.storage.AchievementDao(database)); // 0.66.0
         // Daily/weekly quests (Phase 11) — repeatable token objectives; no listener,
         // progress is recorded from the existing market/printer/crate/pack hooks.
         this.quests = new com.dierks.homecraft.arcade.QuestService(
@@ -821,6 +825,7 @@ public final class HomeCraftManagement extends JavaPlugin {
         if (christmas != null) {
             christmas.stop();
             christmas = null;
+            christmasFun = null;
         }
         if (farm != null) {
             farm.stop(); // the plants' entities go (the plants stay in the database)
@@ -987,6 +992,9 @@ public final class HomeCraftManagement extends JavaPlugin {
             }
             if (christmas != null) {
                 christmas.start(); // Christmas under the new settings
+                if (christmasFun != null) {
+                    christmasFun.forget(); // 0.66.0: read again under them
+                }
             }
             arcade.start();
             quests.start(); // re-arm the quest stat poll under any new config
@@ -2815,6 +2823,11 @@ public final class HomeCraftManagement extends JavaPlugin {
     /** Christmas (0.62.0), or null before enable / after disable. */
     public com.dierks.homecraft.arcade.christmas.ChristmasService christmas() {
         return christmas;
+    }
+
+    /** Christmas's little events (0.66.0), or null before enable / after disable. */
+    public com.dierks.homecraft.arcade.christmas.ChristmasFunService christmasFun() {
+        return christmasFun;
     }
 
     /** The Kitchen's farm (0.63.0), or null before enable / after disable. */

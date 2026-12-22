@@ -40,6 +40,8 @@ final class ClubChristmas {
     private final Clubhouse club;
     private final ClubDecor decor;
     private final ClubSanta santa;
+    /** 0.66.0: the Elf, the reindeer hunt, Santa's plate and the hint at the door, each with its own trouble. */
+    private final ClubFun fun;
     private final SplittableRandom rng = new SplittableRandom();
     private final Map<UUID, Long> taps = new HashMap<>();
     private ChristmasService.View view = ChristmasService.View.NONE;
@@ -52,6 +54,7 @@ final class ClubChristmas {
         this.club = club;
         this.decor = decor;
         this.santa = new ClubSanta(club);
+        this.fun = new ClubFun(club, decor);
     }
 
     private ChristmasService service() {
@@ -66,11 +69,16 @@ final class ClubChristmas {
     /** The decoration for {@code room} now ({@link ClubDecor}'s by-the-date part). */
     List<ClubhousePlanner.Prop> props(ClubhouseRoom room) {
         ChristmasService.View v = view;
-        if (!ours(room) || !v.decorations()) {
+        if (!ours(room)) {
             return List.of();
         }
-        List<ChristmasDecor.Named> names = names(v);
-        return ChristmasDecor.props(room.site().box(), true, names, names, v.presents() ? v.unopened() : null);
+        List<ClubhousePlanner.Prop> out = new ArrayList<>();
+        if (v.decorations()) {
+            List<ChristmasDecor.Named> names = names(v);
+            out.addAll(ChristmasDecor.props(room.site().box(), true, names, names, v.presents() ? v.unopened() : null));
+        }
+        out.addAll(fun.props(room)); // 0.66.0: the reindeer and Santa's plate (never throws)
+        return out;
     }
 
     private static List<ChristmasDecor.Named> names(ChristmasService.View v) {
@@ -95,14 +103,14 @@ final class ClubChristmas {
      * stays, {@link ClubDecor}'s).
      */
     void second(ClubhouseRoom room, long now, Collection<Player> visitors) {
-        if (now < restUntil) {
-            return;
+        if (now >= restUntil) {
+            try {
+                secondSafe(room, now, visitors);
+            } catch (RuntimeException | LinkageError e) {
+                trouble(now, e);
+            }
         }
-        try {
-            secondSafe(room, now, visitors);
-        } catch (RuntimeException | LinkageError e) {
-            trouble(now, e);
-        }
+        fun.second(room, ours(room), now, visitors, view); // 0.66.0: its pieces rest by themselves
     }
 
     private void trouble(long now, Throwable e) {
@@ -161,6 +169,7 @@ final class ClubChristmas {
 
     /** Every tick: Santa's steps, and the snow. */
     void tick(ClubhouseRoom room, long now, Collection<Player> visitors) {
+        fun.tick(now); // 0.66.0: the Elf's hop, the hint's pictures
         if (now < restUntil) {
             return;
         }
@@ -210,6 +219,17 @@ final class ClubChristmas {
      * a present. @return whether it was one (the caller cancels the event)
      */
     boolean tapped(Player p, Entity e, boolean act, long now) {
+        try {
+            int piece = fun.pieceOf(e); // 0.66.0: the Elf, a reindeer, Santa's plate
+            if (piece >= 0) {
+                if (act && once(p, now)) {
+                    fun.tapped(p, e, piece, now);
+                }
+                return true;
+            }
+        } catch (RuntimeException | LinkageError ex) {
+            return false; // not ours to answer
+        }
         try {
             return tappedSafe(p, e, act, now);
         } catch (RuntimeException | LinkageError ex) {
@@ -317,6 +337,7 @@ final class ClubChristmas {
     void gone(UUID id) {
         taps.remove(id);
         santa.gone(id);
+        fun.gone(id);
     }
 
     /** Santa goes at once (the room closed or moved, the Clubhouse stopped); the decoration is {@link ClubDecor}'s. */
@@ -327,6 +348,17 @@ final class ClubChristmas {
             // swept at the next start
         }
         view = ChristmasService.View.NONE;
+        fun.remove();
+    }
+
+    /** 0.66.0, for the admins: the Elf, the reindeer and Santa's plate now. */
+    List<String> funLines(ClubhouseRoom room) {
+        return fun.statusLines(room);
+    }
+
+    /** 0.66.0, for the admins: where each reindeer is. */
+    List<String> deerLines(ClubhouseRoom room) {
+        return fun.deerLines(room);
     }
 
     /** For the admins' status. */

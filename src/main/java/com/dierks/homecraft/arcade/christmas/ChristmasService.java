@@ -172,7 +172,7 @@ public final class ChristmasService implements Listener {
                 plugin.clock().zone());
     }
 
-    private LocalDateTime realNow() {
+    LocalDateTime realNow() {
         return LocalDateTime.ofInstant(Instant.ofEpochMilli(plugin.clock().nowMillis()), plugin.clock().zone());
     }
 
@@ -470,7 +470,7 @@ public final class ChristmasService implements Listener {
     // ---- the pack: a candy cane is drawn only for a holder who draws it -------------------------------------------
 
     /** Whether {@code p} is drawn HCM's pack models now. */
-    private boolean draws(Player p) {
+    boolean draws(Player p) {
         PackModels pack = plugin.packModels();
         return pack != null && pack.drawsFor(p);
     }
@@ -637,7 +637,7 @@ public final class ChristmasService implements Listener {
     // ---- helpers --------------------------------------------------------------------------------------------------
 
     /** Pay a one-time reward (a row of its own: the database never pays it twice), and say so. */
-    private void pay(Player p, int tokens, String ref, String detail) {
+    void pay(Player p, int tokens, String ref, String detail) {
         GamesService games = plugin.games();
         if (games == null || plugin.tokens() == null || !plugin.config().arcade().enabled()) {
             return;

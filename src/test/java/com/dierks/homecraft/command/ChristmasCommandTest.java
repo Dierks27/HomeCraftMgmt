@@ -57,12 +57,21 @@ class ChristmasCommandTest {
     void callingSantaSaysWhatIsATryOutAndTheWayBack() {
         String early = ChristmasCommand.santaNowLine(true);
         assertTrue(early.contains("his candy canes are marked as a test"), early);
-        assertTrue(early.contains("the Elf, the reindeer and the plate carry on for real"), early);
+        assertTrue(early.contains("the presents, the Elf, the reindeer and the plate carry on for real"), early);
         String visit = ChristmasCommand.santaNowLine(false);
         assertFalse(visit.contains("try-out"), "during his own visit nothing is a try-out: " + visit);
         for (String line : List.of(early, visit)) { // left on, it becomes a try-out when his visit ends
             assertTrue(line.contains("/hcm christmas santa auto"), line);
         }
+    }
+
+    @Test
+    void statusSaysWhatIsMarkedWhere() {
+        assertEquals("&7Marked under &f2026", ChristmasCommand.markedLine("2026", false, "2026"));
+        assertEquals("&7Marked under &ftest &e(a try-out: no tokens)", ChristmasCommand.markedLine("test", true, "test"),
+                "a preview: everything");
+        String called = ChristmasCommand.markedLine("test", true, "2026");
+        assertTrue(called.endsWith("the presents, the Elf, the reindeer and the plate under &f2026"), called);
     }
 
     @Test

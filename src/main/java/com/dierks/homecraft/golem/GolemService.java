@@ -372,7 +372,8 @@ public final class GolemService implements Listener {
             return null;
         }
         ItemStack in = g.getEquipment().getItemInMainHand();
-        return in.getType().isAir() ? null : GolemRules.pretty(in.getType().name());
+        return in.getType().isAir() ? null
+                : GolemRules.held(in.getType().name(), com.dierks.homecraft.food.KitchenItems.plainNameOf(in));
     }
 
     // ---- the filter -----------------------------------------------------------------------------------

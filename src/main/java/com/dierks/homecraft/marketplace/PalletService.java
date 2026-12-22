@@ -4,6 +4,7 @@ import com.dierks.homecraft.HomeCraftManagement;
 import com.dierks.homecraft.block.BlockSkins;
 import com.dierks.homecraft.block.CustomBlockType;
 import com.dierks.homecraft.config.PluginConfig;
+import com.dierks.homecraft.food.KitchenItems;
 import com.dierks.homecraft.integration.EconomyService;
 import com.dierks.homecraft.storage.Database;
 import com.dierks.homecraft.storage.PalletDao;
@@ -100,20 +101,28 @@ public final class PalletService {
         try {
             if (existing.isPresent()) {
                 ItemStack current = Items.fromBase64(existing.get().itemB64());
-                if (current == null || !current.isSimilar(template)) {
+                // A Kitchen or farm item is the same item by its food id, whatever it is built on: a Pallet stocked
+                // with jam when jam was a honey bottle takes today's jam. The listing then holds the item of today
+                // (the new bytes, under Food); the stock already on it is the same food and goes out as that.
+                boolean sameFood = current != null
+                        && sameFood(KitchenItems.idOf(current), KitchenItems.idOf(template));
+                if (current == null || !(sameFood || current.isSimilar(template))) {
                     return Result.fail("This Pallet already holds a different item — take it back first.");
                 }
                 double newPrice = price > 0 ? price : existing.get().price();
                 // The EXISTING owner, not whoever is restocking. An admin can open "Stock more"
                 // on someone else's Pallet, and passing the caller here quietly re-homed the
                 // listing — every later sale would have paid the restocker instead of the seller.
-                dao.upsert(loc, existing.get().owner(), existing.get().itemB64(), newPrice,
-                        existing.get().stock() + amount, existing.get().department(), System.currentTimeMillis());
+                dao.upsert(loc, existing.get().owner(),
+                        sameFood ? Items.toBase64(template) : existing.get().itemB64(), newPrice,
+                        existing.get().stock() + amount,
+                        sameFood ? categorizer.department(held) : existing.get().department(),
+                        System.currentTimeMillis());
             } else {
                 if (price <= 0) {
                     return Result.fail("Set a price above 0 first.");
                 }
-                String dept = categorizer.department(held.getType());
+                String dept = categorizer.department(held);
                 dao.upsert(loc, owner.getUniqueId(), Items.toBase64(template), price, amount, dept,
                         System.currentTimeMillis());
             }
@@ -124,6 +133,14 @@ public final class PalletService {
         held.setAmount(0); // consumed the whole held stack into the pallet
         refreshSkin(loc);
         return new Result(true, null, 0);
+    }
+
+    /**
+     * Whether two items are the same Kitchen or farm item (pure): both carry a food id, and it is the same one. An item
+     * with no food id is never matched this way (it is compared whole, {@code isSimilar}).
+     */
+    static boolean sameFood(String listedFood, String heldFood) {
+        return listedFood != null && listedFood.equals(heldFood);
     }
 
     /**
@@ -371,7 +388,19 @@ public final class PalletService {
             return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
                     .serialize(item.getItemMeta().displayName());
         }
-        String n = item.getType().name().toLowerCase().replace('_', ' ');
+        return label(item.getType().name(), KitchenItems.plainNameOf(item));
+    }
+
+    /**
+     * What an item with no name of its own is called (pure): a Kitchen or farm item by its food's name
+     * ({@code foodName}, null: it is none), since the material underneath is only a stand-in ("Strawberry Jam", never
+     * "Music disc mall"); anything else by its material ("OAK_LOG" as "Oak log").
+     */
+    static String label(String material, String foodName) {
+        if (foodName != null && !foodName.isBlank()) {
+            return foodName;
+        }
+        String n = material.toLowerCase().replace('_', ' ');
         return Character.toUpperCase(n.charAt(0)) + n.substring(1);
     }
 }

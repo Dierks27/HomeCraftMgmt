@@ -1,5 +1,7 @@
 package com.dierks.homecraft.arcade.feast;
 
+import com.dierks.homecraft.food.Dish;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -16,6 +18,8 @@ import java.util.UUID;
  * else is refused and stays in the hand. A Harvest Basket treat is welcome at its food's points, checked before the
  * prize and name checks, so her basket pies count. Candy apples, other Arcade prizes, a game kit's items and anything
  * else with its own name are refused, so nobody's collection can vanish into the pot. Creative is never a refusal.
+ * A Kitchen dish counts as what it is, never as the vanilla item it is built on ({@link #kitchenPoints}): a snack 1, a
+ * plate 2, a big meal 3; its ingredients, the crops and the seed packets are not food for the Feast.
  *
  * <p><b>Fair.</b> One tap hands in one item, so a child never loses a whole stack; a sneak-tap (for adults, on Java
  * only) hands in the stack, up to what is left of the day's points. Points are added first and the items taken
@@ -74,6 +78,41 @@ public final class FeastRules {
         return p == null ? 0 : p;
     }
 
+    /** A Kitchen dish of this much hunger or more is a plate (2 points), as cooked meat and the stews are. */
+    static final int PLATE = 6;
+    /** And of this much or more a big meal (3 points), as a pumpkin pie and a rabbit stew are. */
+    static final int BIG_MEAL = 9;
+
+    /**
+     * What a Kitchen or farm item (anything carrying a food id) is worth, or 0 for the soft "no". Its material is only
+     * a stand-in (a pizza is built on a poisonous potato, tomato sauce on a beetroot soup), so it is never scored by
+     * {@link #points(String)}.
+     *
+     * <p>Nothing to cook with goes in the pot: an ingredient (cheese, tomato sauce, bacon, chocolate), and whatever is
+     * no dish at all ({@code dish} null: a crop's produce, a seed packet, the Cookbook, an id nobody makes any more).
+     * A dish that is eaten scores by how much of a meal it is, on the scale the vanilla foods above are on: a snack
+     * (up to 5 hunger, as bread or a cookie: toast, fries, most treats, every drink) 1, a plate (6 to 8, as cooked
+     * meat or a stew) 2, and a big meal (9 and up, more than a steak: a pizza, a cheeseburger, as a pumpkin pie or a
+     * rabbit stew) 3. Only a cake is worth more.
+     */
+    public static int kitchenPoints(Dish dish) {
+        if (dish == null || !dish.edible() || dish.group() == Dish.Group.INGREDIENT) {
+            return 0;
+        }
+        if (dish.nutrition() >= BIG_MEAL) {
+            return 3;
+        }
+        return dish.nutrition() >= PLATE ? 2 : 1;
+    }
+
+    /**
+     * One of what the player holds, in points: a Kitchen or farm item ({@code kitchenItem}: it carries a food id) by
+     * {@link #kitchenPoints}, and only that; anything else by its material, as ever ({@link #points(String)}).
+     */
+    public static int points(String material, boolean kitchenItem, Dish dish) {
+        return kitchenItem ? kitchenPoints(dish) : points(material);
+    }
+
     /** Why the pot says no, or {@link Refusal#NONE} when it takes the item. */
     public enum Refusal {
         /** It takes it. */
@@ -105,10 +144,19 @@ public final class FeastRules {
      */
     public static Refusal refusal(String material, boolean harvestItem, boolean tokenPrize, boolean candy,
                                   boolean kit, boolean customNamed, boolean open) {
+        return refusal(points(material), harvestItem, tokenPrize, candy, kit, customNamed, open);
+    }
+
+    /**
+     * {@link #refusal(String, boolean, boolean, boolean, boolean, boolean, boolean)} for an item whose points are
+     * already known ({@code each}: {@link #points(String, boolean, Dish)}; 0 is not food).
+     */
+    public static Refusal refusal(int each, boolean harvestItem, boolean tokenPrize, boolean candy,
+                                  boolean kit, boolean customNamed, boolean open) {
         if (!open) {
             return Refusal.CLOSED;
         }
-        if (points(material) <= 0) {
+        if (each <= 0) {
             return Refusal.NOT_FOOD;
         }
         if (harvestItem) {

@@ -19,7 +19,7 @@ import org.bukkit.inventory.ItemStack;
  */
 public final class Bases {
 
-    /** An ingredient, a crop's produce, a seed packet and a food eaten out of hand stack this high. */
+    /** An ingredient (but the jam: a jar), a crop's produce, a seed packet and a food eaten out of hand stack so. */
     public static final int FULL = 64;
 
     private Bases() {

@@ -26,6 +26,27 @@ public final class Categorizer {
         this.plugin = plugin;
     }
 
+    /**
+     * The department of an item as it is held: a Kitchen or farm item (anything carrying a food id: a dish, an
+     * ingredient, a crop's produce, a seed packet, the Cookbook) goes under Food whatever it is built on, since that
+     * vanilla item is only a stand-in (jam is a music disc underneath, a seed packet a banner pattern, and neither is
+     * a collectible).
+     * Everything else goes by its material ({@link #department(Material)}). Either way the name is resolved against
+     * the configured departments.
+     */
+    public String department(org.bukkit.inventory.ItemStack item) {
+        String food = ofFood(com.dierks.homecraft.food.KitchenItems.idOf(item));
+        if (food != null) {
+            return canonical(food, plugin.config().marketplace().departments());
+        }
+        return department(item.getType());
+    }
+
+    /** The department a food id decides by itself ("Food"), or null for an item that carries none. Pure. */
+    static String ofFood(String foodId) {
+        return foodId == null || foodId.isBlank() ? null : "Food";
+    }
+
     public String department(Material m) {
         PluginConfig.Marketplace mp = plugin.config().marketplace();
         String override = mp.override(m);
@@ -201,7 +222,7 @@ public final class Categorizer {
     }
 
     /** Map a guessed/override name to the exact configured department (case-insensitive). */
-    private String canonical(String dept, List<String> departments) {
+    static String canonical(String dept, List<String> departments) {
         for (String d : departments) {
             if (d.equalsIgnoreCase(dept)) {
                 return d;

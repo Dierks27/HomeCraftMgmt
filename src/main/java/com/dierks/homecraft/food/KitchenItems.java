@@ -88,15 +88,26 @@ public final class KitchenItems {
             }
         }
         // What the vanilla item underneath would do by itself comes off (a disc's song, a bottle's omen), and the
-        // stack size is the Kitchen's whatever the base's: a bowl or a bottle by sixteen, the rest by sixty-four.
+        // stack size is the Kitchen's whatever the base's: a bowl, a bottle or a jar by sixteen, the rest by
+        // sixty-four.
         Bases.inert(item);
         Bases.stack(item, stack(d));
         return item;
     }
 
-    /** How high {@code d} stacks: a bowl food and a drink by {@link #STACK}, everything else by a full stack. */
+    /**
+     * What comes in a jar and stacks by {@link #STACK} like a bowl or a bottle. Jam was a honey bottle, which stacks by
+     * sixteen; it keeps that on its new base, so no stack of jam is ever larger than the honey bottle an older version
+     * of the plugin would make of it again.
+     */
+    static final java.util.Set<String> JARS = java.util.Set.of("jam");
+
+    /**
+     * How high {@code d} stacks: a bowl food, a drink and a jar ({@link #JARS}) by {@link #STACK}, everything else by a
+     * full stack. Each is what the item stacked to on the base it had before, never more.
+     */
     static int stack(Dish d) {
-        return remainder(d.style()) != null ? STACK : Bases.FULL;
+        return remainder(d.style()) != null || JARS.contains(d.id()) ? STACK : Bases.FULL;
     }
 
     /** What comes back after eating: a bowl, a glass bottle, or nothing. */
@@ -123,6 +134,40 @@ public final class KitchenItems {
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /**
+     * The name of the Kitchen or farm item with food id {@code id}, in plain text (pure): "Pizza", "Strawberry Jam",
+     * "Tomato", "Tomato Seeds", "Cookbook". An id nobody makes any more reads as its own words ("old_pie" as "Old
+     * pie"); {@code null} for no id. For wherever an item is named in words (a Pallet's letter, the line over a Copper
+     * Golem's head): the material underneath is only a stand-in, and its name ("Music disc mall") means nothing.
+     */
+    public static String plainName(String id) {
+        if (id == null || id.isBlank()) {
+            return null;
+        }
+        Dish d = FoodCatalog.get(id);
+        if (d != null) {
+            return Text.plain(d.name());
+        }
+        com.dierks.homecraft.food.farm.Crop crop = com.dierks.homecraft.food.farm.Crop.byProduce(id);
+        if (crop != null) {
+            return crop.displayName();
+        }
+        crop = com.dierks.homecraft.food.farm.Crop.bySeeds(id);
+        if (crop != null) {
+            return crop.seedsName();
+        }
+        if (CookbookItem.ID.equals(id)) {
+            return Text.plain(CookbookItem.NAME);
+        }
+        String words = id.replace('_', ' ').trim();
+        return words.isEmpty() ? null : Character.toUpperCase(words.charAt(0)) + words.substring(1);
+    }
+
+    /** {@link #plainName(String)} of the food {@code item} is, or {@code null} when it carries no food id. */
+    public static String plainNameOf(ItemStack item) {
+        return plainName(idOf(item));
     }
 
     /** One grid slot as the recipe check sees it, or {@code null} for an empty one. */
@@ -181,6 +226,9 @@ public final class KitchenItems {
      * more only has its model put on or taken off. So an item made by an older version (on another base: the result
      * is the item of the day, its material too), or one that picked up a stray difference, becomes the one a recipe
      * takes and JEI knows. Nothing is lost or made: as many come back as went in.
+     *
+     * <p>Never a stack larger than the item allows ({@link #fits}): a stack of more than the item of the day stacks to
+     * is left exactly as it is (still that food, by its id) until it has been split into stacks that fit.
      */
     public static ItemStack settled(ItemStack item, boolean on) {
         String id = idOf(item);
@@ -195,9 +243,17 @@ public final class KitchenItems {
         if (item.isSimilar(want)) {
             return null;
         }
+        if (!fits(item.getAmount(), want.getMaxStackSize())) {
+            return null; // too many for one stack of the item of the day: left as it is
+        }
         ItemStack out = want.clone();
         out.setAmount(item.getAmount());
         return out;
+    }
+
+    /** Whether {@code amount} of an item is one stack of it: no more than it stacks to ({@code max}). Pure. */
+    static boolean fits(int amount, int max) {
+        return amount <= Math.max(1, max);
     }
 
     /** Whether {@code item} wears its food's pack model now ({@code hcm:<id>}). */

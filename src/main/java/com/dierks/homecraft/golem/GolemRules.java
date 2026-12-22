@@ -272,6 +272,15 @@ public final class GolemRules {
                 && cy - gy <= REACH_UP && gy - cy <= REACH_DOWN;
     }
 
+    /**
+     * What the tag says the golem holds: a Kitchen or farm item by its own name ({@code foodName}, null: it is none),
+     * since the vanilla item underneath is only a stand-in (a pizza is "Pizza", never "Poisonous potato"); anything
+     * else by its material ({@link #pretty}).
+     */
+    public static String held(String material, String foodName) {
+        return foodName != null && !foodName.isBlank() ? foodName : pretty(material);
+    }
+
     /** "COBBLESTONE" as "Cobblestone", "OAK_LOG" as "Oak log": what the tag says the golem holds. */
     public static String pretty(String enumName) {
         if (enumName == null || enumName.isEmpty()) {

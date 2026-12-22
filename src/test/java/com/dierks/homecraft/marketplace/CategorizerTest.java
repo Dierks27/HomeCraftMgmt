@@ -94,6 +94,25 @@ class CategorizerTest {
     }
 
     @Test
+    void aKitchenOrFarmItemIsFoodWhateverItIsBuiltOn() {
+        // jam is built on a music disc and a seed packet on a banner pattern: by material both are Collectibles
+        assertEquals("Collectibles", Categorizer.byName("MUSIC_DISC_MALL"));
+        assertEquals("Collectibles", Categorizer.byName("MOJANG_BANNER_PATTERN"));
+        // so an item that carries a food id is filed by that, before its material is asked
+        for (String id : java.util.List.of("jam", "pizza", "cheese", "tomato", "tomato_seeds", "hot_chocolate")) {
+            assertEquals("Food", Categorizer.ofFood(id), id);
+        }
+        assertNull(Categorizer.ofFood(null), "no food id: by its material, as before");
+        assertNull(Categorizer.ofFood(""));
+        // and the name goes through the configured departments like any other
+        assertEquals("food", Categorizer.canonical(Categorizer.ofFood("jam"),
+                java.util.List.of("Blocks", "food", "Collectibles", "Misc")), "the department as the config spells it");
+        assertEquals("Misc", Categorizer.canonical(Categorizer.ofFood("jam"), java.util.List.of("Blocks", "Misc")),
+                "no Food department configured: the last one, as for anything unknown");
+        assertEquals("Misc", Categorizer.canonical("Food", java.util.List.of()));
+    }
+
+    @Test
     void anUnknownNameDefersToThePropertyFlags() {
         // null means "the name did not decide" — department() then asks isEdible/isBlock,
         // which is the only part that needs a server.

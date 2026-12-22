@@ -187,6 +187,41 @@ public final class KitchenRecipes {
         return id != null;
     }
 
+    /**
+     * Whether {@code id} is a food the Kitchen cooks (pure): the result of a recipe of kind {@link Kind#COOK} that is
+     * eaten (toast, a fried egg, a pizza, hot chocolate). {@code null} and everything crafted are not.
+     */
+    public static boolean cooked(String id) {
+        Dish d = FoodCatalog.get(id);
+        if (d == null || !d.edible()) {
+            return false;
+        }
+        for (KitchenRecipe r : ALL) {
+            if (r.kind() == Kind.COOK && r.result().equals(id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether an item of {@code type} is what a cooked Kitchen food is made on today (pure): for where only the
+     * material that came out of a furnace is known. A cooked food's base is a vanilla food or an item no vanilla
+     * smelting makes (a music disc, an ominous bottle), so nothing vanilla smelts that isn't food is ever taken for one
+     * ({@code KitchenItemsOnNewBasesTest} holds the bases to that).
+     */
+    public static boolean cooksInto(Material type) {
+        if (type == null) {
+            return false;
+        }
+        for (KitchenRecipe r : ALL) {
+            if (r.kind() == Kind.COOK && cooked(r.result()) && baseOf(r.result()) == type) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Every id some recipe takes as a part (the ingredients, and a few foods: toast, chocolate milk). */
     public static Set<String> inputs() {
         Set<String> out = new java.util.TreeSet<>();

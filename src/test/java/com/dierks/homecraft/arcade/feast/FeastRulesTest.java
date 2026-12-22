@@ -1,6 +1,10 @@
 package com.dierks.homecraft.arcade.feast;
 
 import com.dierks.homecraft.arcade.feast.FeastRules.Refusal;
+import com.dierks.homecraft.food.Dish;
+import com.dierks.homecraft.food.FoodCatalog;
+import com.dierks.homecraft.food.KitchenRecipes;
+import com.dierks.homecraft.food.farm.Crop;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -45,6 +49,105 @@ class FeastRulesTest {
             assertEquals(0, FeastRules.points(not), not + " is not");
         }
         assertEquals(0, FeastRules.points(null));
+    }
+
+    private static Refusal kitchen(String id) {
+        int each = FeastRules.points(KitchenRecipes.baseOf(id).name(), true, FoodCatalog.get(id));
+        return FeastRules.refusal(each, false, false, false, false, false, true);
+    }
+
+    @Test
+    void aKitchenItemIsScoredByItsFoodIdNeverByWhatItIsBuiltOn() {
+        // the three the new bases got wrong: sauce on a beetroot soup and bacon on cooked mutton were taken for 2
+        // points each, and a pizza (on a poisonous potato) was refused
+        assertEquals("BEETROOT_SOUP", KitchenRecipes.baseOf("tomato_sauce").name());
+        assertEquals(2, FeastRules.points("BEETROOT_SOUP"), "a plain beetroot soup still scores");
+        assertEquals(0, FeastRules.points("BEETROOT_SOUP", true, FoodCatalog.get("tomato_sauce")), "the sauce doesn't");
+        assertEquals(Refusal.NOT_FOOD, kitchen("tomato_sauce"));
+        assertEquals("COOKED_MUTTON", KitchenRecipes.baseOf("bacon").name());
+        assertEquals(Refusal.NOT_FOOD, kitchen("bacon"), "an ingredient, though it can be eaten");
+        assertEquals("POISONOUS_POTATO", KitchenRecipes.baseOf("pizza").name());
+        assertEquals(0, FeastRules.points("POISONOUS_POTATO"), "a plain poisonous potato is still no food");
+        assertEquals(Refusal.NONE, kitchen("pizza"));
+        assertEquals(3, FeastRules.kitchenPoints(FoodCatalog.get("pizza")));
+        // nothing to cook with goes in the pot: every ingredient, crop and seed packet, and the Cookbook
+        for (Dish d : FoodCatalog.of(Dish.Group.INGREDIENT)) {
+            assertEquals(0, FeastRules.kitchenPoints(d), d.id());
+            assertEquals(Refusal.NOT_FOOD, kitchen(d.id()), d.id());
+        }
+        for (Crop c : Crop.values()) {
+            assertNull(FoodCatalog.get(c.id()), "a crop is no dish");
+            assertEquals(0, FeastRules.points(c.produceBase().name(), true, FoodCatalog.get(c.id())), c.id());
+            assertEquals(0, FeastRules.points(c.seedsBase().name(), true, FoodCatalog.get(c.seedsId())), c.seedsId());
+        }
+        assertEquals(0, FeastRules.points("COOKED_BEEF", true, null), "a food id nobody knows: never by its material");
+        assertEquals(0, FeastRules.kitchenPoints(null));
+    }
+
+    @Test
+    void aKitchenDishScoresLikeTheVanillaFoodItIsMostLike() {
+        // vanilla's scale: bread, a cookie, an apple 1; cooked meat, a stew 2; a pumpkin pie, a rabbit stew 3; a cake 6
+        Map<String, Integer> some = Map.ofEntries(
+                Map.entry("toast", 1), Map.entry("fries", 1), Map.entry("donut", 1), Map.entry("popcorn", 1),
+                Map.entry("brownie", 1), Map.entry("ice_cream_cone", 1), Map.entry("sushi_roll", 1),
+                Map.entry("milkshake", 1), Map.entry("hot_chocolate", 1),
+                Map.entry("taco", 2), Map.entry("grilled_cheese", 2), Map.entry("pancakes", 2), Map.entry("cereal", 2),
+                Map.entry("toast_with_jam", 2), Map.entry("strawberry_shortcake", 2),
+                Map.entry("pizza", 3), Map.entry("cheeseburger", 3), Map.entry("spaghetti", 3),
+                Map.entry("fried_chicken", 3), Map.entry("bacon_and_eggs", 3), Map.entry("mac_and_cheese", 3));
+        for (Map.Entry<String, Integer> e : some.entrySet()) {
+            assertEquals(e.getValue(), FeastRules.kitchenPoints(FoodCatalog.get(e.getKey())), e.getKey());
+        }
+        int[] seen = new int[4];
+        for (Dish d : FoodCatalog.foods()) {
+            int p = FeastRules.kitchenPoints(d);
+            assertTrue(p >= 1 && p <= 3, d.id() + " is welcome, and never worth a cake: " + p);
+            assertEquals(Refusal.NONE, kitchen(d.id()), d.id());
+            // by how much of a meal it is: up to 5 hunger a snack, 6 to 8 a plate (cooked meat is 6 to 8), 9 and up big
+            assertEquals(d.nutrition() >= 9 ? 3 : d.nutrition() >= 6 ? 2 : 1, p, d.id());
+            if (d.group() == Dish.Group.TREAT || d.group() == Dish.Group.DRINK) {
+                assertTrue(p <= 2, "a treat or a drink is no big meal: " + d.id());
+            }
+            seen[p]++;
+        }
+        assertTrue(seen[1] > 0 && seen[2] > 0 && seen[3] > 0, "all three kinds are there");
+        // the dishes built on a vanilla food that scores are worth at least that food
+        assertTrue(FeastRules.kitchenPoints(FoodCatalog.get("cheeseburger")) >= FeastRules.points("COOKED_BEEF"));
+        assertTrue(FeastRules.kitchenPoints(FoodCatalog.get("fried_chicken")) >= FeastRules.points("COOKED_CHICKEN"));
+    }
+
+    @Test
+    void anItemWithNoFoodIdIsScoredExactlyAsBefore() {
+        for (String m : FeastRules.POINTS.keySet()) {
+            assertEquals(FeastRules.points(m), FeastRules.points(m, false, null), m);
+            assertEquals(FeastRules.points(m), FeastRules.points(m, false, FoodCatalog.get("pizza")),
+                    "the dish is only asked for an item that carries a food id");
+        }
+        assertEquals(0, FeastRules.points("POISONOUS_POTATO", false, null));
+        assertEquals(0, FeastRules.points(null, false, null));
+        // and refused or taken by the same checks in the same order, whichever way the points are handed in
+        boolean[] yn = {false, true};
+        for (String m : List.of("BREAD", "CAKE", "PUMPKIN_PIE", "DIAMOND", "POISONOUS_POTATO")) {
+            for (int bits = 0; bits < 64; bits++) {
+                boolean harvest = yn[bits & 1], prize = yn[bits >> 1 & 1], candy = yn[bits >> 2 & 1];
+                boolean kit = yn[bits >> 3 & 1], named = yn[bits >> 4 & 1], open = yn[bits >> 5 & 1];
+                assertEquals(FeastRules.refusal(m, harvest, prize, candy, kit, named, open),
+                        FeastRules.refusal(FeastRules.points(m, false, null), harvest, prize, candy, kit, named, open),
+                        m + " " + bits);
+            }
+        }
+    }
+
+    @Test
+    void thePotAsksTheFoodIdFirst() throws java.io.IOException {
+        String src = java.nio.file.Files.readString(java.nio.file.Path.of(
+                "src/main/java/com/dierks/homecraft/arcade/feast/FeastService.java"));
+        int id = src.indexOf("String food = KitchenItems.idOf(held);");
+        int each = src.indexOf("int each = FeastRules.points(held.getType().name(), food != null, "
+                + "FoodCatalog.get(food));");
+        int refusal = src.indexOf("FeastRules.Refusal no = FeastRules.refusal(each, HarvestItems.isHarvest(held),");
+        assertTrue(id > 0 && each > id && refusal > each, "the id, then the points, then the checks");
+        assertFalse(src.contains("FeastRules.points(type)"), "never by the material alone");
     }
 
     @Test

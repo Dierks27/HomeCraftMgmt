@@ -590,11 +590,18 @@ public final class KitchenService implements Listener {
             InventoryType.BARREL, InventoryType.SHULKER_BOX, InventoryType.HOPPER, InventoryType.DISPENSER,
             InventoryType.DROPPER, InventoryType.CRAFTER);
 
-    /** A chest opened: what is in it gets the opener's look. */
+    /**
+     * A chest opened: what is in it gets the opener's look. Only a real container's: one of HCM's own screens (a
+     * {@code gui.Menu}, itself a chest-shaped inventory) draws its tiles fresh each time, and a tile is a picture of an
+     * item with lines of its own under it (a Marketplace listing's price and seller) that settling would wipe.
+     */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onOpen(InventoryOpenEvent event) {
         if (!(event.getPlayer() instanceof Player p) || !STORAGE.contains(event.getInventory().getType())) {
             return;
+        }
+        if (event.getInventory().getHolder(false) instanceof com.dierks.homecraft.gui.Menu) {
+            return; // our own screens: never a container of real items
         }
         try {
             settle(event.getInventory(), draws(p));

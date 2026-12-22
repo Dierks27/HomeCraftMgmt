@@ -33,19 +33,29 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-          # Keep Gradle's dependency cache between runs. The 0.38.4 release
-          # build died in 14 s on a Maven Central "429 Too Many Requests" before
-          # a single test ran; with the cache warm, a run only reaches Central
-          # for a dependency that actually changed.
-          cache: gradle
+
+      # Keep Gradle's dependencies between runs. setup-java's own cache only ever takes an exact
+      # match on build.gradle, which changes with every version bump, so every release started with
+      # nothing and asked Maven Central for everything ("429 Too Many Requests": 0.38.4, 0.59.0,
+      # 0.65.1, 0.68.0). Here a run without an exact match starts from the newest saved copy, and
+      # only a dependency that really changed is fetched. The paths are written out in full because
+      # that is how setup-java's copies were saved, and the last line lets those be used too.
+      - name: Gradle's dependencies, from the newest saved copy
+        uses: actions/cache@v4
+        with:
+          path: |
+            /home/runner/.gradle/caches
+            /home/runner/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('build.gradle', 'settings.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+            setup-java-Linux-x64-gradle-
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      # Maven Central answers GitHub's runners "429 Too Many Requests" now and then, and the
-      # cache above misses whenever build.gradle changes (every version bump), so a run can
-      # die resolving dependencies before a single test runs (0.38.4, 0.59.0, 0.65.1). This
-      # step only fetches and compiles, trying up to three times a minute apart; the real
+      # Maven Central answers GitHub's runners "429 Too Many Requests" now and then, so a run that
+      # needs something new can still die before a single test runs. This step only fetches and compiles, trying up to three times a minute apart; the real
       # build below then runs once with everything already downloaded, so a failing test is
       # never retried.
       - name: Fetch dependencies and compile (retried on a download failure)

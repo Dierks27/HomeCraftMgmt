@@ -68,8 +68,9 @@ import java.util.UUID;
  *   Clubhouse", to whoever Race Night's lines would reach ({@link Announcer#hears}: news on, allowed to play, in a
  *   world games are played in, not in a game); never before {@code announce_from_hour}.</li>
  *   <li><b>Trying it early.</b> An admin's preview ({@code /hcm christmas preview 12-25}) moves Christmas's clock (only
- *   Christmas's) to that day; Santa can be called or sent away ({@code santa now|stop}). Anything given then is marked
- *   under the edition {@value ChristmasRules#TEST} and pays no tokens, so nobody's real present is spent.</li>
+ *   Christmas's) to that day; Santa can be called or sent away ({@code santa now|stop}). Anything given in a
+ *   preview, and Santa's candy canes when he is called outside his visit, is marked under the edition
+ *   {@value ChristmasRules#TEST} and pays no tokens. A present opened while Santa is only called is a real one.</li>
  * </ul>
  * Main thread only.
  */
@@ -87,7 +88,7 @@ public final class ChristmasService implements Listener {
      * @param decorations the Clubhouse is decorated
      * @param presents    the presents are under the tree
      * @param santa       Santa is visiting
-     * @param edition     what things are marked under now (a year, or {@value ChristmasRules#TEST})
+     * @param edition     what the presents are marked under now ({@link #presentEdition})
      * @param year        the Christmas's year (on its items)
      * @param listed      who has a stocking and a present, in name order
      * @param unopened    whose present is still under the tree
@@ -176,7 +177,10 @@ public final class ChristmasService implements Listener {
         return LocalDateTime.ofInstant(Instant.ofEpochMilli(plugin.clock().nowMillis()), plugin.clock().zone());
     }
 
-    /** Whether things given now are a try-out: a preview, or Santa called outside his real visit. */
+    /**
+     * Whether Santa's candy canes are a try-out now: a preview, or Santa called outside his real visit. Not for the
+     * presents or the little events: only a preview ({@link #previewing}) is a try-out there.
+     */
     public boolean testing() {
         return previewing || (Boolean.TRUE.equals(santaOverride) && !ChristmasRules.santa(settings(), realNow()));
     }
@@ -189,9 +193,17 @@ public final class ChristmasService implements Listener {
         return santaOverride != null ? santaOverride : ChristmasRules.santa(settings(), now());
     }
 
-    /** The edition things are marked under now. */
+    /** The edition Santa's candy canes are marked under now. */
     public String edition() {
         return ChristmasRules.edition(testing(), now().toLocalDate());
+    }
+
+    /**
+     * The edition the presents are marked under now: a try-out's only in a preview, never because Santa was called
+     * (left on overnight, he would make Christmas morning's presents a test with no tokens).
+     */
+    public String presentEdition() {
+        return ChristmasRules.edition(previewing, now().toLocalDate());
     }
 
     /** Move Christmas's clock to {@code to} (local). */
@@ -255,7 +267,7 @@ public final class ChristmasService implements Listener {
         if (!decor && !santa) {
             return View.NONE;
         }
-        String ed = edition();
+        String ed = presentEdition();
         List<Seen> list = recent(c);
         boolean presents = ChristmasRules.presents(c, d);
         Set<UUID> unopened = new LinkedHashSet<>();
@@ -336,7 +348,7 @@ public final class ChristmasService implements Listener {
         if (v.nameOf(p.getUniqueId()) == null) {
             return Open.NOT_LISTED;
         }
-        return give(p, v.edition(), v.year(), testing());
+        return give(p, v.edition(), v.year(), previewing);
     }
 
     /**
@@ -524,22 +536,21 @@ public final class ChristmasService implements Listener {
         long day = t.toLocalDate().toEpochDay();
         if (ChristmasRules.morningLine(c, t) && morningSaid != day) {
             morningSaid = day;
-            shout(MORNING_LINE, "present:" + day);
+            shout(MORNING_LINE, "present:" + day, previewing);
         }
         boolean santa = santaOn();
         boolean santaSay = Boolean.TRUE.equals(santaOverride) || ChristmasRules.santaLine(c, t);
         if (santa && santaSay && santaSaid != day) {
             santaSaid = day;
-            shout(SANTA_LINE, "santa:" + day);
+            shout(SANTA_LINE, "santa:" + day, previewing || santaOverride != null);
         }
     }
 
     /** Everyone the line may reach reads it, with the link (in a try-out, only the admins). */
-    private void shout(String line, String mark) {
+    private void shout(String line, String mark, boolean tryOut) {
         if (Clubhouse.door(plugin.games()) == null) {
             return; // no Clubhouse open to go to
         }
-        boolean tryOut = previewing || santaOverride != null;
         for (Player p : List.copyOf(Bukkit.getOnlinePlayers())) {
             if (mayHear(p) && (!tryOut || p.hasPermission("hcm.admin"))) {
                 told.computeIfAbsent(p.getUniqueId(), k -> new HashSet<>()).add(mark);
@@ -588,7 +599,7 @@ public final class ChristmasService implements Listener {
 
     private void nudge(Player p) {
         if (!p.isOnline() || !settings().enabled() || Clubhouse.door(plugin.games()) == null || !mayHear(p)
-                || ((previewing || santaOverride != null) && !p.hasPermission("hcm.admin"))) {
+                || (previewing && !p.hasPermission("hcm.admin"))) {
             return;
         }
         LocalDateTime t = now();
@@ -599,7 +610,7 @@ public final class ChristmasService implements Listener {
                 && mine.add("present:" + day)) {
             p.sendMessage(withLink(PRESENT_NUDGE));
         }
-        if (santaOn() && mine.add("santa:" + day)) {
+        if (santaOn() && (santaOverride == null || p.hasPermission("hcm.admin")) && mine.add("santa:" + day)) {
             p.sendMessage(withLink(SANTA_LINE));
         }
     }
@@ -625,11 +636,11 @@ public final class ChristmasService implements Listener {
         return n;
     }
 
-    /** What {@code player} has had this Christmas (under the edition now): present opened, keepsake, canes today. */
+    /** What {@code player} has had this Christmas (under the editions now): present opened, keepsake, canes today. */
     public long[] marks(UUID player) throws SQLException {
         String ed = edition();
         long day = now().toLocalDate().toEpochDay();
-        return new long[]{counters.counter(player, ChristmasRules.presentKey(ed)),
+        return new long[]{counters.counter(player, ChristmasRules.presentKey(presentEdition())),
                 counters.counter(player, ChristmasRules.keepsakeKey(ed)),
                 counters.counter(player, ChristmasRules.canesKey(ed, day))};
     }

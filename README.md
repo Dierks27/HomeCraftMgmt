@@ -274,9 +274,9 @@ sound or glow that leads to it (he asked for no homing hint: "it's just too easy
   `/hcm christmas reindeer where|reset <player>`; `/hcm christmas status` lists all three (and says in red if fewer
   than eight reindeer have a place, which can only happen in a room you saved yourself), and everything works under
   `/hcm christmas preview` without paying tokens (a preview still takes a candy cane held in the hand). Calling Santa
-  early with `/hcm christmas santa now` is a try-out of his candy canes only: the Elf, the reindeer and the plate
-  carry on for real. `/hcm christmas reset <player>` keeps the treat that player left for Santa. The Clubhouse itself
-  is not rebuilt, and the resource pack gains nothing for these.
+  early with `/hcm christmas santa now` is a try-out of his candy canes only: the presents, the Elf, the reindeer and
+  the plate carry on for real. `/hcm christmas reset <player>` keeps the treat that player left for Santa. The Clubhouse
+  itself is not rebuilt, and the resource pack gains nothing for these.
 - **Food art:** 39 of the owner's pictures get small repairs (stray specks, off-colour pixels in the outlines, the
   brownie's yellow fringe, the rice sack's halo); the pancakes' see-through gaps are shadow, the sushi roll's empty
   side is filled, the strawberry has pink cheeks, the ice cream cone loses its sticker border; s'mores, waffles,

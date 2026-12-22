@@ -3,6 +3,8 @@ package com.dierks.homecraft.games.clubhouse;
 import org.bukkit.Location;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
@@ -29,5 +31,19 @@ class SecretPlaqueTest {
         var t = SideRooms.headTurn(1.0f);
         assertEquals(1.0f, t.getScale().x(), 1e-6f);
         assertEquals(Math.PI, 2 * Math.acos(Math.abs(t.getLeftRotation().w())), 1e-4, "half a turn about y");
+    }
+
+    /** 0.69.0: the trophy hall's way out stands on its middle line, between two blocks; any other door on its block. */
+    @Test
+    void aDoorBetweenTwoBlocksStandsInTheMiddle() {
+        for (com.dierks.homecraft.games.gen.api.Box box : List.of(ClubhouseSettings.defaults().domeBox(),
+                ClubhouseSettings.defaults().box())) {
+            double x = ClubhousePlanner.secretExit(box).x();
+            assertEquals(x - 0.5, SideRooms.doorX(x), 1e-9, "its middle on the line");
+            assertEquals(x, SideRooms.doorX(ClubhousePlanner.secretExit(box, ClubhousePlanner.Hall.PLAN_18).x()) + 1.0,
+                    1e-9, "an old hall's on its own block, west of the line");
+        }
+        assertEquals(6095.0, SideRooms.doorX(6095.5), 1e-9);
+        assertEquals(6095.0, SideRooms.doorX(6095.2), 1e-9, "a place an admin stood on: its block");
     }
 }

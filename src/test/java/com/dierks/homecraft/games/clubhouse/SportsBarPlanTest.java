@@ -143,6 +143,14 @@ class SportsBarPlanTest {
             assertTrue(was.equals("minecraft:air") || was.contains("planks") || was.contains("log")
                     || was.contains("calcite"), e.getKey() + " was " + was + ": bare wall or air only");
         }
+        Map<Long, String> offsets = new HashMap<>();
+        for (int i = 0; i < BOX.sizeX(); i++) {
+            for (int j = 0; j < BOX.sizeY(); j++) {
+                for (int k = 0; k < BOX.sizeZ(); k++) {
+                    offsets.put(RegularSpots.key(BOX.minX() + i, BOX.minY() + j, BOX.minZ() + k), key(i, j, k));
+                }
+            }
+        }
         List<String> palette = new ArrayList<>(p.palette());
         List<BlockOp> ops = new ArrayList<>();
         Set<String> done = new HashSet<>();
@@ -165,11 +173,12 @@ class SportsBarPlanTest {
         }
         assertEquals(tv.keySet(), done, "every TV block is in the plan");
         // merged plan 17 moved the Party Room's podium and record pedestals up into the secret room's front half (the
-        // trophy hall), and the bigger Mini World took their old places (PLAN_15 has its Party Room): take the hall out
-        // of the secret room again, the rug it stood on back
+        // trophy hall), and the bigger Mini World took their old places (PLAN_15 has its Party Room), and plan 19 made
+        // the hall over: put plan 18's back, then take it out of the secret room again, the rug it stood on back
         Map<String, String> all = new HashMap<>();
-        for (BlockOp op : ops) {
-            all.put(key(op.x() - BOX.minX(), op.y() - BOX.minY(), op.z() - BOX.minZ()), palette.get(op.state()));
+        Plan now = Plan.of("clubhouse", 19, 0L, BOX, palette, ops, List.of(), List.of(), null, List.of(), 0);
+        for (Map.Entry<Long, String> e : OldTrophyHall.blocks(now, BOX).entrySet()) {
+            all.put(offsets.get(e.getKey()), e.getValue());
         }
         int x0 = ClubhousePlanner.TROPHY_X0;
         for (int n = 0; n < 3; n++) {
@@ -183,10 +192,10 @@ class SportsBarPlanTest {
                         .GROWN_SECRET_CZ ? ClubhousePlanner.TROPHY_RUG : ClubhousePlanner.RUG);
             }
         }
-        for (int r = 0; r < ClubhousePlanner.HALL_RECORD_Z.length; r++) {
+        for (int r = 0; r < ClubhousePlanner.OLD_HALL_RECORD_Z.length; r++) {
             for (int dz = 0; dz < 2; dz++) {
                 for (int w : new int[]{x0 + 1, x0 + 14}) {
-                    all.put(key(w, F + 1, ClubhousePlanner.HALL_RECORD_Z[r] + dz), ClubhousePlanner.RUG);
+                    all.put(key(w, F + 1, ClubhousePlanner.OLD_HALL_RECORD_Z[r] + dz), ClubhousePlanner.RUG);
                 }
             }
         }

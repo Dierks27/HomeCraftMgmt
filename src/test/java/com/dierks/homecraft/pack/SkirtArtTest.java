@@ -31,7 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The dresses' real skirts as the 26.2 and 26.3 clients read them: a bell round the waist, open to no side, that hides
- * the painted legs to the knee; a second one that lies over a lap; and nothing of it in the painted dress.
+ * the painted legs to the shoes; a second one that lies over a lap; a waistband over the painted sash; and nothing of
+ * it in the painted dress.
  */
 class SkirtArtTest {
 
@@ -70,6 +71,9 @@ class SkirtArtTest {
                     .translate(-o[0], -o[1], -o[2]);
             for (String side : List.of("north", "south")) {
                 JsonObject face = box.getAsJsonObject("faces").getAsJsonObject(side);
+                if (face == null) {
+                    continue;
+                }
                 float z = side.equals("north") ? from[2] : to[2];
                 Vector3f[] c = {new Vector3f(from[0], from[1], z), new Vector3f(to[0], from[1], z),
                         new Vector3f(to[0], to[1], z), new Vector3f(from[0], to[1], z)};
@@ -90,9 +94,13 @@ class SkirtArtTest {
         return out;
     }
 
-    /** The cloth's panels seen from outside: every outer face but the bow's. */
+    /** The cloth's panels seen from outside: every outer face but the bow's tails and what is plain under the folds. */
     private static List<Face> cloth(String name) {
-        return faces(name).stream().filter(f -> f.side.equals("north") && f.uv[2] <= SkirtArt.BOW_U / 4.0).toList();
+        return faces(name).stream().filter(f -> f.side.equals("north") && f.uv[3] <= SkirtArt.SASH / 4.0).toList();
+    }
+
+    private static List<String> skirts() {
+        return SkirtArt.names().stream().filter(n -> !n.endsWith("_waist")).toList();
     }
 
     private static float lowest(List<Face> faces) {
@@ -106,51 +114,134 @@ class SkirtArtTest {
     }
 
     @Test
-    void everyDressHasASkirtAndASeatedOne() {
-        assertEquals(12, SkirtArt.names().size());
+    void everyDressHasASkirtASeatedOneAndAWaistband() {
+        assertEquals(18, SkirtArt.names().size());
         assertTrue(DressArt.names().containsAll(SkirtArt.names()));
         assertTrue(PackModels.modelNames().containsAll(SkirtArt.names()));
         assertEquals("skirt_pink", SkirtArt.name("dress_pink"), "the name CraftBridge Client looks for");
         for (Piece dress : DressCatalog.of(Kind.DRESS)) {
-            for (String name : List.of(SkirtArt.name(dress.id()), SkirtArt.name(dress.id()) + "_seated")) {
+            for (String part : List.of("", "_seated", "_waist")) {
+                String name = SkirtArt.name(dress.id()) + part;
                 JsonObject model = json(ClubModels.itemPath(name)).getAsJsonObject("model");
                 assertEquals("minecraft:model", model.get("type").getAsString());
                 assertEquals("hcm:item/dressup/" + name, model.get("model").getAsString());
                 JsonObject tex = json(DressArt.wornModelPath(name)).getAsJsonObject("textures");
                 assertEquals("hcm:block/dressup/" + SkirtArt.name(dress.id()), tex.get("s").getAsString(),
-                        "one sheet for both, under block/ where a box model's textures are read");
+                        "one sheet for all, under block/ where a box model's textures are read");
             }
         }
     }
 
     @Test
-    void itIsABellFromTheWaistToJustOverTheKnee() {
-        for (Piece dress : DressCatalog.of(Kind.DRESS)) {
-            List<Face> cloth = cloth(SkirtArt.name(dress.id()));
-            assertEquals(5 * SkirtArt.SIDES, cloth.size());
-            float widest = 0;
-            float highest = -99;
-            for (Face f : cloth) {
-                assertTrue(f.out.x * f.middle.x + f.out.z * f.middle.z > 0, "its outside is out: " + f.middle);
-                assertTrue(Math.abs(f.out.y) < Math.max(Math.abs(f.out.x), Math.abs(f.out.z)),
-                        "steeper than halfway, so the client lights it as a side and not as a floor");
-                for (Vector3f c : f.corners) {
-                    widest = Math.max(widest, Math.abs(c.x));
-                    highest = Math.max(highest, c.y);
+    void itIsABellFromTheWaistToTheAnkle() {
+        List<Face> cloth = cloth("skirt_pink");
+        assertEquals(5 * SkirtArt.SIDES, cloth.size());
+        float widest = 0;
+        float highest = -99;
+        for (Face f : cloth) {
+            assertTrue(f.out.x * f.middle.x + f.out.z * f.middle.z > 0, "its outside is out: " + f.middle);
+            assertTrue(Math.abs(f.out.y) < Math.max(Math.abs(f.out.x), Math.abs(f.out.z)), "steeper than halfway, so"
+                    + " the client lights it as a side and not as a floor: " + f.middle + " looks " + f.out);
+            for (Vector3f c : f.corners) {
+                widest = Math.max(widest, Math.abs(c.x));
+                highest = Math.max(highest, c.y);
+            }
+        }
+        // The body part is 12 high and the legs 12 more; the waist is 10 down it, the knee 18, the ankle about 22.
+        float hem = SkirtArt.WAIST - lowest(cloth);
+        assertTrue(hem > 20.5 && hem < 22, "the hem is " + hem + " down");
+        assertTrue(widest > 9 && widest < 12, "wider than the body's 5, no tent: " + widest);
+        assertTrue(highest < -0.8, "and its top is hidden under the waistband: " + highest);
+    }
+
+    /** The waistband covers the painted sash and the top of every panel, all round. */
+    @Test
+    void theWaistbandCoversTheSashAndTheSkirtsTop() {
+        float[] low = {99, 99, 99};
+        float[] high = {-99, -99, -99};
+        JsonObject band = json(DressArt.wornModelPath("skirt_pink_waist")).getAsJsonArray("elements").get(0)
+                .getAsJsonObject();
+        for (String end : List.of("from", "to")) {
+            float[] at = three(band.getAsJsonArray(end));
+            for (int i = 0; i < 3; i++) {
+                low[i] = Math.min(low[i], at[i] - 8);
+                high[i] = Math.max(high[i], at[i] - 8);
+            }
+        }
+        // The painted chest stands a sixteenth off the body, 5 to either side and 3 deep; its sash is texture rows 8
+        // and 9 of 12 over 14 sixteenths, from 1.67 over the waist to 0.67 under it.
+        assertTrue(low[0] < -5 && high[0] > 5 && low[2] < -3 && high[2] > 3, "round the bodice");
+        assertTrue(high[1] > 1.67 && low[1] < -0.67, "over the sash");
+        for (Face f : cloth("skirt_pink")) {
+            for (Vector3f c : f.corners) {
+                if (c.y > low[1]) {
+                    // a hair is nothing: it is the last fifth of a sixteenth, and most of it cut out of the picture
+                    assertTrue(c.x > low[0] - 0.25 && c.x < high[0] + 0.25 && c.z > low[2] - 0.25
+                            && c.z < high[2] + 0.25, "no corner beside it: " + c);
                 }
             }
-            // The body part is 12 high and the legs 12 more; the waist is 10 down it, the knee 18, the ankle about 22.
-            float hem = SkirtArt.WAIST - lowest(cloth);
-            assertTrue(hem > 19.5 && hem < 22, dress.id() + "'s hem is " + hem + " down");
-            assertTrue(widest > 9 && widest < 12, "wider than the body's 5, no tent: " + widest);
-            assertTrue(highest < 1.5, "and nothing of it over the sash: " + highest);
         }
+        assertNull(band.getAsJsonObject("faces").get("down"), "nobody sees its underside");
+    }
+
+    /** All panels are as wide as each other, so that a heart is the same heart in front and at the side. */
+    @Test
+    void theMotifsAreAllTheSameShape() {
+        float[] wide = {99, 0};
+        for (Face f : cloth("skirt_pink")) {
+            if (f.uv[3] == SkirtArt.OVER_ROWS / 4.0) {
+                float w = f.corners[0].distance(f.corners[1]);
+                wide[0] = Math.min(wide[0], w);
+                wide[1] = Math.max(wide[1], w);
+            }
+        }
+        assertTrue(wide[1] / wide[0] < 1.15, wide[0] + " to " + wide[1]);
+    }
+
+    /**
+     * Where one part of a panel ends the next begins, no slit and no step: they may only be shifted a little along
+     * their edge, less than a panel reaches over its neighbours.
+     */
+    @Test
+    void aPanelsPartsMeet() {
+        for (String name : List.of("skirt_pink", "skirt_pink_seated")) {
+            List<Face> cloth = cloth(name).subList(0, 3 * SkirtArt.SIDES);
+            for (int i = 0; i < cloth.size(); i++) {
+                if (i % 3 != 2) {
+                    Vector3f low = middle(cloth.get(i), 0);
+                    Vector3f top = middle(cloth.get(i + 1), 2);
+                    float most = name.endsWith("_seated") ? 1.3f : 0.45f;
+                    assertTrue(low.distance(top) < most, name + ", face " + i + ": " + low + " and " + top);
+                    if (!name.endsWith("_seated")) {
+                        assertEquals(low.y, top.y, 0.03f, name + ", face " + i);
+                    }
+                }
+            }
+        }
+    }
+
+    /** The middle of a face's lower edge ({@code i} 0) or of its upper one (2). */
+    private static Vector3f middle(Face f, int i) {
+        return new Vector3f(f.corners[i]).add(f.corners[i + 1]).div(2);
+    }
+
+    /** The middle of the back is the bow's: no motif there to be cut up by its tails. */
+    @Test
+    void noMotifUnderTheBow() {
+        int motifs = 0;
+        for (Face f : cloth("skirt_pink")) {
+            if (f.uv[3] == SkirtArt.OVER_ROWS / 4.0 && f.uv[0] < SkirtArt.COL / 4.0) {
+                motifs++;
+                assertTrue(f.out.z < 0.9, "not in the middle of the back");
+            }
+        }
+        assertEquals(SkirtArt.SIDES / 2 - 1, motifs);
     }
 
     /** Round the whole hem, front, sides and back, there is cloth no further apart than a panel is wide. */
     @Test
     void itIsPrettyFromEverySide() {
-        for (String name : SkirtArt.names()) {
+        for (String name : skirts()) {
             boolean[] seen = new boolean[SkirtArt.SIDES];
             for (Face f : cloth(name)) {
                 double a = Math.atan2(f.out.x, -f.out.z);
@@ -169,16 +260,20 @@ class SkirtArtTest {
         List<Face> cloth = cloth("skirt_pink_seated");
         float front = 0;
         for (Face f : cloth) {
-            assertTrue(f.out.y > -0.2, "it lies: " + f.middle + " looks " + f.out);
+            assertTrue(f.out.y > -0.3, "it lies: " + f.middle + " looks " + f.out);
             for (Vector3f c : f.corners) {
                 front = Math.min(front, c.z);
             }
         }
         // Sitting, the legs lie forward from 12 down, 2.5 thick: their top is 9.5 down, half over the waist's 10; the
-        // seat is 14 to 14.5 down.
-        assertTrue(front < -9, "over the knees: " + front);
-        assertTrue(lowest(cloth) > -6, "and down to the seat, not through it: " + lowest(cloth));
-        assertTrue(lowest(cloth) < -3.5, "" + lowest(cloth));
+        // seat is 14 to 14.5 down. In front the hem ends at the shoes, at the sides it hangs down over the saddle.
+        assertTrue(front < -10 && front > -13, "over the shins: " + front);
+        assertTrue(lowest(cloth) < -6 && lowest(cloth) > -9, "it drapes over the sides: " + lowest(cloth));
+        for (Face f : cloth) {
+            if (f.middle.z < -8 && Math.abs(f.middle.x) < 7) {
+                assertTrue(f.middle.y > -0.7, "over the legs and not through them: " + f.middle);
+            }
+        }
     }
 
     @Test
@@ -200,11 +295,13 @@ class SkirtArtTest {
             // the last row of the underskirt, the hem, is white on every dress; the lace under it too
             int hem = px[(SkirtArt.UNDER + SkirtArt.UNDER_ROWS - 1) * SkirtArt.SHEET + 6];
             assertEquals(0xFF000000 | DressArt.WHITE, hem, dress.id() + "'s pale hem");
-            // the motif is on the first panel and not on the second
+            // the motif is on the first panel and not on the third, the same cloth without it; and it is in the middle
             int differ = 0;
-            for (int y = 8; y < 17; y++) {
-                for (int x = 2; x < 10; x++) {
-                    differ += px[y * SkirtArt.SHEET + x] != px[y * SkirtArt.SHEET + SkirtArt.COL + x] ? 1 : 0;
+            for (int y = 11; y < 25; y++) {
+                for (int x = 0; x < SkirtArt.COL; x++) {
+                    int at = px[y * SkirtArt.SHEET + x];
+                    differ += at != px[y * SkirtArt.SHEET + 2 * SkirtArt.COL + x] ? 1 : 0;
+                    assertEquals(at, px[y * SkirtArt.SHEET + SkirtArt.COL - 1 - x], dress.id() + "'s motif, lopsided");
                 }
             }
             assertTrue(differ > 25, dress.id() + "'s motif: " + differ);

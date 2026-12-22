@@ -615,8 +615,9 @@ class RecipeLedgerTest {
 
     @Test
     void noRecipeOwnerTouchesTheServerItself() throws Exception {
-        // the three owners of the 94 recipes: each took its own off and put them back, one call a recipe
-        for (String owner : List.of("food/KitchenService.java", "golem/GolemBrush.java", "golem/GolemService.java")) {
+        // the owners of the recipes: each took its own off and put them back, one call a recipe
+        for (String owner : List.of("food/KitchenService.java", "golem/GolemBrush.java", "golem/GolemService.java",
+                "wand/WandService.java")) {
             String src = source(owner);
             for (String call : List.of("Bukkit.addRecipe(", "Bukkit.removeRecipe(", "Bukkit.updateRecipes(",
                     ".resetRecipes(")) {
@@ -629,6 +630,7 @@ class RecipeLedgerTest {
         assertTrue(source("food/KitchenService.java").contains("plugin.recipes().sync(OWNER, wanted,"));
         assertTrue(source("golem/GolemBrush.java").contains("ledger.sync(OWNER, wants,"));
         assertTrue(blocks.contains("plugin.recipes().sync(OWNER, wants,"));
+        assertTrue(source("wand/WandService.java").contains("plugin.recipes().sync(OWNER, wants,"));
         // the one explicit send to players is RecipeResend's, and the plugin makes it only after a reload that changed
         // a recipe, with someone online to send it to
         assertEquals(1, source("crafting/RecipeResend.java").split("Bukkit\\.updateRecipes\\(\\);", -1).length - 1);
@@ -638,7 +640,8 @@ class RecipeLedgerTest {
         assertTrue(reload > 0, "a reload's recipes are carried out together");
         String after = plugin.substring(reload, reload + 900);
         assertTrue(after.indexOf("recipeManager.registerRecipes();") > 0 && after.indexOf("kitchen.start();") > 0
-                && after.indexOf("golems.reload();") > 0, "all three owners inside the one batch");
+                && after.indexOf("wand.start();") > 0 && after.indexOf("golems.reload();") > 0,
+                "every owner inside the one batch");
         assertTrue(after.contains("if (recipesDone.changed() && !getServer().getOnlinePlayers().isEmpty()) {"));
     }
 
@@ -664,7 +667,8 @@ class RecipeLedgerTest {
                 plugin.indexOf("recipesDone = recipes.batch(() -> {"));
         int selfTest = startUp.indexOf("RecipeSelfTest.run(this);");
         assertTrue(selfTest > 0, "run at start-up");
-        for (String owner : List.of("this.recipeManager.registerRecipes();", "this.golems.start();", "kitchen.start();")) {
+        for (String owner : List.of("this.recipeManager.registerRecipes();", "this.golems.start();", "kitchen.start();",
+                "wand.start();")) {
             int at = startUp.indexOf(owner);
             assertTrue(at > 0 && at < selfTest, "after " + owner);
         }

@@ -50,6 +50,9 @@ public final class RecipeSelfTest {
         if (plugin.kitchen() != null) {
             plugin.kitchen().start();
         }
+        if (plugin.wand() != null) {
+            plugin.wand().recipeAgain();
+        }
         if (plugin.golems() != null) {
             plugin.golems().recipeAgain();
         }

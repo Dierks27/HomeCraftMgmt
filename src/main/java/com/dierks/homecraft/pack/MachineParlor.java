@@ -110,7 +110,7 @@ final class MachineParlor {
 
     // ---- Coin Flip ---------------------------------------------------------------------------------------------------
 
-    /** A giant smiling gold coin standing in a sky blue cradle, two arcs that say it spins, a sun and a moon to press. */
+    /** A giant smiling gold coin standing in a sky blue cradle, sparkling, a sun and a moon to press. */
     private static MachineModel coin(String name) {
         MachineModel m = new MachineModel(name);
         int body = MachineColors.SKY;
@@ -143,17 +143,14 @@ final class MachineParlor {
             m.pair(p[0], p[2], z, p[1], p[3], 14.4 - z, MachineSkin.plain(body));
             m.pair(p[0] - 0.1, p[3], z - 0.12, p[1] + 0.12, p[3] + 0.6, 14.52 - z, MachineSkin.plain(gold));
         }
-        // little lines in the air beside it: it is flipping
-        MachineCanvas arc = new MachineCanvas(20, 20);
-        for (double[] a : new double[][]{{17.6, 19, 0.1, 1.1}, {20.4, 21.8, 0.35, 0.95}}) {
-            arc.fill((x, y) -> {
-                double d = Math.hypot(20 - x, 20 - y);
-                double t = Math.atan2(20 - y, 20 - x);
-                return d >= a[0] && d <= a[1] && t > a[2] + 0.25 && t < a[3] + 0.25;
-            }, MachineColors.WHITE);
+        // it sparkles: a big twinkle on one side, a small one on the other
+        double[][] twinkles = {{0.15, 19.4, 0.3}, {13.1, 20.6, 0.24}, {0.9, 17.2, 0.16}, {14.2, 18, 0.14}};
+        for (double[] t : twinkles) {
+            MachineCanvas glint = new MachineCanvas(13, 13);
+            Paint.Shape four = MachineCanvas.star(6.5, 6.5, 6.9, 2.1, 4);
+            glint.fill(four, MachineColors.light(MachineColors.YELLOW, 3)).edge(four, MachineColors.GOLD);
+            m.relief(glint, t[0], t[1], 6.8, 7.6, t[2], MachineModel.LIT);
         }
-        m.relief(arc, 0, 15.2, 6.8, 7.6, 0.42, MachineModel.LIT);
-        m.relief(arc.mirrored(), 16 - 20 * 0.42, 15.2, 6.8, 7.6, 0.42, MachineModel.LIT);
         // the plinth
         m.box(1, -8, 2.4, 15, -6.8, 14, MachineSkin.plain(MachineColors.INK)).no(Side.BOTTOM, Side.TOP);
         m.box(2, -6.8, 5, 14, 1, 13, MachineSkin.plastic(MachineColors.dark(body, 1))).no(Side.BOTTOM);
@@ -200,7 +197,7 @@ final class MachineParlor {
     /** A play coin lying flat, a star on it. */
     private static void coinDown(MachineModel m, double x, double y, double z, double r) {
         MachineCanvas top = MachineModel.disc(r, 8, 4, MachineColors.YELLOW);
-        top.fill(MachineCanvas.star(r * 4, r * 4, r * 2.6), MachineColors.dark(MachineColors.GOLD, 1));
+        top.littleStar((int) (r * 4), (int) (r * 4), MachineColors.dark(MachineColors.GOLD, 2));
         MachineCanvas rim = new MachineCanvas(32, 1).stripes(1, 0, MachineColors.GOLD, MachineColors.dark(MachineColors.GOLD,
                 1));
         m.drum(x, z, y, y + 0.7, r, 8, rim, MachineColors.YELLOW, -1, MachineModel.LIT);
@@ -245,13 +242,13 @@ final class MachineParlor {
                 cx + r, cy - r * 0.6, cx + r, cy + r * 0.7);
     }
 
-    /** A blue deck, three big cards fanned out face up, and a little gold crown on a cushion to see from a chair. */
+    /** A blue deck, three big cards fanned out face up, the king on top, and a little gold crown on a cushion to see from a chair. */
     private static MachineModel cards(String name) {
         MachineModel m = new MachineModel(name);
         MachineCanvas[] faces = {
                 card(22, 30, MachineColors.PINK, c -> {
-                    c.toy(MachineCanvas.heart(11, 14, 8.6), MachineColors.RED);
-                    c.face(11, 14, 1);
+                    c.toy(MachineCanvas.heart(9.5, 15, 7), MachineColors.RED); // to the outside: the king lies on its other half
+                    c.face(9, 15, 1);
                 }),
                 card(22, 30, MachineColors.LILAC, c -> {
                     c.toy(Paint.round(4, 12, 18, 25, 5), 0xFFD0A0); // a king: a round face under a big crown
@@ -260,12 +257,12 @@ final class MachineParlor {
                     c.face(11, 19, 2);
                 }),
                 card(22, 30, MachineColors.SKY, c -> {
-                    c.toy(MachineCanvas.star(11, 15.8, 9.6, 5.6, 5), MachineColors.YELLOW);
-                    c.face(11, 17, 1);
+                    c.toy(MachineCanvas.star(12.8, 15.8, 8.2, 4.8, 5), MachineColors.YELLOW);
+                    c.face(13, 17, 1);
                 })};
         for (int i = 0; i < 3; i++) {
             MachineCanvas face = faces[i];
-            double y = i * 0.15;
+            double y = i == 1 ? 0.3 : i * 0.075;
             Runnable one = () -> m.box(5.25, y, 1.5, 10.75, y + 0.15, 9, MachineSkin.plain(MachineColors.CREAM))
                     .on(Side.TOP, face).no(Side.BOTTOM);
             if (i == 1) {
@@ -274,17 +271,14 @@ final class MachineParlor {
                 m.turned('y', i == 0 ? 22.5 : -22.5, 8, 0, -5.5, one);
             }
         }
-        // the deck: a neat block of cards
-        MachineCanvas pages = new MachineCanvas(30, 12);
-        for (int y = 0; y < 12; y++) {
-            for (int x = 0; x < 30; x++) {
-                pages.dot(x, y, y % 2 == 0 ? MachineColors.WHITE : MachineColors.mix(MachineColors.CREAM,
-                        MachineColors.STEEL, 0.3));
+        // the deck in its box: blue, a gold edge, a thin line of cards showing
+        MachineSkin box = (c, side) -> {
+            c.fill(MachineColors.BLUE);
+            for (int x = 0; x < c.w; x++) {
+                c.dot(x, 0, MachineColors.WHITE).dot(x, c.h - 1, MachineColors.GOLD).dot(x, c.h - 2, MachineColors.YELLOW);
             }
-        }
-        MachineCanvas deck = back(30, 22, MachineColors.BLUE);
-        m.bare(0.8, 0, 10, 8.3, 3, 15.5).on(Side.FRONT, pages).on(Side.BACK, pages).on(Side.LEFT, pages, 0, 0, 22, 12)
-                .on(Side.RIGHT, pages, 0, 0, 22, 12).on(Side.TOP, deck).no(Side.BOTTOM);
+        };
+        m.box(0.8, 0, 10, 8.3, 2, 15.5, box).on(Side.TOP, back(30, 22, MachineColors.BLUE)).no(Side.BOTTOM);
         // the crown on its cushion
         double x = 12.2;
         double z = 12.6;
@@ -301,11 +295,11 @@ final class MachineParlor {
         wrap.face(32, 4, 1);
         m.drum(x, z, 1.6, 3.6, 2.4, 8, wrap, MachineColors.dark(MachineColors.RED, 1), -1, MachineModel.LIT);
         // eight points, each a step narrower, a pearl on every one
-        MachineSkin gold = MachineSkin.plain(MachineColors.GOLD);
+        MachineSkin gold = MachineSkin.of(c -> c.fill(MachineColors.GOLD));
         for (int a = 0; a < 2; a++) {
             Runnable points = () -> {
                 for (int k = 0; k < 4; k++) {
-                    double[][] up = {{0.95, 3.6, 4.2}, {0.62, 4.2, 4.8}, {0.3, 4.8, 5.4}};
+                    double[][] up = {{0.93, 3.6, 4.2}, {0.62, 4.2, 4.8}, {0.3, 4.8, 5.4}}; // no wider: they would meet
                     for (int n = 0; n < 4; n++) {
                         boolean pearl = n == 3;
                         double half = pearl ? 0.36 : up[n][0];
@@ -342,7 +336,7 @@ final class MachineParlor {
     /** A carnival booth: a striped counter, a smiling ticket in its window, a big striped awning, a strip hanging out. */
     private static MachineModel ticket(String name) {
         MachineModel m = new MachineModel(name);
-        int red = MachineColors.RED;
+        int red = 0xFF6FB4; // candy pink: nobody else in the Parlor is
         int cream = MachineColors.WHITE;
         MachineSkin stripes = (c, side) -> {
             c.stripes(4, 0, red, cream);
@@ -379,7 +373,7 @@ final class MachineParlor {
         }
         m.turned('x', -45, 8, 12.6, 0.8, () -> m.box(0, 12.6, 0.8, 16, 13.2, 10, MachineSkin.plain(MachineColors.dark(red,
                 2))).on(Side.TOP, cloth).lit());
-        m.box(0, 18.6, 6.9, 16, 19.4, 14.8, (c, side) -> c.stripes(4, 0, red, cream)).lit();
+        m.box(0.05, 18.55, 6.95, 15.95, 19.45, 14.8, (c, side) -> c.stripes(4, 0, red, cream)).lit();
         double[][] cheeks = {{13, 14.6, 3.4}, {14.6, 16.2, 5}, {16.2, 18.6, 7}};
         for (double[] k : cheeks) {
             m.box(0.8, k[0], k[2], 15.2, k[1], 14.4, (c, side) -> c.fill(MachineColors.dark(red, 1))).no(Side.TOP);
@@ -399,11 +393,11 @@ final class MachineParlor {
         m.relief(flag, 4.8, 19.8, 9.7, 10.3, 0.27, MachineModel.LIT);
         // the strip out of its slot, three tickets long
         m.box(9.4, -0.4, 2.4, 14, 1, 3, MachineSkin.plain(MachineColors.INK)).no(Side.BACK);
-        int[] colours = {MachineColors.LIME, MachineColors.SKY, MachineColors.PINK};
+        int[] colours = {MachineColors.LIME, MachineColors.SKY, MachineColors.YELLOW};
         for (int i = 0; i < 3; i++) {
             MachineCanvas one = MachineCanvas.of(14, 10, colours[i]);
             MachineSkin.rim(one, colours[i], true);
-            one.fill(MachineCanvas.star(7, 5.4, 3.9), MachineColors.CREAM);
+            one.littleStar(7, 4, i == 2 ? MachineColors.RED : MachineColors.WHITE);
             double z = 1.8 - i * 0.3;
             m.box(10, -2.6 - i * 2.5, z, 13.4, -0.1 - i * 2.5, z + 0.3, MachineSkin.plain(colours[i])).on(Side.FRONT, one)
                     .lit();
@@ -413,14 +407,15 @@ final class MachineParlor {
         big.toy(Paint.round(0, 0, 28, 24, 2), MachineColors.LIME);
         for (int i = 0; i < 3; i++) {
             int x = 2 + i * 8;
-            big.fill(MachineCanvas.star(x + 4, 6.4, 4.2), MachineColors.CREAM);
-            big.toy(Paint.rect(x, 11, x + 8, 21), MachineColors.WHITE, MachineColors.INK);
-            big.fill(MachineCanvas.star(x + 4, 16, 3.6), MachineColors.ORANGE);
+            big.fill(Paint.rect(x, 11, x + 8, 21), MachineColors.WHITE).edge(Paint.rect(x, 11, x + 8, 21), MachineColors.INK);
+            big.fill(MachineCanvas.heart(x + 4, 16, 3), MachineColors.RED);
             if (i > 0) { // what is still to scratch
                 big.fill(Paint.poly(x + 1, i == 1 ? 17 : 12, x + 7, 12, x + 7, 20, x + 1, 20), MachineColors.STEEL);
                 big.fill(Paint.line(x + 2, 19, x + 6, 14, 1), MachineColors.SILVER);
             }
         }
+        big.littleStar(14, 6, MachineColors.YELLOW).fill(Paint.rect(3, 5, 8, 7).or(Paint.rect(20, 5, 25, 7)),
+                MachineColors.WHITE);
         m.box(2, -5.8, 2.2, 8.8, 0, 3, MachineSkin.plain(MachineColors.GREEN)).on(Side.FRONT, big).no(Side.BACK).lit();
         return m;
     }
@@ -432,27 +427,37 @@ final class MachineParlor {
                 cy + 10, cx - 6, cy + 10, cx - 6, cy, cx - 8, cy + 1.5, cx - 11, cy - 4);
         c.toy(s, rgb, MachineColors.INK);
         c.fill(Paint.ellipse(cx, cy - 9, 2.6, 2.4), MachineColors.INK);
-        c.toy(MachineCanvas.star(cx, cy + 2, 4.6), trim);
+        c.littleStar((int) cx, (int) cy + 3, trim);
     }
 
-    /** A stadium scoreboard on two posts: four floodlights, a pitch with two shirts and a ball, three balls below. */
+    /**
+     * Not on show: the Parlor's Sports Board is a framed screen on the wall, seven blocks wide, and no cabinet stands
+     * before it. This is what {@code hcm:machine_sportsbook} looks like for whoever puts one somewhere.
+     *
+     * <p>A stadium scoreboard on two posts: four floodlights, a pitch with two shirts and a ball, three balls below.
+     */
     private static MachineModel sportsBoard(String name) {
         MachineModel m = new MachineModel(name);
         int navy = 0x3A55B8;
         MachineSkin steel = MachineSkin.metal(MachineColors.SILVER);
-        m.pair(2, -7, 8, 4, 2, 10, steel);
+        MachineSkin blue = MachineSkin.plastic(MachineColors.BLUE);
+        m.pair(2, -7, 8, 4, 2, 10, blue);
         m.box(0.4, -8, 1, 15.6, -7, 14, MachineSkin.plastic(MachineColors.GREEN)).no(Side.BOTTOM);
-        // the board in its silver edge
+        // the board in its blue frame
         m.box(0.8, 2, 6.4, 15.2, 18.2, 10.6, MachineSkin.plastic(navy));
-        m.pair(0.1, 1.4, 5.8, 1.1, 18.8, 11, steel);
-        m.box(1.1, 17.8, 5.8, 14.9, 18.8, 11, steel).no(Side.LEFT, Side.RIGHT);
-        m.box(1.1, 1.4, 5.8, 14.9, 2.4, 11, steel).no(Side.LEFT, Side.RIGHT);
+        m.pair(0, 1.2, 5.8, 1, 19, 11, blue);
+        MachineSkin yellow = MachineSkin.plain(MachineColors.YELLOW);
+        m.pair(1, 2.4, 5.75, 1.45, 17.8, 6.4, yellow);
+        m.box(1, 17.35, 5.7, 15, 17.8, 6.4, yellow);
+        m.box(1, 2.4, 5.7, 15, 2.85, 6.4, yellow);
+        m.box(1, 17.8, 5.8, 15, 19, 11, blue).no(Side.LEFT, Side.RIGHT);
+        m.box(1, 1.2, 5.8, 15, 2.4, 11, blue).no(Side.LEFT, Side.RIGHT);
         MachineCanvas pitch = new MachineCanvas(54, 42).stripes(9, 0, MachineColors.GREEN, MachineColors.dark(
                 MachineColors.GREEN, 1));
         pitch.fill(Paint.rect(0, 0, 54, 1), MachineColors.WHITE).fill(Paint.rect(26, 0, 28, 42), MachineColors.WHITE);
-        pitch.edge(Paint.circle(27, 29, 12), MachineColors.WHITE);
-        shirt(pitch, 11.5, 17, MachineColors.ORANGE, MachineColors.WHITE);
-        shirt(pitch, 42.5, 17, MachineColors.LIME, MachineColors.BLUE);
+        pitch.edge(Paint.circle(27, 32, 11), MachineColors.WHITE);
+        shirt(pitch, 12, 13, MachineColors.ORANGE, MachineColors.WHITE);
+        shirt(pitch, 42, 13, MachineColors.LIME, MachineColors.BLUE);
         pitch.edge(Paint.rect(0, 0, 54, 42), MachineColors.INK);
         m.box(1.4, 6.9, 6, 14.6, 17.4, 6.4, MachineSkin.plain(MachineColors.INK)).on(Side.FRONT, pitch).no(Side.BACK).lit();
         MachineCanvas kick = orb(28, MachineColors.WHITE);
@@ -461,7 +466,7 @@ final class MachineParlor {
             kick.fill(MachineCanvas.star(14 + 12.5 * Math.cos(t), 14 + 12.5 * Math.sin(t), 4.4, 3.6, 5), MachineColors.INK);
         }
         kick.face(14, 15, 2);
-        ball(m, 8, 10.2, 5, 2.4, 2.4, 2, MachineColors.WHITE, kick, MachineModel.LIT);
+        ball(m, 8, 9.4, 5, 2, 2, 1.8, MachineColors.WHITE, kick, MachineModel.LIT);
         // the score, in blocks: three to two
         for (int i = 0; i < 6; i++) {
             boolean lit = i < 3 || i > 3;
@@ -471,12 +476,17 @@ final class MachineParlor {
                     .no(Side.BACK).glow(lit ? MachineModel.LIT : MachineModel.DIM);
         }
         // four floodlights
-        m.box(1, 18.8, 8, 15, 19.7, 9.4, steel);
+        m.box(1, 19, 8, 15, 19.8, 9.4, steel);
         for (int i = 0; i < 4; i++) {
             double x = 2.05 + i * 3.97;
             MachineCanvas lamp = MachineCanvas.of(16, 16, MachineColors.STEEL);
             lamp.fill(Paint.circle(8, 8, 6.8), MachineColors.YELLOW).fill(Paint.circle(8, 8, 5.2), MachineColors.light(
-                    MachineColors.YELLOW, 2)).fill(Paint.circle(7.4, 7.4, 3), MachineColors.WHITE);
+                    MachineColors.YELLOW, 2));
+            if (i == 1 || i == 2) {
+                lamp.face(8, 8, 1);
+            } else {
+                lamp.fill(Paint.circle(7.4, 7.4, 3), MachineColors.WHITE);
+            }
             m.wheel(x, 22, 6.6, 9, 1.95, 8, lamp, MachineCanvas.of(8, 8, MachineColors.dark(navy, 1)),
                     k -> MachineSkin.plain(navy), MachineModel.LIT);
             m.box(x - 0.4, 19.7, 7.6, x + 0.4, 20.4, 8.6, steel).no(Side.TOP, Side.BOTTOM);
@@ -544,7 +554,7 @@ final class MachineParlor {
         if (face) {
             lid.face((int) mid, (int) mid + 1, 1);
         } else {
-            lid.fill(MachineCanvas.star(mid, mid + 0.3, 4.6), rgb);
+            lid.littleStar((int) mid, (int) mid, MachineColors.dark(rgb, 1));
         }
         m.spot(x, z, top + 0.06, r, lid).lit();
     }
@@ -595,7 +605,7 @@ final class MachineParlor {
         // five in the middle, three of them face up
         MachineCanvas[] row = {
                 card(11, 15, 0, c -> c.fill(MachineCanvas.heart(5.5, 7, 4.2), MachineColors.RED)),
-                card(11, 15, 0, c -> c.fill(MachineCanvas.star(5.5, 8, 4.8, 2.6, 5), MachineColors.ORANGE)),
+                card(11, 15, 0, c -> c.littleStar(5, 7, MachineColors.ORANGE)),
                 card(11, 15, 0, c -> c.jewel(5.5, 7.4, 4.4, MachineColors.SKY)),
                 back(11, 15, MachineColors.BLUE), back(11, 15, MachineColors.BLUE)};
         for (int i = 0; i < 5; i++) {
@@ -629,7 +639,17 @@ final class MachineParlor {
         int gold = MachineColors.GOLD;
         MachineSkin shell = MachineSkin.plastic(body);
         m.box(0.8, -8, 2.6, 15.2, -7, 14.4, MachineSkin.plain(MachineColors.INK)).no(Side.BOTTOM);
-        m.box(0.6, -7, 2.4, 15.4, 6, 14.6, shell).no(Side.BOTTOM);
+        m.box(0.6, -7, 2.4, 15.4, 5.4, 14.6, (c, side) -> {
+            shell.paint(c, side);
+            if (side == Side.LEFT || side == Side.RIGHT) { // three balls bouncing by
+                int[] rgb = {MachineColors.YELLOW, MachineColors.SKY, MachineColors.ORANGE};
+                for (int i = 0; i < 3; i++) {
+                    double at = side == Side.LEFT ? 5.5 + i * 6.5 : 18.5 - i * 6.5;
+                    double y = i == 1 ? 8 : 16;
+                    c.toy(Paint.circle(at, y, 4.6), rgb[i], MachineColors.INK).fill(Paint.circle(at, y, 2), MachineColors.WHITE);
+                }
+            }
+        }).no(Side.BOTTOM, Side.TOP);
         m.box(0.2, 5.4, 2, 15.8, 6.4, 15, MachineSkin.metal(gold));
         // the card: a coloured head, five by five, a line of red daubs and two more
         MachineCanvas card = MachineCanvas.of(48, 48, MachineColors.WHITE);
@@ -637,15 +657,22 @@ final class MachineParlor {
                 MachineColors.PINK};
         for (int col = 0; col < 5; col++) {
             card.fill(Paint.rect(2 + col * 9, 0, 11 + col * 9, 4), heads[col]);
+            card.fill(Paint.rect(2 + col * 9, 4, 11 + col * 9, 48), MachineColors.mix(heads[col], MachineColors.WHITE, 0.55));
             for (int r = 0; r < 5; r++) {
                 int x = 2 + col * 9;
                 int y = 4 + r * 8 + (r > 2 ? 1 : 0);
-                card.edge(Paint.rect(x, y, x + 9, y + 9), MachineColors.STEEL);
+                card.edge(Paint.rect(x, y, x + 9, y + 9), MachineColors.dark(heads[col], 1));
                 if (r == 2 || col == 1 && r == 0 || col == 3 && r == 4) {
-                    card.fill(Paint.circle(x + 4.5, y + 4.5, 3.55), MachineColors.RED);
-                    card.dot(x + 3, y + 2, MachineColors.light(MachineColors.RED, 3));
+                    card.fill(Paint.circle(x + 4.5, y + 4.5, 4.2), MachineColors.RED);
+                    if (r == 2) { // the line that wins is all smiles
+                        card.fill(Paint.rect(x + 2, y + 2, x + 3, y + 4).or(Paint.rect(x + 6, y + 2, x + 7, y + 4))
+                                .or(Paint.rect(x + 2, y + 5, x + 3, y + 6)).or(Paint.rect(x + 6, y + 5, x + 7, y + 6))
+                                .or(Paint.rect(x + 3, y + 6, x + 6, y + 7)), MachineColors.WHITE);
+                    } else {
+                        card.dot(x + 3, y + 2, MachineColors.WHITE);
+                    }
                 } else {
-                    card.words(String.valueOf((col * 3 + r * 4 + 1) % 9 + 1), x + 3, y + 2, MachineColors.STEEL);
+                    card.words(String.valueOf((col * 3 + r * 4 + 1) % 9 + 1), x + 3, y + 2, MachineColors.INK);
                 }
             }
         }
@@ -663,8 +690,8 @@ final class MachineParlor {
         m.turned('z', 22.5, cx, cy, cz, () -> { // the bars between them
             MachineSkin bar = MachineSkin.plain(gold);
             for (int s = -1; s <= 1; s += 2) {
-                m.box(cx - 0.25, cy + s * 4.7 - 0.2, cz - 4.1, cx + 0.25, cy + s * 4.7 + 0.2, cz + 4.1, bar).lit();
-                m.box(cx + s * 4.7 - 0.2, cy - 0.25, cz - 4.1, cx + s * 4.7 + 0.2, cy + 0.25, cz + 4.1, bar).lit();
+                m.box(cx - 0.25, cy + s * 4.7 - 0.2, cz - 3.85, cx + 0.25, cy + s * 4.7 + 0.2, cz + 3.85, bar).lit();
+                m.box(cx + s * 4.7 - 0.2, cy - 0.25, cz - 3.85, cx + s * 4.7 + 0.2, cy + 0.25, cz + 3.85, bar).lit();
             }
         });
         double[][] at = {{4.6, 13.9, 8}, {7.6, 12.6, 9.6}, {10.6, 13.9, 8.4}, {5, 17.9, 10}, {10.4, 17.9, 10.4}};
@@ -681,11 +708,11 @@ final class MachineParlor {
         m.box(0, 6.4, 7.4, 1, 18, 10.6, post).no(Side.BOTTOM);
         m.box(14.2, 6.4, 7.4, 15.2, 18, 10.6, post).no(Side.BOTTOM);
         m.box(15.2, 15.9, 8.3, 15.9, 17.3, 9.7, MachineSkin.metal(MachineColors.SILVER)).no(Side.LEFT);
-        m.box(15.3, 16.2, 4.8, 15.8, 17, 8.3, MachineSkin.metal(MachineColors.SILVER));
-        MachineParts.ball(m, 15.2, 16.6, 4, 1, MachineColors.RED, MachineModel.LIT);
+        m.box(15.2, 12.6, 6.2, 15.75, 17, 8.3, MachineSkin.metal(MachineColors.SILVER)); // its arm hangs down
+        MachineParts.ball(m, 15.1, 12.2, 6.2, 1.1, MachineColors.RED, MachineModel.LIT);
         // the chute, one on its way and one that is out
         m.turned('z', 22.5, 2, 9.4, 3, () -> {
-            m.box(1.4, 9, 2.4, 9.4, 9.5, 5.2, MachineSkin.plain(MachineColors.PURPLE));
+            m.box(1.4, 9, 2.45, 9.4, 9.5, 5.2, MachineSkin.plain(MachineColors.PURPLE));
             m.box(1.4, 8.9, 2.05, 9.4, 10, 2.45, MachineSkin.metal(gold));
         });
         m.box(1.6, 6.4, 3, 2.6, 9, 4.6, MachineSkin.plain(MachineColors.PURPLE)).no(Side.TOP, Side.BOTTOM);
@@ -744,7 +771,7 @@ final class MachineParlor {
         MachineCanvas foot = MachineModel.disc(3.2, 16, 4, MachineColors.YELLOW); // what whoever walks under it sees
         foot.toy(MachineCanvas.star(foot.w / 2.0, foot.w / 2.0 + 0.6, 9), MachineColors.WHITE, MachineColors.dark(gold, 3));
         m.bare(4.8, 1.38, 4.8, 11.2, 1.38, 11.2).on(Side.BOTTOM, foot, foot.w, foot.w, 0, 0).lit();
-        m.mouth(8, 8, 14, 15.4, 5.4, 4.4, MachineColors.light(gold, 2), MachineColors.dark(gold, 1), MachineModel.LIT);
+        m.mouth(8, 8, 14, 15.4, 5.4, 4.4, 16, MachineColors.light(gold, 2), MachineColors.dark(gold, 1), MachineModel.LIT);
         MachineSkin shine = MachineSkin.metal(gold);
         m.pair(1.4, 12.2, 7, 3.6, 13.5, 9, shine);
         m.pair(0.6, 9.8, 7.15, 1.9, 12.8, 8.8, shine);
@@ -771,7 +798,7 @@ final class MachineParlor {
         MachineSkin.rim(ribbon, MachineColors.RED, true);
         ribbon.fill(Paint.rect(1, 2, 43, 3), MachineColors.YELLOW).fill(Paint.rect(1, 11, 43, 12), MachineColors.YELLOW);
         for (int i = 0; i < 3; i++) {
-            ribbon.toy(MachineCanvas.star(10 + i * 12, 7.4, 5), MachineColors.WHITE, MachineColors.dark(MachineColors.RED, 3));
+            ribbon.littleStar(10 + i * 12, 6, MachineColors.WHITE, MachineColors.dark(MachineColors.RED, 3));
         }
         m.box(2.5, 1.2, 2.2, 13.5, 4.7, 3.2, MachineSkin.plain(MachineColors.RED)).on(Side.FRONT, ribbon).lit();
         MachineCanvas tail = new MachineCanvas(14, 11);

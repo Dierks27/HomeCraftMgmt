@@ -98,7 +98,7 @@ final class MachineShow {
             }
         }).only(Side.FRONT);
         m.box(1, -7, 14, 15, 17, 15.5, MachineSkin.plastic(body)).only(Side.BACK);
-        MachineParts.coinDoor(m, 8, -6, 2.5);
+        MachineParts.coinDoor(m, 8, -6, 2.5, trim);
         // the lawn, two steps, each with a scalloped grass edge
         MachineSkin lawn = (c, side) -> {
             if (side == Side.TOP) {
@@ -130,7 +130,7 @@ final class MachineShow {
         bang.glint(6, 8, 3).glint(49, 32, 3).glint(50, 7, 2).glint(7, 31, 2);
         m.bare(1, 7, 10.5, 15, 17, 10.5).on(Side.FRONT, bang).lit();
         MachineParts.lamps(m, 1, 17.4, 15, 17.4, 10.6, 8, MachineColors.WHITE, MachineColors.RED);
-        m.box(0, 16.9, 10.6, 16, 17.9, 16, MachineSkin.metal(trim));
+        m.box(0, 17, 10.6, 16, 17.9, 16, MachineSkin.metal(trim));
         // the giant on top, and the mallet on its way down
         head(m, 5.4, 15.2, 6.4, 8, 8, zombie(32, 1));
         m.turned('z', -22.5, 14.6, 9, 6, () -> {
@@ -221,14 +221,14 @@ final class MachineShow {
             double x = 30 + 17 * Math.sin(t);
             double y = 30 - 17 * Math.cos(t);
             if (i % 4 == 0) {
-                face.toy(MachineCanvas.star(x, y, 5.2), MachineColors.WHITE, MachineColors.INK);
+                face.littleStar((int) x, (int) y, MachineColors.WHITE, MachineColors.INK);
             } else if (i % 4 == 1) {
                 face.jewel(x, y, 5, MachineColors.SKY);
             } else if (i % 4 == 2) {
                 face.toy(MachineCanvas.heart(x, y, 4.6), MachineColors.ROSE, MachineColors.INK);
             } else {
-                face.toy(Paint.circle(x, y, 4.2), MachineColors.GOLD, MachineColors.INK);
-                face.fill(MachineCanvas.star(x, y, 2.6), MachineColors.WHITE);
+                face.toy(Paint.circle(x, y, 5), MachineColors.YELLOW, MachineColors.INK);
+                face.face((int) Math.round(x), (int) Math.round(y) + 1, 1);
             }
         }
         double cy = 15.4;
@@ -295,34 +295,46 @@ final class MachineShow {
         MachineSkin.rim(plate, metal, true);
         m.box(5.5, 0.3, 2.7, 10.5, 1.5, 3, MachineSkin.plain(metal)).on(Side.FRONT, plate).no(Side.BACK);
         double drop = place == 1 ? 0 : place == 2 ? 0.8 : 2;
-        // foot, stem, knob, then the bowl opening out: {bottom, top, radius}
+        // a disc for a foot, a stem, a knob, then the bowl opening out: {bottom, top, radius}. Eight sides each and only
+        // what shows: a full trophy hall draws some fifty of these at once
         double[][] rings = place == 3
-                ? new double[][]{{2.8, 3.5, 2.9}, {3.5, 4.7, 1.4}, {4.7, 5.7, 3}, {5.7, 7, 4.2}, {7, 11.4, 4.9},
-                        {11.4, 12.4, 5.3}}
-                : new double[][]{{2.8, 3.5, 2.9}, {3.5, 6.6 - drop / 2, 1}, {4.4, 5.3, 1.8}, {6.6 - drop / 2, 7.6 - drop / 2,
-                        2.4}, {7.6 - drop / 2, 9 - drop / 2, 3.6}, {9 - drop / 2, 14.2 - drop, 4.4},
-                        {14.2 - drop, 15.2 - drop, 4.9}};
-        for (int i = 0; i < rings.length; i++) {
+                ? new double[][]{{2.8, 3.5, 2.9}, {4.1, 5, 2.1}, {5, 6.5, 3.8}, {6.5, 11.4, 4.9}, {11.4, 12.4, 5.3}}
+                : new double[][]{{2.8, 3.5, 2.9}, {4.5, 5.4, 1.8}, {6.4 - drop / 2, 8.4 - drop / 2, 3.2},
+                        {8.4 - drop / 2, 14.2 - drop, 4.4}, {14.2 - drop, 15.2 - drop, 4.9}};
+        double stem = place == 3 ? 1.4 : 1;
+        m.box(cx - stem, 3.5, cx - stem, cx + stem, rings[2][0], cx + stem, MachineSkin.metal(metal)).no(Side.TOP,
+                Side.BOTTOM).lit();
+        int n = rings.length;
+        for (int i = 0; i < n; i++) {
             double[] r = rings[i];
-            m.drum(cx, cx, r[0], r[1], r[2], 16, MachineModel.polish(metal, 1), i >= rings.length - 2 ? -1
-                    : MachineColors.light(metal, 1), MachineColors.dark(metal, 1), MachineModel.LIT);
+            MachineCanvas wrap = MachineModel.polish(i == n - 1 ? MachineColors.light(metal, 1) : metal, 8);
+            if (i == n - 2) { // the lip's shadow on it, and a bright line round it
+                for (int x = 0; x < wrap.w; x++) {
+                    wrap.dot(x, 0, MachineColors.dark(wrap.get(x, 0), 2)).dot(x, 6, MachineColors.light(wrap.get(x, 6), 2));
+                }
+            }
+            m.drum(cx, cx, r[0], r[1], r[2], 8, wrap, i < 2 ? MachineColors.light(metal, 1) : -1, -1, MachineModel.LIT);
+            if (i > 1) {
+                m.bare(cx - r[2], r[0], cx - r[2], cx + r[2], r[0], cx + r[2]).on(Side.BOTTOM, MachineModel.disc(r[2], 8,
+                        2, MachineColors.dark(metal, 1))).lit();
+            }
         }
-        double[] lip = rings[rings.length - 1];
+        double[] lip = rings[n - 1];
         double rim = lip[1];
-        m.mouth(cx, cx, rim - 1.6, rim, lip[2], lip[2] - 0.8, MachineColors.light(metal, 2), MachineColors.dark(metal, 1),
-                MachineModel.LIT);
+        m.mouth(cx, cx, rim - 1.6, rim, lip[2], lip[2] - 0.8, 8, MachineColors.light(metal, 2), MachineColors.dark(metal,
+                1), MachineModel.LIT);
         // two handles: an arm out from the bowl, a grip, an arm back in
         MachineSkin shine = MachineSkin.metal(metal);
         double h = rim - (place == 3 ? 2 : 2.4);
         double out = place == 1 ? 0.5 : place == 2 ? 1 : 1.4;
-        double low = place == 3 ? h - 3.6 : h - 5;
+        double low = place == 3 ? h - 3.65 : h - 5;
         if (place == 2) { // square ones
             m.pair(out, h, 7.1, 3.8, h + 1.3, 8.9, shine);
             m.pair(out, low + 1.3, 7.1, out + 1.3, h, 8.9, shine);
             m.pair(out, low, 7.1, 4.6, low + 1.3, 8.9, shine);
         } else { // round ones: their corners step in
-            m.pair(out + 1, h, 7.1, place == 3 ? 3.3 : 3.8, h + 1.2, 8.9, shine);
-            m.pair(out, low + 1.8, 7.1, out + 1.3, h + 0.4, 8.7, shine);
+            m.pair(out + 1, h, 7, place == 3 ? 3.25 : 3.8, h + 1.2, 9, shine);
+            m.pair(out, low + 1.8, 7.15, out + 1.3, h + 0.4, 8.7, shine);
             m.pair(out + 0.6, low + 0.9, 7.2, out + 1.9, low + 1.8, 8.8, shine);
             m.pair(out + 1.3, low - 0.3, 7.1, 4.8, low + 0.9, 8.9, shine);
         }
@@ -340,8 +352,8 @@ final class MachineShow {
             badge.toy(MachineCanvas.heart(12, 11, 10.5), MachineColors.ROSE, MachineColors.INK).face(12, 11, 2);
         }
         double mid = place == 3 ? 9.2 : 11.6 - drop * 0.75;
-        double front = cx - rings[rings.length - 2][2];
-        m.relief(badge, 8 - 2.76, mid - 2.76, front - 0.7, front + 0.2, 0.23, MachineModel.LIT);
+        double front = cx - rings[n - 2][2];
+        m.badge(badge, 8 - 2.76, mid - 2.76, front - 0.74, 0.23, 3, MachineColors.dark(metal, 3), MachineModel.LIT);
         return m;
     }
 }

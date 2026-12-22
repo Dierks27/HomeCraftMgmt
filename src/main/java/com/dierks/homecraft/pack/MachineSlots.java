@@ -49,7 +49,7 @@ final class MachineSlots {
         };
     }
 
-    /** Ore Slots: a teal machine with a big smiling diamond. */
+    /** Ore Slots: a teal machine, a big smiling diamond standing out of its sign. */
     private static MachineModel ore(String name) {
         MachineModel m = new MachineModel(name);
         MachineParts.Reels r = new MachineParts.Reels();
@@ -60,8 +60,7 @@ final class MachineSlots {
                 strip(ingot(MachineColors.BRONZE), diamond, ingot(MachineColors.SILVER))};
         r.sign = c -> {
             c.rays(24, 14, 14, 0x1B7FA8, 0x2A9CC4);
-            c.jewel(24, 14, 11, MachineColors.SKY).face(24, 12, 2);
-            c.glint(8, 14, 2).glint(39, 14, 2);
+            c.glint(8, 8, 2).glint(39, 8, 2);
         };
         r.belly = c -> {
             MachineSkin.rough(0x7D7690, 5).paint(c, MachineModel.Side.FRONT);
@@ -70,6 +69,14 @@ final class MachineSlots {
             ingot(MachineColors.BRONZE).paint(c, 32, 10);
         };
         r.build(m);
+        // the diamond itself, standing out of the sign, an ingot at each side of it
+        MachineCanvas big = new MachineCanvas(26, 23).jewel(13, 11, 13, MachineColors.SKY).face(13, 10, 2);
+        m.relief(big, 7.25 - 13 * 0.31, 17.1, 2, 3.3, 0.31, MachineModel.LIT);
+        for (int side = 0; side < 2; side++) {
+            MachineCanvas bar = new MachineCanvas(12, 9);
+            ingot(side == 0 ? MachineColors.GOLD : MachineColors.BRONZE).paint(bar, 6, 4.5);
+            m.relief(bar, side == 0 ? 1.4 : 9.7, 17.3, 2.3, 3.3, 0.28, MachineModel.LIT);
+        }
         return m;
     }
 
@@ -197,20 +204,26 @@ final class MachineSlots {
         };
     }
 
-    /** A lump of rock with its ore showing. */
+    /** One big nugget of ore in its bit of stone. */
     private static Symbol lump(int ore) {
         return (c, x, y) -> {
-            c.toy(Paint.round(x - 5.5, y - 5.5, x + 5.5, y + 5.5, 2.4), 0x8A93B8);
-            double[][] bits = {{-2.2, -2.2, 2}, {2.4, -0.6, 1.8}, {-1.4, 2.6, 1.8}, {2.6, 3.2, 1.1}};
-            for (double[] b : bits) {
-                c.fill(Paint.circle(x + b[0], y + b[1], b[2]), ore);
-                c.dot((int) Math.floor(x + b[0] - 0.8), (int) Math.floor(y + b[1] - 0.8), MachineColors.light(ore, 3));
-            }
+            c.toy(Paint.round(x - 6, y - 6, x + 6, y + 6, 2.4), 0x8A93B8);
+            Paint.Shape nugget = Paint.poly(x - 2.5, y - 4.5, x + 2, y - 4, x + 4.5, y - 0.5, x + 3, y + 4, x - 2.5, y + 4.5,
+                    x - 4.5, y + 1);
+            c.toy(nugget, ore);
+            c.fill(Paint.rect(x - 2.5, y - 2.5, x - 0.5, y - 0.5), MachineColors.light(ore, 3));
         };
     }
 
     /** A cute creeper's face filling the canvas: the game's own, only smiling. {@code k} pixels to one of its sixteen. */
     private static MachineCanvas creeper(int k) {
+        MachineCanvas c = creeperCoat(k);
+        smile(c, 0, 0, k);
+        return c;
+    }
+
+    /** The creeper's green, {@code k} pixels to one of its sixteen. */
+    private static MachineCanvas creeperCoat(int k) {
         MachineCanvas c = MachineCanvas.of(16 * k, 16 * k, MachineColors.CREEPER);
         for (int y = 0; y < 8; y++) {
             for (int x = 0; x < 8; x++) {
@@ -223,7 +236,6 @@ final class MachineSlots {
             }
         }
         MachineSkin.rim(c, MachineColors.CREEPER, true);
-        smile(c, 0, 0, k);
         return c;
     }
 
@@ -249,34 +261,33 @@ final class MachineSlots {
     private static final int NETHER = 0xDB2F55;
     private static final int LAVA = 0xFF7A1F;
 
-    /** Crimson, with lava running down it from the top. */
+    /** Lava orange, bright drips running down it from the top. */
     private static final MachineSkin LAVA_RUNS = (c, side) -> {
-        MachineSkin.plastic(NETHER).paint(c, side);
+        MachineSkin.plastic(LAVA).paint(c, side);
         for (int x = 1; x < c.w - 1; x++) {
             int t = (x / 3 * 7 + 3) % 5;
             int run = 3 + t * c.h / 14 - (x % 3 == 1 ? 0 : 1);
             for (int y = 0; y < Math.min(run, c.h - 2); y++) {
-                c.dot(x, y, y < run - 3 && x % 3 == 1 ? MachineColors.YELLOW : y >= run - 1 ? MachineColors.dark(NETHER, 2)
-                        : LAVA);
+                c.dot(x, y, y >= run - 1 ? MachineColors.dark(LAVA, 2) : x % 3 == 1 ? MachineColors.light(
+                        MachineColors.YELLOW, 2) : MachineColors.YELLOW);
             }
         }
     };
 
-    /** Crimson and glowing, a sleepy, smiling ghast floating over a fire. */
+    /** Lava orange between crimson ledges, a sleepy, smiling ghast floating over a fire. */
     private static MachineModel nether(String name) {
         MachineModel m = new MachineModel(name);
         Shell r = new Shell();
-        r.body = NETHER;
-        r.trim = 0xFF9E2C;
+        r.body = LAVA;
+        r.trim = NETHER;
         r.knob = MachineColors.YELLOW;
         r.upper = LAVA_RUNS;
         r.lower = LAVA_RUNS;
         Symbol quartz = shards(0xFFB8C6, 0x9A3F66);
-        Symbol magma = (c, x, y) -> {
-            c.toy(Paint.circle(x, y, 5.5), LAVA);
-            c.fill(Paint.circle(x - 1, y - 1, 2.6), MachineColors.YELLOW);
-            c.dot((int) (x + 2), (int) (y + 3), 0x9BCB3A).dot((int) (x + 3), (int) (y - 2), 0x9BCB3A)
-                    .dot((int) (x - 4), (int) (y + 2), 0x9BCB3A).dot((int) (x - 2), (int) (y - 2), MachineColors.WHITE);
+        Symbol magma = (c, x, y) -> { // a smiling ball of it
+            c.toy(Paint.circle(x, y, 6), MachineColors.YELLOW, 0x8C2A2E);
+            c.over(Paint.circle(x, y, 5).minus(Paint.circle(x - 1, y - 1, 4.6)), LAVA);
+            c.face((int) x, (int) y + 1, 1).dot((int) (x - 3), (int) (y - 4), MachineColors.WHITE);
         };
         Symbol tear = (c, x, y) -> {
             c.toy(Paint.circle(x, y + 1.6, 4.2).or(Paint.poly(x - 3.8, y + 0.2, x, y - 6, x + 3.8, y + 0.2)), 0xA9E6FF);
@@ -285,11 +296,11 @@ final class MachineSlots {
         Symbol star = (c, x, y) -> c.toy(MachineCanvas.star(x, y, 6.8, 3.3, 4), 0xFFF6C8, 0x7A4BC8);
         Symbol skull = (c, x, y) -> {
             c.sprite((int) x - 5, (int) y - 5, new String[]{"..kkkkkkk..", ".kwwwwwwwk.", "kwwwwwwwwwk", "kwgkwwwgkwk",
-                    "kwkkwwwkkwk", "kwkkwkwkkwk", "kppwwwwwppk", ".kkwwwwwkk.", "..kwkwkwk..", "..kwkwkwk..",
-                    "...kkkkk..."}, 'k', MachineColors.INK, 'w', MachineColors.WHITE, 'g', 0x9A86C8, 'p',
+                    "kwkkwwwkkwk", "kwkkwwwkkwk", "kppwkwkwppk", ".kkwwkwwkk.", "..kwwwwwk..", "..kwkwkwk..",
+                    "...kkkkk..."}, 'k', MachineColors.INK, 'w', MachineColors.CREAM, 'g', MachineColors.WHITE, 'p',
                     MachineColors.BLUSH);
         };
-        r.strips = reels(0xFFB457, skull, quartz, magma, BLAZE_ROD, tear, star, quartz);
+        r.strips = reels(0x7A2F78, magma, quartz, star, BLAZE_ROD, tear, skull, quartz);
         r.belly = c -> { // a lake of lava under crimson rock
             c.bands(0x5E1B52, 0x9C2B5B, 4);
             c.fill(Paint.poly(0, 0, 9, 0, 5, 6, 3, 4, 0, 9), NETHER).fill(Paint.poly(40, 0, 30, 0, 34, 7, 37, 4, 40, 8),
@@ -525,8 +536,9 @@ final class MachineSlots {
                 c.toy(Paint.circle(12 + i * 4, 8.5 - i % 2, 2.3), i == 2 ? MachineColors.SKY : MachineColors.YELLOW);
             }
             c.toy(Paint.rect(8, 9, 32, 17), MachineColors.WOOD);
-            c.fill(Paint.rect(12, 10, 13, 16).or(Paint.rect(27, 10, 28, 16)), MachineColors.GOLD);
-            c.toy(Paint.rect(18, 9, 22, 13), MachineColors.YELLOW);
+            c.fill(Paint.rect(10, 10, 12, 16).or(Paint.rect(28, 10, 30, 16)), MachineColors.GOLD);
+            c.fill(Paint.rect(9, 9, 31, 10), MachineColors.GOLD).toy(Paint.rect(18, 8, 22, 11), MachineColors.YELLOW);
+            c.face(20, 14, 2); // the chest is happy too
         };
         MachineSkin quilt = (c, side) -> { // padded like a treasure box, a big gem in the middle
             MachineSkin.plastic(MachineColors.YELLOW).paint(c, side);
@@ -550,25 +562,22 @@ final class MachineSlots {
         m.box(0.6, Shell.LEDGE, 3.4, 13.9, 16.6, 4.2, MachineSkin.metal(MachineColors.SILVER)).no(Side.BOTTOM);
         m.box(0.6, Shell.LEDGE, 11, 13.9, 16.6, 11.8, MachineSkin.metal(MachineColors.SILVER)).no(Side.BOTTOM);
         for (int i = 0; i < 4; i++) {
-            double x = mid + (i % 2 == 0 ? -2.55 : 2.55);
+            double x = mid + (i % 2 == 0 ? -3.5 : 3.5);
             double z = i < 2 ? 3 : 11.6;
             MachineCanvas hub = MachineCanvas.of(12, 12, MachineColors.COAL);
             hub.toy(Paint.circle(6, 6, 6), MachineColors.STEEL).toy(Paint.circle(6, 6, 2.4), MachineColors.YELLOW);
-            m.wheel(x, 17.9, z, z + 0.8, 1.3, 8, hub, MachineCanvas.of(6, 6, MachineColors.COAL),
+            m.wheel(x, 17.6, z, z + 0.8, 1, 8, hub, MachineCanvas.of(6, 6, MachineColors.COAL),
                     k -> MachineSkin.plain(MachineColors.COAL), MachineModel.LIT);
         }
-        int iron = 0x8FA2D8;
-        MachineCanvas front = MachineCanvas.of(32, 11, iron);
-        MachineSkin.rim(front, iron, true);
-        front.face(16, 5, 2);
-        for (int i = 0; i < 2; i++) {
-            front.dot(i * 27 + 2, 3, MachineColors.WHITE);
-        }
-        m.box(mid - 4, 17.1, 3.8, mid + 4, 19.8, 11.6, MachineSkin.plastic(iron)).on(Side.FRONT, front).lit();
-        m.box(mid - 4.65, 19.8, 3.2, mid + 4.65, 20.6, 12.2, MachineSkin.metal(MachineColors.SILVER)).lit();
+        int blue = MachineColors.SKY;
+        MachineCanvas front = MachineCanvas.of(32, 14, blue);
+        MachineSkin.rim(front, blue, true);
+        front.face(16, 7, 3);
+        m.box(mid - 4, 16.9, 3.8, mid + 4, 20.3, 11.6, MachineSkin.plastic(blue)).on(Side.FRONT, front).lit();
+        m.box(mid - 4.65, 20.3, 3.2, mid + 4.65, 21.1, 12.2, MachineSkin.metal(MachineColors.GOLD)).lit();
         // the heap
-        double[][] nuggets = {{-3.3, 20.8, 5, 1.2}, {-1.4, 21, 5.3, 1.1}, {3, 20.8, 5, 1.2}, {1.4, 21, 5.4, 1.1},
-                {-2.5, 21.1, 9.4, 1.4}, {2.5, 21.1, 9.8, 1.4}, {-0.6, 21.6, 9.2, 1.5}};
+        double[][] nuggets = {{-3.3, 21.3, 5, 1.2}, {-1.45, 21.52, 5.36, 1.1}, {3, 21.25, 5.06, 1.2}, {1.4, 21.45, 5.4, 1.1},
+                {-2.5, 21.6, 9.4, 1.4}, {2.5, 21.55, 9.8, 1.4}, {-0.6, 22.1, 9.17, 1.5}};
         for (int i = 0; i < nuggets.length; i++) {
             double[] n = nuggets[i];
             MachineParts.ball(m, mid + n[0], n[1], n[2], n[3], i % 3 == 0 ? MachineColors.YELLOW : MachineColors.GOLD,
@@ -576,7 +585,7 @@ final class MachineSlots {
         }
         MachineCanvas gems = new MachineCanvas(28, 12);
         gems.jewel(5, 7.5, 4.6, MachineColors.ROSE).jewel(23, 7.5, 4.6, 0x2FD56A).jewel(14, 5.5, 6, MachineColors.SKY);
-        m.relief(gems, mid - 3.5, 20.3, 3.5, 4.3, 0.25, MachineModel.LIT);
+        m.relief(gems, mid - 3.5, 20.9, 3.3, 4.12, 0.25, MachineModel.LIT);
         // a golden pickaxe leaning on it
         MachineCanvas pick = new MachineCanvas(26, 22);
         pick.toy(Paint.line(9.4, 26, 18, 4, 4.4), 0xD08A4A);
@@ -592,7 +601,7 @@ final class MachineSlots {
     private static final int SLATE = 0x7488C4;
     private static final int PROP = 0xC98548;
 
-    /** Slate blue, propped up with timber like a mine, a big smiling lantern under its beam. */
+    /** Slate blue, propped up with timber: a mine's way in, a big smiling lantern hanging in its gable. */
     private static MachineModel deepMine(String name) {
         MachineModel m = new MachineModel(name);
         Shell r = new Shell();
@@ -639,49 +648,54 @@ final class MachineSlots {
             c.jewel(5, 9, 4, MachineColors.SKY).jewel(35, 9, 4, 0xFF8A4C);
         };
         r.build(m);
-        // the props, their beam, and two struts
+        // the props
         MachineSkin timber = MachineSkin.wood(PROP);
         for (int side = 0; side < 2; side++) {
             double x = side == 0 ? 0 : 12.7;
             m.box(x, -8, 1.8, x + 1.8, 1.5, 3.2, timber).no(Side.TOP, Side.BOTTOM);
-            m.box(x, Shell.LEDGE, 3.2, x + 1.8, 22.4, 5.2, timber).no(Side.TOP, Side.BOTTOM);
-            m.box(x, Shell.LEDGE, 9.7, x + 1.8, 22.4, 11.7, timber).no(Side.TOP, Side.BOTTOM);
+            m.box(x, Shell.LEDGE, 3.2, x + 1.8, 20.6, 5.2, timber).no(Side.TOP, Side.BOTTOM);
+            m.box(x, Shell.LEDGE, 11, x + 1.8, 20.6, 13, timber).no(Side.TOP, Side.BOTTOM);
             m.box(x, 2.6, 3.3, x + 1.8, 15.5, 5.4, timber).no(Side.TOP, Side.BOTTOM);
-            int s = side == 0 ? 1 : -1;
-            double at = side == 0 ? 1.4 : 13.1;
-            m.turned('z', 45 * s, at, 20.2, 4, () -> m.box(at - 0.5, 20.2, 3.6, at + 0.5, 23.2, 4.8, timber).no(Side.TOP,
-                    Side.BOTTOM));
         }
-        for (int i = 0; i < 2; i++) {
-            m.box(0, 22.4, i == 0 ? 2.8 : 9.5, 14.5, 24, i == 0 ? 5 : 12, timber);
-        }
-        m.box(0.2, 22.8, 5, 14.3, 23.7, 9.5, timber).no(Side.FRONT, Side.BACK);
-        // a board behind it, lit by the glow
+        // the gable over them: two boards to a point, a peg where they meet
         double mid = Shell.MID;
-        MachineCanvas light = new MachineCanvas(48, 26).rays(24, 14, 10, 0x2F2A78, 0x3C3792);
-        light.fill(Paint.ellipse(24, 14, 20, 15), 0x7A4A8E).fill(Paint.ellipse(24, 14, 16, 12), 0xD97A4A)
-                .fill(Paint.ellipse(24, 14, 13, 9.6), 0xFFB547);
-        light.glint(4, 5, 1).glint(43, 7, 1).glint(5, 20, 1).glint(43, 21, 1);
-        m.box(0.8, Shell.LEDGE, 9, 13.7, 22.8, 9.9, timber).on(Side.FRONT, light, 0, 1, 48, 26).no(Side.BOTTOM).lit();
-        // the lantern: a glowing glass in an iron cage, hung on the beam by its ring
-        int cage = 0x4C5794;
-        MachineCanvas glass = MachineCanvas.of(18, 16, MachineColors.YELLOW);
-        glass.fill(Paint.ellipse(9, 8, 7.4, 7), 0xFFF3A8).face(9, 9, 2);
-        glass.edge(Paint.rect(0, 0, 18, 16), 0xFF9E2C);
+        for (int side = 0; side < 2; side++) {
+            int s = side == 0 ? 1 : -1;
+            double foot = mid - s * 6.85;
+            double off = side * 0.08;
+            m.turned('z', -22.5 * s, foot, 20, 8, () -> m.box(Math.min(foot, foot + s * 7.5), 20, 2.4 + off,
+                    Math.max(foot, foot + s * 7.5), 21.3, 13.8 - off, timber));
+        }
+        m.box(mid - 1, 22.2, 2, mid + 1, 23.9, 14.2, timber);
+        // a board behind the lantern, all aglow
+        MachineCanvas light = new MachineCanvas(54, 32).rays(27, 18, 12, MachineColors.ORANGE, 0xFFB52E);
+        light.fill(Paint.circle(27, 18, 15), MachineColors.YELLOW).fill(Paint.circle(27, 18, 12.5),
+                MachineColors.light(MachineColors.YELLOW, 2));
+        Paint.Shape gable = Paint.poly(0, 32, 0, 14, 27, 2.6, 54, 14, 54, 32);
+        light.clear((x, y) -> !gable.in(x, y));
+        MachineCanvas boards = MachineCanvas.of(54, 32, PROP);
+        MachineSkin.wood(PROP).paint(boards, Side.BACK);
+        boards.clear((x, y) -> !gable.in(x, y));
+        m.bare(0.5, Shell.LEDGE, 9.4, 14, 24.25, 9.4).on(Side.FRONT, light).lit();
+        m.bare(0.5, Shell.LEDGE, 10.4, 14, 24.25, 10.4).on(Side.BACK, boards);
+        // the lantern, out in front: a glowing glass in a gold cage, hung from the peg by its ring
+        int cage = MachineColors.GOLD;
+        MachineCanvas glass = MachineCanvas.of(22, 17, MachineColors.YELLOW);
+        glass.fill(Paint.ellipse(11, 8.5, 10, 7.6), 0xFFF6BE).face(11, 9, 3);
+        glass.edge(Paint.rect(0, 0, 22, 17), MachineColors.ORANGE);
         MachineSkin glow = (c, side) -> {
             c.fill(MachineColors.YELLOW).fill(Paint.ellipse(c.w / 2.0, c.h / 2.0, c.w * 0.4, c.h * 0.42), 0xFFF3A8);
             c.edge(Paint.rect(0, 0, c.w, c.h), 0xFF9E2C);
         };
-        m.box(mid - 2.7, 16.6, 3.2, mid + 2.7, 17.2, 8.6, MachineSkin.plastic(cage));
-        m.box(mid - 2.2, 17.2, 3.7, mid + 2.2, 20.9, 8.1, glow).on(Side.FRONT, glass).no(Side.TOP, Side.BOTTOM).lit();
+        m.box(mid - 3.3, 16.5, 1.2, mid + 3.3, 17.2, 7.8, MachineSkin.plastic(cage)).lit();
+        m.box(mid - 2.75, 17.2, 1.75, mid + 2.75, 21.4, 7.25, glow).on(Side.FRONT, glass).no(Side.TOP, Side.BOTTOM).lit();
         for (int i = 0; i < 4; i++) { // the cage's corner bars
-            double x = i % 2 == 0 ? mid - 2.6 : mid + 2;
-            double z = i < 2 ? 3.3 : 7.9;
-            m.box(x, 17.2, z, x + 0.6, 20.9, z + 0.6, MachineSkin.plain(cage)).no(Side.TOP, Side.BOTTOM);
+            double x = i % 2 == 0 ? mid - 3.1 : mid + 2.4;
+            double z = i < 2 ? 1.4 : 6.9;
+            m.box(x, 17.2, z, x + 0.7, 21.4, z + 0.7, MachineSkin.plain(cage)).no(Side.TOP, Side.BOTTOM).lit();
         }
-        m.box(mid - 2.9, 20.9, 3, mid + 2.9, 21.5, 8.8, MachineSkin.plastic(cage));
-        m.box(mid - 1.9, 21.5, 4, mid + 1.9, 22.1, 7.8, MachineSkin.plastic(cage)).no(Side.BOTTOM);
-        m.box(mid - 0.8, 22.1, 5.1, mid + 0.8, 23.2, 6.7, MachineSkin.metal(MachineColors.SILVER)).no(Side.BOTTOM);
+        m.box(mid - 3.4, 21.4, 1.1, mid + 3.4, 22, 7.9, MachineSkin.plastic(cage)).lit();
+        m.box(mid - 2.1, 22, 2.6, mid + 2.1, 22.7, 6.6, MachineSkin.plastic(cage)).no(Side.BOTTOM).lit();
         return m;
     }
 
@@ -796,11 +810,11 @@ final class MachineSlots {
 
     private static final Paint.Shape CARD = Paint.round(0, 0, 18, 36, 2.5);
 
-    /** A big card for the fan: one large pip near its top, its middle at {@code x}. */
+    /** A big card for the fan: one pip near its top, its middle at {@code x}, where the card before it leaves it whole. */
     private static MachineCanvas card(int suit, double x) {
         MachineCanvas c = new MachineCanvas(18, 36);
         c.fill(CARD, MachineColors.WHITE).over(Paint.rect(16, 0, 18, 36), 0xE9DCE4).edge(CARD, MachineColors.INK);
-        c.toy(pip(suit, x, 9.5, 6.6), PIPS[suit]);
+        c.toy(pip(suit, x, x == 9 ? 9.5 : 7.8, x == 9 ? 6.6 : 5), PIPS[suit]);
         return c;
     }
 
@@ -819,7 +833,7 @@ final class MachineSlots {
         m.box(1.5, -8, 5, 14.5, -7, 14, MachineSkin.plain(MachineColors.INK)).no(Side.TOP, Side.BOTTOM);
         m.box(1, -7, 14, 15, 15.5, 15.5, MachineSkin.plastic(body)).only(Side.BACK);
         m.box(1, -7, 4, 15, 3.5, 14, MachineSkin.plastic(body)).only(Side.FRONT);
-        MachineParts.coinDoor(m, 8, -5.5, 3.5);
+        MachineParts.coinDoor(m, 8, -5.5, 3.5, trim);
         for (int i = 0; i < 2; i++) { // a pip each side of the coin door
             MachineCanvas c = new MachineCanvas(12, 12).toy(pip(i * 4, 6, 6, 5.6), PIPS[i * 4], MachineColors.INK);
             m.relief(c, i == 0 ? 1.9 : 11.1, -4, 3.6, 4, 0.25, MachineModel.LIT);
@@ -862,7 +876,7 @@ final class MachineSlots {
         int[] order = {4, 2, 0, 1, 3};
         for (int i = 0; i < 5; i++) {
             double z = 5.5 + order[i] * 1.3;
-            MachineCanvas c = card(suits[i], 9 - Integer.signum(2 - i) * 1.5);
+            MachineCanvas c = card(suits[i], 9 - Integer.signum(2 - i) * 2.7);
             if (suits[i] == 1) {
                 c.face(9, 9, 1);
             }
@@ -884,6 +898,21 @@ final class MachineSlots {
     }
 
     // ---- Creeper Fuse ------------------------------------------------------------------------------------------------
+
+    /** This one has seen its fuse: cheeks puffed, big eyes up to the spark, its mouth a little round "oh". */
+    private static MachineCanvas wide() {
+        MachineCanvas c = creeperCoat(2);
+        for (int side = 0; side < 2; side++) {
+            double x = side == 0 ? 8.5 : 23.5;
+            c.toy(Paint.ellipse(x, 11, 5, 6), MachineColors.WHITE, MachineColors.INK);
+            c.fill(Paint.ellipse(x + 1, 8.8, 2.8, 3.4), MachineColors.INK).fill(Paint.rect(x + 0.5, 6, x + 2.5, 8),
+                    MachineColors.WHITE);
+            c.fill(Paint.ellipse(side == 0 ? 5 : 27, 20.5, 3.6, 2.6), MachineColors.BLUSH);
+        }
+        c.toy(Paint.ellipse(16, 23, 4, 4.6), MachineColors.ROSE, MachineColors.INK);
+        c.fill(Paint.ellipse(16, 21.6, 2.4, 1.6), MachineColors.INK);
+        return c;
+    }
 
     /** A giant bundle of red firework sticks on a crate, a creeper smiling on its band, the fuse on top alight. */
     private static MachineModel creeperFuse(String name) {
@@ -916,10 +945,10 @@ final class MachineSlots {
             band.dot(x, 1, MachineColors.YELLOW).dot(x, 12, MachineColors.GOLD);
         }
         for (int i = 0; i < 8; i++) {
-            band.toy(MachineCanvas.star(4 + i * 8, 7.2, 3.6), i % 2 == 0 ? MachineColors.ORANGE : MachineColors.LIME);
+            band.toy(MachineCanvas.heart(4 + i * 8, 7, 3.4), i % 2 == 0 ? MachineColors.ORANGE : MachineColors.SKY);
         }
         m.drum(8, cz, 2, 9, 7.15, 16, band, 0xFFF3DC, 0xE9DCE4, MachineModel.LIT);
-        m.box(2.6, 0.9, 0.5, 11.8, 10.1, 3.4, MachineSkin.plastic(MachineColors.CREEPER)).on(Side.FRONT, creeper(2))
+        m.box(2.6, 0.9, 0.5, 11.8, 10.1, 3.4, MachineSkin.plastic(MachineColors.CREEPER)).on(Side.FRONT, wide())
                 .no(Side.BACK).lit();
         // the meter up its side: green, yellow, red
         m.box(13.2, -2.6, 1.3, 15.8, 14.6, 3.6, MachineSkin.plastic(MachineColors.COAL)).no(Side.BOTTOM);

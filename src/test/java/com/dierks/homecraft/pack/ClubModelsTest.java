@@ -72,7 +72,7 @@ class ClubModelsTest {
         JsonObject json = JsonParser.parseString(ClubModels.placeholderFiles(Set.of())
                 .get("assets/hcm/models/item/placeholder/machine_sportsbook.json")).getAsJsonObject();
         blockAtlasOnly("machine_sportsbook", json);
-        assertTrue(json.getAsJsonArray("elements").size() > 4, "the board's score lines are drawn on it");
+        assertTrue(json.getAsJsonArray("elements").size() > 4, "more than a box");
     }
 
     /**
@@ -89,7 +89,7 @@ class ClubModelsTest {
         JsonObject json = JsonParser.parseString(ClubModels.placeholderFiles(Set.of())
                 .get("assets/hcm/models/item/placeholder/machine_holdem.json")).getAsJsonObject();
         blockAtlasOnly("machine_holdem", json);
-        assertTrue(json.getAsJsonArray("elements").size() >= 5, "felt, two cards and chips");
+        assertTrue(json.getAsJsonArray("elements").size() >= 5, "more than a flat mat");
     }
 
     /**
@@ -110,7 +110,7 @@ class ClubModelsTest {
             JsonObject json = JsonParser.parseString(ClubModels.placeholderFiles(Set.of())
                     .get("assets/hcm/models/item/placeholder/" + name + ".json")).getAsJsonObject();
             blockAtlasOnly(name, json);
-            assertTrue(json.getAsJsonArray("elements").size() > 4, name + ": its card is drawn on its screen");
+            assertTrue(json.getAsJsonArray("elements").size() > 4, name + ": more than a box");
         }
     }
 
@@ -129,7 +129,7 @@ class ClubModelsTest {
             JsonObject json = JsonParser.parseString(ClubModels.placeholderFiles(Set.of())
                     .get("assets/hcm/models/item/placeholder/" + g[1] + ".json")).getAsJsonObject();
             blockAtlasOnly(g[1], json);
-            assertTrue(json.getAsJsonArray("elements").size() > 4, g[1] + ": its screen is drawn on it");
+            assertTrue(json.getAsJsonArray("elements").size() > 4, g[1] + ": more than a box");
         }
         assertEquals(Material.PAPER, ClubModels.machineFor("video_poker").fallback());
         assertEquals(Material.CREEPER_HEAD, ClubModels.machineFor("creeper_fuse").fallback());

@@ -314,27 +314,42 @@ final class MachineModel {
 
     /**
      * A round hollow, for a cup's mouth: its rim, a flat ring from {@code inner} to {@code r} at height {@code y1}, its
-     * inside wall down to {@code y0} and its floor. Put it on an open-topped {@link #drum} of radius {@code r}.
+     * inside wall down to {@code y0} and its floor. Put it on an open-topped {@link #drum} of radius {@code r} and as
+     * many {@code sides}.
      */
-    void mouth(double cx, double cz, double y0, double y1, double r, double inner, int ring, int inside, int glow) {
-        double half = r * Math.tan(Math.PI / 16);
-        MachineCanvas top = MachineCanvas.of(2, 2, ring);
-        MachineCanvas floor = MachineCanvas.of(2, 2, MachineColors.dark(inside, 1));
+    void mouth(double cx, double cz, double y0, double y1, double r, double inner, int sides, int ring, int inside,
+               int glow) {
+        double half = r * Math.tan(Math.PI / sides);
+        MachineCanvas top = MachineCanvas.of(2, 2, ring); // the ring's pieces lie over each other, all one colour
+        spot(cx, cz, y0, inner, disc(inner, sides, 2, MachineColors.dark(inside, 1))).glow(glow);
         MachineCanvas wall = new MachineCanvas(2, 4).bands(inside, MachineColors.dark(inside, 1), 2);
-        for (double angle : new double[]{0, 22.5, 45, -22.5}) {
+        for (int i = 0; i < sides / 4; i++) {
+            double a = i * 360.0 / sides;
+            double angle = a > 45 ? a - 90 : a;
             Runnable parts = () -> {
                 bare(cx - half, y0, cz - r, cx + half, y1, cz - inner).on(Side.TOP, top).on(Side.BACK, wall).glow(glow);
                 bare(cx - half, y0, cz + inner, cx + half, y1, cz + r).on(Side.TOP, top).on(Side.FRONT, wall).glow(glow);
                 bare(cx - r, y0, cz - half, cx - inner, y1, cz + half).on(Side.TOP, top).on(Side.RIGHT, wall).glow(glow);
                 bare(cx + inner, y0, cz - half, cx + r, y1, cz + half).on(Side.TOP, top).on(Side.LEFT, wall).glow(glow);
-                bare(cx - half, y0, cz - inner, cx + half, y0, cz + inner).on(Side.TOP, floor).glow(glow);
-                bare(cx - inner, y0, cz - half, cx + inner, y0, cz + half).on(Side.TOP, floor).glow(glow);
             };
             if (angle == 0) {
                 parts.run();
             } else {
                 turned('y', angle, cx, y0, cz, parts);
             }
+        }
+    }
+
+    /**
+     * A cut-out picture that looks solid for next to nothing: itself in front at {@code z0} and its shape in {@code edge}
+     * in {@code layers} behind it, a pixel apart. For a badge with something right behind it, seen from the front.
+     */
+    void badge(MachineCanvas c, double x, double y, double z0, double unit, int layers, int edge, int glow) {
+        MachineCanvas shape = new MachineCanvas(c.w, c.h).fill((px, py) -> c.solid((int) Math.floor(px),
+                (int) Math.floor(py)), edge);
+        for (int i = 0; i <= layers; i++) {
+            double z = z0 + i * unit;
+            bare(x, y, z, x + c.w * unit, y + c.h * unit, z).on(Side.FRONT, i == 0 ? c : shape).glow(glow);
         }
     }
 
@@ -492,18 +507,30 @@ final class MachineModel {
         for (Map.Entry<String, MachineCanvas> e : order) {
             MachineCanvas c = e.getValue();
             boolean cut = c.cutOut();
+            // a pixel of itself round it where there is room, so nothing of its neighbour shows in the small far-away
+            // versions of the sheet
+            int mx = c.w + 2 <= SHEET ? 1 : 0;
+            int my = c.h + 2 <= SHEET ? 1 : 0;
+            int w = c.w + 2 * mx;
+            int h = c.h + 2 * my;
             int[] at = null;
             int n = 0;
             for (; n < sheets.size() && at == null; n++) {
-                at = sheets.get(n).cut == cut ? sheets.get(n).room(c.w, c.h) : null;
+                at = sheets.get(n).cut == cut ? sheets.get(n).room(w, h) : null;
             }
             if (at == null) {
                 sheets.add(new Sheet(cut));
                 n = sheets.size();
-                at = sheets.get(n - 1).room(c.w, c.h);
+                at = sheets.get(n - 1).room(w, h);
             }
-            sheets.get(n - 1).c.put(c, at[0], at[1]);
-            spots.put(e.getKey(), new Spot(n - 1, at[0], at[1]));
+            MachineCanvas on = sheets.get(n - 1).c;
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    on.px[(at[1] + y) * SHEET + at[0] + x] = c.px[Math.clamp(y - my, 0, c.h - 1) * c.w
+                            + Math.clamp(x - mx, 0, c.w - 1)];
+                }
+            }
+            spots.put(e.getKey(), new Spot(n - 1, at[0] + mx, at[1] + my));
         }
         Map<String, byte[]> png = new LinkedHashMap<>();
         StringBuilder tex = new StringBuilder();

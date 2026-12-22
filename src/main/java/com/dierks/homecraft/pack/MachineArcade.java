@@ -35,11 +35,12 @@ final class MachineArcade {
     // ---- what this family shares -------------------------------------------------------------------------------------
 
     /** The body colours: one a cabinet. */
-    private static final int VIOLET = 0x8068FF;
+    private static final int VIOLET = 0xA58BFF;
     private static final int ROYAL = 0x2F66FF;
     private static final int PIG = 0xFF8FA6;
-    private static final int ROCK = 0xB5647A;
+    private static final int ROCK = 0xCF5F8A;
     private static final int LAVA = 0xFF8620;
+    private static final int TEAL_BAND = MachineColors.mix(MachineColors.GREEN, MachineColors.TEAL, 0.25);
 
     /**
      * Two side panels like {@link MachineParts#sides}, at x {@code x0} and {@code x1}, whose edge strip may change colour
@@ -65,6 +66,15 @@ final class MachineArcade {
         }
     }
 
+    /** The strip along the edge of a side panel's picture, in {@code strip}'s colours, to match {@link #panels}. */
+    private static void striped(MachineCanvas art, double[][] p, IntUnaryOperator strip) {
+        for (int y = (int) (24 - p[p.length - 1][0]) * 2; y < 64; y++) {
+            int at = 23 - y / 2;
+            int f = (int) Math.round(MachineParts.edge(p, at + 0.5) * 2);
+            art.dot(f, y, MachineColors.light(strip.applyAsInt(at), 1)).dot(f + 1, y, strip.applyAsInt(at));
+        }
+    }
+
     /**
      * {@link MachineParts.Upright} for a cabinet that is narrower, or has something else than a marquee on top: the same
      * screen, deck, belly and coin door between x {@link #x0} and {@link #x1}.
@@ -78,6 +88,8 @@ final class MachineArcade {
         int body;
         int trim;
         int deck = MachineColors.COAL;
+        /** The edge strip's colour at a height, when it is not all {@link #trim}. */
+        IntUnaryOperator strip = y -> trim;
         Consumer<MachineCanvas> sideArt = c -> { };
         Consumer<MachineCanvas> marquee = c -> { };
         Consumer<MachineCanvas> screen = c -> { };
@@ -91,11 +103,13 @@ final class MachineArcade {
             double roof = sign ? top - 0.5 : low;
             double a = x0 + 1;
             double b = x1 - 1;
-            panels(m, x0, x1, p, MachineParts.sideArt(p, body, trim, sideArt), y -> trim, MachineColors.dark(body, 2));
+            MachineCanvas art = MachineParts.sideArt(p, body, trim, sideArt);
+            striped(art, p, strip);
+            panels(m, x0, x1, p, art, strip, MachineColors.dark(body, 2));
             m.box(a, -7, 14, b, roof, 15.5, MachineSkin.plastic(MachineColors.dark(body, 1))).only(Side.BACK, Side.TOP);
             m.box(a, -7, 4, b, 3.5, 14, MachineSkin.plastic(body)).only(Side.FRONT);
             m.box(a + 0.5, -8, 5, b - 0.5, -7, 14, MachineSkin.plain(MachineColors.INK)).no(Side.TOP, Side.BOTTOM);
-            MachineParts.coinDoor(m, (a + b) / 2, -5.5, 3.5);
+            MachineParts.coinDoor(m, (a + b) / 2, -5.5, 3.5, trim);
             m.box(a, 1.5, 0.5, b, 3.9, 4, MachineSkin.plastic(MachineColors.light(body, 1))).only(Side.FRONT, Side.BOTTOM);
             m.turned('x', -22.5, 8, 4, 0.5, () -> {
                 m.bare(a, 4, 0.5, b, 4, 5).skin(MachineSkin.plain(deck), Side.TOP);
@@ -184,11 +198,7 @@ final class MachineArcade {
             notes(c, 12, 53, MachineColors.PURPLE);
         });
         IntUnaryOperator bow = y -> RAINBOW[Math.min(5, (5 - y) * 6 / 14)];
-        for (int y = 36; y < 64; y++) { // the strip on the panels takes the rainbow too
-            int at = 23 - y / 2;
-            int f = (int) Math.round(MachineParts.edge(p, at + 0.5) * 2);
-            art.dot(f, y, MachineColors.light(bow.applyAsInt(at), 1)).dot(f + 1, y, bow.applyAsInt(at));
-        }
+        striped(art, p, bow);
         panels(m, 0, 16, p, art, bow, MachineColors.dark(body, 2));
         m.box(1, -7, 14, 15, 5.7, 15.5, MachineSkin.plastic(body)).only(Side.BACK);
         m.box(1.5, -8, 5, 14.5, -7, 14, MachineSkin.plain(MachineColors.INK)).no(Side.TOP, Side.BOTTOM);
@@ -198,7 +208,7 @@ final class MachineArcade {
         }
         belly.fill(Paint.rect(0, 41, 56, 42), MachineColors.dark(body, 2));
         m.bare(1, -7, 4, 15, 3.5, 4).on(Side.FRONT, belly);
-        MachineParts.coinDoor(m, 8, -6.2, 3.5);
+        MachineParts.coinDoor(m, 8, -6.2, 3.5, MachineColors.PINK);
         m.box(1, 1.5, 0.5, 15, 3.9, 4, MachineSkin.plastic(body)).only(Side.FRONT, Side.BOTTOM);
         int[] four = {MachineColors.RED, MachineColors.YELLOW, MachineColors.GREEN, MachineColors.BLUE};
         m.turned('x', -22.5, 8, 4, 0.5, () -> {
@@ -280,7 +290,7 @@ final class MachineArcade {
             for (int i = 0; i < 9; i++) {
                 int x = 4 + i % 3 * 14;
                 int y = 1 + i / 3 * 10;
-                boolean open = i == 1 || i == 5;
+                boolean open = i == 3 || i == 8; // where the big cards on top don't hide them
                 c.toy(Paint.round(x, y, x + 12, y + 10, 2), open ? MachineColors.WHITE : MachineColors.ROSE);
                 if (open) {
                     c.sprite(x + 3, y + 1, new String[]{".g.g..", "gggggg", "rrgrrr", "rrrryr", "ryrrrr", ".rrrr.", "..rr.."}, 'g',
@@ -371,11 +381,15 @@ final class MachineArcade {
         u.build(m);
         MachineCanvas x = new MachineCanvas(20, 20).toy(cross(10, 10, 6.6, 6.6), MachineColors.RED);
         x.face(10, 11, 1);
-        m.relief(x, -0.1, 14.8, 0.3, 1.9, 0.455, MachineModel.LIT);
-        MachineCanvas o = new MachineCanvas(20, 20).toy(ring(10, 10, 10, 4.6), MachineColors.YELLOW);
-        m.relief(o, 7.05, 14.75, 0.8, 2, 0.455, MachineModel.LIT);
-        MachineCanvas in = MachineCanvas.of(10, 10, MachineColors.WHITE).face(5, 6, 1);
-        m.bare(7.05 + 5 * 0.455, 14.75 + 5 * 0.455, 1.5, 7.05 + 15 * 0.455, 14.75 + 15 * 0.455, 1.9).on(Side.FRONT, in)
+        m.relief(x, -0.1, 14.86, 0.3, 1.65, 0.455, MachineModel.LIT);
+        double u2 = 9.1 / 28;
+        MachineCanvas o = new MachineCanvas(28, 28).toy(ring(14, 14, 14, 7), MachineColors.YELLOW);
+        m.relief(o, 7.05, 14.75, 0.8, 1.9, u2, MachineModel.LIT);
+        MachineCanvas in = MachineCanvas.of(16, 16, MachineColors.WHITE).face(8, 8, 2);
+        in.dot(4, 8, MachineColors.INK).dot(11, 8, MachineColors.INK).dot(5, 9, MachineColors.INK).dot(10, 9,
+                MachineColors.INK).dot(6, 8, MachineColors.WHITE).dot(9, 8, MachineColors.WHITE);
+        in.fill(Paint.rect(6, 9, 10, 10), MachineColors.WHITE).fill(Paint.rect(6, 10, 10, 11), MachineColors.INK);
+        m.bare(7.05 + 6 * u2, 14.75 + 6 * u2, 1.4, 7.05 + 22 * u2, 14.75 + 22 * u2, 1.75).on(Side.FRONT, in)
                 .on(Side.BACK, in).lit();
         return m;
     }
@@ -402,7 +416,7 @@ final class MachineArcade {
             c.toy(Paint.circle(18, 10.5, 7).or(Paint.circle(24, 10.5, 7)), MachineColors.RED);
             c.fill(Paint.line(21, 5, 22, 0, 2), MachineColors.DARK_WOOD);
             c.toy(Paint.ellipse(27, 2.5, 4, 2.4), MachineColors.LIME);
-            c.face(21, 12, 2);
+            c.face(21, 13, 2);
             c.glint(5, 9, 3).glint(37, 9, 3);
         };
         u.screen = c -> {
@@ -434,15 +448,18 @@ final class MachineArcade {
         // its body, a square turn at a time, up the viewer's right side
         MachineSkin scales = (c, side) -> {
             int rgb = MachineColors.LIME;
-            int band = MachineColors.mix(MachineColors.GREEN, MachineColors.TEAL, 0.25);
+            int band = TEAL_BAND;
             c.fill(rgb);
             boolean across = c.w > c.h;
+            boolean belly = side == Side.FRONT;
             for (int y = 0; y < c.h; y++) {
                 for (int x = 0; x < c.w; x++) { // rings round it, light along one edge, shade along the other
                     int on = across ? x : y;
                     int off = across ? y : x;
                     int wide = across ? c.h : c.w;
-                    if (on % 6 < 2) {
+                    if (belly && off >= wide * 0.3 && off < wide * 0.7 && on % 6 > 1) { // paler down its front
+                        c.dot(x, y, 0xE6F9A0);
+                    } else if (on % 6 < 2) {
                         c.dot(x, y, off == wide - 1 ? MachineColors.dark(band, 1) : band);
                     } else if (c.w != c.h && off == 0) {
                         c.dot(x, y, MachineColors.light(rgb, 2));
@@ -454,60 +471,73 @@ final class MachineArcade {
         };
         double a = 12.7;
         double b = 15.9;
-        m.box(13.5, -8, 13, 15, -6.4, 15.8, scales);
-        m.box(a, -8, 2, b, -5, 13, scales);
-        m.box(a, -5, 2, b, -2, 5, scales);
-        m.box(a, -2, 2, b, 1, 14, scales);
-        m.box(a, 1, 11, b, 4, 14, scales);
-        m.box(a, 4, 2.5, b, 7, 14, scales);
-        m.box(a, 7, 2.5, b, 10, 5.5, scales);
-        m.box(a, 10, 2.5, b, 13, 14, scales);
-        m.box(a, 13, 11, b, 18.6, 14, scales);
-        m.box(8, 18.6, 11, b, 21.6, 14, scales);
-        m.box(5, 18.6, 7, 8, 21.6, 14, scales);
-        // its head
-        MachineCanvas face = MachineCanvas.of(36, 20, MachineColors.LIME);
-        MachineSkin.rim(face, MachineColors.LIME, true);
-        for (int side = 0; side < 2; side++) { // big round eyes, looking at the apple
-            double x = side == 0 ? 9.5 : 26.5;
-            face.toy(Paint.ellipse(x, 5.8, 5.4, 5.3), MachineColors.WHITE, MachineColors.INK);
-            face.fill(Paint.ellipse(x + (side == 0 ? 1 : -1), 6.2, 2.6, 3.4), MachineColors.INK);
-            face.fill(Paint.rect(x - 0.5, 3.5, x + 1.5, 5.5), MachineColors.WHITE);
+        m.box(13.8, -8, 14.6, 14.8, -7.2, 15.9, scales); // the tip of its tail
+        m.box(13.3, -8, 12.6, 15.3, -6.2, 14.6, scales);
+        double[][] coils = {{-8, -5}, {-1.6, 1.4}, {4.8, 7.8}, {11.2, 14.2}};
+        for (int i = 0; i < 4; i++) { // back and forth
+            m.box(a, coils[i][0], 2.6, b, coils[i][1], i == 0 ? 12.6 : 14, scales);
+            if (i > 0) { // and up: at the front, at the back, at the front
+                double z = i % 2 == 1 ? 2 : 11.4;
+                m.box(a - 0.05, coils[i - 1][1] - 0.7, z, b + 0.05, coils[i][0] + 0.7, z + 3.2, scales);
+            }
         }
-        MachineCanvas top = MachineCanvas.of(18, 14, MachineColors.LIME);
-        MachineSkin.rim(top, MachineColors.LIME, true);
-        top.jewel(9, 7, 5, MachineColors.GREEN);
-        m.box(2, 18.3, 1.8, 11, 23.4, 9, MachineSkin.plastic(MachineColors.LIME)).on(Side.FRONT, face).on(Side.TOP, top)
-                .lit();
-        MachineCanvas nose = MachineCanvas.of(28, 11, MachineColors.light(MachineColors.LIME, 1));
-        MachineSkin.rim(nose, MachineColors.LIME, true);
-        nose.dot(11, 3, MachineColors.INK).dot(16, 3, MachineColors.INK);
-        for (int x = 5; x < 23; x++) { // a wide smile
-            nose.dot(x, x < 6 || x > 21 ? 5 : x < 8 || x > 19 ? 6 : 7, MachineColors.INK);
+        m.box(a - 0.05, 13.5, 11.4, b + 0.05, 18.4, 14.6, scales).no(Side.TOP);
+        // over the cabinet's whole top and back again to its head
+        m.box(0.6, 18.4, 12, b, 21.2, 14.8, scales);
+        m.box(0.6, 18.4, 8.6, 3.4, 21.2, 12, scales).no(Side.BACK);
+        m.box(3.4, 18.4, 8.6, 6.4, 21.2, 11.4, scales).no(Side.LEFT);
+        // its head: a flat skull, a snout that stands out, an eye each side of it
+        int lime = MachineColors.LIME;
+        int pale = MachineColors.light(lime, 1);
+        MachineSkin skull = (c, side) -> {
+            MachineSkin.plastic(lime).paint(c, side);
+            if (side == Side.LEFT || side == Side.RIGHT || side == Side.TOP) { // its rings go on over the back of it
+                boolean right = side == Side.RIGHT;
+                for (int y = 0; y < c.h; y++) {
+                    for (int x = 0; x < c.w; x++) {
+                        int back = side == Side.TOP ? y : right ? c.w - 1 - x : x;
+                        if (back == 1 || back == 2 || back == 5 || back == 6) {
+                            c.dot(x, y, TEAL_BAND);
+                        }
+                    }
+                }
+            }
+        };
+        MachineCanvas face = MachineCanvas.of(28, 16, lime);
+        MachineSkin.rim(face, lime, true);
+        face.fill(Paint.rect(1, 11, 4, 13), MachineColors.BLUSH).fill(Paint.rect(24, 11, 27, 13), MachineColors.BLUSH);
+        m.box(3, 18.9, 4, 10, 22.9, 9.4, skull).on(Side.FRONT, face).lit();
+        m.box(3.7, 22.9, 4.8, 9.3, 23.6, 8.8, skull).no(Side.BOTTOM).lit();
+        for (int side = 0; side < 2; side++) {
+            int x = side == 0 ? 5 : 19;
+            face.fill(Paint.ellipse(x + 2, 5.5, 2, 3.5), MachineColors.INK).fill(Paint.rect(x + (side == 0 ? 2 : 1), 3,
+                    x + (side == 0 ? 3 : 2), 5), MachineColors.WHITE).dot(x + 1, 7, MachineColors.WHITE);
         }
-        nose.fill(Paint.rect(2, 7, 5, 9), MachineColors.BLUSH).fill(Paint.rect(23, 7, 26, 9), MachineColors.BLUSH);
-        m.box(3, 17.9, 0.5, 10, 20.5, 1.8, MachineSkin.plastic(MachineColors.light(MachineColors.LIME, 1)))
-                .on(Side.FRONT, nose).lit();
-        MachineCanvas tongue = new MachineCanvas(5, 6).fill(Paint.rect(1, 0, 4, 4), MachineColors.PINK)
-                .dot(0, 4, MachineColors.PINK).dot(1, 4, MachineColors.PINK).dot(3, 4, MachineColors.PINK)
-                .dot(4, 4, MachineColors.PINK).dot(0, 5, MachineColors.PINK).dot(4, 5, MachineColors.PINK);
-        m.relief(tongue, 5.55, 17.1, 0, 0.6, 0.38, MachineModel.LIT);
+        MachineCanvas nose = MachineCanvas.of(18, 9, pale);
+        MachineSkin.rim(nose, lime, true);
+        nose.fill(Paint.rect(6, 2, 7, 4).or(Paint.rect(11, 2, 12, 4)), MachineColors.INK);
+        nose.fill(Paint.rect(4, 5, 5, 6).or(Paint.rect(5, 6, 13, 7)).or(Paint.rect(13, 5, 14, 6)), MachineColors.INK);
+        m.box(4.5, 18.55, 2, 8.5, 20.9, 4, MachineSkin.plastic(lime)).no(Side.BACK).lit();
+        m.box(4.25, 18.3, 0.5, 8.75, 20.55, 2, MachineSkin.plastic(pale)).on(Side.FRONT, nose).lit();
+        MachineCanvas tongue = new MachineCanvas(7, 9).fill(Paint.rect(2, 0, 5, 5), MachineColors.ROSE)
+                .sprite(0, 5, new String[]{".rrrrr.", "rrr.rrr", "rr...rr", "r.....r"}, 'r', MachineColors.ROSE);
+        m.relief(tongue, 6.5 - 3.5 * 0.34, 15.9, 0, 0.5, 0.34, MachineModel.LIT);
         return m;
     }
 
     // ---- The Floor Is Lava -------------------------------------------------------------------------------------------
 
-    /** Lumps of warm plum rock, no two alike. */
+    /** Big lumps of warm red rock in two shades, no two alike. */
     private static void rock(MachineCanvas c, int seed) {
         for (int y = 0; y < c.h; y++) {
             for (int x = 0; x < c.w; x++) {
                 double near = 99;
                 double next = 99;
                 int which = 0;
-                for (int gy = y / 6 - 1; gy <= y / 6 + 1; gy++) {
-                    for (int gx = x / 7 - 1; gx <= x / 7 + 1; gx++) {
+                for (int gy = y / 9 - 1; gy <= y / 9 + 1; gy++) {
+                    for (int gx = x / 10 - 1; gx <= x / 10 + 1; gx++) {
                         int k = Math.floorMod(gx * 37 + gy * 91 + gx * gy * 17 + seed * 29, 101);
-                        double d = Math.hypot((gx + 0.15 + k % 8 / 10.0) * 7 - x, ((gy + 0.15 + k % 7 / 9.0) * 6 - y) * 1.2);
+                        double d = Math.hypot((gx + 0.2 + k % 8 / 12.0) * 10 - x, ((gy + 0.2 + k % 7 / 11.0) * 9 - y) * 1.1);
                         if (d < near) {
                             next = near;
                             near = d;
@@ -517,9 +547,8 @@ final class MachineArcade {
                         }
                     }
                 }
-                int rgb = which % 3 == 0 ? MachineColors.light(ROCK, 1) : which % 3 == 1 ? ROCK
-                        : MachineColors.dark(ROCK, 1);
-                c.dot(x, y, next - near < 0.9 ? MachineColors.dark(ROCK, 2) : near < 1.3 ? MachineColors.light(rgb, 1) : rgb);
+                int rgb = which % 2 == 0 ? ROCK : MachineColors.light(ROCK, 1);
+                c.dot(x, y, next - near < 1 ? MachineColors.dark(ROCK, 2) : rgb);
             }
         }
     }
@@ -527,14 +556,12 @@ final class MachineArcade {
     /** Rock with glowing cracks through it. */
     private static void cracks(MachineCanvas c, int seed) {
         rock(c, seed);
-        double[][] lines = seed == 0 ? new double[][]{{4, 62, 12, 50}, {12, 50, 8, 40}, {12, 50, 22, 44}, {22, 44, 20, 32},
-                {20, 32, 28, 24}, {20, 32, 12, 26}, {22, 44, 32, 48}}
-                : new double[][]{{0, 10, 5, 14}, {5, 14, 3, 21}, {5, 14, 9, 8}, {28, 6, 23, 10}, {23, 10, 25, 18}, {23, 10,
-                19, 6}};
-        for (int k = 0; k < 2; k++) {
+        double[][] lines = seed == 0 ? new double[][]{{6, 63, 15, 50}, {15, 50, 12, 38}, {15, 50, 27, 40}, {27, 40, 32, 28}}
+                : new double[][]{{0, 7, 6, 13}, {6, 13, 4, 17}, {28, 7, 22, 13}, {22, 13, 24, 17}};
+        for (int k = 0; k < 3; k++) {
             for (double[] l : lines) {
-                c.fill(Paint.line(l[0], l[1], l[2], l[3], (seed == 0 ? 4 : 2.4) - k * (seed == 0 ? 2 : 1.3)), k == 0
-                        ? MachineColors.RED : MachineColors.YELLOW);
+                c.fill(Paint.line(l[0], l[1], l[2], l[3], (seed == 0 ? 6 : 4) - k * (seed == 0 ? 1.8 : 1.3)), k == 0
+                        ? MachineColors.dark(MachineColors.RED, 1) : k == 1 ? LAVA : MachineColors.YELLOW);
             }
         }
     }
@@ -574,40 +601,52 @@ final class MachineArcade {
         MachineCanvas belly = new MachineCanvas(28, 17);
         cracks(belly, 1);
         m.bare(1, -7, 3.8, 15, 1.5, 3.8).on(Side.FRONT, belly);
-        // the volcano, step on step: {in from the sides, bottom, top, front, back}
-        double[][] steps = {{-0.1, 14.8, 17, 1.6, 15.9}, {1.4, 17, 18.7, 2.6, 14.6}, {2.7, 18.7, 20.3, 3.6, 13.4},
-                {3.9, 20.3, 21.8, 4.6, 12.2}, {4.9, 21.8, 23.2, 5.6, 11.2}};
+        // the volcano, step on step, steep: {in from the sides, bottom, top, front, back}
+        double[][] steps = {{-0.1, 14.8, 16.6, 1.6, 15.9}, {1.6, 16.6, 18.4, 2.9, 14.6}, {3, 18.4, 20.2, 4, 13.4},
+                {4.1, 20.2, 21.8, 4.9, 12.4}};
         for (int i = 0; i < steps.length; i++) {
             double[] s = steps[i];
             int seed = i * 3;
             m.box(s[0], s[1], s[3], 16 - s[0], s[2], s[4], (c, side) -> rock(c, seed));
         }
-        MachineSkin flow = (c, side) -> { // orange, a bright stream down its middle
+        MachineSkin glow = (c, side) -> c.bands(MachineColors.YELLOW, LAVA, 2);
+        // the crater: a glowing rim wider than the peak, and what it throws up
+        m.box(3.8, 21.8, 4.4, 12.2, 23, 12.8, glow).skin(MachineSkin.of(c -> {
+            c.fill(LAVA).edge(Paint.rect(0, 0, c.w, c.h), MachineColors.YELLOW);
+            c.fill(Paint.ellipse(c.w / 2.0, c.h / 2.0, c.w * 0.28, c.h * 0.28), MachineColors.light(MachineColors.YELLOW, 2));
+        }), Side.TOP).lit();
+        for (int i = 0; i < 4; i++) { // running over its edge at the corners
+            double x = new double[]{3.95, 10.55, 3.5, 11}[i];
+            double z = new double[]{4.2, 4.2, 7.5, 9}[i];
+            m.box(x, 20.6 + i % 3 * 0.4, z, x + 1.5, 21.8, z + 1.5, MachineSkin.plain(LAVA)).no(Side.TOP).lit();
+        }
+        m.box(5.6, 23, 6.6, 7.2, 24.2, 8.2, glow).no(Side.BOTTOM).lit();
+        m.box(8.8, 23, 8.4, 10.2, 23.8, 9.8, glow).no(Side.BOTTOM).lit();
+        // one clear river down its front, wider as it goes
+        MachineSkin river = (c, side) -> {
             c.fill(LAVA);
-            if (side == Side.TOP) {
-                c.fill(Paint.rect(1, 0, c.w - 1, c.h), MachineColors.YELLOW);
+            if (side == Side.LEFT || side == Side.RIGHT || side == Side.BOTTOM) {
                 return;
             }
-            c.fill(Paint.rect(c.w * 0.3, 0, c.w * 0.65, c.h - 1), MachineColors.YELLOW);
+            c.fill(Paint.rect(c.w * 0.27, 0, c.w * 0.73, c.h), MachineColors.YELLOW);
+            c.fill(Paint.rect(c.w * 0.4, 0, c.w * 0.55, c.h), MachineColors.light(MachineColors.YELLOW, 2));
             for (int y = 0; y < c.h; y++) {
-                c.dot(c.w - 1, y, MachineColors.RED);
+                c.dot(0, y, MachineColors.RED).dot(c.w - 1, y, MachineColors.RED);
             }
         };
-        m.box(5.7, 23.2, 6.4, 10.3, 23.5, 10.4, flow).no(Side.BOTTOM).lit(); // the pool, and what it throws up
-        m.box(6.2, 23.5, 7, 7.4, 24.2, 8.2, flow).no(Side.BOTTOM).lit();
-        m.box(8.4, 23.5, 8.2, 9.3, 24, 9.1, flow).no(Side.BOTTOM).lit();
-        double[][] stream = {{6.9, 9.1, 21.7, 23.5, 5.2, 6.4}, {6.6, 9.8, 20.2, 22, 4.2, 5.6}, {6, 10, 18.6, 20.5, 3.2, 4.6}, {5.6,
-                10.6, 16.9, 18.9, 2.2, 3.6}, {3, 4.4, 15.6, 17.2, 1.2, 2.6}, {1.2, 2.4, 14, 17.2, 1.2, 2.6}, {12, 13.2, 15,
-                17.2, 1.2, 2.6}, {13.2, 14.6, 16, 17.2, 1.2, 2.6}, {3.2, 4.4, 17.2, 18.9, 2.2, 3.6}, {11.6, 12.8, 17.6, 20.5, 3.2,
-                4.6}};
-        for (double[] s : stream) {
-            m.box(s[0], s[2], s[4], s[1], s[3], s[5], flow).no(Side.BACK).lit();
+        double[][] falls = {{1.6, 20, 21.8, 3.9, 5}, {1.9, 18.2, 20.5, 3, 4.6}, {2.3, 16.4, 18.7, 1.9, 3.9}, {2.7, 15, 16.9, 0.9,
+                2.6}};
+        for (double[] s : falls) {
+            m.box(8 - s[0], s[1], s[3], 8 + s[0], s[2], s[4], river).no(Side.BACK).lit();
         }
-        MachineCanvas blob = new MachineCanvas(24, 16);
-        blob.toy(Paint.ellipse(12, 9.5, 12, 6.6).or(Paint.circle(7, 5, 4.4)).or(Paint.circle(16, 4.6, 4.6)), LAVA);
-        blob.over(Paint.ellipse(12, 14, 8, 1.4), MachineColors.YELLOW).over(Paint.rect(4, 4, 6, 6), MachineColors.CREAM);
-        blob.face(12, 9, 2);
-        m.relief(blob, 8 - 12 * 0.34, 14.1, 0.4, 1.6, 0.34, MachineModel.LIT);
+        // it gathers in one big smiling blob, dripping
+        MachineCanvas blob = new MachineCanvas(28, 22);
+        Shape dome = Paint.ellipse(14, 11, 14, 11).and(Paint.above(14)).or(Paint.round(0, 9, 28, 17, 3));
+        Shape drips = Paint.round(2, 12, 6, 21, 2).or(Paint.round(9, 12, 13, 19, 2)).or(Paint.round(22, 12, 26, 22, 2));
+        blob.toy(dome.or(drips), LAVA, MachineColors.dark(MachineColors.RED, 2));
+        blob.over(Paint.ellipse(9, 3.4, 4, 1.4), MachineColors.light(MachineColors.YELLOW, 2));
+        blob.face(14, 10, 3);
+        m.relief(blob, 8 - 14 * 0.33, 12.4, 0, 1.3, 0.33, MachineModel.LIT);
         return m;
     }
 
@@ -625,7 +664,7 @@ final class MachineArcade {
         }
     }
 
-    private static void flag(MachineCanvas c, int x, int y, int k) {
+    private static void flag(MachineCanvas c, int x, int y, double k) {
         c.fill(Paint.rect(x, y, x + k, y + 7 * k), MachineColors.INK);
         c.toy(Paint.poly(x + k, y, x + 5.5 * k, y + 2.2 * k, x + k, y + 4.4 * k), MachineColors.RED);
     }
@@ -633,40 +672,54 @@ final class MachineArcade {
     /** A smiling Creeper in a miner's helmet, on a cabinet with a lawn to dig. */
     private static MachineModel sweeper(String name) {
         MachineModel m = new MachineModel(name);
-        MachineParts.Upright u = new MachineParts.Upright();
+        Shell u = new Shell();
         u.body = MachineColors.CREEPER;
-        u.trim = MachineColors.GREEN;
+        u.trim = MachineColors.YELLOW;
+        u.strip = y -> Math.floorMod(y, 4) < 2 ? MachineColors.YELLOW : MachineColors.COAL; // careful: digging!
         u.top = 19;
-        u.controls = k -> {
-            MachineParts.joystick(k, 4.5, 4, 2.8, MachineColors.YELLOW);
-            MachineParts.button(k, 8.8, 4, 2.7, 0.9, MachineColors.LIME);
+        u.controls = () -> {
+            MachineParts.joystick(m, 4.5, 4, 2.8, MachineColors.YELLOW);
+            MachineParts.button(m, 8.8, 4, 2.7, 0.9, MachineColors.ORANGE);
             MachineCanvas f = MachineCanvas.of(12, 12, MachineColors.WHITE);
             MachineSkin.rim(f, MachineColors.WHITE, false);
             f.fill(Paint.rect(3, 2, 4, 11), MachineColors.INK).fill(Paint.poly(4, 1.5, 10, 4.5, 4, 7.5), MachineColors.RED);
-            k.box(10.9, 4, 1.2, 13.9, 4.9, 4.2, MachineSkin.plain(MachineColors.WHITE)).on(Side.TOP, f).no(Side.BOTTOM).lit();
+            m.box(10.9, 4, 1.2, 13.9, 4.9, 4.2, MachineSkin.plain(MachineColors.WHITE)).on(Side.TOP, f).no(Side.BOTTOM).lit();
         };
-        u.sideArt = c -> patches(c, 4, 3);
-        u.marquee = c -> {
-            c.rays(28, 9, 12, MachineColors.CREAM, MachineColors.SKY);
-            flag(c, 1, 2, 2);
-            flag(c, 45, 2, 2);
+        u.sideArt = c -> {
+            patches(c, 4, 3);
+            c.toy(Paint.circle(19, 41, 8), MachineColors.YELLOW); // a warning sign with a flag on it
+            flag(c, 15, 36, 1.5);
         };
-        u.screen = c -> {
-            for (int i = 0; i < 24; i++) {
-                int x = i % 6 * 8;
-                int y = i / 6 * 7;
-                boolean dug = i == 8 || i == 9 || i == 13 || i == 14 || i == 15 || i == 20 || i == 21;
-                c.fill(Paint.rect(x, y, x + 8, y + 7), dug ? 0xD9A066 : (i + i / 6) % 2 == 0 ? MachineColors.LIME
-                        : MachineColors.GREEN);
+        u.marquee = c -> c.rays(28, 9, 12, MachineColors.CREAM, MachineColors.SKY);
+        u.screen = c -> { // a lawn in big squares: some dug up, one flagged, somebody peeping out of one
+            c.fill(0x2B7F3E);
+            for (int i = 0; i < 15; i++) {
+                int x = 2 + i % 5 * 9;
+                int y = 1 + i / 5 * 9;
+                boolean dug = i == 1 || i == 2 || i == 6 || i == 7 || i == 8 || i == 12;
+                c.fill(Paint.rect(x, y, x + 8, y + 8), dug ? 0xE0A468 : i % 2 == 0 ? MachineColors.LIME : 0x6FD04C);
                 c.fill(Paint.rect(x, y, x + 8, y + 1), dug ? 0xA86A3E : MachineColors.light(MachineColors.LIME, 2));
             }
-            c.words("1", 18, 8, MachineColors.BLUE).words("2", 26, 8, MachineColors.RED).words("1", 10, 15,
-                    MachineColors.BLUE).words("1", 26, 15, MachineColors.BLUE);
-            flag(c, 33, 7, 1);
-            flag(c, 2, 1, 1);
-            flag(c, 10, 21, 1);
+            c.fill(Paint.ellipse(24, 15, 11, 6.5), MachineColors.INK).fill(Paint.ellipse(24, 15.6, 10, 5.8), 0x7A4436);
+            c.toy(Paint.rect(16, 4, 32, 18), MachineColors.CREEPER);
+            for (int side = 0; side < 2; side++) {
+                int x = side == 0 ? 18 : 26;
+                c.fill(Paint.rect(x, 7, x + 4, 11), MachineColors.INK).dot(x + 1, 8, MachineColors.WHITE);
+            }
+            c.fill(Paint.rect(22, 11, 26, 14).or(Paint.rect(20, 13, 28, 16)), MachineColors.INK).fill(Paint.rect(23, 14, 25,
+                    15), MachineColors.ROSE);
+            c.fill(Paint.rect(14, 17, 34, 20).and(Paint.ellipse(24, 15.6, 10, 5.8)), 0xE0A468);
+            c.words("1", 14, 21, MachineColors.BLUE).words("2", 23, 21, MachineColors.RED);
+            flag(c, 38, 3, 2);
+            flag(c, 3, 12, 2);
         };
         u.build(m);
+        for (int side = 0; side < 2; side++) { // a flag planted each side of him
+            MachineCanvas f = new MachineCanvas(12, 17);
+            f.fill(Paint.rect(0, 0, 2, 17), MachineColors.WHITE).fill(Paint.rect(0, 0, 1, 17), MachineColors.INK);
+            f.toy(Paint.poly(2, 0, 12, 5, 2, 10.5), MachineColors.RED);
+            m.relief(side == 0 ? f.mirrored() : f, side == 0 ? 0 : 12.64, 19, 2.6, 3.3, 0.28, MachineModel.LIT);
+        }
         MachineCanvas face = new MachineCanvas(32, 28);
         patches(face, 4, 6);
         MachineSkin.rim(face, MachineColors.CREEPER, true);
@@ -684,8 +737,8 @@ final class MachineArcade {
         };
         m.box(4, 14.6, 0.6, 12, 21.6, 8.6, skin).on(Side.FRONT, face).lit();
         MachineSkin yellow = MachineSkin.plastic(MachineColors.YELLOW);
-        m.box(3.2, 20.9, 0, 12.8, 21.8, 9.4, yellow);
-        m.box(3.8, 21.8, 0.9, 12.2, 23.2, 8.8, yellow).no(Side.BOTTOM);
+        m.box(3.6, 20.9, 0, 12.4, 21.8, 9.2, yellow);
+        m.box(4.1, 21.8, 0.9, 11.9, 23.2, 8.8, yellow).no(Side.BOTTOM);
         m.box(4.8, 23.2, 1.9, 11.2, 24.1, 7.8, yellow).no(Side.BOTTOM);
         m.box(6.5, 21.3, -0.2, 9.5, 23.8, 1.6, MachineSkin.metal(MachineColors.STEEL)).no(Side.BACK);
         m.box(7, 21.8, -0.25, 9, 23.3, 0, MachineSkin.lamp(MachineColors.WHITE)).no(Side.BACK).lit();
@@ -715,26 +768,27 @@ final class MachineArcade {
             crystal(c, 18, 64, 5, 26, 0, MachineColors.SKY);
         };
         u.marquee = c -> {
-            c.rays(42, 9, 14, 0x3C2BB8, 0x5A44E8);
+            c.rays(42, 9, 14, 0x3E8FF0, MachineColors.light(MachineColors.SKY, 1));
             c.jewel(6, 9.5, 5.6, MachineColors.GOLD).jewel(17, 9.5, 5.6, MachineColors.GOLD);
-            c.fill(Paint.rect(24, 8, 29, 11).or(Paint.poly(28, 5, 33, 9.5, 28, 14)), MachineColors.WHITE);
+            Shape arrow = Paint.rect(23, 7, 28, 12).or(Paint.poly(27, 3.5, 34, 9.5, 27, 15.5));
+            c.toy(arrow, MachineColors.WHITE, MachineColors.INK);
         };
-        u.screen = c -> {
-            c.fill(0x3C2BB8);
-            int[] ores = {MachineColors.COAL, MachineColors.BRONZE, MachineColors.SILVER, MachineColors.GOLD,
-                    MachineColors.RED, MachineColors.LIME, MachineColors.SKY, 0};
-            int[] at = {6, 5, 3, 1, 4, 3, 2, 7, 2, 2, 1, 7, 1, 7, 0, 7};
-            for (int i = 0; i < 16; i++) {
-                int x = 5 + i % 4 * 10;
-                int y = i / 4 * 7;
-                int rgb = ores[at[i]];
-                c.fill(Paint.rect(x, y, x + 9, y + 7), rgb == 0 ? 0x4F3DD0 : MachineColors.dark(rgb, 1));
-                if (rgb != 0) {
-                    c.fill(Paint.rect(x, y, x + 9, y + 6), rgb).fill(Paint.rect(x, y, x + 9, y + 1),
-                            MachineColors.light(rgb, 2));
-                    c.dot(x + 3, y + 3, MachineColors.WHITE).dot(x + 4, y + 2, MachineColors.WHITE);
+        u.screen = c -> { // the ores on their tiles; the two that match touch, in a bright ring
+            c.fill(0x5B46D6);
+            int[] ores = {0x6A5C8E, MachineColors.BRONZE, MachineColors.SILVER, MachineColors.GOLD, MachineColors.RED,
+                    MachineColors.LIME, MachineColors.SKY};
+            int[] at = {6, 5, 3, 1, 4, 2, 0, -1, 3, 3, 1, -1};
+            for (int i = 0; i < 12; i++) {
+                int x = 2 + i % 4 * 11;
+                int y = 1 + i / 4 * 9;
+                c.fill(Paint.rect(x, y, x + 10, y + 8), at[i] < 0 ? 0x7762EA : 0xE7DBFF);
+                if (at[i] >= 0) {
+                    c.fill(Paint.rect(x, y + 7, x + 10, y + 8), 0xB9A2F0);
+                    c.littleGem(x + 5, y + 3, ores[at[i]]);
                 }
             }
+            c.edge(Paint.rect(1, 18, 24, 28), MachineColors.WHITE).edge(Paint.rect(0, 17, 25, 28), MachineColors.ROSE);
+            c.glint(41, 23, 3);
         };
         u.controls = k -> {
             int[] rgb = {MachineColors.GOLD, MachineColors.LIME, MachineColors.SKY};
@@ -747,8 +801,8 @@ final class MachineArcade {
         MachineCanvas coal = new MachineCanvas(11, 10).jewel(5.5, 5.2, 5.4, 0x6A5C8E);
         MachineCanvas gold = new MachineCanvas(16, 14).jewel(8, 7.2, 7.8, MachineColors.GOLD);
         MachineCanvas big = new MachineCanvas(24, 22).jewel(12, 10.6, 12, MachineColors.SKY).face(12, 10, 2);
-        m.relief(coal, 0.2, 18.6, 2, 3.4, 0.26, MachineModel.LIT);
-        m.relief(gold, 2.5, 18.6, 1.8, 3.4, 0.32, MachineModel.LIT);
+        m.relief(coal, 0.2, 18.6, 2.1, 3.3, 0.26, MachineModel.LIT);
+        m.relief(gold, 2.5, 18.6, 1.95, 3.4, 0.32, MachineModel.LIT);
         m.relief(big, 6.5, 15.4, 0.3, 1.9, 0.4, MachineModel.LIT);
         return m;
     }
@@ -768,7 +822,7 @@ final class MachineArcade {
         m.box(1, -7, 14, 15, 5.7, 15.5, MachineSkin.plastic(ROYAL)).only(Side.BACK);
         m.box(1.5, -8, 5, 14.5, -7, 14, MachineSkin.plain(MachineColors.INK)).no(Side.TOP, Side.BOTTOM);
         m.box(1, -7, 4, 15, 3.5, 14, MachineSkin.plastic(ROYAL)).only(Side.FRONT);
-        MachineParts.coinDoor(m, 8, -5.5, 3.5);
+        MachineParts.coinDoor(m, 8, -5.5, 3.5, MachineColors.YELLOW);
         m.box(1, 1.5, 0.5, 15, 3.9, 4, MachineSkin.plastic(MachineColors.light(ROYAL, 1))).only(Side.FRONT, Side.BOTTOM);
         m.turned('x', -22.5, 8, 4, 0.5, () -> {
             m.bare(1, 4, 0.5, 15, 4, 5).skin(MachineSkin.plain(MachineColors.COAL), Side.TOP);
@@ -778,12 +832,13 @@ final class MachineArcade {
         });
         m.box(1, 5, 4.7, 15, 5.8, 15.5, MachineSkin.plain(ROYAL)).only(Side.TOP, Side.FRONT);
         // two wide feet, and the board between them
-        m.pair(-0.1, 5.8, 3, 2.6, 7.6, 14, MachineSkin.plastic(ROYAL));
-        m.pair(0, 7.6, 5, 1.6, 9.4, 12, MachineSkin.plastic(ROYAL));
+        m.pair(-0.1, 5.8, 3, 2.6, 7, 14, MachineSkin.plastic(ROYAL));
+        m.pair(-0.1, 7, 6.3, 1, 9.2, 13, MachineSkin.plastic(ROYAL));
         int n = 60;
         MachineCanvas front = MachineCanvas.of(n, n, ROYAL);
         MachineCanvas behind = MachineCanvas.of(n, n, MachineColors.dark(ROYAL, 3));
-        MachineSkin.rim(front, ROYAL, true);
+        front.edge(Paint.rect(0, 0, n, n), MachineColors.YELLOW).edge(Paint.rect(1, 1, n - 1, n - 1),
+                MachineColors.dark(ROYAL, 3));
         String[] rows = {".....", "...R.", "YYYYR", "RYRRY", "YRRYR"};
         for (int i = 0; i < 25; i++) {
             double cx = 8 + i % 5 * 11;
@@ -799,13 +854,24 @@ final class MachineArcade {
             }
         }
         double y0 = 6.6;
-        m.box(0.5, y0, 6, 15.5, y0 + 15, 10, MachineSkin.plastic(ROYAL)).no(Side.FRONT, Side.BACK);
+        m.box(0.5, y0, 6, 15.5, y0 + 15, 10, (c, side) -> {
+            MachineSkin.plastic(ROYAL).paint(c, side);
+            c.edge(Paint.rect(0, 0, c.w, c.h), MachineColors.YELLOW);
+        }).no(Side.FRONT, Side.BACK);
+        MachineSkin deep = MachineSkin.of(c -> c.fill(MachineColors.dark(ROYAL, 3)));
+        for (int i = 0; i < 2; i++) { // walls inside it, so nobody sees through it from the side
+            double z = i == 0 ? 6.05 : 9;
+            m.box(0.5, y0, z, 0.9, y0 + 15, z + 0.95, deep).only(Side.RIGHT);
+            m.box(15.1, y0, z, 15.5, y0 + 15, z + 0.95, deep).only(Side.LEFT);
+            m.box(0.5, y0, z, 15.5, y0 + 0.4, z + 0.95, deep).only(Side.TOP);
+            m.box(0.5, y0 + 14.6, z, 15.5, y0 + 15, z + 0.95, deep).only(Side.BOTTOM);
+        }
         m.bare(0.5, y0, 6, 15.5, y0 + 15, 6).on(Side.FRONT, front).lit();
         m.bare(0.5, y0, 7, 15.5, y0 + 15, 7).on(Side.FRONT, behind).lit();
         m.bare(0.5, y0, 10, 15.5, y0 + 15, 10).on(Side.BACK, front).lit();
         m.bare(0.5, y0, 9, 15.5, y0 + 15, 9).on(Side.BACK, behind.mirrored()).lit();
         MachineCanvas red = new MachineCanvas(16, 16).toy(Paint.circle(8, 8, 8), MachineColors.RED);
-        red.face(8, 7, 2);
+        red.face(8, 6, 2);
         m.relief(red, 8.55, 19.7, 7.2, 8.8, 0.275, MachineModel.LIT);
         return m;
     }
@@ -839,7 +905,7 @@ final class MachineArcade {
         Shell u = new Shell();
         u.top = 21;
         u.sign = false;
-        u.body = MachineColors.ROSE;
+        u.body = MachineColors.TEAL;
         u.trim = MachineColors.WHITE;
         u.deck = MachineColors.PURPLE;
         u.sideArt = c -> {
@@ -879,28 +945,28 @@ final class MachineArcade {
         MachineCanvas face = MachineCanvas.of(62, 30, PIG);
         MachineSkin.rim(face, PIG, true);
         for (int side = 0; side < 2; side++) {
-            int x = side == 0 ? 9 : 47;
-            face.fill(Paint.round(x, 7, x + 6, 16, 2), MachineColors.INK).fill(Paint.rect(x + 1, 8, x + 3, 11),
-                    MachineColors.WHITE).dot(x + 4, 13, MachineColors.WHITE);
-            face.fill(Paint.ellipse(side == 0 ? 8 : 54, 20, 4, 2.2), MachineColors.ROSE);
+            int x = side == 0 ? 8 : 48;
+            face.fill(Paint.round(x, 9, x + 6, 18, 2), MachineColors.INK).fill(Paint.rect(x + 1, 10, x + 3, 13),
+                    MachineColors.WHITE).dot(x + 4, 15, MachineColors.WHITE);
+            face.fill(Paint.ellipse(side == 0 ? 7 : 55, 21, 4, 2.2), MachineColors.ROSE);
         }
         for (int x = 22; x < 40; x++) { // the smile under its snout
             face.dot(x, x < 24 || x > 37 ? 25 : 26, MachineColors.INK).dot(x, x < 24 || x > 37 ? 24 : 27, x < 24 || x > 37
                     ? MachineColors.INK : MachineColors.INK);
         }
         MachineSkin skin = MachineSkin.plastic(PIG);
-        m.box(-0.1, 14.9, 1.4, 16.1, 22.4, 16.1, skin).on(Side.FRONT, face).lit();
+        m.box(-0.1, 15.5, 1.4, 16.1, 22.6, 16.1, skin).on(Side.FRONT, face).lit();
         MachineCanvas snout = MachineCanvas.of(26, 14, MachineColors.PINK);
         MachineSkin.rim(snout, MachineColors.PINK, true);
         snout.fill(Paint.round(6, 4, 10, 10, 1.6), MachineColors.dark(MachineColors.ROSE, 2))
                 .fill(Paint.round(16, 4, 20, 10, 1.6), MachineColors.dark(MachineColors.ROSE, 2));
-        m.box(4.8, 16.7, 0.1, 11.2, 20.2, 1.4, MachineSkin.plastic(MachineColors.PINK)).on(Side.FRONT, snout).lit();
+        m.box(4.8, 17.2, 0.1, 11.2, 20.6, 1.4, MachineSkin.plastic(MachineColors.PINK)).on(Side.FRONT, snout).lit();
         MachineCanvas ear = MachineCanvas.of(18, 14, PIG);
         MachineSkin.rim(ear, PIG, true);
         ear.fill(Paint.poly(4, 11, 9, 3, 14, 11), MachineColors.ROSE);
         for (int side = 0; side < 2; side++) {
-            double x = side == 0 ? 3.2 : 12.8;
-            m.turned('z', side == 0 ? -22.5 : 22.5, x, 22, 4, () -> m.box(x - 2, 20.8, 0.9, x + 2, 23.3, 3.2, skin)
+            double x = side == 0 ? 2.6 : 13.4;
+            m.turned('z', side == 0 ? -22.5 : 22.5, x, 22, 4, () -> m.box(x - 1.9, 21.5, 0.9, x + 1.9, 23.6, 3.2, skin)
                     .on(Side.FRONT, ear).lit());
         }
         return m;

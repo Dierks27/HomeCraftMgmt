@@ -136,18 +136,22 @@ final class MachineParts {
         }
     }
 
-    /** The coin door: a steel plate 5 x 6 with two lit star slots and the little return door; its front at {@code z}. */
-    static void coinDoor(MachineModel m, double x, double y, double z) {
-        MachineCanvas c = MachineCanvas.of(20, 24, MachineColors.STEEL);
-        c.frame(1, MachineColors.STEEL);
+    /**
+     * The coin door, a little face: a plate 5 x 6 in the machine's own edge colour {@code rgb}, two lit coin slots for
+     * eyes and a smiling return door; its front at {@code z}.
+     */
+    static void coinDoor(MachineModel m, double x, double y, double z, int rgb) {
+        int plate = MachineColors.mix(rgb, MachineColors.WHITE, 0.6);
+        MachineCanvas c = MachineCanvas.of(20, 24, plate);
+        c.frame(1, rgb);
         for (int side = 0; side < 2; side++) {
-            int cx = side == 0 ? 6 : 14;
-            c.toy(Paint.round(cx - 3, 3, cx + 3, 11, 1.5), side == 0 ? MachineColors.RED : MachineColors.YELLOW);
-            c.fill(Paint.rect(cx - 0.5 - 0.5, 5, cx + 1, 9), MachineColors.INK);
+            int x0 = side == 0 ? 4 : 12;
+            c.toy(Paint.round(x0, 4, x0 + 5, 12, 2), side == 0 ? MachineColors.ROSE : MachineColors.SKY);
+            c.fill(Paint.rect(x0 + 2, 6, x0 + 3, 10), MachineColors.INK);
         }
-        c.toy(Paint.round(4, 14, 16, 21, 1), MachineColors.COAL);
-        c.fill(Paint.rect(6, 16, 14, 17), MachineColors.STEEL);
-        m.box(x - 2.5, y, z, x + 2.5, y + 6, z + 0.5, MachineSkin.plain(MachineColors.STEEL)).on(Side.FRONT, c)
+        c.edge(Paint.round(4, 14, 16, 22, 1), MachineColors.dark(plate, 1));
+        c.fill(Paint.rect(6, 16, 7, 18).or(Paint.rect(13, 16, 14, 18)).or(Paint.rect(7, 18, 13, 19)), MachineColors.INK);
+        m.box(x - 2.5, y, z, x + 2.5, y + 6, z + 0.5, MachineSkin.plain(rgb)).on(Side.FRONT, c)
                 .no(Side.BACK).glow(MachineModel.DIM + 1);
     }
 
@@ -229,7 +233,7 @@ final class MachineParts {
                     Side.TOP);
             m.box(1, -7, 4, 15, 3.5, 14, MachineSkin.plastic(body)).only(Side.FRONT);
             m.box(1.5, -8, 5, 14.5, -7, 14, MachineSkin.plain(MachineColors.INK)).no(Side.TOP, Side.BOTTOM);
-            coinDoor(m, 8, -5.5, 3.5);
+            coinDoor(m, 8, -5.5, 3.5, trim);
             // the deck
             m.box(1, 1.5, 0.5, 15, 3.9, 4, MachineSkin.plastic(MachineColors.light(body, 1))).only(Side.FRONT,
                     Side.BOTTOM);

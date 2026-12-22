@@ -266,6 +266,25 @@ final class MachineCanvas {
         return star(cx, cy, r, r * 0.5, 5);
     }
 
+    /** The star for small places, where {@link #star} would come out a blot: 9 x 7 pixels, its middle at (cx, cy). */
+    MachineCanvas littleStar(int cx, int cy, int rgb) {
+        return sprite(cx - 4, cy - 3, new String[]{"....y....", "...yyy...", "yyyyyyyyy", ".yyyyyyy.", "..yyyyy..",
+                ".yyy.yyy.", ".y.....y."}, 'y', rgb);
+    }
+
+    /** {@link #littleStar} in an outline: 11 x 9 pixels. */
+    MachineCanvas littleStar(int cx, int cy, int rgb, int outline) {
+        return littleStar(cx - 1, cy, outline).littleStar(cx + 1, cy, outline).littleStar(cx, cy - 1, outline)
+                .littleStar(cx, cy + 1, outline).littleStar(cx, cy, rgb);
+    }
+
+    /** The cut gem for small places, where {@link #jewel} would lose its point: 9 x 7 pixels, its middle at (cx, cy). */
+    MachineCanvas littleGem(int cx, int cy, int rgb) {
+        return sprite(cx - 4, cy - 3, new String[]{"..kkkkk..", ".klllcck.", "klwlcccdk", "kllccccdk", ".klcccdk.",
+                "..klcdk..", "...kkk..."}, 'k', MachineColors.ink(rgb), 'l', MachineColors.light(rgb, 2), 'c', rgb, 'd',
+                MachineColors.dark(rgb, 1), 'w', MachineColors.WHITE);
+    }
+
     static Shape heart(double cx, double cy, double r) {
         return Paint.circle(cx - r * 0.5, cy - r * 0.3, r * 0.56).or(Paint.circle(cx + r * 0.5, cy - r * 0.3, r * 0.56))
                 .or(Paint.poly(cx - r * 1.02, cy - r * 0.08, cx + r * 1.02, cy - r * 0.08, cx, cy + r));

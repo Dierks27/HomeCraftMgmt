@@ -26,8 +26,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class MachineArtTest {
 
-    /** The owner's Clubhouse draws up to forty cups at once: a machine's boxes are not free. */
+    /** No machine is free to draw. */
     private static final int MOST_BOXES = 260;
+    /** A full trophy hall draws some fifty cups at once, so theirs are counted by the side. */
+    private static final int MOST_CUP_SIDES = 160;
 
     private static JsonObject model(String name) {
         return JsonParser.parseString(MachineArt.json(name)).getAsJsonObject();
@@ -76,6 +78,15 @@ class MachineArtTest {
                     }
                 }
             }
+        }
+    }
+
+    @Test
+    void cupsAreCheapToDraw() throws IOException {
+        MachineView view = new MachineView(PackModels.files(Set.of(), Set.of()), null);
+        for (String name : List.of("trophy_gold", "trophy_silver", "trophy_bronze")) {
+            int sides = view.quads(name).size();
+            assertTrue(sides <= MOST_CUP_SIDES, name + ": " + sides + " sides");
         }
     }
 
@@ -143,22 +154,37 @@ class MachineArtTest {
         }
         double[] right = minus(a.p()[3], a.p()[0]);
         double[] down = minus(a.p()[1], a.p()[0]);
-        int nx = (int) Math.max(2, Math.sqrt(dot(right, right)) * 4);
-        int ny = (int) Math.max(2, Math.sqrt(dot(down, down)) * 4);
+        double[] rb = minus(b.p()[3], b.p()[0]);
+        double[] db = minus(b.p()[1], b.p()[0]);
+        // the part of a that b can lie on, however thin, and points all over that
+        double[] box = {1, 1, 0, 0};
+        for (double[] p : b.p()) {
+            double[] d = minus(p, a.p()[0]);
+            double u = dot(d, right) / dot(right, right);
+            double v = dot(d, down) / dot(down, down);
+            box = new double[]{Math.min(box[0], u), Math.min(box[1], v), Math.max(box[2], u), Math.max(box[3], v)};
+        }
+        double u0 = Math.max(0, box[0]);
+        double v0 = Math.max(0, box[1]);
+        double wide = Math.min(1, box[2]) - u0;
+        double high = Math.min(1, box[3]) - v0;
+        if (wide * Math.sqrt(dot(right, right)) < 0.04 || high * Math.sqrt(dot(down, down)) < 0.04) {
+            return null; // thinner than anyone can see
+        }
+        int nx = (int) Math.max(6, wide * Math.sqrt(dot(right, right)) * 4);
+        int ny = (int) Math.max(6, high * Math.sqrt(dot(down, down)) * 4);
         int seen = 0;
         double[] first = null;
         for (int y = 0; y < ny; y++) {
             for (int x = 0; x < nx; x++) {
-                double u = (x + 0.5) / nx;
-                double v = (y + 0.5) / ny;
+                double u = u0 + wide * (x + 0.5) / nx;
+                double v = v0 + high * (y + 0.5) / ny;
                 double[] p = {a.p()[0][0] + right[0] * u + down[0] * v, a.p()[0][1] + right[1] * u + down[1] * v,
                         a.p()[0][2] + right[2] * u + down[2] * v};
-                double[] rb = minus(b.p()[3], b.p()[0]);
-                double[] db = minus(b.p()[1], b.p()[0]);
                 double[] d = minus(p, b.p()[0]);
                 double ub = dot(d, rb) / dot(rb, rb);
                 double vb = dot(d, db) / dot(db, db);
-                if (ub <= 0.01 || ub >= 0.99 || vb <= 0.01 || vb >= 0.99) {
+                if (ub <= 0 || ub >= 1 || vb <= 0 || vb >= 1) {
                     continue;
                 }
                 int ca = colour(a, u, v);

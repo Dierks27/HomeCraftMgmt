@@ -3,6 +3,7 @@ package com.dierks.homecraft.pack;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -27,6 +28,22 @@ class MachineParlorTest {
         return at;
     }
 
+    /** How many colours the part of the sheet a face shows has. */
+    private static long colours(MachineView.Quad q) {
+        int n = q.tex().getWidth();
+        double u0 = Math.min(q.uv()[0][0], q.uv()[2][0]) * n;
+        double u1 = Math.max(q.uv()[0][0], q.uv()[2][0]) * n;
+        double v0 = Math.min(q.uv()[0][1], q.uv()[2][1]) * n;
+        double v1 = Math.max(q.uv()[0][1], q.uv()[2][1]) * n;
+        Set<Integer> out = new HashSet<>();
+        for (int y = (int) v0; y < v1; y++) {
+            for (int x = (int) u0; x < u1; x++) {
+                out.add(q.tex().getRGB(x, y));
+            }
+        }
+        return out.size();
+    }
+
     @Test
     void paintsTheWholeFamily() {
         Map<String, Function<String, MachineModel>> out = new LinkedHashMap<>();
@@ -47,8 +64,10 @@ class MachineParlorTest {
     /** The signs hang over a way through: they have an underside, and the arcade's star is flat against the wall. */
     @Test
     void doorSignsAreMadeToBeSeenFromBelow() throws IOException {
-        for (String name : new String[]{"door_arcade", "door_trophy"}) {
-            assertTrue(MachineArt.json(name).contains("\"down\""), name);
+        MachineView view = new MachineView(PackModels.files(Set.of(), Set.of()), null);
+        for (String name : new String[]{"door_arcade", "door_trophy"}) { // a picture under it, not one flat colour
+            assertTrue(view.quads(name).stream().anyMatch(q -> q.normal()[1] < -0.9 && q.p()[0][1] < 2
+                    && colours(q) >= 4), name + " has a painted underside");
         }
         assertTrue(reach("door_arcade")[2] > 15.5 && reach("door_arcade")[2] <= 16);
     }

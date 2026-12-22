@@ -25,7 +25,7 @@ class CastleToySpotTest {
     void theSpotIsClearInEveryRoomAndTheSameInAllOfThem() {
         List<Object[]> rooms = new ArrayList<>();
         rooms.add(new Object[]{SETTINGS.mainBox(), ClubhousePlanner.Rooms.NONE});
-        for (Box box : new Box[]{SETTINGS.oldBox(), SETTINGS.box(), SETTINGS.highBox()}) {
+        for (Box box : new Box[]{SETTINGS.oldBox(), SETTINGS.box(), SETTINGS.highBox(), SETTINGS.domeBox()}) {
             for (boolean arcade : new boolean[]{true, false}) {
                 for (boolean trophy : new boolean[]{true, false}) {
                     rooms.add(new Object[]{box, new ClubhousePlanner.Rooms(arcade, trophy)});

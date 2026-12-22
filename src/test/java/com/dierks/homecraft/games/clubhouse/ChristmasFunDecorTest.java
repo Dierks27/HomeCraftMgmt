@@ -46,6 +46,7 @@ class ChristmasFunDecorTest {
 
     private static final ClubhouseSettings S = ClubhouseSettings.defaults();
     private static final List<Room> ROOMS = List.of(
+            Room.of("dome", S.domeBox(), ClubhousePlanner.Rooms.BOTH),
             Room.of("high", S.highBox(), ClubhousePlanner.Rooms.BOTH),
             Room.of("whole", S.box(), ClubhousePlanner.Rooms.BOTH),
             Room.of("old wing", S.oldBox(), ClubhousePlanner.Rooms.BOTH),

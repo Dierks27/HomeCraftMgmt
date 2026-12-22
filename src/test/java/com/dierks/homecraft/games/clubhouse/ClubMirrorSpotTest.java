@@ -32,7 +32,7 @@ class ClubMirrorSpotTest {
     private static List<Object[]> rooms() {
         List<Object[]> out = new ArrayList<>();
         out.add(new Object[]{"the main room alone", SETTINGS.mainBox(), ClubhousePlanner.Rooms.NONE});
-        for (Box box : new Box[]{SETTINGS.oldBox(), SETTINGS.box(), SETTINGS.highBox()}) {
+        for (Box box : new Box[]{SETTINGS.oldBox(), SETTINGS.box(), SETTINGS.highBox(), SETTINGS.domeBox()}) {
             String size = box.sizeX() + " x " + box.sizeY() + " x " + box.sizeZ();
             out.add(new Object[]{size + ", every room", box, ClubhousePlanner.Rooms.BOTH});
             out.add(new Object[]{size + ", the Arcade Room only", box, new ClubhousePlanner.Rooms(true, false)});

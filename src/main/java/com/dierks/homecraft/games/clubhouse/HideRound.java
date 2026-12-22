@@ -1,5 +1,7 @@
 package com.dierks.homecraft.games.clubhouse;
 
+import com.dierks.homecraft.games.SkillLevel;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,13 +16,13 @@ import java.util.UUID;
  *   <li><b>Counting</b> ({@link Phase#COUNT}): the seeker is kept still with their eyes covered while everyone hides.</li>
  *   <li><b>Seeking</b> ({@link Phase#SEEK}): the seeker looks. A hider who is found ({@link #find}) helps look for the
  *   others (with {@code foundHelps}; else they watch).</li>
- *   <li><b>The end</b> ({@link Phase#END}): everyone found ({@link Outcome#ALL_FOUND}), the time up and the hiders still
- *   hidden win ({@link Outcome#TIME_UP}), or too few left to play ({@link Outcome#TOO_FEW}); a short celebration, then
+ *   <li><b>The end</b> ({@link Phase#END}): everyone found ({@link Outcome#ALL_FOUND}), the time up (or an NPC looking for
+ *   NPCs only, every player found and sitting out) and the hiders still hidden win ({@link Outcome#TIME_UP}), or too few left to play ({@link Outcome#TOO_FEW}); a short celebration, then
  *   {@link Phase#DONE}.</li>
  * </ol>
  *
  * <p>A player who leaves ({@link #leave}) is just out: the round goes on without them. A seeker who leaves hands the
- * seeking to someone found, who is helping (the first found), or the round ends; when no hider is left hidden it ends
+ * seeking to the first real player found, or the round ends when there is none; when no hider is left hidden it ends
  * as if they were all found; when no real player is left (only NPC helpers) it ends at once.
  */
 public final class HideRound {
@@ -111,6 +113,7 @@ public final class HideRound {
     private final long seekMs;
     private final long endMs;
     private final boolean foundHelps;
+    private final SkillLevel skill;
     private UUID seeker;
     private Phase phase = Phase.COUNT;
     private long phaseAt;
@@ -125,6 +128,13 @@ public final class HideRound {
      */
     public HideRound(HideArea area, Cast seeker, List<Cast> hiders, long now, long countMs, long seekMs, long endMs,
                      boolean foundHelps) {
+        this(area, seeker, hiders, now, countMs, seekMs, endMs, foundHelps, SkillLevel.EASY);
+    }
+
+    /** {@link #HideRound(HideArea, Cast, List, long, long, long, long, boolean)} at a skill level (0.66.0). */
+    public HideRound(HideArea area, Cast seeker, List<Cast> hiders, long now, long countMs, long seekMs, long endMs,
+                     boolean foundHelps, SkillLevel skill) {
+        this.skill = skill == null ? SkillLevel.EASY : skill;
         if (seeker == null || hiders == null || hiders.isEmpty()) {
             throw new IllegalArgumentException("a round needs a seeker and a hider");
         }
@@ -154,6 +164,22 @@ public final class HideRound {
 
     public Phase phase() {
         return phase;
+    }
+
+    /** Whether someone found helps look for the others in this round (else they sit out and watch). */
+    public boolean foundHelps() {
+        return foundHelps;
+    }
+
+    /** How clever this round's NPC helpers are, and how much the game hints. */
+    public SkillLevel skill() {
+        return skill;
+    }
+
+    /** Whether {@code id} was found and is sitting out: watching from home, not looking (never with {@code foundHelps}). */
+    public boolean watching(UUID id) {
+        Member m = member(id);
+        return m != null && m.role == Role.FOUND && !foundHelps && playing();
     }
 
     public Outcome outcome() {
@@ -279,7 +305,7 @@ public final class HideRound {
         if (phase == Phase.SEEK) {
             if (hidden().isEmpty()) {
                 end(Outcome.ALL_FOUND, now, out);
-            } else if (now >= phaseAt + seekMs) {
+            } else if (now >= phaseAt + seekMs || onlyNpcsLeft()) {
                 end(Outcome.TIME_UP, now, out);
             }
         }
@@ -289,6 +315,15 @@ public final class HideRound {
             out.add(new Event(Event.Kind.DONE, null, null));
         }
         return out;
+    }
+
+    /**
+     * Whether nobody real is playing any more: an NPC looks, only NPCs still hide, and the found sit out. The round ends
+     * then (those still hidden show where they were), so no child is kept on the dance floor while helpers look for
+     * helpers.
+     */
+    private boolean onlyNpcsLeft() {
+        return !foundHelps && npcSeeker() && hidden().stream().allMatch(Member::npc);
     }
 
     /**
@@ -339,7 +374,7 @@ public final class HideRound {
                     next = f;
                 }
             }
-            if (next == null) {
+            if (next == null || next.npc) { // a helper who came to hide never looks: nobody real to look
                 end(Outcome.TOO_FEW, now, out);
                 return out;
             }

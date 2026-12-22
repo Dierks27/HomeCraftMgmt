@@ -113,6 +113,23 @@ final class HideSpots {
                 COUNT_YAW);
     }
 
+    /**
+     * 0.66.0, home: where someone who is found sits out and watches when the found don't help look (the setup screen's
+     * choice): the party floor's dance floor, the open middle of the Party Room, where the looker counted. Its air, floor
+     * to three blocks up. Nobody hides on it (it is all open floor), no worked-out hiding spot is within
+     * {@value HideNooks#HOME_CLEAR} blocks of it ({@link HideNooks}), and whoever sits out is kept on it, so they can
+     * never give a hider away by standing next to them.
+     */
+    static Box watch(Box box) {
+        return new Box(box.minX() + ClubhousePlanner.DANCE_X0, box.minY() + 1, box.minZ() + ClubhousePlanner.DANCE_Z0,
+                box.minX() + ClubhousePlanner.DANCE_X1, box.minY() + 4, box.minZ() + ClubhousePlanner.DANCE_Z1);
+    }
+
+    /** Where someone found is put to watch from: the dance floor's middle (as {@link #start}), facing the room. */
+    static ClubhouseSite.Spot watchSpot(Box box) {
+        return new ClubhouseSite.Spot(box.minX() + START_X + 0.5, box.minY() + 1, box.minZ() + START_Z + 0.5, 0f);
+    }
+
     /** Where a player outside the area is put at the start, and where a stray goes with nowhere better. */
     static ClubhouseSite.Spot start(Box box) {
         return new ClubhouseSite.Spot(box.minX() + START_X + 0.5, box.minY() + 1, box.minZ() + START_Z + 0.5, 90f);

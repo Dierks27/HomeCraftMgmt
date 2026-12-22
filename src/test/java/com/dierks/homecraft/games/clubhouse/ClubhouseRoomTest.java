@@ -1151,6 +1151,88 @@ class ClubhouseRoomTest {
         assertEquals(id, later.savedId(), "the save is kept");
     }
 
+    /** The trophy hall's podium as plan 17 built it (three, two and one high, three rows nearer the door), in the world. */
+    private void plan17Podium(Box b) {
+        int[] h = ClubhousePlanner.hallAt(b);
+        String[] top = {"minecraft:gold_block", "minecraft:iron_block", "minecraft:waxed_copper_block"};
+        for (int n = 0; n < 3; n++) {
+            for (int dx = 0; dx < 2; dx++) {
+                int x = b.minX() + h[0] + ClubhousePlanner.HALL_PODIUM_X[n] + dx;
+                for (int j = 1; j <= 3; j++) {
+                    host.world.put(x, b.minY() + h[1] + j, b.minZ() + ClubhousePlanner.HALL_PODIUM_Z, "minecraft:air");
+                    int high = ClubhousePlanner.ROOM_PODIUM_HEIGHT[n];
+                    host.world.put(x, b.minY() + h[1] + j, b.minZ() + ClubhousePlanner.OLD_HALL_PODIUM_Z, j > high
+                            ? "minecraft:air" : j == high ? top[n] : "minecraft:oak_planks");
+                }
+            }
+        }
+    }
+
+    /** Each winner and each of the podium's cups and heads stands right on a block of the world. */
+    private void standOnTheirSteps(ClubhouseRoom r, String when) {
+        List<double[]> feet = new ArrayList<>();
+        for (int n = 1; n <= 3; n++) {
+            feet.add(new double[]{r.podium(n).x(), r.podium(n).y(), r.podium(n).z()});
+            ClubhousePlanner.Pedestal p = r.pedestals().get(n - 1);
+            feet.add(new double[]{p.trophy().x(), p.trophy().y(), p.trophy().z()});
+            feet.add(new double[]{p.head().x(), p.head().y(), p.head().z()});
+        }
+        for (double[] at : feet) {
+            int x = (int) Math.floor(at[0]);
+            int z = (int) Math.floor(at[2]);
+            int under = (int) Math.ceil(at[1]) - 1; // a slab's own block when the feet are half a block up
+            assertNotEquals("minecraft:air", host.world.at(x, under, z), when + ": something under " + at[1]);
+            assertFalse(host.world.at(x, under, z).endsWith("_carpet"), when + ": a step, not the floor");
+            assertEquals("minecraft:air", host.world.at(x, under + 1, z), when + ": and nothing in the way");
+        }
+        assertEquals(3 + ClubhousePlanner.RECORD_PEDESTALS, r.pedestals().size());
+    }
+
+    /**
+     * 0.66.0, plan 18 moved the trophy hall's podium. A room the owner saved, or was editing, keeps its own blocks
+     * through the update, plan 17's podium among them: the winners, cups and heads go where it stands (not floating over
+     * bare carpet three rows behind it), and to the new one once the room is HCM's again.
+     */
+    @Test
+    void aSavedOrEditedRoomWithTheOldPodiumKeepsItsWinnersOnIt() {
+        ClubhouseRoom r = built();
+        Box b = r.site().box();
+        assertEquals(HIGH, b);
+        standOnTheirSteps(r, "HCM's room");
+        ClubhouseSite.Spot fresh = r.podium(1);
+        r.edit();
+        plan17Podium(b);
+        // a restart while editing: read from the world, once its chunks load
+        host.world.failLoads(b, true);
+        ClubhouseRoom later = room();
+        assertTrue(later.editing() && later.open(), "open meanwhile");
+        host.world.failLoads(b, false);
+        later.second();
+        standOnTheirSteps(later, "editing through the update");
+        assertNotEquals(fresh, later.podium(1));
+        assertTrue(host.world.tickets.isEmpty(), "the chunks let go again: " + host.world.tickets);
+        // saved: read from the save, at once and after a restart
+        reply(later, true);
+        until(later, ClubhouseRoom.Phase.READY, 5_000);
+        standOnTheirSteps(later, "saved");
+        ClubhouseRoom again = room();
+        until(again, ClubhouseRoom.Phase.READY, 5_000);
+        assertNotNull(again.savedId());
+        standOnTheirSteps(again, "a save from before the update");
+        assertNotEquals(fresh, again.podium(1));
+        // HCM's room again: the new podium
+        assertTrue(again.generated(true).startsWith("&a"));
+        until(again, ClubhouseRoom.Phase.READY, 5_000);
+        assertEquals(fresh, again.podium(1));
+        standOnTheirSteps(again, "HCM's room again");
+        // the room at its old height has a trophy hall too
+        for (Box box : List.of(BOX, HIGH)) {
+            Map<Long, String> plan = RegularSpots.blocks(ClubhousePlanner.plan(box).plan());
+            assertFalse(ClubhousePlanner.oldPodium(box, at -> plan.get(RegularSpots.key(at[0], at[1], at[2]))),
+                    "HCM's own plan has the new one");
+        }
+    }
+
     /** In an edited room a spot moves with its command and comes back with clear; arrival with spot arrival. */
     @Test
     void spotsMoveInAnEditedRoom() {

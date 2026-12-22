@@ -8,6 +8,7 @@ import com.dierks.homecraft.games.GameKind;
 import com.dierks.homecraft.games.GameSpec;
 import com.dierks.homecraft.games.GamesService;
 import com.dierks.homecraft.games.Refusal;
+import com.dierks.homecraft.games.SkillLevel;
 import com.dierks.homecraft.games.cpu.CpuPlayer;
 import com.dierks.homecraft.games.cpu.CpuPlayers;
 import com.dierks.homecraft.games.cpu.CpuRoster;
@@ -161,6 +162,8 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
     private final SnowballAdmin admin = new SnowballAdmin(this);
     private final SplittableRandom rng = new SplittableRandom();
     private SnowLobby lobby;
+    /** The last level picked on the screen ({@code null}: none since the game started, so config's). */
+    private SkillLevel lastSkill;
     private SnowRound round;
     private final Map<UUID, SnowAmmo> ammo = new HashMap<>();
     private final Map<UUID, Shot> shots = new LinkedHashMap<>();
@@ -297,7 +300,7 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
         }
         pending.remove(id);
         if (lobby == null) {
-            lobby = new SnowLobby(npcsWelcome(List.of(id)));
+            lobby = new SnowLobby(npcsWelcome(List.of(id)), skill());
         }
         if (lobby.empty() && (round == null || !round.in(id))) {
             lobby.join(id, player.getName());
@@ -370,6 +373,7 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
         endNow(tell);
         removeArena();
         lobby = null;
+        lastSkill = null; // a reload starts on config's again
         screens.clear();
         pending.clear();
         tapAt.clear();
@@ -393,7 +397,8 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
         out.add("place: " + (kept != null ? "an admin's (" + kept + ")" : found != null
                 ? "found near the arrival spot" : "none yet (it looks near the arrival spot while someone is there)"));
         SnowRound r = round;
-        out.add(r == null ? "round: none" : "round: " + r.phase().name().toLowerCase(java.util.Locale.ROOT) + ", "
+        out.add(r == null ? "round: none" + (lobby == null ? "" : " (the setup: " + lobby.skill().id() + " helpers)")
+                : "round: " + r.phase().name().toLowerCase(java.util.Locale.ROOT) + ", "
                 + r.members().size() + " in, " + SnowText.clock(r.left(now())) + " left");
         if (r != null) {
             List<String> scores = new ArrayList<>();
@@ -1002,7 +1007,7 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
     /** {@code p} taps Join. */
     public void join(Player p) {
         if (lobby == null) {
-            lobby = new SnowLobby(npcsWelcome(List.of(p.getUniqueId())));
+            lobby = new SnowLobby(npcsWelcome(List.of(p.getUniqueId())), skill());
         }
         if (lobby.join(p.getUniqueId(), p.getName())) {
             chime(p, 1.4f);
@@ -1037,6 +1042,24 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
         if (lobby != null && lobby.in(p.getUniqueId())) {
             lobby.minutes(m);
             chime(p, 0.8f + 0.1f * m);
+            changed();
+        }
+    }
+
+    /**
+     * How clever the NPC helpers are now (0.66.0): the setup's choice; with no setup the last one picked (so everyone
+     * leaving and coming back finds it as it was), and config's until someone picks.
+     */
+    public SkillLevel skill() {
+        return lobby != null ? lobby.skill() : lastSkill != null ? lastSkill : settings().skill();
+    }
+
+    /** {@code p} picks how clever the NPC helpers are (0.66.0). */
+    public void skill(Player p, SkillLevel level) {
+        if (lobby != null && lobby.in(p.getUniqueId()) && level != null) {
+            lobby.skill(level);
+            lastSkill = level;
+            chime(p, 0.9f + 0.3f * level.number());
             changed();
         }
     }
@@ -1183,7 +1206,7 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
             for (CpuPlayer n : helpers.keySet()) {
                 npcStarts.put(n.id(), starts.get(n.id()));
             }
-            npcs.begin(r, cpu, new ArrayList<>(helpers.keySet()), npcStarts);
+            npcs.begin(r, cpu, new ArrayList<>(helpers.keySet()), npcStarts, lobby.skill());
         }
         lobby.helpers(lobby.helpers(), maxHelpers());
         showBar(r);
@@ -1303,6 +1326,27 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
             shots.put(ball.getUniqueId(), new Shot(npc, true, now(), from));
             w.playSound(from, Sound.ENTITY_SNOWBALL_THROW, 0.6f, 1.0f + rng.nextFloat() * 0.3f);
         }
+    }
+
+    /**
+     * The snowballs in the air that could hit helper {@code npc} (0.66.0: a Hard helper looks out for them): every one
+     * that is not its own or its side's, where it is and how it moves a tick.
+     */
+    List<SnowBrain.Ball> ballsAt(UUID npc, SnowRound r) {
+        List<SnowBrain.Ball> out = new ArrayList<>();
+        for (Map.Entry<UUID, Shot> en : shots.entrySet()) {
+            Shot s = en.getValue();
+            if (s.thrower.equals(npc) || r.friends(npc, s.thrower)) {
+                continue;
+            }
+            Entity e = Bukkit.getEntity(en.getKey());
+            if (e instanceof Snowball && e.isValid()) {
+                Location l = e.getLocation();
+                Vector v = e.getVelocity();
+                out.add(new SnowBrain.Ball(en.getKey(), l.getX(), l.getY(), l.getZ(), v.getX(), v.getY(), v.getZ()));
+            }
+        }
+        return out;
     }
 
     /** A snowball of the game's hit something; or another snowball hit someone in the round (it does nothing). */

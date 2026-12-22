@@ -805,7 +805,7 @@ final class WandSpells {
     /**
      * A rainbow across her view (0.68.1; it used to run from her feet to where she pointed, and looking along it she
      * saw a jumbled column of colours): a bow standing some blocks in front of her, a foot to each side
-     * ({@link WandRules#bow}), smaller and nearer in a room. In particles: each mote is its own packet to everyone near,
+     * ({@link WandRules#bow}), smaller and nearer in a room, and never behind the wall. In particles: each mote is its own packet to everyone near,
      * so the bow is drawn on a budget ({@link WandRules#RAINBOW_BUDGET} a second: few, fat motes, redrawn as the last
      * ones fade, every other time between the ones before), and each caster has one at a time (a new one replaces hers).
      */
@@ -818,10 +818,11 @@ final class WandSpells {
         Location eye = p.getEyeLocation();
         double free = free(eye, ahead, WandRules.BOW_AWAY + 1);
         double most = WandRules.BOW_AWAY;
-        Location there = eye.clone().add(ahead.clone().multiply(WandRules.bow(free, most, most, 0).away()));
+        Location there = eye.clone().add(ahead.clone().multiply(WandRules.bow(free, most, most, 0, 0).away()));
+        double tall = eye.getY() - from.getY();
         WandRules.Bow bow = WandRules.bow(free, Math.min(free(there, right, most),
-                free(there, right.clone().multiply(-1), most)), free(there, new Vector(0, 1, 0), 2 * most)
-                + eye.getY() - from.getY(), -from.getPitch());
+                free(there, right.clone().multiply(-1), most)), free(there, new Vector(0, 1, 0), 2 * most) + tall,
+                -from.getPitch(), tall);
         Vector foot = from.toVector().add(ahead.clone().multiply(bow.away())).add(new Vector(0, 0.15, 0));
         int points = WandRules.rainbowPoints(Math.PI * bow.half());
         java.util.UUID caster = p.getUniqueId();
@@ -843,7 +844,7 @@ final class WandSpells {
                 double shown = Math.min(1.0, (beat + WandRules.RAINBOW_EVERY) / 16.0); // it grows across in a second
                 double between = beat / WandRules.RAINBOW_EVERY % 2 == 0 ? 0 : 0.5;
                 for (int band = 0; band < BOW.length; band++) {
-                    Particle.DustOptions colour = dust(BOW[band], (float) (1.2 + 0.9 * bow.half() / 4.2));
+                    Particle.DustOptions colour = dust(BOW[band], WandRules.bowMote(bow.half()));
                     for (int i = 0; i + between <= points * shown; i++) {
                         double[] at = bow.at(band, (i + between) / points);
                         w.spawnParticle(Particle.DUST, foot.getX() + right.getX() * at[0], foot.getY() + at[1],

@@ -475,7 +475,7 @@ class WandRulesTest {
     @Test
     void theRainbowStandsAcrossHerViewWholeAndNeverInAWall() {
         double eye = 1.62;
-        WandRules.Bow open = WandRules.bow(8.5, 7.5, 15, 0);
+        WandRules.Bow open = WandRules.bow(8.5, 7.5, 15, 0, eye);
         double top = Math.toDegrees(Math.atan2(open.at(0, 0.5)[1] - eye, open.away()));
         double side = Math.toDegrees(Math.atan2(open.at(0, 1)[0], open.away()));
         assertTrue(top > 12 && top < 30, "its top is well up in a view 35 degrees high: " + top);
@@ -486,16 +486,41 @@ class WandRulesTest {
             assertTrue(open.at(b, 0.5)[1] < open.at(b - 1, 0.5)[1] - 0.2, "each colour its own band inside the last");
         }
         assertTrue(open.at(WandRules.RAINBOW_BANDS - 1, 0.5)[1] > 2, "and a bow is left under them");
-        WandRules.Bow room = WandRules.bow(4.6, 2.5, 3.5, 0);
+        WandRules.Bow room = WandRules.bow(4.6, 2.5, 3.5, 0, eye);
         assertEquals(4.0, room.away(), 1e-9, "in front of the wall");
         assertTrue(room.half() < 2.5, "between the side walls");
         assertTrue(room.at(0, 0.5)[1] < 3.5, "under the ceiling");
         assertTrue(room.at(WandRules.RAINBOW_BANDS - 1, 0.5)[1] > 0.5, "still a bow");
-        WandRules.Bow sky = WandRules.bow(8.5, 7.5, 15, 40);
+        WandRules.Bow sky = WandRules.bow(8.5, 7.5, 15, 40, eye);
         double mid = Math.toDegrees(Math.atan2(sky.at(0, 0.5)[1] - eye, sky.away()));
         assertTrue(mid > 40 - 30 && mid < 40 + 30, "she looks up and it is up there: " + mid);
-        assertEquals(0, WandRules.bow(8.5, 7.5, 15, -60).lift(), 1e-9, "never into the ground");
-        assertTrue(WandRules.bow(0.5, 0.2, 2, 0).half() >= 1.6, "her nose to a wall: small, not nothing");
+        assertEquals(0, WandRules.bow(8.5, 7.5, 15, -60, eye).lift(), 1e-9, "never into the ground");
+    }
+
+    @Test
+    void theRainbowIsOnHerSideOfAWallHoweverNear() {
+        for (double eye : new double[]{1.62, 0.8}) { // and made tiny by the wand
+            for (int up : new int[]{0, 20, 40}) {
+                for (double ahead = 0.3; ahead <= 8.5; ahead += 0.1) {
+                    WandRules.Bow bow = WandRules.bow(ahead, 7.5, 15, up, eye);
+                    String at = "a wall " + ahead + " ahead, looking " + up + " up: " + bow;
+                    assertTrue(bow.away() > 0.2 && bow.away() <= ahead - 0.07, "in front of the wall; " + at);
+                    double top = Math.toDegrees(Math.atan2(bow.at(0, 0.5)[1] - eye, bow.away()));
+                    double foot = Math.toDegrees(Math.atan2(bow.at(0, 0)[1] - eye, bow.away()));
+                    double side = Math.toDegrees(Math.atan2(bow.half(), bow.away()));
+                    assertTrue(top < up + 33 && top > up, "its top is in her view; " + at + " top " + top);
+                    assertTrue(foot > up - 33, "and its feet are; " + at + " feet " + foot);
+                    assertTrue(side > 25 && side < 35, "wide enough to see and seen whole; " + at);
+                }
+            }
+        }
+        WandRules.Bow low = WandRules.bow(2, 1, 2, 30, 1.62);
+        assertTrue(low.at(0, 0.5)[1] < 2, "under a low ceiling");
+        assertTrue(low.half() < 1, "and between the walls of a narrow room");
+        assertTrue(WandRules.bow(0.5, 0.2, 2, 0, 1.62).half() > 0.1, "her nose in a corner: small, not nothing");
+        assertTrue(WandRules.bow(8.5, 0.5, 15, 0, 1.62).half() >= 1.6, "a tree beside it does not make it tiny");
+        assertEquals(1.54, WandRules.bowMote(1.6), 0.01, "the motes grow evenly with it");
+        assertTrue(WandRules.bowMote(0.4) < 0.4, "fine ones for a small bow");
     }
 
     // ---- the recipe and the wand's look ------------------------------------------------------------------------------

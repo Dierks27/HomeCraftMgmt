@@ -17,8 +17,10 @@ import java.util.List;
  * <ul>
  *   <li>phrases of the {@link Tune} that were {@link #play asked for} follow one another without a gap;</li>
  *   <li>when there is none, a quiet oom-pah-pah hums on over the chord the last one ended with, until the next phrase
- *       begins on the very next beat; after {@value #HUM} bars of that it rests;</li>
- *   <li>while a pattern is shown, {@link #show} plays one bar a tile, with the note its phrase begins with;</li>
+ *       begins on the very next beat; after {@value #HUM} bars of that it only plays one bar in {@value #CALLS}, softly,
+ *       for as long as it waits, and never falls silent;</li>
+ *   <li>while a pattern is shown, {@link #show} plays one bar a tile, with the note its phrase begins with; when phrases
+ *       that were danced are still playing, they play on, and the pattern is shown in time with them ({@link #bar});</li>
  *   <li>{@link #finale} plays the tune's last {@value #ENCORE} phrases once more with bells over them, and a last chord.</li>
  * </ul>
  */
@@ -28,8 +30,9 @@ final class BallBand {
     record Sound(Voice voice, int note, double volume) {
     }
 
-    /** Bars the hum goes on for with nobody dancing. */
+    /** Bars the hum goes on for with nobody dancing, and from then on one bar in so many is heard. */
     static final int HUM = 16;
+    static final int CALLS = 4;
     /** Phrases played again at the end. */
     static final int ENCORE = 4;
     static final double LEAD = 1;
@@ -51,18 +54,19 @@ final class BallBand {
     /** The beat of the bar the hum is at when {@link #at} is 0. */
     private int first;
     private Sound head;
-    /** Bars since a phrase was heard, so the bass walks and the hum ends. */
+    /** Bars since a phrase was heard, so the bass walks and the hum thins out. */
     private int bars;
-    private long danced;
+    /** Bars waltzed so far: they go on whether anything is heard or not. */
+    private double danced;
 
-    /** A new tune: it hums, waiting. */
+    /** A new tune: it hums, waiting. Whoever waltzes to another one already, waltzes on from where they are. */
     void begin(Tune t) {
+        danced = tune == null ? 0 : danced;
         tune = t;
         queue.clear();
         phrase = -1;
         grand = false;
         last = false;
-        danced = 0;
         hum(t.phrases().get(0).chords().get(t.pickup()), 0);
     }
 
@@ -81,23 +85,34 @@ final class BallBand {
         }
     }
 
-    /** The tune's end once more, grander, and a last chord. */
+    /** The tune's end once more, grander, and a last chord: at once after the phrase that plays, whatever was to come. */
     void finale() {
+        queue.clear();
         for (int i = Tune.PHRASES - ENCORE; i < Tune.PHRASES; i++) {
             play(i);
         }
         play(-1);
     }
 
-    /** One quiet bar, now, over the chord this phrase begins with, and the note it begins with (a tile is shown to it). */
-    void show(int n) {
+    /**
+     * A tile is shown in the bar that begins now ({@link #bar}): a quiet one, over the chord this phrase begins with, and the
+     * note it begins with.
+     *
+     * @return whether it is heard: while phrases still play, they play on
+     */
+    boolean show(int n) {
+        if (left() > 0) {
+            return false;
+        }
         Phrase p = tune.phrases().get(n);
         hum(p.chords().get(tune.pickup()), 0);
         Note begins = tune.head(n);
         head = new Sound(tune.voice(begins), begins.note(), 0.8);
+        return true;
     }
 
     private void hum(Chord over, int beat) {
+        phrase = -1;
         chord = over;
         first = beat;
         at = 0;
@@ -117,9 +132,13 @@ final class BallBand {
         return waiting + (phrase >= 0 ? tune.length() - at : last ? Math.max(0, LAST - at) : 0);
     }
 
-    /** Whether there is anything to hear, a hum too: whoever waltzes, waltzes on. */
+    /** Whether there is anything to hear in this bar, a hum too. */
     boolean sounds() {
-        return tune != null && (phrase >= 0 || !queue.isEmpty() || last && at < LAST || !last && bars < HUM);
+        return tune != null && (phrase >= 0 || !queue.isEmpty() || last && at < LAST || !last && hums());
+    }
+
+    private boolean hums() {
+        return bars < HUM || bars % CALLS == 0;
     }
 
     /** Whether the last chord is sounding, or has. */
@@ -129,12 +148,30 @@ final class BallBand {
 
     /** How many bars were danced to so far, with the part of this one. */
     double bars() {
-        return tune == null ? 0 : (double) danced / tune.bar();
+        return danced;
     }
 
-    /** Whether this very tick begins a bar. */
+    /** Whether the tick that was just played began a beat. */
+    boolean onBeat() {
+        return tune != null && sounds() && now() % tune.beat() == 0;
+    }
+
+    /** Whether the tick that was just played began a bar that can be heard. */
     boolean downbeat() {
-        return tune != null && sounds() && beat() == 0 && now() % tune.beat() == 0;
+        return onBeat() && beat() == 0;
+    }
+
+    /** Whether the tick to come begins a bar, heard or not. */
+    boolean bar() {
+        if (tune == null || last) {
+            return false;
+        }
+        boolean over = phrase >= 0 && at >= tune.length();
+        if (!over && at % tune.beat() != 0) {
+            return false;
+        }
+        int n = at / tune.beat();
+        return (over || phrase < 0 && !queue.isEmpty() ? tune.inBar(0) : phrase >= 0 ? tune.inBar(n) : (n + first) % 3) == 0;
     }
 
     private int now() {
@@ -151,11 +188,22 @@ final class BallBand {
         if (tune == null) {
             return new Sound(Voice.CHIME, 90, 0.7);
         }
-        Chord c = phrase >= 0 ? tune.phrases().get(phrase).chords().get(Math.min(Tune.BEATS - 1, now() / tune.beat())) : chord;
+        Chord c = now(tune);
         return new Sound(Voice.CHIME, Voice.CHIME.near(96 + c.root()), 0.7);
     }
 
+    private Chord now(Tune t) {
+        return phrase >= 0 ? t.phrases().get(phrase).chords().get(Math.min(Tune.BEATS - 1, now() / t.beat())) : chord;
+    }
+
     // ---- every tick ----------------------------------------------------------------------------------------------------------
+
+    /** A note for a foot on a tile while nobody is asked to dance: soft, and in the chord of now. */
+    Sound foot(int tile) {
+        Chord c = now(tune);
+        return new Sound(Voice.VIBES, Voice.VIBES.near(54 + 12 * (tile / c.tones().size() % 2)
+                + Math.floorMod(c.tones().get(tile % c.tones().size()) - 54, 12)), 0.4);
+    }
 
     /** What sounds in this tick. */
     List<Sound> tick() {
@@ -175,8 +223,8 @@ final class BallBand {
         } else if (phrase < 0 && !last && !queue.isEmpty() && at % tune.beat() == 0) {
             next(); // on the next beat of the hum
         }
-        if (sounds()) {
-            danced++;
+        if (!last || at < LAST) {
+            danced += 1.0 / tune.bar();
         }
         if (last) {
             goodbye(out);
@@ -221,7 +269,7 @@ final class BallBand {
         }
         int n = at / tune.beat() + first;
         bars = n / 3;
-        if (bars < HUM) {
+        if (hums()) {
             oomPah(out, chord, n % 3, bars % 2 == 1, SOFT);
         }
         if (at == 0 && head != null) {

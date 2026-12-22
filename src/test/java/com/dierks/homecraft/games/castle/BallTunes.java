@@ -58,20 +58,28 @@ final class BallTunes {
         return out;
     }
 
-    /** As it is danced on the rabbit: three are shown, three are danced, a bit too quickly and a bit too slowly. */
+    /** As it is danced on the rabbit, with the eye, the patterns and all: a bit too quickly and a bit too slowly. */
     static List<List<Sound>> danced(Tune t) {
         BallBand band = new BallBand();
         List<List<Sound>> out = new ArrayList<>();
         band.begin(t);
         for (int g = 0; g < 4; g++) {
-            do {
+            for (int i = 0; i < 10; i++) {
                 out.add(band.tick());
-            } while (band.left() > 0);
-            for (int k = 0; k < 3; k++) {
-                band.show(g * 3 + k);
-                for (int i = 0; i < t.bar(); i++) {
-                    out.add(band.tick());
+            }
+            for (int bars = -1; bars < 4; ) { // to the next bar, one for the eye, and one for each tile
+                boolean chime = false;
+                if (band.bar() && ++bars > 0 && bars < 4) {
+                    chime = !band.show(g * 3 + bars - 1);
                 }
+                if (bars == 4) {
+                    break;
+                }
+                List<Sound> now = band.tick();
+                if (chime) {
+                    now.add(new Sound(Voice.CHIME, band.ping().note(), 0.35));
+                }
+                out.add(now);
             }
             for (int k = 0; k < 3; k++) {
                 for (int i = 0; i < new int[]{17, 33, 75}[(g + k) % 3]; i++) {
@@ -81,7 +89,7 @@ final class BallTunes {
                 out.get(out.size() - 1).add(band.ping());
             }
         }
-        for (int i = 0; i < 60; i++) {
+        for (int i = 0; i < 40; i++) {
             out.add(band.tick());
         }
         band.finale();

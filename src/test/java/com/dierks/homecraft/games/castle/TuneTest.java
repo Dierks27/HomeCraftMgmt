@@ -177,27 +177,78 @@ class TuneTest {
     }
 
     @Test
-    void itHumsWhileItWaitsAndRestsInTheEnd() {
-        Tune t = Tune.AUGUSTIN;
+    void itHumsWhileItWaitsAndNeverFallsSilent() {
+        for (Tune t : Tune.ALL) {
+            BallBand band = new BallBand();
+            band.begin(t);
+            band.play(0);
+            for (int i = 0; i < t.length(); i++) {
+                band.tick();
+            }
+            int heard = 0;
+            for (int i = 0; i < BallBand.HUM * t.bar(); i++) {
+                assertTrue(band.sounds());
+                heard += band.tick().size();
+            }
+            assertTrue(heard > 0 && heard <= BallBand.HUM * 5, "an oom and two pahs of two notes each bar: " + heard);
+            double waltzed = band.bars();
+            int silent = 0;
+            int longest = 0;
+            heard = 0;
+            for (int i = 0; i < 20 * 300; i++) { // five minutes
+                List<Sound> now = band.tick();
+                heard += now.size();
+                silent = now.isEmpty() ? silent + 1 : 0;
+                longest = Math.max(longest, silent);
+                assertTrue(now.stream().allMatch(s -> s.volume() < BallBand.OOM), "softly");
+            }
+            assertTrue(heard > 100 && longest <= BallBand.CALLS * t.bar(), longest + " ticks of silence");
+            assertEquals(waltzed + 6000.0 / t.bar(), band.bars(), 1e-6, "and whoever waltzes, waltzes on");
+            band.play(1);
+            int waited = 0;
+            while (band.tick().stream().noneMatch(s -> s.volume() == BallBand.LEAD)) {
+                assertTrue(++waited < 2 * t.beat(), "the next phrase comes at once");
+            }
+        }
+    }
+
+    @Test
+    void aNewTuneDoesNotThrowTheCouplesBack() {
         BallBand band = new BallBand();
-        band.begin(t);
-        band.play(0);
-        for (int i = 0; i < t.length(); i++) {
+        band.begin(Tune.MINUET);
+        for (int i = 0; i < 100; i++) {
             band.tick();
         }
-        int heard = 0;
-        for (int i = 0; i < BallBand.HUM * t.bar(); i++) {
-            assertTrue(band.sounds());
-            heard += band.tick().size();
-        }
-        assertEquals(BallBand.HUM * 5, heard, "an oom and two pahs of two notes each bar");
-        assertEquals(List.of(), band.tick());
-        assertFalse(band.sounds());
-        band.play(1);
-        assertTrue(band.sounds());
-        int waited = 0;
-        while (band.tick().isEmpty()) {
-            assertTrue(++waited < t.beat());
+        double at = band.bars();
+        band.begin(Tune.DANUBE);
+        assertEquals(at, band.bars());
+        band.end();
+        band.begin(Tune.DANUBE);
+        assertEquals(0, band.bars());
+    }
+
+    /** What is said of the tick to come is so when it was played, whatever plays. */
+    @Test
+    void itKnowsWhenABarBegins() {
+        for (Tune t : Tune.ALL) {
+            BallBand band = new BallBand();
+            band.begin(t);
+            java.util.Random r = new java.util.Random(3);
+            int phrase = 0;
+            int bars = 0;
+            for (int i = 0; i < 3000; i++) {
+                if (r.nextInt(70) == 0 && phrase < Tune.PHRASES) {
+                    band.play(phrase++);
+                }
+                boolean said = band.bar();
+                List<Sound> now = band.tick();
+                if (band.sounds()) {
+                    assertEquals(said, band.downbeat(), t.name() + " at " + i);
+                    assertEquals(said, now.stream().anyMatch(s -> s.voice() == Voice.BASS), t.name() + " at " + i);
+                }
+                bars += said ? 1 : 0;
+            }
+            assertTrue(bars > 3000 / t.bar() - 3, "" + bars);
         }
     }
 
@@ -207,14 +258,77 @@ class TuneTest {
             BallBand band = new BallBand();
             band.begin(t);
             for (int i = 0; i < Tune.PHRASES; i++) {
-                band.show(i);
+                assertTrue(band.bar());
+                assertTrue(band.show(i));
                 List<Sound> now = band.tick();
                 assertEquals(2, now.size(), "the bass and the note");
                 Chord c = t.phrases().get(i).chords().get(t.pickup());
                 assertTrue(c.has(now.get(1).note()), t.name() + " " + i);
+                int ooms = 0;
                 for (int k = 1; k < t.bar(); k++) {
-                    band.tick();
+                    ooms += band.tick().stream().filter(s -> s.voice() == Voice.BASS).count();
                 }
+                assertEquals(0, ooms, "one bass note a bar");
+            }
+        }
+    }
+
+    /** She dances quickly: the next pattern is shown while her phrases still play, and they play to their end, once. */
+    @Test
+    void phrasesPlayOnWhileThePatternIsShown() {
+        for (Tune t : Tune.ALL) {
+            BallBand band = new BallBand();
+            band.begin(t);
+            for (int i = 0; i < 3; i++) {
+                band.play(i);
+            }
+            List<Integer> got = new ArrayList<>();
+            int shown = 0;
+            for (int i = 0; i < 6 * t.length(); i++) {
+                if (band.bar()) {
+                    boolean heard = band.show(3 + shown++ % 3);
+                    assertEquals(heard, i >= 3 * t.length() , "only when nothing plays: " + i);
+                }
+                band.tick().stream().filter(s -> s.volume() == BallBand.LEAD).forEach(s -> got.add(s.note()));
+            }
+            List<Integer> want = new ArrayList<>();
+            for (int i = 0; i < 3; i++) {
+                t.phrases().get(i).melody().forEach(n -> want.add(n.note()));
+            }
+            assertEquals(want, got, t.name());
+        }
+    }
+
+    @Test
+    void theFinaleDoesNotWaitForWhatWasStillToCome() {
+        Tune t = Tune.MINUET;
+        BallBand band = new BallBand();
+        band.begin(t);
+        for (int i = 6; i < Tune.PHRASES; i++) {
+            band.play(i);
+        }
+        band.tick();
+        band.finale(); // it plays the last four anyway
+        assertTrue(band.left() <= (1 + BallBand.ENCORE) * t.length() + BallBand.LAST, "" + band.left());
+    }
+
+    @Test
+    void aFootOnTheFloorIsInTune() {
+        for (Tune t : Tune.ALL) {
+            BallBand band = new BallBand();
+            band.begin(t);
+            band.play(2);
+            for (int i = 0; i < 2 * t.length(); i++) {
+                band.tick();
+                Set<Integer> notes = new HashSet<>();
+                for (int tile = 0; tile < BallRules.TILES; tile++) {
+                    Sound s = band.foot(tile);
+                    s.voice().pitch(s.note());
+                    notes.add(s.note());
+                    int n = s.note() - band.ping().note();
+                    assertTrue(i >= t.length() || t.phrases().get(2).chords().get(i / t.beat()).has(s.note()), "" + n);
+                }
+                assertTrue(notes.size() >= 5);
             }
         }
     }

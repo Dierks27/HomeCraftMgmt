@@ -1,0 +1,66 @@
+package com.dierks.homecraft.dressup;
+
+import com.dierks.homecraft.dressup.Piece.Kind;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Where everything stands on the Wardrobe's screen (six rows of nine), as plain numbers so a test can pin them: a row
+ * for each kind of piece with what is on now at its left end, the unicorn under them, and the way out in the house's
+ * place. Written for a four-year-old who can't read: every tile is a picture, and the same place always does the same
+ * thing.
+ */
+public final class WardrobeLayout {
+
+    /** The screen's size. */
+    public static final int SIZE = 54;
+    /** The first slot of each kind's row: what is on now (tap it to take it off). */
+    public static final int HEAD_ROW = 0;
+    public static final int DRESS_ROW = 9;
+    public static final int SHOES_ROW = 18;
+    public static final int WINGS_ROW = 27;
+    /** Take everything off (the hanger), at the top right. */
+    public static final int OFF = 8;
+    /** The unicorn, in the middle of the fifth row. */
+    public static final int UNICORN = 40;
+    /** The tokens you have (bottom left) and the way out (the house's place). */
+    public static final int TOKENS = 45;
+    public static final int EXIT = 49;
+
+    /** On the page that asks "buy it?": the piece, its price, yes and no. */
+    public static final int ASK_PIECE = 13;
+    public static final int ASK_PRICE = 31;
+    public static final int ASK_YES = 29;
+    public static final int ASK_NO = 33;
+    /** On a goal's page: what to do (with how many are left), an arrow, and the piece it earns. */
+    public static final int GOAL_DO = 20;
+    public static final int GOAL_ARROW = 22;
+    public static final int GOAL_PIECE = 24;
+
+    private WardrobeLayout() {
+    }
+
+    /** The row's first slot for a kind. */
+    public static int row(Kind kind) {
+        return switch (kind) {
+            case HEAD -> HEAD_ROW;
+            case DRESS -> DRESS_ROW;
+            case SHOES -> SHOES_ROW;
+            case WINGS -> WINGS_ROW;
+        };
+    }
+
+    /** Every piece's slot: its kind's row, from the second column on, in catalog order. */
+    public static Map<Piece, Integer> slots() {
+        Map<Piece, Integer> out = new LinkedHashMap<>();
+        for (Kind kind : Kind.values()) {
+            List<Piece> pieces = DressCatalog.of(kind);
+            for (int i = 0; i < pieces.size(); i++) {
+                out.put(pieces.get(i), row(kind) + 1 + i);
+            }
+        }
+        return out;
+    }
+}

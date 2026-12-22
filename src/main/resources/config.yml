@@ -3301,3 +3301,43 @@ food:
     right_click_harvest: true
     # The most plants one chunk holds (1-1024): each plant is a few display entities.
     max_plants_per_chunk: 128
+
+# ---------------------------------------------------------------------
+#  Dress-up: the Wardrobe
+#  Crowns and tiaras, dresses, sparkly shoes and fairy wings to put on, as
+#  pictures: /hcm wardrobe, or tap the mirror in the Clubhouse. They are for
+#  looks only (no protection), are never dropped or lost on death, and sit
+#  with real armour: an empty armour slot shows the piece, plain armour in
+#  the slot is drawn as the piece and keeps working, and nothing of dress-up
+#  can be taken out, traded or kept. Everyone starts with the Gold Crown and
+#  the Pink Dress; the rest is bought with tokens or earned by a small goal.
+#  Players without the server's pack see gold, chain and dyed leather instead.
+#  Admins: /hcm wardrobe give|take <player> <piece|all> | list | status [player].
+# ---------------------------------------------------------------------
+dressup:
+  enabled: true                 # false: nobody is dressed and the Wardrobe is closed (what is owned is kept)
+  # The worlds an outfit is worn in. Empty = the economy's worlds (worlds.economy_enabled).
+  worlds: []
+  # The games an outfit is also SHOWN in (by packets only: a game's inventory is never touched).
+  # Only the Clubhouse and the Hub are sensible here; in every other game nobody is dressed.
+  show_in: [clubhouse, hub]
+  mirror: true                  # the mirror in the Clubhouse's Foyer (tap it for the Wardrobe)
+  # What each piece costs in tokens (0-10000; 0 = not for sale, an admin gives it).
+  prices:
+    tiara_silver: 30
+    hat_princess: 50
+    dress_purple: 40
+    dress_blue: 40
+    dress_yellow: 40
+    dress_rainbow: 80
+    shoes_ruby: 20
+    shoes_gold: 20
+    wings_fairy: 60
+    wings_butterfly: 60
+  # The small goals (1-10000): pick this many flowers for the Flower Crown, feed this many
+  # animals for the Meadow Dress, jump this many times for the Glass Slippers. (The Star Tiara
+  # is for the first look in the mirror.)
+  goals:
+    flowers: 10
+    animals: 6
+    jumps: 100

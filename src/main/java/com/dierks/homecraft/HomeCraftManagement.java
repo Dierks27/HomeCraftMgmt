@@ -241,6 +241,8 @@ public final class HomeCraftManagement extends JavaPlugin {
     private com.dierks.homecraft.arcade.christmas.ChristmasService christmas;
     /** The Kitchen (0.63): its recipes, the treats and the foods' pictures. */
     private com.dierks.homecraft.food.KitchenService kitchen;
+    /** Dress-up: the Wardrobe's pieces, who has what on, the Clubhouse's mirror. */
+    private com.dierks.homecraft.dressup.DressService wardrobe;
     private com.dierks.homecraft.arcade.feast.FeastService feast;
     /** The Kitchen's farm (0.63.0): six new crops on farmland. Null before enable / after disable. */
     private com.dierks.homecraft.food.farm.FarmService farm;
@@ -592,6 +594,11 @@ public final class HomeCraftManagement extends JavaPlugin {
         // 0.64.0: the Cookbook you hold (a right-click opens the picture Cookbook)
         getServer().getPluginManager().registerEvents(new com.dierks.homecraft.food.CookbookListener(this), this);
         kitchen.start();
+        // Dress-up (crowns, dresses, shoes, wings; the Wardrobe and the Clubhouse's mirror)
+        this.wardrobe = new com.dierks.homecraft.dressup.DressService(this,
+                new com.dierks.homecraft.dressup.DressDao(database));
+        getServer().getPluginManager().registerEvents(wardrobe, this);
+        wardrobe.start();
         // The +1 Home perk. LuckPerms and Essentials load before us (softdepend), so both the
         // tiers and the API are there to read now.
         this.homes = new com.dierks.homecraft.arcade.homes.HomeService(this);
@@ -830,6 +837,10 @@ public final class HomeCraftManagement extends JavaPlugin {
             kitchen.stop(); // the Kitchen's recipes out
             kitchen = null;
         }
+        if (wardrobe != null) {
+            wardrobe.stop(); // every inventory left without dress-up's things; the mirror down
+            wardrobe = null;
+        }
         if (tokens != null) {
             tokens.stop();
             tokens = null;
@@ -933,6 +944,9 @@ public final class HomeCraftManagement extends JavaPlugin {
         recipeManager.registerRecipes();
         if (kitchen != null) {
             kitchen.start(); // 0.63: the Kitchen's recipes under the new settings
+        }
+        if (wardrobe != null) {
+            wardrobe.reload(); // dress-up's switch, prices and goals
         }
         if (golems != null) {
             golems.reload(); // the switch and the brush's recipe
@@ -2825,6 +2839,11 @@ public final class HomeCraftManagement extends JavaPlugin {
     /** The Kitchen (0.63), or null before enable / after disable. */
     public com.dierks.homecraft.food.KitchenService kitchen() {
         return kitchen;
+    }
+
+    /** Dress-up (the Wardrobe), or null before enable / after disable. */
+    public com.dierks.homecraft.dressup.DressService wardrobe() {
+        return wardrobe;
     }
 
     /** Catch the Turkey (0.38.6), or null before enable / after disable. */

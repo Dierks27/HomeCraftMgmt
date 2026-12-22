@@ -85,6 +85,8 @@ commands:
       /hcm guide [page]      - How It Works (tokens, minis, wild, arcade, games)
       /hcm cookbook          - the picture Cookbook: every food, and how it is made
       /hcm cookbook give <player> [n]  - admin: the Cookbook item (right-click it to read)
+      /hcm wardrobe          - the dress-up Wardrobe: crowns, dresses, shoes and wings to put on
+      /hcm wardrobe give|take <player> <piece|all>  - admin: a piece of the Wardrobe (list, status [player])
       /hcm tokens            - show your Arcade token balance
       /hcm tokens give|set|take <player> <n>  - admin: adjust tokens
       /hcm tokens audit [days] [player]  - admin: tokens earned/spent by source
@@ -308,6 +310,9 @@ permissions:
     default: true
   hcm.cookbook.use:
     description: Open the picture Cookbook (/hcm cookbook).
+    default: true
+  hcm.wardrobe.use:
+    description: Open the dress-up Wardrobe (/hcm wardrobe, the Clubhouse's mirror) and wear its pieces.
     default: true
   hcm.courier.use:
     description: >-

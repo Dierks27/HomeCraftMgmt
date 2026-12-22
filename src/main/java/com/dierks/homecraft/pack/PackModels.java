@@ -68,6 +68,11 @@ import java.util.zip.ZipFile;
  * <p><b>0.64.0, the Cookbook</b>: two more of {@link FoodArt}'s flat icons, {@code hcm:cookbook} (the Cookbook item)
  * and {@code hcm:cookbook_arrow} (the arrow on its pages), under the same rules.
  *
+ * <p><b>Dress-up and the unicorn</b> ({@link DressArt}): the Wardrobe's pictures {@code hcm:<piece>} (with a 3D model
+ * for a crown on a head) and their silhouettes, the equipment assets and textures a dress, shoes, wings and the
+ * unicorn's coat are drawn from, and the unicorn's horn. A drop-in PNG, equipment asset or worn model at the same
+ * pack path replaces HCM's (the repaint is keyed by that path); a drop-in {@code items/<name>.json} replaces a name.
+ *
  * <p>All on the main thread; a few hundred small files, the pictures painted once.
  */
 public final class PackModels {
@@ -114,6 +119,7 @@ public final class PackModels {
         names.addAll(CandyCaneArt.NAMES); // 0.62.0
         names.addAll(CropArt.names()); // 0.63.0: the farm's growing plants
         names.addAll(FoodArt.names()); // 0.63
+        names.addAll(DressArt.names()); // dress-up and the unicorn
         return names;
     }
 
@@ -131,6 +137,7 @@ public final class PackModels {
         out.putAll(CandyCaneArt.files(owners, repainted)); // 0.62.0
         out.putAll(CropArt.files(owners, repainted)); // 0.63.0
         out.putAll(FoodArt.files(owners, repainted)); // 0.63
+        out.putAll(DressArt.files(owners, repainted)); // dress-up and the unicorn
         return out;
     }
 
@@ -437,6 +444,9 @@ public final class PackModels {
                     Files.deleteIfExists(folder.resolve(FoodArt.texturePath(name)));
                 }
             }
+            for (String path : DressArt.leftOut(owners, repainted)) { // dress-up: what a drop-in stands in for
+                Files.deleteIfExists(folder.resolve(path));
+            }
         } catch (IOException e) {
             throw new IllegalStateException("writing " + folder + ": " + e.getMessage(), e);
         }
@@ -542,6 +552,7 @@ public final class PackModels {
                 pictures.addAll(CandyCaneArt.repaintedBy(paths)); // 0.62.0
                 pictures.addAll(CropArt.repaintedBy(paths)); // 0.63.0
                 pictures.addAll(FoodArt.repaintedBy(paths)); // 0.63
+                pictures.addAll(DressArt.repaintedBy(paths)); // dress-up and the unicorn (keyed by the pack path)
                 seen.put(name, new Seen(stamp, good, pictures));
                 out.addAll(good);
                 repaints.addAll(pictures);

@@ -1,0 +1,490 @@
+package com.dierks.homecraft.games.castle;
+
+import com.dierks.homecraft.dressup.DressItems;
+import com.dierks.homecraft.dressup.DressRules;
+import com.dierks.homecraft.dressup.DressService;
+import com.dierks.homecraft.dressup.Outfit;
+import com.dierks.homecraft.games.castle.CastleSite.Cell;
+import com.dierks.homecraft.games.castle.CastleSite.Spot;
+import com.dierks.homecraft.games.world.KitItems;
+import com.dierks.homecraft.games.world.WorldEntities;
+import com.dierks.homecraft.pack.CastleArt;
+import com.dierks.homecraft.pack.PackModels;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.SoundCategory;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.block.Bell;
+import org.bukkit.block.DecoratedPot;
+import org.bukkit.block.Lidded;
+import org.bukkit.block.TileState;
+import org.bukkit.entity.Ageable;
+import org.bukkit.entity.Breedable;
+import org.bukkit.entity.Chicken;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Interaction;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mannequin;
+import org.bukkit.entity.Mob;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.profile.PlayerTextures;
+import org.bukkit.util.Transformation;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * The castle's {@link CastleStage} on the running server: item displays, mobs with their wits switched off, mannequins and
+ * interaction boxes, each tagged as the castle's ({@link WorldEntities#tag}) and never saved. They stand in the world the
+ * castle stands in; nothing is put in a chunk that isn't loaded.
+ *
+ * <p>A person's clothes are worn as the vanilla stand-ins; viewers with the pack are sent the Wardrobe's own look by
+ * packet ({@link #dressed}), as the Clubhouse's mirror does it.
+ */
+final class LiveCastleStage implements CastleStage {
+
+    /** The hotbar slot what they carry is in, and the kit action it means (nothing). */
+    static final int HAND = 0;
+    static final String CARRIED = "carried";
+    /** The helmet's slot, and the action of a hat in it (nothing either). */
+    static final int HEAD = 39;
+    static final String HAT = "hat";
+
+    private final Castle game;
+    private final Map<UUID, Entity> standing = new HashMap<>();
+    private final Map<UUID, Body> people = new HashMap<>();
+    private final Map<UUID, Map<Player, List<String>>> sent = new HashMap<>();
+    /** Who has just changed: the server's own news of it goes out first, or it would undo the pack's look again. */
+    private final Set<UUID> changed = new HashSet<>();
+    /** The chests and hat boxes whose lids are up. */
+    private final Set<Cell> lids = new HashSet<>();
+
+    LiveCastleStage(Castle game) {
+        this.game = game;
+    }
+
+    private World world() {
+        CastleService s = game.service();
+        return s == null || s.world().isEmpty() ? null : Bukkit.getWorld(s.world());
+    }
+
+    private static Location location(World w, Spot at) {
+        return new Location(w, at.x(), at.y(), at.z(), at.yaw(), at.pitch());
+    }
+
+    // ---- standing --------------------------------------------------------------------------------------------------------
+
+    @Override
+    public UUID stand(Thing thing, Spot at) {
+        World w = world();
+        if (w == null || !w.isChunkLoaded((int) Math.floor(at.x()) >> 4, (int) Math.floor(at.z()) >> 4)) {
+            return null;
+        }
+        Location to = location(w, at);
+        Entity e = switch (thing) {
+            case Shown s -> w.spawn(to, ItemDisplay.class, d -> {
+                WorldEntities.tag(d, game, null);
+                d.setItemStack(item(s.material(), s.model()));
+                d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+                d.setBillboard(switch (s.turn()) {
+                    case FIXED -> Display.Billboard.FIXED;
+                    case UPRIGHT -> Display.Billboard.VERTICAL;
+                    case ALL -> Display.Billboard.CENTER;
+                });
+                d.setVisibleByDefault(s.everyone());
+                d.setTransformation(shape(s));
+                light(d, s);
+            });
+            case TapBox b -> w.spawn(to, Interaction.class, i -> {
+                WorldEntities.tag(i, game, null);
+                i.setInteractionWidth((float) b.width());
+                i.setInteractionHeight((float) b.height());
+                i.setResponsive(true);
+            });
+            case Body b -> body(w, to, b);
+        };
+        if (e == null || !e.isValid()) {
+            return null;
+        }
+        standing.put(e.getUniqueId(), e);
+        if (thing instanceof Body b && b.type() == EntityType.MANNEQUIN) {
+            people.put(e.getUniqueId(), b);
+            sent.put(e.getUniqueId(), new IdentityHashMap<>());
+            changed.add(e.getUniqueId());
+        }
+        return e.getUniqueId();
+    }
+
+    /** The item a display draws: a model of the pack on plain paper, or the vanilla thing. */
+    static ItemStack item(Material material, String model) {
+        ItemStack it = new ItemStack(model == null ? material : Material.PAPER);
+        if (model != null) {
+            ItemMeta meta = it.getItemMeta();
+            meta.setItemModel(NamespacedKey.fromString(model));
+            it.setItemMeta(meta);
+        }
+        return it;
+    }
+
+    /** An item is drawn about its middle, so it is lifted by half its height to stand on its floor. */
+    private static Transformation shape(Shown s) {
+        return new Transformation(new Vector3f((float) s.side(), (float) (s.up() + s.sy() / 2), (float) s.ahead()),
+                new Quaternionf(), new Vector3f((float) s.sx(), (float) s.sy(), (float) s.sz()), new Quaternionf());
+    }
+
+    private static void light(Display d, Shown s) {
+        d.setBrightness(s.light() < 0 ? null : new Display.Brightness(s.light(), s.light()));
+    }
+
+    private Entity body(World w, Location at, Body b) {
+        Class<? extends Entity> type = b.type().getEntityClass();
+        if (type == null) {
+            return null;
+        }
+        return w.spawn(at, type, e -> {
+            WorldEntities.tag(e, game, null);
+            e.setSilent(true);
+            e.setInvulnerable(true);
+            e.setGravity(false);
+            e.setCustomNameVisible(false);
+            if (e instanceof LivingEntity living) {
+                living.setAI(false);
+                living.setCollidable(false);
+                living.setCanPickupItems(false);
+                living.setRemoveWhenFarAway(false);
+                AttributeInstance scale = living.getAttribute(Attribute.SCALE);
+                if (scale != null) {
+                    scale.setBaseValue(b.scale());
+                }
+            }
+            if (e instanceof Ageable grown) {
+                if (b.baby()) {
+                    grown.setBaby();
+                } else {
+                    grown.setAdult();
+                }
+            }
+            if (e instanceof Breedable breeder) {
+                breeder.setAgeLock(true);
+                breeder.setBreed(false);
+            }
+            if (e instanceof Mob mob) {
+                mob.setAware(false);
+            }
+            if (e instanceof Chicken chicken) {
+                chicken.setEggLayTime(Integer.MAX_VALUE); // it lays nothing
+            }
+            if (e instanceof Mannequin m) {
+                m.setImmovable(true);
+                m.setDescription(Component.empty());
+                clothe(m, b);
+            }
+            if (b.touch() != null) {
+                b.touch().accept(e);
+            }
+        });
+    }
+
+    @Override
+    public boolean stands(UUID id) {
+        Entity e = standing.get(id);
+        return e != null && e.isValid();
+    }
+
+    @Override
+    public void away(UUID id) {
+        Entity e = standing.remove(id);
+        people.remove(id);
+        sent.remove(id);
+        changed.remove(id);
+        if (e != null) {
+            e.remove();
+        }
+    }
+
+    @Override
+    public void move(UUID id, Spot to, int ticks) {
+        Entity e = standing.get(id);
+        if (e == null) {
+            return;
+        }
+        if (e instanceof Display d) {
+            d.setTeleportDuration(Math.max(0, Math.min(59, ticks)));
+        }
+        e.teleport(location(e.getWorld(), to));
+        if (e instanceof LivingEntity living) {
+            living.setBodyYaw(to.yaw());
+        }
+    }
+
+    @Override
+    public void reshape(UUID id, Shown now, int ticks) {
+        if (standing.get(id) instanceof Display d) {
+            d.setInterpolationDelay(0);
+            d.setInterpolationDuration(ticks);
+            d.setTransformation(shape(now));
+            light(d, now);
+        }
+    }
+
+    // ---- people --------------------------------------------------------------------------------------------------------------
+
+    @Override
+    public void dress(UUID id, Body now) {
+        if (standing.get(id) instanceof Mannequin m) {
+            people.put(id, now);
+            clothe(m, now);
+            Map<Player, List<String>> was = sent.get(id);
+            if (was != null) {
+                was.clear();
+            }
+            changed.add(id);
+        }
+    }
+
+    private static void clothe(Mannequin m, Body b) {
+        Player as = b.as() == null ? null : Bukkit.getPlayer(b.as());
+        try {
+            m.setProfile(as != null ? ResolvableProfile.resolvableProfile(as.getPlayerProfile()) : face(b.face()));
+        } catch (RuntimeException | LinkageError ex) {
+            m.setProfile(Mannequin.defaultProfile()); // no skin to be had: the plain figure in its clothes
+        }
+        Map<EquipmentSlot, DressRules.Look> looks = DressRules.looks(Outfit.of(b.outfit()));
+        for (EquipmentSlot slot : DressRules.SLOTS) {
+            m.getEquipment().setItem(slot, DressItems.placeholder(looks.get(slot), false, null), true);
+        }
+    }
+
+    /** A default skin every client has, by its picture's name: no account's, so nothing is looked up. */
+    private static ResolvableProfile face(String face) {
+        if (face == null) {
+            return Mannequin.defaultProfile();
+        }
+        return ResolvableProfile.resolvableProfile().skinPatch(p -> p.body(Key.key("minecraft",
+                "entity/player/slim/" + face)).model(PlayerTextures.SkinModel.SLIM)).build();
+    }
+
+    /**
+     * A few times a second: every viewer with the pack is sent the Wardrobe's look of what each person wears, once, and
+     * again when they come back in sight (a figure is always shown first in its stand-ins). Somebody who has changed since
+     * the last time waits for the next.
+     */
+    void dressed() {
+        DressService wardrobe = game.plugin() == null ? null : game.plugin().wardrobe();
+        for (Map.Entry<UUID, Body> e : people.entrySet()) {
+            if (changed.remove(e.getKey()) || wardrobe == null || e.getValue().outfit().isEmpty()
+                    || !(standing.get(e.getKey()) instanceof Mannequin m) || !m.isValid()) {
+                continue;
+            }
+            Map<Player, List<String>> was = sent.get(e.getKey());
+            var near = m.getTrackedBy();
+            was.keySet().removeIf(p -> !near.contains(p));
+            for (Player viewer : near) {
+                if (wardrobe.draws(viewer) && !e.getValue().outfit().equals(was.get(viewer))) {
+                    viewer.sendEquipmentChange(m, DressRules.everySlot(DressRules.looks(Outfit.of(e.getValue().outfit())),
+                            look -> DressItems.placeholder(look, true, null), new ItemStack(Material.AIR)));
+                    was.put(viewer, e.getValue().outfit());
+                }
+            }
+        }
+    }
+
+    @Override
+    public void pose(UUID id, Pose pose) {
+        if (standing.get(id) instanceof Mannequin m) {
+            m.setPose(pose == Pose.BOW ? org.bukkit.entity.Pose.SNEAKING : org.bukkit.entity.Pose.STANDING, true);
+        }
+    }
+
+    @Override
+    public void wave(UUID id) {
+        if (standing.get(id) instanceof Mannequin m) {
+            m.swingMainHand();
+        }
+    }
+
+    // ---- who sees it ------------------------------------------------------------------------------------------------------------
+
+    @Override
+    public List<Player> viewers() {
+        World w = world();
+        return w == null ? List.of() : w.getPlayers();
+    }
+
+    @Override
+    public boolean draws(Player player) {
+        PackModels pack = game.plugin() == null ? null : game.plugin().packModels();
+        return pack != null && pack.drawsFor(player);
+    }
+
+    @Override
+    public void show(Player player, UUID id, boolean seen) {
+        Entity e = standing.get(id);
+        if (e == null) {
+            return;
+        }
+        if (seen) {
+            player.showEntity(game.plugin(), e);
+        } else {
+            player.hideEntity(game.plugin(), e);
+        }
+    }
+
+    // ---- the visitors ---------------------------------------------------------------------------------------------------------------
+
+    @Override
+    public Spot where(Player player) {
+        Location l = player.getLocation();
+        return new Spot(l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch());
+    }
+
+    @Override
+    public void hold(Player player, String art, String name) {
+        if (!game.visiting(player.getUniqueId())) {
+            return; // out already: the session's end takes what is left
+        }
+        var inv = player.getInventory();
+        if (art == null) {
+            if (CARRIED.equals(KitItems.action(inv.getItem(HAND)))) {
+                KitItems.clear(inv, HAND);
+            }
+            return;
+        }
+        CastleArt.Art a = CastleArt.get(art);
+        if (KitItems.put(inv, HAND, KitItems.tag(game, CARRIED, item(a.material(), draws(player) ? a.modelId() : null),
+                "&f" + name))) {
+            inv.setHeldItemSlot(HAND);
+        }
+    }
+
+    @Override
+    public void hat(Player player, Material hat, String name) {
+        if (!game.visiting(player.getUniqueId())) {
+            return; // out already: the session's end takes what is left
+        }
+        var inv = player.getInventory();
+        if (hat != null) { // the Wardrobe draws a crown only over an empty slot, so this one shows
+            KitItems.put(inv, HEAD, KitItems.tag(game, HAT, new ItemStack(hat), "&f" + name));
+        } else if (HAT.equals(KitItems.action(inv.getItem(HEAD)))) {
+            KitItems.clear(inv, HEAD);
+        }
+    }
+
+    @Override
+    public List<String> outfit(Player player) {
+        DressService wardrobe = game.plugin() == null ? null : game.plugin().wardrobe();
+        return wardrobe == null ? List.of() : List.copyOf(wardrobe.outfit(player.getUniqueId()).ids());
+    }
+
+    // ---- sounds and sparkles -------------------------------------------------------------------------------------------------------------
+
+    @Override
+    public void sound(Spot at, String sound, double volume, double pitch) {
+        World w = world();
+        try {
+            if (w != null) {
+                w.playSound(location(w, at), sound, SoundCategory.MASTER, (float) volume, (float) pitch);
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // a sound is decoration
+        }
+    }
+
+    @Override
+    public void sound(Player player, String sound, double volume, double pitch) {
+        try {
+            player.playSound(player.getLocation(), sound, SoundCategory.MASTER, (float) volume, (float) pitch);
+        } catch (RuntimeException | LinkageError ignored) {
+            // a sound is decoration
+        }
+    }
+
+    @Override
+    public void sparkle(Spot at, Particle what, int count, double spread, double speed) {
+        World w = world();
+        try {
+            if (w != null) {
+                w.spawnParticle(what, at.x(), at.y(), at.z(), count, spread, spread, spread, speed);
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // decoration
+        }
+    }
+
+    @Override
+    public void crumbs(Spot at, Material material, int count) {
+        World w = world();
+        try {
+            if (w != null) {
+                w.spawnParticle(Particle.ITEM, at.x(), at.y(), at.z(), count, 0.12, 0.08, 0.12, 0.04, new ItemStack(material));
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // decoration
+        }
+    }
+
+    // ---- the castle's own blocks ---------------------------------------------------------------------------------------------------------
+
+    @Override
+    public void lid(Cell at, boolean open) {
+        if (block(at) instanceof Lidded l) {
+            if (open) {
+                l.open();
+                lids.add(at);
+            } else {
+                l.close();
+                lids.remove(at);
+            }
+        }
+    }
+
+    @Override
+    public void wobble(Cell at) {
+        if (block(at) instanceof DecoratedPot pot) {
+            pot.startWobble(DecoratedPot.WobbleStyle.POSITIVE);
+        }
+    }
+
+    @Override
+    public void ring(Cell at) {
+        if (block(at) instanceof Bell bell) {
+            bell.ring();
+        }
+    }
+
+    @Override
+    public void lidsDown() {
+        for (Cell at : List.copyOf(lids)) {
+            lid(at, false);
+        }
+        lids.clear(); // a chunk that is gone took its lid's place with it
+    }
+
+    /** What stands there, when it is loaded and more than a plain block. */
+    private TileState block(Cell at) {
+        World w = world();
+        return w != null && w.isChunkLoaded(at.x() >> 4, at.z() >> 4)
+                && w.getBlockAt(at.x(), at.y(), at.z()).getState(false) instanceof TileState t ? t : null;
+    }
+}

@@ -312,6 +312,11 @@ public final class GamesCheck {
             return null;
         }
 
+        /** Rosebell Castle's box, claim and build ({@link CastleCheck}); {@code null} reads as switched off. */
+        default CastleCheck.Facts castle() {
+            return null;
+        }
+
         /**
          * What players can see (LAYOUT-SPEC §5.1, {@link SightCheck}): the Games worlds' ground, the view
          * distance and every place; {@code null} skips the section.
@@ -346,6 +351,7 @@ public final class GamesCheck {
         section(out, "Falling Floors", () -> ArenaCheck.rows(f.arena(), out)); // WP-F
         section(out, "the Clubhouse", () -> ClubhouseCheck.rows(f.clubhouse(), out)); // WP-CH
         section(out, "The Floor Is Lava", () -> LavaCheck.rows(f.lava(), out));
+        section(out, "Rosebell Castle", () -> CastleCheck.rows(f.castle(), out));
         section(out, "what players can see", () -> SightCheck.rows(f.sight(), out)); // WARN only, never FAIL
         section(out, "the hand-built courses", () -> courses(f.courses(), out));
         section(out, "Race Night", () -> raceNight(f.raceNight(), out));

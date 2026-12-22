@@ -146,6 +146,16 @@ public final class SessionBench {
         server.arriveAll();
     }
 
+    /** Whether the chunks a session's own teleport goes to are loaded (false: it takes a moment, {@link #trips}). */
+    public void chunksLoaded(boolean on) {
+        server.chunksLoaded = on;
+    }
+
+    /** The teleport that is on its way fails. */
+    public void failTrip() {
+        server.fail(0);
+    }
+
     /** How many teleports are on their way. */
     public int trips() {
         return server.trips.size();

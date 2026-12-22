@@ -48,6 +48,21 @@ public final class KitItems {
         return item;
     }
 
+    /**
+     * {@code item} made a kit item of {@code game}'s that means {@code action}, named {@code name}: for something with a
+     * look of its own (a pack model), which {@link #item} can't make from a material alone.
+     */
+    public static ItemStack tag(Game game, String action, ItemStack item, String name) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.displayName(Text.of(name));
+            meta.lore(List.of(Text.of(STAYS)));
+            meta.getPersistentDataContainer().set(Keys.GAME_KIT, PersistentDataType.STRING, game.id() + ":" + action);
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
     /** The chestplate slot of a player's inventory (36 boots, 37 leggings, 38 chestplate, 39 helmet). */
     public static final int CHESTPLATE = 38;
 

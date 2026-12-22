@@ -428,7 +428,8 @@ public final class PrizeItemListener implements Listener {
             }
         }
         ItemStack old = inv.getHelmet();
-        boolean hasOld = old != null && !old.getType().isAir();
+        // a Wardrobe placeholder (a crown) is no helmet: overwritten, never moved into the bag
+        boolean hasOld = !com.dierks.homecraft.dressup.DressItems.free(old);
         boolean heldSlotFrees = hand == EquipmentSlot.HAND && held.getAmount() == 1;
         OldHelmet goes = hasOld ? oldHelmet(PrizeService.bound(old), inv.firstEmpty() != -1, heldSlotFrees)
                 : OldHelmet.NONE;

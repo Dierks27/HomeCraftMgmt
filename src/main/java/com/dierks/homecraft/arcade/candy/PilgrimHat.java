@@ -2,12 +2,12 @@ package com.dierks.homecraft.arcade.candy;
 
 import com.dierks.homecraft.HomeCraftManagement;
 import com.dierks.homecraft.arcade.Collectors;
+import com.dierks.homecraft.arcade.PrizeService;
 import com.dierks.homecraft.util.Fireworks;
 import com.dierks.homecraft.util.Text;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 
 import java.time.Duration;
 
@@ -28,11 +28,10 @@ public final class PilgrimHat implements ShowerReward {
         return "hat";
     }
 
-    /** As a collector cap is placed: an empty head, or a free slot. */
+    /** As a collector cap is placed: a bare head (a Wardrobe crown is no helmet), or a free slot. */
     @Override
     public boolean hasRoom(Player p) {
-        ItemStack helmet = p.getInventory().getHelmet();
-        return helmet == null || helmet.getType().isAir() || p.getInventory().firstEmpty() != -1;
+        return PrizeService.capRoom(p);
     }
 
     @Override

@@ -1,8 +1,13 @@
 package com.dierks.homecraft.util;
 
 import com.dierks.homecraft.marketplace.PalletService;
+import com.dierks.homecraft.unicorn.UnicornItems;
+import io.papermc.paper.persistence.PersistentDataContainerView;
+import org.bukkit.NamespacedKey;
+import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.Optional;
 
@@ -83,6 +88,27 @@ class CarriesTest {
                 "deeper and holding nothing: nothing to hide");
         assertTrue(carries(nested(6, Box.item("dirt"))),
                 "dirt six deep counts too: past the limit nothing is opened, so it can't be told from a prize");
+    }
+
+    /**
+     * The Unicorn Horn counts as a prize by its own tag: a new one is handed out free whenever its owner calls without
+     * one, so none may ever be sold, whatever an admin adds to the market's list.
+     */
+    @Test
+    void theUnicornHornIsNeverForSale() {
+        NamespacedKey horn = UnicornItems.CALL;
+        assertTrue(TokenPrizes.tagged(tags(horn, PersistentDataType.BYTE)));
+        assertFalse(TokenPrizes.tagged(tags(null, null)), "a plain goat horn sells as ever");
+        assertFalse(TokenPrizes.tagged(tags(UnicornItems.PART, PersistentDataType.STRING)));
+    }
+
+    /** An item's data holding one tag. */
+    private static PersistentDataContainerView tags(NamespacedKey key, PersistentDataType<?, ?> type) {
+        return (PersistentDataContainerView) Proxy.newProxyInstance(CarriesTest.class.getClassLoader(),
+                new Class<?>[]{PersistentDataContainerView.class}, (proxy, method, args) -> {
+                    assertEquals("has", method.getName());
+                    return key != null && key.equals(args[0]) && (args.length == 1 || type == args[1]);
+                });
     }
 
     @Test

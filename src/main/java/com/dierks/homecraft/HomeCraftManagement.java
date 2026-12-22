@@ -246,6 +246,10 @@ public final class HomeCraftManagement extends JavaPlugin {
     private com.dierks.homecraft.arcade.christmas.ChristmasFunService christmasFun;
     /** The Kitchen (0.63): its recipes, the treats and the foods' pictures. */
     private com.dierks.homecraft.food.KitchenService kitchen;
+    /** Dress-up: the Wardrobe's pieces, who has what on, the Clubhouse's mirror. */
+    private com.dierks.homecraft.dressup.DressService wardrobe;
+    /** The unicorns that are out. */
+    private com.dierks.homecraft.unicorn.UnicornService unicorns;
     private com.dierks.homecraft.arcade.feast.FeastService feast;
     /** The Magic Wand: the item, its spells and the Spell School. Null before enable / after disable. */
     private com.dierks.homecraft.wand.WandService wand;
@@ -612,6 +616,14 @@ public final class HomeCraftManagement extends JavaPlugin {
         this.wand = new com.dierks.homecraft.wand.WandService(this,
                 new com.dierks.homecraft.wand.WandDao(database));
         getServer().getPluginManager().registerEvents(new com.dierks.homecraft.wand.WandListener(this, wand), this);
+        // Dress-up (crowns, dresses, shoes, wings; the Wardrobe and the Clubhouse's mirror) and the unicorn
+        this.wardrobe = new com.dierks.homecraft.dressup.DressService(this,
+                new com.dierks.homecraft.dressup.DressDao(database));
+        getServer().getPluginManager().registerEvents(wardrobe, this);
+        wardrobe.start();
+        this.unicorns = new com.dierks.homecraft.unicorn.UnicornService(this, wardrobe);
+        getServer().getPluginManager().registerEvents(unicorns, this);
+        unicorns.start();
         // The +1 Home perk. LuckPerms and Essentials load before us (softdepend), so both the
         // tiers and the API are there to read now.
         this.homes = new com.dierks.homecraft.arcade.homes.HomeService(this);
@@ -863,6 +875,14 @@ public final class HomeCraftManagement extends JavaPlugin {
             wand.stop(); // every spell's flowers and bubbles go, every sheep and size is put back, the recipe out
             wand = null;
         }
+        if (unicorns != null) {
+            unicorns.stop(); // every unicorn goes
+            unicorns = null;
+        }
+        if (wardrobe != null) {
+            wardrobe.stop(); // every inventory left without dress-up's things; the mirror down
+            wardrobe = null;
+        }
         if (tokens != null) {
             tokens.stop();
             tokens = null;
@@ -980,6 +1000,12 @@ public final class HomeCraftManagement extends JavaPlugin {
         getLogger().info(recipesDone.line());
         if (recipesDone.changed() && !getServer().getOnlinePlayers().isEmpty()) {
             com.dierks.homecraft.crafting.RecipeResend.afterChange(this);
+        }
+        if (wardrobe != null) {
+            wardrobe.reload(); // dress-up's switch, prices and goals
+        }
+        if (unicorns != null) {
+            unicorns.reload(); // the unicorn's switch, price and pace
         }
         warnUnknownEconomyWorlds();
         if (packModels != null) {
@@ -2924,6 +2950,16 @@ public final class HomeCraftManagement extends JavaPlugin {
     /** The Kitchen (0.63), or null before enable / after disable. */
     public com.dierks.homecraft.food.KitchenService kitchen() {
         return kitchen;
+    }
+
+    /** Dress-up (the Wardrobe), or null before enable / after disable. */
+    public com.dierks.homecraft.dressup.DressService wardrobe() {
+        return wardrobe;
+    }
+
+    /** The unicorns, or null before enable / after disable. */
+    public com.dierks.homecraft.unicorn.UnicornService unicorns() {
+        return unicorns;
     }
 
     /** Catch the Turkey (0.38.6), or null before enable / after disable. */

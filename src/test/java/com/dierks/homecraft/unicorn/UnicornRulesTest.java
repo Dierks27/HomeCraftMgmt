@@ -1,0 +1,216 @@
+package com.dierks.homecraft.unicorn;
+
+import com.dierks.homecraft.unicorn.UnicornRules.Book;
+import com.dierks.homecraft.unicorn.UnicornRules.Call;
+import com.dierks.homecraft.unicorn.UnicornRules.Follow;
+import com.dierks.homecraft.unicorn.UnicornRules.HornTap;
+import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The unicorn's rules with no server: where it may be called (never in a game, the Clubhouse or the Hub), what a call
+ * does, when it is sent away, and that a player has at most one out.
+ */
+class UnicornRulesTest {
+
+    @Test
+    void whereAUnicornMayBeCalled() {
+        assertNull(UnicornRules.refusal(true, true, false, false, false, true, false, true), "at home, hers");
+        assertNotNull(UnicornRules.refusal(false, true, false, false, false, true, false, true), "switched off");
+        assertNotNull(UnicornRules.refusal(true, false, false, false, false, true, false, true), "not hers yet");
+        assertNotNull(UnicornRules.refusal(true, true, true, false, false, true, false, true), "dead");
+        assertNotNull(UnicornRules.refusal(true, true, false, true, false, true, false, true), "spectating");
+        String game = UnicornRules.refusal(true, true, false, false, true, false, true, true);
+        assertNotNull(game, "in a running HCM game");
+        assertTrue(game.contains("games"), game);
+        assertNotNull(UnicornRules.refusal(true, true, false, false, false, false, false, true),
+                "on the way back from a game");
+        assertNotNull(UnicornRules.refusal(true, true, false, false, false, true, true, true),
+                "standing in a Games world with no session");
+        assertNotNull(UnicornRules.refusal(true, true, false, false, false, true, false, false),
+                "not one of the unicorn's worlds");
+        // the first reason that applies is the one she is told
+        assertEquals(UnicornRules.refusal(false, false, true, true, true, false, true, false),
+                UnicornRules.refusal(false, true, false, false, false, true, false, true));
+    }
+
+    @Test
+    void whatACallDoes() {
+        assertEquals(Call.APPEAR, UnicornRules.call(false, false, true, 0, 24), "none out: one appears");
+        assertEquals(Call.RIDING, UnicornRules.call(true, true, true, 0, 24), "she is on it");
+        assertEquals(Call.GREET, UnicornRules.call(true, false, true, 3, 24), "it is right here");
+        assertEquals(Call.GREET, UnicornRules.call(true, false, true, UnicornRules.BESIDE, 24));
+        assertEquals(Call.COME, UnicornRules.call(true, false, true, 12, 24), "in sight: it comes when called");
+        assertEquals(Call.COME, UnicornRules.call(true, false, true, 24, 24));
+        assertEquals(Call.AGAIN, UnicornRules.call(true, false, true, 24.5, 24), "far away: away, and here again");
+        assertEquals(Call.AGAIN, UnicornRules.call(true, false, false, 2, 24), "in another world");
+    }
+
+    @Test
+    void whenAUnicornIsSentAway() {
+        assertNull(UnicornRules.sentAway(true, true, false, false, true, true, 0, true), "ridden");
+        assertNull(UnicornRules.sentAway(true, true, false, false, true, false, 10, true), "waiting nearby");
+        assertNull(UnicornRules.sentAway(true, true, false, false, true, false, UnicornRules.LEFT_BEHIND, true));
+        assertNotNull(UnicornRules.sentAway(true, true, false, false, true, false, UnicornRules.LEFT_BEHIND + 1, true),
+                "left far behind on foot");
+        assertNull(UnicornRules.sentAway(true, true, false, false, true, true, 500, true),
+                "a rider is never 'far' from what she rides");
+        assertNotNull(UnicornRules.sentAway(true, false, false, false, true, false, 1, true), "she logged off");
+        assertNotNull(UnicornRules.sentAway(true, true, false, false, false, false, 1, true), "she changed world");
+        assertNotNull(UnicornRules.sentAway(true, true, false, true, true, false, 1, true), "she went to a game");
+        assertNotNull(UnicornRules.sentAway(true, true, true, false, true, false, 1, true), "she died");
+        assertNotNull(UnicornRules.sentAway(false, true, false, false, true, true, 0, true), "switched off");
+        assertNotNull(UnicornRules.sentAway(true, true, false, false, true, true, 0, false),
+                "the world was taken off the list");
+        assertTrue(UnicornRules.LEFT_BEHIND > UnicornRules.FOLLOW_JUMP, "it steps to her side long before it is gone");
+    }
+
+    @Test
+    void followMe() {
+        assertEquals(Follow.STAY, UnicornRules.follow(true, false, 3), "near: it stands");
+        assertEquals(Follow.WALK, UnicornRules.follow(true, false, 8), "a little way off: it walks after her");
+        assertEquals(Follow.STEP_BESIDE, UnicornRules.follow(true, false, 20), "too far to walk: beside her");
+        assertEquals(Follow.STAY, UnicornRules.follow(false, false, 20), "unicorn.follow off");
+        assertEquals(Follow.STAY, UnicornRules.follow(true, true, 20), "she is in a boat or on something else");
+        assertEquals(Follow.STAY, UnicornRules.follow(true, false, UnicornRules.FOLLOW_FROM));
+        assertEquals(Follow.WALK, UnicornRules.follow(true, false, UnicornRules.FOLLOW_JUMP));
+    }
+
+    /**
+     * With the horn in her hand she still opens doors. Before, every right-click with it was cancelled and called the
+     * unicorn, so a door, a chest, a bed or a button did nothing until she changed slot, which nobody can tell a child
+     * who can't read.
+     */
+    @Test
+    void theHornLeavesADoorsClickToTheDoor() {
+        assertEquals(HornTap.CALL, UnicornRules.hornTap(false, false, false), "into the air");
+        assertEquals(HornTap.CALL, UnicornRules.hornTap(true, false, false), "on grass, on a wall");
+        assertEquals(HornTap.THE_BLOCKS, UnicornRules.hornTap(true, true, false), "a door, a chest, a bed, a button");
+        assertEquals(HornTap.CALL, UnicornRules.hornTap(true, true, true), "sneaking uses the item, as for any item");
+        assertEquals(HornTap.CALL, UnicornRules.hornTap(false, true, false), "no block, whatever else is said");
+    }
+
+    /**
+     * No advantage in survival: as shipped, the unicorn has a vanilla horse's own fall attributes (the values of
+     * {@code AbstractHorse.createBaseHorseAttributes} in the 26.2 server), so a long fall is passed on to its rider
+     * exactly as on any horse, and the rider's fall damage is never cancelled. Only {@code unicorn.soft_landing}
+     * makes both go away, and the two always go together (the server spares the rider whenever the mount's own fall
+     * damage is nothing, so one without the other would change nothing).
+     */
+    @Test
+    void aRiderFallsAsOnAnyHorseUnlessTheSoftLandingIsOn() {
+        assertEquals(6.0, UnicornRules.fall(false)[0]);
+        assertEquals(0.5, UnicornRules.fall(false)[1]);
+        assertFalse(UnicornRules.sparesRider(false, true, true), "riding it off a cliff hurts");
+        assertTrue(UnicornRules.fall(true)[0] >= 1024.0);
+        assertEquals(0.0, UnicornRules.fall(true)[1]);
+        assertTrue(UnicornRules.sparesRider(true, true, true));
+        assertFalse(UnicornRules.sparesRider(true, true, false), "on foot, or on another horse");
+        assertFalse(UnicornRules.sparesRider(true, false, true), "only a fall: lava and a zombie still hurt her");
+    }
+
+    /** Without her permission the unicorns are off for her: no call, no ride, and one that is out goes. */
+    @Test
+    void aPlayerWithoutThePermissionIsAsIfTheUnicornsWereOff() {
+        // UnicornService hands "the switch and her permission" to both rules as their first word
+        assertNotNull(UnicornRules.refusal(false, true, false, false, false, true, false, true));
+        assertNotNull(UnicornRules.sentAway(false, true, false, false, true, true, 0, true), "even while ridden");
+    }
+
+    /**
+     * Horns never pile up: one in her things is all there is. The guard keeps it out of chests and off the ground
+     * ({@code GuardRulesTest} has its table); this is what clears a second one, and the horn of someone whose unicorn
+     * was taken back.
+     */
+    @Test
+    void oneHornIsAllThereEverIs() {
+        List<String> bag = Arrays.asList("horn", null, "bread", "horn", "horn");
+        assertEquals(List.of(3, 4), UnicornRules.spareHorns(bag, "horn"::equals, true), "the first stays");
+        assertEquals(List.of(0, 3, 4), UnicornRules.spareHorns(bag, "horn"::equals, false), "no unicorn, no horn");
+        assertEquals(List.of(), UnicornRules.spareHorns(Arrays.asList(null, "bread", "horn"), "horn"::equals, true));
+        assertEquals(List.of(), UnicornRules.spareHorns(List.<String>of(), "horn"::equals, false));
+    }
+
+    /** A hop never hurts: even the highest the config allows (jump 1.0) is under what a horse falls unhurt. */
+    @Test
+    void aHopIsNoFall() {
+        assertTrue(hop(UnicornSettings.DEFAULTS.jump()) < 2.5, "shipped: about two blocks");
+        assertTrue(hop(1.0) < UnicornRules.fall(false)[0], "the most the config allows: " + hop(1.0));
+        assertTrue(hop(UnicornSettings.DEFAULTS.jump()) + 3 < UnicornRules.fall(false)[0], "off a roof with a hop on top");
+    }
+
+    /** How high a jump of this strength goes (blocks): gravity 0.08 a tick, drag 0.98. */
+    private static double hop(double strength) {
+        double height = 0;
+        for (double v = strength; v > 0; v = (v - 0.08) * 0.98) {
+            height += v;
+        }
+        return height;
+    }
+
+    @Test
+    void onePerPlayer() {
+        Book book = new Book();
+        UUID lilah = UUID.randomUUID();
+        UUID dad = UUID.randomUUID();
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        UUID dads = UUID.randomUUID();
+        assertNull(book.put(lilah, first), "her first: nothing to remove");
+        assertEquals(first, book.of(lilah));
+        assertEquals(lilah, book.owner(first));
+        assertEquals(first, book.put(lilah, second), "a second one out names the first, which is removed");
+        assertEquals(second, book.of(lilah));
+        assertNull(book.owner(first), "the first is nobody's now");
+        assertEquals(1, book.size(), "never two for one player");
+        assertNull(book.put(lilah, second), "the same one again is no second");
+        assertNull(book.put(dad, dads));
+        assertEquals(2, book.size());
+        assertEquals(Set.of(lilah, dad), book.owners());
+        // leftovers: anything tagged a unicorn that the book doesn't have for that owner
+        assertTrue(book.leftover(lilah, first), "the one that was replaced");
+        assertFalse(book.leftover(lilah, second));
+        assertFalse(book.leftover(dad, dads));
+        assertTrue(book.leftover(null, UUID.randomUUID()), "tagged, but with no owner that reads");
+        assertTrue(book.leftover(UUID.randomUUID(), UUID.randomUUID()), "an owner with none out (after a crash)");
+        assertEquals(second, book.remove(lilah));
+        assertNull(book.remove(lilah));
+        assertNull(book.of(lilah));
+        assertNull(book.owner(second));
+        assertTrue(book.leftover(lilah, second), "sent away: if it is ever seen again it is removed");
+        assertEquals(1, book.size());
+        assertEquals(dads, book.of(dad), "and nobody else's is touched");
+    }
+
+    /**
+     * The meadow blooms. The live check found no flower ever came up behind the unicorn: the rule asked the
+     * {@code dirt} block tag, and on 26.2 that tag is dirt, coarse dirt and rooted dirt only (the 26.2 jar's
+     * {@code data/minecraft/tags/block/dirt.json}). The ground is named block by block instead, and every name must be
+     * a material of this API.
+     */
+    @Test
+    void flowersBloomOnGrassWhichTheDirtTagDoesNotHold() {
+        for (String ground : new String[] {"GRASS_BLOCK", "DIRT", "PODZOL", "MOSS_BLOCK", "SNOW_BLOCK", "MUD"}) {
+            assertTrue(UnicornRules.bloomsOn(ground), ground);
+            assertNotNull(org.bukkit.Material.getMaterial(ground), ground + " is a block of this API");
+        }
+        for (String name : UnicornRules.BLOOMS_ON) {
+            org.bukkit.Material m = org.bukkit.Material.getMaterial(name);
+            assertNotNull(m, name + " is a material of this API");
+        }
+        for (String not : new String[] {"STONE", "WATER", "AIR", "OAK_PLANKS", "FARMLAND", "SAND", "GRASS_BLOCKS"}) {
+            assertFalse(UnicornRules.bloomsOn(not), not);
+        }
+        assertFalse(UnicornRules.bloomsOn(null));
+    }
+}

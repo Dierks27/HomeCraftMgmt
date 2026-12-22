@@ -344,6 +344,8 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
             case "food", "kitchen" -> FoodCommand.handle(plugin, sender, args); // 0.63: the Kitchen
             case "cookbook", "recipes" -> CookbookCommand.handle(plugin, sender, args); // 0.64.0: the picture Cookbook
             case "wand", "spells" -> WandCommand.handle(plugin, sender, args); // the Magic Wand
+            case "wardrobe", "dressup" -> WardrobeCommand.handle(plugin, sender, args); // dress-up
+            case "unicorn" -> UnicornCommand.handle(plugin, sender, args);
             case "backup" -> handleBackup(sender, args);
             case "auction", "auctions" -> {
                 if (!(sender instanceof Player player)) {
@@ -2361,9 +2363,9 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
             if (sender.hasPermission("hcm.admin")) {
-                addMatches(out, args[0], "admin", "reload", "give", "market", "display", "mini", "museum", "printer", "packs", "binder", "auction", "arcade", "balance", "tokens", "quests", "courier", "backup", "hunt", "candy", "harvest", "turkey", "feast", "christmas", "trail", "looks", "account", "achievements", "guide", "config", "homes", "snowball", "food", "cookbook", "wand");
+                addMatches(out, args[0], "admin", "reload", "give", "market", "display", "mini", "museum", "printer", "packs", "binder", "auction", "arcade", "balance", "tokens", "quests", "courier", "backup", "hunt", "candy", "harvest", "turkey", "feast", "christmas", "trail", "looks", "account", "achievements", "guide", "config", "homes", "snowball", "food", "cookbook", "wand", "wardrobe", "unicorn");
             } else {
-                addMatches(out, args[0], "market", "mini", "museum", "packs", "binder", "auction", "arcade", "candy", "harvest", "turkey", "feast", "christmas", "balance", "tokens", "quests", "courier", "trail", "looks", "achievements", "guide", "cookbook", "wand");
+                addMatches(out, args[0], "market", "mini", "museum", "packs", "binder", "auction", "arcade", "candy", "harvest", "turkey", "feast", "christmas", "balance", "tokens", "quests", "courier", "trail", "looks", "achievements", "guide", "cookbook", "wand", "wardrobe", "unicorn");
             }
             if (sender.hasPermission(GamesCommand.PLAY)) {
                 addMatches(out, args[0], "play", "leave", "hub");
@@ -2448,6 +2450,10 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
             out.addAll(CookbookCommand.complete(sender, args)); // 0.64.0
         } else if (args.length >= 2 && (args[0].equalsIgnoreCase("wand") || args[0].equalsIgnoreCase("spells"))) {
             out.addAll(WandCommand.complete(sender, args)); // the Magic Wand
+        } else if (args.length >= 2 && (args[0].equalsIgnoreCase("wardrobe") || args[0].equalsIgnoreCase("dressup"))) {
+            out.addAll(WardrobeCommand.complete(sender, args));
+        } else if (args.length >= 2 && args[0].equalsIgnoreCase("unicorn")) {
+            out.addAll(UnicornCommand.complete(sender, args));
         } else if (args.length == 2 && sender.hasPermission("hcm.admin") && THANKSGIVING_VERBS.containsKey(
                 args[0].toLowerCase(Locale.ROOT))) {
             addMatches(out, args[1], THANKSGIVING_VERBS.get(args[0].toLowerCase(Locale.ROOT)).toArray(new String[0]));

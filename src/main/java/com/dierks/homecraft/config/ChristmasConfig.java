@@ -115,6 +115,71 @@ public final class ChristmasConfig {
                 santaTo, keepsakeTokens, canes, speed, recent, max, hour);
     }
 
+    // ---- the little events (0.66.0): the Elf, Rudolph's reindeer hunt, cookies for Santa ----------------------------
+
+    /** The ranges of the little events' numbers. */
+    static final int MAX_ELF_TOKENS = 50;
+    static final int MAX_REINDEER_TOKENS = 500;
+    static final int MAX_COOKIE_TOKENS = 200;
+    static final int MAX_COOKIE_CANES = 8;
+
+    /**
+     * The little Christmas events' settings (0.66.0), each under its own key of {@code arcade.events.christmas} and each
+     * with its own switch. All of them are off while Christmas itself is ({@link Christmas#enabled}).
+     *
+     * @param elf            the Elf hides in the Clubhouse, a new place each local day
+     * @param elfFrom        its first day ...
+     * @param elfTo          ... and its last
+     * @param elfTokens      the tokens with a player's first find of a day
+     * @param reindeer       Rudolph's reindeer hunt: eight reindeer hidden in the Clubhouse
+     * @param reindeerFrom   its first day ...
+     * @param reindeerTo     ... and its last
+     * @param reindeerTokens the tokens for finding all eight, once a Christmas
+     * @param cookies        cookies for Santa: the plate by the fireplace
+     * @param plateFrom      the plate is out (and takes a treat) from this day ...
+     * @param thanksFrom     ... until this day's midnight: from then it shows crumbs, and Santa says thank you ...
+     * @param thanksTo       ... to the end of this day
+     * @param cookieTokens   the thank-you's tokens, once a Christmas
+     * @param cookieCanes    the candy canes with the thank-you
+     * @param hint           one short jingle and a picture hint when a player comes into the Clubhouse
+     */
+    public record Fun(boolean elf, MonthDay elfFrom, MonthDay elfTo, int elfTokens, boolean reindeer,
+                      MonthDay reindeerFrom, MonthDay reindeerTo, int reindeerTokens, boolean cookies,
+                      MonthDay plateFrom, MonthDay thanksFrom, MonthDay thanksTo, int cookieTokens, int cookieCanes,
+                      boolean hint) {
+
+        /** The shipped settings. */
+        public static final Fun DEFAULTS = new Fun(true, MonthDay.of(12, 1), MonthDay.of(1, 1), 3, true,
+                MonthDay.of(12, 1), MonthDay.of(1, 1), 40, true, MonthDay.of(12, 23), MonthDay.of(12, 25),
+                MonthDay.of(1, 1), 15, 2, true);
+        /** Everything switched off. */
+        public static final Fun OFF = new Fun(false, DEFAULTS.elfFrom, DEFAULTS.elfTo, DEFAULTS.elfTokens, false,
+                DEFAULTS.reindeerFrom, DEFAULTS.reindeerTo, DEFAULTS.reindeerTokens, false, DEFAULTS.plateFrom,
+                DEFAULTS.thanksFrom, DEFAULTS.thanksTo, DEFAULTS.cookieTokens, DEFAULTS.cookieCanes, false);
+    }
+
+    /** The little events' settings from {@code root} (the whole config.yml), their WARNs to {@code warn} (may be null). */
+    public static Fun parseFun(ConfigurationSection root, Consumer<String> warn) {
+        Consumer<String> w = warn == null ? s -> {
+        } : warn;
+        Fun d = Fun.DEFAULTS;
+        if (root == null) {
+            return d;
+        }
+        return new Fun(root.getBoolean(PATH + ".elf.enabled", d.elf()),
+                day(root, "elf.from", d.elfFrom(), w), day(root, "elf.to", d.elfTo(), w),
+                number(root, "elf.tokens", d.elfTokens(), 0, MAX_ELF_TOKENS, w),
+                root.getBoolean(PATH + ".reindeer.enabled", d.reindeer()),
+                day(root, "reindeer.from", d.reindeerFrom(), w), day(root, "reindeer.to", d.reindeerTo(), w),
+                number(root, "reindeer.tokens", d.reindeerTokens(), 0, MAX_REINDEER_TOKENS, w),
+                root.getBoolean(PATH + ".cookies.enabled", d.cookies()),
+                day(root, "cookies.plate_from", d.plateFrom(), w), day(root, "cookies.thanks_from", d.thanksFrom(), w),
+                day(root, "cookies.thanks_to", d.thanksTo(), w),
+                number(root, "cookies.tokens", d.cookieTokens(), 0, MAX_COOKIE_TOKENS, w),
+                number(root, "cookies.canes", d.cookieCanes(), 0, MAX_COOKIE_CANES, w),
+                root.getBoolean(PATH + ".arrival_hint", d.hint()));
+    }
+
     /** "MM-DD" as a day of the year; missing reads as {@code def}, anything else is {@code def} with one WARN. */
     static MonthDay day(ConfigurationSection root, String key, MonthDay def, Consumer<String> warn) {
         Object raw = root.get(PATH + "." + key);

@@ -19,7 +19,10 @@ class ChristmasCommandTest {
         assertEquals("preview", ChristmasCommand.verb(new String[]{"christmas", "preview", "12-25"}));
         assertEquals("santa", ChristmasCommand.verb(new String[]{"christmas", "santa", "now"}));
         assertNull(ChristmasCommand.verb(new String[]{"christmas", "presents"}));
-        assertEquals(List.of("status", "preview", "present", "reset", "santa"), ChristmasCommand.VERBS);
+        assertEquals(List.of("status", "preview", "present", "reset", "santa", "elf", "reindeer"),
+                ChristmasCommand.VERBS);
+        assertEquals("elf", ChristmasCommand.verb(new String[]{"christmas", "elf", "where"}), "0.66.0");
+        assertEquals("reindeer", ChristmasCommand.verb(new String[]{"christmas", "Reindeer", "reset", "Lilah"}));
         assertEquals("hcm.arcade.use", ChristmasCommand.permission(""), "your own line");
         for (String v : ChristmasCommand.VERBS) {
             assertEquals("hcm.admin", ChristmasCommand.permission(v), "no new permission nodes: " + v);

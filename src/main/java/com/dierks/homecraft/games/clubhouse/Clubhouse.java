@@ -1824,6 +1824,21 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         return c == null || c.christmas == null ? null : c.christmas.statusLine();
     }
 
+    /**
+     * 0.66.0, for {@code /hcm christmas status} and {@code elf where}: the Elf, the reindeer and Santa's plate in the
+     * Clubhouse now (empty when it isn't running).
+     */
+    public static List<String> christmasFunLines(GamesService games) {
+        Clubhouse c = running(games);
+        return c == null || c.christmas == null ? List.of() : c.christmas.funLines(c.room);
+    }
+
+    /** 0.66.0, for {@code /hcm christmas reindeer where}: where each reindeer is (empty when it isn't running). */
+    public static List<String> christmasDeerLines(GamesService games) {
+        Clubhouse c = running(games);
+        return c == null || c.christmas == null ? List.of() : c.christmas.deerLines(c.room);
+    }
+
     /** The Clubhouse when it is on and its room open, or {@code null}. */
     static Clubhouse running(GamesService games) {
         try {

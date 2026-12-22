@@ -52,6 +52,16 @@ class ChristmasItemsTest {
     }
 
     @Test
+    void rudolphsRedNoseIsAKeepsakeNeverFood() {
+        assertEquals(Material.FIREWORK_STAR, ChristmasItems.NOSE_BASE, "round and red, nothing to eat or place");
+        assertEquals("&cRudolph's Red Nose 2026", ChristmasItems.noseName(2026));
+        assertEquals("&7Christmas 2026", ChristmasItems.noseLore(2026).getFirst());
+        assertEquals("&8Arcade prize", ChristmasItems.noseLore(2026).getLast());
+        assertTrue(Collectors.reserved(ChristmasItems.noseId(2026)), "a config row can't take it");
+        assertNull(ChristmasItems.modelOf(ChristmasItems.NOSE), "vanilla's own look: the pack is unchanged");
+    }
+
+    @Test
     void theirIdsAreKeptOffConfigRows() {
         for (String id : List.of(ChristmasItems.caneId(2026), ChristmasItems.keepsakeId(2026),
                 ChristmasItems.starId(2026))) {

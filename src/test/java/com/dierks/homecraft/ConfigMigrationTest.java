@@ -236,9 +236,17 @@ class ConfigMigrationTest {
         assertEquals(12 + 13 + 21 + 8, leaves.size() + thanksgiving, "candy, harvest (0.48.1: random_a_day), turkey (0.44.0: random_times, the"
                 + " quiet hours and the catch-up turkey) and feast");
         // 0.62.0: and Christmas's section, all new keys too: backfilled with its comments, no revision
-        List<String> christmas = new ArrayList<>(shipped.getConfigurationSection(
-                com.dierks.homecraft.config.ChristmasConfig.PATH).getKeys(false));
-        assertEquals(15, christmas.size(), "Christmas's leaves: " + christmas);
+        // 0.66.0: with the Elf, the reindeer hunt, cookies for Santa and the hint at the door, which
+        // keep their keys in sections of their own (4 + 4 + 6 leaves, and the hint's one switch)
+        org.bukkit.configuration.ConfigurationSection xmas = shipped.getConfigurationSection(
+                com.dierks.homecraft.config.ChristmasConfig.PATH);
+        List<String> christmas = new ArrayList<>();
+        for (String leaf : xmas.getKeys(true)) {
+            if (!xmas.isConfigurationSection(leaf)) {
+                christmas.add(leaf);
+            }
+        }
+        assertEquals(15 + 4 + 4 + 6 + 1, christmas.size(), "Christmas's leaves: " + christmas);
         for (String leaf : christmas) {
             String path = com.dierks.homecraft.config.ChristmasConfig.PATH + "." + leaf;
             assertTrue(added.contains(path), path + " is backfilled");

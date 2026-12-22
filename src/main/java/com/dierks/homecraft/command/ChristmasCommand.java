@@ -32,9 +32,10 @@ import java.util.UUID;
 public final class ChristmasCommand {
 
     /** The admin words (hcm.admin). With no word it is the player's own line (hcm.arcade.use). */
-    static final List<String> VERBS = List.of("status", "preview", "present", "reset", "santa");
+    static final List<String> VERBS = List.of("status", "preview", "present", "reset", "santa", "elf", "reindeer");
     static final String USAGE = "Usage: /hcm christmas [status|preview <MM-DD> [HH:mm]|preview off|"
-            + "present give <player>|reset <player>|santa now|stop|auto]";
+            + "present give <player>|reset <player>|santa now|stop|auto|elf where|move|"
+            + "reindeer where|reset <player>]";
     static final String DENIED = "&cYou don't have permission.";
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("EEE d MMM yyyy h:mm a", Locale.US);
 
@@ -68,6 +69,8 @@ public final class ChristmasCommand {
             case "present" -> present(plugin, sender, args, xmas);
             case "reset" -> reset(plugin, sender, args, xmas);
             case "santa" -> santa(plugin, sender, args, xmas);
+            case "elf" -> elf(plugin, sender, args);
+            case "reindeer" -> reindeer(plugin, sender, args);
             default -> mine((Player) sender, xmas);
         }
     }
@@ -108,6 +111,77 @@ public final class ChristmasCommand {
                 : "") + "&7. Stockings and presents for: &f" + names(v)));
         String club = com.dierks.homecraft.games.clubhouse.Clubhouse.christmasLine(plugin.games());
         sender.sendMessage(Text.of("&7" + (club == null ? "The Clubhouse isn't open." : club)));
+        // 0.66.0: the Elf, the reindeer hunt, cookies for Santa
+        ChristmasConfig.Fun f = plugin.config().christmasFun();
+        sender.sendMessage(Text.of(funLine("The Elf", f.elf(), f.elfFrom(), f.elfTo(), f.elfTokens()
+                + " tokens and a candy cane a day")));
+        sender.sendMessage(Text.of(funLine("Reindeer hunt", f.reindeer(), f.reindeerFrom(), f.reindeerTo(),
+                f.reindeerTokens() + " tokens and Rudolph's Red Nose for all eight")));
+        sender.sendMessage(Text.of("&7Cookies for Santa " + (f.cookies() ? "&f" + ChristmasConfig.dayText(f.plateFrom())
+                + "&7, thank-you &f" + ChristmasConfig.dayText(f.thanksFrom()) + " to "
+                + ChristmasConfig.dayText(f.thanksTo()) + " &7- " + f.cookieCanes() + " candy canes and "
+                + f.cookieTokens() + " tokens" : "&coff") + "&7. Hint at the door: " + (f.hint() ? "&aon" : "&coff")));
+        for (String line : com.dierks.homecraft.games.clubhouse.Clubhouse.christmasFunLines(plugin.games())) {
+            sender.sendMessage(Text.of("&7" + line));
+        }
+    }
+
+    /** One of the little events' status lines: its switch, its days, what it gives. */
+    static String funLine(String name, boolean on, java.time.MonthDay from, java.time.MonthDay to, String gives) {
+        return "&7" + name + " " + (on ? "&f" + ChristmasConfig.dayText(from) + " to " + ChristmasConfig.dayText(to)
+                + " &7- " + gives : "&coff");
+    }
+
+    /** {@code /hcm christmas elf where|move} (0.66.0). */
+    private static void elf(HomeCraftManagement plugin, CommandSender sender, String[] args) {
+        String w = args.length >= 3 ? args[2].toLowerCase(Locale.ROOT) : "";
+        com.dierks.homecraft.arcade.christmas.ChristmasFunService fun = plugin.christmasFun();
+        if (fun == null || !(w.equals("where") || w.equals("move"))) {
+            sender.sendMessage(Text.of("&cUsage: /hcm christmas elf where|move"));
+            return;
+        }
+        if (w.equals("move")) {
+            fun.elfMove();
+            plugin.getLogger().info("Admin " + sender.getName() + " moved the Christmas elf on a place");
+            sender.sendMessage(Text.of("&aThe elf moves to its next hiding place &7(for the rest of today; it is there"
+                    + " within a second)."));
+            return;
+        }
+        List<String> lines = com.dierks.homecraft.games.clubhouse.Clubhouse.christmasFunLines(plugin.games());
+        sender.sendMessage(Text.of("&7" + (lines.isEmpty() ? "The Clubhouse isn't open." : lines.getFirst())));
+    }
+
+    /** {@code /hcm christmas reindeer where|reset <player>} (0.66.0). */
+    private static void reindeer(HomeCraftManagement plugin, CommandSender sender, String[] args) {
+        String w = args.length >= 3 ? args[2].toLowerCase(Locale.ROOT) : "";
+        com.dierks.homecraft.arcade.christmas.ChristmasFunService fun = plugin.christmasFun();
+        if (fun != null && w.equals("where")) {
+            List<String> lines = com.dierks.homecraft.games.clubhouse.Clubhouse.christmasDeerLines(plugin.games());
+            if (lines.isEmpty()) {
+                sender.sendMessage(Text.of("&7The Clubhouse isn't open."));
+            }
+            for (String line : lines) {
+                sender.sendMessage(Text.of("&7" + line));
+            }
+            return;
+        }
+        if (fun == null || !w.equals("reset") || args.length < 4) {
+            sender.sendMessage(Text.of("&cUsage: /hcm christmas reindeer where|reset <player>"));
+            return;
+        }
+        UUID id = idOf(args[3]);
+        if (id == null) {
+            sender.sendMessage(Text.of("&cNo player called '" + args[3] + "' has been here."));
+            return;
+        }
+        try {
+            int n = fun.resetReindeer(id);
+            plugin.getLogger().info("Admin " + sender.getName() + " reset " + args[3] + "'s reindeer (" + n + " marks)");
+            sender.sendMessage(Text.of("&a" + args[3] + "'s reindeer are all hidden again &7(" + n + " mark"
+                    + (n == 1 ? "" : "s") + "). Tokens already paid are never paid again."));
+        } catch (SQLException e) {
+            sender.sendMessage(Text.of("&cCouldn't reset: " + e.getMessage()));
+        }
     }
 
     private static String names(ChristmasService.View v) {
@@ -188,8 +262,11 @@ public final class ChristmasCommand {
         }
         try {
             int n = xmas.reset(id);
+            if (plugin.christmasFun() != null) {
+                n += plugin.christmasFun().reset(id); // 0.66.0: the elf, the reindeer, the plate
+            }
             plugin.getLogger().info("Admin " + sender.getName() + " reset " + args[2] + "'s Christmas (" + n + " marks)");
-            sender.sendMessage(Text.of("&a" + args[2] + "'s present, keepsake and today's candy canes are reset &7("
+            sender.sendMessage(Text.of("&a" + args[2] + "'s present, candy canes, elf, reindeer and plate are reset &7("
                     + n + " mark" + (n == 1 ? "" : "s") + "). Tokens already paid are never paid again."));
         } catch (SQLException e) {
             sender.sendMessage(Text.of("&cCouldn't reset: " + e.getMessage()));

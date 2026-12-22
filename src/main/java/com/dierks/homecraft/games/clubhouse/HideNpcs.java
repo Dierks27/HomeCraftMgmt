@@ -1,5 +1,6 @@
 package com.dierks.homecraft.games.clubhouse;
 
+import com.dierks.homecraft.games.SkillLevel;
 import com.dierks.homecraft.games.cpu.CpuLevel;
 import com.dierks.homecraft.games.cpu.CpuPlayer;
 import com.dierks.homecraft.games.cpu.CpuPlayers;
@@ -43,7 +44,22 @@ import java.util.UUID;
  *   look round, the next place. It finds someone when it gets within {@code npc_reach} of them along the floor and can
  *   see them (a ray from its eyes). Nobody ever sees it walk through a hedge: it only walks the grid.</li>
  * </ul>
- * NPCs never touch money or tokens: nothing here pays anyone. Their name tags are hidden with the players' (the game's
+ * <p>0.68.0, the skill levels ({@link SkillLevel}; the owner: "we need much better finders and much better hiders").
+ * Easy is all of the above, as it was. On Normal and Hard:
+ * <ul>
+ *   <li><b>the seeker</b> searches room by room, the hiding spots first, never back to a place it has looked into unless
+ *   a hider could have moved there ({@link SweepSeeker}); it walks faster (never as fast as a person), and spots a
+ *   hider further off when it is facing them ({@link HideRules#inView}), still only with a clear line to them. A Hard
+ *   one also listens: a hider who walks or runs near it is heard (one who sneaks, only very near), and it stops, turns
+ *   and goes to look there.</li>
+ *   <li><b>a hider</b> still hidden may sneak to another spot when a looker comes close with no line to it
+ *   ({@link HideRules#sneakNow}, {@link HideSneak}): once a round on Normal, twice on Hard, crouched, freezing the
+ *   moment anyone could see it, so nobody ever sees it move.</li>
+ * </ul>
+ * On every level the hiding spots are worked out from the room ({@link HideNooks}), and when the found sit out a found
+ * helper walks home to the dance floor.
+ *
+ * <p>NPCs never touch money or tokens: nothing here pays anyone. Their name tags are hidden with the players' (the game's
  * team, {@link HideTags}). Main thread only.
  */
 final class HideNpcs implements WorldNpcs {
@@ -55,11 +71,28 @@ final class HideNpcs implements WorldNpcs {
     /** A found NPC waves this many times. */
     static final int WAVES = 3;
 
+
+    /** What a hider's walk is for. */
+    private enum Going {
+        /** To its first spot, while everyone hides. */
+        SPOT,
+        /** To another spot, crouched, unseen. */
+        SNEAK,
+        /** Home to the dance floor, found, to sit out. */
+        HOME
+    }
+
     /** One NPC in the round. */
     private static final class Body {
         final CpuPlayer npc;
         final boolean seeker;
-        final HideSpots.Spot spot;
+        HideNooks.Nook spot;
+        Going going = Going.SPOT;
+        HideNooks.Nook to;
+        int sneaks;
+        long sneakedAt = -1;
+        HideSneak.Walk sneak;
+        boolean home;
         WalkGrid.Point at;
         float yaw;
         RegularWalk walk;
@@ -71,7 +104,7 @@ final class HideNpcs implements WorldNpcs {
         boolean glowing;
         int looks;
 
-        Body(CpuPlayer npc, boolean seeker, HideSpots.Spot spot) {
+        Body(CpuPlayer npc, boolean seeker, HideNooks.Nook spot) {
             this.npc = npc;
             this.seeker = seeker;
             this.spot = spot;
@@ -89,9 +122,19 @@ final class HideNpcs implements WorldNpcs {
     private CpuPlayers npcs;
     private HideRound round;
     private NpcSeeker brain;
+    private SweepSeeker sweep;
+    private SweepRun run;
+    private HideSight sight;
+    private HideSeekSettings.Level level = new HideSeekSettings.Level(false, 1.6, 2.0, 2.0, 0, 0);
+    private List<HideNooks.Nook> pool = List.of();
+    private List<WalkGrid.Cell> homeCells = List.of();
+    /** The last few things a helper did that a grown-up may want to read (the status). */
+    private final java.util.ArrayDeque<String> notes = new java.util.ArrayDeque<>();
     private RegularWays ways;
     private NamespacedKey miniKey;
     private long ticks;
+    /** The tick a helper last searched for a way to sneak off (it is the dear part: one a tick). */
+    private long searchedAt = -1;
 
     HideNpcs(HideAndSeek game) {
         this.game = game;
@@ -102,15 +145,22 @@ final class HideNpcs implements WorldNpcs {
     /**
      * A round starts with these NPCs in it (each already claimed by the game): {@code seeker} seeks ({@code null}: a
      * player does), each of {@code hiders} hides at its spot. Their bodies come at the next tick.
+     *
+     * @param level what this round's helpers do (its skill level's)
+     * @param pool  the area's hiding spots (a sneak's choices, a sweep's first places)
      */
-    void begin(HideRound r, CpuPlayers c, CpuPlayer seeker, Map<CpuPlayer, HideSpots.Spot> hiders, ClubhouseSite site,
-               List<Box> area) {
+    void begin(HideRound r, CpuPlayers c, CpuPlayer seeker, Map<CpuPlayer, HideNooks.Nook> hiders, ClubhouseSite site,
+               List<Box> area, HideSeekSettings.Level level, List<HideNooks.Nook> pool) {
         clear();
         round = r;
         npcs = c;
+        this.level = level;
+        this.pool = List.copyOf(pool);
         Box box = site.box();
         WalkGrid grid = WalkGrid.of(site.plan(), List.of());
         ways = new RegularWays(grid, null, null, null);
+        sight = HideSight.of(site.plan(), game.miniWorld());
+        homeCells = homeCells(grid, box);
         WalkGrid.Point post = postPoint(box);
         if (seeker != null) {
             Body b = new Body(seeker, true, null);
@@ -118,23 +168,42 @@ final class HideNpcs implements WorldNpcs {
             b.at = new WalkGrid.Point(s.x(), s.y(), s.z());
             b.yaw = s.yaw();
             cast.put(seeker.id(), b);
-            brain = new NpcSeeker(areaCells(grid, box, area), new java.util.Random(rng.nextLong()));
+            List<WalkGrid.Cell> cells = areaCells(grid, box, area);
+            if (level.sweep()) {
+                sweep = new SweepSeeker(cells, pool, sight, level.view(), new java.util.Random(rng.nextLong()));
+                run = new SweepRun(sweep, ways, b.at, b.yaw, level.speed(), level.hearing());
+            } else {
+                brain = new NpcSeeker(cells, new java.util.Random(rng.nextLong()));
+            }
         }
-        for (Map.Entry<CpuPlayer, HideSpots.Spot> e : hiders.entrySet()) {
+        for (Map.Entry<CpuPlayer, HideNooks.Nook> e : hiders.entrySet()) {
             Body b = new Body(e.getKey(), false, e.getValue());
             b.at = post;
             b.yaw = HideSpots.POST_YAW;
-            WalkGrid.Point to = HideSpots.point(box, e.getValue());
-            WalkGrid.Cell end = grid.at(to);
-            List<RegularWalk.Leg> legs = end == null ? null
-                    : ways.route(post, new WalkGrid.Point(to.x(), end.h(), to.z()), null);
+            WalkGrid.Point to = e.getValue().point();
+            List<RegularWalk.Leg> legs = ways.route(post, to, null);
             if (legs == null) {
-                b.at = end == null ? to : RegularWays.centre(end);
+                b.at = to;
             } else {
                 b.walk = new RegularWalk(legs, b.yaw);
             }
             cast.put(e.getKey().id(), b);
         }
+    }
+
+    /** The places on the dance floor a found helper walks home to (the walk grid's cells in {@link HideSpots#watch}). */
+    static List<WalkGrid.Cell> homeCells(WalkGrid grid, Box box) {
+        Box home = HideSpots.watch(box);
+        ClubhouseSite.Spot c = HideSpots.count(box);
+        int floor = grid.floor(grid.at(c.x(), c.y(), c.z()));
+        List<WalkGrid.Cell> out = new ArrayList<>();
+        for (WalkGrid.Cell cell : grid.cellsOf(floor)) {
+            if (!cell.seat() && home.contains(cell.cx(), cell.h(), cell.cz())) {
+                out.add(cell);
+            }
+        }
+        out.sort((a, b) -> a.x() != b.x() ? Integer.compare(a.x(), b.x()) : Integer.compare(a.z(), b.z()));
+        return out;
     }
 
     /** The cells an NPC seeker may look at: the party floor's floor of the grid inside the area, no seats. */
@@ -186,12 +255,33 @@ final class HideNpcs implements WorldNpcs {
         return null;
     }
 
-    /** NPC {@code id} was found: it stands up and waves. */
+    /** NPC {@code id} was found: it stands up and waves (and then, when the found sit out, walks home). */
     void found(UUID id) {
         Body b = cast.get(id);
         if (b != null) {
             b.walk = null;
+            b.sneak = null;
+            b.to = null;
             b.waves = WAVES;
+        }
+    }
+
+    /** The spot NPC {@code id} hides in now (the one it is sneaking to, while it sneaks), or {@code null}. */
+    HideNooks.Nook nook(UUID id) {
+        Body b = cast.get(id);
+        return b == null ? null : b.to != null ? b.to : b.spot;
+    }
+
+    /** How many times NPC {@code id} has sneaked to another spot this round. */
+    int sneaks(UUID id) {
+        Body b = cast.get(id);
+        return b == null ? 0 : b.sneaks;
+    }
+
+    private void note(String line) {
+        notes.addLast(line);
+        while (notes.size() > 6) {
+            notes.removeFirst();
         }
     }
 
@@ -231,7 +321,7 @@ final class HideNpcs implements WorldNpcs {
             if (b.seeker && m.role() == HideRound.Role.SEEKER) {
                 seek(b, r, w);
             } else {
-                hide(b, m, r);
+                hide(b, m, r, w);
             }
             show(b, m, r, w);
         }
@@ -252,6 +342,10 @@ final class HideNpcs implements WorldNpcs {
             return;
         }
         long now = game.now();
+        if (run != null) {
+            sweep(b, r, w, now);
+            return;
+        }
         if (b.walk != null) {
             b.walk.step();
             b.at = new WalkGrid.Point(b.walk.x(), b.walk.y(), b.walk.z());
@@ -292,19 +386,54 @@ final class HideNpcs implements WorldNpcs {
         }
     }
 
-    /** Whoever the seeker is near enough to and can see is found. */
+    /**
+     * A Normal or Hard seeker's tick (0.68.0): room by room, the hiding spots first ({@link SweepRun} walks it, pure).
+     * Here are its sounds, its ears' news once a second, and whoever it finds.
+     */
+    private void sweep(Body b, HideRound r, World w, long now) {
+        SweepRun.Did did = SweepRun.Did.NOTHING;
+        if (ticks % 20 == 0) {
+            Map<UUID, SweepRun.Hider> hidden = new LinkedHashMap<>();
+            for (HideRound.Member h : r.hidden()) {
+                WalkGrid.Point p = game.feet(h);
+                if (p != null) {
+                    hidden.put(h.id(), new SweepRun.Hider(p, game.sneaking(h)));
+                }
+            }
+            did = run.listen(hidden);
+        }
+        SweepRun.Did moved = run.tick(ticks);
+        b.at = run.at();
+        b.yaw = run.yaw();
+        Location at = loc(w, b.at, b.yaw).add(0, 1.4, 0);
+        if (did == SweepRun.Did.HEARD) {
+            w.playSound(at, Sound.ENTITY_VILLAGER_AMBIENT, 0.7f, 1.7f); // "hm?"
+            w.spawnParticle(Particle.NOTE, at.clone().add(0, 0.7, 0), 1, 0.1, 0.1, 0.1, 1.0);
+            note(b.npc.name() + " heard something");
+        } else if (moved == SweepRun.Did.ARRIVED) {
+            w.playSound(at, Sound.ENTITY_FOX_SNIFF, 0.9f, 1.1f + rng.nextFloat() * 0.3f);
+        }
+        if (ticks % SEE_EVERY == 0) {
+            spot(b, r, w, now);
+        }
+    }
+
+    /**
+     * Whoever the seeker is near enough to and can see is found: within its reach whichever way it faces, or (Normal,
+     * Hard) within its view in front of it ({@link HideRules#inView}); always with a clear line to them.
+     */
     private void spot(Body b, HideRound r, World w, long now) {
         Mannequin m = bodies.body(b.key());
         Location eye = m != null ? m.getEyeLocation() : loc(w, b.at, b.yaw).add(0, 1.6, 0);
-        double reach = game.settings().npcReach();
         for (HideRound.Member h : r.hidden()) {
             WalkGrid.Point feet = game.feet(h);
             BoundingBox box = game.boxOf(h);
-            if (feet == null || box == null) {
+            if (feet == null || box == null || Math.abs(feet.y() - b.at.y()) > HideRules.NPC_UP) {
                 continue;
             }
-            if (HideRules.near(b.at.x(), b.at.y(), b.at.z(), feet.x(), feet.y(), feet.z(), reach, HideRules.NPC_UP)
-                    && seen(w, eye, box, m)) {
+            double dist = Math.hypot(feet.x() - b.at.x(), feet.z() - b.at.z());
+            boolean front = HideSight.inFront(b.at, b.yaw, feet, HideRules.VIEW_HALF);
+            if (HideRules.inView(dist, front, level.reach(), level.view()) && seen(w, eye, box, m)) {
                 game.npcFound(h.id(), b.npc.id());
                 return; // one at a time: a cheer each
             }
@@ -331,32 +460,188 @@ final class HideNpcs implements WorldNpcs {
         return false;
     }
 
-    /** A hider: walks to its spot while everyone hides, then crouches there; found, it stands and waves. */
-    private void hide(Body b, HideRound.Member m, HideRound r) {
-        if (b.walk != null) {
+    /**
+     * A hider: walks to its spot while everyone hides, then crouches there; on Normal and Hard it may sneak to another
+     * spot unseen; found, it stands and waves, and walks home when the found sit out.
+     */
+    private void hide(Body b, HideRound.Member m, HideRound r, World w) {
+        boolean hidden = m.role() == HideRound.Role.HIDER;
+        if (b.sneak != null) {
+            sneakOn(b, r, w, hidden);
+        } else if (b.walk != null && b.going == Going.HOME) {
+            b.walk.step();
+            b.at = new WalkGrid.Point(b.walk.x(), b.walk.y(), b.walk.z());
+            b.yaw = b.walk.yaw();
+            if (b.walk.done()) {
+                b.walk = null;
+                b.yaw = 0f; // facing the room
+            }
+        } else if (b.walk != null) {
             if (r.phase() == HideRound.Phase.COUNT || r.phase() == HideRound.Phase.SEEK) {
                 b.walk.step();
                 b.at = new WalkGrid.Point(b.walk.x(), b.walk.y(), b.walk.z());
                 b.yaw = b.walk.yaw();
-                if (b.walk.done() || (r.phase() == HideRound.Phase.SEEK && m.role() == HideRound.Role.HIDER
-                        && r.seeking(game.now()) > 1_000)) {
+                if (b.walk.done() || (r.phase() == HideRound.Phase.SEEK && hidden && r.seeking(game.now()) > 1_000)) {
                     WalkGrid.Point end = b.walk.end();
                     b.at = end; // the seeking has started: it is there
                     b.walk = null;
                     b.yaw = RegularSpots.wrap(b.yaw + 180f); // backs into its spot, facing out
                 }
             }
+        } else if (hidden && level.moves() > 0 && r.phase() == HideRound.Phase.SEEK && ticks % 10 == 0) {
+            sneakOff(b, r, w);
         }
         if (b.waves > 0 && ticks % 10 == 0) {
             bodies.swing(b.key());
             b.waves--;
+            if (b.waves == 0 && !hidden && !r.foundHelps() && r.phase() == HideRound.Phase.SEEK && !b.home) {
+                goHome(b);
+            }
+        }
+    }
+
+    /** Where everyone who may find a hider stands now (their feet): real players and the NPC seeker. */
+    private List<WalkGrid.Point> lookers(HideRound r) {
+        List<WalkGrid.Point> out = new ArrayList<>();
+        for (HideRound.Member f : r.finders()) {
+            WalkGrid.Point p = game.feet(f);
+            if (p != null) {
+                out.add(p);
+            }
+        }
+        return out;
+    }
+
+    /** Whether any real looker has a clear line (the live ray, whichever way they face) to {@code body}. */
+    private boolean watched(HideRound r, World w, Mannequin body) {
+        if (body == null) {
+            return false;
+        }
+        for (HideRound.Member f : r.finders()) {
+            if (f.npc()) {
+                Mannequin eyes = body(f.id());
+                if (eyes != null && seen(w, eyes.getEyeLocation(), body.getBoundingBox(), eyes)) {
+                    return true;
+                }
+                continue;
+            }
+            org.bukkit.entity.Player p = org.bukkit.Bukkit.getPlayer(f.id());
+            if (p != null && p.getWorld() == w && seen(w, p.getEyeLocation(), body.getBoundingBox(), p)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A helper still hidden thinks about sneaking off: only by {@link HideRules#sneakNow}, only with an unseen way. */
+    private void sneakOff(Body b, HideRound r, World w) {
+        List<WalkGrid.Point> lookers = lookers(r);
+        if (lookers.isEmpty()) {
+            return;
+        }
+        long now = game.now();
+        double nearest = HideSneak.nearest(b.at, lookers);
+        long since = b.sneakedAt < 0 ? Long.MAX_VALUE : now - b.sneakedAt;
+        if (b.sneaks >= level.moves() || nearest > HideRules.SNEAK_NEAR) {
+            return; // the cheap half first
+        }
+        boolean seen = HideSneak.seen(sight, b.at, lookers) || watched(r, w, bodies.body(b.key()));
+        if (!HideRules.sneakNow(seen, nearest, b.sneaks, level.moves(), since, r.seeking(now))) {
+            return;
+        }
+        List<HideNooks.Nook> taken = new ArrayList<>();
+        for (Body o : cast.values()) {
+            if (o != b && !o.seeker) {
+                if (o.spot != null) {
+                    taken.add(o.spot);
+                }
+                if (o.to != null) {
+                    taken.add(o.to);
+                }
+            }
+        }
+        if (b.spot != null) {
+            taken.add(b.spot);
+        }
+        if (searchedAt == ticks) {
+            return; // one search for a way a tick, whoever wants one: this helper thinks again in half a second
+        }
+        searchedAt = ticks;
+        HideSneak.Plan plan = HideSneak.where(pool, b.at, taken, lookers, ways, sight);
+        if (plan == null) {
+            b.sneakedAt = now - HideRules.SNEAK_WAIT_MS + 3_000; // nowhere to go unseen: think again in three seconds
+            return;
+        }
+        b.sneak = new HideSneak.Walk(plan.route(), b.yaw, sight);
+        b.going = Going.SNEAK;
+        b.to = plan.to();
+        b.sneaks++;
+        note(b.npc.name() + " sneaks to " + plan.to().name() + " (a looker " + Math.round(nearest * 10) / 10.0
+                + " blocks off, no line to it)");
+    }
+
+    /** A sneaking helper's tick: a step only while nobody has a line to it, or to where the step would take it. */
+    private void sneakOn(Body b, HideRound r, World w, boolean hidden) {
+        if (!hidden || r.phase() != HideRound.Phase.SEEK) {
+            b.sneak = null; // found on the way, or the round over
+            b.to = null;
+            return;
+        }
+        HideSneak.Walk.Did did = b.sneak.tick(lookers(r), watched(r, w, bodies.body(b.key())));
+        b.at = b.sneak.at();
+        b.yaw = b.sneak.yaw();
+        switch (did) {
+            case STEPPED -> {
+                if (ticks % 9 == 0) {
+                    w.playSound(loc(w, b.at, 0), Sound.BLOCK_WOOL_STEP, 0.25f, 0.9f); // a soft footstep: listen for it
+                }
+            }
+            case ARRIVED -> settle(b, true);
+            case GAVE_UP -> settle(b, false); // it can't get on: it hides where it is
+            default -> {
+            }
+        }
+    }
+
+    /** A sneak is over: at its new spot ({@code there}), or stopped on the way. */
+    private void settle(Body b, boolean there) {
+        b.sneak = null;
+        if (there && b.to != null) {
+            b.spot = b.to;
+            b.yaw = RegularSpots.wrap(b.yaw + 180f);
+        } else {
+            note(b.npc.name() + " stopped on the way (someone could see it) and hides where it is");
+        }
+        b.to = null;
+        b.sneakedAt = game.now();
+    }
+
+    /** A found helper walks home to the dance floor to sit out (a place of its own there). */
+    private void goHome(Body b) {
+        b.home = true;
+        if (homeCells.isEmpty() || ways == null) {
+            return;
+        }
+        int at = Math.floorMod(b.npc.key().hashCode(), homeCells.size());
+        for (int n = 0; n < homeCells.size(); n++) {
+            WalkGrid.Cell cell = homeCells.get((at + n * 7) % homeCells.size());
+            boolean free = true;
+            for (Body o : cast.values()) {
+                free &= o == b || o.at == null || Math.hypot(o.at.x() - cell.cx(), o.at.z() - cell.cz()) > 1.2;
+            }
+            List<RegularWalk.Leg> legs = free ? ways.route(b.at, RegularWays.centre(cell), null) : null;
+            if (legs != null) {
+                b.walk = new RegularWalk(legs, b.yaw);
+                b.going = Going.HOME;
+                return;
+            }
         }
     }
 
     /** Its body where it is now, the size it should be, its name tag hidden, glowing when revealed. */
     private void show(Body b, HideRound.Member m, HideRound r, World w) {
-        boolean crouched = !b.seeker && b.walk == null && m.role() == HideRound.Role.HIDER
-                && r.phase() != HideRound.Phase.END;
+        boolean crouched = !b.seeker && b.walk == null
+                && m.role() == HideRound.Role.HIDER && r.phase() != HideRound.Phase.END;
         Mannequin body = bodies.place(b.key(), b.npc, CpuLevel.EASY, loc(w, b.at, b.yaw),
                 crouched ? Pose.SNEAKING : Pose.STANDING, false, false);
         if (body == null) {
@@ -434,6 +719,12 @@ final class HideNpcs implements WorldNpcs {
         }
         round = null;
         brain = null;
+        sweep = null;
+        run = null;
+        sight = null;
+        pool = List.of();
+        homeCells = List.of();
+        notes.clear();
         ways = null;
     }
 
@@ -449,8 +740,11 @@ final class HideNpcs implements WorldNpcs {
         }
         List<String> who = new ArrayList<>();
         for (Body b : cast.values()) {
-            who.add(b.npc.name() + (b.seeker ? " (looking)" : b.spot == null ? "" : " (" + b.spot.name() + ")"));
+            who.add(b.npc.name() + (b.seeker ? " (looking" + (sweep == null ? "" : ", " + sweep.left() + " places left"
+                    + (sweep.sweeps() > 0 ? ", time round " + (sweep.sweeps() + 1) : "")) + ")"
+                    : b.spot == null ? "" : " (" + (b.home ? "home" : b.to != null ? "sneaking to " + b.to.name()
+                    : b.spot.name()) + (b.sneaks > 0 ? "; sneaked " + b.sneaks : "") + ")"));
         }
-        return "Hide and Seek NPCs: " + String.join(", ", who);
+        return "Hide and Seek NPCs: " + String.join(", ", who) + (notes.isEmpty() ? "" : " - " + String.join("; ", notes));
     }
 }

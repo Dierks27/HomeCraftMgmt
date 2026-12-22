@@ -452,6 +452,191 @@ final class FloorPlans {
         return img;
     }
 
+    // ---- the winners' podium (0.68.0: the room it stands in, from above with its ceiling, and from the side) ----------
+
+    /**
+     * The room the winners' podium stands in, in {@code box}: its west wall (x offset), its floor's layer, its first and
+     * last rows and its glass roof's layer. A grown wing's is the trophy hall upstairs (the attic's in a tall box); a
+     * wing kept at its old size has the Trophy Room downstairs.
+     */
+    static int[] podiumRoom(Box box) {
+        if (ClubhousePlanner.grown(box)) {
+            int[] h = ClubhousePlanner.hallAt(box);
+            return new int[]{h[0], h[1], ClubhousePlanner.MAIN_Z, box.sizeZ() - 1, h[1] + 6};
+        }
+        return new int[]{ClubhousePlanner.TROPHY_X0, 0, ClubhousePlanner.MAIN_Z - 1, box.sizeZ() - 1,
+                ClubhousePlanner.SIDE_ROOF};
+    }
+
+    /**
+     * The podium's room from above with what hangs over it drawn on top: every beam (a brown band) and lantern (a
+     * yellow dot) between head height and the roof, and where the three winners stand (1, 2, 3).
+     */
+    static BufferedImage drawPodiumTop(ClubhouseSite site) {
+        Box box = site.box();
+        int[] r = podiumRoom(box);
+        List<Marker> marks = new ArrayList<>();
+        List<ClubhouseSite.Spot> podium = ClubhousePlanner.roomPodium(box);
+        for (int n = 0; n < podium.size(); n++) {
+            ClubhouseSite.Spot s = podium.get(n);
+            marks.add(new Marker(s.x() - box.minX(), s.z() - box.minZ(), "" + (n + 1), new Color(0xFFC400),
+                    "where the winners stand (1st, 2nd, 3rd)", s.yaw()));
+        }
+        Floor f = new Floor("the winners' podium's room from above, with its ceiling", r[1], r[0], r[0] + 15, r[2],
+                r[3], marks);
+        BufferedImage img = draw(site, f);
+        Map<Long, String> b = RegularSpots.blocks(site.plan());
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        for (int i = f.x0(); i <= f.x1(); i++) {
+            for (int k = f.z0(); k <= f.z1(); k++) {
+                int px = MARGIN + (i - f.x0()) * CELL;
+                int pz = MARGIN + 10 + (k - f.z0()) * CELL;
+                for (int j = r[1] + 3; j < r[4]; j++) {
+                    String s = b.get(RegularSpots.key(box.minX() + i, box.minY() + j, box.minZ() + k));
+                    if (s == null || invisible(s)) {
+                        continue;
+                    }
+                    String id = ClubhousePlanner.id(s);
+                    if (id.endsWith("_log") && i > f.x0() && i < f.x1() && k > f.z0() && k < f.z1()) {
+                        g.setColor(new Color(0x3B, 0x24, 0x12, 170)); // a beam overhead
+                        g.fillRect(px, pz + 3, CELL, CELL - 6);
+                        g.setColor(new Color(0, 0, 0, 200));
+                        g.drawLine(px, pz + 3, px + CELL, pz + 3);
+                        g.drawLine(px, pz + CELL - 3, px + CELL, pz + CELL - 3);
+                    } else if (id.equals("minecraft:lantern")) {
+                        g.setColor(new Color(0xFFEB3B));
+                        g.fillOval(px + 6, pz + 6, CELL - 12, CELL - 12);
+                        g.setColor(Color.BLACK);
+                        g.drawOval(px + 6, pz + 6, CELL - 12, CELL - 12);
+                    }
+                }
+            }
+        }
+        g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 11));
+        g.setColor(new Color(0xDDDDDD));
+        g.drawString("brown bands: ceiling beams overhead; yellow dots: hanging lanterns; 1 2 3: the winners", MARGIN,
+                img.getHeight() - 8);
+        g.dispose();
+        return img;
+    }
+
+    /**
+     * The podium's room cut down a plane: {@code planeX} at the column {@code at} (looking east, the rows across) or at
+     * the row {@code at} (looking south, the columns across), one block deep, from under the floor to over the roof,
+     * with a standing player (0.6 wide, 1.8 tall, a red outline) drawn on every podium step the plane goes through.
+     */
+    static BufferedImage drawPodiumCut(ClubhouseSite site, boolean planeX, int at, String title) {
+        Box box = site.box();
+        int[] r = podiumRoom(box);
+        Map<Long, String> b = RegularSpots.blocks(site.plan());
+        int lo = planeX ? r[2] : r[0];
+        int hi = planeX ? r[3] : r[0] + 15;
+        int y0 = Math.max(0, r[1] - 1);
+        int y1 = Math.min(box.sizeY() - 1, r[4]);
+        int cell = 30;
+        int width = MARGIN * 2 + (hi - lo + 1) * cell;
+        int height = MARGIN * 2 + (y1 - y0 + 1) * cell + 34;
+        BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setColor(new Color(0x1E1E24));
+        g.fillRect(0, 0, width, height);
+        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
+        g.setColor(Color.WHITE);
+        g.drawString(title + "  (plan " + ClubhousePlanner.ALGO + ", hash " + site.plan().hash() + ")", MARGIN,
+                MARGIN - 10);
+        for (int h = lo; h <= hi; h++) {
+            for (int j = y0; j <= y1; j++) {
+                int i = planeX ? at : h;
+                int k = planeX ? h : at;
+                String s = b.get(RegularSpots.key(box.minX() + i, box.minY() + j, box.minZ() + k));
+                int px = MARGIN + (h - lo) * cell;
+                int py = MARGIN + (y1 - j) * cell;
+                if (s != null && !invisible(s)) {
+                    g.setColor(colour(s));
+                    String id = ClubhousePlanner.id(s);
+                    if (id.endsWith("_carpet")) {
+                        g.fillRect(px, py + cell - 3, cell, 3);
+                    } else if (id.endsWith("_slab")) {
+                        g.fillRect(px, s.contains("type=top") ? py : py + cell / 2, cell, cell / 2);
+                    } else if (id.equals("minecraft:lantern")) {
+                        g.setColor(new Color(0xFFEB3B));
+                        g.fillOval(px + 9, py + 4, cell - 18, cell - 10);
+                    } else if (id.endsWith("_banner")) {
+                        g.fillRect(px + 10, py, cell - 20, cell);
+                    } else {
+                        g.fillRect(px, py, cell, cell);
+                    }
+                }
+                g.setColor(new Color(255, 255, 255, 22));
+                g.drawRect(px, py, cell, cell);
+            }
+        }
+        g.setStroke(new BasicStroke(2f));
+        for (ClubhouseSite.Spot s : ClubhousePlanner.roomPodium(box)) {
+            double sx = s.x() - box.minX();
+            double sz = s.z() - box.minZ();
+            double across = planeX ? sz : sx;
+            double depth = planeX ? sx : sz;
+            if (depth < at - 1.0 || depth > at + 2.0) {
+                continue; // not on this plane's step
+            }
+            double feet = s.y() - box.minY();
+            int px = (int) Math.round(MARGIN + (across - lo - 0.3) * cell);
+            int py = (int) Math.round(MARGIN + (y1 + 1 - (feet + 1.8)) * cell);
+            g.setColor(new Color(0xFF5252));
+            g.drawRect(px, py, (int) Math.round(0.6 * cell), (int) Math.round(1.8 * cell));
+            g.drawOval(px + 3, py + 2, (int) Math.round(0.6 * cell) - 6, (int) Math.round(0.6 * cell) - 6);
+        }
+        g.setStroke(new BasicStroke(1f));
+        g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 10));
+        g.setColor(new Color(0xB0B0B0));
+        for (int h = lo; h <= hi; h++) {
+            if ((h - lo) % 2 == 0) {
+                g.drawString((planeX ? "z" : "x") + h, MARGIN + (h - lo) * cell + 2, MARGIN + (y1 - y0 + 1) * cell + 12);
+            }
+        }
+        for (int j = y0; j <= y1; j++) {
+            g.drawString("" + j, 6, MARGIN + (y1 - j) * cell + 18);
+        }
+        g.setColor(new Color(0xDDDDDD));
+        g.drawString("red outline: a standing player (1.8 high) on a podium step; the top row is the glass roof", MARGIN,
+                height - 8);
+        g.dispose();
+        return img;
+    }
+
+    /**
+     * The podium's room in {@code site} written as {@code <prefix>-top.png} (from above, with its ceiling),
+     * {@code <prefix>-side.png} (cut down the gold step's column, looking east) and {@code <prefix>-front.png} (cut
+     * along the podium's row, looking south). None for a room with no podium of steps.
+     */
+    static List<File> writePodium(ClubhouseSite site, File dir, String prefix) throws IOException {
+        List<File> out = new ArrayList<>();
+        List<ClubhouseSite.Spot> podium = ClubhousePlanner.roomPodium(site.box());
+        if (podium.isEmpty()) {
+            return out;
+        }
+        dir.mkdirs();
+        Box box = site.box();
+        int goldX = (int) Math.floor(podium.get(0).x() - box.minX() - 0.5);
+        int row = (int) Math.floor(podium.get(0).z() - box.minZ());
+        File top = new File(dir, prefix + "-top.png");
+        ImageIO.write(drawPodiumTop(site), "png", top);
+        out.add(top);
+        File side = new File(dir, prefix + "-side.png");
+        ImageIO.write(drawPodiumCut(site, true, goldX, "the podium's room cut down the gold step (x = " + goldX
+                + ", looking east)"), "png", side);
+        out.add(side);
+        File front = new File(dir, prefix + "-front.png");
+        ImageIO.write(drawPodiumCut(site, false, row, "the podium's room cut along the podium (z = " + row
+                + ", looking south)"), "png", front);
+        out.add(front);
+        return out;
+    }
+
     // ---- what a block looks like from above ------------------------------------------------------------------------
 
     private static boolean invisible(String s) {
@@ -510,7 +695,7 @@ final class FloorPlans {
             case "glass", "glass_pane", "tinted_glass" -> new Color(0x9FD8E8);
             case "gold_block" -> new Color(0xF5C400);
             case "iron_block" -> new Color(0xD0D0D0);
-            case "waxed_copper_block", "waxed_cut_copper" -> new Color(0xC2703F);
+            case "waxed_copper_block", "waxed_cut_copper", "waxed_cut_copper_slab" -> new Color(0xC2703F);
             case "moss_carpet" -> new Color(0x8BC34A); // grass to walk on
             case "moss_block", "flowering_azalea", "azalea", "oak_leaves", "azalea_leaves",
                  "flowering_azalea_leaves" -> new Color(0x2E5E1E); // a hedge

@@ -303,12 +303,14 @@ it goes on the high scores.
 ### The Clubhouse
 
 Courses and golf start and end in the Clubhouse, the room where everyone waits and hangs out.
-Every invite there (a race, golf together, a game against a friend, a ride, a challenge) opens a
+Every invite there (to a group, a game against a friend, a ride) opens a
 small **Play?** screen with Yes and Not now, so the youngest can say yes without clicking chat or
 typing; it opens once per invite, only when nothing else is open, and never in the middle of a
-run. **Challenge** in the Clubhouse kit (or Challenge someone on a course's screen) races anyone
-who's free: it is a race party of two, so the party screen's Start and the trip back work as
-they always did. Set a course's record and come back: NEW RECORD! for the whole room and a
+run. **Play together** in the Clubhouse kit (or `/hcm together`) is one screen of pictures for
+every game a group can play: the leader taps one and everyone goes there, and afterwards you are
+still a group, with a big green Play again. Little ones can be set to follow a grown-up, so they
+come along with nothing to tap. Friends are asked with one tap and can sit any game out. The red
+button leaves. Set a course's record and come back: NEW RECORD! for the whole room and a
 firework over the podium, and the record goes in the trophy case on the wall. On a run by
 yourself the checkpoints show how you're doing against your own best on that course, and the
 finish says where you gained or lost. The jukebox in the corner plays a record for the room.

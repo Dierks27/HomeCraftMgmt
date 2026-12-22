@@ -179,7 +179,7 @@ class GamesConfigTest {
                 "ore_merge", "snake", "mini_match", "simon_says", "whack_a_zombie", "connect_four", "tic_tac_toe",
                 "trials", "golf", "cup", "fresh_courses", "race_night", "falling_floors", "clubhouse",
                 "hub", "floor_is_lava", "cpu", "kid_races", "sportsbook", "holdem", "bingo", "kid_bingo",
-                "video_poker", "creeper_fuse", "hide_seek", "snowball"), ids);
+                "video_poker", "creeper_fuse", "hide_seek", "snowball", "group"), ids);
         assertEquals(16, GameCatalog.SPECS.stream().filter(s -> s.kind() == GameKind.CHANCE).count(),
                 "sixteen games of chance: the first five, the three more slot machines after them, Deep Mine and"
                         + " Mob Slots, then Mob Races; the Sports Board; then 0.57.0's Texas Hold'em, Bingo Night, Video"
@@ -244,9 +244,9 @@ class GamesConfigTest {
         assertTrue(com.dierks.homecraft.games.chance.bingo.Bingo.SPEC.kind().chance());
         assertFalse(com.dierks.homecraft.games.kidbingo.KidBingo.SPEC.kind().chance(), "never a game of chance");
         List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
-        assertEquals(List.of("bingo", "kid_bingo"), blocks.subList(blocks.size() - 6, blocks.size() - 4),
+        assertEquals(List.of("bingo", "kid_bingo"), blocks.subList(blocks.size() - 7, blocks.size() - 5),
                 "appended at the end of games: (0.57.0's Video Poker and Creeper Fuse after them, then 0.61.0's Hide"
-                        + " and Seek, then 0.62.0's Snowball Fight)");
+                        + " and Seek, then 0.62.0's Snowball Fight, then 0.68.0's Play together)");
         assertEquals(com.dierks.homecraft.games.chance.bingo.BingoSettings.KEYS,
                 new ArrayList<>(bundled().getConfigurationSection("games.bingo").getKeys(false)), "every key shipped");
         assertEquals(com.dierks.homecraft.games.kidbingo.KidBingoSettings.KEYS,
@@ -276,8 +276,8 @@ class GamesConfigTest {
         assertEquals(2000, cf.top());
         assertEquals(List.of(150, 200, 300, 500, 1000), cf.autoChoices());
         List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
-        assertEquals(List.of("kid_bingo", "video_poker", "creeper_fuse"), blocks.subList(blocks.size() - 5,
-                blocks.size() - 2), "appended at the end of games: (after 0.57.0's Hold'em and the bingos; 0.61.0's"
+        assertEquals(List.of("kid_bingo", "video_poker", "creeper_fuse"), blocks.subList(blocks.size() - 6,
+                blocks.size() - 3), "appended at the end of games: (after 0.57.0's Hold'em and the bingos; 0.61.0's"
                 + " Hide and Seek and 0.62.0's Snowball Fight after them)");
         assertTrue(com.dierks.homecraft.games.chance.poker.VideoPoker.SPEC.kind().chance());
         assertTrue(com.dierks.homecraft.games.chance.fuse.CreeperFuse.SPEC.kind().chance());
@@ -321,7 +321,7 @@ class GamesConfigTest {
         assertTrue(com.dierks.homecraft.games.chance.sportsbook.Sportsbook.SPEC.kind().chance(),
                 "a game of chance: the play gate, Take a break and the Parlor's money rules all apply");
         List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
-        assertEquals("sportsbook", blocks.get(blocks.size() - 8),
+        assertEquals("sportsbook", blocks.get(blocks.size() - 9),
                 "appended at the end of games: (0.57.0's Hold'em, two bingos, Video Poker and Creeper Fuse after it,"
                         + " then Hide and Seek and the Snowball Fight)");
         assertEquals(List.of("enabled", "leagues", "refresh_minutes", "hours_ahead", "rtp", "settle_days", "api_base",
@@ -880,11 +880,11 @@ class GamesConfigTest {
     }
 
     /**
-     * 0.62.0: the Snowball Fight ships on, for the Christmas season (1 Dec to 6 Jan), last in the {@code games:} block,
+     * 0.62.0: the Snowball Fight ships on, for the Christmas season (1 Dec to 6 Jan), at the end of the {@code games:} block,
      * with every key; junk is clamped with a WARN, and its prizes fit inside the server's skill cap.
      */
     @Test
-    void theSnowballFightShipsLastAndReadsBack() throws Exception {
+    void theSnowballFightShipsAtTheEndAndReadsBack() throws Exception {
         GamesConfig.Parsed parsed = GamesConfig.parse(bundled(), w -> { });
         com.dierks.homecraft.games.snow.SnowballSettings s =
                 parsed.settings(com.dierks.homecraft.games.snow.SnowballFight.SPEC);
@@ -895,7 +895,7 @@ class GamesConfigTest {
         assertTrue(s.dailyCap() <= parsed.common().skillDailyCap(), "inside the server's skill cap");
         assertTrue(s.playTokens() > 0, "everyone who plays gets something");
         List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
-        assertEquals("snowball", blocks.get(blocks.size() - 1), "appended at the end of games:");
+        assertEquals("snowball", blocks.get(blocks.size() - 2), "appended at the end of games (0.68.0's Play together after it):");
         assertEquals(com.dierks.homecraft.games.snow.SnowballSettings.KEYS,
                 new ArrayList<>(bundled().getConfigurationSection("games.snowball").getKeys(false)), "every key shipped");
         List<String> warns = new ArrayList<>();
@@ -915,5 +915,53 @@ class GamesConfigTest {
         assertEquals(3, read.maxHelpers());
         assertEquals(0, read.npcAccuracy());
         assertFalse(warns.isEmpty());
+    }
+
+    /**
+     * 0.68.0: playing together ships on, last in the {@code games:} block, with every key and its comment (an owner's
+     * file from before it is given the whole block by the backfill: {@code GroupConfigBackfillTest}); junk is clamped with a WARN; and the two retired
+     * ideas (a party per course, a challenge) left no key behind that an old file could trip over.
+     */
+    @Test
+    void playingTogetherShipsLastAndReadsBack() throws Exception {
+        GamesConfig.Parsed parsed = GamesConfig.parse(bundled(), w -> { });
+        com.dierks.homecraft.games.group.GroupSettings g =
+                parsed.settings(com.dierks.homecraft.games.group.PlayTogether.SPEC);
+        assertEquals(com.dierks.homecraft.games.group.GroupSettings.defaults(), g);
+        assertTrue(g.enabled(), "it ships on");
+        assertEquals(5, g.goSeconds(), "friends get about five seconds and \"Not this one\"");
+        assertEquals(20, g.raceMinutes(), "a race together waits for everyone, up to a generous limit");
+        assertEquals(20, g.dropWaitSeconds());
+        assertTrue(g.maxPlayers() >= 2 && g.maxPlayers() <= com.dierks.homecraft.games.group.Groups.LIMIT);
+        List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
+        assertEquals("group", blocks.get(blocks.size() - 1), "appended at the end of games:");
+        assertEquals(com.dierks.homecraft.games.group.GroupSettings.KEYS,
+                new ArrayList<>(bundled().getConfigurationSection("games.group").getKeys(false)), "every key shipped");
+        for (String k : com.dierks.homecraft.games.group.GroupSettings.KEYS) {
+            assertFalse(bundled().getComments("games.group." + k).isEmpty(), k + " is explained where it ships");
+        }
+        assertTrue(String.join("\n", bundled().getComments("games.group")).contains("/hcm group family"),
+                "and the block says how a family is set up");
+
+        // and the keys the old party races read are all still there and still read (nothing was removed)
+        for (String k : List.of("games.trials.party_max", "games.trials.warmup_seconds")) {
+            assertTrue(bundled().contains(k), k + " still ships");
+        }
+
+        List<String> warns = new ArrayList<>();
+        Map<String, Object> junk = new java.util.LinkedHashMap<>();
+        junk.put("max_players", 99);
+        junk.put("go_seconds", -3);
+        junk.put("ask_seconds", 1);
+        junk.put("race_minutes", 9999);
+        junk.put("drop_wait_seconds", "soon");
+        com.dierks.homecraft.games.group.GroupSettings read = com.dierks.homecraft.games.group.GroupSettings
+                .parse(new GamesConfig.Node("games.group", junk, warns::add), g);
+        assertEquals(com.dierks.homecraft.games.group.Groups.LIMIT, read.maxPlayers());
+        assertEquals(0, read.goSeconds(), "0 = at once");
+        assertEquals(15, read.askSeconds());
+        assertEquals(60, read.raceMinutes());
+        assertEquals(20, read.dropWaitSeconds(), "junk reads as shipped");
+        assertFalse(warns.isEmpty(), "and each clamp is said");
     }
 }

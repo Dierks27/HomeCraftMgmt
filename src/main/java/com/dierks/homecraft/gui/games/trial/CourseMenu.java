@@ -53,10 +53,8 @@ import java.util.List;
  */
 public final class CourseMenu extends GameMenu {
 
-    /** "Race with friends" (a party race, D4): the bottom row, left of the way out. */
+    /** "Play together" (0.68.0; it was "Race with friends" and "Challenge someone"): the bottom row. */
     public static final int PARTY_SLOT = 20;
-    /** "Challenge someone" (0.38.4): left of Race with friends. */
-    public static final int CHALLENGE_SLOT = 19;
     /** The slots every course screen fills whatever the course (the way out is 22). */
     public static final List<Integer> FIXED_SLOTS = List.of(4, 11, 12, 13, 14, 15, 16, 21, 22);
 
@@ -105,24 +103,13 @@ public final class CourseMenu extends GameMenu {
         set(15, Menus.icon(Material.GOLD_INGOT, record == null ? "&7No record yet - set one!"
                 : "&6Record: &f" + TrialText.time(record.score()) + " &7by &f" + trials.holder(record.player())), null);
         set(16, rewards(week), null);
-        if (PartyRaces.offered(course.kind())) { // WP-R1 (D4): never on a Dropper
-            set(PARTY_SLOT, PartyMenu.tile(trials, viewer), e -> trials.raceWithFriends(viewer, course.id(), this::reopen));
-            challengeButton(); // 0.38.4
+        if (PartyRaces.offered(course.kind())) { // 0.68.0: every kind, the Dropper too (drop together)
+            set(PARTY_SLOT, PartyMenu.tile(plugin, trials, viewer, course), e -> trials.raceWithFriends(viewer, course.id(),
+                    this::reopen));
         }
         cupButton();
         riderButton(); // WP-CH
         exitTile();
-    }
-
-    /**
-     * 0.38.4: "Challenge someone - race anyone online": a party race of two, the other player picked from everyone.
-     * The lore says where their Yes takes them: the Clubhouse while it is running, else the party screen.
-     */
-    private void challengeButton() {
-        boolean club = com.dierks.homecraft.games.clubhouse.Clubhouse.offered(plugin.games());
-        set(CHALLENGE_SLOT, Menus.icon(Material.GOLDEN_BOOTS, "&6Challenge someone &7- race anyone online",
-                ChallengePickerMenu.challengeLore(club)),
-                e -> trials.party().challengeOn(viewer, course.id(), this::reopen));
     }
 
     /** WP-CH: "Take a rider (back seat)" on a boat course, while ride along is on. */
@@ -217,9 +204,9 @@ public final class CourseMenu extends GameMenu {
         set(15, Menus.icon(Material.GOLD_INGOT, trials.setBestLine(record, viewer, cadence).replaceFirst("^&7", "&6")),
                 null);
         set(16, dailyRewards(games, t, week), null);
-        if (PartyRaces.offered(course.kind())) { // WP-R1 (D4): never on a Dropper
-            set(PARTY_SLOT, PartyMenu.tile(trials, viewer), e -> trials.raceWithFriends(viewer, course.id(), this::reopen));
-            challengeButton(); // 0.38.4
+        if (PartyRaces.offered(course.kind())) { // 0.68.0: every kind, the Dropper too (drop together)
+            set(PARTY_SLOT, PartyMenu.tile(plugin, trials, viewer, course), e -> trials.raceWithFriends(viewer, course.id(),
+                    this::reopen));
         }
         cupButton();
         riderButton(); // WP-CH

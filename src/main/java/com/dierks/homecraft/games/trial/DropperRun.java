@@ -126,6 +126,16 @@ final class DropperRun {
     private final boolean collidableBefore;
     private boolean released;
     private int ticks;
+    /** 0.68.0: the group this run drops with ({@link DropTogether}), or {@code null} for a drop alone. */
+    private DropTogether together;
+    /** Dropping together: splashed, and waiting in the pool for the others (the level it splashed). */
+    private boolean waiting;
+    private int waitLevel = -1;
+    /** Dropping together: carried past a level with the others (the run isn't counted). */
+    private boolean carried;
+
+    /** Why a run that was carried past a level doesn't count. */
+    static final String CARRIED = "carried along with the group";
 
     private DropperRun(TrialRun run, boolean collidableBefore) {
         this.run = run;
@@ -144,9 +154,24 @@ final class DropperRun {
      * drop kit.
      */
     static DropperRun start(TrialRun run, Port port, boolean offer) {
+        return start(run, port, offer, null);
+    }
+
+    /**
+     * {@link #start(TrialRun, Port, boolean)} dropping with {@code together} (0.68.0): no practice drop is offered
+     * (the group has one 3-2-1), and from the first splash on the run moves down the levels with the others.
+     */
+    static DropperRun start(TrialRun run, Port port, boolean offer, DropTogether together) {
         DropperRun d = new DropperRun(run, port.collidable());
+        d.together = together;
         port.noPush(true);
         port.collidable(false);
+        if (together != null) {
+            d.stage = Stage.TIMED;
+            port.kit(Kit.DROP);
+            port.title(DropperText.TOGETHER_TITLE, DropperText.TOGETHER_SUBTITLE, 50);
+            return d;
+        }
         if (offer && !run.warmupUsed) {
             d.stage = Stage.OFFER;
             port.kit(Kit.OFFER);
@@ -329,6 +354,9 @@ final class DropperRun {
 
     private void splashed(Port port, Progress.Reached r) {
         port.sound(Cue.SPLASH);
+        if (together != null) {
+            together.splashed(run.player, DropperLayout.levelOf(r.index()), port.tick());
+        }
         if (r.finish()) {
             port.finish(r.nanos());
             return;
@@ -336,9 +364,70 @@ final class DropperRun {
         int levels = DropperLayout.levels(course);
         int nowOn = DropperLayout.levelOf(r.index()) + 1; // 0-based: the level after the one splashed
         hopping = true;
-        hopAt = port.tick() + DropperRules.HOP_TICKS;
         landing.reset();
+        if (together != null) {
+            // dropping together: wait in the pool until the level is done for everyone (DropTogether.released)
+            waiting = true;
+            waitLevel = DropperLayout.levelOf(r.index());
+            hopAt = -1;
+            port.title(DropperText.SPLASH_TITLE, DropperText.WAIT_SUBTITLE, 30);
+            return;
+        }
+        hopAt = port.tick() + DropperRules.HOP_TICKS;
         port.title(DropperText.levelTitle(nowOn + 1), DropperText.levelSubtitle(levels), 25);
+    }
+
+    /** Whether the run was carried past a level with its group (it isn't counted, and reads kindly at the end). */
+    boolean carried() {
+        return carried;
+    }
+
+    /** The group it drops with, or {@code null}. */
+    DropTogether together() {
+        return together;
+    }
+
+    /**
+     * Dropping together, the shared 3-2-1: true while the run still waits on the first ledge for the others
+     * ({@link DropTogether#go}); the countdown starts over from the top each tick it waits.
+     */
+    boolean waitsForGroup(Port port) {
+        if (together == null || stage != Stage.TIMED || together.go(run.player, port.tick())) {
+            return false;
+        }
+        if (++ticks % BAR_EVERY == 1) {
+            port.actionBar(DropperText.WAIT_START_BAR);
+        }
+        return true;
+    }
+
+    /**
+     * Dropping together: the level is done for the group and this run hasn't landed in its pool. It is carried
+     * along: its pool counts as reached (so the run goes on from the next ledge), the run is marked not counted, and
+     * it hops with the others; past the last pool, it finishes with them.
+     */
+    private void carry(Port port, int level) {
+        Progress pr = run.progress;
+        long nanos = pr.lastNanos();
+        Progress.Reached r;
+        do {
+            r = pr.reachNext(nanos);
+        } while (r != null && !DropperLayout.isPool(r.index()));
+        carried = true;
+        if (run.voided == null) {
+            run.voided = CARRIED;
+        }
+        together.carried(run.player, level);
+        landing.reset();
+        if (r == null || r.finish()) {
+            port.finish(nanos);
+            return;
+        }
+        hopping = true;
+        waiting = false;
+        hopAt = port.tick();
+        port.sound(Cue.SPLASH);
+        port.title(DropperText.CARRY_TITLE, DropperText.CARRY_SUBTITLE, 30);
     }
 
     /**
@@ -348,6 +437,15 @@ final class DropperRun {
     void running(Port port, Point here, boolean inWater) {
         if (stage != Stage.TIMED || !run.running()) {
             return; // not started, or finished: nothing to watch
+        }
+        if (hopping && waiting) {
+            if (together == null || together.released(waitLevel, port.tick())) {
+                waiting = false;
+                hopAt = port.tick(); // everyone goes to the next ledge on this tick
+                port.title(DropperText.levelTitle(waitLevel + 2), DropperText.levelSubtitle(DropperLayout.levels(course)),
+                        25);
+            }
+            return;
         }
         if (hopping) {
             if (hopAt >= 0 && port.tick() >= hopAt) {
@@ -363,6 +461,11 @@ final class DropperRun {
             return;
         }
         int level = level();
+        if (together != null && run.progress != null && !together.landed(run.player, level)
+                && together.released(level, port.tick())) {
+            carry(port, level); // the others have landed and waited: on we go together
+            return;
+        }
         Course.Mark ledge = DropperLayout.ledgeOf(course, level);
         boolean water = inWater || DropperLayout.inPool(DropperLayout.poolOf(course, level), here);
         if (ledge != null && landing.tick(here.y(), ledge.y(), DropperRules.inShaft(ledge, here), water)) {
@@ -415,6 +518,9 @@ final class DropperRun {
 
     /** The clock line: "&amp;e0:12.4 &amp;7· level 2 of 5 · 1 bonk". */
     String clockLine(long nanos) {
+        if (waiting && together != null) {
+            return DropperText.waitingFor(together.waitingFor(waitLevel), -1); // in the pool, until the others land
+        }
         return DropperText.clock(run.elapsedMs(nanos), level() + 1, DropperLayout.levels(course), bonks, run.test,
                 run.voided != null);
     }
@@ -425,6 +531,9 @@ final class DropperRun {
             return;
         }
         released = true;
+        if (together != null) {
+            together.left(run.player); // nothing once it finished: the group never waits for someone gone
+        }
         port.noPush(false);
         port.collidable(collidableBefore);
     }

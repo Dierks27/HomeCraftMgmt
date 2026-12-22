@@ -203,6 +203,13 @@ public final class ClubhouseRoom {
     private boolean editing;
     private String savedId;
     private ClubhouseSite savedSite;
+    /**
+     * 0.68.0: whether the trophy hall that stands has plan 17's podium still ({@link ClubhousePlanner#oldPodium}): in a
+     * save, by its blocks; in edit mode, by the world's, read once its chunks are in ({@code podiumUnread} until then).
+     */
+    private boolean oldPodium;
+    private boolean podiumUnread;
+    private boolean podiumLoading;
     private String savedProblem;
     private boolean planChanged;
     /** A save being taken (its chunks loading). */
@@ -369,6 +376,7 @@ public final class ClubhouseRoom {
     /** Where the room should be now, from the mode and the switches. */
     private void settle() {
         cancelJob();
+        podiumUnread = false;
         verified = false;
         closedWhy = null;
         waitingFor = null;
@@ -401,6 +409,8 @@ public final class ClubhouseRoom {
             }
             site = chosenSite();
             phase = Phase.READY;
+            podiumUnread = site != null && ClubhousePlanner.grown(site.box());
+            readPodium();
             return;
         }
         phase = Phase.WAITING;
@@ -417,6 +427,7 @@ public final class ClubhouseRoom {
         savedSite = null;
         savedProblem = null;
         planChanged = false;
+        oldPodium = false;
         if (savedId == null || gen == null) {
             return gen;
         }
@@ -425,7 +436,9 @@ public final class ClubhouseRoom {
             // a room HCM added since the save (a region it doesn't cover) comes from HCM's plan, the rest is the save's
             com.dierks.homecraft.games.gen.api.Plan plan = ClubSave.merged(s, gen.plan(),
                     ClubhousePlanner.regions(gen.box(), annexIn ? rooms : ClubhousePlanner.Rooms.NONE));
-            savedSite = new ClubhouseSite(plan, gen.spawns(), gen.podium(), gen.board(), gen.inside(), gen.more());
+            Map<Long, String> blocks = RegularSpots.blocks(plan);
+            oldPodium = ClubhousePlanner.oldPodium(gen.box(), at -> blocks.get(RegularSpots.key(at[0], at[1], at[2])));
+            savedSite = new ClubhouseSite(plan, gen.spawns(), podiumOf(gen), gen.board(), gen.inside(), gen.more());
             planChanged = s.generatedHash() != null && !s.generatedHash().equals(gen.plan().hash());
             if (planChanged) {
                 host.logger().info("Clubhouse: the Clubhouse plan changed in this update - your saved room is kept."
@@ -436,6 +449,62 @@ public final class ClubhouseRoom {
             savedProblem = "your save " + savedId + " can't be used: " + e.getMessage();
             host.logger().warning("Clubhouse: " + savedProblem + " - building HCM's room instead");
             return gen;
+        }
+    }
+
+    /** {@code s}'s podium places: the trophy hall's on the podium that stands in it ({@link #oldPodium}). */
+    private List<ClubhouseSite.Spot> podiumOf(ClubhouseSite s) {
+        Box b = s.box();
+        boolean hall = ClubhousePlanner.grown(b) && (s.podium().equals(ClubhousePlanner.roomPodium(b, false))
+                || s.podium().equals(ClubhousePlanner.roomPodium(b, true)));
+        return hall ? ClubhousePlanner.roomPodium(b, oldPodium) : s.podium();
+    }
+
+    /**
+     * Edit mode, where nothing is built: which podium the trophy hall in the world has, read once its chunks are in
+     * (tried again each second until they are). An owner who was editing through the update still has plan 17's.
+     */
+    private void readPodium() {
+        WorldPort port = host.world(world);
+        if (!podiumUnread || podiumLoading || !editing || site == null || port == null) {
+            return;
+        }
+        ClubhouseSite now = site;
+        Box b = now.box();
+        ClubhouseSite.Spot was = ClubhousePlanner.roomPodium(b, true).get(0);
+        ClubhouseSite.Spot is = ClubhousePlanner.roomPodium(b, false).get(0);
+        java.util.Set<List<Integer>> chunks = new java.util.LinkedHashSet<>();
+        for (ClubhouseSite.Spot s : List.of(was, is)) {
+            for (int dx = -1; dx <= 0; dx++) {
+                chunks.add(List.of(((int) Math.floor(s.x()) + dx) >> 4, (int) Math.floor(s.z()) >> 4));
+            }
+        }
+        podiumLoading = true;
+        int[] left = {chunks.size()};
+        boolean[] failed = {false};
+        for (List<Integer> c : chunks) {
+            port.load(c.get(0), c.get(1), ok -> {
+                failed[0] |= !ok;
+                if (--left[0] > 0) {
+                    return;
+                }
+                podiumLoading = false;
+                try {
+                    if (!failed[0] && editing && site == now) {
+                        oldPodium = ClubhousePlanner.oldPodium(b, at -> {
+                            WorldPort.ChunkView v = port.snapshot(at[0] >> 4, at[2] >> 4);
+                            return v == null ? null : v.block(at[0], at[1], at[2]);
+                        });
+                        podiumUnread = false;
+                        site = new ClubhouseSite(now.plan(), now.spawns(), podiumOf(now), now.board(), now.inside(),
+                                now.more());
+                    }
+                } finally {
+                    for (List<Integer> r : chunks) {
+                        port.release(r.get(0), r.get(1));
+                    }
+                }
+            });
         }
     }
 
@@ -523,6 +592,9 @@ public final class ClubhouseRoom {
     public void second() {
         if (phase == Phase.WAITING && job == null) {
             tryBuild();
+        }
+        if (podiumUnread) {
+            readPodium();
         }
     }
 
@@ -1327,7 +1399,7 @@ public final class ClubhouseRoom {
         if (!mine(handTrophyRoom)) {
             // plan 17: a grown wing's podium and record pedestals are in the trophy hall upstairs, with the secret room
             return trophyBuilt() && (!ClubhousePlanner.grown(site.box()) || secretBuilt())
-                    ? ClubhousePlanner.pedestals(site.box()) : List.of();
+                    ? ClubhousePlanner.pedestals(site.box(), oldPodium) : List.of();
         }
         Place at = handTrophyRoom;
         if (at == null || !at.world().equalsIgnoreCase(world())) {

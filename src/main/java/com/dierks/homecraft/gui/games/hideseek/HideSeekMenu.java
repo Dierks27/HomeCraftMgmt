@@ -1,6 +1,7 @@
 package com.dierks.homecraft.gui.games.hideseek;
 
 import com.dierks.homecraft.HomeCraftManagement;
+import com.dierks.homecraft.games.SkillLevel;
 import com.dierks.homecraft.games.clubhouse.HideAndSeek;
 import com.dierks.homecraft.games.clubhouse.HideArea;
 import com.dierks.homecraft.games.clubhouse.HideLobby;
@@ -9,6 +10,7 @@ import com.dierks.homecraft.games.cpu.CpuRoster;
 import com.dierks.homecraft.gui.Menus;
 import com.dierks.homecraft.gui.games.ClickHold;
 import com.dierks.homecraft.gui.games.GameMenu;
+import com.dierks.homecraft.gui.games.SkillTiles;
 import com.dierks.homecraft.util.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -96,6 +98,21 @@ public final class HideSeekMenu extends GameMenu {
         UUID me = viewer.getUniqueId();
         boolean in = lobby != null && lobby.in(me);
         boolean welcome = hide.npcsWelcome();
+        // 0.68.0, the top row: how clever the helpers are (always shown: the level sets the giggles and the
+        // warmer-and-colder note too, helpers or not), and what someone found does
+        SkillLevel skill = hide.skill();
+        for (SkillLevel level : SkillLevel.values()) {
+            set(HideSeekLayout.skillSlot(level), SkillTiles.tile(level, level == skill,
+                    HideSeekLayout.skillLore(level).toArray(new String[0])), in ? e -> skill(level) : null);
+        }
+        boolean helps = hide.foundHelps();
+        for (boolean choice : new boolean[]{true, false}) {
+            Material picture = Material.matchMaterial(HideSeekLayout.foundPicture(choice));
+            set(HideSeekLayout.foundSlot(choice), Menus.glint(Menus.icon(picture == null ? Material.SPYGLASS : picture,
+                    HideSeekLayout.foundName(choice), choice ? "&7Whoever is found looks too."
+                            : "&7Whoever is found watches from the dance floor."), choice == helps),
+                    in ? e -> found(choice) : null);
+        }
         // who looks
         set(HideSeekLayout.SEEK_LABEL, Menus.icon(Material.SPYGLASS, "&eWho looks?"), null);
         HideLobby.Seeker chosen = lobby == null ? null : lobby.seeker();
@@ -240,6 +257,16 @@ public final class HideSeekMenu extends GameMenu {
     private void pick(HideLobby.Seeker s) {
         hold(ClickHold.ACTION_MS);
         hide.seeker(viewer, s);
+    }
+
+    private void skill(SkillLevel level) {
+        hold(ClickHold.ACTION_MS);
+        hide.skill(viewer, level);
+    }
+
+    private void found(boolean helps) {
+        hold(ClickHold.ACTION_MS);
+        hide.foundHelps(viewer, helps);
     }
 
     private void helpers(int n) {

@@ -1,5 +1,6 @@
 package com.dierks.homecraft.gui.games.hideseek;
 
+import com.dierks.homecraft.games.SkillLevel;
 import com.dierks.homecraft.games.clubhouse.HideArea;
 import com.dierks.homecraft.games.clubhouse.HideLobby;
 import com.dierks.homecraft.gui.MenuStyle;
@@ -12,7 +13,8 @@ import java.util.List;
  * no server: the screen itself makes items when it is drawn). 54 slots, a row a choice:
  *
  * <pre>
- *  row 0   4 the game's own picture (the big eye)
+ *  row 0   4 the game's own picture (the big eye); 0.68.0: 0-2 how clever the helpers are (a turtle, two rabbits,
+ *          three foxes), 6-7 what someone found does (a spyglass: help look; a chair: sit out and watch)
  *  row 1   who looks:   10 the spyglass, 12 me (your head), 14 someone else, 16 a helper (an NPC)
  *  row 2   who plays:   18 heads, 19-23 everyone in (tap your own to leave), 24-26 the helpers (tap + for one more)
  *  row 3   where:       27 the map, 29 the Party Room (a cake), 31 and the Arcade (a jukebox), 33 everywhere (a door)
@@ -27,6 +29,11 @@ public final class HideSeekLayout {
 
     public static final int SIZE = 54;
     public static final int HEADER = 4;
+    /** 0.68.0: how clever the NPC helpers are, Easy to Hard, left of the header. */
+    public static final int[] SKILLS = {0, 1, 2};
+    /** 0.68.0: what someone found does, right of the header: help look, or sit out and watch. */
+    public static final int FOUND_HELPS = 6;
+    public static final int FOUND_WATCHES = 7;
     public static final int SEEK_LABEL = 10;
     public static final int ME = 12;
     public static final int SOMEONE = 14;
@@ -55,6 +62,36 @@ public final class HideSeekLayout {
             case ME -> ME;
             case SOMEONE -> SOMEONE;
             case HELPER -> HELPER;
+        };
+    }
+
+    /** The slot of skill level {@code s}. */
+    public static int skillSlot(SkillLevel s) {
+        return SKILLS[s.ordinal()];
+    }
+
+    /** The slot of the choice for someone found: {@code helps} look, or sits out and watches. */
+    public static int foundSlot(boolean helps) {
+        return helps ? FOUND_HELPS : FOUND_WATCHES;
+    }
+
+    /** The picture of that choice (an item's name): a spyglass to help look, a chair to sit out. */
+    public static String foundPicture(boolean helps) {
+        return helps ? "SPYGLASS" : "OAK_STAIRS";
+    }
+
+    /** That choice's name. */
+    public static String foundName(boolean helps) {
+        return helps ? "&aFound? &7Help look!" : "&bFound? &7Sit and watch";
+    }
+
+    /** What a level does in Hide and Seek, for the grown-up who hovers (short lines). */
+    public static java.util.List<String> skillLore(SkillLevel s) {
+        return switch (s) {
+            case EASY -> java.util.List.of("&7Helpers wander and stay put.", "&7Giggles and warmer-colder help.");
+            case NORMAL -> java.util.List.of("&7Helpers search room by room", "&7and may sneak off once.",
+                    "&7A giggle only near the end.");
+            case HARD -> java.util.List.of("&7Fast helpers who listen,", "&7hiders who sneak away.", "&7No hints.");
         };
     }
 

@@ -11,6 +11,7 @@ import com.dierks.homecraft.games.GameContext;
 import com.dierks.homecraft.games.GameKind;
 import com.dierks.homecraft.games.GameSpec;
 import com.dierks.homecraft.games.GamesService;
+import com.dierks.homecraft.games.Refusal;
 import com.dierks.homecraft.games.GeneratedCourses;
 import com.dierks.homecraft.games.Scores;
 import com.dierks.homecraft.games.gen.api.GenCopy;
@@ -367,7 +368,24 @@ public final class MiniGolf implements Game, com.dierks.homecraft.games.cpu.Worl
         return rounds;
     }
 
-    /** Golf together: "Play with friends", its party and invites (D4). */
+    /**
+     * 0.68.0: "Play together" on a golf course is a pick on the Play together screen: the group's, or theirs alone.
+     */
+    public void playTogether(Player player, String courseId, Runnable back) {
+        GolfCourse c = playableCourse(courseId);
+        com.dierks.homecraft.games.group.PlayTogether t = com.dierks.homecraft.games.group.PlayTogether.of(games());
+        if (c == null || t == null) {
+            games().tell(player, Refusal.of(c == null ? "That course is closed right now."
+                    : "Playing together is switched off right now."));
+            return;
+        }
+        com.dierks.homecraft.games.group.GroupCatalog.Entry entry = new com.dierks.homecraft.games.group.GroupCatalog.Entry(
+                com.dierks.homecraft.games.group.GroupCatalog.Kind.GOLF, id(), c.id(), "Mini Golf: " + c.name(),
+                "SNOWBALL", 1, GolfGroup.MAX, null);
+        games().guard(t, () -> t.tap(player, entry, back));
+    }
+
+    /** Golf together: its line-up and its start (D4; 0.68.0: the group's). */
     public GolfTogether together() {
         return together;
     }

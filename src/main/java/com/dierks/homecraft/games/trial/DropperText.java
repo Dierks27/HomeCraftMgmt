@@ -95,6 +95,32 @@ public final class DropperText {
     }
 
     /** A bonk's title. */
+    // ---- 0.68.0: dropping together --------------------------------------------------------------------
+
+    /** The start of a drop together. */
+    public static final String TOGETHER_TITLE = "&bDrop together!";
+    public static final String TOGETHER_SUBTITLE = "&7Everyone jumps on Go";
+    /** On the first ledge, before everyone is there. */
+    public static final String WAIT_START_BAR = "&7Waiting for everyone to get here...";
+    /** Splashed: in the pool until the others land. */
+    public static final String WAIT_SUBTITLE = "&7Wait here for the others";
+    /** Carried along to the next level with the others. */
+    public static final String CARRY_TITLE = "&bOn we go!";
+    public static final String CARRY_SUBTITLE = "&7Down to the next level together";
+    /** The end, for someone carried past a level: never "didn't count" in red. */
+    public static final String HELPED_TITLE = "&aYou made it!";
+    public static final String HELPED_SUBTITLE = "&7Great dropping together";
+    public static final String HELPED = "&aYou made it to the bottom! &7(With a little help from the group, so no time"
+            + " for you this drop.)";
+
+    /** The pool's action bar: "&7Waiting for Lilah &8(12)". */
+    public static String waitingFor(java.util.List<String> names, int seconds) {
+        if (names == null || names.isEmpty()) {
+            return "&7Here we go...";
+        }
+        return "&7Waiting for &f" + String.join("&7, &f", names) + (seconds >= 0 ? " &8(" + seconds + ")" : "");
+    }
+
     public static final String BONK_TITLE = "&eBonk!";
 
     /** ...and its subtitle: "&amp;7Back to the top of level 2." ({@code level} 1-based). */

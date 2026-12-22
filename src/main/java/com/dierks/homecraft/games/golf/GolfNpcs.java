@@ -234,13 +234,13 @@ public final class GolfNpcs implements WorldNpcs {
                 CpuPlayer p = CpuRoster.byId(ch.joined());
                 if (c.claim(p, where)) {
                     golf.together().tellParty(lobby, "&b" + CpuRoster.tagged(c.name(p)) + " &e" + p.level().starText()
-                            + " &bjoined the golf party! &7Start when you like - or wait for a friend.");
+                            + " &bjoins your round! &7Tap Go when you like - or ask a friend.");
                 } else {
                     lobby.removeNpc(ch.joined());
                 }
             }
             if (!ch.left().isEmpty()) {
-                golf.together().tellParty(lobby, "&7The NPCs left the party.");
+                golf.together().tellParty(lobby, "&7The NPCs left the round.");
             }
             List<UUID> now2 = lobby.npcs();
             List<UUID> was = seen.put(lobby.id(), now2);

@@ -44,4 +44,32 @@ class FloorPlansTest {
             }
         }
     }
+
+    /**
+     * 0.68.0: the winners' podium's room draws from above (with its ceiling's beams and lanterns over it) and cut from
+     * the side, at every size the plan supports; with {@code HCM_PODIUM_DIR} set (and {@code HCM_PODIUM_PREFIX},
+     * "podium" if not) they are written there. Nothing is written in a normal test run.
+     */
+    @Test
+    void thePodiumsRoomDrawsAtEverySize() throws Exception {
+        ClubhouseSettings s = ClubhouseSettings.defaults();
+        String dir = System.getenv("HCM_PODIUM_DIR");
+        String prefix = System.getenv().getOrDefault("HCM_PODIUM_PREFIX", "podium");
+        String[] names = {"old", "grown", "high"};
+        Box[] boxes = {s.oldBox(), s.box(), s.highBox()};
+        for (int n = 0; n < boxes.length; n++) {
+            ClubhouseSite site = ClubhousePlanner.plan(boxes[n]);
+            assertEquals(3, ClubhousePlanner.roomPodium(boxes[n]).size(), names[n] + ": three steps");
+            BufferedImage top = FloorPlans.drawPodiumTop(site);
+            assertTrue(top.getWidth() > 16 * FloorPlans.CELL, names[n] + ": the room from above");
+            int[] room = FloorPlans.podiumRoom(boxes[n]);
+            BufferedImage cut = FloorPlans.drawPodiumCut(site, false, room[2] + 2, "a cut");
+            assertTrue(cut.getHeight() > (room[4] - room[1]) * 30, names[n] + ": floor to roof");
+            if (dir != null && !dir.isBlank()) {
+                for (File out : FloorPlans.writePodium(site, new File(dir), prefix + "-" + names[n])) {
+                    assertTrue(out.isFile() && out.length() > 1000, "written: " + out);
+                }
+            }
+        }
+    }
 }

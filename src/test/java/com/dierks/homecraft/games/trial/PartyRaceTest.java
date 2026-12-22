@@ -162,7 +162,7 @@ class PartyRaceTest {
     }
 
     @Test
-    void aRaceEndsWhenAllAreInOrTheWindowAfterTheFirstFinisherCloses() {
+    void aRaceEndsWhenAllAreInAndNeverCutsASlowRacerOffBehindAFastOne() {
         PartyRace all = race(0);
         seatAll(all);
         all.seatingDone();
@@ -176,26 +176,55 @@ class PartyRaceTest {
         assertEquals(List.of(PartyRace.Result.FINISHED, PartyRace.Result.FINISHED, PartyRace.Result.NOT_COUNTED),
                 all.results().stream().map(PartyRace.Line::result).toList(), "a race that didn't count after the finishers");
 
-        PartyRace window = race(0);
-        seatAll(window);
-        window.seatingDone();
-        long g = window.goTick();
-        window.tick(g);
+        // 0.68.0 (the owner: the race ended 2 minutes after the first finisher, cutting a slow player off): it waits
+        PartyRace slow = race(0);
+        seatAll(slow);
+        slow.seatingDone();
+        long g = slow.goTick();
+        slow.tick(g);
         tick.set(g + 400);
-        window.finished(AVA, 20_000, true, null);
-        assertEquals(PartyRace.Step.NONE, window.tick(g + 400 + PartyRace.FINISH_WINDOW_SECONDS * 20L - 1),
-                "the others have 2 minutes after the first finish");
-        assertEquals(PartyRace.Step.END, window.tick(g + 400 + PartyRace.FINISH_WINDOW_SECONDS * 20L), "then it ends");
-        assertEquals(PartyRace.Result.STILL_RACING, window.results().get(1).result(), "still racing, never a loss");
-        assertEquals("Sam - still racing", Text.plain(PartyRace.chatLine(window.results().get(1))), "said kindly");
+        slow.finished(AVA, 20_000, true, null);
+        assertEquals(PartyRace.Step.NONE, slow.tick(g + 400 + PartyRace.FINISH_WINDOW_SECONDS * 20L),
+                "two minutes after the first finish (the old cut-off): still on");
+        assertEquals(PartyRace.Step.NONE, slow.tick(g + 400 + 10 * 60 * 20L), "ten minutes after it: still on");
+        assertEquals(List.of("Sam", "Lee"), slow.stillRacing(), "it knows who it waits for (the leader's screen says)");
+        slow.finished(SAM, 700_000, true, null);
+        slow.finished(LEE, 710_000, true, null);
+        assertEquals(PartyRace.Step.END, slow.tick(g + 400 + 12 * 60 * 20L), "and ends when the slow ones are in");
+        assertEquals(PartyRace.Result.FINISHED, slow.results().get(2).result(), "their finish counted for the race");
 
         PartyRace longest = race(0);
         seatAll(longest);
         longest.seatingDone();
         long lg = longest.goTick();
         longest.tick(lg);
+        assertEquals(20, PartyRace.MAX_RACE_MINUTES, "one generous limit (games.group.race_minutes ships the same)");
+        assertEquals(PartyRace.Step.NONE, longest.tick(lg + PartyRace.MAX_RACE_MINUTES * 60L * 20L - 1));
         assertEquals(PartyRace.Step.END, longest.tick(lg + PartyRace.MAX_RACE_MINUTES * 60L * 20L),
-                "and no race runs past 10 minutes");
+                "and no race runs past it");
+        assertEquals(PartyRace.Result.STILL_RACING, longest.results().get(1).result(), "still racing, never a loss");
+        assertEquals("Ava - still racing", Text.plain(PartyRace.chatLine(longest.results().get(1))), "said kindly");
+    }
+
+    @Test
+    void theLeaderCanEndARaceThatIsWaitingForSomeone() {
+        PartyRace r = race(0);
+        assertFalse(r.endNow(), "nothing to end while the racers are still being seated");
+        seatAll(r);
+        r.seatingDone();
+        long g = r.goTick();
+        r.tick(g);
+        r.finished(AVA, 20_000, true, null);
+        assertEquals(PartyRace.Step.NONE, r.tick(g + 2_000), "waiting for Sam and Lee");
+        assertTrue(r.endNow(), "the leader's End the race");
+        assertEquals(PartyRace.Step.END, r.tick(g + 2_001), "it ends at its next tick");
+        assertEquals(PartyRace.Result.FINISHED, r.results().get(0).result(), "Ava's finish stands");
+        assertEquals(PartyRace.Result.STILL_RACING, r.results().get(1).result(), "the others were still racing");
+        assertFalse(r.endNow(), "once");
+
+        PartyRace short5 = new PartyRace(7, LOOP, List.of(new PartyRace.Racer(SAM, "Sam"), new PartyRace.Racer(AVA, "Ava")),
+                0, 5, tick::get, line -> { });
+        assertEquals(5, short5.maxMinutes(), "the limit is the server's to set (games.group.race_minutes)");
     }
 
     @Test
@@ -235,33 +264,14 @@ class PartyRaceTest {
         }
     }
 
-    // ---- 0.38.4: challenge anyone online ---------------------------------------------------------------
+    // ---- 0.68.0: no challenge, no invites: a line-up follows the group ------------------------------------
 
     @Test
-    void thePickerSaysWhySomeoneCantBeChallengedInTheirName() {
-        assertNull(PartyRaces.challengeNote(false, false, false, false, false), "free: green, tap to challenge");
-        assertEquals("in a party", PartyRaces.challengeNote(false, true, false, false, false));
-        assertEquals("in a game", PartyRaces.challengeNote(false, false, true, false, false),
-                "mid-run (a session outside the Clubhouse): never reached");
-        assertEquals("invites off", PartyRaces.challengeNote(false, false, false, true, false));
-        assertEquals("busy", PartyRaces.challengeNote(false, false, false, false, true),
-                "an invite waiting for them or out from them");
-        assertEquals("in a party", PartyRaces.challengeNote(false, true, true, true, true), "the first reason wins");
-        assertEquals("busy", PartyRaces.challengeNote(true, false, false, false, false), "never yourself");
-    }
-
-    @Test
-    void aChallengesYesWalksThemIntoTheClubhouseWhenItIsOpenElseTheLobbyAsBefore() {
-        assertTrue(PartyRaces.yesToClubhouse(true, true, false), "a challenge, the Clubhouse open: in they go");
-        assertFalse(PartyRaces.yesToClubhouse(true, true, true), "already in it: their party screen");
-        assertFalse(PartyRaces.yesToClubhouse(true, false, false), "the Clubhouse off: the ordinary lobby flow");
-        assertFalse(PartyRaces.yesToClubhouse(false, true, false), "an ordinary party invite: the lobby, as before");
-    }
-
-    @Test
-    void partyInvitesFollowThePlayersInviteSwitch() {
+    void groupAsksFollowThePlayersInviteSwitch() {
         assertTrue(Invites.FRIEND_GAMES.contains(TimeTrials.SPEC.id()),
-                "/hcm play invites off turns off party-race invites too; its cooldown and switches stay");
+                "/hcm play invites on|off still writes the row older builds read");
+        assertTrue(Invites.FRIEND_GAMES.contains(com.dierks.homecraft.games.group.GroupSettings.ID),
+                "/hcm play invites off turns off being asked into a group too (0.68.0)");
         assertEquals(8, TimeTrialsSettings.defaults().partyMax(), "games.trials.party_max ships at 8");
     }
 
@@ -309,12 +319,12 @@ class PartyRaceTest {
     }
 
     @Test
-    void theDropperHasNoPartyRaces() {
-        assertFalse(PartyRaces.offered(TrialKind.DROPPER), "the Dropper's only extra is its practice drop");
+    void theDropperHasItsGroupModeToo() {
+        assertTrue(PartyRaces.offered(TrialKind.DROPPER), "0.68.0: a Dropper's line-up drops together");
         Course dropper = new Course("drop", TrialKind.DROPPER, "Drop", Tier.EASY, "games", LOOP.start(), List.of(),
                 LOOP.finish(), null, 30, true, false, 1);
-        assertEquals(PartyRaces.NO_DROPPER, PartyRaces.courseProblem(dropper), "so a party on it is refused, with why");
-        assertNull(PartyRaces.courseProblem(LOOP), "a boat course has party races");
+        assertNull(PartyRaces.courseProblem(dropper), "so a line-up on it stands");
+        assertNull(PartyRaces.courseProblem(LOOP), "a boat course has races");
         assertNull(PartyRaces.courseProblem(LapsTest.straight()), "and so does parkour");
         assertEquals("That course is closed right now.", PartyRaces.courseProblem(null), "a closed course says so");
     }

@@ -54,9 +54,11 @@ class ClubhousePlannerTest {
      * (plan 14's was a7cb5894496a: plan 15 made the grown wing's Trophy Room the Kids' Party Room,
      * laid the grown Parlor out again round Mob Races' table and tidied the secret room; the main room and the Arcade
      * Room are block for block as they were); and plan 12's, which a wing kept at its old size (48 deep) still is, block
-     * for block (unchanged since plan 13).
+     * for block (unchanged since plan 13). Plan 18 (0.68.0): plan 17's room was 2b126cc9d4d2; the trophy hall's podium
+     * moved three rows back, midway between two beams, and is two blocks, one, and a half high (PodiumHeadroomTest);
+     * nothing else changed, and the old size's room has no trophy hall, so its hash is as it was.
      */
-    static final String HASH = "2b126cc9d4d2"; // the merged plan 17: downstairs Hide and Seek's, upstairs the High Parlor's
+    static final String HASH = "ef0f25dd8fc5"; // plan 18: plan 17's room (2b126cc9d4d2) with the trophy hall's podium moved and lowered
     static final String OLD_HASH = "f483b6018e6f";
     /** The box at its old size: the main room and the wing's first 16 rows. */
     static final Box OLD = Box.sized(MAIN.minX(), MAIN.minY(), MAIN.minZ(), 32, 16, ClubhouseSettings.OLD_SIZE_Z);
@@ -111,7 +113,7 @@ class ClubhousePlannerTest {
                 "moving the box moves the same room");
         assertNotEquals(SITE.plan().hash(), ClubhousePlanner.plan(moved).plan().hash(), "a hash names the blocks where"
                 + " they are");
-        assertEquals(17, ClubhousePlanner.ALGO, "merged plan 17 (0.61.0): the bigger Mini World downstairs, the high"
+        assertEquals(18, ClubhousePlanner.ALGO, "plan 18 (0.68.0): the trophy hall's podium clear of the beams; merged plan 17 (0.61.0): the bigger Mini World downstairs, the high"
                 + " Parlor and the attic upstairs (HighParlorTest pins the tall room): every server builds it once");
         assertEquals(OLD_HASH, ClubhousePlanner.plan(OLD).plan().hash(), "a wing kept at its old size is plan 12's"
                 + " room, block for block");
@@ -161,14 +163,17 @@ class ClubhousePlannerTest {
         assertTrue(p.get(0).y() > p.get(1).y() && p.get(1).y() > p.get(2).y(), "three heights, 1st highest: " + p);
         Box room = ClubhousePlanner.secretInside(BOX); // plan 17: a grown wing's are in the trophy hall upstairs
         assertEquals((room.minX() + room.maxX() + 1) / 2.0, p.get(0).x(), 1e-9, "1st in the Trophy Room's middle");
-        String[] tops = {ClubhousePlanner.GOLD, ClubhousePlanner.IRON, ClubhousePlanner.COPPER};
+        // plan 18: the trophy hall's steps are two blocks, one, and a half (a copper slab: its own block is the step)
+        String[] tops = {ClubhousePlanner.GOLD, ClubhousePlanner.IRON, ClubhousePlanner.COPPER_STEP};
         for (int n = 0; n < 3; n++) {
             ClubhouseSite.Spot s = p.get(n);
             assertTrue(room.contains(s.x(), s.y(), s.z()), "in the Trophy Room: " + s);
+            double over = Math.ceil(s.y());
             for (double dx : new double[]{-0.5, 0.5}) {
-                assertEquals(tops[n], at(b, s.x() + dx, s.y() - 1, s.z()), "on its plinth: " + s);
-                assertNull(at(b, s.x() + dx, s.y(), s.z()), "air at the feet");
-                assertNull(at(b, s.x() + dx, s.y() + 1, s.z()), "and at the head");
+                assertEquals(tops[n], at(b, s.x() + dx, over - 1, s.z()), "on its plinth: " + s);
+                assertNull(at(b, s.x() + dx, over, s.z()), "air at the feet");
+                assertNull(at(b, s.x() + dx, over + 1, s.z()), "and at the head");
+                assertNull(at(b, s.x() + dx, over + 2, s.z()), "and a block to spare (plan 18)");
             }
             assertEquals(180f, s.yaw(), "facing the archway");
         }
@@ -766,21 +771,22 @@ class ClubhousePlannerTest {
         List<ClubhousePlanner.Pedestal> ps = ClubhousePlanner.pedestals(BOX);
         assertEquals(3 + ClubhousePlanner.RECORD_PEDESTALS, ps.size());
         Box room = ClubhousePlanner.secretInside(BOX); // plan 17: a grown wing's are in the trophy hall upstairs
-        String[] tops = {ClubhousePlanner.GOLD, ClubhousePlanner.IRON, ClubhousePlanner.COPPER};
+        String[] tops = {ClubhousePlanner.GOLD, ClubhousePlanner.IRON, ClubhousePlanner.COPPER_STEP}; // plan 18
         Set<String> seen = new HashSet<>();
         for (int n = 0; n < ps.size(); n++) {
             ClubhousePlanner.Pedestal p = ps.get(n);
             for (ClubhousePlanner.Place3 c : new ClubhousePlanner.Place3[]{p.trophy(), p.head()}) {
                 assertTrue(room.contains(c.x(), c.y(), c.z()), "in the Trophy Room: " + c);
-                assertNotNull(at(b, c.x(), c.y() - 1, c.z()), "on its pedestal");
-                assertNull(at(b, c.x(), c.y(), c.z()), "air over it");
+                assertNotNull(at(b, c.x(), Math.ceil(c.y()) - 1, c.z()), "on its pedestal");
+                assertNull(at(b, c.x(), Math.ceil(c.y()), c.z()), "air over it");
                 assertTrue(seen.add(Math.floor(c.x()) + "," + Math.floor(c.z())), "one a block");
             }
             assertEquals(1.0, Math.abs(p.head().x() - p.trophy().x()) + Math.abs(p.head().z() - p.trophy().z()), 1e-9,
                     "the head is next to its trophy");
             assertEquals(p.trophy().yaw(), p.head().yaw(), "both face the same way");
             if (n < 3) {
-                assertEquals(tops[n], at(b, p.trophy().x(), p.trophy().y() - 1, p.trophy().z()), "podium " + (n + 1));
+                assertEquals(tops[n], at(b, p.trophy().x(), Math.ceil(p.trophy().y()) - 1, p.trophy().z()),
+                        "podium " + (n + 1));
             } else {
                 assertEquals(ClubhousePlanner.PEDESTAL, at(b, p.trophy().x(), p.trophy().y() - 1, p.trophy().z()));
             }
@@ -1133,7 +1139,7 @@ class ClubhousePlannerTest {
         }
         // displays only: no block is theirs (the plan is the planner's alone, pinned)
         assertEquals(HASH, SITE.plan().hash(), "no block is a slot machine's");
-        assertEquals(17, ClubhousePlanner.ALGO, "plan 10 was Mob Races' table, 11 the Arcade Room's, 13 the grown wing,"
+        assertEquals(18, ClubhousePlanner.ALGO, "plan 18 was the trophy hall's podium; plan 10 was Mob Races' table, 11 the Arcade Room's, 13 the grown wing,"
                 + " 14 the Hold'em table, 15 the Party Room and the Parlor laid out again, 16 the TVs, 17 the high Parlor"
                 + " and the bigger Mini World; the slot machines changed no plan");
         assertEquals(6 + 4, ClubhousePlanner.parlorMachines(BOX).size(), "the first six machines are where they were,"
@@ -1213,7 +1219,7 @@ class ClubhousePlannerTest {
         assertEquals("machine_deepmine", com.dierks.homecraft.pack.ClubModels.machineFor("deep_mine").name());
         assertEquals("machine_mobs", com.dierks.homecraft.pack.ClubModels.machineFor("mob_slots").name());
         assertEquals(HASH, SITE.plan().hash(), "no block is theirs: they are displays only");
-        assertEquals(17, ClubhousePlanner.ALGO, "plan 10 was Mob Races' table, 11 the Arcade Room's, 13 the grown wing,"
+        assertEquals(18, ClubhousePlanner.ALGO, "plan 18 was the trophy hall's podium; plan 10 was Mob Races' table, 11 the Arcade Room's, 13 the grown wing,"
                 + " 14 the Hold'em table, 15 the Party Room and the Parlor laid out again, 16 the TVs, 17 the high Parlor"
                 + " and the bigger Mini World; the slot machines changed no plan");
         assertEquals(6 + 4, ClubhousePlanner.parlorMachines(BOX).size(), "the first six machines are where they were,"

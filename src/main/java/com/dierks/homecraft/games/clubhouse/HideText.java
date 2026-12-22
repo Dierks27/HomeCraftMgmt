@@ -13,7 +13,7 @@ final class HideText {
 
     static final List<String> RULES = List.of("One looks, everyone else hides.",
             "The looker counts with eyes covered.", "Tap someone (or get close) to find them.",
-            "Found? Help find the others!", "Free, just for fun.");
+            "Found? Help look, or sit and watch.", "Free, just for fun.");
 
     // ---- the count ----
     static final String COVER = "&eCover your eyes!";
@@ -27,7 +27,9 @@ final class HideText {
     // ---- the seeking ----
     static final String FOUND_YOU = "&dFound you!";
     static final String HELP_NOW = "&7Now help find the others!";
-    static final String WATCH_NOW = "&7Watch the others hide!";
+    static final String WATCH_NOW = "&7Now watch from the dance floor!";
+    static final String WATCH_TITLE = "&dYou were found!";
+    static final String WATCH_HERE = "&eWatch from the dance floor!";
     static final String NEW_SEEKER = "&eYou look now!";
     static final String PUT_BACK = "&eThe game is in here!";
 
@@ -35,6 +37,8 @@ final class HideText {
     static final String ALL_FOUND = "&6Everyone found!";
     static final String HIDERS_WIN = "&aThe hiders win!";
     static final String HIDERS_WIN_SMALL = "&7Look where they hid!";
+    /** For someone found who sat out: nobody hidden is found any more, and they didn't win. */
+    static final String ROUND_OVER = "&eAll done!";
     static final String STOPPED = "&7Hide and Seek stopped.";
 
     // ---- the post and the screen ----

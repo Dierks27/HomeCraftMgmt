@@ -1,7 +1,6 @@
 package com.dierks.homecraft.games.golf;
 
 import com.dierks.homecraft.games.GamesService;
-import com.dierks.homecraft.games.Invite;
 import com.dierks.homecraft.games.Refusal;
 import com.dierks.homecraft.games.trial.Parties;
 import com.dierks.homecraft.games.trial.PartyLobby;
@@ -16,23 +15,19 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Golf together, around the round itself (EVENTS-OWNER-DECISIONS D4): the party, its invites and its
- * start. {@code /hcm play golf <course>} (or the course's own screen) has "Play with friends", which
- * makes a golf party of up to {@value GolfGroup#MAX} through C1's {@link Parties} (one party per
- * player across party races and golf) and opens its screen ({@link GolfPartyMenu}). Anyone in it
- * can invite a friend through the existing Invites system ([Accept] on Java, {@code /hcm play
- * accept} on Bedrock; its cooldown and invite switches stay); only the host can start; anyone can
- * leave, and a host who leaves passes the party on.
+ * Golf together, around the round itself (EVENTS-OWNER-DECISIONS D4; 0.68.0: a group's line-up, no longer a party
+ * with invites of its own). The group's leader (or a player alone) picks a golf course on the Play together screen, or
+ * taps "Play together" on the course's own screen: that makes the line-up of up to {@value GolfGroup#MAX} through C1's
+ * {@link Parties} ({@link #lineUp}: exactly who is in the group, nothing to answer) and opens its screen
+ * ({@link GolfPartyMenu}). Only the leader starts (Go is the group's: {@code PlayTogether}); leaving the group takes a
+ * player out of the line-up.
  *
- * <p>Starting takes everyone to hole 1 at once ({@link GolfRounds#startGroup}); from there the round
- * is {@link GolfGroup}'s turn flow. When the round is over the party opens again, so the same
+ * <p>Starting takes everyone free to hole 1 at once ({@link GolfRounds#startGroup}); from there the round
+ * is {@link GolfGroup}'s turn flow. When the round is over the line-up opens again, so the same
  * friends can play again. Nothing here moves tokens: each player's round is a normal round for the
- * boards and rewards, and being in a party pays nothing extra.
+ * boards and rewards, and playing together pays nothing extra.
  */
 public final class GolfTogether {
-
-    /** How long a golf invite waits for an answer. */
-    static final int INVITE_SECONDS = 60;
 
     private final MiniGolf golf;
 
@@ -61,125 +56,74 @@ public final class GolfTogether {
     }
 
     /**
-     * "Play with friends": the player's golf party on this course, made now if they have none, and its
-     * screen. Refused (the player told) when the course is closed, the player can't play golf here, or
-     * they are in another party.
+     * 0.68.0, the group's line-up for a round on {@code courseId}: {@code leader} hosts it and {@code members} are
+     * in it (up to {@value GolfGroup#MAX}), with no invite and nothing to answer ({@link Parties#lineUp}). A player
+     * alone makes a line-up of one, where NPC golfers may keep them company.
+     *
+     * @return why not, in plain words, or {@code null} when the line-up stands
      */
-    public void openLobby(Player p, String courseId, Runnable back) {
+    public String lineUp(Player leader, String courseId, List<UUID> members) {
         GolfCourse c = golf.playableCourse(courseId);
         if (c == null) {
-            games().tell(p, Refusal.of("That course is closed right now."));
-            return;
+            return "That course is closed right now.";
         }
-        Refusal refusal = games().canOpen(p, golf);
-        if (refusal != null) {
-            games().tell(p, refusal);
-            return;
+        UUID id = leader.getUniqueId();
+        List<UUID> all = new ArrayList<>(members == null ? List.of() : members);
+        if (!all.contains(id)) {
+            all.add(0, id);
         }
-        UUID id = p.getUniqueId();
-        PartyLobby l = parties().of(id);
-        if (l != null && l.kind() != PartyLobby.Kind.GOLF) {
-            games().tell(p, Refusal.of(PartyLobby.Why.IN_ANOTHER.message()));
-            return;
+        if (all.size() > GolfGroup.MAX) {
+            return "Mini golf fits " + GolfGroup.MAX + " players - you are " + all.size() + ".";
         }
-        if (l != null && !l.course().equals(c.id())) {
-            GolfCourse other = golf.course(l.course());
-            games().tell(p, Refusal.of("You're in a golf party on " + (other == null ? l.course() : other.name())
-                    + " - leave it first."));
-            return;
-        }
+        return parties().lineUp(PartyLobby.Kind.GOLF, c.id(), id, GolfGroup.MAX, all) == null
+                ? "Your last game is still going." : null;
+    }
+
+    /** The line-up's screen: who's coming and the leader's Go. Nothing when they have no golf line-up. */
+    public void openLobby(Player p, Runnable back) {
+        PartyLobby l = party(p.getUniqueId());
         if (l == null) {
-            l = parties().create(PartyLobby.Kind.GOLF, c.id(), id, GolfGroup.MAX);
-            if (l == null) {
-                games().tell(p, Refusal.of(PartyLobby.Why.IN_ANOTHER.message()));
-                return;
-            }
-            p.sendMessage(Text.of("&dGolf together on " + c.name() + " &7- invite up to " + (GolfGroup.MAX - 1)
-                    + " friends, then tap Start."));
+            p.sendMessage(Text.of("&7Pick a golf course to play first."));
+            return;
         }
         new GolfPartyMenu(golf.plugin(), golf, p, l.id(), back).open(p);
     }
 
-    /** "Invite a friend": the player picker, then the invite. */
-    public void invite(Player from, long partyId, Runnable back) {
-        PartyLobby l = lobby(partyId);
-        if (l == null || !l.has(from.getUniqueId())) {
-            games().tell(from, Refusal.of(PartyLobby.Why.CLOSED.message()));
-            return;
-        }
-        if (l.full()) {
-            games().tell(from, Refusal.of(PartyLobby.Why.FULL.message()));
-            return;
-        }
-        games().screens().pickPlayer(from, golf, to -> parties().of(to.getUniqueId()) == null,
-                to -> send(from, to, partyId), back);
-    }
-
-    /** Ask {@code to} to join the party. */
-    void send(Player from, Player to, long partyId) {
-        PartyLobby l = lobby(partyId);
-        if (l == null || !l.has(from.getUniqueId()) || l.state() != PartyLobby.State.OPEN) {
-            games().tell(from, Refusal.of(PartyLobby.Why.NOT_OPEN.message()));
-            return;
-        }
-        GolfCourse c = golf.course(l.course());
-        String course = c == null ? l.course() : c.name();
-        Invite i = games().invites().send(from, to, golf, "Mini Golf together on " + course, INVITE_SECONDS,
-                (invite, yes) -> answered(invite, yes, partyId));
-        if (i == null) {
-            from.sendMessage(Text.of("&7" + to.getName() + " can't be asked right now."));
-            return;
-        }
-        from.sendMessage(Text.of("&aInvite sent to " + to.getName() + " &7- it lasts " + INVITE_SECONDS + " seconds."));
-    }
-
-    private void answered(Invite invite, boolean yes, long partyId) {
-        Player from = Bukkit.getPlayer(invite.from());
-        Player to = Bukkit.getPlayer(invite.to());
-        if (!yes) {
-            if (from != null && to != null) {
-                from.sendMessage(Text.of("&7" + to.getName() + " didn't take your golf invite."));
-            }
-            return;
-        }
-        if (to == null) {
-            return;
-        }
-        PartyLobby l = lobby(partyId);
-        PartyLobby.Why no = l == null ? PartyLobby.Why.CLOSED : parties().join(partyId, to.getUniqueId());
-        if (no != null) {
-            games().tell(to, Refusal.of(no.message()));
-            return;
-        }
-        tellParty(l, "&d" + to.getName() + " &7joined the golf party (" + l.size() + " of " + l.max() + ").");
-        new GolfPartyMenu(golf.plugin(), golf, to, partyId, null).open(to);
-    }
-
-    /** "Ready" on the party screen. */
-    public void ready(Player p, boolean on) {
-        PartyLobby l = party(p.getUniqueId());
-        if (l != null && l.ready(p.getUniqueId(), on) == null) {
-            tellParty(l, "&7" + p.getName() + (on ? " is &aready&7." : " isn't ready yet."));
-        }
-    }
-
-    /** "Leave the party". */
-    public void leave(Player p) {
-        PartyLobby l = party(p.getUniqueId());
-        if (l == null) {
-            return;
-        }
-        PartyLobby.Left left = parties().leave(p.getUniqueId());
-        p.sendMessage(Text.of("&7You left the golf party."));
-        if (!left.closed()) {
-            tellParty(l, "&7" + p.getName() + " left the golf party.");
-            if (left.newHost() != null) {
-                Player host = Bukkit.getPlayer(left.newHost());
-                if (host != null) {
-                    host.sendMessage(Text.of("&dYou're the party's host now &7- you can start."));
+    /** Who the line-up's round is still waiting for (their names): everyone in it while it plays. */
+    public List<String> stillPlaying(PartyLobby l) {
+        List<String> out = new ArrayList<>();
+        if (l != null && l.state() == PartyLobby.State.PLAYING) {
+            for (UUID id : l.members()) {
+                Player p = Bukkit.getPlayer(id);
+                if (p != null && games().sessions().session(p) != null
+                        && golf.id().equals(games().sessions().session(p).gameId())) {
+                    out.add(p.getName());
                 }
             }
         }
+        return out;
+    }
+
+    /**
+     * 0.68.0, the leader's "End the game": everyone still on the course leaves their round (Leave game's own way:
+     * back to the Clubhouse when they came from it, else home), and the line-up opens again. False when
+     * {@code leader} hosts no round.
+     */
+    public boolean endNow(Player leader) {
+        PartyLobby l = party(leader.getUniqueId());
+        if (l == null || !l.isHost(leader.getUniqueId()) || l.state() != PartyLobby.State.PLAYING) {
+            return false;
+        }
+        tellParty(l, "&e" + leader.getName() + " ended the round.");
+        for (UUID id : l.members()) {
+            Player p = Bukkit.getPlayer(id);
+            com.dierks.homecraft.games.world.Session s = p == null ? null : games().sessions().session(p);
+            if (s != null && golf.id().equals(s.gameId())) {
+                games().sessions().leave(p, com.dierks.homecraft.games.EndReason.FINISH);
+            }
+        }
+        l.finish();
+        return true;
     }
 
     /**
@@ -216,8 +160,8 @@ public final class GolfTogether {
             }
             String busy = startProblem(m, c);
             if (busy != null) {
-                games().tell(host, Refusal.of(busy));
-                return;
+                tellParty(l, "&7" + busy); // 0.68.0: the others still play; nobody holds the round up
+                continue;
             }
             players.add(m);
         }
@@ -236,6 +180,7 @@ public final class GolfTogether {
         tellParty(l, "&dGolf together &7- everyone to hole 1 of " + c.name() + "!");
         if (!golf.rounds().startGroup(l.id(), c, players)) {
             l.finish(); // nobody could go: open again
+            games().tell(host, Refusal.of("Nobody could get to the first tee right now."));
         } else {
             golf.golfNpcs().started(l.id(), players, npcIds); // stage 2: on the shared card, never in a round
         }
@@ -261,7 +206,7 @@ public final class GolfTogether {
         }
     }
 
-    /** A quit: the player leaves their golf party (a host's passes on). */
+    /** A quit: the player leaves their golf line-up (a host's passes on). */
     void quit(UUID player) {
         PartyLobby l = party(player);
         if (l == null) {
@@ -269,7 +214,7 @@ public final class GolfTogether {
         }
         PartyLobby.Left left = parties().leave(player);
         if (!left.closed()) {
-            tellParty(l, "&7A player left the golf party.");
+            tellParty(l, "&7A player left the round's group.");
         }
     }
 

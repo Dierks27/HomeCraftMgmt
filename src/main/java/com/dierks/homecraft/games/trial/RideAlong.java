@@ -190,9 +190,10 @@ public final class RideAlong {
         if (t.riders().isRider(id) || t.riders().ofDriver(id) != null) {
             return rider.getName() + " is on a ride already.";
         }
-        if (games.parties().of(id) != null) {
-            return rider.getName() + " is in a party - a rider can't also be racing.";
-        }
+        PartyLobby theirs = games.parties().of(id);
+        if (theirs != null && (theirs.state() != PartyLobby.State.OPEN || theirs != games.parties().of(driver.getUniqueId()))) {
+            return rider.getName() + " is racing in another game - a rider can't also be racing.";
+        } // 0.68.0: someone in the driver's own line-up may ride instead of racing (they leave the line-up on Yes)
         NightRunner n = night(games);
         if (n != null && n.in(id)) {
             return rider.getName() + " is racing at Race Night.";
@@ -257,6 +258,10 @@ public final class RideAlong {
         TrialRun run = t.run(driver.getUniqueId());
         Entity boat = run != null && run.boat != null && run.boat.isValid() && TimeTrials.seated(driver, run)
                 ? run.boat : null;
+        PartyLobby theirs = games.parties().of(rider.getUniqueId());
+        if (theirs != null && theirs.state() == PartyLobby.State.OPEN) {
+            games.parties().leave(rider.getUniqueId()); // 0.68.0: riding instead of racing: out of the line-up
+        }
         t.riders().paired(driver, rider, run == null ? courseId : run.course.id(), boat);
     }
 

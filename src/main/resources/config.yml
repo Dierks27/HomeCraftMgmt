@@ -3207,6 +3207,10 @@ games:
   # Clubhouse downstairs), then the big green Go. The looker counts with eyes covered while everyone
   # hides; a tap on a hider (or getting close to one you can see) finds them, and the found help look.
   # Name tags are hidden during a round. No tokens, no money: nothing is won or lost.
+  # 0.68.0: two more picture choices on the setup screen. How clever the NPC helpers are (a turtle:
+  # easy; two rabbits: normal; three foxes: hard), and what someone found does (a spyglass: help
+  # look; a chair: sit out and watch from the dance floor). NPC helpers hide in spots worked out
+  # from the room itself, never two in one, never the same one round after round.
   hide_seek:
     # false = no Hide and Seek (the post and the tile go away).
     enabled: true
@@ -3221,17 +3225,43 @@ games:
     # Seconds between two giggles of one hider (5-120); twice as often near the end.
     hint_every_seconds: 15
     # The looker hears a note every two seconds once the giggles start: higher when nearer someone.
+    # (The giggles and this note are Easy's. On Normal a hider only giggles now and then in the last
+    # third of the looking, with no note; on Hard there is no hint at all.)
     warmer_colder: true
     # How near (blocks) the looker must get to a hider they can see to find them without a tap (1-5).
     find_reach: 2.5
-    # true = a hider who is found helps look for the others; false = they watch.
+    # What a new setup screen starts on (the screen's two pictures choose for a round, and the choice
+    # is kept for the next one): true = a hider who is found helps look for the others; false = they
+    # sit out and watch from the dance floor until the round ends.
     found_helps: true
-    # How fast an NPC looker walks (blocks a second, 0.8-2; a person walks about 4.3).
+    # How clever the NPC helpers are on a new setup screen: easy, normal or hard (the screen's three
+    # pictures choose for a round). easy = as before 0.68.0; normal = a step up; hard = a grown-up's game.
+    skill: normal
+    # Easy: how fast an NPC looker walks (blocks a second, 0.8-2; a person walks about 4.3).
     npc_speed: 1.6
-    # How near (blocks) an NPC looker must get to a hider it can see to find them (1-5).
+    # How near (blocks) an NPC looker must get to a hider it can see to find them, whichever way it
+    # faces (1-5). Every level.
     npc_reach: 2.0
     # The most NPC helpers that may hide in one round (0-3).
     max_helpers: 3
+    # Normal: the NPC looker searches room by room, the hiding spots first. How fast it walks (blocks
+    # a second, 1-4: never as fast as a person, who walks about 4.3).
+    normal_speed: 3.0
+    # Hard: how fast the NPC looker walks (blocks a second, 1-4).
+    hard_speed: 3.6
+    # Normal: how far (blocks, 2-10) the NPC looker spots a hider it is facing, with nothing in the
+    # way. Nobody is ever found through a wall.
+    normal_view: 3.5
+    # Hard: how far (blocks, 2-10) the NPC looker spots a hider it is facing.
+    hard_view: 5.5
+    # Hard: how near (blocks, 0-16) the NPC looker hears a hider who walks or runs, and goes to look.
+    # A hider who sneaks is heard at half that. 0 = it never listens.
+    hard_hearing: 8.0
+    # Normal: the most times an NPC helper hiding sneaks to another spot in a round (0-4), when a
+    # looker comes close and can't see it. Nobody ever sees it move.
+    normal_moves: 1
+    # Hard: the most times an NPC helper hiding sneaks to another spot in a round (0-4).
+    hard_moves: 2
   # The Snowball Fight in the Hub (0.62.0), for Christmas: soft snowballs, points, no damage. Tap
   # the snowman at the snowy square in the Hub (or its tile on the Games screen's Little ones or
   # Together tab): everyone for themselves or red against green, 2, 3 or 5 minutes, and up to three
@@ -3239,6 +3269,8 @@ games:
   # plays to the end gets play_tokens, the winners win_tokens more, under daily_cap. The square is
   # drawn with display entities only (never a block) and taken away when the season ends.
   # Admins: /hcm games snowball status|on|off|auto|start|stop|here [clear]|rebuild.
+  # 0.68.0: a picture choice on the setup screen for how clever the helpers are (a turtle: easy; two
+  # rabbits: normal; three foxes: hard). Points, prizes and caps are the same at every level.
   snowball:
     # false = no Snowball Fight (the square, the snowman and the tile go away).
     enabled: true
@@ -3277,6 +3309,57 @@ games:
     daily_cap: 12
     # true = snow falls over the square.
     snowfall: true
+    # 0.68.0: how clever the NPC helpers are on a new setup screen: easy, normal or hard (the
+    # screen's three pictures choose for a round, and the choice is kept for the next one).
+    # easy = the helpers as before 0.68.0 (npc_throw_seconds, npc_accuracy and gentle above are
+    # Easy's). normal = better aim, a quicker and less regular rhythm; they throw on the run, keep
+    # moving between forts and throw at players as readily as at each other; with gentle they still
+    # go a little easier on whoever is behind. hard = they lead a moving target, step out of a
+    # snowball's way, pick whoever is ahead or in the open, and gentle is off. On normal and hard
+    # they seldom throw at someone still frosty from a hit. A player in gentle_players is always
+    # treated one level easier.
+    skill: normal
+    # Normal: about how many seconds a helper waits between throws (0.6-8).
+    normal_throw_seconds: 1.4
+    # Normal: how often (out of 100) a helper's throw is aimed well (0-100).
+    normal_accuracy: 60
+    # Hard: about how many seconds a helper waits between throws (0.6-8).
+    hard_throw_seconds: 1.3
+    # Hard: how often (out of 100) a helper's throw is aimed well (0-100).
+    hard_accuracy: 80
+  # Playing together (0.68): ONE group for every game. /hcm together (also /hcm group, the Together
+  # tab's first tile, and "Play together" in the Clubhouse's kit) opens one screen of pictures:
+  # every game a group can play (the courses, the Droppers, golf, Hide and Seek, the Snowball Fight
+  # in season, The Floor Is Lava, Falling Floors). The leader taps one and everyone is taken there
+  # from wherever they are; afterwards they are still a group, back on the same screen with a big
+  # "Play again". A group is made when a second player joins and ends when it would hold one:
+  # nobody is ever the host of a leftover group. Leaving: the red button on that screen,
+  # /hcm group leave, or logging off.
+  # Family: /hcm group family <follower> <followed> (admin; or two taps on a member's head on the
+  # screen) sets up "Lilah follows Dad" once. From then on, whenever both are online they are a
+  # group by themselves, and she goes wherever he goes: no ask, no countdown, nothing to tap. It
+  # runs one way: her tap on a game only ASKS him, and he taps one big Go.
+  # Friends are asked with one picture (join, or no thanks), with no cooldown; a grey name on the
+  # Ask screen always says why. After the leader's Go they get go_seconds and "Not this one".
+  group:
+    # false = no groups and no Play together screen (each game is still played by its own way in).
+    enabled: true
+    # The most players in one group (2-12). A game that fits fewer says so on its picture.
+    max_players: 8
+    # After the leader's Go, how long friends see "Not this one" before they go along (0-30 seconds;
+    # 0 = at once). Family followers never wait.
+    go_seconds: 5
+    # How long an ask waits for its answer (15-600 seconds). It can be sent again at once.
+    ask_seconds: 120
+    # A race together waits for EVERY racer still going (nobody is cut off behind a fast one). It
+    # ends this many minutes after Go at the latest (5-60); the leader can end it sooner. It goes
+    # straight to its 3-2-1 unless the leader picks the warm-up (games.trials.warmup_seconds), and
+    # games.trials.party_max is still the most racers in one race.
+    race_minutes: 20
+    # A drop together (the Droppers): whoever splashes waits in the pool. This many seconds after
+    # the first splash (5-120), everyone goes to the next level together; someone who hasn't landed
+    # by then is simply carried along (their own run isn't timed that drop).
+    drop_wait_seconds: 20
 
 # ---------------------------------------------------------------------
 #  The Kitchen (0.63)

@@ -104,7 +104,11 @@ public final class GolfGroupCardMenu extends GameMenu {
             case PREV -> new GolfGroupCardMenu(plugin, golf, viewer, card, page - 1, back).open(viewer);
             case NEXT -> new GolfGroupCardMenu(plugin, golf, viewer, card, page + 1, back).open(viewer);
             case AGAIN -> {
-                if (party != null) {
+                com.dierks.homecraft.games.group.PlayTogether t =
+                        com.dierks.homecraft.games.group.PlayTogether.of(plugin.games());
+                if (t != null) {
+                    plugin.games().guard(t, () -> t.open(viewer, null)); // 0.68.0: the Play together screen's Play again
+                } else if (party != null) {
                     new GolfPartyMenu(plugin, golf, viewer, party.id(), null).open(viewer);
                 }
             }
@@ -187,7 +191,7 @@ public final class GolfGroupCardMenu extends GameMenu {
         out[EXIT] = new Tile(EXIT, Material.BARRIER, "&cClose", List.of());
         if (again) {
             out[AGAIN] = new Tile(AGAIN, Material.LIME_CONCRETE, "&aPlay again together",
-                    List.of("&7Back to your party.", "&eClick to open it"));
+                    List.of("&7Back to Play together.", "&eClick to open it"));
         }
         List<Tile> all = new ArrayList<>();
         for (int i = 0; i < SIZE; i++) {

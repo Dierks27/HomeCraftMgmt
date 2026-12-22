@@ -1,0 +1,214 @@
+package com.dierks.homecraft.games.group;
+
+import com.dierks.homecraft.games.trial.Tier;
+import com.dierks.homecraft.games.trial.TrialKind;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Every game a group can play, as the Play together screen lists them (0.68.0). Pure: {@link #build} turns what is
+ * open right now ({@link Source}) into {@link Entry entries}, one picture each, in the order they are shown: the
+ * race courses, the Droppers, golf, then the games with a room of their own. A game that is switched off has no
+ * entry; one that is on but can't be played this minute keeps its entry, greyed, with the reason in its name.
+ */
+public final class GroupCatalog {
+
+    /** What sort of game an entry is: it decides how a group is taken to it. */
+    public enum Kind {
+        /** A time-trial course raced together (parkour, Sky Rings, ice boat): one 3-2-1 for everyone. */
+        RACE,
+        /** A Dropper, dropped together: everyone in the shaft at once, level by level. */
+        DROPPER,
+        /** Mini golf together: everyone plays the same hole. */
+        GOLF,
+        /** Hide and Seek, in the Clubhouse's Party Room. */
+        HIDE_SEEK,
+        /** The Snowball Fight, in the Hub (in season). */
+        SNOWBALL,
+        /** The Floor Is Lava, in its playroom. */
+        LAVA,
+        /** Falling Floors, in its arena. */
+        FLOORS
+    }
+
+    /**
+     * One course the trials or golf have open.
+     *
+     * @param dropper whether it is a Dropper (its group mode is its own)
+     * @param icon    the material's name its tile wears
+     * @param stars   how hard it is, 1 to 4, shown as the number on its tile (1: no number)
+     */
+    public record Course(String id, String name, boolean dropper, String icon, int stars) {
+
+        public Course(String id, String name, boolean dropper, String icon) {
+            this(id, name, dropper, icon, 1);
+        }
+    }
+
+    /**
+     * The picture a course's tile wears. There are three or four parkours and Droppers side by side, and a child who
+     * can't read tells them apart by this alone, so each step of difficulty has its own: a parkour is a block to jump
+     * on, green, yellow, red or black; a Dropper is a bucket, with a fish in it, of water, of snow or of milk. Sky
+     * Rings and the boats keep the picture they have everywhere (there is one of each).
+     */
+    public static String courseIcon(TrialKind kind, Tier tier) {
+        int n = tier == null ? 0 : tier.ordinal();
+        return switch (kind) {
+            case PARKOUR -> List.of("LIME_WOOL", "YELLOW_WOOL", "RED_WOOL", "BLACK_WOOL").get(n);
+            case DROPPER -> List.of("TROPICAL_FISH_BUCKET", "WATER_BUCKET", "POWDER_SNOW_BUCKET", "MILK_BUCKET").get(n);
+            case ELYTRA -> "ELYTRA";
+            case BOAT -> "OAK_BOAT";
+        };
+    }
+
+    /** The number on a course's tile: 1 easy, 2 medium, 3 hard, 4 beyond that (1 where there is only one). */
+    public static int stars(TrialKind kind, Tier tier) {
+        return tier == null || (kind != TrialKind.PARKOUR && kind != TrialKind.DROPPER) ? 1 : tier.ordinal() + 1;
+    }
+
+    /** The picture of the {@code n}th golf course: each its own, and none the Snowball Fight's. */
+    public static String golfIcon(int n) {
+        List<String> icons = List.of("WHITE_BANNER", "FLOWER_POT", "OAK_SAPLING", "GRASS_BLOCK", "SUNFLOWER");
+        return icons.get(Math.floorMod(n, icons.size()));
+    }
+
+    /**
+     * A game with a room of its own.
+     *
+     * @param on  whether its switch is on (off: no entry at all)
+     * @param why why it can't be played this minute, or {@code null} (on and ready)
+     */
+    public record Room(boolean on, String why) {
+
+        public static final Room OFF = new Room(false, null);
+        public static final Room READY = new Room(true, null);
+    }
+
+    /** What is open right now. */
+    public interface Source {
+
+        /** The open time-trial courses, in the Games screen's order (empty: the trials are off). */
+        List<Course> courses();
+
+        /** The playable golf courses (empty: golf is off). */
+        List<Course> golf();
+
+        Room hideSeek();
+
+        Room snowball();
+
+        Room lava();
+
+        Room floors();
+    }
+
+    /**
+     * One tile.
+     *
+     * @param icon the material's name
+     * @param min  the fewest who can play it (1: also alone)
+     * @param max  the most who can play it at once
+     * @param why  why it can't be played this minute, or {@code null}
+     * @param stars the number on its tile ({@link Course#stars})
+     */
+    public record Entry(Kind kind, String gameId, String ref, String name, String icon, int min, int max, String why,
+                        int stars) {
+
+        public Entry(Kind kind, String gameId, String ref, String name, String icon, int min, int max, String why) {
+            this(kind, gameId, ref, name, icon, min, max, why, 1);
+        }
+
+        public Groups.Pick pick() {
+            return new Groups.Pick(kind.name(), gameId, ref, name);
+        }
+
+        public boolean ready() {
+            return why == null;
+        }
+    }
+
+    public static final String TRIALS = "trials";
+    public static final String GOLF = "golf";
+    public static final String HIDE_SEEK = "hide_seek";
+    public static final String SNOWBALL = "snowball";
+    public static final String LAVA = "floor_is_lava";
+    public static final String FLOORS = "falling_floors";
+
+    /** The games with an entry each (the tests hold the list to the games' own ids). */
+    public static final List<String> ROOM_GAMES = List.of(HIDE_SEEK, SNOWBALL, LAVA, FLOORS);
+
+    private GroupCatalog() {
+    }
+
+    /**
+     * The catalog now.
+     *
+     * @param raceMax the most racers on one course
+     * @param golfMax the most golfers in one group
+     * @param groupMax the most players in a group
+     */
+    public static List<Entry> build(Source s, int raceMax, int golfMax, int groupMax) {
+        List<Entry> out = new ArrayList<>();
+        for (Course c : s.courses()) {
+            if (!c.dropper()) {
+                out.add(new Entry(Kind.RACE, TRIALS, c.id(), c.name(), c.icon(), 1, raceMax, null, c.stars()));
+            }
+        }
+        for (Course c : s.courses()) {
+            if (c.dropper()) {
+                out.add(new Entry(Kind.DROPPER, TRIALS, c.id(), c.name(), c.icon(), 1, raceMax, null, c.stars()));
+            }
+        }
+        for (Course c : s.golf()) {
+            out.add(new Entry(Kind.GOLF, GOLF, c.id(), c.name(), c.icon(), 1, golfMax, null));
+        }
+        room(out, s.hideSeek(), Kind.HIDE_SEEK, HIDE_SEEK, "Hide and Seek", "ENDER_EYE", groupMax);
+        room(out, s.snowball(), Kind.SNOWBALL, SNOWBALL, "Snowball Fight", "SNOWBALL", groupMax);
+        room(out, s.lava(), Kind.LAVA, LAVA, "The Floor Is Lava", "LAVA_BUCKET", groupMax);
+        room(out, s.floors(), Kind.FLOORS, FLOORS, "Falling Floors", "TNT", groupMax);
+        return out;
+    }
+
+    private static void room(List<Entry> out, Room r, Kind kind, String gameId, String name, String icon, int max) {
+        if (r != null && r.on()) {
+            out.add(new Entry(kind, gameId, "", name, icon, 1, max, r.why()));
+        }
+    }
+
+    /** The entry for {@code pick} in {@code entries}, or {@code null} (it closed meanwhile). */
+    public static Entry find(List<Entry> entries, Groups.Pick pick) {
+        if (pick == null) {
+            return null;
+        }
+        for (Entry e : entries) {
+            if (e.gameId().equals(pick.gameId()) && e.ref().equalsIgnoreCase(pick.ref())) {
+                return e;
+            }
+        }
+        for (Entry e : entries) {
+            // a game with a room of its own has one entry; its pick may carry what was chosen there (a lava mode)
+            if (e.ref().isEmpty() && e.gameId().equals(pick.gameId()) && ROOM_GAMES.contains(e.gameId())) {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Why {@code coming} players can't play {@code e} now, in a few words, or {@code null}: it isn't ready, or
+     * there are more of them than fit.
+     */
+    public static String problem(Entry e, int coming) {
+        if (e == null) {
+            return "That one is closed right now.";
+        }
+        if (e.why() != null) {
+            return e.why();
+        }
+        if (coming > e.max()) {
+            return e.name() + " fits " + e.max() + " players - you are " + coming + ".";
+        }
+        return null;
+    }
+}

@@ -1,5 +1,6 @@
 package com.dierks.homecraft.games.snow;
 
+import com.dierks.homecraft.games.SkillLevel;
 import com.dierks.homecraft.games.cpu.CpuLevel;
 import com.dierks.homecraft.games.cpu.CpuPlayer;
 import com.dierks.homecraft.games.cpu.CpuPlayers;
@@ -32,35 +33,27 @@ import java.util.UUID;
  * to another. Its throws come every few seconds, never on a beat ({@link SnowAim#nextGap}), at the other helpers as much
  * as at people, at a player who is behind less, at a little one least ({@link SnowAim#pick}); and they miss on purpose
  * more often than not ({@link SnowAim#miss}). The game, not this, counts what a snowball does. NPCs never touch tokens.
+ *
+ * <p>0.68.0: that is Easy. What a helper does at each skill level is {@link SnowSkill}'s numbers in {@link SnowBrain}'s
+ * tick (pure: it decides, this draws the body and throws the snowball); Normal and Hard throw oftener, straighter and
+ * on the run, and Hard leads a moving target and steps out of a snowball's way.
  */
 final class SnowNpcs implements WorldNpcs {
 
     /** The NPC players' word for where an NPC in the Snowball Fight is (never in two games at once). */
     static final String WHERE = "snowball";
-    /** How far a helper runs a tick (about 3 blocks a second: a child runs faster). */
-    static final double STEP = 0.15;
-    /** A helper waits this long after Go before its first throw, so everyone has a moment to look round. */
-    static final long FIRST_THROW_MS = 1_200;
+    /** How many ticks back a target's place is remembered, to tell how fast and which way it is moving. */
+    static final int TRACK = 5;
 
     /** One helper in the round. */
     private static final class Body {
         final CpuPlayer npc;
-        double x;
-        double y;
-        double z;
-        float yaw;
-        SnowArena.Spot to;
-        long crouchUntil;
-        long nextThrow;
-        int throwsHere;
+        final SnowBrain mind;
         int cheer;
 
-        Body(CpuPlayer npc, SnowArena.Spot at) {
+        Body(CpuPlayer npc, SnowBrain mind) {
             this.npc = npc;
-            this.x = at.x();
-            this.y = at.y();
-            this.z = at.z();
-            this.yaw = at.yaw();
+            this.mind = mind;
         }
 
         String key() {
@@ -74,6 +67,9 @@ final class SnowNpcs implements WorldNpcs {
     private NpcBodies bodies;
     private CpuPlayers npcs;
     private SnowRound round;
+    private SnowSkill skill;
+    /** Where everyone in the round was over the last few ticks (oldest first), for a throw that leads its target. */
+    private final Map<UUID, java.util.ArrayDeque<double[]>> tracks = new LinkedHashMap<>();
     private boolean started;
     private long ticks;
 
@@ -81,18 +77,28 @@ final class SnowNpcs implements WorldNpcs {
         this.game = game;
     }
 
-    /** A round starts with these helpers (each already claimed), each at its start. Their bodies come next tick. */
-    void begin(SnowRound r, CpuPlayers c, List<CpuPlayer> helpers, Map<UUID, SnowArena.Spot> starts) {
+    /**
+     * A round starts with these helpers (each already claimed), each at its start, at {@code level}. Their bodies come
+     * next tick.
+     */
+    void begin(SnowRound r, CpuPlayers c, List<CpuPlayer> helpers, Map<UUID, SnowArena.Spot> starts, SkillLevel level) {
         clear();
         round = r;
         npcs = c;
         started = false;
+        skill = SnowSkill.of(game.settings(), level);
         for (CpuPlayer n : helpers) {
             SnowArena.Spot at = starts.get(n.id());
+            SnowRound.Member m = r.member(n.id());
             if (at != null) {
-                cast.put(n.id(), new Body(n, at));
+                cast.put(n.id(), new Body(n, new SnowBrain(n.id(), m == null ? null : m.team(), at)));
             }
         }
+    }
+
+    /** The level this round's helpers play at, or {@code null}. */
+    SkillLevel level() {
+        return skill == null ? null : skill.level();
     }
 
     /** Whether helper {@code id} is in the round now. */
@@ -103,7 +109,7 @@ final class SnowNpcs implements WorldNpcs {
     /** Where helper {@code id} stands ({@code x, y, z}), or {@code null}. */
     double[] where(UUID id) {
         Body b = cast.get(id);
-        return b == null ? null : new double[] {b.x, b.y, b.z};
+        return b == null ? null : new double[] {b.mind.x(), b.mind.y(), b.mind.z()};
     }
 
     /** Helper {@code id}'s body box: its mannequin's, else one a person's size where it stands. */
@@ -116,7 +122,8 @@ final class SnowNpcs implements WorldNpcs {
         if (m != null && m.isValid()) {
             return m.getBoundingBox();
         }
-        return new BoundingBox(b.x - 0.3, b.y, b.z - 0.3, b.x + 0.3, b.y + 1.8, b.z + 0.3);
+        SnowBrain at = b.mind;
+        return new BoundingBox(at.x() - 0.3, at.y(), at.z() - 0.3, at.x() + 0.3, at.y() + 1.8, at.z() + 0.3);
     }
 
     /** Which helper {@code e} is the body of, or {@code null}. */
@@ -136,15 +143,15 @@ final class SnowNpcs implements WorldNpcs {
     /** Helper {@code id} was hit: it ducks a moment longer. */
     void hit(UUID id) {
         Body b = cast.get(id);
-        if (b != null && b.to == null) {
-            b.crouchUntil = Math.max(b.crouchUntil, game.now() + 600);
+        if (b != null) {
+            b.mind.hit(game.now());
         }
     }
 
     /** The time is up: the winners among the helpers jump about, the rest wave. */
     void cheer(Set<UUID> winners) {
         for (Map.Entry<UUID, Body> b : cast.entrySet()) {
-            b.getValue().to = null;
+            b.getValue().mind.stop();
             b.getValue().cheer = winners.contains(b.getKey()) ? 12 : 4;
         }
     }
@@ -170,11 +177,13 @@ final class SnowNpcs implements WorldNpcs {
         long now = game.now();
         if (r.phase() == SnowRound.Phase.PLAY && !started) {
             started = true;
+            List<SnowBrain> all = minds();
             for (Body b : cast.values()) {
-                b.nextThrow = now + FIRST_THROW_MS + rng.nextLong(1_500);
-                b.throwsHere = 0;
-                b.to = cover(b, r, a);
+                b.mind.start(now, a, all, rng);
             }
+        }
+        if (r.phase() == SnowRound.Phase.PLAY) {
+            track(r);
         }
         for (Body b : new ArrayList<>(cast.values())) {
             SnowRound.Member m = r.member(b.npc.id());
@@ -189,7 +198,7 @@ final class SnowNpcs implements WorldNpcs {
                 bodies.swing(b.key());
                 b.cheer--;
             }
-            Location at = new Location(w, b.x, b.y, b.z, b.yaw, 0f);
+            Location at = new Location(w, b.mind.x(), b.mind.y(), b.mind.z(), b.mind.yaw(), 0f);
             Mannequin body = bodies.place(b.key(), b.npc, CpuLevel.EASY, at, crouch ? Pose.SNEAKING : Pose.STANDING,
                     false, false);
             if (body != null && ticks % 20 == 1) {
@@ -201,47 +210,39 @@ final class SnowNpcs implements WorldNpcs {
         }
     }
 
-    /** A helper's tick of the throwing: run, crouch, stand and throw. Returns whether it is crouching. */
-    private boolean play(Body b, SnowRound.Member m, SnowRound r, SnowArena a, World w, long now) {
-        if (b.to != null) {
-            double dx = b.to.x() - b.x;
-            double dz = b.to.z() - b.z;
-            double d = Math.hypot(dx, dz);
-            if (d <= STEP) {
-                b.x = b.to.x();
-                b.z = b.to.z();
-                b.yaw = b.to.yaw();
-                b.to = null;
-                b.crouchUntil = now + 700 + rng.nextLong(1_100);
-                b.throwsHere = 1 + rng.nextInt(3);
-            } else {
-                b.x += dx / d * STEP;
-                b.z += dz / d * STEP;
-                b.yaw = SnowArena.yawTo(b.x, b.z, b.to.x(), b.to.z());
-            }
-            return false;
+    private List<SnowBrain> minds() {
+        List<SnowBrain> out = new ArrayList<>();
+        for (Body b : cast.values()) {
+            out.add(b.mind);
         }
-        if (now < b.crouchUntil) {
-            return true;
-        }
-        if (now >= b.nextThrow) {
-            throwOne(b, m, r, w, now);
-            b.nextThrow = now + SnowAim.nextGap(game.settings().npcThrowSeconds(), rng.nextDouble());
-            b.throwsHere--;
-            if (b.throwsHere <= 0) {
-                b.to = cover(b, r, a);
-            } else {
-                b.crouchUntil = now + 500 + rng.nextLong(900);
-            }
-        }
-        return false;
+        return out;
     }
 
-    /** One throw: someone picked by the gentle weights, aimed well or missed on purpose. */
-    private void throwOne(Body b, SnowRound.Member self, SnowRound r, World w, long now) {
+    /** Where everyone is this tick, kept for {@value #TRACK} ticks. */
+    private void track(SnowRound r) {
+        Set<UUID> in = new java.util.HashSet<>();
+        for (SnowRound.Member m : r.members()) {
+            BoundingBox box = game.boxOf(m.id());
+            if (box == null) {
+                continue;
+            }
+            in.add(m.id());
+            java.util.ArrayDeque<double[]> t = tracks.computeIfAbsent(m.id(), k -> new java.util.ArrayDeque<>());
+            t.addLast(new double[] {box.getCenterX(), box.getCenterZ()});
+            while (t.size() > TRACK + 1) {
+                t.removeFirst();
+            }
+        }
+        tracks.keySet().retainAll(in);
+    }
+
+    /**
+     * A helper's tick of the throwing ({@link SnowBrain#tick}): its mind decides, and a throw it asks for flies.
+     * Returns whether it is crouching.
+     */
+    private boolean play(Body b, SnowRound.Member self, SnowRound r, SnowArena a, World w, long now) {
         SnowballSettings s = game.settings();
-        List<SnowAim.Target> targets = new ArrayList<>();
-        List<double[]> at = new ArrayList<>();
+        List<SnowBrain.Foe> foes = new ArrayList<>();
         for (SnowRound.Member m : r.members()) {
             if (m.id().equals(self.id()) || r.friends(self.id(), m.id())) {
                 continue;
@@ -250,35 +251,24 @@ final class SnowNpcs implements WorldNpcs {
             if (box == null) {
                 continue;
             }
-            double cx = box.getCenterX();
-            double cy = box.getMinY() + box.getHeight() * 0.55;
-            double cz = box.getCenterZ();
-            double dist = Math.hypot(cx - b.x, cz - b.z);
+            double vx = 0;
+            double vz = 0;
+            java.util.ArrayDeque<double[]> t = tracks.get(m.id());
+            if (t != null && t.size() > 1) {
+                vx = (t.getLast()[0] - t.getFirst()[0]) / (t.size() - 1);
+                vz = (t.getLast()[1] - t.getFirst()[1]) / (t.size() - 1);
+            }
             boolean little = !m.npc() && s.gentleWith(playerName(m));
-            targets.add(new SnowAim.Target(m.id(), m.npc(), little, r.score(m.id()), dist));
-            at.add(new double[] {cx, cy, cz});
+            foes.add(new SnowBrain.Foe(m.id(), m.npc(), little, r.score(m.id()), box.getCenterX(), box.getMinY(),
+                    box.getCenterZ(), box.getHeight(), vx, vz, r.frosty(m.id(), now)));
         }
-        int i = SnowAim.pick(targets, r.topScore(), s.gentle(), rng.nextDouble());
-        if (i < 0) {
-            return;
+        List<SnowBrain.Ball> balls = skill.dodge() > 0 ? game.ballsAt(self.id(), r) : List.of();
+        SnowBrain.Throw t = b.mind.tick(now, skill, s, a, foes, balls, r.topScore(), minds(), rng);
+        if (t != null) {
+            bodies.swing(b.key());
+            game.npcThrow(b.npc.id(), new Location(w, t.fx(), t.fy(), t.fz()), t.v(), bodies.body(b.key()));
         }
-        double[] t = at.get(i);
-        double dx = t[0] - b.x;
-        double dz = t[2] - b.z;
-        double flat = Math.max(0.01, Math.hypot(dx, dz));
-        double off = SnowAim.miss(s.npcAccuracy(), targets.get(i), s.gentle(), rng.nextDouble(), rng.nextDouble(),
-                rng.nextDouble());
-        // the miss goes to the side, across the line of the throw
-        double tx = t[0] + (-dz / flat) * off;
-        double tz = t[2] + (dx / flat) * off;
-        b.yaw = SnowArena.yawTo(b.x, b.z, t[0], t[2]);
-        double fx = b.x + dx / flat * 0.6;
-        double fz = b.z + dz / flat * 0.6;
-        double fy = b.y + 1.5;
-        SnowAim.Vec v = SnowAim.velocity(tx - fx, t[1] - fy, tz - fz, SnowAim.NPC_SPEED);
-        Mannequin body = bodies.body(b.key());
-        bodies.swing(b.key());
-        game.npcThrow(b.npc.id(), new Location(w, fx, fy, fz), v, body);
+        return b.mind.crouched();
     }
 
     private static String playerName(SnowRound.Member m) {
@@ -286,29 +276,11 @@ final class SnowNpcs implements WorldNpcs {
         return p != null ? p.getName() : m.name();
     }
 
-    /** A place to hide next: behind a fort on its side, not where another helper is or was just now. */
-    private SnowArena.Spot cover(Body b, SnowRound r, SnowArena a) {
-        SnowRound.Member m = r.member(b.npc.id());
-        Team side = m == null ? null : m.team();
-        List<SnowArena.Spot> spots = new ArrayList<>(a.covers(side));
-        spots.removeIf(s -> Math.hypot(s.x() - b.x, s.z() - b.z) < 1.0);
-        for (Body o : cast.values()) {
-            if (o == b) {
-                continue;
-            }
-            spots.removeIf(s -> Math.hypot(s.x() - o.x, s.z() - o.z) < 1.2
-                    || (o.to != null && Math.hypot(s.x() - o.to.x(), s.z() - o.to.z()) < 1.2));
-        }
-        if (spots.isEmpty()) {
-            return null;
-        }
-        return spots.get(rng.nextInt(spots.size()));
-    }
-
     /** Helper {@code b} goes home: a puff where it stood, its body down, free for other games. */
     private void gone(Body b, World w) {
         if (w != null) {
-            w.spawnParticle(Particle.POOF, new Location(w, b.x, b.y + 0.8, b.z), 12, 0.25, 0.5, 0.25, 0.02);
+            w.spawnParticle(Particle.POOF, new Location(w, b.mind.x(), b.mind.y() + 0.8, b.mind.z()), 12, 0.25, 0.5,
+                    0.25, 0.02);
         }
         if (bodies != null) {
             bodies.remove(b.key());
@@ -332,6 +304,8 @@ final class SnowNpcs implements WorldNpcs {
         }
         round = null;
         started = false;
+        skill = null;
+        tracks.clear();
     }
 
     @Override
@@ -341,8 +315,8 @@ final class SnowNpcs implements WorldNpcs {
         }
         List<String> who = new ArrayList<>();
         for (Body b : cast.values()) {
-            who.add(b.npc.name());
+            who.add(b.npc.name() + (b.mind.dodges() > 0 ? " (dodged " + b.mind.dodges() + ")" : ""));
         }
-        return "Snowball Fight NPCs: " + String.join(", ", who);
+        return "Snowball Fight NPCs (" + (skill == null ? "?" : skill.level().id()) + "): " + String.join(", ", who);
     }
 }

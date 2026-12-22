@@ -40,41 +40,50 @@ class GolfTogetherScreensTest {
         for (int i = 2; i < members; i++) {
             m.add(new GolfPartyMenu.Member("P" + i, false, false, false));
         }
-        return new GolfPartyMenu.View("Meadow", 9, 27, m, 4, youHost, youHost, open, startBlock);
+        return new GolfPartyMenu.View("Meadow", 9, 27, m, 4, youHost, open, startBlock);
     }
 
     @Test
-    void thePartyShowsWhosInWhoHostsAndWhosReady() {
+    void theLineUpShowsWhosComingWhoLeadsAndOneBigGo() {
         List<GolfPartyMenu.Tile> t = GolfPartyMenu.tiles(party(true, null, 2, true), false);
         assertEquals(GolfPartyMenu.SIZE, t.size(), "27 slots");
         for (int i = 0; i < t.size(); i++) {
             assertEquals(i, t.get(i).slot(), "every slot, in order");
         }
-        assertEquals("&dGolf together &7- Meadow, 2 of 4 in", t.get(GolfPartyMenu.HEADER).name(), "the course, 2 of 4");
-        assertEquals("&aSam &7(you) &7- host, ready", t.get(GolfPartyMenu.FIRST_MEMBER).name(), "the host, ready");
-        assertEquals("&fAva", t.get(GolfPartyMenu.FIRST_MEMBER + 1).name(), "a friend, not ready yet");
+        assertEquals("&dGolf together &7- Meadow, 2 coming", t.get(GolfPartyMenu.HEADER).name(), "the course, who comes");
+        assertEquals("&aSam &7(you) &7- leader", t.get(GolfPartyMenu.FIRST_MEMBER).name(), "the leader");
+        assertEquals("&fAva", t.get(GolfPartyMenu.FIRST_MEMBER + 1).name(), "a friend: coming, nothing to tap");
         assertEquals(Material.LIGHT_GRAY_STAINED_GLASS_PANE, t.get(GolfPartyMenu.FIRST_MEMBER + 2).material(),
                 "a free spot");
-        assertEquals("&aStart &7- everyone to hole 1", t.get(GolfPartyMenu.START).name(), "the host can start");
-        assertEquals("&bInvite a friend", t.get(GolfPartyMenu.INVITE).name(), "room to invite");
-        assertEquals("&cLeave the party", t.get(GolfPartyMenu.LEAVE).name(), "leave");
+        for (int slot = GolfPartyMenu.START - 1; slot <= GolfPartyMenu.START + 1; slot++) {
+            assertEquals("&a&l▶ Go! &7- everyone to hole 1", t.get(slot).name(), "one big green Go, three slots wide");
+            assertEquals(Material.LIME_CONCRETE, t.get(slot).material());
+        }
+        assertEquals("&a&l+ Ask a friend", t.get(GolfPartyMenu.INVITE).name(), "room to ask (into the GROUP)");
+        assertEquals("&dPick another game", t.get(GolfPartyMenu.LEAVE).name(),
+                "0.68.0: no Leave the party - a line-up holds nobody; this goes back to Play together");
         assertEquals(Material.BARRIER, t.get(GolfPartyMenu.EXIT).material(), "the way out at 22");
+        for (GolfPartyMenu.Tile tile : t) {
+            assertFalse(tile.name().toLowerCase(java.util.Locale.ROOT).contains("ready"), "no Ready to tap: " + tile.name());
+            assertFalse(tile.name().toLowerCase(java.util.Locale.ROOT).contains("leave the party"), tile.name());
+        }
     }
 
     @Test
-    void onlyTheHostStartsAndAFullPartyCantInvite() {
-        List<GolfPartyMenu.Tile> guest = GolfPartyMenu.tiles(party(false, "Only the party's host can start.", 2, true),
+    void onlyTheLeaderGoesAndEveryGreyButtonSaysWhy() {
+        List<GolfPartyMenu.Tile> guest = GolfPartyMenu.tiles(party(false, "Only the group's leader can start.", 2, true),
                 true);
-        assertEquals("&7Waiting for Sam to start", guest.get(GolfPartyMenu.START).name(), "a guest waits for the host");
-        List<GolfPartyMenu.Tile> alone = GolfPartyMenu.tiles(party(true, "Invite a friend first - a party needs 2 players.",
-                1, true), true);
-        assertEquals("&7Invite a friend first - a party needs 2 players.", alone.get(GolfPartyMenu.START).name(),
-                "alone: invite first");
+        assertEquals("&7Waiting for Sam's Go", guest.get(GolfPartyMenu.START).name(), "a member waits for the leader");
+        List<GolfPartyMenu.Tile> alone = GolfPartyMenu.tiles(party(true, "It needs 2 players - ask a friend to play"
+                + " together.", 1, true), true);
+        assertEquals("&7Go &8- It needs 2 players - ask a friend to play together.", alone.get(GolfPartyMenu.START).name(),
+                "alone: the reason is in the NAME");
         List<GolfPartyMenu.Tile> full = GolfPartyMenu.tiles(party(true, null, 4, true), true);
-        assertEquals("&7The party is full &8(4)", full.get(GolfPartyMenu.INVITE).name(), "4 of 4: full");
-        List<GolfPartyMenu.Tile> playing = GolfPartyMenu.tiles(party(true, "That party has already started.", 2, false),
+        assertEquals("&7The round is full &8(4)", full.get(GolfPartyMenu.INVITE).name(), "4 of 4: full");
+        List<GolfPartyMenu.Tile> playing = GolfPartyMenu.tiles(party(true, "It has already started.", 2, false),
                 true);
-        assertEquals("&7Playing now", playing.get(GolfPartyMenu.INVITE).name(), "no invites mid-round");
+        assertEquals("&7Playing now", playing.get(GolfPartyMenu.INVITE).name(), "nobody is asked in mid-round");
+        assertEquals("&c&lEnd the round", playing.get(GolfPartyMenu.LEAVE).name(), "the leader's clear way to end it");
     }
 
     // ---- the shared card --------------------------------------------------------------------------

@@ -1,5 +1,7 @@
 package com.dierks.homecraft.games.snow;
 
+import com.dierks.homecraft.games.SkillLevel;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -62,13 +64,31 @@ public final class SnowLobby {
     private Mode mode = Mode.EVERYONE;
     private int minutes = DEFAULT_MINUTES;
     private int helpers;
+    private SkillLevel skill;
 
     /**
      * A setup. {@code helpersWelcome}: helpers may play with whoever opened it, so a child alone starts with one helper
-     * to throw at (and none when they can't play).
+     * to throw at (and none when they can't play). The helpers are Normal ones.
      */
     public SnowLobby(boolean helpersWelcome) {
+        this(helpersWelcome, SkillLevel.DEFAULT);
+    }
+
+    /** {@link #SnowLobby(boolean)} starting on config's skill level (0.68.0). */
+    public SnowLobby(boolean helpersWelcome, SkillLevel skill) {
         this.helpers = helpersWelcome ? 1 : 0;
+        this.skill = skill == null ? SkillLevel.DEFAULT : skill;
+    }
+
+    /** How clever the NPC helpers are (0.68.0): a picture choice, kept for the next round's screen. */
+    public SkillLevel skill() {
+        return skill;
+    }
+
+    public void skill(SkillLevel s) {
+        if (s != null) {
+            skill = s;
+        }
     }
 
     /** {@code id} is in (on red, the side everyone starts on). @return whether they weren't before */

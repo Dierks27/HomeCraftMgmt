@@ -25,6 +25,37 @@ class WorldRulesTest {
     }
 
     @Test
+    void aJumpIsWaitedOutAndNothingElseIs() {
+        assertTrue(SessionCore.hopping(standing(false, false, false, false, false, false, 0.4f, false, 0, false, false,
+                Long.MAX_VALUE)), "mid-jump, all else well");
+        assertFalse(SessionCore.hopping(SessionCore.Standing.still()), "on the ground: nothing to wait for");
+        for (SessionCore.Standing no : List.of(
+                standing(false, false, false, false, false, false, 3.5f, false, 0, false, false, Long.MAX_VALUE),
+                standing(false, false, false, false, false, false, 0, false, 1, false, false, Long.MAX_VALUE),
+                standing(false, false, false, false, false, false, 0, false, 0, true, false, Long.MAX_VALUE),
+                standing(false, false, false, false, false, false, 0, false, 0, false, true, Long.MAX_VALUE),
+                standing(false, false, false, false, false, false, 0, false, 0, false, false, 99),
+                standing(false, false, true, false, false, false, 0, false, 0, false, false, Long.MAX_VALUE),
+                standing(false, false, false, true, false, false, 0, false, 0, false, false, Long.MAX_VALUE),
+                standing(false, false, false, false, false, true, 0, false, 0, false, false, Long.MAX_VALUE),
+                standing(true, false, false, false, false, false, 0, false, 0, false, false, Long.MAX_VALUE))) {
+            assertFalse(SessionCore.hopping(no), "a real fall, burning, lava, water, hurt, gliding, riding, a chest open"
+                    + " or dead is no jump: " + no);
+        }
+    }
+
+    @Test
+    void someoneOnALadderIsInNoJump() {
+        SessionCore.Standing up = new SessionCore.Standing(false, false, false, false, false, false, 0, false, 0, false,
+                false, Long.MAX_VALUE, true);
+        assertFalse(SessionCore.hopping(up), "climbing or flying: waiting a second lands nobody, so a Go waits for"
+                + " them (and tells the leader why)");
+        assertEquals(SessionCore.SAFE, SessionCore.refusal(up));
+        assertNull(SessionCore.refusal(new SessionCore.Standing(false, false, false, false, false, false, 0, true, 0,
+                false, false, Long.MAX_VALUE, true)), "with their feet on the ground at its foot, they may go");
+    }
+
+    @Test
     void onlyAStillSafePlayerMayStart() {
         assertNull(SessionCore.refusal(SessionCore.Standing.still()), "standing still on the ground: go");
         assertEquals(SessionCore.SAFE, SessionCore.refusal(standing(true, false, false, false, false, false, 0, true, 0,

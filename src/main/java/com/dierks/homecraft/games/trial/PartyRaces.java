@@ -2,16 +2,12 @@ package com.dierks.homecraft.games.trial;
 
 import com.dierks.homecraft.games.EndReason;
 import com.dierks.homecraft.games.GamesService;
-import com.dierks.homecraft.games.Invite;
 import com.dierks.homecraft.games.Refusal;
 import com.dierks.homecraft.games.clubhouse.ClubDoor;
 import com.dierks.homecraft.games.clubhouse.Clubhouse;
 import com.dierks.homecraft.games.gen.api.Box;
-import com.dierks.homecraft.gui.games.trial.ChallengeMenu;
-import com.dierks.homecraft.gui.games.trial.ChallengePickerMenu;
 import com.dierks.homecraft.gui.games.trial.PartyMenu;
 import com.dierks.homecraft.gui.games.trial.PartyResultsMenu;
-import com.dierks.homecraft.util.Sounds;
 import com.dierks.homecraft.util.Text;
 import net.kyori.adventure.bossbar.BossBar;
 import org.bukkit.Bukkit;
@@ -32,49 +28,36 @@ import java.util.UUID;
  * we want to race so it's not always lonely"): friends racing any time-trial course together,
  * whenever they like, on race mode (the one race engine Race Night uses too).
  *
- * <p><b>The flow.</b> "Race with friends" on a course's screen, or {@code /hcm play race <course>},
- * opens a party ({@link PartyLobby}, one per player across party races and golf together, in
- * {@code GamesService#parties()}). Anyone in it invites through the existing Invites system: [Accept]
- * on Java, {@code /hcm play accept} on Bedrock, with its per-pair cooldown and the invite switches
- * ({@code /hcm play invites off} covers party races too). Up to {@code games.trials.party_max} (8).
- * The lobby shows who's in and who's ready; only the host starts, and the host chooses whether
- * everyone warms up first ({@code games.trials.warmup_seconds}; D3). Then {@link PartyRace} runs:
- * everyone seated through {@code TimeTrials.race}, two a tick, the shared warm-up if chosen, one grid
- * and one go tick for all, live positions on a bossbar ("2nd of 5 · Lap 1/2"), and a group results
- * screen. The lobby then opens again for "Race again".
+ * <p><b>The flow</b> (0.68.0: a party is no longer something a player joins and is kept in). A group's leader, or a
+ * player alone, picks a course on the Play together screen or taps "Play together" on the course's own screen; that
+ * makes the LINE-UP ({@link #lineUp}: a {@link PartyLobby} holding exactly who is coming, from the group, with no
+ * invite and nothing to answer) and opens its screen: who's coming, one big Go, and the leader's choice of a warm-up.
+ * Go is the group's ({@code PlayTogether}: friends get a short countdown and "Not this one", family just comes), then
+ * {@link #start}: {@link PartyRace} runs, everyone seated through {@code TimeTrials.race} from wherever they are (home
+ * or the Clubhouse), two a tick, a short countdown (or the shared warm-up, if the leader chose it), one grid and one go
+ * tick for all, live positions on a bossbar ("2nd of 5 · Lap 1/2"), and a group results screen. A Dropper's line-up
+ * drops together instead ({@link DropsTogether}).
  *
  * <p><b>Free, and a normal run.</b> No entry, no fees, no prizes: nothing here moves a token. Each
  * racer's finish is also their normal counted run on the course (its boards, first finish, the
- * Weekly Cup), exactly once, through TimeTrials' own finish. Boats bump, as at Race Night.
+ * Weekly Cup), exactly once, through TimeTrials' own finish, under its own daily caps. Boats bump, as at Race Night.
  *
- * <p><b>Leaving.</b> Anyone can leave at any time: Leave game is a DNF and keeps them in the party;
- * "Leave the party" also takes them out of it; a disconnect is a DNF and takes them out. A party
- * whose host leaves passes to the next who joined. The others carry on. A restart due soon refuses
- * a new start (racers already going finish, and a shared warm-up goes straight to the grid), and a
- * course held for Race Night can't be party-raced: Race Night's hold calls off a party race already
- * on its track ({@link #callOff}), its racers home with a clear line and nothing counted. The Dropper
- * has no party races (its only extra is its own practice drop).
- *
- * <p><b>A challenge</b> (0.38.4, the owner's "challenge anyone online to a race"): "Challenge" in the Clubhouse
- * kit or "Challenge someone" on a course screen picks a course, then anyone online (grey names say why they
- * can't be asked), and IS a party race of two: the same lobby, the same invite under the {@code trials} key
- * (so the invite switch covers it), the invitee's Yes walks them into the Clubhouse as a party member, the
- * host's Start seats both from there and {@code party_after} brings both back ({@link #challenge}). With the
- * Clubhouse off it is the ordinary lobby flow. Nobody mid-run is ever reached ({@link #canInvite}).
+ * <p><b>Nobody is cut off, nobody is kept.</b> The race waits for every racer still going, up to
+ * {@code games.group.race_minutes}; the leader can end it ({@link #endNow}). Leave game is a DNF; leaving the group
+ * ({@code /hcm group leave}) takes a player out of the line-up and never out of a race; a disconnect is a DNF and
+ * takes them out. A restart due soon refuses a new start (racers already going finish, and a shared warm-up goes
+ * straight to the grid), and a course held for Race Night can't be raced: Race Night's hold calls off a race already
+ * on its track ({@link #callOff}), its racers home with a clear line and nothing counted.
  *
  * <p>Everything runs inside Time Trials' guard; a party is memory only, and every party race ends
  * with Time Trials.
  */
 public final class PartyRaces {
 
-    /** How long a party invite waits for an answer. */
-    static final int INVITE_SECONDS = 60;
     /** The bars and the race clock run this often (ticks). */
     static final long EVERY = 5;
     /** The results screen waits up to this many checks for a racer to be home. */
     static final int RESULT_TRIES = 30;
-    /** Why a Dropper has no party race (the orchestrator's decision after the D review). */
-    static final String NO_DROPPER = "The Dropper has no party races - try its practice drop instead.";
     /** What a party racer reads when Race Night takes the track (their race is called off). */
     static final String CALLED_OFF_FOR_NIGHT = "&eYour party race is called off &7- Race Night needs this track now."
             + " Nothing from this race counts. Your things are back.";
@@ -84,10 +67,6 @@ public final class PartyRaces {
     private final Map<Long, Boolean> warmups = new HashMap<>();
     /** Lobby id → its race, while one runs. */
     private final Map<Long, PartyRace> races = new HashMap<>();
-    /** Invite id → the lobby it asks to. */
-    private final Map<Long, Long> invites = new HashMap<>();
-    /** 0.38.4: the invite ids that are challenges (the invitee's Yes goes to the Clubhouse, not the lobby screen). */
-    private final java.util.Set<Long> challenges = new java.util.HashSet<>();
     /** Lobby id → its last race's results (for "Race again" and the screen). */
     private final Map<Long, List<PartyRace.Line>> results = new HashMap<>();
     /** Racer → their position bar. */
@@ -126,8 +105,6 @@ public final class PartyRaces {
             }
         }
         warmups.clear();
-        invites.clear();
-        challenges.clear();
         results.clear();
         laps.clear();
         loading.clear();
@@ -148,313 +125,101 @@ public final class PartyRaces {
         leaveParty(lobby, id, p.getName());
     }
 
-    // ---- opening and inviting ----------------------------------------------------------------------
+    // ---- the line-up (0.68.0: a group's setup step; no invites, no party to be kept in) --------------
 
     /**
-     * "Race with friends" on {@code courseId}: the player's party lobby (a new one, hosted by them,
-     * unless they are already in one).
+     * The group's line-up for a race (or a drop together) on {@code courseId}: {@code leader} hosts it and
+     * {@code members} are in it, with nothing for anyone to answer ({@link Parties#lineUp}). A player alone makes a
+     * line-up of one, where NPC racers may keep them company. A new line-up races straight from a short countdown;
+     * the long warm-up is the leader's choice ({@link #toggleWarmup}).
+     *
+     * @return why not, in plain words, or {@code null} when the line-up stands
      */
-    public void open(Player player, String courseId, Runnable back) {
+    public String lineUp(Player leader, String courseId, List<UUID> members) {
         GamesService g = games();
-        if (inClub(player) && lobby(player.getUniqueId()) != null) {
-            openLobby(player, back); // WP-CH: in the Clubhouse, their party's screen
-            return;
-        }
-        Refusal r = g.canOpen(player, trials);
-        if (r != null) {
-            g.tell(player, r);
-            return;
-        }
-        UUID id = player.getUniqueId();
-        PartyLobby mine = g.parties().of(id);
-        if (mine != null) {
-            if (mine.kind() != PartyLobby.Kind.RACE) {
-                g.tell(player, Refusal.of(PartyLobby.Why.IN_ANOTHER.message()));
-                return;
-            }
-            if (!mine.course().equalsIgnoreCase(courseId == null ? "" : courseId.trim())) {
-                player.sendMessage(Text.of("&7You're in a party for " + courseName(mine) + " - here it is."));
-            }
-            openLobby(player, back);
-            return;
-        }
         Course c = trials.openCourse(courseId);
-        String no = courseProblem(c);
-        if (no != null) {
-            g.tell(player, Refusal.of(no));
-            return;
+        if (c == null) {
+            return "That course is closed right now.";
         }
-        PartyLobby lobby = createLobby(player, c);
+        UUID id = leader.getUniqueId();
+        PartyLobby before = g.parties().of(id);
+        List<UUID> all = new ArrayList<>(members == null ? List.of() : members);
+        if (!all.contains(id)) {
+            all.add(0, id);
+        }
+        PartyLobby lobby = g.parties().lineUp(PartyLobby.Kind.RACE, c.id(), id, trials.settings().partyMax(), all);
         if (lobby == null) {
-            g.tell(player, Refusal.of(PartyLobby.Why.IN_ANOTHER.message()));
-            return;
+            return STILL_GOING;
         }
-        player.sendMessage(Text.of("&dYour party for " + c.name() + " is open! &7Invite friends, then Start the race."));
-        openLobby(player, back);
+        if (lobby != before) {
+            warmups.put(lobby.id(), false); // a short countdown by default; the leader may choose the warm-up
+        }
+        return null;
     }
 
-    /** A new party for {@code c}, hosted by {@code player}, with the server's warm-up choice; null when they're in one. */
-    private PartyLobby createLobby(Player player, Course c) {
-        PartyLobby lobby = games().parties().create(PartyLobby.Kind.RACE, c.id(), player.getUniqueId(),
-                trials.settings().partyMax());
-        if (lobby != null) {
-            warmups.put(lobby.id(), trials.settings().warmupsOn());
-        }
-        return lobby;
-    }
+    /** What a leader reads when they pick a new race while the last one is still on. */
+    public static final String STILL_GOING = "Your last game is still going.";
 
-    // ---- 0.38.4: challenge anyone online -----------------------------------------------------------
-
-    /**
-     * The Clubhouse kit's "Challenge - race anyone online": a course picker ({@link ChallengeMenu}), then
-     * {@link #challengeOn}. A player already in a party sees their party's screen instead; a restart due
-     * soon refuses, as a Start would.
-     */
-    public void challenge(Player from, Runnable back) {
-        GamesService g = games();
-        Refusal hold = g.restartRefusal();
-        if (hold != null) {
-            g.tell(from, hold);
-            return;
-        }
-        if (g.parties().of(from.getUniqueId()) != null) {
-            if (lobby(from.getUniqueId()) == null) {
-                g.tell(from, Refusal.of(PartyLobby.Why.IN_ANOTHER.message()));
-                return;
-            }
-            from.sendMessage(Text.of("&7You're in a party already - here it is."));
-            openLobby(from, back);
-            return;
-        }
-        new ChallengeMenu(trials.plugin(), trials, from, back).open(from);
-    }
-
-    /**
-     * "Challenge someone" on {@code courseId} (the course screen's tile, or the picker's choice): a party of
-     * their own on it, then the everyone-online picker ({@link ChallengePickerMenu}). One already in a party
-     * race sees that party's screen (its Invite asks the same people).
-     */
-    public void challengeOn(Player from, String courseId, Runnable back) {
-        GamesService g = games();
-        UUID id = from.getUniqueId();
-        PartyLobby mine = g.parties().of(id);
-        if (mine != null) {
-            if (mine.kind() != PartyLobby.Kind.RACE) {
-                g.tell(from, Refusal.of(PartyLobby.Why.IN_ANOTHER.message()));
-                return;
-            }
-            from.sendMessage(Text.of("&7You're in a party for " + courseName(mine) + " already - here it is."));
-            openLobby(from, back);
-            return;
-        }
-        Course c = trials.openCourse(courseId);
-        String no = courseProblem(c);
-        if (no != null) {
-            g.tell(from, Refusal.of(no));
-            return;
-        }
-        Refusal r = inClub(from) ? null : g.canOpen(from, trials); // WP-CH: from the Clubhouse too
-        if (r != null) {
-            g.tell(from, r);
-            return;
-        }
-        PartyLobby lobby = createLobby(from, c);
-        if (lobby == null) {
-            g.tell(from, Refusal.of(PartyLobby.Why.IN_ANOTHER.message()));
-            return;
-        }
-        new ChallengePickerMenu(trials.plugin(), trials, from, back).open(from);
-    }
-
-    /**
-     * Why {@code other} can't be challenged now, in the picker's words, or {@code null} when they can (pure):
-     * "in a party", "in a game" (a session outside the Clubhouse: nobody is reached mid-run), "invites off"
-     * (their {@code trials} invite switch), "busy" (an invite waiting for them or out from them, the pair's
-     * 30 s invite cooldown still running, or they can't open the races now). The viewer themselves is never
-     * listed.
-     */
-    public static String challengeNote(boolean self, boolean inParty, boolean inGame, boolean invitesOff,
-                                       boolean busy) {
-        if (self) {
-            return "busy";
-        }
-        if (inParty) {
-            return "in a party";
-        }
-        if (inGame) {
-            return "in a game";
-        }
-        if (invitesOff) {
-            return "invites off";
-        }
-        return busy ? "busy" : null;
-    }
-
-    /** {@link #challengeNote(boolean, boolean, boolean, boolean, boolean)} for {@code other}, as {@code from} sees them. */
-    public String challengeNote(Player from, Player other) {
-        GamesService g = games();
-        UUID id = other.getUniqueId();
-        boolean club = inClub(other);
-        boolean busy = g.invites().pending(id) != null || g.invites().outgoing(id) != null
-                || g.invites().coolingDown(from.getUniqueId(), id) // asked just now: Invites.send would refuse
-                || (!club && g.canOpen(other, trials) != null);
-        return challengeNote(id.equals(from.getUniqueId()), g.parties().of(id) != null,
-                !club && trials.sessions().session(other) != null, !g.invites().accepts(id, trials.id()), busy);
-    }
-
-    /**
-     * The picker's tap: the challenge, as a party invite under the {@code trials} key named "Race challenge"
-     * (the Games screen's book reads "Race challenge invite from ..."; {@code /hcm play invites off} covers
-     * it). The host stays in the Clubhouse (its kit shows Party now), or sees the lobby as before. False when
-     * nothing was sent (the host hears why, and keeps their party of one): the picker shows itself again.
-     */
-    public boolean sendChallenge(Player from, Player to, Runnable back) {
-        PartyLobby lobby = lobby(from.getUniqueId());
-        if (lobby == null || !canInvite(from, to)) {
-            couldNotSend(from);
-            return false;
-        }
-        Invite sent = games().invites().send(from, to, trials, trials.id(), "Race challenge",
-                "a race challenge on " + courseName(lobby) + " - free, just for fun", INVITE_SECONDS,
-                (invite, yes) -> games().guard(trials, () -> answered(invite, yes)));
-        if (sent == null) {
-            couldNotSend(from);
-            return false;
-        }
-        invites.put(sent.id(), lobby.id());
-        challenges.add(sent.id());
-        from.sendMessage(Text.of("&aChallenge sent to " + to.getName() + ". &7Waiting for an answer..."));
-        if (!inClub(from)) {
-            openLobby(from, back); // the ordinary lobby flow (its "Go to the Clubhouse" is there when it is open)
-        }
-        return true;
-    }
-
-    /** The Clubhouse kit's Challenge (slot 1), inside Time Trials' guard. */
-    public static void challengeFromClub(GamesService games, Player p) {
-        TimeTrials t = trials(games);
-        if (t != null) {
-            games.guard(t, () -> t.party().challenge(p, null));
-        }
-    }
-
-    /** The player's party screen (nothing when they aren't in a party race). */
+    /** The line-up's screen: who's coming, the leader's Go, the warm-up choice. Nothing when they have no line-up. */
     public void openLobby(Player player, Runnable back) {
         PartyLobby lobby = lobby(player.getUniqueId());
         if (lobby == null) {
-            player.sendMessage(Text.of("&7You're not in a party."));
+            player.sendMessage(Text.of("&7Pick a course to race on first."));
             return;
         }
         new PartyMenu(trials.plugin(), trials, player, back).open(player);
     }
 
-    /** "Invite a friend": the player picker, then the invite. */
-    public void invite(Player from, Runnable back) {
-        PartyLobby lobby = lobby(from.getUniqueId());
-        if (lobby == null) {
-            return;
-        }
-        if (lobby.state() != PartyLobby.State.OPEN) {
-            games().tell(from, Refusal.of("Wait for this race to end to invite someone."));
-            return;
-        }
-        if (lobby.full()) {
-            games().tell(from, Refusal.of(PartyLobby.Why.FULL.message()));
-            return;
-        }
-        games().screens().pickPlayer(from, trials, other -> canInvite(from, other), chosen -> send(from, chosen), back);
-    }
-
-    /** Whether {@code other} may be asked: online, free, not in a party, allowed to play. */
-    boolean canInvite(Player from, Player other) {
-        if (other == null || !other.isOnline() || other.getUniqueId().equals(from.getUniqueId())) {
-            return false;
-        }
-        GamesService g = games();
-        if (g.parties().of(other.getUniqueId()) != null) {
-            return false;
-        }
-        return inClub(other) || (g.canOpen(other, trials) == null && trials.sessions().session(other) == null); // WP-CH
-    }
-
-    private void send(Player from, Player to) {
-        PartyLobby lobby = lobby(from.getUniqueId());
-        if (lobby == null || !canInvite(from, to)) {
-            couldNotSend(from);
-            return;
-        }
-        Invite sent = games().invites().send(from, to, trials, "a party race on " + courseName(lobby)
-                        + " - free, just for fun", INVITE_SECONDS,
-                (invite, yes) -> games().guard(trials, () -> answered(invite, yes)));
-        if (sent == null) {
-            couldNotSend(from);
-            return;
-        }
-        invites.put(sent.id(), lobby.id());
-        from.sendMessage(Text.of("&aInvite sent to " + to.getName() + ". &7Waiting for an answer..."));
-    }
-
-    private static void couldNotSend(Player from) {
-        from.sendMessage(Text.of("&cThat invite couldn't be sent right now. &7(One invite at a time, and the same"
-                + " two players wait 30 seconds between invites.)"));
-        Sounds.refused(from);
-    }
-
-    private void answered(Invite invite, boolean yes) {
-        Long lobbyId = invites.remove(invite.id());
-        boolean challenge = challenges.remove(invite.id()); // 0.38.4
-        Player from = online(invite.from());
-        Player to = online(invite.to());
-        if (!yes) {
-            if (from != null) {
-                from.sendMessage(Text.of("&7" + (to != null ? to.getName() : "Your friend") + " didn't join the party."));
-            }
-            return;
-        }
-        PartyLobby lobby = lobbyId == null ? null : games().parties().get(lobbyId);
-        if (to == null) {
-            return;
-        }
-        if (lobby == null) {
-            to.sendMessage(Text.of("&7That party has ended."));
-            return;
-        }
-        Refusal r = inClub(to) ? null : games().canOpen(to, trials); // WP-CH: from the Clubhouse too
-        if (r != null) {
-            games().tell(to, r);
-            return;
-        }
-        PartyLobby.Why no = games().parties().join(lobby.id(), to.getUniqueId());
-        if (no != null) {
-            games().tell(to, Refusal.of(no.message()));
-            return;
-        }
-        say(lobby, "&a" + to.getName() + " joined the party! &7(" + lobby.size() + " of " + lobby.max() + ")");
-        if (yesToClubhouse(challenge, Clubhouse.offered(games()), inClub(to))) {
-            Clubhouse.go(games(), to); // 0.38.4: a challenge's Yes walks them into the Clubhouse as a party member
-        } else {
-            openLobby(to, null);
-        }
-    }
-
     /**
-     * 0.38.4: where an invitee's Yes takes them (pure): into the Clubhouse as a party member for a challenge while
-     * the Clubhouse is open and they aren't in it already (never a menu during the async entry); else their party
-     * screen, as every party invite's Yes (a challenge with the Clubhouse off is the ordinary lobby flow).
+     * 0.68.0, the leader's "End the race": the race ends now for everyone still on the track (they read "still
+     * racing" in the results; what they hadn't finished counts for nothing). False when there is none to end, or
+     * {@code leader} doesn't host it.
      */
-    static boolean yesToClubhouse(boolean challenge, boolean clubOffered, boolean inClub) {
-        return challenge && clubOffered && !inClub;
+    public boolean endNow(Player leader) {
+        PartyLobby lobby = lobby(leader.getUniqueId());
+        PartyRace race = lobby == null || !lobby.isHost(leader.getUniqueId()) ? null : races.get(lobby.id());
+        if (race == null) {
+            return trials.dropsTogether().endNow(leader.getUniqueId());
+        }
+        if (!race.endNow()) {
+            return false;
+        }
+        say(lobby, "&e" + leader.getName() + " ended the race.");
+        if (!race.alive()) {
+            finish(race, "&7The race was ended before the start.", EndReason.FINISH);
+        }
+        return true;
+    }
+
+    /** Who the line-up's race is still waiting for (their names), or an empty list. */
+    public List<String> stillRacing(PartyLobby lobby) {
+        PartyRace race = lobby == null ? null : races.get(lobby.id());
+        if (race != null) {
+            return race.stillRacing();
+        }
+        return lobby == null ? List.of() : trials.dropsTogether().stillDropping(lobby.id());
+    }
+
+    /** Whether {@code player}'s line-up is busy: its race or drop is on, or its Start waits for the track. */
+    public boolean busy(UUID player) {
+        PartyLobby lobby = lobby(player);
+        return lobby != null && (lobby.state() == PartyLobby.State.PLAYING || races.containsKey(lobby.id())
+                || loading.contains(lobby.id()) || trials.dropsTogether().dropping(lobby.id()));
+    }
+
+    /** A member left the group (not a disconnect, which is {@link #quit}): out of the line-up, never out of a race. */
+    public void leftGroup(UUID id) {
+        PartyLobby lobby = lobby(id);
+        if (lobby == null) {
+            return;
+        }
+        PartyLobby.Left left = games().parties().leave(id);
+        if (left.closed()) {
+            forget(lobby.id());
+        }
     }
 
     // ---- in the lobby ----------------------------------------------------------------------------
-
-    /** Ready, or not ready (it shows on the lobby screen). */
-    public void toggleReady(Player p) {
-        PartyLobby lobby = lobby(p.getUniqueId());
-        if (lobby != null && lobby.state() == PartyLobby.State.OPEN) {
-            lobby.ready(p.getUniqueId(), !lobby.isReady(p.getUniqueId()));
-        }
-    }
 
     /** The host: warm up first, or not. */
     public void toggleWarmup(Player p) {
@@ -474,23 +239,6 @@ public final class PartyRaces {
         return lobby != null && trials.settings().warmupsOn() && warmups.getOrDefault(lobby.id(), true);
     }
 
-    /** "Leave the party": out of it, and out of its race (a DNF) if they are racing. */
-    public void leave(Player p) {
-        UUID id = p.getUniqueId();
-        PartyLobby lobby = lobby(id);
-        if (lobby == null) {
-            return;
-        }
-        PartyRace race = races.get(lobby.id());
-        if (race != null && race.racers().contains(id)) {
-            race.left(id, EndReason.COMMAND);
-            trials.endRace(id, EndReason.COMMAND, null);
-        }
-        hideBar(id);
-        p.sendMessage(Text.of("&7You left the party."));
-        leaveParty(lobby, id, p.getName());
-    }
-
     private void leaveParty(PartyLobby lobby, UUID id, String name) {
         PartyLobby.Left left = games().parties().leave(id);
         if (!left.wasIn()) {
@@ -500,10 +248,7 @@ public final class PartyRaces {
             forget(lobby.id());
             return;
         }
-        say(lobby, "&7" + name + " left the party.");
-        if (left.newHost() != null) {
-            say(lobby, "&e" + name(left.newHost()) + " is the host now.");
-        }
+        say(lobby, "&7" + name + " left the game.");
     }
 
     private void forget(long lobbyId) {
@@ -513,7 +258,6 @@ public final class PartyRaces {
         }
         warmups.remove(lobbyId);
         results.remove(lobbyId);
-        invites.values().removeIf(l -> l == lobbyId);
     }
 
     /**
@@ -523,9 +267,11 @@ public final class PartyRaces {
     public String startProblem(Player host) {
         PartyLobby lobby = lobby(host.getUniqueId());
         if (lobby == null) {
-            return "You're not in a party.";
+            return "Pick a course to race on first.";
         }
-        PartyLobby.Why why = lobby.canStart(host.getUniqueId());
+        Course c = trials.openCourse(lobby.course());
+        PartyLobby.Why why = lobby.canStart(host.getUniqueId(), c != null && c.kind() == TrialKind.DROPPER ? 1
+                : PartyLobby.MIN_PLAYERS); // 0.68.0: a drop together may be dropped alone
         if (why != null) {
             return why.message();
         }
@@ -533,7 +279,6 @@ public final class PartyRaces {
         if (hold != null) {
             return hold.message();
         }
-        Course c = trials.openCourse(lobby.course());
         String no = courseProblem(c);
         if (no != null) {
             return no;
@@ -550,10 +295,7 @@ public final class PartyRaces {
      * ({@link #offered}); {@code null} when it can.
      */
     static String courseProblem(Course c) {
-        if (c == null) {
-            return "That course is closed right now.";
-        }
-        return offered(c.kind()) ? null : NO_DROPPER;
+        return c == null ? "That course is closed right now." : null;
     }
 
     /**
@@ -595,6 +337,10 @@ public final class PartyRaces {
         World world = base == null ? null : Bukkit.getWorld(base.world());
         if (world == null) {
             games().tell(host, Refusal.of("That course isn't ready right now."));
+            return;
+        }
+        if (base.kind() == TrialKind.DROPPER) {
+            trials.dropsTogether().start(host, lobby, base); // 0.68.0: the Dropper's group mode
             return;
         }
         List<Player> free = new ArrayList<>();
@@ -663,7 +409,7 @@ public final class PartyRaces {
             racers.add(new PartyRace.Racer(p.getUniqueId(), p.getName()));
         }
         int warm = warmup(lobby) ? trials.settings().warmupSeconds() : 0;
-        PartyRace race = new PartyRace(lobby.id(), base, racers, warm, Bukkit::getCurrentTick,
+        PartyRace race = new PartyRace(lobby.id(), base, racers, warm, maxMinutes(), Bukkit::getCurrentTick,
                 line -> say(lobby, line));
         race.clubhouse(club != null && club.partyAfter() && base.world().equalsIgnoreCase(club.world())); // WP-CH
         races.put(lobby.id(), race);
@@ -710,12 +456,21 @@ public final class PartyRaces {
         }
     }
 
+    /** {@code games.group.race_minutes}: a group race's one generous limit. */
+    private int maxMinutes() {
+        try {
+            return games().settings(com.dierks.homecraft.games.group.PlayTogether.SPEC).raceMinutes();
+        } catch (RuntimeException e) {
+            return PartyRace.MAX_RACE_MINUTES;
+        }
+    }
+
     private void seatingDone(long lobbyId, PartyRace race) {
         if (races.get(lobbyId) != race) {
             return;
         }
         if (!race.seatingDone()) {
-            finish(race, "&7The race needs 2 racers - it's off. Try it again from the party screen.", EndReason.FINISH);
+            finish(race, "&7The race needs 2 racers - it's off. Tap Go to try it again.", EndReason.FINISH);
         }
     }
 
@@ -723,6 +478,10 @@ public final class PartyRaces {
 
     private void tick() {
         ticks += EVERY;
+        if (ticks % 200 == 0) { // 0.68.0: a line-up closed from outside (its group moved on) leaves nothing behind
+            warmups.keySet().removeIf(id -> games().parties().get(id) == null);
+            results.keySet().removeIf(id -> games().parties().get(id) == null);
+        }
         if (races.isEmpty()) {
             return;
         }
@@ -1056,7 +815,7 @@ public final class PartyRaces {
      * screen hides "Race with friends" on a Dropper by this.
      */
     public static boolean offered(TrialKind kind) {
-        return kind != null && kind != TrialKind.DROPPER;
+        return kind != null; // 0.68.0: the Dropper has its group mode too (drop together)
     }
 
     /** Whether {@code id} names a time-trial course (open or not: a closed one is refused with its reason). */
@@ -1074,11 +833,17 @@ public final class PartyRaces {
         return games.guard(t, () -> t.openCourses().stream().map(Course::id).toList(), List.of());
     }
 
-    /** {@code /hcm play race <course>}: "Race with friends" on that course, inside Time Trials' guard. */
+    /** {@code /hcm play race <course>}: "Play together" on that course, inside Time Trials' guard. */
     public static void fromCommand(GamesService games, Player player, String courseId) {
         TimeTrials t = trials(games);
         if (t != null) {
             games.guard(t, () -> t.raceWithFriends(player, courseId, null));
         }
+    }
+
+    /** Time Trials' party races, when it is loaded and open (the group layer's way in), or {@code null}. */
+    public static PartyRaces of(GamesService games) {
+        TimeTrials t = trials(games);
+        return t != null && games.enabled(t) ? t.party() : null;
     }
 }

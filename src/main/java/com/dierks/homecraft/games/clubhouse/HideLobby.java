@@ -1,5 +1,7 @@
 package com.dierks.homecraft.games.clubhouse;
 
+import com.dierks.homecraft.games.SkillLevel;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,6 +12,9 @@ import java.util.random.RandomGenerator;
 /**
  * Hide and Seek's setup (0.61.0; pure): the Clubhouse players who tapped Join, and the three choices on the screen,
  * each a picture: who seeks (me, someone else, or an NPC helper), how many NPC helpers hide too, and where.
+ *
+ * <p>0.68.0, two more picture choices: how clever the NPC helpers are (Easy, Normal, Hard) and what someone found does
+ * (helps look, or sits out and watches).
  *
  * <p>Anyone in it may change a choice (the last tap counts); the first to open the screen is in it at once, so a child
  * on their own taps the post, then the big green Go. It is kept between rounds, so Play again is that one tap. Who
@@ -49,10 +54,23 @@ public final class HideLobby {
     private int helpers;
     private HideArea area = HideArea.PARTY;
     private UUID lastSeeker;
+    private SkillLevel skill;
+    private boolean foundHelps;
 
-    /** A new setup: an NPC helper seeks when NPCs are welcome, else someone else. */
+    /** A new setup: an NPC helper seeks when NPCs are welcome, else someone else; Normal helpers; the found help. */
     public HideLobby(boolean npcsWelcome) {
+        this(npcsWelcome, SkillLevel.DEFAULT, true);
+    }
+
+    /**
+     * A new setup (0.68.0) starting on config's choices: how clever the NPC helpers are ({@code skill}) and whether
+     * someone found helps look ({@code foundHelps}) or sits out and watches. Each is a picture choice on the screen,
+     * kept while the setup is (so the next round's screen shows the last choice).
+     */
+    public HideLobby(boolean npcsWelcome, SkillLevel skill, boolean foundHelps) {
         this.seeker = npcsWelcome ? Seeker.HELPER : Seeker.SOMEONE;
+        this.skill = skill == null ? SkillLevel.DEFAULT : skill;
+        this.foundHelps = foundHelps;
     }
 
     // ---- who is in --------------------------------------------------------------------------------------------
@@ -135,6 +153,26 @@ public final class HideLobby {
         if (a != null) {
             area = a;
         }
+    }
+
+    /** How clever the NPC helpers are (0.68.0). */
+    public SkillLevel skill() {
+        return skill;
+    }
+
+    public void skill(SkillLevel s) {
+        if (s != null) {
+            skill = s;
+        }
+    }
+
+    /** Whether someone who is found helps look for the others (else they sit out and watch from the dance floor). */
+    public boolean foundHelps() {
+        return foundHelps;
+    }
+
+    public void foundHelps(boolean helps) {
+        foundHelps = helps;
     }
 
     /** Who sought last (someone else is picked next time when there is a choice). */

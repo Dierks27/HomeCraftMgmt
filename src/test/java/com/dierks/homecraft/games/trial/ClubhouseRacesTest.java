@@ -46,6 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -309,39 +310,30 @@ class ClubhouseRacesTest {
         assertEquals(0, bench.severe(), "nothing threw");
     }
 
-    // ---- 0.38.4: a challenge is a party race of two ---------------------------------------------------
+    // ---- 0.68.0: a line-up is made from the group, with nothing to answer, and holds nobody ---------------
 
     @Test
-    void aChallengeIsAPartyRaceOfTwoSentFromTheClubhouseAndNeverReachesSomeoneWhoIsntFree() {
+    void aLineUpIsMadeFromTheClubhouseWithNoInviteAndHidesNobody() {
         clubOn();
-        door.in.put(id(ava), ClubVisits.Kind.VISIT); // hanging out, tapped Challenge in the kit, picked the course
-        PartyLobby lobby = games.parties().create(PartyLobby.Kind.RACE, loop.id(), id(ava), 8);
-        assertNotNull(lobby, "the challenge's own party, hosted by Ava");
+        door.in.put(id(ava), ClubVisits.Kind.VISIT); // hanging out, tapped Play together in the kit, picked the course
         PartyRaces party = trials.party();
-        assertNull(party.challengeNote(ava, ben), "Ben is free: green");
-        games.parties().create(PartyLobby.Kind.RACE, loop.id(), id(cal), 8);
-        assertEquals("in a party", party.challengeNote(ava, cal), "Cal has a party of their own: grey, and why");
-        assertFalse(party.canInvite(ava, cal), "and can't be asked");
+        assertNull(party.lineUp(ava, loop.id(), List.of(id(ava), id(ben))), "Ava's line-up with Ben stands");
+        PartyLobby lobby = party.lobby(id(ava));
+        assertNotNull(lobby, "hosted by Ava");
+        assertTrue(lobby.has(id(ben)), "Ben is in it with nothing to answer");
+        assertNull(games.invites().pending(id(ben)), "no invite was sent: the group already said who plays");
+        assertFalse(party.warmup(lobby), "a new line-up goes straight to its 3-2-1; the warm-up is the leader's choice");
 
-        assertTrue(party.sendChallenge(ava, ben, null), "sent: the picker closes");
-        Invite sent = games.invites().pending(id(ben));
-        assertNotNull(sent, "Ben has the challenge waiting (the Play? screen, or [Accept] in chat)");
-        assertEquals("Race challenge", sent.name(), "named for what it is: the Games screen's book says so");
-        assertEquals("trials", sent.gameId(), "under the party races' key: /hcm play invites off covers it");
-        assertTrue(sent.summary().contains("a race challenge on " + loop.name()), sent.summary());
-        assertTrue(bench.heard(id(ava)).contains("Challenge sent to Ben"), bench.heard(id(ava)));
-        assertTrue(bench.heard(id(ben)).contains("Ava invites you: a race challenge on " + loop.name()),
-                bench.heard(id(ben)));
-        assertEquals(ClubVisits.Kind.VISIT, door.in.get(id(ava)), "Ava stays in the Clubhouse (the kit shows Party)");
-        assertEquals("busy", party.challengeNote(cal, ben), "an invite waiting for Ben: busy for anyone else");
-        assertEquals("in a party", party.challengeNote(cal, ava), "Ava hosts the challenge's party: the first reason");
+        // Cal has a line-up of their own: Ava's next line-up takes Cal out of it, never refuses or hides them
+        assertNull(party.lineUp(cal, loop.id(), List.of(id(cal))), "Cal's own line-up of one");
+        assertNull(party.lineUp(ava, loop.id(), List.of(id(ava), id(ben), id(cal))), "Cal joined Ava's group");
+        assertSame(lobby, party.lobby(id(cal)), "and is in Ava's line-up now, out of their own");
+        assertEquals(3, lobby.size());
 
-        assertTrue(games.invites().deny(ben), "Not now");
-        assertNull(games.invites().pending(id(ben)), "the challenge went (the game tells Ava in its own words)");
-        assertEquals(1, lobby.size(), "still Ava's party of one");
-        assertEquals("busy", party.challengeNote(ava, ben),
-                "asked just now: the pair's 30 s cooldown greys Ben for Ava, so the picker never sends what is refused");
-        assertNull(party.challengeNote(cal, ben), "Ben is free again (for anyone else)");
+        // a member who leaves the group is out of the line-up; the line-up holds nobody
+        party.leftGroup(id(ben));
+        assertNull(party.lobby(id(ben)), "Ben is out");
+        assertEquals(2, lobby.size());
         assertEquals(0, bench.severe(), "nothing threw");
     }
 

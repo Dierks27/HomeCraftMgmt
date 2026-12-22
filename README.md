@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.67.0-magic-wand`
+- **Version:** `0.68.0-play-together`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,30 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.68.0: Play together, one group for every game.** The owner: "It just felt very convoluted... Lilah kept getting trapped in my party and I couldn't ask her into different kinds of games."
+
+- **One screen.** `/hcm together` (also `/hcm group`, the Together tab's first tile, and Play together in the Clubhouse kit) shows a picture for every game a group can play: the races, the Droppers, mini golf, Hide and Seek, the Snowball Fight in season, The Floor Is Lava and Falling Floors when it is on. The leader taps one and everyone is taken there from home, the Clubhouse or the Hub. Afterwards they are still a group, with a big green Play again.
+- **Family follows by itself.** `/hcm group family <follower> <followed>` (admin, `hcm.group.family`), or two taps on a member's head. Whenever both are online they are a group, and the follower goes along with nothing to tap. It runs one way: the follower's tap on a game (or on Race again after a race) asks the leader, who taps one Go. A follower never leads the one they follow, whoever asked whom.
+- **Friends are asked once.** One picture: Join or No thanks. After the leader's Go they see the game and a 5-second countdown with "Not this one". Sitting out keeps them in the group. A name that can't be asked says why.
+- **Nobody is trapped.** The red button, `/hcm group leave` or logging off leaves. A group of one ends by itself. When the leader goes, the lead passes on. A follower is never left behind in a group with friends when the one they follow logs off.
+- **The game waits for stragglers.** A Go waits up to 10 seconds for someone swimming, climbing, riding or just hurt, closes an open chest, and tells the leader who it is waiting for. Anyone who still can't come is in the next game.
+- **Watch one race.** Watch on a race's or a drop's screen before its Go is for that one only; a second tap takes it back.
+- **Gentler races, and Droppers together.** A race waits for everyone (up to `race_minutes`) and goes straight to its 3-2-1 unless the leader picks a warm-up. In a Dropper everyone drops at once, and `drop_wait_seconds` after the first splash everyone goes to the next level.
+- **Pictures tell courses apart.** Parkour is green, yellow or red wool; a Dropper is a fish, water or snow bucket.
+- **Gone:** Race with friends, Challenge someone, golf's Play with friends, and the per-course parties behind them.
+
+Settings: `games.group` (`enabled`, `max_players`, `go_seconds`, `ask_seconds`, `race_minutes`, `drop_wait_seconds`).
+- **Setting Lilah up, once:** `/hcm group family <her name> <your name>`. `/hcm group family list` shows who follows whom, and
+  `/hcm group family <name> off` ends it.
+
+**0.68.0, too: cleverer helpers in Hide and Seek and the Snowball Fight, and a clear podium.** The owner: "we need much better finders and much better hiders", and "She does need things a bit tougher than we have been building".
+
+- **Three levels, as pictures.** Both setup screens have a turtle (Easy: the helpers as they were), two rabbits (Normal: where a new screen starts) and three foxes (Hard). The chosen one glints. The choice stays for the next round, and when everyone leaves, until the server restarts. `skill` under `games.hide_seek` and `games.snowball` says what a new screen starts on.
+- **Hide and Seek.** On Normal and Hard the looker searches room by room, the good hiding spots first; a Hard one also listens for anyone walking. Helpers hide in spots worked out from the room, never two in one, and may sneak away when a looker comes close and can't see them. Easy keeps the giggles and the warmer-and-colder note; Normal giggles only near the end; Hard gives no hints. Nobody is ever found through a wall.
+- **Found? Help look, or sit and watch.** Two more pictures: a spyglass (help look, as before) and a chair (watch from the dance floor until the round ends). Whoever is found sees that picture float in front of them. When only helpers are left playing, the round ends three seconds later, with a quiet "All done!" for whoever sat out. `games.hide_seek.found_helps` says what a new screen starts on.
+- **Snowball Fight.** Normal helpers aim better, throw oftener and keep moving; Hard ones lead a moving target and step out of a snowball's way. A player named in `gentle_players` is always treated one level easier. Points, prizes and caps are the same at every level.
+- **The trophy hall's podium** stands midway between two beams and is lower, with a block to spare over every winner's head. The Clubhouse rebuilds itself once (plan 18). A Clubhouse you saved keeps its own podium; `/hcm games clubhouse generated confirm` brings HCM's room back.
 
 **0.67.0: the Magic Wand, dress-up and the unicorn.** For a small princess. Everything here is for looks and for fun: no
 spell or costume hurts anyone, breaks a block or helps in a game.
@@ -3338,43 +3362,21 @@ item, you go back to the start and the normal 3-2-1 begins; that run is timed an
 usual. A run gets one warm-up, and a restart due soon (the restart hold) ends it at once. An admin's
 test run never warms up, and the Dropper has its own practice drop instead.
 
-**Race with friends (party races).** Any open time-trial course (hand-built, Fresh or Classic;
-parkour, elytra or boat, never a Dropper) can be raced together, any time, free and just for fun.
-Click **Race with friends** on the course screen (bottom row, left of the way out; the Weekly Cup's
-item is right of it), or type `/hcm play race <course>`, to open your party. Anyone in it
-can invite through the usual invites (the Play? screen, [Accept] on Java, `/hcm play accept`; the 30 s
-cooldown stays, and `/hcm play invites off` turns party invites off too, including for a player who
-turned them off before party races existed), up to `party_max`. The party screen shows who's in and
-who's ready, and the course's Weekly Cup item when it runs one. Only the host starts, and the host
-chooses whether everyone warms up first (the same `warmup_seconds`, with a **Ready** kit item to be done early).
-Then everyone goes to one grid and starts on **one shared 3-2-1**: boats in rows of two behind the
-start line (single file on a narrow track), runners and flyers on the start itself. A bar shows your
-place ("2nd of 5 · Lap 1/2"), finishes and photo finishes go to the group, and the results (the
-Clubhouse board and its **Results** item, or a results screen at home) rank everyone. The race
-ends when everyone is in, 2 minutes after the first finish (on a Mountain Run v2, max(120 s,
-⌈1.25 × its model time⌉): 150 s on a 2-minute run), or 10 minutes after Go. Each racer's
-finish is also their **normal counted run** on the course, exactly once and
-under every fair-play rule: its boards, its first finish and other rewards, and the Weekly Cup. A
-party race has no entry, no fees and no prizes of its own. Boats bump, as at Race Night; on an Easy
-or Medium course runners and flyers can't push each other (they are on the `hcm_nopush` scoreboard
-team while they race, and back on any team they were on before as soon as their run ends), and on
-Hard they bump. Anyone can leave at any time (Leave game, or Leave the party on the party screen)
-and the others carry on; a disconnect is the same. A host who leaves passes the party to the next one who joined. A
-restart due soon refuses a new start (and ends a shared warm-up: straight to the grid), and a course
-held for Race Night can't be party-raced: when Race Night takes the track, a party race still on it is
-called off, its racers go home with their things, and nothing they hadn't finished counts.
-
-**Challenge someone (0.38.4).** Slot 19 on a course's screen (left of Race with friends, never
-on a Dropper): a party race of two with anyone online. It opens a picker of everyone online: green
-names can be tapped; grey names say why not in the name itself ("in a game", "in a party",
-"invites off", "busy"), so nobody mid-run is ever reached. Tapping a name sends the challenge as
-a party invite under the party races' key ("Race challenge": `/hcm play invites off` covers it;
-the Games screen's book reads "Race challenge invite from ..."; the summary reads "a race
-challenge on <course> - free, just for fun"). The other player's Yes walks them into the Clubhouse
-as a member of the party; the host's Party → Start seats both from the room; `party_after` brings
-both back to the results and the board. With the Clubhouse off it is the ordinary party lobby,
-exactly as Race with friends. The same two players wait 30 seconds between invites, and one invite
-is out at a time (the refusal line says so). The Clubhouse kit has the same challenge at slot 1.
+**Racing together (0.68.0; it was Race with friends).** Any open time-trial course (hand-built, Fresh or Classic;
+parkour, elytra or boat) and every Dropper can be played together, any time, free and just for fun: the group's leader
+taps it on the **Play together** screen, or types `/hcm play race <course>`, and the big green Go takes the group. Up to
+`games.trials.party_max` race at once. Everyone goes to one grid and starts on **one shared 3-2-1** (after a shared
+warm-up, only if the leader picks it): boats in rows of two behind the start line (single file on a narrow track),
+runners and flyers on the start itself. A bar shows your place ("2nd of 5 · Lap 1/2"), finishes and photo finishes go to
+the group, and the results (the Clubhouse board and its **Results** item, or a results screen at home) rank everyone. The
+race waits for everyone, up to `games.group.race_minutes` after Go. Each racer's finish is also their **normal counted
+run** on the course, exactly once and under every fair-play rule: its boards, its first finish and other rewards, and the
+Weekly Cup. A race together has no entry, no fees and no prizes of its own. Boats bump, as at Race Night; on an Easy or
+Medium course runners and flyers can't push each other (they are on the `hcm_nopush` scoreboard team while they race, and
+back on any team they were on before as soon as their run ends), and on Hard they bump. Anyone can leave at any time and
+the others carry on; a disconnect is the same. A restart due soon refuses a new start (and ends a shared warm-up:
+straight to the grid), and a course held for Race Night can't be raced: when Race Night takes the track, a race still on
+it is called off, its racers go home with their things, and nothing they hadn't finished counts.
 
 **Checkpoint splits (0.38.4).** On a solo run, each checkpoint's action-bar line gains how the run
 compares with your own best run on that course: **+0.4 s** in red (behind) or **-0.6 s** in green
@@ -3514,12 +3516,8 @@ on the Golf tab ("Meadow Links - 9 holes, par 27") and its own `/hcm play <cours
   your score goes on the course's board (strokes, lower is better), the rewards are paid, you go
   home with your things, and the final scorecard offers Play again. Several players can play one
   course at once, each with their own ball; balls don't meet.
-- **Golf together** (owner decision D4). The course screen (`/hcm play golf <course>` or
-  `/hcm play <course>`) has **Play with friends**: a party of up to 4 through C1's parties (one party
-  per player, shared with party races). Anyone in it can invite a friend (the usual invites:
-  the Play? screen, [Accept] on Java, `/hcm play accept`; the pair cooldown stays, and `/hcm play invites off`
-  turns golf together invites off too, including for a player who turned them off earlier); only
-  the host starts, and everyone goes to hole 1 at once. Everyone plays the same hole at the same
+- **Golf together** (owner decision D4). The group's leader taps the course on the **Play together** screen (or opens it
+  with `/hcm play golf <course>`): up to 4 play, and the leader's Go takes everyone to hole 1 at once. Everyone plays the same hole at the same
   time, each with their own ball; a player whose ball is in waits, and when every ball is in (or
   picked up) everyone moves to the next tee together. The first ball of a hole in starts the
   **hole clock** (on the action bar of anyone still out, and "picked up in 1:45" in the card's
@@ -4947,10 +4945,8 @@ every race and round works exactly as before**.
     come down when the room closes. **On 26.2 there are no cushions:** the chairs stay bare and the
     status says so. An owner-built room gets none (its chairs are yours). `/hcm games clubhouse status`
     shows "cushions: 34 of 34".
-- **Visit any time:** `/hcm play clubhouse`. The kit: **Party** (slot 0, while in a party),
-  **Challenge** (slot 1, golden boots, while not in a party: "Challenge - race anyone online", 0.38.4:
-  a course picker, then the everyone-online picker of **Challenge someone**; you stay in the room and
-  the kit shows Party once the challenge is out),
+- **Visit any time:** `/hcm play clubhouse`. The kit: **Go!** (slot 0, the leader's, while a
+  race is being set up), **Play together** (slot 1: a picture for every game your group can play),
   **Results** (slot 2: named "Results - your last run" after a solo run or round here and "Results -
   the last race" otherwise, whichever is newer), **Go now** and **Stay here** (slots 3 and 5, while you're on your way to a
   course or a round), **Watch live** (slot 4, while a race is going), **Games** (slot 6, pick a
@@ -5848,9 +5844,8 @@ revision bump: the backfill adds the four 0.38.3 keys with their comments (`CONF
    and `/hcm games check` says "The Clubhouse: box fits (...), claimed, built and checked".
 2. `/hcm play clubhouse`: you're in the room holding Results and Leave game. Walk into a wall and jump
    on a table: no way out. Leave game: home, your things back.
-3. Two players: one opens a boat course's **Race with friends**, both tap **Go to the Clubhouse**, the
-   host presses Start: both on the grid. Finish: both back in the Clubhouse, the board shows the
-   order and gaps. The host's **Race again** puts both on the grid again.
+3. Two players in a group: the leader taps a boat course on **Play together** and then Go: both on the grid. Finish: both
+   back in the Clubhouse, the board shows the order and gaps. **Play again** puts both on the grid again.
 4. A third player taps **Watch** on the party screen, then **Watch live**: they fly round the course
    in spectator mode, the racers can't see them, they can't leave the course's area, and the race's
    end brings them back to the Clubhouse in adventure mode. `/hcm play cheer` shows on the racers'
@@ -5899,9 +5894,8 @@ revision bump: the backfill adds the four 0.38.3 keys with their comments (`CONF
 21. On the tablet, send the daughter a party invite: the Play? screen opens (Not now / the asker /
     Yes); Esc leaves the invite in chat and the screen never comes back; Yes joins. A Java player
     gets the screen too, with the chat buttons under it. A `/trade` on Java opens the Trade? screen.
-22. From the kit's Challenge and from a course screen's Challenge someone: the course picker, the
-    people picker with grey reasons, "Challenge sent to ...", the other player's Yes brings them into
-    the Clubhouse, Start seats both, both come back.
+22. From the kit's **Play together**, Ask a friend: the people picker with grey reasons, the other player's Join, a tap on a
+    race, Go seats both, both come back and are still a group.
 23. Set a record on a short course from the Clubhouse: NEW RECORD! for everyone in the room, the
     burst over the podium, the chat line. With `solo_after` off: a burst where you finish.
 24. Run the same course twice: the second run shows +/- at each checkpoint and the sentence at the
@@ -5980,8 +5974,8 @@ entrants. A player in a world game can use only `/hcm play`, `/hcm leave`,
 | `/hcm games golf <id> enable\|disable` | `hcm.games.admin` | Open it (only when nothing is missing) or close it (anyone playing it, or on the way in, is sent home) |
 | `/hcm games golf <id> delete confirm` | `hcm.games.admin` | Delete it and its high scores (anyone playing it is sent home) |
 | `/hcm play race` | `hcm.games.play` | The Race Night screen: when, the track, the prizes, Join/Leave, Watch, the season, race news |
-| `/hcm play golf <course>` | `hcm.games.play` | A golf course's screen, with **Play with friends** (golf together) |
-| `/hcm play race <course>` | `hcm.games.play` | Race with friends: open a party race on a time-trial course (never a Dropper) |
+| `/hcm play golf <course>` | `hcm.games.play` | A golf course's screen; in a group, golf together |
+| `/hcm play race <course>` | `hcm.games.play` | Set up a race (or a drop) on that course for your group |
 | `/hcm play cup [on\|off]` | `hcm.games.play` | Your Weekly Cups this week (pool and your Cup time each) and when they are paid; `off` hides the Cup on your course screens, `on` shows it again |
 | `/hcm play falling_floors` (or `tnt_run`) | `hcm.games.play` | Straight into the Falling Floors gallery |
 | `/hcm games cup status [course]` | `hcm.games.admin` | The Weekly Cup: entries open or closed (and why), the entry and top-up, when it pays, and every course that runs one with its pool; or one course's Cup |
@@ -6639,20 +6633,17 @@ Dropper and Falling Floors have their own lists in their sections)
 68. With a restart a few minutes ahead (as in 61), warm up during the hold: "The server restarts at
     3:10 PM - so the warm-up is over and your timed run starts now." Choose Warm up, then log out
     before arriving: the next start asks again.
-69. On `cliffs`' screen, **Race with friends** (slot 20) opens a party; invite a friend (the Play?
-    screen, or `/hcm play accept`). The party screen shows the Cup's item at slot 44 when the course runs one.
-    The host starts: first a shared warm-up ("Warm up first: on (3:00)" at slot 42 is the default;
-    it ends early once everyone taps Ready), then one shared 3-2-1 for everyone. Walk off your spot
+69. In a group of two, the leader taps `cliffs` on **Play together**, then Go: one shared 3-2-1 for everyone. Walk off your
+    spot
     before Go: you're put back ("Stay on your grid spot until it says Go!"). On parkour and elytra
     nobody can push anybody, and a player on another plugin's nametag team is back on it after the
     race; boats bump. Back in the Clubhouse, the board ranks everyone, and so does the screen behind
     the kit's **Results** item (with the Clubhouse off, the results screen opens at home). Each finish
     is also a normal run on the course (its board, its rewards, the Cup).
-70. `/hcm play race fresh_dropper`: "The Dropper has no party races - try its practice drop
-    instead." A party race on the Race Night track when it is held (2 minutes before a night; on a
+70. `/hcm play race fresh_dropper` in a group: everyone drops at once. A party race on the Race Night track when it is held (2 minutes before a night; on a
     2-minute Mountain Run v2, 5:30 before): "Your party race is
     called off - Race Night needs this track now." and everyone goes home with their things.
-71. Golf together: **Play with friends** on a golf course's screen, invite, Start. When the first
+71. Golf together: in a group, the leader taps a golf course on **Play together**, then Go. When the first
     ball of a hole drops: "Hole clock: 2:00 to finish this hole - then any ball still out is picked
     up." (on Golf of the Week, 2:30 on a par 4 and 3:00 on a par 5); the others' action bar counts down and the card reads "Still playing: Ava - picked up in
     1:45"; at 0:00 "Time's up on this hole - your ball is picked up." (par + 3). Finish your last

@@ -62,12 +62,16 @@ final class DropperHooks {
 
     /** A dropper run begins on level 1's ledge: not collidable, and the practice drop's offer (or not). */
     DropperRun start(Player p, TrialRun run) {
-        return DropperRun.start(run, port(p, run), DropperRun.offers(trials.settings()));
+        return DropperRun.start(run, port(p, run), DropperRun.offers(trials.settings()), run.together);
     }
 
     /** The countdown's tick: true while the offer or the practice drop holds it (nothing counts down). */
     boolean countdown(Player p, TrialRun run) {
         DropperRun d = run.drop;
+        if (d != null && d.waitsForGroup(port(p, run))) {
+            run.countdown = TimeTrials.COUNTDOWN_TICKS + 1; // 0.68.0: one 3-2-1 for the group, once all are here
+            return true;
+        }
         if (d == null || !d.holdsCountdown()) {
             return false;
         }
@@ -201,6 +205,12 @@ final class DropperHooks {
         DropperRun d = run.drop;
         if (d == null) {
             return;
+        }
+        if (d.together() != null) {
+            d.together().finished(run.player, ms, counted); // 0.68.0: the group's own summary
+        }
+        if (d.carried()) {
+            return; // carried along with the group: its kind lines were said at the finish, never a bonk count
         }
         p.sendMessage(Text.of(DropperText.bonks(d.bonks())));
         if (!counted) {

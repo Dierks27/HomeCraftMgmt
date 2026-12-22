@@ -117,6 +117,11 @@ commands:
       /hcm play news [on|off]  - a line in chat when new Fresh Courses are up
       /hcm play npc [on|off|easy|matched|any]  - NPC players (computer players with a gear) in your games
       /hcm leave             - leave the world game you are in (your things come back)
+      /hcm together          - Play together: one screen to pick a game for your group (also /hcm group)
+      /hcm group ask <player>|yes|no  - ask someone into your group; answer an ask
+      /hcm group leave|who   - leave your group; who is in it
+      /hcm group notthis|go|end  - sit one game out; the leader: Go on a member's pick, end the game going on
+      /hcm group family list|<follower> <followed>|<follower> off  - admin: who follows whom (family)
       /hcm games status|course|golf|feature|break|saved|scores|boat  - admin: run the Games
       /hcm games check       - admin: is the server set up for the Games? (it only looks)
       /hcm games break <player> show|pause <days>|limit <tokens|none>|clear|clear-own confirm  - admin: a player's Take a break
@@ -169,6 +174,7 @@ permissions:
       hcm.games.play: true
       hcm.games.chance: true
       hcm.games.admin: true
+      hcm.group.family: true
       hcm.clubhouse.secretroom: true
       hcm.clubhouse.parlor: true
       hcm.games.money: true
@@ -251,6 +257,12 @@ permissions:
       mini golf, and leave a world game (/hcm leave). The Games only open once games.enabled is
       true in config.
     default: true
+  hcm.group.family:
+    description: >-
+      Set up families for playing together: who follows whom (/hcm group family, or two taps on a
+      member's head on the Play together screen). A follower is in the followed player's group
+      whenever both are online and goes where they go, with nothing to tap.
+    default: op
   hcm.games.chance:
     description: >-
       Play the games of chance for tokens (Ore Slots, Twenty-One, the Wheel, Higher or Lower,

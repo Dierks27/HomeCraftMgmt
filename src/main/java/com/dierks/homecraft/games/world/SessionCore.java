@@ -82,6 +82,8 @@ final class SessionCore<P, I> {
     static final long HURT_TICKS = 100;
     /** Falling further than this and you can't start. */
     static final float FALL = 3f;
+    /** Someone in the middle of a jump has this long to land before their entry is refused. */
+    static final long HOP_TICKS = 20;
     /** An entry still teleporting after this long is dropped (its callback never came). */
     static final long STALE_ENTERING_TICKS = 600;
     /** DONE rows are kept this long for support, then pruned. */
@@ -150,10 +152,21 @@ final class SessionCore<P, I> {
         END
     }
 
-    /** What the player's body is doing when they ask to start (R2.9). */
+    /**
+     * What the player's body is doing when they ask to start (R2.9). {@code held}: something keeps them up when they
+     * are off the ground (a ladder, a vine, scaffolding, Creative flight), so they won't land by themselves.
+     */
     record Standing(boolean dead, boolean sleeping, boolean gliding, boolean riding, boolean ownBoat,
                     boolean otherScreen, float fallDistance, boolean onGround, int fireTicks, boolean inLava,
-                    boolean inWater, long ticksSinceHurt) {
+                    boolean inWater, long ticksSinceHurt, boolean held) {
+
+        /** With nothing holding them up. */
+        Standing(boolean dead, boolean sleeping, boolean gliding, boolean riding, boolean ownBoat,
+                 boolean otherScreen, float fallDistance, boolean onGround, int fireTicks, boolean inLava,
+                 boolean inWater, long ticksSinceHurt) {
+            this(dead, sleeping, gliding, riding, ownBoat, otherScreen, fallDistance, onGround, fireTicks, inLava,
+                    inWater, ticksSinceHurt, false);
+        }
 
         /** Standing still on the ground, hurt long ago, nothing open. */
         static Standing still() {
@@ -501,6 +514,18 @@ final class SessionCore<P, I> {
         return null;
     }
 
+    /**
+     * Whether the only thing between a player standing like this and a start is that they are in the middle of a
+     * jump (0.68.0): off the ground, hardly falling, and nothing else wrong. Their entry waits for them to land
+     * ({@link #HOP_TICKS}) instead of refusing: a small child is hardly ever still on the ground. Someone on a ladder
+     * or flying is in no jump: they don't land by waiting.
+     */
+    static boolean hopping(Standing s) {
+        return !s.onGround() && !s.held() && !s.ownBoat() && refusal(new Standing(s.dead(), s.sleeping(), s.gliding(), s.riding(),
+                false, s.otherScreen(), s.fallDistance(), true, s.fireTicks(), s.inLava(), s.inWater(),
+                s.ticksSinceHurt())) == null;
+    }
+
     /** Whether a teleport is the one we armed: cause PLUGIN, armed no longer ago than 200 ticks, within 0.01. */
     static boolean matches(Place armedTarget, long armedTick, long nowTick, String cause, Place to) {
         return "PLUGIN".equals(cause) && nowTick - armedTick <= ARM_TICKS && armedTarget.near(to, MATCH);
@@ -559,8 +584,9 @@ final class SessionCore<P, I> {
         if (start == null || !port.worldExists(start.world())) {
             return CANT_START;
         }
-        String why = refusal(port.standing(p, gameId));
-        if (why != null) {
+        Standing standing = port.standing(p, gameId);
+        String why = refusal(standing);
+        if (why != null && !hopping(standing)) {
             return why;
         }
         Live s = new Live(p, id, ++tokens, UUID.randomUUID().toString(), gameId, ref == null ? "" : ref, start, hooks);
@@ -584,6 +610,10 @@ final class SessionCore<P, I> {
             // is full (and a drop on the way in can be lost): they put them down themselves first.
             live.remove(s.uuid);
             refuse(p, HANDS);
+            return;
+        }
+        if (hopping(port.standing(p, s.gameId)) && port.tick() - s.enteredTick < HOP_TICKS) {
+            port.later(1, () -> depart(s)); // mid-jump: gone the moment they land (nothing of theirs is touched yet)
             return;
         }
         port.closeInventory(p);

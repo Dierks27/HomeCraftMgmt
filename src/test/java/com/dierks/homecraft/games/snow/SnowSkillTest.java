@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 0.66.0, the Snowball Fight's skill levels (the owner, of a round where the helpers finished about 25 hits behind two
+ * 0.68.0, the Snowball Fight's skill levels (the owner, of a round where the helpers finished about 25 hits behind two
  * players: "it's so easy ... You have to up the level"): each level's numbers, the rules for whom a helper throws at
  * and how well, a throw that leads a moving target, a snowball seen coming, the picture choice and the settings. Easy
  * is exactly the game as it was.

@@ -9,7 +9,7 @@ import java.util.Set;
 import java.util.random.RandomGenerator;
 
 /**
- * Where a Normal or Hard NPC seeker looks next in Hide and Seek (0.66.0; pure but for its random numbers. The owner:
+ * Where a Normal or Hard NPC seeker looks next in Hide and Seek (0.68.0; pure but for its random numbers. The owner:
  * "we need much better finders"): a methodical search of the round's area, where Easy's seeker ({@link NpcSeeker})
  * wanders.
  *

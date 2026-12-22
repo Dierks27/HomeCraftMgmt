@@ -3,12 +3,12 @@ package com.dierks.homecraft.games.snow;
 import com.dierks.homecraft.games.SkillLevel;
 
 /**
- * What the Snowball Fight's NPC helpers do at a skill level (0.66.0; pure. The owner, of a round where the helpers
+ * What the Snowball Fight's NPC helpers do at a skill level (0.68.0; pure. The owner, of a round where the helpers
  * finished about 25 hits behind two players: "it's so easy ... You have to up the level"): every number a helper's
  * tick uses ({@link SnowBrain}), made from the settings ({@link SnowballSettings}).
  *
  * <ul>
- *   <li><b>Easy</b>: the helpers as they were before 0.66.0. A throw about every {@code npc_throw_seconds}, aimed
+ *   <li><b>Easy</b>: the helpers as they were before 0.68.0. A throw about every {@code npc_throw_seconds}, aimed
  *   well {@code npc_accuracy} times in 100; with {@code gentle}, at players less than at each other, at a player
  *   behind less again, and missing players more; one to three throws from behind a fort, then a run to another.</li>
  *   <li><b>Normal</b> (what a new screen starts on): better aim, a quicker and less regular rhythm; they throw on the

@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The Play together catalog (0.67.0): every together-game that is switched on has its picture, one that is switched
+ * The Play together catalog (0.68.0): every together-game that is switched on has its picture, one that is switched
  * off has none, and one that is on but can't be played this minute keeps its picture with the reason in its name.
  * And the screen's own grid: Play again first, a member's tap asks the leader, a grey name on the Ask screen says why.
  */

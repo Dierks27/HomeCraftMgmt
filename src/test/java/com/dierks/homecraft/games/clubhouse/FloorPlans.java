@@ -452,7 +452,7 @@ final class FloorPlans {
         return img;
     }
 
-    // ---- the winners' podium (0.66.0: the room it stands in, from above with its ceiling, and from the side) ----------
+    // ---- the winners' podium (0.68.0: the room it stands in, from above with its ceiling, and from the side) ----------
 
     /**
      * The room the winners' podium stands in, in {@code box}: its west wall (x offset), its floor's layer, its first and

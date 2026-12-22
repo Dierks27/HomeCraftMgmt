@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * The one picture prompt playing together shows (0.67.0, 27 slots), in its three forms:
+ * The one picture prompt playing together shows (0.68.0, 27 slots), in its three forms:
  * <ul>
  *   <li>{@link Kind#ASK}: "play together?" - the asker's head in the middle, a big green Join on the right, a red
  *       No thanks on the left;</li>

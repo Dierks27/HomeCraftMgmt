@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * The Play together screen (0.67.0, 54 slots): the one place a group picks what to play, made of pictures.
+ * The Play together screen (0.68.0, 54 slots): the one place a group picks what to play, made of pictures.
  *
  * <pre>
  *  row 0    0-7 who is in the group, the leader first (alone: just you)   8 Ask a friend

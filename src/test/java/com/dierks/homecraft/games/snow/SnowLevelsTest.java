@@ -11,7 +11,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 0.66.0: whole Snowball Fight rounds played out in numbers ({@link SnowSim}), so the three skill levels stay
+ * 0.68.0: whole Snowball Fight rounds played out in numbers ({@link SnowSim}), so the three skill levels stay
  * measurably apart where they were tuned. The owner's round on what is now Easy ended with the helpers "like 25 hits
  * behind us"; Normal's helpers are to land near a typical player's score, and Hard's to be ahead of a grown-up who
  * never takes cover. The numbers are printed ({@code SNOW ...}) for whoever tunes them next.

@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Who follows whom (0.67.0): "Lilah follows Dad", set up once by an admin and kept. Pure; {@link PlayTogether} keeps
+ * Who follows whom (0.68.0): "Lilah follows Dad", set up once by an admin and kept. Pure; {@link PlayTogether} keeps
  * its {@link #encode text} in {@code hcm_meta} ({@code gen.group.family}), so it survives a restart and a reload.
  *
  * <p>A player follows at most one other; anyone may be followed by several. Following never runs in a circle

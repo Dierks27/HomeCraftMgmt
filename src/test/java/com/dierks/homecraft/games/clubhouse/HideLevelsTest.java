@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 0.66.0, Hide and Seek's two new picture choices and what they mean (the owner: "we need much better finders and much
+ * 0.68.0, Hide and Seek's two new picture choices and what they mean (the owner: "we need much better finders and much
  * better hiders"; "when you find someone, they go onto your team. Is that the way you intended?"; of the hints: it
  * "makes the hide and seek too easy"; and "She does need things a bit tougher than we have been building"): the skill
  * level (Easy as it was, Normal the default, Hard), the hints each level gives, what someone found does, the screen's
@@ -366,7 +366,7 @@ class HideLevelsTest {
         assertEquals(SkillLevel.NORMAL, s.skill(), "a new screen starts on Normal after the update");
         assertFalse(s.foundHelps());
         assertEquals(HideSeekSettings.defaults().hardSpeed(), s.hardSpeed());
-        assertTrue(String.join("\n", LayoutFixtures.bundled().getComments("games.hide_seek")).contains("0.66.0"),
+        assertTrue(String.join("\n", LayoutFixtures.bundled().getComments("games.hide_seek")).contains("0.68.0"),
                 "the block's header says what is new");
     }
 }

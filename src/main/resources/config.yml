@@ -3207,7 +3207,7 @@ games:
   # Clubhouse downstairs), then the big green Go. The looker counts with eyes covered while everyone
   # hides; a tap on a hider (or getting close to one you can see) finds them, and the found help look.
   # Name tags are hidden during a round. No tokens, no money: nothing is won or lost.
-  # 0.66.0: two more picture choices on the setup screen. How clever the NPC helpers are (a turtle:
+  # 0.68.0: two more picture choices on the setup screen. How clever the NPC helpers are (a turtle:
   # easy; two rabbits: normal; three foxes: hard), and what someone found does (a spyglass: help
   # look; a chair: sit out and watch from the dance floor). NPC helpers hide in spots worked out
   # from the room itself, never two in one, never the same one round after round.
@@ -3235,7 +3235,7 @@ games:
     # sit out and watch from the dance floor until the round ends.
     found_helps: true
     # How clever the NPC helpers are on a new setup screen: easy, normal or hard (the screen's three
-    # pictures choose for a round). easy = as before 0.66.0; normal = a step up; hard = a grown-up's game.
+    # pictures choose for a round). easy = as before 0.68.0; normal = a step up; hard = a grown-up's game.
     skill: normal
     # Easy: how fast an NPC looker walks (blocks a second, 0.8-2; a person walks about 4.3).
     npc_speed: 1.6
@@ -3269,7 +3269,7 @@ games:
   # plays to the end gets play_tokens, the winners win_tokens more, under daily_cap. The square is
   # drawn with display entities only (never a block) and taken away when the season ends.
   # Admins: /hcm games snowball status|on|off|auto|start|stop|here [clear]|rebuild.
-  # 0.66.0: a picture choice on the setup screen for how clever the helpers are (a turtle: easy; two
+  # 0.68.0: a picture choice on the setup screen for how clever the helpers are (a turtle: easy; two
   # rabbits: normal; three foxes: hard). Points, prizes and caps are the same at every level.
   snowball:
     # false = no Snowball Fight (the square, the snowman and the tile go away).
@@ -3309,9 +3309,9 @@ games:
     daily_cap: 12
     # true = snow falls over the square.
     snowfall: true
-    # 0.66.0: how clever the NPC helpers are on a new setup screen: easy, normal or hard (the
+    # 0.68.0: how clever the NPC helpers are on a new setup screen: easy, normal or hard (the
     # screen's three pictures choose for a round, and the choice is kept for the next one).
-    # easy = the helpers as before 0.66.0 (npc_throw_seconds, npc_accuracy and gentle above are
+    # easy = the helpers as before 0.68.0 (npc_throw_seconds, npc_accuracy and gentle above are
     # Easy's). normal = better aim, a quicker and less regular rhythm; they throw on the run, keep
     # moving between forts and throw at players as readily as at each other; with gentle they still
     # go a little easier on whoever is behind. hard = they lead a moving target, step out of a
@@ -3327,7 +3327,7 @@ games:
     hard_throw_seconds: 1.3
     # Hard: how often (out of 100) a helper's throw is aimed well (0-100).
     hard_accuracy: 80
-  # Playing together (0.67): ONE group for every game. /hcm together (also /hcm group, the Together
+  # Playing together (0.68): ONE group for every game. /hcm together (also /hcm group, the Together
   # tab's first tile, and "Play together" in the Clubhouse's kit) opens one screen of pictures:
   # every game a group can play (the courses, the Droppers, golf, Hide and Seek, the Snowball Fight
   # in season, The Floor Is Lava, Falling Floors). The leader taps one and everyone is taken there

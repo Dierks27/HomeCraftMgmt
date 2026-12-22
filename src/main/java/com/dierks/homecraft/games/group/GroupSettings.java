@@ -5,7 +5,7 @@ import com.dierks.homecraft.config.GamesConfig;
 import java.util.List;
 
 /**
- * {@code games.group}: playing together (0.67.0). {@link #defaults()} is the single source of the shipped values: the
+ * {@code games.group}: playing together (0.68.0). {@link #defaults()} is the single source of the shipped values: the
  * bundled config.yml block parses to exactly it without a WARN.
  *
  * @param enabled         groups and the Play together screen (they also need {@code games.enabled})

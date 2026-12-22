@@ -93,7 +93,7 @@ public final class ClubhousePlanner {
      * the sports bar's counter; the secret trophy room moves up into a hidden attic over the Parlor's back half
      * ({@link #attic}), the same room with the trophy hall in its front half. A box of the old height (its 14 rows not
      * claimed) keeps plan 16's Parlor and secret room where they were (the trophy hall in the secret room's front half),
-     * and a wing kept at its old size is still plan 12's room. 18 (0.66.0; the owner, with a picture of the winner's
+     * and a wing kept at its old size is still plan 12's room. 18 (0.68.0; the owner, with a picture of the winner's
      * head at a beam: "it needs to be moved so we're not right underneath that pillar, or the roof needs to be taller,
      * or the podium needs to be shorter"): the trophy hall's podium moves three rows back, to the row midway between
      * two beams ({@link #HALL_PODIUM_Z}), and is lower ({@link #HALL_PODIUM_TOP}: two blocks, one, and a half), because

@@ -516,7 +516,7 @@ final class SessionCore<P, I> {
 
     /**
      * Whether the only thing between a player standing like this and a start is that they are in the middle of a
-     * jump (0.67.0): off the ground, hardly falling, and nothing else wrong. Their entry waits for them to land
+     * jump (0.68.0): off the ground, hardly falling, and nothing else wrong. Their entry waits for them to land
      * ({@link #HOP_TICKS}) instead of refusing: a small child is hardly ever still on the ground. Someone on a ladder
      * or flying is in no jump: they don't land by waiting.
      */

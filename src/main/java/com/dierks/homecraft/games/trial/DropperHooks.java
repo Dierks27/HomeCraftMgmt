@@ -69,7 +69,7 @@ final class DropperHooks {
     boolean countdown(Player p, TrialRun run) {
         DropperRun d = run.drop;
         if (d != null && d.waitsForGroup(port(p, run))) {
-            run.countdown = TimeTrials.COUNTDOWN_TICKS + 1; // 0.67.0: one 3-2-1 for the group, once all are here
+            run.countdown = TimeTrials.COUNTDOWN_TICKS + 1; // 0.68.0: one 3-2-1 for the group, once all are here
             return true;
         }
         if (d == null || !d.holdsCountdown()) {
@@ -207,7 +207,7 @@ final class DropperHooks {
             return;
         }
         if (d.together() != null) {
-            d.together().finished(run.player, ms, counted); // 0.67.0: the group's own summary
+            d.together().finished(run.player, ms, counted); // 0.68.0: the group's own summary
         }
         if (d.carried()) {
             return; // carried along with the group: its kind lines were said at the finish, never a bonk count

@@ -13,7 +13,7 @@ import java.util.List;
  * no server: the screen itself makes items when it is drawn). 54 slots, a row a choice:
  *
  * <pre>
- *  row 0   4 the game's own picture (the big eye); 0.66.0: 0-2 how clever the helpers are (a turtle, two rabbits,
+ *  row 0   4 the game's own picture (the big eye); 0.68.0: 0-2 how clever the helpers are (a turtle, two rabbits,
  *          three foxes), 6-7 what someone found does (a spyglass: help look; a chair: sit out and watch)
  *  row 1   who looks:   10 the spyglass, 12 me (your head), 14 someone else, 16 a helper (an NPC)
  *  row 2   who plays:   18 heads, 19-23 everyone in (tap your own to leave), 24-26 the helpers (tap + for one more)
@@ -29,9 +29,9 @@ public final class HideSeekLayout {
 
     public static final int SIZE = 54;
     public static final int HEADER = 4;
-    /** 0.66.0: how clever the NPC helpers are, Easy to Hard, left of the header. */
+    /** 0.68.0: how clever the NPC helpers are, Easy to Hard, left of the header. */
     public static final int[] SKILLS = {0, 1, 2};
-    /** 0.66.0: what someone found does, right of the header: help look, or sit out and watch. */
+    /** 0.68.0: what someone found does, right of the header: help look, or sit out and watch. */
     public static final int FOUND_HELPS = 6;
     public static final int FOUND_WATCHES = 7;
     public static final int SEEK_LABEL = 10;

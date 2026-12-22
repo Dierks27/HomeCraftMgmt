@@ -131,7 +131,7 @@ public final class HideRound {
         this(area, seeker, hiders, now, countMs, seekMs, endMs, foundHelps, SkillLevel.EASY);
     }
 
-    /** {@link #HideRound(HideArea, Cast, List, long, long, long, long, boolean)} at a skill level (0.66.0). */
+    /** {@link #HideRound(HideArea, Cast, List, long, long, long, long, boolean)} at a skill level (0.68.0). */
     public HideRound(HideArea area, Cast seeker, List<Cast> hiders, long now, long countMs, long seekMs, long endMs,
                      boolean foundHelps, SkillLevel skill) {
         this.skill = skill == null ? SkillLevel.EASY : skill;

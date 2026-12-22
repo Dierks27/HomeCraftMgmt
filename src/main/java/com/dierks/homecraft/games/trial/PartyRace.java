@@ -21,7 +21,7 @@ import java.util.function.LongSupplier;
  * <p><b>Its life.</b> {@link State#SEATING} while the racers are taken in (two a tick), then the
  * optional shared warm-up ({@link State#WARMUP}: free laps from the course's start, "Ready" to be
  * done early), then everyone to the grid and one go tick for all ({@link State#GRID}), then
- * {@link State#RACING} until everyone is in (finished, left or voided). 0.67.0: there is no cut-off after the first
+ * {@link State#RACING} until everyone is in (finished, left or voided). 0.68.0: there is no cut-off after the first
  * finisher any more (it cut a small, slow racer off two minutes behind a fast one): the race waits for everyone, up
  * to one generous limit ({@code games.group.race_minutes}, {@value #MAX_RACE_MINUTES} as shipped), and the leader
  * can end it ({@link #endNow}); then {@link State#DONE} and the group's results.
@@ -73,7 +73,7 @@ public final class PartyRace implements RaceLink {
     /** From the grid to Go: 5 seconds, the last 3 counted down. */
     static final long GO_DELAY = 100;
     /**
-     * What a party race's finish window was before 0.67.0 (it ended this long after the first finisher, cutting a
+     * What a party race's finish window was before 0.68.0 (it ended this long after the first finisher, cutting a
      * slow racer off). Kept only for {@link #finishWindowSeconds}, which nothing ends a race by any more.
      */
     static final int FINISH_WINDOW_SECONDS = NightRules.PARTY_WINDOW_SECONDS;
@@ -148,7 +148,7 @@ public final class PartyRace implements RaceLink {
 
     /**
      * {@link #PartyRace(long, Course, List, int, LongSupplier, Consumer)} ending {@code maxMinutes} after Go at the
-     * latest (0.67.0: a group race waits for every racer; this is its one generous limit).
+     * latest (0.68.0: a group race waits for every racer; this is its one generous limit).
      */
     PartyRace(long lobbyId, Course base, List<Racer> racers, int warmupSeconds, int maxMinutes, LongSupplier ticks,
               Consumer<String> say) {
@@ -342,7 +342,7 @@ public final class PartyRace implements RaceLink {
                 }
             }
             case RACING -> {
-                // 0.67.0: no cut-off after the first finisher: it waits for everyone still racing, up to its limit
+                // 0.68.0: no cut-off after the first finisher: it waits for everyone still racing, up to its limit
                 if (in() == 0 || endedEarly || now >= goTick + maxMinutes * 60L * 20L) {
                     end();
                     return Step.END;
@@ -356,7 +356,7 @@ public final class PartyRace implements RaceLink {
     }
 
     /**
-     * 0.67.0, the leader's "End the race": it ends at its next tick, whoever is still going ("still racing" in the
+     * 0.68.0, the leader's "End the race": it ends at its next tick, whoever is still going ("still racing" in the
      * results, nothing more counted for them). Only once the race is under way; false before that.
      */
     boolean endNow() {

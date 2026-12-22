@@ -98,7 +98,7 @@ public final class HideSeekMenu extends GameMenu {
         UUID me = viewer.getUniqueId();
         boolean in = lobby != null && lobby.in(me);
         boolean welcome = hide.npcsWelcome();
-        // 0.66.0, the top row: how clever the helpers are (always shown: the level sets the giggles and the
+        // 0.68.0, the top row: how clever the helpers are (always shown: the level sets the giggles and the
         // warmer-and-colder note too, helpers or not), and what someone found does
         SkillLevel skill = hide.skill();
         for (SkillLevel level : SkillLevel.values()) {

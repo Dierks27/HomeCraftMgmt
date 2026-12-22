@@ -58,7 +58,7 @@ public final class Invites {
      * (WP-CH); {@code golf}: Mini Golf together. {@code /hcm play invites on|off} writes each of them.
      */
     public static final List<String> FRIEND_GAMES = List.of("connect_four", "tic_tac_toe", "trials", "rider", "golf",
-            "group"); // 0.67.0: being asked into a group (playing together)
+            "group"); // 0.68.0: being asked into a group (playing together)
     /**
      * The friend games there were when {@code /hcm play invites off} first shipped: each keeps its own
      * default. Every other invite key with no row yet is off only for a player an older "off" marked

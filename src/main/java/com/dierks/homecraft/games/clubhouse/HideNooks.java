@@ -15,7 +15,7 @@ import java.util.Set;
 import java.util.random.RandomGenerator;
 
 /**
- * Hide and Seek's hiding spots, worked out from the room as it really is (0.66.0; pure. The owner: "we need much better
+ * Hide and Seek's hiding spots, worked out from the room as it really is (0.68.0; pure. The owner: "we need much better
  * finders and much better hiders"): every place on the walk grid a helper could tuck itself into, found by reading the
  * plan's own blocks, with the hand-written ones ({@link HideSpots#ALL}) among them.
  *

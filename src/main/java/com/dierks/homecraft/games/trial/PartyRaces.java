@@ -28,7 +28,7 @@ import java.util.UUID;
  * we want to race so it's not always lonely"): friends racing any time-trial course together,
  * whenever they like, on race mode (the one race engine Race Night uses too).
  *
- * <p><b>The flow</b> (0.67.0: a party is no longer something a player joins and is kept in). A group's leader, or a
+ * <p><b>The flow</b> (0.68.0: a party is no longer something a player joins and is kept in). A group's leader, or a
  * player alone, picks a course on the Play together screen or taps "Play together" on the course's own screen; that
  * makes the LINE-UP ({@link #lineUp}: a {@link PartyLobby} holding exactly who is coming, from the group, with no
  * invite and nothing to answer) and opens its screen: who's coming, one big Go, and the leader's choice of a warm-up.
@@ -125,7 +125,7 @@ public final class PartyRaces {
         leaveParty(lobby, id, p.getName());
     }
 
-    // ---- the line-up (0.67.0: a group's setup step; no invites, no party to be kept in) --------------
+    // ---- the line-up (0.68.0: a group's setup step; no invites, no party to be kept in) --------------
 
     /**
      * The group's line-up for a race (or a drop together) on {@code courseId}: {@code leader} hosts it and
@@ -171,7 +171,7 @@ public final class PartyRaces {
     }
 
     /**
-     * 0.67.0, the leader's "End the race": the race ends now for everyone still on the track (they read "still
+     * 0.68.0, the leader's "End the race": the race ends now for everyone still on the track (they read "still
      * racing" in the results; what they hadn't finished counts for nothing). False when there is none to end, or
      * {@code leader} doesn't host it.
      */
@@ -271,7 +271,7 @@ public final class PartyRaces {
         }
         Course c = trials.openCourse(lobby.course());
         PartyLobby.Why why = lobby.canStart(host.getUniqueId(), c != null && c.kind() == TrialKind.DROPPER ? 1
-                : PartyLobby.MIN_PLAYERS); // 0.67.0: a drop together may be dropped alone
+                : PartyLobby.MIN_PLAYERS); // 0.68.0: a drop together may be dropped alone
         if (why != null) {
             return why.message();
         }
@@ -340,7 +340,7 @@ public final class PartyRaces {
             return;
         }
         if (base.kind() == TrialKind.DROPPER) {
-            trials.dropsTogether().start(host, lobby, base); // 0.67.0: the Dropper's group mode
+            trials.dropsTogether().start(host, lobby, base); // 0.68.0: the Dropper's group mode
             return;
         }
         List<Player> free = new ArrayList<>();
@@ -478,7 +478,7 @@ public final class PartyRaces {
 
     private void tick() {
         ticks += EVERY;
-        if (ticks % 200 == 0) { // 0.67.0: a line-up closed from outside (its group moved on) leaves nothing behind
+        if (ticks % 200 == 0) { // 0.68.0: a line-up closed from outside (its group moved on) leaves nothing behind
             warmups.keySet().removeIf(id -> games().parties().get(id) == null);
             results.keySet().removeIf(id -> games().parties().get(id) == null);
         }
@@ -815,7 +815,7 @@ public final class PartyRaces {
      * screen hides "Race with friends" on a Dropper by this.
      */
     public static boolean offered(TrialKind kind) {
-        return kind != null; // 0.67.0: the Dropper has its group mode too (drop together)
+        return kind != null; // 0.68.0: the Dropper has its group mode too (drop together)
     }
 
     /** Whether {@code id} names a time-trial course (open or not: a closed one is refused with its reason). */

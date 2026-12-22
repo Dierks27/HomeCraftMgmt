@@ -920,7 +920,7 @@ class RaceModeEndToEndTest {
         PartyLobby dropLobby = games.parties().create(PartyLobby.Kind.RACE, drop.id(), id(cal), 8);
         Player dee = bench.player("Dee");
         assertNull(games.parties().join(dropLobby.id(), dee.getUniqueId()), "Dee joins Cal's party");
-        assertNull(trials.party().startProblem(cal), "0.67.0: a Dropper's line-up may start: it drops together");
+        assertNull(trials.party().startProblem(cal), "0.68.0: a Dropper's line-up may start: it drops together");
         games.parties().leave(dee.getUniqueId());
         assertNull(trials.party().startProblem(cal), "and alone too (a race needs 2; a drop together needs 1)");
     }

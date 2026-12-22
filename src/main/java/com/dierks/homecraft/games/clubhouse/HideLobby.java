@@ -13,7 +13,7 @@ import java.util.random.RandomGenerator;
  * Hide and Seek's setup (0.61.0; pure): the Clubhouse players who tapped Join, and the three choices on the screen,
  * each a picture: who seeks (me, someone else, or an NPC helper), how many NPC helpers hide too, and where.
  *
- * <p>0.66.0, two more picture choices: how clever the NPC helpers are (Easy, Normal, Hard) and what someone found does
+ * <p>0.68.0, two more picture choices: how clever the NPC helpers are (Easy, Normal, Hard) and what someone found does
  * (helps look, or sits out and watches).
  *
  * <p>Anyone in it may change a choice (the last tap counts); the first to open the screen is in it at once, so a child
@@ -63,7 +63,7 @@ public final class HideLobby {
     }
 
     /**
-     * A new setup (0.66.0) starting on config's choices: how clever the NPC helpers are ({@code skill}) and whether
+     * A new setup (0.68.0) starting on config's choices: how clever the NPC helpers are ({@code skill}) and whether
      * someone found helps look ({@code foundHelps}) or sits out and watches. Each is a picture choice on the screen,
      * kept while the setup is (so the next round's screen shows the last choice).
      */
@@ -155,7 +155,7 @@ public final class HideLobby {
         }
     }
 
-    /** How clever the NPC helpers are (0.66.0). */
+    /** How clever the NPC helpers are (0.68.0). */
     public SkillLevel skill() {
         return skill;
     }

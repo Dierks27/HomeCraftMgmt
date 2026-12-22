@@ -396,7 +396,7 @@ public final class FloorIsLava implements Game, com.dierks.homecraft.games.cpu.W
     }
 
     /**
-     * 0.67.0, a group comes to play {@code mode}: the gate, then into the room as the mode screen's choice would
+     * 0.68.0, a group comes to play {@code mode}: the gate, then into the room as the mode screen's choice would
      * ({@link #play}); and while the Clubhouse is open in this world they go back to it afterwards, whether they came
      * from it or from home, so the group ends up in one place.
      *

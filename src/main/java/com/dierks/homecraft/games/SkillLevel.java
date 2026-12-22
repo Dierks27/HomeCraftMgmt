@@ -5,12 +5,12 @@ import com.dierks.homecraft.config.GamesConfig;
 import java.util.Locale;
 
 /**
- * How clever a game's NPC helpers are (0.66.0; the owner, of a four-year-old six months into Minecraft: "She does need
+ * How clever a game's NPC helpers are (0.68.0; the owner, of a four-year-old six months into Minecraft: "She does need
  * things a bit tougher than we have been building"): a choice on a game's setup screen, three pictures, the chosen one
  * glinting ({@code SkillTiles}). Hide and Seek and the Snowball Fight have it.
  *
  * <ul>
- *   <li>{@link #EASY}: the helpers as they were before 0.66.0, built for a brand-new player.</li>
+ *   <li>{@link #EASY}: the helpers as they were before 0.68.0, built for a brand-new player.</li>
  *   <li>{@link #NORMAL}: a clear step up, and what a new setup screen starts on.</li>
  *   <li>{@link #HARD}: helpers a grown-up has to work to beat.</li>
  * </ul>

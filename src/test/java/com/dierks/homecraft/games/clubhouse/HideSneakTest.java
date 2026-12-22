@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 0.66.0, a helper hiding sneaks to another spot (Normal once a round, Hard twice): only when a looker has come close
+ * 0.68.0, a helper hiding sneaks to another spot (Normal once a round, Hard twice): only when a looker has come close
  * and has no line to it, only to a spot it can reach unseen, and never a step while anyone could see it; read over the
  * Party Room's real walk grid with lines of sight through the plan's own blocks.
  */

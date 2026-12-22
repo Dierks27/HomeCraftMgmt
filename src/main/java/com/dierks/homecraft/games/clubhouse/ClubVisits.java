@@ -88,7 +88,7 @@ public final class ClubVisits {
         Kind kind;
         /** A spectator: taps Watch; never seated for a race (the party skips them). */
         boolean spectator;
-        /** 0.67.0: the course whose next race (or drop) they asked to watch before it started, or {@code null}. */
+        /** 0.68.0: the course whose next race (or drop) they asked to watch before it started, or {@code null}. */
         String watchNext;
         /** Which arrival spot they were given. */
         final int spot;
@@ -222,7 +222,7 @@ public final class ClubVisits {
     }
 
     /**
-     * 0.67.0: a Watch tapped on a race's (or a drop's) screen before it starts: a spectator for the next one on
+     * 0.68.0: a Watch tapped on a race's (or a drop's) screen before it starts: a spectator for the next one on
      * {@code course}, and only that one ({@link #go}, {@link #watchUsed}).
      */
     public void watchNext(UUID player, String course) {

@@ -76,7 +76,7 @@ final class HideRules {
         return bps / 20.0;
     }
 
-    // ---- 0.66.0: the skill levels -----------------------------------------------------------------------------
+    // ---- 0.68.0: the skill levels -----------------------------------------------------------------------------
 
     /** A Normal or Hard looker is never faster than this (blocks a second): a person walks {@value #PERSON}. */
     static final double SWEEP_MAX = 4.0;

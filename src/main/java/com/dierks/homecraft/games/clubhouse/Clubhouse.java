@@ -127,7 +127,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     static final String GO_NOW = "go_now";
     static final String STAY = "stay";
     static final String GAMES = "games";
-    /** 0.67.0: "Play together" (slot 1; the action keeps 0.38.4's name, when it was "Challenge"). */
+    /** 0.68.0: "Play together" (slot 1; the action keeps 0.38.4's name, when it was "Challenge"). */
     static final String CHALLENGE = "challenge";
     static final String LEAVE = "leave";
     /**
@@ -242,7 +242,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
 
     /**
      * Someone on their way into the Clubhouse's own session: why they come, whether to watch live at once,
-     * (0.38.3) the course or round they go on to after the countdown, or {@code null}, and (0.67.0) the course
+     * (0.38.3) the course or round they go on to after the countdown, or {@code null}, and (0.68.0) the course
      * whose next race they asked to watch, or {@code null}.
      */
     private record Arrival(ClubVisits.Kind kind, boolean spectator, boolean watch, ClubNext next, String watchNext) {
@@ -822,7 +822,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             case GO_NOW -> goNext(player);
             case STAY -> stay(player);
             case GAMES -> games().openGamesScreen(player, null);
-            case CHALLENGE -> openTogether(player); // 0.67.0: Play together (it was "Challenge")
+            case CHALLENGE -> openTogether(player); // 0.68.0: Play together (it was "Challenge")
             default -> {
                 // "leave" is the kit guard's
             }
@@ -858,7 +858,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     }
 
     /**
-     * {@link #spectate(Player)}; 0.67.0: with a {@code course}, for the next race (or drop) on it, which hasn't
+     * {@link #spectate(Player)}; 0.68.0: with a {@code course}, for the next race (or drop) on it, which hasn't
      * started: they watch that one, and are in the game after it.
      */
     private void spectate(Player p, String course, String courseName) {
@@ -882,7 +882,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     }
 
     /**
-     * 0.67.0, a group's Go on {@code course} ({@code null}: a game that isn't a race or a drop): {@code p} plays it,
+     * 0.68.0, a group's Go on {@code course} ({@code null}: a game that isn't a race or a drop): {@code p} plays it,
      * unless they tapped Watch for this very one before it started. A Watch for an earlier race is over (they were
      * left out of every later race and drop until they went home). Watching live is over either way: it was some
      * other race. Nothing for anyone who isn't in the Clubhouse or on their way in.
@@ -908,7 +908,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         }
     }
 
-    /** 0.67.0: the race {@code player} asked to watch has started: the next Go takes them along again. */
+    /** 0.68.0: the race {@code player} asked to watch has started: the next Go takes them along again. */
     public static void watchUsed(GamesService games, UUID player) {
         Clubhouse c = running(games);
         if (c != null && player != null) {
@@ -917,7 +917,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         }
     }
 
-    /** 0.67.0: whether {@code player} tapped Watch for the next race (or drop) on {@code course}. */
+    /** 0.68.0: whether {@code player} tapped Watch for the next race (or drop) on {@code course}. */
     public static boolean watchesNext(GamesService games, UUID player, String course) {
         Clubhouse c = running(games);
         if (c == null || player == null) {
@@ -1478,7 +1478,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         com.dierks.homecraft.games.group.PlayTogether together =
                 com.dierks.homecraft.games.group.PlayTogether.of(games());
         if (together != null && together.busy(id)) {
-            return true; // 0.67.0: a group's game on its way (the countdown, the gathering) is not sitting idle
+            return true; // 0.68.0: a group's game on its way (the countdown, the gathering) is not sitting idle
         }
         if (games().inParlor(id) && games().game(ClubhouseRoom.MOB_RACES)
                 instanceof com.dierks.homecraft.games.chance.mobraces.MobRaces races
@@ -1527,7 +1527,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             KitItems.put(inv, 0, KitItems.item(this, PARTY, Material.LIME_CONCRETE, ClubhouseText.KIT_PARTY,
                     "&7Who's coming, and the", "&7leader's big green Go."));
         }
-        if (together) { // 0.67.0: one screen for every game a group can play (it was "Challenge")
+        if (together) { // 0.68.0: one screen for every game a group can play (it was "Challenge")
             KitItems.put(inv, 1, KitItems.item(this, CHALLENGE, Material.CAKE, ClubhouseText.KIT_CHALLENGE,
                     "&7Pick a picture, and everyone", "&7in your group goes there."));
         }
@@ -1565,7 +1565,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         games().guard(t, () -> t.party().openLobby(p, null));
     }
 
-    /** The kit's Play together (0.67.0): the one screen a group picks its games on. */
+    /** The kit's Play together (0.68.0): the one screen a group picks its games on. */
     private void openTogether(Player p) {
         com.dierks.homecraft.games.group.PlayTogether t = com.dierks.homecraft.games.group.PlayTogether.of(games());
         if (t == null) {
@@ -2520,7 +2520,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     }
 
     /**
-     * 0.67.0: Watch on a race's (or a drop's) own screen before it starts: they watch that one, and only that one.
+     * 0.68.0: Watch on a race's (or a drop's) own screen before it starts: they watch that one, and only that one.
      * Tapped again it is taken back, and they are in it after all.
      */
     public static void watchNext(GamesService games, Player p, String course, String courseName) {

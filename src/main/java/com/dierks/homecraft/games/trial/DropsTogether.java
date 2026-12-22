@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The Dropper's group mode on the server (0.67.0): a line-up on a Dropper drops together. The rules are
+ * The Dropper's group mode on the server (0.68.0): a line-up on a Dropper drops together. The rules are
  * {@link DropTogether}'s (pure) and {@link DropperRun}'s; this class takes everyone in the line-up to the first ledge
  * (from home or from the Clubhouse, as a drop alone gets there), remembers the drops going on, and says who made it
  * when one is over.

@@ -12,7 +12,7 @@ import java.util.UUID;
 import java.util.function.Predicate;
 
 /**
- * Every group of players who play together (0.67.0, the owner: "It just felt very convoluted... Lilah kept getting
+ * Every group of players who play together (0.68.0, the owner: "It just felt very convoluted... Lilah kept getting
  * trapped in my party and I couldn't ask her into different kinds of games"), and every rule about them. Pure: no
  * Bukkit, no clock of its own (the caller passes "now"), so each rule is tested without a server. {@link PlayTogether}
  * does what the {@link Event}s say.

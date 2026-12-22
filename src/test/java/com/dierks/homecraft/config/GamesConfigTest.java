@@ -246,7 +246,7 @@ class GamesConfigTest {
         List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
         assertEquals(List.of("bingo", "kid_bingo"), blocks.subList(blocks.size() - 7, blocks.size() - 5),
                 "appended at the end of games: (0.57.0's Video Poker and Creeper Fuse after them, then 0.61.0's Hide"
-                        + " and Seek, then 0.62.0's Snowball Fight, then 0.67.0's Play together)");
+                        + " and Seek, then 0.62.0's Snowball Fight, then 0.68.0's Play together)");
         assertEquals(com.dierks.homecraft.games.chance.bingo.BingoSettings.KEYS,
                 new ArrayList<>(bundled().getConfigurationSection("games.bingo").getKeys(false)), "every key shipped");
         assertEquals(com.dierks.homecraft.games.kidbingo.KidBingoSettings.KEYS,
@@ -895,7 +895,7 @@ class GamesConfigTest {
         assertTrue(s.dailyCap() <= parsed.common().skillDailyCap(), "inside the server's skill cap");
         assertTrue(s.playTokens() > 0, "everyone who plays gets something");
         List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
-        assertEquals("snowball", blocks.get(blocks.size() - 2), "appended at the end of games (0.67.0's Play together after it):");
+        assertEquals("snowball", blocks.get(blocks.size() - 2), "appended at the end of games (0.68.0's Play together after it):");
         assertEquals(com.dierks.homecraft.games.snow.SnowballSettings.KEYS,
                 new ArrayList<>(bundled().getConfigurationSection("games.snowball").getKeys(false)), "every key shipped");
         List<String> warns = new ArrayList<>();
@@ -918,7 +918,7 @@ class GamesConfigTest {
     }
 
     /**
-     * 0.67.0: playing together ships on, last in the {@code games:} block, with every key and its comment (an owner's
+     * 0.68.0: playing together ships on, last in the {@code games:} block, with every key and its comment (an owner's
      * file from before it is given the whole block by the backfill: {@code GroupConfigBackfillTest}); junk is clamped with a WARN; and the two retired
      * ideas (a party per course, a challenge) left no key behind that an old file could trip over.
      */

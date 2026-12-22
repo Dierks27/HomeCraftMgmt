@@ -251,7 +251,7 @@ public final class WorldSessions {
     /**
      * Why {@link #enter} would refuse {@code player} for how they stand right now (in water, riding, a chest open,
      * just hurt, something on the cursor), or {@code null} when it would take them. Someone in the middle of a jump
-     * is taken: their entry waits for them to land (never someone on a ladder or flying). Takes and moves nothing (0.67.0: a group's Go waits for this).
+     * is taken: their entry waits for them to land (never someone on a ladder or flying). Takes and moves nothing (0.68.0: a group's Go waits for this).
      */
     public String standingRefusal(Player player) {
         if (player == null || !live()) {

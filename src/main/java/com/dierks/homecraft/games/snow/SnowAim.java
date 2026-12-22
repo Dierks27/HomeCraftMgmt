@@ -13,7 +13,7 @@ import java.util.UUID;
  *   <li><b>A helper's throws</b> ({@link #nextGap}, {@link #pick}, {@link #miss}): one every few seconds, never on a
  *   beat; aimed at the other helpers as much as at people, at a player who is behind less than at one who is
  *   ahead, and least at a little one; and missed on purpose more often than not.</li>
- *   <li><b>0.66.0, the skill levels</b> ({@link SnowSkill}): the same rules with each level's numbers
+ *   <li><b>0.68.0, the skill levels</b> ({@link SnowSkill}): the same rules with each level's numbers
  *   ({@link #weight(Target, int, SnowSkill, boolean, boolean)}, {@link #aimedChance(SnowSkill, Target)}), a throw that
  *   leads a moving target ({@link #lead}), and what a helper who dodges looks out for ({@link #coming}).</li>
  * </ul>
@@ -174,7 +174,7 @@ public final class SnowAim {
         return w;
     }
 
-    // ---- 0.66.0: the skill levels ----------------------------------------------------------------------------------
+    // ---- 0.68.0: the skill levels ----------------------------------------------------------------------------------
 
     /**
      * How much a helper at skill {@code k} wants to throw at {@code t} ({@code little}: {@code k} is already the level

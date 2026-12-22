@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The Dropper's group mode (0.67.0): {@link DropTogether}'s rules, and two real {@link DropperRun}s dropping the
+ * The Dropper's group mode (0.68.0): {@link DropTogether}'s rules, and two real {@link DropperRun}s dropping the
  * hand-built three-level Dropper together through {@link DropperRunTest.FakePort}, with no server. One 3-2-1 for
  * all; whoever splashes waits in the pool; the level is done when everyone has landed or the gentle wait is over;
  * someone who hasn't landed by then is carried along, never left behind, never told off in red, and never counted.

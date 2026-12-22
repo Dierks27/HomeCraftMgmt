@@ -61,7 +61,7 @@ class GolfTogetherScreensTest {
         }
         assertEquals("&a&l+ Ask a friend", t.get(GolfPartyMenu.INVITE).name(), "room to ask (into the GROUP)");
         assertEquals("&dPick another game", t.get(GolfPartyMenu.LEAVE).name(),
-                "0.67.0: no Leave the party - a line-up holds nobody; this goes back to Play together");
+                "0.68.0: no Leave the party - a line-up holds nobody; this goes back to Play together");
         assertEquals(Material.BARRIER, t.get(GolfPartyMenu.EXIT).material(), "the way out at 22");
         for (GolfPartyMenu.Tile tile : t) {
             assertFalse(tile.name().toLowerCase(java.util.Locale.ROOT).contains("ready"), "no Ready to tap: " + tile.name());

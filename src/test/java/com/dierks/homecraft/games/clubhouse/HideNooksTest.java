@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 0.66.0, Hide and Seek's hiding spots worked out from the room (the owner: "we need much better finders and much
+ * 0.68.0, Hide and Seek's hiding spots worked out from the room (the owner: "we need much better finders and much
  * better hiders"): read against the plan's own blocks at both heights. Every spot is a place a helper stands, walks to
  * from the post, in its area; a worked-out one is a corner out of sight of the start, never by the dance floor where
  * someone found sits out; there are many more than the hand-written list; and the choosing never puts two helpers in

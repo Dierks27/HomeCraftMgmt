@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Watch on a race's own screen before it starts (0.67.0), over the real Clubhouse and the group's real Go: the race it
+ * Watch on a race's own screen before it starts (0.68.0), over the real Clubhouse and the group's real Go: the race it
  * was tapped for leaves them out, whoever they are, and the one after it doesn't.
  */
 class WatchNextTest {

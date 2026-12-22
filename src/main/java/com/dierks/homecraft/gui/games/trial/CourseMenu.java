@@ -53,7 +53,7 @@ import java.util.List;
  */
 public final class CourseMenu extends GameMenu {
 
-    /** "Play together" (0.67.0; it was "Race with friends" and "Challenge someone"): the bottom row. */
+    /** "Play together" (0.68.0; it was "Race with friends" and "Challenge someone"): the bottom row. */
     public static final int PARTY_SLOT = 20;
     /** The slots every course screen fills whatever the course (the way out is 22). */
     public static final List<Integer> FIXED_SLOTS = List.of(4, 11, 12, 13, 14, 15, 16, 21, 22);
@@ -103,7 +103,7 @@ public final class CourseMenu extends GameMenu {
         set(15, Menus.icon(Material.GOLD_INGOT, record == null ? "&7No record yet - set one!"
                 : "&6Record: &f" + TrialText.time(record.score()) + " &7by &f" + trials.holder(record.player())), null);
         set(16, rewards(week), null);
-        if (PartyRaces.offered(course.kind())) { // 0.67.0: every kind, the Dropper too (drop together)
+        if (PartyRaces.offered(course.kind())) { // 0.68.0: every kind, the Dropper too (drop together)
             set(PARTY_SLOT, PartyMenu.tile(plugin, trials, viewer, course), e -> trials.raceWithFriends(viewer, course.id(),
                     this::reopen));
         }
@@ -204,7 +204,7 @@ public final class CourseMenu extends GameMenu {
         set(15, Menus.icon(Material.GOLD_INGOT, trials.setBestLine(record, viewer, cadence).replaceFirst("^&7", "&6")),
                 null);
         set(16, dailyRewards(games, t, week), null);
-        if (PartyRaces.offered(course.kind())) { // 0.67.0: every kind, the Dropper too (drop together)
+        if (PartyRaces.offered(course.kind())) { // 0.68.0: every kind, the Dropper too (drop together)
             set(PARTY_SLOT, PartyMenu.tile(plugin, trials, viewer, course), e -> trials.raceWithFriends(viewer, course.id(),
                     this::reopen));
         }

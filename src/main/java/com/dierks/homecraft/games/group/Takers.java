@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * How each kind of game takes a group (0.67.0): one {@link PlayTogether.Taker} per {@link GroupCatalog.Kind}, each a
+ * How each kind of game takes a group (0.68.0): one {@link PlayTogether.Taker} per {@link GroupCatalog.Kind}, each a
  * thin layer over the game's own entry points, and the catalog read from what is open now. Every call into a game
  * runs inside that game's guard, so a bug there closes that game and never playing together.
  */

@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 0.66.0: the picture choices on a setup screen (the skill level, and what someone found does) are kept when everyone
+ * 0.68.0: the picture choices on a setup screen (the skill level, and what someone found does) are kept when everyone
  * leaves. A parent picks Easy, they go home, the child comes back on her own, taps the post and Go: still Easy. She
  * can't read, so nobody would notice it changed.
  */

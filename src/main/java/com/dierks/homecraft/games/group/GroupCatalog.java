@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Every game a group can play, as the Play together screen lists them (0.67.0). Pure: {@link #build} turns what is
+ * Every game a group can play, as the Play together screen lists them (0.68.0). Pure: {@link #build} turns what is
  * open right now ({@link Source}) into {@link Entry entries}, one picture each, in the order they are shown: the
  * race courses, the Droppers, golf, then the games with a room of their own. A game that is switched off has no
  * entry; one that is on but can't be played this minute keeps its entry, greyed, with the reason in its name.

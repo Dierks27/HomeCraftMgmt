@@ -95,7 +95,7 @@ public final class DropperText {
     }
 
     /** A bonk's title. */
-    // ---- 0.67.0: dropping together --------------------------------------------------------------------
+    // ---- 0.68.0: dropping together --------------------------------------------------------------------
 
     /** The start of a drop together. */
     public static final String TOGETHER_TITLE = "&bDrop together!";

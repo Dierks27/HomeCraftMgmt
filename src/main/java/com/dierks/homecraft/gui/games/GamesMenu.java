@@ -188,7 +188,7 @@ public final class GamesMenu extends GameMenu {
             return TODAY;
         }
         if (id.equals(com.dierks.homecraft.games.group.GroupSettings.ID)) {
-            return TODAY; // 0.67.0: Play together is the Together tab's first tile
+            return TODAY; // 0.68.0: Play together is the Together tab's first tile
         }
         return Slots.isSlot(id) ? DAILY : OTHERS;
     }

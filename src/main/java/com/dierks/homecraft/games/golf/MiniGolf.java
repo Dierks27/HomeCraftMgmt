@@ -369,7 +369,7 @@ public final class MiniGolf implements Game, com.dierks.homecraft.games.cpu.Worl
     }
 
     /**
-     * 0.67.0: "Play together" on a golf course is a pick on the Play together screen: the group's, or theirs alone.
+     * 0.68.0: "Play together" on a golf course is a pick on the Play together screen: the group's, or theirs alone.
      */
     public void playTogether(Player player, String courseId, Runnable back) {
         GolfCourse c = playableCourse(courseId);
@@ -385,7 +385,7 @@ public final class MiniGolf implements Game, com.dierks.homecraft.games.cpu.Worl
         games().guard(t, () -> t.tap(player, entry, back));
     }
 
-    /** Golf together: its line-up and its start (D4; 0.67.0: the group's). */
+    /** Golf together: its line-up and its start (D4; 0.68.0: the group's). */
     public GolfTogether together() {
         return together;
     }

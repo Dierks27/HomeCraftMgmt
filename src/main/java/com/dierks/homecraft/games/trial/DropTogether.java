@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * One group's drop together (0.67.0, the Dropper's group mode). Pure: ticks come from the caller, so every rule is
+ * One group's drop together (0.68.0, the Dropper's group mode). Pure: ticks come from the caller, so every rule is
  * tested without a server; {@link DropperRun} asks it what to do and {@link DropsTogether} starts and ends it.
  *
  * <p><b>What "together" means in a shaft made for one.</b> Everyone is in the same shaft at the same time (fallers

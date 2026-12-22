@@ -46,12 +46,12 @@ import java.util.UUID;
 import java.util.logging.Level;
 
 /**
- * Playing together (0.67.0): the groups ({@link Groups}, the rules), the Play together screen, and the one way a
+ * Playing together (0.68.0): the groups ({@link Groups}, the rules), the Play together screen, and the one way a
  * group is taken to ANY game. Like the Clubhouse and the NPC players it is in the catalog for what that gives it: its
  * settings ({@code games.group}, backfilled like every game's), its switch, its tasks and its own failure isolation.
  * It moves no tokens: every game a group plays pays (or doesn't) exactly as it does for one player.
  *
- * <p><b>What it replaced.</b> Until 0.67.0 a "party" was made for ONE course, never ended by itself, hid its members
+ * <p><b>What it replaced.</b> Until 0.68.0 a "party" was made for ONE course, never ended by itself, hid its members
  * from every invite list and could only be left from its own screen; every other together-game gathered people its
  * own way. Now there is one group, tied to no game; the leader taps a picture on one screen and everyone is taken
  * there from wherever they are ({@link Taker}); afterwards they are still a group, back on the same screen.

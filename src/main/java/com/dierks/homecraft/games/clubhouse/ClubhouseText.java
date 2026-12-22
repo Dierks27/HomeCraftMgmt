@@ -21,7 +21,7 @@ public final class ClubhouseText {
     public static final String WAIT_NIGHT = "&bYou're waiting in the Clubhouse. &7We'll take you to the track when"
             + " Race Night starts.";
     public static final String SPECTATING = "&7You're watching from the Clubhouse, not racing.";
-    /** 0.67.0: Watch, tapped on a race's (or a drop's) screen before it starts: "You'll watch River Run ...". */
+    /** 0.68.0: Watch, tapped on a race's (or a drop's) screen before it starts: "You'll watch River Run ...". */
     public static String watchingNext(String course) {
         return "&7You'll watch &f" + course + " &7from the Clubhouse. You're in the game after it.";
     }
@@ -82,7 +82,7 @@ public final class ClubhouseText {
     // ---- the Watch and Go buttons -----------------------------------------------------------------
 
     public static final String GO_BUTTON = "&6Go to the Clubhouse &7- wait there";
-    /** 0.67.0: the same button once tapped, on that race's screen: one more tap and they race after all. */
+    /** 0.68.0: the same button once tapped, on that race's screen: one more tap and they race after all. */
     public static final String WATCH_UNDO = "&aYou're watching this one &7- tap to play it after all";
     public static final String WATCH_BUTTON = "&bWatch &7- from the Clubhouse, not racing";
     public static final String WAIT_BUTTON = "&6Wait in the Clubhouse &7- we take you to the track";

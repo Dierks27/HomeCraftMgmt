@@ -310,7 +310,7 @@ class ClubhouseRacesTest {
         assertEquals(0, bench.severe(), "nothing threw");
     }
 
-    // ---- 0.67.0: a line-up is made from the group, with nothing to answer, and holds nobody ---------------
+    // ---- 0.68.0: a line-up is made from the group, with nothing to answer, and holds nobody ---------------
 
     @Test
     void aLineUpIsMadeFromTheClubhouseWithNoInviteAndHidesNobody() {

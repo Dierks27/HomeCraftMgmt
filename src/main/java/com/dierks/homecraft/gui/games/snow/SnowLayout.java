@@ -12,7 +12,7 @@ import java.util.List;
  * with no server: the screen itself makes items when it is drawn). 54 slots, a row a choice:
  *
  * <pre>
- *  row 0   4 the game's own picture (a snowball); 0.66.0: 0-2 how clever the helpers are (a turtle, two rabbits,
+ *  row 0   4 the game's own picture (a snowball); 0.68.0: 0-2 how clever the helpers are (a turtle, two rabbits,
  *          three foxes: the same pictures as Hide and Seek's)
  *  row 1   how:       9 the label, 11 everyone for themselves (snowballs), 13 red against green (a banner),
  *                     15 my side red (red wool), 16 my side green (green wool) - the sides only for red against green
@@ -29,7 +29,7 @@ public final class SnowLayout {
 
     public static final int SIZE = 54;
     public static final int HEADER = 4;
-    /** 0.66.0: how clever the NPC helpers are, Easy to Hard, left of the header (as on Hide and Seek's screen). */
+    /** 0.68.0: how clever the NPC helpers are, Easy to Hard, left of the header (as on Hide and Seek's screen). */
     public static final int[] SKILLS = {0, 1, 2};
     public static final int HOW_LABEL = 9;
     public static final int EVERYONE = 11;

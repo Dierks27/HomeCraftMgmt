@@ -54,7 +54,7 @@ class ClubhousePlannerTest {
      * (plan 14's was a7cb5894496a: plan 15 made the grown wing's Trophy Room the Kids' Party Room,
      * laid the grown Parlor out again round Mob Races' table and tidied the secret room; the main room and the Arcade
      * Room are block for block as they were); and plan 12's, which a wing kept at its old size (48 deep) still is, block
-     * for block (unchanged since plan 13). Plan 18 (0.66.0): plan 17's room was 2b126cc9d4d2; the trophy hall's podium
+     * for block (unchanged since plan 13). Plan 18 (0.68.0): plan 17's room was 2b126cc9d4d2; the trophy hall's podium
      * moved three rows back, midway between two beams, and is two blocks, one, and a half high (PodiumHeadroomTest);
      * nothing else changed, and the old size's room has no trophy hall, so its hash is as it was.
      */
@@ -113,7 +113,7 @@ class ClubhousePlannerTest {
                 "moving the box moves the same room");
         assertNotEquals(SITE.plan().hash(), ClubhousePlanner.plan(moved).plan().hash(), "a hash names the blocks where"
                 + " they are");
-        assertEquals(18, ClubhousePlanner.ALGO, "plan 18 (0.66.0): the trophy hall's podium clear of the beams; merged plan 17 (0.61.0): the bigger Mini World downstairs, the high"
+        assertEquals(18, ClubhousePlanner.ALGO, "plan 18 (0.68.0): the trophy hall's podium clear of the beams; merged plan 17 (0.61.0): the bigger Mini World downstairs, the high"
                 + " Parlor and the attic upstairs (HighParlorTest pins the tall room): every server builds it once");
         assertEquals(OLD_HASH, ClubhousePlanner.plan(OLD).plan().hash(), "a wing kept at its old size is plan 12's"
                 + " room, block for block");

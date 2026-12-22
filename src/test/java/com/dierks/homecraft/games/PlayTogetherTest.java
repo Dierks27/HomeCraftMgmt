@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Playing together over the real framework (0.67.0): its game in the catalog, its settings, who follows whom kept
+ * Playing together over the real framework (0.68.0): its game in the catalog, its settings, who follows whom kept
  * across a restart, and what a player is TOLD at every step, above all every refusal: none of them is silent.
  */
 class PlayTogetherTest {

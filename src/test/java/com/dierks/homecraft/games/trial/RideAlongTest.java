@@ -161,7 +161,7 @@ class RideAlongTest {
         assertTrue(RideAlong.riderRefusal(games, trials, driver, kid, RideAlong.Purpose.PARTY)
                         .contains("racing in another game"), "someone in another race's line-up is a racer, never a rider");
         games.parties().leave(kid.getUniqueId());
-        // 0.67.0: the driver's own group is lined up with them, so one of them may ride instead of racing
+        // 0.68.0: the driver's own group is lined up with them, so one of them may ride instead of racing
         games.parties().lineUp(PartyLobby.Kind.RACE, LOOP.id(), driver.getUniqueId(), 8,
                 List.of(driver.getUniqueId(), kid.getUniqueId()));
         assertNull(RideAlong.riderRefusal(games, trials, driver, kid, RideAlong.Purpose.PARTY),

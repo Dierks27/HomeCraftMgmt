@@ -107,7 +107,7 @@ public final class GolfGroupCardMenu extends GameMenu {
                 com.dierks.homecraft.games.group.PlayTogether t =
                         com.dierks.homecraft.games.group.PlayTogether.of(plugin.games());
                 if (t != null) {
-                    plugin.games().guard(t, () -> t.open(viewer, null)); // 0.67.0: the Play together screen's Play again
+                    plugin.games().guard(t, () -> t.open(viewer, null)); // 0.68.0: the Play together screen's Play again
                 } else if (party != null) {
                     new GolfPartyMenu(plugin, golf, viewer, party.id(), null).open(viewer);
                 }

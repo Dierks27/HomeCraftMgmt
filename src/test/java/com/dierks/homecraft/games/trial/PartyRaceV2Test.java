@@ -29,7 +29,7 @@ class PartyRaceV2Test {
 
     @Test
     void aV2RaceTogetherNeverCutsTheSlowRiderOff() {
-        // 0.67.0: no race together has a finish window any more (it was max(120 s, 1.25 T_m) here, red-team F03, so a
+        // 0.68.0: no race together has a finish window any more (it was max(120 s, 1.25 T_m) here, red-team F03, so a
         // slow young rider could still finish: the same promise, now kept for every course and every pace)
         Course run = MountainRunsV2.road();
         PartyRace r = new PartyRace(7, run, List.of(new PartyRace.Racer(SAM, "Sam"), new PartyRace.Racer(AVA, "Ava")),

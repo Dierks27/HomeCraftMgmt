@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * A group's one way into Hide and Seek (0.67.0): everything playing together asks of it, beside it and through its
+ * A group's one way into Hide and Seek (0.68.0): everything playing together asks of it, beside it and through its
  * own calls ({@code join}, {@code open}, {@code go}, {@code endNow}), so the game itself is unchanged. A group already
  * standing in the Clubhouse joins its setup together, and the leader gets its picture screen with the big green Go.
  */

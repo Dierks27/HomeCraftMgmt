@@ -98,7 +98,7 @@ public final class SnowMenu extends GameMenu {
         boolean in = lobby != null && lobby.in(me);
         boolean welcome = snow.npcsWelcome();
         SnowLobby.Mode mode = lobby == null ? SnowLobby.Mode.EVERYONE : lobby.mode();
-        // 0.66.0, the top row: how clever the helpers are (only where helpers may play)
+        // 0.68.0, the top row: how clever the helpers are (only where helpers may play)
         if (welcome || !in) {
             SkillLevel skill = snow.skill();
             for (SkillLevel level : SkillLevel.values()) {

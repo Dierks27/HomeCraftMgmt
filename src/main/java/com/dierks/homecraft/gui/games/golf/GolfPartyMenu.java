@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * A golf line-up's screen (27; EVENTS-OWNER-DECISIONS D4's party, and from 0.67.0 a group's SETUP STEP for a round):
+ * A golf line-up's screen (27; EVENTS-OWNER-DECISIONS D4's party, and from 0.68.0 a group's SETUP STEP for a round):
  * who's coming and the leader's one big Go. What "Play together" on a golf course, or a golf tile on the Play together
  * screen, opens.
  *

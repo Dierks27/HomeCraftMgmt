@@ -148,7 +148,7 @@ public final class PartyLobby {
     }
 
     /**
-     * 0.67.0: the group's leader changed: {@code player} (already in the line-up) hosts it now. False, and nothing
+     * 0.68.0: the group's leader changed: {@code player} (already in the line-up) hosts it now. False, and nothing
      * changes, when they aren't in it.
      */
     public boolean host(UUID player) {
@@ -307,7 +307,7 @@ public final class PartyLobby {
         return canStart(by, MIN_PLAYERS);
     }
 
-    /** {@link #canStart(UUID)} for a game that {@code min} players can play (0.67.0: a drop together needs one). */
+    /** {@link #canStart(UUID)} for a game that {@code min} players can play (0.68.0: a drop together needs one). */
     public Why canStart(UUID by, int min) {
         if (state == State.CLOSED) {
             return Why.CLOSED;

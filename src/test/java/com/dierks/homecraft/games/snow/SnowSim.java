@@ -15,7 +15,7 @@ import java.util.Random;
 import java.util.UUID;
 
 /**
- * A whole Snowball Fight round played out in numbers (0.66.0; test-side), to tune the helpers' skill levels and keep
+ * A whole Snowball Fight round played out in numbers (0.68.0; test-side), to tune the helpers' skill levels and keep
  * them where they were tuned: the game's own round ({@link SnowRound}), arena ({@link SnowArena}), snowball arc
  * ({@link SnowAim}) and helper minds ({@link SnowBrain} with each level's {@link SnowSkill}), against stand-in players
  * ({@link Bot}) who throw at a steady rate. A snowball counts as the live game counts it: the first box it crosses, a

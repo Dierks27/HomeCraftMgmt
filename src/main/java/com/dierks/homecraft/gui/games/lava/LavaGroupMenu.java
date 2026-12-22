@@ -15,7 +15,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * 0.67.0: a group's setup for The Floor Is Lava: the cabinet's three pictures ({@link LavaKidMenu}), picked by the
+ * 0.68.0: a group's setup for The Floor Is Lava: the cabinet's three pictures ({@link LavaKidMenu}), picked by the
  * group's leader for everyone. A tap picks the mode and is the leader's Go: friends get their countdown, then the
  * whole group goes to the playroom for it. A mode that can't be played right now is a grey dye with the reason in its
  * name.

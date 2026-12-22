@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * A line-up's screen (54; owner decision D4's lobby, and from 0.67.0 a group's SETUP STEP for a race or a drop
+ * A line-up's screen (54; owner decision D4's lobby, and from 0.68.0 a group's SETUP STEP for a race or a drop
  * together): who's coming and the leader's one big Go.
  *
  * <p>4 what it is ("Race together: River Run - 3 coming", free and just for fun); 11 the last race's results; 12-14
@@ -44,7 +44,7 @@ public final class PartyMenu extends GameMenu {
     static final int[] MEMBER_SLOTS = {19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34};
     /** This week's Cup on the party's course (the course screen's own Cup item). */
     public static final int CUP_SLOT = 44;
-    /** WP-CH: "Watch", while the Clubhouse is open (0.67.0: "Go to the Clubhouse" is gone - Go takes the group). */
+    /** WP-CH: "Watch", while the Clubhouse is open (0.68.0: "Go to the Clubhouse" is gone - Go takes the group). */
     public static final int WATCH_SLOT = 37;
     /** WP-CH: "Take a rider (back seat)" on a boat course's party. */
     public static final int RIDER_SLOT = 39;
@@ -102,7 +102,7 @@ public final class PartyMenu extends GameMenu {
             List<String> still = party.stillRacing(lobby);
             set(13, Menus.icon(Material.CLOCK, (dropper ? "&eDropping now &7- " : "&eRacing now &7- ") + course
                     + (still.isEmpty() ? "" : " &7(still going: " + String.join(", ", still) + ")")), null);
-            if (host) { // 0.67.0: the race waits for everyone; this is the leader's clear way to end it
+            if (host) { // 0.68.0: the race waits for everyone; this is the leader's clear way to end it
                 set(15, Menus.icon(Material.RED_CONCRETE, dropper ? "&c&lEnd the drop" : "&c&lEnd the race",
                         "&7Everyone still going stops.", "&7What they hadn't finished doesn't count."), e -> {
                     party.endNow(viewer);
@@ -205,7 +205,7 @@ public final class PartyMenu extends GameMenu {
     }
 
     /**
-     * The Go tile's NAME (0.67.0): "Go!" in big letters, "Go again!" after a race of this line-up; a Dropper's says
+     * The Go tile's NAME (0.68.0): "Go!" in big letters, "Go again!" after a race of this line-up; a Dropper's says
      * what it is.
      */
     static String startName(boolean raced, boolean dropper) {
@@ -267,7 +267,7 @@ public final class PartyMenu extends GameMenu {
     }
 
     /**
-     * "Play together" on a course's screen (0.67.0; it was "Race with friends" and "Challenge someone"): the key
+     * "Play together" on a course's screen (0.68.0; it was "Race with friends" and "Challenge someone"): the key
      * fact in the NAME, and who would come.
      */
     public static org.bukkit.inventory.ItemStack tile(HomeCraftManagement plugin, TimeTrials trials, Player viewer,

@@ -82,7 +82,7 @@ import java.util.UUID;
  * to someone ("warmer, colder"). Everyone found, or the time up (the hiders win: they glow and their spots sparkle), a
  * short celebration, then the setup screen again: Play again is one tap.
  *
- * <p><b>0.66.0, two more picture choices</b> on the setup screen, each kept for the next round's screen. <b>How clever
+ * <p><b>0.68.0, two more picture choices</b> on the setup screen, each kept for the next round's screen. <b>How clever
  * the NPC helpers are</b> ({@link SkillLevel}: Easy as it was, Normal the default, Hard; {@link HideNpcs}), which also
  * says how much the game hints: Easy giggles and plays warmer-and-colder as above, Normal only giggles now and then in
  * the last third of the seeking, Hard gives no hint at all ({@link HideRules#hintNow(SkillLevel, long, long, long, long,
@@ -146,7 +146,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     /** The plan (its hash) whose hiding spots have been worked out ahead ({@link #workOutSpots}). */
     private String workedOut;
     private long ticks;
-    /** 0.66.0: when each player found in a round where the found sit out is taken home (ms), and who has been. */
+    /** 0.68.0: when each player found in a round where the found sit out is taken home (ms), and who has been. */
     private final Map<UUID, Long> homeAt = new HashMap<>();
     private final Set<UUID> atHome = new HashSet<>();
     /** The spots each NPC helper hid in lately (by its key, newest last), and the ones anybody used last round. */
@@ -555,7 +555,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         }
     }
 
-    /** {@code p} picks how clever the NPC helpers are (0.66.0). */
+    /** {@code p} picks how clever the NPC helpers are (0.68.0). */
     public void skill(Player p, SkillLevel level) {
         if (lobby != null && lobby.in(p.getUniqueId()) && level != null) {
             lobby.skill(level);
@@ -565,7 +565,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         }
     }
 
-    /** {@code p} picks what someone found does (0.66.0): help look, or sit out and watch. */
+    /** {@code p} picks what someone found does (0.68.0): help look, or sit out and watch. */
     public void foundHelps(Player p, boolean helps) {
         if (lobby != null && lobby.in(p.getUniqueId())) {
             lobby.foundHelps(helps);
@@ -653,7 +653,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         CpuPlayer npcSeeker = cast.npcSeeker() ? picked.remove(0) : null;
         HideArea area = lobby.area();
         SkillLevel skill = lobby.skill();
-        // 0.66.0: the hiding spots are worked out from the room; no two helpers share one, and none hides where it
+        // 0.68.0: the hiding spots are worked out from the room; no two helpers share one, and none hides where it
         // did lately while there is somewhere else
         List<HideNooks.Nook> pool = HideNooks.of(c.room().site(), area);
         Map<CpuPlayer, HideNooks.Nook> npcHiders = new LinkedHashMap<>();
@@ -829,7 +829,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     }
 
     /**
-     * 0.66.0: someone found in a round where the found sit out. A moment after "Found you!" they are taken home to the
+     * 0.68.0: someone found in a round where the found sit out. A moment after "Found you!" they are taken home to the
      * dance floor, and kept on it (put gently back, as a stray is) until the round ends: a clear place to watch from,
      * where they can't give a hider away by standing next to them.
      */

@@ -34,7 +34,7 @@ import java.util.UUID;
  * as at people, at a player who is behind less, at a little one least ({@link SnowAim#pick}); and they miss on purpose
  * more often than not ({@link SnowAim#miss}). The game, not this, counts what a snowball does. NPCs never touch tokens.
  *
- * <p>0.66.0: that is Easy. What a helper does at each skill level is {@link SnowSkill}'s numbers in {@link SnowBrain}'s
+ * <p>0.68.0: that is Easy. What a helper does at each skill level is {@link SnowSkill}'s numbers in {@link SnowBrain}'s
  * tick (pure: it decides, this draws the body and throws the snowball); Normal and Hard throw oftener, straighter and
  * on the run, and Hard leads a moving target and steps out of a snowball's way.
  */

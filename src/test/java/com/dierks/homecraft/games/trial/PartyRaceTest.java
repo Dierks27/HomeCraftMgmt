@@ -176,7 +176,7 @@ class PartyRaceTest {
         assertEquals(List.of(PartyRace.Result.FINISHED, PartyRace.Result.FINISHED, PartyRace.Result.NOT_COUNTED),
                 all.results().stream().map(PartyRace.Line::result).toList(), "a race that didn't count after the finishers");
 
-        // 0.67.0 (the owner: the race ended 2 minutes after the first finisher, cutting a slow player off): it waits
+        // 0.68.0 (the owner: the race ended 2 minutes after the first finisher, cutting a slow player off): it waits
         PartyRace slow = race(0);
         seatAll(slow);
         slow.seatingDone();
@@ -264,14 +264,14 @@ class PartyRaceTest {
         }
     }
 
-    // ---- 0.67.0: no challenge, no invites: a line-up follows the group ------------------------------------
+    // ---- 0.68.0: no challenge, no invites: a line-up follows the group ------------------------------------
 
     @Test
     void groupAsksFollowThePlayersInviteSwitch() {
         assertTrue(Invites.FRIEND_GAMES.contains(TimeTrials.SPEC.id()),
                 "/hcm play invites on|off still writes the row older builds read");
         assertTrue(Invites.FRIEND_GAMES.contains(com.dierks.homecraft.games.group.GroupSettings.ID),
-                "/hcm play invites off turns off being asked into a group too (0.67.0)");
+                "/hcm play invites off turns off being asked into a group too (0.68.0)");
         assertEquals(8, TimeTrialsSettings.defaults().partyMax(), "games.trials.party_max ships at 8");
     }
 
@@ -320,7 +320,7 @@ class PartyRaceTest {
 
     @Test
     void theDropperHasItsGroupModeToo() {
-        assertTrue(PartyRaces.offered(TrialKind.DROPPER), "0.67.0: a Dropper's line-up drops together");
+        assertTrue(PartyRaces.offered(TrialKind.DROPPER), "0.68.0: a Dropper's line-up drops together");
         Course dropper = new Course("drop", TrialKind.DROPPER, "Drop", Tier.EASY, "games", LOOP.start(), List.of(),
                 LOOP.finish(), null, 30, true, false, 1);
         assertNull(PartyRaces.courseProblem(dropper), "so a line-up on it stands");

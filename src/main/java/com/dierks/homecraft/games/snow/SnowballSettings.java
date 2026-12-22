@@ -62,7 +62,7 @@ public record SnowballSettings(boolean enabled, String seasonFrom, String season
     public static final int HELPERS_MAX = 3;
     public static final double THROW_MIN = 1.0;
     public static final double THROW_MAX = 8.0;
-    /** 0.66.0: a Normal or Hard helper may throw a little oftener than Easy's quickest. */
+    /** 0.68.0: a Normal or Hard helper may throw a little oftener than Easy's quickest. */
     public static final double SKILL_THROW_MIN = 0.6;
     public static final double AIM_HELP_MAX = 20.0;
     public static final double REACH_MAX = 1.5;
@@ -75,7 +75,7 @@ public record SnowballSettings(boolean enabled, String seasonFrom, String season
      * The shipped settings: on from 1 Dec to 6 Jan; a square 9 blocks each way; 8 snowballs to start, 16 at most, one
      * more every 2 seconds; up to three helpers, gentle; a helper throws about every 2.5 seconds and aims well 35 times
      * in 100; 8 degrees of aim help and 0.6 blocks of reach for players; 8 seconds of cheering; 2 tokens for playing and
-     * 2 more for winning, 12 a day at most; snow falling. 0.66.0: those helpers are Easy's; a new screen starts on
+     * 2 more for winning, 12 a day at most; snow falling. 0.68.0: those helpers are Easy's; a new screen starts on
      * Normal, whose helpers throw about every 1.4 seconds and aim well 60 times in 100; Hard's about every 1.3, 80.
      */
     public static SnowballSettings defaults() {

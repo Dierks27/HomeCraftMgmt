@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Every open {@link PartyLobby} (EVENTS-OWNER-DECISIONS D4; 0.67.0: a lobby is a group's LINE-UP for one course, made
+ * Every open {@link PartyLobby} (EVENTS-OWNER-DECISIONS D4; 0.68.0: a lobby is a group's LINE-UP for one course, made
  * by {@link #lineUp} from who is in the group, never by invites), with the one rule that spans lobbies: a
  * player is in at most one line-up at a time. Pure; one instance per coordinator (party races in Time
  * Trials, golf together in Mini Golf), or one shared by both, since the rule holds either way.
@@ -81,7 +81,7 @@ public final class Parties {
     }
 
     /**
-     * 0.67.0, a group's line-up for one course: the lobby {@code host} leads on {@code course}, holding exactly
+     * 0.68.0, a group's line-up for one course: the lobby {@code host} leads on {@code course}, holding exactly
      * {@code members} (as far as they fit). There is no invite and nothing to answer: the group layer says who plays,
      * and this follows. The host's lobby on the same course is kept (its NPCs, its last results); any other lobby the
      * host or a member was in is left, so nobody is ever held by a line-up from an earlier game. A member whose own

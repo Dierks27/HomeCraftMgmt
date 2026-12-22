@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Golf together, around the round itself (EVENTS-OWNER-DECISIONS D4; 0.67.0: a group's line-up, no longer a party
+ * Golf together, around the round itself (EVENTS-OWNER-DECISIONS D4; 0.68.0: a group's line-up, no longer a party
  * with invites of its own). The group's leader (or a player alone) picks a golf course on the Play together screen, or
  * taps "Play together" on the course's own screen: that makes the line-up of up to {@value GolfGroup#MAX} through C1's
  * {@link Parties} ({@link #lineUp}: exactly who is in the group, nothing to answer) and opens its screen
@@ -56,7 +56,7 @@ public final class GolfTogether {
     }
 
     /**
-     * 0.67.0, the group's line-up for a round on {@code courseId}: {@code leader} hosts it and {@code members} are
+     * 0.68.0, the group's line-up for a round on {@code courseId}: {@code leader} hosts it and {@code members} are
      * in it (up to {@value GolfGroup#MAX}), with no invite and nothing to answer ({@link Parties#lineUp}). A player
      * alone makes a line-up of one, where NPC golfers may keep them company.
      *
@@ -105,7 +105,7 @@ public final class GolfTogether {
     }
 
     /**
-     * 0.67.0, the leader's "End the game": everyone still on the course leaves their round (Leave game's own way:
+     * 0.68.0, the leader's "End the game": everyone still on the course leaves their round (Leave game's own way:
      * back to the Clubhouse when they came from it, else home), and the line-up opens again. False when
      * {@code leader} hosts no round.
      */
@@ -160,7 +160,7 @@ public final class GolfTogether {
             }
             String busy = startProblem(m, c);
             if (busy != null) {
-                tellParty(l, "&7" + busy); // 0.67.0: the others still play; nobody holds the round up
+                tellParty(l, "&7" + busy); // 0.68.0: the others still play; nobody holds the round up
                 continue;
             }
             players.add(m);

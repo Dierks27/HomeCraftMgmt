@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The rules of playing together (0.67.0), with no server: how a group forms and ends, family following and the one
+ * The rules of playing together (0.68.0), with no server: how a group forms and ends, family following and the one
  * way it runs, asking a friend, the countdown and sitting out, a leader who goes, leaving from every state, and the
  * two promises the old parties broke: nobody is ever left in a group of one, and nobody is ever hidden from an ask.
  */

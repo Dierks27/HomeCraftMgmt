@@ -9,7 +9,7 @@ import java.util.Random;
 import java.util.UUID;
 
 /**
- * Hide and Seek's NPC seekers run over the plan's own blocks (0.66.0; test-side): one simulated seeking at a skill
+ * Hide and Seek's NPC seekers run over the plan's own blocks (0.68.0; test-side): one simulated seeking at a skill
  * level, the seeker walking the real walk grid with the game's own brains ({@link NpcSeeker} on Easy, {@link SweepRun}
  * on Normal and Hard) and finding a hider by the game's own rule ({@link HideRules#inView}) with a line through the
  * plan's blocks ({@link HideSight}) where the live game asks the world.

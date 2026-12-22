@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 0.66.0, plan 18 (the owner, with a picture of the winner's head at a ceiling beam: "it needs to be moved so we're not
+ * 0.68.0, plan 18 (the owner, with a picture of the winner's head at a ceiling beam: "it needs to be moved so we're not
  * right underneath that pillar, or the roof needs to be taller, or the podium needs to be shorter"): nothing solid is
  * ever in the standing space over a podium step, at any size the plan supports, read from the plan's own blocks.
  *

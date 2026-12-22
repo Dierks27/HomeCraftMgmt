@@ -46,7 +46,7 @@ class FloorPlansTest {
     }
 
     /**
-     * 0.66.0: the winners' podium's room draws from above (with its ceiling's beams and lanterns over it) and cut from
+     * 0.68.0: the winners' podium's room draws from above (with its ceiling's beams and lanterns over it) and cut from
      * the side, at every size the plan supports; with {@code HCM_PODIUM_DIR} set (and {@code HCM_PODIUM_PREFIX},
      * "podium" if not) they are written there. Nothing is written in a normal test run.
      */

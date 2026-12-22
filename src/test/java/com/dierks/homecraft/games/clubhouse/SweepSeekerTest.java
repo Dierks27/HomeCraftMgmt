@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 0.66.0, Hide and Seek's Normal and Hard NPC seekers (the owner: "we need much better finders"): the sweep's order
+ * 0.68.0, Hide and Seek's Normal and Hard NPC seekers (the owner: "we need much better finders"): the sweep's order
  * (room by room, the hiding spots first, never back to a place it has looked into unless a hider could have moved
  * there), its ears, and, run many times over the Party Room's real walk grid with lines of sight through the plan's own
  * blocks, how the three levels compare. Nobody is ever found through a wall.

@@ -25,7 +25,7 @@ import java.util.List;
  *
  * <p>4 the race; 19-25 and 28-34 everyone, finishers first by time ("1st Sam - 0:41.2"), then who
  * was still racing, whose race didn't count, who left and who sat it out; 40 race again: the leader's
- * opens the line-up with its Go, anyone else's asks the leader for the race (0.67.0); 49 Close. Each line's facts are in its NAME for Bedrock. A party race pays nothing of
+ * opens the line-up with its Go, anyone else's asks the leader for the race (0.68.0); 49 Close. Each line's facts are in its NAME for Bedrock. A party race pays nothing of
  * its own: each finish was already the racer's normal run on the course.
  */
 public final class PartyResultsMenu extends GameMenu {

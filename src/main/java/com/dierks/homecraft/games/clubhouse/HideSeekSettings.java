@@ -61,7 +61,7 @@ public record HideSeekSettings(boolean enabled, int countSeconds, int seekSecond
     public static final double SPEED_MAX = 2.0;
     /** The most NPC helpers hiding in one round, whatever config says (the NPC players' own limit). */
     public static final int HELPERS_MAX = 3;
-    /** 0.66.0: a Normal or Hard looker's pace (blocks a second; a person walks 4.3), view and hearing, and the sneaks. */
+    /** 0.68.0: a Normal or Hard looker's pace (blocks a second; a person walks 4.3), view and hearing, and the sneaks. */
     public static final double SWEEP_SPEED_MIN = 1.0;
     public static final double SWEEP_SPEED_MAX = HideRules.SWEEP_MAX;
     public static final double VIEW_MIN = 2.0;
@@ -70,7 +70,7 @@ public record HideSeekSettings(boolean enabled, int countSeconds, int seekSecond
     public static final int MOVES_MAX = 4;
 
     /**
-     * What one level's NPC helpers do (0.66.0).
+     * What one level's NPC helpers do (0.68.0).
      *
      * @param sweep   the looker searches room by room, hiding spots first ({@link SweepSeeker}); else it wanders, as
      *                it always did ({@link NpcSeeker})

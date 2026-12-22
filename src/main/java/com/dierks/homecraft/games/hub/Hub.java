@@ -66,7 +66,7 @@ public final class Hub implements Game {
     /** The kit's actions. */
     static final String BAG = "bag";
     static final String LEAVE = "leave";
-    /** 0.67.0: "Play together" (slot 6). */
+    /** 0.68.0: "Play together" (slot 6). */
     static final String TOGETHER = "together";
     static final String KIT_TOGETHER = "&dPlay together &7- pick a game for your group";
     /**
@@ -309,7 +309,7 @@ public final class Hub implements Game {
     }
 
     /**
-     * The kit: Your Bag (slot 4), Play together (slot 6, 0.67.0) and Leave (slot 8); anything else in the inventory
+     * The kit: Your Bag (slot 4), Play together (slot 6, 0.68.0) and Leave (slot 8); anything else in the inventory
      * is the Bag's.
      */
     private void giveKit(Player p) {
@@ -323,7 +323,7 @@ public final class Hub implements Game {
                 "&7It all comes home with you."));
         KitItems.put(inv, 8, KitItems.item(this, LEAVE, Material.OAK_DOOR, KIT_LEAVE, "&7Click twice to go home.",
                 "&7Your things and your Bag come too."));
-        if (com.dierks.homecraft.games.group.PlayTogether.of(games()) != null) { // 0.67.0
+        if (com.dierks.homecraft.games.group.PlayTogether.of(games()) != null) { // 0.68.0
             KitItems.put(inv, 6, KitItems.item(this, TOGETHER, Material.CAKE, KIT_TOGETHER,
                     "&7Pick a picture, and everyone", "&7in your group goes there."));
         }
@@ -337,7 +337,7 @@ public final class Hub implements Game {
         } else if (TOGETHER.equals(action) && inside(player)) {
             com.dierks.homecraft.games.group.PlayTogether t = com.dierks.homecraft.games.group.PlayTogether.of(games());
             if (t != null) {
-                games().guard(t, () -> t.open(player, null)); // 0.67.0: the Play together screen
+                games().guard(t, () -> t.open(player, null)); // 0.68.0: the Play together screen
             }
         } else if (com.dierks.homecraft.games.snow.SnowballFight.KIT.equals(action)) {
             // 0.62.0: the Snowball Fight's snowballs are a Hub kit item; the throw runs in that game's own guard

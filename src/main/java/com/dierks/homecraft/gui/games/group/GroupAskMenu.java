@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * "Ask a friend" (0.67.0, 54 slots): EVERYONE online, as pictures. Nobody is ever left out without a word: someone
+ * "Ask a friend" (0.68.0, 54 slots): EVERYONE online, as pictures. Nobody is ever left out without a word: someone
  * who can be asked is green and one tap asks them; someone who can't is still there, grey, with the reason in their
  * NAME and a picture for it ({@link #reasonIcon}). Being in a game, in the Clubhouse, in the Hub or in another group
  * is never a reason. There is no cooldown: an ask that ended can be sent again at once, and a tap on someone who was

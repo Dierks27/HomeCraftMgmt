@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 0.67.0: an owner's config from before playing together ({@code games.group}) is given the whole block by the
+ * 0.68.0: an owner's config from before playing together ({@code games.group}) is given the whole block by the
  * backfill, with its comments, and reads as shipped; an owner's own choice in it is kept; and nothing the old party
  * races read was taken away, so an older file loads without a warning about a key that is gone.
  */
@@ -68,7 +68,7 @@ class GroupConfigBackfillTest {
     void theKeysTheOldPartyRacesReadAreStillThere() {
         YamlConfiguration bundled = LayoutFixtures.bundled();
         for (String k : List.of("games.trials.party_max", "games.trials.warmup_seconds")) {
-            assertTrue(bundled.contains(k), k + " still ships: no key was removed in 0.67.0");
+            assertTrue(bundled.contains(k), k + " still ships: no key was removed in 0.68.0");
         }
     }
 }

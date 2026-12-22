@@ -126,7 +126,7 @@ final class DropperRun {
     private final boolean collidableBefore;
     private boolean released;
     private int ticks;
-    /** 0.67.0: the group this run drops with ({@link DropTogether}), or {@code null} for a drop alone. */
+    /** 0.68.0: the group this run drops with ({@link DropTogether}), or {@code null} for a drop alone. */
     private DropTogether together;
     /** Dropping together: splashed, and waiting in the pool for the others (the level it splashed). */
     private boolean waiting;
@@ -158,7 +158,7 @@ final class DropperRun {
     }
 
     /**
-     * {@link #start(TrialRun, Port, boolean)} dropping with {@code together} (0.67.0): no practice drop is offered
+     * {@link #start(TrialRun, Port, boolean)} dropping with {@code together} (0.68.0): no practice drop is offered
      * (the group has one 3-2-1), and from the first splash on the run moves down the levels with the others.
      */
     static DropperRun start(TrialRun run, Port port, boolean offer, DropTogether together) {

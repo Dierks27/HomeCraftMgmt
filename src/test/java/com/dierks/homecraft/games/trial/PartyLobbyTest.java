@@ -154,7 +154,7 @@ class PartyLobbyTest {
         assertFalse(parties.leave(sam).wasIn(), "and nobody is in one");
     }
 
-    // ---- 0.67.0: a line-up follows the group --------------------------------------------------------------
+    // ---- 0.68.0: a line-up follows the group --------------------------------------------------------------
 
     @Test
     void aLineUpHoldsExactlyWhoTheGroupSaysWithNothingToAnswer() {

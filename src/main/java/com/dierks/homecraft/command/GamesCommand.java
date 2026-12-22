@@ -65,7 +65,7 @@ public final class GamesCommand {
 
     /** What a player in a world session may still use under {@code /hcm}. */
     static final Set<String> IN_SESSION = Set.of("play", "leave", "games", "help", "group", "together");
-    /** The {@code /hcm group} words (0.67.0), in the order help and tab completion list them. */
+    /** The {@code /hcm group} words (0.68.0), in the order help and tab completion list them. */
     static final List<String> GROUP_WORDS = List.of("leave", "ask", "yes", "no", "notthis", "go", "end", "who", "family");
     /** The {@code /hcm games} verbs, in the order help and tab completion list them. */
     static final List<String> VERBS = List.of("status", "check", "feature", "break", "scores", "saved", "boat",
@@ -359,7 +359,7 @@ public final class GamesCommand {
         List<String> parts = new ArrayList<>();
         for (String game : Invites.FRIEND_GAMES) {
             if (game.equals("trials") || game.equals("golf")) {
-                continue; // 0.67.0: nothing sends these any more ("Play together asks" covers races and golf)
+                continue; // 0.68.0: nothing sends these any more ("Play together asks" covers races and golf)
             }
             parts.add(inviteState(games, id, game));
         }
@@ -414,7 +414,7 @@ public final class GamesCommand {
 
     private static String inviteState(GamesService games, UUID player, String gameId) {
         String name = switch (gameId) { // what the invite is for, as the player knows it
-            case "group" -> "Play together asks"; // 0.67.0
+            case "group" -> "Play together asks"; // 0.68.0
             case "rider" -> "Ride along"; // WP-CH
             default -> {
                 Game g = games.game(gameId);
@@ -443,7 +443,7 @@ public final class GamesCommand {
     }
 
     // ---------------------------------------------------------------------
-    //  /hcm group …, /hcm together (0.67.0)
+    //  /hcm group …, /hcm together (0.68.0)
     // ---------------------------------------------------------------------
 
     /**
@@ -1067,7 +1067,7 @@ public final class GamesCommand {
             out.add("&e/hcm play break &7- Take a break: your own limits on games of chance");
             out.add("&e/hcm play accept|deny &7- answer a game invite");
             out.add("&e/hcm play invites [on|off] &7- invites to friend games");
-            out.add("&e/hcm together &7- Play together: pick a game for your group (also /hcm group)"); // 0.67.0
+            out.add("&e/hcm together &7- Play together: pick a game for your group (also /hcm group)"); // 0.68.0
             out.add("&e/hcm group ask <player> &7- ask someone into your group; &e/hcm group yes|no &7- answer");
             out.add("&e/hcm group leave &7- leave your group; &e/hcm group notthis &7- sit one game out");
             out.add("&e/hcm play race <course> &7- play a course together (free, just for fun)"); // WP-R1 (D4)

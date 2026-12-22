@@ -91,7 +91,7 @@ class DailyCoursesTest {
                 "then only Race Night, Falling Floors, the Clubhouse (WP-CH), the Hub (0.44.0), The Floor Is Lava and"
                         + " the NPC players, then the Arcade Room's free kid race, the Game Parlor's Sports Board,"
                         + " Texas Hold'em, Bingo Night, Picture Bingo, Video Poker, Creeper Fuse, Hide and Seek, the"
-                        + " Snowball Fight and (0.67.0) Play together, which starts after every game it takes a"
+                        + " Snowball Fight and (0.68.0) Play together, which starts after every game it takes a"
                         + " group to");
         assertEquals("fresh_courses", DailyCourses.SPEC.id(), "its id is fresh_courses");
         assertEquals(GameKind.TRIAL, DailyCourses.SPEC.kind(), "a course game");

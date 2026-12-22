@@ -74,13 +74,13 @@ public final class SnowLobby {
         this(helpersWelcome, SkillLevel.DEFAULT);
     }
 
-    /** {@link #SnowLobby(boolean)} starting on config's skill level (0.66.0). */
+    /** {@link #SnowLobby(boolean)} starting on config's skill level (0.68.0). */
     public SnowLobby(boolean helpersWelcome, SkillLevel skill) {
         this.helpers = helpersWelcome ? 1 : 0;
         this.skill = skill == null ? SkillLevel.DEFAULT : skill;
     }
 
-    /** How clever the NPC helpers are (0.66.0): a picture choice, kept for the next round's screen. */
+    /** How clever the NPC helpers are (0.68.0): a picture choice, kept for the next round's screen. */
     public SkillLevel skill() {
         return skill;
     }

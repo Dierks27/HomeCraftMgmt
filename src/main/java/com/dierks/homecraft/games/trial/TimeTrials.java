@@ -1125,7 +1125,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
     }
 
     /**
-     * 0.67.0, a drop together: straight to the Dropper's first ledge, from home (a session of their own) or from the
+     * 0.68.0, a drop together: straight to the Dropper's first ledge, from home (a session of their own) or from the
      * Clubhouse (a hand-out), never through the Clubhouse's waiting room, a warm-up choice or a practice drop. The
      * run made there joins the group's drop ({@link DropsTogether#take}). False (told why) when they can't come.
      */
@@ -1154,7 +1154,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
         return sessions().enter(player, this, course.id(), start, p -> ready(p, course, false));
     }
 
-    /** The Dropper's group mode (0.67.0). */
+    /** The Dropper's group mode (0.68.0). */
     public DropsTogether dropsTogether() {
         return dropsTogether;
     }
@@ -1405,7 +1405,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
         race.sweepArrivals(); // WP-R1: a racer whose entry was dropped on the way in never holds a race up
         if (++riderTicks % 20 == 0) {
             riders.second(); // WP-CH: a rider out of the boat is put back
-            dropsTogether.second(); // 0.67.0: a drop together that is over
+            dropsTogether.second(); // 0.68.0: a drop together that is over
         }
         if (runs.isEmpty()) {
             return;
@@ -2370,7 +2370,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
             }
             case VOID, STALE -> {
                 if (run.drop != null && run.drop.carried()) {
-                    // 0.67.0: carried along in a drop together: never a red "didn't count" for a small child
+                    // 0.68.0: carried along in a drop together: never a red "didn't count" for a small child
                     p.sendMessage(Text.of(DropperText.HELPED));
                     title(p, DropperText.HELPED_TITLE, DropperText.HELPED_SUBTITLE, 50);
                     sound(() -> Sounds.received(p));
@@ -2828,7 +2828,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
                     : "Playing together is switched off right now."));
             return;
         }
-        // 0.67.0: "Play together" on a course is a pick on the Play together screen: the group's, or theirs alone
+        // 0.68.0: "Play together" on a course is a pick on the Play together screen: the group's, or theirs alone
         boolean dropper = c.kind() == TrialKind.DROPPER;
         com.dierks.homecraft.games.group.GroupCatalog.Entry entry = new com.dierks.homecraft.games.group.GroupCatalog.Entry(
                 dropper ? com.dierks.homecraft.games.group.GroupCatalog.Kind.DROPPER

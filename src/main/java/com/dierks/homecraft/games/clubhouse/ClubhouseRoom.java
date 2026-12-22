@@ -204,7 +204,7 @@ public final class ClubhouseRoom {
     private String savedId;
     private ClubhouseSite savedSite;
     /**
-     * 0.66.0: whether the trophy hall that stands has plan 17's podium still ({@link ClubhousePlanner#oldPodium}): in a
+     * 0.68.0: whether the trophy hall that stands has plan 17's podium still ({@link ClubhousePlanner#oldPodium}): in a
      * save, by its blocks; in edit mode, by the world's, read once its chunks are in ({@code podiumUnread} until then).
      */
     private boolean oldPodium;

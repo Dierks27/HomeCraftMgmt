@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * A Normal or Hard NPC seeker on its feet (0.66.0; pure): where it is and which way it faces, a tick at a time, walking
+ * A Normal or Hard NPC seeker on its feet (0.68.0; pure): where it is and which way it faces, a tick at a time, walking
  * the walk grid to wherever {@link SweepSeeker} sends it, looking as it goes and looking about when it gets there, and
  * (Hard) stopping to turn to a sound. The live game draws its body where this says and asks the real world who it can
  * see; the tests run this same class over the plan's own blocks.

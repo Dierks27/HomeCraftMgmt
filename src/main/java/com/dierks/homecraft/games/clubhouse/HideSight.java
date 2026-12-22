@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * What can be seen from where in the generated Clubhouse (0.66.0; pure): straight lines through the plan's own blocks,
+ * What can be seen from where in the generated Clubhouse (0.68.0; pure): straight lines through the plan's own blocks,
  * for Hide and Seek's hiding spots (how well hidden a place is) and its Normal and Hard helpers (which places a looker
  * has looked into, and whether a hider can sneak away unseen).
  *

@@ -1189,7 +1189,7 @@ class ClubhouseRoomTest {
     }
 
     /**
-     * 0.66.0, plan 18 moved the trophy hall's podium. A room the owner saved, or was editing, keeps its own blocks
+     * 0.68.0, plan 18 moved the trophy hall's podium. A room the owner saved, or was editing, keeps its own blocks
      * through the update, plan 17's podium among them: the winners, cups and heads go where it stands (not floating over
      * bare carpet three rows behind it), and to the new one once the room is HCM's again.
      */

@@ -10,7 +10,7 @@ import java.util.UUID;
 import java.util.random.RandomGenerator;
 
 /**
- * One Snowball Fight helper's mind (0.66.0; pure: positions come in as numbers, a throw goes out as numbers): where it
+ * One Snowball Fight helper's mind (0.68.0; pure: positions come in as numbers, a throw goes out as numbers): where it
  * stands, where it is running to, whether it is crouched, and when and at whom it throws, a tick at a time, by its
  * skill level's numbers ({@link SnowSkill}). The live game draws its body where this says and throws the snowballs it
  * asks for ({@link SnowNpcs}); the tests play whole rounds with it.

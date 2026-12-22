@@ -1047,14 +1047,14 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
     }
 
     /**
-     * How clever the NPC helpers are now (0.66.0): the setup's choice; with no setup the last one picked (so everyone
+     * How clever the NPC helpers are now (0.68.0): the setup's choice; with no setup the last one picked (so everyone
      * leaving and coming back finds it as it was), and config's until someone picks.
      */
     public SkillLevel skill() {
         return lobby != null ? lobby.skill() : lastSkill != null ? lastSkill : settings().skill();
     }
 
-    /** {@code p} picks how clever the NPC helpers are (0.66.0). */
+    /** {@code p} picks how clever the NPC helpers are (0.68.0). */
     public void skill(Player p, SkillLevel level) {
         if (lobby != null && lobby.in(p.getUniqueId()) && level != null) {
             lobby.skill(level);
@@ -1329,7 +1329,7 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
     }
 
     /**
-     * The snowballs in the air that could hit helper {@code npc} (0.66.0: a Hard helper looks out for them): every one
+     * The snowballs in the air that could hit helper {@code npc} (0.68.0: a Hard helper looks out for them): every one
      * that is not its own or its side's, where it is and how it moves a tick.
      */
     List<SnowBrain.Ball> ballsAt(UUID npc, SnowRound r) {

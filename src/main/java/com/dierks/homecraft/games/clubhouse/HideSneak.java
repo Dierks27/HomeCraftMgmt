@@ -5,7 +5,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * A helper hiding sneaks to another spot (0.66.0; pure): on Normal once a round and on Hard twice (config), when a
+ * A helper hiding sneaks to another spot (0.68.0; pure): on Normal once a round and on Hard twice (config), when a
  * looker has come close but has no line to it ({@link HideRules#sneakNow}), to a spot it can reach without anyone
  * seeing it go.
  *

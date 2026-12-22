@@ -114,7 +114,7 @@ final class HideSpots {
     }
 
     /**
-     * 0.66.0, home: where someone who is found sits out and watches when the found don't help look (the setup screen's
+     * 0.68.0, home: where someone who is found sits out and watches when the found don't help look (the setup screen's
      * choice): the party floor's dance floor, the open middle of the Party Room, where the looker counted. Its air, floor
      * to three blocks up. Nobody hides on it (it is all open floor), no worked-out hiding spot is within
      * {@value HideNooks#HOME_CLEAR} blocks of it ({@link HideNooks}), and whoever sits out is kept on it, so they can

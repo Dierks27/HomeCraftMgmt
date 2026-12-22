@@ -2,7 +2,7 @@ package com.dierks.homecraft.games.group;
 
 import java.util.List;
 
-/** What playing together says (0.67.0), in one place: every key fact is in an item NAME, for Bedrock. */
+/** What playing together says (0.68.0), in one place: every key fact is in an item NAME, for Bedrock. */
 public final class GroupText {
 
     public static final String NAME = "Play together";

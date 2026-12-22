@@ -44,7 +44,7 @@ class CourseMenuLayoutTest {
 
     @Test
     void raceWithFriendsTheCupAndTakeARiderEachHaveTheirOwnSlotOnTheBottomRow() {
-        assertEquals(20, CourseMenu.PARTY_SLOT, "Play together (0.67.0: one button where Race with friends and"
+        assertEquals(20, CourseMenu.PARTY_SLOT, "Play together (0.68.0: one button where Race with friends and"
                 + " Challenge someone were): left of the way out");
         assertFalse(CourseMenu.FIXED_SLOTS.contains(CourseMenu.PARTY_SLOT), "on a slot of its own");
         assertEquals(24, CupLink.SLOT, "the Cup: right of the way out");
@@ -62,7 +62,7 @@ class CourseMenuLayoutTest {
 
     @Test
     void theGoTileIsBigAndSaysWhatItStarts() {
-        // 0.67.0: "Challenge someone" is gone (ask someone into your group, then pick the course); the line-up's
+        // 0.68.0: "Challenge someone" is gone (ask someone into your group, then pick the course); the line-up's
         // one button is a big Go, three slots wide, and it says Go again after a race
         assertEquals("&a&l▶ Go! &7- race together", PartyMenu.startName(false, false));
         assertEquals("&a&l▶ Go again! &7- race together", PartyMenu.startName(true, false), "after a race of this line-up");
@@ -75,7 +75,7 @@ class CourseMenuLayoutTest {
     void aDropperHasItsGroupModeButNoWarmUp() {
         TimeTrialsSettings on = TimeTrialsSettings.defaults();
         assertTrue(on.warmupsOn(), "warm-ups ship on (3:00)");
-        assertTrue(PartyRaces.offered(TrialKind.DROPPER), "0.67.0: Play together on a Dropper's screen (drop together)");
+        assertTrue(PartyRaces.offered(TrialKind.DROPPER), "0.68.0: Play together on a Dropper's screen (drop together)");
         assertFalse(Warmup.offered(on, false, TrialKind.DROPPER), "and never Warm up (3:00): it has its practice drop");
         for (TrialKind k : TrialKind.values()) {
             if (k != TrialKind.DROPPER) {
@@ -106,7 +106,7 @@ class CourseMenuLayoutTest {
         assertEquals(39, PartyMenu.RIDER_SLOT, "Take a rider at 39");
         assertEquals(List.of(19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34),
                 java.util.Arrays.stream(PartyMenu.MEMBER_SLOTS).boxed().toList(), "the members' two rows of seven");
-        // 0.67.0: the line-up, last race, the big Go (three slots), End the race, Ask a friend, Warm up first, and
+        // 0.68.0: the line-up, last race, the big Go (three slots), End the race, Ask a friend, Warm up first, and
         // the way out (54 - 5); no Leave, no Ready and no "Go to the Clubhouse" any more
         List<Integer> map = new java.util.ArrayList<>(List.of(4, 11, 12, 13, 14, 15, 38, 42, 49));
         assertEquals(List.of(12, 13, 14), java.util.Arrays.stream(PartyMenu.GO_SLOTS).boxed().toList(), "the big Go");
@@ -127,7 +127,7 @@ class CourseMenuLayoutTest {
     @Test
     void whileTheRaceIsOnTheClubhouseItemsHideLikeTheOtherPreRaceItems() {
         assertEquals(Set.of(PartyMenu.WATCH_SLOT, PartyMenu.RIDER_SLOT),
-                PartyMenu.clubSlots(true, true, false, false), "before the race: Watch and Take a rider (0.67.0: no"
+                PartyMenu.clubSlots(true, true, false, false), "before the race: Watch and Take a rider (0.68.0: no"
                         + " \"Go to the Clubhouse\" - the group is taken there by Go)");
         assertEquals(Set.of(PartyMenu.WATCH_SLOT), PartyMenu.clubSlots(true, true, true, false),
                 "racing: Take a rider hides (as Ask a friend, Warm up and the Cup do); Watch stays for a"

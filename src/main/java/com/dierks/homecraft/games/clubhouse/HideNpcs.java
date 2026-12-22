@@ -44,7 +44,7 @@ import java.util.UUID;
  *   look round, the next place. It finds someone when it gets within {@code npc_reach} of them along the floor and can
  *   see them (a ray from its eyes). Nobody ever sees it walk through a hedge: it only walks the grid.</li>
  * </ul>
- * <p>0.66.0, the skill levels ({@link SkillLevel}; the owner: "we need much better finders and much better hiders").
+ * <p>0.68.0, the skill levels ({@link SkillLevel}; the owner: "we need much better finders and much better hiders").
  * Easy is all of the above, as it was. On Normal and Hard:
  * <ul>
  *   <li><b>the seeker</b> searches room by room, the hiding spots first, never back to a place it has looked into unless
@@ -387,7 +387,7 @@ final class HideNpcs implements WorldNpcs {
     }
 
     /**
-     * A Normal or Hard seeker's tick (0.66.0): room by room, the hiding spots first ({@link SweepRun} walks it, pure).
+     * A Normal or Hard seeker's tick (0.68.0): room by room, the hiding spots first ({@link SweepRun} walks it, pure).
      * Here are its sounds, its ears' news once a second, and whoever it finds.
      */
     private void sweep(Body b, HideRound r, World w, long now) {

@@ -6,7 +6,7 @@ import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * The skill choice's three pictures (0.66.0), the same on every setup screen that has it (Hide and Seek, the Snowball
+ * The skill choice's three pictures (0.68.0), the same on every setup screen that has it (Hide and Seek, the Snowball
  * Fight), made for someone who can't read yet: a turtle (slow and gentle), a rabbit (quick) and a fox (clever), one, two
  * and three of them, the chosen one glinting. A grown-up reads the names.
  */

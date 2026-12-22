@@ -1,7 +1,10 @@
 package com.dierks.homecraft.games.group;
 
+import com.dierks.homecraft.games.golf.GolfLook;
 import com.dierks.homecraft.games.trial.Tier;
 import com.dierks.homecraft.games.trial.TrialKind;
+import com.dierks.homecraft.pack.PlayArt;
+import org.bukkit.Material;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -10,7 +13,8 @@ import java.util.List;
  * Every game a group can play, as the Play together screen lists them (0.68.0). Pure: {@link #build} turns what is
  * open right now ({@link Source}) into {@link Entry entries}, one picture each, in the order they are shown: the
  * race courses, the Droppers, golf, then the games with a room of their own. A game that is switched off has no
- * entry; one that is on but can't be played this minute keeps its entry, greyed, with the reason in its name.
+ * entry; one that is on but can't be played this minute keeps its entry, greyed ({@link #plain}), with the reason in
+ * its name.
  */
 public final class GroupCatalog {
 
@@ -67,10 +71,38 @@ public final class GroupCatalog {
         return tier == null || (kind != TrialKind.PARKOUR && kind != TrialKind.DROPPER) ? 1 : tier.ordinal() + 1;
     }
 
-    /** The picture of the {@code n}th golf course: each its own, and none the Snowball Fight's. */
-    public static String golfIcon(int n) {
-        List<String> icons = List.of("WHITE_BANNER", "FLOWER_POT", "OAK_SAPLING", "GRASS_BLOCK", "SUNFLOWER");
-        return icons.get(Math.floorMod(n, icons.size()));
+    /**
+     * The plain picture of golf course {@code id}, the {@code n}th on the screen: golf is a flag, each course's its own
+     * colour (red the week's, green Tiny Golf's, {@link GolfLook}), and none is the Snowball Fight's snowball.
+     */
+    public static String golfIcon(String id, int n) {
+        List<String> flags = List.of("ORANGE_BANNER", "LIGHT_BLUE_BANNER", "PURPLE_BANNER", "YELLOW_BANNER",
+                "WHITE_BANNER");
+        return GolfLook.plain(id, Material.valueOf(flags.get(Math.floorMod(n, flags.size())))).name();
+    }
+
+    /**
+     * 0.68.1: the pack's own picture for {@code e}'s tile ({@code hcm:<name>}), or {@code null} where the plain one says
+     * it already: the two golf courses' ({@link GolfLook}), and a Snowball Fight that can't be played now, which is
+     * still a snowball, only dimmed.
+     */
+    public static String picture(Entry e) {
+        if (e == null) {
+            return null;
+        }
+        if (e.kind() == Kind.GOLF) {
+            return GolfLook.picture(e.ref());
+        }
+        return e.kind() == Kind.SNOWBALL && !e.ready() ? PlayArt.modelId(PlayArt.SNOWBALL_CLOSED) : null;
+    }
+
+    /** The plain item for {@code e}'s tile: its own; a grey one while it can't be played, but a snowball stays one. */
+    public static Material plain(Entry e) {
+        if (!e.ready() && e.kind() != Kind.SNOWBALL) {
+            return Material.GRAY_DYE;
+        }
+        Material m = Material.matchMaterial(e.icon());
+        return m == null ? Material.PAPER : m;
     }
 
     /**

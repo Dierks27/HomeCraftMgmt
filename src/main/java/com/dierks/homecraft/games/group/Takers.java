@@ -90,7 +90,7 @@ final class Takers {
                 if (m != null) {
                     for (GolfCourse c : games().guard(m, m::playable, List.<GolfCourse>of())) {
                         out.add(new GroupCatalog.Course(c.id(), "Mini Golf: " + c.name(), false,
-                                GroupCatalog.golfIcon(out.size())));
+                                GroupCatalog.golfIcon(c.id(), out.size())));
                     }
                 }
                 return out;

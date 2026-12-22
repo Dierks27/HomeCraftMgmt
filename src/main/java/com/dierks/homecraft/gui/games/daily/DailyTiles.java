@@ -10,6 +10,7 @@ import com.dierks.homecraft.games.gen.engine.FreshFeed;
 import com.dierks.homecraft.games.gen.engine.GenService;
 import com.dierks.homecraft.games.golf.GolfCourse;
 import com.dierks.homecraft.games.golf.GolfRun;
+import com.dierks.homecraft.games.golf.GolfLook;
 import com.dierks.homecraft.games.golf.MiniGolf;
 import com.dierks.homecraft.games.trial.BoatHype;
 import com.dierks.homecraft.games.trial.Course;
@@ -116,9 +117,13 @@ final class DailyTiles {
         return out;
     }
 
-    /** The block a slot's tile shows: its colour's concrete (green easy ... magenta golf, blue the Dropper, orange a classic). */
+    /**
+     * What a slot's tile shows: its colour's concrete (green easy ... blue the Dropper, orange a classic); golf its flag
+     * ({@link GolfLook}, 0.68.1).
+     */
     static Material icon(Slots.Def slot) {
-        return switch (DailyText.colour(slot)) {
+        Material flag = GolfLook.plain(slot.id(), null);
+        return flag != null ? flag : switch (DailyText.colour(slot)) {
             case "&6" -> Material.ORANGE_CONCRETE;
             case "&a" -> Material.LIME_CONCRETE;
             case "&e" -> Material.YELLOW_CONCRETE;
@@ -204,9 +209,9 @@ final class DailyTiles {
             lore.add(first);
         }
         lore.add("&eClick to play");
-        return Menus.glint(Menus.icon(icon(slot), name(slot, setCadence, true, stars, holes, par,
+        return Menus.glint(Menus.painted(games.plugin(), viewer, Menus.icon(icon(slot), name(slot, setCadence, true, stars, holes, par,
                 DailyLookup.code(games, t), v.trial() == null ? null : BoatHype.style(v.trial())),
-                lore.toArray(new String[0])), stars >= 3);
+                lore.toArray(new String[0])), GolfLook.picture(slot.id())), stars >= 3);
     }
 
     // ---- the Classics (GEN-SPEC-KEEP §3, §8) ---------------------------------------------------------

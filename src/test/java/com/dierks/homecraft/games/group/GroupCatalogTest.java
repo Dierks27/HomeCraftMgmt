@@ -192,13 +192,38 @@ class GroupCatalogTest {
         assertEquals("RED_WOOL", GroupCatalog.courseIcon(TrialKind.PARKOUR, Tier.HARD), "red is hard");
         assertEquals(1, GroupCatalog.stars(TrialKind.ELYTRA, Tier.HARD), "there is one Sky Rings: no number");
         Set<String> golf = new java.util.HashSet<>();
-        for (int i = 0; i < 5; i++) {
-            String icon = GroupCatalog.golfIcon(i);
+        List<String> ids = List.of("fresh_golf", "fresh_tiny_golf", "fresh_classic_golf", "meadow", "dunes", "hills");
+        for (int i = 0; i < ids.size(); i++) {
+            String icon = GroupCatalog.golfIcon(ids.get(i), i);
             assertNotNull(Material.matchMaterial(icon), icon);
             assertTrue(golf.add(icon), "each golf course its own");
             assertFalse(icon.equals("SNOWBALL"), "never the Snowball Fight's");
         }
-        assertNotNull(GroupCatalog.golfIcon(5), "more courses than pictures: they start again");
+        assertNotNull(GroupCatalog.golfIcon("ninth", 9), "more courses than flags: they start again");
+        assertEquals("RED_BANNER", GroupCatalog.golfIcon("fresh_golf", 3), "the week's is red wherever it stands");
+        assertEquals("LIME_BANNER", GroupCatalog.golfIcon("fresh_tiny_golf", 0));
+    }
+
+    @Test
+    void golfAndAClosedSnowballFightHaveThePacksPictures() {
+        GroupCatalog.Entry week = new GroupCatalog.Entry(GroupCatalog.Kind.GOLF, GroupCatalog.GOLF, "fresh_golf",
+                "Mini Golf: Golf of the Week", "RED_BANNER", 1, 4, null);
+        GroupCatalog.Entry tiny = new GroupCatalog.Entry(GroupCatalog.Kind.GOLF, GroupCatalog.GOLF, "fresh_tiny_golf",
+                "Mini Golf: Tiny Golf", "LIME_BANNER", 1, 4, null);
+        GroupCatalog.Entry open = new GroupCatalog.Entry(GroupCatalog.Kind.SNOWBALL, GroupCatalog.SNOWBALL, "",
+                "Snowball Fight", "SNOWBALL", 1, 8, null);
+        GroupCatalog.Entry closed = new GroupCatalog.Entry(GroupCatalog.Kind.SNOWBALL, GroupCatalog.SNOWBALL, "",
+                "Snowball Fight", "SNOWBALL", 1, 8, "the Hub is closed");
+        GroupCatalog.Entry lava = new GroupCatalog.Entry(GroupCatalog.Kind.LAVA, GroupCatalog.LAVA, "",
+                "The Floor Is Lava", "LAVA_BUCKET", 1, 8, "the room is closed");
+        assertEquals("hcm:golf_week", GroupCatalog.picture(week));
+        assertEquals("hcm:golf_tiny", GroupCatalog.picture(tiny));
+        assertNull(GroupCatalog.picture(open), "the snowball itself");
+        assertEquals("hcm:snowball_closed", GroupCatalog.picture(closed));
+        assertNull(GroupCatalog.picture(null));
+        assertEquals(Material.SNOWBALL, GroupCatalog.plain(closed), "still a snowball without the pack");
+        assertEquals(Material.GRAY_DYE, GroupCatalog.plain(lava));
+        assertEquals(Material.RED_BANNER, GroupCatalog.plain(week));
     }
 
     @Test

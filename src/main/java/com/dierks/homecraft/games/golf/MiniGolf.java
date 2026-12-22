@@ -221,7 +221,7 @@ public final class MiniGolf implements Game, com.dierks.homecraft.games.cpu.Worl
         String name = t.recalled()
                 ? "&6" + com.dierks.homecraft.games.trial.TimeTrials.classicName(t, c.name()) + " &7- " + fact
                 : DailyText.tabName(Slots.of(t.slot()), c.name(), fact, DailyLookup.current(g, t.slot()), cadence);
-        return Menus.glint(Menus.icon(Material.SNOWBALL, name + DailyLookup.codeSuffix(DailyLookup.code(g, t)),
+        return Menus.glint(GolfLook.tile(ctx.plugin(), viewer, c.id(), name + DailyLookup.codeSuffix(DailyLookup.code(g, t)),
                 lore.toArray(new String[0])), stars >= Stars.MAX);
     }
 

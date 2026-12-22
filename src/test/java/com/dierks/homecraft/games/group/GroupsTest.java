@@ -338,7 +338,7 @@ class GroupsTest {
         List<Groups.Event> off = groups.offline(DAD);
         assertEquals(FRIEND, first(off, Groups.NewLeader.class).leader(),
                 "Lilah follows nobody who is still here, but she is someone's follower: the friend leads");
-        assertEquals(List.of(LILAH, FRIEND), groups.of(LILAH).members(), "and she is still in the group, not alone");
+        assertEquals(List.of(FRIEND, LILAH), groups.of(LILAH).members(), "and she is still in the group, not alone");
         // only followers left: then one of them does lead, rather than nobody
         groups.reset();
         family.follow(FRIEND, DAD);

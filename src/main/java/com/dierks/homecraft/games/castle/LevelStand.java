@@ -37,7 +37,7 @@ final class LevelStand {
     void second(Spot at) {
         set.props().put("level.stand", Prop.art("castle_level_stand", at));
         for (SkillLevel l : SkillLevel.values()) {
-            set.props().put("level." + l.id(), Prop.art(art(l), at.plus(0, 0.82, 0)).scale(0.6).light(15)
+            set.props().put("level." + l.id(), Prop.art(art(l), at.plus(0, 0.82, 0)).scale(0.6).upright().light(15)
                     .only(p -> kit.levels().level(p.getUniqueId(), activity) == l));
         }
         set.props().tap("level.tap", at, 0.95, 1.6, key());

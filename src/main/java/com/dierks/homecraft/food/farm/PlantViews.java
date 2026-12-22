@@ -135,10 +135,9 @@ final class PlantViews {
             e.setInteractionWidth(HIT_WIDTH);
             e.setInteractionHeight(hitHeight(crop, stage));
             e.setResponsive(true);
-            // 0.64.2: the plant's name, for the game's own "looked at" name tag and for a what-am-I-looking-at mod;
-            // never always-visible, so a field isn't a wall of labels
-            e.customName(net.kyori.adventure.text.Component.text(crop.displayName()));
-            e.setCustomNameVisible(false);
+            // No name on the hit box (0.65.1). 0.64.2 gave it the crop's name, and the game then floated that name
+            // in the world, large, over whichever plant was looked at; Jade never read it (it skips interaction
+            // entities) and has the label below instead.
         });
         v.labelModel = models;
         try {

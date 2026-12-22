@@ -153,7 +153,6 @@ final class CastleScenes {
         hide.run(30);
         draw(hide, hide.players.get(1), before, new File(dir, "tiara-hiding.png"), w, h);
         draw(hide, hide.players.get(0), before, new File(dir, "tiara-hider-sees.png"), w, h);
-        hide.run(9);
         draw(hide, hide.players.get(0), reach, new File(dir, "tiara-hider-sees-near.png"), w, h);
         FakeStage plain = hunt(3, SkillLevel.NORMAL, false, true);
         draw(plain, plain.players.get(0), near, new File(dir, "tiara-plain.png"), w, h);

@@ -68,7 +68,11 @@ final class WandSpells {
     enum Outcome {
         /** It did its thing: the cooldown starts and it counts toward a quest. */
         DONE,
-        /** It put something back (a size cast again): the cooldown starts, no quest counts it. */
+        /**
+         * It put something back (a size cast again): the cooldown starts, and a quest counts it too. She cast the
+         * spell and saw it work; a star that only lights for every other Tiny would tell a child who can't read that
+         * half her casts were wrong.
+         */
         UNDONE,
         /** There was nothing for it to do here (no sheep, no crop, no room, not allowed): a soft puff. */
         FIZZLE
@@ -83,9 +87,16 @@ final class WandSpells {
     static final Set<Material> CROPS = Set.of(Material.WHEAT, Material.CARROTS, Material.POTATOES, Material.BEETROOTS,
             Material.MELON_STEM, Material.PUMPKIN_STEM, Material.NETHER_WART, Material.COCOA,
             Material.SWEET_BERRY_BUSH, Material.TORCHFLOWER_CROP);
-    /** What Bloom's flowers come up on. */
+    /**
+     * What Bloom's flowers come up on: the ground of every place she is likely to stand outdoors (grass, a beach, a
+     * snowfield), so the quest that asks for Bloom can be done wherever the wand works. Never farmland.
+     */
     static final Set<Material> SOIL = Set.of(Material.GRASS_BLOCK, Material.MOSS_BLOCK, Material.PODZOL,
-            Material.DIRT, Material.COARSE_DIRT, Material.ROOTED_DIRT, Material.MYCELIUM, Material.PALE_MOSS_BLOCK);
+            Material.DIRT, Material.COARSE_DIRT, Material.ROOTED_DIRT, Material.MYCELIUM, Material.PALE_MOSS_BLOCK,
+            Material.SAND, Material.RED_SAND, Material.GRAVEL, Material.MUD, Material.SNOW_BLOCK);
+    /** What may already stand where a Bloom flower comes up (nothing is replaced: the flower is only a picture). */
+    static final Set<Material> COVER = Set.of(Material.SHORT_GRASS, Material.FERN, Material.SNOW,
+            Material.SHORT_DRY_GRASS, Material.LEAF_LITTER);
     /** Bloom's flowers (pink ones twice: it is a princess's wand). */
     static final List<Material> FLOWERS = List.of(Material.PINK_TULIP, Material.ALLIUM, Material.POPPY,
             Material.DANDELION, Material.CORNFLOWER, Material.OXEYE_DAISY, Material.AZURE_BLUET,
@@ -97,6 +108,8 @@ final class WandSpells {
     private final WandEffects fx;
     /** The blocks a Bloom flower stands on now (so a second cast doesn't plant one inside another). */
     private final Set<Long> blooming = new HashSet<>();
+    /** Each caster's one rainbow: a new one takes the old one's place, so they never pile up. */
+    private final java.util.Map<java.util.UUID, Object> bows = new java.util.HashMap<>();
 
     WandSpells(HomeCraftManagement plugin, WandService wand, WandEffects fx) {
         this.plugin = plugin;
@@ -106,6 +119,12 @@ final class WandSpells {
 
     void clear() {
         blooming.clear();
+        bows.clear();
+    }
+
+    /** A player left: their rainbow goes out. */
+    void left(java.util.UUID player) {
+        bows.remove(player);
     }
 
     private static ThreadLocalRandom rnd() {
@@ -346,7 +365,8 @@ final class WandSpells {
                 for (int dy = 1; dy >= -1; dy--) {
                     Block soil = ground.getRelative(dx, dy, dz);
                     Block above = soil.getRelative(0, 1, 0);
-                    if (SOIL.contains(soil.getType()) && above.getType().isAir() && !blooming.contains(key(above))) {
+                    if (SOIL.contains(soil.getType()) && (above.getType().isAir() || COVER.contains(above.getType()))
+                            && !blooming.contains(key(above))) {
                         spots.add(above);
                         break;
                     }
@@ -552,6 +572,21 @@ final class WandSpells {
         return WandRules.ordinaryAnimal(true, a.isValid() && !a.isDead(), own, WandRules.hcmOwned(tags), ridden);
     }
 
+    /**
+     * Whether Tiny and Giant may be cast on {@code e}: an {@link #ordinary} animal of a gentle kind
+     * ({@link WandRules#gentle}: the allow-list), never one that could turn on somebody with a longer reach.
+     */
+    boolean sizable(Entity e) {
+        if (!ordinary(e)) {
+            return false;
+        }
+        boolean tamed = e instanceof org.bukkit.entity.Tameable t && t.isTamed();
+        boolean fierce = (e instanceof org.bukkit.entity.Mob m && m.getTarget() != null)
+                || (e instanceof org.bukkit.entity.Rabbit r
+                && r.getRabbitType() == org.bukkit.entity.Rabbit.Type.THE_KILLER_BUNNY);
+        return WandRules.gentle(e.getType().name(), tamed, fierce);
+    }
+
     private static boolean builder(Player p) {
         return p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.CREATIVE;
     }
@@ -601,19 +636,27 @@ final class WandSpells {
 
     // ---- Happy Hop ---------------------------------------------------------------------------------------------------
 
+    /**
+     * The animals near where she points do a little hop, straight up and down. Nothing is ever trampled by it: an
+     * animal on or beside farmland, turtle eggs or a dripstone tip stays on the ground and only gets its hearts
+     * ({@link WandRules#hops}), and for a few seconds after a hop nothing the animal lands on can be changed by it
+     * ({@code WandListener.onHopLanding}), so a crop, the Kitchen's plants and their soil are safe on anyone's land.
+     */
     private Outcome happyHop(Player p, Aim aim) {
         Location centre = aim.target() != null || aim.eye().distance(aim.point()) < 10 ? aim.point()
                 : p.getLocation();
         World w = p.getWorld();
         int hopped = 0;
+        long safeUntil = System.currentTimeMillis() + WandRules.HOP_GUARD_MS;
         for (Entity e : w.getNearbyEntities(centre, 6, 4, 6)) {
             if (hopped >= 12 || !ordinary(e)) {
                 continue;
             }
             LivingEntity animal = (LivingEntity) e;
-            if (animal.isOnGround()) {
-                Vector v = animal.getVelocity();
-                animal.setVelocity(new Vector(v.getX(), 0.38 + rnd().nextDouble(0.06), v.getZ()));
+            if (WandRules.hops(animal.isOnGround(), overFragile(animal))) {
+                fx.hopped(animal, safeUntil);
+                // straight up: it comes down where it stood, never over an edge or onto the field beside it
+                animal.setVelocity(new Vector(0, 0.38 + rnd().nextDouble(0.06), 0));
             }
             Location over = animal.getLocation().add(0, animal.getHeight() + 0.3, 0);
             w.spawnParticle(Particle.HEART, over, 2, 0.2, 0.1, 0.2, 0.0);
@@ -626,6 +669,41 @@ final class WandSpells {
         w.playSound(centre, Sound.ENTITY_RABBIT_JUMP, 1.0f, 1.3f);
         w.playSound(centre, Sound.BLOCK_NOTE_BLOCK_XYLOPHONE, 0.7f, 1.5f);
         return Outcome.DONE;
+    }
+
+    /**
+     * Whether anything a landing would break or be hurt by ({@link WandRules#fragile}) is under {@code animal} or
+     * within a step of it: the block it stands on and the one its feet are in, out to a little past its sides.
+     */
+    private static boolean overFragile(LivingEntity animal) {
+        try {
+            org.bukkit.util.BoundingBox box = animal.getBoundingBox();
+            World w = animal.getWorld();
+            int x0 = (int) Math.floor(box.getMinX() - 0.6);
+            int x1 = (int) Math.floor(box.getMaxX() + 0.6);
+            int z0 = (int) Math.floor(box.getMinZ() - 0.6);
+            int z1 = (int) Math.floor(box.getMaxZ() + 0.6);
+            int y0 = (int) Math.floor(box.getMinY() - 0.3);
+            int y1 = (int) Math.floor(box.getMinY() + 0.1);
+            if ((long) (x1 - x0 + 1) * (z1 - z0 + 1) > 200) {
+                return true; // too big to look under: it stays down
+            }
+            for (int x = x0; x <= x1; x++) {
+                for (int z = z0; z <= z1; z++) {
+                    if (!w.isChunkLoaded(x >> 4, z >> 4)) {
+                        return true;
+                    }
+                    for (int y = y0; y <= y1; y++) {
+                        if (WandRules.fragile(w.getBlockAt(x, y, z).getType().name())) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        } catch (RuntimeException e) {
+            return true; // can't tell: it stays down
+        }
     }
 
     // ---- Grow --------------------------------------------------------------------------------------------------------
@@ -724,6 +802,11 @@ final class WandSpells {
 
     private static final int[] BOW = {0xE53935, 0xFB8C00, 0xFDD835, 0x43A047, 0x1E88E5, 0x8E24AA};
 
+    /**
+     * A rainbow from her feet to where she points, in particles: each mote is its own packet to everyone near, so the
+     * bow is drawn on a budget ({@link WandRules#RAINBOW_BUDGET} a second: few, fat motes, redrawn as the last ones
+     * fade), and each caster has one at a time (a new one replaces hers).
+     */
     private Outcome rainbow(Player p, Aim aim) {
         World w = p.getWorld();
         Location from = p.getLocation().add(0, 0.3, 0);
@@ -739,22 +822,28 @@ final class WandSpells {
         Vector span = to.toVector().subtract(from.toVector());
         double length = span.length();
         double height = Math.max(2.5, length * 0.42);
-        int points = (int) Math.max(12, Math.ceil(length / 0.4));
+        int points = WandRules.rainbowPoints(length);
         Vector start = from.toVector();
+        java.util.UUID caster = p.getUniqueId();
+        Object mine = new Object();
+        bows.put(caster, mine);
         w.playSound(from, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 0.8f);
         fx.add(new Running() {
             @Override
             public boolean tick(int beat) {
-                if (beat % 4 != 0) {
-                    return beat < 110;
+                if (bows.get(caster) != mine) {
+                    return false; // she cast another: that one is her rainbow now
                 }
-                double shown = Math.min(1.0, (beat + 4) / 20.0); // it grows across in a second
-                if (beat < 20) {
+                if (beat < 20 && beat % 4 == 0) {
                     w.playSound(from, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.6f, 0.9f + beat / 20f);
                 }
+                if (beat % WandRules.RAINBOW_EVERY != 0) {
+                    return beat < WandRules.RAINBOW_TICKS;
+                }
+                double shown = Math.min(1.0, (beat + WandRules.RAINBOW_EVERY) / 16.0); // it grows across in a second
                 for (int band = 0; band < BOW.length; band++) {
-                    Particle.DustOptions colour = dust(BOW[band], 1.15f);
-                    double lift = height - band * 0.24;
+                    Particle.DustOptions colour = dust(BOW[band], 1.9f);
+                    double lift = height - band * 0.26;
                     for (int i = 0; i <= points * shown; i++) {
                         double t = (double) i / points;
                         Vector at = start.clone().add(span.clone().multiply(t));
@@ -762,12 +851,12 @@ final class WandSpells {
                                 at.getZ(), 1, 0, 0, 0, 0, colour);
                     }
                 }
-                return beat < 110;
+                return beat < WandRules.RAINBOW_TICKS;
             }
 
             @Override
             public void end() {
-                // particles only
+                bows.remove(caster, mine); // particles only: nothing else to take away
             }
         });
         return Outcome.DONE;
@@ -781,11 +870,12 @@ final class WandSpells {
         if (aim.target() == null) {
             target = p;
             self = true;
-        } else if (ordinary(aim.target())) {
+        } else if (sizable(aim.target())) {
             target = aim.target();
             self = false;
         } else {
-            // a player, a monster, a villager, one of HCM's own: sparkles about them, and nothing else
+            // a player, a monster, a villager, one of HCM's own, an animal that can turn on someone: sparkles about
+            // them, and nothing else
             aim.target().getWorld().spawnParticle(Particle.WAX_ON, aim.point(), 10, 0.3, 0.4, 0.3, 0.0);
             return Outcome.FIZZLE;
         }

@@ -122,13 +122,70 @@ class WandRulesTest {
         assertEquals(-1, WandRules.scroll(4, 3));
         assertEquals(1, WandRules.scroll(8, 0), "round the end");
         assertEquals(-1, WandRules.scroll(0, 8));
-        assertEquals(1, WandRules.scroll(7, 1), "a fast wheel, two slots in one go, still one way");
-        assertEquals(-1, WandRules.scroll(1, 7));
+        assertEquals(1, WandRules.scroll(7, 0), "a fast wheel, two slots in one go, still one way");
+        assertEquals(-1, WandRules.scroll(0, 7));
         for (int from = 0; from < 9; from++) {
             for (int to = 0; to < 9; to++) {
                 assertEquals(-WandRules.scroll(from, to), WandRules.scroll(to, from), from + " and " + to);
             }
         }
+    }
+
+    @Test
+    void aNumberKeyToAFarSlotIsNotATurnOfTheDial() {
+        // sneaking with the wand in slot 1, she presses 5 (or 4, 6, 7): she gets that slot, the dial stays put
+        for (int far : new int[]{3, 4, 5, 6}) {
+            assertEquals(0, WandRules.scroll(0, far), "slot 1 to slot " + (far + 1));
+        }
+        assertEquals(0, WandRules.scroll(4, 8));
+        assertEquals(0, WandRules.scroll(4, 0));
+        assertEquals(0, WandRules.scroll(8, 4));
+        // so from any slot there are slots she can always reach while sneaking: the wand's slot is never a trap
+        for (int from = 0; from < 9; from++) {
+            int turns = 0;
+            int free = 0;
+            for (int to = 0; to < 9; to++) {
+                if (to == from) {
+                    continue;
+                }
+                if (WandRules.scroll(from, to) == 0) {
+                    free++;
+                } else {
+                    turns++;
+                }
+            }
+            assertEquals(2 * WandRules.WHEEL_REACH, turns, "only the wheel's own steps turn the dial, from " + from);
+            assertEquals(8 - 2 * WandRules.WHEEL_REACH, free, "the rest are hers to choose, from " + from);
+        }
+    }
+
+    // ---- swapping hands, and the off hand ----------------------------------------------------------------------------
+
+    @Test
+    void swappingHandsNeverPutsTheWandInTheOffHand() {
+        assertSame(WandRules.Swap.WHEEL, WandRules.swap(true, false, true), "where it works: the wheel");
+        assertSame(WandRules.Swap.STAY, WandRules.swap(true, false, false),
+                "in the Nether, or without permission: nothing opens, but it stays in her hand");
+        assertSame(WandRules.Swap.NONE, WandRules.swap(false, false, true), "switched off: just an item");
+        assertSame(WandRules.Swap.NONE, WandRules.swap(true, true, true), "a game: its own guard decides");
+        assertSame(WandRules.Swap.NONE, WandRules.swap(true, true, false));
+    }
+
+    @Test
+    void aWandInTheOffHandIsNeverSilentlyDead() {
+        assertSame(WandRules.OffHand.TO_MAIN, WandRules.offHand(true, false), "an empty main hand: it moves over");
+        assertSame(WandRules.OffHand.HINT, WandRules.offHand(false, false), "something else there: a soft puff");
+        assertSame(WandRules.OffHand.NOTHING, WandRules.offHand(false, true), "two wands: the main one answered");
+        assertSame(Click.NONE, WandRules.click(true, false, true, false, false, false), "and it still never casts");
+    }
+
+    // ---- giving ------------------------------------------------------------------------------------------------------
+
+    @Test
+    void aWandIsNeverGivenOntoTheGround() {
+        assertTrue(WandRules.givesInto(0));
+        assertTrue(WandRules.givesInto(35));
+        assertFalse(WandRules.givesInto(-1), "no free slot: nothing is given, nothing is dropped");
     }
 
     // ---- protection --------------------------------------------------------------------------------------------------
@@ -172,6 +229,9 @@ class WandRulesTest {
                 "homecraftmanagement:game_mob")));
         assertTrue(WandKeys.ORDINARY.contains(WandKeys.SHEEP.getKey()));
         assertTrue(WandKeys.ORDINARY.contains(WandKeys.SIZE.getKey()));
+        assertTrue(WandKeys.ORDINARY.contains(WandKeys.SIZED.getKey()));
+        assertFalse(WandRules.hcmOwned(List.of("homecraftmanagement:wand_sized", "homecraftmanagement:wand_size")),
+                "an animal still tiny after a restart is not one of HCM's: the wand can still be cast on it");
         assertEquals("homecraftmanagement", WandKeys.WAND.getNamespace());
 
         assertTrue(WandRules.ordinaryAnimal(true, true, true, false, false));
@@ -221,22 +281,105 @@ class WandRulesTest {
     }
 
     @Test
-    void aSizeAlwaysComesOffButTinyWaitsForRoom() {
-        for (SizeEnd why : SizeEnd.values()) {
-            for (Spell size : new Spell[]{Spell.TINY, Spell.GIANT}) {
-                assertTrue(WandRules.comesOffNow(why, size, true), why + " " + size + " with room");
+    void aSizeComesOffOnlyWhereThereIsRoom() {
+        for (boolean animal : new boolean[]{true, false}) {
+            for (SizeEnd why : SizeEnd.values()) {
+                for (Spell size : new Spell[]{Spell.TINY, Spell.GIANT}) {
+                    assertTrue(WandRules.comesOffNow(why, size, true, animal), why + " " + size + " with room");
+                }
+                assertTrue(WandRules.comesOffNow(why, Spell.GIANT, false, animal),
+                        "getting smaller never needs room: " + why);
             }
-            assertTrue(WandRules.comesOffNow(why, Spell.GIANT, false), "getting smaller never needs room: " + why);
+            // Tiny, under a slab: the timer and a recast wait for room, so growing never pushes into a wall
+            assertFalse(WandRules.comesOffNow(SizeEnd.TIMEOUT, Spell.TINY, false, animal));
+            assertFalse(WandRules.comesOffNow(SizeEnd.RECAST, Spell.TINY, false, animal));
+            assertFalse(WandRules.comesOffNow(null, Spell.TINY, true, animal), "not over: nothing comes off");
         }
-        // Tiny, under a slab: the timer and a recast wait for room, so growing never pushes her into a wall
-        assertFalse(WandRules.comesOffNow(SizeEnd.TIMEOUT, Spell.TINY, false));
-        assertFalse(WandRules.comesOffNow(SizeEnd.RECAST, Spell.TINY, false));
-        // but nothing else ever waits: a quit, a death, a game, a reload always put it back at once
+    }
+
+    @Test
+    void aTinyAnimalWaitsForRoomWhateverEndedItsSize() {
+        // a tiny cow under a one-block overhang: no reload, stop, unload or other world grows it into the ceiling
+        for (SizeEnd why : SizeEnd.values()) {
+            if (why == SizeEnd.DEATH) {
+                continue;
+            }
+            assertFalse(WandRules.comesOffNow(why, Spell.TINY, false, true), "an animal waits: " + why);
+        }
+        assertTrue(WandRules.comesOffNow(SizeEnd.DEATH, Spell.TINY, false, true), "a dead one has nothing to wait for");
+        // a player is laid flat by the game itself in a low gap, so every hard way out still puts her back at once
         for (SizeEnd why : List.of(SizeEnd.GONE, SizeEnd.DEATH, SizeEnd.WORLD_CHANGE, SizeEnd.IN_GAME,
                 SizeEnd.STOPPED)) {
-            assertTrue(WandRules.comesOffNow(why, Spell.TINY, false), why.name());
+            assertTrue(WandRules.comesOffNow(why, Spell.TINY, false, false), why.name());
         }
-        assertFalse(WandRules.comesOffNow(null, Spell.TINY, true), "not over: nothing comes off");
+    }
+
+    @Test
+    void onlyGentleAnimalsAreResized() {
+        for (String kind : List.of("COW", "MOOSHROOM", "SHEEP", "PIG", "CHICKEN", "RABBIT", "HORSE", "DONKEY", "MULE",
+                "CAMEL", "TURTLE", "SNIFFER", "ARMADILLO")) {
+            assertTrue(WandRules.gentle(kind, false, false), kind);
+            assertFalse(WandRules.gentle(kind, false, true), kind + " that is after somebody (the killer rabbit)");
+        }
+        // the ones that can turn on someone, hunt, or leave the world in ways a size can't follow
+        for (String kind : List.of("HOGLIN", "POLAR_BEAR", "BEE", "GOAT", "LLAMA", "TRADER_LLAMA", "PANDA", "FOX",
+                "OCELOT", "AXOLOTL", "FROG", "PARROT", "STRIDER", "HAPPY_GHAST", "ZOMBIE", "VILLAGER", "PLAYER",
+                "IRON_GOLEM", "SOMETHING_NEW")) {
+            assertFalse(WandRules.gentle(kind, false, false), kind);
+            assertFalse(WandRules.gentle(kind, true, false), kind + ", even tamed");
+        }
+        assertFalse(WandRules.gentle("WOLF", false, false), "a wild wolf hunts sheep: twice the reach as a giant");
+        assertTrue(WandRules.gentle("WOLF", true, false), "her dog");
+        assertFalse(WandRules.gentle("WOLF", true, true), "her dog while it is fighting");
+        assertFalse(WandRules.gentle("CAT", false, false));
+        assertTrue(WandRules.gentle("CAT", true, false));
+        assertFalse(WandRules.gentle(null, true, false));
+        for (String kind : WandRules.GENTLE) {
+            assertFalse(WandRules.GENTLE_PETS.contains(kind), kind);
+        }
+    }
+
+    @Test
+    void beingADifferentSizeIsNeverWhySomethingIsHurt() {
+        for (String block : List.of("LAVA", "FIRE", "SOUL_FIRE", "CACTUS", "SWEET_BERRY_BUSH", "WITHER_ROSE",
+                "POWDER_SNOW", "MAGMA_BLOCK", "CAMPFIRE", "SOUL_CAMPFIRE", "POINTED_DRIPSTONE", "LAVA_CAULDRON")) {
+            assertTrue(WandRules.hurtsWithoutTouching(block), block);
+            assertNotNull(org.bukkit.Material.getMaterial(block), block + " is a real block");
+        }
+        for (String block : List.of("AIR", "STONE", "WATER", "GRASS_BLOCK", "TORCH", "CAULDRON")) {
+            assertFalse(WandRules.hurtsWithoutTouching(block), block);
+        }
+        assertFalse(WandRules.hurtsWithoutTouching(null));
+        assertTrue(WandRules.GIANT_CLEARANCE > WandRules.OWN_CLEARANCE, "a giant keeps well away");
+        assertTrue(WandRules.GIANT_CLEARANCE >= 0.5 && WandRules.OWN_CLEARANCE > 0);
+
+        // tiny in a pond one block deep: her own head would be out of it, so she doesn't drown
+        assertTrue(WandRules.sparedDrowning(WandRules.TINY_SCALE, false));
+        // in deep water she would drown at her own size too: Tiny is no way to breathe under water
+        assertFalse(WandRules.sparedDrowning(WandRules.TINY_SCALE, true));
+        // nobody the wand didn't shrink is spared anything
+        assertFalse(WandRules.sparedDrowning(1.0, false));
+        assertFalse(WandRules.sparedDrowning(WandRules.GIANT_SELF_SCALE, false));
+        assertFalse(WandRules.sparedDrowning(WandRules.GIANT_ANIMAL_SCALE, false));
+    }
+
+    // ---- Happy Hop ---------------------------------------------------------------------------------------------------
+
+    @Test
+    void aHopNeverTramplesAnything() {
+        for (String block : List.of("FARMLAND", "TURTLE_EGG", "POINTED_DRIPSTONE", "BIG_DRIPLEAF", "SNIFFER_EGG")) {
+            assertTrue(WandRules.fragile(block), block);
+            assertNotNull(org.bukkit.Material.getMaterial(block), block + " is a real block");
+            assertFalse(WandRules.hops(true, WandRules.fragile(block)), "on or beside " + block + ": it stays down");
+        }
+        for (String block : List.of("GRASS_BLOCK", "DIRT", "STONE", "AIR", "WHEAT")) {
+            assertFalse(WandRules.fragile(block), block);
+        }
+        assertFalse(WandRules.fragile(null));
+        assertTrue(WandRules.hops(true, false), "on plain ground it hops");
+        assertFalse(WandRules.hops(false, false), "never from mid-air (no hop on top of a hop)");
+        assertFalse(WandRules.hops(false, true));
+        assertTrue(WandRules.HOP_GUARD_MS >= 3_000, "longer than any hop is in the air");
     }
 
     // ---- the rainbow sheep -------------------------------------------------------------------------------------------
@@ -293,6 +436,68 @@ class WandRulesTest {
         assertTrue(WandRules.rainbowEnds(1_000, until, true, false, false), "the wand was switched off");
     }
 
+    @Test
+    void aLambNeverTakesAfterARainbow() {
+        // each parent's own colour, already given back: the lamb is one of the two, never anything else
+        for (DyeColor mum : DyeColor.values()) {
+            for (DyeColor dad : DyeColor.values()) {
+                assertSame(mum, WandRules.lambColour(mum, dad, true));
+                assertSame(dad, WandRules.lambColour(mum, dad, false));
+            }
+        }
+        assertSame(DyeColor.BROWN, WandRules.lambColour(null, DyeColor.BROWN, true));
+        assertSame(DyeColor.BROWN, WandRules.lambColour(DyeColor.BROWN, null, false));
+        assertSame(DyeColor.WHITE, WandRules.lambColour(null, null, true), "nothing known: an ordinary white lamb");
+        // two white sheep, one of them showing purple from the wand: a white lamb, either way round
+        assertSame(DyeColor.WHITE, WandRules.lambColour(DyeColor.WHITE, DyeColor.WHITE, true));
+        assertSame(DyeColor.WHITE, WandRules.lambColour(DyeColor.WHITE, DyeColor.WHITE, false));
+    }
+
+    // ---- the Rainbow spell's budget ----------------------------------------------------------------------------------
+
+    @Test
+    void aRainbowStaysWithinItsBudgetHoweverLong() {
+        for (double length = 0; length <= 40; length += 0.5) {
+            int points = WandRules.rainbowPoints(length);
+            assertTrue(points >= 8 && points <= WandRules.RAINBOW_MAX_POINTS, length + ": " + points);
+            assertTrue(WandRules.rainbowPacketsPerSecond(points) <= WandRules.RAINBOW_BUDGET,
+                    length + " blocks: " + WandRules.rainbowPacketsPerSecond(points) + " packets a second");
+        }
+        assertEquals(WandRules.RAINBOW_MAX_POINTS, WandRules.rainbowPoints(15), "the longest bow is the dearest");
+        assertTrue(WandRules.rainbowPacketsPerSecond(WandRules.RAINBOW_MAX_POINTS) <= 320,
+                "a third of what it was (6 bands x 36 points every 4 ticks was about 1,100 a second)");
+        assertEquals(WandRules.rainbowPoints(15), WandRules.rainbowPoints(40), "longer costs no more");
+        assertTrue(WandRules.rainbowPoints(6) < WandRules.rainbowPoints(14), "and a short bow costs less");
+        assertTrue(WandRules.RAINBOW_EVERY <= 10, "redrawn before a dust mote fades, so the bow never flickers out");
+        assertEquals(6, WandRules.RAINBOW_BANDS);
+    }
+
+    // ---- the recipe and the wand's look ------------------------------------------------------------------------------
+
+    @Test
+    void theRecipeIsRegisteredOnceAndLeftAloneWhenNothingChanged() {
+        assertTrue(WandRules.recipeChanges(false, false, true, false), "the first time");
+        assertTrue(WandRules.recipeChanges(false, false, true, true));
+        // /hcm reload with nothing about the wand changed: not touched, so nobody is sent every recipe again
+        assertFalse(WandRules.recipeChanges(true, false, true, false));
+        assertFalse(WandRules.recipeChanges(true, true, true, true));
+        assertTrue(WandRules.recipeChanges(true, false, true, true), "the pack's models arrived: its picture");
+        assertTrue(WandRules.recipeChanges(true, true, true, false), "book pictures switched off");
+        assertTrue(WandRules.recipeChanges(true, true, false, true), "the wand switched off: taken out");
+        assertTrue(WandRules.recipeChanges(true, false, false, false));
+        assertFalse(WandRules.recipeChanges(false, false, false, true), "off and staying off");
+        assertFalse(WandRules.recipeChanges(false, true, false, false));
+    }
+
+    @Test
+    void aWandNobodyHoldsFollowsTheKitchensPictureSwitch() {
+        assertTrue(WandRules.bookPictured(true, true));
+        assertFalse(WandRules.bookPictured(true, false),
+                "kitchen.book_pictures off (somebody plays without the pack): no pack picture in the recipe book");
+        assertFalse(WandRules.bookPictured(false, true), "no models in the pack");
+        assertFalse(WandRules.bookPictured(false, false));
+    }
+
     // ---- the progress bar --------------------------------------------------------------------------------------------
 
     @Test
@@ -317,6 +522,11 @@ class WandRulesTest {
                 assertTrue(lit >= before, s.id() + ": the bar never goes back");
                 assertTrue(lit < len, s.id() + ": never full before the quest is done (" + p + " of " + goal + ")");
                 before = lit;
+            }
+            // she can't read "7 of 20": every single step lights one more star, so every step is seen
+            assertTrue(goal <= WandRules.BAR_MAX, s.id() + ": the quest fits the bar, a star a step (" + goal + ")");
+            for (int p = 0; p <= goal; p++) {
+                assertEquals(p, WandRules.barLit(p, goal), s.id() + ": step " + p + " is star " + p);
             }
         }
         assertEquals(0, WandRules.barLit(-3, 5));

@@ -19,7 +19,7 @@ public final class WandRules {
 
     /** Why a click with the wand casts nothing, in the order a player would be told. */
     public enum Refusal {
-        /** {@code wand.enabled} is off: the wand is a stick. */
+        /** {@code wand.enabled} is off: the wand does nothing. */
         OFF,
         /** In an HCM game (a race, Hide and Seek, golf, the Clubhouse, the Hub) or a Games world: never there. */
         IN_GAME,
@@ -141,16 +141,70 @@ public final class WandRules {
 
     // ---- the spell dial (sneak and scroll) ---------------------------------------------------------------------------
 
+    /** How far round the bar one turn of the wheel can go (a fast wheel sends two slots in one go). */
+    public static final int WHEEL_REACH = 2;
+
     /**
      * Which way the hotbar was turned from slot {@code from} to slot {@code to} (0-8, round and round): 1 forward, -1
-     * back, 0 for no move. The shorter way round counts, so a fast wheel (two slots in one go) still turns one way.
+     * back, 0 for no turn of the dial. Only a step of the wheel counts (one slot, or two for a fast wheel, the shorter
+     * way round): a jump to a slot further off is a number key, which is not a turn of the dial but her choosing
+     * another slot, so she can always leave the wand's slot while sneaking.
      */
     public static int scroll(int from, int to) {
         int d = Math.floorMod(to - from, 9);
         if (d == 0) {
             return 0;
         }
-        return d <= 4 ? 1 : -1;
+        if (d <= WHEEL_REACH) {
+            return 1;
+        }
+        return d >= 9 - WHEEL_REACH ? -1 : 0;
+    }
+
+    // ---- swapping hands (F), and a wand in the off hand ----------------------------------------------------------------
+
+    /** What swapping hands with the wand in the main hand does. */
+    public enum Swap {
+        /** An ordinary swap: the wand is switched off, or an HCM game's guard has its own say. */
+        NONE,
+        /** The spell wheel opens, and the wand stays in her hand. */
+        WHEEL,
+        /** The wand isn't hers to use here (another world, no permission): nothing opens, but it stays in her hand. */
+        STAY
+    }
+
+    /**
+     * What swapping hands (F) with the wand in the main hand does. The wand only casts from the main hand, so the swap
+     * never moves it to the off hand where it would do nothing at all: where the wand works the wheel opens, and where
+     * it doesn't (the Nether, say) it just stays put.
+     *
+     * @param enabled    {@code wand.enabled}
+     * @param inGame     she is in an HCM game or a Games world
+     * @param usableHere the wand is hers to use here ({@code WandService.refusal} is null)
+     */
+    public static Swap swap(boolean enabled, boolean inGame, boolean usableHere) {
+        if (!enabled || inGame) {
+            return Swap.NONE;
+        }
+        return usableHere ? Swap.WHEEL : Swap.STAY;
+    }
+
+    /** What a right-click does with a wand that sits in the off hand. */
+    public enum OffHand {
+        /** Nothing: the main hand holds a wand too, and that one has answered the click. */
+        NOTHING,
+        /** The main hand is empty: the wand moves over to it, ready for the next click. */
+        TO_MAIN,
+        /** The main hand holds something else: a soft puff, so the wand isn't silently dead. */
+        HINT
+    }
+
+    /** {@link OffHand} for a main hand that is empty, or holds a wand itself. */
+    public static OffHand offHand(boolean mainEmpty, boolean mainIsWand) {
+        if (mainIsWand) {
+            return OffHand.NOTHING;
+        }
+        return mainEmpty ? OffHand.TO_MAIN : OffHand.HINT;
     }
 
     // ---- what a spell may touch --------------------------------------------------------------------------------------
@@ -200,6 +254,52 @@ public final class WandRules {
     public static boolean ordinaryAnimal(boolean animal, boolean alive, boolean ordinary, boolean hcmOwned,
                                          boolean ridden) {
         return animal && alive && ordinary && !hcmOwned && !ridden;
+    }
+
+    /**
+     * The animals Tiny and Giant may be cast on: the gentle ones, which never go for anybody or anything, whatever is
+     * done to them. An allow-list on purpose: an animal that isn't named here (a new one, a mod's) is simply never
+     * resized. Left out because they can turn on someone or hunt: hoglin, polar bear, bee, goat, llama, panda, fox,
+     * ocelot, axolotl, frog. Left out because they leave the world in ways a size can't follow (a shoulder, a
+     * bucket), swim or fly: parrot, strider, happy ghast, nautilus.
+     */
+    public static final java.util.Set<String> GENTLE = java.util.Set.of("COW", "MOOSHROOM", "SHEEP", "PIG", "CHICKEN",
+            "RABBIT", "HORSE", "DONKEY", "MULE", "CAMEL", "TURTLE", "SNIFFER", "ARMADILLO");
+    /** Gentle only as somebody's pet: a wild wolf hunts sheep, a stray cat rabbits. */
+    public static final java.util.Set<String> GENTLE_PETS = java.util.Set.of("WOLF", "CAT");
+
+    /**
+     * Whether a size spell may be cast on an animal of this kind (its {@code EntityType} name).
+     *
+     * @param type   the kind of animal
+     * @param tamed  it is somebody's pet
+     * @param fierce it is after somebody right now (a pet wolf with a target), or is the one rabbit that bites
+     */
+    public static boolean gentle(String type, boolean tamed, boolean fierce) {
+        if (type == null || fierce) {
+            return false;
+        }
+        return GENTLE.contains(type) || (tamed && GENTLE_PETS.contains(type));
+    }
+
+    // ---- Happy Hop -----------------------------------------------------------------------------------------------------
+
+    /** For this long after a hop nothing the hopping animal lands on is trampled or changed (ms). */
+    public static final long HOP_GUARD_MS = 4_000;
+
+    /**
+     * Whether landing on this block (its {@code Material} name) would break it or hurt the one landing: farmland is
+     * trampled to dirt (and the Kitchen's plant on it pops), turtle eggs crack, a dripstone tip stabs, a big dripleaf
+     * tips over. An animal standing on or beside one of these doesn't leave the ground.
+     */
+    public static boolean fragile(String block) {
+        return block != null && (block.equals("FARMLAND") || block.equals("TURTLE_EGG")
+                || block.equals("POINTED_DRIPSTONE") || block.equals("BIG_DRIPLEAF") || block.equals("SNIFFER_EGG"));
+    }
+
+    /** Whether an animal Happy Hop reaches really hops: only from the ground, and never where a landing breaks things. */
+    public static boolean hops(boolean onGround, boolean fragileBelow) {
+        return onGround && !fragileBelow;
     }
 
     // ---- sizes -------------------------------------------------------------------------------------------------------
@@ -293,16 +393,60 @@ public final class WandRules {
     }
 
     /**
-     * Whether a size that is over ({@code why}) comes off now. It always does, but for one case: Tiny's time running
-     * out (or being cast away) somewhere there is no room to be full size (under a slab, in a mouse hole) waits until
-     * there is, as the Clubhouse's shrinking drink does, so growing never pushes anything into a wall.
+     * Whether a size that is over ({@code why}) comes off now. Getting smaller always can. Growing back from Tiny
+     * needs room to be full size (not under a slab, not in a mouse hole, not into a fire):
+     *
+     * <p><b>An animal</b> waits for that room whatever ended the size (the timer, the wand switched off, a reload,
+     * another world). It can't crouch, so growing in a one-block gap would put its head in the ceiling and smother
+     * it; it stays tiny, for as long as it takes, and its size is saved with it ({@link WandKeys#SIZED}). Only its
+     * death ends the wait.
+     *
+     * <p><b>A player</b> waits when the timer runs out or the spell is cast again, as the Clubhouse's shrinking drink
+     * does. On every other way out (a quit, a death, another world, a game, the wand switched off) the size comes off
+     * at once: the game itself lays a player flat in a gap too low to stand in, so nothing is hurt.
      */
-    public static boolean comesOffNow(SizeEnd why, Spell size, boolean roomToBeFullSize) {
+    public static boolean comesOffNow(SizeEnd why, Spell size, boolean roomToBeFullSize, boolean animal) {
         if (why == null) {
             return false;
         }
-        boolean gentle = why == SizeEnd.TIMEOUT || why == SizeEnd.RECAST;
-        return !(gentle && size == Spell.TINY && !roomToBeFullSize);
+        if (size != Spell.TINY || roomToBeFullSize || why == SizeEnd.DEATH) {
+            return true;
+        }
+        if (animal) {
+            return false;
+        }
+        return why != SizeEnd.TIMEOUT && why != SizeEnd.RECAST;
+    }
+
+    /** A Giant keeps this far from anything in {@link #hurtsWithoutTouching}; nearer, the spell fizzles or ends. */
+    public static final double GIANT_CLEARANCE = 0.75;
+    /** Growing back to its own size, a tiny thing keeps this far from them. */
+    public static final double OWN_CLEARANCE = 0.1;
+
+    /**
+     * Whether this block (its {@code Material} name) hurts whatever reaches into it without being bumped into first:
+     * it has no walls to stop a growing body, so "is there room" has to ask for it by name. Being bigger must never
+     * be the reason something burns or is pricked.
+     */
+    public static boolean hurtsWithoutTouching(String block) {
+        if (block == null) {
+            return false;
+        }
+        return switch (block) {
+            case "LAVA", "FIRE", "SOUL_FIRE", "CACTUS", "SWEET_BERRY_BUSH", "WITHER_ROSE", "POWDER_SNOW",
+                 "MAGMA_BLOCK", "CAMPFIRE", "SOUL_CAMPFIRE", "POINTED_DRIPSTONE", "LAVA_CAULDRON" -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Whether drowning damage is only Tiny's doing and is spared: the wand made this one smaller ({@code scale} below
+     * 1) and at its own size its eyes would be out of the water (a pond one block deep, which she wades through with
+     * her head out). In water deep enough to drown in at her own size nothing is spared, so Tiny is never a way to
+     * breathe under water.
+     */
+    public static boolean sparedDrowning(double wandScale, boolean ownEyesInWater) {
+        return wandScale < 1.0 && !ownEyesInWater;
     }
 
     // ---- the rainbow sheep -------------------------------------------------------------------------------------------
@@ -354,6 +498,24 @@ public final class WandRules {
     }
 
     /**
+     * A lamb's colour when one of its parents was a rainbow sheep: one of the two parents' <b>own</b> colours (each
+     * already given back), never the colour a parent happened to show and never a mix of it. {@code first} picks
+     * which parent it takes after.
+     */
+    public static DyeColor lambColour(DyeColor mothersOwn, DyeColor fathersOwn, boolean first) {
+        if (mothersOwn == null && fathersOwn == null) {
+            return DyeColor.WHITE;
+        }
+        if (mothersOwn == null) {
+            return fathersOwn;
+        }
+        if (fathersOwn == null) {
+            return mothersOwn;
+        }
+        return first ? mothersOwn : fathersOwn;
+    }
+
+    /**
      * Whether a rainbow is over now: its minute is up, the sheep is gone (dead or unloaded), or the wand was switched
      * off. Whenever it ends, and however, the sheep gets {@link #sheepColour} back.
      */
@@ -384,5 +546,60 @@ public final class WandRules {
             return len;
         }
         return Math.max(1, Math.min(len - 1, (int) Math.floor((double) progress * len / goal)));
+    }
+
+    // ---- the Rainbow spell's budget ------------------------------------------------------------------------------------
+
+    /** The bow's bands. */
+    public static final int RAINBOW_BANDS = 6;
+    /** The bow is redrawn every this many ticks (a dust mote lives at least that long). */
+    public static final int RAINBOW_EVERY = 8;
+    /** How long the bow stands (ticks). */
+    public static final int RAINBOW_TICKS = 110;
+    /** The most points along one band, however long the bow. */
+    public static final int RAINBOW_MAX_POINTS = 20;
+    /** The most particle packets one bow may send a viewer in a second. */
+    public static final int RAINBOW_BUDGET = 320;
+
+    /** How many points one band of a bow {@code length} blocks long is drawn with: about one every 0.75 blocks. */
+    public static int rainbowPoints(double length) {
+        return (int) Math.max(8, Math.min(RAINBOW_MAX_POINTS, Math.ceil(length / 0.75)));
+    }
+
+    /** The particle packets a second a bow drawn with {@code points} points a band sends each viewer. */
+    public static int rainbowPacketsPerSecond(int points) {
+        return RAINBOW_BANDS * (points + 1) * 20 / RAINBOW_EVERY;
+    }
+
+    // ---- giving a wand ------------------------------------------------------------------------------------------------
+
+    /**
+     * Whether {@code /hcm wand give} may put a wand into an inventory whose first free slot is {@code firstEmpty}
+     * (-1: none). With no free slot nothing is given: a wand is never dropped on the ground for her.
+     */
+    public static boolean givesInto(int firstEmpty) {
+        return firstEmpty >= 0;
+    }
+
+    // ---- the recipe, and the wand's look where nobody in particular holds it -------------------------------------------
+
+    /**
+     * Whether a wand nobody in particular is holding (the recipe's result in the recipe book, a wand on the ground)
+     * carries the pack's picture: HCM's models are in the pack <b>and</b> {@code kitchen.book_pictures} is on, the
+     * same switch the Kitchen's foods follow, which an owner turns off when somebody plays without the pack and
+     * would see a missing model. A wand somebody holds, or sees in a chest they open, follows that player's own pack.
+     */
+    public static boolean bookPictured(boolean packActive, boolean bookPictures) {
+        return packActive && bookPictures;
+    }
+
+    /**
+     * Whether the wand's recipe has to be registered again (or taken out): only when what is registered differs from
+     * what is wanted. Registering sends every recipe to every client again, so a reload that changes nothing must
+     * leave it alone.
+     */
+    public static boolean recipeChanges(boolean registered, boolean registeredPictured, boolean wanted,
+                                        boolean wantedPictured) {
+        return registered != wanted || (wanted && registeredPictured != wantedPictured);
     }
 }

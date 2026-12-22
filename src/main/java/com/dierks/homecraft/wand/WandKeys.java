@@ -11,7 +11,7 @@ public final class WandKeys {
     /** HCM's namespace: the plugin's name in lower case, as {@code new NamespacedKey(plugin, ..)} makes it. */
     public static final String NAMESPACE = "homecraftmanagement";
 
-    /** On a Magic Wand item (BYTE 1): what makes a stick a wand. */
+    /** On a Magic Wand item (BYTE 1): what makes the item a wand ({@link WandItem}). */
     public static final NamespacedKey WAND = new NamespacedKey(NAMESPACE, "magic_wand");
     /**
      * On everything a spell puts in the world for a moment (a flower, a bubble, a butterfly, the picture of a new
@@ -24,8 +24,18 @@ public final class WandKeys {
      * changes, so the sheep goes back to exactly what it was whatever happens to the server in between.
      */
     public static final NamespacedKey SHEEP = new NamespacedKey(NAMESPACE, "wand_sheep");
-    /** The scale modifier Tiny and Giant put on (transient: never saved), apart from the Clubhouse's own two. */
+    /**
+     * The scale modifier Tiny and Giant put on, apart from the Clubhouse's own two. On a player it is transient (never
+     * saved); on an animal it is saved with the animal, together with {@link #SIZED}.
+     */
     public static final NamespacedKey SIZE = new NamespacedKey(NAMESPACE, "wand_size");
+    /**
+     * On an animal for as long as it carries the wand's size: the spell's id ({@code tiny} or {@code giant}). It is
+     * saved with the animal, as the modifier is, so an animal that was made tiny stays tiny through an unloaded chunk,
+     * a reload, a stop and a crash, and is found again the next time it loads ({@link WandEffects#sweep}); both come
+     * off together, and only where the animal fits at its own size.
+     */
+    public static final NamespacedKey SIZED = new NamespacedKey(NAMESPACE, "wand_sized");
     /** The wand's recipe. */
     public static final NamespacedKey RECIPE = new NamespacedKey(NAMESPACE, "magic_wand");
 
@@ -34,7 +44,7 @@ public final class WandKeys {
      * with any other HCM tag is one of HCM's own (a turkey to catch, a game's mob) and no spell changes it.
      */
     static final java.util.Set<String> ORDINARY = java.util.Set.of("mob_artificial", "muffler_hushed",
-            SHEEP.getKey(), SIZE.getKey());
+            SHEEP.getKey(), SIZE.getKey(), SIZED.getKey());
 
     private WandKeys() {
     }

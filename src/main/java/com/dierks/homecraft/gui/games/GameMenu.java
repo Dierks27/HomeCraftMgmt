@@ -145,7 +145,7 @@ public abstract class GameMenu extends Menu implements GameScreen {
      * "&amp;cBack" when there is somewhere to go back to, else "&amp;cClose".
      */
     protected void exitTile() {
-        set(MenuStyle.exitSlot(getInventory().getSize()), Menus.exit(back != null), e -> {
+        set(MenuStyle.exitSlot(getInventory().getSize()), Menus.exit(plugin, viewer, back != null), e -> {
             if (back != null) {
                 back.run();
             } else {
@@ -196,10 +196,12 @@ public abstract class GameMenu extends Menu implements GameScreen {
 
     /**
      * 0.45.0: the kid screen's way out, a door in the bottom row's middle, set after {@link #bigAgain} (which had
-     * painted over Back, leaving a child no button to stop with).
+     * painted over Back, leaving a child no button to stop with). 0.68.1: the painted Back or Close, as everywhere, for
+     * a player whose pack is loaded.
      */
     protected void kidExit() {
-        set(getInventory().getSize() - 5, Menus.icon(Material.OAK_DOOR, "&cAll done"), e -> {
+        set(getInventory().getSize() - 5, Menus.exit(plugin, viewer, Menus.icon(Material.OAK_DOOR, "&cAll done"),
+                back != null), e -> {
             if (back != null) {
                 back.run();
             } else {

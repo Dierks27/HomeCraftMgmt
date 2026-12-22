@@ -64,7 +64,7 @@ public final class PrinterMenu extends Menu {
             set(13, Menus.icon(Material.MAP, "&eHold a Card",
                     "&7Put a Mini Card in your main hand,",
                     "&7then reopen the Printer to print it."), null);
-            set(22, Menus.icon(Material.BARRIER, "&cClose"), e -> e.getWhoClicked().closeInventory());
+            set(22, Menus.exit(plugin, player, false), e -> e.getWhoClicked().closeInventory());
             return;
         }
         if (def == null) {
@@ -74,7 +74,7 @@ public final class PrinterMenu extends Menu {
                     "&7This Card points to a Mini that no",
                     "&7longer exists in the catalog.",
                     "&8Ask an admin to fix or remove it."), null);
-            set(22, Menus.icon(Material.BARRIER, "&cClose"), e -> e.getWhoClicked().closeInventory());
+            set(22, Menus.exit(plugin, player, false), e -> e.getWhoClicked().closeInventory());
             return;
         }
 
@@ -171,7 +171,7 @@ public final class PrinterMenu extends Menu {
             }
         }
 
-        set(22, Menus.icon(Material.BARRIER, "&cClose"), e -> e.getWhoClicked().closeInventory());
+        set(22, Menus.exit(plugin, player, false), e -> e.getWhoClicked().closeInventory());
     }
 
     private void doPrint(boolean shiny) {

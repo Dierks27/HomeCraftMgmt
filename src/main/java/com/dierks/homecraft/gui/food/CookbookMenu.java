@@ -157,11 +157,7 @@ public final class CookbookMenu extends Menu {
 
     /** Back or Close: the pack's painted button ({@code hcm:cookbook_back}, {@code hcm:cookbook_close}), or the barrier. */
     private ItemStack exit(boolean back) {
-        ItemStack button = Menus.exit(back);
-        if (draws) {
-            button.setData(DataComponentTypes.ITEM_MODEL, Key.key(FoodArt.modelId(back ? FoodArt.BACK : FoodArt.CLOSE)));
-        }
-        return button;
+        return Menus.exit(plugin, player, back);
     }
 
     /** The arrow between the pictures: the pack's fat green one, a vanilla arrow without the pack. */

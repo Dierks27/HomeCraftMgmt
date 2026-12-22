@@ -106,7 +106,7 @@ public final class AchievementsMenu extends Menu {
             set(53, Menus.icon(Material.ARROW, "&fNext page ▶"),
                     e -> new AchievementsMenu(plugin, player, back, page + 1).open(player));
         }
-        set(49, Menus.icon(Material.BARRIER, back != null ? "&cBack" : "&cClose"), e -> {
+        set(49, Menus.exit(plugin, player, back != null), e -> {
             if (back != null) {
                 back.run();
             } else {

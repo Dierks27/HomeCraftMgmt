@@ -127,7 +127,7 @@ public final class MarketMenu extends Menu {
                 e.getWhoClicked().closeInventory();
             }
         });
-        set(49, Menus.icon(Material.BARRIER, "&cBack"), e -> {
+        set(49, Menus.exit(plugin, player, true), e -> {
             if (onBack != null) {
                 onBack.run();
             } else {

@@ -92,7 +92,7 @@ public final class TradePickerMenu extends Menu {
             refresh();
         });
         // Slot 49 is the way out and never an arrow (NavAnchorTest).
-        set(49, Menus.icon(Material.BARRIER, back != null ? "&cBack" : "&cClose"), e -> {
+        set(49, Menus.exit(plugin, viewer, back != null), e -> {
             if (back != null) {
                 back.run();
             } else {

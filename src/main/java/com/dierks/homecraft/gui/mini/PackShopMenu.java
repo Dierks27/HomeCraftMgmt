@@ -64,7 +64,7 @@ public final class PackShopMenu extends Menu {
             set(TILES[i], tile(p), e -> new PackDetailMenu(plugin, player, p.id(), this::reopen).open(player));
         }
 
-        set(49, Menus.icon(Material.BARRIER, onBack != null ? "&cBack" : "&cClose"), e -> {
+        set(49, Menus.exit(plugin, player, onBack != null), e -> {
             if (onBack != null) {
                 onBack.run();
             } else {

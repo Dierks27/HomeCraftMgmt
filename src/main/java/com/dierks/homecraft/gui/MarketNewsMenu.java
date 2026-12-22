@@ -123,7 +123,7 @@ public final class MarketNewsMenu extends Menu {
             } : null);
         }
 
-        set(BACK_SLOT, Menus.icon(Material.BARRIER, "&cBack"), e -> {
+        set(BACK_SLOT, Menus.exit(plugin, player, true), e -> {
             if (onBack != null) {
                 onBack.run();
             } else {

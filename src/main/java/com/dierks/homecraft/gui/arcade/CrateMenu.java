@@ -192,7 +192,7 @@ public final class CrateMenu extends Menu {
     }
 
     private ItemStack back() {
-        return Menus.icon(Material.BARRIER, "&cBack to Arcade");
+        return Menus.exit(plugin, player, Menus.icon(Material.BARRIER, "&cBack to Arcade"), true);
     }
 
     private String niceName(org.bukkit.DyeColor color) {

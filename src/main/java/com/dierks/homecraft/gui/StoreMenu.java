@@ -129,7 +129,7 @@ public final class StoreMenu extends Menu {
         // destination rather than an exit. The Site launcher is the root now, so 49 goes
         // back to being what it is everywhere else: the way out. Card Packs moved to the
         // launcher, which is where every Site-to-Site jump belongs.
-        set(49, Menus.icon(Material.BARRIER, "&cBack to the PC"),
+        set(49, Menus.exit(plugin, player, Menus.icon(Material.BARRIER, "&cBack to the PC"), true),
                 e -> com.dierks.homecraft.gui.SiteLauncherMenu.open(plugin, player));
         set(50, Menus.icon(Material.PLAYER_HEAD, "&5Mini Museum",
                 "&7Browse every collectible and what you have."),

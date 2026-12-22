@@ -33,7 +33,7 @@ public final class HandoverMenu extends Menu {
         if (job == null) {
             set(22, Menus.icon(Material.GRAY_DYE, "&7Nothing to hand over",
                     "&7You have no run on right now."), null);
-            set(40, Menus.icon(Material.BARRIER, "&cClose"),
+            set(40, Menus.exit(plugin, player, false),
                     e -> e.getWhoClicked().closeInventory());
             return;
         }
@@ -100,7 +100,7 @@ public final class HandoverMenu extends Menu {
                 "&8—", "&eClick to step away"),
                 e -> e.getWhoClicked().closeInventory());
 
-        set(40, Menus.icon(Material.BARRIER, "&cClose"),
+        set(40, Menus.exit(plugin, player, false),
                 e -> e.getWhoClicked().closeInventory());
     }
 

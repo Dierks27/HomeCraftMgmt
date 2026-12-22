@@ -103,8 +103,8 @@ public final class MiniMatchPlayMenu extends GameMenu {
         set(46, Menus.icon(Material.GOLD_NUGGET, best == null ? "&7No best yet" : "&eYour best: &f" + best + " flips"),
                 null);
         set(48, rulesTile(match.rules()), null);
-        set(49, Menus.icon(Material.BARRIER, "&cBack",
-                engine.done() ? "&7Back to Mini Match." : "&7Leaves this board (no score)."), e -> back.run());
+        set(49, Menus.exit(plugin, viewer, Menus.icon(Material.BARRIER, "&cBack",
+                engine.done() ? "&7Back to Mini Match." : "&7Leaves this board (no score)."), true), e -> back.run());
         if (engine.done()) {
             set(50, Menus.icon(Material.LIME_CONCRETE, daily != null
                     ? "&e" + CabinetGame.dailyAgain("board", match.triedToday(viewer)) : "&ePlay again"), e -> again());

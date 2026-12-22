@@ -62,7 +62,7 @@ public final class MarketplaceCheckoutMenu extends Menu {
         }
 
         set(18, Menus.balance(plugin, player), null);
-        set(22, Menus.icon(Material.BARRIER, "&cBack"), e -> {
+        set(22, Menus.exit(plugin, player, true), e -> {
             if (onBack != null) {
                 onBack.run();
             } else {

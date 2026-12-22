@@ -79,7 +79,7 @@ public final class AuctionCreateMenu extends Menu {
             }
         });
 
-        set(22, Menus.icon(Material.BARRIER, "&cBack"), e -> back());
+        set(22, Menus.exit(plugin, player, true), e -> back());
     }
 
     private double parse(String s, double fallback) {

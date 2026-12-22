@@ -71,7 +71,7 @@ public final class CheckoutMenu extends Menu {
                     "&eClick to order"), e -> placeOrder(tier));
         }
 
-        set(22, Menus.icon(Material.BARRIER, "&cBack"), e -> onBack.run());
+        set(22, Menus.exit(plugin, player, true), e -> onBack.run());
     }
 
     private void placeOrder(PluginConfig.ShippingTier tier) {

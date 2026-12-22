@@ -93,7 +93,7 @@ public final class MyShowMenu extends Menu {
             }
             refresh();
         });
-        set(49, Menus.icon(Material.BARRIER, "&cClose"), e -> e.getWhoClicked().closeInventory());
+        set(49, Menus.exit(plugin, player, false), e -> e.getWhoClicked().closeInventory());
         if (!set.isEmpty() && remotes != null) {
             set(51, Menus.icon(Material.BUCKET, "&cClear all", "&7Take every launcher off your show."), e ->
                     new ConfirmMenu(plugin, "&cClear your show?", Menus.icon(Material.BUCKET, "&cClear all",

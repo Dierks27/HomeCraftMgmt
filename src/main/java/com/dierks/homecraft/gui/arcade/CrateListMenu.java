@@ -48,7 +48,7 @@ public final class CrateListMenu extends Menu {
                     "&7See what's inside and the chances.", "&eClick to look"),
                     e -> new CrateMenu(plugin, player, id, this::reopen).open(player));
         }
-        set(49, Menus.icon(Material.BARRIER, back != null ? "&cBack" : "&cClose"), e -> {
+        set(49, Menus.exit(plugin, player, back != null), e -> {
             if (back != null) {
                 back.run();
             } else {

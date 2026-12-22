@@ -56,7 +56,7 @@ public final class MiniInfoMenu extends Menu {
             set(i, Menus.FILLER, null);
         }
         set(13, card(), null);
-        set(22, Menus.icon(Material.BARRIER, onBack != null ? "&cBack" : "&cClose"), e -> {
+        set(22, Menus.exit(plugin, player, onBack != null), e -> {
             if (onBack != null) {
                 onBack.run();
             } else {

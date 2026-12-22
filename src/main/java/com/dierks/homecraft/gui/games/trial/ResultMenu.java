@@ -81,8 +81,9 @@ public final class ResultMenu extends GameMenu {
         }
         exitTile();
         if (trials.inClubhouse(viewer)) { // 0.38.3: the way on from the Clubhouse, its key fact in the NAME
-            set(getInventory().getSize() - 5, Menus.icon(Material.BARRIER, "&cBack to the courses",
-                    "&7Pick another course,", "&7or tap Leave game to go home."), e -> back.run());
+            set(getInventory().getSize() - 5, Menus.exit(plugin, viewer,
+                    Menus.icon(Material.BARRIER, "&cBack to the courses",
+                    "&7Pick another course,", "&7or tap Leave game to go home."), true), e -> back.run());
         }
     }
 

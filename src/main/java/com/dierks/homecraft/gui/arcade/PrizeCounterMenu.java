@@ -170,9 +170,9 @@ public final class PrizeCounterMenu extends Menu {
     /** Slot 49 is the way out and never an arrow (NavAnchorTest). */
     private void setWayOut() {
         if (back != null) {
-            set(49, Menus.icon(Material.BARRIER, "&cBack"), e -> back.run());
+            set(49, Menus.exit(plugin, player, true), e -> back.run());
         } else {
-            set(49, Menus.icon(Material.BARRIER, "&cClose"), e -> e.getWhoClicked().closeInventory());
+            set(49, Menus.exit(plugin, player, false), e -> e.getWhoClicked().closeInventory());
         }
     }
 

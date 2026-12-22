@@ -182,8 +182,9 @@ public final class SnakeMenu extends GameMenu {
                 + (bestBefore != null ? Snake.apples(bestBefore) : "none yet")), null);
         set(SnakeLayout.SPEED, Menus.icon(Material.SUGAR, "&bSpeed &f" + SnakeEngine.speedLevel(run.tick(), apples),
                 "&7A little faster every " + SnakeEngine.APPLES_PER_SPEEDUP + " apples."), null);
-        set(49, Menus.icon(Material.BARRIER, quitArmed ? "&cBack - click again to quit" : "&cBack",
-                over ? "&7Back to the boards." : "&7Leaving ends this run: no score."), e -> {
+        set(49, Menus.exit(plugin, viewer,
+                Menus.icon(Material.BARRIER, quitArmed ? "&cBack - click again to quit" : "&cBack",
+                over ? "&7Back to the boards." : "&7Leaving ends this run: no score."), true), e -> {
             if (!field.state().over() && !quitArmed) {
                 paused = true;
                 quitArmed = true;

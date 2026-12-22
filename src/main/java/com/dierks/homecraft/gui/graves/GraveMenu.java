@@ -63,7 +63,7 @@ public final class GraveMenu extends Menu {
         }
         if (g == null || !g.open()) {
             set(22, Menus.icon(Material.GRAY_DYE, "&7This grave is empty now"), null);
-            set(49, Menus.icon(Material.BARRIER, "&cClose"), e -> viewer.closeInventory());
+            set(49, Menus.exit(plugin, viewer, false), e -> viewer.closeInventory());
             return;
         }
         List<GraveItems.Entry> entries = g.items();
@@ -89,7 +89,7 @@ public final class GraveMenu extends Menu {
                         + (entries.size() > SHOWN ? " &8(take some to see the rest)" : ""),
                 "", "&8Click a stack to take it."), null);
         boolean own = g.owner().equals(viewer.getUniqueId());
-        set(49, Menus.icon(Material.BARRIER, "&cClose"), e -> viewer.closeInventory());
+        set(49, Menus.exit(plugin, viewer, false), e -> viewer.closeInventory());
         set(48, Menus.icon(Material.CHEST, "&aTake everything",
                 own ? "&7Back into the slots it came from." : "&7Into your bag.",
                 "&7What won't fit drops at your feet."), e -> {

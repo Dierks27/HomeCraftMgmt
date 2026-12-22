@@ -318,7 +318,7 @@ public final class MyLooksMenu extends Menu {
                 "&7at the Prize Counter."), e -> new PrizeCounterMenu(plugin, player, this::reopen, PrizeTab.COSMETICS, 0)
                 .open(player));
         // Slot 49 is the way out and never an arrow (NavAnchorTest).
-        set(49, Menus.icon(Material.BARRIER, back != null ? "&cBack" : "&cClose"), e -> {
+        set(49, Menus.exit(plugin, player, back != null), e -> {
             if (back != null) {
                 back.run();
             } else {

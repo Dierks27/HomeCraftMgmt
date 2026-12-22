@@ -121,8 +121,8 @@ public final class SimonSaysPlayMenu extends GameMenu {
         set(46, Menus.icon(Material.GOLD_NUGGET, best == null || best == 0 ? "&7No best yet" : "&eYour best: &f" + best),
                 null);
         set(48, rulesTile(simon.rules()), null);
-        set(49, Menus.icon(Material.BARRIER, "&cBack",
-                engine.over() ? "&7Back to Simon Says." : "&7Leaves this game (no score)."), e -> back.run());
+        set(49, Menus.exit(plugin, viewer, Menus.icon(Material.BARRIER, "&cBack",
+                engine.over() ? "&7Back to Simon Says." : "&7Leaves this game (no score)."), true), e -> back.run());
         if (engine.over()) {
             set(50, Menus.icon(Material.LIME_CONCRETE, daily != null
                     ? "&e" + CabinetGame.dailyAgain("pattern", simon.triedToday(viewer)) : "&ePlay again"),

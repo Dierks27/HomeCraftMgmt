@@ -75,7 +75,7 @@ public final class BinderMenu extends Menu {
         set(50, Menus.icon(Material.NETHER_STAR, "&6Collection",
                 "&7Unique cards: &f" + uniqueOwned + " / " + total,
                 "&7Total cards held: &f" + owned.values().stream().mapToInt(Integer::intValue).sum()), null);
-        set(49, Menus.icon(Material.BARRIER, "&cClose"), e -> e.getWhoClicked().closeInventory());
+        set(49, Menus.exit(plugin, player, false), e -> e.getWhoClicked().closeInventory());
     }
 
     private void buildOwned(Map<String, Integer> owned) {

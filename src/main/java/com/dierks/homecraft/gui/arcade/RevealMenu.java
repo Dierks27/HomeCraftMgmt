@@ -64,7 +64,7 @@ public final class RevealMenu extends Menu {
         }
         ItemStack icon = outcome.icon() != null ? outcome.icon() : Menus.icon(Material.PAPER, "&7Prize");
         set(13, icon, null);
-        set(22, Menus.icon(Material.BARRIER, onBack != null ? "&cBack" : "&cClose"), e -> {
+        set(22, Menus.exit(plugin, player, onBack != null), e -> {
             if (onBack != null) {
                 onBack.run();
             } else {

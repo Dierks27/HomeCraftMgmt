@@ -71,7 +71,7 @@ public final class MailboxMenu extends Menu {
                 refresh();
             });
         }
-        set(49, Menus.icon(Material.BARRIER, "&cBack"), e -> {
+        set(49, Menus.exit(plugin, player, true), e -> {
             if (onBack != null) {
                 onBack.run();
             } else {

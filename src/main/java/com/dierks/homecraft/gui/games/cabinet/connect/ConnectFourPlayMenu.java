@@ -132,9 +132,9 @@ public final class ConnectFourPlayMenu extends GameMenu {
                 connect.rewardLeft(viewer) ? "&6Today's token: win on normal or hard."
                         : "&7Today's token is won."), (int) Math.max(1, Math.min(64, w))), null);
         set(48, rulesTile(connect.rules()), null);
-        set(49, Menus.icon(Material.BARRIER, "&cBack",
+        set(49, Menus.exit(plugin, viewer, Menus.icon(Material.BARRIER, "&cBack",
                 over ? "&7Back to Connect Four." : match.vsArcade() ? "&7Leaves this game (it won't count)."
-                        : "&7Leaves this game (it ends for both)."), e -> back.run());
+                        : "&7Leaves this game (it ends for both)."), true), e -> back.run());
         set(50, over ? Menus.icon(Material.OAK_SIGN, "&eHigh scores &7- hard wins")
                         : Menus.icon(Material.OAK_SIGN, "&7High scores &8- after this game"),
                 over ? e -> connect.scores(viewer, back) : null);

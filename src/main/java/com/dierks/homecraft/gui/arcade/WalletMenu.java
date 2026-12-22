@@ -100,7 +100,7 @@ public final class WalletMenu extends Menu {
                     "&7" + Menus.duration(now - r.at()) + " ago", "&7Left you with &6" + r.balanceAfter()), null);
         }
 
-        set(49, Menus.icon(Material.BARRIER, back != null ? "&cBack" : "&cClose"), e -> {
+        set(49, Menus.exit(plugin, player, back != null), e -> {
             if (back != null) {
                 back.run();
             } else {

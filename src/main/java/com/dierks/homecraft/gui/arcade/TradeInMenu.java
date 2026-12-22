@@ -71,7 +71,7 @@ public final class TradeInMenu extends Menu {
         set(40, Menus.glint(Menus.icon(total > 0 ? Material.LIME_STAINED_GLASS_PANE : Material.GRAY_DYE,
                 total > 0 ? "&a&lTrade in for " + total + " tokens" : "&7Add some Cards first",
                 total > 0 ? "&7Click to swap them." : "&7Click a Card in your bag."), total > 0), e -> confirm());
-        set(49, Menus.icon(Material.BARRIER, back != null ? "&cBack" : "&cClose"), e -> {
+        set(49, Menus.exit(plugin, player, back != null), e -> {
             if (back != null) {
                 back.run(); // opening the next screen closes this one, which hands the tray back
             } else {

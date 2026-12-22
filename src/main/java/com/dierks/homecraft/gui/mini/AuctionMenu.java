@@ -83,7 +83,7 @@ public final class AuctionMenu extends Menu {
         set(48, Menus.icon(Material.GOLD_INGOT, "&aSell a Mini",
                 "&7Auction the Mini in your main hand"),
                 e -> new AuctionCreateMenu(plugin, player, this::reopen).open(player));
-        set(49, Menus.icon(Material.BARRIER, "&cBack"), e -> back());
+        set(49, Menus.exit(plugin, player, true), e -> back());
         if ((page + 1) * PAGE_SIZE < list.size()) {
             set(53, Menus.icon(Material.ARROW, "&fNext page ▶"), e -> {
                 page++;
@@ -142,7 +142,7 @@ public final class AuctionMenu extends Menu {
             });
         }
 
-        set(49, Menus.icon(Material.BARRIER, "&cBack to auctions"), e -> {
+        set(49, Menus.exit(plugin, player, Menus.icon(Material.BARRIER, "&cBack to auctions"), true), e -> {
             focusId = null;
             refresh();
         });

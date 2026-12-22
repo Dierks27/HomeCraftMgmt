@@ -188,8 +188,9 @@ public final class CreeperSweeperMenu extends GameMenu {
                 "&7Creepers on the board, minus your flags."), board.creepersLeft()), null);
         set(SweeperLayout.TIME, timeTile(), null);
         boolean live = board.state() == SweeperEngine.State.LIVE;
-        set(49, Menus.icon(Material.BARRIER, quitArmed ? "&cBack - click again to quit" : "&cBack",
-                live ? "&7Leaving ends this board: no score." : "&7Back to the boards."), e -> {
+        set(49, Menus.exit(plugin, viewer,
+                Menus.icon(Material.BARRIER, quitArmed ? "&cBack - click again to quit" : "&cBack",
+                live ? "&7Leaving ends this board: no score." : "&7Back to the boards."), true), e -> {
             if (board.state() == SweeperEngine.State.LIVE && !quitArmed) {
                 quitArmed = true;
                 hold(ClickHold.SETTLE_MS);

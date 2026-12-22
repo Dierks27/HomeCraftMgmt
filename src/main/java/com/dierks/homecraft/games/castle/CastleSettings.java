@@ -42,9 +42,9 @@ public record CastleSettings(boolean enabled, List<Integer> origin, int maxPlaye
         origin = List.copyOf(origin == null ? ORIGIN : origin);
     }
 
-    /** The shipped settings: off, at {@link #ORIGIN}, 6 visitors, home after an hour of standing still. */
+    /** The shipped settings: on, at {@link #ORIGIN}, 6 visitors, home after an hour of standing still. */
     public static CastleSettings defaults() {
-        return new CastleSettings(false, ORIGIN, 6, 60);
+        return new CastleSettings(true, ORIGIN, 6, 60);
     }
 
     /** Read {@code games.castle} over {@code d}; never throws. */

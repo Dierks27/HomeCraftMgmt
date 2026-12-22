@@ -62,7 +62,7 @@ class CastleConfigMigrationTest {
     }
 
     @Test
-    void aFreshFileNeedsNoStepAndAnOlderOneGetsTheCastleSwitchedOff() {
+    void aFreshFileNeedsNoStepAndAnOlderOneGetsTheCastle() {
         YamlConfiguration fresh = LayoutFixtures.bundled();
         assertEquals(30, fresh.getInt("config_revision"));
         assertEquals(List.of("clubhouse", "hub", "castle"), fresh.getStringList(CastleConfigMigration.KEY));
@@ -73,8 +73,8 @@ class CastleConfigMigrationTest {
             assertTrue(added.contains("games.castle." + k), k + " in " + added);
         }
         YamlConfiguration after = LayoutFixtures.reread(old);
-        assertFalse(after.getBoolean("games.castle.enabled", true), "nothing half-made reaches a player");
-        assertTrue(String.join("\n", after.getComments("games.castle")).contains("It ships OFF"),
+        assertTrue(after.getBoolean("games.castle.enabled"), "switched on");
+        assertTrue(String.join("\n", after.getComments("games.castle")).contains("Rosebell Castle"),
                 after.getComments("games.castle").toString());
         YamlConfiguration v036 = LayoutFixtures.v036();
         HomeCraftManagement.migrateConfig(v036, "world");

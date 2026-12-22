@@ -138,7 +138,7 @@ public final class Castle implements Game {
     static List<CastleRoom> rooms(CastleKit kit, LongSupplier clock) {
         List<CastleRoom> all = new ArrayList<>();
         all.add(kit.evening());
-        all.add(new CastleScenery(kit));
+        all.add(new CastleScenery(kit, () -> offered(all)));
         all.add(new TeaParty(kit, clock));
         all.add(new RoyalBall(kit));
         all.add(new TiaraHunt(kit));

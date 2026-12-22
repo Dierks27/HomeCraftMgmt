@@ -127,6 +127,20 @@ class CastleAliveTest {
     }
 
     @Test
+    void noPicturePointsToARoomWithNothingToDoYet() {
+        List<CastleActivity> offered = new java.util.ArrayList<>(List.of(CastleActivity.TEA));
+        stage.add(new CastleScenery(stage.kit, () -> offered));
+        Player lilah = stage.join("Lilah", true);
+        List<String> sees = stage.sees(lilah);
+        assertTrue(sees.contains("castle_teapot"), sees.toString());
+        assertFalse(sees.contains("castle_note") || sees.contains("castle_bell"), sees.toString());
+        offered.add(CastleActivity.BALL);
+        offered.add(CastleActivity.TIARA);
+        stage.run(20);
+        assertTrue(stage.sees(lilah).containsAll(List.of("castle_note", "castle_bell")), "each once it is there");
+    }
+
+    @Test
     void signsFlagsUnicornAndMirror() {
         stage.add(new CastleScenery(stage.kit));
         Player lilah = stage.join("Lilah", true);

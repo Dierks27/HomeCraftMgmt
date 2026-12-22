@@ -967,19 +967,18 @@ class GamesConfigTest {
     }
 
     /**
-     * Rosebell Castle ships OFF, last in the {@code games:} block, with every key and its comment: until there is
-     * something to do in it, no player sees it. Junk is clamped with a WARN and never throws.
+     * Rosebell Castle ships on, last in the {@code games:} block, with every key and its comment. Junk is clamped with a WARN and never throws.
      */
     @Test
-    void theCastleShipsOffAndLastAndReadsBack() throws Exception {
+    void theCastleShipsLastAndReadsBack() throws Exception {
         List<String> none = new ArrayList<>();
         GamesConfig.Parsed parsed = GamesConfig.parse(bundled(), none::add);
         com.dierks.homecraft.games.castle.CastleSettings c =
                 parsed.settings(com.dierks.homecraft.games.castle.Castle.SPEC);
         assertEquals(com.dierks.homecraft.games.castle.CastleSettings.defaults(), c);
         assertEquals(List.of(), none, "the shipped block reads without a WARN");
-        assertFalse(c.enabled(), "it ships OFF while there is nothing to do in it");
-        assertFalse(bundled().getBoolean("games.castle.enabled"), "and config.yml says so");
+        assertTrue(c.enabled(), "it ships on");
+        assertTrue(bundled().getBoolean("games.castle.enabled"), "and config.yml says so");
         List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
         assertEquals("castle", blocks.get(blocks.size() - 1), "appended at the end of games:");
         for (String k : com.dierks.homecraft.games.castle.CastleSettings.KEYS) {

@@ -14,6 +14,7 @@ import org.bukkit.entity.Horse;
 import org.bukkit.entity.Player;
 
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.UUID;
 
 /**
@@ -39,10 +40,18 @@ final class CastleScenery implements CastleRoom {
 
     private final CastleKit kit;
     private final CastleSet set;
+    private final Supplier<List<CastleActivity>> offered;
     private boolean raised;
     private int seconds;
 
+    /** With every activity there to do. */
     CastleScenery(CastleKit kit) {
+        this(kit, () -> List.of(CastleActivity.values()));
+    }
+
+    /** {@code offered}: what there is to do now; no picture points to a room whose activity isn't there yet. */
+    CastleScenery(CastleKit kit, Supplier<List<CastleActivity>> offered) {
+        this.offered = offered;
         this.kit = kit;
         this.set = kit.set();
         kit.taps().answer(UNICORN, tap -> hello());
@@ -76,10 +85,15 @@ final class CastleScenery implements CastleRoom {
 
     private void signs(CastleSite site) {
         sign("tea", "castle_teapot", site.spot("tea_sign"), 1.15);
-        sign("ball", "castle_note", site.spot("ball_sign"), 1.15);
+        List<CastleActivity> now = offered.get();
+        if (now.contains(CastleActivity.BALL)) {
+            sign("ball", "castle_note", site.spot("ball_sign"), 1.15);
+        }
         sign("home.hall", "castle_house", site.spot("home_hall"), 1.0);
         sign("home.garden", "castle_house", site.spot("home_garden"), 1.6);
-        sign("tower", "castle_bell", site.spot("tower_arch"), 1.0);
+        if (now.containsAll(List.of(CastleActivity.values()))) { // the bell is rung once all three are done
+            sign("tower", "castle_bell", site.spot("tower_arch"), 1.0);
+        }
     }
 
     private void sign(String name, String art, Spot at, double scale) {

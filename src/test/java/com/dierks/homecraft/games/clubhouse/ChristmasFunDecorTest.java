@@ -527,7 +527,7 @@ class ChristmasFunDecorTest {
         assertEquals(1, red, "one red nose");
         assertEquals(8, taps);
         assertEquals(8, looks.size());
-        assertEquals(8 * 15, props.size(), "fourteen blocks and a tap target each");
+        assertEquals(8 * 17, props.size(), "sixteen blocks and a tap target each");
         assertEquals(3, ChristmasFunDecor.deerOf("xmas.deer.3.tap"));
         assertEquals(-1, ChristmasFunDecor.deerOf("xmas.deer.9.tap"));
         assertEquals(-1, ChristmasFunDecor.deerOf("xmas.present.x.tap"));
@@ -537,6 +537,88 @@ class ChristmasFunDecorTest {
         for (ClubhousePlanner.Prop p : ClubhousePlanner.decor(HIGH.box(), ClubhousePlanner.Rooms.BOTH)) {
             assertEquals(-1, ChristmasFunDecor.deerOf(p.key()));
             assertFalse(ChristmasFunDecor.isPlate(p.key()));
+        }
+    }
+
+    /** Whether a tree tier's leaves are at (x, y, z), offsets from the box's corner. */
+    private static boolean leaves(double x, double y, double z) {
+        double base = 1 + RegularSpots.CARPET;
+        double dx = x - ChristmasDecor.TREE_X;
+        double dz = z - ChristmasDecor.TREE_Z;
+        double r = Math.hypot(dx, dz);
+        for (double[] t : ChristmasDecor.TIERS) {
+            if (y >= base + t[1] && y <= base + t[1] + t[2] && r <= ChristmasDecor.surface(Math.atan2(dx, dz), t[0] / 2)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether someone with their eyes at (x, y, z) sees {@code nose}: nothing between, and the face turned to them. */
+    private static boolean seesFace(Room r, double x, double y, double z, double[] nose, float yaw) {
+        double dx = nose[0] - x;
+        double dy = nose[1] - y;
+        double dz = nose[2] - z;
+        double flat = Math.hypot(dx, dz);
+        double facing = (-Math.sin(Math.toRadians(yaw)) * -dx + Math.cos(Math.toRadians(yaw)) * -dz) / flat;
+        if (facing < Math.cos(Math.toRadians(60))) {
+            return false; // from the side or behind there is no face
+        }
+        int steps = (int) (flat / 0.05);
+        for (int i = 0; i < steps - 3; i++) {
+            double k = (double) i / steps;
+            double px = x + dx * k;
+            double py = y + dy * k;
+            double pz = z + dz * k;
+            String b = r.blocks().get(RegularSpots.key(r.box().minX() + (int) Math.floor(px),
+                    r.box().minY() + (int) Math.floor(py), r.box().minZ() + (int) Math.floor(pz)));
+            if (!WalkGrid.free(b) && !WalkGrid.carpet(b) || leaves(px, py, pz)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Test
+    void rudolphHidesBehindTheTreeAndShowsHisFaceToWhoeverLooks() {
+        Box box = HIGH.box();
+        ClubhousePlanner.Prop nose = ChristmasFunDecor.deer(HIGH.blocks(), box).stream()
+                .filter(p -> p.key().equals(ChristmasFunDecor.DEER + ChristmasFun.RUDOLPH + ".nose")).findFirst()
+                .orElseThrow();
+        Place at = ChristmasFunDecor.DEER_PLACES.get(ChristmasFun.RUDOLPH);
+        double[] n = {nose.x() - box.minX(), nose.y() - box.minY() + nose.sy() / 2, nose.z() - box.minZ()};
+        for (ClubhouseSite.Spot s : HIGH.site().spawns()) {
+            assertFalse(seesFace(HIGH, s.x() - box.minX(), 2.62, s.z() - box.minZ(), n, at.yaw()),
+                    "hidden: not in the open from where anyone arrives, " + s);
+        }
+        WalkGrid grid = WalkGrid.of(HIGH.site().plan());
+        int near = 0;
+        int hall = 0;
+        for (WalkGrid.Cell c : grid.cellsOf(grid.floor(RegularWays.of(HIGH.site(), HIGH.rooms()).door()))) {
+            double x = c.cx() - box.minX();
+            double z = c.cz() - box.minZ();
+            double y = c.h() - box.minY() + 1.62;
+            if (c.seat() || z >= ClubhousePlanner.MAIN_Z || !seesFace(HIGH, x, y, z, n, at.yaw())) {
+                continue;
+            }
+            if (Math.hypot(x - at.x(), z - at.z()) <= 6) {
+                near++;
+            } else {
+                hall++;
+            }
+        }
+        assertTrue(near >= 10, "whoever comes round the tree's west side meets his face: from " + near + " places");
+        assertTrue(hall >= 8, "and it can be spotted from up the hall: from " + hall + " places");
+    }
+
+    @Test
+    void theTwoInTheShadeAreBright() {
+        for (ClubhousePlanner.Prop p : ChristmasFunDecor.deer(HIGH.blocks(), HIGH.box())) {
+            int n = ChristmasFunDecor.deerOf(p.key());
+            if (p.key().endsWith(".head") || p.key().endsWith(".body")) {
+                boolean shade = n == ChristmasFun.RUDOLPH || ChristmasFun.NAMES.get(n).equals("Vixen");
+                assertEquals(shade, ClubDecor.lit(p.look()), ChristmasFun.NAMES.get(n));
+            }
         }
     }
 

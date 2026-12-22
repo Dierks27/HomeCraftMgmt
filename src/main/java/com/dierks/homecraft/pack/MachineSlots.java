@@ -31,17 +31,23 @@ final class MachineSlots {
         return c;
     }
 
+    /** An ingot, 11 pixels across: a lit top and a darker front. */
+    static Symbol ingot(int rgb) {
+        return (c, x, y) -> {
+            c.toy(Paint.poly(x - 3.5, y - 4, x + 3.5, y - 4, x + 5.5, y + 4, x - 5.5, y + 4), rgb);
+            c.fill(Paint.rect(x - 2.5, y - 3, x + 2.5, y), MachineColors.light(rgb, 2));
+        };
+    }
+
     /** Ore Slots: a teal machine with a big smiling diamond. */
     private static MachineModel ore(String name) {
         MachineModel m = new MachineModel(name);
         MachineParts.Reels r = new MachineParts.Reels();
         Symbol diamond = (c, x, y) -> c.jewel(x, y, 5.5, MachineColors.SKY);
-        Symbol emerald = (c, x, y) -> c.jewel(x, y, 5.5, MachineColors.GREEN);
-        Symbol ruby = (c, x, y) -> c.jewel(x, y, 5.5, MachineColors.RED);
-        Symbol gold = (c, x, y) -> c.toy(Paint.round(x - 5.5, y - 3, x + 5.5, y + 3.5, 1.5), MachineColors.GOLD);
         r.body = MachineColors.TEAL;
-        r.strips = new MachineCanvas[]{strip(gold, diamond, emerald), strip(emerald, diamond, ruby),
-                strip(ruby, diamond, gold)};
+        r.strips = new MachineCanvas[]{strip(ingot(MachineColors.GOLD), diamond, ingot(MachineColors.BRONZE)),
+                strip(ingot(MachineColors.SILVER), diamond, ingot(MachineColors.GOLD)),
+                strip(ingot(MachineColors.BRONZE), diamond, ingot(MachineColors.SILVER))};
         r.sign = c -> {
             c.rays(24, 14, 14, 0x1B7FA8, 0x2A9CC4);
             c.jewel(24, 14, 11, MachineColors.SKY).face(24, 12, 2);
@@ -49,7 +55,9 @@ final class MachineSlots {
         };
         r.belly = c -> {
             MachineSkin.rough(0x7D7690, 5).paint(c, MachineModel.Side.FRONT);
-            c.jewel(8, 9, 6, MachineColors.GREEN).jewel(20, 9, 7, MachineColors.SKY).jewel(32, 9, 6, MachineColors.RED);
+            ingot(MachineColors.GOLD).paint(c, 8, 10);
+            c.jewel(20, 9, 7.5, MachineColors.SKY);
+            ingot(MachineColors.BRONZE).paint(c, 32, 10);
         };
         r.build(m);
         return m;

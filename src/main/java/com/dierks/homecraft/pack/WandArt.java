@@ -367,7 +367,8 @@ public final class WandArt {
             p.fill(line(16 + sx * 4.5, 15 + sy * 4.5, 16 + sx * 11, 15 + sy * 11, 2.0), colours[i]);
             p.fill(circle(16 + sx * 12.5, 15 + sy * 12.5, 1.7), shade(colours[i], 1.35));
         }
-        p.fill(star(16, 15, 4.2, 1.7, 4, 0.78), WHITE);
+        p.fill(circle(16, 15, 3.1), GOLD_LIGHT);
+        p.fill(circle(16, 15, 1.6), WHITE);
         p.fill(line(16, 31, 16, 27, 1.4), 0xD9C27A); // the rocket's trail
     }
 
@@ -448,17 +449,17 @@ public final class WandArt {
             double a = Math.PI * i / 3;
             double sx = Math.sin(a);
             double sy = -Math.cos(a);
-            p.fill(line(16 - sx * 13, 16 - sy * 13, 16 + sx * 13, 16 + sy * 13, 2.2), ice);
+            p.fill(line(16 - sx * 13, 16 - sy * 13, 16 + sx * 13, 16 + sy * 13, 3.0), ice);
             for (int side = -1; side <= 1; side += 2) {
                 double bx = 16 + side * sx * 8.5;
                 double by = 16 + side * sy * 8.5;
                 for (int twig = -1; twig <= 1; twig += 2) {
                     double b = a + twig * Math.PI / 3.4;
-                    p.fill(line(bx, by, bx + side * Math.sin(b) * 4.2, by - side * Math.cos(b) * 4.2, 1.5), ice);
+                    p.fill(line(bx, by, bx + side * Math.sin(b) * 4.2, by - side * Math.cos(b) * 4.2, 2.2), ice);
                 }
             }
         }
-        p.fill(circle(16, 16, 2.6), 0xBFE3FA);
+        p.fill(circle(16, 16, 3.0), 0xBFE3FA);
     }
 
     private static void rainbow(Paint p) {

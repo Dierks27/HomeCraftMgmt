@@ -4,6 +4,7 @@ import com.dierks.homecraft.HomeCraftManagement;
 import com.dierks.homecraft.dressup.DressRules.Look;
 import com.dierks.homecraft.games.clubhouse.ClubMirrorSpot;
 import com.dierks.homecraft.gui.dressup.WardrobeMenu;
+import com.dierks.homecraft.util.LookName;
 import com.dierks.homecraft.util.Text;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import org.bukkit.Bukkit;
@@ -257,6 +258,7 @@ public final class ClubMirror {
             made.setCanPickupItems(false);
             made.setRemoveWhenFarAway(false);
             made.setDescription(Text.of("&dTap the mirror!"));
+            LookName.give(made, "&dWardrobe Mirror");
         });
         figure = m.getUniqueId();
         Interaction i = w.spawn(point(w, s, 0, 0, TAP_OUT), Interaction.class, made -> {

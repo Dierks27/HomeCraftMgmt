@@ -453,7 +453,7 @@ final class SideRooms {
     private Shown door(World w, ClubhousePlanner.Place3 at, String tap, String permissions) {
         List<UUID> all = new ArrayList<>();
         String facing = facing(at.yaw());
-        double bx = Math.floor(at.x());
+        double bx = doorX(at.x());
         double bz = Math.floor(at.z());
         for (int half = 0; half < 2; half++) {
             String data = "minecraft:dark_oak_door[facing=" + facing + ",half=" + (half == 0 ? "lower" : "upper")
@@ -473,6 +473,14 @@ final class SideRooms {
         }
         all.add(target.getUniqueId());
         return new Shown(tap, all, List.of(), List.of());
+    }
+
+    /**
+     * The west side of a door at {@code x}: its block's; 0.69.0: a place right between two blocks (the trophy hall's
+     * middle line) has the door's middle there.
+     */
+    static double doorX(double x) {
+        return x == Math.rint(x) ? x - 0.5 : Math.floor(x);
     }
 
     /** 0.61.0: how big the Mini World's tiny secret door is (of a door). */

@@ -49,7 +49,7 @@ public final class WandConfig {
     /**
      * The wand's settings.
      *
-     * @param enabled      the switch: off, a wand is a stick that does nothing and its recipe is not registered
+     * @param enabled      the switch: off, a wand does nothing and its recipe is not registered
      * @param worlds       the worlds the wand works in; empty: the economy's worlds ({@code worlds.economy_enabled}).
      *                     Never a Games world, whatever is named here
      * @param bloomSeconds how long Bloom's flowers stand

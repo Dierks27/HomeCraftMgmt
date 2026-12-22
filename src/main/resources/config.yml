@@ -3315,7 +3315,7 @@ food:
 #  reset <player> | status [player].
 # ---------------------------------------------------------------------
 wand:
-  enabled: true                 # false: a wand is a plain stick that does nothing, and its recipe is gone
+  enabled: true                 # false: a wand does nothing at all, and its recipe is gone
   # The worlds the wand works in. Empty = the economy's worlds (worlds.economy_enabled).
   # It never works in a Games world or in an HCM game, whatever is named here.
   worlds: []

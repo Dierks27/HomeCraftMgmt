@@ -2,6 +2,7 @@ package com.dierks.homecraft;
 
 import com.dierks.homecraft.dressup.DressSettings;
 import com.dierks.homecraft.games.gen.LayoutFixtures;
+import com.dierks.homecraft.unicorn.UnicornSettings;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -12,27 +13,34 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The {@code dressup:} section comes through the backfill, not a revision, as {@code kitchen:} did:
+ * The {@code dressup:} and {@code unicorn:} sections come through the backfill, not a revision, as {@code kitchen:} did:
  * an owner's older file gains every key with its bundled comments (the sections' headers too), and a value the owner
  * already set is kept.
  */
 class DressupBackfillTest {
 
     @Test
-    void anOlderFileGetsTheSectionWithItsComments() {
+    void anOlderFileGetsBothSectionsWithTheirComments() {
         YamlConfiguration old = LayoutFixtures.v036();
         assertFalse(old.contains("dressup"), "0.36 had no Wardrobe");
+        assertFalse(old.contains("unicorn"));
         List<String> added = HomeCraftManagement.backfillConfig(old, LayoutFixtures.bundled());
         for (String key : List.of("dressup.enabled", "dressup.worlds", "dressup.show_in", "dressup.mirror",
                 "dressup.prices.tiara_silver", "dressup.prices.wings_butterfly", "dressup.goals.flowers",
-                "dressup.goals.jumps")) {
+                "dressup.goals.jumps", "unicorn.enabled", "unicorn.price", "unicorn.worlds", "unicorn.speed",
+                "unicorn.jump", "unicorn.horn", "unicorn.horn_forward", "unicorn.horn_up", "unicorn.trail",
+                "unicorn.flowers", "unicorn.follow", "unicorn.come_distance")) {
             assertTrue(added.contains(key), key + " in " + added);
         }
         YamlConfiguration after = LayoutFixtures.reread(old);
         assertEquals(DressSettings.DEFAULTS, DressSettings.parse(after, null));
+        assertEquals(UnicornSettings.DEFAULTS, UnicornSettings.parse(after, null));
         assertTrue(String.join("\n", after.getComments("dressup")).contains("Dress-up: the Wardrobe"),
                 "the section's header comes with it: " + after.getComments("dressup"));
+        assertTrue(String.join("\n", after.getComments("unicorn")).contains("The unicorn"),
+                "and the unicorn's: " + after.getComments("unicorn"));
         assertFalse(after.getInlineComments("dressup.enabled").isEmpty(), "and each key's comment");
+        assertFalse(after.getInlineComments("unicorn.speed").isEmpty());
         assertFalse(after.getComments("dressup.prices").isEmpty());
     }
 
@@ -41,10 +49,14 @@ class DressupBackfillTest {
         YamlConfiguration mine = LayoutFixtures.v036();
         mine.set("dressup.enabled", false);
         mine.set("dressup.prices.dress_blue", 5);
+        mine.set("unicorn.price", 0);
         List<String> added = HomeCraftManagement.backfillConfig(mine, LayoutFixtures.bundled());
         assertFalse(added.contains("dressup.enabled"));
+        assertFalse(added.contains("unicorn.price"));
         assertFalse(mine.getBoolean("dressup.enabled"), "switched off stays off");
         assertEquals(5, mine.getInt("dressup.prices.dress_blue"));
         assertEquals(40, mine.getInt("dressup.prices.dress_purple"), "and the rest filled in");
+        assertEquals(0, mine.getInt("unicorn.price"));
+        assertTrue(mine.getBoolean("unicorn.enabled"));
     }
 }

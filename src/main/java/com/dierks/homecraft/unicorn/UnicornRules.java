@@ -1,0 +1,194 @@
+package com.dierks.homecraft.unicorn;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * The unicorn's rules, as plain functions with no server: where it may be called, what a call does, when it is sent
+ * away, and the one-each book. Every caller asks here, so each rule is pinned by a test in one place.
+ */
+public final class UnicornRules {
+
+    /** A unicorn nearer than this just whinnies; further, it comes to its rider's side (blocks). */
+    public static final double BESIDE = 5.0;
+    /** A unicorn left this far behind by a rider on foot is sent away (blocks). */
+    public static final double LEFT_BEHIND = 48.0;
+    /** A following unicorn further than this from its owner steps to their side instead of walking (blocks). */
+    public static final double FOLLOW_JUMP = 14.0;
+    /** A following unicorn starts walking when its owner is further than this (blocks). */
+    public static final double FOLLOW_FROM = 5.0;
+
+    private UnicornRules() {
+    }
+
+    // ---- where -----------------------------------------------------------------------------------------------------
+
+    /**
+     * Why a unicorn can't be called here, or {@code null} when it can.
+     *
+     * @param enabled       {@code unicorn.enabled}
+     * @param owns          the unicorn is theirs
+     * @param dead          they are dead
+     * @param spectator     they are in spectator mode
+     * @param inSession     they are in a world game (a race, the Clubhouse, the Hub)
+     * @param homeFromGames no session and nothing sending them back
+     * @param gamesWorld    they stand in a Games world
+     * @param worldAllowed  the world is one of the unicorn's ({@code unicorn.worlds}; empty: the economy's)
+     */
+    public static String refusal(boolean enabled, boolean owns, boolean dead, boolean spectator, boolean inSession,
+                                 boolean homeFromGames, boolean gamesWorld, boolean worldAllowed) {
+        if (!enabled) {
+            return "The unicorns are resting.";
+        }
+        if (!owns) {
+            return "You don't have a unicorn yet.";
+        }
+        if (dead || spectator) {
+            return "Not right now.";
+        }
+        if (inSession || !homeFromGames || gamesWorld) {
+            return "Your unicorn waits outside. It can't come into the games.";
+        }
+        if (!worldAllowed) {
+            return "Your unicorn can't come to this world.";
+        }
+        return null;
+    }
+
+    // ---- a call ----------------------------------------------------------------------------------------------------
+
+    /** What a call does. */
+    public enum Call {
+        /** No unicorn of theirs is out: one appears beside them. */
+        APPEAR,
+        /** Theirs is near: it whinnies (and nothing moves). */
+        GREET,
+        /** Theirs is in sight but not beside them: it comes to their side. */
+        COME,
+        /** Theirs is far away or in another world: it is sent away and a new one appears beside them. */
+        AGAIN,
+        /** They are riding it: nothing to do. */
+        RIDING
+    }
+
+    /**
+     * What a call does.
+     *
+     * @param out       a unicorn of theirs is out (alive, loaded)
+     * @param riding    they are sitting on it
+     * @param sameWorld it is in their world
+     * @param distance  how far it is (blocks; ignored in another world)
+     * @param far       {@code unicorn.come_distance}: further than this it is sent away and appears again
+     */
+    public static Call call(boolean out, boolean riding, boolean sameWorld, double distance, double far) {
+        if (!out) {
+            return Call.APPEAR;
+        }
+        if (riding) {
+            return Call.RIDING;
+        }
+        if (!sameWorld || distance > far) {
+            return Call.AGAIN;
+        }
+        return distance <= BESIDE ? Call.GREET : Call.COME;
+    }
+
+    // ---- going -----------------------------------------------------------------------------------------------------
+
+    /** Why a unicorn that is out goes away now, or {@code null} while it stays. */
+    public static String sentAway(boolean enabled, boolean ownerOnline, boolean ownerDead, boolean ownerInGame,
+                                  boolean sameWorld, boolean ownerRiding, double distance, boolean worldAllowed) {
+        if (!enabled) {
+            return "the unicorns are off";
+        }
+        if (!ownerOnline) {
+            return "its rider left";
+        }
+        if (ownerInGame) {
+            return "its rider went to a game";
+        }
+        if (!sameWorld) {
+            return "its rider changed world";
+        }
+        if (!worldAllowed) {
+            return "not a world of the unicorn's";
+        }
+        if (ownerDead) {
+            return "its rider died";
+        }
+        if (!ownerRiding && distance > LEFT_BEHIND) {
+            return "left behind";
+        }
+        return null;
+    }
+
+    /** What a following unicorn does about an owner on foot. */
+    public enum Follow {
+        STAY, WALK, STEP_BESIDE
+    }
+
+    /** What a unicorn with nobody on it does about its owner on foot {@code distance} away. */
+    public static Follow follow(boolean followOn, boolean ownerRidingSomething, double distance) {
+        if (!followOn || ownerRidingSomething || distance <= FOLLOW_FROM) {
+            return Follow.STAY;
+        }
+        return distance > FOLLOW_JUMP ? Follow.STEP_BESIDE : Follow.WALK;
+    }
+
+    // ---- one each --------------------------------------------------------------------------------------------------
+
+    /**
+     * Who has which unicorn out: at most one a player. Putting a second out names the first, which the caller removes.
+     */
+    public static final class Book {
+        private final Map<UUID, UUID> byOwner = new HashMap<>();
+        private final Map<UUID, UUID> byUnicorn = new HashMap<>();
+
+        /** {@code owner}'s unicorn is now {@code unicorn}. @return the one that was out before (to remove), or null */
+        public UUID put(UUID owner, UUID unicorn) {
+            UUID before = byOwner.put(owner, unicorn);
+            if (before != null) {
+                byUnicorn.remove(before);
+            }
+            byUnicorn.put(unicorn, owner);
+            return before != null && !before.equals(unicorn) ? before : null;
+        }
+
+        /** The unicorn {@code owner} has out, or null. */
+        public UUID of(UUID owner) {
+            return byOwner.get(owner);
+        }
+
+        /** Whose {@code unicorn} is, or null when it is nobody's (a leftover). */
+        public UUID owner(UUID unicorn) {
+            return byUnicorn.get(unicorn);
+        }
+
+        /** {@code owner}'s unicorn is gone. @return the one that was out, or null */
+        public UUID remove(UUID owner) {
+            UUID was = byOwner.remove(owner);
+            if (was != null) {
+                byUnicorn.remove(was);
+            }
+            return was;
+        }
+
+        /** Every owner with a unicorn out. */
+        public java.util.Set<UUID> owners() {
+            return new java.util.HashSet<>(byOwner.keySet());
+        }
+
+        public int size() {
+            return byOwner.size();
+        }
+
+        /**
+         * Whether an entity tagged as {@code tagOwner}'s unicorn is a leftover: not the one the book has for them (a
+         * crash, a chunk that came back, a second one somehow). A leftover is removed when seen.
+         */
+        public boolean leftover(UUID tagOwner, UUID entity) {
+            return tagOwner == null || !entity.equals(byOwner.get(tagOwner));
+        }
+    }
+}

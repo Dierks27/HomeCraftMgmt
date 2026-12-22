@@ -14,6 +14,7 @@ import com.dierks.homecraft.gui.MenuStyle;
 import com.dierks.homecraft.gui.Menus;
 import com.dierks.homecraft.gui.games.GameScreen;
 import com.dierks.homecraft.pack.DressArt;
+import com.dierks.homecraft.unicorn.UnicornService;
 import com.dierks.homecraft.util.Sounds;
 import com.dierks.homecraft.util.Text;
 import io.papermc.paper.datacomponent.DataComponentTypes;
@@ -34,7 +35,7 @@ import java.util.UUID;
  * shimmers while it is on); what isn't yet is a dark silhouette. One tap puts a piece on, one more takes it off; the
  * picture at the left end of a row is what you have on there (tap it to take it off); the hanger at the top right takes
  * everything off. A tap on a silhouette shows how it is got: a page that asks "buy it?" with its price in tokens and a
- * green and a red button, or the picture of its goal with how many are left.
+ * green and a red button, or the picture of its goal with how many are left. The unicorn is under the rows.
  *
  * <p>Opened by {@code /hcm wardrobe} and by tapping the mirror in the Clubhouse. A games screen ({@link GameScreen}), so
  * it opens in the Clubhouse and the Hub too: it never hands anyone an item (a piece worn at home goes into an armour
@@ -46,17 +47,20 @@ public final class WardrobeMenu extends Menu implements GameScreen {
     private final Runnable back;
     /** The piece whose "buy it?" or goal page is shown, or null on the wardrobe itself. */
     private final Piece asking;
+    /** Whether the unicorn's "buy it?" page is shown. */
+    private final boolean askingUnicorn;
     private final boolean draws;
 
-    private WardrobeMenu(HomeCraftManagement plugin, Player player, Runnable back, Piece asking) {
+    private WardrobeMenu(HomeCraftManagement plugin, Player player, Runnable back, Piece asking, boolean askingUnicorn) {
         super(plugin);
         this.player = player;
         this.back = back;
         this.asking = asking;
+        this.askingUnicorn = askingUnicorn;
         DressService service = plugin.wardrobe();
         this.draws = service != null && service.draws(player);
         init(WardrobeLayout.SIZE, Text.of(asking != null ? MenuStyle.title("Wardrobe", asking.name())
-                : MenuStyle.title("Wardrobe")));
+                : askingUnicorn ? MenuStyle.title("Wardrobe", "Unicorn") : MenuStyle.title("Wardrobe")));
     }
 
     /**
@@ -73,12 +77,12 @@ public final class WardrobeMenu extends Menu implements GameScreen {
             player.sendMessage(Text.of("&7Your wardrobe isn't ready yet. Try again in a moment."));
             return false;
         }
-        new WardrobeMenu(plugin, player, back, null).open(player);
+        new WardrobeMenu(plugin, player, back, null, false).open(player);
         return true;
     }
 
     private WardrobeMenu main() {
-        return new WardrobeMenu(plugin, player, back, null);
+        return new WardrobeMenu(plugin, player, back, null, false);
     }
 
     // ---- the pictures ------------------------------------------------------------------------------------------------
@@ -134,7 +138,9 @@ public final class WardrobeMenu extends Menu implements GameScreen {
         for (int i = 0; i < WardrobeLayout.SIZE; i++) {
             set(i, PANE, null);
         }
-        if (asking != null) {
+        if (askingUnicorn) {
+            buildAskUnicorn();
+        } else if (asking != null) {
             buildAsk();
         } else {
             buildWardrobe();
@@ -166,11 +172,12 @@ public final class WardrobeMenu extends Menu implements GameScreen {
                         e -> act(service.wear(player, p), true));
             } else {
                 set(at.getValue(), piece(p, false, "&8" + p.name() + how(service, p)),
-                        e -> new WardrobeMenu(plugin, player, back, p).open(player));
+                        e -> new WardrobeMenu(plugin, player, back, p, false).open(player));
             }
         }
         set(WardrobeLayout.OFF, picture(DressArt.OFF, Material.ARMOR_STAND, -1, "&fTake everything off"),
                 e -> act(service.takeOffAll(player), false));
+        unicornTile();
         set(WardrobeLayout.TOKENS, Menus.count(Menus.icon(Material.SUNFLOWER, "&6Your tokens: &e"
                 + plugin.tokens().balance(id)), Math.max(1, Math.min(64, plugin.tokens().balance(id)))), null);
         set(WardrobeLayout.EXIT, Menus.exit(back != null), e -> {
@@ -205,6 +212,27 @@ public final class WardrobeMenu extends Menu implements GameScreen {
             }
         }
         refresh();
+    }
+
+    private void unicornTile() {
+        UnicornService unicorns = plugin.unicorns();
+        DressService service = plugin.wardrobe();
+        if (unicorns == null || !unicorns.settings().enabled()) {
+            return;
+        }
+        if (service.ownsUnicorn(player.getUniqueId())) {
+            set(WardrobeLayout.UNICORN, picture(DressArt.CALL, Material.GOAT_HORN, -1, "&d&lYour unicorn",
+                    "&7Tap: call it!"), e -> {
+                player.closeInventory();
+                unicorns.giveHorn(player);
+                unicorns.call(player, true);
+            });
+        } else {
+            int price = unicorns.settings().price();
+            set(WardrobeLayout.UNICORN, picture(DressArt.CALL + "_shadow", Material.GRAY_DYE, -1, "&8A unicorn"
+                    + (price > 0 ? " &7- &6" + price + " tokens" : " &7- a present")), price <= 0 ? null
+                    : e -> new WardrobeMenu(plugin, player, back, null, true).open(player));
+        }
     }
 
     /** A piece's own page: "buy it?" with its price, or its goal with how many are left. */
@@ -272,5 +300,45 @@ public final class WardrobeMenu extends Menu implements GameScreen {
             }
         }
         main().open(player);
+    }
+
+    /** The unicorn's "buy it?" page. */
+    private void buildAskUnicorn() {
+        UnicornService unicorns = plugin.unicorns();
+        DressService service = plugin.wardrobe();
+        UUID id = player.getUniqueId();
+        set(WardrobeLayout.EXIT, Menus.exit(true), e -> main().open(player));
+        if (unicorns == null || service.ownsUnicorn(id)) {
+            set(WardrobeLayout.ASK_PIECE, picture(DressArt.CALL, Material.GOAT_HORN, -1, "&d&lYour unicorn &a✔"),
+                    e -> main().open(player));
+            return;
+        }
+        int price = unicorns.settings().price();
+        int have = plugin.tokens().balance(id);
+        set(WardrobeLayout.ASK_PIECE, picture(DressArt.CALL, Material.GOAT_HORN, -1, "&d&lA unicorn",
+                "&7To call and to ride."), null);
+        set(WardrobeLayout.ASK_PRICE, Menus.count(Menus.icon(Material.SUNFLOWER, "&6" + price + " tokens",
+                "&7You have &e" + have), price), null);
+        if (price > 0 && have >= price) {
+            set(WardrobeLayout.ASK_YES, Menus.icon(Material.LIME_CONCRETE, "&a&lYes!", "&7Buy a unicorn"), e -> {
+                Buy b = unicorns.buy(player);
+                if (b == Buy.BOUGHT) {
+                    Sounds.paid(player);
+                    player.sendMessage(Text.of("&dA unicorn is yours! &7Right-click the Unicorn Horn to call it."));
+                    DressService.sparkle(player);
+                } else if (b == Buy.SHORT) {
+                    player.sendMessage(Text.of("&dNot enough tokens yet."));
+                    Sounds.refused(player);
+                } else if (b != Buy.OWNED) {
+                    player.sendMessage(Text.of("&cThat couldn't be saved - nothing charged. Tell an admin."));
+                    Sounds.refused(player);
+                }
+                main().open(player);
+            });
+        } else {
+            set(WardrobeLayout.ASK_YES, Menus.icon(Material.GRAY_CONCRETE, "&7Not enough tokens yet",
+                    "&7" + Math.max(0, price - have) + " more to go"), e -> Sounds.refused(player));
+        }
+        set(WardrobeLayout.ASK_NO, Menus.icon(Material.RED_CONCRETE, "&c&lNo"), e -> main().open(player));
     }
 }

@@ -1,6 +1,7 @@
 package com.dierks.homecraft.dressup;
 
 import com.dierks.homecraft.games.gen.LayoutFixtures;
+import com.dierks.homecraft.unicorn.UnicornSettings;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -13,8 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * {@code dressup:} as it is read: the bundled config.yml is exactly the shipped settings with
- * no WARN, a file without the section reads the same, and a bad value gives one WARN naming its key and the shipped
+ * {@code dressup:} and {@code unicorn:} as they are read: the bundled config.yml is exactly the shipped settings with
+ * no WARN, a file without the sections reads the same, and a bad value gives one WARN naming its key and the shipped
  * (or nearest allowed) value.
  */
 class DressSettingsTest {
@@ -24,6 +25,7 @@ class DressSettingsTest {
         List<String> warns = new ArrayList<>();
         YamlConfiguration bundled = LayoutFixtures.bundled();
         assertEquals(DressSettings.DEFAULTS, DressSettings.parse(bundled, warns::add));
+        assertEquals(UnicornSettings.DEFAULTS, UnicornSettings.parse(bundled, warns::add));
         assertEquals(List.of(), warns);
         // and every sold piece and every countable goal is written out in it, for the owner to change
         for (Piece p : DressCatalog.ALL) {
@@ -41,11 +43,14 @@ class DressSettingsTest {
     void aFileWithoutTheSectionsReadsAsShipped() {
         List<String> warns = new ArrayList<>();
         assertEquals(DressSettings.DEFAULTS, DressSettings.parse(new YamlConfiguration(), warns::add));
+        assertEquals(UnicornSettings.DEFAULTS, UnicornSettings.parse(new YamlConfiguration(), warns::add));
         assertEquals(DressSettings.DEFAULTS, DressSettings.parse(null, null));
+        assertEquals(UnicornSettings.DEFAULTS, UnicornSettings.parse(null, null));
         assertEquals(List.of(), warns);
         assertTrue(DressSettings.DEFAULTS.enabled());
         assertEquals(Set.of("clubhouse", "hub"), DressSettings.DEFAULTS.showIn());
         assertFalse(DressSettings.OFF.enabled(), "before config.yml is read nobody is dressed");
+        assertFalse(UnicornSettings.OFF.enabled());
     }
 
     @Test
@@ -99,5 +104,45 @@ class DressSettingsTest {
                 "crown_gold", "dressup.prices.dress_yellow", "dressup.goals.flowers", "mirror", "dragons")) {
             assertTrue(warns.stream().anyMatch(w -> w.contains(key)), key + " in " + warns);
         }
+    }
+
+    @Test
+    void theUnicornsValuesAreReadAndKeptInRange() {
+        YamlConfiguration c = new YamlConfiguration();
+        c.set("unicorn.enabled", false);
+        c.set("unicorn.price", 0);
+        c.set("unicorn.worlds", List.of("World"));
+        c.set("unicorn.speed", 0.25);
+        c.set("unicorn.jump", 0.5);
+        c.set("unicorn.horn", false);
+        c.set("unicorn.horn_forward", 1.3);
+        c.set("unicorn.horn_up", 0.5);
+        c.set("unicorn.trail", false);
+        c.set("unicorn.flowers", false);
+        c.set("unicorn.follow", false);
+        c.set("unicorn.come_distance", 40);
+        List<String> warns = new ArrayList<>();
+        UnicornSettings s = UnicornSettings.parse(c, warns::add);
+        assertEquals(List.of(), warns);
+        assertEquals(new UnicornSettings(false, 0, Set.of("world"), 0.25, 0.5, false, 1.3, 0.5, false, false, false,
+                40), s);
+
+        YamlConfiguration bad = new YamlConfiguration();
+        bad.set("unicorn.speed", 3.0); // a rocket
+        bad.set("unicorn.jump", "high");
+        bad.set("unicorn.price", -1);
+        bad.set("unicorn.come_distance", 1);
+        bad.set("unicorn.trail", "sometimes");
+        UnicornSettings t = UnicornSettings.parse(bad, warns::add);
+        assertEquals(5, warns.size(), warns.toString());
+        assertEquals(0.4, t.speed(), "never faster than the fastest vanilla horse or so");
+        assertEquals(UnicornSettings.DEFAULTS.jump(), t.jump());
+        assertEquals(0, t.price());
+        assertEquals(6, t.comeDistance());
+        assertTrue(t.trail());
+        // the shipped pace is gentle: a little faster than a walk on foot, well under a fast horse; a low jump
+        assertTrue(UnicornSettings.DEFAULTS.speed() <= 0.225 && UnicornSettings.DEFAULTS.speed() >= 0.15);
+        assertTrue(UnicornSettings.DEFAULTS.jump() <= 0.7);
+        assertTrue(UnicornSettings.DEFAULTS.price() > 0);
     }
 }

@@ -48,6 +48,8 @@ final class CastleView {
         final int tint;
         final double uu;
         final double vv;
+        /** Of a thing that stands free (its corners are the box's own, not a block's), how brightly it is lit, else 0. */
+        double free;
 
         Quad(double[] tl, double[] tr, double[] bl, Tex tex, double u0, double v0, double u1, double v1, int rot,
              int cull, int tint) {
@@ -296,12 +298,231 @@ final class CastleView {
         return img;
     }
 
+    /**
+     * What stands free in one block, between where the ray comes into it and where it leaves: nearest first, and nothing
+     * behind a whole face of the block itself.
+     */
+    private double free(double[] eye, double[] d, double from, double to, List<Quad> here, Look look, int[] c, double[] out,
+                        double left) {
+        if (here == null) {
+            return left;
+        }
+        double wall = to;
+        for (Quad q : look.quads()) { // the block's own nearest whole face hides what is behind it
+            double tt = hit(eye, d, q, c[0], c[1], c[2]);
+            if (tt > from - 1e-9 && tt < wall && !look.see()) {
+                wall = tt;
+            }
+        }
+        double after = from - 1e-9;
+        while (left > 0.02) {
+            Quad best = null;
+            double least = wall + 1e-9;
+            for (Quad q : here) {
+                double tt = hit(eye, d, q, 0, 0, 0);
+                if (tt > after && tt < least) {
+                    least = tt;
+                    best = q;
+                }
+            }
+            if (best == null) {
+                return left;
+            }
+            after = least + 1e-9;
+            double[] rel = {eye[0] + least * d[0] - best.o[0], eye[1] + least * d[1] - best.o[1],
+                    eye[2] + least * d[2] - best.o[2]};
+            int argb = best.tex.at(best.u0 + dot(rel, best.u) / best.uu * (best.u1 - best.u0),
+                    best.v0 + dot(rel, best.v) / best.vv * (best.v1 - best.v0));
+            double alpha = (argb >>> 24) / 255.0;
+            if (alpha < 0.1) {
+                continue;
+            }
+            double up = best.n[1] * (dot(best.n, d) < 0 ? 1 : -1);
+            double face = up > 0.7 ? 1 : up < -0.7 ? 0.6 : 0.68 + 0.18 * Math.abs(best.n[2]);
+            double k = left * alpha * Math.min(1, best.free > 1 ? 1 : face * best.free);
+            out[0] += k * ((argb >> 16) & 255) * ((best.tint >> 16) & 255) / 255.0;
+            out[1] += k * ((argb >> 8) & 255) * ((best.tint >> 8) & 255) / 255.0;
+            out[2] += k * (argb & 255) * (best.tint & 255) / 255.0;
+            left *= 1 - alpha;
+        }
+        return left;
+    }
+
+    /** How far along a ray a face is, or -1. */
+    private static double hit(double[] eye, double[] d, Quad q, int x, int y, int z) {
+        double dn = d[0] * q.n[0] + d[1] * q.n[1] + d[2] * q.n[2];
+        if (Math.abs(dn) < 1e-9) {
+            return -1;
+        }
+        double ox = x + q.o[0] - eye[0];
+        double oy = y + q.o[1] - eye[1];
+        double oz = z + q.o[2] - eye[2];
+        double tt = (ox * q.n[0] + oy * q.n[1] + oz * q.n[2]) / dn;
+        double hx = tt * d[0] - ox;
+        double hy = tt * d[1] - oy;
+        double hz = tt * d[2] - oz;
+        double s = (hx * q.u[0] + hy * q.u[1] + hz * q.u[2]) / q.uu;
+        double v = (hx * q.v[0] + hy * q.v[1] + hz * q.v[2]) / q.vv;
+        return tt < 1e-4 || s < 0 || s > 1 || v < 0 || v > 1 ? -1 : tt;
+    }
+
     private static int rgb(double r, double g, double b) {
         return (clamp(r) << 16) | (clamp(g) << 8) | clamp(b);
     }
 
     private static int clamp(double c) {
         return (int) Math.max(0, Math.min(255, c));
+    }
+
+    // ---- things that stand free: displays and animals ------------------------------------------------------------------------
+
+    private final Map<Integer, List<Quad>> loose = new HashMap<>();
+    private Map<String, List<double[]>> mobs;
+    private final Map<String, String> mobSkins = new HashMap<>();
+
+    /** A face standing free, seen from both sides, at its corners (top left, top right, bottom left) and its picture's. */
+    private void loose(double[] tl, double[] tr, double[] bl, Tex tex, double[] uv, int tint, double light) {
+        Quad q = new Quad(tl, tr, bl, tex, uv[0], uv[1], uv[2], uv[3], 0, -1, tint);
+        if (q.uu < 1e-9 || q.vv < 1e-9) {
+            return;
+        }
+        q.free = light;
+        double[] br = {tr[0] + bl[0] - tl[0], tr[1] + bl[1] - tl[1], tr[2] + bl[2] - tl[2]};
+        int[] lo = new int[3];
+        int[] hi = new int[3];
+        for (int a = 0; a < 3; a++) {
+            lo[a] = (int) Math.floor(Math.min(Math.min(tl[a], tr[a]), Math.min(bl[a], br[a])) - 1e-6);
+            hi[a] = (int) Math.floor(Math.max(Math.max(tl[a], tr[a]), Math.max(bl[a], br[a])) + 1e-6);
+        }
+        for (int x = Math.max(0, lo[0]); x <= Math.min(sx - 1, hi[0]); x++) {
+            for (int y = Math.max(0, lo[1]); y <= Math.min(sy - 1, hi[1]); y++) {
+                for (int z = Math.max(0, lo[2]); z <= Math.min(sz - 1, hi[2]); z++) {
+                    loose.computeIfAbsent(at(x, y, z), k -> new ArrayList<>()).add(q);
+                }
+            }
+        }
+    }
+
+    /** The light a display at a place has: its own (0 to 15), or that of the block it is in. */
+    private double lightAt(double[] p, int own) {
+        double[] l = shade(p[0], p[1], p[2], new double[]{0.5, 0.5, 0.5});
+        return own < 0 ? Math.max(0.2, (l[0] + l[1] + l[2]) / 3) : curve(own);
+    }
+
+    /**
+     * One display ({@link CastleStage.Shown}) at {@code p} (offsets from the box) turned to {@code yaw}: a model of the
+     * castle's by its boxes, a vanilla block as a plain cube of its picture. Drawn as the game does: the front, the
+     * model's north side, turned to where the display faces.
+     */
+    void display(CastleStage.Shown s, double[] p, double yaw, double pitch) throws IOException {
+        double lean = Math.toRadians(pitch);
+        double light = lightAt(p, s.light());
+        double a = Math.toRadians(yaw);
+        List<double[]> boxes = new ArrayList<>();
+        Tex tex = null;
+        int[] colours = null;
+        if (s.model() != null && s.model().startsWith("hcm:castle_")) {
+            com.dierks.homecraft.pack.CastleArt.Art art = com.dierks.homecraft.pack.CastleArt.get(s.model().substring(4));
+            colours = art.swatches();
+            for (com.dierks.homecraft.pack.CastleArt.Cube c : art.cubes()) {
+                boxes.add(new double[]{c.x0(), c.y0(), c.z0(), c.x1(), c.y1(), c.z1(), c.swatch(), c.glow() ? 1 : 0});
+            }
+        } else if (s.model() == null) {
+            String id = s.material().name().toLowerCase(Locale.ROOT);
+            if (Files.exists(assets.resolve("textures/block/" + id + ".png"))) {
+                tex = tex("block/" + id);
+                boxes.add(new double[]{0, 0, 0, 16, 16, 16, 0, 0});
+            }
+        } else {
+            colours = new int[16];
+            for (double[] b : com.dierks.homecraft.pack.DressArt.boxes(s.model().substring(4))) {
+                int n = 0;
+                while (colours[n] != 0 && colours[n] != (int) b[6]) {
+                    n++;
+                }
+                colours[n] = (int) b[6];
+                boxes.add(new double[]{b[0], b[1], b[2], b[3], b[4], b[5], n, 0});
+            }
+        }
+        Tex white = new Tex(1, 1, new int[]{0xFFFFFFFF});
+        for (double[] b : boxes) {
+            double[][] c = new double[8][];
+            for (int i = 0; i < 8; i++) {
+                double x = ((i & 1) == 0 ? b[0] : b[3]) / 16 - 0.5;
+                double y = ((i & 2) == 0 ? b[1] : b[4]) / 16;
+                double z = ((i & 4) == 0 ? b[2] : b[5]) / 16 - 0.5;
+                double lx = -x * s.sx() + s.side(); // turned half round, as an item display is
+                double y0 = y * s.sy() + s.up();
+                double z0 = -z * s.sz() + s.ahead();
+                double ly = y0 * Math.cos(lean) - z0 * Math.sin(lean);
+                double lz = y0 * Math.sin(lean) + z0 * Math.cos(lean);
+                c[i] = new double[]{p[0] + lx * Math.cos(a) - lz * Math.sin(a), p[1] + ly,
+                        p[2] + lx * Math.sin(a) + lz * Math.cos(a)};
+            }
+            int[][] f = {{2, 3, 0}, {7, 6, 5}, {6, 2, 4}, {3, 7, 1}, {6, 7, 2}, {0, 1, 4}};
+            for (int[] q : f) {
+                loose(c[q[0]], c[q[1]], c[q[2]], tex == null ? white : tex, new double[]{0, 0, 16, 16},
+                        colours == null ? 0xFFFFFF : colours[(int) b[6]], b[7] > 0 ? 1.2 : light);
+            }
+        }
+    }
+
+    /**
+     * An animal or a person at {@code p}: the game's own shape and skin, when {@code HCM_MOBS} names a file they were
+     * written to (a line a face: name, skin, then x y z u v for each corner, standing at 0 and facing south).
+     */
+    void body(String name, double[] p, double yaw, double scale) throws IOException {
+        if (mobs == null) {
+            mobs = new HashMap<>();
+            String file = System.getenv("HCM_MOBS");
+            for (String line : file == null ? List.<String>of() : Files.readAllLines(Path.of(file))) {
+                String[] w = line.split(" ");
+                double[] v = new double[w.length - 2];
+                for (int i = 2; i < w.length; i++) {
+                    v[i - 2] = Double.parseDouble(w[i]);
+                }
+                mobSkins.put(w[0], w[1]);
+                mobs.computeIfAbsent(w[0], k -> new ArrayList<>()).add(v);
+            }
+        }
+        double a = Math.toRadians(yaw);
+        double light = lightAt(new double[]{p[0], p[1] + 0.3, p[2]}, -1);
+        for (double[] v : mobs.getOrDefault(name, List.of())) {
+            double[][] c = new double[4][];
+            double u0 = 9;
+            double v0 = 9;
+            double u1 = -9;
+            double v1 = -9;
+            for (int i = 0; i < 4; i++) {
+                double x = v[i * 5] * scale;
+                double z = v[i * 5 + 2] * scale;
+                c[i] = new double[]{p[0] + x * Math.cos(a) - z * Math.sin(a), p[1] + v[i * 5 + 1] * scale,
+                        p[2] + x * Math.sin(a) + z * Math.cos(a), v[i * 5 + 3], v[i * 5 + 4]};
+                u0 = Math.min(u0, c[i][3]);
+                v0 = Math.min(v0, c[i][4]);
+                u1 = Math.max(u1, c[i][3]);
+                v1 = Math.max(v1, c[i][4]);
+            }
+            double[] tl = null;
+            double[] tr = null;
+            double[] bl = null;
+            for (double[] k : c) {
+                boolean left = k[3] - u0 < u1 - k[3];
+                boolean top = k[4] - v0 < v1 - k[4];
+                if (left && top) {
+                    tl = k;
+                } else if (top) {
+                    tr = k;
+                } else if (left) {
+                    bl = k;
+                }
+            }
+            if (tl != null && tr != null && bl != null) {
+                loose(java.util.Arrays.copyOf(tl, 3), java.util.Arrays.copyOf(tr, 3), java.util.Arrays.copyOf(bl, 3),
+                        tex("entity/" + mobSkins.get(name)), new double[]{u0 * 16, v0 * 16, u1 * 16, v1 * 16}, 0xFFFFFF,
+                        light);
+            }
+        }
     }
 
     private double[] ray(double[] eye, double[] d, int roof) {
@@ -334,8 +555,12 @@ final class CastleView {
             }
             double[] hitT = new double[24];
             Quad[] hitQ = new Quad[24];
+            double came = t;
             while (left > 0.02) {
                 double leave = Math.min(tm[0], Math.min(tm[1], tm[2]));
+                left = free(eye, d, came, leave, loose.get(at(c[0], c[1], c[2])), looks.get(cells[at(c[0], c[1], c[2])]), c,
+                        out, left);
+                came = leave;
                 Look look = c[1] >= roof ? looks.get(0) : looks.get(cells[at(c[0], c[1], c[2])]);
                 if (!look.quads().isEmpty()) {
                     int n = 0;

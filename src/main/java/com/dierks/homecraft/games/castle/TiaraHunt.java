@@ -769,7 +769,13 @@ final class TiaraHunt implements CastleRoom {
         Phase phase = rules().phase();
         boolean shines = phase == Phase.FOUND && !stolen;
         props.put("velvet", Prop.art("castle_velvet", top()).light(12));
-        props.tap("pedestal", top(), 1.25, 1.1, CastleSite.PEDESTAL); // aiming at the tiara is aiming at the pedestal
+        // aiming at the tiara, the curtain or the clouds is aiming at the pedestal
+        props.tap("pedestal", top(), 1.25, phase == Phase.HIDING ? 1.7 : 1.1, CastleSite.PEDESTAL);
+        if (phase == Phase.HUNTING && clouds > 0 && shownClues() > 0) {
+            props.tap("clouds", top().plus(0, 1.2, 0), 2.6, 1.4, CastleSite.PEDESTAL); // over everybody's head
+        } else {
+            props.take("clouds");
+        }
         if (worn) {
             props.take("tiara");
             for (int j = 0; j < HuntRules.JEWELS; j++) {

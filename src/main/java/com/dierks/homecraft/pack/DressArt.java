@@ -280,8 +280,8 @@ public final class DressArt {
             }
             case "tiara_rose" -> { // an arch of rose gold, a rose on its peak and at each end, a jewel of each colour
                 int dark = shade(piece.colour(), 0.72);
-                p.fill(ellipse(16, 27, 13.5, 14).minus(ellipse(16, 30, 12.5, 12)).and(Paint.above(27)), piece.colour());
-                p.over(ellipse(16, 27, 13.5, 14).minus(ellipse(16, 28.6, 13, 13.2)), dark);
+                p.fill(ellipse(16, 27, 13.5, 14).minus(ellipse(16, 31.5, 11.5, 12)).and(Paint.above(27)), piece.colour());
+                p.over(ellipse(16, 27, 13.5, 14).minus(ellipse(16, 28.2, 13.2, 13.4)), dark);
                 p.fill(poly(11, 18, 16, 7, 21, 18), piece.colour());
                 p.over(poly(11, 18, 16, 7, 13.5, 18), 0xFFDCCB);
                 p.fill(poly(5.5, 21, 8, 13.5, 11, 18.5), piece.colour());
@@ -291,10 +291,10 @@ public final class DressArt {
                 rose(p, 16, 6.5, 3.6, piece.accent());
                 rose(p, 5, 24, 3, piece.accent());
                 rose(p, 27, 24, 3, piece.accent());
-                p.fill(circle(16, 15.5, 2.4), 0xE5233A);
-                p.dot(15, 14, 0xFFB3BD);
-                p.fill(rect(9, 17, 12, 20), 0x2FBF5B);
-                p.dot(9, 17, 0xBDF5CB);
+                p.fill(rect(14, 13, 18, 18), 0x2FBF5B);
+                p.dot(14, 13, 0xBDF5CB);
+                p.fill(circle(10.2, 18.5, 1.8), 0xE5233A);
+                p.dot(9, 17, 0xFFB3BD);
                 p.fill(circle(21.8, 18.5, 1.8), 0x3F8BE5);
                 p.dot(21, 17, 0xC6E2FF);
             }
@@ -601,13 +601,13 @@ public final class DressArt {
                 rose(b, 13.5, 17, 1.4);
                 b.add(new Box(5.1, 19.8, 2.7, 6.9, 20.7, 3.3, 6));
                 b.add(new Box(9.1, 19.8, 2.7, 10.9, 20.7, 3.3, 6));
-                // the three jewels, in rose gold settings
+                // the three jewels, in rose gold settings: red, green, blue from the left, as somebody sees them
                 b.add(new Box(7, 16.7, 2.2, 9, 18.7, 2.6, 2));
-                b.add(new Box(7.2, 16.9, 1.8, 8.8, 18.5, 2.3, 7));
+                b.add(new Box(7.2, 16.9, 1.8, 8.8, 18.5, 2.3, 8));
                 b.add(new Box(4, 14.8, 2.1, 5.6, 16.4, 2.5, 2));
-                b.add(new Box(4.2, 15, 1.8, 5.4, 16.2, 2.2, 8));
+                b.add(new Box(4.2, 15, 1.8, 5.4, 16.2, 2.2, 9));
                 b.add(new Box(10.4, 14.8, 2.1, 12, 16.4, 2.5, 2));
-                b.add(new Box(10.6, 15, 1.8, 11.8, 16.2, 2.2, 9));
+                b.add(new Box(10.6, 15, 1.8, 11.8, 16.2, 2.2, 7));
                 return new Shape3(sw, b);
             }
             case "hat_princess" -> {

@@ -131,7 +131,7 @@ public final class PackDetailMenu extends Menu {
                         "&7Right-click it to open."), have >= p.priceTokens()), e -> buy(Currency.TOKENS));
             }
         }
-        set(49, Menus.icon(Material.BARRIER, "&cBack"), e -> back());
+        set(49, Menus.exit(plugin, player, true), e -> back());
     }
 
     /** A Mini in this pack: its name and whether you have it, in the name. */

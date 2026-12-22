@@ -118,9 +118,9 @@ public final class TicTacToePlayMenu extends GameMenu {
                 ttt.rewardLeft(viewer) ? "&6Today's token: win on easy, or draw on hard."
                         : "&7Today's token is won."), (int) Math.max(1, Math.min(64, w))), null);
         set(48, rulesTile(ttt.rules()), null);
-        set(49, Menus.icon(Material.BARRIER, "&cBack",
+        set(49, Menus.exit(plugin, viewer, Menus.icon(Material.BARRIER, "&cBack",
                 over ? "&7Back to Tic-Tac-Toe." : match.vsArcade() ? "&7Leaves this game (it won't count)."
-                        : "&7Leaves this game (it ends for both)."), e -> back.run());
+                        : "&7Leaves this game (it ends for both)."), true), e -> back.run());
         set(50, over ? Menus.icon(Material.OAK_SIGN, "&eHigh scores &7- wins")
                         : Menus.icon(Material.OAK_SIGN, "&7High scores &8- after this game"),
                 over ? e -> ttt.scores(viewer, back) : null);

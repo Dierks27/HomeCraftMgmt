@@ -84,7 +84,8 @@ public final class ScratchTicketMenu extends Menu implements com.dierks.homecraf
                 set(SQUARES[i], Menus.icon(Material.GRAY_CONCRETE, "&7Tap to scratch!"), e -> scratch(square));
             }
         }
-        set(EXIT, Menus.icon(Material.BARRIER, done() ? "&cBack" : "&7Back &8(shows your result)"), e -> {
+        set(EXIT, Menus.exit(plugin, player,
+                Menus.icon(Material.BARRIER, done() ? "&cBack" : "&7Back &8(shows your result)"), true), e -> {
             if (back != null) {
                 back.run();
             } else {

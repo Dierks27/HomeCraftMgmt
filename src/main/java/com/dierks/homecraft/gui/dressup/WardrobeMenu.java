@@ -181,7 +181,7 @@ public final class WardrobeMenu extends Menu implements GameScreen {
         unicornTile();
         set(WardrobeLayout.TOKENS, Menus.count(Menus.icon(Material.SUNFLOWER, "&6Your tokens: &e"
                 + plugin.tokens().balance(id)), Math.max(1, Math.min(64, plugin.tokens().balance(id)))), null);
-        set(WardrobeLayout.EXIT, Menus.exit(back != null), e -> {
+        set(WardrobeLayout.EXIT, Menus.exit(plugin, player, back != null), e -> {
             if (back != null) {
                 back.run();
             } else {
@@ -241,7 +241,7 @@ public final class WardrobeMenu extends Menu implements GameScreen {
         DressService service = plugin.wardrobe();
         UUID id = player.getUniqueId();
         Piece p = asking;
-        set(WardrobeLayout.EXIT, Menus.exit(true), e -> main().open(player));
+        set(WardrobeLayout.EXIT, Menus.exit(plugin, player, true), e -> main().open(player));
         if (service.owns(id, p)) { // theirs since the page was opened (a goal reached, an admin's give)
             set(WardrobeLayout.ASK_PIECE, piece(p, true, "&d&l" + p.name() + " &a✔", "&7It's yours!"),
                     e -> main().open(player));
@@ -308,7 +308,7 @@ public final class WardrobeMenu extends Menu implements GameScreen {
         UnicornService unicorns = plugin.unicorns();
         DressService service = plugin.wardrobe();
         UUID id = player.getUniqueId();
-        set(WardrobeLayout.EXIT, Menus.exit(true), e -> main().open(player));
+        set(WardrobeLayout.EXIT, Menus.exit(plugin, player, true), e -> main().open(player));
         if (unicorns == null || service.ownsUnicorn(id)) {
             set(WardrobeLayout.ASK_PIECE, picture(DressArt.CALL, Material.GOAT_HORN, -1, "&d&lYour unicorn &a✔"),
                     e -> main().open(player));

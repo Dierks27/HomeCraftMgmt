@@ -309,7 +309,7 @@ final class ClubFun {
             ChristmasService.jingle(p, p.getLocation());
             List<ItemStack> pictures = new ArrayList<>();
             for (Hint h : hints) {
-                pictures.add(picture(h));
+                pictures.add(picture(h, s.draws(p)));
             }
             showIcons(p, pictures);
             if (hints.contains(Hint.REINDEER)) {
@@ -320,15 +320,16 @@ final class ClubFun {
 
     /**
      * A hint's picture: a present, Santa's sack, a cookie (the thank-you waiting, or the plate that is out: what a tap
-     * leaves on it, nothing to bring), the cap the Elf wears ({@link ClubElf#cap}), Rudolph's nose.
+     * leaves on it, nothing to bring), the cap the Elf wears ({@link ClubElf#cap}), Rudolph's nose (as the pack draws
+     * it for a player whose pack loaded, {@code draws}).
      */
-    static ItemStack picture(Hint h) {
+    static ItemStack picture(Hint h, boolean draws) {
         return switch (h) {
             case PRESENT -> new ItemStack(Material.RED_SHULKER_BOX);
             case SANTA -> new ItemStack(Material.RED_BUNDLE);
             case THANKS, COOKIES -> new ItemStack(Material.COOKIE);
             case ELF -> ClubElf.cap();
-            case REINDEER -> ChristmasItems.nose(0);
+            case REINDEER -> ChristmasItems.nose(0, draws);
         };
     }
 

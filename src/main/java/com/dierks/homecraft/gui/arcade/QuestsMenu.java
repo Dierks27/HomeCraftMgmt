@@ -79,9 +79,9 @@ public final class QuestsMenu extends Menu {
     /** Slot 49: Back to the screen that opened this one, or Close when there is none. */
     private void exit() {
         if (back != null) {
-            set(49, Menus.icon(Material.BARRIER, "&cBack"), e -> back.run());
+            set(49, Menus.exit(plugin, player, true), e -> back.run());
         } else {
-            set(49, Menus.icon(Material.BARRIER, "&cClose"), e -> e.getWhoClicked().closeInventory());
+            set(49, Menus.exit(plugin, player, false), e -> e.getWhoClicked().closeInventory());
         }
     }
 

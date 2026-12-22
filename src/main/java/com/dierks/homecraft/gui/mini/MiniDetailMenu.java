@@ -65,7 +65,7 @@ public final class MiniDetailMenu extends Menu {
         how.add("&8The Museum is for browsing only.");
         set(15, Menus.icon(Material.PAPER, "&eHow to get one", how.toArray(new String[0])), null);
 
-        set(22, Menus.icon(Material.BARRIER, onBack != null ? "&cBack" : "&cClose"), e -> {
+        set(22, Menus.exit(plugin, player, onBack != null), e -> {
             if (onBack != null) {
                 onBack.run();
             } else {

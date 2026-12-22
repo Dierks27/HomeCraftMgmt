@@ -1,6 +1,7 @@
 package com.dierks.homecraft.arcade.christmas;
 
 import com.dierks.homecraft.pack.CandyCaneArt;
+import com.dierks.homecraft.pack.PlayArt;
 import com.dierks.homecraft.util.Keys;
 import com.dierks.homecraft.util.Text;
 import com.dierks.homecraft.util.TokenPrizes;
@@ -31,7 +32,9 @@ import java.util.List;
  * <p><b>The pictures.</b> A candy cane is drawn by HCM's pack ({@link CandyCaneArt}: {@code item_model hcm:candy_cane},
  * {@code hcm:candy_cane_keepsake}) for a player whose pack loaded; anyone else sees its plain base item, never a missing
  * model. So the model goes on a cane only for a holder who draws it ({@link #withModel}), and comes off (or back on) as
- * their pack's status changes ({@code ChristmasService}).
+ * their pack's status changes ({@code ChristmasService}). Rudolph's nose is drawn the same way (0.68.1,
+ * {@link PlayArt}), and one earned before then takes its picture where it is: carried, in a chest as that is opened, or
+ * hung in an item frame.
  *
  * <p>All three carry {@code hcm:token_prize}, so every money, craft, brew and trade surface refuses them (a stick is never
  * crafted into a tool, an apple never into a golden apple), and {@code hcm:xmas_item}, what each is. None carries
@@ -59,6 +62,12 @@ public final class ChristmasItems {
     public static final Material NOSE_BASE = Material.FIREWORK_STAR;
     static final String NOSE_PREFIX = "xmas_nose_";
     static final int NOSE_RED = 0xE02020;
+    /**
+     * 0.68.1: what a nose looks like to someone without the pack: vanilla's own picture of red dye, a red blob. Only the
+     * picture: a tinted firework star is a grey ball with pink specks, and it stays one underneath, for real red dye
+     * would be used up on a sheep.
+     */
+    static final Key NOSE_PLAIN = Key.key("minecraft", "red_dye");
 
     /** The candy cane's food: a little, edible when full (the treat is the speed). */
     static final int NUTRITION = 2;
@@ -150,16 +159,16 @@ public final class ChristmasItems {
     }
 
     /**
-     * 0.66.0, Rudolph's Red Nose of Christmas {@code year}: the keepsake for finding all eight reindeer. A firework star
-     * tinted red, glinting; no picture of its own in the pack, so everyone sees the same.
+     * 0.66.0, Rudolph's Red Nose of Christmas {@code year}: the keepsake for finding all eight reindeer, glinting. 0.68.1:
+     * drawn by the pack when {@code model} ({@link PlayArt#NOSE}, a shiny red ball), else as {@link #NOSE_PLAIN}.
      */
-    public static ItemStack nose(int year) {
+    public static ItemStack nose(int year, boolean model) {
         ItemStack item = item(NOSE_BASE, noseName(year), noseLore(year), noseId(year), NOSE, true);
         if (item.getItemMeta() instanceof org.bukkit.inventory.meta.FireworkEffectMeta meta) {
             meta.setEffect(org.bukkit.FireworkEffect.builder().withColor(org.bukkit.Color.fromRGB(NOSE_RED)).build());
             item.setItemMeta(meta);
         }
-        return item;
+        return withModel(item, model);
     }
 
     private static ItemStack item(Material base, String name, List<String> lore, String id, String kind,
@@ -184,8 +193,11 @@ public final class ChristmasItems {
         return item;
     }
 
-    /** The pack model a candy cane of this kind is drawn as, or {@code null} for anything else. */
+    /** The pack model a Christmas item of this kind is drawn as, or {@code null} for one the pack doesn't draw. */
     public static String modelOf(String kind) {
+        if (NOSE.equals(kind)) {
+            return PlayArt.modelId(PlayArt.NOSE);
+        }
         if (CANE.equals(kind)) {
             return CandyCaneArt.modelId(CandyCaneArt.CANE);
         }
@@ -193,23 +205,33 @@ public final class ChristmasItems {
     }
 
     /**
-     * {@code item} (a candy cane) drawn by HCM's pack ({@code on}) or as its plain base item; anything else, or a cane
-     * already so, is returned as it is. Changes {@code item} in place.
+     * {@code item} (a candy cane, or Rudolph's nose) drawn by HCM's pack ({@code on}) or as its plain self; anything
+     * else, or one already so, is returned as it is. A nose earned before 0.68.1 has neither look yet, and gets the one
+     * it should have. Changes {@code item} in place.
      */
     public static ItemStack withModel(ItemStack item, boolean on) {
-        String model = modelOf(kind(item));
+        String kind = kind(item);
+        String model = modelOf(kind);
         if (model == null) {
             return item;
         }
-        Key want = on ? Key.key(model) : null;
+        Key want = look(kind, on);
         Key have = item.getData(DataComponentTypes.ITEM_MODEL);
-        boolean drawn = have != null && have.asString().equals(model);
-        if (on && !drawn) {
+        if (want != null && !want.equals(have)) {
             item.setData(DataComponentTypes.ITEM_MODEL, want);
-        } else if (!on && drawn) {
+        } else if (want == null && have != null && have.asString().equals(model)) {
             item.resetData(DataComponentTypes.ITEM_MODEL);
         }
         return item;
+    }
+
+    /** The picture one of this kind is given, for the pack ({@code on}) or without; {@code null}: its own item's. */
+    static Key look(String kind, boolean on) {
+        if (!on) {
+            return NOSE.equals(kind) ? NOSE_PLAIN : null;
+        }
+        String model = modelOf(kind);
+        return model == null ? null : Key.key(model);
     }
 
     /** What a Christmas item is ({@link #CANE}, {@link #KEEPSAKE}, {@link #STAR}), or {@code null} for anything else. */
@@ -224,14 +246,18 @@ public final class ChristmasItems {
         }
     }
 
+    /** 0.68.1: Rudolph's Red Nose. */
+    public static boolean isNose(ItemStack item) {
+        return NOSE.equals(kind(item));
+    }
+
     /** A candy cane to eat. */
     public static boolean isCane(ItemStack item) {
         return CANE.equals(kind(item));
     }
 
-    /** Either candy cane (the ones the pack draws). */
-    public static boolean isAnyCane(ItemStack item) {
-        String k = kind(item);
-        return CANE.equals(k) || KEEPSAKE.equals(k);
+    /** Whether the pack draws {@code item}: either candy cane, or (0.68.1) Rudolph's nose. */
+    public static boolean isDrawn(ItemStack item) {
+        return modelOf(kind(item)) != null;
     }
 }

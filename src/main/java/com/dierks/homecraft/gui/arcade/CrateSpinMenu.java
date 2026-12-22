@@ -155,8 +155,9 @@ public final class CrateSpinMenu extends Menu {
         if (landed) {
             // One way on, the same for a prize or a miss: no "Open another" nudging the next spin
             // (spec R1.17). The prize is already in the bag, so there is nothing to collect.
-            set(22, Menus.icon(Material.BARRIER, back != null ? "&cBack to the crate" : "&cBack",
-                    outcome.win() ? "&7Your prize is already in your bag." : "&7No prize this time."),
+            set(22, Menus.exit(plugin, player,
+                    Menus.icon(Material.BARRIER, back != null ? "&cBack to the crate" : "&cBack",
+                    outcome.win() ? "&7Your prize is already in your bag." : "&7No prize this time."), true),
                     e -> leave());
         }
     }

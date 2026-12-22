@@ -6,6 +6,7 @@ import com.dierks.homecraft.games.gen.api.Box;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -79,11 +80,18 @@ final class ChristmasFunDecor {
             new Place("in the Party Room, by the wall", 17.5, 1, 37.5, -90));
 
     /**
+     * Rudolph's place (turned round in 0.68.1; he used to face the hedge). He is the star of the hunt: nobody sees him
+     * from where they arrive, for the tree is in front of him, but he looks out past its west side, so whoever walks up
+     * that side of the hall, or goes to look behind the tree, meets his face and his red nose.
+     */
+    static final Place BEHIND_THE_TREE = new Place("round the back of the tree", 14.3, 1 + CARPET, 2.2, 62);
+
+    /**
      * Where the eight reindeer stand ({@link ChristmasFun#RUDOLPH} first), spread over the three rooms, and, for a
      * room that hasn't a reindeer's place (no side rooms, or the wing at its old size), where it stands in the main room.
      */
     static final List<Place> DEER_PLACES = List.of(
-            new Place("round the back of the tree", 14.5, 1 + CARPET, 2.2, 150),
+            BEHIND_THE_TREE,
             new Place("beside the fireplace", 1.6, 1, 22.6, -120),
             new Place("on the bar", 4.5, 2, 5.0, -90),
             new Place("in the corner by the planter", 23.5, 1, 30.5, 180),
@@ -92,7 +100,7 @@ final class ChristmasFunDecor {
             new Place("in the Party Room, by the trampoline", 28.0, 1, 39.5, 90),
             new Place("in the Party Room, by the door", 17.5, 1, 33.5, -90));
     static final List<Place> DEER_SPARE = List.of(
-            new Place("round the back of the tree", 14.5, 1 + CARPET, 2.2, 150),
+            BEHIND_THE_TREE,
             new Place("beside the fireplace", 1.6, 1, 22.6, -120),
             new Place("on the bar", 4.5, 2, 5.0, -90),
             new Place("in the corner by the planter", 23.5, 1, 30.5, 180),
@@ -205,10 +213,15 @@ final class ChristmasFunDecor {
 
     /** Each reindeer's coat and collar (Rudolph's collar is gold), and how big it is against the others. */
     static final String[] COATS = {"BROWN_TERRACOTTA", "BROWN_WOOL", "SPRUCE_PLANKS", "BROWN_CONCRETE",
-            "DARK_OAK_PLANKS", "BROWN_MUSHROOM_BLOCK", "TERRACOTTA", "JUNGLE_PLANKS"};
+            "OAK_PLANKS", "BROWN_MUSHROOM_BLOCK", "TERRACOTTA", "JUNGLE_PLANKS"};
     static final String[] COLLARS = {"GOLD_BLOCK", "LIME_WOOL", "LIGHT_BLUE_WOOL", "YELLOW_WOOL", "MAGENTA_WOOL",
             "ORANGE_WOOL", "WHITE_WOOL", "PURPLE_WOOL"};
     static final double[] SIZES = {1.1, 1.0, 0.92, 1.05, 0.95, 1.0, 0.9, 1.05};
+    /**
+     * The two that stand in the shade (0.68.1) shine as if by day: Rudolph, behind the tree, and Vixen, on the ball
+     * pit's wall in the dark Arcade Room (whose coat is a light one for the same reason).
+     */
+    static final Set<Integer> BRIGHT = Set.of(ChristmasFun.RUDOLPH, 4);
     /** A reindeer's tap target, and how far under a figure's feet its tap target (a reindeer's, the plate's) starts. */
     static final float DEER_TAP_W = 0.9f;
     static final float DEER_TAP_H = 1.1f;
@@ -231,22 +244,25 @@ final class ChristmasFunDecor {
         String k = DEER + n + ".";
         String coat = COATS[n];
         String dark = "DARK_OAK_WOOD";
-        part(out, box, at, k + "body", coat, 0, 0.26, 0, 0.26, 0.24, 0.5, s, false);
-        part(out, box, at, k + "leg.0", dark, 0.085, 0, 0.19, 0.07, 0.27, 0.07, s, false);
-        part(out, box, at, k + "leg.1", dark, -0.085, 0, 0.19, 0.07, 0.27, 0.07, s, false);
-        part(out, box, at, k + "leg.2", dark, 0.085, 0, -0.19, 0.07, 0.27, 0.07, s, false);
-        part(out, box, at, k + "leg.3", dark, -0.085, 0, -0.19, 0.07, 0.27, 0.07, s, false);
-        part(out, box, at, k + "neck", coat, 0, 0.44, 0.21, 0.14, 0.26, 0.14, s, false);
-        part(out, box, at, k + "collar", COLLARS[n], 0, 0.5, 0.21, 0.17, 0.06, 0.17, s, false);
-        part(out, box, at, k + "head", coat, 0, 0.64, 0.3, 0.2, 0.18, 0.26, s, false);
-        boolean rudolph = n == ChristmasFun.RUDOLPH;
-        part(out, box, at, k + "nose", rudolph ? "RED_CONCRETE" : "BLACK_CONCRETE", 0, 0.67, 0.445,
-                rudolph ? 0.09 : 0.07, rudolph ? 0.09 : 0.07, 0.05, s, rudolph);
-        part(out, box, at, k + "antler.0", dark, 0.07, 0.82, 0.26, 0.04, 0.2, 0.04, s, false);
-        part(out, box, at, k + "antler.1", dark, -0.07, 0.82, 0.26, 0.04, 0.2, 0.04, s, false);
-        part(out, box, at, k + "tine.0", dark, 0.12, 0.94, 0.26, 0.1, 0.04, 0.04, s, false);
-        part(out, box, at, k + "tine.1", dark, -0.12, 0.94, 0.26, 0.1, 0.04, 0.04, s, false);
-        part(out, box, at, k + "tail", "WHITE_WOOL", 0, 0.42, -0.27, 0.08, 0.08, 0.06, s, false);
+        boolean lit = BRIGHT.contains(n);
+        part(out, box, at, k + "body", coat, 0, 0.26, 0, 0.26, 0.24, 0.5, s, lit);
+        part(out, box, at, k + "leg.0", dark, 0.085, 0, 0.19, 0.07, 0.27, 0.07, s, lit);
+        part(out, box, at, k + "leg.1", dark, -0.085, 0, 0.19, 0.07, 0.27, 0.07, s, lit);
+        part(out, box, at, k + "leg.2", dark, 0.085, 0, -0.19, 0.07, 0.27, 0.07, s, lit);
+        part(out, box, at, k + "leg.3", dark, -0.085, 0, -0.19, 0.07, 0.27, 0.07, s, lit);
+        part(out, box, at, k + "neck", coat, 0, 0.44, 0.21, 0.14, 0.26, 0.14, s, lit);
+        part(out, box, at, k + "collar", COLLARS[n], 0, 0.5, 0.21, 0.17, 0.06, 0.17, s, lit);
+        part(out, box, at, k + "head", coat, 0, 0.64, 0.3, 0.2, 0.18, 0.26, s, lit);
+        part(out, box, at, k + "eye.0", "BLACK_CONCRETE", 0.065, 0.755, 0.43, 0.035, 0.04, 0.02, s, false);
+        part(out, box, at, k + "eye.1", "BLACK_CONCRETE", -0.065, 0.755, 0.43, 0.035, 0.04, 0.02, s, false);
+        boolean rudolph = n == ChristmasFun.RUDOLPH; // his nose is a good deal bigger than the others', red and glowing
+        part(out, box, at, k + "nose", rudolph ? "RED_CONCRETE" : "BLACK_CONCRETE", 0, rudolph ? 0.635 : 0.67,
+                rudolph ? 0.465 : 0.445, rudolph ? 0.12 : 0.07, rudolph ? 0.12 : 0.07, rudolph ? 0.1 : 0.05, s, rudolph);
+        part(out, box, at, k + "antler.0", dark, 0.07, 0.82, 0.26, 0.04, 0.2, 0.04, s, lit);
+        part(out, box, at, k + "antler.1", dark, -0.07, 0.82, 0.26, 0.04, 0.2, 0.04, s, lit);
+        part(out, box, at, k + "tine.0", dark, 0.12, 0.94, 0.26, 0.1, 0.04, 0.04, s, lit);
+        part(out, box, at, k + "tine.1", dark, -0.12, 0.94, 0.26, 0.1, 0.04, 0.04, s, lit);
+        part(out, box, at, k + "tail", "WHITE_WOOL", 0, 0.42, -0.27, 0.08, 0.08, 0.06, s, lit);
         out.add(new ClubhousePlanner.Prop(k + "tap", "INTERACTION", false, box.minX() + at.x(),
                 box.minY() + at.y() - TAP_DOWN, box.minZ() + at.z(), 0f, DEER_TAP_W, DEER_TAP_H, DEER_TAP_W, "tap"));
     }

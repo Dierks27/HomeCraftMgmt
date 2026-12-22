@@ -70,8 +70,9 @@ public final class GolfScorecardMenu extends GameMenu {
             GolfCourse course = golf.playableCourse(card.courseId());
             boolean inClub = course != null && ClubGolf.waiting(golf.games(), viewer.getUniqueId(), course.world());
             if (back != null && inClub) { // 0.38.3: back in the Clubhouse, the way on, its key fact in the NAME
-                set(getInventory().getSize() - 5, Menus.icon(Material.BARRIER, "&cBack to the courses",
-                        "&7Pick another course,", "&7or tap Leave game to go home."), e -> back.run());
+                set(getInventory().getSize() - 5, Menus.exit(plugin, viewer,
+                        Menus.icon(Material.BARRIER, "&cBack to the courses",
+                        "&7Pick another course,", "&7or tap Leave game to go home."), true), e -> back.run());
             }
             // home, or (0.38.3) in the Clubhouse, where Play again hands them straight out to hole 1
             if (course != null && (golf.games().sessions().home(viewer) || inClub)) {

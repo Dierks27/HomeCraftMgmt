@@ -97,6 +97,6 @@ public final class SpellWheelMenu extends Menu {
                 "&dMagic Wand", !draws), null);
         set(WandScreens.schoolSlot(), picture(WandArt.SCHOOL, Material.ENCHANTED_BOOK, draws, "&dSpell School",
                 false), e -> SpellSchoolMenu.open(plugin, player));
-        set(WandScreens.EXIT, Menus.exit(false), e -> e.getWhoClicked().closeInventory());
+        set(WandScreens.EXIT, Menus.exit(plugin, player, false), e -> e.getWhoClicked().closeInventory());
     }
 }

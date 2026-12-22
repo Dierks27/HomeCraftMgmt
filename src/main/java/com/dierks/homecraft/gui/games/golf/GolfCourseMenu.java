@@ -7,6 +7,7 @@ import com.dierks.homecraft.games.gen.api.GenTag;
 import com.dierks.homecraft.games.golf.GolfCourse;
 import com.dierks.homecraft.games.golf.GolfGroup;
 import com.dierks.homecraft.games.golf.GolfRun;
+import com.dierks.homecraft.games.golf.GolfLook;
 import com.dierks.homecraft.games.golf.MiniGolf;
 import com.dierks.homecraft.gui.MenuStyle;
 import com.dierks.homecraft.gui.Menus;
@@ -99,7 +100,7 @@ public final class GolfCourseMenu extends GameMenu {
                 holes.add(GenCopy.newIn(next - now));
             }
         }
-        set(HEADER, Menus.icon(Material.SNOWBALL, headerName(c, t == null ? null : DailyLookup.code(games, t)),
+        set(HEADER, GolfLook.tile(plugin, viewer, c.id(), headerName(c, t == null ? null : DailyLookup.code(games, t)),
                 holes.toArray(new String[0])), null);
 
         String mine = t == null ? "&eYour best: &f" : "&e" + GenCopy.yourBest(cadence) + ": &f";

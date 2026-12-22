@@ -195,7 +195,7 @@ public final class ArcadeMenu extends Menu {
                 e -> new BreakMenu(plugin, player, this::reopen).open(player)));
         place(LUCK_ROW, luckRow);
         you();
-        set(MenuStyle.EXIT, Menus.exit(false), e -> e.getWhoClicked().closeInventory());
+        set(MenuStyle.EXIT, Menus.exit(plugin, player, false), e -> e.getWhoClicked().closeInventory());
     }
 
     /** The Luck row's first button in place of the crates and the ticket while games of chance aren't open. */

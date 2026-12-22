@@ -175,7 +175,7 @@ public final class GiftPickerMenu extends Menu {
                     e -> new GiftPickerMenu(plugin, giver, back, null, p + 1).open(giver));
         }
         // Slot 49 is the way out and never an arrow (NavAnchorTest).
-        set(49, Menus.icon(Material.BARRIER, "&cBack"), e -> goBack());
+        set(49, Menus.exit(plugin, giver, true), e -> goBack());
     }
 
     /**
@@ -326,7 +326,7 @@ public final class GiftPickerMenu extends Menu {
                     e -> new GiftPickerMenu(plugin, giver, back, present, p + 1).open(giver));
         }
         // Slot 49 is the way out and never an arrow (NavAnchorTest).
-        set(49, Menus.icon(Material.BARRIER, "&cBack"), e -> new GiftPickerMenu(plugin, giver, back).open(giver));
+        set(49, Menus.exit(plugin, giver, true), e -> new GiftPickerMenu(plugin, giver, back).open(giver));
     }
 
     /** Everyone the picker lists, by name: online, not the giver, and seen by the giver (a vanished admin isn't). */

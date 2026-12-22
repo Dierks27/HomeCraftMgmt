@@ -203,7 +203,7 @@ final class WandSpells {
             case HAPPY_HOP -> happyHop(p, aim);
             case GROW -> grow(p, hint);
             case SNOW -> snow(p, aim);
-            case RAINBOW -> rainbow(p, aim);
+            case RAINBOW -> rainbow(p);
             case TINY, GIANT -> size(p, spell, aim);
         };
     }
@@ -803,27 +803,28 @@ final class WandSpells {
     private static final int[] BOW = {0xE53935, 0xFB8C00, 0xFDD835, 0x43A047, 0x1E88E5, 0x8E24AA};
 
     /**
-     * A rainbow from her feet to where she points, in particles: each mote is its own packet to everyone near, so the
-     * bow is drawn on a budget ({@link WandRules#RAINBOW_BUDGET} a second: few, fat motes, redrawn as the last ones
-     * fade), and each caster has one at a time (a new one replaces hers).
+     * A rainbow across her view (0.68.1; it used to run from her feet to where she pointed, and looking along it she
+     * saw a jumbled column of colours): a bow standing some blocks in front of her, a foot to each side
+     * ({@link WandRules#bow}), smaller and nearer in a room, and never behind the wall. In particles: each mote is its own packet to everyone near,
+     * so the bow is drawn on a budget ({@link WandRules#RAINBOW_BUDGET} a second: few, fat motes, redrawn as the last
+     * ones fade, every other time between the ones before), and each caster has one at a time (a new one replaces hers).
      */
-    private Outcome rainbow(Player p, Aim aim) {
+    private Outcome rainbow(Player p) {
         World w = p.getWorld();
-        Location from = p.getLocation().add(0, 0.3, 0);
-        Location to = aim.point().clone();
-        Vector flat = new Vector(aim.dir().getX(), 0, aim.dir().getZ());
-        if (flat.lengthSquared() < 1.0e-4) {
-            flat = new Vector(1, 0, 0);
-        }
-        flat.normalize();
-        if (from.distance(to) < 6) {
-            to = from.clone().add(flat.clone().multiply(8)); // pointed at her feet: a bow ahead of her all the same
-        }
-        Vector span = to.toVector().subtract(from.toVector());
-        double length = span.length();
-        double height = Math.max(2.5, length * 0.42);
-        int points = WandRules.rainbowPoints(length);
-        Vector start = from.toVector();
+        Location from = p.getLocation();
+        double yaw = Math.toRadians(from.getYaw());
+        Vector ahead = new Vector(-Math.sin(yaw), 0, Math.cos(yaw));
+        Vector right = new Vector(-Math.cos(yaw), 0, -Math.sin(yaw));
+        Location eye = p.getEyeLocation();
+        double free = free(eye, ahead, WandRules.BOW_AWAY + 1);
+        double most = WandRules.BOW_AWAY;
+        Location there = eye.clone().add(ahead.clone().multiply(WandRules.bow(free, most, most, 0, 0).away()));
+        double tall = eye.getY() - from.getY();
+        WandRules.Bow bow = WandRules.bow(free, Math.min(free(there, right, most),
+                free(there, right.clone().multiply(-1), most)), free(there, new Vector(0, 1, 0), 2 * most) + tall,
+                -from.getPitch(), tall);
+        Vector foot = from.toVector().add(ahead.clone().multiply(bow.away())).add(new Vector(0, 0.15, 0));
+        int points = WandRules.rainbowPoints(Math.PI * bow.half());
         java.util.UUID caster = p.getUniqueId();
         Object mine = new Object();
         bows.put(caster, mine);
@@ -841,14 +842,13 @@ final class WandSpells {
                     return beat < WandRules.RAINBOW_TICKS;
                 }
                 double shown = Math.min(1.0, (beat + WandRules.RAINBOW_EVERY) / 16.0); // it grows across in a second
+                double between = beat / WandRules.RAINBOW_EVERY % 2 == 0 ? 0 : 0.5;
                 for (int band = 0; band < BOW.length; band++) {
-                    Particle.DustOptions colour = dust(BOW[band], 1.9f);
-                    double lift = height - band * 0.26;
-                    for (int i = 0; i <= points * shown; i++) {
-                        double t = (double) i / points;
-                        Vector at = start.clone().add(span.clone().multiply(t));
-                        w.spawnParticle(Particle.DUST, at.getX(), at.getY() + 4 * lift * t * (1 - t) - band * 0.02,
-                                at.getZ(), 1, 0, 0, 0, 0, colour);
+                    Particle.DustOptions colour = dust(BOW[band], WandRules.bowMote(bow.half()));
+                    for (int i = 0; i + between <= points * shown; i++) {
+                        double[] at = bow.at(band, (i + between) / points);
+                        w.spawnParticle(Particle.DUST, foot.getX() + right.getX() * at[0], foot.getY() + at[1],
+                                foot.getZ() + right.getZ() * at[0], 1, 0, 0, 0, 0, colour);
                     }
                 }
                 return beat < WandRules.RAINBOW_TICKS;
@@ -860,6 +860,16 @@ final class WandSpells {
             }
         });
         return Outcome.DONE;
+    }
+
+    /** How far it is from {@code at} the way {@code dir} goes until something solid (at most {@code most}). */
+    private static double free(Location at, Vector dir, double most) {
+        try {
+            RayTraceResult hit = at.getWorld().rayTraceBlocks(at, dir, most, FluidCollisionMode.NEVER, true);
+            return hit == null ? most : hit.getHitPosition().distance(at.toVector());
+        } catch (RuntimeException e) {
+            return most; // no ray: the open air
+        }
     }
 
     // ---- Tiny and Giant ----------------------------------------------------------------------------------------------

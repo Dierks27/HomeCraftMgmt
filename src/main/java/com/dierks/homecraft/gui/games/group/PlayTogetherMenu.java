@@ -32,7 +32,7 @@ import java.util.UUID;
  *
  * A tap on a game by the leader (or by a player with no group) picks it: its own setup opens, or everyone goes at
  * once. A tap by anyone else asks the leader, who answers with one tap; nobody's tap ever moves the leader. A game
- * that can't be played now is grey with the reason in its NAME. An admin's two taps on a member's picture set (or
+ * that can't be played now is grey (the Snowball Fight a dimmed snowball) with the reason in its NAME. An admin's two taps on a member's picture set (or
  * end) "always follows me" ({@link PlayTogether#PERMISSION_FAMILY}). It repaints every second, so a friend who joins and
  * the game going on are always what it shows.
  */
@@ -95,8 +95,7 @@ public final class PlayTogetherMenu extends GameMenu {
             }
         }
         for (GroupCatalog.Entry e : catalog) {
-            Material m = Material.matchMaterial(e.icon());
-            all.add(new Tile(0, e.ready() ? (m == null ? Material.PAPER : m) : Material.GRAY_DYE,
+            all.add(new Tile(0, GroupCatalog.plain(e),
                     e.ready() && !leads ? "&a" + e.name() + " &7- ask " + leader : GroupText.entryName(e),
                     e.ready() ? "pick" : "", e));
         }
@@ -253,6 +252,9 @@ public final class PlayTogetherMenu extends GameMenu {
             }
             ItemStack icon = Menus.icon(t.material(), t.name(), lore.toArray(new String[0]));
             GroupCatalog.Entry entry = t.entry();
+            if (!"again".equals(t.action())) {
+                icon = Menus.painted(plugin, viewer, icon, GroupCatalog.picture(entry));
+            }
             if ("pick".equals(t.action()) && entry.stars() > 1) {
                 icon.editMeta(m -> m.setMaxStackSize(64)); // a bucket holds no number of its own
                 icon = Menus.count(icon, entry.stars()); // 1, 2, 3: how hard this one is

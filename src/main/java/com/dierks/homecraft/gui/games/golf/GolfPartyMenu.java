@@ -4,6 +4,7 @@ import com.dierks.homecraft.HomeCraftManagement;
 import com.dierks.homecraft.games.golf.GolfCourse;
 import com.dierks.homecraft.games.golf.GolfGroup;
 import com.dierks.homecraft.games.golf.GolfTogether;
+import com.dierks.homecraft.games.golf.GolfLook;
 import com.dierks.homecraft.games.golf.MiniGolf;
 import com.dierks.homecraft.games.group.PlayTogether;
 import com.dierks.homecraft.games.trial.PartyLobby;
@@ -95,6 +96,10 @@ public final class GolfPartyMenu extends GameMenu {
         }
         for (Tile t : tiles(view(l), back != null)) {
             if (t.slot() == EXIT || t.material() == Material.GRAY_STAINED_GLASS_PANE) {
+                continue;
+            }
+            if (t.slot() == HEADER) { // the course's own picture, as on Play together
+                set(HEADER, GolfLook.tile(plugin, viewer, l.course(), t.name(), t.lore().toArray(new String[0])), null);
                 continue;
             }
             set(t.slot(), Menus.glint(Menus.icon(t.material(), t.name(), t.lore().toArray(new String[0])),

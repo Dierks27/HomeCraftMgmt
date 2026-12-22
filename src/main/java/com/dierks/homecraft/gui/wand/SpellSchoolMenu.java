@@ -113,6 +113,6 @@ public final class SpellSchoolMenu extends Menu {
                         false, count), null);
             }
         }
-        set(WandScreens.EXIT, Menus.exit(true), e -> SpellWheelMenu.open(plugin, player));
+        set(WandScreens.EXIT, Menus.exit(plugin, player, true), e -> SpellWheelMenu.open(plugin, player));
     }
 }

@@ -62,7 +62,7 @@ public final class PalletMenu extends Menu {
             } else {
                 set(13, Menus.icon(Material.GRAY_DYE, "&7Empty Pallet"), null);
             }
-            set(22, Menus.icon(Material.BARRIER, "&cClose"), e -> e.getWhoClicked().closeInventory());
+            set(22, Menus.exit(plugin, player, false), e -> e.getWhoClicked().closeInventory());
             return;
         }
 
@@ -97,7 +97,7 @@ public final class PalletMenu extends Menu {
             set(11, Menus.icon(Material.COMPASS, "&7Buy from the Marketplace",
                     "&7Open a PC → Crate → Marketplace", "&7to buy this."), null);
         }
-        set(22, Menus.icon(Material.BARRIER, "&cClose"), e -> e.getWhoClicked().closeInventory());
+        set(22, Menus.exit(plugin, player, false), e -> e.getWhoClicked().closeInventory());
     }
 
     private ItemStack decorate(PalletDao.Listing l) {

@@ -87,7 +87,7 @@ public final class GuideMenu extends Menu {
             set(53, Menus.icon(Material.ARROW, "&f" + TITLES[page + 1] + " ▶"),
                     e -> new GuideMenu(plugin, player, page + 1, back).open(player));
         }
-        set(49, Menus.icon(Material.BARRIER, back != null ? "&cBack" : "&cClose"), e -> {
+        set(49, Menus.exit(plugin, player, back != null), e -> {
             if (back != null) {
                 back.run();
             } else {

@@ -57,7 +57,7 @@ public final class QuestRerollMenu extends Menu {
                     "&8—", "&eClick to swap this one"), e -> swap(q));
             slot += 2;
         }
-        set(49, Menus.icon(Material.BARRIER, back != null ? "&cBack" : "&cClose"), e -> {
+        set(49, Menus.exit(plugin, player, back != null), e -> {
             if (back != null) {
                 back.run();
             } else {

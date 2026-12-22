@@ -58,7 +58,19 @@ class ChristmasItemsTest {
         assertEquals("&7Christmas 2026", ChristmasItems.noseLore(2026).getFirst());
         assertEquals("&8Arcade prize", ChristmasItems.noseLore(2026).getLast());
         assertTrue(Collectors.reserved(ChristmasItems.noseId(2026)), "a config row can't take it");
-        assertNull(ChristmasItems.modelOf(ChristmasItems.NOSE), "vanilla's own look: the pack is unchanged");
+        assertEquals("hcm:rudolph_nose", ChristmasItems.modelOf(ChristmasItems.NOSE), "a shiny red ball in the pack");
+        assertEquals("minecraft:red_dye", ChristmasItems.NOSE_PLAIN.asString(), "and really red without it");
+    }
+
+    @Test
+    void whatEachIsDrawnAsWithThePackAndWithout() {
+        assertEquals("hcm:rudolph_nose", ChristmasItems.look(ChristmasItems.NOSE, true).asString());
+        assertEquals("minecraft:red_dye", ChristmasItems.look(ChristmasItems.NOSE, false).asString(),
+                "never its own item's picture: that is a grey ball");
+        assertEquals("hcm:candy_cane", ChristmasItems.look(ChristmasItems.CANE, true).asString());
+        assertNull(ChristmasItems.look(ChristmasItems.CANE, false), "an apple");
+        assertNull(ChristmasItems.look(ChristmasItems.STAR, true), "vanilla's own either way");
+        assertNull(ChristmasItems.look(null, true));
     }
 
     @Test

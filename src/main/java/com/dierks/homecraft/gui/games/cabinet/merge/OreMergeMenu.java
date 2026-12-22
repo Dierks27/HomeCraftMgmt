@@ -184,8 +184,9 @@ public final class OreMergeMenu extends GameMenu {
                     ? "&a" + CabinetGame.dailyAgain("board", merge.dailyTried(viewer)) : "&aPlay again &7- Classic"),
                     e -> start(() -> run.isDaily() ? merge.daily(viewer) : merge.classic()));
         }
-        set(49, Menus.icon(Material.BARRIER, quitArmed ? "&cBack - click again to quit" : "&cBack",
-                live ? "&7Leaving ends this game: no score." : "&7Back to the boards."), e -> {
+        set(49, Menus.exit(plugin, viewer,
+                Menus.icon(Material.BARRIER, quitArmed ? "&cBack - click again to quit" : "&cBack",
+                live ? "&7Leaving ends this game: no score." : "&7Back to the boards."), true), e -> {
             if (!ended && !quitArmed) {
                 quitArmed = true;
                 endArmed = false;

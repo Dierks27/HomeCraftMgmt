@@ -60,7 +60,7 @@ public final class MufflerMenu extends Menu {
         Muffler m = svc == null ? null : svc.at(pos);
         if (m == null) {
             set(22, Menus.icon(Material.GRAY_DYE, "&cThis muffler is gone", "&7It was broken or moved."), null);
-            set(49, Menus.icon(Material.BARRIER, "&cClose"), e -> e.getWhoClicked().closeInventory());
+            set(49, Menus.exit(plugin, player, false), e -> e.getWhoClicked().closeInventory());
             return;
         }
         boolean edit = svc.canEdit(player, m);
@@ -159,7 +159,7 @@ public final class MufflerMenu extends Menu {
                 "&7made by your game too, but &cSilent &7still",
                 "&7works on them: the muffler quiets the",
                 "&7minecart or bee itself."), null);
-        set(49, Menus.icon(Material.BARRIER, "&cClose"), e -> e.getWhoClicked().closeInventory());
+        set(49, Menus.exit(plugin, player, false), e -> e.getWhoClicked().closeInventory());
         if (edit && m.ruleCount() > 0) {
             set(51, Menus.icon(Material.MILK_BUCKET, "&cClear every choice",
                     "&7Back to hushing nothing.",

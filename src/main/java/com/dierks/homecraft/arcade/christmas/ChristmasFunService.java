@@ -110,6 +110,11 @@ public final class ChristmasFunService {
         this.counters = counters;
     }
 
+    /** 0.68.1: whether {@code p} is drawn HCM's pack models now (the hint's picture of Rudolph's nose). */
+    public boolean draws(Player p) {
+        return xmas.draws(p);
+    }
+
     public Fun settings() {
         return plugin.config().christmasFun();
     }
@@ -291,7 +296,7 @@ public final class ChristmasFunService {
             if (counters.counter(id, done) > 0) {
                 return new DeerTap(Deer.ALREADY, mask);
             }
-            ItemStack nose = ChristmasItems.nose(ChristmasRules.season(d));
+            ItemStack nose = ChristmasItems.nose(ChristmasRules.season(d), xmas.draws(p));
             if (!ChristmasService.fits(p.getInventory(), nose)) {
                 return new DeerTap(Deer.NO_ROOM, mask);
             }

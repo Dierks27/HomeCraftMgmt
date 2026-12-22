@@ -44,9 +44,10 @@ public final class JobBoardMenu extends Menu {
             buildBoard(courier);
         }
         if (back != null) {
-            set(40, Menus.icon(Material.BARRIER, "&cBack to the PC"), e -> back.run());
+            set(40, Menus.exit(plugin, player,
+                    Menus.icon(Material.BARRIER, "&cBack to the PC"), true), e -> back.run());
         } else {
-            set(40, Menus.icon(Material.BARRIER, "&cClose"), e -> e.getWhoClicked().closeInventory());
+            set(40, Menus.exit(plugin, player, false), e -> e.getWhoClicked().closeInventory());
         }
     }
 

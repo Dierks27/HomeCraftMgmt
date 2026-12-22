@@ -72,7 +72,7 @@ public final class DisplayCaseMenu extends Menu {
                 });
             }
         }
-        set(22, Menus.icon(Material.BARRIER, "&cClose"), e -> e.getWhoClicked().closeInventory());
+        set(22, Menus.exit(plugin, player, false), e -> e.getWhoClicked().closeInventory());
     }
 
     private ItemStack decorate(ItemStack mini, MiniListingDao.Listing listing) {

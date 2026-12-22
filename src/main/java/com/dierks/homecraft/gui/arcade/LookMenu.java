@@ -54,7 +54,7 @@ public final class LookMenu extends Menu {
         for (int i = 0; i < 27; i++) {
             set(i, Menus.FILLER, null);
         }
-        set(BACK, Menus.icon(Material.BARRIER, back != null ? "&cBack" : "&cClose"), e -> goBack());
+        set(BACK, Menus.exit(plugin, player, back != null), e -> goBack());
         Prize p = plugin.config().arcade().prize(id);
         Look right = plugin.looks().look(player.getUniqueId(), id);
         long now = plugin.clock().nowMillis();

@@ -52,6 +52,8 @@ public final class GroupPromptMenu extends GameMenu {
     private final long until;
     /** The game's own picture, as on the Play together screen. */
     private final Material picture;
+    /** The pack's own picture of it, or null ({@link GroupCatalog#picture}). */
+    private final String painted;
 
     public GroupPromptMenu(HomeCraftManagement plugin, PlayTogether together, Player viewer, Kind kind, UUID about,
                            Groups.Pick pick, long until) {
@@ -61,7 +63,9 @@ public final class GroupPromptMenu extends GameMenu {
         this.about = about;
         this.pick = pick;
         this.until = until;
-        this.picture = picture(together.catalog(), pick);
+        List<GroupCatalog.Entry> catalog = together.catalog();
+        this.picture = picture(catalog, pick);
+        this.painted = GroupCatalog.picture(GroupCatalog.find(catalog, pick));
         init(27, Text.of(MenuStyle.title(title(kind))));
     }
 
@@ -104,15 +108,17 @@ public final class GroupPromptMenu extends GameMenu {
             }
             case GO -> {
                 int s = seconds();
-                ItemStack game = Menus.icon(picture, "&d" + (pick == null ? "A game" : pick.name()) + " &7with "
-                        + who, "&7You go along by yourself.", "&7Tap the red one to sit it out.");
+                ItemStack game = Menus.painted(plugin, viewer, Menus.icon(picture, "&d" + (pick == null ? "A game"
+                        : pick.name()) + " &7with " + who, "&7You go along by yourself.",
+                        "&7Tap the red one to sit it out."), painted);
                 set(MIDDLE, game, null);
                 set(CLOCK, Menus.count(Menus.icon(Material.CLOCK, "&eIn " + s), Math.max(1, s)), null);
                 big(NO, Menus.icon(Material.RED_CONCRETE, "&c&l✗ Not this one", "&7You stay in the group,",
                         "&7and play the next game."), () -> together.notThisOne(viewer));
             }
             case SUGGEST -> {
-                set(MIDDLE - 1, Menus.icon(picture, "&f" + (pick == null ? "A game" : pick.name())), null);
+                set(MIDDLE - 1, Menus.painted(plugin, viewer, Menus.icon(picture, "&f" + (pick == null ? "A game"
+                        : pick.name())), painted), null);
                 set(MIDDLE, head("&d" + who + " &7wants to play &f" + (pick == null ? "a game" : pick.name())), null);
                 big(YES, Menus.glint(Menus.icon(Material.LIME_CONCRETE, "&a&l▶ Go!"), true),
                         () -> together.acceptSuggestion(viewer));

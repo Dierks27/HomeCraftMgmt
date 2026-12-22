@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.68.0-play-together`
+- **Version:** `0.68.1-red-nose`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,20 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.68.1: what a second look at the real game found.** Nothing to do on upgrade; the Clubhouse is not rebuilt, and a
+reindeer hunt that has begun carries on.
+- **Rudolph** still hides behind the tree, but looks out past its left side, so whoever looks there sees his face and a
+  bigger red nose. All the reindeer have eyes now, and Vixen on the ball pit is no longer lost in the dark.
+- **Rudolph's Red Nose** is a shiny red ball. A nose you already earned changes by itself.
+- **The unicorn's horn** turns with its head instead of running ahead of it. (The small nod of each stride is made by each
+  player's own game; the client mod's next version draws the horn on the head for that.)
+- **The Rainbow spell** stands across your view as a whole bow, smaller in a room or near a wall.
+- **The red Close and blue Back buttons** from the Cookbook are on every play and shop screen, for a player whose pack is
+  loaded.
+- **Golf looks like golf:** a flag on a green for Golf of the Week and a windmill for Tiny Golf. A Snowball Fight that is
+  closed is a dimmed snowball.
+- Jade calls the Elf "Elf", with no name floating over him.
 
 **0.68.0: Play together, one group for every game.** The owner: "It just felt very convoluted... Lilah kept getting trapped in my party and I couldn't ask her into different kinds of games."
 

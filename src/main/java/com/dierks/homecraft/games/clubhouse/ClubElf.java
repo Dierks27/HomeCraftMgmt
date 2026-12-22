@@ -1,6 +1,7 @@
 package com.dierks.homecraft.games.clubhouse;
 
 import com.dierks.homecraft.games.world.WorldEntities;
+import com.dierks.homecraft.util.LookName;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -17,7 +18,8 @@ import java.util.UUID;
 /**
  * The Christmas Elf (0.66.0): one little mannequin, half a player's size, in a green suit with a red cap and red boots
  * (dyed leather, as Santa's suit is; no skin of its own is made up), standing still in today's hiding place
- * ({@link ChristmasFunDecor#elfSpot}). It has no name over its head and makes no sound until it is tapped (the owner:
+ * ({@link ChristmasFunDecor#elfSpot}). No name is ever drawn over its head (a look-at mod is told "Elf",
+ * {@link LookName}) and it makes no sound until it is tapped (the owner:
  * nothing that leads to it, "it's just too easy"): then it hops and waves. A tap target a little bigger than it is
  * stands round it, so a small player's tap lands.
  *
@@ -77,7 +79,7 @@ final class ClubElf {
             e.setCollidable(false);
             e.setCanPickupItems(false);
             e.setRemoveWhenFarAway(false);
-            e.setCustomNameVisible(false);
+            LookName.give(e, "&aElf");
             e.setDescription(net.kyori.adventure.text.Component.empty());
             AttributeInstance scale = e.getAttribute(Attribute.SCALE);
             if (scale != null) {

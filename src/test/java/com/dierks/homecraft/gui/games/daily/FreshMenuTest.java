@@ -183,6 +183,7 @@ class FreshMenuTest {
         assertEquals(Material.YELLOW_CONCRETE, DailyTiles.icon(Slots.DAILY_PARKOUR_MEDIUM), "yellow for medium");
         assertEquals(Material.RED_CONCRETE, DailyTiles.icon(Slots.DAILY_PARKOUR_HARD), "red for hard");
         assertEquals(Material.LIGHT_BLUE_CONCRETE, DailyTiles.icon(Slots.SKY_RINGS), "light blue for the rings");
-        assertEquals(Material.MAGENTA_CONCRETE, DailyTiles.icon(Slots.DAILY_GOLF), "magenta for golf");
+        assertEquals(Material.RED_BANNER, DailyTiles.icon(Slots.DAILY_GOLF), "a flag for golf");
+        assertEquals(Material.LIME_BANNER, DailyTiles.icon(Slots.TINY_GOLF), "and a green one for the little one");
     }
 }

@@ -609,6 +609,57 @@ public final class WandRules {
         return RAINBOW_BANDS * (points + 1) * 20 / RAINBOW_EVERY;
     }
 
+    // ---- where the Rainbow stands (0.68.1) -----------------------------------------------------------------------------
+
+    /** How far in front of her the bow stands where nothing is in the way (blocks). */
+    public static final double BOW_AWAY = 7.5;
+    /** How far in front of a wall it stands, at the most; closer up a quarter of the way to it (blocks). */
+    static final double BOW_WALL = 0.6;
+    /** How far apart the bow's bands are, for a bow of the full size (blocks). */
+    public static final double BOW_BAND = 0.3;
+
+    /**
+     * A rainbow standing ACROSS the caster's view, so that she sees a bow and not its edge: a half circle whose feet
+     * stand to her left and right.
+     *
+     * @param away   how far in front of her it stands
+     * @param half   half its width, which is its height too
+     * @param lift   how far over her own feet it stands (looking up at the sky lifts it into view)
+     * @param band   how far apart its bands are
+     */
+    public record Bow(double away, double half, double lift, double band) {
+
+        /** The point {@code t} (0 her left foot of it, 1 her right) of band {@code b}: {to her right, up}. */
+        public double[] at(int b, double t) {
+            double r = half - b * band;
+            double a = Math.PI * t;
+            return new double[]{-r * Math.cos(a), lift + r * Math.sin(a)};
+        }
+    }
+
+    /**
+     * The bow for a caster with {@code ahead} blocks free in front of her (up to {@link #BOW_AWAY}), {@code aside} to
+     * the nearer side of where it would stand and {@code above} over the floor there, looking {@code up} degrees up
+     * from {@code eye} blocks over her feet. In the open it is wide enough to fill a good part of her view and small
+     * enough to be seen whole; in a room it is smaller and nearer. It is always on her side of the wall in front of
+     * her, however near that is: a bow close by is small and floats up before her eyes, so it looks the same to her.
+     */
+    public static Bow bow(double ahead, double aside, double above, double up, double eye) {
+        double away = Math.min(BOW_AWAY, ahead - Math.min(BOW_WALL, ahead * 0.25));
+        double half = away * 0.56;
+        // a tree beside it may hide a foot of it, rather than leave a bow too small to see
+        half = Math.max(Math.min(1.6, away * 0.3), Math.min(half, Math.min(aside, above) - 0.25));
+        // its feet about 24 degrees under the middle of her view, but on the ground where that is higher
+        double look = Math.tan(Math.toRadians(Math.max(0, Math.min(45, up))));
+        double lift = Math.max(0, Math.min(eye + away * (look - 0.45), above - half - 0.25));
+        return new Bow(away, half, lift, BOW_BAND * half / (BOW_AWAY * 0.56));
+    }
+
+    /** The size of the motes a bow {@code half} as wide is drawn with: fat from afar, fine close by (no smudge). */
+    public static float bowMote(double half) {
+        return (float) (half < 1.6 ? 1.54 * half / 1.6 : 1.2 + 0.9 * half / 4.2);
+    }
+
     // ---- giving a wand ------------------------------------------------------------------------------------------------
 
     /**

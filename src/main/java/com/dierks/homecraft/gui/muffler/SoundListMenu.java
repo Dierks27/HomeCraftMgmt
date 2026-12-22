@@ -88,7 +88,7 @@ final class SoundListMenu extends Menu {
         Muffler m = svc == null ? null : svc.at(pos);
         if (m == null) {
             set(22, Menus.icon(Material.GRAY_DYE, "&cThis muffler is gone", "&7It was broken or moved."), null);
-            set(49, Menus.icon(Material.BARRIER, "&cClose"), e -> e.getWhoClicked().closeInventory());
+            set(49, Menus.exit(plugin, player, false), e -> e.getWhoClicked().closeInventory());
             return;
         }
         if (keys == null) {
@@ -153,7 +153,7 @@ final class SoundListMenu extends Menu {
                     plugin.chatPrompts().prompt(player, "Which sound? Type part of its name (e.g. chicken, piston, door):",
                             input -> new SoundListMenu(plugin, player, pos, Mode.SEARCH, input).open(player)));
         }
-        set(49, Menus.icon(Material.BARRIER, "&cBack"), e -> new MufflerMenu(plugin, player, pos).open(player));
+        set(49, Menus.exit(plugin, player, true), e -> new MufflerMenu(plugin, player, pos).open(player));
         set(51, Menus.icon(Material.PAPER, "&8" + keys.size() + " sound" + (keys.size() == 1 ? "" : "s")
                 + (pages > 1 ? " · page " + (page + 1) + "/" + pages : "")), null);
         if (page + 1 < pages) {

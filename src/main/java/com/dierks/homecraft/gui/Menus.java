@@ -1,7 +1,11 @@
 package com.dierks.homecraft.gui;
 
 import com.dierks.homecraft.HomeCraftManagement;
+import com.dierks.homecraft.pack.FoodArt;
+import com.dierks.homecraft.pack.PackModels;
 import com.dierks.homecraft.util.Text;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import net.kyori.adventure.key.Key;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -109,6 +113,36 @@ public final class Menus {
     /** 0.59.0: the way-out tile: "&amp;cBack" when there is somewhere to go back to, else "&amp;cClose". */
     public static ItemStack exit(boolean back) {
         return icon(Material.BARRIER, back ? "&cBack" : "&cClose");
+    }
+
+    /** 0.68.1: whether {@code viewer} is drawn HCM's own pictures now (their pack loaded; never Bedrock). */
+    public static boolean draws(HomeCraftManagement plugin, Player viewer) {
+        PackModels pack = plugin == null ? null : plugin.packModels();
+        return pack != null && pack.drawsFor(viewer);
+    }
+
+    /**
+     * 0.68.1: {@code icon} drawn as {@code model} ({@code hcm:<name>}) for a viewer whose pack loaded; as it is for
+     * everyone else, and when {@code model} is null. Changes {@code icon} in place.
+     */
+    public static ItemStack painted(HomeCraftManagement plugin, Player viewer, ItemStack icon, String model) {
+        if (model != null && draws(plugin, viewer)) {
+            icon.setData(DataComponentTypes.ITEM_MODEL, Key.key(model));
+        }
+        return icon;
+    }
+
+    /**
+     * 0.68.1: the way out ({@link #exit(boolean)}) as {@code viewer} sees it: the pack's painted buttons (the blue Back,
+     * the red Close, the Cookbook's own), or the plain barrier without the pack. Every screen a child uses asks here.
+     */
+    public static ItemStack exit(HomeCraftManagement plugin, Player viewer, boolean back) {
+        return exit(plugin, viewer, exit(back), back);
+    }
+
+    /** {@link #exit(HomeCraftManagement, Player, boolean)} for a way out with words of its own ({@code button}). */
+    public static ItemStack exit(HomeCraftManagement plugin, Player viewer, ItemStack button, boolean back) {
+        return painted(plugin, viewer, button, FoodArt.modelId(back ? FoodArt.BACK : FoodArt.CLOSE));
     }
 
     /** 0.59.0: the previous-page arrow ({@link MenuStyle#PREV}), saying which page it goes to (1-based). */

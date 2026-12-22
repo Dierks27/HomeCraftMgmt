@@ -65,6 +65,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.SplittableRandom;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -74,7 +75,7 @@ import java.util.logging.Level;
  *
  * <p><b>What it is.</b> A vanilla horse (white, no markings), tamed, saddled and owned by its rider, wearing the coat
  * ({@link UnicornItems#coat}: horse armour of no value whose equipment asset paints the mane, tail and hooves), with a
- * horn: an item display that rides on it and is turned with it every tick ({@link UnicornItems#horn}). It is tagged
+ * horn: an item display that rides on it and turns as its head is seen to ({@link HornTurn}). It is tagged
  * with its owner, never saved, can't be hurt, leashed, bred, fed, pushed through a portal or into a boat, tramples
  * nothing and drops nothing; its inventory opens (so the E key shows your own things while you ride) but nothing in it
  * moves. Only its owner rides it.
@@ -106,12 +107,30 @@ public final class UnicornService implements Listener {
             Material.PINK_TULIP, Material.OXEYE_DAISY, Material.ALLIUM};
     static final int[] SPARKLE = {0xFF8FC8, 0xC08BFF, 0x7CC4F2, 0x8EE0A0, 0xFFE25A};
 
+    /** One of a unicorn's horns: drawn by the pack or an end rod, and turned for its rider's eyes or everybody else's. */
+    private static final class Horn {
+        final UUID id;
+        final boolean pack;
+        final boolean riders;
+        /** How far the head it stands on is bowed (degrees). */
+        float bow;
+
+        Horn(UUID id, boolean pack, boolean riders) {
+            this.id = id;
+            this.pack = pack;
+            this.riders = riders;
+        }
+    }
+
     /** One unicorn that is out. */
     private static final class Out {
         final UUID owner;
         final UUID horse;
-        UUID hornPack;
-        UUID hornPlain;
+        /** Its horns: one is seen by each player ({@link #showHorn}). */
+        final List<Horn> horns = new ArrayList<>(4);
+        final HornTurn turn = new HornTurn();
+        /** Who rides it, as the horns were last shown. */
+        UUID rider;
         Location last;
         int sinceFlower;
         final List<UUID> flowers = new ArrayList<>();
@@ -174,18 +193,19 @@ public final class UnicornService implements Listener {
 
     /** The horn of {@code o} as the settings have it now: any that rides is removed, and (with the horn on) made again. */
     private void horns(Out o, AbstractHorse h) {
-        for (UUID id : new UUID[]{o.hornPack, o.hornPlain}) {
-            Entity part = id == null ? null : Bukkit.getEntity(id);
+        for (Horn horn : o.horns) {
+            Entity part = Bukkit.getEntity(horn.id);
             if (part != null) {
                 h.removePassenger(part);
                 part.remove();
             }
         }
-        o.hornPack = null;
-        o.hornPlain = null;
+        o.horns.clear();
         if (settings.horn()) {
-            o.hornPack = hornOn(h, true);
-            o.hornPlain = hornOn(h, false);
+            for (boolean riders : new boolean[]{false, true}) {
+                o.horns.add(new Horn(hornOn(h, true), true, riders));
+                o.horns.add(new Horn(hornOn(h, false), false, riders));
+            }
             showHorn(o);
         }
     }
@@ -290,6 +310,7 @@ public final class UnicornService implements Listener {
                 }
                 h.getPathfinder().stopPathfinding();
                 h.teleport(beside);
+                h.setBodyYaw(beside.getYaw()); // the whole of it faces the way it was put, not its head alone
                 greet(p, h);
                 return null;
             }
@@ -442,43 +463,97 @@ public final class UnicornService implements Listener {
             made.setItemStack(UnicornItems.horn(pack));
             made.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
             made.setVisibleByDefault(false);
-            made.setTeleportDuration(2);
-            // an end rod's own middle is half way up it: lifted so that it too stands on the forehead
-            float lift = pack ? 0f : 0.5f * HORN_SIZE;
-            Quaternionf tilt = new Quaternionf().rotateX(HORN_TILT);
-            Vector3f up = new Vector3f(0, lift, 0).rotate(tilt);
-            made.setTransformation(new Transformation(new Vector3f((float) 0, (float) settings.hornUp(),
-                    (float) settings.hornForward()).add(up), tilt, new Vector3f(HORN_SIZE, HORN_SIZE, HORN_SIZE),
-                    new Quaternionf()));
+            made.setTeleportDuration(HornTurn.HORSE_SENDS_EVERY);
+            made.setTransformation(hornAt(pack, 0f));
             made.setRotation(h.getBodyYaw(), 0f);
         });
         h.addPassenger(d);
         return d.getUniqueId();
     }
 
-    /** Each player near is shown the horn they can draw: the pack's model, or the end rod. */
+    /** Where a horn stands on a head bowed by {@code bow} degrees. */
+    private Transformation hornAt(boolean pack, float bow) {
+        // an end rod's own middle is half way up it: lifted so that it too stands on the forehead
+        HornTurn.Pose at = HornTurn.pose((float) settings.hornForward(), (float) settings.hornUp(), HORN_TILT,
+                pack ? 0f : 0.5f * HORN_SIZE, bow);
+        return new Transformation(at.place(), at.turn(), new Vector3f(HORN_SIZE, HORN_SIZE, HORN_SIZE),
+                new Quaternionf());
+    }
+
+    /**
+     * Each player near is shown one horn: the one they can draw (the pack's model, or the end rod), turned for the
+     * rider's eyes when they ride it and for everybody else's otherwise ({@link HornTurn}).
+     */
     private void showHorn(Out o) {
-        Entity pack = o.hornPack == null ? null : Bukkit.getEntity(o.hornPack);
-        Entity plain = o.hornPlain == null ? null : Bukkit.getEntity(o.hornPlain);
-        if (pack == null && plain == null) {
-            return;
-        }
-        Entity anchor = pack != null ? pack : plain;
-        for (Player viewer : anchor.getWorld().getPlayers()) {
-            boolean draws = wardrobe.draws(viewer);
-            if (pack != null) {
-                if (draws) {
-                    viewer.showEntity(plugin, pack);
+        for (Horn horn : o.horns) {
+            Entity part = Bukkit.getEntity(horn.id);
+            if (part == null) {
+                continue;
+            }
+            for (Player viewer : part.getWorld().getPlayers()) {
+                if (horn.pack == wardrobe.draws(viewer) && horn.riders == viewer.getUniqueId().equals(o.rider)) {
+                    viewer.showEntity(plugin, part);
                 } else {
-                    viewer.hideEntity(plugin, pack);
+                    viewer.hideEntity(plugin, part);
                 }
             }
-            if (plain != null) {
-                if (draws) {
-                    viewer.hideEntity(plugin, plain);
-                } else {
-                    viewer.showEntity(plugin, plain);
-                }
+        }
+    }
+
+    /**
+     * One horn turned. On foot it takes as many steps as the horse does; under a rider one, and it bows with the head.
+     */
+    private void turn(AbstractHorse h, Horn horn, float yaw, float bow, int steps) {
+        if (!(Bukkit.getEntity(horn.id) instanceof ItemDisplay part)) {
+            return;
+        }
+        if (part.getTeleportDuration() != steps) {
+            part.setTeleportDuration(steps);
+        }
+        part.setRotation(yaw, 0f);
+        if (Math.abs(bow - horn.bow) >= 0.5f || bow == 0f && horn.bow != 0f) {
+            horn.bow = bow;
+            part.setInterpolationDelay(0);
+            part.setInterpolationDuration(steps);
+            part.setTransformation(hornAt(horn.pack, bow));
+        }
+        if (!h.getPassengers().contains(part)) {
+            h.addPassenger(part);
+        }
+    }
+
+    /** The horns turned with the head, as each player sees it ({@link HornTurn}). */
+    private void turnHorns(Out o, AbstractHorse h) {
+        Player rider = null;
+        for (Entity e : h.getPassengers()) {
+            if (e instanceof Player p) {
+                rider = p;
+                break;
+            }
+        }
+        UUID now = rider == null ? null : rider.getUniqueId();
+        if (!Objects.equals(now, o.rider)) {
+            o.rider = now;
+            o.turn.forgetLook();
+            showHorn(o);
+        }
+        if (rider != null) {
+            Location look = rider.getLocation();
+            o.turn.look(look.getYaw(), look.getPitch());
+            for (Horn horn : o.horns) {
+                turn(h, horn, o.turn.yaw(horn.riders), o.turn.bow(horn.riders), 1);
+            }
+            return;
+        }
+        // It looks where it goes: a client draws the neck bent (away from under the horn) while the head is behind.
+        // (A mob's getYaw() is its head's; its body's is the way it walks.)
+        float yaw = h.getBodyYaw();
+        if (h.getYaw() != yaw) {
+            h.setRotation(yaw, 0f);
+        }
+        if (HornTurn.toldNow(h.getTicksLived())) {
+            for (Horn horn : o.horns) {
+                turn(h, horn, yaw, 0f, HornTurn.HORSE_SENDS_EVERY);
             }
         }
     }
@@ -525,8 +600,8 @@ public final class UnicornService implements Listener {
             }
             e.remove();
         }
-        for (UUID id : new UUID[]{o.hornPack, o.hornPlain}) {
-            Entity part = id == null ? null : Bukkit.getEntity(id);
+        for (Horn horn : o.horns) {
+            Entity part = Bukkit.getEntity(horn.id);
             if (part != null) {
                 part.remove();
             }
@@ -561,8 +636,8 @@ public final class UnicornService implements Listener {
         }
         if (UnicornItems.isPart(e)) {
             for (Out o : out.values()) {
-                if (e.getUniqueId().equals(o.hornPack) || e.getUniqueId().equals(o.hornPlain)
-                        || o.flowers.contains(e.getUniqueId())) {
+                if (o.flowers.contains(e.getUniqueId())
+                        || o.horns.stream().anyMatch(horn -> horn.id.equals(e.getUniqueId()))) {
                     return false;
                 }
             }
@@ -616,17 +691,7 @@ public final class UnicornService implements Listener {
                 follow(h, owner, distance);
             }
         }
-        // the horn turns with the body
-        float yaw = h.getBodyYaw();
-        for (UUID id : new UUID[]{o.hornPack, o.hornPlain}) {
-            Entity horn = id == null ? null : Bukkit.getEntity(id);
-            if (horn != null) {
-                horn.setRotation(yaw, 0f);
-                if (!h.getPassengers().contains(horn)) {
-                    h.addPassenger(horn);
-                }
-            }
-        }
+        turnHorns(o, h);
         trail(o, h);
     }
 
@@ -656,6 +721,7 @@ public final class UnicornService implements Listener {
             if (beside != null && owner.isOnGround()) {
                 h.getPathfinder().stopPathfinding();
                 h.teleport(beside);
+                h.setBodyYaw(beside.getYaw()); // the whole of it faces the way it was put, not its head alone
             }
         } else if (distance < 3.0) {
             h.getPathfinder().stopPathfinding();

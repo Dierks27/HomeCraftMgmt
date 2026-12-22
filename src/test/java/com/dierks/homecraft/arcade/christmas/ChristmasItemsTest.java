@@ -63,6 +63,17 @@ class ChristmasItemsTest {
     }
 
     @Test
+    void whatEachIsDrawnAsWithThePackAndWithout() {
+        assertEquals("hcm:rudolph_nose", ChristmasItems.look(ChristmasItems.NOSE, true).asString());
+        assertEquals("minecraft:red_dye", ChristmasItems.look(ChristmasItems.NOSE, false).asString(),
+                "never its own item's picture: that is a grey ball");
+        assertEquals("hcm:candy_cane", ChristmasItems.look(ChristmasItems.CANE, true).asString());
+        assertNull(ChristmasItems.look(ChristmasItems.CANE, false), "an apple");
+        assertNull(ChristmasItems.look(ChristmasItems.STAR, true), "vanilla's own either way");
+        assertNull(ChristmasItems.look(null, true));
+    }
+
+    @Test
     void theirIdsAreKeptOffConfigRows() {
         for (String id : List.of(ChristmasItems.caneId(2026), ChristmasItems.keepsakeId(2026),
                 ChristmasItems.starId(2026))) {

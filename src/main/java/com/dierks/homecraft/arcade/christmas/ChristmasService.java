@@ -10,6 +10,7 @@ import com.dierks.homecraft.games.RewardKind;
 import com.dierks.homecraft.games.clubhouse.Clubhouse;
 import com.dierks.homecraft.games.event.Announcer;
 import com.dierks.homecraft.games.gen.NewCoursesNudge;
+import com.dierks.homecraft.gui.Menu;
 import com.dierks.homecraft.pack.PackModels;
 import com.dierks.homecraft.storage.AchievementDao;
 import com.dierks.homecraft.util.Fireworks;
@@ -23,14 +24,21 @@ import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerResourcePackStatusEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.potion.PotionEffect;
@@ -43,6 +51,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -123,6 +132,8 @@ public final class ChristmasService implements Listener {
     private final HomeCraftManagement plugin;
     private final AchievementDao counters;
     private BukkitTask task;
+    /** Whether the item frames loaded at the start have been looked at ({@link #drawFrames}). */
+    private boolean framesSeen;
     /** The preview: Christmas's clock this far from the real one, while {@link #previewing}. */
     private long offsetMs;
     private boolean previewing;
@@ -152,6 +163,7 @@ public final class ChristmasService implements Listener {
         stop();
         view = null;
         recentAt = 0;
+        framesSeen = false;
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::second, 40L, 20L);
     }
 
@@ -514,10 +526,61 @@ public final class ChristmasService implements Listener {
         }
     }
 
+    /** What a player keeps their things in: these are looked over as they are opened. */
+    private static final Set<InventoryType> STORAGE = Set.of(InventoryType.CHEST, InventoryType.ENDER_CHEST,
+            InventoryType.BARREL, InventoryType.SHULKER_BOX, InventoryType.HOPPER, InventoryType.DISPENSER,
+            InventoryType.DROPPER);
+
+    /**
+     * 0.68.1, a chest opened: the canes and noses in it get the opener's look, so a nose put away before its picture
+     * was painted shows it at once. Never one of HCM's own screens, whose tiles are pictures and no items.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onOpen(InventoryOpenEvent event) {
+        if (event.getPlayer() instanceof Player p && STORAGE.contains(event.getInventory().getType())
+                && !(event.getInventory().getHolder(false) instanceof Menu)) {
+            draw(event.getInventory(), draws(p));
+        }
+    }
+
+    /** 0.68.1: item frames load with their chunk: a nose that hangs in one gets its picture. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onFramesLoad(EntitiesLoadEvent event) {
+        drawFrames(event.getEntities());
+    }
+
+    /**
+     * Each of Rudolph's noses that hangs in one of these frames with the look it has when nobody in particular holds it
+     * (the magic wand's rule, {@code WandService#pictured}: everybody sees the same frame).
+     */
+    private void drawFrames(Collection<? extends Entity> entities) {
+        for (Entity e : entities) {
+            if (!(e instanceof ItemFrame frame)) {
+                continue;
+            }
+            try {
+                ItemStack it = frame.getItem();
+                if (!ChristmasItems.isNose(it)) {
+                    continue;
+                }
+                ItemStack was = it.clone();
+                ChristmasItems.withModel(it, plugin.wand() != null && plugin.wand().pictured());
+                if (!it.equals(was)) {
+                    frame.setItem(it, false);
+                }
+            } catch (RuntimeException ignored) {
+                // it keeps the look it had
+            }
+        }
+    }
+
     /** Every candy cane (and Rudolph's nose) {@code p} carries drawn by the pack ({@code on}) or as its plain item. */
     void drawCanes(Player p, boolean on) {
+        draw(p.getInventory(), on);
+    }
+
+    private static void draw(Inventory inv, boolean on) {
         try {
-            PlayerInventory inv = p.getInventory();
             ItemStack[] all = inv.getContents();
             for (int i = 0; i < all.length; i++) {
                 ItemStack it = all[i];
@@ -537,6 +600,12 @@ public final class ChristmasService implements Listener {
     // ---- the lines in chat ----------------------------------------------------------------------------------------
 
     private void second() {
+        if (!framesSeen) { // the first time, for the pack is ready by now: the frames that were loaded before
+            framesSeen = true;
+            for (World w : Bukkit.getWorlds()) {
+                drawFrames(w.getEntitiesByClass(ItemFrame.class));
+            }
+        }
         Christmas c = settings();
         if (!c.enabled()) {
             return;

@@ -33,7 +33,8 @@ import java.util.List;
  * {@code hcm:candy_cane_keepsake}) for a player whose pack loaded; anyone else sees its plain base item, never a missing
  * model. So the model goes on a cane only for a holder who draws it ({@link #withModel}), and comes off (or back on) as
  * their pack's status changes ({@code ChristmasService}). Rudolph's nose is drawn the same way (0.68.1,
- * {@link PlayArt}), and one earned before then takes its picture the next time its owner's things are looked at.
+ * {@link PlayArt}), and one earned before then takes its picture where it is: carried, in a chest as that is opened, or
+ * hung in an item frame.
  *
  * <p>All three carry {@code hcm:token_prize}, so every money, craft, brew and trade surface refuses them (a stick is never
  * crafted into a tool, an apple never into a golden apple), and {@code hcm:xmas_item}, what each is. None carries
@@ -209,25 +210,28 @@ public final class ChristmasItems {
      * it should have. Changes {@code item} in place.
      */
     public static ItemStack withModel(ItemStack item, boolean on) {
-        String model = modelOf(kind(item));
+        String kind = kind(item);
+        String model = modelOf(kind);
         if (model == null) {
             return item;
         }
-        Key want = on ? Key.key(model) : null;
+        Key want = look(kind, on);
         Key have = item.getData(DataComponentTypes.ITEM_MODEL);
-        if (!on && NOSE.equals(kind(item))) {
-            if (!NOSE_PLAIN.equals(have)) {
-                item.setData(DataComponentTypes.ITEM_MODEL, NOSE_PLAIN);
-            }
-            return item;
-        }
-        boolean drawn = have != null && have.asString().equals(model);
-        if (on && !drawn) {
+        if (want != null && !want.equals(have)) {
             item.setData(DataComponentTypes.ITEM_MODEL, want);
-        } else if (!on && drawn) {
+        } else if (want == null && have != null && have.asString().equals(model)) {
             item.resetData(DataComponentTypes.ITEM_MODEL);
         }
         return item;
+    }
+
+    /** The picture one of this kind is given, for the pack ({@code on}) or without; {@code null}: its own item's. */
+    static Key look(String kind, boolean on) {
+        if (!on) {
+            return NOSE.equals(kind) ? NOSE_PLAIN : null;
+        }
+        String model = modelOf(kind);
+        return model == null ? null : Key.key(model);
     }
 
     /** What a Christmas item is ({@link #CANE}, {@link #KEEPSAKE}, {@link #STAR}), or {@code null} for anything else. */
@@ -240,6 +244,11 @@ public final class ChristmasItems {
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /** 0.68.1: Rudolph's Red Nose. */
+    public static boolean isNose(ItemStack item) {
+        return NOSE.equals(kind(item));
     }
 
     /** A candy cane to eat. */

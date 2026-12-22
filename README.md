@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.69.0-rosebell-castle`
+- **Version:** `0.70.0-real-skirts`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,14 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.70.0: the princess dresses have real skirts.** The owner, at the first pictures: "Shut up!!! This is amazing!!!!!!!"
+- Each of the six dresses has a flared skirt of its own, with folds, its own motif, a lace hem, a waistband and a bow at
+  the back. It turns, leans and sneaks with whoever wears it, gives way to every step, and lies over the lap on the unicorn.
+- **CraftBridge Client 0.7.0** draws them, from models in the server's pack; without the mod, or with an older one, the
+  dresses look as they did. An older HCM with the new mod looks as before, too.
+- Somebody in a skirt is drawn taking smaller steps, and wings are spread over the skirt; only the picture changes.
+- No config, data or block change. **Back to 0.69.0:** the jar alone.
 
 **0.69.0: Rosebell Castle opens its gate, and a new trophy hall.** The owner, on the castle: "This looks amazing", and on
 the old trophy room: "it looks really rough still".

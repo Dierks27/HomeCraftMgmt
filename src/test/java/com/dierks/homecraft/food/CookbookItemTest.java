@@ -27,11 +27,12 @@ class CookbookItemTest {
     @Test
     void aBookTaggedAsAKitchenItem() throws Exception {
         assertEquals("cookbook", CookbookItem.ID);
-        assertEquals(Material.BOOK, CookbookItem.BASE, "a plain book without the pack");
+        assertEquals(Material.GUSTER_BANNER_PATTERN, CookbookItem.BASE, "a sheet of paper without the pack: no book,"
+                + " or JEI lists the Cookbook under the bookshelf and the enchanting table");
         assertNull(FoodCatalog.get(CookbookItem.ID), "not a dish: nothing eats it and no treat comes of it");
         assertTrue(FoodArt.draws(CookbookItem.ID), "its own picture in the pack");
         assertEquals("hcm:cookbook", KitchenItems.modelFor(CookbookItem.ID, true), "for a holder whose pack loaded");
-        assertNull(KitchenItems.modelFor(CookbookItem.ID, false), "a plain book for everyone else");
+        assertNull(KitchenItems.modelFor(CookbookItem.ID, false), "its plain base for everyone else");
         assertTrue(PackModels.modelNames().contains(CookbookItem.ID), "so the owner's drop-in can replace it");
         // tagged with the Kitchen's own tag, so the Kitchen's guards and its look-over hold for it
         String src = KitchenPicturesTest.source("food/CookbookItem.java");
@@ -80,6 +81,10 @@ class CookbookItemTest {
         }
         for (Dish d : FoodCatalog.ALL) {
             assertFalse(d.base() == Material.BOOK, d.id() + " is a book underneath");
+            assertFalse(d.base() == CookbookItem.BASE, d.id() + " is the Cookbook underneath");
+        }
+        for (com.dierks.homecraft.food.farm.Crop c : com.dierks.homecraft.food.farm.Crop.values()) {
+            assertFalse(c.seedsBase() == CookbookItem.BASE || c.produceBase() == CookbookItem.BASE, c.id());
         }
     }
 

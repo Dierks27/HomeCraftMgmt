@@ -98,7 +98,8 @@ class FoodCatalogTest {
     void drinksAreDrunkAndBowlsComeBack() {
         for (Dish d : FoodCatalog.of(Group.DRINK)) {
             assertEquals(Style.DRINK, d.style(), d.id());
-            assertEquals(Material.POTION, d.base(), "a drink is in a bottle: " + d.id());
+            assertEquals(Material.OMINOUS_BOTTLE, d.base(), "a drink is in a bottle (one no brewing stand takes): "
+                    + d.id());
             assertTrue(d.tint() >= 0, "with its own colour: " + d.id());
             assertEquals(Material.GLASS_BOTTLE, KitchenItems.remainder(d.style()), "the bottle comes back");
         }
@@ -224,7 +225,10 @@ class FoodCatalogTest {
         // Every tagged input's base is its own: no two ingredients (or produce) share one, and none is a vanilla item a
         // Kitchen recipe also takes plain. Otherwise the recipe book's click-to-fill and the server's material match could
         // take the one for the other. If this fails after merging the crops, give the produce a different base.
+        // (The bases are items vanilla does nothing with, VanillaUsesTest; this still has to hold among themselves:
+        // where the recipes are registered by material, two inputs on one base would make two recipes one.)
         Map<String, Material> bases = inputBases();
+        assertTrue(bases.size() >= 20, "the ingredients, the foods cooked on and the six crops: " + bases.keySet());
         Map<Material, String> seen = new HashMap<>();
         for (Map.Entry<String, Material> e : bases.entrySet()) {
             assertNotNull(e.getValue(), "a base for " + e.getKey());

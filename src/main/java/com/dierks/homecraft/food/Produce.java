@@ -7,9 +7,9 @@ import org.bukkit.inventory.ItemStack;
 
 /**
  * The crops' produce as the Kitchen sees it: the one place its recipes, its tests and {@code /hcm food give} get a
- * tomato from. Both come from the farm ({@link Crop}, {@link CropItems}): a beetroot tomato, big dripleaf lettuce, yellow
- * dye corn, white dye rice, nether wart strawberry and orange dye chili pepper, each named with its item name and tagged
- * with its {@link FoodTag} id. The recipes take produce by that id only, never by the item's exact look.
+ * tomato from. Both come from the farm ({@link Crop}, {@link CropItems}): a tomato, lettuce, corn, rice, strawberry
+ * and chili pepper, each on a base of its own that vanilla does nothing with, named with its item name and tagged with
+ * its {@link FoodTag} id. The recipes take produce by that id only, never by the item's exact look.
  *
  * <p>Two rules ({@code FoodCatalogTest} checks them against whatever this returns): each produce's base is different from
  * every Kitchen ingredient's and every other produce's, and none is an item a Kitchen recipe also takes plain (an apple,

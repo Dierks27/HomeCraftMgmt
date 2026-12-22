@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -81,7 +82,7 @@ class KitchenRecipesTest {
         assertNotNull(toast);
         assertTrue(KitchenRecipes.accepts(toast, grid(plain(Material.BREAD))));
         assertFalse(KitchenRecipes.accepts(toast, grid(new Slot(Material.BREAD, "taco"))));
-        // a hot dog takes plain bread and a plain cooked porkchop: a grilled cheese or bacon and eggs won't do
+        // a hot dog takes plain bread and a plain cooked porkchop: a Kitchen food built on either won't do
         KitchenRecipe hotDog = recipe("hot_dog");
         assertTrue(KitchenRecipes.accepts(hotDog, grid(plain(Material.BREAD), plain(Material.COOKED_PORKCHOP))));
         assertFalse(KitchenRecipes.accepts(hotDog, grid(new Slot(Material.BREAD, "grilled_cheese"),
@@ -92,6 +93,77 @@ class KitchenRecipesTest {
         assertFalse(KitchenRecipes.accepts(recipe("pizza"), grid(new Slot(Material.PUMPKIN_PIE, "pizza"))),
                 "a baked pizza doesn't go back in the oven");
         assertTrue(KitchenRecipes.accepts(recipe("pizza"), grid(tagged("raw_pizza"))));
+    }
+
+    /** A tagged item as it was made before the bases changed. */
+    private static Slot old(String id) {
+        Material m = VanillaUsesTest.OLD.get(id);
+        assertNotNull(m, id);
+        assertFalse(m == KitchenRecipes.baseOf(id), id + " has a new base");
+        return new Slot(m, id);
+    }
+
+    /**
+     * The bases changed (no vanilla recipe names one now). What players already hold was made on the old ones, and is
+     * the same food by its id: every recipe still takes it, alone or mixed with new ones, and it still cooks.
+     */
+    @Test
+    void anItemMadeOnAnOlderBaseIsStillThatFood() {
+        assertTrue(VanillaUsesTest.OLD.keySet().containsAll(KitchenRecipes.inputs()), "every input had a base");
+        for (KitchenRecipe r : KitchenRecipes.ALL) {
+            List<Slot> was = new ArrayList<>();
+            List<Slot> mixed = new ArrayList<>();
+            boolean flip = false;
+            for (KitchenRecipe.Part p : r.parts()) {
+                was.add(p.tagged() ? old(p.food()) : plain(p.plain().getFirst()));
+                mixed.add(!p.tagged() ? plain(p.plain().getFirst()) : (flip = !flip) ? old(p.food()) : tagged(p.food()));
+            }
+            assertTrue(KitchenRecipes.accepts(r, was), r.result() + " from items made on the old bases");
+            assertTrue(KitchenRecipes.accepts(r, mixed), r.result() + " from old and new together");
+            if (r.kind() == KitchenRecipe.Kind.COOK) {
+                for (Station at : r.stations()) {
+                    Slot in = was.getFirst();
+                    assertEquals(r, KitchenRecipes.cooking(at, in.type(), in.food()), r.result() + " at " + at);
+                    assertFalse(KitchenRecipes.refusedCooking(at, in.type(), in.food(), any -> true),
+                            "an old " + in + " still cooks at " + at);
+                }
+            }
+        }
+        // a raw pizza that is still a pumpkin pie goes in the oven; the plain pie it was built on never did
+        assertFalse(KitchenRecipes.refusedCooking(Station.FURNACE, Material.PUMPKIN_PIE, "raw_pizza", any -> true));
+        assertFalse(KitchenRecipes.refusedCooking(Station.FURNACE, Material.PUMPKIN_PIE, null, any -> true),
+                "a plain pumpkin pie is nobody's stand-in any more: vanilla's business");
+    }
+
+    @Test
+    void whatIsRefusedCooking() {
+        Material rawPizza = KitchenRecipes.baseOf("raw_pizza");
+        // its own recipe cooks it, where it is registered
+        assertFalse(KitchenRecipes.refusedCooking(Station.FURNACE, rawPizza, "raw_pizza", any -> true));
+        assertFalse(KitchenRecipes.refusedCooking(Station.SMOKER, rawPizza, "raw_pizza", any -> true));
+        assertTrue(KitchenRecipes.refusedCooking(Station.CAMPFIRE, rawPizza, "raw_pizza", any -> true),
+                "a pizza doesn't bake on a campfire");
+        assertTrue(KitchenRecipes.refusedCooking(Station.FURNACE, rawPizza, "raw_pizza", any -> false),
+                "nor anywhere while pizza is left out");
+        // a Kitchen item with no recipe there
+        assertTrue(KitchenRecipes.refusedCooking(Station.FURNACE, KitchenRecipes.baseOf("pizza"), "pizza", any -> true),
+                "a baked pizza doesn't go back in");
+        assertTrue(KitchenRecipes.refusedCooking(Station.FURNACE, KitchenRecipes.baseOf("marshmallow"), "marshmallow",
+                any -> true), "a marshmallow only toasts on a campfire");
+        assertFalse(KitchenRecipes.refusedCooking(Station.CAMPFIRE, KitchenRecipes.baseOf("marshmallow"), "marshmallow",
+                any -> true));
+        // a plain vanilla item: an egg fries, a plain item of an input's base is refused (the server would find the
+        // Kitchen's recipe for it by its material), anything else is vanilla's business
+        assertFalse(KitchenRecipes.refusedCooking(Station.FURNACE, Material.EGG, null, any -> true));
+        assertTrue(KitchenRecipes.refusedCooking(Station.FURNACE, rawPizza, null, any -> true),
+                "a plain " + rawPizza + " is no raw pizza");
+        assertFalse(KitchenRecipes.refusedCooking(Station.FURNACE, rawPizza, null, any -> false),
+                "with pizza left out nothing is registered for it");
+        assertFalse(KitchenRecipes.refusedCooking(Station.FURNACE, Material.BEEF, null, any -> true));
+        assertFalse(KitchenRecipes.refusedCooking(Station.FURNACE, Material.IRON_ORE, null, any -> true));
+        // no station (a blast furnace): only a food id is refused
+        assertTrue(KitchenRecipes.refusedCooking(null, rawPizza, "raw_pizza", any -> true));
+        assertFalse(KitchenRecipes.refusedCooking(null, Material.EGG, null, any -> true));
     }
 
     @Test

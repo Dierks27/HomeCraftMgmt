@@ -22,9 +22,13 @@ import java.util.List;
  * <p><b>The item.</b> The dish's base with its name as an item name (not a custom name, so vanilla's recipe book counts
  * it as an ingredient the player has), at most one short line of lore, and its {@link FoodTag} id. A food gets Paper's
  * {@code food} and {@code consumable} components: its hunger, saturation, eating time, the drinking animation and sound
- * for a drink, and what comes back (a bowl, a glass bottle). An ingredient that isn't eaten has both taken off, so a
- * pumpkin pie underneath is no pie. Effects are not on the item: {@link KitchenService} gives them when it is eaten,
- * under the config of the day.
+ * for a drink, and what comes back (a bowl, a glass bottle); they replace the base's own, so the poisonous potato
+ * under a pizza poisons nobody. An ingredient that isn't eaten has both taken off, so a stew underneath is no stew.
+ * Whatever else the base would do by itself comes off too ({@link Bases#inert}). Effects are not on the item:
+ * {@link KitchenService} gives them when it is eaten, under the config of the day.
+ *
+ * <p><b>An item made on an older base</b> (a jam that was a honey bottle) is still that food: everything recognises it
+ * by its id. {@link #settled} makes it the item of the day, material and all.
  *
  * <p><b>The picture.</b> A player whose HCM pack loaded sees {@code hcm:<id>} ({@link FoodArt}); everyone else sees the
  * plain base, never a missing model. The model is put on and taken off by {@link #withModel}, by the holder's pack
@@ -82,18 +86,17 @@ public final class KitchenItems {
             } else {
                 item.unsetData(DataComponentTypes.USE_REMAINDER);
             }
-            if (back != null && d.base().getMaxStackSize() < STACK) {
-                item.setData(DataComponentTypes.MAX_STACK_SIZE, STACK);
-            }
         }
-        if (d.base() == Material.POTION) {
-            // 0.64.1: no potion contents at all. While a potion has them the game names it after them and ignores the
-            // item's own name (PotionItem.getName), so every drink read "Uncraftable Potion"; without them the name is
-            // the drink's, and there is no "No Effects" line to hide. The cost is the bottle's own colour for a player
-            // without the pack (Dish.tint is no longer shown); a pack player sees the drink's picture either way.
-            item.unsetData(DataComponentTypes.POTION_CONTENTS);
-        }
+        // What the vanilla item underneath would do by itself comes off (a disc's song, a bottle's omen), and the
+        // stack size is the Kitchen's whatever the base's: a bowl or a bottle by sixteen, the rest by sixty-four.
+        Bases.inert(item);
+        Bases.stack(item, stack(d));
         return item;
+    }
+
+    /** How high {@code d} stacks: a bowl food and a drink by {@link #STACK}, everything else by a full stack. */
+    static int stack(Dish d) {
+        return remainder(d.style()) != null ? STACK : Bases.FULL;
     }
 
     /** What comes back after eating: a bowl, a glass bottle, or nothing. */
@@ -175,8 +178,9 @@ public final class KitchenItems {
     /**
      * What {@code item} should be for a holder whose pack look is {@code on}, or {@code null} when it is exactly that
      * already (or carries no food id): {@link #look} of its id, as many as there are. An item of an id nobody makes any
-     * more only has its model put on or taken off. So an item made by an older version, or one that picked up a stray
-     * difference, becomes the one a recipe takes and JEI knows.
+     * more only has its model put on or taken off. So an item made by an older version (on another base: the result
+     * is the item of the day, its material too), or one that picked up a stray difference, becomes the one a recipe
+     * takes and JEI knows. Nothing is lost or made: as many come back as went in.
      */
     public static ItemStack settled(ItemStack item, boolean on) {
         String id = idOf(item);
@@ -194,6 +198,24 @@ public final class KitchenItems {
         ItemStack out = want.clone();
         out.setAmount(item.getAmount());
         return out;
+    }
+
+    /** Whether {@code item} wears its food's pack model now ({@code hcm:<id>}). */
+    public static boolean drawn(ItemStack item) {
+        String id = idOf(item);
+        if (id == null || !FoodArt.draws(id)) {
+            return false;
+        }
+        Key have = item.getData(DataComponentTypes.ITEM_MODEL);
+        return have != null && have.asString().equals(FoodArt.modelId(id));
+    }
+
+    /**
+     * {@link #settled} in the look {@code item} has now: for an item nobody is looking at (one in a furnace's input,
+     * one a chest spilled), which keeps its look and only becomes the item of the day.
+     */
+    public static ItemStack settledAsItIs(ItemStack item) {
+        return settled(item, drawn(item));
     }
 
     /**

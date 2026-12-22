@@ -79,6 +79,13 @@ import java.util.Set;
  * furnace has none: whoever looks sees the plain base, never a missing model. (0.64.0: with the recipe book's pictures
  * on, a furnace's output is the recipe's own result, drawn; it has to be, or the furnace would stop after one.)
  * 0.64.0: the look-over settles each item on the one exact item of its id ({@link KitchenItems#settled}).
+ *
+ * <p><b>An item made on an older base</b> (the bases changed so that no vanilla recipe names one, {@link Bases}) is
+ * the same food by its id: the recipes that match by food id take it as it is, {@link KitchenGuard} lets it craft and
+ * cook, and it becomes the item of the day, material and all, where the look-over reaches it: a player's inventory
+ * (every two seconds, on join, on pickup), a chest, barrel, shulker box, hopper, dropper, dispenser or crafter when it
+ * is opened, a furnace's input and output when it is opened, and anything that lands on the ground. What nobody has
+ * touched yet (a hopper line, an item frame, a shulker box inside a chest) keeps its old base until somebody does.
  */
 public final class KitchenService implements Listener {
 
@@ -541,13 +548,17 @@ public final class KitchenService implements Listener {
         drawSoon(event.getPlayer());
     }
 
-    /** Picked up: the look of whoever picked it up. */
+    /**
+     * Picked up: the look of whoever picked it up, and the item of the day ({@link KitchenItems#settled}): one that lay
+     * there since an older version, on another base, joins the stack they already carry instead of taking a slot of its
+     * own.
+     */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPickup(EntityPickupItemEvent event) {
         if (event.getEntity() instanceof Player p && KitchenItems.idOf(event.getItem().getItemStack()) != null) {
-            ItemStack s = event.getItem().getItemStack();
-            if (KitchenItems.withModel(s, draws(p))) {
-                event.getItem().setItemStack(s);
+            ItemStack fixed = KitchenItems.settled(event.getItem().getItemStack(), draws(p));
+            if (fixed != null) {
+                event.getItem().setItemStack(fixed);
             }
             drawSoon(p);
         }
@@ -563,15 +574,21 @@ public final class KitchenService implements Listener {
     public void onDrop(ItemSpawnEvent event) {
         Item item = event.getEntity();
         ItemStack s = item.getItemStack();
-        if (KitchenItems.idOf(s) != null && KitchenItems.withModel(s, pictured)) {
-            item.setItemStack(s);
+        if (KitchenItems.idOf(s) == null) {
+            return;
+        }
+        // settled, not only its model: one made on an older base (spilled from a broken chest, thrown out of a pocket
+        // the look-over hasn't reached) lands as the item of the day, as many as it was
+        ItemStack fixed = KitchenItems.settled(s, pictured);
+        if (fixed != null) {
+            item.setItemStack(fixed);
         }
     }
 
     /** The storage types a chest-like look-over covers (never a furnace's: its output must stack with what it makes). */
     private static final Set<InventoryType> STORAGE = Set.of(InventoryType.CHEST, InventoryType.ENDER_CHEST,
             InventoryType.BARREL, InventoryType.SHULKER_BOX, InventoryType.HOPPER, InventoryType.DISPENSER,
-            InventoryType.DROPPER);
+            InventoryType.DROPPER, InventoryType.CRAFTER);
 
     /** A chest opened: what is in it gets the opener's look. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -593,7 +610,8 @@ public final class KitchenService implements Listener {
     /**
      * 0.64.0, a furnace or smoker opened: what is in its output gets the look the recipes make now (drawn with the
      * book's pictures on, plain without). A furnace only cooks on while its output is exactly its recipe's result, so a
-     * pizza cooked before the pictures were switched on (or off) would hold it up until somebody took it out.
+     * pizza cooked before the pictures were switched on (or off), or before pizzas changed their base, would hold it
+     * up until somebody took it out.
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onOpenCooker(InventoryOpenEvent event) {
@@ -606,6 +624,13 @@ public final class KitchenService implements Listener {
             ItemStack fixed = out == null || out.getType().isAir() ? null : KitchenItems.settled(out, pictured);
             if (fixed != null) {
                 furnace.setResult(fixed);
+            }
+            // What is waiting to cook keeps its look (changing an input starts its cooking over, so it is only
+            // touched when it has to be): one made on an older base becomes the item of the day.
+            ItemStack in = furnace.getSmelting();
+            ItemStack inFixed = in == null || in.getType().isAir() ? null : KitchenItems.settledAsItIs(in);
+            if (inFixed != null) {
+                furnace.setSmelting(inFixed);
             }
         } catch (RuntimeException ignored) {
             // the output stays as it is until somebody takes it

@@ -29,6 +29,13 @@ class SnowLevelsTest {
     }
 
     private static Mean family(SkillLevel level, Mode mode, List<String> little) {
+        return family(level, mode, little, SnowSim.CHILD);
+    }
+
+    /** A little one who stands and throws where she is, as a small child mostly does. */
+    private static final SnowSim.Bot STANDING_CHILD = new SnowSim.Bot("child", 1_800, 0.45, false);
+
+    private static Mean family(SkillLevel level, Mode mode, List<String> little, SnowSim.Bot child) {
         double grown = 0;
         double child = 0;
         double helper = 0;
@@ -41,8 +48,7 @@ class SnowLevelsTest {
         double helpersG = 0;
         double helpersC = 0;
         for (long seed = 0; seed < ROUNDS; seed++) {
-            SnowSim.Result r = SnowSim.round(level, mode, List.of(SnowSim.GROWN_UP, SnowSim.CHILD), 3, MINUTES, seed, S,
-                    little);
+            SnowSim.Result r = SnowSim.round(level, mode, List.of(SnowSim.GROWN_UP, child), 3, MINUTES, seed, S, little);
             grown += r.bots().get("grown-up");
             child += r.bots().get("child");
             helper += r.helperMean();
@@ -158,25 +164,37 @@ class SnowLevelsTest {
         assertTrue(normal[1] > easy[1] * 1.8, "Normal is a clear step up from Easy");
     }
 
+    /**
+     * {@code gentle_players}: a little one named there is treated one level easier. Measured on a child who stands
+     * where she is; one who runs the whole round is hit mostly by chance on Easy (10 times a round, named or not), and
+     * then the rule shows only on Normal and Hard.
+     */
     @Test
     void theHelpersHitALittleOneLessOnEveryLevel() {
+        Map<SkillLevel, Mean> plainAt = new EnumMap<>(SkillLevel.class);
         Map<SkillLevel, Mean> named = new EnumMap<>(SkillLevel.class);
         for (SkillLevel level : SkillLevel.values()) {
-            Mean plain = family(level, Mode.EVERYONE, List.of());
-            Mean gentle = family(level, Mode.EVERYONE, List.of("child"));
+            Mean plain = family(level, Mode.EVERYONE, List.of(), STANDING_CHILD);
+            Mean gentle = family(level, Mode.EVERYONE, List.of("child"), STANDING_CHILD);
+            plainAt.put(level, plain);
             named.put(level, gentle);
-            System.out.printf("SNOW a little one, %s: the helpers hit her %.0f times a round, %.0f when she is named in "
-                    + "gentle_players (the grown-up beside her %.0f)%n", level.id(), plain.helpersHitChild(),
-                    gentle.helpersHitChild(), gentle.helpersHitGrownUp());
+            System.out.printf("SNOW a little one who stands, %s: the helpers hit her %.0f times a round, %.0f when she is "
+                    + "named in gentle_players (the grown-up beside her %.0f, then %.0f)%n", level.id(),
+                    plain.helpersHitChild(), gentle.helpersHitChild(), plain.helpersHitGrownUp(),
+                    gentle.helpersHitGrownUp());
             assertTrue(gentle.helpersHitChild() < plain.helpersHitChild() * 0.8, level + ": " + gentle.helpersHitChild()
                     + " to " + plain.helpersHitChild());
             assertTrue(gentle.helpersHitGrownUp() > plain.helpersHitGrownUp() - 5,
                     level + ": the grown-up beside her gets no such help");
         }
-        // one level easier: on Normal she is treated as on Easy, on Hard no harder than Normal treats anyone
-        assertTrue(named.get(SkillLevel.NORMAL).helpersHitChild() < family(SkillLevel.NORMAL, Mode.EVERYONE, List.of())
-                .helpersHitChild() * 0.5, "Normal: as gently as Easy");
-        assertTrue(named.get(SkillLevel.HARD).helpersHitChild() < family(SkillLevel.HARD, Mode.EVERYONE, List.of())
-                .helpersHitGrownUp(), "Hard: less than the grown-up");
+        // one level easier: on Normal she is treated as Easy treats a little one, on Hard as Normal treats anyone
+        assertTrue(named.get(SkillLevel.NORMAL).helpersHitChild() < plainAt.get(SkillLevel.NORMAL).helpersHitChild() * 0.5,
+                "Normal: as gently as Easy");
+        assertTrue(named.get(SkillLevel.HARD).helpersHitChild() < plainAt.get(SkillLevel.NORMAL).helpersHitChild() * 1.3,
+                "Hard: about what Normal lands on anyone: " + named.get(SkillLevel.HARD).helpersHitChild() + " to "
+                        + plainAt.get(SkillLevel.NORMAL).helpersHitChild());
+        Mean running = family(SkillLevel.HARD, Mode.EVERYONE, List.of("child"));
+        assertTrue(running.helpersHitChild() < family(SkillLevel.HARD, Mode.EVERYONE, List.of()).helpersHitChild() * 0.8,
+                "and it helps one who runs about too, where the helpers aim well enough to mean their hits");
     }
 }

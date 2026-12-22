@@ -184,13 +184,20 @@ class SweepSeekerTest {
     }
 
     @Test
-    void normalWandersNowAndThenAndHardNever() {
+    void normalWandersNowAndThenAndHardNeverAndNoRoundIsWalkedTheSameWayTwice() {
         HideSeekSettings d = HideSeekSettings.defaults();
         assertTrue(d.level(SkillLevel.NORMAL).sweep() && d.level(SkillLevel.HARD).sweep());
         assertFalse(d.level(SkillLevel.EASY).sweep(), "Easy wanders, as it always did");
-        SweepSeeker hard = brain(5.5, 0, 7);
-        SweepSeeker hardAgain = brain(5.5, 0, 99);
-        assertEquals(sweep(hard, 60), sweep(hardAgain, 60), "Hard's sweep is the same whatever the dice");
+        List<WalkGrid.Cell> hard = sweep(brain(5.5, 0, 7), 60);
+        assertEquals(hard, sweep(brain(5.5, 0, 7), 60), "Hard never wanders: the round's dice settle its whole walk");
+        Set<List<WalkGrid.Cell>> walks = new HashSet<>();
+        for (long seed = 0; seed < 12; seed++) {
+            List<WalkGrid.Cell> went = sweep(brain(5.5, 0, seed), 60);
+            walks.add(went);
+            assertEquals(new HashSet<>(went).size(), went.size(), "still no place twice");
+        }
+        assertTrue(walks.size() >= 8, "but another round is another walk (nobody learns where it looks last): "
+                + walks.size() + " different walks in 12 rounds");
         assertFalse(sweep(brain(3.5, HideNpcs.NORMAL_WANDER, 7), 60).equals(sweep(brain(3.5, HideNpcs.NORMAL_WANDER, 8),
                 60)), "Normal's isn't");
     }

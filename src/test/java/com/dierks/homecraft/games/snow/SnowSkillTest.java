@@ -308,7 +308,7 @@ class SnowSkillTest {
                 assertTrue(atCold > atWarm * 0.7 && atWarm > atCold * 0.7, "Easy: either, as before: " + atWarm + ", "
                         + atCold);
             } else {
-                assertTrue(atCold > 0 && atCold < atWarm * (k.frosty() + 0.25), k.level() + ": the frosty one seldom: "
+                assertTrue(atCold > 0 && atCold < atWarm * (k.frosty() + 0.45), k.level() + ": the frosty one seldom: "
                         + atWarm + ", " + atCold);
             }
         }

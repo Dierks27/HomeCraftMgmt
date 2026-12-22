@@ -21,8 +21,10 @@ import java.util.random.RandomGenerator;
  *
  * <p><b>Where it goes</b> ({@link #next}): room by room. The area is cut into squares of {@value #SECTOR} blocks; it
  * finishes the one it is in before the next, and takes the nearest one after. In a square it goes to the hiding spots
- * first ({@link HideNooks}: the nearer, and the better the spot the sooner), then to whatever is still open. Normal
- * now and then goes to look somewhere else instead ({@code wander}), so it is less sure than Hard.
+ * first ({@link HideNooks}: the nearer, and the better the spot the sooner), then to whatever is still open. Each
+ * round it fancies some spots a little more than others ({@value #SPOT_TASTE} blocks' worth at most, drawn once when
+ * the round starts), so it does not walk the same way round after round and nobody can learn where it looks last.
+ * Normal now and then goes to look somewhere else instead ({@code wander}), so it is less sure than Hard.
  *
  * <p><b>Unless a hider could have moved there.</b> When a hider still hidden has moved to a new place
  * ({@link #moved}), every cleared place within {@value #REOPEN} blocks of where they are now is open again; when the
@@ -40,6 +42,8 @@ final class SweepSeeker {
     static final double REOPEN = 7.0;
     /** How much sooner a better hiding spot is gone to: this many blocks nearer for each point of its score. */
     static final double SPOT_PULL = 0.5;
+    /** How much later (blocks, at most) a spot it fancies less this round is gone to. */
+    static final double SPOT_TASTE = 4.0;
     /** How long it looks about at a place (ticks), how much longer at most, and a glance on the way. */
     static final int LOOK_TICKS = 14;
     static final int LOOK_MORE = 10;
@@ -83,7 +87,8 @@ final class SweepSeeker {
         this.oz = cells.isEmpty() ? 0 : Math.floorDiv(minZ, SECTOR) * SECTOR;
         for (HideNooks.Nook n : nooks) {
             if (byKey.containsKey(n.key())) {
-                spots.put(n.key(), n.score());
+                // how many blocks nearer this spot counts as, this round
+                spots.put(n.key(), SPOT_PULL * n.score() - rng.nextDouble() * SPOT_TASTE);
             }
         }
     }
@@ -230,15 +235,15 @@ final class SweepSeeker {
         WalkGrid.Cell best = null;
         double bestCost = Double.MAX_VALUE;
         for (long k : open) {
-            Double score = spots.get(k);
-            if (spotsOnly && score == null) {
+            Double pull = spots.get(k);
+            if (spotsOnly && pull == null) {
                 continue;
             }
             WalkGrid.Cell c = byKey.get(k);
             if (in != null && sector(c) != in) {
                 continue;
             }
-            double cost = flat(c, from) + Math.abs(c.h() - from.y()) - (spotsOnly ? SPOT_PULL * score : 0);
+            double cost = flat(c, from) + Math.abs(c.h() - from.y()) - (spotsOnly ? pull : 0);
             if (cost < bestCost - 1e-9 || (Math.abs(cost - bestCost) <= 1e-9 && best != null && k < best.key())) {
                 best = c;
                 bestCost = cost;

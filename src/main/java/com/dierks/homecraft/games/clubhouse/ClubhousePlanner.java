@@ -93,9 +93,16 @@ public final class ClubhousePlanner {
      * the sports bar's counter; the secret trophy room moves up into a hidden attic over the Parlor's back half
      * ({@link #attic}), the same room with the trophy hall in its front half. A box of the old height (its 14 rows not
      * claimed) keeps plan 16's Parlor and secret room where they were (the trophy hall in the secret room's front half),
-     * and a wing kept at its old size is still plan 12's room.
+     * and a wing kept at its old size is still plan 12's room. 18 (0.66.0; the owner, with a picture of the winner's
+     * head at a beam: "it needs to be moved so we're not right underneath that pillar, or the roof needs to be taller,
+     * or the podium needs to be shorter"): the trophy hall's podium moves three rows back, to the row midway between
+     * two beams ({@link #HALL_PODIUM_Z}), and is lower ({@link #HALL_PODIUM_TOP}: two blocks, one, and a half), because
+     * the hall is five blocks of air under a glass roof that is the top of the box: on the old podium's gold step,
+     * three high, a head was in the beams' row with the glass on it and the next beam at its face. Now every step has a
+     * standing player's two blocks and one more to spare, clear to the glass. Nothing else moved; a wing kept at its
+     * old size (its podium downstairs, in a room seven high) is still plan 12's room, block for block.
      */
-    public static final int ALGO = 17;
+    public static final int ALGO = 18;
     /** The plan's "slot" name. */
     public static final String SLOT = "clubhouse";
 
@@ -2807,12 +2814,12 @@ public final class ClubhousePlanner {
      * at each of {@link #HALL_RECORD_Z} on both side walls. The tiny dark door in the Mini World's cave leads up.
      */
     private static void hallOfFame(Builder b, int x0, int floor) {
-        String[] top = {GOLD, IRON, COPPER};
+        String[] top = {GOLD, IRON, COPPER_STEP};
         for (int n = 0; n < 3; n++) {
+            int blocks = (int) Math.ceil(HALL_PODIUM_TOP[n]); // plan 18: two, one, and a half (a slab)
             for (int dx = 0; dx < 2; dx++) {
-                for (int j = 1; j <= ROOM_PODIUM_HEIGHT[n]; j++) {
-                    b.set(x0 + HALL_PODIUM_X[n] + dx, floor + j, HALL_PODIUM_Z,
-                            j < ROOM_PODIUM_HEIGHT[n] ? PLANKS : top[n]);
+                for (int j = 1; j <= blocks; j++) {
+                    b.set(x0 + HALL_PODIUM_X[n] + dx, floor + j, HALL_PODIUM_Z, j < blocks ? PLANKS : top[n]);
                 }
             }
         }
@@ -2826,12 +2833,30 @@ public final class ClubhousePlanner {
 
     /**
      * The trophy hall's podium (each plinth's west block, from the room's west wall: 1st, 2nd, 3rd, as {@link
-     * #ROOM_PODIUM_X} in the Trophy Room), its row (between the record pedestals and the ledges, not under a beam), and
-     * the record pedestals' rows (each the cup's; its head the row after).
+     * #ROOM_PODIUM_X} in the Trophy Room), its row, and the record pedestals' rows (each the cup's; its head the row
+     * after).
+     *
+     * <p>Plan 18: the podium's row is the one midway between two of the room's beams ({@link #GROWN_UP_BEAM_Z}: rows
+     * 44 and 52, so four rows from each, and from the lanterns hung under them), at the head of the ledges' half; it was
+     * row 45, with the beam of row 44 at the winner's face. And the steps are lower ({@link #HALL_PODIUM_TOP}).
      */
     static final int[] HALL_PODIUM_X = {ROOM_PODIUM_X[0] - TROPHY_X0, ROOM_PODIUM_X[1] - TROPHY_X0,
             ROOM_PODIUM_X[2] - TROPHY_X0};
-    static final int HALL_PODIUM_Z = MAIN_Z + 13;
+    static final int HALL_PODIUM_Z = MAIN_Z + 16;
+    /**
+     * Plan 18: how high each of the trophy hall's steps is over its floor (1st, 2nd, 3rd): two blocks (planks under
+     * gold), one (iron) and a half (a copper slab). The hall has {@value #HALL_AIR} blocks of air under its glass roof,
+     * which is the top of the box in a room of either height, so a step can be no higher than two with a standing
+     * player ({@value #HEAD_ROOM} blocks) and {@value #HEAD_SPARE} to spare over it; the Trophy Room downstairs (a wing kept at
+     * its old size) is seven high and keeps {@link #ROOM_PODIUM_HEIGHT}.
+     */
+    static final double[] HALL_PODIUM_TOP = {2.0, 1.0, 0.5};
+    /** The trophy hall's air, floor to glass (blocks); the blocks a standing player takes; the room wanted over them. */
+    static final int HALL_AIR = UP_TOP - UP_FLOOR;
+    static final int HEAD_ROOM = 2;
+    static final int HEAD_SPARE = 1;
+    /** The third step: a waxed cut-copper slab (half a block; waxed, so it stays copper). */
+    static final String COPPER_STEP = "minecraft:waxed_cut_copper_slab[type=bottom,waterlogged=false]";
     static final int[] HALL_RECORD_Z = {MAIN_Z + 3, MAIN_Z + 5, MAIN_Z + 7, MAIN_Z + 9};
 
     /** The trophy hall's west wall (x offset) and floor (y offset) in a grown {@code box}: the attic's, or the secret room's. */
@@ -3295,7 +3320,7 @@ public final class ClubhousePlanner {
             int[] h = hallAt(box);
             for (int n = 0; n < 3; n++) {
                 out.add(new ClubhouseSite.Spot(box.minX() + h[0] + HALL_PODIUM_X[n] + 1.0,
-                        box.minY() + h[1] + ROOM_PODIUM_HEIGHT[n] + 1, box.minZ() + HALL_PODIUM_Z + 0.5, 180f));
+                        box.minY() + h[1] + 1 + HALL_PODIUM_TOP[n], box.minZ() + HALL_PODIUM_Z + 0.5, 180f));
             }
             return out;
         }
@@ -3397,7 +3422,7 @@ public final class ClubhousePlanner {
         if (grown(box)) { // plan 17: in the trophy hall upstairs, the same eleven in the same order
             int[] h = hallAt(box);
             for (int n = 0; n < 3; n++) {
-                double y = box.minY() + h[1] + ROOM_PODIUM_HEIGHT[n] + 1;
+                double y = box.minY() + h[1] + 1 + HALL_PODIUM_TOP[n];
                 double z = box.minZ() + HALL_PODIUM_Z + 0.5;
                 out.add(new Pedestal(new Place3(box.minX() + h[0] + HALL_PODIUM_X[n] + 0.5, y, z, 180f),
                         new Place3(box.minX() + h[0] + HALL_PODIUM_X[n] + 1.5, y, z, 180f)));

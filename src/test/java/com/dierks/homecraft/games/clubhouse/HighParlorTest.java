@@ -45,7 +45,7 @@ class HighParlorTest {
      * the castle, the Mouse House, the toadstool, the shrink-bottle stand), its upstairs from the High Parlor (the high
      * Parlor, the attic and its trophy hall). The High Parlor's branch alone was 70833e01c7c3.
      */
-    static final String HIGH_HASH = "deb0a4216ea4";
+    static final String HIGH_HASH = "acdcc4603096"; // plan 18: plan 17's (deb0a4216ea4) with the attic's podium moved and lowered
 
     private static final int F = ClubhousePlanner.UP_FLOOR;
     private static final int FEET = F + 1;
@@ -70,7 +70,7 @@ class HighParlorTest {
     @Test
     void theHighRoomIsPinnedAndTheOtherSizesAreKept() {
         assertEquals(HIGH_HASH, SITE.plan().hash(), "plan 17's high room is pinned: a change is a decision");
-        assertEquals(17, ClubhousePlanner.ALGO);
+        assertEquals(18, ClubhousePlanner.ALGO);
         assertEquals(SITE.plan().hash(), ClubhousePlanner.plan(HIGH).plan().hash(), "the same box, the same room");
         assertEquals(ClubhousePlannerTest.OLD_HASH, ClubhousePlanner.plan(Box.sized(MAIN.minX(), MAIN.minY(),
                 MAIN.minZ(), 32, 16, ClubhouseSettings.OLD_SIZE_Z)).plan().hash(), "a wing kept at its old size is plan"
@@ -441,16 +441,19 @@ class HighParlorTest {
             assertEquals(3, p.size());
             assertTrue(p.get(0).y() > p.get(1).y() && p.get(1).y() > p.get(2).y(), "1st highest: " + p);
             assertEquals((room.minX() + room.maxX() + 1) / 2.0, p.get(0).x(), 1e-9, "1st on the room's middle line");
-            String[] tops = {ClubhousePlanner.GOLD, ClubhousePlanner.IRON, ClubhousePlanner.COPPER};
+            // plan 18: two blocks, one, and a half (a copper slab: its own block is the step)
+            String[] tops = {ClubhousePlanner.GOLD, ClubhousePlanner.IRON, ClubhousePlanner.COPPER_STEP};
             for (int n = 0; n < 3; n++) {
                 ClubhouseSite.Spot s = p.get(n);
                 assertTrue(room.contains(s.x(), s.y(), s.z()), "in the trophy hall: " + s);
+                int over = (int) Math.ceil(s.y());
                 for (double dx : new double[]{-0.5, 0.5}) {
                     int x = (int) Math.floor(s.x() + dx);
                     int z = (int) Math.floor(s.z());
-                    assertEquals(tops[n], b.get(RegularSpots.key(x, (int) s.y() - 1, z)), "on its plinth: " + s);
-                    assertNull(b.get(RegularSpots.key(x, (int) s.y(), z)), "air at the feet");
-                    assertNull(b.get(RegularSpots.key(x, (int) s.y() + 1, z)), "and at the head");
+                    assertEquals(tops[n], b.get(RegularSpots.key(x, over - 1, z)), "on its plinth: " + s);
+                    assertNull(b.get(RegularSpots.key(x, over, z)), "air at the feet");
+                    assertNull(b.get(RegularSpots.key(x, over + 1, z)), "and at the head");
+                    assertNull(b.get(RegularSpots.key(x, over + 2, z)), "and a block to spare (plan 18)");
                 }
                 assertEquals(180f, s.yaw(), "facing the door");
             }

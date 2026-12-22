@@ -181,8 +181,11 @@ class GrownWingTest {
                     + 0.5;
             assertEquals(z, ps.get(n).trophy().z(), 1e-9, "the podium across the trophy hall, the records on its side"
                     + " walls: " + n);
-            assertEquals(oldPs.get(n).trophy().y() + ClubhousePlanner.UP_FLOOR, ps.get(n).trophy().y(), 1e-9,
-                    "upstairs: " + n);
+            // plan 18: the hall's podium is lower than the Trophy Room's (two blocks, one, and a half: the hall is five
+            // blocks of air under its glass); the record pedestals are one high in both
+            double y = n < 3 ? BOX.minY() + ClubhousePlanner.UP_FLOOR + 1 + ClubhousePlanner.HALL_PODIUM_TOP[n]
+                    : oldPs.get(n).trophy().y() + ClubhousePlanner.UP_FLOOR;
+            assertEquals(y, ps.get(n).trophy().y(), 1e-9, "upstairs: " + n);
             assertEquals(oldPs.get(n).trophy().x(), ps.get(n).trophy().x(), 1e-9, "the same wall: " + n);
             assertEquals(oldPs.get(n).trophy().yaw(), ps.get(n).trophy().yaw(), "facing the same way: " + n);
         }
@@ -690,7 +693,7 @@ class GrownWingTest {
         for (ClubhousePlanner.Pedestal p : ClubhousePlanner.pedestals(BOX)) {
             for (ClubhousePlanner.Place3 c : List.of(p.trophy(), p.head())) {
                 int x = (int) Math.floor(c.x());
-                int y = (int) Math.floor(c.y());
+                int y = (int) Math.ceil(c.y()); // plan 18: the third step is a slab, its own block the step
                 int z = (int) Math.floor(c.z());
                 assertTrue(trophy.contains(x, y, z) && at(x, y, z) == null, "in the trophy hall's air: " + c);
                 assertTrue(lightAt(x, y, z) >= LIT, "lit: " + c);

@@ -27,7 +27,8 @@ import java.util.UUID;
  *
  * <p>To draw: {@code <folder> [view,view,...|all] [width height]} with {@code HCM_CLIENT_ASSETS} set; {@code HCM_NIGHT}
  * draws it at midnight, {@code HCM_XMAS} with the Christmas decoration up, {@code HCM_WINNERS} with three people on the
- * podium. After a change of the planner, only the views of the room that changed need drawing.
+ * podium, {@code HCM_WEEK=2} with only two places won last week, {@code HCM_TROPHIES=38} with that many trophies of the
+ * visitor's own (9 otherwise: most visitors have a few). After a change of the planner, only the views of the room that changed need drawing.
  */
 final class ClubhouseDrawings {
 
@@ -94,6 +95,7 @@ final class ClubhouseDrawings {
         VIEWS.put("trophy-hall-9", new View(19.6, ATTIC, 42.5, 40, 0, 78)); // a bench, and the records beside it
         VIEWS.put("trophy-hall-10", new View(18.5, ATTIC, 40.5, 65, 2, 78)); // the records
         VIEWS.put("trophy-hall-11", new View(16, ATTIC, 46, 0, -80, 95)); // straight up
+        VIEWS.put("trophy-hall-12", new View(16, ATTIC, 60.4, 180, -6, 84)); // the back of the podium, turning to leave
         VIEWS.put("outside-1", new View(-14, 40, 22, -52, 24, 60)); // what somebody flying by sees
         if (System.getenv("HCM_VIEWS") != null) { // more: name:x,floor,z,yaw,pitch,fov;...
             for (String one : System.getenv("HCM_VIEWS").split(";")) {
@@ -138,7 +140,7 @@ final class ClubhouseDrawings {
     }
 
     /** Everything of the room that is no block, stood in {@code v}; what turns to whoever looks is turned {@code face}. */
-    private static void dress(PlanView v, ClubhouseSite site, double face) throws IOException {
+    static void dress(PlanView v, ClubhouseSite site, double face) throws IOException {
         Box box = site.box();
         double x0 = box.minX();
         double y0 = box.minY();
@@ -284,27 +286,36 @@ final class ClubhouseDrawings {
         for (int n = photo ? TrophyShelf.PODIUM : 0; n < all.size(); n++) {
             ClubhousePlanner.Place3 c = all.get(n).trophy();
             ClubhousePlanner.Place3 h = all.get(n).head();
-            if (n >= all.size() - 3) {
+            if (n >= all.size() - 3 || n < TrophyShelf.PODIUM && n >= number("HCM_WEEK", 3)) {
                 v.block("glass", c.x() - x0 - 0.3, c.y() - y0, c.z() - z0 - 0.3, 0.6, 0.7, 0.6, -1);
                 continue;
             }
             machine(v, ClubModels.trophy(n < 3 ? n + 1 : 1), c, x0, y0, z0);
             v.head(SKINS[n % SKINS.length], h.x() - x0, h.y() - y0, h.z() - z0, h.yaw(), 1, 15);
-            tag(v, List.of(n < 3 ? "Last week #" + (n + 1) : "Sky Rings", "42 points", "Someone"), c.x() - x0,
-                    c.y() - y0 + SideRooms.CUP_LABEL_UP + 0.17, c.z() - z0, face, 0.45);
+            ClubhousePlanner.Place3 at = SideRooms.cupLabel(n, all.get(n));
+            double size = SideRooms.cupLabelSize(n);
+            tag(v, List.of(n < 3 ? "Last week #" + (n + 1) : "Sky Rings", "42 points", "Someone"), at.x() - x0,
+                    at.y() - y0 + SideRooms.CUP_LABEL_UP + 31 * 0.025 * size / 2, at.z() - z0, face, size);
         }
         List<ClubhousePlanner.Place3> shelf = ClubhousePlanner.secretShelf(box);
         for (int n = 0; n < shelf.size(); n++) {
             ClubhousePlanner.Place3 at = shelf.get(n);
+            if (n >= number("HCM_TROPHIES", 9)) {
+                for (SideRooms.Waiting w : SideRooms.WAITING) {
+                    v.block(w.block().name().toLowerCase(Locale.ROOT), at.x() - x0 - w.wide() / 2, at.y() - y0 + w.up(),
+                            at.z() - z0 - w.wide() / 2, w.wide(), w.high(), w.wide(), -1);
+                }
+                continue;
+            }
             ClubModels.Model m = ClubModels.trophy(1 + n % 3);
             String json = ClubModels.placeholderFiles(Set.of()).get("assets/hcm/models/item/placeholder/" + m.name()
                     + ".json");
             v.model(json, at.x() - x0, at.y() - y0 + 0.5 * 0.85, at.z() - z0, at.yaw(), 0.85, -1);
             double rad = Math.toRadians(at.yaw());
             double out = SideRooms.SECRET_LABEL_OUT;
-            v.picture(v.words(List.of("Snake", "Best 128"), new int[]{GOLD, WHITE}, 60, 22, 0x6E000000),
-                    at.x() - x0 - Math.sin(rad) * out, at.y() - y0 + SideRooms.SECRET_LABEL_UP + 0.11,
-                    at.z() - z0 + Math.cos(rad) * out, 60 * 0.025 * 0.42, 22 * 0.025 * 0.42, at.yaw(), 0, -1);
+            v.picture(v.words(List.of("Snake", "128", "your best"), new int[]{GOLD, WHITE, GREY}, 60, 31, 0x6E000000),
+                    at.x() - x0 - Math.sin(rad) * out, at.y() - y0 + SideRooms.SECRET_LABEL_UP + 31 * 0.025 * 0.21,
+                    at.z() - z0 + Math.cos(rad) * out, 60 * 0.025 * 0.42, 31 * 0.025 * 0.42, at.yaw(), 0, -1);
             v.item(n % 2 == 0 ? "slime_ball" : "ender_pearl", at.x() - x0 - Math.cos(rad) * SideRooms.SECRET_ICON_SIDE,
                     at.y() - y0 + 0.3, at.z() - z0 - Math.sin(rad) * SideRooms.SECRET_ICON_SIDE, at.yaw(), 0.35, false,
                     -1); // the game's icon beside its cup
@@ -313,6 +324,14 @@ final class ClubhouseDrawings {
         String big = ClubModels.placeholderFiles(Set.of()).get("assets/hcm/models/item/placeholder/trophy_gold.json");
         v.model(big, mid.x() - x0, mid.y() - y0 + 0.5 * SideRooms.CENTRE_CUP, mid.z() - z0, mid.yaw(),
                 SideRooms.CENTRE_CUP, 15);
+        v.picture(v.words(List.of("* Somebody *"), new int[]{WHITE}, 74, 11, SideRooms.NAME_BACK),
+                mid.x() - x0, mid.y() - y0 + SideRooms.CENTRE_CUP + 0.3 + 11 * 0.025 * 0.4, mid.z() - z0, 74 * 0.025 * 0.8,
+                11 * 0.025 * 0.8, face, 0, 15);
+    }
+
+    private static int number(String env, int otherwise) {
+        String s = System.getenv(env);
+        return s == null ? otherwise : Integer.parseInt(s);
     }
 
     /** A little label over a thing, its middle at the place, turned to whoever looks. */

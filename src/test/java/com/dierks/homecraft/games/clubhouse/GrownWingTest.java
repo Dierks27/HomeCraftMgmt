@@ -188,7 +188,9 @@ class GrownWingTest {
             double y = n < 3 ? BOX.minY() + ClubhousePlanner.UP_FLOOR + 1 + ClubhousePlanner.HALL_PODIUM_TOP[n]
                     : oldPs.get(n).trophy().y() + ClubhousePlanner.UP_FLOOR;
             assertEquals(y, ps.get(n).trophy().y(), 1e-9, "upstairs: " + n);
-            assertEquals(oldPs.get(n).trophy().x(), ps.get(n).trophy().x(), 1e-9, "the same wall: " + n);
+            // plan 19: 3rd's cup and head changed places (its head on the outside, as 2nd's is)
+            assertEquals((n == 2 ? oldPs.get(n).head() : oldPs.get(n).trophy()).x(), ps.get(n).trophy().x(), 1e-9,
+                    "the same wall: " + n);
             assertEquals(oldPs.get(n).trophy().yaw(), ps.get(n).trophy().yaw(), "facing the same way: " + n);
         }
         // the main room, and the Arcade Room's old north part (its cabinets, table and rug), block for block

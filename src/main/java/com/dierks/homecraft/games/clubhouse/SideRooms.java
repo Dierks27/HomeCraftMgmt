@@ -199,8 +199,9 @@ final class SideRooms {
                 keep.add(key);
                 put(w, key, c + "@" + p, p.trophy(), () -> cup(w, c, p));
             }
-            // 0.42.0: an empty record pedestal has a little glass case, "the next trophy goes here"
-            for (int slot = TrophyShelf.PODIUM; slot < pedestals.size(); slot++) {
+            // 0.42.0: an empty record pedestal has a little glass case, "the next trophy goes here"; 0.69.0: an empty
+            // step of the podium too (a week with two players left 3rd's bare), but not while people stand there
+            for (int slot = photo ? TrophyShelf.PODIUM : 0; slot < pedestals.size(); slot++) {
                 if (!filled.contains(slot)) {
                     ClubhousePlanner.Pedestal p = pedestals.get(slot);
                     String key = "case:" + slot;
@@ -911,6 +912,16 @@ final class SideRooms {
         });
     }
 
+    /** What is behind the visitor's name over their big cup: a deep blue plate. */
+    static final int NAME_BACK = 0xE0101A66;
+
+    /** 0.69.0: a part of what stands on a ledge's empty place: a little gold foot with a small glass case on it. */
+    record Waiting(Material block, double up, float wide, float high) {
+    }
+
+    static final List<Waiting> WAITING = List.of(new Waiting(Material.GOLD_BLOCK, 0, 0.44f, 0.06f),
+            new Waiting(Material.GLASS, 0.06, 0.36f, 0.42f));
+
     /** Where a visitor's seen trophies are kept (their keys), under {@code gen.clubhouse.}. */
     static final String SEEN_KEY = ClubhouseRoom.META_PREFIX + "secret.seen.";
 
@@ -1020,6 +1031,18 @@ final class SideRooms {
                 p.spawnParticle(Particle.END_ROD, l, 10, 0.3, 0.4, 0.3, 0.01);
             }
         }
+        for (int n = drawn.size(); ledges && n < shelf.size(); n++) { // 0.69.0: a place still empty waits for its trophy
+            for (Waiting part : WAITING) {
+                Location at = loc(w, shelf.get(n), part.up());
+                mine.add(w.spawn(at.subtract(part.wide() / 2, 0, part.wide() / 2), BlockDisplay.class, e -> {
+                    hidden(e);
+                    e.setRotation(0f, 0f);
+                    e.setBlock(part.block().createBlockData());
+                    e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(part.wide(),
+                            part.high(), part.wide()), new Quaternionf()));
+                }).getUniqueId());
+            }
+        }
         if (drawn.stream().anyMatch(t -> fresh.contains(t.key()))) {
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1.1f);
         }
@@ -1047,10 +1070,11 @@ final class SideRooms {
                 e.setBillboard(Display.Billboard.CENTER);
                 e.setTransformation(scale(0.8f));
                 e.setDefaultBackground(false);
-                e.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+                e.setBackgroundColor(Color.fromARGB(NAME_BACK)); // 0.69.0: it reads before the sunrise and the ledges too
+                e.setBrightness(new Display.Brightness(15, 15));
                 e.setShadowed(true);
                 e.setAlignment(TextDisplay.TextAlignment.CENTER);
-                e.text(Text.of("&6\u2605 &e" + p.getName() + " &6\u2605"));
+                e.text(Text.of("&6\u2605 &f&l" + p.getName() + " &6\u2605"));
             }).getUniqueId());
         }
         for (UUID e : mine) {
@@ -1228,8 +1252,21 @@ final class SideRooms {
                 e.setBrightness(new Display.Brightness(15, 15));
             }).getUniqueId());
         }
-        all.add(label(w, loc(w, p.trophy(), CUP_LABEL_UP), c.label(), 0.45f).getUniqueId());
+        all.add(label(w, loc(w, cupLabel(c.slot(), p), CUP_LABEL_UP), c.label(), cupLabelSize(c.slot())).getUniqueId());
         return new Shown(c.toString(), all, models, plain);
+    }
+
+    /** 0.69.0: the podium's names are read from the door: bigger, 1st's the biggest, over the middle of its step. */
+    static float cupLabelSize(int slot) {
+        return slot == 0 ? 0.9f : slot < TrophyShelf.PODIUM ? 0.8f : 0.45f;
+    }
+
+    /** Where a cup's label stands (its foot): over the cup, or on the podium over the cup and the head together. */
+    static ClubhousePlanner.Place3 cupLabel(int slot, ClubhousePlanner.Pedestal p) {
+        ClubhousePlanner.Place3 c = p.trophy();
+        ClubhousePlanner.Place3 h = p.head();
+        return slot >= TrophyShelf.PODIUM ? c : new ClubhousePlanner.Place3((c.x() + h.x()) / 2, c.y(),
+                (c.z() + h.z()) / 2, c.yaw());
     }
 
     /** An empty pedestal's little glass case (0.42.0), on its trophy block. */

@@ -34,7 +34,7 @@ class TrophyHallTest {
             CORNER.minZ()), 30, true, true, true);
     private static final Box DOME = S.domeBox();
     /** The whole room with the dome, pinned. */
-    static final String DOME_HASH = "afd595d71e50";
+    static final String DOME_HASH = "485cfd0ec611";
 
     private record Room(String name, ClubhouseSite site, Map<Long, String> b, TrophyHall.Form form) {
         static Room of(String name, Box box) {
@@ -155,6 +155,15 @@ class TrophyHallTest {
                 // the plaque in front of the ledge
                 assertTrue(clear(r.in(p.x() - Math.sin(t) * 0.6, p.y() - 0.42, p.z() + Math.cos(t) * 0.6)), "its plaque");
             }
+            // the first few trophies stand together: the back wall from its middle, then the sides from the back
+            assertEquals(ClubhousePlanner.secretCentre(box).x(), shelf.get(0).x(), 1e-9, r.name());
+            for (int n = 0; n < 10; n++) {
+                assertEquals(180f, shelf.get(n).yaw(), "the back wall's ten first " + n);
+            }
+            for (int n = 12; n < 24; n++) {
+                assertTrue(shelf.get(n).z() <= shelf.get(n - 2).z(), "then from the back wall to the podium " + n);
+            }
+            assertEquals(38, new HashSet<>(shelf).size(), "each place once");
             assertEquals(11, ClubhousePlanner.pedestals(box).size());
             List<ClubhousePlanner.Pedestal> all = ClubhousePlanner.pedestals(box);
             for (int n = 0; n < all.size(); n++) {
@@ -185,7 +194,7 @@ class TrophyHallTest {
             }
         }
         assertEquals(List.of(), ClubhousePlanner.secretSeats(S.oldBox()), "none in the old size's secret room");
-        assertEquals(List.of("red", "orange", "yellow", "lime"), List.of(TrophyHall.RECORD_COLOURS).subList(0, 4));
+        assertEquals(List.of("red", "orange", "white", "lime"), List.of(TrophyHall.RECORD_COLOURS).subList(0, 4));
         assertEquals(8, Set.of(TrophyHall.RECORD_COLOURS).size(), "a colour each");
     }
 
@@ -224,6 +233,13 @@ class TrophyHallTest {
                         "the same way on: each tread as wide as the block, so a body fits on it");
                 assertEquals(ClubhousePlanner.GOLD, r.at(side[1], 2, 48));
             }
+            nobodyIsStuckOnTheStage(r);
+            for (int u = 7; u <= 8; u++) {
+                assertEquals(ClubhousePlanner.GOLD, r.at(u, 2, TrophyHall.STAGE_Z + 1), "the gold goes to the velvet");
+                assertTrue(clear(r.at(u, 3, TrophyHall.STAGE_Z + 1)) && clear(r.at(u, 4, TrophyHall.STAGE_Z + 1)),
+                        "with room to stand on it");
+                assertEquals(TrophyHall.VELVET, r.at(u, 3, TrophyHall.STAGE_Z + 2));
+            }
             // shut in: no air inside the hall touches the air outside it
             Set<Long> seen = new HashSet<>();
             ArrayDeque<int[]> q = new ArrayDeque<>(List.of(new int[]{8, 2, 35}));
@@ -243,6 +259,56 @@ class TrophyHallTest {
             }
             assertTrue(seen.size() > 1000, "the whole hall: " + seen.size());
         }
+    }
+
+    /** How high feet are in a quarter of the stage's column ({@code south}: its south half), over the hall's floor. */
+    private static double feet(Room r, int u, int z, boolean south) {
+        double top = 1;
+        for (int h = 1; h <= 6; h++) {
+            String s = r.at(u, h, z);
+            if (WalkGrid.free(s) || WalkGrid.carpet(s)) {
+                break;
+            }
+            String id = id(s);
+            top = h + (id.endsWith("_slab") ? 0.5 : id.endsWith("_stairs") && !south ? 0.5 : 1); // they climb south
+        }
+        return top;
+    }
+
+    /** From everywhere on the podium the way down to the front's floor has no step up of more than half a block. */
+    private static void nobodyIsStuckOnTheStage(Room r) {
+        int z0 = 2 * (TrophyHall.STAGE_Z - 2);
+        int rows = 8; // half rows: the floor before the stage, its step, the podium's row and the arch's
+        double[][] top = new double[10][rows];
+        for (int u = 3; u <= 12; u++) {
+            for (int k = 0; k < rows; k++) {
+                top[u - 3][k] = feet(r, u, (z0 + k) / 2, k % 2 == 1);
+            }
+        }
+        boolean[][] out = new boolean[10][rows];
+        ArrayDeque<int[]> q = new ArrayDeque<>();
+        for (int n = 0; n < 10; n++) {
+            assertEquals(1, top[n][0], "the floor");
+            out[n][0] = true;
+            q.add(new int[]{n, 0});
+        }
+        while (!q.isEmpty()) { // back from the floor: from where a body walks to c
+            int[] c = q.poll();
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int n = c[0] + d[0];
+                int k = c[1] + d[1];
+                if (n >= 0 && n < 10 && k >= 0 && k < rows && !out[n][k] && top[c[0]][c[1]] - top[n][k] <= 0.5) {
+                    out[n][k] = true;
+                    q.add(new int[]{n, k});
+                }
+            }
+        }
+        for (int n = 0; n < 10; n++) {
+            for (int k = 0; k < rows; k++) {
+                assertTrue(out[n][k], r.name() + ": a hole on the podium at " + (n + 3) + ", " + (z0 + k) / 2.0);
+            }
+        }
+        assertEquals(3, top[4][7], "the gold, to the velvet");
     }
 
     /** Light on everything a mob could stand on, inside the hall and on its ledges, steps and roofs, with the dome too. */
@@ -331,7 +397,7 @@ class TrophyHallTest {
             }
             assertEquals(ClubhousePlanner.roomPodium(box), ClubhousePlanner.roomPodium(box, old), "the podium stayed");
             assertEquals(x0 + 3.5, ClubhousePlanner.secretShelf(box, old).get(7).x(), 1e-9);
-            assertEquals(x0 + 4.0, ClubhousePlanner.secretShelf(box).get(7).x(), 1e-9);
+            assertEquals(x0 + 4.0, ClubhousePlanner.secretShelf(box).get(3).x(), 1e-9);
             assertNotEquals(ClubhousePlanner.roomPodium(box), ClubhousePlanner.roomPodium(box,
                     ClubhousePlanner.Hall.PLAN_17));
         }
@@ -347,16 +413,48 @@ class TrophyHallTest {
                 if (p.key().startsWith(TrophyHall.DECOR)) {
                     assertEquals(null, hall.put(p.key(), p), "one each: " + p.key());
                     assertTrue(p.block() && Material.getMaterial(p.what()) != null, p.what());
-                    assertTrue(ClubhousePlanner.secretInside(r.box()).contains(p.x(), p.y(), p.z()), r.name() + " " + p);
+                    boolean roof = p.key().startsWith("hall.roof.");
+                    assertTrue(roof || ClubhousePlanner.secretInside(r.box()).contains(p.x(), p.y(), p.z()), r.name()
+                            + " " + p);
+                    if (p.key().startsWith("hall.star.")) {
+                        assertFalse(clear(r.in(p.x(), p.y() + 0.5, p.z())), "close under the dome's glass " + p);
+                        assertTrue(clear(r.in(p.x(), p.y() - 0.1, p.z())), "and not in it " + p);
+                    }
+                    assertTrue(r.form().dome() || !TrophyHall.ofTheDome(p.key()), "of the dome: " + p.key());
                 }
             }
-            assertTrue(hall.size() >= 9 && hall.size() <= 40, "a few: " + hall.size());
+            assertTrue(hall.size() >= 40 && hall.size() <= 100, "a few: " + hall.size());
             assertEquals(r.form().dome(), hall.containsKey("hall.sun.0"), "the chandelier's star only under the dome");
+            assertEquals(r.form().dome(), TrophyHall.domeStands(r.box(), at -> r.b().get(RegularSpots.key(at[0], at[1],
+                    at[2]))), r.name());
+            for (int n = 1; n <= 3; n++) { // each place's number is in the middle of its step, clear of any block
+                String key = "hall.number." + n + ".";
+                List<ClubhousePlanner.Prop> bars = hall.values().stream().filter(p -> p.key().startsWith(key)).toList();
+                assertTrue(bars.size() >= 3, "a " + n);
+                double from = bars.stream().mapToDouble(ClubhousePlanner.Prop::x).min().orElseThrow();
+                double to = bars.stream().mapToDouble(p -> p.x() + p.sx()).max().orElseThrow();
+                assertEquals(r.site().podium().get(n - 1).x(), (from + to) / 2, 1e-6, "over the place " + n);
+                for (ClubhousePlanner.Prop p : bars) {
+                    assertTrue(clear(r.in(p.x() + p.sx() / 2, p.y() + p.sy() / 2, p.z())), "seen " + p);
+                }
+            }
         }
         for (List<ClubhousePlanner.Prop> none : List.of(ClubhousePlanner.decor(S.oldBox(), ClubhousePlanner.Rooms.BOTH),
                 ClubhousePlanner.decor(DOME, new ClubhousePlanner.Rooms(true, true, false, true)))) {
             assertFalse(none.stream().anyMatch(p -> p.key().startsWith(TrophyHall.DECOR)));
         }
+    }
+
+    /** A hall saved under its low ceiling, in the box as it is once the dome's rows are claimed: no dome is there. */
+    @Test
+    void aLowHallInTheTallestBoxHasNoDome() {
+        Map<Long, String> low = ROOMS.get(1).b();
+        java.util.function.Function<int[], String> at = c -> low.get(RegularSpots.key(c[0], c[1], c[2]));
+        assertEquals(ClubhousePlanner.Hall.NOW, ClubhousePlanner.Hall.of(DOME, at));
+        assertFalse(TrophyHall.domeStands(DOME, at));
+        List<ClubhousePlanner.Prop> left = TrophyHall.decor(DOME).stream().filter(p -> !TrophyHall.ofTheDome(p.key()))
+                .toList();
+        assertEquals(TrophyHall.decor(S.highBox()), left, "what is left is the low hall's own");
     }
 
     /** A hall saved with its dome, read where the dome's rows are gone: HCM's own hall, never one open to the sky. */
@@ -367,6 +465,13 @@ class TrophyHallTest {
         ClubhouseSite high = ROOMS.get(1).site();
         Map<String, Box> regions = ClubhousePlanner.regions(S.highBox(), ClubhousePlanner.Rooms.BOTH);
         assertEquals(high.plan().hash(), ClubSave.merged(ClubSave.read(text, S.highBox()), high.plan(), regions).hash());
+        // what the owner built up there over another room is no dome: his hall stays his
+        Map<Long, String> was = OldTrophyHall.blocks(ROOMS.get(0).site().plan(), DOME);
+        String flag = ClubSave.text(ClubSave.snapshot(DOME, at -> at[1] == DOME.maxY() && at[0] == DOME.minX() + 5
+                && at[2] == DOME.minZ() + 5 ? "minecraft:red_wool" : was.get(RegularSpots.key(at[0], at[1],
+                at[2]))), "x", regions.keySet());
+        assertEquals(OldTrophyHall.HIGH_HASH, ClubSave.merged(ClubSave.read(flag, S.highBox()), high.plan(), regions)
+                .hash());
         // but an old hall saved in the tallest box had nothing up there: it stays the owner's
         String old = ClubSave.text(OldTrophyHall.plan(ROOMS.get(0).site()), "x", regions.keySet());
         assertEquals(OldTrophyHall.HIGH_HASH, ClubSave.merged(ClubSave.read(old, S.highBox()), high.plan(), regions)

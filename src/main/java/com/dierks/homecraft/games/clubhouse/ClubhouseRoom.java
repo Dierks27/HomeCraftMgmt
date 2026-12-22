@@ -219,6 +219,8 @@ public final class ClubhouseRoom {
      * save, by its blocks; in edit mode, by the world's, read once its chunks are in ({@code hallUnread} until then).
      */
     private ClubhousePlanner.Hall hall = ClubhousePlanner.Hall.NOW;
+    /** 0.69.0: whether that hall has its dome (a hall saved under its low ceiling has none, whatever its box is now). */
+    private boolean hallDomed = true;
     private boolean hallUnread;
     private boolean hallLoading;
     private String savedProblem;
@@ -452,6 +454,7 @@ public final class ClubhouseRoom {
         savedProblem = null;
         planChanged = false;
         hall = ClubhousePlanner.Hall.NOW;
+        hallDomed = true; // as its box is
         if (savedId == null || gen == null) {
             return gen;
         }
@@ -462,6 +465,7 @@ public final class ClubhouseRoom {
                     ClubhousePlanner.regions(gen.box(), annexIn ? rooms : ClubhousePlanner.Rooms.NONE));
             Map<Long, String> blocks = RegularSpots.blocks(plan);
             hall = ClubhousePlanner.Hall.of(gen.box(), at -> blocks.get(RegularSpots.key(at[0], at[1], at[2])));
+            hallDomed = TrophyHall.domeStands(gen.box(), at -> blocks.get(RegularSpots.key(at[0], at[1], at[2])));
             savedSite = new ClubhouseSite(plan, gen.spawns(), podiumOf(gen), gen.board(), gen.inside(), gen.more());
             planChanged = s.generatedHash() != null && !s.generatedHash().equals(gen.plan().hash());
             if (planChanged) {
@@ -517,10 +521,12 @@ public final class ClubhouseRoom {
                 hallLoading = false;
                 try {
                     if (!failed[0] && editing && site == now) {
-                        hall = ClubhousePlanner.Hall.of(b, at -> {
+                        java.util.function.Function<int[], String> there = at -> {
                             WorldPort.ChunkView v = port.snapshot(at[0] >> 4, at[2] >> 4);
                             return v == null ? null : v.block(at[0], at[1], at[2]);
-                        });
+                        };
+                        hall = ClubhousePlanner.Hall.of(b, there);
+                        hallDomed = TrophyHall.domeStands(b, there);
                         hallUnread = false;
                         site = new ClubhouseSite(now.plan(), now.spawns(), podiumOf(now), now.board(), now.inside(),
                                 now.more());
@@ -1459,6 +1465,8 @@ public final class ClubhouseRoom {
             out.addAll(ClubhousePlanner.decor(site.box(), annexIn ? rooms : ClubhousePlanner.Rooms.NONE));
             if (hall != ClubhousePlanner.Hall.NOW) {
                 out.removeIf(p -> p.key().startsWith(TrophyHall.DECOR)); // 0.69.0: they edge the new hall's own steps
+            } else if (!hallDomed) {
+                out.removeIf(p -> TrophyHall.ofTheDome(p.key())); // saved under its low ceiling, before the dome's rows
             }
         }
         if (hand || mine(handFeast)) {

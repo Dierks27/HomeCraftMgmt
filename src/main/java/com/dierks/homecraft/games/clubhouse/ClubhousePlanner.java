@@ -3091,6 +3091,11 @@ public final class ClubhousePlanner {
         return secretMiddle(box, hall, 2, now ? TrophyHall.CUP_Z + 1.0 : secretCz(box) + 0.5, 180f);
     }
 
+    /** Whether a column ({@code x}, {@code z} from the tall box's corner) is the attic's, its walls too. */
+    static boolean overAttic(int x, int z) {
+        return x >= ATTIC_X0 && x <= ATTIC_X0 + TrophyHall.LAST && z >= ATTIC_Z0;
+    }
+
     /**
      * A place on the secret room's middle line, {@code up} over its floor's layer. Plan 19: the room's true middle (its
      * door, the runner and the podium on one line); before, and in a wing at its old size, half a block west of it.
@@ -3103,7 +3108,7 @@ public final class ClubhousePlanner {
 
     /**
      * The secret room's trophy places, on its ledges (each a ledge top's middle, facing into the room): the lower row
-     * round the three walls first, then the upper row.
+     * round the three walls first, then the upper row (plan 19's hall: {@link TrophyHall#shelf}).
      */
     public static List<Place3> secretShelf(Box box) {
         return secretShelf(box, Hall.NOW);
@@ -3113,14 +3118,16 @@ public final class ClubhousePlanner {
         List<Place3> out = new ArrayList<>();
         int x0 = high(box) ? ATTIC_X0 : TROPHY_X0; // plan 17: the same ledges, up in the attic
         int up = high(box) ? ATTIC_UP : 0;
-        double back = grown(box) && hall == Hall.NOW ? 1.0 : 0.5; // plan 19: the back wall's five about the middle
+        if (grown(box) && hall == Hall.NOW) {
+            return TrophyHall.shelf(box); // plan 19: from the middle of the back wall outward
+        }
         for (int y : LEDGE_Y) {
             double top = box.minY() + y + up + 1;
             for (int k = grown(box) ? SECRET_LEDGE_Z0 + 1 : SIDE_Z0 + 3; k <= z1(box) - 1; k += 2) {
                 out.add(new Place3(box.minX() + x0 + 1.5, top, box.minZ() + k + 0.5, -90f));
             }
             for (int i = x0 + 3; i <= x0 + 12; i += 2) {
-                out.add(new Place3(box.minX() + i + back, top, box.minZ() + z1(box) + 0.5, 180f));
+                out.add(new Place3(box.minX() + i + 0.5, top, box.minZ() + z1(box) + 0.5, 180f));
             }
             for (int k = z1(box) - 1; k >= (grown(box) ? SECRET_LEDGE_Z0 + 1 : SIDE_Z0 + 3); k -= 2) {
                 out.add(new Place3(box.minX() + x0 + 14.5, top, box.minZ() + k + 0.5, 90f));
@@ -3439,8 +3446,9 @@ public final class ClubhousePlanner {
             for (int n = 0; n < 3; n++) {
                 double y = box.minY() + h[1] + 1 + hallStep(n, old);
                 double z = box.minZ() + (old ? OLD_HALL_PODIUM_Z : HALL_PODIUM_Z) + 0.5;
-                out.add(new Pedestal(new Place3(box.minX() + h[0] + HALL_PODIUM_X[n] + 0.5, y, z, 180f),
-                        new Place3(box.minX() + h[0] + HALL_PODIUM_X[n] + 1.5, y, z, 180f)));
+                int head = n == 2 && hall == Hall.NOW ? 0 : 1; // plan 19: 3rd's head on the outside, as 2nd's is
+                out.add(new Pedestal(new Place3(box.minX() + h[0] + HALL_PODIUM_X[n] + 1.5 - head, y, z, 180f),
+                        new Place3(box.minX() + h[0] + HALL_PODIUM_X[n] + 0.5 + head, y, z, 180f)));
             }
             for (int[] side : new int[][]{{h[0] + 1, -90}, {h[0] + 14, 90}}) {
                 for (int z : hall == Hall.NOW ? TrophyHall.RECORD_Z : OLD_HALL_RECORD_Z) {

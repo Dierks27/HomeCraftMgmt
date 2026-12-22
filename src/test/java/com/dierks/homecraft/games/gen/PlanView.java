@@ -132,7 +132,7 @@ public final class PlanView {
         this.assets = assets;
         Box b = plan.half();
         this.sx = b.sizeX();
-        this.sy = b.sizeY();
+        this.sy = b.sizeY() + 3; // what displays stand on the roof is seen too
         this.sz = b.sizeZ();
         this.cells = new short[sx * sy * sz];
         looks.add(new Look("air", List.of(), false, true, 0, 0));

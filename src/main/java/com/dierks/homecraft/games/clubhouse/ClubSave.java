@@ -208,7 +208,8 @@ public final class ClubSave {
                 boolean higher = savedHeight > box.sizeY() && y > box.maxY();
                 if ((deeper || higher) && x >= box.minX() && x <= box.maxX() && y >= box.minY() && z >= box.minZ()
                         && (y <= box.maxY() || higher) && (z <= box.maxZ() || deeper)) {
-                    domeCut |= higher && box.sizeY() == ClubhousePlanner.HIGH_Y;
+                    domeCut |= higher && box.sizeY() == ClubhousePlanner.HIGH_Y && ClubhousePlanner.overAttic(x
+                            - box.minX(), z - box.minZ()); // not a flag the owner put on another roof
                     continue; // a deeper save's annex, or a higher one's upstairs, which the room doesn't have now
                 }
                 throw new IllegalArgumentException("a block is outside the room");

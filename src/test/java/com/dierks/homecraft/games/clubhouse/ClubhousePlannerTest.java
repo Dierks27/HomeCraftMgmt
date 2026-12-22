@@ -59,7 +59,7 @@ class ClubhousePlannerTest {
      * nothing else changed, and the old size's room has no trophy hall, so its hash is as it was. Plan 19 (0.69.0):
      * the trophy hall made over; with plan 18's hall put back the room is plan 18's ({@link TrophyHallTest}).
      */
-    static final String HASH = "a7e16d0d61df"; // plan 19: plan 18's room (ef0f25dd8fc5) with the trophy hall made over
+    static final String HASH = "da3680f1cbb1"; // plan 19: plan 18's room (ef0f25dd8fc5) with the trophy hall made over
     static final String OLD_HASH = "f483b6018e6f";
     /** The box at its old size: the main room and the wing's first 16 rows. */
     static final Box OLD = Box.sized(MAIN.minX(), MAIN.minY(), MAIN.minZ(), 32, 16, ClubhouseSettings.OLD_SIZE_Z);

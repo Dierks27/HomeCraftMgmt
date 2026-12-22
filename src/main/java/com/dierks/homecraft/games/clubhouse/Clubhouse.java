@@ -242,9 +242,14 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
 
     /**
      * Someone on their way into the Clubhouse's own session: why they come, whether to watch live at once,
-     * and (0.38.3) the course or round they go on to after the countdown, or {@code null}.
+     * (0.38.3) the course or round they go on to after the countdown, or {@code null}, and (0.67.0) the course
+     * whose next race they asked to watch, or {@code null}.
      */
-    private record Arrival(ClubVisits.Kind kind, boolean spectator, boolean watch, ClubNext next) {
+    private record Arrival(ClubVisits.Kind kind, boolean spectator, boolean watch, ClubNext next, String watchNext) {
+
+        Arrival(ClubVisits.Kind kind, boolean spectator, boolean watch, ClubNext next) {
+            this(kind, spectator, watch, next, null);
+        }
 
         Arrival(ClubVisits.Kind kind, boolean spectator) {
             this(kind, spectator, false);
@@ -849,34 +854,77 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
 
     /** A Watch button: into the Clubhouse as a spectator (never seated), or one already here stops racing. */
     public void spectate(Player p) {
+        spectate(p, null, null);
+    }
+
+    /**
+     * {@link #spectate(Player)}; 0.67.0: with a {@code course}, for the next race (or drop) on it, which hasn't
+     * started: they watch that one, and are in the game after it.
+     */
+    private void spectate(Player p, String course, String courseName) {
         UUID id = p.getUniqueId();
         if (visits.in(id)) {
-            visits.spectator(id, true);
-            p.sendMessage(Text.of(ClubhouseText.SPECTATING));
+            if (course == null) {
+                visits.spectator(id, true);
+            } else {
+                visits.watchNext(id, course);
+            }
+            p.sendMessage(Text.of(course == null ? ClubhouseText.SPECTATING : ClubhouseText.watchingNext(courseName)));
             if (raceFor(id) != null) {
                 watchNow(p, null); // a race is going: Watch live starts at once
             }
             return;
         }
-        enter(p, kindFor(id), true, raceFor(id) != null);
+        if (enter(p, kindFor(id), true, raceFor(id) != null) && course != null) {
+            arriving.computeIfPresent(id, (k, a) -> new Arrival(a.kind(), true, a.watch(), a.next(), course));
+            p.sendMessage(Text.of(ClubhouseText.watchingNext(courseName)));
+        }
     }
 
     /**
-     * 0.67.0, a group's Go: {@code p} plays this one. A Watch they tapped for an earlier race is over (they were left
-     * out of every later race and drop until they went home), and watching live is too. Nothing for anyone who isn't
-     * in the Clubhouse.
+     * 0.67.0, a group's Go on {@code course} ({@code null}: a game that isn't a race or a drop): {@code p} plays it,
+     * unless they tapped Watch for this very one before it started. A Watch for an earlier race is over (they were
+     * left out of every later race and drop until they went home). Watching live is over either way: it was some
+     * other race. Nothing for anyone who isn't in the Clubhouse or on their way in.
      */
-    public static void joinIn(GamesService games, Player p) {
+    public static void joinIn(GamesService games, Player p, String course) {
         Clubhouse c = running(games);
-        if (c == null || p == null || !c.visits.in(p.getUniqueId())) {
+        if (c == null || p == null) {
             return;
         }
-        games.guard(c, () -> {
-            c.visits.spectator(p.getUniqueId(), false);
-            if (c.watch != null && c.watch.watching(p.getUniqueId())) {
-                c.watch.stop(p, null);
-            }
-        });
+        games.guard(c, () -> c.goingTo(p, course));
+    }
+
+    private void goingTo(Player p, String course) {
+        UUID id = p.getUniqueId();
+        arriving.computeIfPresent(id, (k, a) -> !a.spectator() || ClubVisits.watchesIt(a.watchNext(), course) ? a
+                : new Arrival(a.kind(), false, false, a.next()));
+        if (!visits.in(id)) {
+            return;
+        }
+        visits.go(id, course);
+        if (watch != null && watch.watching(id)) {
+            watch.stop(p, null);
+        }
+    }
+
+    /** 0.67.0: the race {@code player} asked to watch has started: the next Go takes them along again. */
+    public static void watchUsed(GamesService games, UUID player) {
+        Clubhouse c = running(games);
+        if (c != null && player != null) {
+            c.visits.watchUsed(player);
+            c.arriving.computeIfPresent(player, (k, a) -> new Arrival(a.kind(), a.spectator(), a.watch(), a.next()));
+        }
+    }
+
+    /** 0.67.0: whether {@code player} tapped Watch for the next race (or drop) on {@code course}. */
+    public static boolean watchesNext(GamesService games, UUID player, String course) {
+        Clubhouse c = running(games);
+        if (c == null || player == null) {
+            return false;
+        }
+        Arrival a = c.arriving.get(player);
+        return ClubVisits.watchesIt(a != null ? a.watchNext() : c.visits.watchNext(player), course);
     }
 
     private boolean enter(Player p, ClubVisits.Kind kind, boolean spectator) {
@@ -932,7 +980,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             games().sessions().leave(p, EndReason.FINISH);
             return;
         }
-        String line = a.spectator() ? ClubhouseText.SPECTATING : switch (a.kind()) {
+        String line = a.watchNext() != null ? null : a.spectator() ? ClubhouseText.SPECTATING : switch (a.kind()) {
             case PARTY -> ClubhouseText.WAIT_PARTY;
             case NIGHT -> ClubhouseText.WAIT_NIGHT;
             default -> ClubhouseText.WELCOME;
@@ -943,6 +991,9 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             line = ClubhouseText.offToLine(a.next().name());
         }
         welcome(p, a.kind(), a.spectator(), line);
+        if (a.watchNext() != null) {
+            visits.watchNext(p.getUniqueId(), a.watchNext()); // they were told what they'll watch when they tapped it
+        }
         if (a.next() != null) {
             title(p, ClubhouseText.offTo(a.next().name()), ClubhouseText.OFF_TO_SMALL);
         }
@@ -2451,6 +2502,26 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             return;
         }
         games.guard(c, () -> c.spectate(p));
+    }
+
+    /**
+     * 0.67.0: Watch on a race's (or a drop's) own screen before it starts: they watch that one, and only that one.
+     * Tapped again it is taken back, and they are in it after all.
+     */
+    public static void watchNext(GamesService games, Player p, String course, String courseName) {
+        Clubhouse c = running(games);
+        if (c == null) {
+            refuse(p, ClubhouseText.CLOSED);
+            return;
+        }
+        games.guard(c, () -> {
+            if (watchesNext(games, p.getUniqueId(), course)) {
+                c.goingTo(p, null);
+                p.sendMessage(Text.of(ClubhouseText.NOT_SPECTATOR));
+            } else {
+                c.spectate(p, course, courseName);
+            }
+        });
     }
 
     /** Whether the player is in the Clubhouse now (any reason). */

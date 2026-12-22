@@ -152,10 +152,21 @@ final class SessionCore<P, I> {
         END
     }
 
-    /** What the player's body is doing when they ask to start (R2.9). */
+    /**
+     * What the player's body is doing when they ask to start (R2.9). {@code held}: something keeps them up when they
+     * are off the ground (a ladder, a vine, scaffolding, Creative flight), so they won't land by themselves.
+     */
     record Standing(boolean dead, boolean sleeping, boolean gliding, boolean riding, boolean ownBoat,
                     boolean otherScreen, float fallDistance, boolean onGround, int fireTicks, boolean inLava,
-                    boolean inWater, long ticksSinceHurt) {
+                    boolean inWater, long ticksSinceHurt, boolean held) {
+
+        /** With nothing holding them up. */
+        Standing(boolean dead, boolean sleeping, boolean gliding, boolean riding, boolean ownBoat,
+                 boolean otherScreen, float fallDistance, boolean onGround, int fireTicks, boolean inLava,
+                 boolean inWater, long ticksSinceHurt) {
+            this(dead, sleeping, gliding, riding, ownBoat, otherScreen, fallDistance, onGround, fireTicks, inLava,
+                    inWater, ticksSinceHurt, false);
+        }
 
         /** Standing still on the ground, hurt long ago, nothing open. */
         static Standing still() {
@@ -506,10 +517,11 @@ final class SessionCore<P, I> {
     /**
      * Whether the only thing between a player standing like this and a start is that they are in the middle of a
      * jump (0.67.0): off the ground, hardly falling, and nothing else wrong. Their entry waits for them to land
-     * ({@link #HOP_TICKS}) instead of refusing: a small child is hardly ever still on the ground.
+     * ({@link #HOP_TICKS}) instead of refusing: a small child is hardly ever still on the ground. Someone on a ladder
+     * or flying is in no jump: they don't land by waiting.
      */
     static boolean hopping(Standing s) {
-        return !s.onGround() && !s.ownBoat() && refusal(new Standing(s.dead(), s.sleeping(), s.gliding(), s.riding(),
+        return !s.onGround() && !s.held() && !s.ownBoat() && refusal(new Standing(s.dead(), s.sleeping(), s.gliding(), s.riding(),
                 false, s.otherScreen(), s.fallDistance(), true, s.fireTicks(), s.inLava(), s.inWater(),
                 s.ticksSinceHurt())) == null;
     }

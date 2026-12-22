@@ -39,6 +39,9 @@ import java.util.function.Predicate;
  * member who goes offline ({@link #offline}) is out too. A leader who goes passes the group to the next member who
  * follows nobody at all, else to the next who follows nobody in it ({@link NewLeader}): a small follower leads only
  * when everyone left is one. A group left with one member ends ({@link Ended}).
+ *
+ * <p><b>Nobody leads the one they follow</b>, however the two came to be in one group (either of them online, linked,
+ * asked, or fetched): the lead is handed up at once ({@link #crown}).
  */
 public final class Groups {
 
@@ -170,7 +173,7 @@ public final class Groups {
     public record Gather(long group) implements Event {
     }
 
-    /** A Go that was counting down or gathering was called off (the leader left). */
+    /** A Go that was counting down or gathering was called off (the leader left, or the lead went to another). */
     public record LaunchOff(long group) implements Event {
     }
 
@@ -417,6 +420,7 @@ public final class Groups {
         Group gf = of(follower);
         Group gl = of(followed);
         if (gf != null && gf == gl) {
+            crown(gf, out); // together already, but perhaps the follower asked and leads
             return;
         }
         if (gl != null) {
@@ -433,10 +437,7 @@ public final class Groups {
                 return;
             }
             put(gf, followed, true, out);
-            if (!leads(gf, gf.leader())) {
-                gf.leader = followed;
-                out.add(new NewLeader(gf.id(), followed));
-            }
+            crown(gf, out);
             return;
         }
         Group g = create(followed);
@@ -548,6 +549,13 @@ public final class Groups {
             out.add(new AskOver(ask, AskEnd.FULL));
             return;
         }
+        if (g == null && to.equals(family.followed(from))) {
+            // she asked the one she follows, and the answer is yes: the same group as if one of them had just come
+            // online, theirs to lead (and she goes into the group they are in, rather than taking them out of it)
+            out.add(new AskOver(ask, AskEnd.YES));
+            unite(from, to, out);
+            return;
+        }
         boolean viaFamily = from.equals(family.followed(to));
         if (g == null) {
             Group old = of(to);
@@ -567,11 +575,13 @@ public final class Groups {
                 }
             }
             out.add(new AskOver(ask, AskEnd.YES));
-            out.add(new Formed(g.id(), from, g.members(), viaFamily));
+            crown(g, null);
+            out.add(new Formed(g.id(), g.leader(), g.members(), viaFamily));
             return;
         }
         out.add(new AskOver(ask, AskEnd.YES));
         move(to, g, viaFamily, out);
+        crown(g, out);
     }
 
     // ---- leaving --------------------------------------------------------------------------------------------
@@ -833,18 +843,42 @@ public final class Groups {
             }
             g.leader = next != null ? next : g.members.iterator().next();
             g.suggestion = null;
-            if (g.stage == Stage.COUNTDOWN || g.stage == Stage.GATHERING) {
-                g.stage = Stage.IDLE; // the Go was theirs: called off, never a game nobody chose
-                g.sitting.clear();
-                out.add(new LaunchOff(g.id()));
-            }
+            callOff(g, out);
             out.add(new NewLeader(g.id(), g.leader));
         }
     }
 
-    /** Whether {@code member} may lead {@code g}: they follow nobody in it. */
-    private boolean leads(Group g, UUID member) {
-        return followedIn(g, member) == null;
+    /**
+     * Someone who follows another member never leads them: the lead goes up to the one followed (and on to whoever
+     * that one follows here). A Go the old leader had on its way is called off: the new leader chose no game.
+     * {@code out} null: the caller announces the whole group.
+     */
+    private void crown(Group g, List<Event> out) {
+        UUID up = g.leader;
+        for (UUID f = followedIn(g, up); f != null; f = followedIn(g, f)) {
+            up = f; // never round in a circle: Family refuses one
+        }
+        if (up.equals(g.leader)) {
+            return;
+        }
+        g.leader = up;
+        g.suggestion = null;
+        callOff(g, out);
+        if (out != null) {
+            out.add(new NewLeader(g.id(), up));
+        }
+    }
+
+    /** The Go on its way was the old leader's: called off, never a game nobody chose. A game already on goes on. */
+    private static void callOff(Group g, List<Event> out) {
+        if (g.stage != Stage.COUNTDOWN && g.stage != Stage.GATHERING) {
+            return;
+        }
+        g.stage = Stage.IDLE;
+        g.sitting.clear();
+        if (out != null) {
+            out.add(new LaunchOff(g.id()));
+        }
     }
 
     /** Everyone in {@code g} who follows {@code player}, directly or through another follower. */

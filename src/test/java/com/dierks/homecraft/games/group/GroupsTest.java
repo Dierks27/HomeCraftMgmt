@@ -281,6 +281,81 @@ class GroupsTest {
     }
 
     @Test
+    void aFollowerWhoAsksTheOneSheFollowsNeverLeadsThem() {
+        family.follow(LILAH, DAD);
+        online(DAD, LILAH, FRIEND, OTHER);
+        groups.leave(DAD); // the two of them, each on their own
+        ask(LILAH, DAD);
+        List<Groups.Event> yes = groups.answer(DAD, true);
+        assertEquals(Groups.AskEnd.YES, first(yes, Groups.AskOver.class).end());
+        assertEquals(DAD, first(yes, Groups.Formed.class).leader(), "her ask, his group");
+        assertEquals(DAD, groups.of(LILAH).leader());
+        assertTrue(groups.pick(DAD, PARKOUR), "his tap picks");
+        assertFalse(groups.pick(LILAH, PARKOUR), "hers asks him, as ever");
+
+        // he is in a group with a friend: she comes into it, and he isn't taken out of it
+        groups.leave(DAD);
+        befriend(FRIEND, DAD);
+        ask(LILAH, DAD);
+        groups.answer(DAD, true);
+        assertEquals(List.of(FRIEND, DAD, LILAH), groups.of(DAD).members());
+        noGroupOfOne();
+    }
+
+    @Test
+    void theLeadGoesUpToTheOneFollowedWhoeverAskedThem() {
+        family.follow(LILAH, DAD);
+        online(LILAH, FRIEND, DAD, OTHER);
+        groups.leave(DAD);
+        befriend(LILAH, FRIEND); // she leads a friend
+        assertEquals(LILAH, groups.of(FRIEND).leader());
+        ask(LILAH, DAD);
+        List<Groups.Event> yes = groups.answer(DAD, true);
+        assertEquals(DAD, first(yes, Groups.NewLeader.class).leader(), "asked by her into her own group: his now");
+        assertEquals(List.of(DAD, LILAH, FRIEND), groups.of(DAD).members(), "and nobody lost it");
+
+        groups.leave(DAD);
+        groups.leave(DAD);
+        assertNull(groups.of(LILAH));
+        befriend(LILAH, OTHER);
+        ask(OTHER, DAD); // her friend asks him in
+        assertEquals(DAD, first(groups.answer(DAD, true), Groups.NewLeader.class).leader());
+        noGroupOfOne();
+    }
+
+    @Test
+    void linkingTwoWhoAreAGroupAlreadyPutsTheLeadRight() {
+        online(DAD, LILAH);
+        befriend(LILAH, DAD); // before any link: she asked, so she leads
+        assertEquals(LILAH, groups.of(DAD).leader());
+        family.follow(LILAH, DAD);
+        List<Groups.Event> out = groups.linked(LILAH, DAD);
+        assertEquals(DAD, first(out, Groups.NewLeader.class).leader());
+        assertEquals(DAD, groups.of(LILAH).leader());
+        assertTrue(groups.linked(LILAH, DAD).isEmpty(), "right already: nothing to say");
+    }
+
+    @Test
+    void aGoOfHersOnItsWayIsCalledOffWhenTheLeadGoesToTheOneSheFollows() {
+        family.follow(LILAH, DAD);
+        online(LILAH, FRIEND);
+        befriend(LILAH, FRIEND);
+        groups.pick(LILAH, PARKOUR);
+        groups.go(LILAH, 0, 5_000, new ArrayList<>());
+        List<Groups.Event> on = groups.online(DAD);
+        assertNotNull(first(on, Groups.LaunchOff.class), "he chose no game, and would have been left out of it");
+        Groups.Group g = groups.of(DAD);
+        assertEquals(Groups.Stage.IDLE, g.stage());
+        assertFalse(g.sitting(DAD));
+        assertTrue(groups.pick(DAD, GOLF), "he can pick at once");
+
+        groups.go(DAD, 0, 0, new ArrayList<>());
+        groups.playing(g.id());
+        assertNull(first(groups.linked(LILAH, DAD), Groups.LaunchOff.class), "a game that is on goes on");
+        assertEquals(Groups.Stage.PLAYING, g.stage());
+    }
+
+    @Test
     void aLinkMadeWhileBothAreOnlineGroupsThemAtOnce() {
         online(DAD, LILAH);
         assertNull(family.follow(LILAH, DAD));

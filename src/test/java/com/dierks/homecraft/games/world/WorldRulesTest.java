@@ -45,6 +45,17 @@ class WorldRulesTest {
     }
 
     @Test
+    void someoneOnALadderIsInNoJump() {
+        SessionCore.Standing up = new SessionCore.Standing(false, false, false, false, false, false, 0, false, 0, false,
+                false, Long.MAX_VALUE, true);
+        assertFalse(SessionCore.hopping(up), "climbing or flying: waiting a second lands nobody, so a Go waits for"
+                + " them (and tells the leader why)");
+        assertEquals(SessionCore.SAFE, SessionCore.refusal(up));
+        assertNull(SessionCore.refusal(new SessionCore.Standing(false, false, false, false, false, false, 0, true, 0,
+                false, false, Long.MAX_VALUE, true)), "with their feet on the ground at its foot, they may go");
+    }
+
+    @Test
     void onlyAStillSafePlayerMayStart() {
         assertNull(SessionCore.refusal(SessionCore.Standing.still()), "standing still on the ground: go");
         assertEquals(SessionCore.SAFE, SessionCore.refusal(standing(true, false, false, false, false, false, 0, true, 0,

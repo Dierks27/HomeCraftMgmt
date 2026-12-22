@@ -308,6 +308,41 @@ class PlayTogetherTest {
     }
 
     @Test
+    void aLittleOnesRaceAgainAsksTheLeaderEvenWhileTheRaceIsStillBeingTidiedAway() {
+        GroupBench bench = bench();
+        Fake dad = join("Dad");
+        Fake lilah = join("Lilah");
+        together.follow(lilah.id, dad.id);
+        together.setPick(dad.id, LOOP.pick());
+        together.go(dad.player);
+        assertTrue(together.busy(lilah.id), "the results are up a moment before the group is between games again");
+        together.goLineUp(lilah.player, GroupCatalog.TRIALS, "loop"); // her results screen's one green block
+        assertTrue(dad.heard().contains("Lilah wants to play The Loop"), dad.heard());
+        assertFalse(lilah.heard().contains("already on its way"), "never a dead end for her: " + lilah.heard());
+        bench.on.clear();
+        settle(bench);
+        together.acceptSuggestion(dad.player);
+        assertEquals(List.of("The Loop: Dad, Lilah", "The Loop: Dad, Lilah"), bench.starts, "his one tap, and again");
+    }
+
+    @Test
+    void aLittleOneWhoAsksTheOneSheFollowsAfterHeLeftStillOnlyAsksForGames() {
+        GroupBench bench = bench();
+        Fake dad = join("Dad");
+        Fake lilah = join("Lilah");
+        together.follow(lilah.id, dad.id);
+        together.leave(dad.player);
+        assertTrue(together.ask(lilah.player, dad.player));
+        together.answer(dad.player, true);
+        assertTrue(together.leads(dad.id));
+        assertFalse(together.leads(lilah.id));
+        assertTrue(lilah.heard().contains("Dad picks the games; you go along"), lilah.heard());
+        together.tap(lilah.player, RIVER, null);
+        assertTrue(bench.starts.isEmpty() && bench.setups.isEmpty(), "her tap moves nobody");
+        assertTrue(dad.heard().contains("Lilah wants to play River Run"), dad.heard());
+    }
+
+    @Test
     void aFriendWhoJoinsFromAGamesSetupScreenIsInThatGame() {
         GroupBench bench = bench();
         Fake dad = join("Dad");

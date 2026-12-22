@@ -56,7 +56,11 @@ public final class DropsTogether {
             if (p == null) {
                 continue;
             }
-            boolean inClub = club != null && club.seatable(id) && !club.spectator(id);
+            if (club != null && club.spectator(id)) {
+                say(lobby, "&7" + p.getName() + " is watching this one from the Clubhouse.");
+                continue;
+            }
+            boolean inClub = club != null && club.seatable(id);
             if (!inClub && (games.canOpen(p, trials) != null || trials.sessions().session(p) != null
                     || !trials.sessions().home(p))) {
                 say(lobby, "&7" + p.getName() + " isn't free to drop right now.");

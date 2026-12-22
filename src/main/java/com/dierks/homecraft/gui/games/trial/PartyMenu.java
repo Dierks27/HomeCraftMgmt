@@ -138,6 +138,10 @@ public final class PartyMenu extends GameMenu {
         for (int i = 0; i < members.size() && i < MEMBER_SLOTS.length; i++) {
             UUID id = members.get(i);
             String name = party.name(id) + (lobby.isHost(id) ? " &6(leader)" : "");
+            if (!racing && Clubhouse.watchesNext(plugin.games(), id, lobby.course())) {
+                set(MEMBER_SLOTS[i], Menus.icon(Material.SPYGLASS, "&b" + name + " &7- watching this one"), null);
+                continue;
+            }
             set(MEMBER_SLOTS[i], racing ? Menus.icon(dropper ? Material.WATER_BUCKET : Material.OAK_BOAT, "&e" + name
                     + (dropper ? " &7- dropping" : " &7- racing")) : Menus.icon(Material.LIME_DYE, "&a" + name + " &7- coming"),
                     null);
@@ -173,7 +177,7 @@ public final class PartyMenu extends GameMenu {
         }
         clubButtons(clubSlots(Clubhouse.offered(plugin.games()), raced != null
                 && com.dierks.homecraft.games.trial.RideAlong.offered(plugin.games(), raced.kind()), racing,
-                trials.onRun(me)), raced); // WP-CH
+                trials.onRun(me)), raced, racing); // WP-CH
         exitTile();
     }
 
@@ -228,13 +232,20 @@ public final class PartyMenu extends GameMenu {
     }
 
     /** WP-CH: the Clubhouse's items in {@code slots}. */
-    private void clubButtons(java.util.Set<Integer> slots, Course c) {
+    private void clubButtons(java.util.Set<Integer> slots, Course c, boolean racing) {
         if (slots.contains(WATCH_SLOT)) {
-            set(WATCH_SLOT, Menus.icon(Material.SPYGLASS, ClubhouseText.WATCH_BUTTON, "&7Watch the race and the results",
-                    "&7without racing this time."), e -> {
-                viewer.closeInventory();
-                Clubhouse.watch(plugin.games(), viewer);
-            });
+            boolean next = !racing && c != null; // before it starts: this one only, and a second tap takes it back
+            boolean on = next && Clubhouse.watchesNext(plugin.games(), viewer.getUniqueId(), c.id());
+            set(WATCH_SLOT, Menus.glint(Menus.icon(Material.SPYGLASS, on ? ClubhouseText.WATCH_UNDO
+                    : ClubhouseText.WATCH_BUTTON, "&7Watch this one and the results", "&7without playing this time."), on),
+                    e -> {
+                        viewer.closeInventory();
+                        if (next) {
+                            Clubhouse.watchNext(plugin.games(), viewer, c.id(), c.name());
+                        } else {
+                            Clubhouse.watch(plugin.games(), viewer);
+                        }
+                    });
         }
         if (slots.contains(RIDER_SLOT) && c != null) {
             set(RIDER_SLOT, Menus.icon(Material.OAK_BOAT, com.dierks.homecraft.games.trial.RideAlong.BUTTON,

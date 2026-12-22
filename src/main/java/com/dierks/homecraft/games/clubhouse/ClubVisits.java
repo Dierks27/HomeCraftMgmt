@@ -88,6 +88,8 @@ public final class ClubVisits {
         Kind kind;
         /** A spectator: taps Watch; never seated for a race (the party skips them). */
         boolean spectator;
+        /** 0.67.0: the course whose next race (or drop) they asked to watch before it started, or {@code null}. */
+        String watchNext;
         /** Which arrival spot they were given. */
         final int spot;
         final long since;
@@ -215,6 +217,56 @@ public final class ClubVisits {
         Visit v = visits.get(player);
         if (v != null) {
             v.spectator = on;
+            v.watchNext = null;
+        }
+    }
+
+    /**
+     * 0.67.0: a Watch tapped on a race's (or a drop's) screen before it starts: a spectator for the next one on
+     * {@code course}, and only that one ({@link #go}, {@link #watchUsed}).
+     */
+    public void watchNext(UUID player, String course) {
+        spectator(player, true);
+        Visit v = visits.get(player);
+        if (v != null) {
+            v.watchNext = course;
+        }
+    }
+
+    /** The course whose next race {@code player} is watching instead of racing, or {@code null}. */
+    public String watchNext(UUID player) {
+        Visit v = visits.get(player);
+        return v == null ? null : v.watchNext;
+    }
+
+    /**
+     * A group's Go on {@code course} ({@code null}: a game with no course to watch). Someone who asked to watch this
+     * very one keeps watching; for anyone else an earlier Watch is over, and they play.
+     *
+     * @return whether they watch it
+     */
+    public boolean go(UUID player, String course) {
+        Visit v = visits.get(player);
+        if (v == null) {
+            return false;
+        }
+        boolean watches = watchesIt(v.watchNext, course);
+        if (!watches) {
+            spectator(player, false);
+        }
+        return watches;
+    }
+
+    /** Whether a Watch tapped for {@code asked} is for a Go on {@code course}. */
+    static boolean watchesIt(String asked, String course) {
+        return asked != null && asked.equalsIgnoreCase(course);
+    }
+
+    /** The race they asked to watch has started: that Watch is used up, and the next Go takes them along again. */
+    public void watchUsed(UUID player) {
+        Visit v = visits.get(player);
+        if (v != null) {
+            v.watchNext = null; // still a spectator until then: this race never seats them
         }
     }
 

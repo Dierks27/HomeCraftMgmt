@@ -217,6 +217,15 @@ class SessionCoreTest {
     }
 
     @Test
+    void someoneOnALadderIsToldAtOnceAndNotASecondLater() throws Exception {
+        alice.standing = new SessionCore.Standing(false, false, false, false, false, false, 0, false, 0, false, false,
+                Long.MAX_VALUE, true);
+        assertEquals(SessionCore.SAFE, core.enter(alice, "trials", "", START, trials));
+        assertNull(core.session(alice.id), "no entry");
+        assertNull(row(), "nothing saved");
+    }
+
+    @Test
     void someoneWhoNeverLandsIsRefusedAfterASecondWithNothingChanged() throws Exception {
         alice.standing = new SessionCore.Standing(false, false, false, false, false, false, 0, false, 0, false, false,
                 Long.MAX_VALUE);

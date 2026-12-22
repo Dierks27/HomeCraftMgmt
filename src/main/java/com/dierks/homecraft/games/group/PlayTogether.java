@@ -720,13 +720,15 @@ public final class PlayTogether implements Game {
 
     /**
      * The Go on a line-up's own screen (a race's, a drop's, golf's): the game that screen shows, whatever the group
-     * has played since. A leader's goes; a member's asks the leader, as their tap on its picture would.
+     * has played since. A leader's goes; a member's asks the leader, as their tap on its picture would (also from a
+     * race's results screen, while the race is still being tidied away).
      */
     public void goLineUp(Player p, String gameId, String ref) {
         UUID id = p.getUniqueId();
         GroupCatalog.Entry e = GroupCatalog.find(catalog(), new Groups.Pick("", gameId, ref, ref));
         Groups.Group g = groups.of(id);
-        if (busy(id)) {
+        boolean asks = g != null && !g.isLeader(id);
+        if (!asks && busy(id)) {
             refuse(p, "Your game is already on its way.");
             return;
         }
@@ -735,7 +737,7 @@ public final class PlayTogether implements Game {
             refuse(p, problem);
             return;
         }
-        if (g != null && !g.isLeader(id)) {
+        if (asks) {
             suggest(p, g, e.pick());
             return;
         }
@@ -856,10 +858,15 @@ public final class PlayTogether implements Game {
             Player p = games().online(id);
             if (p != null) {
                 closeScreens(p);
-                Clubhouse.joinIn(games(), p); // someone who had tapped Watch plays this one
+                Clubhouse.joinIn(games(), p, course(pick)); // a Watch from an earlier race is over
             }
         }
         step(l);
+    }
+
+    /** The course a race or a drop is on: what a Watch tapped before it was for; {@code null} for any other game. */
+    private static String course(Groups.Pick pick) {
+        return GroupCatalog.TRIALS.equals(pick.gameId()) ? pick.ref() : null;
     }
 
     /** One look at a Go that is gathering: everyone free yet? Then the game's start. */
@@ -913,6 +920,9 @@ public final class PlayTogether implements Game {
         }
         l.started = true;
         l.startedAt = now();
+        for (UUID id : l.coming) {
+            Clubhouse.watchUsed(games(), id); // whoever watches this one is in the next
+        }
         if (l.group != 0) {
             groups.playing(l.group);
         }
@@ -1029,7 +1039,8 @@ public final class PlayTogether implements Game {
         }
         l.cued.put(p.getUniqueId(), now);
         boolean wet = wet(p);
-        title(p, "&d" + l.pick.name() + "!", wet ? "&bOut of the water!" : "&eStand still a moment!", 40);
+        title(p, "&d" + l.pick.name() + "!", wet ? "&bOut of the water!" : climbing(p) ? "&eDown to the ground!"
+                : "&eStand still a moment!", 40);
         chime(p, 1.6f);
         Player leader = games().online(l.leader);
         if (last == null && leader != null && !leader.equals(p)) {
@@ -1045,13 +1056,22 @@ public final class PlayTogether implements Game {
         }
     }
 
+    /** On a ladder, a vine or scaffolding: they won't land by waiting. */
+    private static boolean climbing(Player p) {
+        try {
+            return p.isClimbing();
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
     /** What keeps {@code p} from coming, in a few words for the leader. */
     private String holdUp(Player p) {
         if (games().sessions().session(p) != null || !games().sessions().home(p)
                 || games().sessions().standingRefusal(p) == null) {
             return "still busy";
         }
-        return wet(p) ? "in the water" : "not standing still";
+        return wet(p) ? "in the water" : climbing(p) ? "climbing" : "not standing still";
     }
 
     void tick() {
@@ -1135,7 +1155,13 @@ public final class PlayTogether implements Game {
             }
             return;
         }
-        if (busy(id) || !handsFree(p, true)) {
+        if (busy(id) || promptOpen(p) || !handsFree(p, true)) {
+            return; // a prompt they are looking at is answered first: never swapped under their finger
+        }
+        Waiting w = waiting.get(id);
+        if (w != null && w.kind() == GroupPromptMenu.Kind.SUGGEST && now < w.until() && plugin() != null
+                && !shown.contains(id) && stillAsked(id, w)) {
+            open(id, p, w); // a member asked for a game from the results: that first, then the games
             return;
         }
         after.remove(id);
@@ -1185,6 +1211,10 @@ public final class PlayTogether implements Game {
         if (plugin() == null || shown.contains(id) || promptOpen(p) || !handsFree(p, false)) {
             return; // shown once: an Esc is not an answer, and a screen that came back every second would loop
         }
+        open(id, p, w);
+    }
+
+    private void open(UUID id, Player p, Waiting w) {
         shown.add(id);
         new GroupPromptMenu(plugin(), this, p, w.kind(), w.about(), w.pick(), w.until()).open(p);
     }
@@ -1344,7 +1374,7 @@ public final class PlayTogether implements Game {
                 }
                 Groups.Group g = groups.get(off.group());
                 if (g != null) {
-                    say(g, "&7That game was called off: the leader left.");
+                    say(g, "&7That game was called off: the group has a new leader.");
                 }
             }
         }

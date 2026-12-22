@@ -37,6 +37,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CourseMenuLayoutTest {
 
     @Test
+    void raceAgainOnTheResultsSaysWhatItsTapDoes() {
+        assertEquals("&a&lRace again &7- who's coming, and Go", PartyResultsMenu.againName(true, "Dad"));
+        assertEquals("&a&lRace again &7- ask Dad", PartyResultsMenu.againName(false, "Dad"));
+    }
+
+    @Test
     void raceWithFriendsTheCupAndTakeARiderEachHaveTheirOwnSlotOnTheBottomRow() {
         assertEquals(20, CourseMenu.PARTY_SLOT, "Play together (0.67.0: one button where Race with friends and"
                 + " Challenge someone were): left of the way out");

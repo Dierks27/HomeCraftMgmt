@@ -20,7 +20,12 @@ public final class ClubhouseText {
             + " go straight to the grid.";
     public static final String WAIT_NIGHT = "&bYou're waiting in the Clubhouse. &7We'll take you to the track when"
             + " Race Night starts.";
-    public static final String SPECTATING = "&7You're watching from the Clubhouse. &7You won't be put in a race.";
+    public static final String SPECTATING = "&7You're watching from the Clubhouse, not racing.";
+    /** 0.67.0: Watch, tapped on a race's (or a drop's) screen before it starts: "You'll watch River Run ...". */
+    public static String watchingNext(String course) {
+        return "&7You'll watch &f" + course + " &7from the Clubhouse. You're in the game after it.";
+    }
+
     public static final String BACK_PARTY = "&dBack in the Clubhouse! &7Look at the board for the results.";
     public static final String BACK_GOLF = "&dBack in the Clubhouse! &7The board shows how your group did.";
     public static final String NIGHT_OVER = "&6Race Night is over - great racing! &7Everyone to the Clubhouse!";
@@ -32,7 +37,7 @@ public final class ClubhouseText {
             + " there from home.";
     public static final String NO_GRID = "Couldn't get you to the grid - you're still in the Clubhouse.";
     public static final String ALREADY = "&7You're in the Clubhouse already.";
-    public static final String NOT_SPECTATOR = "&7You're racing next time - you'll go straight to the grid.";
+    public static final String NOT_SPECTATOR = "&7You're in the next one - you'll go straight to it.";
 
     // ---- timeouts and the restart ---------------------------------------------------------------
 
@@ -77,6 +82,8 @@ public final class ClubhouseText {
     // ---- the Watch and Go buttons -----------------------------------------------------------------
 
     public static final String GO_BUTTON = "&6Go to the Clubhouse &7- wait there";
+    /** 0.67.0: the same button once tapped, on that race's screen: one more tap and they race after all. */
+    public static final String WATCH_UNDO = "&aYou're watching this one &7- tap to play it after all";
     public static final String WATCH_BUTTON = "&bWatch &7- from the Clubhouse, not racing";
     public static final String WAIT_BUTTON = "&6Wait in the Clubhouse &7- we take you to the track";
 

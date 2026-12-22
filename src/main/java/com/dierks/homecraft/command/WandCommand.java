@@ -4,6 +4,7 @@ import com.dierks.homecraft.HomeCraftManagement;
 import com.dierks.homecraft.gui.wand.SpellWheelMenu;
 import com.dierks.homecraft.util.Text;
 import com.dierks.homecraft.wand.Spell;
+import com.dierks.homecraft.wand.WandRules;
 import com.dierks.homecraft.wand.WandService;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -20,7 +21,8 @@ import java.util.UUID;
 
 /**
  * {@code /hcm wand}: the spell wheel, for everyone ({@value WandService#USE}); and for admins (hcm.admin)
- * {@code give <player>} (a Magic Wand, drawn by the pack for a player whose pack loaded),
+ * {@code give <player>} (a Magic Wand, drawn by the pack for a player whose pack loaded; refused, with a line saying
+ * so, when the player has no free slot: a wand is never dropped on the ground),
  * {@code unlock <player> <spell|all>} (teach a spell without its quest), {@code reset <player>} (back to the two
  * starting spells) and {@code status [player]}. The words are checked before the plugin is touched
  * ({@link #argsError}).
@@ -108,10 +110,18 @@ public final class WandCommand {
             sender.sendMessage(Text.of("&c" + name + " isn't online."));
             return;
         }
+        if (!WandRules.givesInto(target.getInventory().firstEmpty())) {
+            // never onto the ground: a wand given into a full inventory would lie at her feet without her knowing
+            sender.sendMessage(Text.of("&c" + target.getName() + " has no free slot, so no wand was given (it is never"
+                    + " dropped on the ground). Free a slot and give it again."));
+            return;
+        }
         ItemStack item = wand.wandFor(target);
         Map<Integer, ItemStack> over = target.getInventory().addItem(item);
-        for (ItemStack o : over.values()) {
-            target.getWorld().dropItemNaturally(target.getLocation(), o);
+        if (!over.isEmpty()) {
+            sender.sendMessage(Text.of("&cThe wand did not fit in " + target.getName() + "'s inventory; nothing was"
+                    + " given."));
+            return;
         }
         wand.settle(target);
         sender.sendMessage(Text.of("&aGave a &dMagic Wand &ato &f" + target.getName() + "&a."

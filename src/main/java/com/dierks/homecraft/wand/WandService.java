@@ -27,6 +27,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.Recipe;
 import org.bukkit.inventory.ShapelessRecipe;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
 import org.joml.AxisAngle4f;
@@ -58,9 +59,11 @@ import java.util.function.Predicate;
  * the wand's picture and, for a moment, a symbol on the action bar.
  *
  * <p><b>The Spell School.</b> A player starts with two spells and learns the others one at a time
- * ({@link WandBook}); each learned spell is kept in the database ({@link WandDao}) the moment it is learned, and each
- * step of a quest as it happens. A book is only held in memory for a player with a wand, so the things a quest counts
- * (a jump, a fed animal, a picked flower) cost nothing for anyone else.
+ * ({@link WandBook}); each learned spell is kept in the database ({@link WandDao}) the moment it is learned. The
+ * chosen spell and a quest's steps change many times a second (the dial, jumping), so the book in memory is the truth
+ * while she plays and they are written a moment later, all at once, and at a quit, a reload and a stop
+ * ({@link WandPending}). A book is only held in memory for a player with a wand, so the things a quest counts (a
+ * jump, a fed animal, a picked flower) cost nothing for anyone else.
  *
  * <p><b>Nothing runs when nobody plays.</b> There is no task while no spell is going on, and no loop over the players
  * ever: a wand's look is put right when it is picked up, selected, used or its holder's pack changes.
@@ -85,8 +88,15 @@ public final class WandService {
     /** The server tick of each player's last click with the wand: one click can arrive as two events. */
     private final Map<UUID, Integer> clickTick = new HashMap<>();
     private boolean recipeOn;
-    /** Whether the recipe registered now shows the wand's picture (HCM's models are in the pack). */
-    private boolean pictured;
+    /** Whether the recipe registered now shows the wand's picture ({@link WandRules#bookPictured}). */
+    private boolean recipePictured;
+    private boolean saidOff;
+    /** The counters waiting to be written (the chosen spell, a quest's steps). */
+    private final WandPending pending = new WandPending();
+    /** The one write that is on its way, or null. */
+    private BukkitTask saving;
+    /** How long after the first change the waiting counters are written (ticks). */
+    static final long SAVE_AFTER_TICKS = 40L;
 
     public WandService(HomeCraftManagement plugin, WandDao dao) {
         this.plugin = plugin;
@@ -112,24 +122,29 @@ public final class WandService {
     // ---- lifecycle ---------------------------------------------------------------------------------------------------
 
     /**
-     * On enable and {@code /hcm reload}: everything a spell was showing or had changed is put back, leftovers in the
-     * loaded worlds are tidied, and the recipe is registered under the new settings.
+     * On enable and {@code /hcm reload}: everything a spell was showing or had changed is put back (an animal that is
+     * tiny where it has no room to grow stays tiny, and goes back on the clock here), leftovers in the loaded worlds
+     * are tidied, and the recipe is registered if the settings changed it (never otherwise: {@link #registerRecipe}).
      */
     public void start() {
+        saveNow();
         effects.stopAll();
         spells.clear();
         int tidied = 0;
         for (World w : Bukkit.getWorlds()) {
             try {
                 tidied += effects.sweep(w.getEntitiesByClass(Display.class));
-                tidied += effects.sweep(w.getEntitiesByClass(org.bukkit.entity.Sheep.class));
+                tidied += effects.sweep(w.getLivingEntities()); // a sheep's colour, an animal's size
+                for (org.bukkit.entity.Item item : w.getEntitiesByClass(org.bukkit.entity.Item.class)) {
+                    guardOnGround(item);
+                }
             } catch (RuntimeException ignored) {
                 // a world that can't be read now is looked at as its chunks load
             }
         }
         if (tidied > 0) {
             plugin.getLogger().info("Wand: tidied " + tidied + " leftover(s) of spells (flowers, bubbles, a sheep's"
-                    + " colour).");
+                    + " colour, an animal's size).");
         }
         registerRecipe();
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -142,6 +157,7 @@ public final class WandService {
 
     /** On disable: everything put back, the recipe out, the books dropped (they are in the database). */
     public void stop() {
+        saveNow();
         effects.stopAll();
         spells.clear();
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -165,28 +181,56 @@ public final class WandService {
         return pack != null && pack.active();
     }
 
-    /** HCM's models went into the pack (or didn't) after the recipe was registered: it shows the picture from now. */
-    public void packChanged() {
-        if (recipeOn && packActive() != pictured) {
-            registerRecipe();
+    /**
+     * Whether a wand nobody in particular holds (the recipe's result, a wand on the ground) carries the pack's
+     * picture now: the rule the Kitchen's foods follow ({@link WandRules#bookPictured}).
+     */
+    public boolean pictured() {
+        boolean book = true;
+        try {
+            book = plugin.config().kitchen().bookPictures();
+        } catch (RuntimeException ignored) {
+            // no Kitchen settings: as shipped
         }
+        return WandRules.bookPictured(packActive(), book);
     }
 
+    /** HCM's models went into the pack (or didn't) after the recipe was registered: it shows the picture from now. */
+    public void packChanged() {
+        registerRecipe();
+    }
+
+    /**
+     * The recipe as the settings want it. Registering (and taking out) a recipe makes the server send every recipe
+     * to every client again, and a recipe viewer on the client (JEI) starts over each time, so this does nothing at
+     * all when what is registered is already what is wanted ({@link WandRules#recipeChanges}): a {@code /hcm reload}
+     * that changed nothing about the wand sends nobody anything.
+     */
     private void registerRecipe() {
-        unregisterRecipe();
-        if (!settings().enabled()) {
+        boolean wanted = settings().enabled();
+        boolean look = pictured();
+        if (!wanted && !saidOff) {
+            saidOff = true;
             plugin.getLogger().info("Wand: off (wand.enabled) - no recipe, and a wand does nothing.");
+        }
+        if (!WandRules.recipeChanges(recipeOn, recipePictured, wanted, look)) {
             return;
         }
-        pictured = packActive();
+        unregisterRecipe(!wanted);
+        if (!wanted) {
+            return;
+        }
+        saidOff = false;
+        recipePictured = look;
         try {
-            ShapelessRecipe r = new ShapelessRecipe(WandKeys.RECIPE, WandItem.look(null, pictured));
+            ShapelessRecipe r = new ShapelessRecipe(WandKeys.RECIPE, WandItem.look(null, look));
             for (Material m : RECIPE) {
                 r.addIngredient(m);
             }
             r.setGroup(GROUP);
             r.setCategory(org.bukkit.inventory.recipe.CraftingBookCategory.EQUIPMENT);
-            recipeOn = Bukkit.addRecipe(r);
+            // the server sends the recipes to the players itself: no second resend from here
+            recipeOn = Bukkit.addRecipe(r, true);
         } catch (RuntimeException e) {
             plugin.getLogger().warning("Wand: the Magic Wand's recipe could not be added: " + e.getMessage());
             return;
@@ -196,23 +240,21 @@ public final class WandService {
             return;
         }
         selfCheck();
-        if (!Bukkit.getOnlinePlayers().isEmpty()) {
-            try {
-                Bukkit.updateRecipes();
-            } catch (Throwable ignored) {
-                // an older server: players see the recipe on their next join
-            }
-            for (Player p : Bukkit.getOnlinePlayers()) {
-                unlockFor(p);
-            }
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            unlockFor(p);
         }
         plugin.getLogger().info("Wand: the Magic Wand's recipe is in the recipe book (a stick, an amethyst shard and"
-                + " glow berries)" + (pictured ? ", with its picture." : "."));
+                + " glow berries)" + (look ? ", with its picture." : "."));
     }
 
     private void unregisterRecipe() {
+        unregisterRecipe(true);
+    }
+
+    /** The recipe out; {@code tellClients} false when it is put straight back in (that one sends the recipes). */
+    private void unregisterRecipe(boolean tellClients) {
         if (recipeOn) {
-            Bukkit.removeRecipe(WandKeys.RECIPE);
+            Bukkit.removeRecipe(WandKeys.RECIPE, tellClients);
             recipeOn = false;
         }
     }
@@ -340,7 +382,9 @@ public final class WandService {
         }
     }
 
+    /** A learned spell is written at once, never a moment later: a crash must not take a spell from her. */
     private void keepLearned(UUID id, Spell spell) {
+        pending.forget(id, WandBook.questKey(spell)); // its quest's count is gone with it
         try {
             dao.learned(id, spell);
         } catch (SQLException e) {
@@ -349,10 +393,51 @@ public final class WandService {
     }
 
     private void keep(UUID id, String key, long value) {
+        pending.forget(id, key); // this is the newest: nothing older may be written over it later
         try {
             dao.set(id, key, value);
         } catch (SQLException e) {
             plugin.getLogger().warning("Wand: could not save " + key + " for " + id + ": " + e.getMessage());
+        }
+    }
+
+    /**
+     * {@code key} of {@code id} is {@code value} from now, in the book in memory; it is written with whatever else
+     * waits, a moment from the first change ({@link WandPending}), and at a quit, a reload and a stop.
+     */
+    private void keepSoon(UUID id, String key, long value) {
+        pending.put(id, key, value);
+        if (saving == null) {
+            try {
+                saving = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    saving = null;
+                    saveNow();
+                }, SAVE_AFTER_TICKS);
+            } catch (RuntimeException e) {
+                saveNow(); // the plugin is stopping: no later
+            }
+        }
+    }
+
+    /** Write everything that waits, now. */
+    private void saveNow() {
+        if (saving != null) {
+            saving.cancel();
+            saving = null;
+        }
+        for (Map.Entry<UUID, Map<String, Long>> e : pending.takeAll().entrySet()) {
+            write(e.getKey(), e.getValue());
+        }
+    }
+
+    private void write(UUID id, Map<String, Long> counters) {
+        for (Map.Entry<String, Long> c : counters.entrySet()) {
+            try {
+                dao.set(id, c.getKey(), c.getValue());
+            } catch (SQLException e) {
+                plugin.getLogger().warning("Wand: could not save " + c.getKey() + " for " + id + ": "
+                        + e.getMessage());
+            }
         }
     }
 
@@ -361,21 +446,18 @@ public final class WandService {
         return books.containsKey(p.getUniqueId());
     }
 
-    /** Whether the wand's recipe (and a wand on the ground) shows its picture: HCM's models are in the pack. */
-    public boolean pictured() {
-        return pictured;
-    }
-
     /** The spell {@code p}'s wand casts now, or null. */
     public Spell selected(Player p) {
         return book(p).selected(on());
     }
 
-    /** A player left: their book, cooldowns and effects go (the book is in the database). */
+    /** A player left: what waits of their book is written, then book, cooldowns and effects go. */
     void left(Player p) {
         UUID id = p.getUniqueId();
+        write(id, pending.take(id));
         effects.unsize(p);
         effects.forget(id);
+        spells.left(id);
         books.remove(id);
         ready.remove(id);
         said.remove(id);
@@ -432,6 +514,107 @@ public final class WandService {
     /** {@link #settle} a tick from now (after a pickup, a click, a pack answer has landed). */
     public void settleSoon(Player p) {
         Bukkit.getScheduler().runTask(plugin, () -> settle(p));
+    }
+
+    // ---- a wand nobody is holding ------------------------------------------------------------------------------------
+
+    /**
+     * A wand lying on the ground is never lost: it doesn't despawn, nothing burns, pricks or blows it up, no mob picks
+     * it up (the listener also refuses hoppers), and it looks the way {@link #pictured} says. Anything else is left
+     * alone. Called when an item lands, when it would despawn, and when its chunk loads (a wand dropped under an
+     * earlier build, or one still on a stick).
+     */
+    public void guardOnGround(org.bukkit.entity.Item item) {
+        try {
+            ItemStack stack = item.getItemStack();
+            if (!WandItem.is(stack)) {
+                return;
+            }
+            item.setUnlimitedLifetime(true);
+            item.setInvulnerable(true);
+            item.setCanMobPickup(false);
+            ItemStack fixed = WandItem.settled(stack, null, pictured());
+            if (fixed != null) {
+                item.setItemStack(fixed);
+            }
+        } catch (RuntimeException ignored) {
+            // an item that can't be read is left alone
+        }
+    }
+
+    /** The wands in a chest somebody opens get that player's look (and today's base), as the Kitchen's foods do. */
+    public void settle(org.bukkit.inventory.Inventory chest, Player opener) {
+        try {
+            ItemStack[] all = chest.getContents();
+            boolean looked = false;
+            boolean draws = false;
+            for (int i = 0; i < all.length; i++) {
+                if (!WandItem.is(all[i])) {
+                    continue;
+                }
+                if (!looked) {
+                    looked = true;
+                    draws = draws(opener);
+                }
+                ItemStack fixed = WandItem.settled(all[i], null, draws);
+                if (fixed != null) {
+                    chest.setItem(i, fixed);
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // the look is cosmetic
+        }
+    }
+
+    /**
+     * A wand on {@code p}'s cursor goes back into their things while there is still a free slot for it (a screen
+     * closing, a quit: the game would throw a cursor item on the ground). With no free slot it is left where it is,
+     * and lies safe at her feet ({@link #guardOnGround}).
+     */
+    public void cursorBack(Player p) {
+        try {
+            ItemStack held = p.getItemOnCursor();
+            if (!WandItem.is(held) || p.getInventory().firstEmpty() < 0) {
+                return;
+            }
+            p.setItemOnCursor(null);
+            p.getInventory().addItem(held);
+        } catch (RuntimeException ignored) {
+            // left where it is
+        }
+    }
+
+    /**
+     * The wands {@code p} has that are in neither their inventory nor their hands, taken out of where they are: the
+     * one on the cursor and any in a crafting grid. At a death the game throws those on the ground instead of keeping
+     * or dropping them with the rest, so the death handler hands them back with the others.
+     */
+    public List<ItemStack> takeLoose(Player p) {
+        List<ItemStack> out = new ArrayList<>();
+        try {
+            ItemStack held = p.getItemOnCursor();
+            if (WandItem.is(held)) {
+                p.setItemOnCursor(null);
+                out.add(held);
+            }
+            if (p.getOpenInventory().getTopInventory() instanceof org.bukkit.inventory.CraftingInventory grid) {
+                ItemStack[] matrix = grid.getMatrix();
+                boolean changed = false;
+                for (int i = 0; i < matrix.length; i++) {
+                    if (WandItem.is(matrix[i])) {
+                        out.add(matrix[i]);
+                        matrix[i] = null;
+                        changed = true;
+                    }
+                }
+                if (changed) {
+                    grid.setMatrix(matrix);
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // what couldn't be taken falls where she died, and lies safe there
+        }
+        return out;
     }
 
     // ---- casting -----------------------------------------------------------------------------------------------------
@@ -491,9 +674,12 @@ public final class WandService {
             return;
         }
         rest(p, spell, now, s.cooldownMs(spell));
-        if (out == WandSpells.Outcome.DONE) {
-            count(p, Quest.Kind.CAST, spell, 1);
-        }
+        count(p, Quest.Kind.CAST, spell, 1); // done or undone: she cast it and it worked
+    }
+
+    /** The soft "nothing happens here" puff for {@code p}, at most once in a while (a held button never ticks). */
+    void hint(Player p) {
+        fizzle(p, System.currentTimeMillis());
     }
 
     private void fizzle(Player p, long now) {
@@ -507,7 +693,7 @@ public final class WandService {
     private void refused(Player p, WandRules.Refusal why, Spell spell, long left, long now) {
         switch (why) {
             case OFF, IN_GAME -> {
-                // a stick, or a game: nothing at all
+                // switched off, or a game: nothing at all
             }
             case COOLDOWN -> {
                 Long before = said.get(p.getUniqueId());
@@ -529,7 +715,7 @@ public final class WandService {
         if (spell == null || !settings().on(spell) || !book.select(spell)) {
             return false;
         }
-        keep(p.getUniqueId(), WandBook.SELECTED, spell.number());
+        keepSoon(p.getUniqueId(), WandBook.SELECTED, spell.number());
         settle(p);
         sweep(p, readyAt(p.getUniqueId(), spell, System.currentTimeMillis()));
         p.sendActionBar(Text.of(spell.banner()));
@@ -561,7 +747,7 @@ public final class WandService {
             return;
         }
         if (!credit.learned()) {
-            keep(p.getUniqueId(), WandBook.questKey(credit.spell()), credit.progress());
+            keepSoon(p.getUniqueId(), WandBook.questKey(credit.spell()), credit.progress());
             p.sendActionBar(Text.of(progressLine(credit.spell(), credit.progress())));
             p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.35f, 1.4f);
             return;
@@ -610,6 +796,7 @@ public final class WandService {
 
     /** An admin's reset ({@code /hcm wand reset}): back to the starting spells; how many rows were forgotten. */
     public int reset(UUID player) {
+        pending.drop(player);
         int rows = 0;
         try {
             rows = dao.reset(player);
@@ -708,11 +895,11 @@ public final class WandService {
         }
         List<Component> out = new ArrayList<>();
         out.add(Text.of("&dThe Magic Wand &7- " + (s.enabled() ? "&aon" : "&coff &7(wand.enabled)") + "&7, recipe "
-                + (recipeOn ? "&ain the book" + (pictured ? " &7(with its picture)" : "") : "&cnot registered")
+                + (recipeOn ? "&ain the book" + (recipePictured ? " &7(with its picture)" : "") : "&cnot registered")
                 + "&7, worlds " + (s.worlds().isEmpty() ? "the economy's" : String.join(", ", s.worlds())) + "."));
         out.add(Text.of("&7Spells: " + Spell.values().length + (off.isEmpty() ? "" : " &7(off: " + String.join(", ", off)
                 + ")") + "&7. Now: " + c[0] + " effect(s), " + c[1] + " thing(s) shown, " + c[2] + " size(s), " + c[3]
-                + " rainbow sheep; " + books.size() + " book(s) open."));
+                + " rainbow sheep; " + books.size() + " book(s) open, " + pending.size() + " counter(s) to write."));
         return out;
     }
 

@@ -206,7 +206,8 @@ final class SideRooms {
                     ClubhousePlanner.Pedestal p = pedestals.get(slot);
                     String key = "case:" + slot;
                     keep.add(key);
-                    put(w, key, "case@" + p, p.trophy(), () -> glassCase(w, p));
+                    ClubhousePlanner.Place3 at = cupMiddle(slot, p); // on the podium, the middle of its step
+                    put(w, key, "case@" + at, at, () -> glassCase(w, at));
                 }
             }
             for (int slot : TrophyShelf.won(cups, nowCups)) {
@@ -1252,7 +1253,7 @@ final class SideRooms {
                 e.setBrightness(new Display.Brightness(15, 15));
             }).getUniqueId());
         }
-        all.add(label(w, loc(w, cupLabel(c.slot(), p), CUP_LABEL_UP), c.label(), cupLabelSize(c.slot())).getUniqueId());
+        all.add(label(w, loc(w, cupMiddle(c.slot(), p), CUP_LABEL_UP), c.label(), cupLabelSize(c.slot())).getUniqueId());
         return new Shown(c.toString(), all, models, plain);
     }
 
@@ -1261,17 +1262,17 @@ final class SideRooms {
         return slot == 0 ? 0.9f : slot < TrophyShelf.PODIUM ? 0.8f : 0.45f;
     }
 
-    /** Where a cup's label stands (its foot): over the cup, or on the podium over the cup and the head together. */
-    static ClubhousePlanner.Place3 cupLabel(int slot, ClubhousePlanner.Pedestal p) {
+    /** Where a cup's label or an empty glass case stands: the cup's place, or on the podium the middle of the step. */
+    static ClubhousePlanner.Place3 cupMiddle(int slot, ClubhousePlanner.Pedestal p) {
         ClubhousePlanner.Place3 c = p.trophy();
         ClubhousePlanner.Place3 h = p.head();
         return slot >= TrophyShelf.PODIUM ? c : new ClubhousePlanner.Place3((c.x() + h.x()) / 2, c.y(),
                 (c.z() + h.z()) / 2, c.yaw());
     }
 
-    /** An empty pedestal's little glass case (0.42.0), on its trophy block. */
-    private Shown glassCase(World w, ClubhousePlanner.Pedestal p) {
-        BlockDisplay b = w.spawn(new Location(w, p.trophy().x() - 0.3, p.trophy().y(), p.trophy().z() - 0.3),
+    /** An empty pedestal's little glass case (0.42.0), where its trophy stands. */
+    private Shown glassCase(World w, ClubhousePlanner.Place3 at) {
+        BlockDisplay b = w.spawn(new Location(w, at.x() - 0.3, at.y(), at.z() - 0.3),
                 BlockDisplay.class, e -> {
                     WorldEntities.tag(e, club, null);
                     e.setBlock(Material.GLASS.createBlockData());

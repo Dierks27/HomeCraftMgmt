@@ -185,6 +185,12 @@ class TrophyHallTest {
                     }
                 }
             }
+            for (int n = 0; n < 3; n++) { // what stands for a whole step of the podium is in its middle, a head on its outside
+                assertEquals(r.site().podium().get(n).x(), SideRooms.cupMiddle(n, all.get(n)).x(), 1e-9);
+                assertTrue(n == 0 || Math.abs(all.get(n).head().x() - cup.x()) > Math.abs(all.get(n).trophy().x()
+                        - cup.x()), "the outside " + n);
+            }
+            assertEquals(all.get(4).trophy(), SideRooms.cupMiddle(4, all.get(4)));
             List<ClubhousePlanner.Seat> seats = ClubhousePlanner.secretSeats(box);
             assertEquals(6, seats.size(), "three either side of the podium");
             for (ClubhousePlanner.Seat s : seats) {

@@ -709,15 +709,15 @@ public final class DressService implements Listener {
     private static Map<EquipmentSlot, ItemStack> shownTo(Player wearer, Map<EquipmentSlot, Look> looks,
                                                          boolean viewerDraws) {
         Map<EquipmentSlot, ItemStack> out = new EnumMap<>(EquipmentSlot.class);
-        for (Map.Entry<EquipmentSlot, Look> e : looks.entrySet()) {
-            ItemStack real = wearer.getInventory().getItem(e.getKey());
+        for (EquipmentSlot slot : DressRules.SLOTS) {
+            ItemStack real = wearer.getInventory().getItem(slot);
             if (real != null && !real.getType().isAir()) {
                 continue; // the game's own gear shows
             }
-            ItemStack shown = DressItems.placeholder(e.getValue(), viewerDraws, wearer.getUniqueId());
-            if (shown != null) {
-                out.put(e.getKey(), shown);
-            }
+            Look look = looks.get(slot);
+            ItemStack shown = look == null ? null : DressItems.placeholder(look, viewerDraws, wearer.getUniqueId());
+            // an empty slot with nothing to show is sent empty: it may have shown a piece that was just taken off
+            out.put(slot, shown == null ? new ItemStack(Material.AIR) : shown);
         }
         return out;
     }
@@ -739,11 +739,12 @@ public final class DressService implements Listener {
             } else if (f.state() == State.ARMOUR && viewerDraws && look != null
                     && look.skinKey(f.trimmed()) != null) {
                 out.put(slot, DressItems.skinned(real, look, look.skinKey(f.trimmed())));
-            } else if (f.state() == State.EMPTY && viewerDraws && look != null && !look.standIn()) {
-                ItemStack shown = DressItems.placeholder(look, true, wearer.getUniqueId());
-                if (shown != null) {
-                    out.put(slot, shown); // wings alone: nothing in the slot of a wearer without the pack
-                }
+            } else if (f.state() == State.EMPTY && viewerDraws) {
+                // wings alone: nothing is in the slot of a wearer without the pack, and a viewer with it sees them;
+                // any other empty slot is sent empty (it may have shown wings that were just taken off)
+                ItemStack shown = look == null || look.standIn() ? null
+                        : DressItems.placeholder(look, true, wearer.getUniqueId());
+                out.put(slot, shown == null ? new ItemStack(Material.AIR) : shown);
             }
         }
         return out;

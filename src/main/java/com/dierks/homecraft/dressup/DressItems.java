@@ -25,11 +25,14 @@ import java.util.UUID;
 /**
  * The Wardrobe's items: the placeholder that stands in an empty armour slot, and real armour drawn as a piece.
  *
- * <p><b>A placeholder</b> is the piece's vanilla stand-in (a golden helmet for the Gold Crown, leather dyed the dress's
- * colour) with no armour value, nothing to wear out, nothing to enchant, its piece's name, and two tags: the look it is
- * ({@link #PIECE}) and whose it is ({@link #OWNER}). For a wearer who is drawn HCM's pack it also carries the piece's
- * picture ({@code item_model = hcm:<id>}, which on a head is the crown's own model) and an {@code equippable} naming the
- * piece's equipment asset, which is what draws a dress, shoes or wings on the body.
+ * <p><b>A placeholder</b> is a sheet of paper that only looks like something worn: it has no armour value, nothing to
+ * wear out or enchant, none of the things a real golden helmet or leather boots do (piglins, powder snow, the cold),
+ * its piece's name, and two tags: the look it is ({@link #PIECE}) and whose it is ({@link #OWNER}). For a wearer who is
+ * drawn HCM's pack it carries the piece's picture ({@code item_model = hcm:<id>}, which on a head is the crown's own
+ * model) and an {@code equippable} naming the piece's equipment asset, which is what draws a dress, shoes or wings on
+ * the body. For anyone else it carries vanilla's own picture of the stand-in ({@code item_model =
+ * minecraft:golden_helmet}) and vanilla's equipment asset ({@code minecraft:gold}, or {@code minecraft:leather} dyed
+ * the dress's colour), so it is drawn as a golden helmet or dyed leather by a client with no pack at all.
  *
  * <p><b>Restyled armour</b> is the player's own item with two things changed and nothing else: its {@code equippable}'s
  * asset (so it is drawn as the piece; on the head the asset is taken away and the item model set, so the crown's model
@@ -60,8 +63,15 @@ public final class DressItems {
 
     // ---- the placeholder -----------------------------------------------------------------------------------------
 
-    /** The vanilla item a look's placeholder is made of. */
-    static Material base(Look look) {
+    /**
+     * What every placeholder is made of: paper. Not a piece of armour, on purpose: a real golden helmet calms piglins
+     * and real leather boots walk on powder snow, and dress-up gives no advantage at all. It looks like armour only
+     * through its components (its item model, and the equipment asset its {@code equippable} names).
+     */
+    static final Material BASE = Material.PAPER;
+
+    /** The vanilla item a look's stand-in looks like to someone without the pack. */
+    static Material standIn(Look look) {
         return switch (look.slot()) {
             case HEAD -> look.icon().plain();
             case CHEST -> Material.LEATHER_CHESTPLATE;
@@ -70,41 +80,51 @@ public final class DressItems {
         };
     }
 
+    /** The vanilla equipment asset a stand-in is drawn from when worn: {@code minecraft:gold}, {@code leather} ... */
+    static Key standInAsset(Material standIn) {
+        String n = standIn.name();
+        String asset = n.startsWith("GOLDEN_") ? "gold" : n.startsWith("CHAINMAIL_") ? "chainmail"
+                : n.startsWith("IRON_") ? "iron" : n.startsWith("DIAMOND_") ? "diamond" : "leather";
+        return Key.key("minecraft", asset);
+    }
+
     /**
      * A new placeholder for {@code look}, bound to {@code owner}: in the pack's look for a wearer who is drawn it, else
-     * the vanilla stand-in; {@code null} when there is nothing to show (wings alone without the pack).
+     * looking like the vanilla stand-in (a golden helmet, dyed leather); {@code null} when there is nothing to show
+     * (wings alone without the pack). Either way it is paper with no attribute at all.
      */
     public static ItemStack placeholder(Look look, boolean draws, UUID owner) {
         if (look == null || (!draws && !look.standIn())) {
             return null;
         }
         Piece piece = look.icon();
-        ItemStack item = new ItemStack(base(look));
+        Material standIn = standIn(look);
+        ItemStack item = new ItemStack(BASE);
         ItemMeta meta = item.getItemMeta();
         meta.itemName(Text.of("&d" + piece.name()));
         meta.getPersistentDataContainer().set(PIECE, PersistentDataType.STRING, look.key());
         meta.getPersistentDataContainer().set(OWNER, PersistentDataType.STRING, owner == null ? "" : owner.toString());
         item.setItemMeta(meta);
         // the components go on last, after the meta (as the Kitchen's do)
-        if (item.getType().name().startsWith("LEATHER_")) {
+        item.setData(DataComponentTypes.MAX_STACK_SIZE, 1);
+        if (standIn.name().startsWith("LEATHER_")) {
             item.setData(DataComponentTypes.DYED_COLOR, DyedItemColor.dyedItemColor(Color.fromRGB(piece.colour())));
         }
         item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().build());
-        item.unsetData(DataComponentTypes.MAX_DAMAGE); // nothing to wear out
-        item.unsetData(DataComponentTypes.DAMAGE);
-        item.unsetData(DataComponentTypes.ENCHANTABLE);
-        item.unsetData(DataComponentTypes.REPAIRABLE);
         item.setData(DataComponentTypes.TOOLTIP_DISPLAY, TooltipDisplay.tooltipDisplay().addHiddenComponents(
                 DataComponentTypes.DYED_COLOR, DataComponentTypes.ATTRIBUTE_MODIFIERS).build());
+        Equippable.Builder worn = Equippable.equippable(look.slot()).damageOnHurt(false).swappable(false)
+                .dispensable(false);
         if (draws) {
             item.setData(DataComponentTypes.ITEM_MODEL, model(piece.id()));
-            Equippable.Builder worn = Equippable.equippable(look.slot()).damageOnHurt(false).swappable(false)
-                    .dispensable(false);
             if (look.asset() != null) {
                 worn.assetId(model(look.asset()));
             }
-            item.setData(DataComponentTypes.EQUIPPABLE, worn.build());
+        } else {
+            item.setData(DataComponentTypes.ITEM_MODEL, standIn.getKey()); // vanilla's own picture of the stand-in
+            worn.assetId(standInAsset(standIn));
         }
+        item.setData(DataComponentTypes.EQUIPPABLE, worn.build());
         return item;
     }
 
@@ -182,7 +202,8 @@ public final class DressItems {
             String piece = pdc.get(PIECE, PersistentDataType.STRING);
             if (piece != null) {
                 String owner = pdc.get(OWNER, PersistentDataType.STRING);
-                return Facts.placeholder(piece, item.isDataOverridden(DataComponentTypes.ITEM_MODEL),
+                Key shown = item.getData(DataComponentTypes.ITEM_MODEL);
+                return Facts.placeholder(piece, shown != null && shown.namespace().equals("hcm"),
                         holder != null && holder.toString().equals(owner));
             }
             boolean trimmed = item.hasData(DataComponentTypes.TRIM);

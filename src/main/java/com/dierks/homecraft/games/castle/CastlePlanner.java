@@ -767,14 +767,26 @@ public final class CastlePlanner {
                 if (!disc(dx, dz, 8) || opening(dx, dz)) {
                     continue;
                 }
-                for (int d = 0; d < 4; d++) {
-                    int qx = dx + CastleBuilder.DX[d];
-                    int qz = dz + CastleBuilder.DZ[d];
+                // its corners too: two posts that only meet corner to corner leave a gap a body slips through
+                boolean rail = false;
+                boolean side = false;
+                boolean top = false;
+                for (int k = 0; k < 9; k++) {
+                    int qx = dx + k / 3 - 1;
+                    int qz = dz + k % 3 - 1;
                     if (opening(qx, qz)) {
                         List<Double> hs = winding(qx, qz);
-                        if (hs.get(hs.size() - 1) < 2 * RISE - 0.6) {
-                            b.put(TX + dx, ROOM, TZ + dz, RAIL);
-                        }
+                        boolean last = hs.get(hs.size() - 1) >= 2 * RISE - 0.6;
+                        top |= last;
+                        rail |= !last;
+                        side |= !last && (qx == dx || qz == dz);
+                    }
+                }
+                if (rail && (side || !top)) {
+                    // a whole block with a lantern ends it at the top step: past a post there is a ledge to walk on
+                    b.put(TX + dx, ROOM, TZ + dz, top ? CARVED : RAIL);
+                    if (top) {
+                        b.put(TX + dx, ROOM + 1, TZ + dz, LANTERN);
                     }
                 }
             }
@@ -811,10 +823,16 @@ public final class CastlePlanner {
         return far > 7.6 ? QUARTZ : far > 6.6 ? CHERRY_WOOD : CHERRY;
     }
 
-    /** The passage house between the great tower and the hall: two corridors, one over the other, under a little roof. */
+    /**
+     * The passage house between the great tower and the hall: two corridors, one over the other, under a little roof. It
+     * begins against the tower's round wall, so there is no slot between the two to fall down or to look out of.
+     */
     private void annex() {
-        for (int x = 27; x <= 31; x++) {
+        for (int x = 25; x <= 31; x++) {
             for (int z = 30; z <= 35; z++) {
+                if (disc(x - TX, z - TZ, 8) && x < 27) {
+                    continue; // the tower's
+                }
                 for (int y = FEET; y <= GALLERY + 5; y++) {
                     if (b.air(x, y, z) || disc(x - TX, z - TZ, 9) && !disc(x - TX, z - TZ, 8)) {
                         boolean in = z > 30 && z < 34;
@@ -898,7 +916,7 @@ public final class CastlePlanner {
         }
         for (int s = -1; s <= 1; s += 2) { // a lantern on either side of the gate
             int x = 40 + 3 * s;
-            b.put(x, FEET + 4, 59, stair("smooth_quartz", 0, true));
+            b.put(x, FEET + 4, 59, CARVED); // whole, for a lantern hangs from the middle of what is over it
             b.put(x, FEET + 3, 59, HANGING);
         }
     }
@@ -1146,8 +1164,10 @@ public final class CastlePlanner {
         for (int z = 50; z <= 51; z++) { // a soft corner on the east side
             b.put(47, GALLERY, z, stair("cherry", 1, false));
         }
-        b.put(47, GALLERY, 52, CARVED);
-        b.put(47, GALLERY + 1, 52, "potted_cherry_sapling");
+        for (int z = 52; z <= 53; z++) { // flowers fill the corner: behind the window seat nobody could step out of it
+            b.put(47, GALLERY, z, CARVED);
+            b.put(47, GALLERY + 1, z, z == 52 ? "potted_cherry_sapling" : "potted_pink_tulip");
+        }
         for (int x = 34; x <= 37; x++) {
             for (int z = 48; z <= 51; z++) {
                 b.put(x, GALLERY, z, x == 37 || z == 48 || z == 51 ? "white_carpet" : "pink_carpet");
@@ -1612,6 +1632,9 @@ public final class CastlePlanner {
         }
         cone(x0, z0, 3.6, FEET + 5, 5);
         b.put(x0, FEET + 4, z0, HANGING);
+        for (int y = FEET + 5; b.air(x0, y, z0); y++) { // on a chain from the roof's tip
+            b.put(x0, y, z0, CHAIN);
+        }
     }
 
     /** Two pink doors that go home: one in the garden, seen from where one arrives, and one in the hall. */
@@ -1704,6 +1727,9 @@ public final class CastlePlanner {
                 case HAT_BOX -> "pink_shulker_box[facing=up]";
                 case CHEST -> "chest[" + f + ",type=single,waterlogged=false]";
             });
+            if (kind == Peek.BUSH && !inGrass(x, z)) {
+                b.put(x, y - 1, z, "moss_block"); // a bush lives on earth or moss: on a floor it would pop off
+            }
             places.peeks.add(new CastleSite.PeekPlace(kind, area, cell(x, y, z)));
             tap(x, y, z, CastleSite.PEEK + n++);
             if (area == Area.GARDEN) {
@@ -1836,6 +1862,11 @@ public final class CastlePlanner {
             return Area.TEA_ROOM;
         }
         return x >= 48 && x < 66 && z >= 29 && z < 52 ? Area.BALLROOM : Area.GARDEN;
+    }
+
+    /** Whether feet are inside the tower room's walls, at a height one stands or climbs to in it. */
+    static boolean inTowerRoom(int x, double y, int z) {
+        return y >= ROOM && y <= ROOM + 3 && disc(x - TX, z - TZ, 8);
     }
 
     /** The least light at a floor's feet and head. */

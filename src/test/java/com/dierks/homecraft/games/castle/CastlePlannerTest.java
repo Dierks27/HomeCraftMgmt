@@ -48,7 +48,7 @@ class CastlePlannerTest {
 
     @Test
     void theGoldenHashPinsTheCastle() {
-        assertEquals("9b29872ae58c", SITE.plan().hash(), "the castle is pinned: a change is a decision (and, once it has"
+        assertEquals("cdd7ed6a824d", SITE.plan().hash(), "the castle is pinned: a change is a decision (and, once it has"
                 + " shipped, a new CastlePlanner.ALGO)");
         assertEquals(1, CastlePlanner.ALGO);
         assertEquals(SITE.plan().hash(), CastlePlanner.plan(BOX).plan().hash(), "the same box, the same castle");
@@ -126,6 +126,50 @@ class CastlePlannerTest {
         for (Spot s : spots) {
             assertTrue(BOX.contains(s.x(), s.y(), s.z()), "a place inside the box: " + s);
         }
+    }
+
+    /**
+     * Whatever needs something under or over it has it, as the game asks: nothing hangs in mid-air, and nothing pops off
+     * as an item when a block beside it changes.
+     */
+    @Test
+    void whatHangsHangsFromSomethingAndWhatGrowsStandsOnWhatItLivesOn() {
+        Set<String> earth = Set.of("grass_block", "moss_block", "coarse_dirt", "dirt");
+        int lanterns = 0;
+        int plants = 0;
+        for (int x = 0; x < CastlePlanner.SIZE_X; x++) {
+            for (int z = 0; z < CastlePlanner.SIZE_Z; z++) {
+                for (int y = 1; y < CastlePlanner.SIZE_Y - 1; y++) {
+                    String s = DRAWN.get(x, y, z);
+                    if (s == null) {
+                        continue;
+                    }
+                    String id = CastleBuilder.id(s);
+                    String at = s + " at " + x + "," + y + "," + z;
+                    String over = DRAWN.get(x, y + 1, z);
+                    String under = DRAWN.get(x, y - 1, z);
+                    if ("true".equals(CastleBuilder.prop(s, "hanging")) || id.equals("iron_chain")) {
+                        assertTrue(CastleBlocks.full(over) || over != null && (over.startsWith("iron_chain")
+                                || CastleBuilder.id(over).endsWith("_fence") || "bottom".equals(CastleBuilder.prop(over, "half"))
+                                || "bottom".equals(CastleBuilder.prop(over, "type"))), at + " hangs from " + over);
+                        lanterns++;
+                    } else if (id.equals("spore_blossom")) {
+                        assertTrue(CastleBlocks.full(over), at + " hangs from " + over);
+                    } else if (id.equals("lantern")) {
+                        assertTrue(CastleBlocks.full(under) || under != null && CastleBuilder.id(under).endsWith("_fence"),
+                                at + " stands on " + under);
+                    } else if (id.equals("flowering_azalea") || id.equals("short_grass") || id.equals("pink_petals")
+                            || id.equals("wildflowers") || id.endsWith("_tulip") && !id.startsWith("potted_")
+                            || Set.of("allium", "azure_bluet", "oxeye_daisy", "lily_of_the_valley").contains(id)) {
+                        assertTrue(under != null && earth.contains(CastleBuilder.id(under)), at + " grows on " + under);
+                        plants++;
+                    } else if (id.startsWith("potted_") || id.endsWith("candle") || id.endsWith("_carpet")) {
+                        assertNotNull(under, at + " stands on nothing");
+                    }
+                }
+            }
+        }
+        assertTrue(lanterns > 40 && plants > 300, lanterns + " that hang, " + plants + " that grow");
     }
 
     /** What looks like a place to look in is one: the five kinds of block stand nowhere else. */
@@ -288,6 +332,13 @@ class CastlePlannerTest {
         }
         assertTrue(SITE.mayStand(BOX.minX() + 40.5, BOX.minY() + 16, BOX.minZ() + 87.5), "the plaza is a floor");
         assertTrue(SITE.mayStand(BOX.minX() + 23.5, BOX.minY() + 17, BOX.minZ() + 44.5), "so is the tea table's top");
+        assertTrue(SITE.mayStand(BOX.minX() + 22.5, BOX.minY() + 38, BOX.minZ() + 26), "beside the rail round the stair");
+        assertTrue(SITE.mayStand(BOX.minX() + 37.5, BOX.minY() + 17.5, BOX.minZ() + 63.5), "balancing on the bridge's rail");
+        assertTrue(SITE.mayStand(BOX.minX() + 48, BOX.minY() + 16, BOX.minZ() + 82.3), "in the pink door");
+        assertFalse(SITE.mayStand(BOX.minX() + 26.5, BOX.minY() + 26, BOX.minZ() + 35.5), "the tea room's battlements");
+        assertFalse(SITE.mayStand(BOX.minX() + 29.5, BOX.minY() + 35, BOX.minZ() + 32.5), "the passage's roof");
+        assertFalse(SITE.mayStand(BOX.minX() + 60.5, BOX.minY() + 31, BOX.minZ() + 52.9), "the ballroom's");
+        assertFalse(SITE.mayStand(BOX.minX() + 60.5, BOX.minY() + 21, BOX.minZ() + 72.5), "the stable's");
         assertFalse(SITE.mayStand(BOX.minX() + 40.5, BOX.minY() + 44, BOX.minZ() + 42.5), "the hall's roof is not");
         assertFalse(SITE.mayStand(BOX.minX() + 31.5, BOX.minY() + 36, BOX.minZ() + 40.5), "nor the battlements");
         assertFalse(SITE.mayStand(BOX.minX() + 0.5, BOX.minY() + 16, BOX.minZ() + 0.5), "nor the sky beside the island");

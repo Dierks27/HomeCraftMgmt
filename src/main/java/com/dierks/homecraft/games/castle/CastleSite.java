@@ -191,18 +191,26 @@ public final class CastleSite {
         return walk;
     }
 
+    /** How far over a floor she can get to, and how far beside it, a place still counts as one she got to by herself. */
+    private static final double OVER = 2.1;
+    private static final double BESIDE = 1.3;
+
     /**
-     * Whether feet at (x, y, z) are somewhere a visitor may stand: a floor that can be walked or hopped to (a stool, a
-     * table and the edge of the fountain too), anywhere under a body's width. False on a roof or a ledge that nobody
-     * can get to by themselves.
+     * Whether feet at (x, y, z) are somewhere a visitor may stand: near a floor that can be walked or hopped to. Near, not
+     * only on it: what stands on a floor (a lamp's foot, a window's sill, the rail round the stair) can be climbed or
+     * stood beside, and the planner's walk knows a cell with a post in it only by the post's top. The tower room is hers
+     * from wall to wall, the rail and the roses over the stair too. False on a roof or a ledge that nobody can get to by
+     * themselves: none is this near a floor.
      */
     public boolean mayStand(double x, double y, double z) {
-        for (double ox = -0.3; ox <= 0.31; ox += 0.3) {
-            for (double oz = -0.3; oz <= 0.31; oz += 0.3) {
-                int cx = (int) Math.floor(x + ox) - box.minX();
-                int cz = (int) Math.floor(z + oz) - box.minZ();
+        double feet = y - box.minY();
+        if (CastlePlanner.inTowerRoom((int) Math.floor(x) - box.minX(), feet, (int) Math.floor(z) - box.minZ())) {
+            return true;
+        }
+        for (int cx = (int) Math.floor(x - BESIDE) - box.minX(); cx <= (int) Math.floor(x + BESIDE) - box.minX(); cx++) {
+            for (int cz = (int) Math.floor(z - BESIDE) - box.minZ(); cz <= (int) Math.floor(z + BESIDE) - box.minZ(); cz++) {
                 for (double f : walk.hopped(cx, cz)) {
-                    if (Math.abs(f - (y - box.minY())) <= 0.75) {
+                    if (feet >= f - 0.75 && feet <= f + OVER) {
                         return true;
                     }
                 }

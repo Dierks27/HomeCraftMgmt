@@ -1028,6 +1028,8 @@ public final class PluginConfig {
     private ChristmasConfig.Christmas christmas = ChristmasConfig.Christmas.OFF;
     /** The Kitchen (0.63): off until {@link #load()} has read it. */
     private KitchenConfig.Kitchen kitchen = KitchenConfig.Kitchen.OFF;
+    /** The Magic Wand: off until {@link #load()} has read it. */
+    private WandConfig.Wand wand = WandConfig.Wand.OFF;
     private Map<String, Icon> arcadeIcons = Map.of();
     private Reveal reveal = new Reveal(60, 24, 6);
     private Map<String, AchievementDef> achievements;
@@ -1257,6 +1259,11 @@ public final class PluginConfig {
     /** The Kitchen (0.63): {@code kitchen:}. Never null; switched off until loaded. */
     public KitchenConfig.Kitchen kitchen() {
         return kitchen;
+    }
+
+    /** The Magic Wand: {@code wand:}. Never null; switched off until loaded. */
+    public WandConfig.Wand wand() {
+        return wand;
     }
 
     /** One-time achievement definitions keyed by id (Phase 9). */
@@ -1539,6 +1546,7 @@ public final class PluginConfig {
         this.christmas = ChristmasConfig.parse(c, log::warning);
         this.kitchen = KitchenConfig.parse(c, id -> com.dierks.homecraft.food.FoodCatalog.get(id) != null,
                 log::warning);
+        this.wand = WandConfig.parse(c, log::warning);
         this.arcadeIcons = readArcadeIcons(c);
         this.reveal = new Reveal(
                 Math.max(10, c.getInt("arcade.reveal.spin_ticks", 60)),

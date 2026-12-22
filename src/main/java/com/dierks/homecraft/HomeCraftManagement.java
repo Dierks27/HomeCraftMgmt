@@ -242,6 +242,8 @@ public final class HomeCraftManagement extends JavaPlugin {
     /** The Kitchen (0.63): its recipes, the treats and the foods' pictures. */
     private com.dierks.homecraft.food.KitchenService kitchen;
     private com.dierks.homecraft.arcade.feast.FeastService feast;
+    /** The Magic Wand: the item, its spells and the Spell School. Null before enable / after disable. */
+    private com.dierks.homecraft.wand.WandService wand;
     /** The Kitchen's farm (0.63.0): six new crops on farmland. Null before enable / after disable. */
     private com.dierks.homecraft.food.farm.FarmService farm;
     /** 0.41.0: HCM's models in CraftBridge's pack (the Clubhouse's side rooms); never null after enable. */
@@ -592,6 +594,11 @@ public final class HomeCraftManagement extends JavaPlugin {
         // 0.64.0: the Cookbook you hold (a right-click opens the picture Cookbook)
         getServer().getPluginManager().registerEvents(new com.dierks.homecraft.food.CookbookListener(this), this);
         kitchen.start();
+        // The Magic Wand: a right-click casts, swapping hands chooses, the Spell School teaches; started with the pack.
+        this.wand = new com.dierks.homecraft.wand.WandService(this,
+                new com.dierks.homecraft.wand.WandDao(database));
+        getServer().getPluginManager().registerEvents(new com.dierks.homecraft.wand.WandListener(this, wand), this);
+        wand.start();
         // The +1 Home perk. LuckPerms and Essentials load before us (softdepend), so both the
         // tiers and the API are there to read now.
         this.homes = new com.dierks.homecraft.arcade.homes.HomeService(this);
@@ -709,6 +716,9 @@ public final class HomeCraftManagement extends JavaPlugin {
         }
         if (kitchen != null) {
             kitchen.packChanged(); // 0.64.0: the Kitchen started before the pack: its recipes get their pictures now
+        }
+        if (wand != null) {
+            wand.packChanged(); // the wand's recipe shows its picture now
         }
         getServer().getScheduler().runTaskTimer(this, () -> {
             try {
@@ -830,6 +840,10 @@ public final class HomeCraftManagement extends JavaPlugin {
             kitchen.stop(); // the Kitchen's recipes out
             kitchen = null;
         }
+        if (wand != null) {
+            wand.stop(); // every spell's flowers and bubbles go, every sheep and size is put back, the recipe out
+            wand = null;
+        }
         if (tokens != null) {
             tokens.stop();
             tokens = null;
@@ -933,6 +947,9 @@ public final class HomeCraftManagement extends JavaPlugin {
         recipeManager.registerRecipes();
         if (kitchen != null) {
             kitchen.start(); // 0.63: the Kitchen's recipes under the new settings
+        }
+        if (wand != null) {
+            wand.start(); // the wand under the new settings: running spells end, leftovers are tidied
         }
         if (golems != null) {
             golems.reload(); // the switch and the brush's recipe
@@ -2820,6 +2837,11 @@ public final class HomeCraftManagement extends JavaPlugin {
     /** The Kitchen's farm (0.63.0), or null before enable / after disable. */
     public com.dierks.homecraft.food.farm.FarmService farm() {
         return farm;
+    }
+
+    /** The Magic Wand, or null before enable / after disable. */
+    public com.dierks.homecraft.wand.WandService wand() {
+        return wand;
     }
 
     /** The Kitchen (0.63), or null before enable / after disable. */

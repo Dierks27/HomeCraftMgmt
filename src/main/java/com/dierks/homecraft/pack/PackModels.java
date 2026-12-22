@@ -68,6 +68,10 @@ import java.util.zip.ZipFile;
  * <p><b>0.64.0, the Cookbook</b>: two more of {@link FoodArt}'s flat icons, {@code hcm:cookbook} (the Cookbook item)
  * and {@code hcm:cookbook_arrow} (the arrow on its pages), under the same rules.
  *
+ * <p><b>The Magic Wand</b> ({@link WandArt}): the wand, each spell's wand, picture and silhouette, and the Spell
+ * School's few, {@code hcm:magic_wand...} and {@code hcm:wand_...}, under the same rules (a PNG at
+ * {@code assets/hcm/textures/item/wand/<name>.png} repaints one).
+ *
  * <p>All on the main thread; a few hundred small files, the pictures painted once.
  */
 public final class PackModels {
@@ -114,6 +118,7 @@ public final class PackModels {
         names.addAll(CandyCaneArt.NAMES); // 0.62.0
         names.addAll(CropArt.names()); // 0.63.0: the farm's growing plants
         names.addAll(FoodArt.names()); // 0.63
+        names.addAll(WandArt.names()); // the Magic Wand
         return names;
     }
 
@@ -131,6 +136,7 @@ public final class PackModels {
         out.putAll(CandyCaneArt.files(owners, repainted)); // 0.62.0
         out.putAll(CropArt.files(owners, repainted)); // 0.63.0
         out.putAll(FoodArt.files(owners, repainted)); // 0.63
+        out.putAll(WandArt.files(owners, repainted)); // the Magic Wand
         return out;
     }
 
@@ -416,6 +422,7 @@ public final class PackModels {
             Set<String> canes = new TreeSet<>(CandyCaneArt.NAMES);
             Set<String> crops = new TreeSet<>(CropArt.names());
             Set<String> foods = new TreeSet<>(FoodArt.names());
+            Set<String> wands = new TreeSet<>(WandArt.names());
             for (String name : modelNames()) {
                 if (owners.contains(name)) {
                     Files.deleteIfExists(folder.resolve(ClubModels.itemPath(name)));
@@ -435,6 +442,9 @@ public final class PackModels {
                 }
                 if (foods.contains(name) && (owners.contains(name) || repainted.contains(name))) {
                     Files.deleteIfExists(folder.resolve(FoodArt.texturePath(name)));
+                }
+                if (wands.contains(name) && (owners.contains(name) || repainted.contains(name))) {
+                    Files.deleteIfExists(folder.resolve(WandArt.texturePath(name)));
                 }
             }
         } catch (IOException e) {
@@ -542,6 +552,7 @@ public final class PackModels {
                 pictures.addAll(CandyCaneArt.repaintedBy(paths)); // 0.62.0
                 pictures.addAll(CropArt.repaintedBy(paths)); // 0.63.0
                 pictures.addAll(FoodArt.repaintedBy(paths)); // 0.63
+                pictures.addAll(WandArt.repaintedBy(paths)); // the Magic Wand
                 seen.put(name, new Seen(stamp, good, pictures));
                 out.addAll(good);
                 repaints.addAll(pictures);

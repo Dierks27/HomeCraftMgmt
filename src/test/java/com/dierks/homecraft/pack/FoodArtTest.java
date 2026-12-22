@@ -126,8 +126,9 @@ class FoodArtTest {
         assertEquals("minecraft:item/generated", model.get("parent").getAsString());
         assertEquals("hcm:item/food/pizza", model.getAsJsonObject("textures").get("layer0").getAsString());
         BufferedImage img = ImageIO.read(new ByteArrayInputStream(files.get(FoodArt.texturePath("pizza"))));
-        assertEquals(N, img.getWidth());
-        assertEquals(N, img.getHeight());
+        // 0.65.0: the pack's picture is the owner's own where the jar has one (FoodArtBundledTest), at its own size
+        assertEquals(img.getWidth(), img.getHeight(), "a square picture");
+        assertTrue(img.getWidth() >= N, "at least as fine as the painted one");
         // every one passes the pack's own self-test
         Map<String, String> json = new HashMap<>();
         for (Map.Entry<String, byte[]> f : files.entrySet()) {

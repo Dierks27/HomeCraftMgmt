@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.64.3-jade-labels`
+- **Version:** `0.65.0-kitchen-art`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,16 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.65.0: The owner's own food art.** The owner had new pictures made for all 62 Kitchen pictures (every food,
+ingredient, crop, seed packet, the Cookbook and its arrow) and asked for them to be the plugin's own, so they no longer
+depend on a drop-in folder. The jar now carries them (`/art/food/<id>.png`, 64 x 64) and the pack gets them as they are;
+a name without one keeps the picture painted in code. The growing plants' pictures are unchanged.
+
+- **On upgrade:** the pack changes. A server whose CraftBridge hosts the pack itself (`resource-pack.host`) has nothing
+  to do. A server that hosts the zip elsewhere (`resource-pack.url`) uploads the new zip once.
+- **A drop-in of the same pictures** in `plugins/CraftBridge/pack/sources/` can be deleted. A drop-in still wins over the
+  built-in art, so one left there with older pictures would keep showing those.
 
 **0.64.3: Jade knows the crops.** The owner uses Jade, and looking at a growing plant told them nothing. Jade skips
 interaction entities, so the name 0.64.2 put on a plant's hit box never reaches it. Jade does show a block as the item of

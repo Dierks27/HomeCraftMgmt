@@ -200,18 +200,47 @@ public final class FoodArt {
 
     private static volatile Map<String, byte[]> pictures;
 
-    /** Every PNG by name, painted once. */
+    /** 0.65.0: where the jar keeps the owner's own pictures, one PNG per name ({@code /art/food/<id>.png}). */
+    static final String BUNDLED = "/art/food/";
+
+    /**
+     * Every PNG by name, made once. 0.65.0: the owner's own picture from the jar ({@link #bundled}) where there is one;
+     * a name without one keeps the picture painted here ({@link #paint}).
+     */
     static Map<String, byte[]> pictures() {
         Map<String, byte[]> p = pictures;
         if (p == null) {
             Map<String, byte[]> made = new LinkedHashMap<>();
             for (String name : PAINTERS.keySet()) {
-                made.put(name, CardArt.png(paint(name)));
+                byte[] own = bundled(name);
+                made.put(name, own != null ? own : CardArt.png(paint(name)));
             }
             p = Collections.unmodifiableMap(made);
             pictures = p;
         }
         return p;
+    }
+
+    /**
+     * The owner's picture of {@code id} as the jar holds it, or {@code null} when the jar has none or it is not a PNG.
+     * The bytes go into the pack as they are, so the pack stays the same from one start to the next.
+     */
+    static byte[] bundled(String id) {
+        try (java.io.InputStream in = FoodArt.class.getResourceAsStream(BUNDLED + id + ".png")) {
+            if (in == null) {
+                return null;
+            }
+            byte[] b = in.readAllBytes();
+            return isPng(b) ? b : null;
+        } catch (java.io.IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Whether {@code b} starts as a PNG does (its signature and an IHDR chunk). */
+    static boolean isPng(byte[] b) {
+        return b != null && b.length > 24 && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G'
+                && b[12] == 'I' && b[13] == 'H' && b[14] == 'D' && b[15] == 'R';
     }
 
     /**

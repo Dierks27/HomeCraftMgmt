@@ -80,10 +80,13 @@ final class CastleVisits {
     private final Supplier<CastleService> service;
     private final Live live;
     private final List<CastleRoom> rooms;
+    private final Runnable empty;
     /** Who was handed out from the Clubhouse: they go back there, not home. */
     private final Set<UUID> fromClub = new HashSet<>();
 
-    CastleVisits(Game castle, Supplier<CastleService> service, List<CastleRoom> rooms, Live live) {
+    /** @param empty the last visitor is out: everything the rooms have goes away */
+    CastleVisits(Game castle, Supplier<CastleService> service, List<CastleRoom> rooms, Live live, Runnable empty) {
+        this.empty = empty;
         this.castle = castle;
         this.service = service;
         this.rooms = rooms;
@@ -232,9 +235,7 @@ final class CastleVisits {
             room.left(id);
         }
         if (s.visitors().isEmpty()) {
-            for (CastleRoom room : rooms) {
-                room.stop();
-            }
+            empty.run();
         }
     }
 

@@ -481,7 +481,7 @@ class CastleVisitsTest {
     void somebodyWithoutAVisitUsesNoBlockHere() {
         CastleTaps taps = new CastleTaps(castle);
         List<String> tapped = new ArrayList<>();
-        taps.answer(CastleSite.BED, (p, key) -> tapped.add(p.getName()));
+        taps.answer(CastleSite.BED, tap -> tapped.add(tap.player().getName()));
         int x = CastleSettings.ORIGIN.get(0);
         int y = CastleSettings.ORIGIN.get(1);
         int z = CastleSettings.ORIGIN.get(2);

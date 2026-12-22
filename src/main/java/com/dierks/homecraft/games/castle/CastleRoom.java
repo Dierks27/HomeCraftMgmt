@@ -6,10 +6,16 @@ import java.util.UUID;
 
 /**
  * Something to do in the castle (the tea party, the ball, the lost tiara, the evening): what the castle tells each of
- * them, inside its own guard. {@link Castle#rooms} holds the ones there are; while the castle is empty nothing is called
- * and nothing of theirs may be standing about.
+ * them, inside its own guard. {@link Castle#rooms} holds the ones there are, each made with the {@link CastleKit}; while
+ * the castle is empty nothing is called and nothing of theirs stands about (the kit sees to that for whatever stands in a
+ * {@link CastleSet}).
  */
 interface CastleRoom {
+
+    /** What Lady Thimble leads somebody here for, while there is something to do; {@code null}: nothing. */
+    default CastleActivity activity() {
+        return null;
+    }
 
     /** One tick, while somebody is visiting. */
     default void tick() {

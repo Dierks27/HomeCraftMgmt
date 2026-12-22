@@ -48,7 +48,7 @@ class CastlePlannerTest {
 
     @Test
     void theGoldenHashPinsTheCastle() {
-        assertEquals("cdd7ed6a824d", SITE.plan().hash(), "the castle is pinned: a change is a decision (and, once it has"
+        assertEquals("9b1a2e566ab4", SITE.plan().hash(), "the castle is pinned: a change is a decision (and, once it has"
                 + " shipped, a new CastlePlanner.ALGO)");
         assertEquals(1, CastlePlanner.ALGO);
         assertEquals(SITE.plan().hash(), CastlePlanner.plan(BOX).plan().hash(), "the same box, the same castle");
@@ -204,7 +204,8 @@ class CastlePlannerTest {
             n.merge(key.contains(":") ? key.substring(0, key.indexOf(':') + 1) : key, 1, Integer::sum);
         }
         assertEquals(Map.of(CastleSite.HOME, 8, CastleSite.BED, 6, CastleSite.BELL, 1, CastleSite.PEDESTAL, 2,
-                CastleSite.TABLE, 13, CastleSite.FOOD, 8, CastleSite.PEEK, 30, CastleSite.FLOWER, 30), n);
+                CastleSite.TABLE, 21, CastleSite.FOOD, 8, CastleSite.SEAT, 6, CastleSite.PEEK, 30, CastleSite.FLOWER, 30), n);
+        assertEquals(6, SITE.tips().size(), "a flag for every tower");
         assertEquals(6, SITE.stools().size());
         assertEquals(8, SITE.foods().size());
         assertEquals(9, SITE.tiles().size());

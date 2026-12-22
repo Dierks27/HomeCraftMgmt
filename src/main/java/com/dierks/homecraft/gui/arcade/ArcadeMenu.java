@@ -301,8 +301,9 @@ public final class ArcadeMenu extends Menu {
         if (!com.dierks.homecraft.games.castle.Castle.offered(games)) {
             return; // off, building or closed: the slot stays border
         }
-        int here = com.dierks.homecraft.games.castle.Castle.running(games).here();
-        set(CASTLE, Menus.glint(Menus.icon(com.dierks.homecraft.games.castle.Castle.ICON, "&d&l"
+        com.dierks.homecraft.games.castle.Castle castle = com.dierks.homecraft.games.castle.Castle.running(games);
+        int here = castle.here();
+        set(CASTLE, Menus.glint(castle.picture(player, "&d&l"
                         + com.dierks.homecraft.games.castle.CastleText.NAME + (here == 0 ? "" : " &7- " + here + " inside"),
                 "&7A castle on its own island.", "&7One tap on a pink door", "&7takes you home.", "&eClick to go"), true), e -> {
             if (!games.open(player, com.dierks.homecraft.games.castle.Castle.SPEC.id(), this::reopen) && isOpenFor(player)) {

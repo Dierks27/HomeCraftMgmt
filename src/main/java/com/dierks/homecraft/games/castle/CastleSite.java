@@ -26,6 +26,34 @@ public final class CastleSite {
 
     /** A place to put someone: their feet, and which way they face (yaw 180 is north). */
     public record Spot(double x, double y, double z, float yaw, float pitch) {
+
+        /** So far from here, facing the same way. */
+        public Spot plus(double dx, double dy, double dz) {
+            return new Spot(x + dx, y + dy, z + dz, yaw, pitch);
+        }
+
+        /** Here, facing {@code yaw}, looking straight ahead. */
+        public Spot turned(double yaw) {
+            return new Spot(x, y, z, (float) yaw, 0);
+        }
+
+        /** Here, turned to {@code other} (as it was, when that is right here). */
+        public Spot facing(Spot other) {
+            double dx = other.x() - x;
+            double dz = other.z() - z;
+            return dx * dx + dz * dz < 1e-6 ? this : turned(Math.toDegrees(Math.atan2(-dx, dz)));
+        }
+
+        /** {@code ahead} blocks the way it faces, and {@code side} to its left. */
+        public Spot ahead(double ahead, double side) {
+            double a = Math.toRadians(yaw);
+            return plus(-Math.sin(a) * ahead + Math.cos(a) * side, 0, Math.cos(a) * ahead + Math.sin(a) * side);
+        }
+
+        /** How far {@code other} is over the floor, up and down left out. */
+        public double from(Spot other) {
+            return Math.hypot(other.x() - x, other.z() - z);
+        }
     }
 
     /** What a peek place looks like: six of each in the castle, and none of these blocks stands anywhere else. */
@@ -64,6 +92,8 @@ public final class CastleSite {
     public static final String PEDESTAL = "pedestal";
     public static final String TABLE = "table";
     public static final String FOOD = "food:";
+    /** A stool at the tea table, numbered as {@link #stools}. */
+    public static final String SEAT = "seat:";
     public static final String PEEK = "peek:";
     public static final String FLOWER = "flower:";
 
@@ -80,6 +110,7 @@ public final class CastleSite {
         final List<Cell> gifts = new ArrayList<>();
         final List<Spot> roses = new ArrayList<>();
         final List<List<Spot>> ways = new ArrayList<>();
+        final List<Spot> tips = new ArrayList<>();
         final Map<String, Spot> spots = new LinkedHashMap<>();
         final Map<String, Cell> cells = new LinkedHashMap<>();
     }
@@ -164,6 +195,11 @@ public final class CastleSite {
     /** The hostess's ways: straight lines on level floor, each from its first corner to its last. */
     public List<List<Spot>> ways() {
         return List.copyOf(places.ways);
+    }
+
+    /** The towers' tips, where the flags fly. */
+    public List<Spot> tips() {
+        return List.copyOf(places.tips);
     }
 
     /** A named spot ({@code mirror}, {@code unicorn}, {@code table}, {@code balcony}, a room's middle), or {@code null}. */

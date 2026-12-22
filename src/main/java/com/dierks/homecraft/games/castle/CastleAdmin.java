@@ -1,6 +1,7 @@
 package com.dierks.homecraft.games.castle;
 
 import com.dierks.homecraft.games.GameAdmin;
+import com.dierks.homecraft.games.SkillLevel;
 import com.dierks.homecraft.util.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -11,10 +12,11 @@ import org.bukkit.entity.Player;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 /**
- * {@code /hcm games castle status|rebuild|claim [confirm]|tp}: what the castle is doing, check it against its plan now,
- * claim its box, and go and look (the playroom's {@code /hcm games lava}, for the castle).
+ * {@code /hcm games castle status|rebuild|claim [confirm]|tp|level}: what the castle is doing, check it against its plan
+ * now, claim its box, go and look (the playroom's {@code /hcm games lava}, for the castle), and how hard its games are.
  *
  * <ul>
  *   <li>{@code status}: the plan, who is in, the builds and why it is closed.</li>
@@ -23,6 +25,8 @@ import java.util.Locale;
  *   <li>{@code claim}: whether the box is claimed. {@code claim confirm} claims it even with blocks in it (the next build
  *       clears them) and opens it again.</li>
  *   <li>{@code tp}: onto the plaza to look round, as an admin (not a visit, nothing taken); only once it is built.</li>
+ *   <li>{@code level}: how hard one activity is for somebody online, or make it so (what a tap on the turtle, the rabbit
+ *       or the fox beside it does).</li>
  * </ul>
  * The framework checks {@code hcm.games.admin} and runs this inside the game's guard.
  */
@@ -31,9 +35,11 @@ final class CastleAdmin implements GameAdmin {
     /** The word after {@code /hcm games}. */
     static final String NAME = "castle";
     /** Its subcommands, in help order. */
-    static final List<String> SUBS = List.of("status", "rebuild", "claim", "tp");
+    static final List<String> SUBS = List.of("status", "rebuild", "claim", "tp", "level");
     static final List<String> HELP = List.of("&e/hcm games castle status|rebuild|claim [confirm]|tp &7- Rosebell Castle:"
-            + " what it is doing, check it against its plan, claim its box, go and look");
+            + " what it is doing, check it against its plan, claim its box, go and look",
+            "&e/hcm games castle level <player> <tea|ball|tiara> [easy|normal|hard] &7- how hard it is for them (the"
+                    + " turtle, the rabbit or the fox by that activity)");
     /** Refused while it isn't built and checked: there may be nothing to stand on. */
     static final String TP_NOT_BUILT = "&cThe castle isn't built and checked yet. See /hcm games castle status (and"
             + " /hcm games castle rebuild).";
@@ -54,6 +60,12 @@ final class CastleAdmin implements GameAdmin {
         String sub = args == null || args.length == 0 ? "status" : args[0].toLowerCase(Locale.ROOT);
         if (sub.equals("tp")) {
             tp(sender);
+            return;
+        }
+        if (sub.equals("level")) {
+            Player p = args.length > 1 ? Bukkit.getPlayerExact(args[1]) : null;
+            sender.sendMessage(Text.of(level(game.levels(), p == null ? null : p.getUniqueId(),
+                    p == null ? null : p.getName(), args)));
             return;
         }
         for (String line : lines(game.service(), sub, args, closedWhy())) {
@@ -103,6 +115,23 @@ final class CastleAdmin implements GameAdmin {
         return out;
     }
 
+    /** What {@code level <player> <activity> [level]} does and answers; {@code id} is the player's, when they are online. */
+    static String level(CastleLevels levels, UUID id, String name, String[] args) {
+        CastleActivity a = args.length > 2 ? CastleActivity.of(args[2]) : null;
+        SkillLevel to = args.length > 3 ? SkillLevel.of(args[3]) : null;
+        if (args.length > 1 && id == null) {
+            return "&c" + args[1] + " isn't online.";
+        }
+        if (a == null || args.length > 3 && to == null) {
+            return HELP.get(1);
+        }
+        if (to != null) {
+            levels.choose(id, a, to);
+        }
+        return "&7" + name + ": " + a.id() + " is &f" + levels.level(id, a).id() + "&7, finished "
+                + levels.times(id, a) + " times";
+    }
+
     private static String notRunning(String why) {
         return "&cRosebell Castle isn't running: " + why + ".";
     }
@@ -149,6 +178,21 @@ final class CastleAdmin implements GameAdmin {
             }
         } else if (args.length == 2 && args[0].equalsIgnoreCase("claim") && "confirm".startsWith(last)) {
             out.add("confirm");
+        } else if (args[0].equalsIgnoreCase("level")) {
+            List<String> words = new ArrayList<>();
+            if (args.length == 2) {
+                Bukkit.getOnlinePlayers().forEach(p -> words.add(p.getName()));
+            } else if (args.length == 3) {
+                for (CastleActivity a : CastleActivity.values()) {
+                    words.add(a.id());
+                }
+            } else if (args.length == 4) {
+                for (SkillLevel l : SkillLevel.values()) {
+                    words.add(l.id());
+                }
+            }
+            words.removeIf(w -> !w.toLowerCase(Locale.ROOT).startsWith(last));
+            out.addAll(words);
         }
         return out;
     }

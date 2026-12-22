@@ -19,6 +19,7 @@ import com.dierks.homecraft.games.world.KitItems;
 import com.dierks.homecraft.games.world.Session;
 import com.dierks.homecraft.games.world.WorldEntities;
 import com.dierks.homecraft.gui.Menus;
+import com.dierks.homecraft.pack.CastleArt;
 import com.dierks.homecraft.util.Sounds;
 import com.dierks.homecraft.util.Text;
 import net.kyori.adventure.title.Title;
@@ -49,6 +50,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
@@ -58,8 +60,8 @@ import java.util.logging.Logger;
  * by pictures and single taps, and for whoever comes with her. She arrives in the garden, looking up at it.
  *
  * <p>Id {@code castle}; kind {@link GameKind#TRIAL} (a free place, as the Floor Is Lava is). <b>Ships off</b>
- * ({@link CastleSettings}) until there is something to do in it: this class is the place itself, and each thing to do is
- * a {@link CastleRoom} in {@link #rooms}.
+ * ({@link CastleSettings}) until everything to do in it is there: this class is the place itself, and each thing to do is
+ * a {@link CastleRoom} in {@link #rooms}, made with the {@link CastleKit}.
  *
  * <p><b>Coming in.</b> The Games screen's Little ones tab, the Arcade's button, {@code /hcm play castle}, or a group's
  * Play together. From home that is a world session of its own (her things are kept safe and come back); from the Clubhouse
@@ -95,19 +97,56 @@ public final class Castle implements Game {
     private final CastleIdle idle = new CastleIdle();
     /** What there is to do, in the order they are ticked. The activities to come are added here. */
     private final List<CastleRoom> rooms = new ArrayList<>();
+    private final LiveCastleStage stage = new LiveCastleStage(this);
+    private final CastleKit kit;
     /** Who comes in and how they go back: home, or to the Clubhouse they came from. */
-    private CastleVisits visits = new CastleVisits(this, this::service, rooms, new LiveVisits());
+    private CastleVisits visits = new CastleVisits(this, this::service, rooms, new LiveVisits(), this::putAway);
     private CastleService service;
     private LiveCastleHost host;
     private final Map<UUID, Long> toldGuarded = new HashMap<>();
-    private long ticks;
+    private int ticks;
 
     public Castle(GameContext ctx) {
         this.ctx = ctx;
         this.admin = new CastleAdmin(this);
         this.taps = new CastleTaps(this);
-        taps.answer(CastleSite.HOME, (p, key) -> goHome(p, HomeDoor.From.DOOR));
-        taps.answer(CastleSite.BED, (p, key) -> goHome(p, HomeDoor.From.BED));
+        taps.answer(CastleSite.HOME, tap -> goHome(tap.player(), HomeDoor.From.DOOR));
+        taps.answer(CastleSite.BED, tap -> goHome(tap.player(), HomeDoor.From.BED));
+        this.kit = new CastleKit(this::site, this::visitors, stage, taps, new CastleLevels(new CastleLevels.Store() {
+            @Override
+            public Map<String, Long> load(UUID player) throws Exception {
+                return new CastleDao(plugin().database()).load(player);
+            }
+
+            @Override
+            public void set(UUID player, String key, long value) throws Exception {
+                new CastleDao(plugin().database()).set(player, key, value);
+            }
+        }), new LiveCastleScreens(this, stage), new Random());
+        rooms.add(kit.evening());
+    }
+
+    private CastleSite site() {
+        CastleService s = service;
+        return s == null ? null : s.site();
+    }
+
+    /** Everybody visiting, in the order they came. */
+    private List<Player> visitors() {
+        List<Player> out = new ArrayList<>();
+        CastleService s = service;
+        for (UUID id : s == null ? List.<UUID>of() : s.visitors()) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null) {
+                out.add(p);
+            }
+        }
+        return out;
+    }
+
+    /** How hard each player has each activity, for the admin's command. */
+    CastleLevels levels() {
+        return kit.levels();
     }
 
     // ---- the Game ----------------------------------------------------------------------------------------------------
@@ -160,7 +199,19 @@ public final class Castle implements Game {
             lore.add("&7" + line);
         }
         lore.add(open ? "&eClick to go" : "&7It is being polished - back soon!");
-        return Menus.icon(ICON, CastleText.tile(open ? s.visitors().size() : 0, open), lore.toArray(new String[0]));
+        return picture(viewer, CastleText.tile(open ? s.visitors().size() : 0, open), lore.toArray(new String[0]));
+    }
+
+    /** The castle's picture in a menu: the toy castle for whoever has the pack, else {@link #ICON}. */
+    public ItemStack picture(Player viewer, String name, String... lore) {
+        boolean toy = plugin() != null && viewer != null && stage.draws(viewer);
+        ItemStack icon = Menus.icon(toy ? Material.PAPER : ICON, name, lore);
+        if (toy) {
+            var meta = icon.getItemMeta();
+            meta.setItemModel(org.bukkit.NamespacedKey.fromString(CastleArt.modelId("castle_toy")));
+            icon.setItemMeta(meta);
+        }
+        return icon;
     }
 
     @Override
@@ -223,9 +274,7 @@ public final class Castle implements Game {
         CastleService s = service;
         service = null;
         host = null;
-        for (CastleRoom room : rooms) {
-            room.stop();
-        }
+        putAway();
         if (s != null) {
             for (UUID id : s.visitors()) {
                 Player p = Bukkit.getPlayer(id);
@@ -243,6 +292,17 @@ public final class Castle implements Game {
         toldGuarded.clear();
     }
 
+    /** The last one is out, or the castle stops: every room ends, and whatever stood goes, whatever a room did. */
+    private void putAway() {
+        try {
+            for (CastleRoom room : rooms) {
+                room.stop();
+            }
+        } finally {
+            kit.clear();
+        }
+    }
+
     // ---- every tick, every second --------------------------------------------------------------------------------------------
 
     private void tick() {
@@ -250,7 +310,6 @@ public final class Castle implements Game {
         if (s == null) {
             return;
         }
-        ticks++;
         s.tick();
         List<UUID> in = s.visitors();
         if (in.isEmpty()) {
@@ -263,8 +322,12 @@ public final class Castle implements Game {
                 home(p);
             }
         }
+        kit.tick();
         for (CastleRoom room : rooms) {
             room.tick();
+        }
+        if (++ticks % 5 == 0) {
+            stage.dressed();
         }
     }
 
@@ -376,6 +439,7 @@ public final class Castle implements Game {
             }
         }
         if (!s.visitors().isEmpty()) {
+            kit.second();
             for (CastleRoom room : rooms) {
                 room.second();
             }
@@ -395,6 +459,7 @@ public final class Castle implements Game {
         }
         log().info("Rosebell Castle: its settings changed - starting it again");
         visits.allOut();
+        putAway();
         s.stop();
         service = new CastleService(h);
         service.start();
@@ -492,6 +557,7 @@ public final class Castle implements Game {
         doors.forget(id);
         falls.forget(id);
         idle.forget(id);
+        kit.levels().forget(id);
     }
 
     /** What the castle put on them comes off, while they are still in its session. */
@@ -684,13 +750,14 @@ public final class Castle implements Game {
     }
 
     /**
-     * For the tests: a castle that stands ({@code running}), with a server of theirs and one more thing to do in it. The
-     * framework calls it as it always does.
+     * For the tests: a castle that stands ({@code running}), with a server of theirs and one thing to do in it, theirs
+     * too (its own need the running server). The framework calls it as it always does.
      */
     CastleVisits bench(CastleService running, CastleVisits.Live live, CastleRoom room) {
         service = running;
+        rooms.clear();
         rooms.add(room);
-        visits = new CastleVisits(this, this::service, rooms, live);
+        visits = new CastleVisits(this, this::service, rooms, live, this::putAway);
         return visits;
     }
 

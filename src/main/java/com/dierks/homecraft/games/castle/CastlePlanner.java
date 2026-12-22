@@ -535,6 +535,9 @@ public final class CastlePlanner {
         }
         b.put(cx, y0 + high, cz, GOLD);
         b.put(cx, y0 + high + 1, cz, ROD);
+        if (y0 > FEET + 10) { // a tower's, not the garden pavilion's
+            places.tips.add(spot(cx + 0.5, y0 + high + 1, cz + 0.5, 180, 0));
+        }
     }
 
     private static long key(int dx, int dz) {
@@ -1011,7 +1014,7 @@ public final class CastlePlanner {
                 b.put(x, GROUND, z, far <= 2.6 ? "white_wool" : far <= 4.7 ? "pink_wool" : far <= 5.6 ? "white_wool"
                         : x == 15 || x == 31 || z == 37 || z == 51 ? CHERRY_WOOD
                         : (Math.floorDiv(x, 2) + Math.floorDiv(z, 2)) % 2 == 0 ? CHERRY : QUARTZ);
-                if (disc(x - TABLE_X, z - TABLE_Z, 2)) {
+                if (table(x - TABLE_X, z - TABLE_Z)) {
                     b.put(x, FEET, z, slab("smooth_quartz", true));
                 }
             }
@@ -1738,6 +1741,11 @@ public final class CastlePlanner {
         }
     }
 
+    /** The tea table's cells, from its middle: five across with the corners off, as round as blocks go. */
+    private static boolean table(int dx, int dz) {
+        return Math.abs(dx) <= 2 && Math.abs(dz) <= 2 && Math.abs(dx) + Math.abs(dz) < 4;
+    }
+
     private void spots() {
         double[][] in = {{40.5, 87.5}, {39, 87.5}, {42, 87.5}, {37.5, 88}, {43.5, 88}, {40.5, 89}};
         for (double[] a : in) {
@@ -1753,7 +1761,7 @@ public final class CastlePlanner {
         tap(40, FEET + 1, 37, CastleSite.PEDESTAL);
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
-                if (disc(dx, dz, 2)) {
+                if (table(dx, dz)) {
                     tap(TABLE_X + dx, FEET, TABLE_Z + dz, CastleSite.TABLE);
                 }
             }
@@ -1761,6 +1769,9 @@ public final class CastlePlanner {
         for (int n = 0; n < 8; n++) {
             places.foods.add(cell(15, FEET + 1, 40 + n));
             tap(15, FEET + 1, 40 + n, CastleSite.FOOD + n);
+        }
+        for (int n = 0; n < places.stools.size(); n++) {
+            places.taps.put(places.stools.get(n).at(), CastleSite.SEAT + n);
         }
         for (int n = 0; n < places.flowers.size(); n++) {
             places.taps.put(places.flowers.get(n), CastleSite.FLOWER + n);
@@ -1783,10 +1794,14 @@ public final class CastlePlanner {
         places.spots.put("tower_room", spot(18.5, ROOM, 26.5, 180, 0));
         places.spots.put("balcony", spot(20.5, ROOM, 38.5, 0, 15));
         places.spots.put("table", spot(TABLE_X + 0.5, FEET + 1, TABLE_Z + 0.5, 0, 0));
-        places.spots.put("mirror", spot(33.02, GALLERY + 1, 50, -90, 0));
+        places.spots.put("mirror", spot(33.02, GALLERY, 50, -90, 0));
         places.spots.put("unicorn", spot(60.5, FEET, 74.5, 0, 0));
         places.spots.put("home_garden", spot(48, FEET + 5, 82.5, 0, 0));
-        places.spots.put("home_hall", spot(46, FEET + 3, 53.9, 180, 0));
+        places.spots.put("home_hall", spot(46, FEET + 3, 53.3, 180, 0));
+        places.spots.put("tea_level", spot(29.6, FEET, 40.4, -45, 0));
+        places.spots.put("tea_sign", spot(33.8, FEET + 6.3, 44.5, -90, 0));
+        places.spots.put("ball_sign", spot(47.2, FEET + 7.2, 44.5, 90, 0));
+        places.spots.put("gate", spot(40.5, FEET, 56.5, 180, 0));
         places.spots.put("tower_arch", spot(33.5, FEET + 4, 32.5, 90, 0));
         places.spots.put("waltz", spot(57.5, FEET, 40.5, 0, 0));
         way(40.5, 85.5, 40.5, 44.5);

@@ -1,5 +1,6 @@
 package com.dierks.homecraft.gui.games.snow;
 
+import com.dierks.homecraft.games.SkillLevel;
 import com.dierks.homecraft.games.snow.SnowLobby;
 import com.dierks.homecraft.gui.MenuStyle;
 
@@ -11,7 +12,8 @@ import java.util.List;
  * with no server: the screen itself makes items when it is drawn). 54 slots, a row a choice:
  *
  * <pre>
- *  row 0   4 the game's own picture (a snowball)
+ *  row 0   4 the game's own picture (a snowball); 0.66.0: 0-2 how clever the helpers are (a turtle, two rabbits,
+ *          three foxes: the same pictures as Hide and Seek's)
  *  row 1   how:       9 the label, 11 everyone for themselves (snowballs), 13 red against green (a banner),
  *                     15 my side red (red wool), 16 my side green (green wool) - the sides only for red against green
  *  row 2   how long: 18 the clock, 20 two minutes, 22 three, 24 five (the clock's number is the minutes)
@@ -27,6 +29,8 @@ public final class SnowLayout {
 
     public static final int SIZE = 54;
     public static final int HEADER = 4;
+    /** 0.66.0: how clever the NPC helpers are, Easy to Hard, left of the header (as on Hide and Seek's screen). */
+    public static final int[] SKILLS = {0, 1, 2};
     public static final int HOW_LABEL = 9;
     public static final int EVERYONE = 11;
     public static final int TEAMS = 13;
@@ -51,6 +55,20 @@ public final class SnowLayout {
     /** The screen's title, in the house style. */
     public static String title() {
         return MenuStyle.title("Snowball Fight");
+    }
+
+    /** The slot of skill level {@code s}. */
+    public static int skillSlot(SkillLevel s) {
+        return SKILLS[s.ordinal()];
+    }
+
+    /** What a level does in the Snowball Fight, for the grown-up who hovers (short lines). */
+    public static List<String> skillLore(SkillLevel s) {
+        return switch (s) {
+            case EASY -> List.of("&7Helpers throw now and then", "&7and often miss.");
+            case NORMAL -> List.of("&7Helpers aim better, throw", "&7on the run and keep moving.");
+            case HARD -> List.of("&7Helpers lead their throws,", "&7dodge yours and rarely miss.");
+        };
     }
 
     /** The slot of length {@code minutes}, or -1. */

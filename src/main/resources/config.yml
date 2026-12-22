@@ -3237,6 +3237,8 @@ games:
   # plays to the end gets play_tokens, the winners win_tokens more, under daily_cap. The square is
   # drawn with display entities only (never a block) and taken away when the season ends.
   # Admins: /hcm games snowball status|on|off|auto|start|stop|here [clear]|rebuild.
+  # 0.66.0: a picture choice on the setup screen for how clever the helpers are (a turtle: easy; two
+  # rabbits: normal; three foxes: hard). Points, prizes and caps are the same at every level.
   snowball:
     # false = no Snowball Fight (the square, the snowman and the tile go away).
     enabled: true
@@ -3275,6 +3277,24 @@ games:
     daily_cap: 12
     # true = snow falls over the square.
     snowfall: true
+    # 0.66.0: how clever the NPC helpers are on a new setup screen: easy, normal or hard (the
+    # screen's three pictures choose for a round, and the choice is kept for the next one).
+    # easy = the helpers as before 0.66.0 (npc_throw_seconds, npc_accuracy and gentle above are
+    # Easy's). normal = better aim, a quicker and less regular rhythm; they throw on the run, keep
+    # moving between forts and throw at players as readily as at each other; with gentle they still
+    # go a little easier on whoever is behind. hard = they lead a moving target, step out of a
+    # snowball's way, pick whoever is ahead or in the open, and gentle is off. On normal and hard
+    # they seldom throw at someone still frosty from a hit. A player in gentle_players is always
+    # treated one level easier.
+    skill: normal
+    # Normal: about how many seconds a helper waits between throws (0.6-8).
+    normal_throw_seconds: 1.4
+    # Normal: how often (out of 100) a helper's throw is aimed well (0-100).
+    normal_accuracy: 60
+    # Hard: about how many seconds a helper waits between throws (0.6-8).
+    hard_throw_seconds: 1.3
+    # Hard: how often (out of 100) a helper's throw is aimed well (0-100).
+    hard_accuracy: 80
 
 # ---------------------------------------------------------------------
 #  The Kitchen (0.63)

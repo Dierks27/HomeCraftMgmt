@@ -1,6 +1,7 @@
 package com.dierks.homecraft.games.snow;
 
 import com.dierks.homecraft.config.GamesConfig;
+import com.dierks.homecraft.games.SkillLevel;
 
 import java.time.MonthDay;
 import java.util.List;
@@ -29,19 +30,27 @@ import java.util.Locale;
  * @param winTokens       what the winners get on top (0 = nothing)
  * @param dailyCap        the most a player gets from snowball fights a day
  * @param snowfall        snow falls over the arena
+ * @param skill           what a new setup screen starts on: how clever the NPC helpers are ({@link SkillLevel});
+ *                        {@code npcThrowSeconds}, {@code npcAccuracy} and {@code gentle} are Easy's
+ * @param normalThrowSeconds Normal: about how long a helper waits between throws
+ * @param normalAccuracy  Normal: how often (out of 100) a helper's throw is aimed well
+ * @param hardThrowSeconds Hard: about how long a helper waits between throws
+ * @param hardAccuracy    Hard: how often (out of 100) a helper's throw is aimed well
  */
 public record SnowballSettings(boolean enabled, String seasonFrom, String seasonTo, int arenaSize, int startSnowballs,
                                int maxSnowballs, int refillSeconds, int maxHelpers, boolean gentle,
                                List<String> gentlePlayers, double npcThrowSeconds, int npcAccuracy, double aimHelp,
                                double hitReach, int endSeconds, int playTokens, int winTokens, int dailyCap,
-                               boolean snowfall) {
+                               boolean snowfall, SkillLevel skill, double normalThrowSeconds,
+                               int normalAccuracy, double hardThrowSeconds, int hardAccuracy) {
 
     public static final String ID = "snowball";
     /** The leaves under {@code games.snowball}, in config order. */
     public static final List<String> KEYS = List.of("enabled", "season_from", "season_to", "arena_size",
             "start_snowballs", "max_snowballs", "refill_seconds", "max_helpers", "gentle", "gentle_players",
             "npc_throw_seconds", "npc_accuracy", "aim_help", "hit_reach", "end_seconds", "play_tokens", "win_tokens",
-            "daily_cap", "snowfall");
+            "daily_cap", "snowfall", "skill", "normal_throw_seconds", "normal_accuracy", "hard_throw_seconds",
+            "hard_accuracy");
 
     public static final int SIZE_MIN = 6;
     public static final int SIZE_MAX = 16;
@@ -53,6 +62,8 @@ public record SnowballSettings(boolean enabled, String seasonFrom, String season
     public static final int HELPERS_MAX = 3;
     public static final double THROW_MIN = 1.0;
     public static final double THROW_MAX = 8.0;
+    /** 0.66.0: a Normal or Hard helper may throw a little oftener than Easy's quickest. */
+    public static final double SKILL_THROW_MIN = 0.6;
     public static final double AIM_HELP_MAX = 20.0;
     public static final double REACH_MAX = 1.5;
     public static final int END_MIN = 3;
@@ -64,11 +75,12 @@ public record SnowballSettings(boolean enabled, String seasonFrom, String season
      * The shipped settings: on from 1 Dec to 6 Jan; a square 9 blocks each way; 8 snowballs to start, 16 at most, one
      * more every 2 seconds; up to three helpers, gentle; a helper throws about every 2.5 seconds and aims well 35 times
      * in 100; 8 degrees of aim help and 0.6 blocks of reach for players; 8 seconds of cheering; 2 tokens for playing and
-     * 2 more for winning, 12 a day at most; snow falling.
+     * 2 more for winning, 12 a day at most; snow falling. 0.66.0: those helpers are Easy's; a new screen starts on
+     * Normal, whose helpers throw about every 1.4 seconds and aim well 60 times in 100; Hard's about every 1.3, 80.
      */
     public static SnowballSettings defaults() {
         return new SnowballSettings(true, "12-01", "01-06", 9, 8, 16, 2, HELPERS_MAX, true, List.of(), 2.5, 35, 8.0,
-                0.6, 8, 2, 2, 12, true);
+                0.6, 8, 2, 2, 12, true, SkillLevel.DEFAULT, 1.4, 60, 1.3, 80);
     }
 
     /** Read {@code games.snowball} over {@code d}; never throws. */
@@ -96,8 +108,14 @@ public record SnowballSettings(boolean enabled, String seasonFrom, String season
         int win = n.whole("win_tokens", d.winTokens(), 0, TOKENS_MAX);
         int cap = n.whole("daily_cap", d.dailyCap(), 0, CAP_MAX);
         boolean snowfall = n.bool("snowfall", d.snowfall());
+        SkillLevel skill = SkillLevel.read(n, "skill", d.skill());
+        double normalThrow = n.num("normal_throw_seconds", d.normalThrowSeconds(), SKILL_THROW_MIN, THROW_MAX);
+        int normalAccuracy = n.whole("normal_accuracy", d.normalAccuracy(), 0, 100);
+        double hardThrow = n.num("hard_throw_seconds", d.hardThrowSeconds(), SKILL_THROW_MIN, THROW_MAX);
+        int hardAccuracy = n.whole("hard_accuracy", d.hardAccuracy(), 0, 100);
         return new SnowballSettings(enabled, from, to, size, start, max, refill, helpers, gentle, gentlePlayers,
-                throwSeconds, accuracy, aim, reach, end, play, win, cap, snowfall);
+                throwSeconds, accuracy, aim, reach, end, play, win, cap, snowfall, skill, normalThrow, normalAccuracy,
+                hardThrow, hardAccuracy);
     }
 
     /** A day of the year ({@code MM-dd}), or the default with a WARN. */

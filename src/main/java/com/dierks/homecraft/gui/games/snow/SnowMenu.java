@@ -2,6 +2,7 @@ package com.dierks.homecraft.gui.games.snow;
 
 import com.dierks.homecraft.HomeCraftManagement;
 import com.dierks.homecraft.games.cpu.CpuRoster;
+import com.dierks.homecraft.games.SkillLevel;
 import com.dierks.homecraft.games.snow.SnowLobby;
 import com.dierks.homecraft.games.snow.SnowRound;
 import com.dierks.homecraft.games.snow.SnowText;
@@ -9,6 +10,7 @@ import com.dierks.homecraft.games.snow.SnowballFight;
 import com.dierks.homecraft.gui.Menus;
 import com.dierks.homecraft.gui.games.ClickHold;
 import com.dierks.homecraft.gui.games.GameMenu;
+import com.dierks.homecraft.gui.games.SkillTiles;
 import com.dierks.homecraft.util.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -96,6 +98,17 @@ public final class SnowMenu extends GameMenu {
         boolean in = lobby != null && lobby.in(me);
         boolean welcome = snow.npcsWelcome();
         SnowLobby.Mode mode = lobby == null ? SnowLobby.Mode.EVERYONE : lobby.mode();
+        // 0.66.0, the top row: how clever the helpers are (only where helpers may play)
+        if (welcome || !in) {
+            SkillLevel skill = lobby == null ? snow.settings().skill() : lobby.skill();
+            for (SkillLevel level : SkillLevel.values()) {
+                set(SnowLayout.skillSlot(level), SkillTiles.tile(level, level == skill,
+                        SnowLayout.skillLore(level).toArray(new String[0])), in ? e -> {
+                            hold(ClickHold.ACTION_MS);
+                            snow.skill(viewer, level);
+                        } : null);
+            }
+        }
         // how
         set(SnowLayout.HOW_LABEL, Menus.icon(Material.SNOW_BLOCK, "&fHow do we play?"), null);
         set(SnowLayout.EVERYONE, Menus.count(Menus.glint(Menus.icon(Material.SNOWBALL,

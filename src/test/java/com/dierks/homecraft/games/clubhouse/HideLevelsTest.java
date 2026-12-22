@@ -201,6 +201,46 @@ class HideLevelsTest {
                 List.of(new HideRound.Cast(LILAH, "Lilah", false)), 0, 1, 1, 1, true).skill(), "no level said: Easy");
     }
 
+    private static final UUID SUNNY = UUID.nameUUIDFromBytes("sunny".getBytes());
+
+    /** A helper looks, everyone real is found and sits out: the round ends, with the helpers still hidden shown. */
+    @Test
+    void aFoundChildIsNotKeptWaitingWhileHelpersLookForHelpers() {
+        for (boolean helps : new boolean[]{false, true}) {
+            HideRound r = new HideRound(HideArea.PARTY, new HideRound.Cast(SUNNY, "Sunny", true), List.of(
+                    new HideRound.Cast(LILAH, "Lilah", false), new HideRound.Cast(DAD, "Dad", false),
+                    new HideRound.Cast(PIP, "Pip", true)), 0, 1_000, 180_000, 5_000, helps, SkillLevel.NORMAL);
+            r.tick(1_000);
+            r.find(LILAH, SUNNY, 5_000);
+            assertTrue(r.tick(5_050).isEmpty(), "Dad still hides: the round goes on");
+            r.find(DAD, SUNNY, 9_000);
+            List<HideRound.Event> ev = r.tick(9_050);
+            if (helps) {
+                assertTrue(ev.isEmpty(), "they help look for Pip: the round goes on");
+                continue;
+            }
+            assertEquals(List.of(HideRound.Event.Kind.ENDED), ev.stream().map(HideRound.Event::kind).toList());
+            assertEquals(HideRound.Outcome.TIME_UP, r.outcome(), "Pip shows where he hid");
+            assertFalse(r.watching(LILAH), "and nobody is kept on the dance floor");
+        }
+        // a real looker still looks for the helpers, whoever sits out
+        HideRound dadLooks = round(false, SkillLevel.NORMAL);
+        dadLooks.tick(1_000);
+        dadLooks.find(LILAH, DAD, 2_000);
+        assertTrue(dadLooks.tick(2_050).isEmpty(), "Dad is playing: he looks for Pip");
+    }
+
+    /** The looker's connection drops with only a helper found: a helper who came to hide never looks, so it ends. */
+    @Test
+    void aFoundHelperIsNeverHandedTheLooking() {
+        HideRound r = round(true, SkillLevel.NORMAL);
+        r.tick(1_000);
+        r.find(PIP, DAD, 2_000);
+        List<HideRound.Event> ev = r.leave(DAD, 3_000);
+        assertEquals(List.of(HideRound.Event.Kind.ENDED), ev.stream().map(HideRound.Event::kind).toList());
+        assertEquals(HideRound.Outcome.TOO_FEW, r.outcome(), "Lilah isn't left waiting for nobody");
+    }
+
     // ---- the screen ----------------------------------------------------------------------------------------------
 
     @Test

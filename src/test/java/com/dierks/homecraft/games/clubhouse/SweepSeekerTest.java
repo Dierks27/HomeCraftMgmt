@@ -30,8 +30,8 @@ class SweepSeekerTest {
             HideArea.PARTY.boxes(HideSim.BOX));
     private static final List<HideNooks.Nook> NOOKS = HideNooks.of(HideSim.SITE, HideArea.PARTY);
 
-    private static SweepSeeker brain(double view, double wander, long seed) {
-        return new SweepSeeker(PARTY, NOOKS, HideSim.SIGHT, view, wander, new Random(seed));
+    private static SweepSeeker brain(double view, long seed) {
+        return new SweepSeeker(PARTY, NOOKS, HideSim.SIGHT, view, new Random(seed));
     }
 
     /** A whole sweep with nobody hidden: each place it goes to, looking all round when it gets there. */
@@ -53,7 +53,7 @@ class SweepSeekerTest {
 
     @Test
     void itGoesRoomByRoomAndNeverBackToAPlaceItHasLookedInto() {
-        SweepSeeker s = brain(5.5, 0, 1);
+        SweepSeeker s = brain(5.5, 1);
         assertEquals(PARTY.size(), s.left(), "every place starts open");
         List<WalkGrid.Cell> went = new ArrayList<>();
         WalkGrid.Point at = HideSim.count();
@@ -95,7 +95,7 @@ class SweepSeekerTest {
     void inASquareItGoesToTheHidingSpotsFirst() {
         Map<Long, HideNooks.Nook> spots = new HashMap<>();
         NOOKS.forEach(n -> spots.put(n.key(), n));
-        SweepSeeker s = brain(3.5, 0, 2);
+        SweepSeeker s = brain(3.5, 2);
         WalkGrid.Point at = HideSim.count();
         s.seen(at, 0f, true);
         int spotStops = 0;
@@ -118,7 +118,7 @@ class SweepSeekerTest {
 
     @Test
     void aPlaceIsClearedOnlyWhenItIsSeenInto() {
-        SweepSeeker s = brain(5.5, 0, 3);
+        SweepSeeker s = brain(5.5, 3);
         WalkGrid.Point at = HideSim.count();
         s.seen(at, HideSpots.COUNT_YAW, false);
         for (WalkGrid.Cell c : PARTY) {
@@ -143,7 +143,7 @@ class SweepSeekerTest {
 
     @Test
     void aHiderWhoMovedOpensThePlacesRoundThemAndOnlyThose() {
-        SweepSeeker s = brain(5.5, 0, 4);
+        SweepSeeker s = brain(5.5, 4);
         sweep(s, 500);
         assertEquals(0, s.left());
         WalkGrid.Point where = NOOKS.get(0).point();
@@ -163,7 +163,7 @@ class SweepSeekerTest {
 
     @Test
     void whatItHeardItGoesToLookAtNext() {
-        SweepSeeker s = brain(5.5, 0, 5);
+        SweepSeeker s = brain(5.5, 5);
         WalkGrid.Point at = HideSim.count();
         WalkGrid.Point noise = NOOKS.get(3).point();
         s.heard(noise);
@@ -175,7 +175,7 @@ class SweepSeekerTest {
 
     @Test
     void whenEverythingIsLookedIntoItStartsOver() {
-        SweepSeeker s = brain(5.5, 0, 6);
+        SweepSeeker s = brain(5.5, 6);
         sweep(s, 500);
         WalkGrid.Cell to = s.next(HideSim.count());
         assertNotNull(to);
@@ -184,29 +184,29 @@ class SweepSeekerTest {
     }
 
     @Test
-    void normalWandersNowAndThenAndHardNeverAndNoRoundIsWalkedTheSameWayTwice() {
+    void normalAndHardNeverWanderAndNoRoundIsWalkedTheSameWayTwice() {
         HideSeekSettings d = HideSeekSettings.defaults();
         assertTrue(d.level(SkillLevel.NORMAL).sweep() && d.level(SkillLevel.HARD).sweep());
         assertFalse(d.level(SkillLevel.EASY).sweep(), "Easy wanders, as it always did");
-        List<WalkGrid.Cell> hard = sweep(brain(5.5, 0, 7), 60);
-        assertEquals(hard, sweep(brain(5.5, 0, 7), 60), "Hard never wanders: the round's dice settle its whole walk");
+        List<WalkGrid.Cell> hard = sweep(brain(5.5, 7), 60);
+        assertEquals(hard, sweep(brain(5.5, 7), 60), "no wandering: the round's dice settle its whole walk");
         Set<List<WalkGrid.Cell>> walks = new HashSet<>();
         for (long seed = 0; seed < 12; seed++) {
-            List<WalkGrid.Cell> went = sweep(brain(5.5, 0, seed), 60);
+            List<WalkGrid.Cell> went = sweep(brain(5.5, seed), 60);
             walks.add(went);
             assertEquals(new HashSet<>(went).size(), went.size(), "still no place twice");
         }
         assertTrue(walks.size() >= 8, "but another round is another walk (nobody learns where it looks last): "
                 + walks.size() + " different walks in 12 rounds");
-        assertFalse(sweep(brain(3.5, HideNpcs.NORMAL_WANDER, 7), 60).equals(sweep(brain(3.5, HideNpcs.NORMAL_WANDER, 8),
-                60)), "Normal's isn't");
+        assertEquals(sweep(brain(3.5, 7), 60), sweep(brain(3.5, 7), 60), "Normal the same, with its shorter view");
+        assertFalse(sweep(brain(3.5, 7), 60).equals(sweep(brain(3.5, 8), 60)), "and another round another walk");
     }
 
     // ---- its ears ------------------------------------------------------------------------------------------------
 
     private static SweepRun run(SkillLevel skill, long seed) {
         HideSeekSettings.Level level = HideSeekSettings.defaults().level(skill);
-        return new SweepRun(brain(level.view(), 0, seed), HideSim.WAYS, HideSim.count(), HideSpots.COUNT_YAW,
+        return new SweepRun(brain(level.view(), seed), HideSim.WAYS, HideSim.count(), HideSpots.COUNT_YAW,
                 level.speed(), level.hearing());
     }
 
@@ -251,13 +251,13 @@ class SweepSeekerTest {
 
     // ---- the three levels, over the real room ---------------------------------------------------------------------
 
-    /** One level's seekings over every Party Room spot: how many found, and the times (ticks), sorted. */
-    private static List<Integer> times(SkillLevel skill, int seeds, int[] rounds) {
+    /** One level's seekings over every spot of {@code area}: how many found, and the times (ticks), sorted. */
+    private static List<Integer> times(SkillLevel skill, HideArea area, int seeds, int[] rounds) {
         int seek = HideSeekSettings.defaults().seekSeconds() * 20;
         List<Integer> out = new ArrayList<>();
-        for (HideNooks.Nook n : NOOKS) {
+        for (HideNooks.Nook n : HideNooks.of(HideSim.SITE, area)) {
             for (long seed = 0; seed < seeds; seed++) {
-                int t = HideSim.round(skill, HideArea.PARTY, n.point(), seed * 7919 + n.key(), seek);
+                int t = HideSim.round(skill, area, n.point(), seed * 7919 + n.key(), seek);
                 rounds[0]++;
                 if (t >= 0) {
                     out.add(t);
@@ -275,7 +275,7 @@ class SweepSeekerTest {
         Map<SkillLevel, Integer> median = new HashMap<>();
         for (SkillLevel skill : SkillLevel.values()) {
             int[] rounds = {0};
-            List<Integer> t = times(skill, 6, rounds);
+            List<Integer> t = times(skill, HideArea.PARTY, 6, rounds);
             rate.put(skill, t.size() / (double) rounds[0]);
             median.put(skill, t.get(t.size() / 2));
             report.put(skill, "found " + t.size() + "/" + rounds[0] + ", median " + t.get(t.size() / 2) / 20 + " s, nine in"
@@ -292,6 +292,57 @@ class SweepSeekerTest {
         assertTrue(median.get(SkillLevel.HARD) * 4 <= median.get(SkillLevel.NORMAL) * 3,
                 "and Hard from Normal: " + report);
         assertTrue(median.get(SkillLevel.NORMAL) >= 20 * 20, "Normal still gives a hider a moment: " + report);
+    }
+
+    /**
+     * The same in the two larger areas: Normal finds more hiders than Easy, sooner, wherever the round is (with a
+     * wandering Normal it found fewer: 70 in 100 to Easy's 78 with the Arcade, 55 to 79 in the whole Clubhouse).
+     */
+    @Test
+    void normalBeatsEasyAndHardBeatsNormalInTheLargerAreasToo() {
+        for (HideArea area : List.of(HideArea.KIDS, HideArea.CLUBHOUSE)) {
+            double[] rate = new double[3];
+            int[] median = new int[3];
+            StringBuilder report = new StringBuilder("NPC lookers, " + area + ":");
+            for (SkillLevel skill : SkillLevel.values()) {
+                int[] rounds = {0};
+                List<Integer> t = times(skill, area, 4, rounds);
+                rate[skill.ordinal()] = t.size() / (double) rounds[0];
+                median[skill.ordinal()] = t.get(t.size() / 2);
+                report.append(' ').append(skill).append(" found ").append(t.size()).append('/').append(rounds[0])
+                        .append(", median ").append(t.get(t.size() / 2) / 20).append(" s;");
+            }
+            System.out.println(report);
+            assertTrue(rate[1] >= rate[0] + 0.03, "Normal finds clearly more than Easy: " + report);
+            assertTrue(rate[2] >= rate[1], "Hard at least as many as Normal: " + report);
+            assertTrue(rate[2] >= 0.95, "Hard nearly everyone: " + report);
+            assertTrue(median[1] * 4 <= median[0] * 3, "Normal a quarter quicker than Easy or more: " + report);
+            assertTrue(median[2] < median[1], "Hard quicker again: " + report);
+        }
+    }
+
+    /**
+     * Someone pacing near a Hard looker, always heard and never seen, doesn't keep it standing: it stops to listen, then
+     * not again for a while, and keeps walking (it covered a fifth of the way before).
+     */
+    @Test
+    void aNoiseThatGoesOnDoesNotStopIt() {
+        UUID dad = UUID.nameUUIDFromBytes("dad".getBytes());
+        SweepRun hard = run(SkillLevel.HARD, 4);
+        double walked = 0;
+        for (int t = 1; t <= 400; t++) {
+            if (t % 20 == 0) {
+                double side = t % 40 == 0 ? 1.5 : -1.5; // three blocks a second, to and fro, six blocks off
+                hard.listen(Map.of(dad, new SweepRun.Hider(new WalkGrid.Point(hard.at().x() + side, hard.at().y(),
+                        hard.at().z() + 5.8), false)));
+            }
+            WalkGrid.Point was = hard.at();
+            hard.tick(t);
+            walked += Math.hypot(hard.at().x() - was.x(), hard.at().z() - was.z());
+        }
+        assertTrue(hard.heardTimes() >= 2 && hard.heardTimes() <= 4, "it stops for it, now and then: "
+                + hard.heardTimes());
+        assertTrue(walked >= 25, "and keeps going in between: " + walked + " blocks in 20 seconds");
     }
 
     @Test

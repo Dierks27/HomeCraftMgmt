@@ -162,6 +162,8 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
     private final SnowballAdmin admin = new SnowballAdmin(this);
     private final SplittableRandom rng = new SplittableRandom();
     private SnowLobby lobby;
+    /** The last level picked on the screen ({@code null}: none since the game started, so config's). */
+    private SkillLevel lastSkill;
     private SnowRound round;
     private final Map<UUID, SnowAmmo> ammo = new HashMap<>();
     private final Map<UUID, Shot> shots = new LinkedHashMap<>();
@@ -298,7 +300,7 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
         }
         pending.remove(id);
         if (lobby == null) {
-            lobby = new SnowLobby(npcsWelcome(List.of(id)), settings().skill());
+            lobby = new SnowLobby(npcsWelcome(List.of(id)), skill());
         }
         if (lobby.empty() && (round == null || !round.in(id))) {
             lobby.join(id, player.getName());
@@ -371,6 +373,7 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
         endNow(tell);
         removeArena();
         lobby = null;
+        lastSkill = null; // a reload starts on config's again
         screens.clear();
         pending.clear();
         tapAt.clear();
@@ -1004,7 +1007,7 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
     /** {@code p} taps Join. */
     public void join(Player p) {
         if (lobby == null) {
-            lobby = new SnowLobby(npcsWelcome(List.of(p.getUniqueId())), settings().skill());
+            lobby = new SnowLobby(npcsWelcome(List.of(p.getUniqueId())), skill());
         }
         if (lobby.join(p.getUniqueId(), p.getName())) {
             chime(p, 1.4f);
@@ -1043,10 +1046,19 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
         }
     }
 
+    /**
+     * How clever the NPC helpers are now (0.66.0): the setup's choice; with no setup the last one picked (so everyone
+     * leaving and coming back finds it as it was), and config's until someone picks.
+     */
+    public SkillLevel skill() {
+        return lobby != null ? lobby.skill() : lastSkill != null ? lastSkill : settings().skill();
+    }
+
     /** {@code p} picks how clever the NPC helpers are (0.66.0). */
     public void skill(Player p, SkillLevel level) {
         if (lobby != null && lobby.in(p.getUniqueId()) && level != null) {
             lobby.skill(level);
+            lastSkill = level;
             chime(p, 0.9f + 0.3f * level.number());
             changed();
         }

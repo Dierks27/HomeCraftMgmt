@@ -87,12 +87,12 @@ public record HideSeekSettings(boolean enabled, int countSeconds, int seekSecond
      * The shipped settings: on; 30 seconds to hide, three minutes to seek, eight to celebrate; on Easy a giggle from
      * 45 seconds into the seeking, every 15, and warmer and colder; found within 2.5 blocks when seen; the found help;
      * a new screen on Normal; an Easy seeker at 1.6 blocks a second (well under half a person's walk) that finds within
-     * 2 blocks; up to three helpers; a Normal seeker at 2.6 that sees 3.5 blocks ahead, a Hard one at 3.6 that sees 5.5
+     * 2 blocks; up to three helpers; a Normal seeker at 3.0 that sees 3.5 blocks ahead, a Hard one at 3.6 that sees 5.5
      * and hears a walker 8 blocks off; a Normal helper sneaks off once a round, a Hard one twice.
      */
     public static HideSeekSettings defaults() {
         return new HideSeekSettings(true, 30, 180, 8, 45, 15, true, 2.5, true, SkillLevel.DEFAULT, 1.6, 2.0,
-                HELPERS_MAX, 2.6, 3.6, 3.5, 5.5, 8.0, 1, 2);
+                HELPERS_MAX, 3.0, 3.6, 3.5, 5.5, 8.0, 1, 2);
     }
 
     /** Read {@code games.hide_seek} over {@code d}; never throws. */

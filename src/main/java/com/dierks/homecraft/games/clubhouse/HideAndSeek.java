@@ -88,7 +88,9 @@ import java.util.UUID;
  * the last third of the seeking, Hard gives no hint at all ({@link HideRules#hintNow(SkillLevel, long, long, long, long,
  * long)}). And <b>what someone found does</b>: helps look (as above), or sits out: they are taken home to the dance
  * floor ({@link HideSpots#watch}) and kept on it until the round ends, so they can watch and can't give anyone away by
- * standing next to them; a found helper walks there too. They are in the next round like everyone else.
+ * standing next to them; a found helper walks there too. They are in the next round like everyone else. What they do now
+ * they see as well as read: the screen's own spyglass or chair floats in front of them for a moment ({@link #picture}).
+ * Both choices are kept when everyone leaves, until the game starts again.
  *
  * <p><b>Name tags</b> show through walls, so while a round is on everyone in it is on a team whose name tags never show
  * ({@link HideTags}); everything is put back after. <b>Always put back</b>: the blindness, the hold, the team and the
@@ -125,6 +127,9 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     private final SplittableRandom rng = new SplittableRandom();
     private HideLobby lobby;
     private HideRound round;
+    /** The last level and found choice picked on the screen ({@code null}: none since the game started, so config's). */
+    private SkillLevel lastSkill;
+    private Boolean lastFound;
     /** Each open screen's repaint, by viewer. */
     private final Map<UUID, Runnable> screens = new LinkedHashMap<>();
     /** The team entry (the player's name) each real member was put on the team with. */
@@ -138,6 +143,8 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     private final Map<UUID, Long> hinted = new HashMap<>();
     private final Map<UUID, Long> tapAt = new HashMap<>();
     private long warmAt;
+    /** The plan (its hash) whose hiding spots have been worked out ahead ({@link #workOutSpots}). */
+    private String workedOut;
     private long ticks;
     /** 0.66.0: when each player found in a round where the found sit out is taken home (ms), and who has been. */
     private final Map<UUID, Long> homeAt = new HashMap<>();
@@ -151,6 +158,12 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     static final int SPOT_MEMORY = 4;
     /** How long after "Found you!" someone sitting out is taken home (ms): the hearts are seen first. */
     static final long HOME_AFTER_MS = 1_500;
+    /** The picture each player has in front of them now ({@link #picture}), by player. */
+    private final Map<UUID, Picture> pictures = new HashMap<>();
+    /** How long one stays (ticks), how far ahead of the eyes it floats and how big it is (blocks). */
+    static final int PICTURE_TICKS = 60;
+    static final double PICTURE_AHEAD = 1.6;
+    static final float PICTURE_SIZE = 0.5f;
     /** The start post's entities, and where it stands. */
     private final List<UUID> post = new ArrayList<>();
     private ClubhousePlanner.Place3 postAt;
@@ -263,7 +276,27 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         if (ctx.plugin() == null) {
             return; // the framework's own tests: no screens
         }
+        workOutSpots();
         new com.dierks.homecraft.gui.games.hideseek.HideSeekMenu(ctx.plugin(), this, player, back).open(player);
+    }
+
+    /**
+     * The hiding spots of every area worked out off the main thread, once per plan, when the screen opens (a tenth of a
+     * second or two of work, which would otherwise be the first Go's). Plan data only; a Go that comes first works its
+     * own area out itself.
+     */
+    private void workOutSpots() {
+        Clubhouse c = club();
+        ClubhouseSite site = c == null || c.room() == null ? null : c.room().site();
+        if (site == null || site.plan().hash().equals(workedOut)) {
+            return;
+        }
+        workedOut = site.plan().hash();
+        Bukkit.getScheduler().runTaskAsynchronously(ctx.plugin(), () -> {
+            for (HideArea a : HideArea.values()) {
+                HideNooks.of(site, a);
+            }
+        });
     }
 
     @Override
@@ -313,6 +346,9 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         endNow(tell);
         removePost();
         lobby = null;
+        lastSkill = null; // a reload starts on config's again
+        lastFound = null;
+        removePictures();
         screens.clear();
         tapAt.clear();
         npcs.clear();
@@ -466,10 +502,22 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         }
     }
 
-    /** A new setup for {@code first}: config's skill level and config's choice for the found. */
+    /** A new setup for {@code first}, on the choices picked last ({@link #skill()}, {@link #foundHelps()}). */
     private HideLobby newLobby(UUID first) {
-        HideSeekSettings s = settings();
-        return new HideLobby(npcsWelcome(List.of(first)), s.skill(), s.foundHelps());
+        return new HideLobby(npcsWelcome(List.of(first)), skill(), foundHelps());
+    }
+
+    /**
+     * How clever the NPC helpers are now: the setup's choice; with no setup the last one picked (so everyone leaving the
+     * Clubhouse and coming back finds it as it was), and config's until someone picks.
+     */
+    public SkillLevel skill() {
+        return lobby != null ? lobby.skill() : lastSkill != null ? lastSkill : settings().skill();
+    }
+
+    /** Whether someone found helps look (else they sit out), kept the same way. */
+    public boolean foundHelps() {
+        return lobby != null ? lobby.foundHelps() : lastFound != null ? lastFound : settings().foundHelps();
     }
 
     /** {@code p} taps their own picture: out of the setup. */
@@ -511,6 +559,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     public void skill(Player p, SkillLevel level) {
         if (lobby != null && lobby.in(p.getUniqueId()) && level != null) {
             lobby.skill(level);
+            lastSkill = level;
             chime(p, 0.9f + 0.3f * level.number());
             changed();
         }
@@ -520,6 +569,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     public void foundHelps(Player p, boolean helps) {
         if (lobby != null && lobby.in(p.getUniqueId())) {
             lobby.foundHelps(helps);
+            lastFound = helps;
             chime(p, helps ? 1.5f : 1.1f);
             changed();
         }
@@ -721,6 +771,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
 
     private void tick() {
         ticks++;
+        pictures();
         HideRound r = round;
         if (r == null) {
             return;
@@ -999,6 +1050,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
                     Player p = Bukkit.getPlayer(ev.who());
                     if (p != null) {
                         title(p, HideText.NEW_SEEKER, "", 0, 40, 10);
+                        picture(p, true);
                     }
                 }
                 case ENDED -> ended();
@@ -1051,6 +1103,9 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
             if (!r.foundHelps()) {
                 homeAt.put(who, now() + HOME_AFTER_MS); // sits out: taken home to the dance floor in a moment
             }
+            if (r.phase() == HideRound.Phase.SEEK) {
+                picture(hp, r.foundHelps()); // what happens now, without a word
+            }
         }
         Player fp = by == null ? null : Bukkit.getPlayer(by);
         if (fp != null && h != null) {
@@ -1073,6 +1128,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         if (r == null) {
             return;
         }
+        removePictures();
         boolean allFound = r.outcome() == HideRound.Outcome.ALL_FOUND;
         boolean timeUp = r.outcome() == HideRound.Outcome.TIME_UP;
         if (!allFound && !timeUp) {
@@ -1211,10 +1267,79 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         }
         blinded.remove(id);
         glowing.remove(id);
+        removePicture(id);
         lastGood.remove(id);
         hinted.remove(id);
         homeAt.remove(id);
         atHome.remove(id);
+    }
+
+    // ---- "you look now" and "you sit out", for someone who can't read ------------------------------------------
+
+    /** A picture floating in front of one player: whose, the item's entity, and when it goes (ticks). */
+    private record Picture(UUID entity, long until) {
+    }
+
+    /**
+     * Show {@code p} what they do now as the setup screen's own picture, floating in front of them for a moment: the
+     * spyglass with the looking's horn (you look too), or the chair with a soft note (you sit and watch).
+     */
+    private void picture(Player p, boolean looks) {
+        removePicture(p.getUniqueId());
+        try {
+            p.playSound(p.getLocation(), looks ? Sound.ITEM_GOAT_HORN_SOUND_0 : Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f,
+                    looks ? 1.2f : 0.8f);
+            Material m = Material.matchMaterial(
+                    com.dierks.homecraft.gui.games.hideseek.HideSeekLayout.foundPicture(looks));
+            ItemDisplay d = p.getWorld().spawn(inFront(p), ItemDisplay.class, e -> {
+                WorldEntities.tag(e, this, null);
+                e.setItemStack(new ItemStack(m == null ? Material.SPYGLASS : m));
+                e.setBillboard(Display.Billboard.CENTER);
+                e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GUI);
+                e.setTeleportDuration(1);
+                e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
+                        new Vector3f(PICTURE_SIZE, PICTURE_SIZE, PICTURE_SIZE), new Quaternionf()));
+                e.setBrightness(new Display.Brightness(15, 15));
+            });
+            pictures.put(p.getUniqueId(), new Picture(d.getUniqueId(), ticks + PICTURE_TICKS));
+        } catch (RuntimeException | LinkageError ignored) {
+            // the title says it too
+        }
+    }
+
+    /** Where a player's picture floats: a little ahead of their eyes and under the title. */
+    private static Location inFront(Player p) {
+        Location eye = p.getEyeLocation();
+        Location at = eye.clone().add(eye.getDirection().multiply(PICTURE_AHEAD));
+        at.setY(at.getY() - 0.3);
+        return at;
+    }
+
+    /** Every tick: each picture stays in front of its player, and goes when its time is up. */
+    private void pictures() {
+        for (Map.Entry<UUID, Picture> e : new ArrayList<>(pictures.entrySet())) {
+            Player p = Bukkit.getPlayer(e.getKey());
+            Entity d = Bukkit.getEntity(e.getValue().entity());
+            if (p == null || d == null || ticks >= e.getValue().until() || d.getWorld() != p.getWorld()) {
+                removePicture(e.getKey());
+            } else {
+                d.teleport(inFront(p));
+            }
+        }
+    }
+
+    private void removePicture(UUID id) {
+        Picture was = pictures.remove(id);
+        Entity d = was == null || Bukkit.getServer() == null ? null : Bukkit.getEntity(was.entity());
+        if (d != null) {
+            d.remove();
+        }
+    }
+
+    private void removePictures() {
+        for (UUID id : List.copyOf(pictures.keySet())) {
+            removePicture(id);
+        }
     }
 
     private void blind(Player p, long ms) {

@@ -2843,6 +2843,8 @@ public final class ClubhousePlanner {
     static final int[] HALL_PODIUM_X = {ROOM_PODIUM_X[0] - TROPHY_X0, ROOM_PODIUM_X[1] - TROPHY_X0,
             ROOM_PODIUM_X[2] - TROPHY_X0};
     static final int HALL_PODIUM_Z = MAIN_Z + 16;
+    /** Plan 17's row, where its podium was {@link #ROOM_PODIUM_HEIGHT} high (a saved room may still have it). */
+    static final int OLD_HALL_PODIUM_Z = MAIN_Z + 13;
     /**
      * Plan 18: how high each of the trophy hall's steps is over its floor (1st, 2nd, 3rd): two blocks (planks under
      * gold), one (iron) and a half (a copper slab). The hall has {@value #HALL_AIR} blocks of air under its glass roof,
@@ -2858,6 +2860,29 @@ public final class ClubhousePlanner {
     /** The third step: a waxed cut-copper slab (half a block; waxed, so it stays copper). */
     static final String COPPER_STEP = "minecraft:waxed_cut_copper_slab[type=bottom,waterlogged=false]";
     static final int[] HALL_RECORD_Z = {MAIN_Z + 3, MAIN_Z + 5, MAIN_Z + 7, MAIN_Z + 9};
+
+    /**
+     * Whether the trophy hall of a grown {@code box} still has plan 17's podium, going by the blocks that are there
+     * ({@code at}: the block at {x, y, z}, or {@code null} for air): something solid where its 1st step's top was and
+     * nothing where plan 18's is. A room the owner saved or is editing keeps its own blocks through an update, so the
+     * winners, the cups and the heads must go where its podium stands, not where the new plan's would.
+     */
+    static boolean oldPodium(Box box, java.util.function.Function<int[], String> at) {
+        if (!grown(box)) {
+            return false;
+        }
+        int[] h = hallAt(box);
+        int x = box.minX() + h[0] + HALL_PODIUM_X[0];
+        int floor = box.minY() + h[1];
+        return !WalkGrid.free(at.apply(new int[]{x, floor + ROOM_PODIUM_HEIGHT[0], box.minZ() + OLD_HALL_PODIUM_Z}))
+                && WalkGrid.free(at.apply(new int[]{x, floor + (int) Math.ceil(HALL_PODIUM_TOP[0]),
+                        box.minZ() + HALL_PODIUM_Z}));
+    }
+
+    /** How high the trophy hall's step {@code n} (0: 1st) is over its floor, in plan 18's podium or plan 17's. */
+    private static double hallStep(int n, boolean old) {
+        return old ? ROOM_PODIUM_HEIGHT[n] : HALL_PODIUM_TOP[n];
+    }
 
     /** The trophy hall's west wall (x offset) and floor (y offset) in a grown {@code box}: the attic's, or the secret room's. */
     static int[] hallAt(Box box) {
@@ -3315,12 +3340,18 @@ public final class ClubhousePlanner {
      * 2 x 1 plinth (its cup and head are taken down for the photo), facing the archway.
      */
     static List<ClubhouseSite.Spot> roomPodium(Box box) {
+        return roomPodium(box, false);
+    }
+
+    /** {@link #roomPodium(Box)}, or with {@code old} on plan 17's podium in a grown box's hall ({@link #oldPodium}). */
+    static List<ClubhouseSite.Spot> roomPodium(Box box, boolean old) {
         List<ClubhouseSite.Spot> out = new ArrayList<>();
         if (grown(box)) { // plan 17: the trophy hall's podium, upstairs
             int[] h = hallAt(box);
             for (int n = 0; n < 3; n++) {
                 out.add(new ClubhouseSite.Spot(box.minX() + h[0] + HALL_PODIUM_X[n] + 1.0,
-                        box.minY() + h[1] + 1 + HALL_PODIUM_TOP[n], box.minZ() + HALL_PODIUM_Z + 0.5, 180f));
+                        box.minY() + h[1] + 1 + hallStep(n, old),
+                        box.minZ() + (old ? OLD_HALL_PODIUM_Z : HALL_PODIUM_Z) + 0.5, 180f));
             }
             return out;
         }
@@ -3418,12 +3449,17 @@ public final class ClubhousePlanner {
      * in the same order.
      */
     public static List<Pedestal> pedestals(Box box) {
+        return pedestals(box, false);
+    }
+
+    /** {@link #pedestals(Box)}, or with {@code old} the first three on plan 17's podium ({@link #oldPodium}). */
+    static List<Pedestal> pedestals(Box box, boolean old) {
         List<Pedestal> out = new ArrayList<>();
         if (grown(box)) { // plan 17: in the trophy hall upstairs, the same eleven in the same order
             int[] h = hallAt(box);
             for (int n = 0; n < 3; n++) {
-                double y = box.minY() + h[1] + 1 + HALL_PODIUM_TOP[n];
-                double z = box.minZ() + HALL_PODIUM_Z + 0.5;
+                double y = box.minY() + h[1] + 1 + hallStep(n, old);
+                double z = box.minZ() + (old ? OLD_HALL_PODIUM_Z : HALL_PODIUM_Z) + 0.5;
                 out.add(new Pedestal(new Place3(box.minX() + h[0] + HALL_PODIUM_X[n] + 0.5, y, z, 180f),
                         new Place3(box.minX() + h[0] + HALL_PODIUM_X[n] + 1.5, y, z, 180f)));
             }

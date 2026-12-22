@@ -133,6 +133,8 @@ final class HideNpcs implements WorldNpcs {
     private RegularWays ways;
     private NamespacedKey miniKey;
     private long ticks;
+    /** The tick a helper last searched for a way to sneak off (it is the dear part: one a tick). */
+    private long searchedAt = -1;
 
     HideNpcs(HideAndSeek game) {
         this.game = game;
@@ -168,8 +170,7 @@ final class HideNpcs implements WorldNpcs {
             cast.put(seeker.id(), b);
             List<WalkGrid.Cell> cells = areaCells(grid, box, area);
             if (level.sweep()) {
-                sweep = new SweepSeeker(cells, pool, sight, level.view(), level.hearing() > 0 ? 0 : NORMAL_WANDER,
-                        new java.util.Random(rng.nextLong()));
+                sweep = new SweepSeeker(cells, pool, sight, level.view(), new java.util.Random(rng.nextLong()));
                 run = new SweepRun(sweep, ways, b.at, b.yaw, level.speed(), level.hearing());
             } else {
                 brain = new NpcSeeker(cells, new java.util.Random(rng.nextLong()));
@@ -189,9 +190,6 @@ final class HideNpcs implements WorldNpcs {
             cast.put(e.getKey().id(), b);
         }
     }
-
-    /** How often a Normal looker goes to look somewhere at random instead of the next place in order. */
-    static final double NORMAL_WANDER = 0.2;
 
     /** The places on the dance floor a found helper walks home to (the walk grid's cells in {@link HideSpots#watch}). */
     static List<WalkGrid.Cell> homeCells(WalkGrid grid, Box box) {
@@ -565,6 +563,10 @@ final class HideNpcs implements WorldNpcs {
         if (b.spot != null) {
             taken.add(b.spot);
         }
+        if (searchedAt == ticks) {
+            return; // one search for a way a tick, whoever wants one: this helper thinks again in half a second
+        }
+        searchedAt = ticks;
         HideSneak.Plan plan = HideSneak.where(pool, b.at, taken, lookers, ways, sight);
         if (plan == null) {
             b.sneakedAt = now - HideRules.SNEAK_WAIT_MS + 3_000; // nowhere to go unseen: think again in three seconds

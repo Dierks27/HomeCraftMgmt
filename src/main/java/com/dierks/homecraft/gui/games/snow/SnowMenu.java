@@ -100,7 +100,7 @@ public final class SnowMenu extends GameMenu {
         SnowLobby.Mode mode = lobby == null ? SnowLobby.Mode.EVERYONE : lobby.mode();
         // 0.66.0, the top row: how clever the helpers are (only where helpers may play)
         if (welcome || !in) {
-            SkillLevel skill = lobby == null ? snow.settings().skill() : lobby.skill();
+            SkillLevel skill = snow.skill();
             for (SkillLevel level : SkillLevel.values()) {
                 set(SnowLayout.skillSlot(level), SkillTiles.tile(level, level == skill,
                         SnowLayout.skillLore(level).toArray(new String[0])), in ? e -> {

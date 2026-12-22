@@ -17,6 +17,11 @@ final class SweepRun {
     static final int SEE_EVERY = 4;
     /** How long it stands and turns to a sound it heard (ticks). */
     static final int LISTEN_TICKS = 16;
+    /**
+     * After it stopped for a sound it doesn't stop for another for this long (ticks): it still turns its search there
+     * ({@link SweepSeeker#heard}), but someone pacing behind a wall can't keep it standing.
+     */
+    static final int CALM_TICKS = 100;
     /** A hider still hidden has moved when it is this far from where it last was still (blocks). */
     static final double MOVED = 2.0;
 
@@ -42,6 +47,7 @@ final class SweepRun {
     private int look;
     private float lookFrom;
     private int listen;
+    private int calm;
     private WalkGrid.Point heardAt;
     private int heardTimes;
 
@@ -87,6 +93,9 @@ final class SweepRun {
 
     /** One tick ({@code tick}: the game's count, for what happens every few). */
     Did tick(long tick) {
+        if (calm > 0) {
+            calm--;
+        }
         if (listen > 0) {
             listen--;
             if (heardAt != null) {
@@ -148,7 +157,8 @@ final class SweepRun {
     /**
      * Once a second, it takes note of the hiders still hidden ({@code hidden}: each one's feet now): one who has moved
      * to a new place opens the places round it again ({@link SweepSeeker#moved}); one it hears ({@link HideRules#heard})
-     * makes it stop, turn, and go and look there ({@link Did#HEARD}, the first time it stops for it).
+     * makes it go and look there, stopping and turning to it first unless it did so a moment ago ({@link Did#HEARD}
+     * when it stops).
      */
     Did listen(Map<UUID, Hider> hidden) {
         Did did = Did.NOTHING;
@@ -166,8 +176,9 @@ final class SweepRun {
                 brain.heard(p);
                 anchors.put(e.getKey(), p);
                 heardAt = p;
-                if (listen == 0) {
+                if (calm == 0) {
                     listen = LISTEN_TICKS;
+                    calm = CALM_TICKS;
                     heardTimes++;
                     did = Did.HEARD;
                 }

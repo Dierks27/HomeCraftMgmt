@@ -53,8 +53,7 @@ final class HideSim {
         if (!level.sweep()) {
             return easy(new NpcSeeker(cells, rng), level, hider, seekTicks);
         }
-        SweepSeeker brain = new SweepSeeker(cells, HideNooks.of(SITE, area), SIGHT, level.view(),
-                level.hearing() > 0 ? 0 : HideNpcs.NORMAL_WANDER, rng);
+        SweepSeeker brain = new SweepSeeker(cells, HideNooks.of(SITE, area), SIGHT, level.view(), rng);
         SweepRun run = new SweepRun(brain, WAYS, count(), HideSpots.COUNT_YAW, level.speed(), level.hearing());
         for (int t = 1; t <= seekTicks; t++) {
             if (t % 20 == 0) {

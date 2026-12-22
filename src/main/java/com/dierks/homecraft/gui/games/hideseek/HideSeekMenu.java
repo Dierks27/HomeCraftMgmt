@@ -98,15 +98,14 @@ public final class HideSeekMenu extends GameMenu {
         UUID me = viewer.getUniqueId();
         boolean in = lobby != null && lobby.in(me);
         boolean welcome = hide.npcsWelcome();
-        // 0.66.0, the top row: how clever the helpers are (only where helpers may play), and what someone found does
-        SkillLevel skill = lobby == null ? hide.settings().skill() : lobby.skill();
-        if (welcome || !in) {
-            for (SkillLevel level : SkillLevel.values()) {
-                set(HideSeekLayout.skillSlot(level), SkillTiles.tile(level, level == skill,
-                        HideSeekLayout.skillLore(level).toArray(new String[0])), in ? e -> skill(level) : null);
-            }
+        // 0.66.0, the top row: how clever the helpers are (always shown: the level sets the giggles and the
+        // warmer-and-colder note too, helpers or not), and what someone found does
+        SkillLevel skill = hide.skill();
+        for (SkillLevel level : SkillLevel.values()) {
+            set(HideSeekLayout.skillSlot(level), SkillTiles.tile(level, level == skill,
+                    HideSeekLayout.skillLore(level).toArray(new String[0])), in ? e -> skill(level) : null);
         }
-        boolean helps = lobby == null ? hide.settings().foundHelps() : lobby.foundHelps();
+        boolean helps = hide.foundHelps();
         for (boolean choice : new boolean[]{true, false}) {
             Material picture = Material.matchMaterial(HideSeekLayout.foundPicture(choice));
             set(HideSeekLayout.foundSlot(choice), Menus.glint(Menus.icon(picture == null ? Material.SPYGLASS : picture,

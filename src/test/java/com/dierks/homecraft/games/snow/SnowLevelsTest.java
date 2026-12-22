@@ -35,7 +35,7 @@ class SnowLevelsTest {
     /** A little one who stands and throws where she is, as a small child mostly does. */
     private static final SnowSim.Bot STANDING_CHILD = new SnowSim.Bot("child", 1_800, 0.45, false);
 
-    private static Mean family(SkillLevel level, Mode mode, List<String> little, SnowSim.Bot child) {
+    private static Mean family(SkillLevel level, Mode mode, List<String> little, SnowSim.Bot kid) {
         double grown = 0;
         double child = 0;
         double helper = 0;
@@ -48,7 +48,7 @@ class SnowLevelsTest {
         double helpersG = 0;
         double helpersC = 0;
         for (long seed = 0; seed < ROUNDS; seed++) {
-            SnowSim.Result r = SnowSim.round(level, mode, List.of(SnowSim.GROWN_UP, child), 3, MINUTES, seed, S, little);
+            SnowSim.Result r = SnowSim.round(level, mode, List.of(SnowSim.GROWN_UP, kid), 3, MINUTES, seed, S, little);
             grown += r.bots().get("grown-up");
             child += r.bots().get("child");
             helper += r.helperMean();

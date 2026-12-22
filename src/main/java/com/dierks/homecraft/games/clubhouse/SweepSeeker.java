@@ -1,6 +1,5 @@
 package com.dierks.homecraft.games.clubhouse;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -24,7 +23,8 @@ import java.util.random.RandomGenerator;
  * first ({@link HideNooks}: the nearer, and the better the spot the sooner), then to whatever is still open. Each
  * round it fancies some spots a little more than others ({@value #SPOT_TASTE} blocks' worth at most, drawn once when
  * the round starts), so it does not walk the same way round after round and nobody can learn where it looks last.
- * Normal now and then goes to look somewhere else instead ({@code wander}), so it is less sure than Hard.
+ * Normal searches just as methodically as Hard; what makes it easier is its pace, its shorter view and that it never
+ * listens.
  *
  * <p><b>Unless a hider could have moved there.</b> When a hider still hidden has moved to a new place
  * ({@link #moved}), every cleared place within {@value #REOPEN} blocks of where they are now is open again; when the
@@ -55,7 +55,6 @@ final class SweepSeeker {
     private final Set<Long> open = new HashSet<>();
     private final HideSight sight;
     private final double view;
-    private final double wander;
     private final RandomGenerator rng;
     private final int ox;
     private final int oz;
@@ -66,14 +65,12 @@ final class SweepSeeker {
      * @param cells  where a hider could be: the walk grid's cells on the party floor's floor inside the area, no seats
      * @param nooks  the area's hiding spots ({@link HideNooks#of})
      * @param view   how far it sees into a place (blocks)
-     * @param wander how often (0 to 1) it goes somewhere at random instead of the next place in order
      */
-    SweepSeeker(List<WalkGrid.Cell> cells, List<HideNooks.Nook> nooks, HideSight sight, double view, double wander,
+    SweepSeeker(List<WalkGrid.Cell> cells, List<HideNooks.Nook> nooks, HideSight sight, double view,
                 RandomGenerator rng) {
         this.cells = List.copyOf(cells);
         this.sight = sight;
         this.view = view;
-        this.wander = wander;
         this.rng = rng;
         int minX = Integer.MAX_VALUE;
         int minZ = Integer.MAX_VALUE;
@@ -201,14 +198,6 @@ final class SweepSeeker {
                 return cells.get(rng.nextInt(cells.size()));
             }
         }
-        if (wander > 0 && rng.nextDouble() < wander) {
-            int pick = rng.nextInt(open.size());
-            for (long k : sorted(open)) {
-                if (pick-- == 0) {
-                    return byKey.get(k);
-                }
-            }
-        }
         long here = sector(from.x(), from.z());
         WalkGrid.Cell spot = best(from, here, true);
         if (spot != null) {
@@ -264,12 +253,6 @@ final class SweepSeeker {
             }
         }
         return best;
-    }
-
-    private static List<Long> sorted(Set<Long> keys) {
-        List<Long> out = new ArrayList<>(keys);
-        java.util.Collections.sort(out);
-        return out;
     }
 
     /** How many ticks it looks about once it gets somewhere. */

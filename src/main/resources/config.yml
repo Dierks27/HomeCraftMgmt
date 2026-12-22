@@ -3214,7 +3214,7 @@ games:
     max_helpers: 3
     # Normal: the NPC looker searches room by room, the hiding spots first. How fast it walks (blocks
     # a second, 1-4: never as fast as a person, who walks about 4.3).
-    normal_speed: 2.6
+    normal_speed: 3.0
     # Hard: how fast the NPC looker walks (blocks a second, 1-4).
     hard_speed: 3.6
     # Normal: how far (blocks, 2-10) the NPC looker spots a hider it is facing, with nothing in the

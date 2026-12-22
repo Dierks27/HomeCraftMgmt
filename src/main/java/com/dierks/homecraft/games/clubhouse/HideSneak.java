@@ -21,8 +21,8 @@ final class HideSneak {
 
     /** A new spot is at least this far from the old one and from every looker (blocks). */
     static final double FAR = 5.0;
-    /** How many spots it tries to find a way to, best first. */
-    static final int TRIES = 8;
+    /** How many spots it tries to find a way to, best first (each a whole route over the Clubhouse: few, on purpose). */
+    static final int TRIES = 3;
     /** How far apart the points of a way are looked at (blocks). */
     static final double SAMPLE = 0.5;
 

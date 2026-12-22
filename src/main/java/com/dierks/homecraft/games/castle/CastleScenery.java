@@ -151,8 +151,8 @@ final class CastleScenery implements CastleRoom {
         Spot wall = site.spot(MIRROR);
         Spot frame = wall.ahead(0.86, 0);
         set.props().put("mirror.frame", Prop.art("castle_mirror", frame).scale(CastleSignArt.MIRROR_SCALE).light(14));
-        set.props().put("mirror.glass", Prop.item(Material.PACKED_ICE, wall.ahead(0.04, 0)).stretch(1.7, 2.5, 0.05)
-                .light(15)); // behind whoever is in it, so their colours are their own
+        set.props().put("mirror.glass", Prop.item(Material.PACKED_ICE, wall.ahead(0.04, 0)).stretch(2.2, 2.8, 0.05)
+                .light(15)); // behind whoever is in it, so their colours are their own; the frame hides its edge
         Player before = null;
         for (Player p : kit.visitors(Area.GALLERY)) {
             if (before == null && kit.stage().where(p).from(wall) <= NEAR) {

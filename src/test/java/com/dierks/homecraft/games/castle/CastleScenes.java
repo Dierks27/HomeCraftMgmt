@@ -61,6 +61,7 @@ final class CastleScenes {
         }
         if (two) {
             Player dad = stage.join("Dad", pack);
+            stage.kit.levels().choose(dad.getUniqueId(), CastleActivity.TEA, level); // it goes by the gentlest
             stage.walk(dad, 28.6, 16, 47.6);
         }
         for (int i = 0; i < TeaRules.LAYING; i++) {

@@ -411,7 +411,7 @@ final class CastleView {
 
     /**
      * One display ({@link CastleStage.Shown}) at {@code p} (offsets from the box) turned to {@code yaw}: a model of the
-     * castle's by its boxes, a vanilla block as a plain cube of its picture. Drawn as the game does: the front, the
+     * castle's by its boxes, a vanilla block as a plain cube of its picture, a carpet flat, an item as its picture. Drawn as the game does: the front, the
      * model's north side, turned to where the display faces.
      */
     void display(CastleStage.Shown s, double[] p, double yaw, double pitch) throws IOException {
@@ -429,7 +429,13 @@ final class CastleView {
             }
         } else if (s.model() == null) {
             String id = s.material().name().toLowerCase(Locale.ROOT);
-            if (Files.exists(assets.resolve("textures/block/" + id + ".png"))) {
+            if (Files.exists(assets.resolve("textures/item/" + id + ".png"))) { // a flat picture, as the game holds it
+                tex = tex("item/" + id);
+                boxes.add(new double[]{0, 0, 7.5, 16, 16, 8.5, 0, 0});
+            } else if (id.endsWith("_carpet")) {
+                tex = tex("block/" + id.replace("_carpet", "_wool"));
+                boxes.add(new double[]{0, 0, 0, 16, 1, 16, 0, 0});
+            } else if (Files.exists(assets.resolve("textures/block/" + id + ".png"))) {
                 tex = tex("block/" + id);
                 boxes.add(new double[]{0, 0, 0, 16, 16, 16, 0, 0});
             }

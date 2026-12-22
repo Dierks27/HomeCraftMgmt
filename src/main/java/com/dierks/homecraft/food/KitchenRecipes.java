@@ -24,8 +24,9 @@ import java.util.Set;
  * <p><b>How a recipe is matched.</b> Each is registered with the server as a vanilla recipe whose parts are vanilla
  * materials (a Kitchen item's or produce's base), so it is in the recipe book and the server finds it. The server
  * matches by material only, so {@link #accepts} then checks every item by its {@link FoodTag} id: a tagged part needs
- * an item with exactly that id, a plain part needs an item with no food id at all. A plain beetroot is never a tomato,
- * and a pizza is never a plain pumpkin pie.
+ * an item with exactly that id (whatever it is made of: a tomato grown when tomatoes were beetroots is a tomato), a
+ * plain part needs an item with no food id at all. A plain item of a tomato's base is never a tomato, and a pizza is
+ * never the plain item it is built on.
  *
  * <p>0.64.0: with the recipe book's pictures on ({@code kitchen.book_pictures}) a tagged part is registered as an exact
  * choice of the item's two looks instead of its base material ({@link KitchenRules#looks}), so the book draws the
@@ -148,6 +149,42 @@ public final class KitchenRecipes {
             }
         }
         return null;
+    }
+
+    /**
+     * The cooked recipe at {@code at} that takes an item of {@code type} carrying food id {@code id} (null: none), or
+     * {@code null}: a Kitchen item by its id, whatever it is made of (one made on an older base is still that food),
+     * a plain vanilla item by its material.
+     */
+    public static KitchenRecipe cooking(Station at, Material type, String id) {
+        for (KitchenRecipe r : ALL) {
+            if (r.kind() == Kind.COOK && r.stations().contains(at) && r.input().takes(type, id)) {
+                return r;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Whether an item of {@code type} carrying food id {@code id} (null: none) is refused cooking at {@code at} (pure;
+     * {@code on}: the recipe is registered there now). Not refused: what a registered Kitchen recipe there takes, and
+     * any plain vanilla item that isn't the stand-in for one. Refused: a Kitchen item with no recipe there (a pizza
+     * can't be cooked again, a marshmallow only toasts on a campfire), and a plain item of the material a Kitchen
+     * input is registered as (the server would find that recipe for it, and the check by id would then say no).
+     */
+    public static boolean refusedCooking(Station at, Material type, String id,
+                                         java.util.function.Predicate<KitchenRecipe> on) {
+        if (at != null) {
+            KitchenRecipe takes = cooking(at, type, id);
+            if (takes != null && on.test(takes)) {
+                return false;
+            }
+            if (id == null) {
+                KitchenRecipe standIn = cookedFrom(at, type);
+                return standIn != null && on.test(standIn);
+            }
+        }
+        return id != null;
     }
 
     /** Every id some recipe takes as a part (the ingredients, and a few foods: toast, chocolate milk). */

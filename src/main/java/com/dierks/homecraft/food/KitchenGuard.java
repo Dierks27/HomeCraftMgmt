@@ -47,8 +47,12 @@ import java.util.List;
  * into a golden apple), a crafter, a furnace, a brewing stand, an anvil, a grindstone, a smithing table or (0.64.0, the
  * Cookbook being a book) an enchanting table. The crops'
  * own recipes ({@code farm_} keys) are theirs. A Kitchen dish (not produce or seeds, the crops' business) is never
- * placed as a block, fed to an animal or used on a block, and an ingredient that isn't eaten does nothing when used (a
- * batter is no bone meal, cheese no honeycomb).
+ * placed as a block, fed to an animal or used on a block, and an ingredient that isn't eaten does nothing when used.
+ *
+ * <p>The items' bases are now ones vanilla does nothing with ({@link Bases}), so most of these guards have nothing left
+ * to stop for an item of the day. They stay for the items made before: a batter that is still bone meal, cheese that
+ * is still honeycomb, a pizza that is still a pumpkin pie, until the look-over ({@link KitchenItems#settled}) has
+ * reached them.
  */
 public final class KitchenGuard implements Listener {
 
@@ -116,18 +120,16 @@ public final class KitchenGuard implements Listener {
 
     /**
      * Whether {@code item} would be refused cooking at {@code at} (a furnace's smelting slot, a campfire being given it):
-     * a Kitchen recipe of its material there that it isn't the part of, or a food id with no Kitchen recipe there.
+     * a food id with no Kitchen recipe there, or a plain item of the material a Kitchen input there is registered as
+     * ({@link KitchenRecipes#refusedCooking}). A Kitchen item is known by its id alone, so one made on an older base (a
+     * raw pizza that was a pumpkin pie) still cooks.
      */
     boolean refusedAt(Station at, ItemStack item) {
         if (item == null || item.getType().isAir()) {
             return false;
         }
-        String id = KitchenItems.idOf(item);
-        KitchenRecipe r = at == null ? null : KitchenRecipes.cookedFrom(at, item.getType());
-        if (r != null && kitchen.recipe(new NamespacedKey(kitchen.plugin(), r.key(at))) != null) {
-            return !r.input().takes(item.getType(), id);
-        }
-        return id != null;
+        return KitchenRecipes.refusedCooking(at, item.getType(), KitchenItems.idOf(item),
+                r -> kitchen.recipe(new NamespacedKey(kitchen.plugin(), r.key(at))) != null);
     }
 
     // ---- crafting ----------------------------------------------------------------------------------------------------

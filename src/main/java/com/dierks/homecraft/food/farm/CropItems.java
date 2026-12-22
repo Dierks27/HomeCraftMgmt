@@ -1,5 +1,6 @@
 package com.dierks.homecraft.food.farm;
 
+import com.dierks.homecraft.food.Bases;
 import com.dierks.homecraft.food.FoodTag;
 import com.dierks.homecraft.util.Text;
 import io.papermc.paper.datacomponent.DataComponentTypes;
@@ -13,9 +14,10 @@ import java.util.List;
 
 /**
  * 0.63.0: the farm's items, for the Kitchen and the farm alike: each crop's produce ({@code tomato}) and its seeds
- * ({@code tomato_seeds}), tagged with their food id ({@link FoodTag#tag}) on a vanilla base that looks like the thing
- * ({@link Crop#produceBase}, {@link Crop#seedsBase}), with a short English name. The name is the item's own name
- * ({@code item_name}), not a custom one, so vanilla's recipe book counts a tomato as an ingredient the player has.
+ * ({@code tomato_seeds}), tagged with their food id ({@link FoodTag#tag}) on a vanilla base vanilla does nothing with
+ * ({@link Crop#produceBase}, {@link Crop#seedsBase}; what the base would do by itself is taken off,
+ * {@link Bases#inert}), with a short English name. The name is the item's own name ({@code item_name}), not a custom
+ * one, so vanilla's recipe book counts a tomato as an ingredient the player has.
  *
  * <p>Recognise them only by their id ({@link FoodTag#id}, {@link #crop}, {@link #seedsCrop}), never by comparing whole
  * items: the Kitchen sets or clears each item's pack model ({@code hcm:<id>}) with its holder's pack, and paints the
@@ -69,7 +71,13 @@ public final class CropItems {
             item.unsetData(DataComponentTypes.FOOD);
             item.unsetData(DataComponentTypes.CONSUMABLE);
         }
-        return item;
+        return plain(item);
+    }
+
+    /** {@code item} with nothing of its base's own left (a disc's song, a pattern's print), in full stacks. */
+    private static ItemStack plain(ItemStack item) {
+        Bases.inert(item);
+        return Bases.stack(item, Bases.FULL);
     }
 
     /** {@code amount} of {@code crop}'s seeds. */
@@ -80,7 +88,7 @@ public final class CropItems {
         meta.lore(List.of(Text.of(crop.wantsWater() ? "&7Plant on farmland near water" : "&7Plant on farmland")));
         item.setItemMeta(meta);
         FoodTag.tag(item, crop.seedsId());
-        return item;
+        return plain(item);
     }
 
     /** The crop whose produce {@code item} is, or null. */
@@ -93,7 +101,10 @@ public final class CropItems {
         return Crop.bySeeds(FoodTag.id(item));
     }
 
-    /** Whether {@code item} is a farm item made of a dye (corn, rice, chili): it must never dye anything. */
+    /**
+     * Whether {@code item} is a farm item made of a dye: it must never dye anything. None is made of one now; corn, rice
+     * and chilis grown before the bases changed were, and stay so until the Kitchen's look-over reaches them.
+     */
     public static boolean dyeBased(ItemStack item) {
         return item != null && item.getType().name().endsWith("_DYE") && isFarmItem(item);
     }

@@ -19,8 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 0.63.0, the six crops ({@link Crop}) against the Kitchen's contract ({@link FoodTag}): the same ids in the same order,
  * seeds ids by {@link FoodTag#seedsOf}, short English names, one vanilla base each that no two share, that neither the
- * market (by type) nor a Kitchen recipe (plain) takes, and (for the seeds) no two look alike; tomatoes, lettuce, corn and strawberries eaten raw, rice and
- * chilis not; and a stand-in look for every stage.
+ * market (by type) nor a Kitchen recipe (plain) takes, and (for the seeds) no two look alike; tomatoes, lettuce, corn
+ * and strawberries eaten raw, rice and chilis not; and a stand-in look for every stage.
  */
 class CropTest {
 
@@ -62,13 +62,16 @@ class CropTest {
     }
 
     @Test
-    void basesThatLookLikeTheThing() {
-        assertEquals(Material.BEETROOT, Crop.TOMATO.produceBase());
-        assertEquals(Material.BIG_DRIPLEAF, Crop.LETTUCE.produceBase());
-        assertEquals(Material.YELLOW_DYE, Crop.CORN.produceBase());
-        assertEquals(Material.WHITE_DYE, Crop.RICE.produceBase());
-        assertEquals(Material.NETHER_WART, Crop.STRAWBERRY.produceBase());
-        assertEquals(Material.ORANGE_DYE, Crop.CHILI_PEPPER.produceBase());
+    void basesVanillaDoesNothingWith() {
+        // The owner, of JEI: "since we use a honey jar for the jam, all the recipes that show the honey jar also show you
+        // can use the jam"; a beetroot tomato showed under beetroot soup the same way. VanillaUsesTest holds every base
+        // to the real server's list; here, that each crop has its own.
+        assertEquals(Material.MUSIC_DISC_CHIRP, Crop.TOMATO.produceBase());
+        assertEquals(Material.MUSIC_DISC_FAR, Crop.LETTUCE.produceBase());
+        assertEquals(Material.MUSIC_DISC_CREATOR, Crop.CORN.produceBase());
+        assertEquals(Material.MUSIC_DISC_STRAD, Crop.RICE.produceBase());
+        assertEquals(Material.MUSIC_DISC_MELLOHI, Crop.STRAWBERRY.produceBase());
+        assertEquals(Material.MUSIC_DISC_LAVA_CHICKEN, Crop.CHILI_PEPPER.produceBase());
         Set<Material> produce = new HashSet<>();
         Set<Material> seeds = new HashSet<>();
         for (Crop c : Crop.values()) {
@@ -77,9 +80,25 @@ class CropTest {
             assertFalse(MARKET.contains(c.produceBase()), c + " would sell to the market as " + c.produceBase());
             assertFalse(KITCHEN_PLAIN.contains(c.produceBase()), c + " would fill a Kitchen recipe's " + c.produceBase());
             assertFalse(MARKET.contains(c.seedsBase()), c + "'s seeds would sell as " + c.seedsBase());
-            assertTrue(c.seedsBase().name().endsWith("_SEEDS") || c.seedsBase() == Material.PITCHER_POD,
-                    c + "'s seeds look like seeds");
+            assertTrue(c.produceBase().name().startsWith("MUSIC_DISC_"), c + ": a disc that plays nothing");
+            assertTrue(c.seedsBase().name().endsWith("_BANNER_PATTERN"), c + "'s seed packet is a sheet of paper");
+            assertFalse(c.seedsBase().name().endsWith("_SEEDS"), c + "'s seeds would go in a composter");
+            assertFalse(c.produceBase().name().endsWith("_DYE"), c + " would dye a sheep");
         }
+        Set<Material> both = new HashSet<>(produce);
+        both.retainAll(seeds);
+        assertTrue(both.isEmpty(), "a crop and a seed packet never share a base");
+    }
+
+    /** A disc under a tomato plays in no jukebox and a pattern under a seed packet prints on no banner. */
+    @Test
+    void theItemsStripTheirBase() throws Exception {
+        String src = java.nio.file.Files.readString(java.nio.file.Path.of(
+                "src/main/java/com/dierks/homecraft/food/farm/CropItems.java"));
+        assertTrue(src.contains("return plain(item);"), "produce and seeds both end stripped");
+        assertTrue(src.contains("Bases.inert(item);"), "a disc's song and a pattern's print come off");
+        assertTrue(src.contains("return Bases.stack(item, Bases.FULL);"), "and they stack by sixty-four");
+        assertEquals(2, src.split("return plain\\(item\\);", -1).length - 1, "the produce and the seeds");
     }
 
     @Test

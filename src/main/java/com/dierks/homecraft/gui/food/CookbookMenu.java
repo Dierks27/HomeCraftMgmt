@@ -154,7 +154,7 @@ public final class CookbookMenu extends Menu {
         if (draws) {
             item.setData(DataComponentTypes.ITEM_MODEL, Key.key(CropArt.modelId(crop.id(), Crop.RIPE)));
         }
-        return item;
+        return com.dierks.homecraft.food.Bases.inert(item); // a picture only: nothing of the item underneath
     }
 
     /** A plain vanilla thing, as itself; when another does as well (salmon or cod), one line says so. */

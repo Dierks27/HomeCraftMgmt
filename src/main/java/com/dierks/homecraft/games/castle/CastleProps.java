@@ -35,8 +35,8 @@ import java.util.function.Predicate;
  * or a missing model; and a look nobody near needs isn't there at all, so a family that all has the pack costs the server
  * half as much.
  *
- * <p>{@link #put} with what is there already changes nothing, so a room can put everything it wants shown once a second and
- * be done. Something that vanished (an admin's {@code /kill}) is made again within a second. {@link #clear} takes the lot.
+ * <p>{@link #put} with what is there already changes nothing but who sees it ({@link Prop#only} is asked again), so a room
+ * can put everything it wants shown once a second, or oftener, and be done. Something that vanished (an admin's {@code /kill}) is made again within a second. {@link #clear} takes the lot.
  * A room gets its own from {@link CastleKit#set}.
  */
 final class CastleProps {
@@ -95,7 +95,7 @@ final class CastleProps {
             return new Prop(model, plain, at, scale, side, up, ahead, turn, level, only);
         }
 
-        /** Only for these players; asked again once a second. */
+        /** Only for these players; asked again once a second, and whenever it is {@link CastleProps#put} again. */
         Prop only(Predicate<Player> who) {
             return new Prop(model, plain, at, scale, side, up, ahead, turn, light, who);
         }
@@ -118,8 +118,16 @@ final class CastleProps {
             return out;
         }
 
+        /** Whether what stands for this can stand for {@code o}: for everybody and for some are made differently. */
         private boolean sameButPlace(Prop o) {
-            return Objects.equals(model, o.model) && plain.equals(o.plain) && turn == o.turn && light == o.light;
+            return Objects.equals(model, o.model) && plain.equals(o.plain) && turn == o.turn && light == o.light
+                    && (only == null) == (o.only == null);
+        }
+
+        /** The same in everything but whom it is for. */
+        private boolean looksLike(Prop o) {
+            return (only == null) == (o.only == null)
+                    && new Prop(model, plain, at, scale, side, up, ahead, turn, light, o.only).equals(o);
         }
     }
 
@@ -161,7 +169,11 @@ final class CastleProps {
     void put(String name, Prop prop) {
         Standing s = props.get(name);
         if (s != null && whole(s)) {
-            if (s.prop.equals(prop)) {
+            if (s.prop.looksLike(prop)) {
+                s.prop = prop;
+                if (prop.only() != null) {
+                    view(s);
+                }
                 return;
             }
             if (s.prop.sameButPlace(prop)) {
@@ -363,10 +375,11 @@ final class CastleProps {
             return;
         }
         want.forEach((v, look) -> {
+            // nothing known of them (new here, or away too long): what the server last showed them may be either look
             Look was = s.seen.put(v, look);
             for (int i = 0; i < s.ids.length; i++) {
                 Look mine = i == 0 && p.model() != null ? Look.MODEL : Look.PLAIN;
-                if (s.ids[i] != null && look != was && (look == mine || was == mine)) {
+                if (s.ids[i] != null && look != was && (was == null || look == mine || was == mine)) {
                     stage.show(v, s.ids[i], look == mine);
                 }
             }

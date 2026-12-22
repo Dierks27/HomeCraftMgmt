@@ -26,6 +26,7 @@ import java.util.function.Supplier;
  *     public void second() { set.props().put(...); }                    // what should stand, said once a second
  *     public void left(UUID player) { ... }                             // wait for them no more
  *     public void stop() { ... }                                        // forget the round (what stands goes by itself)
+ *                                                                       // visitors may still be in, and it can come twice
  * }
  * }</pre>
  * and when a round is won, {@code kit.evening().finished(players, activity())}: the flower, the rose, the count, the
@@ -60,7 +61,7 @@ final class CastleKit {
         return site.get();
     }
 
-    /** Sounds, sparkles, what is in a hand, where a player stands. */
+    /** Sounds, sparkles, lids and bells, what is in a hand or on a head, where a player stands. */
     CastleStage stage() {
         return stage;
     }
@@ -136,8 +137,9 @@ final class CastleKit {
         List.copyOf(sets).forEach(CastleSet::second);
     }
 
-    /** Whatever anybody left standing goes. */
+    /** Whatever anybody left standing goes, and every lid is down. */
     void clear() {
         sets.forEach(CastleSet::clear);
+        stage.lidsDown();
     }
 }

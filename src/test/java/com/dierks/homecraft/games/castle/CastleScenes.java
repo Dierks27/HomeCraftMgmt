@@ -28,7 +28,7 @@ final class CastleScenes {
         var box = FakeStage.SITE.box();
         for (FakeStage.Standing s : stage.standing.values()) {
             double[] p = {s.at.x() - box.minX(), s.at.y() - box.minY(), s.at.z() - box.minZ()};
-            if (s.thing instanceof CastleStage.Shown d && (d.everyone() || s.seenBy.contains(who))) {
+            if (s.thing instanceof CastleStage.Shown d && (s.everyone || s.seenBy.contains(who))) {
                 // one that turns to whoever looks turns to this eye's plane, as the game does it
                 boolean still = d.turn() == CastleStage.Turn.FIXED;
                 view.display(d, p, still ? s.at.yaw() : v.yaw() - 180, still ? s.at.pitch() : 0);

@@ -81,14 +81,21 @@ final class CastleTaps {
         this.castle = castle;
     }
 
-    /** {@code answer} is told of every tap on {@code key} (a kind ends in a colon and gets all its numbers). */
+    /**
+     * {@code answer} is told of every tap on {@code key} (a kind ends in a colon and gets all its numbers). A thing is one
+     * activity's: a key somebody answers already is a mistake, and said so at once. Only {@link #VISITOR} is everybody's:
+     * each who answers it is told, in turn, and does something only when the tap means something to them.
+     */
     void answer(String key, Consumer<Tap> answer) {
-        answers.put(key, answer);
+        if (answers.containsKey(key) && !VISITOR.equals(key)) {
+            throw new IllegalStateException("a tap on '" + key + "' is answered already");
+        }
+        answers.merge(key, answer, Consumer::andThen);
     }
 
     /** {@link #answer}, and for somebody who isn't visiting the castle too. */
     void anyone(String key, Consumer<Tap> answer) {
-        answers.put(key, answer);
+        answer(key, answer);
         forAnyone.add(key);
     }
 

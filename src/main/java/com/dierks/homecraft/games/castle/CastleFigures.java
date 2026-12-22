@@ -24,6 +24,8 @@ import java.util.UUID;
  * }</pre>
  *
  * <p>One walk or leap at a time: a new one takes the last one's place, and the last one's {@code then} is never called.
+ * Both look where they are going; whoever must look elsewhere on the way (two who waltz face to face, somebody who spins)
+ * is {@link Figure#place placed} once a tick instead.
  * Gestures (hop, bow, shake, nod, wave) go on top of either. A figure that vanished is made again within a second.
  * A room gets its own from {@link CastleKit#set}.
  */
@@ -109,6 +111,7 @@ final class CastleFigures {
         private String key;
         private TapBox box;
         private UUID boxId;
+        private Spot boxAt;
         private final Map<String, double[]> worn = new LinkedHashMap<>();
 
         private List<Spot> line = List.of();
@@ -143,6 +146,7 @@ final class CastleFigures {
             }
             if (box != null) {
                 boxId = stage.stand(box, at);
+                boxAt = at;
                 if (boxId != null) {
                     taps.mark(boxId, key);
                 }
@@ -216,7 +220,10 @@ final class CastleFigures {
 
         // ---- going somewhere
 
-        /** Walk along these corners at {@code pace} blocks a second, then do {@code then} ({@code null}: nothing). */
+        /**
+         * Walk along these corners at {@code pace} blocks a second, then do {@code then} ({@code null}: nothing). A corner
+         * higher or lower than the last is come to evenly, so a line in the air is flown.
+         */
         void walk(List<Spot> corners, double pace, Runnable then) {
             this.line = List.copyOf(corners);
             this.leg = 0;
@@ -235,6 +242,17 @@ final class CastleFigures {
             this.leapTicks = Math.max(1, ticks);
             this.leapDone = 0;
             this.then = then;
+        }
+
+        /**
+         * Exactly here, looking exactly that way, and on no walk or leap any more (its {@code then} is never called): said
+         * once a tick, this is any movement there is. Gestures go on top, and what they wear comes along.
+         */
+        void place(Spot spot) {
+            this.line = List.of();
+            this.to = null;
+            this.then = null;
+            this.at = spot;
         }
 
         /** Stand still in the middle of a walk, or go on. */
@@ -314,8 +332,9 @@ final class CastleFigures {
             Spot now = new Spot(at.x(), at.y() + up, at.z(), yaw, pitch);
             if (!now.equals(sent) && id != null) {
                 stage.move(id, now, 1);
-                if (boxId != null && (at.x() != sent.x() || at.z() != sent.z())) {
-                    stage.move(boxId, at, 0);
+                if (boxId != null && (at.x() != boxAt.x() || at.y() != boxAt.y() || at.z() != boxAt.z())) {
+                    stage.move(boxId, at, 0); // a hop is left out: the box stays where a small hand aims
+                    boxAt = at;
                 }
                 Spot still = at;
                 at = now;
@@ -340,11 +359,11 @@ final class CastleFigures {
             double left = pace;
             while (leg < line.size()) {
                 Spot next = line.get(leg);
-                double far = at.from(next);
+                double far = Math.hypot(at.from(next), next.y() - at.y());
                 if (far > left) {
                     double k = left / far;
-                    at = new Spot(at.x() + (next.x() - at.x()) * k, next.y(), at.z() + (next.z() - at.z()) * k, at.yaw(), 0)
-                            .facing(next);
+                    at = new Spot(at.x() + (next.x() - at.x()) * k, at.y() + (next.y() - at.y()) * k,
+                            at.z() + (next.z() - at.z()) * k, at.yaw(), 0).facing(next);
                     return null;
                 }
                 at = new Spot(next.x(), next.y(), next.z(), far < 1e-3 ? at.yaw() : at.facing(next).yaw(), 0);

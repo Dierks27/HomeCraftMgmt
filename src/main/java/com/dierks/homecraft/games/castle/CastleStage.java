@@ -1,5 +1,6 @@
 package com.dierks.homecraft.games.castle;
 
+import com.dierks.homecraft.games.castle.CastleSite.Cell;
 import com.dierks.homecraft.games.castle.CastleSite.Spot;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -12,12 +13,14 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * The one way anything of the castle's stands in the world, moves, sounds or sparkles. {@link LiveCastleStage} is the
+ * The one way anything of the castle's stands in the world, moves, sounds or sparkles, lids and bells of the plan's own
+ * blocks included. {@link LiveCastleStage} is the
  * server's; the tests have one that writes everything down, so a whole tea party runs in a unit test and "is anything
  * left standing" or "did that place give itself away" is a question with an answer.
  *
  * <p>A room of the castle seldom needs this itself: it shows things with {@link CastleProps}, moves figures with
- * {@link CastleFigures}, and uses the stage for {@link #sound}, {@link #sparkle} and {@link #hold}. Whatever stands is
+ * {@link CastleFigures}, and uses the stage for {@link #sound}, {@link #sparkle}, {@link #hold} and {@link #hat}, and for
+ * what a block of the castle can do ({@link #lid}, {@link #wobble}, {@link #ring}). Whatever stands is
  * tagged as the castle's, never saved, and swept when the castle starts. Main thread only.
  */
 interface CastleStage {
@@ -133,6 +136,12 @@ interface CastleStage {
     /** A picture in their hand until {@link #hold} says otherwise: a model of {@code CastleArt}; {@code null}: nothing. */
     void hold(Player player, String art, String name);
 
+    /**
+     * A vanilla thing on their head until {@link #hat} says otherwise, over whatever crown they came in (a hat box's silly
+     * hats); {@code null}: nothing, and their crown shows again.
+     */
+    void hat(Player player, Material hat, String name);
+
     /** What they have on from the Wardrobe (piece ids). */
     List<String> outfit(Player player);
 
@@ -149,4 +158,21 @@ interface CastleStage {
 
     /** Crumbs of {@code material}. */
     void crumbs(Spot at, Material material, int count);
+
+    // ---- what the castle's own blocks can do: nothing here changes a block, so the castle still matches its plan ------------
+
+    /**
+     * The lid of the chest or hat box there goes up, or down again, for everybody to see, with its own sound. It stays up
+     * until it is put down (or the castle's last visitor is gone).
+     */
+    void lid(Cell at, boolean open);
+
+    /** The vase there wobbles once. */
+    void wobble(Cell at);
+
+    /** The bell there swings and rings. */
+    void ring(Cell at);
+
+    /** Every lid that is up goes down (the kit says so when it puts everything away). */
+    void lidsDown();
 }

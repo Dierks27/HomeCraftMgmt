@@ -262,6 +262,19 @@ final class CastleVisits {
         return in;
     }
 
+    /** Who is in and staying, each online. */
+    List<Player> here() {
+        List<Player> in = new ArrayList<>();
+        CastleService s = service.get();
+        for (UUID id : s == null ? List.<UUID>of() : s.visitors()) {
+            Player p = live.player(id);
+            if (p != null && inside(p)) {
+                in.add(p);
+            }
+        }
+        return in;
+    }
+
     /** The castle stopped: whoever is still on the way is the framework's to end. */
     void clear() {
         fromClub.clear();

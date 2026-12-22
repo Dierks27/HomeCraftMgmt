@@ -54,6 +54,8 @@ import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
@@ -96,7 +98,7 @@ public final class Castle implements Game {
     private final HomeDoor doors = new HomeDoor();
     private final SafeFall falls = new SafeFall();
     private final CastleIdle idle = new CastleIdle();
-    /** What there is to do, in the order they are ticked. The activities to come are added here. */
+    /** What there is to do, in the order they are ticked ({@link #rooms(CastleKit, LongSupplier)}). */
     private final List<CastleRoom> rooms = new ArrayList<>();
     private final LiveCastleStage stage = new LiveCastleStage(this);
     private final CastleKit kit;
@@ -126,12 +128,22 @@ public final class Castle implements Game {
             }
         }), new LiveCastleScreens(this, stage), new Random());
         this.toy = new CastleToy(stage, taps, () -> ready() ? CastleToySpot.place(games()) : null, this::fromToy);
-        rooms.add(kit.evening());
-        rooms.add(new CastleScenery(kit));
-        rooms.add(new TeaParty(kit, System::currentTimeMillis));
-        rooms.add(new RoyalBall(kit));
-        rooms.add(new TiaraHunt(kit));
-        rooms.add(new LadyThimble(kit, this::offered, System::currentTimeMillis));
+        rooms.addAll(rooms(kit, System::currentTimeMillis));
+    }
+
+    /**
+     * Everything there is in the castle, each part made with {@code kit}, in the order they are ticked (the tests make the
+     * same on a stage of theirs, so what one part does to another is seen).
+     */
+    static List<CastleRoom> rooms(CastleKit kit, LongSupplier clock) {
+        List<CastleRoom> all = new ArrayList<>();
+        all.add(kit.evening());
+        all.add(new CastleScenery(kit));
+        all.add(new TeaParty(kit, clock));
+        all.add(new RoyalBall(kit));
+        all.add(new TiaraHunt(kit));
+        all.add(new LadyThimble(kit, () -> offered(all), clock));
+        return all;
     }
 
     private CastleSite site() {
@@ -153,7 +165,7 @@ public final class Castle implements Game {
     }
 
     /** What there is to do now, in the order it is done in an evening. */
-    private List<CastleActivity> offered() {
+    private static List<CastleActivity> offered(List<CastleRoom> rooms) {
         List<CastleActivity> out = new ArrayList<>();
         for (CastleRoom room : rooms) {
             if (room.activity() != null) {
@@ -298,9 +310,11 @@ public final class Castle implements Game {
 
     private void stopCastle() {
         CastleService s = service;
+        if (s != null) { // while there still is a castle: a room's stop() may ask where things are and who is in
+            putAway();
+        }
         service = null;
         host = null;
-        putAway();
         toy.clear();
         if (s != null) {
             for (UUID id : s.visitors()) {
@@ -321,13 +335,14 @@ public final class Castle implements Game {
 
     /** The last one is out, or the castle stops: every room ends, and whatever stood goes, whatever a room did. */
     private void putAway() {
-        try {
-            for (CastleRoom room : rooms) {
+        for (CastleRoom room : rooms) {
+            try {
                 room.stop();
+            } catch (RuntimeException | LinkageError e) { // the others and the rest of the stop still have their turn
+                log().log(Level.WARNING, "Rosebell Castle: " + room.getClass().getSimpleName() + " didn't stop cleanly", e);
             }
-        } finally {
-            kit.clear();
         }
+        kit.clear();
     }
 
     // ---- every tick, every second --------------------------------------------------------------------------------------------
@@ -339,23 +354,33 @@ public final class Castle implements Game {
         }
         s.tick();
         toy.tick();
-        List<UUID> in = s.visitors();
-        if (in.isEmpty()) {
-            return;
-        }
-        for (UUID id : in) {
-            Player p = Bukkit.getPlayer(id);
-            if (p != null && visits.inside(p)) {
-                fall(s, p);
-                home(p);
-            }
-        }
-        kit.tick();
-        for (CastleRoom room : rooms) {
-            room.tick();
-        }
+        tick(s, p -> {
+            fall(s, p);
+            home(p);
+        });
         if (++ticks % 5 == 0) {
             stage.dressed();
+        }
+    }
+
+    /** One tick for everybody who is in ({@code each}, which may send them home), then for the rooms. */
+    void tick(CastleService s, Consumer<Player> each) {
+        visits.here().forEach(each);
+        alive(s, kit::tick, CastleRoom::tick);
+    }
+
+    /**
+     * The kit's turn and each room's, while anybody is in: whoever goes back to the Clubhouse is out at once, in the middle
+     * of a tick, and with the last one everything was put away. Nothing may be stood up again after that.
+     */
+    private void alive(CastleService s, Runnable kits, Consumer<CastleRoom> turn) {
+        if (!s.visitors().isEmpty()) {
+            kits.run();
+        }
+        for (CastleRoom room : rooms) {
+            if (!s.visitors().isEmpty()) {
+                turn.accept(room);
+            }
         }
     }
 
@@ -467,12 +492,7 @@ public final class Castle implements Game {
             }
         }
         toy.second();
-        if (!s.visitors().isEmpty()) {
-            kit.second();
-            for (CastleRoom room : rooms) {
-                room.second();
-            }
-        }
+        alive(s, kit::second, CastleRoom::second);
     }
 
     /**
@@ -783,10 +803,10 @@ public final class Castle implements Game {
      * For the tests: a castle that stands ({@code running}), with a server of theirs and one thing to do in it, theirs
      * too (its own need the running server). The framework calls it as it always does.
      */
-    CastleVisits bench(CastleService running, CastleVisits.Live live, CastleRoom room) {
+    CastleVisits bench(CastleService running, CastleVisits.Live live, CastleRoom... room) {
         service = running;
         rooms.clear();
-        rooms.add(room);
+        rooms.addAll(List.of(room));
         visits = new CastleVisits(this, this::service, rooms, live, this::putAway);
         return visits;
     }

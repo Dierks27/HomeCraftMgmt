@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What every activity of the castle is built with: things shown, figures, taps, how hard it is, and the one cheer. */
@@ -73,6 +74,53 @@ class CastleKitTest {
         assertTrue(stage.sees(dad).contains("BOOKSHELF"), "asked again every second");
         set.props().put("both", Prop.item(Material.CHEST, at));
         assertTrue(stage.sees(dad).contains("CHEST") && stage.sees(lilah).contains("CHEST"));
+        // everybody's, then only hers, then everybody's again
+        set.props().put("both", Prop.item(Material.CHEST, at).only(p -> p == lilah));
+        assertTrue(stage.sees(lilah).contains("CHEST"));
+        assertFalse(stage.sees(dad).contains("CHEST"), "the server showed it to everybody: it has to be made anew");
+        set.props().put("both", Prop.item(Material.CHEST, at));
+        assertTrue(stage.sees(dad).contains("CHEST") && stage.sees(lilah).contains("CHEST"));
+    }
+
+    /** What the hunt's clues and the ball's tiles do: put again and again with a predicate made on the spot. */
+    @Test
+    void whomItIsForIsAskedAtEveryPutAndNothingElseIsTouched() {
+        Player lilah = stage.join("Lilah", true);
+        Player dad = stage.join("Dad", true);
+        set.props().put("tile", Prop.item(Material.PINK_WOOL, at).only(p -> p == lilah));
+        UUID id = stage.standing.keySet().iterator().next();
+        set.props().bounce("tile");
+        double big = ((Shown) stage.standing.get(id).thing).sx();
+        set.props().put("tile", Prop.item(Material.PINK_WOOL, at).only(p -> p == dad));
+        assertTrue(stage.sees(dad).contains("PINK_WOOL"), "at once, not in a second");
+        assertFalse(stage.sees(lilah).contains("PINK_WOOL"));
+        assertTrue(stage.standing.containsKey(id), "the same thing");
+        assertEquals(big, ((Shown) stage.standing.get(id).thing).sx(), "still in the middle of its bounce");
+    }
+
+    /** She came in before her pack had loaded, went to the Clubhouse, and is back with it: only one of the two looks. */
+    @Test
+    void aPackThatLoadsWhileSheIsFarAwayNeverShowsHerBoth() {
+        for (boolean first : new boolean[]{true, false}) {
+            FakeStage s = new FakeStage();
+            CastleSet things = s.kit.set();
+            Player lilah = s.join("Lilah", first);
+            s.join("Dad", first); // he still needs the look she had
+            s.join("Gran", !first); // and somebody the other one
+            things.props().put("pot", Prop.art("castle_teapot", at));
+            s.where.put(lilah, at.plus(1000, 0, 0));
+            things.props().second();
+            if (first) {
+                s.pack.remove(lilah);
+            } else {
+                s.pack.add(lilah);
+            }
+            things.props().second();
+            s.where.put(lilah, at);
+            things.props().second();
+            assertEquals(!first, s.sees(lilah).contains("castle_teapot"));
+            assertEquals(first, s.sees(lilah).contains("FLOWER_POT"));
+        }
     }
 
     @Test
@@ -145,12 +193,17 @@ class CastleKitTest {
         assertEquals(new TapBox(1, 1), only(TapBox.class).thing);
         set.props().tap("box", at, 1, 1, "pot");
         only(TapBox.class);
+        assertThrows(IllegalStateException.class, () -> stage.taps.answer("pot", tap -> { }), "two for one thing");
         stage.tap(lilah, "pot");
         stage.tap(lilah, "frog:2");
         stage.taps.press(lilah, "frog:2", at, null, stage.now + 499);
         stage.taps.press(lilah, "frog:1", at, null, stage.now + 499);
         assertEquals(List.of("Lilah", "frog:2=2", "frog:1=1"), heard, "one tap is one answer, however many clicks it is");
         assertEquals(-1, new CastleTaps.Tap(lilah, "table", at, null).number());
+        stage.taps.answer(CastleTaps.VISITOR, tap -> heard.add("tea"));
+        stage.taps.answer(CastleTaps.VISITOR, tap -> heard.add("ball"));
+        stage.tap(lilah, CastleTaps.VISITOR);
+        assertEquals(List.of("tea", "ball"), heard.subList(3, 5), "another visitor is everybody's: each is told");
         set.props().take("box");
         assertTrue(stage.standing.values().stream().noneMatch(s -> s.thing instanceof TapBox));
     }
@@ -190,6 +243,75 @@ class CastleKitTest {
                 assertEquals(at.y() + 2, s.at.y(), 1e-6);
             }
         }
+    }
+
+    @Test
+    void aLineInTheAirIsFlownEvenly() {
+        Figure f = set.figures().add("parrot", Body.animal(EntityType.PARROT, 1), at).tap("parrot", 1, 1);
+        f.walk(List.of(at.plus(4, 3, 0), at.plus(8, 0, 0), at.plus(8, 2, 0)), 5, null);
+        double last = at.y();
+        for (int i = 0; i < 20; i++) {
+            set.tick();
+            assertEquals(0.75 * (f.at().x() - at.x()), f.at().y() - at.y(), 1e-6, "no step at a corner");
+            assertTrue(Math.abs(f.at().y() - last) < 0.2);
+            last = f.at().y();
+        }
+        for (int i = 0; i < 29; i++) {
+            set.tick();
+        }
+        assertEquals(at.y() + 2, f.at().y(), 1e-6, "straight up too");
+        assertEquals(at.y() + 2, only(TapBox.class).at.y(), 1e-6, "with its tap box");
+        assertFalse(f.going());
+    }
+
+    /** Two who waltz: round each other, face to face, which no walk can do. */
+    @Test
+    void whoeverIsPlacedLooksWhereTheyAreTold() {
+        stage.join("Lilah", true);
+        boolean[] there = {false};
+        Figure f = set.figures().add("lady", Body.person("alex"), at).wear("castle_crown", 1.8, 0, 1);
+        FakeStage.Standing body = only(Body.class);
+        f.walk(List.of(at.plus(5, 0, 0)), 4, () -> there[0] = true);
+        set.tick();
+        for (int i = 1; i <= 40; i++) {
+            f.place(at.plus(i * 0.1, 0, 0).turned(180));
+            set.tick();
+            assertEquals(at.x() + i * 0.1, body.at.x(), 1e-6);
+            assertEquals(180, body.at.yaw(), 1e-6, "backwards, if that is how it is");
+        }
+        assertFalse(there[0], "the walk is over, and nobody arrived");
+        assertFalse(f.going());
+        f.hop(1);
+        f.place(at.turned(0));
+        set.tick();
+        assertTrue(body.at.y() > at.y(), "gestures go on top");
+        FakeStage.Standing crown = only(Shown.class);
+        assertEquals(at.x(), crown.at.x(), 1e-6, "and what they wear comes along");
+    }
+
+    /** What the hunt's chests, hat boxes and vases and the tower's bell do; none of it changes a block. */
+    @Test
+    void lidsVasesTheBellAndSillyHats() {
+        Player lilah = stage.join("Lilah", true);
+        CastleSite.Cell chest = null;
+        CastleSite.Cell vase = null;
+        for (CastleSite.PeekPlace p : FakeStage.SITE.peeks()) {
+            chest = p.kind() == CastleSite.Peek.CHEST ? p.at() : chest;
+            vase = p.kind() == CastleSite.Peek.VASE ? p.at() : vase;
+        }
+        stage.heard.clear();
+        stage.lid(chest, true);
+        stage.wobble(vase);
+        stage.ring(FakeStage.SITE.cell("bell"));
+        assertEquals(List.of("lid.open", "wobble", "bell"), stage.heard.stream().map(FakeStage.Heard::what).toList());
+        assertEquals(chest.x() + 0.5, stage.heard.get(0).at().x(), "with its place, for the hunt's own test");
+        assertEquals(java.util.Set.of(chest), stage.lids);
+        CastleSite.Cell none = vase;
+        assertThrows(AssertionError.class, () -> stage.lid(none, true));
+        stage.hat(lilah, Material.LILY_PAD, "Lily pad");
+        assertEquals(Material.LILY_PAD, stage.hats.get(lilah.getUniqueId()));
+        stage.leave(lilah);
+        assertTrue(stage.lids.isEmpty() && stage.hats.isEmpty(), "every lid is down when nobody is in");
     }
 
     @Test

@@ -4,6 +4,7 @@ import com.dierks.homecraft.dressup.DressItems;
 import com.dierks.homecraft.dressup.DressRules;
 import com.dierks.homecraft.dressup.DressService;
 import com.dierks.homecraft.dressup.Outfit;
+import com.dierks.homecraft.games.castle.CastleSite.Cell;
 import com.dierks.homecraft.games.castle.CastleSite.Spot;
 import com.dierks.homecraft.games.world.KitItems;
 import com.dierks.homecraft.games.world.WorldEntities;
@@ -21,6 +22,10 @@ import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.block.Bell;
+import org.bukkit.block.DecoratedPot;
+import org.bukkit.block.Lidded;
+import org.bukkit.block.TileState;
 import org.bukkit.entity.Ageable;
 import org.bukkit.entity.Breedable;
 import org.bukkit.entity.Chicken;
@@ -62,6 +67,9 @@ final class LiveCastleStage implements CastleStage {
     /** The hotbar slot what they carry is in, and the kit action it means (nothing). */
     static final int HAND = 0;
     static final String CARRIED = "carried";
+    /** The helmet's slot, and the action of a hat in it (nothing either). */
+    static final int HEAD = 39;
+    static final String HAT = "hat";
 
     private final Castle game;
     private final Map<UUID, Entity> standing = new HashMap<>();
@@ -69,6 +77,8 @@ final class LiveCastleStage implements CastleStage {
     private final Map<UUID, Map<Player, List<String>>> sent = new HashMap<>();
     /** Who has just changed: the server's own news of it goes out first, or it would undo the pack's look again. */
     private final Set<UUID> changed = new HashSet<>();
+    /** The chests and hat boxes whose lids are up. */
+    private final Set<Cell> lids = new HashSet<>();
 
     LiveCastleStage(Castle game) {
         this.game = game;
@@ -369,6 +379,19 @@ final class LiveCastleStage implements CastleStage {
     }
 
     @Override
+    public void hat(Player player, Material hat, String name) {
+        if (!game.visiting(player.getUniqueId())) {
+            return; // out already: the session's end takes what is left
+        }
+        var inv = player.getInventory();
+        if (hat != null) { // the Wardrobe draws a crown only over an empty slot, so this one shows
+            KitItems.put(inv, HEAD, KitItems.tag(game, HAT, new ItemStack(hat), "&f" + name));
+        } else if (HAT.equals(KitItems.action(inv.getItem(HEAD)))) {
+            KitItems.clear(inv, HEAD);
+        }
+    }
+
+    @Override
     public List<String> outfit(Player player) {
         DressService wardrobe = game.plugin() == null ? null : game.plugin().wardrobe();
         return wardrobe == null ? List.of() : List.copyOf(wardrobe.outfit(player.getUniqueId()).ids());
@@ -419,5 +442,49 @@ final class LiveCastleStage implements CastleStage {
         } catch (RuntimeException | LinkageError ignored) {
             // decoration
         }
+    }
+
+    // ---- the castle's own blocks ---------------------------------------------------------------------------------------------------------
+
+    @Override
+    public void lid(Cell at, boolean open) {
+        if (block(at) instanceof Lidded l) {
+            if (open) {
+                l.open();
+                lids.add(at);
+            } else {
+                l.close();
+                lids.remove(at);
+            }
+        }
+    }
+
+    @Override
+    public void wobble(Cell at) {
+        if (block(at) instanceof DecoratedPot pot) {
+            pot.startWobble(DecoratedPot.WobbleStyle.POSITIVE);
+        }
+    }
+
+    @Override
+    public void ring(Cell at) {
+        if (block(at) instanceof Bell bell) {
+            bell.ring();
+        }
+    }
+
+    @Override
+    public void lidsDown() {
+        for (Cell at : List.copyOf(lids)) {
+            lid(at, false);
+        }
+        lids.clear(); // a chunk that is gone took its lid's place with it
+    }
+
+    /** What stands there, when it is loaded and more than a plain block. */
+    private TileState block(Cell at) {
+        World w = world();
+        return w != null && w.isChunkLoaded(at.x() >> 4, at.z() >> 4)
+                && w.getBlockAt(at.x(), at.y(), at.z()).getState(false) instanceof TileState t ? t : null;
     }
 }

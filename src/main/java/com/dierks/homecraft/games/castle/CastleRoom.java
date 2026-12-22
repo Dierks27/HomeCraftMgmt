@@ -33,7 +33,10 @@ interface CastleRoom {
     default void left(UUID player) {
     }
 
-    /** The last visitor left, or the castle stops: everything of this room's away, now. */
+    /**
+     * The last visitor left, or the castle stops (a reload, a failure): forget the round. When it stops, visitors may still
+     * be in and nobody was told they {@link #left}; the site is there either way. It can come twice, or before anybody came.
+     */
     default void stop() {
     }
 }

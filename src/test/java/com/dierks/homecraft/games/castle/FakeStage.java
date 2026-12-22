@@ -1,6 +1,7 @@
 package com.dierks.homecraft.games.castle;
 
 import com.dierks.homecraft.games.SkillLevel;
+import com.dierks.homecraft.games.castle.CastleSite.Cell;
 import com.dierks.homecraft.games.castle.CastleSite.Spot;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -35,14 +36,17 @@ final class FakeStage implements CastleStage, CastleScreens {
         Spot at;
         Body body;
         Pose pose = Pose.STAND;
+        /** As on the server: settled when it is put there, whatever it is drawn as later. */
+        boolean everyone;
         final Set<Player> seenBy = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
     }
 
-    /** A sound or a sparkle, and where ({@code null}: only for one player). */
+    /** A sound, a sparkle, a wave, a lid, a wobble or a bell, and where ({@code null}: only for one player). */
     record Heard(String what, Spot at) {
     }
 
     static final CastleSite SITE = CastlePlanner.plan(CastleSettings.defaults().box());
+    private static final Map<Cell, String> BLOCKS = SITE.blocks();
 
     final Map<UUID, Standing> standing = new LinkedHashMap<>();
     final List<Heard> heard = new ArrayList<>();
@@ -50,6 +54,10 @@ final class FakeStage implements CastleStage, CastleScreens {
     final Map<Player, Spot> where = new IdentityHashMap<>();
     final Set<Player> pack = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
     final Map<UUID, String> hands = new HashMap<>();
+    /** What is on each head from {@link #hat}. */
+    final Map<UUID, Material> hats = new HashMap<>();
+    /** The chests and hat boxes whose lids are up. */
+    final Set<Cell> lids = new HashSet<>();
     final Map<UUID, Map<String, Long>> counters = new HashMap<>();
     /** What the next screen is answered with. */
     SkillLevel levelTapped;
@@ -130,11 +138,25 @@ final class FakeStage implements CastleStage, CastleScreens {
         players.remove(p);
         where.remove(p);
         hands.remove(p.getUniqueId());
+        hats.remove(p.getUniqueId());
         rooms.forEach(r -> r.left(p.getUniqueId()));
         if (players.isEmpty()) {
             rooms.forEach(CastleRoom::stop);
             kit.clear();
         }
+    }
+
+    /**
+     * The castle stops with whoever is in still in it (a reload, a failure): the rooms are told only that. Afterwards
+     * {@link #standing} and {@link #lids} must be empty; {@link #players} are gone too, as their sessions end.
+     */
+    void castleStops() {
+        rooms.forEach(CastleRoom::stop);
+        kit.clear();
+        players.clear();
+        where.clear();
+        hands.clear();
+        hats.clear();
     }
 
     void walk(Player p, double x, double y, double z) {
@@ -180,6 +202,7 @@ final class FakeStage implements CastleStage, CastleScreens {
         s.thing = thing;
         s.at = at;
         s.body = thing instanceof Body b ? b : null;
+        s.everyone = thing instanceof Shown d && d.everyone();
         UUID id = UUID.randomUUID();
         standing.put(id, s);
         return id;
@@ -254,6 +277,15 @@ final class FakeStage implements CastleStage, CastleScreens {
     }
 
     @Override
+    public void hat(Player player, Material hat, String name) {
+        if (hat == null) {
+            hats.remove(player.getUniqueId());
+        } else {
+            hats.put(player.getUniqueId(), hat);
+        }
+    }
+
+    @Override
     public List<String> outfit(Player player) {
         return List.of("dress_pink");
     }
@@ -289,6 +321,46 @@ final class FakeStage implements CastleStage, CastleScreens {
         heard.add(new Heard("crumbs", at));
     }
 
+    /** What stands in the plan there; a lid, a vase or a bell that isn't one is a mistake. */
+    private static void there(Cell at, String... blocks) {
+        String is = BLOCKS.getOrDefault(at, "nothing");
+        for (String b : blocks) {
+            if (is.startsWith("minecraft:" + b)) {
+                return;
+            }
+        }
+        throw new AssertionError("no " + String.join(" or ", blocks) + " at " + at + " but " + is);
+    }
+
+    private static Spot middle(Cell at) {
+        return new Spot(at.x() + 0.5, at.y(), at.z() + 0.5, 0, 0);
+    }
+
+    @Override
+    public void lid(Cell at, boolean open) {
+        there(at, "chest", "pink_shulker_box");
+        if (open ? lids.add(at) : lids.remove(at)) {
+            heard.add(new Heard(open ? "lid.open" : "lid.close", middle(at)));
+        }
+    }
+
+    @Override
+    public void wobble(Cell at) {
+        there(at, "decorated_pot");
+        heard.add(new Heard("wobble", middle(at)));
+    }
+
+    @Override
+    public void ring(Cell at) {
+        there(at, "bell");
+        heard.add(new Heard("bell", middle(at)));
+    }
+
+    @Override
+    public void lidsDown() {
+        lids.clear();
+    }
+
     // ---- the screens --------------------------------------------------------------------------------------------------------------
 
     @Override
@@ -318,7 +390,7 @@ final class FakeStage implements CastleStage, CastleScreens {
     List<String> sees(Player p) {
         List<String> out = new ArrayList<>();
         for (Standing s : standing.values()) {
-            if (s.thing instanceof Shown shown && (shown.everyone() || s.seenBy.contains(p))) {
+            if (s.thing instanceof Shown shown && (s.everyone || s.seenBy.contains(p))) {
                 out.add(shown.model() != null ? shown.model().substring("hcm:".length()) : shown.material().name());
             }
         }

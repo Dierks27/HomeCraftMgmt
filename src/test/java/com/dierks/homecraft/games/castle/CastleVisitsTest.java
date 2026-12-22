@@ -454,6 +454,71 @@ class CastleVisitsTest {
         assertTrue(bench.heard(id(dad)).contains("isn't open"), bench.heard(id(dad)));
     }
 
+    /**
+     * A reload or a failure: a room is told to stop while the castle still stands (the hunt puts its lids down by the
+     * site's places), once, and one that can't stop keeps none of the others from it.
+     */
+    @Test
+    void aCastleThatStopsAsksEveryRoomWhileItStillStands() {
+        CastleRoom broken = new CastleRoom() {
+            @Override
+            public void stop() {
+                room.add("broken");
+                throw new IllegalStateException("a mistake in one room");
+            }
+        };
+        CastleRoom asks = new CastleRoom() {
+            @Override
+            public void stop() {
+                room.add("stop with " + castle.service().site().peeks().size() + " places and "
+                        + castle.service().visitors().size() + " in");
+            }
+        };
+        visits = castle.bench(service, new Rail(), broken, asks);
+        castle.stop();
+        assertEquals(List.of("broken", "stop with 30 places and 0 in"), room);
+        castle.stop();
+        assertEquals(2, room.size(), "there is no castle to stop any more");
+    }
+
+    /** She is back in the Clubhouse in the middle of a tick: what was put away stays away. */
+    @Test
+    void whoeverGoesInTheMiddleOfATickTakesTheRestOfItWithThem() {
+        CastleRoom ball = new CastleRoom() {
+            @Override
+            public void tick() {
+                room.add("tick");
+            }
+
+            @Override
+            public void stop() {
+                room.add("stop");
+            }
+        };
+        visits = castle.bench(service, new Rail(), ball);
+        inTheClub(lilah);
+        visit(lilah);
+        castle.tick(service, p -> { });
+        assertEquals(List.of("tick"), room);
+        castle.tick(service, castle::sendBack);
+        assertEquals(List.of("tick", "stop"), room, "the petals closed: nothing after that");
+        castle.tick(service, p -> { });
+        assertEquals(2, room.size());
+        backInTheClub(lilah);
+        // and one room that sends the last one home keeps the rooms after it quiet
+        room.clear();
+        CastleRoom door = new CastleRoom() {
+            @Override
+            public void tick() {
+                castle.sendOut(id(lilah));
+            }
+        };
+        visits = castle.bench(service, new Rail(), door, ball);
+        visit(lilah);
+        castle.tick(service, p -> { });
+        assertEquals(List.of("stop"), room);
+    }
+
     // ---- someone without a visit ------------------------------------------------------------------------------------------------
 
     private static Block block(int x, int y, int z) {

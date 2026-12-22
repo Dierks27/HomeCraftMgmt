@@ -77,6 +77,8 @@ class CastleKitTest {
 
     @Test
     void puttingWhatIsThereChangesNothingAndWhatVanishedComesBack() {
+        Player lilah = stage.join("Lilah", true);
+        Player dad = stage.join("Dad", false);
         Prop pot = Prop.art("castle_teapot", at);
         set.props().put("pot", pot);
         List<UUID> ids = new ArrayList<>(stage.standing.keySet());
@@ -98,6 +100,16 @@ class CastleKitTest {
         stage.loaded = true;
         set.props().second();
         assertEquals(4, stage.standing.size(), "it stands as soon as it can");
+        stage.leave(dad);
+        set.props().second();
+        assertEquals(2, stage.standing.size(), "nobody needs the plain look any more");
+        stage.where.put(lilah, at.plus(1000, 0, 0));
+        set.props().second();
+        assertEquals(0, stage.standing.size(), "nobody is near enough to need any");
+        stage.where.put(lilah, at);
+        set.props().second();
+        assertEquals(2, stage.standing.size());
+        assertTrue(stage.sees(lilah).contains("castle_teapot"));
         set.clear();
         assertTrue(stage.standing.isEmpty());
     }
@@ -147,6 +159,7 @@ class CastleKitTest {
 
     @Test
     void aFigureWalksItsLineAndSaysWhenItIsThere() {
+        stage.join("Lilah", true);
         boolean[] there = {false};
         Figure f = set.figures().add("lady", Body.person("alex"), at).tap("lady", 1, 2);
         f.wear("castle_teapot", 2, 0, 1);
@@ -210,6 +223,8 @@ class CastleKitTest {
 
     @Test
     void whoVanishedIsThereAgainAndWhoGoesTakesTheirThings() {
+        stage.join("Lilah", true);
+        stage.join("Dad", false);
         Figure f = set.figures().add("fox", Body.animal(EntityType.FOX, 1), at).tap("seat:1", 1, 1)
                 .wear("castle_crown", 1, 0, 1);
         assertEquals(4, stage.standing.size(), "a fox, its box, its crown twice");

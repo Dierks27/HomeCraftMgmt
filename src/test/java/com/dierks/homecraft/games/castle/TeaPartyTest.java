@@ -207,6 +207,23 @@ class TeaPartyTest {
         assertTrue(stage.standing.isEmpty());
     }
 
+    /** The most there can ever be: the fox's four guests, two players, one with the pack and one without, and the rest. */
+    @Test
+    void theFullestTableIsNotTooMuch() {
+        stage.add(new CastleScenery(stage.kit));
+        stage.add(new LadyThimble(stage.kit, () -> List.of(CastleActivity.TEA), () -> stage.now));
+        Player lilah = atTea("Lilah", true);
+        stage.kit.levels().choose(lilah.getUniqueId(), CastleActivity.TEA, SkillLevel.HARD);
+        Player dad = atTea("Dad", true);
+        lay(lilah, dad);
+        stage.run(20);
+        assertEquals(4, guests().size());
+        assertTrue(stage.most <= 100, "all with the pack: " + stage.most);
+        stage.pack.remove(dad);
+        stage.run(40);
+        assertTrue(stage.most <= 190, "one of them without: " + stage.most);
+    }
+
     @Test
     void leavingAtAnyMomentLeavesNothing() {
         for (int stop = 0; stop < 9; stop++) {

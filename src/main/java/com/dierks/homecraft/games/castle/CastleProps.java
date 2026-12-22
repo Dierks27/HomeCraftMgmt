@@ -30,9 +30,10 @@ import java.util.function.Predicate;
  * props.take("teapot");
  * }</pre>
  *
- * <p><b>The pack or the plain look, for each player.</b> A model of {@link CastleArt} stands twice in the same place: the
+ * <p><b>The pack or the plain look, for each player.</b> A model of {@link CastleArt} can stand twice in the same place: the
  * model, sent only to players whose pack loaded, and its plain look, sent only to everybody else. Nobody ever sees both,
- * or a missing model.
+ * or a missing model; and a look nobody near needs isn't there at all, so a family that all has the pack costs the server
+ * half as much.
  *
  * <p>{@link #put} with what is there already changes nothing, so a room can put everything it wants shown once a second and
  * be done. Something that vanished (an admin's {@code /kill}) is made again within a second. {@link #clear} takes the lot.
@@ -122,11 +123,21 @@ final class CastleProps {
         }
     }
 
+    /** Nobody further than this from something is asked how they want to see it (the Clubhouse is in the same world). */
+    static final double FAR = 160;
+
+    /** Something shown: what it is drawn of ({@link Prop#shown}), each with its id, or {@code null} where nobody needs it. */
     private static final class Standing {
         Prop prop;
-        final List<UUID> ids = new ArrayList<>();
-        /** Each viewer's view as last set: whether the model, whether the plain look. */
-        final Map<Player, Integer> seen = new IdentityHashMap<>();
+        /** How much of its size it is drawn at while it grows or bounces. */
+        double times = 1;
+        UUID[] ids = {};
+        /** Which look each viewer sees, as last set. */
+        final Map<Player, Look> seen = new IdentityHashMap<>();
+    }
+
+    private enum Look {
+        NONE, MODEL, PLAIN
     }
 
     private record Box(Spot at, TapBox box, String key, UUID id) {
@@ -156,11 +167,10 @@ final class CastleProps {
             if (s.prop.sameButPlace(prop)) {
                 boolean moved = !s.prop.at().equals(prop.at());
                 s.prop = prop;
-                List<Shown> shown = prop.shown();
-                for (int i = 0; i < shown.size(); i++) {
-                    stage.reshape(s.ids.get(i), shown.get(i), 0);
-                    if (moved) {
-                        stage.move(s.ids.get(i), prop.at(), 0);
+                draw(name, s, 1, 0);
+                for (UUID id : s.ids) {
+                    if (moved && id != null) {
+                        stage.move(id, prop.at(), 0);
                     }
                 }
                 view(s);
@@ -171,7 +181,7 @@ final class CastleProps {
         Standing made = new Standing();
         made.prop = prop;
         props.put(name, made);
-        up(made, 1);
+        view(made);
     }
 
     /** {@link #put}, growing from nothing. */
@@ -182,8 +192,9 @@ final class CastleProps {
         }
         Standing s = new Standing();
         s.prop = prop;
+        s.times = 0.05;
         props.put(name, s);
-        up(s, 0.05);
+        view(s);
         set.after(2, () -> draw(name, s, 1, 6));
     }
 
@@ -193,7 +204,9 @@ final class CastleProps {
         if (s != null) {
             s.prop = s.prop.at(to);
             for (UUID id : s.ids) {
-                stage.move(id, to, ticks);
+                if (id != null) {
+                    stage.move(id, to, ticks);
+                }
             }
         }
     }
@@ -210,9 +223,12 @@ final class CastleProps {
     /** What still stands as {@code name} is drawn {@code times} its own size, in so many ticks. */
     private void draw(String name, Standing s, double times, int ticks) {
         if (props.get(name) == s) {
-            List<Shown> shown = s.prop.scale(s.prop.scale() * times).shown();
-            for (int i = 0; i < s.ids.size(); i++) {
-                stage.reshape(s.ids.get(i), shown.get(i), ticks);
+            s.times = times;
+            List<Shown> shown = drawn(s);
+            for (int i = 0; i < s.ids.length; i++) {
+                if (s.ids[i] != null) {
+                    stage.reshape(s.ids[i], shown.get(i), ticks);
+                }
             }
         }
     }
@@ -283,75 +299,88 @@ final class CastleProps {
 
     // ---- standing ----------------------------------------------------------------------------------------------------------------
 
+    private static List<Shown> drawn(Standing s) {
+        return s.prop.scale(s.prop.scale() * s.times).shown();
+    }
+
+    /** Whether nothing of it vanished. */
     private boolean whole(Standing s) {
-        if (s.ids.size() != s.prop.shown().size()) {
-            return false;
-        }
         for (UUID id : s.ids) {
-            if (!stage.stands(id)) {
+            if (id != null && !stage.stands(id)) {
                 return false;
             }
         }
         return true;
     }
 
-    private void up(Standing s, double times) {
-        s.seen.clear();
-        for (Shown thing : s.prop.scale(s.prop.scale() * times).shown()) {
-            UUID id = stage.stand(thing, s.prop.at());
-            if (id == null) {
-                down(s); // not loaded: the next second tries again
-                return;
-            }
-            s.ids.add(id);
-        }
-        view(s);
-    }
-
     private void down(Standing s) {
         if (s != null) {
-            s.ids.forEach(stage::away);
-            s.ids.clear();
+            for (UUID id : s.ids) {
+                if (id != null) {
+                    stage.away(id);
+                }
+            }
+            s.ids = new UUID[0];
             s.seen.clear();
         }
     }
 
-    /** Every viewer sees the look that is theirs; only what changed is sent. */
+    private Look look(Prop p, Player v) {
+        if (p.only() != null && !p.only().test(v)) {
+            return Look.NONE;
+        }
+        return p.model() != null && stage.draws(v) ? Look.MODEL : Look.PLAIN;
+    }
+
+    /** Every look somebody near needs stands, no other does, and everybody sees theirs; only what changed is sent. */
     private void view(Standing s) {
         Prop p = s.prop;
-        if (p.model() == null && p.only() == null || s.ids.isEmpty()) {
+        List<Shown> shown = drawn(s);
+        if (s.ids.length != shown.size()) {
+            down(s);
+            s.ids = new UUID[shown.size()];
+        }
+        Map<Player, Look> want = new IdentityHashMap<>();
+        for (Player v : stage.viewers()) {
+            Spot at = stage.where(v);
+            if (at != null && at.from(p.at()) <= FAR) {
+                want.put(v, look(p, v));
+            }
+        }
+        boolean everyone = p.model() == null && p.only() == null;
+        for (int i = 0; i < s.ids.length; i++) {
+            Look mine = i == 0 && p.model() != null ? Look.MODEL : Look.PLAIN;
+            boolean needed = everyone || want.containsValue(mine);
+            if (!needed && s.ids[i] != null) {
+                stage.away(s.ids[i]);
+                s.ids[i] = null;
+            } else if (needed && s.ids[i] == null) {
+                s.ids[i] = stage.stand(shown.get(i), p.at()); // null while it isn't loaded: the next second tries again
+                s.seen.values().removeIf(l -> l == mine);
+            }
+        }
+        if (everyone) {
             return;
         }
-        List<Player> viewers = stage.viewers();
-        for (Player v : viewers) {
-            boolean may = p.only() == null || p.only().test(v);
-            boolean draws = p.model() != null && stage.draws(v);
-            int want = !may ? 0 : draws ? 1 : 2;
-            Integer was = s.seen.put(v, want);
-            if (was != null && was == want) {
-                continue;
-            }
-            int models = p.model() == null ? 0 : 1;
-            for (int i = 0; i < s.ids.size(); i++) {
-                boolean see = i < models ? want == 1 : want == 2;
-                boolean saw = was != null && (i < models ? was == 1 : was == 2);
-                if (see != saw) {
-                    stage.show(v, s.ids.get(i), see);
+        want.forEach((v, look) -> {
+            Look was = s.seen.put(v, look);
+            for (int i = 0; i < s.ids.length; i++) {
+                Look mine = i == 0 && p.model() != null ? Look.MODEL : Look.PLAIN;
+                if (s.ids[i] != null && look != was && (look == mine || was == mine)) {
+                    stage.show(v, s.ids[i], look == mine);
                 }
             }
-        }
-        s.seen.keySet().removeIf(v -> viewers.stream().noneMatch(o -> o == v));
+        });
+        s.seen.keySet().removeIf(v -> !want.containsKey(v));
     }
 
     /** Once a second: what vanished is made again, and everybody's view is right. */
     void second() {
         for (Standing s : List.copyOf(props.values())) {
-            if (whole(s)) {
-                view(s);
-            } else {
+            if (!whole(s)) {
                 down(s);
-                up(s, 1);
             }
+            view(s);
         }
         for (Map.Entry<String, Box> e : List.copyOf(boxes.entrySet())) {
             Box b = e.getValue();

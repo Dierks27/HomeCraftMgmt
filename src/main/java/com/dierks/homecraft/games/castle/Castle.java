@@ -11,6 +11,7 @@ import com.dierks.homecraft.games.GameSpec;
 import com.dierks.homecraft.games.GamesService;
 import com.dierks.homecraft.games.Refusal;
 import com.dierks.homecraft.games.RestartHold;
+import com.dierks.homecraft.games.clubhouse.CastleToySpot;
 import com.dierks.homecraft.games.clubhouse.ClubDoor;
 import com.dierks.homecraft.games.clubhouse.ClubVisits;
 import com.dierks.homecraft.games.clubhouse.Clubhouse;
@@ -63,7 +64,7 @@ import java.util.logging.Logger;
  * ({@link CastleSettings}) until everything to do in it is there: this class is the place itself, and each thing to do is
  * a {@link CastleRoom} in {@link #rooms}, made with the {@link CastleKit}.
  *
- * <p><b>Coming in.</b> The Games screen's Little ones tab, the Arcade's button, {@code /hcm play castle}, or a group's
+ * <p><b>Coming in.</b> The toy castle in the Clubhouse ({@link CastleToy}), the Games screen's Little ones tab, the Arcade's button, {@code /hcm play castle}, or a group's
  * Play together. From home that is a world session of its own (her things are kept safe and come back); from the Clubhouse
  * her session is handed over in place, as the Floor Is Lava does it.
  *
@@ -99,6 +100,7 @@ public final class Castle implements Game {
     private final List<CastleRoom> rooms = new ArrayList<>();
     private final LiveCastleStage stage = new LiveCastleStage(this);
     private final CastleKit kit;
+    private final CastleToy toy;
     /** Who comes in and how they go back: home, or to the Clubhouse they came from. */
     private CastleVisits visits = new CastleVisits(this, this::service, rooms, new LiveVisits(), this::putAway);
     private CastleService service;
@@ -123,7 +125,13 @@ public final class Castle implements Game {
                 new CastleDao(plugin().database()).set(player, key, value);
             }
         }), new LiveCastleScreens(this, stage), new Random());
+        this.toy = new CastleToy(stage, taps, () -> ready() ? CastleToySpot.place(games()) : null, this::fromToy);
         rooms.add(kit.evening());
+        rooms.add(new CastleScenery(kit));
+        rooms.add(new TeaParty(kit, System::currentTimeMillis));
+        rooms.add(new RoyalBall(kit));
+        rooms.add(new TiaraHunt(kit));
+        rooms.add(new LadyThimble(kit, this::offered, System::currentTimeMillis));
     }
 
     private CastleSite site() {
@@ -142,6 +150,24 @@ public final class Castle implements Game {
             }
         }
         return out;
+    }
+
+    /** What there is to do now, in the order it is done in an evening. */
+    private List<CastleActivity> offered() {
+        List<CastleActivity> out = new ArrayList<>();
+        for (CastleRoom room : rooms) {
+            if (room.activity() != null) {
+                out.add(room.activity());
+            }
+        }
+        return out;
+    }
+
+    /** A tap on the toy castle in the Clubhouse: through the same gate as every other way in. */
+    private void fromToy(Player p) {
+        if (!visiting(p.getUniqueId())) {
+            groupPlay(p);
+        }
     }
 
     /** How hard each player has each activity, for the admin's command. */
@@ -275,6 +301,7 @@ public final class Castle implements Game {
         service = null;
         host = null;
         putAway();
+        toy.clear();
         if (s != null) {
             for (UUID id : s.visitors()) {
                 Player p = Bukkit.getPlayer(id);
@@ -311,6 +338,7 @@ public final class Castle implements Game {
             return;
         }
         s.tick();
+        toy.tick();
         List<UUID> in = s.visitors();
         if (in.isEmpty()) {
             return;
@@ -438,6 +466,7 @@ public final class Castle implements Game {
                 }
             }
         }
+        toy.second();
         if (!s.visitors().isEmpty()) {
             kit.second();
             for (CastleRoom room : rooms) {
@@ -460,6 +489,7 @@ public final class Castle implements Game {
         log().info("Rosebell Castle: its settings changed - starting it again");
         visits.allOut();
         putAway();
+        toy.clear();
         s.stop();
         service = new CastleService(h);
         service.start();

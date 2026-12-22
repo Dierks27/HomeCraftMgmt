@@ -1,0 +1,254 @@
+package com.dierks.homecraft.games.castle;
+
+import com.dierks.homecraft.games.castle.CastleFigures.Figure;
+import com.dierks.homecraft.games.castle.CastleProps.Prop;
+import com.dierks.homecraft.games.castle.CastleSite.Spot;
+import com.dierks.homecraft.games.castle.CastleStage.Body;
+import org.bukkit.Particle;
+import org.bukkit.entity.Player;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+/**
+ * Lady Thimble, the hostess. She stands on the path when somebody arrives, curtseys, holds up the picture of something
+ * not done yet this evening, and walks there with them: in front, never too far (she stops, turns and waves when they
+ * dawdle), and waits beside it with the picture still over her head. When that is done she walks to the next one, and
+ * with everything done to the tower's arch with a bell.
+ *
+ * <p>She only ever leads to an activity, never to a place in it, and says nothing. She walks the planner's own straight
+ * lines ({@link CastleSite#ways}), which the tests keep clear.
+ */
+final class LadyThimble implements CastleRoom {
+
+    /** After a greeting nobody is greeted again for so long, so two who come together are greeted together (ms). */
+    static final long AGAIN_MS = 90_000;
+    /** How fast she walks (blocks a second; a player walks 4.3). */
+    static final double PACE = 3.4;
+    /** She waits when they are this far behind her, and goes on when they are this near. */
+    static final double WAIT = 7.5;
+    static final double GO = 5;
+    /** Nobody comes for so many seconds: she goes on alone and waits there. */
+    static final int PATIENCE = 25;
+    private static final String NAME = "lady";
+    private static final String KEY = "hostess";
+    private static final String PICTURE = "picture";
+
+    private final CastleKit kit;
+    private final CastleSet set;
+    private final Supplier<List<CastleActivity>> offered;
+    private final java.util.function.LongSupplier clock;
+
+    private long greeted = Long.MIN_VALUE / 2;
+    private UUID guest;
+    /** From the hall's middle to where she is, as she walked it. */
+    private List<Spot> trail = List.of();
+    private boolean walking;
+    private boolean led;
+    private CastleActivity target;
+    private int alone;
+    private int seconds;
+
+    /**
+     * @param offered what there is to do now, in the order she would lead to it
+     * @param clock   now (ms)
+     */
+    LadyThimble(CastleKit kit, Supplier<List<CastleActivity>> offered, java.util.function.LongSupplier clock) {
+        this.kit = kit;
+        this.set = kit.set();
+        this.offered = offered;
+        this.clock = clock;
+        kit.taps().answer(KEY, this::tapped);
+    }
+
+    /** What she wears: a purple gown and a princess's hat, as each player's pack draws them. */
+    static Body body() {
+        return Body.person("makena", "dress_purple", "hat_princess", "shoes_glass");
+    }
+
+    @Override
+    public void came(Player player) {
+        long now = clock.getAsLong();
+        if (now - greeted < AGAIN_MS && set.figures().get(NAME) != null) {
+            return;
+        }
+        greeted = now;
+        guest = player.getUniqueId();
+        Spot at = kit.site().ways().get(0).get(0);
+        Spot them = kit.stage().where(player);
+        Figure old = set.figures().get(NAME);
+        if (old != null) {
+            puff(old.at());
+        }
+        Figure lady = set.figures().add(NAME, body(), them == null ? at : at.facing(them)).tap(KEY, 1.0, 2.0);
+        puff(at);
+        List<Spot> in = new ArrayList<>(kit.site().ways().get(0));
+        java.util.Collections.reverse(in);
+        trail = in;
+        walking = false;
+        led = false;
+        set.after(15, () -> {
+            if (still(lady)) {
+                lady.bow();
+                kit.stage().sound(at, "block.note_block.chime", 0.8, 1.2);
+                kit.stage().sound(at, "block.note_block.chime", 0.8, 1.5);
+            }
+        });
+        set.after(50, () -> {
+            if (still(lady)) {
+                lady.wave();
+                lead();
+            }
+        });
+    }
+
+    private boolean still(Figure lady) {
+        return set.figures().get(NAME) == lady;
+    }
+
+    /** Off to what is not done yet (or the bell, when everything is), with its picture. */
+    private void lead() {
+        Figure lady = set.figures().get(NAME);
+        if (lady == null) {
+            return;
+        }
+        target = kit.evening().next(offered.get());
+        led = true;
+        lady.wear(PICTURE, Prop.art(target == null ? "castle_bell" : target.art(), lady.at()).scale(0.75).upright()
+                .light(15), 2.35, 0);
+        List<Spot> out = line(target);
+        List<Spot> route = new ArrayList<>(trail);
+        java.util.Collections.reverse(route); // back to the hall's middle
+        route.addAll(out);
+        walking = true;
+        alone = 0;
+        kit.stage().sound(lady.at(), "block.note_block.chime", 0.8, 1.8);
+        lady.walk(route, PACE, () -> {
+            trail = out;
+            walking = false;
+            greet(lady);
+        });
+    }
+
+    /** Her line from the hall's middle to an activity, or to the tower's arch. */
+    private List<Spot> line(CastleActivity to) {
+        List<List<Spot>> ways = kit.site().ways();
+        if (to == null) {
+            return ways.get(3);
+        }
+        return switch (to) {
+            case TEA -> ways.get(1);
+            case BALL -> ways.get(2);
+            case TIARA -> ways.get(3).subList(0, 2); // beside the pedestal
+        };
+    }
+
+    /** She turns to whoever she led (or whoever is near) and waves. */
+    private void greet(Figure lady) {
+        Spot them = them(lady);
+        if (them != null) {
+            lady.face(them);
+            lady.wave();
+        }
+    }
+
+    /** Where the one she leads is; somebody else when they are gone. */
+    private Spot them(Figure lady) {
+        Player nearest = null;
+        double least = Double.MAX_VALUE;
+        for (Player p : kit.visitors()) {
+            Spot at = kit.stage().where(p);
+            if (at == null) {
+                continue;
+            }
+            if (p.getUniqueId().equals(guest)) {
+                return at;
+            }
+            if (at.from(lady.at()) < least) {
+                least = at.from(lady.at());
+                nearest = p;
+            }
+        }
+        if (nearest == null) {
+            return null;
+        }
+        guest = nearest.getUniqueId();
+        return kit.stage().where(nearest);
+    }
+
+    @Override
+    public void second() {
+        seconds++;
+        Figure lady = set.figures().get(NAME);
+        if (lady == null || !led) {
+            return;
+        }
+        Spot them = them(lady);
+        if (walking) {
+            // behind her on the way, or gone off somewhere else: she waits a while, then goes ahead to wait there
+            double far = them == null ? 0 : them.from(lady.at());
+            boolean waits = alone > 0 ? far > GO : far > WAIT;
+            if (waits && alone < PATIENCE) {
+                alone++;
+                lady.pause(true);
+                lady.face(them);
+                if (alone % 3 == 1) {
+                    lady.wave();
+                    kit.stage().sound(lady.at(), "block.note_block.chime", 0.6, 1.5);
+                }
+            } else {
+                if (!waits) {
+                    alone = 0;
+                }
+                lady.pause(false);
+            }
+            return;
+        }
+        CastleActivity next = kit.evening().next(offered.get());
+        if (next != target) {
+            if (them != null && them.from(lady.at()) < 14) {
+                lady.bow();
+            }
+            led = false;
+            set.after(CastleFigures.BOW + 10, this::lead);
+        } else if (seconds % 6 == 0) {
+            greet(lady);
+        }
+    }
+
+    private void tapped(CastleTaps.Tap tap) {
+        Figure lady = set.figures().get(NAME);
+        if (lady != null) {
+            if (!lady.going()) {
+                lady.face(kit.stage().where(tap.player()));
+                lady.bow();
+            }
+            kit.stage().sound(lady.at(), "block.note_block.bell", 0.6, 1.4);
+            kit.stage().sparkle(lady.at().plus(0, 2.1, 0), Particle.HEART, 1, 0.2, 0);
+        }
+    }
+
+    private void puff(Spot at) {
+        kit.stage().sparkle(at.plus(0, 1, 0), Particle.CHERRY_LEAVES, 20, 0.5, 0);
+    }
+
+    @Override
+    public void left(UUID player) {
+        if (player.equals(guest)) {
+            guest = null;
+        }
+    }
+
+    @Override
+    public void stop() {
+        greeted = Long.MIN_VALUE / 2;
+        guest = null;
+        trail = List.of();
+        walking = false;
+        led = false;
+        target = null;
+        alone = 0;
+    }
+}

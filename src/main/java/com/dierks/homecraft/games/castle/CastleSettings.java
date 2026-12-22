@@ -9,8 +9,8 @@ import java.util.List;
 /**
  * Rosebell Castle's settings: {@code games.castle}.
  *
- * <p><b>Ships OFF</b> while the castle has nothing to do in it but look round: the tea party, the ball and the lost tiara
- * are still to come, and nothing half-made reaches a player. Switched on, it builds itself in an empty box of the Games
+ * <p><b>Ships OFF</b> until everything to do in the castle is there: the tea party is, the ball and the lost tiara are
+ * still to come, and nothing half-made reaches a player. Switched on, it builds itself in an empty box of the Games
  * world, like the Floor Is Lava's playroom.
  *
  * <p>{@link #defaults()} is the single source of the shipped values: the bundled config.yml block parses to exactly it

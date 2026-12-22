@@ -92,6 +92,8 @@ final class RoyalBall implements CastleRoom {
     private final Map<UUID, Integer> feet = new HashMap<>();
     /** Which way a coloured tile was turned when it was lit, and which tile that was. */
     private final Map<Colour, Spot> lit = new EnumMap<>(Colour.class);
+    private Spot gold;
+    /** How often each tile flashed, so an older flash doesn't put out a newer one. */
     private final Map<Integer, Integer> flashes = new HashMap<>();
 
     RoyalBall(CastleKit kit) {
@@ -540,8 +542,6 @@ final class RoyalBall implements CastleRoom {
             set.props().take("go.gold");
         }
     }
-
-    private Spot gold;
 
     private Spot turnedGold() {
         if (gold == null) {

@@ -312,6 +312,8 @@ class BallRulesTest {
         f.room.put(LILAH, BallRules.START);
         f.run(BallRules.CALLING - 2);
         assertEquals(Phase.CALL, f.rules.phase());
+        assertTrue(f.rules.there(Colour.PINK) && !f.rules.there(Colour.BLUE));
+        assertEquals(1, f.count(What.THERE), "she is told that she stands right");
         f.run(4);
         assertEquals(Phase.SHOW, f.rules.phase());
         assertNull(f.rules.dancer(Colour.BLUE));

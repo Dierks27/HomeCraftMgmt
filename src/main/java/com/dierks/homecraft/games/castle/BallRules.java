@@ -51,11 +51,11 @@ final class BallRules {
     /** Where the first dancer begins: at the back, with the whole floor and the stage before her. */
     static final int START = 7;
     /** Stay so long on a tile that isn't yours and it is a wrong step (ticks); a walk across one is shorter. */
-    static final int SETTLE = 12;
+    static final int SETTLE = 16;
     /** On the turtle even longer: she may well be looking about. */
     static final int SETTLE_EASY = 30;
-    /** Somebody who may dance as well is waited for so long at the start. */
-    static final int CALLING = 80;
+    /** Somebody who may dance as well is waited for so long at the start; later they can still come in. */
+    static final int CALLING = 160;
     /** Nobody has stepped right for so long: what was to be remembered is shown again (rabbit, fox). */
     static final int AGAIN = 200;
     static final int AGAIN_HARD = 400;
@@ -153,6 +153,8 @@ final class BallRules {
     private int last = START;
     private int before = -1;
     private int calling;
+    /** Who stands on a place to begin, waiting for the other. */
+    private final EnumMap<Colour, UUID> ready = new EnumMap<>(Colour.class);
     private int inRoom;
     private int quiet;
     private int empty;
@@ -185,6 +187,7 @@ final class BallRules {
         last = START;
         before = -1;
         calling = 0;
+        ready.clear();
         inRoom = 0;
         quiet = 0;
         empty = 0;
@@ -281,7 +284,7 @@ final class BallRules {
     /** Whether this one stands where they should and waits for the other. */
     boolean there(Colour c) {
         Dancer d = dancers.get(c);
-        return d != null && d.there;
+        return phase == Phase.CALL ? ready.containsKey(c) : d != null && d.there;
     }
 
     /** Whether a step is shown to somebody: always, but on the fox for two each dancer sees only every other one. */
@@ -434,8 +437,16 @@ final class BallRules {
         }
         calling = on.isEmpty() ? 0 : calling + 1;
         if (on.isEmpty() || on.size() < Math.min(2, room.size()) && calling < CALLING) {
+            on.forEach((c, id) -> {
+                if (!id.equals(ready.get(c))) {
+                    out.add(new Event(What.THERE, id, start(c)));
+                }
+            });
+            ready.clear();
+            ready.putAll(on);
             return;
         }
+        ready.clear();
         on.forEach((c, id) -> dancers.put(c, dancer(id, room.get(id))));
         for (Dancer d : dancers.values()) {
             out.add(new Event(What.BEGIN, d.id, d.tile));

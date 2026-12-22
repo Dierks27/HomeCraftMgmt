@@ -59,7 +59,7 @@ clock:
 # Written by the plugin: the last config revision applied to this file. Each release
 # runs only the steps a file is behind on, so a value you have tuned is never dragged
 # back through an earlier step. Don't edit this by hand.
-config_revision: 29
+config_revision: 30
 
 # GUI section titles — editable here or live in-game via /hcm admin (Admin Studio).
 # No section label is hard-coded. The store title supports {store} and {url}
@@ -3360,6 +3360,23 @@ games:
     # the first splash (5-120), everyone goes to the next level together; someone who hasn't landed
     # by then is simply carried along (their own run isn't timed that drop).
     drop_wait_seconds: 20
+  # Rosebell Castle (/hcm play castle, its picture on the Games screen's Little ones tab, or Play
+  # together): a princess castle on its own floating island in the Games world, with a garden, a great
+  # hall, a tea room, a ballroom, a library and a tower to climb. Your things stay safe at home and come
+  # back with you; one tap on a pink door, the bed in the tower or the Home item takes you back. Nobody
+  # can be hurt, and falls turn into a slow float.
+  # The tea party is in; the ball and the lost tiara are still to come.
+  castle:
+    # true = the castle builds itself; nothing happens while games.enabled is false.
+    enabled: true
+    # The box's corner (x y z; x and z a multiple of 16). It is 80 x 64 x 96 and must stay 32 blocks from
+    # every other place HCM builds, and 16 from hand-built courses. The shipped spot is 576 blocks from
+    # everything else.
+    origin: [7936, 144, 8544]
+    # The most visitors at once (1-12).
+    max_players: 6
+    # A visitor who neither steps nor taps for this many minutes goes home (5-240), warned a minute before.
+    idle_minutes: 60
 
 # ---------------------------------------------------------------------
 #  The Kitchen (0.63)
@@ -3504,8 +3521,8 @@ dressup:
   # The worlds an outfit is worn in. Empty = the economy's worlds (worlds.economy_enabled).
   worlds: []
   # The games an outfit is also SHOWN in (by packets only: a game's inventory is never touched).
-  # Only the Clubhouse and the Hub are sensible here; in every other game nobody is dressed.
-  show_in: [clubhouse, hub]
+  # Only the Clubhouse, the Hub and Rosebell Castle are sensible here; in every other game nobody is dressed.
+  show_in: [clubhouse, hub, castle]
   mirror: true                  # the mirror in the Clubhouse's Foyer (tap it for the Wardrobe)
   # What each piece costs in tokens (0-10000; 0 = not for sale, an admin gives it).
   prices:

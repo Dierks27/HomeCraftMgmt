@@ -149,6 +149,11 @@ class SightCheckTest {
         assertTrue(extras.fix().startsWith("move the Clubhouse with games.clubhouse.origin (the old room's blocks stay"
                 + " where they are)"), "the first of two extras, with what stays behind: " + extras.fix());
 
+        Line castle = rows(facts(List.of(new Place(Kind.CASTLE, "castle", "Rosebell Castle", club),
+                new Place(Kind.ARENA, "falling_floors", "Falling Floors", Box.sized(80, 176, 0, 48, 40, 48))),
+                List.of())).get(1);
+        assertTrue(castle.fix().startsWith("move Rosebell Castle with games.castle.origin"), castle.fix());
+
         Line kept = rows(facts(List.of(new Place(Kind.KEPT, "1", "the kept course \"a\" (plot 1)",
                         LegacyBoxes.keep().plot(1)),
                 new Place(Kind.KEPT, "2", "the kept course \"b\" (plot 2)", LegacyBoxes.keep().plot(2))), List.of()))

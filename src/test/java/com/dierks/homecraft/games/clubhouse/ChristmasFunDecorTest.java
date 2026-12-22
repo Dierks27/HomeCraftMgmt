@@ -46,6 +46,7 @@ class ChristmasFunDecorTest {
 
     private static final ClubhouseSettings S = ClubhouseSettings.defaults();
     private static final List<Room> ROOMS = List.of(
+            Room.of("dome", S.domeBox(), ClubhousePlanner.Rooms.BOTH),
             Room.of("high", S.highBox(), ClubhousePlanner.Rooms.BOTH),
             Room.of("whole", S.box(), ClubhousePlanner.Rooms.BOTH),
             Room.of("old wing", S.oldBox(), ClubhousePlanner.Rooms.BOTH),
@@ -389,7 +390,7 @@ class ChristmasFunDecorTest {
 
     @Test
     void thePlanIsUntouched() {
-        assertEquals(18, ClubhousePlanner.ALGO, "plan 18 (the podium moved), and no more: the little events are displays, never blocks");
+        assertEquals(19, ClubhousePlanner.ALGO, "plan 19 (the trophy hall made over), and no more: the little events are displays, never blocks");
     }
 
     // ---- the Elf -----------------------------------------------------------------------------------------------------
@@ -748,7 +749,7 @@ class ChristmasFunDecorTest {
         assertEquals(8, new HashSet<>(places).size());
         // a spare another reindeer already stands in is never shared: with the side rooms gone, Vixen to Blitzen are
         // in the four spares, and a blocked Rudolph has nowhere
-        Room main = ROOMS.get(5);
+        Room main = ROOMS.get(ROOMS.size() - 1);
         Map<Long, String> none = blocked(main.blocks(), main.box(), ChristmasFunDecor.DEER_PLACES.get(0));
         List<Place> few = ChristmasFunDecor.deerPlaces(none, main.box());
         assertNull(few.get(0), "no spare left: nowhere");

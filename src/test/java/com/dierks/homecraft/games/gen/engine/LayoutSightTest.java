@@ -114,6 +114,8 @@ class LayoutSightTest {
         }
         out.put("clubhouse", Box.sized(6080, 160, 8544, 32, 16, 48)); // 0.41.0: with its side rooms, 16 rows south
         out.put("falling_floors", NEW_ARENA);
+        out.put("floor_is_lava", Box.sized(7312, 160, 8544, 48, 16, 48));
+        out.put("castle", Box.sized(7936, 144, 8544, 80, 64, 96));
         for (int n = 1; n <= NEW_KEEP.maxPlots(); n++) {
             out.put("plot " + n, NEW_KEEP.plot(n));
         }
@@ -189,7 +191,7 @@ class LayoutSightTest {
     @Test
     void nothingOfTheNewLayoutIsInSightOfAnythingElseAtViewDistance32() {
         Map<String, Box> layout = newLayout();
-        assertEquals(52, layout.size(), "26 halves, the Clubhouse, the arena and 24 plots");
+        assertEquals(54, layout.size(), "26 halves, the Clubhouse, the arena, the playroom, the castle and 24 plots");
         assertEquals(List.of(), Sight.pairs(spots(layout), Sight.DESIGN_VIEW), "no pair in sight at 32");
         assertEquals(0, orderedInSight(layout, Sight.DESIGN_VIEW), "not one way round either");
         assertEquals(0, bruteInSight(layout, Sight.DESIGN_VIEW), "and the brute force agrees: nothing sent anywhere");

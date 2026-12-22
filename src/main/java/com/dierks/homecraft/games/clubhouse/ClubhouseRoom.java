@@ -69,6 +69,12 @@ public final class ClubhouseRoom {
      */
     public static final String LOFT_CLAIM_KEY = META_PREFIX + "loft.claim";
     /**
+     * Plan 19: the rows over those ({@link ClubhouseSettings#domeRows}), for the trophy hall's glass dome, claimed on
+     * their own once the loft's are, the same way. Until they are (or when they can't be), the hall has its low ceiling
+     * and the room says why; everything else is the same.
+     */
+    public static final String DOME_CLAIM_KEY = META_PREFIX + "dome.claim";
+    /**
      * 0.41.0: the owner-built room's Arcade Room cabinets (one key: "game=world;x;y;z;yaw|game=..."), its trophy shelf
      * and its two door signs ({@code DOOR_KEY + "arcade"|"trophy"}).
      */
@@ -185,6 +191,9 @@ public final class ClubhouseRoom {
     /** Plan 17: the 14 rows over the box, and the whole box with them (the high Parlor's). */
     private final Box loft;
     private final Box high;
+    /** Plan 19: the rows over those, and the whole box with them (the trophy hall's dome). */
+    private final Box domeRows;
+    private final Box dome;
     private final ClubhousePlanner.Rooms rooms;
     private final String world;
     private final BuildBudget budget;
@@ -197,6 +206,8 @@ public final class ClubhouseRoom {
     private final ClubhouseSite oldSite;
     /** Plan 17: the grown wing with the high Parlor and the attic over it. */
     private final ClubhouseSite highSite;
+    /** Plan 19: the same with the trophy hall's dome. */
+    private final ClubhouseSite domeSite;
     /** The room being built or standing: one of the two, or (0.42.0) the owner's saved room. */
     private ClubhouseSite site;
     /** 0.42.0: edit mode, the save in use (its id and site), and whether HCM's plan changed since it was taken. */
@@ -204,12 +215,14 @@ public final class ClubhouseRoom {
     private String savedId;
     private ClubhouseSite savedSite;
     /**
-     * 0.68.0: whether the trophy hall that stands has plan 17's podium still ({@link ClubhousePlanner#oldPodium}): in a
-     * save, by its blocks; in edit mode, by the world's, read once its chunks are in ({@code podiumUnread} until then).
+     * 0.68.0: which trophy hall stands ({@link ClubhousePlanner.Hall}; plan 17's, plan 18's or, 0.69.0, plan 19's): in a
+     * save, by its blocks; in edit mode, by the world's, read once its chunks are in ({@code hallUnread} until then).
      */
-    private boolean oldPodium;
-    private boolean podiumUnread;
-    private boolean podiumLoading;
+    private ClubhousePlanner.Hall hall = ClubhousePlanner.Hall.NOW;
+    /** 0.69.0: whether that hall has its dome (a hall saved under its low ceiling has none, whatever its box is now). */
+    private boolean hallDomed = true;
+    private boolean hallUnread;
+    private boolean hallLoading;
     private String savedProblem;
     private boolean planChanged;
     /** A save being taken (its chunks loading). */
@@ -223,11 +236,14 @@ public final class ClubhouseRoom {
     /** Plan 17: whether the rows over the box are part of the build (claimed), and why not when they are left out. */
     private boolean loftIn;
     private String loftOut;
+    /** Plan 19: whether the dome's rows are part of the build (claimed), and why not when they are left out. */
+    private boolean domeIn;
+    private String domeOut;
     /**
      * What the running job is: a claim scan of the main box, of the annex, of the wing's new rows, (plan 17) of the rows
-     * over the box, or the build.
+     * over the box, (plan 19) of the dome's, or the build.
      */
-    private enum JobKind { SCAN_MAIN, SCAN_ANNEX, SCAN_WING, SCAN_LOFT, BUILD }
+    private enum JobKind { SCAN_MAIN, SCAN_ANNEX, SCAN_WING, SCAN_LOFT, SCAN_DOME, BUILD }
     private JobKind jobKind;
 
     private Phase phase = Phase.WAITING;
@@ -268,6 +284,8 @@ public final class ClubhouseRoom {
     private boolean confirmWing;
     /** Plan 17: {@code rebuild confirm} claims the rows over the box too, even with blocks in them. */
     private boolean confirmLoft;
+    /** Plan 19: and the dome's rows. */
+    private boolean confirmDome;
     private boolean verified;
     // for status
     private int builds;
@@ -286,6 +304,8 @@ public final class ClubhouseRoom {
         this.old = settings.oldBox();
         this.loft = settings.loftBox();
         this.high = settings.highBox();
+        this.domeRows = settings.domeRows();
+        this.dome = settings.domeBox();
         this.rooms = settings.rooms();
         String w = host.worldName();
         this.world = w == null ? "" : w.trim();
@@ -294,22 +314,26 @@ public final class ClubhouseRoom {
         ClubhouseSite f;
         ClubhouseSite o;
         ClubhouseSite h;
+        ClubhouseSite d;
         try {
             m = ClubhousePlanner.plan(box, ClubhousePlanner.Rooms.NONE);
             f = ClubhousePlanner.plan(full, rooms);
             o = ClubhousePlanner.plan(old, rooms);
             h = ClubhousePlanner.plan(high, rooms);
+            d = ClubhousePlanner.plan(dome, rooms);
         } catch (RuntimeException e) {
             m = null;
             f = null;
             o = null;
             h = null;
+            d = null;
             planProblem = e.getMessage();
         }
         this.mainSite = m;
         this.fullSite = f;
         this.oldSite = o;
         this.highSite = h;
+        this.domeSite = d;
         this.site = m;
     }
 
@@ -376,7 +400,7 @@ public final class ClubhouseRoom {
     /** Where the room should be now, from the mode and the switches. */
     private void settle() {
         cancelJob();
-        podiumUnread = false;
+        hallUnread = false;
         verified = false;
         closedWhy = null;
         waitingFor = null;
@@ -402,15 +426,17 @@ public final class ClubhouseRoom {
                 annexIn = claimText(world, annex).equals(host.meta(ANNEX_CLAIM_KEY));
                 wingIn = annexIn && claimText(world, wing).equals(host.meta(WING_CLAIM_KEY));
                 loftIn = wingIn && claimText(world, loft).equals(host.meta(LOFT_CLAIM_KEY));
+                domeIn = loftIn && claimText(world, domeRows).equals(host.meta(DOME_CLAIM_KEY));
             } catch (Exception e) {
                 annexIn = false;
                 wingIn = false;
                 loftIn = false;
+                domeIn = false;
             }
             site = chosenSite();
             phase = Phase.READY;
-            podiumUnread = site != null && ClubhousePlanner.grown(site.box());
-            readPodium();
+            hallUnread = site != null && ClubhousePlanner.grown(site.box());
+            readHall();
             return;
         }
         phase = Phase.WAITING;
@@ -427,7 +453,8 @@ public final class ClubhouseRoom {
         savedSite = null;
         savedProblem = null;
         planChanged = false;
-        oldPodium = false;
+        hall = ClubhousePlanner.Hall.NOW;
+        hallDomed = true; // as its box is
         if (savedId == null || gen == null) {
             return gen;
         }
@@ -437,7 +464,8 @@ public final class ClubhouseRoom {
             com.dierks.homecraft.games.gen.api.Plan plan = ClubSave.merged(s, gen.plan(),
                     ClubhousePlanner.regions(gen.box(), annexIn ? rooms : ClubhousePlanner.Rooms.NONE));
             Map<Long, String> blocks = RegularSpots.blocks(plan);
-            oldPodium = ClubhousePlanner.oldPodium(gen.box(), at -> blocks.get(RegularSpots.key(at[0], at[1], at[2])));
+            hall = ClubhousePlanner.Hall.of(gen.box(), at -> blocks.get(RegularSpots.key(at[0], at[1], at[2])));
+            hallDomed = TrophyHall.domeStands(gen.box(), at -> blocks.get(RegularSpots.key(at[0], at[1], at[2])));
             savedSite = new ClubhouseSite(plan, gen.spawns(), podiumOf(gen), gen.board(), gen.inside(), gen.more());
             planChanged = s.generatedHash() != null && !s.generatedHash().equals(gen.plan().hash());
             if (planChanged) {
@@ -452,34 +480,36 @@ public final class ClubhouseRoom {
         }
     }
 
-    /** {@code s}'s podium places: the trophy hall's on the podium that stands in it ({@link #oldPodium}). */
+    /** {@code s}'s podium places: the trophy hall's on the podium that stands in it ({@link #hall}). */
     private List<ClubhouseSite.Spot> podiumOf(ClubhouseSite s) {
         Box b = s.box();
-        boolean hall = ClubhousePlanner.grown(b) && (s.podium().equals(ClubhousePlanner.roomPodium(b, false))
-                || s.podium().equals(ClubhousePlanner.roomPodium(b, true)));
-        return hall ? ClubhousePlanner.roomPodium(b, oldPodium) : s.podium();
+        boolean upstairs = ClubhousePlanner.grown(b) && (s.podium().equals(ClubhousePlanner.roomPodium(b))
+                || s.podium().equals(ClubhousePlanner.roomPodium(b, ClubhousePlanner.Hall.PLAN_17)));
+        return upstairs ? ClubhousePlanner.roomPodium(b, hall) : s.podium();
     }
 
     /**
-     * Edit mode, where nothing is built: which podium the trophy hall in the world has, read once its chunks are in
-     * (tried again each second until they are). An owner who was editing through the update still has plan 17's.
+     * Edit mode, where nothing is built: which trophy hall is in the world, read once its chunks are in (tried again
+     * each second until they are). An owner who was editing through the update still has the one before.
      */
-    private void readPodium() {
+    private void readHall() {
         WorldPort port = host.world(world);
-        if (!podiumUnread || podiumLoading || !editing || site == null || port == null) {
+        if (!hallUnread || hallLoading || !editing || site == null || port == null) {
             return;
         }
         ClubhouseSite now = site;
         Box b = now.box();
-        ClubhouseSite.Spot was = ClubhousePlanner.roomPodium(b, true).get(0);
-        ClubhouseSite.Spot is = ClubhousePlanner.roomPodium(b, false).get(0);
+        ClubhouseSite.Spot was = ClubhousePlanner.roomPodium(b, ClubhousePlanner.Hall.PLAN_17).get(0);
+        ClubhouseSite.Spot is = ClubhousePlanner.roomPodium(b).get(0);
+        ClubhousePlanner.Place3 cup = ClubhousePlanner.secretCentre(b);
         java.util.Set<List<Integer>> chunks = new java.util.LinkedHashSet<>();
-        for (ClubhouseSite.Spot s : List.of(was, is)) {
+        for (double[] s : new double[][]{{was.x(), was.z()}, {is.x(), is.z()}, {cup.x(), cup.z()}, {cup.x(),
+                cup.z() - 1}}) {
             for (int dx = -1; dx <= 0; dx++) {
-                chunks.add(List.of(((int) Math.floor(s.x()) + dx) >> 4, (int) Math.floor(s.z()) >> 4));
+                chunks.add(List.of(((int) Math.floor(s[0]) + dx) >> 4, (int) Math.floor(s[1]) >> 4));
             }
         }
-        podiumLoading = true;
+        hallLoading = true;
         int[] left = {chunks.size()};
         boolean[] failed = {false};
         for (List<Integer> c : chunks) {
@@ -488,14 +518,16 @@ public final class ClubhouseRoom {
                 if (--left[0] > 0) {
                     return;
                 }
-                podiumLoading = false;
+                hallLoading = false;
                 try {
                     if (!failed[0] && editing && site == now) {
-                        oldPodium = ClubhousePlanner.oldPodium(b, at -> {
+                        java.util.function.Function<int[], String> there = at -> {
                             WorldPort.ChunkView v = port.snapshot(at[0] >> 4, at[2] >> 4);
                             return v == null ? null : v.block(at[0], at[1], at[2]);
-                        });
-                        podiumUnread = false;
+                        };
+                        hall = ClubhousePlanner.Hall.of(b, there);
+                        hallDomed = TrophyHall.domeStands(b, there);
+                        hallUnread = false;
                         site = new ClubhouseSite(now.plan(), now.spawns(), podiumOf(now), now.board(), now.inside(),
                                 now.more());
                     }
@@ -510,10 +542,11 @@ public final class ClubhouseRoom {
 
     /**
      * HCM's room for what is claimed: the main room, with its wing at the old size, or (plan 13) grown, and (plan 17) with
-     * the high Parlor when the rows over the box are claimed too.
+     * the high Parlor when the rows over the box are claimed too, and (plan 19) with the trophy hall's dome when the rows
+     * over those are.
      */
     private ClubhouseSite generatedSite() {
-        return !annexIn ? mainSite : !wingIn ? oldSite : loftIn ? highSite : fullSite;
+        return !annexIn ? mainSite : !wingIn ? oldSite : !loftIn ? fullSite : domeIn ? domeSite : highSite;
     }
 
     private void close(String why) {
@@ -570,6 +603,10 @@ public final class ClubhouseRoom {
                 loftScanned(done);
                 return;
             }
+            if (jobKind == JobKind.SCAN_DOME) {
+                domeScanned(done);
+                return;
+            }
             builds++;
             lastWrites = done.writes();
             verified = true;
@@ -593,8 +630,8 @@ public final class ClubhouseRoom {
         if (phase == Phase.WAITING && job == null) {
             tryBuild();
         }
-        if (podiumUnread) {
-            readPodium();
+        if (hallUnread) {
+            readHall();
         }
     }
 
@@ -662,6 +699,8 @@ public final class ClubhouseRoom {
         wingOut = null;
         loftIn = false;
         loftOut = null;
+        domeIn = false;
+        domeOut = null;
         String claim;
         try {
             claim = host.meta(ANNEX_CLAIM_KEY);
@@ -743,6 +782,8 @@ public final class ClubhouseRoom {
         wingOut = null;
         loftIn = false;
         loftOut = null;
+        domeIn = false;
+        domeOut = null;
         String claim;
         try {
             claim = host.meta(WING_CLAIM_KEY);
@@ -829,6 +870,8 @@ public final class ClubhouseRoom {
     private void afterWing(WorldPort port) {
         loftIn = false;
         loftOut = null;
+        domeIn = false;
+        domeOut = null;
         String claim;
         try {
             claim = host.meta(LOFT_CLAIM_KEY);
@@ -860,7 +903,7 @@ public final class ClubhouseRoom {
         confirmLoft = false;
         if (claimed) {
             loftIn = true;
-            startJob(port, JobKind.BUILD);
+            afterLoft(port);
             return;
         }
         if (loftOut != null) {
@@ -901,6 +944,94 @@ public final class ClubhouseRoom {
         host.logger().info("Clubhouse: claimed the 14 empty rows over it (" + loft.describe() + "): the Game Parlor"
                 + " grows high, and the secret room moves up into the attic");
         loftIn = true;
+        afterLoft(port);
+    }
+
+    /**
+     * Plan 19: the loft's rows are claimed, the {@value TrophyHall#DOME_ROWS} rows over them next (the trophy hall's
+     * dome), the same way. Claimed before, they are built with the room (or cleared, the secret room switched off);
+     * wanted (the secret room is on) and clear of every other games area and inside the world's height, they are scanned,
+     * and claimed only when empty. Anything in their way leaves the hall its low ceiling, with one console line saying
+     * why; nothing of anyone's is touched. {@code rebuild confirm} claims them anyway (never past another area or the
+     * world's height).
+     */
+    private void afterLoft(WorldPort port) {
+        domeIn = false;
+        domeOut = null;
+        String claim;
+        try {
+            claim = host.meta(DOME_CLAIM_KEY);
+        } catch (Exception e) {
+            // never built low under a dome that may stand: wait for the database, as the loft's claim does
+            phase = Phase.WAITING;
+            waitingFor = "the claim of the trophy hall's dome can't be read from the database";
+            return;
+        }
+        boolean claimed = claimText(world, domeRows).equals(claim);
+        if (!rooms.secret() && !claimed) {
+            startJob(port, JobKind.BUILD); // no trophy hall wanted: the rows over the attic never touched
+            return;
+        }
+        List<String> problems = host.regionProblems(domeRows, world);
+        if (problems != null && !problems.isEmpty()) {
+            domeOut = "the " + TrophyHall.DOME_ROWS + " rows for it (" + domeRows.describe() + ") can't be used: "
+                    + problems.get(0);
+            keepLowCeiling(port);
+            return;
+        }
+        if (!claimed && confirmDome) {
+            try {
+                host.meta(DOME_CLAIM_KEY, claimText(world, domeRows));
+                claimed = true;
+            } catch (Exception e) {
+                domeOut = "the claim of its rows can't be written to the database";
+            }
+        }
+        confirmDome = false;
+        if (claimed) {
+            domeIn = true;
+            startJob(port, JobKind.BUILD);
+            return;
+        }
+        if (domeOut != null) {
+            keepLowCeiling(port);
+            return;
+        }
+        startJob(port, JobKind.SCAN_DOME);
+    }
+
+    /** The dome's rows can't be used now: the trophy hall gets its low ceiling, and the console says why. */
+    private void keepLowCeiling(WorldPort port) {
+        host.logger().warning("Clubhouse: the trophy hall has no dome - " + domeOut);
+        startJob(port, JobKind.BUILD);
+    }
+
+    /** The dome's rows are counted: empty, they are claimed and the dome built; else the hall has its low ceiling. */
+    private void domeScanned(BuildJob scan) {
+        WorldPort port = host.world(world);
+        if (port == null) {
+            phase = Phase.WAITING;
+            return;
+        }
+        if (scan.found() > 0) {
+            String first = scan.firstFound().isEmpty() ? "" : " (first at " + String.join(" ", scan.firstFound()) + ")";
+            domeOut = "the " + TrophyHall.DOME_ROWS + " rows for it have " + scan.found() + " block"
+                    + (scan.found() == 1 ? "" : "s") + " that aren't the Clubhouse's" + first
+                    + " - /hcm games clubhouse rebuild confirm clears them";
+            keepLowCeiling(port);
+            return;
+        }
+        try {
+            host.meta(DOME_CLAIM_KEY, claimText(world, domeRows));
+        } catch (Exception e) {
+            host.logger().log(Level.WARNING, "Clubhouse: could not record the claim of the dome's rows", e);
+            domeOut = "the claim of its rows can't be written to the database";
+            keepLowCeiling(port);
+            return;
+        }
+        host.logger().info("Clubhouse: claimed the " + TrophyHall.DOME_ROWS + " empty rows over the attic ("
+                + domeRows.describe() + ") for the trophy hall's glass dome");
+        domeIn = true;
         startJob(port, JobKind.BUILD);
     }
 
@@ -911,7 +1042,7 @@ public final class ClubhouseRoom {
             site = chosenSite();
         }
         Box where = kind == JobKind.SCAN_ANNEX ? annex : kind == JobKind.SCAN_WING ? wing
-                : kind == JobKind.SCAN_LOFT ? loft : kind == JobKind.SCAN_MAIN ? box : site.box();
+                : kind == JobKind.SCAN_LOFT ? loft : kind == JobKind.SCAN_DOME ? domeRows : kind == JobKind.SCAN_MAIN ? box : site.box();
         try {
             job = new BuildJob(port, where, jobScan ? null : site.plan(), jobScan ? BuildJob.Mode.SCAN
                     : BuildJob.Mode.CONVERGE);
@@ -985,7 +1116,8 @@ public final class ClubhouseRoom {
     /** Before a build: anyone in the box (the side rooms' too) who isn't a visitor is moved out of its way. */
     private void moveStrays() {
         for (Person p : host.people()) {
-            if ((p.in(world, box) || p.in(world, annex) || p.in(world, wing) || p.in(world, loft))
+            if ((p.in(world, box) || p.in(world, annex) || p.in(world, wing) || p.in(world, loft)
+                    || p.in(world, domeRows))
                     && !visitor.test(p.id())) {
                 host.toSafety(p.id(), world);
             }
@@ -1032,6 +1164,7 @@ public final class ClubhouseRoom {
         confirmAnnex = rooms.any();
         confirmWing = rooms.any();
         confirmLoft = rooms.parlor();
+        confirmDome = rooms.secret();
         settle();
         out.add("&aThe Clubhouse is being built and checked. &7/hcm games clubhouse status shows how it goes.");
         return out;
@@ -1330,6 +1463,11 @@ public final class ClubhouseRoom {
         List<ClubhousePlanner.Prop> out = new ArrayList<>();
         if (!hand) {
             out.addAll(ClubhousePlanner.decor(site.box(), annexIn ? rooms : ClubhousePlanner.Rooms.NONE));
+            if (hall != ClubhousePlanner.Hall.NOW) {
+                out.removeIf(p -> p.key().startsWith(TrophyHall.DECOR)); // 0.69.0: they edge the new hall's own steps
+            } else if (!hallDomed) {
+                out.removeIf(p -> TrophyHall.ofTheDome(p.key())); // saved under its low ceiling, before the dome's rows
+            }
         }
         if (hand || mine(handFeast)) {
             // the owner's own feast table: the Feast Pot (the real one, 0.42.0) just past the end of the plates' first
@@ -1399,7 +1537,7 @@ public final class ClubhouseRoom {
         if (!mine(handTrophyRoom)) {
             // plan 17: a grown wing's podium and record pedestals are in the trophy hall upstairs, with the secret room
             return trophyBuilt() && (!ClubhousePlanner.grown(site.box()) || secretBuilt())
-                    ? ClubhousePlanner.pedestals(site.box(), oldPodium) : List.of();
+                    ? ClubhousePlanner.pedestals(site.box(), hall) : List.of();
         }
         Place at = handTrophyRoom;
         if (at == null || !at.world().equalsIgnoreCase(world())) {
@@ -1576,7 +1714,7 @@ public final class ClubhouseRoom {
     /** Where the secret room's visitor arrives. */
     public ClubhouseSite.Spot secretArrival() {
         if (!mine(handSecretRoom)) {
-            return secretBuilt() ? ClubhousePlanner.secretArrival(site.box()) : null;
+            return secretBuilt() ? ClubhousePlanner.secretArrival(site.box(), hall) : null;
         }
         return spot(handSecretRoom, 0);
     }
@@ -1584,7 +1722,7 @@ public final class ClubhouseRoom {
     /** The secret room's door back out (behind its arrival spot). */
     public ClubhousePlanner.Place3 secretExit() {
         if (!mine(handSecretRoom)) {
-            return secretBuilt() ? ClubhousePlanner.secretExit(site.box()) : null;
+            return secretBuilt() ? ClubhousePlanner.secretExit(site.box(), hall) : null;
         }
         ClubhouseSite.Spot s = spot(handSecretRoom, -1);
         return s == null ? null : new ClubhousePlanner.Place3(s.x(), s.y(), s.z(), s.yaw());
@@ -1593,7 +1731,7 @@ public final class ClubhouseRoom {
     /** The secret room's centre pedestal top (the visitor's head), two ahead of the arrival in an owner-built room. */
     public ClubhousePlanner.Place3 secretCentre() {
         if (!mine(handSecretRoom)) {
-            return secretBuilt() ? ClubhousePlanner.secretCentre(site.box()) : null;
+            return secretBuilt() ? ClubhousePlanner.secretCentre(site.box(), hall) : null;
         }
         ClubhouseSite.Spot s = spot(handSecretRoom, 2);
         return s == null ? null : new ClubhousePlanner.Place3(s.x(), s.y() + 1, s.z(), WallBoards.snap(s.yaw() + 180f));
@@ -1605,7 +1743,7 @@ public final class ClubhouseRoom {
      */
     public List<ClubhousePlanner.Place3> secretShelf() {
         if (!mine(handSecretRoom)) {
-            return secretBuilt() ? ClubhousePlanner.secretShelf(site.box()) : List.of();
+            return secretBuilt() ? ClubhousePlanner.secretShelf(site.box(), hall) : List.of();
         }
         ClubhouseSite.Spot s = spot(handSecretRoom, 3);
         if (s == null) {
@@ -2270,10 +2408,10 @@ public final class ClubhouseRoom {
         }
         int t = 1;
         for (ClubhousePlanner.Pedestal p : pedestals()) {
-            out.add(new ClubSave.Spot("trophy " + t, (int) Math.floor(p.trophy().x()), (int) Math.floor(p.trophy().y()),
+            out.add(new ClubSave.Spot("trophy " + t, (int) Math.floor(p.trophy().x()), over(p.trophy().y()),
                     (int) Math.floor(p.trophy().z()), ClubSave.Need.AIR));
             out.add(new ClubSave.Spot("trophy " + t++ + "'s head", (int) Math.floor(p.head().x()),
-                    (int) Math.floor(p.head().y()), (int) Math.floor(p.head().z()), ClubSave.Need.AIR));
+                    over(p.head().y()), (int) Math.floor(p.head().z()), ClubSave.Need.AIR));
         }
         int seat = 1;
         for (ClubhousePlanner.Seat s : seats()) {
@@ -2284,8 +2422,13 @@ public final class ClubhouseRoom {
     }
 
     private static ClubSave.Spot stand(String name, ClubhouseSite.Spot s) {
-        return new ClubSave.Spot(name, (int) Math.floor(s.x()), (int) Math.floor(s.y()), (int) Math.floor(s.z()),
+        return new ClubSave.Spot(name, (int) Math.floor(s.x()), over(s.y()), (int) Math.floor(s.z()),
                 ClubSave.Need.STAND);
+    }
+
+    /** The first whole block over feet at {@code y}: on a slab (the podium's third step) the block after it. */
+    private static int over(double y) {
+        return (int) Math.ceil(y - 1e-9);
     }
 
     /** What a wall board is called in the admin's lines. */
@@ -2424,6 +2567,15 @@ public final class ClubhouseRoom {
         return loftOut;
     }
 
+    /** Plan 19: whether the trophy hall's dome is part of the generated room, and why not when it is left out. */
+    public boolean domeIn() {
+        return domeIn;
+    }
+
+    public String domeOut() {
+        return domeOut;
+    }
+
     /** The room's world: the owner-built room's, or the Games world. */
     public String world() {
         return hand && handSpawn != null ? handSpawn.world() : world;
@@ -2553,6 +2705,9 @@ public final class ClubhouseRoom {
         }
         if (trophyBuilt()) {
             all.addAll(ClubhousePlanner.trophySeats(site.box())); // plan 13: the armchairs facing the podium
+        }
+        if (secretBuilt() && hall == ClubhousePlanner.Hall.NOW) {
+            all.addAll(ClubhousePlanner.secretSeats(site.box())); // plan 19: the trophy hall's two benches
         }
         return all;
     }
@@ -2753,7 +2908,9 @@ public final class ClubhouseRoom {
                 .describe() : annex.describe() + (wingOut == null ? ""
                 : " - at their old size: " + wingOut))
                 + (!rooms.parlor() || !wingIn ? "" : loftIn ? "; the high Game Parlor (" + loft.describe() + " over it)"
-                : loftOut == null ? "" : "; the Game Parlor at its old height: " + loftOut);
+                : loftOut == null ? "" : "; the Game Parlor at its old height: " + loftOut)
+                + (domeIn ? "; the trophy hall's dome (" + domeRows.describe() + " over that)" : domeOut == null ? ""
+                : "; the trophy hall without its dome: " + domeOut);
     }
 
     /** The build running now, or {@code null} (for the tests). */

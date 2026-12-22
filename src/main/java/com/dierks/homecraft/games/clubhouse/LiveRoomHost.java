@@ -153,7 +153,7 @@ final class LiveRoomHost implements RoomHost {
 
     /**
      * The Falling Floors arena's box, as configured (on or off: its blocks may stand), and The Floor Is Lava's
-     * playroom's the same way.
+     * playroom's the same way; and Rosebell Castle's, where the castle keeps clear of all of these itself.
      */
     static List<Regions.Extra> arena(GamesService g) {
         List<Regions.Extra> out = new java.util.ArrayList<>();
@@ -168,6 +168,7 @@ final class LiveRoomHost implements RoomHost {
         } catch (RuntimeException e) {
             // as above
         }
+        out.addAll(com.dierks.homecraft.games.castle.CastleRegions.live(g)); // Rosebell Castle's, where it fits itself
         return out;
     }
 

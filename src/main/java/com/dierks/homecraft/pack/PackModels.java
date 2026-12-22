@@ -80,6 +80,13 @@ import java.util.zip.ZipFile;
  * <p><b>Pictures for play</b> ({@link PlayArt}, 0.68.1): Rudolph's red nose, the two golf tiles and the dimmed snowball,
  * under the same rules (a PNG at {@code assets/hcm/textures/item/play/<name>.png} repaints one).
  *
+ * <p><b>Rosebell Castle</b> ({@link CastleArt}): its foods, tea set, signs and little things, every one a box model,
+ * {@code hcm:castle_...}, under the same rules as dress-up's.
+ *
+ * <p><b>The Clubhouse's machines</b> ({@link MachineArt}): the cabinets', machines', cups' and door signs' painted
+ * pictures, {@code assets/hcm/textures/block/machine/<name>_<n>.png}, under the same rules (a PNG at the same pack path
+ * repaints one; a drop-in item definition replaces the whole machine).
+ *
  * <p>All on the main thread; a few hundred small files, the pictures painted once.
  */
 public final class PackModels {
@@ -129,6 +136,7 @@ public final class PackModels {
         names.addAll(WandArt.names()); // the Magic Wand
         names.addAll(DressArt.names()); // dress-up and the unicorn
         names.addAll(PlayArt.NAMES); // 0.68.1: Rudolph's nose, the golf tiles
+        names.addAll(CastleArt.names()); // Rosebell Castle
         return names;
     }
 
@@ -141,6 +149,7 @@ public final class PackModels {
         for (Map.Entry<String, String> f : ClubModels.placeholderFiles(owners).entrySet()) {
             out.put(f.getKey(), f.getValue().getBytes(StandardCharsets.UTF_8));
         }
+        out.putAll(ClubModels.pictures(owners, repainted)); // the painted machines, cups and door signs
         out.putAll(CardArt.files(owners, repainted));
         out.putAll(BallArt.files(owners, repainted)); // 0.61.0
         out.putAll(CandyCaneArt.files(owners, repainted)); // 0.62.0
@@ -150,6 +159,7 @@ public final class PackModels {
         out.put(LANG_PATH, lang());
         out.putAll(DressArt.files(owners, repainted)); // dress-up and the unicorn
         out.putAll(PlayArt.files(owners, repainted)); // 0.68.1
+        out.putAll(CastleArt.files(owners, repainted)); // Rosebell Castle
         return out;
     }
 
@@ -481,7 +491,13 @@ public final class PackModels {
                     Files.deleteIfExists(folder.resolve(WandArt.texturePath(name)));
                 }
             }
+            for (String path : MachineArt.leftOut(owners, repainted)) { // the machines' pictures, the same
+                Files.deleteIfExists(folder.resolve(path));
+            }
             for (String path : DressArt.leftOut(owners, repainted)) { // dress-up: what a drop-in stands in for
+                Files.deleteIfExists(folder.resolve(path));
+            }
+            for (String path : CastleArt.leftOut(owners, repainted)) { // the castle's, the same way
                 Files.deleteIfExists(folder.resolve(path));
             }
         } catch (IOException e) {
@@ -592,6 +608,8 @@ public final class PackModels {
                 pictures.addAll(WandArt.repaintedBy(paths)); // the Magic Wand
                 pictures.addAll(DressArt.repaintedBy(paths)); // dress-up and the unicorn (keyed by the pack path)
                 pictures.addAll(PlayArt.repaintedBy(paths)); // 0.68.1
+                pictures.addAll(CastleArt.repaintedBy(paths)); // Rosebell Castle (the same)
+                pictures.addAll(MachineArt.repaintedBy(paths)); // the machines (keyed by the pack path)
                 seen.put(name, new Seen(stamp, good, pictures));
                 out.addAll(good);
                 repaints.addAll(pictures);

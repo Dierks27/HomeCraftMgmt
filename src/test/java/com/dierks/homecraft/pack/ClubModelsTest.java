@@ -16,11 +16,23 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The side rooms' models (0.41.0): every id the owner was promised, a placeholder for each made of vanilla textures
- * only (so the rooms look right before the owner's models exist, and never purple-black), a vanilla stand-in for each
+ * The side rooms' models (0.41.0): every id the owner was promised, a model for each made of block-atlas textures only,
+ * vanilla's or HCM's own painted ones ({@link MachineArtTest}; so never purple-black), a vanilla stand-in for each
  * for a player without the pack, and HCM's placeholder left out for every name the owner's drop-in has.
  */
 class ClubModelsTest {
+
+    /**
+     * A box model's textures: vanilla block textures, or HCM's own under {@code block/} with their picture in the pack
+     * (0.41.1: on 26.x an item/ texture on a model's boxes is the missing texture).
+     */
+    private static void blockAtlasOnly(String name, JsonObject json) {
+        for (Map.Entry<String, com.google.gson.JsonElement> t : json.getAsJsonObject("textures").entrySet()) {
+            String tex = t.getValue().getAsString();
+            assertTrue(tex.startsWith("minecraft:block/") || tex.startsWith("hcm:block/") && ClubModels.pictures(Set.of(),
+                    Set.of()).containsKey("assets/hcm/textures/" + tex.substring(4) + ".png"), name + ": " + tex);
+        }
+    }
 
     @Test
     void everyPromisedIdIsThere() {
@@ -59,13 +71,8 @@ class ClubModelsTest {
         assertEquals(Material.CLOCK, m.fallback(), "a clock stands in without the pack: tonight's games");
         JsonObject json = JsonParser.parseString(ClubModels.placeholderFiles(Set.of())
                 .get("assets/hcm/models/item/placeholder/machine_sportsbook.json")).getAsJsonObject();
-        JsonObject tex = json.getAsJsonObject("textures");
-        assertEquals("minecraft:block/black_concrete", tex.get("body").getAsString(), "a dark board");
-        assertEquals("minecraft:block/sea_lantern", tex.get("screen").getAsString(), "a lit screen");
-        for (Map.Entry<String, com.google.gson.JsonElement> t : tex.entrySet()) {
-            assertTrue(t.getValue().getAsString().startsWith("minecraft:block/"), t.getKey());
-        }
-        assertTrue(json.getAsJsonArray("elements").size() > 4, "the board's score lines are drawn on it");
+        blockAtlasOnly("machine_sportsbook", json);
+        assertTrue(json.getAsJsonArray("elements").size() > 4, "more than a box");
     }
 
     /**
@@ -81,8 +88,8 @@ class ClubModelsTest {
         assertEquals(Material.PAPER, m.fallback());
         JsonObject json = JsonParser.parseString(ClubModels.placeholderFiles(Set.of())
                 .get("assets/hcm/models/item/placeholder/machine_holdem.json")).getAsJsonObject();
-        assertEquals("minecraft:block/green_wool", json.getAsJsonObject("textures").get("felt").getAsString());
-        assertTrue(json.getAsJsonArray("elements").size() >= 5, "felt, two cards and chips");
+        blockAtlasOnly("machine_holdem", json);
+        assertTrue(json.getAsJsonArray("elements").size() >= 5, "more than a flat mat");
     }
 
     /**
@@ -102,10 +109,8 @@ class ClubModelsTest {
         for (String name : List.of("machine_bingo", "cabinet_bingo")) {
             JsonObject json = JsonParser.parseString(ClubModels.placeholderFiles(Set.of())
                     .get("assets/hcm/models/item/placeholder/" + name + ".json")).getAsJsonObject();
-            for (Map.Entry<String, com.google.gson.JsonElement> t : json.getAsJsonObject("textures").entrySet()) {
-                assertTrue(t.getValue().getAsString().startsWith("minecraft:block/"), name + ": " + t.getKey());
-            }
-            assertTrue(json.getAsJsonArray("elements").size() > 4, name + ": its card is drawn on its screen");
+            blockAtlasOnly(name, json);
+            assertTrue(json.getAsJsonArray("elements").size() > 4, name + ": more than a box");
         }
     }
 
@@ -123,10 +128,8 @@ class ClubModelsTest {
             assertEquals(ClubModels.Kind.CABINET, m.kind());
             JsonObject json = JsonParser.parseString(ClubModels.placeholderFiles(Set.of())
                     .get("assets/hcm/models/item/placeholder/" + g[1] + ".json")).getAsJsonObject();
-            for (Map.Entry<String, com.google.gson.JsonElement> t : json.getAsJsonObject("textures").entrySet()) {
-                assertTrue(t.getValue().getAsString().startsWith("minecraft:block/"), g[1] + " " + t.getKey());
-            }
-            assertTrue(json.getAsJsonArray("elements").size() > 4, g[1] + ": its screen is drawn on it");
+            blockAtlasOnly(g[1], json);
+            assertTrue(json.getAsJsonArray("elements").size() > 4, g[1] + ": more than a box");
         }
         assertEquals(Material.PAPER, ClubModels.machineFor("video_poker").fallback());
         assertEquals(Material.CREEPER_HEAD, ClubModels.machineFor("creeper_fuse").fallback());
@@ -146,11 +149,11 @@ class ClubModelsTest {
 
     /**
      * The placeholders: an item definition at {@code assets/hcm/items/<name>.json} pointing at a model under
-     * {@code models/item/placeholder/} (never a path the owner's models use), each valid JSON, every texture a vanilla
-     * one, every box inside Minecraft's -16..32 limit.
+     * {@code models/item/placeholder/} (never a path the owner's models use), each valid JSON, every texture one the
+     * block atlas has, every box inside Minecraft's -16..32 limit.
      */
     @Test
-    void thePlaceholdersAreValidAndUseOnlyVanillaTextures() {
+    void everyModelIsValidAndUsesOnlyBlockTextures() {
         Map<String, String> files = ClubModels.placeholderFiles(Set.of());
         assertEquals(2 * ClubModels.all().size(), files.size(), "a definition and a model each");
         for (ClubModels.Model m : ClubModels.all()) {
@@ -160,11 +163,7 @@ class ClubModelsTest {
             assertEquals("minecraft:model", def.getAsJsonObject("model").get("type").getAsString());
             JsonObject json = JsonParser.parseString(files.get("assets/hcm/models/item/placeholder/" + m.name() + ".json"))
                     .getAsJsonObject();
-            for (Map.Entry<String, com.google.gson.JsonElement> t : json.getAsJsonObject("textures").entrySet()) {
-                String tex = t.getValue().getAsString();
-                assertTrue(tex.startsWith("minecraft:block/"), m.name() + ": a vanilla block-atlas texture only"
-                        + " (0.41.1: on 26.x an item/ texture on a model's boxes is the missing texture): " + tex);
-            }
+            blockAtlasOnly(m.name(), json);
             assertFalse(json.getAsJsonArray("elements").isEmpty(), m.name());
             for (com.google.gson.JsonElement e : json.getAsJsonArray("elements")) {
                 for (String k : new String[]{"from", "to"}) {
@@ -228,8 +227,10 @@ class ClubModelsTest {
     @Test
     void ourOwnPlaceholdersPassTheSelfTest() {
         Map<String, String> files = ClubModels.placeholderFiles(Set.of());
+        Set<String> paths = new HashSet<>(files.keySet());
+        paths.addAll(ClubModels.pictures(Set.of(), Set.of()).keySet());
         for (ClubModels.Model m : ClubModels.all()) {
-            assertEquals(null, PackModels.problem(m.name(), files, files.keySet()), m.name());
+            assertEquals(null, PackModels.problem(m.name(), files, paths), m.name());
         }
     }
 }

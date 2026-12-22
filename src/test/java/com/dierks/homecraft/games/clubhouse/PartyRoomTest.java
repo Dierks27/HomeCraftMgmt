@@ -955,15 +955,15 @@ class PartyRoomTest {
             assertTrue(t.z() >= BOX.minZ() + ClubhousePlanner.SECRET_LEDGE_Z0, "in the far half: " + t);
         }
         ClubhousePlanner.Place3 cup = ClubhousePlanner.secretCentre(BOX);
-        assertEquals(BOX.minZ() + ClubhousePlanner.GROWN_SECRET_CZ + 0.5, cup.z(), 1e-9);
+        assertEquals(BOX.minZ() + ClubhousePlanner.GROWN_SECRET_CZ + 1.0, cup.z(), 1e-9, "plan 19: on its plinth");
         assertEquals(ClubhousePlanner.PEDESTAL, at((int) Math.floor(cup.x()), (int) cup.y() - 1, (int) Math.floor(cup.z())));
         int up = BOX.minY() + ClubhousePlanner.UP_FLOOR + 1;
         ClubhouseSite.Spot in = ClubhousePlanner.secretArrival(BOX);
-        for (int k = (int) Math.floor(in.z()); k < (int) Math.floor(cup.z()); k++) {
-            if (k == ClubhousePlanner.HALL_PODIUM_Z + BOX.minZ()) {
-                continue; // plan 17: the runner leads to the podium's 1st place, and on past it to the cup
+        for (int k = (int) Math.floor(in.z()); k < BOX.minZ() + TrophyHall.STAGE_Z - 1; k++) {
+            if (k == TrophyHall.STAGE_Z - 4 + BOX.minZ()) {
+                continue; // plan 19: the gold ring of the stage's own rug, which the runner leads onto
             }
-            assertEquals(ClubhousePlanner.TROPHY_RUG, at((int) Math.floor(cup.x()), up, k), "the runner to the cup");
+            assertEquals(ClubhousePlanner.TROPHY_RUG, at((int) Math.floor(cup.x()), up, k), "the runner to the podium");
         }
         // the old size's room is as it was
         List<ClubhousePlanner.Place3> oldShelf = ClubhousePlanner.secretShelf(OLD);

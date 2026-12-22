@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.68.1-red-nose`
+- **Version:** `0.69.0-rosebell-castle`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,34 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.69.0: Rosebell Castle opens its gate, and a new trophy hall.** The owner, on the castle: "This looks amazing", and on
+the old trophy room: "it looks really rough still".
+- **Rosebell Castle** stands on its own floating island in the Games world: white walls, six towers with purple roofs, a
+  garden with a stream, a bridge and cherry trees, a great hall, a tea room under a glass roof, a ballroom, a library and
+  a tower room with a canopy bed. It builds itself at the first start, in a few seconds.
+- **Ways in:** the toy castle by the north wall of the Clubhouse's Great Hall, its picture on the Games screen's Little
+  ones tab, **Play together**, or `/hcm play castle`. **Home:** one tap on a pink door, the tower's bed or the Home item,
+  then three seconds of petals. Your things wait at home, as in every game. Nobody can be hurt there; a long fall turns
+  into a slow float.
+- **Lady Thimble**, the hostess, curtseys and walks you to what there is to do.
+- **The tea party.** Tap the teapot and lay the table; animals in little crowns hop onto the stools, each with a cloud
+  that shows what it would like. Take it from the sideboard and bring it. A wrong guess gets a giggle and nothing is lost.
+  The turtle, rabbit and fox pictures choose how much there is to remember; everybody's first party is the turtle's. A
+  second player can sit down and wish for something too.
+- **Still to come:** the ball, the lost tiara, and the evening with its roses, garden, bell and gifts. Until then the
+  ballroom is there to walk through and no picture points to it.
+- **The trophy hall** is new: a red carpet through a great arch to the podium under a glass dome, columns with gold caps,
+  shelves for every cup on blue walls, window seats that face the winners, and a big cup before a sunrise window. The
+  Clubhouse rebuilds itself once (plan 19). The dome needs nine empty rows above the Clubhouse; where they are not free
+  the hall is built without it. A Clubhouse you saved yourself keeps its own.
+- **Every machine, cabinet and cup in the Clubhouse has a model of its own:** a hammer over Whack-a-Zombie, a snake round
+  Snake, a barn on Farm Slots, a real wheel, a popping row of colours for Simon Says, and cups with a star, a gem and a
+  heart. Your own models still win over them. A picture repainted from an older version may no longer fit.
+- **Settings:** `games.castle` (`enabled`, `origin`, `max_players`, `idle_minutes`), added to an existing file by itself, as
+  is `castle` in `dressup.show_in` (revision 30). Admins: `/hcm games castle status|rebuild|claim [confirm]|tp`.
+- **Going back to 0.68.1:** put back the config.yml and the database copy from before the update along with the jar. The
+  older jar leaves the castle's island standing, unused, and builds its own trophy hall again.
 
 **0.68.1: what a second look at the real game found.** Nothing to do on upgrade; the Clubhouse is not rebuilt, and a
 reindeer hunt that has begun carries on.

@@ -1,0 +1,409 @@
+package com.dierks.homecraft.games.castle;
+
+import com.dierks.homecraft.games.SkillLevel;
+import com.dierks.homecraft.games.castle.CastleSite.Cell;
+import com.dierks.homecraft.games.castle.CastleSite.Spot;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.entity.Player;
+
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+/**
+ * A {@link CastleStage} that writes everything down: what stands where and who sees it, every sound and sparkle, what is
+ * in each hand. With it a room of the castle runs whole in a test, on the real plan, tick by tick ({@link #run}), and
+ * tapped as a player taps ({@link #tap}). {@link #standing} is empty when nothing was left behind.
+ *
+ * <p>For the rooms still to come: {@code new FakeStage()}, {@link #join} somebody, make the room with {@link #kit} and
+ * {@link #add} it.
+ */
+final class FakeStage implements CastleStage, CastleScreens {
+
+    /** Something that stands now. */
+    static final class Standing {
+        Thing thing;
+        Spot at;
+        Body body;
+        Pose pose = Pose.STAND;
+        /** As on the server: settled when it is put there, whatever it is drawn as later. */
+        boolean everyone;
+        final Set<Player> seenBy = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+    }
+
+    /** A sound, a sparkle, a wave, a lid, a wobble or a bell, and where ({@code null}: only for one player). */
+    record Heard(String what, Spot at) {
+    }
+
+    static final CastleSite SITE = CastlePlanner.plan(CastleSettings.defaults().box());
+    private static final Map<Cell, String> BLOCKS = SITE.blocks();
+
+    final Map<UUID, Standing> standing = new LinkedHashMap<>();
+    final List<Heard> heard = new ArrayList<>();
+    final List<Player> players = new ArrayList<>();
+    final Map<Player, Spot> where = new IdentityHashMap<>();
+    final Set<Player> pack = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+    final Map<UUID, String> hands = new HashMap<>();
+    /** What is on each head from {@link #hat}. */
+    final Map<UUID, Material> hats = new HashMap<>();
+    /** The chests and hat boxes whose lids are up. */
+    final Set<Cell> lids = new HashSet<>();
+    final Map<UUID, Map<String, Long>> counters = new HashMap<>();
+    /** What the next screen is answered with. */
+    SkillLevel levelTapped;
+    TeaRules.Food wishTapped;
+    final List<String> screens = new ArrayList<>();
+    /** Whether anything can be put there (a chunk that isn't loaded). */
+    boolean loaded = true;
+    boolean storeBroken;
+    /** The most that ever stood at once. */
+    int most;
+    long now = 1_000_000;
+    private int ticks;
+
+    final CastleTaps taps = new CastleTaps(null);
+    final List<CastleRoom> rooms = new ArrayList<>();
+    final CastleKit kit = new CastleKit(() -> SITE, () -> players, this, taps, new CastleLevels(new CastleLevels.Store() {
+        @Override
+        public Map<String, Long> load(UUID player) throws Exception {
+            if (storeBroken) {
+                throw new Exception("no database");
+            }
+            return counters.getOrDefault(player, Map.of());
+        }
+
+        @Override
+        public void set(UUID player, String key, long value) throws Exception {
+            if (storeBroken) {
+                throw new Exception("no database");
+            }
+            counters.computeIfAbsent(player, id -> new HashMap<>()).put(key, value);
+        }
+    }), this, new Random(0));
+
+    FakeStage() {
+        this(7);
+    }
+
+    /** With the luck of {@code seed}. */
+    FakeStage(long seed) {
+        kit.random().setSeed(seed);
+        rooms.add(kit.evening());
+    }
+
+    // ---- the castle's part --------------------------------------------------------------------------------------------------
+
+    <R extends CastleRoom> R add(R room) {
+        rooms.add(room);
+        return room;
+    }
+
+    static Player player(String name) {
+        UUID id = UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return (Player) Proxy.newProxyInstance(FakeStage.class.getClassLoader(), new Class<?>[]{Player.class}, (p, m, a) ->
+                switch (m.getName()) {
+                    case "getUniqueId" -> id;
+                    case "getName", "toString" -> name;
+                    case "hashCode" -> System.identityHashCode(p);
+                    case "equals" -> p == a[0];
+                    default -> throw new UnsupportedOperationException("a room asked a player for " + m.getName()
+                            + ": ask the stage");
+                });
+    }
+
+    /** Somebody comes in and stands on the plaza. */
+    Player join(String name, boolean withPack) {
+        Player p = player(name);
+        if (withPack) {
+            pack.add(p);
+        }
+        where.put(p, SITE.arrival(players.size()));
+        players.add(p);
+        rooms.forEach(r -> r.came(p));
+        return p;
+    }
+
+    /** They are gone, whatever way; after the last one everything is put away, as the castle does it. */
+    void leave(Player p) {
+        players.remove(p);
+        where.remove(p);
+        hands.remove(p.getUniqueId());
+        hats.remove(p.getUniqueId());
+        rooms.forEach(r -> r.left(p.getUniqueId()));
+        if (players.isEmpty()) {
+            rooms.forEach(CastleRoom::stop);
+            kit.clear();
+        }
+    }
+
+    /**
+     * The castle stops with whoever is in still in it (a reload, a failure): the rooms are told only that. Afterwards
+     * {@link #standing} and {@link #lids} must be empty; {@link #players} are gone too, as their sessions end.
+     */
+    void castleStops() {
+        rooms.forEach(CastleRoom::stop);
+        kit.clear();
+        players.clear();
+        where.clear();
+        hands.clear();
+        hats.clear();
+    }
+
+    void walk(Player p, double x, double y, double z) {
+        where.put(p, new Spot(SITE.box().minX() + x, SITE.box().minY() + y, SITE.box().minZ() + z, 0, 0));
+    }
+
+    /** So many ticks go by, with their seconds. */
+    void run(int n) {
+        for (int i = 0; i < n; i++) {
+            ticks++;
+            now += 50;
+            if (players.isEmpty()) {
+                continue;
+            }
+            kit.tick();
+            rooms.forEach(CastleRoom::tick);
+            if (ticks % 20 == 0) {
+                kit.second();
+                rooms.forEach(CastleRoom::second);
+            }
+            most = Math.max(most, standing.size());
+        }
+    }
+
+    /** A tap on {@code key}, landing at {@code at}, more than half a second after the last one. */
+    void tap(Player p, String key, Spot at) {
+        run(11);
+        taps.press(p, key, at, null, now);
+    }
+
+    void tap(Player p, String key) {
+        tap(p, key, where(p));
+    }
+
+    // ---- what stands -----------------------------------------------------------------------------------------------------------
+
+    @Override
+    public UUID stand(Thing thing, Spot at) {
+        if (!loaded) {
+            return null;
+        }
+        Standing s = new Standing();
+        s.thing = thing;
+        s.at = at;
+        s.body = thing instanceof Body b ? b : null;
+        s.everyone = thing instanceof Shown d && d.everyone();
+        UUID id = UUID.randomUUID();
+        standing.put(id, s);
+        return id;
+    }
+
+    @Override
+    public boolean stands(UUID id) {
+        return standing.containsKey(id);
+    }
+
+    @Override
+    public void away(UUID id) {
+        standing.remove(id);
+    }
+
+    @Override
+    public void move(UUID id, Spot to, int ticks) {
+        standing.get(id).at = to;
+    }
+
+    @Override
+    public void reshape(UUID id, Shown now, int ticks) {
+        standing.get(id).thing = now;
+    }
+
+    @Override
+    public void dress(UUID id, Body now) {
+        standing.get(id).body = now;
+    }
+
+    @Override
+    public void pose(UUID id, Pose pose) {
+        standing.get(id).pose = pose;
+    }
+
+    @Override
+    public void wave(UUID id) {
+        heard.add(new Heard("wave", standing.get(id).at));
+    }
+
+    @Override
+    public List<Player> viewers() {
+        return List.copyOf(players);
+    }
+
+    @Override
+    public boolean draws(Player player) {
+        return pack.contains(player);
+    }
+
+    @Override
+    public void show(Player player, UUID id, boolean seen) {
+        if (seen) {
+            standing.get(id).seenBy.add(player);
+        } else {
+            standing.get(id).seenBy.remove(player);
+        }
+    }
+
+    @Override
+    public Spot where(Player player) {
+        return where.get(player);
+    }
+
+    @Override
+    public void hold(Player player, String art, String name) {
+        if (art == null) {
+            hands.remove(player.getUniqueId());
+        } else {
+            hands.put(player.getUniqueId(), art);
+        }
+    }
+
+    @Override
+    public void hat(Player player, Material hat, String name) {
+        if (hat == null) {
+            hats.remove(player.getUniqueId());
+        } else {
+            hats.put(player.getUniqueId(), hat);
+        }
+    }
+
+    @Override
+    public List<String> outfit(Player player) {
+        return List.of("dress_pink");
+    }
+
+    @Override
+    public void sound(Spot at, String sound, double volume, double pitch) {
+        check(sound, pitch);
+        heard.add(new Heard(sound, at));
+    }
+
+    @Override
+    public void sound(Player player, String sound, double volume, double pitch) {
+        check(sound, pitch);
+        heard.add(new Heard(sound, null));
+    }
+
+    private static void check(String sound, double pitch) {
+        if (!sound.matches("[a-z_.]+") || pitch < 0.5 || pitch > 2) {
+            throw new AssertionError("no such sound: " + sound + " at " + pitch);
+        }
+    }
+
+    @Override
+    public void sparkle(Spot at, Particle what, int count, double spread, double speed) {
+        if (what.getDataType() != Void.class) {
+            throw new AssertionError(what + " needs more than a place");
+        }
+        heard.add(new Heard(what.name(), at));
+    }
+
+    @Override
+    public void crumbs(Spot at, Material material, int count) {
+        heard.add(new Heard("crumbs", at));
+    }
+
+    /** What stands in the plan there; a lid, a vase or a bell that isn't one is a mistake. */
+    private static void there(Cell at, String... blocks) {
+        String is = BLOCKS.getOrDefault(at, "nothing");
+        for (String b : blocks) {
+            if (is.startsWith("minecraft:" + b)) {
+                return;
+            }
+        }
+        throw new AssertionError("no " + String.join(" or ", blocks) + " at " + at + " but " + is);
+    }
+
+    private static Spot middle(Cell at) {
+        return new Spot(at.x() + 0.5, at.y(), at.z() + 0.5, 0, 0);
+    }
+
+    @Override
+    public void lid(Cell at, boolean open) {
+        there(at, "chest", "pink_shulker_box");
+        if (open ? lids.add(at) : lids.remove(at)) {
+            heard.add(new Heard(open ? "lid.open" : "lid.close", middle(at)));
+        }
+    }
+
+    @Override
+    public void wobble(Cell at) {
+        there(at, "decorated_pot");
+        heard.add(new Heard("wobble", middle(at)));
+    }
+
+    @Override
+    public void ring(Cell at) {
+        there(at, "bell");
+        heard.add(new Heard("bell", middle(at)));
+    }
+
+    @Override
+    public void lidsDown() {
+        lids.clear();
+    }
+
+    // ---- the screens --------------------------------------------------------------------------------------------------------------
+
+    @Override
+    public void askLevel(Player player, SkillLevel now, Consumer<SkillLevel> then) {
+        screens.add("level");
+        if (levelTapped != null) {
+            then.accept(levelTapped);
+        }
+    }
+
+    @Override
+    public void askWish(Player player, Consumer<TeaRules.Food> then) {
+        screens.add("wish");
+        if (wishTapped != null) {
+            then.accept(wishTapped);
+        }
+    }
+
+    @Override
+    public void wardrobe(Player player) {
+        screens.add("wardrobe");
+    }
+
+    // ---- questions ------------------------------------------------------------------------------------------------------------------
+
+    /** The models (or plain things) this player sees now. */
+    List<String> sees(Player p) {
+        List<String> out = new ArrayList<>();
+        for (Standing s : standing.values()) {
+            if (s.thing instanceof Shown shown && (s.everyone || s.seenBy.contains(p))) {
+                out.add(shown.model() != null ? shown.model().substring("hcm:".length()) : shown.material().name());
+            }
+        }
+        return out;
+    }
+
+    long count(Class<? extends Thing> kind) {
+        return standing.values().stream().filter(s -> kind.isInstance(s.thing)).count();
+    }
+
+    Set<String> sounds() {
+        Set<String> out = new HashSet<>();
+        heard.forEach(h -> out.add(h.what()));
+        return out;
+    }
+}

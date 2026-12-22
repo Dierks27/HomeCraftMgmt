@@ -199,13 +199,15 @@ final class SideRooms {
                 keep.add(key);
                 put(w, key, c + "@" + p, p.trophy(), () -> cup(w, c, p));
             }
-            // 0.42.0: an empty record pedestal has a little glass case, "the next trophy goes here"
-            for (int slot = TrophyShelf.PODIUM; slot < pedestals.size(); slot++) {
+            // 0.42.0: an empty record pedestal has a little glass case, "the next trophy goes here"; 0.69.0: an empty
+            // step of the podium too (a week with two players left 3rd's bare), but not while people stand there
+            for (int slot = photo ? TrophyShelf.PODIUM : 0; slot < pedestals.size(); slot++) {
                 if (!filled.contains(slot)) {
                     ClubhousePlanner.Pedestal p = pedestals.get(slot);
                     String key = "case:" + slot;
                     keep.add(key);
-                    put(w, key, "case@" + p, p.trophy(), () -> glassCase(w, p));
+                    ClubhousePlanner.Place3 at = cupMiddle(slot, p); // on the podium, the middle of its step
+                    put(w, key, "case@" + at, at, () -> glassCase(w, at));
                 }
             }
             for (int slot : TrophyShelf.won(cups, nowCups)) {
@@ -453,7 +455,7 @@ final class SideRooms {
     private Shown door(World w, ClubhousePlanner.Place3 at, String tap, String permissions) {
         List<UUID> all = new ArrayList<>();
         String facing = facing(at.yaw());
-        double bx = Math.floor(at.x());
+        double bx = doorX(at.x());
         double bz = Math.floor(at.z());
         for (int half = 0; half < 2; half++) {
             String data = "minecraft:dark_oak_door[facing=" + facing + ",half=" + (half == 0 ? "lower" : "upper")
@@ -473,6 +475,14 @@ final class SideRooms {
         }
         all.add(target.getUniqueId());
         return new Shown(tap, all, List.of(), List.of());
+    }
+
+    /**
+     * The west side of a door at {@code x}: its block's; 0.69.0: a place right between two blocks (the trophy hall's
+     * middle line) has the door's middle there.
+     */
+    static double doorX(double x) {
+        return x == Math.rint(x) ? x - 0.5 : Math.floor(x);
     }
 
     /** 0.61.0: how big the Mini World's tiny secret door is (of a door). */
@@ -903,6 +913,16 @@ final class SideRooms {
         });
     }
 
+    /** What is behind the visitor's name over their big cup: a deep blue plate. */
+    static final int NAME_BACK = 0xE0101A66;
+
+    /** 0.69.0: a part of what stands on a ledge's empty place: a little gold foot with a small glass case on it. */
+    record Waiting(Material block, double up, float wide, float high) {
+    }
+
+    static final List<Waiting> WAITING = List.of(new Waiting(Material.GOLD_BLOCK, 0, 0.44f, 0.06f),
+            new Waiting(Material.GLASS, 0.06, 0.36f, 0.42f));
+
     /** Where a visitor's seen trophies are kept (their keys), under {@code gen.clubhouse.}. */
     static final String SEEN_KEY = ClubhouseRoom.META_PREFIX + "secret.seen.";
 
@@ -1012,6 +1032,18 @@ final class SideRooms {
                 p.spawnParticle(Particle.END_ROD, l, 10, 0.3, 0.4, 0.3, 0.01);
             }
         }
+        for (int n = drawn.size(); ledges && n < shelf.size(); n++) { // 0.69.0: a place still empty waits for its trophy
+            for (Waiting part : WAITING) {
+                Location at = loc(w, shelf.get(n), part.up());
+                mine.add(w.spawn(at.subtract(part.wide() / 2, 0, part.wide() / 2), BlockDisplay.class, e -> {
+                    hidden(e);
+                    e.setRotation(0f, 0f);
+                    e.setBlock(part.block().createBlockData());
+                    e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(part.wide(),
+                            part.high(), part.wide()), new Quaternionf()));
+                }).getUniqueId());
+            }
+        }
         if (drawn.stream().anyMatch(t -> fresh.contains(t.key()))) {
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1.1f);
         }
@@ -1039,10 +1071,11 @@ final class SideRooms {
                 e.setBillboard(Display.Billboard.CENTER);
                 e.setTransformation(scale(0.8f));
                 e.setDefaultBackground(false);
-                e.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+                e.setBackgroundColor(Color.fromARGB(NAME_BACK)); // 0.69.0: it reads before the sunrise and the ledges too
+                e.setBrightness(new Display.Brightness(15, 15));
                 e.setShadowed(true);
                 e.setAlignment(TextDisplay.TextAlignment.CENTER);
-                e.text(Text.of("&6\u2605 &e" + p.getName() + " &6\u2605"));
+                e.text(Text.of("&6\u2605 &f&l" + p.getName() + " &6\u2605"));
             }).getUniqueId());
         }
         for (UUID e : mine) {
@@ -1220,13 +1253,26 @@ final class SideRooms {
                 e.setBrightness(new Display.Brightness(15, 15));
             }).getUniqueId());
         }
-        all.add(label(w, loc(w, p.trophy(), CUP_LABEL_UP), c.label(), 0.45f).getUniqueId());
+        all.add(label(w, loc(w, cupMiddle(c.slot(), p), CUP_LABEL_UP), c.label(), cupLabelSize(c.slot())).getUniqueId());
         return new Shown(c.toString(), all, models, plain);
     }
 
-    /** An empty pedestal's little glass case (0.42.0), on its trophy block. */
-    private Shown glassCase(World w, ClubhousePlanner.Pedestal p) {
-        BlockDisplay b = w.spawn(new Location(w, p.trophy().x() - 0.3, p.trophy().y(), p.trophy().z() - 0.3),
+    /** 0.69.0: the podium's names are read from the door: bigger, 1st's the biggest, over the middle of its step. */
+    static float cupLabelSize(int slot) {
+        return slot == 0 ? 0.9f : slot < TrophyShelf.PODIUM ? 0.8f : 0.45f;
+    }
+
+    /** Where a cup's label or an empty glass case stands: the cup's place, or on the podium the middle of the step. */
+    static ClubhousePlanner.Place3 cupMiddle(int slot, ClubhousePlanner.Pedestal p) {
+        ClubhousePlanner.Place3 c = p.trophy();
+        ClubhousePlanner.Place3 h = p.head();
+        return slot >= TrophyShelf.PODIUM ? c : new ClubhousePlanner.Place3((c.x() + h.x()) / 2, c.y(),
+                (c.z() + h.z()) / 2, c.yaw());
+    }
+
+    /** An empty pedestal's little glass case (0.42.0), where its trophy stands. */
+    private Shown glassCase(World w, ClubhousePlanner.Place3 at) {
+        BlockDisplay b = w.spawn(new Location(w, at.x() - 0.3, at.y(), at.z() - 0.3),
                 BlockDisplay.class, e -> {
                     WorldEntities.tag(e, club, null);
                     e.setBlock(Material.GLASS.createBlockData());

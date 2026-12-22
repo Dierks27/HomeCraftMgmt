@@ -48,6 +48,8 @@ class ShippedLayoutTest {
         }
         out.put("clubhouse", ClubhouseSettings.defaults().box());
         out.put("falling_floors", FallingFloorsSettings.defaults().box());
+        out.put("floor_is_lava", com.dierks.homecraft.games.lava.LavaSettings.defaults().box());
+        out.put("castle", com.dierks.homecraft.games.castle.CastleSettings.defaults().box());
         KeepArea k = DailySettings.Archive.shipped().keep();
         KeepArea keep = new KeepArea(k.x(), k.y(), k.z(), plots, k.gap());
         for (int n = 1; n <= plots; n++) {
@@ -107,7 +109,7 @@ class ShippedLayoutTest {
     @Test
     void nothingShippedIsInSightOfAnythingElseAtViewDistance32EvenWithAHundredKeptPlots() {
         Map<String, Box> layout = shipped(BIG_KEEP);
-        assertEquals(26 + 2 + BIG_KEEP, layout.size(), "26 halves, 2 extras and 100 plots");
+        assertEquals(26 + 4 + BIG_KEEP, layout.size(), "26 halves, 4 extras and 100 plots");
         assertEquals(List.of(), Sight.pairs(spots(layout), Sight.DESIGN_VIEW), "no pair in sight at 32");
         assertEquals(0, bruteInSight(layout, Sight.DESIGN_VIEW), "the brute force agrees: no chunk of one is sent"
                 + " to anyone on another");

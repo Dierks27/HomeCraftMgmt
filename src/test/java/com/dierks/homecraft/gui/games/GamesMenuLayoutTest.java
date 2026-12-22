@@ -112,6 +112,7 @@ class GamesMenuLayoutTest {
         m.put("hide_seek", List.of(Game.Tab.LITTLE));                     // 0.61.0, inside the Clubhouse
         m.put("snowball", List.of(Game.Tab.LITTLE, Game.Tab.TOGETHER));   // 0.62.0, the Hub's, at Christmas
         m.put("group", List.of(Game.Tab.TOGETHER));                       // 0.68.0: Play together, the tab's first tile
+        m.put("castle", List.of(Game.Tab.LITTLE));                        // Rosebell Castle: straight in, one tap
         return m;
     }
 

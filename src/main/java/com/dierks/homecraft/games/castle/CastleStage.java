@@ -1,0 +1,178 @@
+package com.dierks.homecraft.games.castle;
+
+import com.dierks.homecraft.games.castle.CastleSite.Cell;
+import com.dierks.homecraft.games.castle.CastleSite.Spot;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Player;
+
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+/**
+ * The one way anything of the castle's stands in the world, moves, sounds or sparkles, lids and bells of the plan's own
+ * blocks included. {@link LiveCastleStage} is the
+ * server's; the tests have one that writes everything down, so a whole tea party runs in a unit test and "is anything
+ * left standing" or "did that place give itself away" is a question with an answer.
+ *
+ * <p>A room of the castle seldom needs this itself: it shows things with {@link CastleProps}, moves figures with
+ * {@link CastleFigures}, and uses the stage for {@link #sound}, {@link #sparkle}, {@link #hold} and {@link #hat}, and for
+ * what a block of the castle can do ({@link #lid}, {@link #wobble}, {@link #ring}). Whatever stands is
+ * tagged as the castle's, never saved, and swept when the castle starts. Main thread only.
+ */
+interface CastleStage {
+
+    /** Something that can stand in the world. */
+    sealed interface Thing permits Shown, Body, TapBox {
+    }
+
+    /** How a display turns: not at all, round to whoever looks, or right at them. */
+    enum Turn {
+        FIXED, UPRIGHT, ALL
+    }
+
+    /**
+     * One item drawn in the air ({@link CastleProps} makes them): {@code material}, or the pack's {@code model} on it.
+     * Its floor's middle is {@code side}, {@code up} and {@code ahead} (towards where it faces) of where it stands.
+     *
+     * @param light    0 to 15, or -1 for the light of the place
+     * @param everyone seen by everybody from the start; otherwise by nobody until {@link CastleStage#show}
+     */
+    record Shown(Material material, String model, double side, double up, double ahead, double sx, double sy, double sz,
+                 Turn turn, int light, boolean everyone) implements Thing {
+    }
+
+    /**
+     * An animal, or a person (a {@link EntityType#MANNEQUIN}), who does nothing by itself.
+     *
+     * @param face   a person's face: a default skin's name ({@code noor}, {@code alex}...), or {@code null}
+     * @param as     whose skin a person has, or {@code null} for the face
+     * @param outfit what a person has on from the Wardrobe (piece ids), as each viewer's pack draws it
+     * @param touch  anything else about it, once it stands (a coat, a pose), or {@code null}
+     */
+    record Body(EntityType type, double scale, boolean baby, String face, UUID as, List<String> outfit,
+                Consumer<Entity> touch) implements Thing {
+
+        static Body animal(EntityType type, double scale) {
+            return new Body(type, scale, false, null, null, List.of(), null);
+        }
+
+        /** A person with a default skin's face, in pieces from the Wardrobe. */
+        static Body person(String face, String... outfit) {
+            return new Body(EntityType.MANNEQUIN, 1, false, face, null, List.of(outfit), null);
+        }
+
+        Body young() {
+            return new Body(type, scale, true, face, as, outfit, touch);
+        }
+
+        Body wearing(List<String> pieces) {
+            return new Body(type, scale, baby, face, as, List.copyOf(pieces), touch);
+        }
+
+        /** This person looking like {@code player} ({@code null}: their own face again). */
+        Body like(UUID player) {
+            return new Body(type, scale, baby, face, player, outfit, touch);
+        }
+
+        Body with(Consumer<Entity> then) {
+            return new Body(type, scale, baby, face, as, outfit, touch == null ? then : touch.andThen(then));
+        }
+    }
+
+    /** An unseen box a tap lands on, its floor's middle where it stands. */
+    record TapBox(double width, double height) implements Thing {
+    }
+
+    /** What a person does with their body. */
+    enum Pose {
+        STAND, BOW
+    }
+
+    // ---- what stands -----------------------------------------------------------------------------------------------------
+
+    /** Put {@code thing} there. @return its id, or {@code null} when it can't stand there now */
+    UUID stand(Thing thing, Spot at);
+
+    /** Whether it still stands. */
+    boolean stands(UUID id);
+
+    /** Take it away (nothing, when it is gone already). */
+    void away(UUID id);
+
+    /** Move it; a display glides there in {@code ticks}, a body or a box is there at once (move those a bit each tick). */
+    void move(UUID id, Spot to, int ticks);
+
+    /** A display's size and place about itself change to {@code now}'s, in {@code ticks}. */
+    void reshape(UUID id, Shown now, int ticks);
+
+    /** What a person has on and whose face they have, now. */
+    void dress(UUID id, Body now);
+
+    void pose(UUID id, Pose pose);
+
+    /** A person waves; an animal does nothing. */
+    void wave(UUID id);
+
+    // ---- who sees it -------------------------------------------------------------------------------------------------------
+
+    /** Everybody who could see the castle's things: the players in its world. */
+    List<Player> viewers();
+
+    /** Whether {@code player} is drawn the pack's models. */
+    boolean draws(Player player);
+
+    /** Whether {@code player} sees it ({@link Shown#everyone} things are seen anyway). */
+    void show(Player player, UUID id, boolean seen);
+
+    // ---- the visitors ---------------------------------------------------------------------------------------------------------
+
+    /** Where a player stands and which way they look. */
+    Spot where(Player player);
+
+    /** A picture in their hand until {@link #hold} says otherwise: a model of {@code CastleArt}; {@code null}: nothing. */
+    void hold(Player player, String art, String name);
+
+    /**
+     * A vanilla thing on their head until {@link #hat} says otherwise, over whatever crown they came in (a hat box's silly
+     * hats); {@code null}: nothing, and their crown shows again.
+     */
+    void hat(Player player, Material hat, String name);
+
+    /** What they have on from the Wardrobe (piece ids). */
+    List<String> outfit(Player player);
+
+    // ---- sounds and sparkles --------------------------------------------------------------------------------------------------
+
+    /** A sound for everybody near ({@code sound} is its id, {@code block.bell.use}). */
+    void sound(Spot at, String sound, double volume, double pitch);
+
+    /** A sound only {@code player} hears. */
+    void sound(Player player, String sound, double volume, double pitch);
+
+    /** {@code count} of a particle, spread so far each way; one with colours or an item of its own can't be used. */
+    void sparkle(Spot at, Particle what, int count, double spread, double speed);
+
+    /** Crumbs of {@code material}. */
+    void crumbs(Spot at, Material material, int count);
+
+    // ---- what the castle's own blocks can do: nothing here changes a block, so the castle still matches its plan ------------
+
+    /**
+     * The lid of the chest or hat box there goes up, or down again, for everybody to see, with its own sound. It stays up
+     * until it is put down (or the castle's last visitor is gone).
+     */
+    void lid(Cell at, boolean open);
+
+    /** The vase there wobbles once. */
+    void wobble(Cell at);
+
+    /** The bell there swings and rings. */
+    void ring(Cell at);
+
+    /** Every lid that is up goes down (the kit says so when it puts everything away). */
+    void lidsDown();
+}

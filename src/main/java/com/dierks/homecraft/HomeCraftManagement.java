@@ -108,10 +108,12 @@ public final class HomeCraftManagement extends JavaPlugin {
      * 29 = Thanksgiving's two Minis: the Cooked Turkey 2026 (the Family Feast's) joins the Turkey Mini 2026's series,
      * the Turkey Mini 2026 (Catch the Turkey's) gets the turkey's head where it is still revision 26's, and the
      * welcome turkey goes off ({@link TurkeyMinisMigration}).
+     * 30 = outfits are shown in Rosebell Castle too: {@code castle} joins {@code dressup.show_in} where the list still has
+     * the Clubhouse ({@link CastleConfigMigration}); the {@code games.castle} block itself is the backfill's.
      * Each of 20, 21, 22, 23, 24, 25 and 27 also refreshes the comments it makes stale, where they are still the
      * plugin's own words ({@link ShippedComments}); 26 makes none stale.
      */
-    static final int CONFIG_REVISION = 29;
+    static final int CONFIG_REVISION = 30;
 
     /**
      * Prefix on a migration log line that should be logged as a WARNING rather than INFO: a step
@@ -1599,6 +1601,11 @@ public final class HomeCraftManagement extends JavaPlugin {
             // Turkey's) given the turkey's head where it is still revision 26's; no welcome turkey. See
             // TurkeyMinisMigration.
             TurkeyMinisMigration.apply(c, log);
+        }
+        if (from < 30) {
+            // Rosebell Castle: outfits are shown there too, where the list still has the Clubhouse. See
+            // CastleConfigMigration.
+            CastleConfigMigration.apply(c, log);
         }
         if (from < CONFIG_REVISION) {
             c.set("config_revision", CONFIG_REVISION);

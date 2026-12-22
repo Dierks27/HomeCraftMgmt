@@ -79,7 +79,14 @@ class CardTilesTest {
                 }
             }
         }
-        assertEquals(List.of("CardGameTiles.java"), setters, "no screen sets a model on its own");
+        java.util.Collections.sort(setters);
+        assertEquals(List.of("CardGameTiles.java", "CastleWishMenu.java"), setters, "no screen sets a model on its own");
+        // the castle's foods (0.69.0): only for a viewer the castle draws its models for, a plain item for anyone else
+        String wishes = Files.readString(BASE.resolve("gui/games/castle/CastleWishMenu.java"));
+        assertTrue(wishes.indexOf("if (draws) {") > 0 && wishes.indexOf("if (draws) {") < wishes.indexOf("setItemModel"),
+                "the castle's menu asks before it sets one");
+        assertTrue(Files.readString(BASE.resolve("games/castle/LiveCastleScreens.java")).contains("stage.draws(player)"),
+                "and it is asked for its own viewer");
         for (String screen : SCREENS) {
             String src = Files.readString(dir.resolve(screen));
             assertTrue(src.contains("CardGameTiles.art(plugin, viewer)"), screen + " asks for its own viewer");

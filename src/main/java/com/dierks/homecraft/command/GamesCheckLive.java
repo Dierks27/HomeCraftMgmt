@@ -202,7 +202,8 @@ final class GamesCheckLive implements GamesCheck.Facts {
         // WP-D fix, and WP-CH: the arena's box and the Clubhouse's, as Fresh Courses' vet and keep see them
         List<Regions.Extra> extraBoxes = DailyCourses.extraBoxes(st, cfg.settings(FallingFloors.SPEC),
                 cfg.settings(com.dierks.homecraft.games.clubhouse.Clubhouse.SPEC),
-                cfg.settings(com.dierks.homecraft.games.lava.FloorIsLava.SPEC));
+                cfg.settings(com.dierks.homecraft.games.lava.FloorIsLava.SPEC),
+                cfg.settings(com.dierks.homecraft.games.castle.Castle.SPEC));
         for (DailySettings.SlotConfig c : all) {
             Slots.Def def = Slots.any(c.id());
             if (def == null) {
@@ -420,6 +421,14 @@ final class GamesCheckLive implements GamesCheck.Facts {
             out.add(new SightCheck.Place(SightCheck.Kind.LAVA, com.dierks.homecraft.games.lava.LavaRegions.NAME,
                     "The Floor Is Lava", lavaBox));
         }
+        com.dierks.homecraft.games.castle.CastleSettings castle = cfg.settings(com.dierks.homecraft.games.castle.Castle.SPEC);
+        String castleClaim = meta.get(com.dierks.homecraft.games.castle.CastleService.CLAIM_KEY);
+        Box castleBox = cfg.readable(com.dierks.homecraft.games.castle.Castle.SPEC.id()) ? castle.box()
+                : claimedBox(castleClaim, world);
+        if (castleBox != null && (cfg.enabled() && castle.enabled() || castleClaim != null)) {
+            out.add(new SightCheck.Place(SightCheck.Kind.CASTLE, com.dierks.homecraft.games.castle.CastleRegions.NAME,
+                    com.dierks.homecraft.games.castle.CastleText.NAME, castleBox));
+        }
         if (w != null) {
             org.bukkit.Location s = w.getSpawnLocation();
             out.add(new SightCheck.Place(SightCheck.Kind.SPAWN, "spawn", "the spawn of " + w.getName(),
@@ -541,9 +550,11 @@ final class GamesCheckLive implements GamesCheck.Facts {
         if (w != null) {
             BukkitWorldPort port = new BukkitWorldPort(plugin, w);
             boolean listed = cfg.common().worlds().stream().anyMatch(x -> x.equalsIgnoreCase(w.getName()));
-            problems = ArenaRegions.problems(box, st, DailyCourses.clubhouseExtras(st, ff,
+            List<Regions.Extra> others = new ArrayList<>(DailyCourses.clubhouseExtras(st, ff,
                     cfg.settings(com.dierks.homecraft.games.clubhouse.Clubhouse.SPEC),
-                    cfg.settings(com.dierks.homecraft.games.lava.FloorIsLava.SPEC)), // WP-CH: apart from the Clubhouse
+                    cfg.settings(com.dierks.homecraft.games.lava.FloorIsLava.SPEC))); // WP-CH: apart from the Clubhouse
+            others.addAll(castleBox(cfg));
+            problems = ArenaRegions.problems(box, st, others,
                     Regions.handBuilt(rows()), new Regions.WorldFacts(w.getName(), listed, w.getMinHeight(),
                             w.getMaxHeight(), port.border(), port.spawn(), st.safeSpot()));
         }
@@ -585,6 +596,7 @@ final class GamesCheckLive implements GamesCheck.Facts {
             List<Regions.Extra> others = new ArrayList<>(DailyCourses.arenaExtras(cfg.settings(FallingFloors.SPEC)));
             others.addAll(DailyCourses.clubhouseExtras(st, cfg.settings(FallingFloors.SPEC),
                     cfg.settings(com.dierks.homecraft.games.clubhouse.Clubhouse.SPEC), ls));
+            others.addAll(castleBox(cfg));
             problems = com.dierks.homecraft.games.lava.LavaRegions.problems(box, st, others, Regions.handBuilt(rows()),
                     new Regions.WorldFacts(w.getName(), listed, w.getMinHeight(), w.getMaxHeight(), port.border(),
                             port.spawn(), st.safeSpot()));
@@ -612,6 +624,54 @@ final class GamesCheckLive implements GamesCheck.Facts {
 
     // ---- end The Floor Is Lava ----
 
+    // ---- Rosebell Castle ----
+
+    /** Its box as its neighbours' own checks see it: only where the castle itself fits among them. */
+    private static List<Regions.Extra> castleBox(GamesConfig.Parsed cfg) {
+        return com.dierks.homecraft.games.castle.CastleRegions.extras(
+                cfg.settings(com.dierks.homecraft.games.castle.Castle.SPEC), cfg.settings(DailyCourses.SPEC),
+                cfg.settings(FallingFloors.SPEC), cfg.settings(com.dierks.homecraft.games.clubhouse.Clubhouse.SPEC),
+                cfg.settings(com.dierks.homecraft.games.lava.FloorIsLava.SPEC));
+    }
+
+    /** Rosebell Castle from its config, the world, the claim and the running castle; read-only. */
+    @Override
+    public CastleCheck.Facts castle() {
+        GamesConfig.Parsed cfg = config();
+        com.dierks.homecraft.games.castle.CastleSettings s = cfg.settings(com.dierks.homecraft.games.castle.Castle.SPEC);
+        DailySettings st = cfg.settings(DailyCourses.SPEC);
+        String world = st.world().isBlank() ? (cfg.common().worlds().isEmpty() ? "" : cfg.common().worlds().get(0))
+                : st.world();
+        World w = world.isBlank() ? null : Bukkit.getWorld(world);
+        Box box = s.box();
+        List<String> problems = List.of();
+        if (w != null) {
+            BukkitWorldPort port = new BukkitWorldPort(plugin, w);
+            boolean listed = cfg.common().worlds().stream().anyMatch(x -> x.equalsIgnoreCase(w.getName()));
+            // apart from everything else, as its own host checks before it builds
+            List<Regions.Extra> others = com.dierks.homecraft.games.castle.CastleRegions.others(st,
+                    cfg.settings(FallingFloors.SPEC), cfg.settings(com.dierks.homecraft.games.clubhouse.Clubhouse.SPEC),
+                    cfg.settings(com.dierks.homecraft.games.lava.FloorIsLava.SPEC));
+            problems = com.dierks.homecraft.games.castle.CastleRegions.problems(box, st, others, Regions.handBuilt(rows()),
+                    new Regions.WorldFacts(w.getName(), listed, w.getMinHeight(), w.getMaxHeight(), port.border(),
+                            port.spawn(), st.safeSpot()));
+        }
+        ArenaCheck.Claim claim;
+        try {
+            String c = new GenMetaDao(plugin.database()).get(com.dierks.homecraft.games.castle.CastleService.CLAIM_KEY);
+            claim = c == null ? ArenaCheck.Claim.UNCLAIMED
+                    : c.equals(com.dierks.homecraft.games.castle.CastleService.claimText(world, box))
+                    ? ArenaCheck.Claim.CLAIMED : ArenaCheck.Claim.MOVED;
+        } catch (SQLException | RuntimeException e) {
+            claim = ArenaCheck.Claim.UNKNOWN;
+        }
+        com.dierks.homecraft.games.castle.Castle running = com.dierks.homecraft.games.castle.Castle.running(games());
+        return new CastleCheck.Facts(cfg.enabled() && s.enabled(), world, w != null, box.describe(), problems, claim,
+                running == null ? null : running.closedWhy(), running != null && running.ready());
+    }
+
+    // ---- end Rosebell Castle ----
+
     // ---- the Clubhouse (WP-CH) ----
 
     /** The Clubhouse from its config, the world, the claim and the running room; read-only. */
@@ -630,7 +690,8 @@ final class GamesCheckLive implements GamesCheck.Facts {
         if (w != null) {
             BukkitWorldPort port = new BukkitWorldPort(plugin, w);
             boolean listed = cfg.common().worlds().stream().anyMatch(x -> x.equalsIgnoreCase(w.getName()));
-            List<Regions.Extra> arena = DailyCourses.arenaExtras(cfg.settings(FallingFloors.SPEC));
+            List<Regions.Extra> arena = new ArrayList<>(DailyCourses.arenaExtras(cfg.settings(FallingFloors.SPEC)));
+            arena.addAll(castleBox(cfg));
             Regions.WorldFacts facts = new Regions.WorldFacts(w.getName(), listed, w.getMinHeight(), w.getMaxHeight(),
                     port.border(), port.spawn(), st.safeSpot());
             List<Regions.Area> handBuilt = Regions.handBuilt(rows());

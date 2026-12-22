@@ -200,12 +200,14 @@ class CardArtTest {
         // 0.62.0: and Santa's two candy canes, three files each (CandyCaneArtTest)
         // 0.63: and the Kitchen's foods, produce and seeds, three files each (FoodArtTest)
         // 0.63.0: and the farm's growing plants, three files a stage (CropArtTest)
-        assertEquals(2 * ClubModels.all().size() + 3 * 53 + 3 * BallArt.BALLS.size()
+        // and the painted machines' pictures, however many sheets each has (MachineArtTest)
+        assertEquals(2 * ClubModels.all().size() + ClubModels.pictures(Set.of(), Set.of()).size() + 3 * 53 + 3 * BallArt.BALLS.size()
                 + 3 * CandyCaneArt.NAMES.size() + 3 * FoodArt.names().size() + 3 * CropArt.names().size()
                 + 3 * WandArt.names().size() // and the Magic Wand's pictures, three files each (WandArtTest)
                 + 1 // and one language file: the name Jade shows for the plants' namespace (CropArtTest)
                 + DressArt.files(Set.of(), Set.of()).size() // dress-up and the unicorn (DressArtTest)
-                + PlayArt.files(Set.of(), Set.of()).size(), // Rudolph's nose, golf, the dimmed snowball (PlayArtTest)
+                + PlayArt.files(Set.of(), Set.of()).size() // Rudolph's nose, golf, the dimmed snowball (PlayArtTest)
+                + 3 * CastleArt.names().size(), // and Rosebell Castle's models, three files each (CastleArtTest)
                 files.size());
         assertTrue(files.containsKey("assets/hcm/items/cabinet_whack.json"));
         assertTrue(files.containsKey("assets/hcm/items/card_king_hearts.json"));

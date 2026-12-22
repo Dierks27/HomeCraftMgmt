@@ -44,6 +44,7 @@ class PodiumHeadroomTest {
         out.put("a wing kept at its old size", SETTINGS.oldBox());
         out.put("the grown wing at the old height", SETTINGS.box());
         out.put("the tall box (the high Parlor and the attic)", SETTINGS.highBox());
+        out.put("the tallest box (the trophy hall's dome)", SETTINGS.domeBox());
         return out;
     }
 
@@ -170,8 +171,10 @@ class PodiumHeadroomTest {
             }
         }
         assertEquals(row - before, after - row, "midway between the two beams either side of it");
-        assertEquals(ClubhousePlanner.GROWN_UP_BEAM_Z, ClubhousePlanner.ATTIC_BEAM_Z, "the attic's beams are the same rows");
-        for (Box box : List.of(SETTINGS.box(), SETTINGS.highBox())) {
+        for (int beam : TrophyHall.BEAM_Z) { // plan 19: the low ceiling's short beams, out from the walls
+            assertTrue(Math.abs(beam - row) >= 3, "nor one of the low ceiling's: " + beam);
+        }
+        for (Box box : List.of(SETTINGS.box(), SETTINGS.highBox(), SETTINGS.domeBox())) {
             ClubhouseSite site = ClubhousePlanner.plan(box);
             Map<Long, String> b = RegularSpots.blocks(site.plan());
             int[] h = ClubhousePlanner.hallAt(box);
@@ -195,18 +198,29 @@ class PodiumHeadroomTest {
             assertEquals(mid, site.podium().get(0).x(), 1e-9, "1st on the room's middle line");
             assertEquals(mid - site.podium().get(2).x(), site.podium().get(1).x() - mid, 1e-9, "2nd and 3rd mirror");
             int cx = box.minX() + h[0] + (ClubhousePlanner.SECRET_CX - ClubhousePlanner.TROPHY_X0);
-            assertEquals(ClubhousePlanner.TROPHY_RUG, b.get(RegularSpots.key(cx - 1, box.minY() + h[1] + 1,
-                    box.minZ() + row)), "the red runner runs past the gold step");
-            // the lanterns still hang from the beams (never loose in the air), and none near the podium's row
-            for (int k : ClubhousePlanner.GROWN_UP_BEAM_Z) {
-                for (int i : new int[]{h[0] + 4, h[0] + 11}) {
-                    assertEquals(ClubhousePlanner.HANGING, b.get(RegularSpots.key(box.minX() + i, box.minY() + h[1] + 4,
-                            box.minZ() + k)), "a lantern under the beam of row " + k);
-                    String beam = b.get(RegularSpots.key(box.minX() + i, box.minY() + h[1] + 5, box.minZ() + k));
-                    assertNotNull(beam, "hung from a beam");
-                    assertTrue(ClubhousePlanner.id(beam).endsWith("_log"), "hung from a beam: " + beam);
+            assertEquals(ClubhousePlanner.TROPHY_RUG, b.get(RegularSpots.key(cx, box.minY() + h[1] + 1,
+                    box.minZ() + row - 2)), "the red runs up to the stage");
+            // every lantern hangs from something (never loose in the air), and none within five of a winner's head
+            int lanterns = 0;
+            ClubhouseSite.Spot first = site.podium().get(0);
+            for (Map.Entry<Long, String> e : b.entrySet()) {
+                if (!e.getValue().equals(ClubhousePlanner.HANGING)) {
+                    continue;
                 }
+                int y = (int) ((e.getKey() << 52) >>> 52);
+                int x = (int) (e.getKey() >> 38);
+                int z = (int) ((e.getKey() << 26) >> 38);
+                int across = x - box.minX() - h[0];
+                if (y <= box.minY() + h[1] || across < 0 || across > 15 || z < box.minZ() + 32) {
+                    continue; // another room's
+                }
+                lanterns++;
+                String over = b.get(RegularSpots.key(x, y + 1, z));
+                assertNotNull(over, "hung from something at " + x + "," + y + "," + z);
+                assertTrue(ClubhousePlanner.id(over).matches(".*(chain|fence|gold_block)"), "hung from " + over);
+                assertTrue(Math.hypot(x + 0.5 - first.x(), z + 0.5 - first.z()) > 3 || y > first.y() + 5, "clear of 1st");
             }
+            assertTrue(lanterns >= 8, "lamps: " + lanterns);
         }
         // downstairs, a wing kept at its old size: the Trophy Room is seven high and keeps its podium
         Box old = SETTINGS.oldBox();
@@ -225,7 +239,9 @@ class PodiumHeadroomTest {
     @Test
     void theCheckFailsForTheOldPodium() {
         Box box = SETTINGS.highBox();
-        ClubhouseSite site = ClubhousePlanner.plan(box);
+        ClubhouseSite now = ClubhousePlanner.plan(box); // in the hall as it was before plan 19
+        ClubhouseSite site = new ClubhouseSite(OldTrophyHall.plan(now), now.spawns(), now.podium(), now.board(),
+                now.inside(), now.more());
         int[] h = ClubhousePlanner.hallAt(box);
         ClubhouseSite.Spot old = new ClubhouseSite.Spot(box.minX() + h[0] + ClubhousePlanner.HALL_PODIUM_X[0] + 1.0,
                 box.minY() + h[1] + 4, box.minZ() + ClubhousePlanner.MAIN_Z + 13 + 0.5, 180f);

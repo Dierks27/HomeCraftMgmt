@@ -96,6 +96,8 @@ public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMi
      * at {@value #SIZE_Y} high (plan 16's Parlor).
      */
     public static final int HIGH_Y = ClubhousePlanner.HIGH_Y;
+    /** Plan 19: its height with the trophy hall's dome ({@link #domeBox}); without those rows the hall has a low ceiling. */
+    public static final int DOME_Y = ClubhousePlanner.DOME_Y;
     /** The box's depth before plan 13 (the main room and a 16-row wing). */
     public static final int OLD_SIZE_Z = ClubhousePlanner.MAIN_Z + ClubhousePlanner.OLD_ANNEX_Z;
 
@@ -244,6 +246,19 @@ public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMi
      */
     public Box loftBox() {
         return Box.sized(origin.get(0), origin.get(1) + SIZE_Y, origin.get(2), SIZE_X, HIGH_Y - SIZE_Y, SIZE_Z);
+    }
+
+    /** Plan 19: the tallest box, 32 x {@value #DOME_Y} x 64: {@link #highBox} and the trophy hall's dome over it. */
+    public Box domeBox() {
+        return Box.sized(origin.get(0), origin.get(1), origin.get(2), SIZE_X, DOME_Y, SIZE_Z);
+    }
+
+    /**
+     * Plan 19: the rows over {@link #highBox} (its whole footprint): claimed on their own, once the loft's rows are. Only
+     * the attic's trophy hall rises into them; over everything else they stay air.
+     */
+    public Box domeRows() {
+        return Box.sized(origin.get(0), origin.get(1) + HIGH_Y, origin.get(2), SIZE_X, DOME_Y - HIGH_Y, SIZE_Z);
     }
 
     /** Plan 13: the box at its old size, 32 x 16 x 48 (the wing's first 16 rows): a room that can't take its new rows. */

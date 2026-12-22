@@ -45,7 +45,7 @@ class HighParlorTest {
      * the castle, the Mouse House, the toadstool, the shrink-bottle stand), its upstairs from the High Parlor (the high
      * Parlor, the attic and its trophy hall). The High Parlor's branch alone was 70833e01c7c3.
      */
-    static final String HIGH_HASH = "acdcc4603096"; // plan 18: plan 17's (deb0a4216ea4) with the attic's podium moved and lowered
+    static final String HIGH_HASH = "05fd1646bdd2"; // plan 19: plan 18's (acdcc4603096) with the trophy hall made over (TrophyHallTest)
 
     private static final int F = ClubhousePlanner.UP_FLOOR;
     private static final int FEET = F + 1;
@@ -70,7 +70,7 @@ class HighParlorTest {
     @Test
     void theHighRoomIsPinnedAndTheOtherSizesAreKept() {
         assertEquals(HIGH_HASH, SITE.plan().hash(), "plan 17's high room is pinned: a change is a decision");
-        assertEquals(18, ClubhousePlanner.ALGO);
+        assertEquals(19, ClubhousePlanner.ALGO);
         assertEquals(SITE.plan().hash(), ClubhousePlanner.plan(HIGH).plan().hash(), "the same box, the same room");
         assertEquals(ClubhousePlannerTest.OLD_HASH, ClubhousePlanner.plan(Box.sized(MAIN.minX(), MAIN.minY(),
                 MAIN.minZ(), 32, 16, ClubhouseSettings.OLD_SIZE_Z)).plan().hash(), "a wing kept at its old size is plan"
@@ -120,8 +120,10 @@ class HighParlorTest {
                 boolean attic = i >= ClubhousePlanner.ATTIC_X0 && i <= ClubhousePlanner.ATTIC_X0 + 15;
                 assertEquals(attic, !ClubhousePlanner.ROOF_GLASS.equals(roof), "glass, or the attic's floor: " + i + ","
                         + k);
-                if (attic) {
-                    assertEquals(ClubhousePlanner.ROOF_GLASS, at(i, ClubhousePlanner.ATTIC_ROOF, k), "the attic's roof");
+                if (attic) { // plan 19: the trophy hall's low ceiling, coloured glass in a white edge
+                    String over = id(at(i, ClubhousePlanner.ATTIC_ROOF, k));
+                    assertTrue(over.endsWith("_stained_glass") || over.equals(ClubhousePlanner.MARBLE_WHITE), "the"
+                            + " attic's roof: " + over);
                 }
                 assertNotNull(at(i, F, k), "the Parlor's floor is whole");
             }

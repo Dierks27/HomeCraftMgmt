@@ -85,7 +85,7 @@ public final class ClubhousePlanner {
      * cave with the secret room's tiny door at its back; the garden path ends at the side doorway, and a shrink-bottle
      * stand stands by the Mini World's doorways; the party floor, the trampoline, the maze and the doll's house are as
      * they were. The podium and the record pedestals leave the Party Room for the trophy hall upstairs, in the secret
-     * room's front half ({@link #hallOfFame}). Upstairs (the owner: "the parlor is great - but we need to make the
+     * room's front half ({@link TrophyHall}). Upstairs (the owner: "the parlor is great - but we need to make the
      * ceilings much taller ... the TV is in a weird spot ... Maybe we remake the parlor again to give it more space?"):
      * the high Parlor ({@link #highParlor}). The box grows {@value #HIGH_Y} high over its whole footprint (the 14 rows
      * over it claimed on their own, {@code ClubhouseRoom#LOFT_CLAIM_KEY}); the Parlor takes the whole upstairs, 30 x 30
@@ -100,9 +100,16 @@ public final class ClubhousePlanner {
      * the hall is five blocks of air under a glass roof that is the top of the box: on the old podium's gold step,
      * three high, a head was in the beams' row with the glass on it and the next beam at its face. Now every step has a
      * standing player's two blocks and one more to spare, clear to the glass. Nothing else moved; a wing kept at its
-     * old size (its podium downstairs, in a room seven high) is still plan 12's room, block for block.
+     * old size (its podium downstairs, in a room seven high) is still plan 12's room, block for block. 19 (0.69.0; the
+     * owner, of the trophy hall: "that trophy room looks really rough still"): the trophy hall made over
+     * ({@link TrophyHall}): a white hall with an arch and a colour for each record, one stage with a champion's arch, a
+     * bench of three either side of it, lit ledges and the big cup before a sunrise of glass. In the attic it has a glass
+     * dome over the podium: the box grows {@value TrophyHall#DOME_ROWS} rows more ({@link #DOME_Y}), claimed on their own
+     * ({@code ClubhouseRoom#DOME_CLAIM_KEY}); a box without them, or at the old height, has the same hall under a low
+     * ceiling of coloured glass. Everything with a place keeps it but for half a block to the middle line, and the
+     * records, a pillar between them now; no other room changed, and a wing kept at its old size is still plan 12's room.
      */
-    public static final int ALGO = 18;
+    public static final int ALGO = 19;
     /** The plan's "slot" name. */
     public static final String SLOT = "clubhouse";
 
@@ -154,10 +161,20 @@ public final class ClubhousePlanner {
      * over it (the loft), so the upstairs can rise over the main room's roof. Only a grown wing has it.
      */
     public static final int HIGH_Y = 30;
+    /** Plan 19: the tall box's height with the trophy hall's dome: {@value TrophyHall#DOME_ROWS} rows more. */
+    public static final int DOME_Y = HIGH_Y + TrophyHall.DOME_ROWS;
 
-    /** Whether {@code box} is plan 17's tall one: the grown wing with the high Parlor and the attic over it. */
+    /**
+     * Whether {@code box} is plan 17's tall one: the grown wing with the high Parlor and the attic over it (plan 19: with
+     * or without the dome's rows).
+     */
     static boolean high(Box box) {
-        return box.sizeY() == HIGH_Y && grown(box);
+        return (box.sizeY() == HIGH_Y || box.sizeY() == DOME_Y) && grown(box);
+    }
+
+    /** Whether {@code box} has room for the trophy hall's dome (plan 19). */
+    static boolean domed(Box box) {
+        return box.sizeY() == DOME_Y && grown(box);
     }
 
     /**
@@ -519,7 +536,7 @@ public final class ClubhousePlanner {
         if (box == null || box.sizeX() != ClubhouseSettings.SIZE_X || !depthOk(box.sizeZ())
                 || box.sizeY() != ClubhouseSettings.SIZE_Y && !high(box)) {
             throw new IllegalArgumentException("the Clubhouse box is " + ClubhouseSettings.SIZE_X + " x "
-                    + HIGH_Y + " x " + ClubhouseSettings.SIZE_Z + " (or " + ClubhouseSettings.SIZE_Y + " high, or "
+                    + HIGH_Y + " x " + ClubhouseSettings.SIZE_Z + " (or " + DOME_Y + " high with its dome, or " + ClubhouseSettings.SIZE_Y + " high, or "
                     + (MAIN_Z + OLD_ANNEX_Z) + " deep with its side rooms at their old size, or " + MAIN_Z
                     + " deep without them), not "
                     + (box == null ? "missing" : box.sizeX() + " x " + box.sizeY() + " x " + box.sizeZ()));
@@ -600,7 +617,8 @@ public final class ClubhousePlanner {
                 + (r.arcade() ? ", the Arcade Room" : "") + (r.trophy() ? grown(box)
                 ? ", the Kids' Party Room (a dance floor, a trampoline, the Mini World to its back wall)"
                 : ", the Trophy Room" : "")
-                + (r.secret() ? high(box) ? ", a secret room in the attic" : ", a secret room" : "")
+                + (r.secret() ? domed(box) ? ", a secret room in the attic with a glass dome" : high(box)
+                ? ", a secret room in the attic" : ", a secret room" : "")
                 + (r.parlor() ? high(box) ? ", the high Game Parlor" : ", the Game Parlor" : ""),
                 "plan " + ALGO);
         Plan plan = Plan.of(SLOT, ALGO, 0L, box, b.palette, b.ops, List.of(), List.of(), null, summary, 0);
@@ -1455,7 +1473,7 @@ public final class ClubhousePlanner {
      *   <li><b>The meadow</b> (plan 17, the Mini World's south half, where plan 15's trophy end was): the Mouse House
      *   ({@link #mouseHouse}), the castle ({@link #castle}), the toadstool ({@link #toadstool}) and the cave
      *   ({@link #cave}), with the secret room's tiny door at its back. The cups are in the trophy hall upstairs
-     *   ({@link #hallOfFame}).</li>
+     *   ({@link TrophyHall}).</li>
      *   <li><b>The shrink-bottle stand</b> (plan 17, {@link #STAND}): a shelf of tiny-you bottles by the doorways.</li>
      * </ul>
      * Every place to stand is lit, every way is walked on foot (no jump needed), nothing anywhere is lower than two blocks
@@ -1469,7 +1487,7 @@ public final class ClubhousePlanner {
         miniWorld(b);
         b.set(STAND[0], 1, STAND[1], shelf("east")); // plan 17: the shrink-bottle stand by the doorways
         // plan 17: the podium and the record pedestals left the Party Room (the Mini World has its back wall now): they
-        // stand in the trophy hall upstairs, at the secret room's front ({@link #hallOfFame})
+        // stand in the trophy hall upstairs, at the secret room's front ({@link TrophyHall})
         for (int k : PARTY_BEAM_Z) {
             for (int i = TROPHY_X0 + 1; i <= TROPHY_X0 + 14; i++) {
                 b.set(i, SIDE_TOP, k, log("x"));
@@ -2107,7 +2125,8 @@ public final class ClubhousePlanner {
     public static Box secretInside(Box box) {
         if (high(box)) {
             return new Box(box.minX() + ATTIC_X0 + 1, box.minY() + ATTIC_FLOOR + 1, box.minZ() + ATTIC_Z0 + 1,
-                    box.minX() + ATTIC_X0 + 14, box.minY() + ATTIC_TOP, box.minZ() + z1(box));
+                    box.minX() + ATTIC_X0 + 14, box.minY() + (domed(box) ? ATTIC_FLOOR + TrophyHall.DOME_TOP - 1
+                    : ATTIC_TOP), box.minZ() + z1(box));
         }
         return upInside(box, TROPHY_X0);
     }
@@ -2180,24 +2199,18 @@ public final class ClubhousePlanner {
         upShell(b, x0, PLANKS);
         for (int i = x0 + 1; i <= x0 + 14; i++) {
             for (int k = SIDE_Z0 + 1; k <= b.z1; k++) {
-                boolean runner = b.big && Math.abs(i - SECRET_CX) <= 1 && k < GROWN_SECRET_CZ;
-                b.set(i, UP_FLOOR + 1, k, runner ? TROPHY_RUG : RUG);
+                b.set(i, UP_FLOOR + 1, k, RUG);
                 if (Math.floorMod(i - x0, 3) == 2 && Math.floorMod(k - SIDE_Z0, 3) == 2) {
                     b.set(i, UP_FLOOR, k, LIGHT);
                 }
             }
         }
         if (b.big) {
-            for (int i : new int[]{x0 + 1, x0 + 14}) {
-                b.set(i, UP_FLOOR + 1, SIDE_Z0 + 1, PLANTER);
-                b.set(i, UP_FLOOR + 2, SIDE_Z0 + 1, SHRUB);
-            }
-        }
-        if (b.big) {
-            hallOfFame(b, x0, UP_FLOOR); // plan 17: the weekly podium and the record pedestals, up from the Party Room
+            TrophyHall.build(b); // plan 19 (plan 17: the weekly podium and the record pedestals, up from the Party Room)
+            return;
         }
         for (int y : LEDGE_Y) {
-            for (int k = b.big ? SECRET_LEDGE_Z0 : SIDE_Z0 + 2; k <= b.z1 - 1; k++) {
+            for (int k = SIDE_Z0 + 2; k <= b.z1 - 1; k++) {
                 b.set(x0 + 1, y, k, LEDGE_SLAB);
                 b.set(x0 + 14, y, k, LEDGE_SLAB);
             }
@@ -2574,10 +2587,8 @@ public final class ClubhousePlanner {
     static final int ATTIC_FLOOR = HIGH_ROOF;
     static final int ATTIC_TOP = ATTIC_FLOOR + (UP_TOP - UP_FLOOR);
     static final int ATTIC_ROOF = ATTIC_TOP + 1;
-    /** How much higher the attic's ledges are than the old secret room's, and its middle (the big cup's column). */
+    /** How much higher the attic's ledges are than the old secret room's. */
     static final int ATTIC_UP = ATTIC_FLOOR - UP_FLOOR;
-    static final int ATTIC_CX = ATTIC_X0 + (SECRET_CX - TROPHY_X0);
-    static final int[] ATTIC_BEAM_Z = GROWN_UP_BEAM_Z;
 
     /** The high Parlor's or the attic's x offset of Mob Races' table in {@code box}. */
     static int trackX0(Box box) {
@@ -2806,32 +2817,6 @@ public final class ClubhousePlanner {
     }
 
     /**
-     * Plan 17, the trophy hall (the owner asked for a bigger Mini World, which takes the Party Room's trophy end): the
-     * weekly podium and the eight record pedestals move up to the front half of the secret room (the attic over the
-     * high Parlor; in a room kept at its old height, the secret room over the Party Room), in front of its ledges. The
-     * podium (as the Trophy Room's: 1st in the middle and highest, 2nd east, 3rd west) stands across the room's middle
-     * facing the door, so "Photo time!" faces whoever comes in; a record pedestal pair (the cup, then its holder's head)
-     * at each of {@link #HALL_RECORD_Z} on both side walls. The tiny dark door in the Mini World's cave leads up.
-     */
-    private static void hallOfFame(Builder b, int x0, int floor) {
-        String[] top = {GOLD, IRON, COPPER_STEP};
-        for (int n = 0; n < 3; n++) {
-            int blocks = (int) Math.ceil(HALL_PODIUM_TOP[n]); // plan 18: two, one, and a half (a slab)
-            for (int dx = 0; dx < 2; dx++) {
-                for (int j = 1; j <= blocks; j++) {
-                    b.set(x0 + HALL_PODIUM_X[n] + dx, floor + j, HALL_PODIUM_Z, j < blocks ? PLANKS : top[n]);
-                }
-            }
-        }
-        for (int z : HALL_RECORD_Z) {
-            for (int x : new int[]{x0 + 1, x0 + 14}) {
-                b.set(x, floor + 1, z, PEDESTAL);
-                b.set(x, floor + 1, z + 1, PEDESTAL);
-            }
-        }
-    }
-
-    /**
      * The trophy hall's podium (each plinth's west block, from the room's west wall: 1st, 2nd, 3rd, as {@link
      * #ROOM_PODIUM_X} in the Trophy Room), its row, and the record pedestals' rows (each the cup's; its head the row
      * after).
@@ -2859,7 +2844,39 @@ public final class ClubhousePlanner {
     static final int HEAD_SPARE = 1;
     /** The third step: a waxed cut-copper slab (half a block; waxed, so it stays copper). */
     static final String COPPER_STEP = "minecraft:waxed_cut_copper_slab[type=bottom,waterlogged=false]";
-    static final int[] HALL_RECORD_Z = {MAIN_Z + 3, MAIN_Z + 5, MAIN_Z + 7, MAIN_Z + 9};
+    /** Plans 17 and 18: the record pairs' rows, with nothing between them (plan 19: {@link TrophyHall#RECORD_Z}). */
+    static final int[] OLD_HALL_RECORD_Z = {MAIN_Z + 3, MAIN_Z + 5, MAIN_Z + 7, MAIN_Z + 9};
+
+    /**
+     * Which trophy hall stands in a grown box: plan 19's, or, in a room the owner saved or is editing (it keeps its own
+     * blocks through an update), plan 18's or plan 17's. The winners, the cups, the heads, the door and the visitor's own
+     * trophies go where that hall has its places, never where the new plan's would be.
+     */
+    enum Hall {
+        PLAN_17, PLAN_18, NOW;
+
+        /**
+         * The hall of a grown {@code box}, going by the blocks that are there ({@code at}: the block at {x, y, z}, or
+         * {@code null} for air): plan 19's has the big cup's four pillars, plan 18's had one.
+         */
+        static Hall of(Box box, java.util.function.Function<int[], String> at) {
+            if (!grown(box)) {
+                return NOW;
+            }
+            if (oldPodium(box, at)) {
+                return PLAN_17;
+            }
+            int[] h = hallAt(box);
+            for (int[] c : new int[][]{{7, 0}, {8, 0}, {7, 1}, {8, 1}}) {
+                String there = at.apply(new int[]{box.minX() + h[0] + c[0], box.minY() + h[1] + 1,
+                        box.minZ() + TrophyHall.CUP_Z + c[1]});
+                if (WalkGrid.free(there) || WalkGrid.carpet(there)) {
+                    return PLAN_18;
+                }
+            }
+            return NOW;
+        }
+    }
 
     /**
      * Whether the trophy hall of a grown {@code box} still has plan 17's podium, going by the blocks that are there
@@ -2891,74 +2908,18 @@ public final class ClubhousePlanner {
 
     /**
      * The attic (plan 17): the secret trophy room over the high Parlor's back half: its floor (lights in it, which are
-     * the Parlor's ceiling lights there), its walls, beams and glass roof; then plan 15's room inside: a brown rug with a
-     * red runner from the door to the big cup's pedestal, a planter either side of the door, two rows of trophy ledges
-     * round three walls, lanterns hung from the beams.
+     * the Parlor's ceiling lights there), and on it the trophy hall ({@link TrophyHall}, plan 19), under its dome in a box
+     * with the rows for it.
      */
     private static void attic(Builder b) {
-        int x0 = ATTIC_X0;
-        int z0 = ATTIC_Z0;
-        int z1 = b.z1 + 1;
-        int f = ATTIC_FLOOR;
-        for (int i = x0; i <= x0 + 15; i++) {
-            for (int k = z0; k <= z1; k++) {
-                b.set(i, f, k, PLANKS);
-                b.set(i, ATTIC_ROOF, k, ROOF_GLASS);
-                boolean edgeX = i == x0 || i == x0 + 15;
-                boolean edgeZ = k == z0 || k == z1;
-                if (!edgeX && !edgeZ) {
-                    continue;
-                }
-                String axis = edgeZ && !edgeX ? "x" : "z";
-                for (int j = f + 1; j <= ATTIC_TOP; j++) {
-                    String block;
-                    if (edgeX && edgeZ) {
-                        block = log("y");
-                    } else if (j <= f + 2) {
-                        block = PLANKS;
-                    } else if (j == f + 3) {
-                        block = log(axis);
-                    } else {
-                        block = PLASTER;
-                    }
-                    b.set(i, j, k, block);
-                }
+        for (int i = 0; i <= 15; i++) {
+            for (int k = ATTIC_Z0; k <= b.z1 + 1; k++) {
+                boolean edge = i == 0 || i == 15 || k == ATTIC_Z0 || k == b.z1 + 1;
+                boolean light = !edge && i % 3 == 2 && Math.floorMod(k - ATTIC_Z0, 3) == 2;
+                b.set(ATTIC_X0 + i, ATTIC_FLOOR, k, light ? LIGHT : PLANKS);
             }
         }
-        for (int k : ATTIC_BEAM_Z) {
-            for (int i = x0 + 1; i <= x0 + 14; i++) {
-                b.set(i, ATTIC_TOP, k, log("x"));
-            }
-        }
-        for (int i = x0 + 1; i <= x0 + 14; i++) {
-            for (int k = z0 + 1; k <= b.z1; k++) {
-                boolean runner = Math.abs(i - ATTIC_CX) <= 1 && k < GROWN_SECRET_CZ;
-                b.set(i, f + 1, k, runner ? TROPHY_RUG : RUG);
-                if (Math.floorMod(i - x0, 3) == 2 && Math.floorMod(k - z0, 3) == 2) {
-                    b.set(i, f, k, LIGHT);
-                }
-            }
-        }
-        for (int i : new int[]{x0 + 1, x0 + 14}) {
-            b.set(i, f + 1, z0 + 1, PLANTER);
-            b.set(i, f + 2, z0 + 1, SHRUB);
-        }
-        hallOfFame(b, x0, f);
-        for (int y : LEDGE_Y) {
-            for (int k = SECRET_LEDGE_Z0; k <= b.z1 - 1; k++) {
-                b.set(x0 + 1, y + ATTIC_UP, k, LEDGE_SLAB);
-                b.set(x0 + 14, y + ATTIC_UP, k, LEDGE_SLAB);
-            }
-            for (int i = x0 + 2; i <= x0 + 13; i++) {
-                b.set(i, y + ATTIC_UP, b.z1, LEDGE_SLAB);
-            }
-        }
-        b.set(ATTIC_CX, f + 1, GROWN_SECRET_CZ, PEDESTAL);
-        for (int i : new int[]{x0 + 4, x0 + 11}) {
-            for (int k : ATTIC_BEAM_Z) {
-                b.set(i, ATTIC_TOP - 1, k, HANGING); // hung from the beams
-            }
-        }
+        TrophyHall.build(b);
     }
 
     /**
@@ -3104,39 +3065,62 @@ public final class ClubhousePlanner {
 
     /** Where the secret room's visitor arrives (its north end, facing in), and the door back out (on its north wall). */
     public static ClubhouseSite.Spot secretArrival(Box box) {
-        if (high(box)) { // plan 17: the attic's north end
-            return new ClubhouseSite.Spot(box.minX() + ATTIC_CX + 0.5, box.minY() + ATTIC_FLOOR + 1,
-                    box.minZ() + ATTIC_Z0 + 2.5, 0f);
-        }
-        return new ClubhouseSite.Spot(box.minX() + SECRET_CX + 0.5, box.minY() + UP_FLOOR + 1, box.minZ() + SIDE_Z0 + 2.5,
-                0f);
+        return secretArrival(box, Hall.NOW);
+    }
+
+    static ClubhouseSite.Spot secretArrival(Box box, Hall hall) {
+        Place3 at = secretMiddle(box, hall, 1, SIDE_Z0 + 2.5, 0f);
+        return new ClubhouseSite.Spot(at.x(), at.y(), at.z(), at.yaw());
     }
 
     public static Place3 secretExit(Box box) {
-        if (high(box)) {
-            return new Place3(box.minX() + ATTIC_CX + 0.5, box.minY() + ATTIC_FLOOR + 1, box.minZ() + ATTIC_Z0 + 1.15, 0f);
-        }
-        return new Place3(box.minX() + SECRET_CX + 0.5, box.minY() + UP_FLOOR + 1, box.minZ() + SIDE_Z0 + 1.15, 0f);
+        return secretExit(box, Hall.NOW);
     }
 
-    /** The secret room's centre pedestal top (the visitor's head stands there). */
+    static Place3 secretExit(Box box, Hall hall) {
+        return secretMiddle(box, hall, 1, SIDE_Z0 + 1.15, 0f);
+    }
+
+    /** The secret room's centre pedestal top (the visitor's big gold cup stands there). */
     public static Place3 secretCentre(Box box) {
-        if (high(box)) {
-            return new Place3(box.minX() + ATTIC_CX + 0.5, box.minY() + ATTIC_FLOOR + 2,
-                    box.minZ() + GROWN_SECRET_CZ + 0.5, 180f);
-        }
-        return new Place3(box.minX() + SECRET_CX + 0.5, box.minY() + UP_FLOOR + 2, box.minZ() + secretCz(box) + 0.5,
-                180f);
+        return secretCentre(box, Hall.NOW);
+    }
+
+    static Place3 secretCentre(Box box, Hall hall) {
+        boolean now = grown(box) && hall == Hall.NOW; // plan 19: on the corner of its plinth's four pillars
+        return secretMiddle(box, hall, 2, now ? TrophyHall.CUP_Z + 1.0 : secretCz(box) + 0.5, 180f);
+    }
+
+    /** Whether a column ({@code x}, {@code z} from the tall box's corner) is the attic's, its walls too. */
+    static boolean overAttic(int x, int z) {
+        return x >= ATTIC_X0 && x <= ATTIC_X0 + TrophyHall.LAST && z >= ATTIC_Z0;
+    }
+
+    /**
+     * A place on the secret room's middle line, {@code up} over its floor's layer. Plan 19: the room's true middle (its
+     * door, the runner and the podium on one line); before, and in a wing at its old size, half a block west of it.
+     */
+    private static Place3 secretMiddle(Box box, Hall hall, int up, double z, float yaw) {
+        int[] h = hallAt(box);
+        double x = h[0] + (grown(box) && hall == Hall.NOW ? 8.0 : SECRET_CX - TROPHY_X0 + 0.5);
+        return new Place3(box.minX() + x, box.minY() + h[1] + up, box.minZ() + z, yaw);
     }
 
     /**
      * The secret room's trophy places, on its ledges (each a ledge top's middle, facing into the room): the lower row
-     * round the three walls first, then the upper row.
+     * round the three walls first, then the upper row (plan 19's hall: {@link TrophyHall#shelf}).
      */
     public static List<Place3> secretShelf(Box box) {
+        return secretShelf(box, Hall.NOW);
+    }
+
+    static List<Place3> secretShelf(Box box, Hall hall) {
         List<Place3> out = new ArrayList<>();
         int x0 = high(box) ? ATTIC_X0 : TROPHY_X0; // plan 17: the same ledges, up in the attic
         int up = high(box) ? ATTIC_UP : 0;
+        if (grown(box) && hall == Hall.NOW) {
+            return TrophyHall.shelf(box); // plan 19: from the middle of the back wall outward
+        }
         for (int y : LEDGE_Y) {
             double top = box.minY() + y + up + 1;
             for (int k = grown(box) ? SECRET_LEDGE_Z0 + 1 : SIDE_Z0 + 3; k <= z1(box) - 1; k += 2) {
@@ -3340,11 +3324,12 @@ public final class ClubhousePlanner {
      * 2 x 1 plinth (its cup and head are taken down for the photo), facing the archway.
      */
     static List<ClubhouseSite.Spot> roomPodium(Box box) {
-        return roomPodium(box, false);
+        return roomPodium(box, Hall.NOW);
     }
 
-    /** {@link #roomPodium(Box)}, or with {@code old} on plan 17's podium in a grown box's hall ({@link #oldPodium}). */
-    static List<ClubhouseSite.Spot> roomPodium(Box box, boolean old) {
+    /** {@link #roomPodium(Box)} in a grown box's {@code hall} (plan 17's podium stood three rows nearer the door). */
+    static List<ClubhouseSite.Spot> roomPodium(Box box, Hall hall) {
+        boolean old = hall == Hall.PLAN_17;
         List<ClubhouseSite.Spot> out = new ArrayList<>();
         if (grown(box)) { // plan 17: the trophy hall's podium, upstairs
             int[] h = hallAt(box);
@@ -3449,22 +3434,24 @@ public final class ClubhousePlanner {
      * in the same order.
      */
     public static List<Pedestal> pedestals(Box box) {
-        return pedestals(box, false);
+        return pedestals(box, Hall.NOW);
     }
 
-    /** {@link #pedestals(Box)}, or with {@code old} the first three on plan 17's podium ({@link #oldPodium}). */
-    static List<Pedestal> pedestals(Box box, boolean old) {
+    /** {@link #pedestals(Box)} in a grown box's {@code hall}: the podium's three and the records where it has them. */
+    static List<Pedestal> pedestals(Box box, Hall hall) {
+        boolean old = hall == Hall.PLAN_17;
         List<Pedestal> out = new ArrayList<>();
         if (grown(box)) { // plan 17: in the trophy hall upstairs, the same eleven in the same order
             int[] h = hallAt(box);
             for (int n = 0; n < 3; n++) {
                 double y = box.minY() + h[1] + 1 + hallStep(n, old);
                 double z = box.minZ() + (old ? OLD_HALL_PODIUM_Z : HALL_PODIUM_Z) + 0.5;
-                out.add(new Pedestal(new Place3(box.minX() + h[0] + HALL_PODIUM_X[n] + 0.5, y, z, 180f),
-                        new Place3(box.minX() + h[0] + HALL_PODIUM_X[n] + 1.5, y, z, 180f)));
+                int head = n == 2 && hall == Hall.NOW ? 0 : 1; // plan 19: 3rd's head on the outside, as 2nd's is
+                out.add(new Pedestal(new Place3(box.minX() + h[0] + HALL_PODIUM_X[n] + 1.5 - head, y, z, 180f),
+                        new Place3(box.minX() + h[0] + HALL_PODIUM_X[n] + 0.5 + head, y, z, 180f)));
             }
             for (int[] side : new int[][]{{h[0] + 1, -90}, {h[0] + 14, 90}}) {
-                for (int z : HALL_RECORD_Z) {
+                for (int z : hall == Hall.NOW ? TrophyHall.RECORD_Z : OLD_HALL_RECORD_Z) {
                     double x = box.minX() + side[0] + 0.5;
                     out.add(new Pedestal(new Place3(x, box.minY() + h[1] + 2, box.minZ() + z + 0.5, side[1]),
                             new Place3(x, box.minY() + h[1] + 2, box.minZ() + z + 1.5, side[1])));
@@ -3593,6 +3580,9 @@ public final class ClubhousePlanner {
         }
         if (rooms != null && rooms.trophy() && grown(box)) {
             partyDecor(out, box);
+        }
+        if (rooms != null && rooms.secret() && grown(box)) {
+            out.addAll(TrophyHall.decor(box)); // plan 19
         }
         return out;
     }
@@ -3958,10 +3948,23 @@ public final class ClubhousePlanner {
         return b.seats;
     }
 
+    /**
+     * Plan 19: the trophy hall's two benches' cushions (three seats either side of the podium), only while it is built
+     * and in a grown wing (the old size's secret room has none).
+     */
+    public static List<Seat> secretSeats(Box box) {
+        if (!grown(box)) {
+            return List.of();
+        }
+        Builder b = new Builder(box);
+        TrophyHall.build(b);
+        return b.seats;
+    }
+
     // ---- the builder -------------------------------------------------------------------------------
 
     /** The plan being built: one op per block (a later set replaces an earlier one), in box offsets. */
-    private static final class Builder {
+    static final class Builder {
         final Box box;
         final List<String> palette = new ArrayList<>();
         final List<BlockOp> ops = new ArrayList<>();

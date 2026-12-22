@@ -62,6 +62,6 @@ class ChristmasFunBackfillTest {
 
     @Test
     void theRevisionDoesNotMove() {
-        assertEquals(29, HomeCraftManagement.CONFIG_REVISION, "the little events ride the backfill, not a new revision");
+        assertEquals(30, HomeCraftManagement.CONFIG_REVISION, "the little events ride the backfill, not a new revision");
     }
 }

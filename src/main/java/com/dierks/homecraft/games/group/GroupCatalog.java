@@ -33,7 +33,9 @@ public final class GroupCatalog {
         /** The Floor Is Lava, in its playroom. */
         LAVA,
         /** Falling Floors, in its arena. */
-        FLOORS
+        FLOORS,
+        /** Rosebell Castle: a visit together. */
+        CASTLE
     }
 
     /**
@@ -110,11 +112,17 @@ public final class GroupCatalog {
      *
      * @param on  whether its switch is on (off: no entry at all)
      * @param why why it can't be played this minute, or {@code null} (on and ready)
+     * @param fits how many it takes, for a room with a number of its own (a bigger group reads it on the picture)
      */
-    public record Room(boolean on, String why) {
+    public record Room(boolean on, String why, int fits) {
 
         public static final Room OFF = new Room(false, null);
         public static final Room READY = new Room(true, null);
+
+        /** A room that takes any group. */
+        public Room(boolean on, String why) {
+            this(on, why, Integer.MAX_VALUE);
+        }
     }
 
     /** What is open right now. */
@@ -133,6 +141,8 @@ public final class GroupCatalog {
         Room lava();
 
         Room floors();
+
+        Room castle();
     }
 
     /**
@@ -166,9 +176,10 @@ public final class GroupCatalog {
     public static final String SNOWBALL = "snowball";
     public static final String LAVA = "floor_is_lava";
     public static final String FLOORS = "falling_floors";
+    public static final String CASTLE = "castle";
 
     /** The games with an entry each (the tests hold the list to the games' own ids). */
-    public static final List<String> ROOM_GAMES = List.of(HIDE_SEEK, SNOWBALL, LAVA, FLOORS);
+    public static final List<String> ROOM_GAMES = List.of(HIDE_SEEK, SNOWBALL, LAVA, FLOORS, CASTLE);
 
     private GroupCatalog() {
     }
@@ -199,12 +210,14 @@ public final class GroupCatalog {
         room(out, s.snowball(), Kind.SNOWBALL, SNOWBALL, "Snowball Fight", "SNOWBALL", groupMax);
         room(out, s.lava(), Kind.LAVA, LAVA, "The Floor Is Lava", "LAVA_BUCKET", groupMax);
         room(out, s.floors(), Kind.FLOORS, FLOORS, "Falling Floors", "TNT", groupMax);
+        room(out, s.castle(), Kind.CASTLE, CASTLE, com.dierks.homecraft.games.castle.CastleText.NAME, "GOLDEN_HELMET",
+                groupMax);
         return out;
     }
 
     private static void room(List<Entry> out, Room r, Kind kind, String gameId, String name, String icon, int max) {
         if (r != null && r.on()) {
-            out.add(new Entry(kind, gameId, "", name, icon, 1, max, r.why()));
+            out.add(new Entry(kind, gameId, "", name, icon, 1, Math.min(max, r.fits()), r.why()));
         }
     }
 

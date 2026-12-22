@@ -122,6 +122,32 @@ class CastleAliveTest {
         assertTrue(stage.standing.isEmpty());
     }
 
+    @Test
+    void sheStaysWhereSomethingIsStillToComeForAsLongAsSheIsAsked() {
+        lady(true);
+        offered.clear();
+        offered.add(CastleActivity.TIARA);
+        Player lilah = stage.join("Lilah", true);
+        for (int i = 0; i < 40; i++) {
+            stage.run(20);
+            stage.where.put(lilah, lady().plus(1, 0, 1));
+        }
+        assertTrue(off(lady(), 37.5, 36.5) < 0.1, "beside the pedestal: " + lady());
+        stage.kit.evening().finished(List.of(lilah), CastleActivity.TIARA);
+        offered.add(CastleActivity.BALL);
+        for (int i = 0; i < 30; i++) {
+            stage.kit.hostess().stay(CastleActivity.TIARA);
+            stage.run(20);
+            assertTrue(off(lady(), 37.5, 36.5) < 0.1, "the crowning is still to come: " + lady());
+        }
+        for (int i = 0; i < 40; i++) {
+            stage.run(20);
+            stage.where.put(lilah, lady().plus(1, 0, 1));
+        }
+        assertTrue(off(lady(), 51.5, 44.5) < 0.1, "then on to the ball: " + lady());
+        stage.leave(lilah);
+    }
+
     private Shown shown(String model) {
         return (Shown) stage.standing.values().stream().filter(s -> s.thing instanceof Shown d && ("hcm:" + model).equals(
                 d.model())).findFirst().orElseThrow().thing;

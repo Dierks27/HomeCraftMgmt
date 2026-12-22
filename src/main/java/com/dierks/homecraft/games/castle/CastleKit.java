@@ -37,6 +37,7 @@ final class CastleKit {
     private final Supplier<CastleSite> site;
     private final Supplier<List<Player>> visitors;
     private final CastleStage stage;
+    private final CastleHands hands;
     private final CastleTaps taps;
     private final CastleLevels levels;
     private final CastleScreens screens;
@@ -51,6 +52,7 @@ final class CastleKit {
         this.site = site;
         this.visitors = visitors;
         this.stage = stage;
+        this.hands = new CastleHands(stage);
         this.taps = taps;
         this.levels = levels;
         this.screens = screens;
@@ -63,9 +65,14 @@ final class CastleKit {
         return site.get();
     }
 
-    /** Sounds, sparkles, lids and bells, what is in a hand or on a head, where a player stands. */
+    /** Sounds, sparkles, lids and bells, what is on a head, where a player stands. */
     CastleStage stage() {
         return stage;
+    }
+
+    /** What each visitor carries, whichever room it is of. */
+    CastleHands hands() {
+        return hands;
     }
 
     CastleTaps taps() {
@@ -160,6 +167,7 @@ final class CastleKit {
     /** Whatever anybody left standing goes, and every lid is down. */
     void clear() {
         sets.forEach(CastleSet::clear);
+        hands.clear();
         stage.lidsDown();
     }
 }

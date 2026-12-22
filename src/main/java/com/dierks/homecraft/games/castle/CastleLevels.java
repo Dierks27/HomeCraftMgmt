@@ -16,7 +16,8 @@ import java.util.UUID;
  * <p>Within a round, {@link Easing} helps somebody who is stuck.
  *
  * <p>Kept in {@code player_counters}: {@code castle.level.<activity>} (1 to 3, or nothing chosen) and
- * {@code castle.done.<activity>} (how often it was finished). A store that can't be read costs nobody their game: they
+ * {@code castle.done.<activity>} (how often it was finished), and {@code castle.note.<what>}, a room's own small notes
+ * ({@link #note}). A store that can't be read costs nobody their game: they
  * have the turtle for now.
  */
 final class CastleLevels {
@@ -31,6 +32,7 @@ final class CastleLevels {
     static final String PREFIX = "castle.";
     private static final String LEVEL = PREFIX + "level.";
     private static final String DONE = PREFIX + "done.";
+    private static final String NOTE = PREFIX + "note.";
 
     private final Store store;
     private final Map<UUID, Map<String, Long>> known = new HashMap<>();
@@ -61,6 +63,16 @@ final class CastleLevels {
     /** They finished it once more ({@link CastleEvening#finished} says so; nobody else needs to). */
     void done(UUID player, CastleActivity activity) {
         put(player, DONE + activity.id(), times(player, activity) + 1L);
+    }
+
+    /** Something a room must still know when they come back another day; 0 when nothing was noted. */
+    long noted(UUID player, String what) {
+        return of(player).getOrDefault(NOTE + what, 0L);
+    }
+
+    /** {@link #noted} from now on, a restart in between or not. */
+    void note(UUID player, String what, long value) {
+        put(player, NOTE + what, value);
     }
 
     /** They are gone: read again when they come back. */

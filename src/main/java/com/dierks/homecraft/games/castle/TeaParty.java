@@ -356,16 +356,19 @@ final class TeaParty implements CastleRoom {
             }
             return;
         }
+        if (!kit.hands().give(p, this, f.art(), f.label(), false, () -> hands.remove(id))) {
+            kit.stage().sound(p, "block.note_block.hat", 0.6, 1.4); // their hand is full: a jewel to be hidden
+            return;
+        }
         hands.put(id, f);
         rules.atSideboard(id); // whose it was has to be remembered
-        kit.stage().hold(p, f.art(), f.label());
         kit.stage().sound(p, "entity.item.pickup", 0.6, 1.2);
     }
 
     /** What they carry is on the sideboard again. */
     private void putBack(Player p) {
         if (hands.remove(p.getUniqueId()) != null) {
-            kit.stage().hold(p, null, null);
+            kit.hands().empty(p, this);
             kit.stage().sound(p, "entity.item.pickup", 0.6, 0.8);
         }
     }
@@ -445,7 +448,7 @@ final class TeaParty implements CastleRoom {
         switch (a) {
             case RIGHT -> {
                 hands.remove(id);
-                kit.stage().hold(p, null, null);
+                kit.hands().empty(p, this);
                 eat(seat, food, f, face, voice);
             }
             case WRONG -> { // a giggle: nothing is lost
@@ -867,7 +870,7 @@ final class TeaParty implements CastleRoom {
     private void empties(UUID id) {
         for (Player p : kit.visitors()) {
             if (p.getUniqueId().equals(id)) {
-                kit.stage().hold(p, null, null);
+                kit.hands().empty(p, this);
             }
         }
     }
@@ -897,6 +900,7 @@ final class TeaParty implements CastleRoom {
     @Override
     public void left(UUID player) {
         hands.remove(player);
+        kit.hands().left(player);
         taken.remove(player);
         fetching.remove(player);
         reading.remove(player);

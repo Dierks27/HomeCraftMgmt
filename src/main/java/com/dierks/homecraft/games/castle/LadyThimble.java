@@ -171,6 +171,16 @@ final class LadyThimble implements CastleRoom {
         return post;
     }
 
+    /**
+     * Something of {@code at} is still to come, though its rose is lit already (a crowning): said once a second, she waits
+     * where she is beside it and leads nobody on. Nothing, when she is elsewhere.
+     */
+    void stay(CastleActivity at) {
+        if (target == at && !walking) {
+            busy = Math.max(busy, 2);
+        }
+    }
+
     /** She claps, or waves: a gesture of somebody else's moment. */
     void wave() {
         Figure lady = set.figures().get(NAME);

@@ -500,4 +500,42 @@ class CastleKitTest {
         assertEquals(1, west.z(), 1e-6, "left of west is south");
         assertSame(s, s.facing(s));
     }
+
+    @Test
+    void oneHandHoldsOneThingAndItIsKnownWhose() {
+        FakeStage stage = new FakeStage();
+        Player p = stage.join("Lilah", true);
+        UUID id = p.getUniqueId();
+        CastleHands hands = stage.kit.hands();
+        Object tea = new Object();
+        Object hunt = new Object();
+        List<String> gone = new ArrayList<>();
+        assertTrue(hands.give(p, tea, "castle_food_donut", "Donut", false, () -> gone.add("donut")));
+        assertTrue(hands.give(p, tea, "castle_food_toast", "Toast", false, () -> gone.add("toast")));
+        assertEquals(List.of(), gone, "its own room knows what it does");
+        hands.empty(p, hunt);
+        assertEquals("castle_food_toast", stage.hands.get(id), "not the hunt's to take away");
+        assertTrue(hands.give(p, hunt, "castle_jewel_red", "Hide it!", true, () -> gone.add("jewel")));
+        assertEquals(List.of("toast"), gone);
+        assertFalse(hands.give(p, tea, "castle_food_donut", "Donut", false, () -> gone.add("donut")), "that one stays");
+        hands.empty(p, tea);
+        assertEquals("castle_jewel_red", stage.hands.get(id));
+        hands.empty(p, hunt);
+        assertTrue(stage.hands.isEmpty());
+        assertTrue(hands.give(p, hunt, "castle_jewel_red", "Hide it!", true, () -> gone.add("jewel")));
+        hands.left(id);
+        assertTrue(hands.give(p, tea, "castle_food_donut", "Donut", false, () -> gone.add("donut")), "a new visit, an empty hand");
+        assertEquals(List.of("toast"), gone);
+    }
+
+    @Test
+    void aNoteIsStillThereAnotherDay() {
+        FakeStage stage = new FakeStage();
+        UUID id = FakeStage.player("Lilah").getUniqueId();
+        assertEquals(0, stage.kit.levels().noted(id, "thing"));
+        stage.kit.levels().note(id, "thing", 3);
+        stage.kit.levels().forget(id);
+        assertEquals(3, stage.kit.levels().noted(id, "thing"));
+        assertEquals(Map.of("castle.note.thing", 3L), stage.counters.get(id));
+    }
 }

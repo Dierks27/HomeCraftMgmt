@@ -140,8 +140,8 @@ class WandScreensTest {
     void theActionBarsStars() {
         assertEquals("&d\u273F &6&8\u2606\u2606\u2606\u2606\u2606\u2606\u2606\u2606\u2606",
                 WandService.progressLine(Spell.BLOOM, 0));
-        assertEquals("&d\u273F &6\u2605\u2605\u2605\u2605&8\u2606\u2606\u2606\u2606\u2606",
-                WandService.progressLine(Spell.BLOOM, 5));
+        assertEquals("&d\u273F &6\u2605\u2605\u2605\u2605\u2605&8\u2606\u2606\u2606\u2606",
+                WandService.progressLine(Spell.BLOOM, 5), "five casts, five stars: every step shows");
         assertEquals("&a\u2601 &6\u2605&8\u2606", WandService.progressLine(Spell.RAINBOW_SHEEP, 1));
         assertEquals("&a\u2601 &6\u2605\u2605&8", WandService.progressLine(Spell.RAINBOW_SHEEP, 2));
         for (Spell s : Spell.values()) {

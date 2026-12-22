@@ -50,13 +50,13 @@ class WandBookTest {
     @Test
     void theLastStepLearnsTheSpellAndTheNextQuestBegins() {
         WandBook book = new WandBook();
-        for (int i = 1; i < 10; i++) {
+        for (int i = 1; i < 9; i++) {
             Credit c = book.credit(Quest.Kind.CAST, Spell.SPARKLE, 1, ALL);
             assertEquals(new Credit(Spell.BLOOM, i, false), c);
         }
-        assertEquals(new Credit(Spell.BLOOM, 10, true), book.credit(Quest.Kind.CAST, Spell.SPARKLE, 1, ALL));
+        assertEquals(new Credit(Spell.BLOOM, 9, true), book.credit(Quest.Kind.CAST, Spell.SPARKLE, 1, ALL));
         assertTrue(book.knows(Spell.BLOOM));
-        assertEquals(10, book.progress(Spell.BLOOM), "a learned spell's bar is full");
+        assertEquals(9, book.progress(Spell.BLOOM), "a learned spell's bar is full");
         assertSame(Spell.BUTTERFLIES, book.next(ALL));
         assertNull(book.credit(Quest.Kind.CAST, Spell.SPARKLE, 1, ALL), "Sparkle counts for nothing now");
         // a big step never goes over the goal

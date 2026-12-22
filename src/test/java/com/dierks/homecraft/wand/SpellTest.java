@@ -94,7 +94,8 @@ class SpellTest {
             }
             Quest q = s.quest();
             assertNotNull(q, s.id() + " has an unlock rule");
-            assertTrue(q.goal() >= 2 && q.goal() <= 20, s.id() + ": a small quest, " + q.goal());
+            assertTrue(q.goal() >= 2 && q.goal() <= WandRules.BAR_MAX, s.id() + ": a small quest, one star a step: "
+                    + q.goal());
             assertFalse(q.words().isBlank());
             if (q.kind() == Quest.Kind.CAST) {
                 Spell asked = Spell.byId(q.spell());
@@ -108,9 +109,9 @@ class SpellTest {
                 assertNull(q.spell());
             }
         }
-        assertEquals("Cast Sparkle 10 times", Spell.BLOOM.quest().words());
+        assertEquals("Cast Sparkle 9 times", Spell.BLOOM.quest().words());
         assertEquals("Feed 2 animals", Spell.RAINBOW_SHEEP.quest().words());
-        assertEquals("Jump 20 times", Spell.FLOAT.quest().words());
+        assertEquals("Jump 9 times", Spell.FLOAT.quest().words());
         assertEquals("Pick 5 flowers", Spell.GROW.quest().words());
         assertEquals(1, new Quest(Quest.Kind.JUMP, null, 0).goal(), "a quest is at least one step");
     }

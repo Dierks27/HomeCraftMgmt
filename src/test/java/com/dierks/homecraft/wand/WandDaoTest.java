@@ -86,7 +86,7 @@ class WandDaoTest {
         WandBook back = new WandDao(database).book(lilah);
         assertEquals(4, back.progress(Spell.BLOOM), "the quest carries on where it was");
         assertFalse(back.knows(Spell.BLOOM));
-        for (int i = 0; i < 6; i++) {
+        for (int i = 4; i < Spell.BLOOM.quest().goal(); i++) {
             WandBook.Credit c = back.credit(Quest.Kind.CAST, Spell.SPARKLE, 1, ALL);
             if (c.learned()) {
                 dao.learned(lilah, c.spell());

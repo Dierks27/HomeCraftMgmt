@@ -26,19 +26,19 @@ public enum Spell {
     BUBBLES("bubbles", 2, "Bubbles", "\u25CB", "&b", 0x7FD8FF, Touch.NOTHING, 2.0, Material.HEART_OF_THE_SEA, null),
     /** Flowers come up on the grass for a little while, and fade. */
     BLOOM("bloom", 3, "Bloom", "\u273F", "&d", 0xFF7FBF, Touch.NOTHING, 3.0, Material.PINK_TULIP,
-            Quest.cast("sparkle", 10)),
+            Quest.cast("sparkle", 9)),
     /** Butterflies flutter about. */
     BUTTERFLIES("butterflies", 4, "Butterflies", "\u2740", "&5", 0xB37BFF, Touch.NOTHING, 4.0, Material.ALLIUM,
             Quest.cast("bloom", 3)),
     /** A firework burst that hurts nobody. */
     FIREWORKS("fireworks", 5, "Fireworks", "\u273A", "&c", 0xFF5A4F, Touch.NOTHING, 3.0, Material.FIREWORK_ROCKET,
-            Quest.cast("bubbles", 10)),
+            Quest.cast("bubbles", 9)),
     /** A sheep turns every colour for a minute, then is its own colour again. */
     RAINBOW_SHEEP("rainbow_sheep", 6, "Rainbow Sheep", "\u2601", "&a", 0x6BD46B, Touch.ANIMAL, 5.0,
             Material.PINK_WOOL, Quest.of(Quest.Kind.FEED, 2)),
     /** A gentle hop and a slow, feathery fall. */
     FLOAT("float", 7, "Float", "\u2191", "&f", 0xDDF3FF, Touch.SELF, 8.0, Material.FEATHER,
-            Quest.of(Quest.Kind.JUMP, 20)),
+            Quest.of(Quest.Kind.JUMP, 9)),
     /** The animals nearby do a happy little hop. */
     HAPPY_HOP("happy_hop", 8, "Happy Hop", "\u2665", "&c", 0xFF6F91, Touch.NOTHING, 4.0, Material.RABBIT_FOOT,
             Quest.cast("rainbow_sheep", 3)),
@@ -50,7 +50,7 @@ public enum Spell {
             Quest.cast("grow", 3)),
     /** A rainbow from her to where she points. */
     RAINBOW("rainbow", 11, "Rainbow", "\u2600", "&6", 0xFFA53B, Touch.NOTHING, 6.0, Material.GLOWSTONE_DUST,
-            Quest.cast("fireworks", 10)),
+            Quest.cast("fireworks", 9)),
     /** An animal, or she herself, is tiny for a little while. */
     TINY("tiny", 12, "Tiny", "\u25BC", "&9", 0x5B8DEF, Touch.SIZE, 5.0, Material.BROWN_MUSHROOM,
             Quest.cast("happy_hop", 5)),
@@ -73,7 +73,9 @@ public enum Spell {
     }
 
     /**
-     * How a spell is learned: one small thing a four-year-old can do, shown as pictures with a progress bar.
+     * How a spell is learned: one small thing a four-year-old can do, shown as pictures with a progress bar. No quest
+     * asks for more steps than the bar has stars ({@link WandRules#BAR_MAX}), so every single step lights one more
+     * star: she can't read "7 of 20", and a step that changes nothing on the bar looks like a step that didn't count.
      *
      * @param kind  what is counted
      * @param spell the spell to cast, for {@link Kind#CAST}; otherwise null

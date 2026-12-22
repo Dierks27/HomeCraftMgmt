@@ -277,7 +277,8 @@ final class PlantViews {
         ItemStack it;
         try {
             it = Bukkit.getItemFactory().createItemStack(crop.produceBase().getKey() + "[minecraft:custom_data={\""
-                    + JADE_STACK + "\":{id:\"homecraft:" + crop.id() + "\"}}]");
+                    + JADE_STACK + "\":{id:\"" + com.dierks.homecraft.pack.PackModels.MOD_NAMESPACE + ":" + crop.id()
+                    + "\"}}]");
         } catch (RuntimeException | LinkageError e) {
             it = new ItemStack(crop.produceBase()); // without the mark Jade still takes an item with a model
         }
@@ -313,10 +314,17 @@ final class PlantViews {
         return (float) Math.max(1.0, crop.look().height(stage));
     }
 
+    /**
+     * How far the picture is let down: farmland is a sixteenth short of a block, and the pack's plant model
+     * ({@code pack.CropArt#PARENT}) starts at the bottom of its own block (vanilla's crop model, used until 0.65.1,
+     * had this sixteenth built in).
+     */
+    static final float SINK = 1 / 16f;
+
     /** The picture: a block's size, standing on the farmland (its middle is the display's place). */
     static Transformation modelTransform(Crop crop, int stage) {
         float h = modelHeight(crop, stage);
-        return new Transformation(new Vector3f(0, (h - 1) / 2f, 0), new Quaternionf(), new Vector3f(1, h, 1),
+        return new Transformation(new Vector3f(0, (h - 1) / 2f - SINK, 0), new Quaternionf(), new Vector3f(1, h, 1),
                 new Quaternionf());
     }
 

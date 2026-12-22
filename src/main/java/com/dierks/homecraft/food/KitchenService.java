@@ -2,6 +2,8 @@ package com.dierks.homecraft.food;
 
 import com.dierks.homecraft.HomeCraftManagement;
 import com.dierks.homecraft.config.KitchenConfig;
+import com.dierks.homecraft.crafting.BukkitRecipes;
+import com.dierks.homecraft.crafting.RecipeLedger;
 import com.dierks.homecraft.food.KitchenRecipe.Kind;
 import com.dierks.homecraft.food.KitchenRecipe.Part;
 import com.dierks.homecraft.food.KitchenRecipe.Station;
@@ -56,8 +58,9 @@ import java.util.Set;
  * HCM's namespace ({@code homecraftmanagement:food_<id>[_<station>]}), its tagged parts registered as their base
  * material, so it shows in the vanilla recipe book with pictures and the server finds it; {@link KitchenGuard} then
  * checks every item by its food id. Each has its own book group ({@code homecraft_<id>}), so the book shows every food on
- * its own button rather than one button cycling through them all. Re-registered on {@code /hcm reload}, and unlocked for
- * every player on join (as {@code RecipeManager}'s blocks are).
+ * its own button rather than one button cycling through them all. On {@code /hcm reload} only the ones that changed are
+ * registered again ({@code crafting.RecipeLedger}), and all are unlocked for every player on join (as
+ * {@code RecipeManager}'s blocks are).
  *
  * <p><b>0.64.0, pictures in the recipe book and JEI</b> ({@code kitchen.book_pictures}, while HCM's models are in the
  * pack: {@link #pictured}). The owner looked for the foods in JEI and found cookies, bread and pumpkin pies: CraftBridge
@@ -100,6 +103,11 @@ public final class KitchenService implements Listener {
     private BukkitTask sweep;
     /** 0.64.0: whether the recipes registered now carry the pack's pictures ({@link KitchenRules#bookPictures}). */
     private boolean pictured;
+    /** This owner's name in the plugin's {@code crafting.RecipeLedger}. */
+    static final String OWNER = "kitchen";
+    /** While {@link #registerRecipes} builds them: each recipe wanted on the server, and whose it is. */
+    private Map<NamespacedKey, RecipeLedger.Want<Recipe>> wanted = new LinkedHashMap<>();
+    private Map<NamespacedKey, KitchenRecipe> wantedOf = new LinkedHashMap<>();
 
     /** 0.64.0: the Kitchen in JEI, through CraftBridge's client mod. */
     private final KitchenJei jei;
@@ -130,7 +138,8 @@ public final class KitchenService implements Listener {
 
     /** On disable: the recipes out, the sweep stopped. */
     public void stop() {
-        unregister();
+        plugin.recipes().release(OWNER);
+        registered.clear();
         if (sweep != null) {
             sweep.cancel();
             sweep = null;
@@ -175,64 +184,82 @@ public final class KitchenService implements Listener {
     }
 
     /**
-     * 0.64.0: HCM's models went into the pack (or didn't) after the recipes were registered: on enable the Kitchen
-     * starts before the pack does. The recipes are registered again when that changes what they should carry.
+     * The recipes under the settings of the day. After 0.65.1 they go through the plugin's {@code RecipeLedger}: each
+     * is built, with a print of what it is made of, and only one that is new, changed or gone touches the server (a
+     * reload that changes nothing sends players nothing). {@link #recipesSet} hears what became of them: at once, or
+     * at the end of the reload's batch.
      */
-    public void packChanged() {
-        if (KitchenRules.bookPictures(settings(), packActive()) != pictured) {
-            registerRecipes();
-        }
-    }
-
     void registerRecipes() {
-        unregister();
         KitchenConfig.Kitchen k = settings();
         pictured = KitchenRules.bookPictures(k, packActive());
-        if (!k.enabled()) {
-            plugin.getLogger().info("Kitchen: off (kitchen.enabled) - no Kitchen recipes.");
-            jei.sync(registered, !Bukkit.getOnlinePlayers().isEmpty());
-            return;
-        }
-        int added = 0;
+        wanted = new LinkedHashMap<>();
+        wantedOf = new LinkedHashMap<>();
         byFoodId = 0;
         byExactLook = 0;
         List<String> skipped = new ArrayList<>();
-        for (KitchenRecipe r : KitchenRecipes.ALL) {
-            if (!k.on(r.result())) {
-                skipped.add(r.result());
-                continue;
+        if (!k.enabled()) {
+            plugin.getLogger().info("Kitchen: off (kitchen.enabled) - no Kitchen recipes.");
+        } else {
+            int added = 0;
+            for (KitchenRecipe r : KitchenRecipes.ALL) {
+                if (!k.on(r.result())) {
+                    skipped.add(r.result());
+                    continue;
+                }
+                try {
+                    added += register(r);
+                } catch (RuntimeException e) {
+                    plugin.getLogger().warning("Kitchen: the recipe for " + r.result() + " could not be added: "
+                            + e.getMessage());
+                }
             }
             try {
-                added += register(r);
+                added += register(CookbookItem.RECIPE); // 0.64.0: the Cookbook you hold
             } catch (RuntimeException e) {
-                plugin.getLogger().warning("Kitchen: the recipe for " + r.result() + " could not be added: "
-                        + e.getMessage());
+                plugin.getLogger().warning("Kitchen: the Cookbook's recipe could not be added: " + e.getMessage());
             }
         }
-        try {
-            added += register(CookbookItem.RECIPE); // 0.64.0: the Cookbook you hold
-        } catch (RuntimeException e) {
-            plugin.getLogger().warning("Kitchen: the Cookbook's recipe could not be added: " + e.getMessage());
-        }
-        plugin.getLogger().info("Kitchen: " + added + " recipe(s) in the recipe book"
-                + (pictured ? ", with their pictures" + (byExactLook > 0 ? " (Kitchen ingredients are matched as"
-                + " exact items: this Paper build has no predicateChoice, a later 26.2 build matches them by food id)"
-                : "") : "")
-                + (skipped.isEmpty() ? "" : " (left out: " + String.join(", ", skipped) + ")") + ".");
-        selfCheck();
-        jei.sync(registered, !Bukkit.getOnlinePlayers().isEmpty()); // 0.64.0: JEI's list and its recipes' real parts
-        if (!Bukkit.getOnlinePlayers().isEmpty()) {
-            try {
-                Bukkit.updateRecipes();
-            } catch (Throwable ignored) {
-                // an older server: players see the recipes on their next join
+        Map<NamespacedKey, KitchenRecipe> of = wantedOf;
+        boolean on = k.enabled();
+        int exact = byExactLook;
+        plugin.recipes().sync(OWNER, wanted, done -> recipesSet(done, of, skipped, on, exact));
+    }
+
+    /** The ledger has put the recipes on the server (or left them): what is registered now, and who is told. */
+    private void recipesSet(RecipeLedger.Outcome done, Map<NamespacedKey, KitchenRecipe> of, List<String> skipped,
+                            boolean on, int exact) {
+        registered.clear();
+        for (NamespacedKey key : done.held()) {
+            KitchenRecipe r = of.get(key);
+            if (r != null) {
+                registered.put(key, r);
             }
+        }
+        for (Map.Entry<NamespacedKey, String> no : done.failed().entrySet()) {
+            plugin.getLogger().warning("Kitchen: the recipe " + no.getKey().getKey() + " could not be added: "
+                    + no.getValue());
+        }
+        if (on) {
+            plugin.getLogger().info("Kitchen: " + registered.size() + " recipe(s) in the recipe book"
+                    + (pictured ? ", with their pictures" + (exact > 0 ? " (Kitchen ingredients are matched as"
+                    + " exact items: this Paper build has no predicateChoice, a later 26.2 build matches them by food id)"
+                    : "") : "")
+                    + (skipped.isEmpty() ? "" : " (left out: " + String.join(", ", skipped) + ")") + ".");
+        }
+        if (done.changed()) {
+            selfCheck();
+        }
+        // 0.64.0: JEI's list and its recipes' real parts; sent to players again when either or the recipes changed
+        jei.sync(registered, !Bukkit.getOnlinePlayers().isEmpty(), done.changed());
+        if (done.changed()) {
+            // the server sent the changed recipes to everyone itself; what is new is unlocked in their books
             for (Player p : Bukkit.getOnlinePlayers()) {
                 unlockFor(p);
             }
         }
     }
 
+    /** {@code r}'s recipes (one, or one for each station) into {@link #wanted}; how many. */
     private int register(KitchenRecipe r) {
         ItemStack result = KitchenItems.look(r.result(), r.amount(), pictured);
         if (result == null) {
@@ -242,20 +269,19 @@ public final class KitchenService implements Listener {
         if (r.kind() == Kind.CRAFT) {
             NamespacedKey key = new NamespacedKey(plugin, r.key(null));
             ShapelessRecipe s = new ShapelessRecipe(key, result);
+            List<Object> print = print(r, "craft", result);
             for (Part p : r.parts()) {
-                s.addIngredient(choice(p));
+                s.addIngredient(choice(p, print));
             }
             s.setGroup(GROUP + r.result());
             s.setCategory(org.bukkit.inventory.recipe.CraftingBookCategory.MISC);
-            if (Bukkit.addRecipe(s)) {
-                registered.put(key, r);
-                added++;
-            }
-            return added;
+            want(key, print, s, r);
+            return 1;
         }
         for (Station at : r.stations()) {
             NamespacedKey key = new NamespacedKey(plugin, r.key(at));
-            RecipeChoice in = choice(r.input());
+            List<Object> print = print(r, at, result);
+            RecipeChoice in = choice(r.input(), print);
             CookingRecipe<?> c = switch (at) {
                 case FURNACE -> new FurnaceRecipe(key, result, in, 0.35f, at.ticks);
                 case SMOKER -> new SmokingRecipe(key, result, in, 0.35f, at.ticks);
@@ -263,12 +289,31 @@ public final class KitchenService implements Listener {
             };
             c.setGroup(GROUP + r.result());
             c.setCategory(org.bukkit.inventory.recipe.CookingBookCategory.FOOD);
-            if (Bukkit.addRecipe(c)) {
-                registered.put(key, r);
-                added++;
-            }
+            want(key, print, c, r);
+            added++;
         }
         return added;
+    }
+
+    private void want(NamespacedKey key, List<Object> print, Recipe recipe, KitchenRecipe of) {
+        wanted.put(key, new RecipeLedger.Want<>(List.copyOf(print), recipe));
+        wantedOf.put(key, of);
+    }
+
+    /**
+     * The start of a recipe's print for the ledger: the recipe, where it is made, whether it carries pictures and how
+     * its parts are matched, the time it takes, and its result. {@link #choice} adds what each part is registered as.
+     * A recipe is put on the server again only when one of these differs from what is there.
+     */
+    private List<Object> print(KitchenRecipe r, Object where, ItemStack result) {
+        List<Object> print = new ArrayList<>();
+        print.add(r);
+        print.add(where);
+        print.add(pictured);
+        print.add(matchesByFoodId());
+        print.add(where instanceof Station at ? at.ticks : 0);
+        print.add(BukkitRecipes.print(result));
+        return print;
     }
 
     /**
@@ -283,7 +328,7 @@ public final class KitchenService implements Listener {
      * </ul>
      * Whatever goes wrong building either leaves the part registered by its materials, as before 0.64.0.
      */
-    private RecipeChoice choice(Part p) {
+    private RecipeChoice choice(Part p, List<Object> print) {
         List<Material> m = KitchenRecipes.materials(p);
         if (m.isEmpty()) {
             throw new IllegalStateException("no material for " + p);
@@ -300,18 +345,25 @@ public final class KitchenService implements Listener {
                 }
                 if (exact.size() == looks.size()) {
                     RecipeChoice byId = byId(p.food(), exact.getFirst());
+                    List<Object> looked = new ArrayList<>();
+                    for (ItemStack it : exact) {
+                        looked.add(BukkitRecipes.print(it));
+                    }
                     if (byId != null) {
                         byFoodId++;
+                        print.add(List.of("by food id", p.food(), looked));
                         return byId;
                     }
                     RecipeChoice either = new RecipeChoice.ExactChoice(exact);
                     byExactLook++;
+                    print.add(List.of("exact", looked));
                     return either;
                 }
             } catch (RuntimeException | LinkageError e) {
                 plugin.getLogger().fine("Kitchen: " + p + " is registered by its material: " + e);
             }
         }
+        print.add(List.of("material", List.copyOf(m)));
         return new RecipeChoice.MaterialChoice(m);
     }
 
@@ -352,13 +404,6 @@ public final class KitchenService implements Listener {
         } catch (Throwable t) {
             return null; // the exact choice instead
         }
-    }
-
-    private void unregister() {
-        for (NamespacedKey key : registered.keySet()) {
-            Bukkit.removeRecipe(key);
-        }
-        registered.clear();
     }
 
     /**

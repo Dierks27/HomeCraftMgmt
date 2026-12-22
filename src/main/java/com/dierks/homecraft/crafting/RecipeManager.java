@@ -9,6 +9,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.Recipe;
 import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.inventory.ShapedRecipe;
 
@@ -29,7 +30,7 @@ import java.util.Map;
  *   <li>The <b>PC</b> recipe is additionally matched inside the Printer / legacy
  *       Workbench craft grid ({@link #matchPc}) — same config entry, same result.</li>
  * </ul>
- * The retired Mini Workbench has no recipe. Everything re-registers on {@code /hcm reload}.
+ * The retired Mini Workbench has no recipe. On {@code /hcm reload} only what changed is registered again.
  */
 public final class RecipeManager {
 
@@ -40,6 +41,9 @@ public final class RecipeManager {
     private final HomeCraftManagement plugin;
     private final PluginConfig config;
     private final CustomItems items;
+
+    /** This owner's name in the plugin's {@link RecipeLedger}. */
+    static final String OWNER = "blocks";
 
     private boolean workbenchRecipeRegistered = false;
     /** Keys of the vanilla recipes currently registered (for unregister + recipe-book unlock). */
@@ -59,13 +63,15 @@ public final class RecipeManager {
      * (Re)register every data-driven block recipe as a vanilla shaped recipe. The
      * Mini Workbench stays retired (no recipe). Each entry's result is the fully
      * built custom item — skin, PDC type tag and (for Mailboxes) variant included —
-     * so a crafted block is indistinguishable from a {@code /hcm give} one. After a
-     * reload the server's recipe list is pushed to online players and the new
-     * recipes are unlocked in their recipe books.
+     * so a crafted block is indistinguishable from a {@code /hcm give} one.
+     *
+     * <p>After 0.65.1 this goes through the plugin's {@link RecipeLedger}: only a recipe that changed (or
+     * is new, or gone) touches the server, so a reload that changes nothing sends players
+     * nothing. The server sends a changed recipe set to online players itself; the new
+     * recipes are then unlocked in their recipe books.
      */
     public void registerRecipes() {
-        unregisterRecipes();
-        int added = 0;
+        Map<NamespacedKey, RecipeLedger.Want<Recipe>> wants = new LinkedHashMap<>();
         List<String> skipped = new ArrayList<>();
         for (PluginConfig.BlockRecipe def : config.recipes().values()) {
             if (def.isEmpty()) {
@@ -82,49 +88,49 @@ public final class RecipeManager {
                 ShapedRecipe recipe = new ShapedRecipe(key, result);
                 recipe.shape(def.shape().toArray(new String[0]));
                 brand(recipe);
+                Map<Character, RecipeChoice> used = new java.util.TreeMap<>();
                 for (Map.Entry<Character, RecipeChoice> e : def.ingredients().entrySet()) {
                     if (usesSymbol(def.shape(), e.getKey())) {
                         recipe.setIngredient(e.getKey(), e.getValue());
+                        used.put(e.getKey(), e.getValue());
                     }
                 }
-                if (Bukkit.addRecipe(recipe)) {
-                    registered.add(key);
-                    added++;
-                } else {
-                    plugin.getLogger().warning("Recipe '" + def.key() + "' was rejected by the server.");
-                }
+                wants.put(key, new RecipeLedger.Want<>(
+                        List.of("block", List.copyOf(def.shape()), used, BukkitRecipes.print(result)), recipe));
             } catch (RuntimeException ex) {
                 plugin.getLogger().warning("Recipe '" + def.key() + "' is invalid: " + ex.getMessage());
             }
         }
-        added += registerFilament();
-        plugin.getLogger().info("Registered " + added + " block recipe(s)"
-                + (skipped.isEmpty() ? "" : " (empty/disabled: " + String.join(", ", skipped) + ")")
-                + ". Mini Workbench is retired — no recipe.");
-        // Reload path: push the new recipe set to connected clients + unlock it for them.
-        if (!Bukkit.getOnlinePlayers().isEmpty()) {
-            try {
-                Bukkit.updateRecipes();
-            } catch (Throwable ignored) {
-                // Older API without a resend hook — clients pick recipes up on relog.
+        registerFilament(wants);
+        plugin.recipes().sync(OWNER, wants, done -> {
+            registered.clear();
+            registered.addAll(done.held());
+            for (Map.Entry<NamespacedKey, String> no : done.failed().entrySet()) {
+                plugin.getLogger().warning("Recipe '" + no.getKey().getKey() + "' was rejected by the server: "
+                        + no.getValue());
             }
-            for (Player p : Bukkit.getOnlinePlayers()) {
-                unlockFor(p);
+            plugin.getLogger().info("Registered " + registered.size() + " block recipe(s)"
+                    + (skipped.isEmpty() ? "" : " (empty/disabled: " + String.join(", ", skipped) + ")")
+                    + ". Mini Workbench is retired — no recipe.");
+            // Reload path: the server sent the changed set itself; unlock what is new for whoever is on.
+            if (!done.added().isEmpty()) {
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    unlockFor(p);
+                }
             }
-        }
+        });
     }
 
     /**
      * One recipe per DyeColor from the {@code recipes.filament} template: the
      * {@code <dye>} symbol becomes that colour's dye and the result is N filament of
-     * the colour. Returns how many registered.
+     * the colour. Each is put into {@code wants}.
      */
-    private int registerFilament() {
+    private void registerFilament(Map<NamespacedKey, RecipeLedger.Want<Recipe>> wants) {
         PluginConfig.FilamentRecipe def = config.filamentRecipe();
         if (def == null || def.isEmpty()) {
-            return 0;
+            return;
         }
-        int added = 0;
         for (org.bukkit.DyeColor color : org.bukkit.DyeColor.values()) {
             ItemStack result = new com.dierks.homecraft.mini.FilamentItems().filament(color, def.output());
             NamespacedKey key = new NamespacedKey(plugin, "filament_" + color.name().toLowerCase(Locale.ROOT));
@@ -132,7 +138,7 @@ public final class RecipeManager {
                 ShapedRecipe recipe = new ShapedRecipe(key, result);
                 recipe.shape(def.shape().toArray(new String[0]));
                 brand(recipe);
-                boolean ok = true;
+                Map<Character, Material> used = new java.util.TreeMap<>();
                 for (Map.Entry<Character, String> e : def.ingredients().entrySet()) {
                     if (!usesSymbol(def.shape(), e.getKey())) {
                         continue;
@@ -147,34 +153,26 @@ public final class RecipeManager {
                     if (m == null) {
                         plugin.getLogger().warning("Filament recipe: unknown ingredient '" + raw + "' for symbol '"
                                 + e.getKey() + "' — filament recipes disabled.");
-                        ok = false;
-                        break;
+                        return;
                     }
                     recipe.setIngredient(e.getKey(), new RecipeChoice.MaterialChoice(m));
+                    used.put(e.getKey(), m);
                 }
-                if (!ok) {
-                    return added;
-                }
-                if (Bukkit.addRecipe(recipe)) {
-                    registered.add(key);
-                    added++;
-                }
+                wants.put(key, new RecipeLedger.Want<>(
+                        List.of("filament", List.copyOf(def.shape()), used, BukkitRecipes.print(result)), recipe));
             } catch (RuntimeException ex) {
                 plugin.getLogger().warning("Filament recipe for " + color + " is invalid: " + ex.getMessage());
             }
         }
-        return added;
     }
 
-    /** Remove our registered recipes (called on reload and disable). */
+    /** Remove our registered recipes (called on disable). */
     public void unregisterRecipes() {
         if (workbenchRecipeRegistered) {
             Bukkit.removeRecipe(Keys.WORKBENCH_RECIPE);
             workbenchRecipeRegistered = false;
         }
-        for (NamespacedKey key : registered) {
-            Bukkit.removeRecipe(key);
-        }
+        plugin.recipes().release(OWNER);
         registered.clear();
     }
 

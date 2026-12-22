@@ -146,7 +146,7 @@ public final class GolemService implements Listener {
             plugin.getLogger().info("Copper Golem Brush: off (golem.enabled).");
             return;
         }
-        GolemBrush.register(plugin, recipeKey, config, plugin.getLogger());
+        GolemBrush.register(plugin.recipes(), recipeKey, config, plugin.getLogger());
         for (World w : plugin.getServer().getWorlds()) {
             try {
                 for (TextDisplay td : w.getEntitiesByClass(TextDisplay.class)) {
@@ -175,7 +175,7 @@ public final class GolemService implements Listener {
         boolean wasOn = config.enabled();
         config = GolemConfig.read(plugin.getConfig().getConfigurationSection("golem"), plugin.getLogger()::warning);
         if (!config.enabled()) {
-            GolemBrush.unregister(recipeKey);
+            GolemBrush.unregister(plugin.recipes());
             for (UUID id : sessions.endAll()) {
                 Player p = plugin.getServer().getPlayer(id);
                 if (p != null) {
@@ -193,9 +193,19 @@ public final class GolemService implements Listener {
             }
             return;
         }
-        GolemBrush.register(plugin, recipeKey, config, plugin.getLogger());
+        GolemBrush.register(plugin.recipes(), recipeKey, config, plugin.getLogger());
         if (!wasOn) {
             start2();
+        }
+    }
+
+    /**
+     * The brush's recipe asked for once more under the settings read last, and nothing else: the start-up check that
+     * every recipe builds the same twice ({@code crafting.RecipeSelfTest}). Off: nothing is asked.
+     */
+    public void recipeAgain() {
+        if (config != null && config.enabled()) {
+            GolemBrush.register(plugin.recipes(), recipeKey, config, plugin.getLogger());
         }
     }
 
@@ -228,7 +238,7 @@ public final class GolemService implements Listener {
         sessions.endAll(); // nothing said: the server is going
         markers.clearAll();
         dropCache();
-        GolemBrush.unregister(recipeKey);
+        GolemBrush.unregister(plugin.recipes());
     }
 
     /**

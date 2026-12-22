@@ -188,6 +188,9 @@ public final class HomeCraftManagement extends JavaPlugin {
     private CustomItems items;
     private CustomBlockService blockService;
     private RecipeManager recipeManager;
+    /** Every recipe HCM has on the server: a reload only touches the ones that changed ({@code crafting.RecipeLedger}). */
+    private final com.dierks.homecraft.crafting.RecipeLedger<org.bukkit.inventory.Recipe> recipes =
+            new com.dierks.homecraft.crafting.RecipeLedger<>(new com.dierks.homecraft.crafting.BukkitRecipes());
     private ProtectionService protection;
     private EconomyService economy;
     private MarketService market;
@@ -272,7 +275,11 @@ public final class HomeCraftManagement extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        boolean firstRun = !configFile().exists();
         saveDefaultConfig();
+        if (firstRun) {
+            firstRunWorld(); // the economy's world is this server's main world, whatever it is called
+        }
         if (migrateConfig()) {
             backfillConfig();
         }
@@ -595,7 +602,7 @@ public final class HomeCraftManagement extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new com.dierks.homecraft.food.KitchenBook(kitchen), this);
         // 0.64.0: the Cookbook you hold (a right-click opens the picture Cookbook)
         getServer().getPluginManager().registerEvents(new com.dierks.homecraft.food.CookbookListener(this), this);
-        kitchen.start();
+        // (the Kitchen starts below, once the pack has: its recipes are registered once, with their pictures)
         // The +1 Home perk. LuckPerms and Essentials load before us (softdepend), so both the
         // tiers and the API are there to read now.
         this.homes = new com.dierks.homecraft.arcade.homes.HomeService(this);
@@ -680,6 +687,7 @@ public final class HomeCraftManagement extends JavaPlugin {
                     getLogger().log(java.util.logging.Level.SEVERE, "The farm could not start.", e);
                 }
             }
+            warnUnknownEconomyWorlds(); // every plugin's worlds are loaded now
             if (games != null) {
                 try {
                     games.worldsReady(); // players whose last world game is still sending them home
@@ -712,8 +720,12 @@ public final class HomeCraftManagement extends JavaPlugin {
             getLogger().warning("Pack: couldn't add HCM's models: " + t.getMessage());
         }
         if (kitchen != null) {
-            kitchen.packChanged(); // 0.64.0: the Kitchen started before the pack: its recipes get their pictures now
+            // The Kitchen starts here, after the pack: whether its recipes carry pictures is known now, so they are
+            // registered once. (It used to start earlier and register all 61 a second time here.)
+            kitchen.start();
         }
+        // Every recipe, built a second time, must come out the same: a /hcm reload leaves alone only those that do.
+        com.dierks.homecraft.crafting.RecipeSelfTest.run(this);
         getServer().getScheduler().runTaskTimer(this, () -> {
             try {
                 packModels.check();
@@ -935,13 +947,22 @@ public final class HomeCraftManagement extends JavaPlugin {
         if (layout == null) {
             config.keepGames(gamesBefore);
         }
-        recipeManager.registerRecipes();
-        if (kitchen != null) {
-            kitchen.start(); // 0.63: the Kitchen's recipes under the new settings
+        // Every recipe under the new settings, carried out together: only the ones that changed touch the server
+        // (a reload that changes none sends players nothing; it used to send each of them about 190 recipe updates).
+        com.dierks.homecraft.crafting.RecipeLedger.Summary recipesDone = recipes.batch(() -> {
+            recipeManager.registerRecipes();
+            if (kitchen != null) {
+                kitchen.start(); // 0.63: the Kitchen's recipes under the new settings
+            }
+            if (golems != null) {
+                golems.reload(); // the switch and the brush's recipe
+            }
+        });
+        getLogger().info(recipesDone.line());
+        if (recipesDone.changed() && !getServer().getOnlinePlayers().isEmpty()) {
+            com.dierks.homecraft.crafting.RecipeResend.afterChange(this);
         }
-        if (golems != null) {
-            golems.reload(); // the switch and the brush's recipe
-        }
+        warnUnknownEconomyWorlds();
         if (packModels != null) {
             packModels.check(); // 0.41.0: the owner's drop-in models, looked at again
         }
@@ -2321,6 +2342,47 @@ public final class HomeCraftManagement extends JavaPlugin {
         }
     }
 
+    /**
+     * A config.yml written just now for the first time: {@code worlds.economy_enabled} gets this server's main world
+     * when that is not "world" ({@code config.EconomyWorlds#firstRun}: one line of the file changes, nothing else).
+     */
+    private void firstRunWorld() {
+        if (getServer().getWorlds().isEmpty()) {
+            return; // not known yet: the WARN once the worlds are up says what to write
+        }
+        String mainWorld = getServer().getWorlds().get(0).getName();
+        java.nio.file.Path file = configFile().toPath();
+        try {
+            String text = java.nio.file.Files.readString(file, java.nio.charset.StandardCharsets.UTF_8);
+            String fixed = com.dierks.homecraft.config.EconomyWorlds.firstRun(text, mainWorld);
+            if (fixed != null) {
+                java.nio.file.Files.writeString(file, fixed, java.nio.charset.StandardCharsets.UTF_8);
+                reloadConfig();
+                getLogger().info("First run: worlds.economy_enabled = [" + mainWorld + "], this server's main world"
+                        + " (the economy and the farm run there; add more worlds in config.yml).");
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            getLogger().warning("Could not write this server's main world into config.yml: " + e.getMessage());
+        }
+    }
+
+    /** One WARN when {@code worlds.economy_enabled} names no world this server has (the economy and farm run nowhere). */
+    private void warnUnknownEconomyWorlds() {
+        try {
+            java.util.List<String> have = new java.util.ArrayList<>();
+            for (org.bukkit.World w : getServer().getWorlds()) {
+                have.add(w.getName());
+            }
+            String warn = com.dierks.homecraft.config.EconomyWorlds.unknownWarning(config.worlds().economyEnabled(),
+                    have);
+            if (warn != null) {
+                getLogger().warning(warn);
+            }
+        } catch (RuntimeException ignored) {
+            // a courtesy
+        }
+    }
+
     /** The admin's own config.yml inside the plugin's data folder. */
     private java.io.File configFile() {
         return new java.io.File(getDataFolder(), "config.yml");
@@ -2843,6 +2905,11 @@ public final class HomeCraftManagement extends JavaPlugin {
     /** Catch the Turkey (0.38.6), or null before enable / after disable. */
     public com.dierks.homecraft.arcade.turkey.TurkeyService turkey() {
         return turkey;
+    }
+
+    /** Every recipe HCM has on the server; each owner says what it wants and only what changed is touched. */
+    public com.dierks.homecraft.crafting.RecipeLedger<org.bukkit.inventory.Recipe> recipes() {
+        return recipes;
     }
 
     /** 0.41.0: HCM's models in CraftBridge's pack, or null before enable. */

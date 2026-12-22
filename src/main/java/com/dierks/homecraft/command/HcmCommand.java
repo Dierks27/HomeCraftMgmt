@@ -598,11 +598,16 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
             addMatches(out, args[1], ChristmasCommand.VERBS.toArray(new String[0]));
         } else if (args.length == 3 && verb.equals("preview")) {
             addMatches(out, args[2], "12-24", "12-25", "12-01", "off");
+        } else if (args.length == 3 && verb.equals("elf")) {
+            addMatches(out, args[2], "where", "move"); // 0.66.0
+        } else if (args.length == 3 && verb.equals("reindeer")) {
+            addMatches(out, args[2], "where", "reset"); // 0.66.0
         } else if (args.length == 3 && verb.equals("santa")) {
             addMatches(out, args[2], "now", "stop", "auto");
         } else if (args.length == 3 && verb.equals("present")) {
             addMatches(out, args[2], "give");
-        } else if ((args.length == 3 && verb.equals("reset")) || (args.length == 4 && verb.equals("present"))) {
+        } else if ((args.length == 3 && verb.equals("reset")) || (args.length == 4 && verb.equals("present"))
+                || (args.length == 4 && verb.equals("reindeer") && args[2].equalsIgnoreCase("reset"))) {
             String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (p.getName().toLowerCase(Locale.ROOT).startsWith(typed)) {
@@ -1947,7 +1952,7 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(Text.of("&e/hcm turkey now [player]|status|clear &7- Catch the Turkey"));
             sender.sendMessage(Text.of("&e/hcm feast pot [clear]|status|test|reset confirm &7- the Family Feast"));
             sender.sendMessage(Text.of("&e/hcm christmas status|preview <MM-DD> [HH:mm]|preview off|present give <player>"
-                    + "|reset <player>|santa now|stop|auto &7- Christmas"));
+                    + "|reset <player>|santa now|stop|auto|elf where|move|reindeer where|reset <player> &7- Christmas"));
             sender.sendMessage(Text.of("&e/hcm food list|give <player> <id> [n] &7- the Kitchen's foods"));
         }
         if (sender.hasPermission("hcm.arcade.use")) {

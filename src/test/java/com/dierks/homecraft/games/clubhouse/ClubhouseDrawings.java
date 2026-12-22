@@ -287,12 +287,13 @@ final class ClubhouseDrawings {
             ClubhousePlanner.Place3 c = all.get(n).trophy();
             ClubhousePlanner.Place3 h = all.get(n).head();
             if (n >= all.size() - 3 || n < TrophyShelf.PODIUM && n >= number("HCM_WEEK", 3)) {
-                v.block("glass", c.x() - x0 - 0.3, c.y() - y0, c.z() - z0 - 0.3, 0.6, 0.7, 0.6, -1);
+                ClubhousePlanner.Place3 mid = SideRooms.cupMiddle(n, all.get(n));
+                v.block("glass", mid.x() - x0 - 0.3, mid.y() - y0, mid.z() - z0 - 0.3, 0.6, 0.7, 0.6, -1);
                 continue;
             }
             machine(v, ClubModels.trophy(n < 3 ? n + 1 : 1), c, x0, y0, z0);
             v.head(SKINS[n % SKINS.length], h.x() - x0, h.y() - y0, h.z() - z0, h.yaw(), 1, 15);
-            ClubhousePlanner.Place3 at = SideRooms.cupLabel(n, all.get(n));
+            ClubhousePlanner.Place3 at = SideRooms.cupMiddle(n, all.get(n));
             double size = SideRooms.cupLabelSize(n);
             tag(v, List.of(n < 3 ? "Last week #" + (n + 1) : "Sky Rings", "42 points", "Someone"), at.x() - x0,
                     at.y() - y0 + SideRooms.CUP_LABEL_UP + 31 * 0.025 * size / 2, at.z() - z0, face, size);

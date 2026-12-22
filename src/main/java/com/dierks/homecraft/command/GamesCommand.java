@@ -358,6 +358,9 @@ public final class GamesCommand {
         }
         List<String> parts = new ArrayList<>();
         for (String game : Invites.FRIEND_GAMES) {
+            if (game.equals("trials") || game.equals("golf")) {
+                continue; // 0.67.0: nothing sends these any more ("Play together asks" covers races and golf)
+            }
             parts.add(inviteState(games, id, game));
         }
         parts.add(inviteState(games, id, Invites.COIN_FLIP));
@@ -411,10 +414,8 @@ public final class GamesCommand {
 
     private static String inviteState(GamesService games, UUID player, String gameId) {
         String name = switch (gameId) { // what the invite is for, as the player knows it
-            case "trials" -> "Party races";
             case "group" -> "Play together asks"; // 0.67.0
             case "rider" -> "Ride along"; // WP-CH
-            case "golf" -> "Golf together"; // final gate: /hcm play invites on|off covers it
             default -> {
                 Game g = games.game(gameId);
                 yield g != null ? g.name() : gameId;

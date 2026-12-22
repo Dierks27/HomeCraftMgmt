@@ -28,6 +28,9 @@ import java.util.function.Predicate;
  * where that member sits out, they sit out. It runs one way only: a follower's pick is a {@link Suggestion} the leader
  * answers with one tap, never something that moves the leader.
  *
+ * <p>Someone who follows is in a group with strangers to her only through the one she follows: when that member goes
+ * offline while friends are in the group, she comes out of it too, on her own until they are back ({@link #offline}).
+ *
  * <p><b>Friends</b> are asked ({@link #ask}), answer once, and from then on live by the same rules, except that the
  * leader's Go gives them a short countdown in which they may tap "Not this one" ({@link #go}, {@link #notThisOne}). A
  * member who sits a game out stays in the group and is in the next game again.
@@ -378,7 +381,12 @@ public final class Groups {
         return out;
     }
 
-    /** {@code player} went offline: out of their group, their asks over. */
+    /**
+     * {@code player} went offline: out of their group, their asks over. Whoever follows them comes out too when a
+     * friend is left in the group: a follower never answered that friend's ask, so the friend must not end up
+     * picking her games. They are a group again, by themselves, the moment {@code player} is back ({@link #online}).
+     * With only followers left (a brother and a sister) those stay together.
+     */
     public List<Event> offline(UUID player) {
         List<Event> out = new ArrayList<>();
         if (player == null || !online.remove(player)) {
@@ -392,7 +400,13 @@ public final class Groups {
         }
         Group g = of(player);
         if (g != null) {
+            List<UUID> along = followersIn(g, player);
             take(g, player, Leave.OFFLINE, out);
+            if (!along.containsAll(g.members)) {
+                for (UUID f : along) {
+                    take(g, f, Leave.WITH, out);
+                }
+            }
             settle(g, out);
         }
         return out;
@@ -564,7 +578,9 @@ public final class Groups {
 
     /**
      * {@code player} leaves their group (the button, the command), and whoever follows them goes too: they stay a
-     * group of their own, led by {@code player}. Nothing when they are in no group.
+     * group of their own, led by {@code player}. When there was nobody else in it, that would only be the same group
+     * again and the button would have done nothing: it ends instead, and each of them is on their own until
+     * {@code player} asks them again (one tap, no prompt) or one of them logs in. Nothing when they are in no group.
      */
     public List<Event> leave(UUID player) {
         List<Event> out = new ArrayList<>();
@@ -577,8 +593,9 @@ public final class Groups {
         for (UUID f : along) {
             take(g, f, Leave.WITH, out);
         }
+        boolean others = !g.members.isEmpty();
         settle(g, out);
-        if (!along.isEmpty()) {
+        if (!along.isEmpty() && others) {
             Group mine = create(player);
             for (UUID f : along) {
                 put(mine, f, true, null);

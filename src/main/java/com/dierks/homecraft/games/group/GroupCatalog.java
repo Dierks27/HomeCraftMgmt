@@ -1,5 +1,8 @@
 package com.dierks.homecraft.games.group;
 
+import com.dierks.homecraft.games.trial.Tier;
+import com.dierks.homecraft.games.trial.TrialKind;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -34,8 +37,40 @@ public final class GroupCatalog {
      *
      * @param dropper whether it is a Dropper (its group mode is its own)
      * @param icon    the material's name its tile wears
+     * @param stars   how hard it is, 1 to 4, shown as the number on its tile (1: no number)
      */
-    public record Course(String id, String name, boolean dropper, String icon) {
+    public record Course(String id, String name, boolean dropper, String icon, int stars) {
+
+        public Course(String id, String name, boolean dropper, String icon) {
+            this(id, name, dropper, icon, 1);
+        }
+    }
+
+    /**
+     * The picture a course's tile wears. There are three or four parkours and Droppers side by side, and a child who
+     * can't read tells them apart by this alone, so each step of difficulty has its own: a parkour is a block to jump
+     * on, green, yellow, red or black; a Dropper is a bucket, with a fish in it, of water, of snow or of milk. Sky
+     * Rings and the boats keep the picture they have everywhere (there is one of each).
+     */
+    public static String courseIcon(TrialKind kind, Tier tier) {
+        int n = tier == null ? 0 : tier.ordinal();
+        return switch (kind) {
+            case PARKOUR -> List.of("LIME_WOOL", "YELLOW_WOOL", "RED_WOOL", "BLACK_WOOL").get(n);
+            case DROPPER -> List.of("TROPICAL_FISH_BUCKET", "WATER_BUCKET", "POWDER_SNOW_BUCKET", "MILK_BUCKET").get(n);
+            case ELYTRA -> "ELYTRA";
+            case BOAT -> "OAK_BOAT";
+        };
+    }
+
+    /** The number on a course's tile: 1 easy, 2 medium, 3 hard, 4 beyond that (1 where there is only one). */
+    public static int stars(TrialKind kind, Tier tier) {
+        return tier == null || (kind != TrialKind.PARKOUR && kind != TrialKind.DROPPER) ? 1 : tier.ordinal() + 1;
+    }
+
+    /** The picture of the {@code n}th golf course: each its own, and none the Snowball Fight's. */
+    public static String golfIcon(int n) {
+        List<String> icons = List.of("WHITE_BANNER", "FLOWER_POT", "OAK_SAPLING", "GRASS_BLOCK", "SUNFLOWER");
+        return icons.get(Math.floorMod(n, icons.size()));
     }
 
     /**
@@ -75,8 +110,14 @@ public final class GroupCatalog {
      * @param min  the fewest who can play it (1: also alone)
      * @param max  the most who can play it at once
      * @param why  why it can't be played this minute, or {@code null}
+     * @param stars the number on its tile ({@link Course#stars})
      */
-    public record Entry(Kind kind, String gameId, String ref, String name, String icon, int min, int max, String why) {
+    public record Entry(Kind kind, String gameId, String ref, String name, String icon, int min, int max, String why,
+                        int stars) {
+
+        public Entry(Kind kind, String gameId, String ref, String name, String icon, int min, int max, String why) {
+            this(kind, gameId, ref, name, icon, min, max, why, 1);
+        }
 
         public Groups.Pick pick() {
             return new Groups.Pick(kind.name(), gameId, ref, name);
@@ -111,12 +152,12 @@ public final class GroupCatalog {
         List<Entry> out = new ArrayList<>();
         for (Course c : s.courses()) {
             if (!c.dropper()) {
-                out.add(new Entry(Kind.RACE, TRIALS, c.id(), c.name(), c.icon(), 1, raceMax, null));
+                out.add(new Entry(Kind.RACE, TRIALS, c.id(), c.name(), c.icon(), 1, raceMax, null, c.stars()));
             }
         }
         for (Course c : s.courses()) {
             if (c.dropper()) {
-                out.add(new Entry(Kind.DROPPER, TRIALS, c.id(), c.name(), c.icon(), 1, raceMax, null));
+                out.add(new Entry(Kind.DROPPER, TRIALS, c.id(), c.name(), c.icon(), 1, raceMax, null, c.stars()));
             }
         }
         for (Course c : s.golf()) {

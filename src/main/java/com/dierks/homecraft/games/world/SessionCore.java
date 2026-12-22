@@ -82,6 +82,8 @@ final class SessionCore<P, I> {
     static final long HURT_TICKS = 100;
     /** Falling further than this and you can't start. */
     static final float FALL = 3f;
+    /** Someone in the middle of a jump has this long to land before their entry is refused. */
+    static final long HOP_TICKS = 20;
     /** An entry still teleporting after this long is dropped (its callback never came). */
     static final long STALE_ENTERING_TICKS = 600;
     /** DONE rows are kept this long for support, then pruned. */
@@ -501,6 +503,17 @@ final class SessionCore<P, I> {
         return null;
     }
 
+    /**
+     * Whether the only thing between a player standing like this and a start is that they are in the middle of a
+     * jump (0.67.0): off the ground, hardly falling, and nothing else wrong. Their entry waits for them to land
+     * ({@link #HOP_TICKS}) instead of refusing: a small child is hardly ever still on the ground.
+     */
+    static boolean hopping(Standing s) {
+        return !s.onGround() && !s.ownBoat() && refusal(new Standing(s.dead(), s.sleeping(), s.gliding(), s.riding(),
+                false, s.otherScreen(), s.fallDistance(), true, s.fireTicks(), s.inLava(), s.inWater(),
+                s.ticksSinceHurt())) == null;
+    }
+
     /** Whether a teleport is the one we armed: cause PLUGIN, armed no longer ago than 200 ticks, within 0.01. */
     static boolean matches(Place armedTarget, long armedTick, long nowTick, String cause, Place to) {
         return "PLUGIN".equals(cause) && nowTick - armedTick <= ARM_TICKS && armedTarget.near(to, MATCH);
@@ -559,8 +572,9 @@ final class SessionCore<P, I> {
         if (start == null || !port.worldExists(start.world())) {
             return CANT_START;
         }
-        String why = refusal(port.standing(p, gameId));
-        if (why != null) {
+        Standing standing = port.standing(p, gameId);
+        String why = refusal(standing);
+        if (why != null && !hopping(standing)) {
             return why;
         }
         Live s = new Live(p, id, ++tokens, UUID.randomUUID().toString(), gameId, ref == null ? "" : ref, start, hooks);
@@ -584,6 +598,10 @@ final class SessionCore<P, I> {
             // is full (and a drop on the way in can be lost): they put them down themselves first.
             live.remove(s.uuid);
             refuse(p, HANDS);
+            return;
+        }
+        if (hopping(port.standing(p, s.gameId)) && port.tick() - s.enteredTick < HOP_TICKS) {
+            port.later(1, () -> depart(s)); // mid-jump: gone the moment they land (nothing of theirs is touched yet)
             return;
         }
         port.closeInventory(p);

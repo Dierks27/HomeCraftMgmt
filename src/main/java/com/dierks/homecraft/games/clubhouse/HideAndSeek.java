@@ -1037,7 +1037,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     }
 
     /** The round (if any) ends now, nothing to celebrate (the game or the Clubhouse stopping). */
-    private void endNow(boolean tell) {
+    void endNow(boolean tell) {
         HideRound r = round;
         if (r == null) {
             return;

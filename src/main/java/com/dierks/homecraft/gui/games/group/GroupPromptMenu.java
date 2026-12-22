@@ -1,6 +1,7 @@
 package com.dierks.homecraft.gui.games.group;
 
 import com.dierks.homecraft.HomeCraftManagement;
+import com.dierks.homecraft.games.group.GroupCatalog;
 import com.dierks.homecraft.games.group.Groups;
 import com.dierks.homecraft.games.group.PlayTogether;
 import com.dierks.homecraft.gui.MenuStyle;
@@ -14,6 +15,7 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -21,10 +23,10 @@ import java.util.UUID;
  * <ul>
  *   <li>{@link Kind#ASK}: "play together?" - the asker's head in the middle, a big green Join on the right, a red
  *       No thanks on the left;</li>
- *   <li>{@link Kind#GO}: the leader picked a game - the game in the middle with the seconds left on it, and one red
- *       "Not this one". Doing nothing is a yes: they go along when it reaches 0;</li>
- *   <li>{@link Kind#SUGGEST}: a member wants a game - their head, a big green Go, a red Not now. Only this tap moves
- *       the leader.</li>
+ *   <li>{@link Kind#GO}: the leader picked a game - the game's picture in the middle, a clock counting the seconds,
+ *       and one red "Not this one". Doing nothing is a yes: they go along when it reaches 0;</li>
+ *   <li>{@link Kind#SUGGEST}: a member wants a game - the game, their head, a big green Go, a red Not now. Only this
+ *       tap moves the leader.</li>
  * </ul>
  * It opens only when the player's hands are free (never over a chest or in the middle of a game); the same choice is
  * always in chat too. It closes itself when the thing it asks about is over. The big buttons are three slots wide,
@@ -40,12 +42,16 @@ public final class GroupPromptMenu extends GameMenu {
     static final int[] NO = {9, 10, 11};
     static final int MIDDLE = 13;
     static final int[] YES = {15, 16, 17};
+    /** The countdown's seconds, beside the game's picture. */
+    static final int CLOCK = 15;
 
     private final PlayTogether together;
     private final Kind kind;
     private final UUID about;
     private final Groups.Pick pick;
     private final long until;
+    /** The game's own picture, as on the Play together screen. */
+    private final Material picture;
 
     public GroupPromptMenu(HomeCraftManagement plugin, PlayTogether together, Player viewer, Kind kind, UUID about,
                            Groups.Pick pick, long until) {
@@ -55,7 +61,15 @@ public final class GroupPromptMenu extends GameMenu {
         this.about = about;
         this.pick = pick;
         this.until = until;
+        this.picture = picture(together.catalog(), pick);
         init(27, Text.of(MenuStyle.title(title(kind))));
+    }
+
+    /** What {@code pick} looks like on the Play together screen; a clock when it isn't there (it closed meanwhile). */
+    static Material picture(List<GroupCatalog.Entry> catalog, Groups.Pick pick) {
+        GroupCatalog.Entry e = GroupCatalog.find(catalog, pick);
+        Material m = e == null ? null : Material.matchMaterial(e.icon());
+        return m == null ? Material.CLOCK : m;
     }
 
     static String title(Kind kind) {
@@ -90,13 +104,15 @@ public final class GroupPromptMenu extends GameMenu {
             }
             case GO -> {
                 int s = seconds();
-                ItemStack game = Menus.icon(Material.CLOCK, "&d" + (pick == null ? "A game" : pick.name()) + " &7with "
-                        + who + " - in " + s, "&7You go along by yourself.", "&7Tap the red one to sit it out.");
-                set(MIDDLE, Menus.count(game, Math.max(1, s)), null);
+                ItemStack game = Menus.icon(picture, "&d" + (pick == null ? "A game" : pick.name()) + " &7with "
+                        + who, "&7You go along by yourself.", "&7Tap the red one to sit it out.");
+                set(MIDDLE, game, null);
+                set(CLOCK, Menus.count(Menus.icon(Material.CLOCK, "&eIn " + s), Math.max(1, s)), null);
                 big(NO, Menus.icon(Material.RED_CONCRETE, "&c&l✗ Not this one", "&7You stay in the group,",
                         "&7and play the next game."), () -> together.notThisOne(viewer));
             }
             case SUGGEST -> {
+                set(MIDDLE - 1, Menus.icon(picture, "&f" + (pick == null ? "A game" : pick.name())), null);
                 set(MIDDLE, head("&d" + who + " &7wants to play &f" + (pick == null ? "a game" : pick.name())), null);
                 big(YES, Menus.glint(Menus.icon(Material.LIME_CONCRETE, "&a&l▶ Go!"), true),
                         () -> together.acceptSuggestion(viewer));

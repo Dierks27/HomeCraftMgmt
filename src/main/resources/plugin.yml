@@ -253,8 +253,8 @@ permissions:
     default: true
   hcm.group.family:
     description: >-
-      Set up families for playing together: who follows whom (/hcm group family, or a tap on a
-      member's picture on the Play together screen). A follower is in the followed player's group
+      Set up families for playing together: who follows whom (/hcm group family, or two taps on a
+      member's head on the Play together screen). A follower is in the followed player's group
       whenever both are online and goes where they go, with nothing to tap.
     default: op
   hcm.games.chance:

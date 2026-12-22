@@ -119,7 +119,8 @@ public final class PartyMenu extends GameMenu {
                     set(slot, go, e -> {
                         viewer.closeInventory();
                         if (together != null) {
-                            plugin.games().guard(together, () -> together.go(viewer));
+                            plugin.games().guard(together, () -> together.goLineUp(viewer,
+                                    com.dierks.homecraft.games.group.GroupCatalog.TRIALS, lobby.course()));
                         } else {
                             party.start(viewer);
                         }

@@ -5,10 +5,11 @@ import com.dierks.homecraft.games.GamesService;
 import org.bukkit.entity.Player;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * A group's one way into Hide and Seek (0.67.0): everything playing together asks of it, beside it and through its
- * own public calls ({@code join}, {@code open}, {@code go}), so the game itself is unchanged. A group already
+ * own calls ({@code join}, {@code open}, {@code go}, {@code endNow}), so the game itself is unchanged. A group already
  * standing in the Clubhouse joins its setup together, and the leader gets its picture screen with the big green Go.
  */
 public final class HideSeekGroup {
@@ -75,9 +76,29 @@ public final class HideSeekGroup {
         }, false);
     }
 
-    /** Whether a round is on now. */
-    public static boolean roundOn(GamesService games) {
+    /** Whether a round is on now with any of {@code ids} still in it. */
+    public static boolean roundOn(GamesService games, List<UUID> ids) {
         HideAndSeek h = game(games);
-        return h != null && games.guard(h, () -> h.round() != null && h.round().phase() != HideRound.Phase.DONE, false);
+        return h != null && games.guard(h, () -> h.round() != null && h.round().phase() != HideRound.Phase.DONE
+                && in(h.round(), ids), false);
+    }
+
+    /** The leader's "End the game": the round {@code ids} are in ends now. False when they are in none. */
+    public static boolean end(GamesService games, List<UUID> ids) {
+        if (!roundOn(games, ids)) {
+            return false;
+        }
+        HideAndSeek h = game(games);
+        games.guard(h, () -> h.endNow(true));
+        return true;
+    }
+
+    private static boolean in(HideRound r, List<UUID> ids) {
+        for (HideRound.Member m : r.members()) {
+            if (m.role() != HideRound.Role.OUT && ids.contains(m.id())) {
+                return true;
+            }
+        }
+        return false;
     }
 }

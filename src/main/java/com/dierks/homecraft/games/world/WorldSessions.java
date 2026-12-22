@@ -248,6 +248,23 @@ public final class WorldSessions {
         return player != null && (!live() || core().home(player.getUniqueId()));
     }
 
+    /**
+     * Why {@link #enter} would refuse {@code player} for how they stand right now (in water, riding, a chest open,
+     * just hurt, something on the cursor), or {@code null} when it would take them. Someone in the middle of a jump
+     * is taken: their entry waits for them to land. Takes and moves nothing (0.67.0: a group's Go waits for this).
+     */
+    public String standingRefusal(Player player) {
+        if (player == null || !live()) {
+            return null;
+        }
+        BukkitPort p = port();
+        if (!p.handsFree(player)) {
+            return SessionCore.HANDS;
+        }
+        SessionCore.Standing standing = p.standing(player, null);
+        return SessionCore.hopping(standing) && !player.isFlying() ? null : SessionCore.refusal(standing); // a flyer never lands
+    }
+
     /** Every live session (for {@code /hcm games status}). */
     public List<Session> sessions() {
         return port == null ? List.of() : core().sessions();

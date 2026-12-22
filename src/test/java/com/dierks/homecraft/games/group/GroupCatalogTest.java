@@ -4,8 +4,11 @@ import com.dierks.homecraft.games.arena.FallingFloors;
 import com.dierks.homecraft.games.clubhouse.HideAndSeek;
 import com.dierks.homecraft.games.golf.MiniGolf;
 import com.dierks.homecraft.games.lava.FloorIsLava;
+import com.dierks.homecraft.games.lava.rules.LavaMode;
 import com.dierks.homecraft.games.snow.SnowballFight;
+import com.dierks.homecraft.games.trial.Tier;
 import com.dierks.homecraft.games.trial.TimeTrials;
+import com.dierks.homecraft.games.trial.TrialKind;
 import com.dierks.homecraft.gui.games.group.GroupAskMenu;
 import com.dierks.homecraft.gui.games.group.PlayTogetherMenu;
 import org.bukkit.Material;
@@ -172,6 +175,41 @@ class GroupCatalogTest {
         Groups.Pick little = new Groups.Pick("LAVA", GroupCatalog.LAVA, "little", "The Floor Is Lava: Little");
         assertEquals(GroupCatalog.Kind.LAVA, GroupCatalog.find(all, little).kind(),
                 "a room game's pick keeps the mode chosen there, and still finds its one tile (Play again)");
+    }
+
+    @Test
+    void everyCourseSideBySideHasAPictureOfItsOwn() {
+        for (TrialKind kind : List.of(TrialKind.PARKOUR, TrialKind.DROPPER)) {
+            Set<String> pictures = new java.util.HashSet<>();
+            for (Tier tier : Tier.values()) {
+                String icon = GroupCatalog.courseIcon(kind, tier);
+                assertNotNull(Material.matchMaterial(icon), icon);
+                assertTrue(pictures.add(icon), kind + " " + tier + " looks like an easier one: a child can't read which");
+                assertEquals(tier.ordinal() + 1, GroupCatalog.stars(kind, tier), "and its number says how hard");
+            }
+        }
+        assertEquals("LIME_WOOL", GroupCatalog.courseIcon(TrialKind.PARKOUR, Tier.EASY), "green is easy");
+        assertEquals("RED_WOOL", GroupCatalog.courseIcon(TrialKind.PARKOUR, Tier.HARD), "red is hard");
+        assertEquals(1, GroupCatalog.stars(TrialKind.ELYTRA, Tier.HARD), "there is one Sky Rings: no number");
+        Set<String> golf = new java.util.HashSet<>();
+        for (int i = 0; i < 5; i++) {
+            String icon = GroupCatalog.golfIcon(i);
+            assertNotNull(Material.matchMaterial(icon), icon);
+            assertTrue(golf.add(icon), "each golf course its own");
+            assertFalse(icon.equals("SNOWBALL"), "never the Snowball Fight's");
+        }
+        assertNotNull(GroupCatalog.golfIcon(5), "more courses than pictures: they start again");
+    }
+
+    @Test
+    void onlyTheLavaRoomsTileNeedsAChoiceBeforeItCanGo() {
+        for (GroupCatalog.Entry e : GroupCatalog.build(new Fake(), 8, 4, 8)) {
+            assertEquals(e.kind() == GroupCatalog.Kind.LAVA, PlayTogether.needsChoice(e.pick()), e.name());
+        }
+        for (LavaMode mode : LavaMode.values()) {
+            assertFalse(PlayTogether.needsChoice(new Groups.Pick("LAVA", GroupCatalog.LAVA, mode.id(), "Lava")),
+                    mode + " was chosen: Play again goes straight there");
+        }
     }
 
     // ---- the screen's grid ------------------------------------------------------------------------------

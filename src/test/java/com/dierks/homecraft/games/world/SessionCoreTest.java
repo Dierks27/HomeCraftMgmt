@@ -201,6 +201,36 @@ class SessionCoreTest {
     }
 
     @Test
+    void someoneMidJumpGoesTheMomentTheyLand() throws Exception {
+        SessionCore.Standing jump = new SessionCore.Standing(false, false, false, false, false, false, 0.5f, false, 0,
+                false, false, Long.MAX_VALUE);
+        alice.standing = jump;
+        assertNull(core.enter(alice, "trials", "", START, trials), "a child is hardly ever still: the entry starts");
+        for (int i = 0; i < 8; i++) {
+            server.step();
+        }
+        assertTrue(server.trips.isEmpty(), "but nobody is taken out of the air");
+        assertNull(row(), "and nothing is saved or touched yet");
+        alice.standing = SessionCore.Standing.still();
+        server.step();
+        assertEquals(1, server.trips.size(), "she landed: off she goes");
+    }
+
+    @Test
+    void someoneWhoNeverLandsIsRefusedAfterASecondWithNothingChanged() throws Exception {
+        alice.standing = new SessionCore.Standing(false, false, false, false, false, false, 0, false, 0, false, false,
+                Long.MAX_VALUE);
+        assertNull(core.enter(alice, "trials", "", START, trials));
+        for (int i = 0; i <= SessionCore.HOP_TICKS + 1; i++) {
+            server.step();
+        }
+        assertTrue(server.trips.isEmpty(), "flying isn't a jump");
+        assertNull(core.session(alice.id), "the entry is cleared");
+        assertNull(row(), "nothing saved");
+        assertTrue(alice.messages.contains("&c" + SessionCore.SAFE), "and told why");
+    }
+
+    @Test
     void aSecondEntryIsRefusedInEveryPhaseAndWhileARowIsLive() throws Exception {
         assertNull(core.enter(alice, "trials", "", START, trials), "the first entry starts");
         assertEquals(SessionCore.IN_SESSION, core.enter(alice, "golf", "", START, trials),

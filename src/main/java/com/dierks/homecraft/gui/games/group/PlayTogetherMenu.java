@@ -32,8 +32,8 @@ import java.util.UUID;
  *
  * A tap on a game by the leader (or by a player with no group) picks it: its own setup opens, or everyone goes at
  * once. A tap by anyone else asks the leader, who answers with one tap; nobody's tap ever moves the leader. A game
- * that can't be played now is grey with the reason in its NAME. An admin's tap on a member's picture sets (or ends)
- * "always follows me" ({@link PlayTogether#PERMISSION_FAMILY}). It repaints every second, so a friend who joins and
+ * that can't be played now is grey with the reason in its NAME. An admin's two taps on a member's picture set (or
+ * end) "always follows me" ({@link PlayTogether#PERMISSION_FAMILY}). It repaints every second, so a friend who joins and
  * the game going on are always what it shows.
  */
 public final class PlayTogetherMenu extends GameMenu {
@@ -46,6 +46,8 @@ public final class PlayTogetherMenu extends GameMenu {
     public static final int AGAIN_WIDE = 3;
     public static final int LEAVE = 47;
     public static final int END = 51;
+    /** How long a member's picture waits for the second tap that links them (or ends it). */
+    static final long CONFIRM_MS = 5_000;
     /** Where "what is on" is drawn while a game is on. */
     public static final int NOW = 22;
 
@@ -59,6 +61,9 @@ public final class PlayTogetherMenu extends GameMenu {
 
     private final PlayTogether together;
     private final int page;
+    /** The member whose family tile was tapped once, and when. */
+    private UUID linking;
+    private long linkingAt;
 
     public PlayTogetherMenu(HomeCraftManagement plugin, PlayTogether together, Player viewer, int page, Runnable back) {
         super(plugin, together, viewer, back);
@@ -160,11 +165,24 @@ public final class PlayTogetherMenu extends GameMenu {
             boolean canLink = admin && !me && g != null;
             boolean mine = viewer.getUniqueId().equals(followed);
             if (canLink) {
-                lore.add(mine ? "&eClick: stop following you" : "&eClick: always follows you (family)");
+                lore.add(mine ? "&eClick twice: stop following you" : "&eClick twice: always follows you (family)");
             }
             ItemStack icon = bedrock ? Menus.icon(Material.PLAYER_HEAD, name, lore.toArray(new String[0]))
                     : ScoresMenu.playerHead(Bukkit.getOfflinePlayer(id), name, lore.toArray(new String[0]));
+            if (canLink && asking(id)) { // the second tap does it: a slip on the way to a game changes nothing
+                icon = Menus.icon(mine ? Material.RED_CONCRETE : Material.LIME_CONCRETE, mine
+                        ? "&c&lTap again: " + PlayTogether.name(id) + " stops following you"
+                        : "&a&lTap again: " + PlayTogether.name(id) + " always follows you",
+                        "&7Or wait a moment: nothing changes.");
+            }
             set(i, Menus.glint(icon, follows), canLink ? e -> {
+                if (!asking(id)) {
+                    linking = id;
+                    linkingAt = System.currentTimeMillis();
+                    refresh();
+                    return;
+                }
+                linking = null;
                 if (mine) {
                     together.unfollow(id);
                     viewer.sendMessage(Text.of("&7" + PlayTogether.name(id) + " doesn't follow you any more."));
@@ -180,6 +198,16 @@ public final class PlayTogetherMenu extends GameMenu {
                 refresh();
             } : null);
         }
+    }
+
+    /** Whether the family tile of {@code id} was tapped once just now, and waits for the second tap. */
+    private boolean asking(UUID id) {
+        return confirming(id, linking, linkingAt, System.currentTimeMillis());
+    }
+
+    /** The rule: the same picture again, within {@link #CONFIRM_MS}. */
+    static boolean confirming(UUID id, UUID linking, long at, long now) {
+        return id.equals(linking) && now - at < CONFIRM_MS;
     }
 
     /** A game is on its way or on: what, who it waits for, and the leader's way to end it. */
@@ -225,6 +253,10 @@ public final class PlayTogetherMenu extends GameMenu {
             }
             ItemStack icon = Menus.icon(t.material(), t.name(), lore.toArray(new String[0]));
             GroupCatalog.Entry entry = t.entry();
+            if ("pick".equals(t.action()) && entry.stars() > 1) {
+                icon.editMeta(m -> m.setMaxStackSize(64)); // a bucket holds no number of its own
+                icon = Menus.count(icon, entry.stars()); // 1, 2, 3: how hard this one is
+            }
             switch (t.action()) {
                 case "again" -> set(t.slot(), Menus.glint(icon, true), e -> together.again(viewer, this::reopen));
                 case "pick" -> set(t.slot(), icon, e -> together.tap(viewer, entry, this::reopen));

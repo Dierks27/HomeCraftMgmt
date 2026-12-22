@@ -77,7 +77,7 @@ final class Takers {
                 if (t != null) {
                     for (Course c : games().guard(t, t::openCourses, List.<Course>of())) {
                         out.add(new GroupCatalog.Course(c.id(), c.name(), c.kind() == TrialKind.DROPPER,
-                                TimeTrials.icon(c.kind()).name()));
+                                GroupCatalog.courseIcon(c.kind(), c.tier()), GroupCatalog.stars(c.kind(), c.tier())));
                     }
                 }
                 return out;
@@ -89,7 +89,8 @@ final class Takers {
                 List<GroupCatalog.Course> out = new ArrayList<>();
                 if (m != null) {
                     for (GolfCourse c : games().guard(m, m::playable, List.<GolfCourse>of())) {
-                        out.add(new GroupCatalog.Course(c.id(), "Mini Golf: " + c.name(), false, "SNOWBALL"));
+                        out.add(new GroupCatalog.Course(c.id(), "Mini Golf: " + c.name(), false,
+                                GroupCatalog.golfIcon(out.size())));
                     }
                 }
                 return out;
@@ -152,6 +153,46 @@ final class Takers {
         }
         l.host(g.leader());
         games().parties().lineUp(l.kind(), l.course(), g.leader(), l.max(), g.members());
+    }
+
+    /**
+     * Before a new line-up: whoever of {@code ids} is still held by the line-up of a race or a round that they are
+     * not in any more (they left it, or finished, while others play on) comes out of it. Without this a child who
+     * gave up on a race could start nothing until it ended.
+     */
+    void letGo(List<UUID> ids) {
+        for (UUID id : ids) {
+            PartyLobby l = games().parties().of(id);
+            if (l == null || l.state() != PartyLobby.State.PLAYING) {
+                continue;
+            }
+            if (l.kind() == PartyLobby.Kind.GOLF) {
+                if (!inGame(id, GroupCatalog.GOLF)) {
+                    games().parties().leave(id);
+                }
+            } else if (!inGame(id, GroupCatalog.TRIALS)) {
+                TimeTrials t = trials();
+                if (t == null) {
+                    games().parties().leave(id);
+                } else {
+                    games().guard(t, () -> t.party().leftGroup(id));
+                }
+            }
+        }
+    }
+
+    /**
+     * Who ends the race, drop or round {@code coming} are in: {@code leader}, who hosts its line-up from now on when
+     * the group has passed to them since its Go. Someone else in it when the leader isn't. {@code null}: none is on.
+     */
+    private Player ender(PartyLobby.Kind kind, Player leader, List<UUID> coming) {
+        for (UUID id : coming) {
+            PartyLobby l = games().parties().of(id);
+            if (l != null && l.kind() == kind && l.state() == PartyLobby.State.PLAYING) {
+                return l.host(leader.getUniqueId()) ? leader : games().online(l.host());
+            }
+        }
+        return null;
     }
 
     /** {@code id} left their group: out of a line-up that is still gathering (never out of a game that is on). */
@@ -238,6 +279,7 @@ final class Takers {
         @Override
         public void setup(Player leader, Groups.Pick pick, List<UUID> members, Runnable back) {
             TimeTrials t = trials();
+            letGo(members);
             games().guard(t, () -> {
                 String no = t.party().lineUp(leader, pick.ref(), members);
                 if (no != null) {
@@ -254,6 +296,7 @@ final class Takers {
             if (t == null) {
                 return "That course is closed right now.";
             }
+            letGo(ids(ready));
             return games().guard(t, () -> {
                 List<UUID> racers = ids(ready);
                 racers.removeIf(id -> t.isRider(id)); // someone riding in the back of a boat isn't racing
@@ -286,7 +329,8 @@ final class Takers {
         @Override
         public boolean end(Player leader, Groups.Pick pick, List<UUID> coming) {
             TimeTrials t = trials();
-            return t != null && games().guard(t, () -> t.party().endNow(leader), false);
+            Player by = t == null ? null : ender(PartyLobby.Kind.RACE, leader, coming);
+            return by != null && games().guard(t, () -> t.party().endNow(by), false);
         }
 
         @Override
@@ -315,6 +359,7 @@ final class Takers {
         @Override
         public void setup(Player leader, Groups.Pick pick, List<UUID> members, Runnable back) {
             MiniGolf m = golf();
+            letGo(members);
             games().guard(m, () -> {
                 String no = m.together().lineUp(leader, pick.ref(), members);
                 if (no != null) {
@@ -331,6 +376,7 @@ final class Takers {
             if (m == null) {
                 return "That course is closed right now.";
             }
+            letGo(ids(ready));
             return games().guard(m, () -> {
                 String no = m.together().lineUp(leader, pick.ref(), ids(ready));
                 if (no != null) {
@@ -350,7 +396,8 @@ final class Takers {
         @Override
         public boolean end(Player leader, Groups.Pick pick, List<UUID> coming) {
             MiniGolf m = golf();
-            return m != null && games().guard(m, () -> m.together().endNow(leader), false);
+            Player by = m == null ? null : ender(PartyLobby.Kind.GOLF, leader, coming);
+            return by != null && games().guard(m, () -> m.together().endNow(by), false);
         }
 
         @Override
@@ -392,11 +439,16 @@ final class Takers {
 
         @Override
         public boolean running(Groups.Pick pick, List<UUID> coming, PlayTogether.Launch launch) {
-            if (HideSeekGroup.roundOn(games())) {
+            if (HideSeekGroup.roundOn(games(), coming)) {
                 launch.sawRound = true;
                 return true;
             }
             return !launch.sawRound && onScreen(launch.leader, GroupCatalog.HIDE_SEEK);
+        }
+
+        @Override
+        public boolean end(Player leader, Groups.Pick pick, List<UUID> coming) {
+            return HideSeekGroup.end(games(), coming);
         }
     };
 
@@ -440,11 +492,27 @@ final class Takers {
         @Override
         public boolean running(Groups.Pick pick, List<UUID> coming, PlayTogether.Launch launch) {
             SnowballFight s = snow();
-            if (s != null && games().guard(s, () -> roundOn(s), false)) {
+            if (s != null && games().guard(s, () -> roundOn(s) && in(s, coming), false)) {
                 launch.sawRound = true;
                 return true;
             }
             return !launch.sawRound && onScreen(launch.leader, GroupCatalog.SNOWBALL);
+        }
+
+        private boolean in(SnowballFight s, List<UUID> ids) {
+            return s.round().members().stream().anyMatch(m -> ids.contains(m.id())); // those who left aren't listed
+        }
+
+        @Override
+        public boolean end(Player leader, Groups.Pick pick, List<UUID> coming) {
+            SnowballFight s = snow();
+            return s != null && games().guard(s, () -> {
+                if (!roundOn(s) || !in(s, coming)) {
+                    return false;
+                }
+                s.endNow(true);
+                return true;
+            }, false);
         }
     };
 
@@ -529,7 +597,8 @@ final class Takers {
         public String start(Player leader, Groups.Pick pick, List<Player> ready) {
             boolean any = false;
             for (Player p : ready) {
-                any |= games().open(p, GroupCatalog.FLOORS, null);
+                games().open(p, GroupCatalog.FLOORS, null);
+                any |= inGame(p.getUniqueId(), GroupCatalog.FLOORS); // it may have refused them (and said why)
             }
             return any ? null : "";
         }

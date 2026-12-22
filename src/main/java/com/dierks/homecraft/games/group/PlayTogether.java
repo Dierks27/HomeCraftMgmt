@@ -12,6 +12,7 @@ import com.dierks.homecraft.games.Parlor;
 import com.dierks.homecraft.games.Refusal;
 import com.dierks.homecraft.games.clubhouse.Clubhouse;
 import com.dierks.homecraft.games.hub.Hub;
+import com.dierks.homecraft.games.lava.rules.LavaMode;
 import com.dierks.homecraft.games.trial.PartyLobby;
 import com.dierks.homecraft.games.world.Session;
 import com.dierks.homecraft.gui.Menus;
@@ -82,6 +83,12 @@ public final class PlayTogether implements Game {
     static final long AFTER_MS = 4_000L;
     /** ...and is tried for this long while their hands aren't free. */
     static final long AFTER_TRY_MS = 45_000L;
+    /** Someone waited for is shown (and hears) that the game is waiting this often. */
+    static final long CUE_EVERY_MS = 2_500L;
+    /** An entry into the Clubhouse or the Hub that was refused is tried again after this long... */
+    static final long TRY_EVERY_MS = 2_000L;
+    /** ...this many times in all. */
+    static final int TRIES = 3;
 
     /** Where everyone coming must be before a game's own start can take them. */
     public enum Place {
@@ -129,7 +136,8 @@ public final class PlayTogether implements Game {
 
     /** One Go, from the countdown to the game's end. */
     public static final class Launch {
-        final UUID leader;
+        /** Whose Go it is: the leader who tapped it, or whoever leads the group since ({@link Groups.NewLeader}). */
+        UUID leader;
         /** The group's id, or 0 for a player alone. */
         final long group;
         final Groups.Pick pick;
@@ -137,9 +145,12 @@ public final class PlayTogether implements Game {
         final long deadline;
         /** Who was already taken out of the game they were in (so nobody is sent twice). */
         final Set<UUID> sent = new HashSet<>();
-        /** Who was already sent into the place the game lives. */
-        final Set<UUID> taken = new HashSet<>();
+        /** Who was sent into the place the game lives: how often, and when last (an entry can be refused). */
+        final Map<UUID, long[]> tries = new HashMap<>();
+        /** Who left the group (or couldn't come) since the Go: never taken along, never waited for. */
         final Set<UUID> left = new HashSet<>();
+        /** When each straggler was last told what the game is waiting for. */
+        final Map<UUID, Long> cued = new HashMap<>();
         boolean started;
         long startedAt;
         int idle;
@@ -161,6 +172,18 @@ public final class PlayTogether implements Game {
         public List<UUID> coming() {
             return coming;
         }
+
+        /** Everyone coming who is still in the group: who the game is played by, and waits for. */
+        public List<UUID> here() {
+            List<UUID> out = new ArrayList<>(coming);
+            out.removeAll(left);
+            return out;
+        }
+
+        /** What {@link #launches} keeps it under: its group, whoever leads that now; the player, for one alone. */
+        Object key() {
+            return group != 0 ? (Object) group : leader;
+        }
     }
 
     /** A prompt waiting to be shown to a player whose hands aren't free yet. */
@@ -170,12 +193,15 @@ public final class PlayTogether implements Game {
     private final GameContext ctx;
     private final Family family = new Family();
     private final Groups groups = new Groups(family);
-    private final Takers takers;
+    final Takers takers;
+    /** How each kind of game takes a group, and every game one can play now (the tests bring their own). */
+    java.util.function.Function<Groups.Pick, Taker> taking;
+    java.util.function.Supplier<List<GroupCatalog.Entry>> listing;
     /** A player with no group: what they picked, and what they last played. */
     private final Map<UUID, Groups.Pick> soloPick = new HashMap<>();
     private final Map<UUID, Groups.Pick> soloLast = new HashMap<>();
-    /** Leader to the Go under way. */
-    private final Map<UUID, Launch> launches = new LinkedHashMap<>();
+    /** The Go under way of each group (by its id) and of each player alone (by their own): {@link Launch#key}. */
+    private final Map<Object, Launch> launches = new LinkedHashMap<>();
     /** Leader to when their screen opens after a game, and the game it was. */
     private final Map<UUID, long[]> after = new HashMap<>();
     private final Map<UUID, Launch> afterOf = new HashMap<>();
@@ -186,6 +212,8 @@ public final class PlayTogether implements Game {
     public PlayTogether(GameContext ctx) {
         this.ctx = ctx;
         this.takers = new Takers(this);
+        this.taking = takers::of;
+        this.listing = takers::catalog;
     }
 
     // ---- what others ask --------------------------------------------------------------------------------
@@ -247,7 +275,7 @@ public final class PlayTogether implements Game {
     /** The Go under way for {@code player}'s group (or for them alone), or {@code null}. */
     public Launch launch(UUID player) {
         Groups.Group g = groups.of(player);
-        return launches.get(g == null ? player : g.leader());
+        return launches.get(g == null ? player : (Object) g.id());
     }
 
     /** Whether a game is on its way or on for {@code player}'s group (or for them alone). */
@@ -262,8 +290,8 @@ public final class PlayTogether implements Game {
         if (l == null || !l.started) {
             return List.of();
         }
-        Taker t = takers.of(l.pick);
-        return t == null ? List.of() : t.still(l.pick, l.coming);
+        Taker t = taking.apply(l.pick);
+        return t == null ? List.of() : t.still(l.pick, l.here());
     }
 
     /** Who was told "you sit this one out" when they tapped it (their followers hear it when the others set off). */
@@ -552,7 +580,7 @@ public final class PlayTogether implements Game {
 
     /** The catalog now. */
     public List<GroupCatalog.Entry> catalog() {
-        return takers.catalog();
+        return listing.get();
     }
 
     /**
@@ -583,7 +611,7 @@ public final class PlayTogether implements Game {
             refuse(p, problem);
             return;
         }
-        Taker taker = takers.of(pick);
+        Taker taker = taking.apply(pick);
         if (taker == null) {
             refuse(p, "That one is closed right now.");
             return;
@@ -674,7 +702,46 @@ public final class PlayTogether implements Game {
             return;
         }
         setPick(leader.getUniqueId(), s.pick());
+        Taker taker = taking.apply(s.pick());
+        if (taker != null && needsChoice(s.pick())) {
+            taker.setup(leader, s.pick(), members(leader.getUniqueId()), null); // their pictures, then Go
+            return;
+        }
         go(leader);
+    }
+
+    /**
+     * Whether {@code pick} can't go yet: The Floor Is Lava with no way to play it chosen (its tile on the screen,
+     * which a member's tap suggests as it is). Every other game's pick is all its Go needs.
+     */
+    static boolean needsChoice(Groups.Pick pick) {
+        return pick != null && GroupCatalog.Kind.LAVA.name().equals(pick.kind()) && LavaMode.of(pick.ref()) == null;
+    }
+
+    /**
+     * The Go on a line-up's own screen (a race's, a drop's, golf's): the game that screen shows, whatever the group
+     * has played since. A leader's goes; a member's asks the leader, as their tap on its picture would.
+     */
+    public void goLineUp(Player p, String gameId, String ref) {
+        UUID id = p.getUniqueId();
+        GroupCatalog.Entry e = GroupCatalog.find(catalog(), new Groups.Pick("", gameId, ref, ref));
+        Groups.Group g = groups.of(id);
+        if (busy(id)) {
+            refuse(p, "Your game is already on its way.");
+            return;
+        }
+        String problem = GroupCatalog.problem(e, members(id).size());
+        if (problem != null) {
+            refuse(p, problem);
+            return;
+        }
+        if (g != null && !g.isLeader(id)) {
+            suggest(p, g, e.pick());
+            return;
+        }
+        replays.remove(id);
+        setPick(id, e.pick());
+        go(p);
     }
 
     /** The leader turns a suggestion down. */
@@ -770,8 +837,8 @@ public final class PlayTogether implements Game {
             refuse(leader, "Only " + name(g.leader()) + " (your group's leader) can end the game.");
             return;
         }
-        Taker t = takers.of(l.pick);
-        if (t == null || !t.end(leader, l.pick, l.coming)) {
+        Taker t = taking.apply(l.pick);
+        if (t == null || !t.end(leader, l.pick, l.here())) {
             refuse(leader, l.pick.name() + " ends by itself in a moment.");
         }
     }
@@ -780,12 +847,16 @@ public final class PlayTogether implements Game {
 
     private void gather(UUID leader, long group, Groups.Pick pick, List<UUID> coming) {
         Launch l = new Launch(leader, group, pick, coming, now() + GATHER_MS);
-        launches.put(leader, l);
+        launches.put(l.key(), l);
         for (UUID id : coming) {
             closePrompt(id);
+            if (group != 0) {
+                launches.remove(id); // a game they had started alone before they joined: this Go is theirs now
+            }
             Player p = games().online(id);
             if (p != null) {
                 closeScreens(p);
+                Clubhouse.joinIn(games(), p); // someone who had tapped Watch plays this one
             }
         }
         step(l);
@@ -793,14 +864,14 @@ public final class PlayTogether implements Game {
 
     /** One look at a Go that is gathering: everyone free yet? Then the game's start. */
     private void step(Launch l) {
-        Taker taker = takers.of(l.pick);
+        Taker taker = taking.apply(l.pick);
         Player leader = games().online(l.leader);
         if (taker == null || leader == null) {
             abandon(l, null);
             return;
         }
         boolean all = true;
-        for (UUID id : l.coming) {
+        for (UUID id : l.here()) {
             Player p = games().online(id);
             if (p == null) {
                 continue;
@@ -814,7 +885,7 @@ public final class PlayTogether implements Game {
             return;
         }
         List<Player> ready = new ArrayList<>();
-        for (UUID id : l.coming) {
+        for (UUID id : l.here()) {
             Player p = games().online(id);
             if (p == null) {
                 continue;
@@ -822,10 +893,11 @@ public final class PlayTogether implements Game {
             if (ready(p, taker.place())) {
                 ready.add(p);
             } else {
+                String why = holdUp(p);
                 l.left.add(id);
                 p.sendMessage(Text.of("&7You couldn't get to " + l.pick.name() + " in time. You're in the next game."));
                 if (!id.equals(l.leader)) {
-                    leader.sendMessage(Text.of("&7" + p.getName() + " couldn't come this time (still busy)."));
+                    leader.sendMessage(Text.of("&7" + p.getName() + " couldn't come this time (" + why + ")."));
                 }
             }
         }
@@ -848,7 +920,7 @@ public final class PlayTogether implements Game {
 
     /** A Go that came to nothing: said why, and the group is between games again. */
     private void abandon(Launch l, String why) {
-        launches.remove(l.leader, l);
+        launches.remove(l.key(), l);
         if (l.group != 0) {
             groups.over(l.group, false);
         }
@@ -858,17 +930,25 @@ public final class PlayTogether implements Game {
         }
     }
 
-    /** Whether {@code p} is where {@code place} says, ready for the game's own start. */
+    /**
+     * Whether {@code p} is where {@code place} says, ready for the game's own start: at home, that means standing so
+     * that a game may take them ({@link com.dierks.homecraft.games.world.WorldSessions#standingRefusal}: not in
+     * water, not riding, no chest open, not just hurt), or the game would refuse them and they'd be left behind.
+     */
     boolean ready(Player p, Place place) {
         Session s = games().sessions().session(p);
         boolean inClub = Clubhouse.hangingOut(games(), p.getUniqueId()) && s != null
                 && s.phase() == Session.Phase.ACTIVE;
         return switch (place) {
-            case FREE -> inClub || (s == null && games().sessions().home(p));
-            case HOME -> s == null && games().sessions().home(p);
+            case FREE -> inClub || atHome(p, s);
+            case HOME -> atHome(p, s);
             case CLUBHOUSE -> inClub;
             case HUB -> inHub(p) && s != null && s.phase() == Session.Phase.ACTIVE;
         };
+    }
+
+    private boolean atHome(Player p, Session s) {
+        return s == null && games().sessions().home(p) && games().sessions().standingRefusal(p) == null;
     }
 
     private boolean inHub(Player p) {
@@ -893,9 +973,16 @@ public final class PlayTogether implements Game {
         if (s != null || !games().sessions().home(p)) {
             return; // on their way
         }
-        if (place == Place.CLUBHOUSE && l.taken.add(id)) {
+        if (games().sessions().standingRefusal(p) != null) {
+            free(p, l);
+            return;
+        }
+        if ((place != Place.CLUBHOUSE && place != Place.HUB) || !mayTry(l, id)) {
+            return;
+        }
+        if (place == Place.CLUBHOUSE) {
             Clubhouse.go(games(), p);
-        } else if (place == Place.HUB && l.taken.add(id)) {
+        } else {
             Hub hub = Hub.running(games());
             if (hub != null) {
                 games().guard(hub, () -> hub.visit(p));
@@ -903,7 +990,71 @@ public final class PlayTogether implements Game {
         }
     }
 
-    private void tick() {
+    /** Whether to send {@code id} in (again): an entry refused at the last moment is tried again, a few times. */
+    private boolean mayTry(Launch l, UUID id) {
+        long now = now();
+        long[] tries = l.tries.computeIfAbsent(id, k -> new long[]{0, 0});
+        if (tries[0] >= TRIES || (tries[0] > 0 && now - tries[1] < TRY_EVERY_MS)) {
+            return false;
+        }
+        tries[0]++;
+        tries[1] = now;
+        return true;
+    }
+
+    /**
+     * Someone coming who is at home but can't be taken as they stand: what can be done for them is done (a chest
+     * closed, off the horse, out of bed), and for the rest (in water, just hurt) they see and hear that the game is
+     * waiting, and the leader reads who for.
+     */
+    private void free(Player p, Launch l) {
+        closeScreens(p);
+        try {
+            if (p.isInsideVehicle()) {
+                p.leaveVehicle();
+            }
+            if (p.isSleeping()) {
+                p.wakeup(false);
+            }
+        } catch (RuntimeException | LinkageError e) {
+            // they get up themselves
+        }
+        if (games().sessions().standingRefusal(p) == null) {
+            return; // the next look takes them
+        }
+        long now = now();
+        Long last = l.cued.get(p.getUniqueId());
+        if (last != null && now - last < CUE_EVERY_MS) {
+            return;
+        }
+        l.cued.put(p.getUniqueId(), now);
+        boolean wet = wet(p);
+        title(p, "&d" + l.pick.name() + "!", wet ? "&bOut of the water!" : "&eStand still a moment!", 40);
+        chime(p, 1.6f);
+        Player leader = games().online(l.leader);
+        if (last == null && leader != null && !leader.equals(p)) {
+            leader.sendMessage(Text.of("&7Waiting for " + p.getName() + " (" + holdUp(p) + ")..."));
+        }
+    }
+
+    private static boolean wet(Player p) {
+        try {
+            return p.isInWater();
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
+    /** What keeps {@code p} from coming, in a few words for the leader. */
+    private String holdUp(Player p) {
+        if (games().sessions().session(p) != null || !games().sessions().home(p)
+                || games().sessions().standingRefusal(p) == null) {
+            return "still busy";
+        }
+        return wet(p) ? "in the water" : "not standing still";
+    }
+
+    void tick() {
         long now = now();
         handle(groups.tick(now));
         for (Launch l : new ArrayList<>(launches.values())) {
@@ -914,8 +1065,8 @@ public final class PlayTogether implements Game {
             if (now - l.startedAt < SETTLE_MS) {
                 continue;
             }
-            Taker t = takers.of(l.pick);
-            boolean running = t != null && games().guard(this, () -> t.running(l.pick, l.coming, l), false);
+            Taker t = taking.apply(l.pick);
+            boolean running = t != null && games().guard(this, () -> t.running(l.pick, l.here(), l), false);
             l.idle = running ? 0 : l.idle + 1;
             if (l.idle >= 2) {
                 finished(l);
@@ -931,20 +1082,28 @@ public final class PlayTogether implements Game {
 
     /** The game is over: between games again, and the leader's screen is on its way. */
     private void finished(Launch l) {
-        launches.remove(l.leader, l);
+        launches.remove(l.key(), l);
         UUID leader = l.leader;
+        boolean played = l.sawRound || !rounds(l.pick);
         if (l.group != 0) {
-            groups.over(l.group, true);
+            groups.over(l.group, played);
             Groups.Group g = groups.get(l.group);
             if (g != null) {
                 leader = g.leader();
             }
         } else {
-            soloLast.put(leader, l.pick);
+            if (played) {
+                soloLast.put(leader, l.pick);
+            }
             soloPick.remove(leader);
         }
         after.put(leader, new long[]{now() + AFTER_MS, now() + AFTER_TRY_MS});
         afterOf.put(leader, l);
+    }
+
+    /** Whether {@code pick} is played in rounds from a setup screen, which may be closed with no round played. */
+    private static boolean rounds(Groups.Pick pick) {
+        return GroupCatalog.HIDE_SEEK.equals(pick.gameId()) || GroupCatalog.SNOWBALL.equals(pick.gameId());
     }
 
     /** After a game: the leader's Play together screen, once their hands are free (their results screen is replaced). */
@@ -960,14 +1119,14 @@ public final class PlayTogether implements Game {
             return;
         }
         Launch l = afterOf.get(id);
-        Taker t = l == null ? null : takers.of(l.pick);
-        if (t != null && !busy(id) && games().guard(this, () -> t.running(l.pick, l.coming, l), false)) {
+        Taker t = l == null ? null : taking.apply(l.pick);
+        if (t != null && !busy(id) && games().guard(this, () -> t.running(l.pick, l.here(), l), false)) {
             // they tapped the game's own Play again meanwhile: it is on again, and this screen waits for its end
             after.remove(id);
             afterOf.remove(id);
             l.idle = 0;
             l.startedAt = now;
-            launches.put(l.leader, l);
+            launches.put(l.key(), l);
             if (l.group != 0 && groups.get(l.group) != null) {
                 groups.pick(groups.get(l.group).leader(), l.pick);
                 List<Groups.Event> none = new ArrayList<>();
@@ -1058,15 +1217,39 @@ public final class PlayTogether implements Game {
         }
     }
 
-    /** Close a games screen a player has open before they are taken to a game (never a chest of their own). */
+    /**
+     * Close what a player has open before they are taken to a game: a games screen, or a chest (they can't be taken
+     * with one open). Never while something is on their cursor or lies in the open screen's slots of their own (a
+     * crafting table, an anvil): closing those could drop it, so they put it down themselves.
+     */
     private void closeScreens(Player p) {
         try {
-            if (p.getOpenInventory().getTopInventory().getHolder(false) instanceof GameMenu) {
+            org.bukkit.inventory.InventoryView view = p.getOpenInventory();
+            InventoryType type = view.getType();
+            if (type == InventoryType.CRAFTING || type == InventoryType.CREATIVE) {
+                return; // nothing but their own things
+            }
+            if (view.getTopInventory().getHolder(false) instanceof GameMenu) {
+                p.closeInventory();
+                return;
+            }
+            ItemStack cursor = p.getItemOnCursor();
+            boolean hand = cursor != null && !cursor.getType().isAir();
+            if (!hand && (keeps(type) || view.getTopInventory().isEmpty())) {
                 p.closeInventory();
             }
         } catch (RuntimeException | LinkageError ignored) {
             // nothing open
         }
+    }
+
+    /** Whether what is in a screen of this type stays in its block when it closes. */
+    private static boolean keeps(InventoryType type) {
+        return switch (type) {
+            case CHEST, ENDER_CHEST, BARREL, SHULKER_BOX, HOPPER, DISPENSER, DROPPER, FURNACE, BLAST_FURNACE, SMOKER,
+                 BREWING, LECTERN -> true;
+            default -> false;
+        };
     }
 
     // ---- what happened ----------------------------------------------------------------------------------
@@ -1077,6 +1260,10 @@ public final class PlayTogether implements Game {
         for (Groups.Event e : events) {
             if (e instanceof Groups.Formed f) {
                 changed.add(f.group());
+                Groups.Pick had = soloPick.get(f.leader());
+                if (had != null) {
+                    groups.pick(f.leader(), had); // they were setting a game up: a friend who joined is in it now
+                }
                 for (UUID m : f.members()) {
                     soloPick.remove(m);
                     Player p = games().online(m);
@@ -1109,6 +1296,10 @@ public final class PlayTogether implements Game {
                 changed.add(n.group());
                 Groups.Group g = groups.get(n.group());
                 Player p = games().online(n.leader());
+                Launch on = launches.get((Object) n.group());
+                if (on != null) {
+                    on.leader = n.leader(); // the game going on is theirs to end, and to follow with the next one
+                }
                 if (g != null) {
                     say(g, "&6" + name(n.leader()) + " leads the group now.");
                 }
@@ -1118,19 +1309,11 @@ public final class PlayTogether implements Game {
                     after.putIfAbsent(n.leader(), new long[]{now() + 1_000L, now() + AFTER_TRY_MS});
                 }
             } else if (e instanceof Groups.Ended x) {
-                Launch l = launches.get(x.last());
                 Player p = games().online(x.last());
                 if (p != null) {
                     p.sendMessage(Text.of("&7Your group has ended. &8(Ask someone on the Play together screen any time.)"));
                 }
-                for (Launch gone : new ArrayList<>(launches.values())) {
-                    if (gone.group == x.group()) {
-                        launches.remove(gone.leader, gone); // a game going on plays to its end on its own
-                    }
-                }
-                if (l != null) {
-                    launches.remove(x.last(), l);
-                }
+                launches.remove((Object) x.group()); // a game going on plays to its end on its own
             } else if (e instanceof Groups.NoRoom n) {
                 Player p = games().online(n.player());
                 Groups.Group g = groups.get(n.group());
@@ -1157,10 +1340,9 @@ public final class PlayTogether implements Game {
                     gather(group.leader(), group.id(), group.pick(), group.coming());
                 }
             } else if (e instanceof Groups.LaunchOff off) {
-                for (Launch l : new ArrayList<>(launches.values())) {
-                    if (l.group == off.group() && !l.started) {
-                        launches.remove(l.leader, l);
-                    }
+                Launch l = launches.get((Object) off.group());
+                if (l != null && !l.started) {
+                    launches.remove(l.key(), l);
                 }
                 Groups.Group g = groups.get(off.group());
                 if (g != null) {
@@ -1186,8 +1368,9 @@ public final class PlayTogether implements Game {
         }
         if (p != null) {
             switch (l.why()) {
-                case BUTTON -> p.sendMessage(Text.of("&7You left the group."));
-                case WITH -> p.sendMessage(Text.of("&7You left the group too, with the one you follow."));
+                case BUTTON -> p.sendMessage(Text.of("&7You left the group." + backAgain(id)));
+                case WITH -> p.sendMessage(Text.of(groups.of(id) == null ? "&7Your group has ended."
+                        : "&7You left the group too, with the one you follow."));
                 default -> {
                     // joining another group says so itself
                 }
@@ -1201,6 +1384,19 @@ public final class PlayTogether implements Game {
                 launch.left.add(id);
             }
         }
+    }
+
+    /** For someone followed who left with nobody but their followers: how to be a group again. */
+    private String backAgain(UUID id) {
+        if (groups.of(id) != null) {
+            return "";
+        }
+        for (UUID f : family.followers(id)) {
+            if (groups.isOnline(f) && groups.of(f) == null) {
+                return " Tap " + name(f) + " on Ask a friend to play together again.";
+            }
+        }
+        return "";
     }
 
     private void asked(Groups.Ask a) {

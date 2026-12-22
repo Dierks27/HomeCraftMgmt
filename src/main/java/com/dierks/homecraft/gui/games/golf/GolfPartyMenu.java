@@ -90,7 +90,7 @@ public final class GolfPartyMenu extends GameMenu {
         exitTile();
         PartyLobby l = golf.together().lobby(partyId);
         if (l == null || !l.has(viewer.getUniqueId())) {
-            set(13, Menus.icon(Material.GRAY_DYE, "&7That party has ended", "&7Tap Play with friends to make one."), null);
+            set(13, Menus.icon(Material.GRAY_DYE, "&7That game has moved on", "&7Pick one on Play together."), null);
             return;
         }
         for (Tile t : tiles(view(l), back != null)) {
@@ -140,7 +140,8 @@ public final class GolfPartyMenu extends GameMenu {
                 }
                 viewer.closeInventory();
                 if (together != null) {
-                    plugin.games().guard(together, () -> together.go(viewer)); // the group's Go
+                    plugin.games().guard(together, () -> together.goLineUp(viewer,
+                            com.dierks.homecraft.games.group.GroupCatalog.GOLF, l.course())); // the group's Go
                 } else {
                     golf.together().start(viewer);
                 }

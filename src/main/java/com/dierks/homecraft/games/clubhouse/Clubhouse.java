@@ -861,6 +861,24 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         enter(p, kindFor(id), true, raceFor(id) != null);
     }
 
+    /**
+     * 0.67.0, a group's Go: {@code p} plays this one. A Watch they tapped for an earlier race is over (they were left
+     * out of every later race and drop until they went home), and watching live is too. Nothing for anyone who isn't
+     * in the Clubhouse.
+     */
+    public static void joinIn(GamesService games, Player p) {
+        Clubhouse c = running(games);
+        if (c == null || p == null || !c.visits.in(p.getUniqueId())) {
+            return;
+        }
+        games.guard(c, () -> {
+            c.visits.spectator(p.getUniqueId(), false);
+            if (c.watch != null && c.watch.watching(p.getUniqueId())) {
+                c.watch.stop(p, null);
+            }
+        });
+    }
+
     private boolean enter(Player p, ClubVisits.Kind kind, boolean spectator) {
         return enter(p, kind, spectator, false);
     }
@@ -1428,7 +1446,8 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     // ---- the kit --------------------------------------------------------------------------------
 
     /**
-     * The kit, key facts in the NAMES: 0 Party (while in a party race's lobby), 2 Results, 3 Go now (0.38.3,
+     * The kit, key facts in the NAMES: 0 Go! (their race's screen, for its leader only: nobody else's tap there
+     * does anything), 1 Play together, 2 Results, 3 Go now (0.38.3,
      * while on the way to a course or a round), 4 Watch live (while a race is going), 5 Stay here (with Go
      * now), 6 Games (0.38.3: pick a game), 7 My stats (0.38.3, the boards'), 8 Leave game (two clicks, the
      * kit guard's). Given again only when it changes.
@@ -1438,7 +1457,8 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (watch != null && watch.watching(id)) {
             return; // spectator mode can't use items: the action bar says how to come back
         }
-        boolean party = raceLobby(id) != null;
+        PartyLobby line = raceLobby(id);
+        boolean party = line != null && line.isHost(id);
         boolean together = com.dierks.homecraft.games.group.PlayTogether.of(games()) != null;
         LiveRace live = followed();
         ClubNext next = lobby.next(id);

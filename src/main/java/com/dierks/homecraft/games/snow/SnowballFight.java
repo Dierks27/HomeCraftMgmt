@@ -1796,7 +1796,7 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
     }
 
     /** The round (if any) ends now, nothing to celebrate (the season, the game, the Hub or the server stopping). */
-    void endNow(boolean tell) {
+    public void endNow(boolean tell) {
         SnowRound r = round;
         if (r == null) {
             return;

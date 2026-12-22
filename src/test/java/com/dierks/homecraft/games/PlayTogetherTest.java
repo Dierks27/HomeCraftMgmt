@@ -3,10 +3,13 @@ package com.dierks.homecraft.games;
 import com.dierks.homecraft.games.GamesKit.Fake;
 import com.dierks.homecraft.games.GamesKit.Host;
 import com.dierks.homecraft.games.clubhouse.Clubhouse;
+import com.dierks.homecraft.games.group.GroupBench;
+import com.dierks.homecraft.games.group.GroupCatalog;
 import com.dierks.homecraft.games.group.GroupSettings;
 import com.dierks.homecraft.games.group.Groups;
 import com.dierks.homecraft.games.group.PlayTogether;
 import com.dierks.homecraft.games.hub.Hub;
+import com.dierks.homecraft.games.trial.PartyLobby;
 import com.dierks.homecraft.games.world.Session;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -232,6 +235,175 @@ class PlayTogetherTest {
         assertNull(together.group(sam.id));
         assertNull(together.groups().askFor(cal.id));
         assertTrue(together.groups().all().isEmpty());
+    }
+
+    // ---- games going on, with make-believe games ----------------------------------------------------------
+
+    private static final GroupCatalog.Entry LOOP = new GroupCatalog.Entry(GroupCatalog.Kind.RACE, GroupCatalog.TRIALS,
+            "loop", "The Loop", "LIME_WOOL", 1, 8, null);
+    private static final GroupCatalog.Entry RIVER = new GroupCatalog.Entry(GroupCatalog.Kind.RACE, GroupCatalog.TRIALS,
+            "river", "River Run", "YELLOW_WOOL", 1, 8, null);
+    private static final GroupCatalog.Entry LAVA = new GroupCatalog.Entry(GroupCatalog.Kind.LAVA, GroupCatalog.LAVA,
+            "", "The Floor Is Lava", "LAVA_BUCKET", 1, 8, null);
+
+    private GroupBench bench() {
+        return new GroupBench(together, List.of(LOOP, RIVER, LAVA));
+    }
+
+    /** Long enough for a game that was ended to be seen as over. */
+    private void settle(GroupBench bench) {
+        host.time.now += 7_000;
+        for (int i = 0; i < 3; i++) {
+            bench.tick();
+        }
+    }
+
+    private void befriend(Fake a, Fake b) {
+        assertTrue(together.ask(a.player, b.player));
+        together.answer(b.player, true);
+    }
+
+    @Test
+    void theLavaRoomALittleOneAsksForOpensItsPicturesForTheLeaderInsteadOfFailing() {
+        GroupBench bench = bench();
+        Fake dad = join("Dad");
+        Fake lilah = join("Lilah");
+        together.follow(lilah.id, dad.id);
+        together.tap(lilah.player, LAVA, null);
+        together.acceptSuggestion(dad.player);
+        assertEquals(List.of("The Floor Is Lava"), bench.setups, "Dad gets the three ways to play it");
+        assertTrue(bench.starts.isEmpty(), "and nobody is taken anywhere before he picks one");
+        assertFalse(together.busy(dad.id));
+
+        together.tap(lilah.player, RIVER, null);
+        together.acceptSuggestion(dad.player);
+        assertEquals(List.of("River Run: Dad, Lilah"), bench.starts, "every other game goes on his one tap");
+    }
+
+    @Test
+    void aLineUpsGoStartsTheGameItsScreenShowsWhateverWasPlayedSince() {
+        GroupBench bench = bench();
+        Fake dad = join("Dad");
+        together.goLineUp(dad.player, GroupCatalog.TRIALS, "loop");
+        assertEquals(List.of("The Loop: Dad"), bench.starts, "alone, with nothing picked: no dead button");
+        bench.on.clear();
+        settle(bench);
+        together.goLineUp(dad.player, GroupCatalog.TRIALS, "loop");
+        assertEquals(2, bench.starts.size(), "and again, after the game cleared the pick");
+        bench.on.clear();
+        settle(bench);
+
+        Fake lilah = join("Lilah");
+        together.follow(lilah.id, dad.id);
+        together.setPick(dad.id, RIVER.pick());
+        together.goLineUp(dad.player, GroupCatalog.TRIALS, "loop");
+        assertEquals("The Loop: Dad, Lilah", bench.starts.get(2), "the screen said The Loop, not the last pick");
+        bench.on.clear();
+        settle(bench);
+        together.goLineUp(lilah.player, GroupCatalog.TRIALS, "river");
+        assertEquals(3, bench.starts.size(), "a member's never moves the leader");
+        assertTrue(dad.heard().contains("Lilah wants to play River Run"), "it asks him: " + dad.heard());
+        together.goLineUp(dad.player, GroupCatalog.TRIALS, "gone");
+        assertTrue(dad.heard().contains("That one is closed right now."), dad.heard());
+    }
+
+    @Test
+    void aFriendWhoJoinsFromAGamesSetupScreenIsInThatGame() {
+        GroupBench bench = bench();
+        Fake dad = join("Dad");
+        Fake sam = join("Sam");
+        together.tap(dad.player, LOOP, null);
+        befriend(dad, sam); // "Ask a friend" on that screen
+        assertEquals(LOOP.pick(), together.pick(dad.id), "what Dad was setting up is the group's pick now");
+        together.go(dad.player);
+        host.time.now += 6_000;
+        bench.tick();
+        assertEquals(List.of("The Loop: Dad, Sam"), bench.starts);
+    }
+
+    @Test
+    void aGameKeepsItsGroupWhenTheLeaderLeavesAndTheNewLeaderCanEndIt() {
+        GroupBench bench = bench();
+        Fake dad = join("Dad");
+        Fake lilah = join("Lilah");
+        Fake sam = join("Sam");
+        Fake cal = join("Cal");
+        together.follow(lilah.id, dad.id);
+        befriend(dad, sam);
+        befriend(dad, cal);
+        together.setPick(dad.id, LOOP.pick());
+        together.go(dad.player);
+        host.time.now += 6_000;
+        bench.tick();
+        assertEquals(List.of("The Loop: Dad, Lilah, Sam, Cal"), bench.starts);
+
+        together.leave(dad.player);
+        assertFalse(together.busy(dad.id), "Dad isn't held by the others' game");
+        assertTrue(together.busy(sam.id));
+        together.setPick(dad.id, RIVER.pick());
+        together.go(dad.player);
+        assertEquals("River Run: Dad, Lilah", bench.starts.get(1), "his next game is his own");
+        assertNotNull(together.launch(sam.id), "and the others' game is still theirs");
+
+        host.time.now += 7_000;
+        bench.on.remove("River Run"); // so the last one asked is Sam's
+        bench.tick();
+        together.end(sam.player);
+        assertEquals(List.of(sam.id), bench.ended, "the new leader ends it");
+        settle(bench);
+        assertFalse(together.busy(sam.id), "and the group can pick again: never stuck on Playing now");
+        assertEquals(LOOP.pick(), together.last(sam.id));
+    }
+
+    @Test
+    void whoeverLeavesTheGroupMidGameIsNotWaitedFor() {
+        GroupBench bench = bench();
+        Fake dad = join("Dad");
+        Fake sam = join("Sam");
+        Fake cal = join("Cal");
+        befriend(dad, sam);
+        befriend(dad, cal);
+        together.setPick(dad.id, LOOP.pick());
+        together.go(dad.player);
+        host.time.now += 6_000;
+        bench.tick();
+        together.leave(cal.player);
+        host.time.now += 7_000;
+        bench.tick();
+        assertEquals(List.of(dad.id, sam.id), bench.asked, "the game is over when those still in the group are done");
+    }
+
+    @Test
+    void aChildWhoGaveUpOnARaceIsLetOutOfItsLineUpForTheNextGame() {
+        GroupBench bench = bench();
+        Fake dad = join("Dad");
+        Fake lilah = join("Lilah");
+        PartyLobby race = games.parties().lineUp(PartyLobby.Kind.RACE, "loop", dad.id, 8, List.of(dad.id, lilah.id));
+        assertNull(race.start(dad.id));
+        assertNull(games.parties().lineUp(PartyLobby.Kind.RACE, "river", lilah.id, 8, List.of(lilah.id)),
+                "the race she left still held her: every course said her last game was going");
+        bench.letGo(List.of(lilah.id)); // she is on no course any more
+        assertNull(games.parties().of(lilah.id));
+        assertNotNull(games.parties().lineUp(PartyLobby.Kind.RACE, "river", lilah.id, 8, List.of(lilah.id)));
+        assertEquals(PartyLobby.State.PLAYING, race.state(), "and Dad's race goes on");
+
+        PartyLobby open = games.parties().of(lilah.id);
+        bench.letGo(List.of(lilah.id));
+        assertEquals(open, games.parties().of(lilah.id), "a line-up still gathering is left alone");
+    }
+
+    @Test
+    void leavingAGroupOfTwoWithYourFollowerSaysHowToBeOneAgain() {
+        Fake dad = join("Dad");
+        Fake lilah = join("Lilah");
+        together.follow(lilah.id, dad.id);
+        together.leave(dad.player);
+        assertNull(together.group(dad.id));
+        assertTrue(dad.heard().contains("You left the group. Tap Lilah on Ask a friend to play together again."),
+                dad.heard());
+        assertTrue(lilah.heard().contains("Your group has ended."), lilah.heard());
+        assertTrue(together.ask(dad.player, lilah.player));
+        assertNotNull(together.group(lilah.id), "one tap, and she has nothing to answer");
     }
 
     @Test

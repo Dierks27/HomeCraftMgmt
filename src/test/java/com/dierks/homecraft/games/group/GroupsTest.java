@@ -330,15 +330,27 @@ class GroupsTest {
     }
 
     @Test
-    void whenHerOwnGrownUpGoesTheLeadPassesToAFriendNotToTheLittleFollower() {
+    void whenHerOwnGrownUpGoesTheLittleFollowerIsNeverLeftWithAFriendSheDidNotSayYesTo() {
         family.follow(LILAH, DAD);
         online(DAD, LILAH, FRIEND); // a family group at once: Dad, Lilah
         befriend(DAD, FRIEND);
         assertEquals(List.of(DAD, LILAH, FRIEND), groups.of(DAD).members());
         List<Groups.Event> off = groups.offline(DAD);
-        assertEquals(FRIEND, first(off, Groups.NewLeader.class).leader(),
-                "Lilah follows nobody who is still here, but she is someone's follower: the friend leads");
-        assertEquals(List.of(FRIEND, LILAH), groups.of(LILAH).members(), "and she is still in the group, not alone");
+        assertNull(first(off, Groups.NewLeader.class), "the friend never gets to pick her games");
+        assertNull(groups.of(LILAH), "she was there only with Dad: she is on her own until he is back");
+        assertNull(groups.of(FRIEND), "and a friend left alone has no group of one");
+        noGroupOfOne();
+        List<Groups.Event> back = groups.online(DAD);
+        assertEquals(DAD, first(back, Groups.Formed.class).leader(), "Dad back: a group at once, and his to lead");
+        assertEquals(List.of(DAD, LILAH), groups.of(LILAH).members());
+        // with more friends in it, theirs goes on without her
+        online(OTHER);
+        befriend(DAD, FRIEND);
+        befriend(DAD, OTHER);
+        off = groups.offline(DAD);
+        assertEquals(FRIEND, first(off, Groups.NewLeader.class).leader());
+        assertEquals(List.of(FRIEND, OTHER), groups.of(FRIEND).members());
+        assertNull(groups.of(LILAH));
         // only followers left: then one of them does lead, rather than nobody
         groups.reset();
         family.follow(FRIEND, DAD);
@@ -359,6 +371,21 @@ class GroupsTest {
         assertEquals(List.of(FRIEND, OTHER), groups.of(FRIEND).members(), "the friends carry on");
         assertNotNull(first(left, Groups.Formed.class));
         noGroupOfOne();
+    }
+
+    @Test
+    void leavingAGroupOfOnlyYourselfAndYourFollowersReallyEndsIt() {
+        family.follow(LILAH, DAD);
+        online(DAD, LILAH);
+        assertNotNull(groups.of(DAD));
+        List<Groups.Event> left = groups.leave(DAD);
+        assertNull(first(left, Groups.Formed.class), "not the very same group again: the button does what it says");
+        assertNotNull(first(left, Groups.Ended.class));
+        assertNull(groups.of(DAD), "Dad plays on his own now");
+        assertNull(groups.of(LILAH), "and Lilah stays where she is");
+        Groups.AskResult r = groups.ask(DAD, LILAH, 0, 60_000, null, null);
+        assertNotNull(first(r.events(), Groups.Formed.class), "one tap on her picture and they are a group again");
+        assertNull(groups.askFor(LILAH), "with nothing for her to answer");
     }
 
     // ---- offline, mid-game and between games ---------------------------------------------------------------

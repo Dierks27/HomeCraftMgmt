@@ -3253,7 +3253,7 @@ games:
   # "Play again". A group is made when a second player joins and ends when it would hold one:
   # nobody is ever the host of a leftover group. Leaving: the red button on that screen,
   # /hcm group leave, or logging off.
-  # Family: /hcm group family <follower> <followed> (admin; or a tap on a member's picture on the
+  # Family: /hcm group family <follower> <followed> (admin; or two taps on a member's head on the
   # screen) sets up "Lilah follows Dad" once. From then on, whenever both are online they are a
   # group by themselves, and she goes wherever he goes: no ask, no countdown, nothing to tap. It
   # runs one way: her tap on a game only ASKS him, and he taps one big Go.

@@ -52,7 +52,7 @@ public final class PartyResultsMenu extends GameMenu {
             set(PartyMenu.MEMBER_SLOTS[slot++], icon(l), null);
         }
         if (trials.party().lobby(viewer.getUniqueId()) != null) {
-            set(40, Menus.icon(Material.LIME_CONCRETE, "&aBack to the party &7- race again"),
+            set(40, Menus.icon(Material.LIME_CONCRETE, "&a&lRace again &7- who's coming, and Go"),
                     e -> trials.party().openLobby(viewer, null));
         }
         exitTile();

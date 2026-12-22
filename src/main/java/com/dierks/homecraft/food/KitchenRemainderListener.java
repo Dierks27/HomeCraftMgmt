@@ -1,9 +1,8 @@
 package com.dierks.homecraft.food;
 
-import com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent;
-import com.dierks.homecraft.food.KitchenRemainders.Back;
 import com.dierks.homecraft.food.KitchenRemainders.Cell;
 import com.dierks.homecraft.util.GiveAfterWrite;
+import io.papermc.paper.event.inventory.ItemCraftedEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -12,19 +11,13 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.Container;
 import org.bukkit.block.Crafter;
-import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.CrafterCraftEvent;
-import org.bukkit.event.entity.PlayerDeathEvent;
-import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryCloseEvent;
-import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.inventory.CraftingInventory;
 import org.bukkit.inventory.Inventory;
@@ -32,23 +25,19 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * Hands back what a Kitchen ingredient leaves behind when a recipe uses it up: the jam's glass bottle
  * ({@link KitchenRemainders}, which says what, how many and why it is done here).
  *
- * <p><b>A player's craft.</b> When a craft is about to happen (and nobody refused it) the grid is noted; one tick later
- * it is read again and what left it is handed back, as vanilla hands back a bucket: one into the slot the ingredient
- * emptied, the rest into the player's inventory, and whatever doesn't fit dropped at their feet. That covers a click,
- * a shift-click that makes many, a number key, the drop key, the inventory's own grid and a grid the recipe book
- * filled, each by what really left the grid; a click that made nothing owes nothing. Whatever the player does next
- * with an inventory (another click, a drag, the recipe book, closing it, leaving, dying) settles the craft first,
- * while the grid is still as the craft left it, so taking things out of the grid is never read as using them. One who
- * is leaving or dying gets it all in the inventory or at their feet, never in a grid that is going away.
+ * <p><b>A player's craft.</b> The server reports every craft really made, whichever way the result was taken
+ * ({@link ItemCraftedEvent}), just before it takes the ingredients out of the grid. What that craft owes is handed over
+ * there and then: into the player's inventory, and what doesn't fit dropped at their feet. That is the moment vanilla
+ * hands over a bucket that can't stay in its slot, so nothing waits that a later click, a closed window or a player
+ * leaving could lose, and nothing is read from a grid something else may have changed since. The grid itself is never
+ * touched. A click that made nothing is never reported, so it owes nothing.
  *
  * <p><b>A crafter</b> makes exactly one and takes one from every slot, so it owes one for each slot holding such a
  * food. Vanilla puts a crafter's remainders out of its front after the result, and so does this, a tick later: into a
@@ -61,16 +50,13 @@ public final class KitchenRemainderListener implements Listener {
     /** How far in front of a crafter's middle its things come out (vanilla's own). */
     private static final double OUT = 0.7;
 
-    /** A craft that is about to happen: whose, in which grid, and what the grid held. */
-    private record Craft(Player player, CraftingInventory grid, List<Cell> before) {
-    }
-
     /** What a crafter owes, to be put out of it after its result. */
     private record Owed(Block crafter, Map<Material, Integer> items) {
     }
 
     private final Plugin plugin;
-    private final Map<UUID, Craft> crafts = new HashMap<>();
+    /** The click being worked through (clicks come one at a time, whoever makes them). */
+    private final KitchenRemainders.Click click = new KitchenRemainders.Click();
     private final List<Owed> owed = new ArrayList<>();
 
     public KitchenRemainderListener(Plugin plugin) {
@@ -102,53 +88,22 @@ public final class KitchenRemainderListener implements Listener {
 
     // ---- a player's craft --------------------------------------------------------------------------------------------
 
-    /** A craft nobody refused is about to happen: note the grid, and read it again once it has. */
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onCraft(CraftItemEvent event) {
-        if (!(event.getWhoClicked() instanceof Player p)) {
-            return;
-        }
-        settle(p.getUniqueId(), true); // (the click's own start did already)
-        CraftingInventory grid = event.getInventory();
-        List<Cell> before = cells(grid.getMatrix());
-        if (!KitchenRemainders.any(before)) {
-            return;
-        }
-        Craft craft = new Craft(p, grid, before);
-        crafts.put(p.getUniqueId(), craft);
-        Bukkit.getScheduler().runTask(plugin, () -> {
-            if (crafts.get(p.getUniqueId()) == craft) {
-                settle(p.getUniqueId(), true);
-            }
-        });
+    /** A click begins (a click on a result comes here too, as the craft event it is). */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onClick(InventoryClickEvent event) {
+        click.begin();
     }
 
-    /**
-     * The craft {@code id} has waiting is done: what left the grid is handed back. One goes into the slot it emptied
-     * only for a player who is {@code staying}: one leaving or dying gets it in the inventory or at their feet, where
-     * it is theirs whatever becomes of the grid. Nothing when the grid is no longer the one the player has open (it
-     * was put away, which empties it without a craft; closing it settles before that happens, so this never should be).
-     */
-    private void settle(UUID id, boolean staying) {
-        Craft craft = crafts.remove(id);
-        if (craft == null) {
+    /** A player made one craft, and the grid still holds what it is about to use: hand over what that leaves behind. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onCrafted(ItemCraftedEvent event) {
+        Player p = event.getPlayer();
+        if (!(p.getOpenInventory().getTopInventory() instanceof CraftingInventory grid)) {
             return;
         }
-        Player p = craft.player();
-        CraftingInventory grid = craft.grid();
-        if (!grid.equals(p.getOpenInventory().getTopInventory())) {
-            return;
-        }
-        boolean here = p.isOnline() && !p.isDead();
-        for (Back back : KitchenRemainders.back(craft.before(), cells(grid.getMatrix()))) {
-            int left = back.amount();
-            if (back.slotFree() && staying && here) {
-                grid.setItem(back.slot() + 1, new ItemStack(back.item())); // slot 0 is the result
-                left--;
-            }
-            ItemStack one = new ItemStack(back.item());
-            // into the inventory; what doesn't fit (or all of it, for one who is dead or gone) at their feet
-            drop(p.getLocation(), one, here ? GiveAfterWrite.give(p.getInventory(), one, left) : left);
+        for (Map.Entry<Material, Integer> e : click.crafted(cells(grid.getMatrix())).entrySet()) {
+            ItemStack one = new ItemStack(e.getKey());
+            drop(p.getLocation(), one, GiveAfterWrite.give(p.getInventory(), one, e.getValue()));
         }
     }
 
@@ -159,45 +114,6 @@ public final class KitchenRemainderListener implements Listener {
         }
         for (int n : GiveAfterWrite.stacks(amount, one.getMaxStackSize())) {
             world.dropItem(at, GiveAfterWrite.withAmount(one, n));
-        }
-    }
-
-    // Whatever a player does next with an inventory settles the craft before it, on the grid as the craft left it.
-
-    @EventHandler(priority = EventPriority.LOWEST)
-    public void beforeClick(InventoryClickEvent event) {
-        settle(event.getWhoClicked(), true);
-    }
-
-    @EventHandler(priority = EventPriority.LOWEST)
-    public void beforeDrag(InventoryDragEvent event) {
-        settle(event.getWhoClicked(), true);
-    }
-
-    @EventHandler(priority = EventPriority.LOWEST)
-    public void beforeClose(InventoryCloseEvent event) {
-        InventoryCloseEvent.Reason why = event.getReason();
-        settle(event.getPlayer(), why != InventoryCloseEvent.Reason.DISCONNECT && why != InventoryCloseEvent.Reason.DEATH);
-    }
-
-    @EventHandler(priority = EventPriority.LOWEST)
-    public void beforeBookFill(PlayerRecipeBookClickEvent event) {
-        settle(event.getPlayer(), true);
-    }
-
-    @EventHandler(priority = EventPriority.LOWEST)
-    public void beforeQuit(PlayerQuitEvent event) {
-        settle(event.getPlayer(), false);
-    }
-
-    @EventHandler(priority = EventPriority.LOWEST)
-    public void beforeDeath(PlayerDeathEvent event) {
-        settle(event.getEntity(), false);
-    }
-
-    private void settle(HumanEntity who, boolean staying) {
-        if (!crafts.isEmpty()) {
-            settle(who.getUniqueId(), staying);
         }
     }
 
@@ -214,7 +130,7 @@ public final class KitchenRemainderListener implements Listener {
         if (!(block.getState(false) instanceof Crafter crafter)) {
             return;
         }
-        Map<Material, Integer> items = KitchenRemainders.crafter(cells(crafter.getInventory().getContents()));
+        Map<Material, Integer> items = KitchenRemainders.owed(cells(crafter.getInventory().getContents()));
         if (items.isEmpty()) {
             return;
         }
@@ -281,14 +197,11 @@ public final class KitchenRemainderListener implements Listener {
 
     // ---- going away --------------------------------------------------------------------------------------------------
 
-    /** The plugin is stopping in the tick of a craft: everything waiting is handed back now, not a tick too late. */
+    /** The plugin is stopping in the tick of a crafter's craft: what it owes comes out now, not a tick too late. */
     @EventHandler
     public void onDisable(PluginDisableEvent event) {
         if (event.getPlugin() != plugin) {
             return;
-        }
-        for (UUID id : new ArrayList<>(crafts.keySet())) {
-            settle(id, false);
         }
         List<Owed> all = new ArrayList<>(owed);
         owed.clear();

@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.65.0-kitchen-art`
+- **Version:** `0.65.1-no-name-tags`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,12 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.65.1: No floating names over the plants.** The owner, with a screenshot of a large "Lettuce" floating over a
+plant: "can we remove it from the actual world otherwise our farm is going to look REALLY messy". 0.64.2 put the crop's
+name on each plant's hit box, and the game shows such a name in the world whenever the plant is looked at. Jade never
+used it (0.64.3's label is what Jade shows), so the name is gone. Jade's own box still names the crop. The pack does not
+change. Nothing to do on upgrade; plants already growing lose the name at the restart.
 
 **0.65.0: The owner's own food art.** The owner had new pictures made for all 62 Kitchen pictures (every food,
 ingredient, crop, seed packet, the Cookbook and its arrow) and asked for them to be the plugin's own, so they no longer

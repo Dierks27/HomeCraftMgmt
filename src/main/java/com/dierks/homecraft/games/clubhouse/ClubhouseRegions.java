@@ -38,7 +38,7 @@ public final class ClubhouseRegions {
      */
     public static List<Regions.Extra> extras(ClubhouseSettings s) {
         try {
-            return s == null ? List.of() : List.of(new Regions.Extra(NAME, s.highBox()));
+            return s == null ? List.of() : List.of(new Regions.Extra(NAME, s.domeBox()));
         } catch (RuntimeException e) {
             return List.of();
         }
@@ -53,6 +53,8 @@ public final class ClubhouseRegions {
      * and more (the hand-built courses, the world's edges), so it never takes rows another area was told were free.
      * Plan 17: with the wing's rows, its high box ({@link ClubhouseSettings#highBox}) when the 14 rows over the box
      * ({@link ClubhouseSettings#loftBox}) keep clear too; else the box at its old height.
+     * Plan 19: and with those, its whole box with the trophy hall's dome ({@link ClubhouseSettings#domeBox}) when the
+     * rows for it ({@link ClubhouseSettings#domeRows}) keep clear.
      */
     public static Box reach(ClubhouseSettings s, DailySettings fresh, List<Regions.Extra> others) {
         if (s == null) {
@@ -61,7 +63,10 @@ public final class ClubhouseRegions {
         if (!problems(s.wingBox(), fresh, others, null, null).isEmpty()) {
             return s.oldBox();
         }
-        return problems(s.loftBox(), fresh, others, null, null).isEmpty() ? s.highBox() : s.box();
+        if (!problems(s.loftBox(), fresh, others, null, null).isEmpty()) {
+            return s.box();
+        }
+        return problems(s.domeRows(), fresh, others, null, null).isEmpty() ? s.domeBox() : s.highBox();
     }
 
     /**

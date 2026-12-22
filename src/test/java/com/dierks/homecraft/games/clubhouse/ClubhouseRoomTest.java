@@ -44,6 +44,9 @@ class ClubhouseRoomTest {
     /** Plan 17: the 14 rows over the box (claimed on their own) and the whole box with them (the high Parlor's). */
     private static final Box LOFT = SETTINGS.loftBox();
     private static final Box HIGH = SETTINGS.highBox();
+    /** Plan 19: the rows over those (claimed on their own) and the whole box with them (the trophy hall's dome). */
+    private static final Box DOME_ROWS = SETTINGS.domeRows();
+    private static final Box DOME = SETTINGS.domeBox();
 
     /** The server as the room sees it: a fake world, a meta map, and who was moved out of the way. */
     static class Host implements RoomHost {
@@ -157,6 +160,9 @@ class ClubhouseRoomTest {
             if (LOFT.equals(box) && !loftProblems.isEmpty()) {
                 return loftProblems;
             }
+            if (DOME_ROWS.equals(box) && !domeProblems.isEmpty()) {
+                return domeProblems;
+            }
             return ANNEX.equals(box) && !annexProblems.isEmpty() ? annexProblems : problems;
         }
 
@@ -165,6 +171,8 @@ class ClubhouseRoomTest {
         final List<Box> asked = new ArrayList<>();
         /** Plan 17: what is in the way of the 14 rows over the box alone. */
         final List<String> loftProblems = new ArrayList<>();
+        /** Plan 19: what is in the way of the dome's rows alone. */
+        final List<String> domeProblems = new ArrayList<>();
 
         @Override
         public List<Person> people() {
@@ -240,9 +248,11 @@ class ClubhouseRoomTest {
                 "and (plan 13) the wing's 16 new rows on their own");
         assertEquals(ClubhouseRoom.claimText("games", LOFT), host.meta.get(ClubhouseRoom.LOFT_CLAIM_KEY),
                 "and (plan 17) the 14 rows over the box on their own");
-        assertTrue(r.annexIn() && r.loftIn() && r.site().box().equals(HIGH), "built with its side rooms, the Parlor"
+        assertEquals(ClubhouseRoom.claimText("games", DOME_ROWS), host.meta.get(ClubhouseRoom.DOME_CLAIM_KEY),
+                "and (plan 19) the trophy hall's dome's on their own");
+        assertTrue(r.annexIn() && r.loftIn() && r.domeIn() && r.site().box().equals(DOME), "built with its side rooms, the Parlor"
                 + " high (plan 17)");
-        assertEquals(r.site().plan().ops().size(), host.world.count(HIGH), "every block of the plan is there");
+        assertEquals(r.site().plan().ops().size(), host.world.count(DOME), "every block of the plan is there");
         assertNotNull(r.spawn(0), "arrival spots are handed out");
         assertTrue(r.guarded(), "the generated room's box is guarded");
         long writes = host.world.writes;
@@ -273,6 +283,7 @@ class ClubhouseRoomTest {
         host.meta.put(ClubhouseRoom.ANNEX_CLAIM_KEY, ClubhouseRoom.claimText("games", ANNEX));
         host.meta.put(ClubhouseRoom.WING_CLAIM_KEY, ClubhouseRoom.claimText("games", WING)); // plan 13: all claimed
         host.meta.put(ClubhouseRoom.LOFT_CLAIM_KEY, ClubhouseRoom.claimText("games", LOFT)); // and plan 17's rows
+        host.meta.put(ClubhouseRoom.DOME_CLAIM_KEY, ClubhouseRoom.claimText("games", DOME_ROWS)); // and plan 19's
         host.world.sticky.add(FakeWorldPort.pos(BOX.minX(), BOX.minY(), BOX.minZ())); // it never changes
         ClubhouseRoom r = room();
         assertEquals(ClubhouseRoom.Phase.BUILDING, r.phase(), "claimed: straight to the build");
@@ -348,10 +359,10 @@ class ClubhouseRoomTest {
         ClubhouseRoom r = room();
         until(r, ClubhouseRoom.Phase.READY, 3_000);
         String w = r.world();
-        List<ClubhousePlanner.Seat> all = new ArrayList<>(ClubhousePlanner.seats(HIGH));
-        all.addAll(ClubhousePlanner.parlorSeats(HIGH)); // plan 17: the high Parlor's
-        all.addAll(ClubhousePlanner.arcadeSeats(HIGH));
-        all.addAll(ClubhousePlanner.trophySeats(HIGH));
+        List<ClubhousePlanner.Seat> all = new ArrayList<>(ClubhousePlanner.seats(DOME));
+        all.addAll(ClubhousePlanner.parlorSeats(DOME)); // plan 17: the high Parlor's
+        all.addAll(ClubhousePlanner.arcadeSeats(DOME));
+        all.addAll(ClubhousePlanner.trophySeats(DOME));
         assertTrue(all.size() > 40, "the bar's stools, the tables' chairs, the Parlor's, the side rooms'");
         for (ClubhousePlanner.Seat seat : all) {
             for (double up : new double[]{0.5, 0.6, 1.0}) { // where a rider lands when they get up
@@ -486,15 +497,16 @@ class ClubhouseRoomTest {
         if (generated.parlorMachines().isEmpty()) {
             assertEquals(chairs, generated.seats(), "a cushion's place on every chair (26.3)");
         } else {
-            chairs.addAll(ClubhousePlanner.parlorSeats(HIGH)); // 0.50.0: the Parlor's chairs too (plan 17: the high one)
-            chairs.addAll(ClubhousePlanner.arcadeSeats(HIGH)); // plan 13: the viewing stools and the bean bags
-            chairs.addAll(ClubhousePlanner.trophySeats(HIGH)); // and the Party Room's (plan 15; the Trophy Room's before)
+            chairs.addAll(ClubhousePlanner.parlorSeats(DOME)); // 0.50.0: the Parlor's chairs too (plan 17: the high one)
+            chairs.addAll(ClubhousePlanner.arcadeSeats(DOME)); // plan 13: the viewing stools and the bean bags
+            chairs.addAll(ClubhousePlanner.trophySeats(DOME)); // and the Party Room's (plan 15; the Trophy Room's before)
+            chairs.addAll(ClubhousePlanner.secretSeats(DOME)); // plan 19: the trophy hall's two benches
             assertEquals(chairs, generated.seats(), "a cushion's place on every chair (26.3), the side rooms' too");
-            assertEquals(32 + 7 + 4, chairs.size() - ClubhousePlanner.seats(BOX).size(), "the Parlor's thirty-two (plan"
+            assertEquals(32 + 7 + 4 + 6, chairs.size() - ClubhousePlanner.seats(BOX).size(), "the Parlor's thirty-two (plan"
                     + " 17, the high Parlor: the four card tables' sixteen chairs, the lounge's five armchairs, the bar's"
                     + " seven stools, the high tables' four; plan 16 had twenty-one), the Arcade Room's seven (three"
                     + " stools, four bean bags) and the Party Room's four (stools by the trampoline and the dance floor;"
-                    + " merged plan 17: its two armchairs went with the trophy end, which the bigger Mini World took)");
+                    + " merged plan 17: its two armchairs went with the trophy end, which the bigger Mini World took), and plan 19's trophy hall's six");
         }
 
         ClubhouseRoom r = room();
@@ -655,7 +667,7 @@ class ClubhouseRoomTest {
         assertEquals(ClubhouseRoom.claimText("games", MAIN), host.meta.get(ClubhouseRoom.CLAIM_KEY), "unchanged");
         assertEquals(ClubhouseRoom.claimText("games", ANNEX), host.meta.get(ClubhouseRoom.ANNEX_CLAIM_KEY));
         assertTrue(r.annexIn(), "with its side rooms");
-        assertEquals(r.site().plan().ops().size(), host.world.count(HIGH), "every block of the new plan is there"
+        assertEquals(r.site().plan().ops().size(), host.world.count(DOME), "every block of the new plan is there"
                 + " (plan 17: the high Parlor's box)");
         assertTrue(r.contains("games", BOX.minX() + 5.5, BOX.minY() + 1, BOX.minZ() + 40.5), "the Arcade Room is in");
         assertTrue(r.statusLines().stream().anyMatch(l -> l.startsWith("side rooms: the Arcade Room and the Trophy"
@@ -746,8 +758,8 @@ class ClubhouseRoomTest {
                 "the new rows claimed on their own");
         assertTrue(host.asked.contains(WING), "asked whether the new rows are clear of every other area first");
         assertTrue(r.annexIn() && r.wingIn() && r.wingOut() == null);
-        assertEquals(HIGH, r.site().box(), "grown: 32 x 16 x 64, and (plan 17) the 14 rows over it");
-        assertEquals(r.site().plan().ops().size(), host.world.count(HIGH), "every block of plan 17 is there");
+        assertEquals(DOME, r.site().box(), "grown: 32 x 16 x 64, and (plan 17) the 14 rows over it");
+        assertEquals(r.site().plan().ops().size(), host.world.count(DOME), "every block of plan 17 is there");
         assertEquals(ClubhousePlanner.CABINETS, r.generatedCabinetPlaces().size(), "the four spare places too");
         assertEquals(1, r.parlorBoards().size(), "the sportsbook's board has its place");
         assertTrue(r.inArcadeRoom("games", BOX.minX() + 7.5, BOX.minY() + 1, BOX.minZ() + 55.5), "the new floor is in");
@@ -789,7 +801,7 @@ class ClubhouseRoomTest {
         until(r, ClubhouseRoom.Phase.READY, 6_000);
         assertTrue(r.wingIn(), "confirmed: claimed and grown");
         assertEquals("minecraft:air", host.world.at(WING.minX() + 5, WING.minY() + 3, WING.minZ() + 5), "cleared");
-        assertEquals(HIGH, r.site().box(), "and (plan 17) the rows over it, empty, claimed with them");
+        assertEquals(DOME, r.site().box(), "and (plan 17) the rows over it, empty, claimed with them");
         assertEquals(ClubhousePlanner.CABINETS, r.generatedCabinetPlaces().size());
     }
 
@@ -849,14 +861,14 @@ class ClubhouseRoomTest {
         assertTrue(host.asked.contains(LOFT), "asked whether they are clear of every other area (and the world's"
                 + " height) first");
         assertTrue(r.loftIn() && r.loftOut() == null);
-        assertEquals(HIGH, r.site().box(), "32 x 30 x 64");
-        assertEquals(r.site().plan().ops().size(), host.world.count(HIGH), "every block in the box is plan 17's:"
+        assertEquals(DOME, r.site().box(), "32 x 39 x 64");
+        assertEquals(r.site().plan().ops().size(), host.world.count(DOME), "every block in the box is plan 17's:"
                 + " nothing of the old upstairs is left over");
         for (com.dierks.homecraft.games.gen.api.BlockOp op : r.site().plan().ops()) {
             assertEquals(FakeWorldPort.canonicalOf(r.site().plan().blockOf(op)), host.world.at(op.x(), op.y(), op.z()));
         }
-        assertEquals(ClubhousePlanner.secretShelf(HIGH), r.secretShelf(), "the secret room's places are the attic's");
-        assertTrue(r.inParlor("games", HIGH.minX() + 24.5, HIGH.minY() + 10, HIGH.minZ() + 40.5), "the Parlor is the"
+        assertEquals(ClubhousePlanner.secretShelf(DOME), r.secretShelf(), "the secret room's places are the attic's");
+        assertTrue(r.inParlor("games", DOME.minX() + 24.5, DOME.minY() + 10, DOME.minZ() + 40.5), "the Parlor is the"
                 + " whole upstairs now");
         assertTrue(r.inSecretRoom("games", r.secretArrival().x(), r.secretArrival().y(), r.secretArrival().z()));
         assertTrue(r.statusLines().stream().anyMatch(l -> l.contains("the high Game Parlor")), r.statusLines().toString());
@@ -897,7 +909,7 @@ class ClubhouseRoomTest {
         until(r, ClubhouseRoom.Phase.READY, 8_000);
         assertTrue(r.loftIn(), "confirmed: claimed and built high");
         assertEquals("minecraft:air", host.world.at(LOFT.minX() + 3, LOFT.minY() + 2, LOFT.minZ() + 40), "cleared");
-        assertEquals(HIGH, r.site().box());
+        assertEquals(DOME, r.site().box());
     }
 
     /**
@@ -919,6 +931,127 @@ class ClubhouseRoomTest {
         assertFalse(r.loftIn(), "rebuild confirm never claims past the world's height or another area");
         assertEquals(0, host.world.count(LOFT));
         assertNull(host.meta.get(ClubhouseRoom.LOFT_CLAIM_KEY));
+    }
+
+    /** A plan 18 server (0.68.0): the tall box claimed and built, its trophy hall plan 18's. */
+    private ClubhouseSite plan18Stands() {
+        plan16Stands();
+        host.meta.put(ClubhouseRoom.LOFT_CLAIM_KEY, ClubhouseRoom.claimText("games", LOFT));
+        ClubhouseSite now = ClubhousePlanner.plan(HIGH, SETTINGS.rooms());
+        com.dierks.homecraft.games.gen.api.Plan was = OldTrophyHall.plan(now);
+        for (com.dierks.homecraft.games.gen.api.BlockOp op : ClubhousePlanner.plan(BOX, SETTINGS.rooms()).plan().ops()) {
+            host.world.put(op.x(), op.y(), op.z(), "minecraft:air");
+        }
+        for (com.dierks.homecraft.games.gen.api.BlockOp op : was.ops()) {
+            host.world.put(op.x(), op.y(), op.z(), was.blockOf(op));
+        }
+        return new ClubhouseSite(was, now.spawns(), now.podium(), now.board(), now.inside(), now.more());
+    }
+
+    /**
+     * Plan 19: a server with plan 18's room builds itself into the new trophy hall once: the dome's rows are counted and
+     * claimed, everything outside the hall is right already (only the attic is written), not a block of the old hall is
+     * left, and the next start writes nothing.
+     */
+    @Test
+    void aPlan18ServerGetsTheDomeOnce() {
+        plan18Stands();
+        ClubhouseRoom r = room();
+        assertEquals(ClubhouseRoom.Phase.SCANNING, r.phase(), "the dome's rows are counted first");
+        until(r, ClubhouseRoom.Phase.READY, 8_000);
+        assertTrue(r.domeIn() && r.domeOut() == null);
+        assertEquals(ClubhouseRoom.claimText("games", DOME_ROWS), host.meta.get(ClubhouseRoom.DOME_CLAIM_KEY));
+        assertTrue(host.asked.contains(DOME_ROWS), "asked about every other area and the world's height first");
+        assertEquals(DOME, r.site().box());
+        assertEquals(r.site().plan().ops().size(), host.world.count(DOME), "every block is plan 19's");
+        assertTrue(host.logged.stream().anyMatch(l -> l.contains("the trophy hall gets its glass dome")),
+                host.logged.toString());
+        assertTrue(r.statusLines().stream().anyMatch(l -> l.contains("the trophy hall's dome (")),
+                r.statusLines().toString());
+        standOnTheirSteps(r, "the new hall");
+        assertEquals(List.of(), ClubSave.spotProblems(r.site().plan(), r.spots()), "every place is right in HCM's own"
+                + " room (3rd place's half step too)");
+        long writes = host.world.writes;
+        ClubhouseRoom again = room();
+        until(again, ClubhouseRoom.Phase.READY, 6_000);
+        assertEquals(writes, host.world.writes, "built once");
+    }
+
+    /** Anyone's block in the dome's rows, or rows past the world's height: the hall under its low ceiling, and why. */
+    @Test
+    void withoutItsRowsTheHallHasALowCeiling() {
+        plan18Stands();
+        host.world.put(DOME_ROWS.minX() + 3, DOME_ROWS.minY() + 2, DOME_ROWS.minZ() + 40, "minecraft:oak_planks");
+        ClubhouseRoom r = room();
+        until(r, ClubhouseRoom.Phase.READY, 8_000);
+        assertTrue(r.loftIn() && !r.domeIn() && r.open());
+        assertTrue(r.domeOut().contains("1 block") && r.domeOut().contains("rebuild confirm"), r.domeOut());
+        assertEquals(HIGH, r.site().box());
+        assertEquals(1, host.world.count(DOME_ROWS), "nothing of anyone's was touched, nothing written");
+        assertNull(host.meta.get(ClubhouseRoom.DOME_CLAIM_KEY));
+        assertEquals(1, host.logged.stream().filter(l -> l.startsWith("WARNING Clubhouse: the trophy hall has no dome"
+                + " - the 9 rows for it have 1 block")).count(), host.logged.toString());
+        assertTrue(r.statusLines().stream().anyMatch(l -> l.contains("without its dome")), r.statusLines().toString());
+        standOnTheirSteps(r, "the low hall");
+        r.rebuild(true);
+        until(r, ClubhouseRoom.Phase.READY, 8_000);
+        assertTrue(r.domeIn(), "confirmed: claimed and built");
+        assertEquals("minecraft:air", host.world.at(DOME_ROWS.minX() + 3, DOME_ROWS.minY() + 2, DOME_ROWS.minZ() + 40));
+        host.meta.remove(ClubhouseRoom.DOME_CLAIM_KEY);
+        host.domeProblems.add("clubhouse needs y 190..198, but games has room for -56..183");
+        ClubhouseRoom low = room();
+        until(low, ClubhouseRoom.Phase.READY, 8_000);
+        assertFalse(low.domeIn());
+        assertTrue(low.domeOut().contains("needs y"), low.domeOut());
+        low.rebuild(true);
+        until(low, ClubhouseRoom.Phase.READY, 8_000);
+        assertFalse(low.domeIn(), "never past the world's height or another area");
+        assertNull(host.meta.get(ClubhouseRoom.DOME_CLAIM_KEY));
+    }
+
+    /**
+     * A room the owner saved under plan 18 stays his, block for block, and so do its places: the door, the records, the
+     * big cup and the ledges' cups where his hall has them, none of the new hall's gold edges or cushions; HCM's room
+     * again is the new hall.
+     */
+    @Test
+    void aRoomSavedUnderPlan18StaysAsItIsWithItsPlaces() {
+        ClubhouseSite was = plan18Stands();
+        host.saves.put("20261221-120000", ClubSave.text(was.plan(), OldTrophyHall.HIGH_HASH, ClubhousePlanner.regions(HIGH,
+                ClubhousePlanner.Rooms.BOTH).keySet()));
+        host.meta.put(ClubhouseRoom.SAVED_KEY, "20261221-120000");
+        long writes = host.world.writes;
+        ClubhouseRoom r = room();
+        until(r, ClubhouseRoom.Phase.READY, 8_000);
+        assertEquals("20261221-120000", r.savedId());
+        assertEquals(writes, host.world.writes, "not a block of it is written");
+        assertTrue(r.planChanged() && host.logged.stream().anyMatch(l -> l.contains("generated to see the new one")));
+        ClubhousePlanner.Hall old = ClubhousePlanner.Hall.PLAN_18;
+        assertEquals(ClubhousePlanner.secretCentre(DOME, old), r.secretCentre());
+        assertEquals(ClubhousePlanner.secretArrival(DOME, old), r.secretArrival());
+        assertEquals(ClubhousePlanner.secretExit(DOME, old), r.secretExit());
+        assertEquals(ClubhousePlanner.secretShelf(DOME, old), r.secretShelf());
+        assertEquals(ClubhousePlanner.pedestals(DOME, old), r.pedestals());
+        standOnTheirSteps(r, "his hall");
+        assertTrue(r.decor().stream().noneMatch(p -> p.key().startsWith(TrophyHall.DECOR)));
+        int seats = r.seats().size();
+        assertEquals(List.of(), ClubSave.spotProblems(r.site().plan(), r.spots()));
+        // edit mode through a restart: read from the world
+        assertTrue(r.generated(true).startsWith("&a"));
+        until(r, ClubhouseRoom.Phase.READY, 8_000);
+        assertEquals(ClubhousePlanner.secretCentre(DOME), r.secretCentre(), "HCM's room again: the new hall");
+        assertEquals(seats + 6, r.seats().size(), "and its two benches");
+        assertTrue(r.decor().stream().anyMatch(p -> p.key().startsWith(TrophyHall.DECOR)));
+        r.edit();
+        for (Map.Entry<Long, String> e : OldTrophyHall.blocks(ClubhousePlanner.plan(DOME).plan(), DOME).entrySet()) {
+            long k = e.getKey();
+            host.world.put((int) (k >> 38), (int) (k << 52 >>> 52), (int) (k << 26 >> 38), e.getValue());
+        }
+        ClubhouseRoom editing = room();
+        editing.second();
+        assertTrue(editing.editing());
+        assertEquals(ClubhousePlanner.secretCentre(DOME, old), editing.secretCentre(), "editing: read from the world");
+        assertTrue(host.world.tickets.isEmpty(), "the chunks let go again");
     }
 
     /** The Parlor switched off: the rows over the box are never asked about nor claimed; plan 16's secret room. */
@@ -1197,7 +1330,7 @@ class ClubhouseRoomTest {
     void aSavedOrEditedRoomWithTheOldPodiumKeepsItsWinnersOnIt() {
         ClubhouseRoom r = built();
         Box b = r.site().box();
-        assertEquals(HIGH, b);
+        assertEquals(DOME, b);
         standOnTheirSteps(r, "HCM's room");
         ClubhouseSite.Spot fresh = r.podium(1);
         r.edit();
@@ -1226,7 +1359,7 @@ class ClubhouseRoomTest {
         assertEquals(fresh, again.podium(1));
         standOnTheirSteps(again, "HCM's room again");
         // the room at its old height has a trophy hall too
-        for (Box box : List.of(BOX, HIGH)) {
+        for (Box box : List.of(BOX, HIGH, DOME)) {
             Map<Long, String> plan = RegularSpots.blocks(ClubhousePlanner.plan(box).plan());
             assertFalse(ClubhousePlanner.oldPodium(box, at -> plan.get(RegularSpots.key(at[0], at[1], at[2]))),
                     "HCM's own plan has the new one");

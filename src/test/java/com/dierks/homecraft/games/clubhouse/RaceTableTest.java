@@ -126,7 +126,7 @@ class RaceTableTest {
             }
         }
         assertEquals(24, cells.size());
-        assertEquals(18, ClubhousePlanner.ALGO, "plan 18 moved the trophy hall's podium, nothing here; plan 10 built this table; plan 11 the Arcade Room's; plan 13 grew the"
+        assertEquals(19, ClubhousePlanner.ALGO, "plans 18 and 19 changed the trophy hall, nothing here; plan 10 built this table; plan 11 the Arcade Room's; plan 13 grew the"
                 + " wing round it; plan 14 the Parlor's Hold'em table; plan 15 laid the Parlor out again round it, the"
                 + " table itself block for block as it was (the owner: \"the race track is the big hit still\"); plan 17"
                 + " the high Parlor, the table moved as one piece onto the middle line (HighParlorTest)");

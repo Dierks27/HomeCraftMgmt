@@ -193,6 +193,7 @@ public final class ClubSave {
         }
         int count = Integer.parseInt(lines[n++].trim().substring("blocks ".length()).trim());
         List<BlockOp> ops = new ArrayList<>();
+        boolean domeCut = false;
         for (int i = 0; i < count; i++) {
             String[] p = lines[n++].trim().split(" ");
             int state = Integer.parseInt(p[3]);
@@ -207,6 +208,7 @@ public final class ClubSave {
                 boolean higher = savedHeight > box.sizeY() && y > box.maxY();
                 if ((deeper || higher) && x >= box.minX() && x <= box.maxX() && y >= box.minY() && z >= box.minZ()
                         && (y <= box.maxY() || higher) && (z <= box.maxZ() || deeper)) {
+                    domeCut |= higher && box.sizeY() == ClubhousePlanner.HIGH_Y;
                     continue; // a deeper save's annex, or a higher one's upstairs, which the room doesn't have now
                 }
                 throw new IllegalArgumentException("a block is outside the room");
@@ -215,6 +217,9 @@ public final class ClubSave {
         }
         if (savedDepth < box.sizeZ()) {
             regions.retainAll(java.util.Set.of("main")); // a save of the main room alone covers nothing else
+        }
+        if (domeCut) {
+            regions.remove("secret.attic"); // plan 19: a trophy hall saved with its dome, whose rows aren't there now
         }
         Plan plan = Plan.of(ClubhousePlanner.SLOT, ClubhousePlanner.ALGO, 0L, box, palette, ops, List.of(), List.of(),
                 null, List.of("the Clubhouse as saved: " + box.describe()), 0);

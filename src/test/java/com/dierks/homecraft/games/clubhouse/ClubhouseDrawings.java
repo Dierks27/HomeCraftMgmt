@@ -88,6 +88,20 @@ final class ClubhouseDrawings {
         VIEWS.put("trophy-hall-3", new View(15.5, ATTIC, 51.5, 0, -2, 80)); // the ledges and the big cup
         VIEWS.put("trophy-hall-4", new View(21.5, ATTIC, 60.5, 145, -4, 80)); // back to the way in
         VIEWS.put("trophy-hall-5", new View(14, ATTIC, 44, -10, 0, 60)); // the podium
+        VIEWS.put("trophy-hall-6", new View(16, ATTIC, 42.6, 0, -20, 88)); // up into the dome
+        VIEWS.put("trophy-hall-7", new View(16, ATTIC + 2, 48.5, 180, -2, 84)); // what 1st place sees
+        VIEWS.put("trophy-hall-8", new View(16, ATTIC, 52.6, 0, -6, 84)); // the visitor's own half
+        VIEWS.put("trophy-hall-9", new View(19.6, ATTIC, 42.5, 40, 0, 78)); // a bench, and the records beside it
+        VIEWS.put("trophy-hall-10", new View(18.5, ATTIC, 40.5, 65, 2, 78)); // the records
+        VIEWS.put("trophy-hall-11", new View(16, ATTIC, 46, 0, -80, 95)); // straight up
+        VIEWS.put("outside-1", new View(-14, 40, 22, -52, 24, 60)); // what somebody flying by sees
+        if (System.getenv("HCM_VIEWS") != null) { // more: name:x,floor,z,yaw,pitch,fov;...
+            for (String one : System.getenv("HCM_VIEWS").split(";")) {
+                String[] n = one.split(":");
+                double[] v = java.util.Arrays.stream(n[1].split(",")).mapToDouble(Double::parseDouble).toArray();
+                VIEWS.put(n[0], new View(v[0], (int) v[1], v[2], v[3], v[4], v[5]));
+            }
+        }
     }
 
     /** Made-up winners' heads and made-up words for the boards. */
@@ -144,11 +158,18 @@ final class ClubhouseDrawings {
         for (ClubhousePlanner.Prop p : props) {
             prop(v, p, x0, y0, z0, face);
         }
+        for (com.dierks.homecraft.games.gen.api.BlockOp op : site.plan().ops()) { // a banner hangs out of its own block
+            String state = site.plan().blockOf(op);
+            if (state.contains("_wall_banner")) {
+                v.block(state, op.x() - x0, op.y() - y0, op.z() - z0, 1, 1, 1, -1);
+            }
+        }
         // the seats' cushions
         List<ClubhousePlanner.Seat> seats = new ArrayList<>(ClubhousePlanner.seats(box));
         seats.addAll(ClubhousePlanner.arcadeSeats(box));
         seats.addAll(ClubhousePlanner.trophySeats(box));
         seats.addAll(ClubhousePlanner.parlorSeats(box));
+        seats.addAll(ClubhousePlanner.secretSeats(box));
         for (ClubhousePlanner.Seat s : seats) {
             v.turned(s.color().toLowerCase(Locale.ROOT) + "_wool", s.x() - x0, s.y() - y0, s.z() - z0, 0.85, 0.16, 0.85, 0,
                     -1);
@@ -284,6 +305,9 @@ final class ClubhouseDrawings {
             v.picture(v.words(List.of("Snake", "Best 128"), new int[]{GOLD, WHITE}, 60, 22, 0x6E000000),
                     at.x() - x0 - Math.sin(rad) * out, at.y() - y0 + SideRooms.SECRET_LABEL_UP + 0.11,
                     at.z() - z0 + Math.cos(rad) * out, 60 * 0.025 * 0.42, 22 * 0.025 * 0.42, at.yaw(), 0, -1);
+            v.item(n % 2 == 0 ? "slime_ball" : "ender_pearl", at.x() - x0 - Math.cos(rad) * SideRooms.SECRET_ICON_SIDE,
+                    at.y() - y0 + 0.3, at.z() - z0 - Math.sin(rad) * SideRooms.SECRET_ICON_SIDE, at.yaw(), 0.35, false,
+                    -1); // the game's icon beside its cup
         }
         ClubhousePlanner.Place3 mid = ClubhousePlanner.secretCentre(box);
         String big = ClubModels.placeholderFiles(Set.of()).get("assets/hcm/models/item/placeholder/trophy_gold.json");
@@ -346,7 +370,11 @@ final class ClubhouseDrawings {
 
     /** {@code <folder> [view,view,...|all] [width height]}, with {@code HCM_CLIENT_ASSETS} set. */
     public static void main(String[] args) throws IOException {
-        ClubhouseSite site = ClubhousePlanner.plan(ClubhouseSettings.defaults().highBox());
+        ClubhouseSettings s = ClubhouseSettings.defaults();
+        // HCM_HALL=high: the tall box without the dome's rows; =low: the grown wing at the old height
+        String hall = System.getenv("HCM_HALL");
+        ClubhouseSite site = ClubhousePlanner.plan("high".equals(hall) ? s.highBox() : "low".equals(hall) ? s.box()
+                : s.domeBox());
         System.out.println(site.plan().ops().size() + " blocks, " + site.plan().hash());
         Set<String> only = args.length > 1 && !args[1].equals("all") ? Set.of(args[1].split(",")) : null;
         int w = args.length > 3 ? Integer.parseInt(args[2]) : 1600;

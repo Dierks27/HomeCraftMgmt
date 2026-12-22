@@ -20,11 +20,14 @@ class ClubhouseDrawingsTest {
 
     @Test
     void everyViewIsAPlaceToStandAndIsWrittenWhenAsked() throws Exception {
-        ClubhouseSite site = ClubhousePlanner.plan(ClubhouseSettings.defaults().highBox());
+        ClubhouseSite site = ClubhousePlanner.plan(ClubhouseSettings.defaults().domeBox());
         Box box = site.box();
         Map<Long, String> b = RegularSpots.blocks(site.plan());
         for (Map.Entry<String, ClubhouseDrawings.View> e : ClubhouseDrawings.VIEWS.entrySet()) {
             ClubhouseDrawings.View v = e.getValue();
+            if (e.getKey().startsWith("outside")) {
+                continue; // seen in flight
+            }
             int x = box.minX() + (int) Math.floor(v.x());
             int z = box.minZ() + (int) Math.floor(v.z());
             assertTrue(RegularSpots.standOn(b, x, box.minY() + v.floor(), z) >= 0, "a place to stand: " + e.getKey());

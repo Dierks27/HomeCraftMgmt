@@ -1235,7 +1235,7 @@ public final class PlayTogether implements Game {
             }
             ItemStack cursor = p.getItemOnCursor();
             boolean hand = cursor != null && !cursor.getType().isAir();
-            if (!hand && (keeps(type) || view.getTopInventory().isEmpty())) {
+            if (!hand && (KEEPS.contains(type.name()) || view.getTopInventory().isEmpty())) {
                 p.closeInventory();
             }
         } catch (RuntimeException | LinkageError ignored) {
@@ -1243,14 +1243,12 @@ public final class PlayTogether implements Game {
         }
     }
 
-    /** Whether what is in a screen of this type stays in its block when it closes. */
-    private static boolean keeps(InventoryType type) {
-        return switch (type) {
-            case CHEST, ENDER_CHEST, BARREL, SHULKER_BOX, HOPPER, DISPENSER, DROPPER, FURNACE, BLAST_FURNACE, SMOKER,
-                 BREWING, LECTERN -> true;
-            default -> false;
-        };
-    }
+    /**
+     * The screens whose things stay in their block when they close. By name: a switch on the type itself would load
+     * the server's registries with this class, which the tests don't have.
+     */
+    private static final Set<String> KEEPS = Set.of("CHEST", "ENDER_CHEST", "BARREL", "SHULKER_BOX", "HOPPER",
+            "DISPENSER", "DROPPER", "FURNACE", "BLAST_FURNACE", "SMOKER", "BREWING", "LECTERN");
 
     // ---- what happened ----------------------------------------------------------------------------------
 

@@ -3537,12 +3537,14 @@ dressup:
     wings_fairy: 60
     wings_butterfly: 60
   # The small goals (1-10000): pick this many flowers for the Flower Crown, feed this many
-  # animals for the Meadow Dress, jump this many times for the Glass Slippers. (The Star Tiara
-  # is for the first look in the mirror.)
+  # animals for the Meadow Dress, jump this many times for the Glass Slippers, find the lost
+  # tiara in Rosebell Castle this many times for the Rose Tiara. (The Star Tiara is for the
+  # first look in the mirror.)
   goals:
     flowers: 10
     animals: 6
     jumps: 100
+    tiara: 3
 
 # ---------------------------------------------------------------------
 #  The unicorn

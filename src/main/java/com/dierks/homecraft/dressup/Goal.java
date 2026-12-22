@@ -14,7 +14,9 @@ public enum Goal {
     /** Jump. */
     JUMPS("jumps", "Jump", Material.RABBIT_FOOT, 100),
     /** Find the mirror in the Clubhouse and tap it. */
-    MIRROR("mirror", "Find the mirror in the Clubhouse", Material.GLASS_PANE, 1);
+    MIRROR("mirror", "Find the mirror in the Clubhouse", Material.GLASS_PANE, 1),
+    /** Find the lost tiara in Rosebell Castle: once for each hunt that is finished. */
+    TIARA("tiara", "Find the lost tiara in the castle", Material.GOLDEN_HELMET, 3);
 
     private final String id;
     private final String words;

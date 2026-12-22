@@ -48,12 +48,12 @@ class DressCatalogTest {
     @Test
     void whatWasAskedForIsThere() {
         // crowns and tiaras: gold, silver, flower, star, the tall princess hat; dresses in several colours; shoes; wings
-        for (String id : List.of("crown_gold", "tiara_silver", "crown_flower", "tiara_star", "hat_princess",
+        for (String id : List.of("crown_gold", "tiara_silver", "crown_flower", "tiara_star", "hat_princess", "tiara_rose",
                 "dress_pink", "dress_purple", "dress_blue", "dress_yellow", "dress_green", "dress_rainbow",
                 "shoes_ruby", "shoes_glass", "shoes_gold", "wings_fairy", "wings_butterfly")) {
             assertNotNull(DressCatalog.get(id), id);
         }
-        assertEquals(5, DressCatalog.of(Kind.HEAD).size());
+        assertEquals(6, DressCatalog.of(Kind.HEAD).size());
         assertEquals(6, DressCatalog.of(Kind.DRESS).size());
         assertEquals(3, DressCatalog.of(Kind.SHOES).size());
         assertEquals(2, DressCatalog.of(Kind.WINGS).size());

@@ -142,7 +142,7 @@ public final class Castle implements Game {
         all.add(new CastleScenery(kit));
         all.add(new TeaParty(kit, clock));
         all.add(new RoyalBall(kit));
-        all.add(new TiaraHunt(kit));
+        all.add(new TiaraHunt(kit, clock));
         all.add(new LadyThimble(kit, () -> offered(all), clock));
         return all;
     }

@@ -145,6 +145,31 @@ interface CastleStage {
     /** What they have on from the Wardrobe (piece ids). */
     List<String> outfit(Player player);
 
+    /** Whether a piece of the Wardrobe is theirs for good. */
+    boolean owns(Player player, String piece);
+
+    /**
+     * One more lost tiara found counts towards the Rose Tiara, written down at once.
+     *
+     * @param have so many now, of {@code need}
+     * @param now  it became theirs with this one: {@link #crown} says so to them, and puts it on for good
+     */
+    record Prize(int have, int need, boolean now) {
+    }
+
+    /** One more for them, or {@code null} when it is theirs already, or can't be. */
+    Prize hunted(Player player);
+
+    /**
+     * A crown of the Wardrobe on their head until {@link #uncrown}, whatever they have on, for everybody to see.
+     *
+     * @param keep it is the Rose Tiara and has just become theirs ({@link Prize#now})
+     */
+    void crown(Player player, String piece, boolean keep);
+
+    /** The crown they were lent goes back; nothing, when they had none. */
+    void uncrown(UUID player);
+
     // ---- sounds and sparkles --------------------------------------------------------------------------------------------------
 
     /** A sound for everybody near ({@code sound} is its id, {@code block.bell.use}). */

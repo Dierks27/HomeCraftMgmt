@@ -438,6 +438,14 @@ final class CastleView {
             } else if (Files.exists(assets.resolve("textures/block/" + id + ".png"))) {
                 tex = tex("block/" + id);
                 boxes.add(new double[]{0, 0, 0, 16, 16, 16, 0, 0});
+            } else { // a block with a shape of its own (a chest, a vase, a bush): as an item it faces south
+                for (Quad q : look("minecraft:" + id + "[facing=south,axis=y,waterlogged=false,cracked=false]").quads()) {
+                    double[][] c = {q.o, add(q.o, q.u), add(q.o, q.v)};
+                    for (int i = 0; i < 3; i++) {
+                        c[i] = place(s, p, a, lean, c[i][0] - 0.5, c[i][1], c[i][2] - 0.5);
+                    }
+                    loose(c[0], c[1], c[2], q.tex, new double[]{q.u0, q.v0, q.u1, q.v1}, q.tint, light);
+                }
             }
         } else {
             colours = new int[16];
@@ -457,13 +465,7 @@ final class CastleView {
                 double x = ((i & 1) == 0 ? b[0] : b[3]) / 16 - 0.5;
                 double y = ((i & 2) == 0 ? b[1] : b[4]) / 16;
                 double z = ((i & 4) == 0 ? b[2] : b[5]) / 16 - 0.5;
-                double lx = -x * s.sx() + s.side(); // turned half round, as an item display is
-                double y0 = y * s.sy() + s.up();
-                double z0 = -z * s.sz() + s.ahead();
-                double ly = y0 * Math.cos(lean) - z0 * Math.sin(lean);
-                double lz = y0 * Math.sin(lean) + z0 * Math.cos(lean);
-                c[i] = new double[]{p[0] + lx * Math.cos(a) - lz * Math.sin(a), p[1] + ly,
-                        p[2] + lx * Math.sin(a) + lz * Math.cos(a)};
+                c[i] = place(s, p, a, lean, x, y, z);
             }
             int[][] f = {{2, 3, 0}, {7, 6, 5}, {6, 2, 4}, {3, 7, 1}, {6, 7, 2}, {0, 1, 4}};
             for (int[] q : f) {
@@ -471,6 +473,21 @@ final class CastleView {
                         colours == null ? 0xFFFFFF : colours[(int) b[6]], b[7] > 0 ? 1.2 : light);
             }
         }
+    }
+
+    /** Where a point of a display's item is: turned half round, as an item display is, sized, moved, leant and turned. */
+    private static double[] place(CastleStage.Shown s, double[] p, double yaw, double lean, double x, double y, double z) {
+        double lx = -x * s.sx() + s.side();
+        double y0 = y * s.sy() + s.up();
+        double z0 = -z * s.sz() + s.ahead();
+        double ly = y0 * Math.cos(lean) - z0 * Math.sin(lean);
+        double lz = y0 * Math.sin(lean) + z0 * Math.cos(lean);
+        return new double[]{p[0] + lx * Math.cos(yaw) - lz * Math.sin(yaw), p[1] + ly,
+                p[2] + lx * Math.sin(yaw) + lz * Math.cos(yaw)};
+    }
+
+    private static double[] add(double[] a, double[] b) {
+        return new double[]{a[0] + b[0], a[1] + b[1], a[2] + b[2]};
     }
 
     /**

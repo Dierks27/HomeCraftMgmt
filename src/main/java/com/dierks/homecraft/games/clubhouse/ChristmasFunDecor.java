@@ -18,7 +18,9 @@ import java.util.UUID;
  * ({@link #usable}: the block it stands on is there, the air it stands in is free), so a room without its side rooms, or
  * with its wing at the old size, simply has fewer; {@code ChristmasFunDecorTest} checks every one in every size the room
  * can have: in no block, on no seat, arrival spot, cabinet, regular's place or colour path, clear of the room's own
- * decoration and the tree, and within reach of somewhere a player can stand.
+ * decoration and the tree, within reach of somewhere a player can stand, and a clear gap from every other thing in the
+ * Clubhouse that answers a tap (the Hide and Seek start post, a cabinet, the race table, the Feast Pot, a present,
+ * Santa's stops, the secret ways in, the plate and each other), so a tap meant for a figure is never another's.
  *
  * <p><b>Fair to find</b> (the owner: no sound that leads to them, "it's just too easy"): each is in plain sight from
  * the right side (behind the bar, beside the chimney, round the back of the tree, in a corner by a planter), never
@@ -72,7 +74,7 @@ final class ChristmasFunDecor {
             new Place("on the ball pit's wall", 10.5, 2 + CARPET, 56.5, 135),
             new Place("in the Arcade Room, by the bean bags", 1.5, 1 + CARPET, 58.5, -90),
             new Place("in the Arcade Room, by the plush shelf", 14.5, 1, 56.5, 90),
-            new Place("on the trampoline's corner", 25.5, 2 + CARPET, 38.5, 90),
+            new Place("on the trampoline's corner", 30.5, 2 + CARPET, 38.5, 45),
             new Place("in the Party Room's far corner", 30.5, 1, 42.5, 90),
             new Place("in the Party Room, by the wall", 17.5, 1, 37.5, -90));
 
@@ -87,7 +89,7 @@ final class ChristmasFunDecor {
             new Place("in the corner by the planter", 23.5, 1, 30.5, 180),
             new Place("in the Arcade Room, on the ball pit's wall", 4.5, 2 + CARPET, 56.5, -135),
             new Place("in the Arcade Room, by the bean bags", 3.5, 1 + CARPET, 58.5, 0),
-            new Place("in the Party Room, by the trampoline", 24.5, 1, 39.5, 90),
+            new Place("in the Party Room, by the trampoline", 28.0, 1, 39.5, 90),
             new Place("in the Party Room, by the door", 17.5, 1, 33.5, -90));
     static final List<Place> DEER_SPARE = List.of(
             new Place("round the back of the tree", 14.5, 1 + CARPET, 2.2, 150),
@@ -163,8 +165,10 @@ final class ChristmasFunDecor {
     }
 
     /**
-     * Where each reindeer stands in this room: its own place, or its spare one in the main room; {@code null} for one
-     * with neither (never, in a room the planner made).
+     * Where each reindeer stands in this room: its own place, or its spare one in the main room. A room the planner made
+     * always has one of the two. A room the owner saved may not (something stands where the reindeer would): a reindeer
+     * left with neither takes the first spare place the room has that no other reindeer uses, so the hunt can still be
+     * finished; {@code null} only when no spare is left at all.
      */
     static List<Place> deerPlaces(Map<Long, String> blocks, Box box) {
         List<Place> out = new ArrayList<>();
@@ -177,6 +181,17 @@ final class ChristmasFunDecor {
                 }
             }
             out.add(p);
+        }
+        for (int n = 0; n < out.size(); n++) {
+            if (out.get(n) != null) {
+                continue;
+            }
+            for (Place spare : DEER_SPARE) {
+                if (!out.contains(spare) && usable(blocks, box, spare, DEER_HEIGHT)) {
+                    out.set(n, spare);
+                    break;
+                }
+            }
         }
         return out;
     }
@@ -194,9 +209,10 @@ final class ChristmasFunDecor {
     static final String[] COLLARS = {"GOLD_BLOCK", "LIME_WOOL", "LIGHT_BLUE_WOOL", "YELLOW_WOOL", "MAGENTA_WOOL",
             "ORANGE_WOOL", "WHITE_WOOL", "PURPLE_WOOL"};
     static final double[] SIZES = {1.1, 1.0, 0.92, 1.05, 0.95, 1.0, 0.9, 1.05};
-    /** A reindeer's tap target. */
+    /** A reindeer's tap target, and how far under a figure's feet its tap target (a reindeer's, the plate's) starts. */
     static final float DEER_TAP_W = 0.9f;
     static final float DEER_TAP_H = 1.1f;
+    static final double TAP_DOWN = 0.02;
 
     /** The reindeer the room of {@code blocks} has, each at its place: body, legs, neck, head, nose, antlers, tail, collar. */
     static List<ClubhousePlanner.Prop> deer(Map<Long, String> blocks, Box box) {
@@ -232,7 +248,7 @@ final class ChristmasFunDecor {
         part(out, box, at, k + "tine.1", dark, -0.12, 0.94, 0.26, 0.1, 0.04, 0.04, s, false);
         part(out, box, at, k + "tail", "WHITE_WOOL", 0, 0.42, -0.27, 0.08, 0.08, 0.06, s, false);
         out.add(new ClubhousePlanner.Prop(k + "tap", "INTERACTION", false, box.minX() + at.x(),
-                box.minY() + at.y() - 0.02, box.minZ() + at.z(), 0f, DEER_TAP_W, DEER_TAP_H, DEER_TAP_W, "tap"));
+                box.minY() + at.y() - TAP_DOWN, box.minZ() + at.z(), 0f, DEER_TAP_W, DEER_TAP_H, DEER_TAP_W, "tap"));
     }
 
     /**
@@ -317,7 +333,7 @@ final class ChristmasFunDecor {
                 i++;
             }
         }
-        out.add(new ClubhousePlanner.Prop(PLATE + "tap", "INTERACTION", false, x, y - 0.02, z + GLASS_Z / 2, 0f,
+        out.add(new ClubhousePlanner.Prop(PLATE + "tap", "INTERACTION", false, x, y - TAP_DOWN, z + GLASS_Z / 2, 0f,
                 PLATE_TAP_W, PLATE_TAP_H, PLATE_TAP_W, "tap"));
         return out;
     }

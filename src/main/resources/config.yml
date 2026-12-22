@@ -1989,10 +1989,11 @@ arcade:
         from: "12-01"
         to: "01-01"
         tokens: 40
-      # Cookies for Santa: a plate by the fireplace from plate_from. Tap it holding a cookie, a milk
-      # bucket, a candy cane or a Kitchen treat or drink to leave one. From thanks_from's midnight to
-      # the end of thanks_to it shows crumbs, and a tap gives whoever left something Santa's thank-you:
-      # `canes` candy canes (0-8) and `tokens` tokens (0-200), once each Christmas.
+      # Cookies for Santa: a plate by the fireplace from plate_from. A tap leaves a cookie (one treat
+      # a player; nothing to bring, since your own things wait at home while you are in the Clubhouse).
+      # A candy cane from the Elf or Santa held in the hand is left instead. From thanks_from's
+      # midnight to the end of thanks_to it shows crumbs, and a tap gives whoever left something
+      # Santa's thank-you: `canes` candy canes (0-8) and `tokens` tokens (0-200), once each Christmas.
       cookies:
         enabled: true
         plate_from: "12-23"
@@ -2000,8 +2001,9 @@ arcade:
         thanks_to: "01-01"
         tokens: 15
         canes: 2
-      # One short jingle and a picture hint (no chat) when a player comes into the Clubhouse: the elf
-      # to find, the reindeer left, Santa visiting, a present or a thank-you waiting.
+      # One short jingle and a picture hint (no chat) when a player comes into the Clubhouse: a present
+      # or a thank-you waiting, Santa visiting, the plate to leave a cookie on, the elf to find, the
+      # reindeer left (three pictures at most, in that order).
       arrival_hint: true
 
 # ---------------------------------------------------------------------

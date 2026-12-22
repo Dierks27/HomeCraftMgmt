@@ -1,12 +1,14 @@
 package com.dierks.homecraft.games.clubhouse;
 
 import com.dierks.homecraft.arcade.christmas.ChristmasFun;
+import com.dierks.homecraft.games.chance.mobraces.RaceTrack;
 import com.dierks.homecraft.games.clubhouse.ChristmasFunDecor.Place;
 import com.dierks.homecraft.games.gen.api.Box;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,7 +28,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * whole one (high and not), the one with its wing at the old size, each side room alone, and the main room alone. Every
  * place a room has is in no block, stands on something, is no seat, arrival spot, cabinet or regular's place, is on no
  * colour path and in no archway, is clear of the room's own decoration and of the tree and its presents, and is within
- * reach of somewhere a player can stand. The plan is untouched; every piece is a display keyed as Christmas's.
+ * reach of somewhere a player can stand. Every place on the lists, the reindeer's spares too, keeps a clear gap from
+ * everything else in the Clubhouse that answers a tap, so a tap meant for a figure is never another thing's (0.66.0
+ * shipped Cupid inside the Hide and Seek start post, whose bigger tap box took every tap). The plan is untouched; every
+ * piece is a display keyed as Christmas's.
  */
 class ChristmasFunDecorTest {
 
@@ -135,6 +140,249 @@ class ChristmasFunDecorTest {
             }
         }
         assertTrue(reach, where + " is within a small player's reach of the floor");
+    }
+
+    // ---- what else answers a tap ------------------------------------------------------------------------------------
+
+    /**
+     * A tap target's box as the client picks it: its middle on the floor, its bottom, how wide and how high.
+     */
+    private record Tap(String name, double x, double y, double z, double w, double h) {
+
+        /** The widest gap between the two boxes along any axis (under 0: one is in the other). */
+        double gap(Tap o) {
+            double gx = Math.abs(x - o.x) - (w + o.w) / 2;
+            double gz = Math.abs(z - o.z) - (w + o.w) / 2;
+            double gy = Math.max(y - (o.y + o.h), o.y - (y + h));
+            return Math.max(gx, Math.max(gz, gy));
+        }
+    }
+
+    /** The clear gap (blocks) a figure's tap box keeps from every other tap box, every way round. */
+    private static final double CLEAR = 0.4;
+
+    private static Tap elfTap(Box box, Place p) {
+        return new Tap("the Elf " + p.name(), box.minX() + p.x(), box.minY() + p.y() - ClubElf.TAP_DOWN,
+                box.minZ() + p.z(), ClubElf.TAP_W, ClubElf.TAP_H);
+    }
+
+    private static Tap deerTap(Box box, Place p) {
+        return new Tap("a reindeer " + p.name(), box.minX() + p.x(), box.minY() + p.y() - ChristmasFunDecor.TAP_DOWN,
+                box.minZ() + p.z(), ChristmasFunDecor.DEER_TAP_W, ChristmasFunDecor.DEER_TAP_H);
+    }
+
+    private static Tap tapOf(ClubhousePlanner.Prop p) {
+        return new Tap(p.key(), p.x(), p.y(), p.z(), p.sx(), p.sy());
+    }
+
+    /**
+     * Every other thing in {@code r} that answers a tap with a box of its own, as the Clubhouse makes them:
+     * <ul>
+     *   <li>the Hide and Seek start post on the party floor ({@code HideAndSeek.makePost}: 1 wide, 2 high, while the
+     *   Party Room is built);</li>
+     *   <li>the Arcade Room's cabinets, The Floor Is Lava's among them ({@code SideRooms.cabinet}: 1 wide, 2 high), and
+     *   its race table ({@code RaceShow.draw}: three boxes side by side over the whole table);</li>
+     *   <li>the Feast Pot ({@code ClubDecor.potTap});</li>
+     *   <li>Santa, at each place he stops (a mannequin a player's size);</li>
+     *   <li>the presents under the tree (with every stocking's player: sixteen);</li>
+     *   <li>the secret room's door ({@code SideRooms.door}, {@code tinyDoor}) and the Parlor's secret book
+     *   ({@code SideRooms.secretBook}).</li>
+     * </ul>
+     * The upstairs rooms' machines, boards and doors are a floor up ({@link #everyPlaceIsDownstairs}).
+     */
+    private static List<Tap> others(Room r) {
+        Box box = r.box();
+        List<Tap> out = new ArrayList<>();
+        if (r.rooms().trophy() && ClubhousePlanner.grown(box)) {
+            ClubhousePlanner.Place3 post = HideSpots.post(box);
+            out.add(new Tap("the Hide and Seek start post", post.x(), post.y(), post.z(), 1.0, 2.0));
+        }
+        if (r.rooms().arcade()) {
+            for (ClubhousePlanner.Place3 c : ClubhousePlanner.cabinets(box)) {
+                out.add(new Tap("a cabinet", c.x(), c.y(), c.z(), 1.0, 2.0));
+            }
+            RaceTable.Frame f = ClubhousePlanner.arcadeTable(box);
+            double wide = RaceTrack.DEPTH + 2 * RaceShow.TAP_PAST;
+            for (double u : new double[]{RaceTrack.DEPTH / 2.0, RaceTrack.LENGTH / 2.0,
+                    RaceTrack.LENGTH - RaceTrack.DEPTH / 2.0}) {
+                out.add(new Tap("the race table", f.x(u, RaceTrack.DEPTH / 2.0), f.top() - 1 - RaceShow.TAP_PAST,
+                        f.z(u, RaceTrack.DEPTH / 2.0), wide, 1 + RaceShow.TAP_UP + 2 * RaceShow.TAP_PAST));
+            }
+        }
+        for (ClubhousePlanner.Prop d : ClubhousePlanner.decor(box, r.rooms())) {
+            if (d.key().equals("feast.pot")) {
+                out.add(new Tap("the Feast Pot", d.x(), d.y() - d.sy() / 2 - 0.05, d.z(), Math.max(0.9f, d.sx() + 0.2f),
+                        Math.max(0.9f, d.sy() + 0.3f)));
+            } else if ("tap".equals(d.look())) {
+                out.add(tapOf(d));
+            }
+        }
+        for (int[] s : ClubSanta.STOPS) {
+            out.add(new Tap("Santa", box.minX() + s[0] + 0.5, box.minY() + 1, box.minZ() + s[1] + 0.5, 0.6, 1.8));
+        }
+        List<ChristmasDecor.Named> all = players(16);
+        Set<UUID> ids = new HashSet<>();
+        all.forEach(n -> ids.add(n.id()));
+        for (ClubhousePlanner.Prop d : ChristmasDecor.props(box, true, all, all, ids)) {
+            if ("tap".equals(d.look())) {
+                out.add(tapOf(d));
+            }
+        }
+        if (r.rooms().secret()) {
+            ClubhousePlanner.Place3 door = ClubhousePlanner.secretDoor(box);
+            boolean tiny = ClubhousePlanner.tinySecretDoor(box);
+            out.add(new Tap("the secret room's door", Math.floor(door.x()) + 0.5, door.y(), Math.floor(door.z()) + 0.5,
+                    tiny ? 0.8 : 1.0, tiny ? 1.1 : 2.0));
+        }
+        if (r.rooms().parlor()) {
+            ClubhousePlanner.Place3 book = ClubhousePlanner.parlorStar(box);
+            out.add(new Tap("the Parlor's secret book", Math.floor(book.x()) + 0.5, Math.floor(book.y()) - 0.01,
+                    Math.floor(book.z()) + 0.5, 1.04, 1.02));
+        }
+        return out;
+    }
+
+    /**
+     * What a figure is never in, though it may be right beside it (the Elf hides behind the bar, under its bottles, and
+     * on the bar, by a regular's stool): what answers a tap as a block or hangs on a wall (the jukebox, the back bar's
+     * shelves with the drinks, the shrink-bottle stand, the trophy case's and the feast table's frames; each its whole
+     * block), every seat's cushion (26.3), each NPC regular's place, and the ball pit's inside.
+     */
+    private static List<Tap> solid(Room r) {
+        Box box = r.box();
+        List<Tap> out = new ArrayList<>();
+        List<int[]> cells = new ArrayList<>(ClubhousePlanner.barShelves(box));
+        cells.add(ClubhousePlanner.jukebox(box));
+        cells.addAll(ClubhousePlanner.trophyFrames(box));
+        cells.addAll(ClubhousePlanner.feastCells(box));
+        if (r.rooms().trophy() && ClubhousePlanner.grown(box)) {
+            cells.add(ClubhousePlanner.stand(box));
+        }
+        for (int[] c : cells) {
+            out.add(new Tap("a tapped block at " + (c[0] - box.minX()) + ", " + (c[1] - box.minY()) + ", "
+                    + (c[2] - box.minZ()), c[0] + 0.5, c[1], c[2] + 0.5, 1, 1));
+        }
+        List<ClubhousePlanner.Seat> seats = new ArrayList<>(ClubhousePlanner.seats(box));
+        if (r.rooms().arcade()) {
+            seats.addAll(ClubhousePlanner.arcadeSeats(box));
+        }
+        if (r.rooms().trophy()) {
+            seats.addAll(ClubhousePlanner.trophySeats(box));
+        }
+        for (ClubhousePlanner.Seat seat : seats) { // on 26.3 each has a cushion, an entity a tap sits on
+            out.add(new Tap("a seat's cushion at " + (seat.x() - box.minX()) + ", " + (seat.z() - box.minZ()), seat.x(),
+                    seat.y(), seat.z(), ClubhousePlanner.CUSHION_WIDTH, 0.3));
+        }
+        for (RegularSpots.Spot s : RegularSpots.of(r.site(), r.rooms())) { // a mannequin a player's size
+            out.add(new Tap("an NPC regular's place at " + (s.x() - box.minX()) + ", " + (s.z() - box.minZ()), s.x(),
+                    s.y(), s.z(), 0.6, 1.8));
+        }
+        if (r.rooms().arcade() && ClubhousePlanner.grown(box)) {
+            Box pit = ClubhousePlanner.ballPitInside(box);
+            // the pit is square: one box as wide as it is
+            assertEquals(pit.sizeX(), pit.sizeZ(), "the ball pit is square");
+            out.add(new Tap("the ball pit", (pit.minX() + pit.maxX() + 1) / 2.0, pit.minY(),
+                    (pit.minZ() + pit.maxZ() + 1) / 2.0, pit.sizeX(), pit.sizeY()));
+        }
+        return out;
+    }
+
+    /** {@code places} as they are on a list, each once (a spare may be the reindeer's own place again). */
+    private static List<Place> distinct(List<Place> a, List<Place> b) {
+        List<Place> out = new ArrayList<>(a);
+        for (Place p : b) {
+            if (!out.contains(p)) {
+                out.add(p);
+            }
+        }
+        return out;
+    }
+
+    @Test
+    void everyPlaceOnTheListsKeepsClearOfEverythingElseThatAnswersATap() {
+        List<Place> deer = distinct(ChristmasFunDecor.DEER_PLACES, ChristmasFunDecor.DEER_SPARE);
+        assertEquals(12, deer.size(), "eight places and the four spares that are another place");
+        for (Room r : ROOMS) {
+            Box box = r.box();
+            List<Tap> figures = new ArrayList<>();
+            List<Tap> elves = new ArrayList<>();
+            List<Tap> reindeer = new ArrayList<>();
+            for (Place p : ChristmasFunDecor.elfSpots(r.blocks(), box)) {
+                elves.add(elfTap(box, p));
+            }
+            for (Place p : deer) { // every one the room has, whether or not a reindeer stands there today
+                if (ChristmasFunDecor.usable(r.blocks(), box, p, ChristmasFunDecor.DEER_HEIGHT)) {
+                    reindeer.add(deerTap(box, p));
+                }
+            }
+            figures.addAll(elves);
+            figures.addAll(reindeer);
+            List<Tap> others = others(r);
+            for (ClubhousePlanner.Prop p : ChristmasFunDecor.plate(r.blocks(), box, false, Map.of())) {
+                if ("tap".equals(p.look())) {
+                    others.add(tapOf(p));
+                }
+            }
+            assertTrue(others.stream().anyMatch(t -> t.name().equals("xmas.plate.tap")), r.name() + ": the plate");
+            for (Tap f : figures) {
+                for (Tap t : others) {
+                    assertTrue(f.gap(t) >= CLEAR, r.name() + ": " + f.name() + " is too near " + t.name()
+                            + ", which would take its tap (a gap of " + f.gap(t) + ")");
+                }
+                for (Tap t : solid(r)) {
+                    assertTrue(f.gap(t) > 1e-6, r.name() + ": " + f.name() + " is in " + t.name());
+                }
+            }
+            for (Tap d : reindeer) {
+                for (Tap e : elves) {
+                    assertTrue(d.gap(e) >= CLEAR, r.name() + ": " + d.name() + " is too near " + e.name());
+                }
+                for (Tap o : reindeer) {
+                    assertTrue(o == d || d.gap(o) >= CLEAR, r.name() + ": " + d.name() + " is too near " + o.name());
+                }
+            }
+        }
+        // the Clubhouse as it ships has every place on the lists, so every one was looked at above
+        for (Place p : deer) {
+            assertTrue(ChristmasFunDecor.usable(HIGH.blocks(), HIGH.box(), p, ChristmasFunDecor.DEER_HEIGHT), p.name());
+        }
+        // and the list of what else answers a tap is the whole one there
+        List<Tap> shipped = others(HIGH);
+        for (String kind : List.of("the Hide and Seek start post", "a cabinet", "the race table", "the Feast Pot",
+                "Santa", "the secret room's door", "the Parlor's secret book")) {
+            assertTrue(shipped.stream().anyMatch(t -> t.name().equals(kind)), "looked at: " + kind);
+        }
+        assertEquals(ClubhousePlanner.cabinets(HIGH.box()).size(),
+                shipped.stream().filter(t -> t.name().equals("a cabinet")).count());
+        assertEquals(16, shipped.stream().filter(t -> t.name().startsWith("xmas.present.")).count(), "the presents");
+    }
+
+    @Test
+    void theTestSeesAReindeerInsideTheHideAndSeekPost() {
+        // where 0.66.0 first put Cupid: the post's own block. The old checks all passed there; this one must not.
+        Place first = new Place("in the Party Room, by the trampoline", 24.5, 1, 39.5, 90);
+        assertTrue(ChristmasFunDecor.usable(HIGH.blocks(), HIGH.box(), first, ChristmasFunDecor.DEER_HEIGHT),
+                "a free floor block, as far as the plan knows");
+        Tap post = others(HIGH).stream().filter(t -> t.name().equals("the Hide and Seek start post")).findFirst()
+                .orElseThrow();
+        assertTrue(deerTap(HIGH.box(), first).gap(post) < 0, "wholly inside the post's box: never tapped");
+        Place now = ChristmasFunDecor.DEER_PLACES.get(6);
+        assertEquals("Cupid", ChristmasFun.NAMES.get(6));
+        assertTrue(deerTap(HIGH.box(), now).gap(post) >= 2, "Cupid stands well clear of it now");
+        for (Room r : ROOMS) {
+            if (r.rooms().trophy() && ClubhousePlanner.grown(r.box())) {
+                assertEquals(now, ChristmasFunDecor.deerPlaces(r.blocks(), r.box()).get(6), r.name());
+            }
+        }
+    }
+
+    @Test
+    void everyPlaceIsDownstairs() {
+        // the Parlor's machines, boards, ticket booth and way out, and the secret room's, are on the floor above
+        for (Place p : distinct(distinct(ChristmasFunDecor.ELF_SPOTS, ChristmasFunDecor.DEER_PLACES),
+                ChristmasFunDecor.DEER_SPARE)) {
+            assertTrue(p.y() + 1.2 < ClubhousePlanner.UP_FLOOR - 1, p.name() + " is under the side rooms' roof");
+        }
     }
 
     // ---- the plan --------------------------------------------------------------------------------------------------
@@ -372,6 +620,59 @@ class ChristmasFunDecorTest {
         Set<String> out = new HashSet<>();
         props.forEach(p -> out.add(p.key()));
         return out;
+    }
+
+    // ---- a saved room with something in a reindeer's way --------------------------------------------------------------
+
+    /** {@code blocks} with a block standing in the cell {@code p}'s feet are in. */
+    private static Map<Long, String> blocked(Map<Long, String> blocks, Box box, Place... places) {
+        Map<Long, String> out = new HashMap<>(blocks);
+        for (Place p : places) {
+            out.put(RegularSpots.key(box.minX() + (int) Math.floor(p.x()), box.minY() + (int) Math.floor(p.y() + 1e-6),
+                    box.minZ() + (int) Math.floor(p.z())), "minecraft:spruce_planks");
+        }
+        return out;
+    }
+
+    @Test
+    void aReindeerWithNoPlaceLeftTakesASpareNobodyUses() {
+        Box box = HIGH.box();
+        List<Place> whole = ChristmasFunDecor.deerPlaces(HIGH.blocks(), box);
+        // the first four have no spare of their own (it is the same spot): an owner's saved room with a block there
+        for (int n = 0; n < 4; n++) {
+            Place own = ChristmasFunDecor.DEER_PLACES.get(n);
+            assertEquals(own, ChristmasFunDecor.DEER_SPARE.get(n), "no other spare: " + ChristmasFun.NAMES.get(n));
+            Map<Long, String> saved = blocked(HIGH.blocks(), box, own);
+            assertFalse(ChristmasFunDecor.usable(saved, box, own, ChristmasFunDecor.DEER_HEIGHT));
+            List<Place> places = ChristmasFunDecor.deerPlaces(saved, box);
+            assertEquals(ChristmasFunDecor.DEER_SPARE.get(4), places.get(n),
+                    ChristmasFun.NAMES.get(n) + " takes the first spare no other reindeer uses");
+            for (int m = 0; m < places.size(); m++) {
+                assertNotNull(places.get(m), "all eight stand: " + ChristmasFun.NAMES.get(m));
+                if (m != n) {
+                    assertEquals(whole.get(m), places.get(m), "the others stay where they were");
+                }
+            }
+            assertEquals(8, new HashSet<>(places).size(), "each in a place of its own");
+            assertEquals(8, ChristmasFunDecor.deer(saved, box).stream().filter(p -> "tap".equals(p.look())).count(),
+                    "eight to tap: the hunt can be finished");
+        }
+        // two at once: each a spare of its own
+        Map<Long, String> two = blocked(HIGH.blocks(), box, ChristmasFunDecor.DEER_PLACES.get(0),
+                ChristmasFunDecor.DEER_PLACES.get(2));
+        List<Place> places = ChristmasFunDecor.deerPlaces(two, box);
+        assertEquals(ChristmasFunDecor.DEER_SPARE.get(4), places.get(0));
+        assertEquals(ChristmasFunDecor.DEER_SPARE.get(5), places.get(2));
+        assertEquals(8, new HashSet<>(places).size());
+        // a spare another reindeer already stands in is never shared: with the side rooms gone, Vixen to Blitzen are
+        // in the four spares, and a blocked Rudolph has nowhere
+        Room main = ROOMS.get(5);
+        Map<Long, String> none = blocked(main.blocks(), main.box(), ChristmasFunDecor.DEER_PLACES.get(0));
+        List<Place> few = ChristmasFunDecor.deerPlaces(none, main.box());
+        assertNull(few.get(0), "no spare left: nowhere");
+        assertEquals(7, few.stream().filter(java.util.Objects::nonNull).count());
+        assertEquals(7, new HashSet<>(few.subList(1, 8)).size());
+        assertEquals(7, ChristmasFunDecor.deer(none, main.box()).stream().filter(p -> "tap".equals(p.look())).count());
     }
 
     // ---- a place that isn't there ------------------------------------------------------------------------------------

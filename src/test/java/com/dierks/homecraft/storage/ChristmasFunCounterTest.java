@@ -19,7 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The little Christmas events' marks against the real database (0.66.0): the Elf is found once a local day and again
  * the next; the reindeer are one number that fills in a bit at a time and is read back after a restart; Rudolph's Red
  * Nose and Santa's thank-you are marked once a Christmas; what was left on the plate is kept as its code; a try-out's
- * marks are apart from the real ones, so a preview spends nothing real; an admin's reset forgets one player's alone.
+ * marks are apart from the real ones, so a preview spends nothing real; an admin's reset forgets one player's alone,
+ * and never the real treat they left for Santa.
  */
 class ChristmasFunCounterTest {
 
@@ -119,10 +120,31 @@ class ChristmasFunCounterTest {
         }
         assertEquals(2, dao.clearCounters(lilah, ChristmasFun.elfPrefix("2026")), "every day's find");
         assertTrue(dao.clearCounter(lilah, ChristmasFun.reindeerKey("2026")));
-        assertTrue(dao.clearCounter(lilah, ChristmasFun.cookieKey("2026")));
         assertEquals(0, dao.counter(lilah, ChristmasFun.reindeerKey("2026")));
         assertEquals(5, dao.counter(dad, ChristmasFun.reindeerKey("2026")), "Dad's are his");
         assertEquals(1, dao.counter(dad, ChristmasFun.elfKey("2026", 20811)));
         assertEquals(ChristmasFun.MILK, dao.counter(dad, ChristmasFun.cookieKey("2026")));
+    }
+
+    @Test
+    void aResetKeepsTheRealTreatAndLetsThemBeThankedAgain() throws Exception {
+        // she left a real treat and was thanked; in a preview she left one and was thanked as a try-out
+        for (String ed : new String[]{"2026", ChristmasRules.TEST}) {
+            dao.addCounter(lilah, ChristmasFun.cookieKey(ed), ChristmasFun.COOKIE);
+            dao.addCounter(lilah, ChristmasFun.thanksKey(ed), 1);
+        }
+        // /hcm christmas reset, as ChristmasFunService.reset does it for each edition
+        for (String ed : new String[]{"2026", ChristmasRules.TEST}) {
+            if (ChristmasFun.resetForgetsTreat(ed)) {
+                dao.clearCounter(lilah, ChristmasFun.cookieKey(ed));
+            }
+            dao.clearCounter(lilah, ChristmasFun.thanksKey(ed));
+        }
+        assertEquals(ChristmasFun.COOKIE, dao.counter(lilah, ChristmasFun.cookieKey("2026")),
+                "the real treat stays: from Christmas morning the plate takes no more, so it could never be put back");
+        assertEquals(0, dao.counter(lilah, ChristmasFun.thanksKey("2026")), "the thank-you can be had again");
+        assertEquals(1, dao.addCounter(lilah, ChristmasFun.thanksKey("2026"), 1), "and it is, once");
+        assertEquals(0, dao.counter(lilah, ChristmasFun.cookieKey(ChristmasRules.TEST)), "a try-out's treat is cleared");
+        assertEquals(0, dao.counter(lilah, ChristmasFun.thanksKey(ChristmasRules.TEST)));
     }
 }

@@ -8,6 +8,9 @@ import com.dierks.homecraft.food.Dish;
 import com.dierks.homecraft.food.FoodCatalog;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
@@ -21,8 +24,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The little Christmas events' rules (0.66.0): the Elf and the reindeer are out from 1 December to New Year's Day and
  * each has its own switch; the Elf's place comes from the date alone, never the same two days running, every place in
- * turn; the plate is out from the 23rd, takes treats until Christmas morning and thanks from then; what Santa likes; the
- * marks are apart for each Christmas and for a try-out; the picture counter and the hint at the door.
+ * turn; the plate is out from the 23rd, takes treats until Christmas morning and thanks from then; what Santa likes, and
+ * that a plain tap leaves a cookie (nobody can bring one into the Clubhouse); the marks are apart for each Christmas and
+ * for a try-out, which is a preview only, never Santa called in early; an admin's reset keeps the real treat; the
+ * picture counter and the hint at the door.
  */
 class ChristmasFunTest {
 
@@ -187,6 +192,29 @@ class ChristmasFunTest {
         assertEquals("COOKIE", ChristmasFun.treatLook(ChristmasFun.KITCHEN + 7), "a code nobody knows: still a treat");
     }
 
+    @Test
+    void aPlainTapLeavesACookieAndTakesNothing() {
+        // a visitor's things are put away at the door: an empty hand, or the kit (a cake, a book, a spyglass) in it
+        for (int hand : new int[]{0, ChristmasFun.treatCode("CAKE", null, false, false),
+                ChristmasFun.treatCode("WRITTEN_BOOK", null, false, false),
+                ChristmasFun.treatCode("COOKIE", null, false, true)}) {
+            assertEquals(0, hand, "nothing for the plate in the hand");
+            ChristmasFun.Left left = ChristmasFun.left(hand);
+            assertEquals(ChristmasFun.COOKIE, left.code(), "a tap is enough: a cookie is left");
+            assertFalse(left.taken(), "and nothing is taken from them");
+            assertEquals("COOKIE", ChristmasFun.treatLook(left.code()), "a cookie lies on the plate");
+        }
+        // a real treat in the hand (the candy cane the Elf or Santa gave this visit) is the one left, and is taken
+        int cane = ChristmasFun.treatCode("APPLE", null, true, true);
+        assertEquals(new ChristmasFun.Left(ChristmasFun.CANE, true), ChristmasFun.left(cane));
+        assertEquals("APPLE", ChristmasFun.treatLook(ChristmasFun.left(cane).code()), "the cane is what the plate shows");
+        int milk = ChristmasFun.treatCode("MILK_BUCKET", null, false, false);
+        assertEquals(new ChristmasFun.Left(ChristmasFun.MILK, true), ChristmasFun.left(milk));
+        int brownie = ChristmasFun.treatCode("COOKIE", "brownie", false, false);
+        assertEquals(new ChristmasFun.Left(brownie, true), ChristmasFun.left(brownie));
+        assertTrue(ChristmasFun.left(0).code() > 0, "whatever the hand: something is always left, so thanked");
+    }
+
     // ---- the marks -------------------------------------------------------------------------------------------------
 
     @Test
@@ -212,6 +240,35 @@ class ChristmasFunTest {
         assertEquals(6, refs.size(), "a reward row each");
     }
 
+    @Test
+    void onlyAPreviewIsATryOutNeverSantaCalledInEarly() throws IOException {
+        LocalDate eve = day(2026, 12, 24);
+        assertEquals("2026", ChristmasFun.edition(false, eve), "the real Christmas");
+        assertEquals("2026", ChristmasFun.edition(false, day(2027, 1, 1)), "New Year's Day is still Christmas 2026");
+        assertEquals(ChristmasRules.TEST, ChristmasFun.edition(true, eve), "an admin's preview of another day");
+        // `santa now` outside his visit makes ChristmasService.testing() true and its edition() "test": the Elf, the
+        // reindeer and the plate must never be filed by those two (a treat left then was taken and never thanked)
+        Path base = Path.of("src/main/java/com/dierks/homecraft");
+        String service = Files.readString(base.resolve("arcade/christmas/ChristmasFunService.java"));
+        assertFalse(service.contains("xmas.testing()"), "never Santa's try-out");
+        assertFalse(service.contains("xmas.edition()"), "never Santa's edition");
+        assertTrue(service.contains("xmas.previewing()"), "a try-out only in a preview");
+        assertTrue(service.contains("ChristmasFun.edition(tryOut(), "), "marked under the little events' own edition");
+        for (String file : List.of("games/clubhouse/ClubFun.java", "games/clubhouse/ClubElf.java",
+                "games/clubhouse/ChristmasFunDecor.java")) {
+            String code = Files.readString(base.resolve(file));
+            assertFalse(code.contains(".testing()") || code.contains("xmas.edition()"), file);
+        }
+    }
+
+    @Test
+    void anAdminsResetKeepsTheRealTreatAndForgetsATryOuts() {
+        assertFalse(ChristmasFun.resetForgetsTreat("2026"), "from Christmas morning it could never be put back");
+        assertFalse(ChristmasFun.resetForgetsTreat("2027"));
+        assertFalse(ChristmasFun.resetForgetsTreat(null));
+        assertTrue(ChristmasFun.resetForgetsTreat(ChristmasRules.TEST), "a preview's is only a try-out");
+    }
+
     // ---- the hint at the door ----------------------------------------------------------------------------------------
 
     @Test
@@ -219,13 +276,35 @@ class ChristmasFunTest {
         assertEquals(List.of(), ChristmasFun.hints(false, false, false, false, 0, false), "nothing to do: no hint");
         assertEquals(List.of(Hint.ELF, Hint.REINDEER), ChristmasFun.hints(false, false, false, true, 5, false),
                 "today, the 22nd");
-        assertEquals(List.of(Hint.ELF, Hint.REINDEER, Hint.COOKIES), ChristmasFun.hints(false, false, false, true, 8,
-                true), "the 23rd");
-        assertEquals(List.of(Hint.SANTA, Hint.ELF, Hint.REINDEER), ChristmasFun.hints(false, true, false, true, 2, true),
-                "Christmas Eve: at most three pictures");
+        assertEquals(List.of(Hint.COOKIES, Hint.ELF, Hint.REINDEER), ChristmasFun.hints(false, false, false, true, 8,
+                true), "the 23rd: the plate first (it is out for two days, the hunts for a month)");
+        assertEquals(List.of(Hint.SANTA, Hint.COOKIES, Hint.ELF), ChristmasFun.hints(false, true, false, true, 2, true),
+                "Christmas Eve: at most three pictures, and the plate is one (the last day to leave a treat)");
+        assertEquals(List.of(Hint.SANTA, Hint.ELF, Hint.REINDEER), ChristmasFun.hints(false, true, false, true, 2,
+                false), "Christmas Eve, her treat already left");
         assertEquals(List.of(Hint.PRESENT, Hint.THANKS, Hint.ELF), ChristmasFun.hints(true, false, true, true, 1,
                 false), "Christmas morning");
         assertEquals(List.of(Hint.REINDEER), ChristmasFun.hints(false, false, false, false, 1, false));
         assertEquals(3, ChristmasFun.MAX_HINTS);
+        for (int n = 0; n < 64; n++) { // whatever there is to do, the plate is never the picture cut for a hunt's
+            boolean plate = (n & 32) != 0;
+            List<Hint> hints = ChristmasFun.hints((n & 1) != 0, (n & 2) != 0, false, (n & 4) != 0, (n & 8) != 0 ? 3 : 0,
+                    plate);
+            assertEquals(plate, hints.contains(Hint.COOKIES), "the plate, out and waiting: " + n);
+        }
+    }
+
+    @Test
+    void allEightFoundButTheNoseStillOwedIsSomethingToDo() {
+        assertEquals(8, ChristmasFun.reindeerToDo(0, false));
+        assertEquals(3, ChristmasFun.reindeerToDo(0b00011111, false));
+        assertEquals(1, ChristmasFun.reindeerToDo(0b01111111, false));
+        assertEquals(1, ChristmasFun.reindeerToDo(ChristmasFun.ALL_FOUND, false),
+                "no room for the nose: the hint keeps showing the hunt until a tap hands it over");
+        assertEquals(0, ChristmasFun.reindeerToDo(ChristmasFun.ALL_FOUND, true), "all found, the nose is hers: done");
+        assertEquals(List.of(Hint.REINDEER), ChristmasFun.hints(false, false, false, false,
+                ChristmasFun.reindeerToDo(ChristmasFun.ALL_FOUND, false), false));
+        assertEquals(List.of(), ChristmasFun.hints(false, false, false, false,
+                ChristmasFun.reindeerToDo(ChristmasFun.ALL_FOUND, true), false));
     }
 }

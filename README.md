@@ -261,17 +261,22 @@ sound or glow that leads to it (he asked for no homing hint: "it's just too easy
 - **Rudolph's reindeer hunt** (1 December to 1 January): eight small reindeer are hidden around the rooms. Tap each one
   to fill a picture counter of eight dots. All eight earns the keepsake "Rudolph's Red Nose" and 40 tokens, once each
   Christmas. Progress is kept per player and survives a restart.
-- **Cookies for Santa:** from 23 December a plate and a glass of milk sit on the little table by the fireplace. Tap it
-  holding a cookie, a milk bucket, a candy cane or a Kitchen treat or drink to leave one (one per player). From
-  Christmas morning to 1 January the plate holds crumbs, and each player who left something taps it for a thank-you: 2
-  candy canes and 15 tokens.
+- **Cookies for Santa:** from 23 December a plate and a glass of milk sit on the little table by the fireplace. Tap
+  the plate to leave a cookie (one treat per player). There is nothing to bring: your own things wait at home while
+  you are in the Clubhouse, so a plain tap is enough and takes nothing from you. If you are holding a candy cane the
+  Elf or Santa gave you on this visit, that is left instead and taken from your hand. From Christmas morning to 1
+  January the plate holds crumbs, and each player who left something taps it for a thank-you: 2 candy canes and 15
+  tokens.
 - **On entering the Clubhouse**, once per visit: one jingle and up to three picture icons that say there is something
   to find today, not where.
 - Each piece has its own switch and dates under `arcade.events.christmas` (`elf`, `reindeer`, `cookies`,
   `arrival_hint`), added to an existing config automatically. Admins: `/hcm christmas elf where|move`,
-  `/hcm christmas reindeer where|reset <player>`; `/hcm christmas status` lists all three, and everything works under
-  `/hcm christmas preview` without paying tokens (a preview still takes the real treat from the hand). The Clubhouse
-  itself is not rebuilt, and the resource pack gains nothing for these.
+  `/hcm christmas reindeer where|reset <player>`; `/hcm christmas status` lists all three (and says in red if fewer
+  than eight reindeer have a place, which can only happen in a room you saved yourself), and everything works under
+  `/hcm christmas preview` without paying tokens (a preview still takes a candy cane held in the hand). Calling Santa
+  early with `/hcm christmas santa now` is a try-out of his candy canes only: the Elf, the reindeer and the plate
+  carry on for real. `/hcm christmas reset <player>` keeps the treat that player left for Santa. The Clubhouse itself
+  is not rebuilt, and the resource pack gains nothing for these.
 - **Food art:** 39 of the owner's pictures get small repairs (stray specks, off-colour pixels in the outlines, the
   brownie's yellow fringe, the rice sack's halo); the pancakes' see-through gaps are shadow, the sushi roll's empty
   side is filled, the strawberry has pink cheeks, the ice cream cone loses its sticker border; s'mores, waffles,

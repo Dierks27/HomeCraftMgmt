@@ -22,11 +22,14 @@ import java.util.List;
  *   day. Nothing leads to it (the owner: a sound that gets nearer "is just too easy"): you look.</li>
  *   <li><b>Rudolph's reindeer hunt</b>: eight reindeer, each found once a Christmas, kept as one number whose bits are
  *   the reindeer ({@link #found}); all eight give Rudolph's Red Nose and the tokens, once.</li>
- *   <li><b>Cookies for Santa</b>: the plate is out from {@code plate_from}, takes one treat a player
- *   ({@link #treatCode}), and from {@code thanks_from} shows crumbs: whoever left something is thanked, once.</li>
+ *   <li><b>Cookies for Santa</b>: the plate is out from {@code plate_from}, takes one treat a player (a tap leaves a
+ *   cookie; a real treat in the hand is the one left: {@link #left}), and from {@code thanks_from} shows crumbs:
+ *   whoever left something is thanked, once.</li>
  * </ul>
- * Everything is marked under the Christmas's edition ({@link ChristmasRules#edition}), so an admin's preview (the edition
- * {@value ChristmasRules#TEST}) never spends anyone's real find, keepsake or thank-you.
+ * Everything is marked under the Christmas's edition ({@link #edition}), so an admin's preview (the edition
+ * {@value ChristmasRules#TEST}) never spends anyone's real find, keepsake or thank-you. Only a preview is a try-out
+ * here: Santa called in early ({@code /hcm christmas santa now}) is a try-out of his own candy canes alone, and the
+ * Elf, the reindeer and the plate carry on under the year.
  */
 public final class ChristmasFun {
 
@@ -85,6 +88,15 @@ public final class ChristmasFun {
             return Plate.MORNING;
         }
         return ChristmasRules.in(md, f.plateFrom(), f.thanksFrom()) ? Plate.OUT : Plate.NONE;
+    }
+
+    /**
+     * The edition the little events are marked under on local day {@code d}: {@value ChristmasRules#TEST} only while an
+     * admin previews another day ({@code previewing}), else the Christmas's year. Never Santa's own try-out (called in
+     * outside his visit): a treat left or a reindeer found then is a real one, and is still there when he has gone.
+     */
+    public static String edition(boolean previewing, LocalDate d) {
+        return ChristmasRules.edition(previewing, d);
     }
 
     // ---- where the Elf hides ------------------------------------------------------------------------------------
@@ -146,6 +158,15 @@ public final class ChristmasFun {
         return sb.toString();
     }
 
+    /**
+     * What a player who has found {@code mask} has still to do in the hunt: the reindeer left to find, and, with all
+     * eight found, one more thing while Rudolph's Red Nose is still owed ({@code nose} false: there was no room for it),
+     * so the hint at the door keeps showing the hunt until a tap on any reindeer hands it over.
+     */
+    public static int reindeerToDo(long mask, boolean nose) {
+        return all(mask) ? (nose ? 0 : 1) : REINDEER - count(mask);
+    }
+
     // ---- what Santa likes -------------------------------------------------------------------------------------------
 
     /**
@@ -169,6 +190,34 @@ public final class ChristmasFun {
             case "MILK_BUCKET" -> MILK;
             default -> 0;
         };
+    }
+
+    /**
+     * What a tap on the plate leaves.
+     *
+     * @param code  the treat's code on the plate
+     * @param taken whether it came out of the player's hand (one off the stack they hold)
+     */
+    public record Left(int code, boolean taken) {
+    }
+
+    /**
+     * What a tap on the plate leaves for a player holding {@code handCode} ({@link #treatCode}; 0 for an empty hand or
+     * anything that is no treat): a real treat is the one left, and is taken; with anything else a cookie is left and
+     * nothing is taken. A visitor's own things wait at home while they are in the Clubhouse, so a plain tap has to be
+     * enough: nobody is asked to bring anything.
+     */
+    public static Left left(int handCode) {
+        return handCode > 0 ? new Left(handCode, true) : new Left(COOKIE, false);
+    }
+
+    /**
+     * Whether an admin's reset of a player forgets the treat they left under {@code edition}: only a try-out's. The real
+     * one stays (from Christmas morning the plate takes no more, so a forgotten treat could never be put back); the
+     * thank-you's mark is forgotten either way, so they can be thanked again.
+     */
+    public static boolean resetForgetsTreat(String edition) {
+        return ChristmasRules.TEST.equals(edition);
     }
 
     /** Whether a Kitchen dish is one for the plate: a treat, a drink, or a donut. */
@@ -267,12 +316,12 @@ public final class ChristmasFun {
         SANTA,
         /** Santa's thank-you is waiting at the plate. */
         THANKS,
+        /** The plate is out, and you haven't left Santa anything (it is out for two days; the hunts last a month). */
+        COOKIES,
         /** The Elf is hiding, and you haven't found it today. */
         ELF,
-        /** Reindeer are still hidden. */
-        REINDEER,
-        /** The plate is out, and you haven't left Santa anything. */
-        COOKIES
+        /** Reindeer are still hidden (or all are found and the nose is still owed). */
+        REINDEER
     }
 
     /** The most pictures the hint shows at once. */
@@ -282,7 +331,10 @@ public final class ChristmasFun {
      * The pictures for a player coming into the Clubhouse, most wanted first, at most {@value #MAX_HINTS}: none when
      * there is nothing for them to do today.
      *
-     * @param reindeerLeft how many reindeer they have still to find (0: none, or the hunt is not on)
+     * <p>The plate comes before the Elf and the reindeer: with Santa visiting on Christmas Eve it would otherwise be the
+     * picture cut, on the last day a treat can be left.
+     *
+     * @param reindeerLeft how much of the hunt they have still to do ({@link #reindeerToDo}; 0: none, or it is not on)
      */
     public static List<Hint> hints(boolean presentWaiting, boolean santa, boolean thanksWaiting, boolean elfToFind,
                                    int reindeerLeft, boolean plateWaiting) {
@@ -296,14 +348,14 @@ public final class ChristmasFun {
         if (thanksWaiting) {
             out.add(Hint.THANKS);
         }
+        if (plateWaiting) {
+            out.add(Hint.COOKIES);
+        }
         if (elfToFind) {
             out.add(Hint.ELF);
         }
         if (reindeerLeft > 0) {
             out.add(Hint.REINDEER);
-        }
-        if (plateWaiting) {
-            out.add(Hint.COOKIES);
         }
         return out.size() > MAX_HINTS ? List.copyOf(out.subList(0, MAX_HINTS)) : out;
     }

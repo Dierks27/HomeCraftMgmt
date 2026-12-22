@@ -28,6 +28,9 @@ import java.util.UUID;
  * <p>Every find and gift is marked in {@code player_counters} before anything is handed over, so a restart or a second
  * tap never gives one twice; tokens are one-time reward rows ({@code christmas:elf:<edition>:<day>} and so on), never
  * paid in a preview. What each player has is read once and kept ({@link #mine}) until the day or the edition changes.
+ *
+ * <p>Only an admin's preview is a try-out here ({@link #tryOut}): Santa called in early ({@code santa now}) is a
+ * try-out of his own candy canes, and never moves a treat, a reindeer or the Elf's mark to the try-out's edition.
  * Main thread only.
  */
 public final class ChristmasFunService {
@@ -59,8 +62,6 @@ public final class ChristmasFunService {
         LEFT,
         /** They left one before. */
         ALREADY,
-        /** Nothing for Santa in their hand. */
-        NOT_A_TREAT,
         /** Christmas morning: Santa's thank-you. */
         THANKED,
         /** They have had the thank-you. */
@@ -123,6 +124,19 @@ public final class ChristmasFunService {
         treatsEdition = null;
     }
 
+    /**
+     * Whether what the little events give now is a try-out (marked apart, no tokens): only while an admin previews
+     * another day. Never because Santa was called ({@link ChristmasService#testing} is his and the presents' own).
+     */
+    public boolean tryOut() {
+        return xmas.previewing();
+    }
+
+    /** The edition the little events are marked under now ({@link ChristmasFun#edition}). */
+    public String edition() {
+        return ChristmasFun.edition(tryOut(), xmas.now().toLocalDate());
+    }
+
     // ---- what the Clubhouse draws -------------------------------------------------------------------------------
 
     /** The little events now. */
@@ -135,7 +149,7 @@ public final class ChristmasFunService {
         LocalDate d = xmas.now().toLocalDate();
         Plate plate = ChristmasFun.plate(c, f, d);
         return new State(ChristmasFun.elf(c, f, d), ChristmasFun.reindeer(c, f, d), plate, d.toEpochDay(),
-                plate == Plate.NONE ? Map.of() : treats(xmas.edition()));
+                plate == Plate.NONE ? Map.of() : treats(edition()));
     }
 
     /** Who left what on the plate: everyone with a stocking, read again each minute and when someone leaves one. */
@@ -187,7 +201,7 @@ public final class ChristmasFunService {
 
     /** What {@code id} has had under the edition now, today; read once and kept. Null when it can't be read. */
     public Mine mine(UUID id) {
-        String edition = xmas.edition();
+        String edition = edition();
         long day = xmas.now().toLocalDate().toEpochDay();
         Mine m = mine.get(id);
         if (m != null && m.edition().equals(edition) && m.day() == day) {
@@ -221,7 +235,7 @@ public final class ChristmasFunService {
         if (!ChristmasFun.elf(c, f, d)) {
             return Find.NOT_NOW;
         }
-        String edition = xmas.edition();
+        String edition = edition();
         long day = d.toEpochDay();
         UUID id = p.getUniqueId();
         String key = ChristmasFun.elfKey(edition, day);
@@ -238,11 +252,11 @@ public final class ChristmasFunService {
             }
             mine.remove(id);
             p.getInventory().addItem(cane);
-            if (!xmas.testing() && f.elfTokens() > 0) {
+            if (!tryOut() && f.elfTokens() > 0) {
                 xmas.pay(p, f.elfTokens(), ChristmasFun.elfRef(edition, day), "Found the Christmas elf");
             }
             plugin.getLogger().info(p.getName() + " found the Christmas elf (" + edition + ")"
-                    + (xmas.testing() ? " - a try-out, no tokens" : ""));
+                    + (tryOut() ? " - a try-out, no tokens" : ""));
             return Find.FOUND;
         } catch (SQLException | RuntimeException e) {
             plugin.getLogger().warning("Christmas: the elf could not give " + p.getName() + " a treat: "
@@ -261,7 +275,7 @@ public final class ChristmasFunService {
         if (!ChristmasFun.reindeer(c, f, d) || n < 0 || n >= ChristmasFun.REINDEER) {
             return new DeerTap(Deer.NOT_NOW, 0);
         }
-        String edition = xmas.edition();
+        String edition = edition();
         UUID id = p.getUniqueId();
         try {
             long mask = counters.counter(id, ChristmasFun.reindeerKey(edition));
@@ -286,11 +300,11 @@ public final class ChristmasFunService {
             }
             mine.remove(id);
             p.getInventory().addItem(nose);
-            if (!xmas.testing() && f.reindeerTokens() > 0) {
+            if (!tryOut() && f.reindeerTokens() > 0) {
                 xmas.pay(p, f.reindeerTokens(), ChristmasFun.reindeerRef(edition), "Found all eight reindeer");
             }
             plugin.getLogger().info(p.getName() + " found all eight reindeer (" + edition + ")"
-                    + (xmas.testing() ? " - a try-out, no tokens" : ""));
+                    + (tryOut() ? " - a try-out, no tokens" : ""));
             return new DeerTap(Deer.ALL, mask);
         } catch (SQLException | RuntimeException e) {
             plugin.getLogger().warning("Christmas: could not mark " + p.getName() + "'s reindeer: " + e.getMessage());
@@ -316,7 +330,12 @@ public final class ChristmasFunService {
         return ChristmasFun.treatCode(item.getType().name(), food, cane, prize);
     }
 
-    /** {@code p} tapped Santa's plate: leave the treat in their hand (before Christmas), or be thanked (from it). */
+    /**
+     * {@code p} tapped Santa's plate. Before Christmas: a treat is left, once; a plain tap leaves a cookie and takes
+     * nothing (a visitor's own things wait at home, so nobody can bring one), and a real treat in the hand (the candy
+     * cane the Elf or Santa gave this visit) is the one left, and is taken ({@link ChristmasFun#left}). From Christmas
+     * morning: the thank-you for whoever left one.
+     */
     public Cookie plateTap(Player p) {
         Christmas c = christmas();
         Fun f = settings();
@@ -325,7 +344,7 @@ public final class ChristmasFunService {
         if (plate == Plate.NONE) {
             return Cookie.NOT_NOW;
         }
-        String edition = xmas.edition();
+        String edition = edition();
         UUID id = p.getUniqueId();
         try {
             long left = counters.counter(id, ChristmasFun.cookieKey(edition));
@@ -334,15 +353,14 @@ public final class ChristmasFunService {
                     return Cookie.ALREADY;
                 }
                 ItemStack hand = p.getInventory().getItemInMainHand();
-                int code = treatCode(hand);
-                if (code == 0) {
-                    return Cookie.NOT_A_TREAT;
-                }
-                if (counters.addCounter(id, ChristmasFun.cookieKey(edition), code) != code) {
+                ChristmasFun.Left leave = ChristmasFun.left(treatCode(hand));
+                if (counters.addCounter(id, ChristmasFun.cookieKey(edition), leave.code()) != leave.code()) {
                     return Cookie.ALREADY;
                 }
-                hand.setAmount(hand.getAmount() - 1); // one, off the stack in their hand
-                p.getInventory().setItemInMainHand(hand.getAmount() <= 0 ? null : hand);
+                if (leave.taken()) {
+                    hand.setAmount(hand.getAmount() - 1); // one, off the stack in their hand
+                    p.getInventory().setItemInMainHand(hand.getAmount() <= 0 ? null : hand);
+                }
                 mine.remove(id);
                 treatsEdition = null; // drawn at once
                 plugin.getLogger().info(p.getName() + " left a treat for Santa (" + edition + ")");
@@ -370,11 +388,11 @@ public final class ChristmasFunService {
             if (cane != null) {
                 p.getInventory().addItem(cane);
             }
-            if (!xmas.testing() && f.cookieTokens() > 0) {
+            if (!tryOut() && f.cookieTokens() > 0) {
                 xmas.pay(p, f.cookieTokens(), ChristmasFun.thanksRef(edition), "Santa's thank-you");
             }
             plugin.getLogger().info(p.getName() + " had Santa's thank-you (" + edition + ")"
-                    + (xmas.testing() ? " - a try-out, no tokens" : ""));
+                    + (tryOut() ? " - a try-out, no tokens" : ""));
             return Cookie.THANKED;
         } catch (SQLException | RuntimeException e) {
             plugin.getLogger().warning("Christmas: Santa's plate went wrong for " + p.getName() + ": " + e.getMessage());
@@ -400,12 +418,18 @@ public final class ChristmasFunService {
         return n;
     }
 
-    /** With {@code /hcm christmas reset <player>}: the Elf's days, the reindeer, the treat left and the thank-you too. */
+    /**
+     * With {@code /hcm christmas reset <player>}: the Elf's days, the reindeer and the thank-you's mark too. The real
+     * treat they left for Santa stays ({@link ChristmasFun#resetForgetsTreat}: from Christmas morning it could never be
+     * put back); only a try-out's is forgotten.
+     */
     public int reset(UUID player) throws SQLException {
         int n = resetReindeer(player);
         for (String ed : editions()) {
             n += counters.clearCounters(player, ChristmasFun.elfPrefix(ed));
-            n += counters.clearCounter(player, ChristmasFun.cookieKey(ed)) ? 1 : 0;
+            if (ChristmasFun.resetForgetsTreat(ed)) {
+                n += counters.clearCounter(player, ChristmasFun.cookieKey(ed)) ? 1 : 0;
+            }
             n += counters.clearCounter(player, ChristmasFun.thanksKey(ed)) ? 1 : 0;
         }
         mine.remove(player);

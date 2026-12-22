@@ -46,8 +46,9 @@ import java.util.UUID;
  * short jingle and picture hint for a player coming in. What each gives is {@link ChristmasFunService}'s.
  *
  * <p><b>No reading needed.</b> A find is a jingle, a hop, confetti; the reindeer counter is red dots that fill in; the
- * hint at the door is pictures floating in front of the player for a few seconds (an elf's cap, Rudolph's nose, a
- * present, a cookie). The few words are for the grown-up beside her.
+ * hint at the door is pictures floating in front of the player for a few seconds (the Elf's own red cap, Rudolph's
+ * nose, a present, a cookie). The plate asks for nothing: a tap leaves a cookie. The few words are for the grown-up
+ * beside her.
  *
  * <p><b>Nothing leads to a hiding place</b>: no sound or sparkle comes from the Elf or from a reindeer not yet found.
  *
@@ -296,7 +297,8 @@ final class ClubFun {
                 continue;
             }
             boolean elfHere = state.elf() && elf.place() != null;
-            int left = state.reindeer() ? ChristmasFun.REINDEER - ChristmasFun.count(m.deer()) : 0;
+            // all eight found but the nose still owed (no room for it) is something to do too: the hint stays
+            int left = state.reindeer() ? ChristmasFun.reindeerToDo(m.deer(), m.nose()) : 0;
             boolean plateHere = ChristmasFunDecor.plate(blocks(room), box) != null;
             List<Hint> hints = ChristmasFun.hints(view.presents() && view.unopened().contains(id), view.santa(),
                     plateHere && state.plate() == Plate.MORNING && m.treat() > 0 && !m.thanked(),
@@ -316,15 +318,17 @@ final class ClubFun {
         }
     }
 
-    /** A hint's picture: a present, Santa's sack, a cookie, the Elf's cap, Rudolph's nose, a bucket of milk. */
+    /**
+     * A hint's picture: a present, Santa's sack, a cookie (the thank-you waiting, or the plate that is out: what a tap
+     * leaves on it, nothing to bring), the cap the Elf wears ({@link ClubElf#cap}), Rudolph's nose.
+     */
     static ItemStack picture(Hint h) {
         return switch (h) {
             case PRESENT -> new ItemStack(Material.RED_SHULKER_BOX);
             case SANTA -> new ItemStack(Material.RED_BUNDLE);
-            case THANKS -> new ItemStack(Material.COOKIE);
-            case ELF -> ClubSanta.leather(Material.LEATHER_HELMET, ClubElf.GREEN, null);
+            case THANKS, COOKIES -> new ItemStack(Material.COOKIE);
+            case ELF -> ClubElf.cap();
             case REINDEER -> ChristmasItems.nose(0);
-            case COOKIES -> new ItemStack(Material.MILK_BUCKET);
         };
     }
 
@@ -483,17 +487,12 @@ final class ClubFun {
                 p.playSound(at, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.3f);
                 p.playSound(at, Sound.BLOCK_NOTE_BLOCK_BELL, 0.7f, 1.7f);
                 at.getWorld().spawnParticle(Particle.HEART, at, 5, 0.25, 0.15, 0.25, 0);
-                p.sendActionBar(Text.of("&fA treat for Santa! &7Come and look on Christmas morning."));
+                p.sendActionBar(Text.of("&fA treat for Santa! &7Come back and tap the plate on Christmas morning."));
             }
             case ALREADY -> {
                 p.playSound(at, Sound.BLOCK_NOTE_BLOCK_BELL, 0.4f, 1.2f);
                 p.spawnParticle(Particle.WAX_ON, at, 6, 0.2, 0.1, 0.2, 0);
                 p.sendActionBar(Text.of("&fYour treat is waiting for Santa."));
-            }
-            case NOT_A_TREAT -> {
-                p.playSound(at, Sound.BLOCK_NOTE_BLOCK_BELL, 0.4f, 0.8f);
-                showIcons(p, List.of(new ItemStack(Material.COOKIE), new ItemStack(Material.MILK_BUCKET)));
-                p.sendActionBar(Text.of("&fHold a cookie, milk or a treat, and tap the plate."));
             }
             case THANKED -> {
                 ChristmasService.jingle(p, at);
@@ -575,12 +574,24 @@ final class ClubFun {
             deer += p == null ? 0 : 1;
         }
         out.add("Reindeer: " + (resting(DEER) ? "resting after trouble" : !state.reindeer() ? "not out"
-                : deer + " hidden in the Clubhouse"));
+                : deerStatus(deer)));
         out.add("Santa's plate: " + (resting(COOKIES) ? "resting after trouble" : state.plate() == Plate.NONE ? "not out"
                 : ChristmasFunDecor.plate(b, box) == null ? "no table for it in this room"
                 : (state.plate() == Plate.OUT ? "out, taking treats" : "Christmas morning: crumbs and thank-yous") + ", "
                 + state.treats().size() + " treat(s) left"));
         return out;
+    }
+
+    /**
+     * How many reindeer stand in the room, for the admins' status: plainly, and in red, when fewer than eight do (a
+     * saved room with every place of one blocked), since the hunt can then never be finished.
+     */
+    static String deerStatus(int standing) {
+        if (standing >= ChristmasFun.REINDEER) {
+            return standing + " hidden in the Clubhouse";
+        }
+        return "&conly " + standing + " of " + ChristmasFun.REINDEER + " have a place in this room, so nobody can find"
+                + " all eight. &7/hcm christmas reindeer where &7says which has none";
     }
 
     /** Where each reindeer is, for an admin. */

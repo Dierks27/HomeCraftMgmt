@@ -30,9 +30,10 @@ final class ClubElf {
     /** The suit's colours. */
     static final int GREEN = 0x2E9B3A;
     static final int RED = 0xC8102E;
-    /** The tap target round it. */
+    /** The tap target round it, and how far under its feet the target starts. */
     static final float TAP_W = 0.8f;
     static final float TAP_H = 1.15f;
+    static final double TAP_DOWN = 0.03;
     /** A hop: how high, and how long (ms). */
     static final double HOP = 0.35;
     static final long HOP_MS = 450;
@@ -82,12 +83,12 @@ final class ClubElf {
             if (scale != null) {
                 scale.setBaseValue(ChristmasFunDecor.ELF_SCALE);
             }
-            e.getEquipment().setHelmet(ClubSanta.leather(Material.LEATHER_HELMET, RED, null));
+            e.getEquipment().setHelmet(cap());
             e.getEquipment().setChestplate(ClubSanta.leather(Material.LEATHER_CHESTPLATE, GREEN, null));
             e.getEquipment().setLeggings(ClubSanta.leather(Material.LEATHER_LEGGINGS, GREEN, null));
             e.getEquipment().setBoots(ClubSanta.leather(Material.LEATHER_BOOTS, RED, null));
         });
-        Interaction box2 = w.spawn(to.clone().add(0, -0.03, 0), Interaction.class, i -> {
+        Interaction box2 = w.spawn(to.clone().add(0, -TAP_DOWN, 0), Interaction.class, i -> {
             WorldEntities.tag(i, club, null);
             i.setInteractionWidth(TAP_W);
             i.setInteractionHeight(TAP_H);
@@ -100,7 +101,12 @@ final class ClubElf {
         home = to;
     }
 
-    /** Every tick: a hop's way up and back down. */
+    /** The Elf's red cap: what it wears, and its picture in the hint at the door (so the two are always the same). */
+    static org.bukkit.inventory.ItemStack cap() {
+        return ClubSanta.leather(Material.LEATHER_HELMET, RED, null);
+    }
+
+    /** Every tick: a hop's way up and back down, facing the way it has turned (to whoever found it). */
     void tick(long now) {
         if (hopFrom == Long.MIN_VALUE || home == null) {
             return;
@@ -110,14 +116,29 @@ final class ClubElf {
             hopFrom = Long.MIN_VALUE;
             return;
         }
-        double t = (now - hopFrom) / (double) HOP_MS;
-        if (t < 0 || t >= 2) { // two little hops
+        long since = now - hopFrom;
+        if (!hopping(since)) {
             hopFrom = Long.MIN_VALUE;
-            m.teleport(home);
-            return;
         }
-        double up = HOP * Math.abs(Math.sin(Math.PI * t));
-        m.teleport(home.clone().add(0, up, 0));
+        m.teleport(hopAt(home, since, m.getLocation().getYaw()));
+    }
+
+    /** Whether a hop begun {@code sinceMs} ago is still going: two little hops. */
+    static boolean hopping(long sinceMs) {
+        return sinceMs >= 0 && sinceMs < 2 * HOP_MS;
+    }
+
+    /**
+     * Where the Elf's body is {@code sinceMs} into a hop from {@code home}: up and down twice, back at {@code home}'s
+     * height when it is over, and always facing {@code yaw}, the way the body faces now. ({@code home} carries the
+     * hiding place's own facing: teleporting to it turned the Elf away from its finder a tick after it had turned to
+     * them.)
+     */
+    static Location hopAt(Location home, long sinceMs, float yaw) {
+        double up = hopping(sinceMs) ? HOP * Math.abs(Math.sin(Math.PI * sinceMs / (double) HOP_MS)) : 0;
+        Location to = home.clone().add(0, up, 0);
+        to.setYaw(yaw);
+        return to;
     }
 
     /** Whether {@code e} is the Elf (its body or its tap target). */

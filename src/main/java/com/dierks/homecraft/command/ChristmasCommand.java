@@ -27,7 +27,9 @@ import java.util.UUID;
  * {@code santa auto} leaves him to the clock.
  *
  * <p>A preview, or Santa called outside his real visit, is a try-out: what is given is marked under
- * {@value ChristmasRules#TEST} and pays no tokens. The permission and the word are checked before the plugin is touched.
+ * {@value ChristmasRules#TEST} and pays no tokens. (0.66.0: the Elf, the reindeer and the plate are a try-out only in a
+ * preview, never because Santa was called; and {@code reset} keeps the real treat a player left for Santa.) The
+ * permission and the word are checked before the plugin is touched.
  */
 public final class ChristmasCommand {
 
@@ -107,8 +109,11 @@ public final class ChristmasCommand {
                 + c.santaTo() + " &7- " + (v.santa() ? "&avisiting" : "&7not visiting")
                 + (xmas.santaOverride() == null ? "" : xmas.santaOverride() ? " &e(called: santa now)"
                 : " &e(sent away: santa stop)")));
+        // 0.66.0: Santa called in early is his own try-out; the Elf, the reindeer and the plate stay under the year
+        String little = plugin.christmasFun() == null ? xmas.edition() : plugin.christmasFun().edition();
         sender.sendMessage(Text.of("&7Marked under &f" + xmas.edition() + (xmas.testing() ? " &e(a try-out: no tokens)"
-                : "") + "&7. Stockings and presents for: &f" + names(v)));
+                : "") + (little.equals(xmas.edition()) ? "" : "&7; the Elf, the reindeer and the plate under &f" + little)
+                + "&7. Stockings and presents for: &f" + names(v)));
         String club = com.dierks.homecraft.games.clubhouse.Clubhouse.christmasLine(plugin.games());
         sender.sendMessage(Text.of("&7" + (club == null ? "The Clubhouse isn't open." : club)));
         // 0.66.0: the Elf, the reindeer hunt, cookies for Santa
@@ -266,11 +271,30 @@ public final class ChristmasCommand {
                 n += plugin.christmasFun().reset(id); // 0.66.0: the elf, the reindeer, the plate
             }
             plugin.getLogger().info("Admin " + sender.getName() + " reset " + args[2] + "'s Christmas (" + n + " marks)");
-            sender.sendMessage(Text.of("&a" + args[2] + "'s present, candy canes, elf, reindeer and plate are reset &7("
-                    + n + " mark" + (n == 1 ? "" : "s") + "). Tokens already paid are never paid again."));
+            sender.sendMessage(Text.of(resetLine(args[2], n)));
         } catch (SQLException e) {
             sender.sendMessage(Text.of("&cCouldn't reset: " + e.getMessage()));
         }
+    }
+
+    /**
+     * What {@code reset} tells the admin: what was forgotten, and that the treat left for Santa was not (0.66.0: from
+     * Christmas morning it could never be put back; the thank-you can be had again).
+     */
+    static String resetLine(String name, int marks) {
+        return "&a" + name + "'s present, candy canes, elf, reindeer and Santa's thank-you are reset &7(" + marks + " mark"
+                + (marks == 1 ? "" : "s") + "). &fThe treat they left for Santa stays on the plate&7 (only a preview's is"
+                + " cleared). Tokens already paid are never paid again.";
+    }
+
+    /**
+     * What {@code santa now} tells the admin. Called in outside his own visit ({@code tryOut}), Santa's candy canes
+     * are a try-out; the Elf, the reindeer and the plate never are for this (0.66.0), and the way back is always said.
+     */
+    static String santaNowLine(boolean tryOut) {
+        return "&aSanta is on his way to the Clubhouse" + (tryOut ? " &7(a try-out: his candy canes are marked as a test,"
+                + " no tokens; the Elf, the reindeer and the plate carry on for real)" : "")
+                + ". &7/hcm christmas santa auto puts him back on the clock.";
     }
 
     private static UUID idOf(String name) {
@@ -288,8 +312,7 @@ public final class ChristmasCommand {
         switch (w) {
             case "now" -> {
                 xmas.santa(Boolean.TRUE);
-                sender.sendMessage(Text.of("&aSanta is on his way to the Clubhouse" + (xmas.testing()
-                        ? " &7(a try-out: his candy canes are marked as a test, no tokens)" : "") + "."));
+                sender.sendMessage(Text.of(santaNowLine(xmas.testing())));
             }
             case "stop" -> {
                 xmas.santa(Boolean.FALSE);

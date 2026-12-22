@@ -23,6 +23,11 @@ import org.joml.Vector3f;
  *   horn goes with it ({@link #pose}). With the head level it is exactly where {@code horn_forward} and
  *   {@code horn_up} put it.</li>
  * </ul>
+ *
+ * <p><b>What it can't follow.</b> A client nods a moving horse's head with every stride (up to about 9 degrees each way,
+ * so a tenth of a block at the horn) and throws it up when the horse rears. Where in its stride a horse is, each
+ * client works out by itself and tells nobody, so no display the server moves can keep time with it: only a horn drawn
+ * by the client, as part of the head, could.
  */
 final class HornTurn {
 

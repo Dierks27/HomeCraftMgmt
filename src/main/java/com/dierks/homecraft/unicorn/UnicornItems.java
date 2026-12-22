@@ -26,7 +26,8 @@ import java.util.UUID;
  *   <li><b>The Unicorn Horn</b> you hold ({@link #call}): a goat horn (what a player without HCM's pack sees) tagged
  *   {@link #CALL}, drawn by the pack as a unicorn's head ({@code hcm:unicorn_call}). A right-click calls your unicorn;
  *   it is never used up, and it is only a way to call: the unicorn itself is a row in the database, so a lost horn is
- *   given again from the Wardrobe.</li>
+ *   given again from the Wardrobe. It stays with its owner: {@code arcade.looks.BoundItemGuard} lets it into no chest,
+ *   no frame and onto no ground (her own ender chest is fine), so horns never pile up.</li>
  *   <li><b>The coat</b> ({@link #coat}): the horse armour the unicorn wears, worth no armour, whose {@code equippable}
  *   names the equipment asset {@code hcm:unicorn} (a {@code horse_body} layer: the rainbow mane and tail, the golden
  *   hooves). A viewer without the pack is drawn nothing for it: a plain white horse.</li>

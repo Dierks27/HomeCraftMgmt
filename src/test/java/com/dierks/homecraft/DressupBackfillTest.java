@@ -29,7 +29,7 @@ class DressupBackfillTest {
                 "dressup.prices.tiara_silver", "dressup.prices.wings_butterfly", "dressup.goals.flowers",
                 "dressup.goals.jumps", "unicorn.enabled", "unicorn.price", "unicorn.worlds", "unicorn.speed",
                 "unicorn.jump", "unicorn.horn", "unicorn.horn_forward", "unicorn.horn_up", "unicorn.trail",
-                "unicorn.flowers", "unicorn.follow", "unicorn.come_distance")) {
+                "unicorn.flowers", "unicorn.follow", "unicorn.come_distance", "unicorn.soft_landing")) {
             assertTrue(added.contains(key), key + " in " + added);
         }
         YamlConfiguration after = LayoutFixtures.reread(old);

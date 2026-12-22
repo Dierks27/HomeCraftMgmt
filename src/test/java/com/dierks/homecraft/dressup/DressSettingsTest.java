@@ -121,11 +121,12 @@ class DressSettingsTest {
         c.set("unicorn.flowers", false);
         c.set("unicorn.follow", false);
         c.set("unicorn.come_distance", 40);
+        c.set("unicorn.soft_landing", true);
         List<String> warns = new ArrayList<>();
         UnicornSettings s = UnicornSettings.parse(c, warns::add);
         assertEquals(List.of(), warns);
         assertEquals(new UnicornSettings(false, 0, Set.of("world"), 0.25, 0.5, false, 1.3, 0.5, false, false, false,
-                40), s);
+                40, true), s);
 
         YamlConfiguration bad = new YamlConfiguration();
         bad.set("unicorn.speed", 3.0); // a rocket
@@ -144,5 +145,9 @@ class DressSettingsTest {
         assertTrue(UnicornSettings.DEFAULTS.speed() <= 0.225 && UnicornSettings.DEFAULTS.speed() >= 0.15);
         assertTrue(UnicornSettings.DEFAULTS.jump() <= 0.7);
         assertTrue(UnicornSettings.DEFAULTS.price() > 0);
+        // as shipped a rider falls as on any horse: the unicorn is no free way down a cliff in survival
+        assertFalse(UnicornSettings.DEFAULTS.softLanding());
+        assertFalse(UnicornSettings.OFF.softLanding());
+        assertFalse(t.softLanding(), "a file without the key is the shipped value");
     }
 }

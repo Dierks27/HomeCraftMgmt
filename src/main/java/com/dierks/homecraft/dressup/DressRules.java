@@ -17,8 +17,12 @@ import java.util.Set;
  * <ul>
  *   <li><b>The slot is empty</b>: it puts a <i>placeholder</i> there, an item of its own that is worth nothing (no
  *   armour, can't break, can't be enchanted, tagged and bound to its wearer) and looks like the piece. A placeholder is
- *   only ever made in an empty armour slot and only ever deleted; it makes way the moment real armour is put on, is
- *   never in a death's drops, and one found anywhere else is deleted.</li>
+ *   only ever made in an empty armour slot and only ever deleted; it makes way the moment real armour is put on by hand
+ *   or by this plugin (a grave handing armour back, a Prize Counter hat: {@link #free}), is never in a death's drops,
+ *   and one found anywhere else is deleted. Two things of vanilla's see the slot as taken. A
+ *   dispenser does not put armour on over a placeholder (it throws the armour out as an item, as it does at anyone
+ *   whose slot is full), which is left so. And anything at all on the head takes a quarter off the damage of a falling
+ *   anvil, block or dripstone: for a placeholder that is put back ({@link #asBareHeaded}).</li>
  *   <li><b>The slot holds plain armour</b> (a helmet, chestplate, leggings or boots nobody has restyled): the armour
  *   stays where it is and is only <i>drawn as</i> the piece (its {@code equippable}'s look is changed and it is
  *   tagged). Its protection, enchantments and wear are untouched, because it is the same item; any click on it, a drop
@@ -75,6 +79,17 @@ public final class DressRules {
             return Mode.CLEAN;
         }
         return Mode.WORN;
+    }
+
+    /**
+     * The plugin that saves every online player's inventory as it disables, which is before this plugin does (the
+     * Games' {@code SessionCore} knows it by the same name, and why).
+     */
+    public static final String INVENTORIES = "Multiverse-Inventories";
+
+    /** Whether {@code disabling} is that plugin: everyone is left clean before it saves. */
+    public static boolean savesInventories(String disabling) {
+        return INVENTORIES.equalsIgnoreCase(disabling);
     }
 
     // ---- what each armour slot should look like ------------------------------------------------------------------
@@ -172,6 +187,15 @@ public final class DressRules {
         public static Facts armour(boolean trimmed) {
             return new Facts(State.ARMOUR, null, false, false, trimmed);
         }
+    }
+
+    /**
+     * Whether an armour slot holding this counts as empty to whoever has a real item to put there (a grave handing
+     * armour back, a Prize Counter hat going on a head): nothing is there, or only a placeholder, which is nobody's
+     * item and makes way by being overwritten. Anything else (restyled armour is real armour) is in the way.
+     */
+    public static boolean free(Facts have) {
+        return have == null || have.state() == State.EMPTY || have.state() == State.PLACEHOLDER;
     }
 
     /** What to do with one armour slot. */
@@ -311,6 +335,66 @@ public final class DressRules {
             }
         }
         return changed;
+    }
+
+    // ---- damage --------------------------------------------------------------------------------------------------------
+
+    /** What the game leaves of a falling block's damage for a player with anything at all on their head. */
+    static final double HARD_HAT = 0.75;
+
+    /**
+     * The damage to give a "falls on your head" hit (an anvil, a falling block, dripstone) so that, after the game has
+     * taken its quarter off for the paper crown in the helmet slot, exactly what a bare head would take is left.
+     *
+     * @param damage  the hit's damage before anything is taken off
+     * @param already what a hit a moment ago already did, which the game takes off first (0 when there was none)
+     */
+    public static double asBareHeaded(double damage, double already) {
+        double taken = Math.max(0, already);
+        return damage <= taken ? damage : taken + (damage - taken) / HARD_HAT;
+    }
+
+    // ---- showing by packets -----------------------------------------------------------------------------------------
+
+    /** What a viewer is sent about a wearer at home, where the armour slots themselves carry the wearer's look. */
+    public enum Show {
+        /** Nothing: what the server sends (the slots as they are) is right for this viewer. */
+        NOTHING,
+        /** The other look of each dressed slot: the viewer's pack state differs from the wearer's. */
+        LOOK,
+        /** The slots as they really are: this viewer was sent the other look before and now draws as the wearer does. */
+        REAL
+    }
+
+    /**
+     * What one viewer is sent about a wearer at home.
+     *
+     * @param wearerDraws whether the wearer is drawn the pack (so the slots carry the pack's look)
+     * @param viewerDraws whether the viewer is
+     * @param sentBefore  whether this viewer was sent the other look at the last pass (their client still shows it:
+     *                    the server sends a slot again only when it really changes)
+     */
+    public static Show showAtHome(boolean wearerDraws, boolean viewerDraws, boolean sentBefore) {
+        if (viewerDraws != wearerDraws) {
+            return Show.LOOK;
+        }
+        return sentBefore ? Show.REAL : Show.NOTHING;
+    }
+
+    /**
+     * What is sent for every armour slot of something that wears {@code looks} by packets alone (the mirror's figure):
+     * each look's item, and {@code empty} for a slot with no look or no item, never no entry at all, because the slot
+     * may still show a piece that was just taken off (wings worn alone are only ever a packet).
+     */
+    public static <I> Map<EquipmentSlot, I> everySlot(Map<EquipmentSlot, Look> looks,
+                                                      java.util.function.Function<Look, I> item, I empty) {
+        Map<EquipmentSlot, I> out = new EnumMap<>(EquipmentSlot.class);
+        for (EquipmentSlot slot : SLOTS) {
+            Look look = looks == null ? null : looks.get(slot);
+            I shown = look == null ? null : item.apply(look);
+            out.put(slot, shown == null ? empty : shown);
+        }
+        return out;
     }
 
     // ---- owning and wearing ------------------------------------------------------------------------------------------

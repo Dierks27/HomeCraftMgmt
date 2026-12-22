@@ -24,7 +24,6 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -52,11 +51,11 @@ public final class ClubMirror {
     static final double INNER_H = 2.5;
     static final double BAR = 0.14;
     static final double FRAME_OUT = 0.8;
-    /** The figure stands this far from the wall; the tap target's middle is this far out. */
+    /** The figure stands this far from the wall; the tap target is {@link ClubMirrorSpot}'s (it keeps the box clear). */
     static final double FIGURE_OUT = 0.42;
-    static final double TAP_OUT = 0.6;
-    static final float TAP_W = 1.8f;
-    static final float TAP_H = 2.7f;
+    static final double TAP_OUT = ClubMirrorSpot.TAP_OUT;
+    static final float TAP_W = (float) ClubMirrorSpot.TAP_W;
+    static final float TAP_H = (float) ClubMirrorSpot.TAP_H;
     /** A reflection is kept this long after its player's last tap or change, while they stay near (ms). */
     static final long REFLECT_MS = 60_000;
     static final double NEAR = 7.0;
@@ -285,20 +284,18 @@ public final class ClubMirror {
         viewSoon();
     }
 
-    /** Twice a second: viewers with the pack are sent the pack's look of what the figure wears. */
+    /**
+     * Twice a second: viewers with the pack are sent the pack's look of what the figure wears, in every armour slot. A
+     * slot with nothing to show is sent empty, which is what the figure really has there ({@link #show} sets it to
+     * nothing): wings worn alone are only ever this packet, so nothing else would take them off a viewer's screen.
+     */
     void view() {
         Mannequin m = figure();
         if (m == null) {
             return;
         }
-        Map<EquipmentSlot, Look> looks = DressRules.looks(shown);
-        Map<EquipmentSlot, ItemStack> pack = new EnumMap<>(EquipmentSlot.class);
-        for (Map.Entry<EquipmentSlot, Look> e : looks.entrySet()) {
-            ItemStack item = DressItems.placeholder(e.getValue(), true, null);
-            if (item != null) {
-                pack.put(e.getKey(), item);
-            }
-        }
+        Map<EquipmentSlot, ItemStack> pack = DressRules.everySlot(DressRules.looks(shown),
+                look -> DressItems.placeholder(look, true, null), new ItemStack(Material.AIR));
         for (Player viewer : m.getTrackedBy()) {
             if (service.draws(viewer)) {
                 DressService.send(viewer, m, pack);
@@ -324,8 +321,8 @@ public final class ClubMirror {
 
     /** A tap: the first one ever earns the Star Tiara; the figure becomes the player's reflection; the Wardrobe opens. */
     void tapped(Player p) {
-        if (!service.settings().enabled()) {
-            return;
+        if (!service.on(p)) {
+            return; // dress-up is off, or off for them: the mirror is only a mirror
         }
         service.count(p, Goal.MIRROR, 1);
         reflect(p);

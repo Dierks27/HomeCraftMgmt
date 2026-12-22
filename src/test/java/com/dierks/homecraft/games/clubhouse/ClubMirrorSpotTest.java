@@ -5,20 +5,24 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * The Wardrobe's mirror in the Clubhouse: its spot is clear in every size of room the Clubhouse can have (the main room
  * alone, with its wing at the old size, with the grown wing, and with the high Parlor), with every choice of side
- * rooms, at Christmas too; and a spot with anything in the way is refused, so the mirror never stands in a wall, a
- * table, a seat or where somebody arrives.
+ * rooms, at Christmas too; a spot with anything in the way is refused, so the mirror never stands in a wall, a
+ * table, a seat or where somebody arrives; and its tap box, the biggest in the room, never covers another figure's
+ * (December's Elf and reindeer hide "in the corner by the planter", which is where it would stand first).
  */
 class ClubMirrorSpotTest {
 
@@ -48,7 +52,19 @@ class ClubMirrorSpotTest {
             List<String> why = new ArrayList<>();
             ClubMirrorSpot.Spot spot = ClubMirrorSpot.pick(site, rooms, why);
             assertNotNull(spot, room[0] + ": no clear spot - " + why);
-            assertEquals(ClubMirrorSpot.candidates(box).get(0), spot, room[0] + ": the first choice is clear - " + why);
+            // the first two choices are December's Elf's and a reindeer's corners by the planters: the mirror yields
+            // to them all year, and stands two blocks further along the wall from the east planter
+            assertEquals(ClubMirrorSpot.candidates(box).get(2), spot, room[0] + ": the third choice - " + why);
+            assertEquals(2, why.size(), room[0] + ": " + why);
+            assertTrue(why.get(0).contains("the Elf") && why.get(1).contains("a reindeer"), why.toString());
+            assertEquals(box.minX() + ClubhousePlanner.ARCH_TROPHY_X0 + ClubhousePlanner.ARCH_W + 5.0, spot.x());
+            assertNull(ClubMirrorSpot.crowded(spot, box, ClubMirrorSpot.FIGURES));
+            for (ClubMirrorSpot.Other o : ClubMirrorSpot.FIGURES) { // the rule itself, worked out again here
+                double reach = (ClubMirrorSpot.TAP_W + o.wide()) / 2;
+                double gap = Math.max(Math.abs(ClubMirrorSpot.tapX(spot) - box.minX() - o.x()) - reach,
+                        Math.abs(ClubMirrorSpot.tapZ(spot) - box.minZ() - o.z()) - reach);
+                assertTrue(gap >= ClubMirrorSpot.TAP_CLEAR, room[0] + ": " + o.name() + " is " + gap + " away");
+            }
             if (first == null) {
                 first = spot;
             }
@@ -84,25 +100,69 @@ class ClubMirrorSpotTest {
 
     @Test
     void theOtherChoicesAreRealPlacesToo() {
-        // if the first is ever built over, the second (east of the other archway's flower tub) is clear as well
+        // the two beside the planters are clear rooms to stand in; only the little figures' corners refuse them
         Box box = SETTINGS.highBox();
         ClubhouseSite site = ClubhousePlanner.plan(box, ClubhousePlanner.Rooms.BOTH);
         List<ClubMirrorSpot.Spot> all = ClubMirrorSpot.candidates(box);
-        assertEquals(5, all.size());
+        assertEquals(6, all.size());
         Map<Long, String> blocks = ClubMirrorSpot.blocks(site.plan());
-        assertNull(ClubMirrorSpot.blocked(all.get(1), blocks, site.spawns(), ClubhousePlanner.seats(box),
-                ClubhousePlanner.decor(box, ClubhousePlanner.Rooms.BOTH)));
+        for (int i = 0; i <= 2; i++) {
+            assertNull(ClubMirrorSpot.blocked(all.get(i), blocks, site.spawns(), ClubhousePlanner.seats(box),
+                    ClubhousePlanner.decor(box, ClubhousePlanner.Rooms.BOTH)), "choice " + i);
+        }
         // the wall between the archways is clear of blocks, but the Christmas wreath hangs there
-        assertNull(ClubMirrorSpot.blocked(all.get(2), blocks, site.spawns(), ClubhousePlanner.seats(box),
+        assertNull(ClubMirrorSpot.blocked(all.get(3), blocks, site.spawns(), ClubhousePlanner.seats(box),
                 ClubhousePlanner.decor(box, ClubhousePlanner.Rooms.BOTH)));
-        String wreath = ClubMirrorSpot.blocked(all.get(2), blocks, site.spawns(), ClubhousePlanner.seats(box),
+        String wreath = ClubMirrorSpot.blocked(all.get(3), blocks, site.spawns(), ClubhousePlanner.seats(box),
                 ChristmasDecor.props(box, true, List.of(), List.of(), Set.of()));
-        assertNotNull(wreath, "which is why it is not the first choice");
+        assertNotNull(wreath, "which is why it comes late");
         assertTrue(wreath.contains("xmas.wreath"), wreath);
         // each faces into the room from its wall
         assertEquals(180f, all.get(1).yaw());
-        assertEquals(-90f, all.get(3).yaw(), "on the west wall, looking east");
-        assertEquals(90f, all.get(4).yaw(), "on the east wall, looking west");
+        assertEquals(180f, all.get(2).yaw());
+        assertEquals(-90f, all.get(4).yaw(), "on the west wall, looking east");
+        assertEquals(90f, all.get(5).yaw(), "on the east wall, looking west");
+    }
+
+    /**
+     * The mirror's tap box covers its whole frame, 1.8 wide and 2.7 high, and a client gives a click to the first box
+     * its ray meets: a small figure standing in it could never be tapped (the Elf "in the corner by the planter" would
+     * not be found on its day). So the mirror keeps a clear gap from every other tap box, and the two corners by the
+     * planters, where it would stand first, are the Elf's and a reindeer's.
+     */
+    @Test
+    void theMirrorsTapBoxNeverCoversAnotherFiguresTapBox() {
+        Box box = SETTINGS.mainBox();
+        List<ClubMirrorSpot.Spot> all = ClubMirrorSpot.candidates(box);
+        String elf = ClubMirrorSpot.crowded(all.get(0), box, ClubMirrorSpot.FIGURES);
+        assertNotNull(elf, "west of the Arcade archway's planter: the Elf's corner");
+        assertTrue(elf.contains("the Elf's place in the corner by the planter"), elf);
+        String deer = ClubMirrorSpot.crowded(all.get(1), box, ClubMirrorSpot.FIGURES);
+        assertNotNull(deer, "east of the Trophy archway's planter: a reindeer's corner");
+        assertTrue(deer.contains("reindeer"), deer);
+        assertNull(ClubMirrorSpot.crowded(all.get(2), box, ClubMirrorSpot.FIGURES));
+        assertNotNull(ClubMirrorSpot.crowded(all.get(4), box, ClubMirrorSpot.FIGURES),
+                "the west corner is the Elf's place beside the fireplace");
+        // the tap box: its middle 0.6 out from the wall, into the room
+        ClubMirrorSpot.Spot spot = all.get(2);
+        assertEquals(spot.x(), ClubMirrorSpot.tapX(spot));
+        assertEquals(spot.z() - ClubMirrorSpot.TAP_OUT, ClubMirrorSpot.tapZ(spot));
+        assertEquals(all.get(4).x() + ClubMirrorSpot.TAP_OUT, ClubMirrorSpot.tapX(all.get(4)), "from the west wall");
+        // the gap is measured box to box, along the floor, either way round
+        double rx = spot.x() - box.minX();
+        double rz = ClubMirrorSpot.tapZ(spot) - box.minZ();
+        double touch = (ClubMirrorSpot.TAP_W + 0.8) / 2;
+        assertNotNull(ClubMirrorSpot.crowded(spot, box, List.of(new ClubMirrorSpot.Other("inside", rx, rz, 0.8))));
+        assertNotNull(ClubMirrorSpot.crowded(spot, box, List.of(new ClubMirrorSpot.Other("touching", rx + touch, rz,
+                0.8))));
+        assertNotNull(ClubMirrorSpot.crowded(spot, box, List.of(new ClubMirrorSpot.Other("too near", rx,
+                rz - touch - ClubMirrorSpot.TAP_CLEAR + 0.05, 0.8))));
+        assertNull(ClubMirrorSpot.crowded(spot, box, List.of(new ClubMirrorSpot.Other("beside it", rx + touch
+                + ClubMirrorSpot.TAP_CLEAR + 0.05, rz, 0.8))));
+        assertNull(ClubMirrorSpot.crowded(spot, box, List.of(new ClubMirrorSpot.Other("in front of it", rx,
+                rz - touch - ClubMirrorSpot.TAP_CLEAR - 0.05, 0.8))));
+        assertNull(ClubMirrorSpot.crowded(spot, box, List.of()));
+        assertNull(ClubMirrorSpot.crowded(spot, box, null));
     }
 
     @Test
@@ -178,8 +238,96 @@ class ClubMirrorSpotTest {
             assertNotNull(no, "a barrel in " + s);
             why.add(no);
         }
-        assertEquals(5, why.size());
+        assertEquals(6, why.size());
         assertNull(ClubMirrorSpot.pick(null, ClubhousePlanner.Rooms.NONE, why), "no room, no mirror");
+    }
+
+    /**
+     * Everything else in the Clubhouse that answers a tap and that this build has: the room's own tap targets, the tree
+     * and its presents, Santa at each of his stops, the Hide and Seek start post.
+     */
+    @Test
+    void theMirrorKeepsClearOfTheRoomsOwnTapTargets() {
+        for (Object[] room : rooms()) {
+            Box box = (Box) room[1];
+            ClubhousePlanner.Rooms rooms = (ClubhousePlanner.Rooms) room[2];
+            ClubMirrorSpot.Spot spot = ClubMirrorSpot.pick(ClubhousePlanner.plan(box, rooms), rooms, new ArrayList<>());
+            List<ClubhousePlanner.Prop> props = new ArrayList<>(ClubhousePlanner.decor(box, rooms));
+            List<ChristmasDecor.Named> everyone = new ArrayList<>();
+            Set<UUID> ids = new HashSet<>();
+            for (int i = 0; i < 16; i++) {
+                UUID id = UUID.nameUUIDFromBytes(("p" + i).getBytes());
+                everyone.add(new ChristmasDecor.Named(id, "Player" + i));
+                ids.add(id);
+            }
+            props.addAll(ChristmasDecor.props(box, true, everyone, everyone, ids));
+            List<ClubMirrorSpot.Other> taps = new ArrayList<>();
+            for (ClubhousePlanner.Prop p : props) {
+                if ("tap".equals(p.look()) || p.key().equals("feast.pot")) {
+                    taps.add(new ClubMirrorSpot.Other(p.key(), p.x() - box.minX(), p.z() - box.minZ(),
+                            Math.max(0.9, p.sx() + 0.2)));
+                }
+            }
+            for (int[] s : ClubSanta.STOPS) {
+                taps.add(new ClubMirrorSpot.Other("Santa", s[0] + 0.5, s[1] + 0.5, 0.6));
+            }
+            if (rooms.trophy() && ClubhousePlanner.grown(box)) {
+                ClubhousePlanner.Place3 post = HideSpots.post(box);
+                taps.add(new ClubMirrorSpot.Other("the start post", post.x() - box.minX(), post.z() - box.minZ(), 1.0));
+            }
+            assertTrue(taps.size() > ClubSanta.STOPS.length, "the presents at least");
+            assertNull(ClubMirrorSpot.crowded(spot, box, taps), room[0].toString());
+        }
+    }
+
+    /**
+     * The little Christmas events are another release. In a build that has them this reads their own lists (every
+     * hiding place of the Elf, every reindeer's place and spare, Santa's plate), so a place added or moved there can
+     * never end up under the mirror unseen; in a build without them it is skipped, and {@link ClubMirrorSpot#FIGURES}
+     * stands for them.
+     */
+    @Test
+    void theMirrorKeepsClearOfEveryChristmasFigureInABuildThatHasThem() throws ReflectiveOperationException {
+        Class<?> fun;
+        try {
+            fun = Class.forName("com.dierks.homecraft.games.clubhouse.ChristmasFunDecor");
+        } catch (ClassNotFoundException e) {
+            assumeTrue(false, "the little Christmas events are not in this build");
+            return;
+        }
+        List<Object> places = new ArrayList<>();
+        for (String list : new String[]{"ELF_SPOTS", "DEER_PLACES", "DEER_SPARE"}) {
+            places.addAll((List<?>) field(fun, list));
+        }
+        places.add(field(fun, "PLATE_AT"));
+        assertTrue(places.size() > 30, "every list was read: " + places.size());
+        List<ClubMirrorSpot.Other> taps = new ArrayList<>();
+        for (Object p : places) {
+            taps.add(new ClubMirrorSpot.Other(p.toString(), number(p, "x"), number(p, "z"), 0.95)); // the widest of them
+        }
+        for (Object[] room : rooms()) {
+            Box box = (Box) room[1];
+            ClubhousePlanner.Rooms rooms = (ClubhousePlanner.Rooms) room[2];
+            ClubMirrorSpot.Spot spot = ClubMirrorSpot.pick(ClubhousePlanner.plan(box, rooms), rooms, new ArrayList<>());
+            assertNotNull(spot, room[0].toString());
+            assertNull(ClubMirrorSpot.crowded(spot, box, taps), room[0].toString());
+        }
+        // and the numbers kept in ClubMirrorSpot are still theirs
+        for (ClubMirrorSpot.Other o : ClubMirrorSpot.FIGURES) {
+            assertTrue(taps.stream().anyMatch(t -> t.x() == o.x() && t.z() == o.z()), o.name() + " has moved");
+        }
+    }
+
+    private static Object field(Class<?> type, String name) throws ReflectiveOperationException {
+        java.lang.reflect.Field f = type.getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(null);
+    }
+
+    private static double number(Object place, String name) throws ReflectiveOperationException {
+        java.lang.reflect.Method m = place.getClass().getDeclaredMethod(name);
+        m.setAccessible(true);
+        return ((Number) m.invoke(place)).doubleValue();
     }
 
     private static long key(int x, int y, int z) {

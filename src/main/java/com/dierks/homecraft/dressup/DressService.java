@@ -47,6 +47,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -54,6 +55,7 @@ import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.tag.DamageTypeTags;
 
 import java.sql.SQLException;
 import java.time.Duration;
@@ -76,7 +78,8 @@ import java.util.logging.Level;
  *
  * <ul>
  *   <li><b>The cache</b>: each online player's rows, read at join and changed by every write made here. A player whose
- *   rows couldn't be read is "not loaded": nothing of theirs is touched.</li>
+ *   rows couldn't be read is "not loaded": they are not dressed this visit, and anything of dress-up's found on them
+ *   at home (after a crash) is only taken out again.</li>
  *   <li><b>Wearing at home</b> ({@link Mode#WORN}): {@link DressRules#reconcile} makes the four armour slots match the
  *   outfit, a tick after anything that could have changed them (a join, a respawn, a change of world or of game mode, any
  *   click, a drop, armour put on by hand) and once a second besides. Real armour is never moved: see
@@ -84,12 +87,22 @@ import java.util.logging.Level;
  *   <li><b>Showing in the Clubhouse and the Hub</b> ({@link Mode#SHOWN}): a session's inventory is the game's, so
  *   nothing is put in it. The outfit is sent as equipment packets, twice a second, for the armour slots the game leaves
  *   empty, to everyone who sees the wearer and to the wearer.</li>
- *   <li><b>A viewer without the pack</b> (or on Bedrock) is sent the vanilla stand-ins in place of the pack's look, so
- *   nobody is shown a missing model; a wearer without the pack wears the stand-ins, and viewers with the pack are sent
- *   the pack's look.</li>
- *   <li><b>Leaving clean</b>: at a quit and when the plugin stops, placeholders are taken out and restyled armour gets
- *   its own look back, so a saved inventory never holds anything of dress-up's; the outfit goes on again at the next
- *   join. A death's drops are cleaned the same way before anything else reads them.</li>
+ *   <li><b>A viewer without the pack</b> (or on Bedrock) is sent the vanilla stand-ins in place of the pack's look; a
+ *   wearer without the pack wears the stand-ins, and viewers with the pack are sent the pack's look. A viewer who was
+ *   sent the other look and now draws as the wearer does is sent the real slots again ({@link DressRules#showAtHome}).
+ *   At home the server's own equipment packet (a slot that changed, a viewer coming into range) goes out before ours
+ *   can, so a viewer without the pack holds the wearer's pack item for one tick before the stand-in: a missing-model
+ *   cube on the head for a frame or two, nothing for a dress. No send from a plugin can come earlier.</li>
+ *   <li><b>Leaving clean</b>: at a quit, when the plugin stops, and just before Multiverse-Inventories saves everyone
+ *   as it disables (it disables before this plugin), placeholders are taken out and restyled armour gets its own look
+ *   back, whatever the player was doing: by then a game has put their own things back. So the inventory a clean quit
+ *   or stop saves holds nothing of dress-up's, and the outfit goes on again at the next join. What can still hold
+ *   them is a copy taken while she was dressed and never put back cleanly: a game session's snapshot in the database
+ *   (taken as she walked into the Clubhouse) or the player file, after a crash. Both heal at the next join's
+ *   look-over, which keeps a placeholder that is hers and right, and replaces or deletes any other. A death's drops
+ *   are cleaned the same way before anything else reads them.</li>
+ *   <li><b>One player's switch</b>: without {@link #USE} a player is treated as if dress-up were off: not dressed,
+ *   not shown, no Wardrobe, no goals. What they own is kept.</li>
  *   <li><b>Goals</b>: flowers picked, animals fed, jumps and the first tap on the Clubhouse's mirror, counted at home
  *   and written every few seconds; a goal reached gives its piece and puts it on.</li>
  * </ul>
@@ -116,6 +129,8 @@ public final class DressService implements Listener {
         boolean unicorn;
         /** Whether packets of ours stand in for this player's real equipment for someone. */
         boolean overridden;
+        /** At home: the viewers who were sent the other look at the last pass ({@link DressRules#showAtHome}). */
+        final Set<UUID> sentTo = new HashSet<>();
     }
 
     private final HomeCraftManagement plugin;
@@ -236,6 +251,11 @@ public final class DressService implements Listener {
         return l != null && l.unicorn;
     }
 
+    /** Whether dress-up is on for {@code p}: the switch, and their own permission. */
+    public boolean on(Player p) {
+        return settings.enabled() && p.hasPermission(USE);
+    }
+
     /** What dress-up does for {@code p} where they are now. */
     public Mode mode(Player p) {
         String game = null;
@@ -254,7 +274,7 @@ public final class DressService implements Listener {
         }
         boolean allowed = settings.worlds().isEmpty() ? plugin.sandbox().allowed(p.getWorld())
                 : settings.worlds().contains(p.getWorld().getName().toLowerCase(java.util.Locale.ROOT));
-        return DressRules.mode(settings.enabled(), p.isDead(), game, home, gamesWorld, allowed, settings.showIn());
+        return DressRules.mode(on(p), p.isDead(), game, home, gamesWorld, allowed, settings.showIn());
     }
 
     // ---- loading -------------------------------------------------------------------------------------------------
@@ -355,10 +375,20 @@ public final class DressService implements Listener {
      */
     public void apply(Player p) {
         Loaded l = loaded(p.getUniqueId());
-        if (l == null || !p.isOnline()) {
+        if (!p.isOnline()) {
             return;
         }
         Mode mode = mode(p);
+        if (l == null) { // their wardrobe couldn't be read: not dressed, and a crash's leftovers don't stay on them
+            try {
+                if (mode == Mode.WORN || mode == Mode.CLEAN) {
+                    DressRules.reconcile(new Bag(p), Map.of(), false);
+                }
+            } catch (RuntimeException e) {
+                plugin.getLogger().log(Level.WARNING, "Wardrobe: couldn't tidy " + p.getName(), e);
+            }
+            return;
+        }
         try {
             if (mode == Mode.WORN) {
                 DressRules.reconcile(new Bag(p), DressRules.looks(l.outfit), draws(p));
@@ -394,11 +424,35 @@ public final class DressService implements Listener {
         }
     }
 
-    /** Take everything of dress-up's out of {@code p}'s inventory (a quit, the stop), unless it is a game's. */
+    /**
+     * Take everything of dress-up's out of {@code p}'s inventory, wherever they are (a quit, the stop, just before
+     * Multiverse-Inventories saves). With nothing wanted, {@link DressRules#reconcile} only deletes placeholders and
+     * gives restyled armour its own look back, so it is safe on any inventory: a game's kit holds neither, and a
+     * player who was in a game has their own things back by the time this runs (the session's quit and stop handling
+     * come first), which is exactly the inventory that is about to be saved.
+     */
     private void leaveClean(Player p) {
-        Mode mode = mode(p);
-        if (mode == Mode.WORN || mode == Mode.CLEAN) {
-            DressRules.reconcile(new Bag(p), Map.of(), false);
+        DressRules.reconcile(new Bag(p), Map.of(), false);
+    }
+
+    /**
+     * Multiverse-Inventories is about to disable, and saves every online player's things as it does: they are left
+     * clean first, so what it saves holds nothing of dress-up's. The Games end their sessions for the same reason at
+     * LOWEST, so by now everyone's own things are back. While the server stays up (a reload of that plugin alone) the
+     * next look-over dresses everyone again.
+     */
+    @EventHandler(priority = EventPriority.NORMAL)
+    public void onPluginDisable(PluginDisableEvent e) {
+        if (!DressRules.savesInventories(e.getPlugin().getName())) {
+            return;
+        }
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            try {
+                leaveClean(p);
+            } catch (RuntimeException ex) {
+                plugin.getLogger().log(Level.WARNING, "Wardrobe: couldn't tidy " + p.getName() + " before "
+                        + e.getPlugin().getName() + " saved their things", ex);
+            }
         }
     }
 
@@ -432,7 +486,7 @@ public final class DressService implements Listener {
         if (l == null) {
             return "Your wardrobe isn't ready yet. Try again in a moment.";
         }
-        if (!settings.enabled()) {
+        if (!on(p)) {
             return "The Wardrobe is closed.";
         }
         String no = DressRules.wearRefusal(piece, l.owned);
@@ -504,7 +558,7 @@ public final class DressService implements Listener {
     /** Buy {@code piece} with tokens: one charge, the row with it. */
     public Buy buy(Player p, Piece piece) {
         Loaded l = loaded(p.getUniqueId());
-        if (l == null || !settings.enabled()) {
+        if (l == null || !on(p)) {
             return Buy.FAILED;
         }
         int price = settings.price(piece);
@@ -598,7 +652,7 @@ public final class DressService implements Listener {
     public void count(Player p, Goal goal, int by) {
         Loaded l = loaded(p.getUniqueId());
         Piece prize = DressCatalog.earnedBy(goal);
-        if (l == null || prize == null || !settings.enabled() || DressRules.owns(prize, l.owned)) {
+        if (l == null || prize == null || !on(p) || DressRules.owns(prize, l.owned)) {
             return;
         }
         long now = l.goals.merge(goal, (long) by, Long::sum);
@@ -683,6 +737,7 @@ public final class DressService implements Listener {
         boolean hidden = p.getGameMode() == GameMode.SPECTATOR || p.isInvisible()
                 || p.hasPotionEffect(PotionEffectType.INVISIBILITY);
         boolean sent = false;
+        Set<UUID> sentNow = new HashSet<>();
         if (mode == Mode.SHOWN && !hidden && !looks.isEmpty()) {
             for (Player viewer : p.getTrackedBy()) {
                 sent |= send(viewer, p, shownTo(p, looks, draws(viewer)));
@@ -692,10 +747,26 @@ public final class DressService implements Listener {
             }
         } else if (mode == Mode.WORN && !looks.isEmpty()) {
             boolean mine = draws(p);
+            Map<EquipmentSlot, ItemStack> real = null;
             for (Player viewer : p.getTrackedBy()) {
                 boolean theirs = draws(viewer);
-                if (theirs != mine) {
-                    sent |= send(viewer, p, seenBy(p, looks, theirs));
+                switch (DressRules.showAtHome(mine, theirs, l.sentTo.contains(viewer.getUniqueId()))) {
+                    case LOOK -> {
+                        if (send(viewer, p, seenBy(p, looks, theirs))) {
+                            sentNow.add(viewer.getUniqueId());
+                            sent = true;
+                        }
+                    }
+                    case REAL -> {
+                        // their pack came (or went) since: while anyone else is still sent the other look, the
+                        // all-or-nothing restore below never runs, so this viewer gets the real slots themselves
+                        if (real == null) {
+                            real = real(p);
+                        }
+                        send(viewer, p, real);
+                    }
+                    default -> {
+                    }
                 }
             }
         }
@@ -703,6 +774,8 @@ public final class DressService implements Listener {
             restore(p);
         }
         l.overridden = sent;
+        l.sentTo.clear();
+        l.sentTo.addAll(sentNow);
     }
 
     /** In a games lobby: a look for every armour slot the game leaves empty. */
@@ -763,13 +836,19 @@ public final class DressService implements Listener {
         }
     }
 
-    /** Everyone is shown what is really in {@code p}'s armour slots again. */
-    private void restore(Player p) {
+    /** What is really in {@code p}'s four armour slots (an empty one as air). */
+    private static Map<EquipmentSlot, ItemStack> real(Player p) {
         Map<EquipmentSlot, ItemStack> real = new EnumMap<>(EquipmentSlot.class);
         for (EquipmentSlot slot : DressRules.SLOTS) {
             ItemStack it = p.getInventory().getItem(slot);
             real.put(slot, it == null ? new ItemStack(Material.AIR) : it);
         }
+        return real;
+    }
+
+    /** Everyone is shown what is really in {@code p}'s armour slots again. */
+    private void restore(Player p) {
+        Map<EquipmentSlot, ItemStack> real = real(p);
         for (Player viewer : p.getTrackedBy()) {
             send(viewer, p, real);
         }
@@ -790,9 +869,7 @@ public final class DressService implements Listener {
         Player p = e.getPlayer();
         try {
             flush(p.getUniqueId());
-            if (loaded(p.getUniqueId()) != null) {
-                leaveClean(p);
-            }
+            leaveClean(p); // loaded or not, in a game or not: by MONITOR a game has put their own things back
         } catch (RuntimeException ex) {
             plugin.getLogger().log(Level.WARNING, "Wardrobe: couldn't tidy " + p.getName() + " at their quit", ex);
         }
@@ -988,6 +1065,22 @@ public final class DressService implements Listener {
         }
     }
 
+    /**
+     * A paper crown is no hard hat: the quarter the game takes off a falling anvil, block or dripstone for anything on
+     * the head is put back when that is only a placeholder. A real helmet restyled as a crown keeps what it gives. LOW,
+     * so whoever changes or refuses the damage after this sees the true number.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onFallingBlock(EntityDamageEvent e) {
+        if (!(e.getEntity() instanceof Player p) || !DamageTypeTags.DAMAGES_HELMET.isTagged(
+                e.getDamageSource().getDamageType()) || !DressItems.isPlaceholder(p.getInventory().getHelmet())) {
+            return;
+        }
+        // the first half of the moment after a hit, the game counts only what the new one adds to the last
+        boolean again = p.getNoDamageTicks() > p.getMaximumNoDamageTicks() / 2.0f;
+        e.setDamage(DressRules.asBareHeaded(e.getDamage(), again ? p.getLastDamage() : 0));
+    }
+
     // ---- events: the goals -----------------------------------------------------------------------------------------
 
     /** The tall flowers (the small ones are a tag). */
@@ -995,7 +1088,7 @@ public final class DressService implements Listener {
             Material.PEONY);
 
     private boolean countsHere(Player p) {
-        return loaded(p.getUniqueId()) != null && settings.enabled() && mode(p) == Mode.WORN;
+        return loaded(p.getUniqueId()) != null && mode(p) == Mode.WORN;
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

@@ -314,10 +314,10 @@ permissions:
     description: Open the picture Cookbook (/hcm cookbook).
     default: true
   hcm.wardrobe.use:
-    description: Open the dress-up Wardrobe (/hcm wardrobe, the Clubhouse's mirror) and wear its pieces.
+    description: Open the dress-up Wardrobe (/hcm wardrobe, the Clubhouse's mirror) and wear its pieces. Without it a player is not dressed and the mirror does nothing for them.
     default: true
   hcm.unicorn.use:
-    description: Call and ride your unicorn (its horn, /hcm unicorn).
+    description: Call and ride your unicorn (its horn, /hcm unicorn, the Wardrobe's tile). Without it no unicorn comes and one that is out is sent away.
     default: true
   hcm.courier.use:
     description: >-

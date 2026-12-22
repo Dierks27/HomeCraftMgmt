@@ -3,8 +3,11 @@ package com.dierks.homecraft.unicorn;
 import com.dierks.homecraft.unicorn.UnicornRules.Book;
 import com.dierks.homecraft.unicorn.UnicornRules.Call;
 import com.dierks.homecraft.unicorn.UnicornRules.Follow;
+import com.dierks.homecraft.unicorn.UnicornRules.HornTap;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -81,6 +84,78 @@ class UnicornRulesTest {
         assertEquals(Follow.STAY, UnicornRules.follow(true, true, 20), "she is in a boat or on something else");
         assertEquals(Follow.STAY, UnicornRules.follow(true, false, UnicornRules.FOLLOW_FROM));
         assertEquals(Follow.WALK, UnicornRules.follow(true, false, UnicornRules.FOLLOW_JUMP));
+    }
+
+    /**
+     * With the horn in her hand she still opens doors. Before, every right-click with it was cancelled and called the
+     * unicorn, so a door, a chest, a bed or a button did nothing until she changed slot, which nobody can tell a child
+     * who can't read.
+     */
+    @Test
+    void theHornLeavesADoorsClickToTheDoor() {
+        assertEquals(HornTap.CALL, UnicornRules.hornTap(false, false, false), "into the air");
+        assertEquals(HornTap.CALL, UnicornRules.hornTap(true, false, false), "on grass, on a wall");
+        assertEquals(HornTap.THE_BLOCKS, UnicornRules.hornTap(true, true, false), "a door, a chest, a bed, a button");
+        assertEquals(HornTap.CALL, UnicornRules.hornTap(true, true, true), "sneaking uses the item, as for any item");
+        assertEquals(HornTap.CALL, UnicornRules.hornTap(false, true, false), "no block, whatever else is said");
+    }
+
+    /**
+     * No advantage in survival: as shipped, the unicorn has a vanilla horse's own fall attributes (the values of
+     * {@code AbstractHorse.createBaseHorseAttributes} in the 26.2 server), so a long fall is passed on to its rider
+     * exactly as on any horse, and the rider's fall damage is never cancelled. Only {@code unicorn.soft_landing}
+     * makes both go away, and the two always go together (the server spares the rider whenever the mount's own fall
+     * damage is nothing, so one without the other would change nothing).
+     */
+    @Test
+    void aRiderFallsAsOnAnyHorseUnlessTheSoftLandingIsOn() {
+        assertEquals(6.0, UnicornRules.fall(false)[0]);
+        assertEquals(0.5, UnicornRules.fall(false)[1]);
+        assertFalse(UnicornRules.sparesRider(false, true, true), "riding it off a cliff hurts");
+        assertTrue(UnicornRules.fall(true)[0] >= 1024.0);
+        assertEquals(0.0, UnicornRules.fall(true)[1]);
+        assertTrue(UnicornRules.sparesRider(true, true, true));
+        assertFalse(UnicornRules.sparesRider(true, true, false), "on foot, or on another horse");
+        assertFalse(UnicornRules.sparesRider(true, false, true), "only a fall: lava and a zombie still hurt her");
+    }
+
+    /** Without her permission the unicorns are off for her: no call, no ride, and one that is out goes. */
+    @Test
+    void aPlayerWithoutThePermissionIsAsIfTheUnicornsWereOff() {
+        // UnicornService hands "the switch and her permission" to both rules as their first word
+        assertNotNull(UnicornRules.refusal(false, true, false, false, false, true, false, true));
+        assertNotNull(UnicornRules.sentAway(false, true, false, false, true, true, 0, true), "even while ridden");
+    }
+
+    /**
+     * Horns never pile up: one in her things is all there is. The guard keeps it out of chests and off the ground
+     * ({@code GuardRulesTest} has its table); this is what clears a second one, and the horn of someone whose unicorn
+     * was taken back.
+     */
+    @Test
+    void oneHornIsAllThereEverIs() {
+        List<String> bag = Arrays.asList("horn", null, "bread", "horn", "horn");
+        assertEquals(List.of(3, 4), UnicornRules.spareHorns(bag, "horn"::equals, true), "the first stays");
+        assertEquals(List.of(0, 3, 4), UnicornRules.spareHorns(bag, "horn"::equals, false), "no unicorn, no horn");
+        assertEquals(List.of(), UnicornRules.spareHorns(Arrays.asList(null, "bread", "horn"), "horn"::equals, true));
+        assertEquals(List.of(), UnicornRules.spareHorns(List.<String>of(), "horn"::equals, false));
+    }
+
+    /** A hop never hurts: even the highest the config allows (jump 1.0) is under what a horse falls unhurt. */
+    @Test
+    void aHopIsNoFall() {
+        assertTrue(hop(UnicornSettings.DEFAULTS.jump()) < 2.5, "shipped: about two blocks");
+        assertTrue(hop(1.0) < UnicornRules.fall(false)[0], "the most the config allows: " + hop(1.0));
+        assertTrue(hop(UnicornSettings.DEFAULTS.jump()) + 3 < UnicornRules.fall(false)[0], "off a roof with a hop on top");
+    }
+
+    /** How high a jump of this strength goes (blocks): gravity 0.08 a tick, drag 0.98. */
+    private static double hop(double strength) {
+        double height = 0;
+        for (double v = strength; v > 0; v = (v - 0.08) * 0.98) {
+            height += v;
+        }
+        return height;
     }
 
     @Test

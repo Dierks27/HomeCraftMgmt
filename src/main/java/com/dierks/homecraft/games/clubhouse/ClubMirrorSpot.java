@@ -14,15 +14,22 @@ import java.util.Map;
  * Where the Wardrobe's mirror stands in the generated Clubhouse ({@code dressup.ClubMirror} puts it there, as display
  * entities: nothing here is a block, so the plan and its pinned hash are untouched).
  *
- * <p><b>The spot</b> is worked out from the plan's own numbers and then checked against the room as it is built. First
- * choice: the Foyer's south wall, the two blocks just west of the flower tub that stands beside the archway to the
- * Arcade Room ({@link ClubhousePlanner#ARCH_ARCADE_X0}), where everyone walking to the side rooms passes it. Then its
- * twin east of the other archway's tub ({@link ClubhousePlanner#ARCH_TROPHY_X0}), the wall between the two archways
- * (where the Christmas wreath hangs in December, which is why it is not the first choice), and the two south corners.
- * If anything is in the way (a later plan, or something the owner built and saved) the next one is tried. A spot is
- * taken only when it is clear ({@link #blocked}): two blocks of wall behind it three high, air in front of them two
- * deep, a floor under it, and no arrival spot, seat or decoration in it. With no clear spot there is no mirror, and one
- * line in the log says why.
+ * <p><b>The spot</b> is worked out from the plan's own numbers and then checked against the room as it is built. The
+ * choices, in order: the Foyer's south wall, the two blocks just west of the flower tub that stands beside the archway
+ * to the Arcade Room ({@link ClubhousePlanner#ARCH_ARCADE_X0}), where everyone walking to the side rooms passes it; its
+ * twin east of the other archway's tub ({@link ClubhousePlanner#ARCH_TROPHY_X0}); two blocks further east along that
+ * wall; the wall between the two archways (where the Christmas wreath hangs in December, which is why it comes late);
+ * and the two south corners. If anything is in the way (a later plan, or something the owner built and saved) the next
+ * one is tried. A spot is taken only when it is clear: two blocks of wall behind it three high, air in front of them
+ * two deep, a floor under it, no arrival spot, seat or decoration in it ({@link #blocked}), and its tap box well clear
+ * of every other little thing in the room that answers a tap ({@link #crowded}). With no clear spot there is no
+ * mirror, and one line in the log says why.
+ *
+ * <p><b>The mirror yields.</b> Its tap box is the biggest in the room (it covers the whole frame), and a client gives a
+ * click to the first box its ray meets, so a small figure standing inside it could never be tapped. December's Elf and
+ * a reindeer each have a hiding place "in the corner by the planter", which is exactly the first and the second choice
+ * ({@link #FIGURES}); so with those kept clear the mirror stands at the third, all year, and never moves when December
+ * comes.
  * Pure but for {@link #place}.
  */
 public final class ClubMirrorSpot {
@@ -32,6 +39,39 @@ public final class ClubMirrorSpot {
     public static final int HIGH = 3;
     /** How near an arrival spot or a seat may be to its middle (blocks, on the floor). */
     static final double KEEP_CLEAR = 1.2;
+    /**
+     * The mirror's tap box, which {@code dressup.ClubMirror} makes from these: its middle this far out from the wall,
+     * this wide (along the wall and out from it: an interaction's box is square) and this high from the floor.
+     */
+    public static final double TAP_OUT = 0.6;
+    public static final double TAP_W = 1.8;
+    public static final double TAP_H = 2.7;
+    /** The clear gap (blocks) the mirror's tap box keeps from every other tap box on its floor. */
+    public static final double TAP_CLEAR = 0.4;
+
+    /**
+     * Something else in the main room that answers a tap with a box of its own.
+     *
+     * @param name what the log calls it
+     * @param x    its middle, blocks from the box's west side
+     * @param z    its middle, blocks from the box's north side
+     * @param wide its box's width
+     */
+    public record Other(String name, double x, double z, double wide) {
+    }
+
+    /**
+     * The little figures of December that stand on the main room's floor near its south wall, where the mirror's
+     * choices are: the Elf's hiding places and the reindeer's (the Christmas little events; the numbers are theirs,
+     * {@code ChristmasFunDecor.ELF_SPOTS}, {@code DEER_PLACES} and {@code DEER_SPARE}, 0.8 and 0.9 wide). They are
+     * kept here as numbers so the mirror keeps clear of them whether or not that release is in the build, and all
+     * year, so it does not move in December. Where that class exists, its own lists belong here instead.
+     */
+    static final List<Other> FIGURES = List.of(
+            new Other("the Elf's place in the corner by the planter", 8.5, 30.5, 0.8),
+            new Other("the Elf's place beside the fireplace", 1.6, 29.6, 0.8),
+            new Other("the Elf's place on the little round table", 27.5, 28.5, 0.8),
+            new Other("a reindeer's place in the corner by the planter", 23.5, 30.5, 0.9));
 
     private ClubMirrorSpot() {
     }
@@ -59,7 +99,8 @@ public final class ClubMirrorSpot {
 
     /**
      * The spots tried, in order: on the Foyer's south wall beside each archway's flower tub (the tub stands two blocks
-     * out from its archway, the mirror in the two blocks beyond it), between the archways, then the two south corners.
+     * out from its archway, the mirror in the two blocks beyond it), two blocks further along the wall from the east
+     * tub (clear of the corner by that planter), between the archways, then the two south corners.
      */
     static List<Spot> candidates(Box box) {
         double floor = box.minY() + 1.0;
@@ -70,6 +111,7 @@ public final class ClubMirrorSpot {
                 + ClubhousePlanner.ARCH_TROPHY_X0) / 2.0;
         return List.of(new Spot(west, floor, south, 0, -1),
                 new Spot(east, floor, south, 0, -1),
+                new Spot(east + 2.0, floor, south, 0, -1),
                 new Spot(mid, floor, south, 0, -1),
                 new Spot(box.minX() + 1.0, floor, south - 1.0, 1, 0),
                 new Spot(box.minX() + 31.0, floor, south - 1.0, -1, 0));
@@ -171,6 +213,36 @@ public final class ClubMirrorSpot {
         return null;
     }
 
+    /** The middle of the mirror's tap box at {@code s}, on the floor: {@link #TAP_OUT} out from the wall. */
+    public static double tapX(Spot s) {
+        return s.x() + TAP_OUT * s.outX();
+    }
+
+    /** See {@link #tapX}. */
+    public static double tapZ(Spot s) {
+        return s.z() + TAP_OUT * s.outZ();
+    }
+
+    /**
+     * Why the mirror's tap box at {@code s} is too near another tap target, or {@code null} when it keeps
+     * {@link #TAP_CLEAR} from every one of {@code others} (their places counted from {@code box}'s corner). Both boxes
+     * stand on the same floor, so only the gap along the floor counts.
+     */
+    static String crowded(Spot s, Box box, List<Other> others) {
+        if (others == null || box == null) {
+            return null;
+        }
+        for (Other o : others) {
+            double reach = (TAP_W + o.wide()) / 2.0;
+            double gx = Math.abs(tapX(s) - (box.minX() + o.x())) - reach;
+            double gz = Math.abs(tapZ(s) - (box.minZ() + o.z())) - reach;
+            if (Math.max(gx, gz) < TAP_CLEAR) {
+                return "its tap box would cover " + o.name();
+            }
+        }
+        return null;
+    }
+
     /** The first clear spot in {@code site} with {@code rooms} built, or {@code null}; {@code why} gets each refusal. */
     static Spot pick(ClubhouseSite site, ClubhousePlanner.Rooms rooms, List<String> why) {
         if (site == null) {
@@ -188,6 +260,9 @@ public final class ClubMirrorSpot {
         }
         for (Spot s : candidates(box)) {
             String no = blocked(s, blocks, site.spawns(), seats, props);
+            if (no == null) {
+                no = crowded(s, box, FIGURES);
+            }
             if (no == null) {
                 return s;
             }
@@ -213,8 +288,12 @@ public final class ClubMirrorSpot {
         }
         ClubhouseSite site = room.site();
         if (site.plan() != pickedFor) { // the same room: the same answer, not worked out again every second
-            picked = pick(site, room.builtRooms(), why);
+            List<String> refused = new ArrayList<>();
+            picked = pick(site, room.builtRooms(), refused);
             pickedFor = site.plan();
+            if (picked == null && why != null) {
+                why.addAll(refused); // only when there is no mirror: a choice passed over for the next is no news
+            }
         }
         return picked == null ? null : new Place(room.world(), picked);
     }

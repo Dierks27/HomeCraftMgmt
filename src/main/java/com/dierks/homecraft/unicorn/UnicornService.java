@@ -48,6 +48,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
@@ -58,6 +59,7 @@ import org.joml.Vector3f;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -83,17 +85,19 @@ import java.util.logging.Level;
  * ({@link UnicornRules#sentAway}), and anything tagged as a unicorn that the book doesn't know (after a crash, in a
  * chunk that loads) is removed when seen.
  *
- * <p><b>Riding</b> is gentle ({@code unicorn.speed}, {@code unicorn.jump}); neither it nor its rider takes fall damage.
+ * <p><b>Riding</b> is gentle ({@code unicorn.speed}, {@code unicorn.jump}). Nothing hurts the unicorn. Its rider falls
+ * as a rider on any horse does (unhurt up to six blocks, hurt beyond), so it is no free way down a cliff in survival;
+ * {@code unicorn.soft_landing: true} spares the rider every fall instead ({@link UnicornRules#fall}).
  * Sparkles follow it when it moves, and little flowers bloom behind it for a moment: block displays, never blocks.
  * With nobody on it, it walks after its owner. Main thread only.
  */
 public final class UnicornService implements Listener {
 
-    /** The permission to call a unicorn (everyone has it; the unicorn itself must be theirs). */
+    /** The permission to call and ride a unicorn (everyone has it; the unicorn itself must be theirs). */
     public static final String USE = "hcm.unicorn.use";
-    /** A flower stays this long (ticks), and at most this many stand behind one unicorn. */
     /** Clicks of the horn nearer together than this are one call (ticks). */
     static final int CALL_GAP_TICKS = 8;
+    /** A flower stays this long (ticks), and at most this many stand behind one unicorn. */
     static final int FLOWER_TICKS = 50;
     static final int MAX_FLOWERS = 14;
     static final float HORN_SIZE = 0.55f;
@@ -146,13 +150,43 @@ public final class UnicornService implements Listener {
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L));
     }
 
+    /**
+     * {@code /hcm reload}: the settings read again, and every unicorn that is out made to match them: its pace and its
+     * landing, and its horn taken off and put on again, so {@code unicorn.horn}, {@code horn_forward} and
+     * {@code horn_up} show at once (they are there to be nudged until the horn sits right).
+     */
     public void reload() {
         readSettings();
         for (Out o : new ArrayList<>(out.values())) {
             AbstractHorse h = horse(o);
             if (h != null) {
-                tune(h);
+                try {
+                    tune(h);
+                    horns(o, h);
+                } catch (RuntimeException e) {
+                    plugin.getLogger().log(Level.WARNING, "Unicorn: a unicorn couldn't take the new settings; it is"
+                            + " sent away", e);
+                    forget(o);
+                }
             }
+        }
+    }
+
+    /** The horn of {@code o} as the settings have it now: any that rides is removed, and (with the horn on) made again. */
+    private void horns(Out o, AbstractHorse h) {
+        for (UUID id : new UUID[]{o.hornPack, o.hornPlain}) {
+            Entity part = id == null ? null : Bukkit.getEntity(id);
+            if (part != null) {
+                h.removePassenger(part);
+                part.remove();
+            }
+        }
+        o.hornPack = null;
+        o.hornPlain = null;
+        if (settings.horn()) {
+            o.hornPack = hornOn(h, true);
+            o.hornPlain = hornOn(h, false);
+            showHorn(o);
         }
     }
 
@@ -186,7 +220,15 @@ public final class UnicornService implements Listener {
                 : settings.worlds().contains(w.getName().toLowerCase(Locale.ROOT));
     }
 
-    /** Why {@code p} can't call a unicorn here, or null. */
+    /** Whether the unicorns are on for {@code p}: the switch, and their own permission ({@link #USE}). */
+    public boolean on(Player p) {
+        return settings.enabled() && p.hasPermission(USE);
+    }
+
+    /**
+     * Why {@code p} can't call a unicorn here (or get on theirs), or null. Every way to call asks here: the horn, the
+     * command, the Wardrobe's tile. Without {@link #USE} the unicorns are off for that player.
+     */
     public String refusal(Player p) {
         boolean inSession;
         boolean home;
@@ -198,7 +240,7 @@ public final class UnicornService implements Listener {
         } catch (RuntimeException e) {
             return "Not right now.";
         }
-        return UnicornRules.refusal(settings.enabled(), wardrobe.ownsUnicorn(p.getUniqueId()), p.isDead(),
+        return UnicornRules.refusal(on(p), wardrobe.ownsUnicorn(p.getUniqueId()), p.isDead(),
                 p.getGameMode() == GameMode.SPECTATOR, inSession, home, gamesWorld, worldAllowed(p.getWorld()));
     }
 
@@ -221,7 +263,7 @@ public final class UnicornService implements Listener {
             }
             return no;
         }
-        giveHorn(p); // a horn that was lost (thrown away, left in a chest) is hers again when she calls another way
+        giveHorn(p); // a horn that was lost (or put away in her ender chest) is hers again when she calls another way
         Out o = out.get(p.getUniqueId());
         AbstractHorse h = o == null ? null : horse(o);
         if (o != null && h == null) {
@@ -365,11 +407,7 @@ public final class UnicornService implements Listener {
         Out o = new Out(owner, h.getUniqueId());
         o.last = at.clone();
         out.put(owner, o);
-        if (settings.horn()) {
-            o.hornPack = hornOn(h, true);
-            o.hornPlain = hornOn(h, false);
-            showHorn(o);
-        }
+        horns(o, h);
         World w = at.getWorld();
         w.playSound(at, Sound.ENTITY_HORSE_AMBIENT, 0.8f, 1.5f);
         w.playSound(at, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.1f);
@@ -377,12 +415,16 @@ public final class UnicornService implements Listener {
         puff(at.clone().add(0, 1.0, 0), 30);
     }
 
-    /** Its gentle legs: the speed and the hop from the config, and no fall hurts it. */
+    /**
+     * Its gentle legs: the speed and the hop from the config, and how it lands ({@link UnicornRules#fall}): as a
+     * vanilla horse, which passes a long fall on to its rider, or with {@code unicorn.soft_landing} never at all.
+     */
     private void tune(AbstractHorse h) {
         set(h, Attribute.MOVEMENT_SPEED, settings.speed());
         set(h, Attribute.JUMP_STRENGTH, settings.jump());
-        set(h, Attribute.SAFE_FALL_DISTANCE, 1024);
-        set(h, Attribute.FALL_DAMAGE_MULTIPLIER, 0);
+        double[] fall = UnicornRules.fall(settings.softLanding());
+        set(h, Attribute.SAFE_FALL_DISTANCE, fall[0]);
+        set(h, Attribute.FALL_DAMAGE_MULTIPLIER, fall[1]);
     }
 
     private static void set(AbstractHorse h, Attribute a, double v) {
@@ -461,12 +503,13 @@ public final class UnicornService implements Listener {
         return true;
     }
 
-    /** Every unicorn goes. @return how many */
+    /** Every unicorn goes, and anything tagged as one that the book doesn't know with them. @return how many were out */
     public int dismissAll(String why) {
         int n = 0;
         for (UUID owner : new ArrayList<>(out.keySet())) {
             n += dismiss(owner) ? 1 : 0;
         }
+        sweep();
         return n;
     }
 
@@ -559,7 +602,8 @@ public final class UnicornService implements Listener {
         if (second) {
             boolean sameWorld = owner != null && owner.getWorld().equals(h.getWorld());
             double distance = sameWorld ? owner.getLocation().distance(h.getLocation()) : Double.MAX_VALUE;
-            String why = UnicornRules.sentAway(settings.enabled(), owner != null, owner != null && owner.isDead(),
+            String why = UnicornRules.sentAway(owner == null ? settings.enabled() : on(owner), owner != null,
+                    owner != null && owner.isDead(),
                     owner != null && !Whereabouts.homeFromGames(plugin, owner), sameWorld, riding, distance,
                     worldAllowed(h.getWorld()));
             if (why != null) {
@@ -699,11 +743,19 @@ public final class UnicornService implements Listener {
         }
     }
 
-    /** A Unicorn Horn in {@code p}'s things is drawn the way they can draw it (the pack's picture, or the goat horn). */
+    /**
+     * Once a second: the Unicorn Horn in {@code p}'s things is drawn the way they can draw it (the pack's picture, or
+     * the goat horn), and there is one: a second one (a Creative copy) goes, and so does the horn of a player whose
+     * unicorn was taken back while they were away.
+     */
     private void settleHorns(Player p) {
         try {
             boolean draws = wardrobe.draws(p);
             var inv = p.getInventory();
+            boolean hers = !wardrobe.ready(p.getUniqueId()) || wardrobe.ownsUnicorn(p.getUniqueId());
+            for (int spare : UnicornRules.spareHorns(Arrays.asList(inv.getContents()), UnicornItems::isCall, hers)) {
+                inv.setItem(spare, null);
+            }
             for (int i = 0; i < inv.getSize(); i++) {
                 ItemStack item = inv.getItem(i);
                 if (UnicornItems.isCall(item)) {
@@ -720,8 +772,11 @@ public final class UnicornService implements Listener {
 
     // ---- giving ------------------------------------------------------------------------------------------------------
 
-    /** Whether {@code p} carries a Unicorn Horn. */
+    /** Whether {@code p} carries a Unicorn Horn (in the bag, the off hand or on the cursor). */
     public boolean hasHorn(Player p) {
+        if (UnicornItems.isCall(p.getItemOnCursor())) {
+            return true;
+        }
         for (ItemStack item : p.getInventory().getContents()) {
             if (UnicornItems.isCall(item)) {
                 return true;
@@ -732,6 +787,8 @@ public final class UnicornService implements Listener {
 
     /**
      * Put a Unicorn Horn in {@code p}'s things, unless they carry one or are in a game (a game's inventory is the game's).
+     * Horns never pile up: one can't be thrown away or put in a chest ({@code arcade.looks.BoundItemGuard} keeps it with
+     * her, as it does a bound hat), and one put away in her ender chest goes from there when she is given one here.
      *
      * @return whether one was given
      */
@@ -739,7 +796,17 @@ public final class UnicornService implements Listener {
         if (hasHorn(p) || !Whereabouts.homeFromGames(plugin, p) || Whereabouts.gamesWorld(plugin, p.getWorld())) {
             return false;
         }
-        return p.getInventory().addItem(UnicornItems.call(wardrobe.draws(p))).isEmpty();
+        if (!p.getInventory().addItem(UnicornItems.call(wardrobe.draws(p))).isEmpty()) {
+            return false;
+        }
+        clearHorns(p.getEnderChest());
+        return true;
+    }
+
+    private static void clearHorns(Inventory inv) {
+        for (int slot : UnicornRules.spareHorns(Arrays.asList(inv.getContents()), UnicornItems::isCall, false)) {
+            inv.setItem(slot, null);
+        }
     }
 
     /** An admin gives {@code id} the unicorn (and, when they are online and at home, its horn). */
@@ -762,19 +829,15 @@ public final class UnicornService implements Listener {
         dismiss(id);
         Player p = Bukkit.getPlayer(id);
         if (p != null && Whereabouts.homeFromGames(plugin, p)) {
-            var inv = p.getInventory();
-            for (int i = 0; i < inv.getSize(); i++) {
-                if (UnicornItems.isCall(inv.getItem(i))) {
-                    inv.setItem(i, null);
-                }
-            }
+            clearHorns(p.getInventory());
+            clearHorns(p.getEnderChest());
         }
         return changed;
     }
 
     /** Buy the unicorn in the Wardrobe: tokens once, then its horn. */
     public Buy buy(Player p) {
-        Buy b = wardrobe.buyUnicorn(p, settings.enabled() ? settings.price() : 0);
+        Buy b = wardrobe.buyUnicorn(p, on(p) ? settings.price() : 0);
         if (b == Buy.BOUGHT) {
             giveHorn(p);
         }
@@ -787,7 +850,7 @@ public final class UnicornService implements Listener {
         lines.add("&dUnicorns &7- " + (settings.enabled() ? "&aon" : "&coff &7(unicorn.enabled)") + "&7, " + out.size()
                 + " out, price " + (settings.price() > 0 ? settings.price() + " tokens" : "none (an admin gives it)")
                 + ", speed " + settings.speed() + ", jump " + settings.jump() + ", horn " + (settings.horn() ? "on"
-                : "off"));
+                : "off") + ", soft landing " + (settings.softLanding() ? "on" : "off"));
         for (Out o : out.values()) {
             Player owner = Bukkit.getPlayer(o.owner);
             AbstractHorse h = horse(o);
@@ -801,7 +864,11 @@ public final class UnicornService implements Listener {
 
     // ---- events ------------------------------------------------------------------------------------------------------
 
-    /** The Unicorn Horn: a right-click calls. Never used up, never anything else. */
+    /**
+     * The Unicorn Horn: a right-click calls. Never used up, never anything else. A click on a block that does
+     * something itself (a door, a chest, a bed, a button) is that block's: it opens, and the horn does nothing
+     * ({@link UnicornRules#hornTap}), so a child who keeps the horn in her hand can still open her door.
+     */
     @EventHandler(priority = EventPriority.HIGH)
     public void onUse(PlayerInteractEvent e) {
         if (!UnicornItems.isCall(e.getItem())) {
@@ -809,6 +876,12 @@ public final class UnicornService implements Listener {
         }
         if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) {
             return; // a left click is still a punch: she can pick a flower with the horn in her hand
+        }
+        Block on = e.getAction() == Action.RIGHT_CLICK_BLOCK ? e.getClickedBlock() : null;
+        if (UnicornRules.hornTap(on != null, on != null && on.getType().isInteractable(), e.getPlayer().isSneaking())
+                == UnicornRules.HornTap.THE_BLOCKS) {
+            e.setUseItemInHand(org.bukkit.event.Event.Result.DENY); // the block's click goes on; the horn stays a horn
+            return;
         }
         e.setCancelled(true);
         if (e.getHand() == EquipmentSlot.HAND || e.getHand() == EquipmentSlot.OFF_HAND) {
@@ -868,18 +941,45 @@ public final class UnicornService implements Listener {
         }
     }
 
-    /** Nothing hurts a unicorn, and a rider on one never takes a fall's damage. */
+    /**
+     * Nothing hurts a unicorn. {@code /kill} doesn't either (it is a damage like any other, and a death would drop a
+     * saddle), but it does what the admin meant: the unicorn is sent away, and one the book doesn't know is removed.
+     * With {@code unicorn.soft_landing} a rider on one takes no fall damage; without it they fall as on any horse.
+     */
     @EventHandler(priority = EventPriority.HIGH)
     public void onDamage(EntityDamageEvent e) {
         if (UnicornItems.isUnicorn(e.getEntity()) || UnicornItems.isPart(e.getEntity())) {
             e.setCancelled(true);
-        } else if (e.getCause() == EntityDamageEvent.DamageCause.FALL && e.getEntity() instanceof Player p
-                && UnicornItems.isUnicorn(p.getVehicle())) {
+            if (e.getCause() == EntityDamageEvent.DamageCause.KILL && UnicornItems.isUnicorn(e.getEntity())) {
+                killed(e.getEntity());
+            }
+        } else if (e.getEntity() instanceof Player p && UnicornRules.sparesRider(settings.softLanding(),
+                e.getCause() == EntityDamageEvent.DamageCause.FALL, UnicornItems.isUnicorn(p.getVehicle()))) {
             e.setCancelled(true);
         }
     }
 
-    /** Should one ever die (a command), it leaves nothing. */
+    /** {@code /kill} on a unicorn: its owner's is sent away with all its parts; a leftover is simply removed. */
+    private void killed(Entity unicorn) {
+        try {
+            UUID owner = UnicornItems.ownerOf(unicorn);
+            if (book.leftover(owner, unicorn.getUniqueId())) {
+                for (Entity rider : new ArrayList<>(unicorn.getPassengers())) {
+                    unicorn.removePassenger(rider);
+                    if (UnicornItems.isPart(rider)) {
+                        rider.remove();
+                    }
+                }
+                unicorn.remove();
+            } else {
+                dismiss(owner);
+            }
+        } catch (RuntimeException ex) {
+            plugin.getLogger().log(Level.WARNING, "Unicorn: a killed unicorn couldn't be sent away", ex);
+        }
+    }
+
+    /** Should one ever die all the same, it leaves nothing. */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onDeath(EntityDeathEvent e) {
         if (UnicornItems.isUnicorn(e.getEntity())) {
@@ -1005,7 +1105,7 @@ public final class UnicornService implements Listener {
                 }
             }
         } catch (RuntimeException ex) {
-            // the horn drops like anything else; /hcm unicorn gives her a new one
+            // the horn goes with the drops (the guard lets none land); the next call gives her a new one
         }
     }
 

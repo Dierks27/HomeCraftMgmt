@@ -64,12 +64,13 @@ public final class WardrobeMenu extends Menu implements GameScreen {
     }
 
     /**
-     * Open the Wardrobe. {@code back} is where its way out goes, or {@code null} to close. Says so and opens nothing
-     * while dress-up is off or the player's wardrobe couldn't be read.
+     * Open the Wardrobe (the command, the Clubhouse's mirror). {@code back} is where its way out goes, or {@code null}
+     * to close. Says so and opens nothing while dress-up is off, the player hasn't {@code hcm.wardrobe.use}, or their
+     * wardrobe couldn't be read.
      */
     public static boolean open(HomeCraftManagement plugin, Player player, Runnable back) {
         DressService service = plugin.wardrobe();
-        if (service == null || !service.settings().enabled()) {
+        if (service == null || !service.on(player)) { // off, or off for this player (hcm.wardrobe.use)
             player.sendMessage(Text.of("&7The Wardrobe is closed."));
             return false;
         }
@@ -217,7 +218,7 @@ public final class WardrobeMenu extends Menu implements GameScreen {
     private void unicornTile() {
         UnicornService unicorns = plugin.unicorns();
         DressService service = plugin.wardrobe();
-        if (unicorns == null || !unicorns.settings().enabled()) {
+        if (unicorns == null || !unicorns.on(player)) { // off, or off for this player (hcm.unicorn.use)
             return;
         }
         if (service.ownsUnicorn(player.getUniqueId())) {

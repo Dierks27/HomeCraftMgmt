@@ -1643,7 +1643,8 @@ public final class PrizeService {
     public static CapPlacement wearOrGive(Player player, ItemStack cap, boolean gift) {
         PlayerInventory inv = player.getInventory();
         ItemStack old = inv.getHelmet();
-        boolean empty = old == null || old.getType().isAir();
+        // a Wardrobe placeholder (a crown) is no helmet of hers: the cap goes on over it, as on a bare head
+        boolean empty = com.dierks.homecraft.dressup.DressItems.free(old);
         CapPlacement place = capPlacement(empty, !empty && old.containsEnchantment(Enchantment.BINDING_CURSE), gift);
         ItemStack one = cap.clone();
         one.setAmount(1);

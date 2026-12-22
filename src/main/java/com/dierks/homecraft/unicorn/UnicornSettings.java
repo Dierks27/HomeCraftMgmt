@@ -25,20 +25,24 @@ import java.util.function.Consumer;
  * @param flowers      flowers that bloom behind it for a moment (display entities, never blocks)
  * @param follow       whether it walks after its owner on foot
  * @param comeDistance called from further away than this it is sent away and appears beside its rider again (blocks)
+ * @param softLanding  whether a rider on it takes no fall damage at all (false: what a rider on any horse takes)
  */
 public record UnicornSettings(boolean enabled, int price, Set<String> worlds, double speed, double jump, boolean horn,
                               double hornForward, double hornUp, boolean trail, boolean flowers, boolean follow,
-                              int comeDistance) {
+                              int comeDistance, boolean softLanding) {
 
     /** Where the section lives in config.yml. */
     public static final String PATH = "unicorn";
 
-    /** The shipped settings: a gentle trot (a slow vanilla horse), a hop of a block and a half. */
+    /**
+     * The shipped settings: a gentle trot (a slow vanilla horse), a hop of a block and a half, and a fall that hurts
+     * its rider exactly as it would on any horse (so the unicorn is no way down a cliff in survival).
+     */
     public static final UnicornSettings DEFAULTS = new UnicornSettings(true, 150, Set.of(), 0.2, 0.6, true, 1.1, 0.64,
-            true, true, true, 24);
+            true, true, true, 24, false);
     /** Until config.yml has been read: switched off. */
     public static final UnicornSettings OFF = new UnicornSettings(false, 0, Set.of(), 0.2, 0.6, true, 1.1, 0.64, true,
-            true, true, 24);
+            true, true, 24, false);
 
     public UnicornSettings {
         worlds = Collections.unmodifiableSet(new TreeSet<>(worlds == null ? Set.of() : worlds));
@@ -64,7 +68,8 @@ public record UnicornSettings(boolean enabled, int price, Set<String> worlds, do
                 bool(root, PATH + ".trail", d.trail(), w),
                 bool(root, PATH + ".flowers", d.flowers(), w),
                 bool(root, PATH + ".follow", d.follow(), w),
-                whole(root, PATH + ".come_distance", d.comeDistance(), 6, 128, w));
+                whole(root, PATH + ".come_distance", d.comeDistance(), 6, 128, w),
+                bool(root, PATH + ".soft_landing", d.softLanding(), w));
     }
 
     private static boolean bool(ConfigurationSection root, String path, boolean shipped, Consumer<String> w) {

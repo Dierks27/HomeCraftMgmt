@@ -65,8 +65,12 @@ public final class DressItems {
 
     /**
      * What every placeholder is made of: paper. Not a piece of armour, on purpose: a real golden helmet calms piglins
-     * and real leather boots walk on powder snow, and dress-up gives no advantage at all. It looks like armour only
-     * through its components (its item model, and the equipment asset its {@code equippable} names).
+     * and real leather boots walk on powder snow, and dress-up is for looks. It looks like armour only through its
+     * components (its item model, and the equipment asset its {@code equippable} names).
+     *
+     * <p>One thing the material can't help: the game takes a quarter off the damage of a falling anvil, block or
+     * dripstone for anything at all in the head slot (a carved pumpkin, a mob's head). For a placeholder that quarter
+     * is put back ({@code DressService.onFallingBlock}), so a paper crown protects from nothing.
      */
     static final Material BASE = Material.PAPER;
 
@@ -226,6 +230,14 @@ public final class DressItems {
     /** Whether {@code item} is one of dress-up's placeholders. */
     public static boolean isPlaceholder(ItemStack item) {
         return facts(null, item, null).state() == DressRules.State.PLACEHOLDER;
+    }
+
+    /**
+     * Whether an armour slot holding {@code item} counts as empty to someone with a real item to put there
+     * ({@link DressRules#free}): nothing, or only a placeholder, which {@code setItem} then simply overwrites.
+     */
+    public static boolean free(ItemStack item) {
+        return item == null || item.getType().isAir() || DressRules.free(facts(null, item, null));
     }
 
     /** Whether {@code item} is real armour drawn as a piece. */

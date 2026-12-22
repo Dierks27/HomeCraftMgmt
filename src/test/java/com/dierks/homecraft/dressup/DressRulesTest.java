@@ -60,6 +60,97 @@ class DressRulesTest {
                 "switched off: a session's inventory is still never touched");
     }
 
+    @Test
+    void everyoneIsLeftCleanBeforeThePluginThatSavesInventoriesDisables() {
+        assertTrue(DressRules.savesInventories("Multiverse-Inventories"));
+        assertTrue(DressRules.savesInventories("multiverse-inventories"));
+        assertFalse(DressRules.savesInventories("Multiverse-Core"), "only the one that saves every player's things");
+        assertFalse(DressRules.savesInventories("HomeCraftManagement"));
+        assertFalse(DressRules.savesInventories(null));
+    }
+
+    @Test
+    void takingDressUpOutIsSafeOnAnyInventory() {
+        // the quit, the stop and the save before Multiverse-Inventories clean without asking where the player is, so
+        // with nothing wanted the look-over must only ever delete placeholders and give armour its own look back
+        Look head = DressRules.looks(Outfit.NONE.with(GOLD)).get(EquipmentSlot.HEAD);
+        for (boolean draws : new boolean[]{true, false}) {
+            assertEquals(Act.KEEP, DressRules.plan(null, draws, Facts.EMPTY));
+            assertEquals(Act.KEEP, DressRules.plan(null, draws, Facts.armour(false)), "a game's kit, real armour");
+            assertEquals(Act.KEEP, DressRules.plan(null, draws, Facts.armour(true)));
+            assertEquals(Act.KEEP, DressRules.plan(null, draws, Facts.OTHER), "an elytra, a kit item, a prize hat");
+            assertEquals(Act.REMOVE, DressRules.plan(null, draws, Facts.placeholder(head.key(), true, true)));
+            assertEquals(Act.REMOVE, DressRules.plan(null, draws, Facts.placeholder(head.key(), false, false)));
+            assertEquals(Act.UNSKIN, DressRules.plan(null, draws, Facts.skinned("dress_pink", false)));
+        }
+        assertEquals(Act.KEEP, DressRules.stray(Facts.armour(false)));
+        assertEquals(Act.KEEP, DressRules.stray(Facts.OTHER));
+        assertEquals(Act.KEEP, DressRules.stray(Facts.EMPTY));
+    }
+
+    /**
+     * The game takes a quarter off a falling anvil's, block's or dripstone's damage for anything at all in the helmet
+     * slot. With only a paper crown there, what is left after that must be what a bare head would take.
+     */
+    @Test
+    void aPaperCrownIsNoHardHat() {
+        for (double damage : new double[]{0, 0.5, 1, 6, 20, 40}) {
+            for (double already : new double[]{0, 2, 6}) {
+                double bare = Math.max(0, damage - already);
+                double crowned = Math.max(0, DressRules.asBareHeaded(damage, already) - already) * DressRules.HARD_HAT;
+                assertEquals(bare, crowned, 1e-9, damage + " after " + already);
+            }
+        }
+        assertEquals(8.0, DressRules.asBareHeaded(6, 0), 1e-9);
+        assertEquals(6.0, DressRules.asBareHeaded(6, 6), 1e-9, "nothing new: nothing added");
+        assertEquals(8.0, DressRules.asBareHeaded(6, -1), 1e-9);
+    }
+
+    // ---- making way, and showing by packets ------------------------------------------------------------------------
+
+    @Test
+    void aPlaceholderIsAnEmptySlotToWhoeverPutsARealItemThere() {
+        // a grave handing armour back, a Prize Counter hat going on: the slot is free, and the item overwrites it
+        assertTrue(DressRules.free(Facts.EMPTY));
+        assertTrue(DressRules.free(null));
+        assertTrue(DressRules.free(Facts.placeholder("crown_gold", true, true)));
+        assertTrue(DressRules.free(Facts.placeholder("crown_gold", false, false)), "anyone's, either look");
+        assertFalse(DressRules.free(Facts.skinned("dress_pink", false)), "restyled armour is real armour: it is on");
+        assertFalse(DressRules.free(Facts.armour(false)));
+        assertFalse(DressRules.free(Facts.OTHER), "an elytra, a pumpkin, a hat");
+    }
+
+    @Test
+    void aViewerWhosePackStateComesToMatchIsSentTheRealSlotsAgain() {
+        for (boolean wearer : new boolean[]{true, false}) {
+            assertEquals(DressRules.Show.LOOK, DressRules.showAtHome(wearer, !wearer, false));
+            assertEquals(DressRules.Show.LOOK, DressRules.showAtHome(wearer, !wearer, true), "again every pass");
+            assertEquals(DressRules.Show.NOTHING, DressRules.showAtHome(wearer, wearer, false),
+                    "the slots as the server sends them are right");
+            assertEquals(DressRules.Show.REAL, DressRules.showAtHome(wearer, wearer, true),
+                    "their pack finished loading while a third player is still sent the stand-ins: no stale look");
+        }
+    }
+
+    @Test
+    void theMirrorsFigureIsSentEverySlotSoAPieceTakenOffGoes() {
+        // crown and wings, no dress: the wings are only ever a packet (no vanilla stand-in is really worn for them)
+        Map<EquipmentSlot, Look> on = DressRules.looks(Outfit.NONE.with(GOLD).with(FAIRY));
+        Map<EquipmentSlot, String> sent = DressRules.everySlot(on, Look::key, "air");
+        assertEquals(Map.of(EquipmentSlot.HEAD, "crown_gold", EquipmentSlot.CHEST, "wings_fairy",
+                EquipmentSlot.LEGS, "air", EquipmentSlot.FEET, "air"), sent);
+        // the wings come off: the chest is sent empty, not left out (left out, the viewer keeps seeing wings)
+        Map<EquipmentSlot, String> off = DressRules.everySlot(DressRules.looks(Outfit.NONE.with(GOLD)), Look::key,
+                "air");
+        assertEquals("air", off.get(EquipmentSlot.CHEST));
+        assertEquals(4, off.size());
+        assertEquals(Set.copyOf(DressRules.SLOTS), off.keySet());
+        // a look with no item to show is sent empty too, and nothing at all is four empty slots
+        assertEquals("air", DressRules.everySlot(on, l -> null, "air").get(EquipmentSlot.HEAD));
+        assertEquals(4, DressRules.everySlot(Map.of(), Look::key, "air").size());
+        assertEquals(4, DressRules.everySlot(null, Look::key, "air").size());
+    }
+
     // ---- looks -----------------------------------------------------------------------------------------------------
 
     @Test

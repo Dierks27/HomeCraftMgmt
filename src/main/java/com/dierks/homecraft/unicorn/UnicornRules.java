@@ -1,9 +1,12 @@
 package com.dierks.homecraft.unicorn;
 
-import java.util.Set;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * The unicorn's rules, as plain functions with no server: where it may be called, what a call does, when it is sent
@@ -55,6 +58,71 @@ public final class UnicornRules {
             return "Your unicorn can't come to this world.";
         }
         return null;
+    }
+
+    // ---- the horn in the hand ----------------------------------------------------------------------------------------
+
+    /** What a right-click with the Unicorn Horn does. */
+    public enum HornTap {
+        /** It calls the unicorn, and the click does nothing else. */
+        CALL,
+        /** The block's own click happens (a door opens, a chest, a bed, a button) and the horn does nothing. */
+        THE_BLOCKS
+    }
+
+    /**
+     * What a right-click with the horn does: it calls, except on a block that does something when clicked, which
+     * keeps its click, so a child with the horn in her hand still opens doors. Sneaking calls even there, as sneaking
+     * uses any item on such a block.
+     *
+     * @param onBlock      the click is on a block (not the air)
+     * @param interactable that block does something when clicked ({@code Material.isInteractable})
+     * @param sneaking     the player is sneaking
+     */
+    public static HornTap hornTap(boolean onBlock, boolean interactable, boolean sneaking) {
+        return onBlock && interactable && !sneaking ? HornTap.THE_BLOCKS : HornTap.CALL;
+    }
+
+    /**
+     * The horns in a player's things that are too many: every place in {@code things} that holds one, but the first; all
+     * of them for a player who has no unicorn ({@code keepOne} false). A horn is only a way to call, and a lost one is
+     * made again free, so a second one is never worth keeping and one horn is all there ever is.
+     */
+    public static <T> List<Integer> spareHorns(List<T> things, Predicate<T> horn, boolean keepOne) {
+        List<Integer> spare = new ArrayList<>();
+        boolean kept = !keepOne;
+        for (int i = 0; i < things.size(); i++) {
+            if (horn.test(things.get(i))) {
+                if (kept) {
+                    spare.add(i);
+                }
+                kept = true;
+            }
+        }
+        return spare;
+    }
+
+    // ---- falling -----------------------------------------------------------------------------------------------------
+
+    /** A vanilla horse's own fall attributes: it falls this far unhurt, and takes this share of the rest. */
+    public static final double HORSE_SAFE_FALL = 6.0;
+    public static final double HORSE_FALL_MULTIPLIER = 0.5;
+    /** With {@code unicorn.soft_landing}: no fall is far enough, and none counts. */
+    public static final double SOFT_SAFE_FALL = 1024.0;
+
+    /**
+     * The fall attributes a unicorn has: {@code {safe fall distance, fall damage multiplier}}. The server passes a
+     * mount's fall on to its rider only when the mount's own fall damage is above zero, so a unicorn with a soft
+     * landing spares its rider everything, and one without is a vanilla horse to its rider (unhurt up to six blocks,
+     * then hurt as on any horse), though nothing ever hurts the unicorn itself.
+     */
+    public static double[] fall(boolean softLanding) {
+        return softLanding ? new double[]{SOFT_SAFE_FALL, 0.0} : new double[]{HORSE_SAFE_FALL, HORSE_FALL_MULTIPLIER};
+    }
+
+    /** Whether a rider's own fall damage is cancelled: only on a unicorn, and only with the soft landing. */
+    public static boolean sparesRider(boolean softLanding, boolean fallDamage, boolean ridingUnicorn) {
+        return softLanding && fallDamage && ridingUnicorn;
     }
 
     // ---- a call ----------------------------------------------------------------------------------------------------

@@ -79,6 +79,8 @@ final class LiveCastleStage implements CastleStage {
     private final Map<UUID, Map<Player, List<String>>> sent = new HashMap<>();
     /** Who has just changed: the server's own news of it goes out first, or it would undo the pack's look again. */
     private final Set<UUID> changed = new HashSet<>();
+    /** Who wears a gold helmet for a crown, since nobody is dressed up here: a silly hat goes over it and off again. */
+    private final Set<UUID> helmets = new HashSet<>();
     /** The chests and hat boxes whose lids are up. */
     private final Set<Cell> lids = new HashSet<>();
 
@@ -390,6 +392,9 @@ final class LiveCastleStage implements CastleStage {
             KitItems.put(inv, HEAD, KitItems.tag(game, HAT, new ItemStack(hat), "&f" + name));
         } else if (HAT.equals(KitItems.action(inv.getItem(HEAD)))) {
             KitItems.clear(inv, HEAD);
+            if (helmets.contains(player.getUniqueId())) {
+                hat(player, Material.GOLDEN_HELMET, "Tiara");
+            }
         }
     }
 
@@ -427,12 +432,14 @@ final class LiveCastleStage implements CastleStage {
         if (wardrobe != null && keep) {
             wardrobe.earned(player, DressCatalog.get(piece));
         } else if (wardrobe == null || !wardrobe.lend(player, DressCatalog.get(piece))) {
+            helmets.add(player.getUniqueId());
             hat(player, Material.GOLDEN_HELMET, "Tiara"); // nobody is dressed here: a gold helmet will do
         }
     }
 
     @Override
     public void uncrown(UUID player) {
+        helmets.remove(player);
         DressService wardrobe = wardrobe();
         if (wardrobe != null) {
             wardrobe.unlend(player);

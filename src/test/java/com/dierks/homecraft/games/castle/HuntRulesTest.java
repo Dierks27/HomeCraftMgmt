@@ -96,6 +96,7 @@ class HuntRulesTest {
         assertTrue(r.start(LILAH, SkillLevel.NORMAL, false));
         assertFalse(r.start(DAD, SkillLevel.NORMAL, false), "it is on already");
         assertFalse(r.hiding(DAD, SkillLevel.NORMAL));
+        r.patience(99);
         int[] at = r.places();
         for (int p = 0; p < PLACES.size(); p++) {
             if (!set(at).contains(p)) {
@@ -143,6 +144,95 @@ class HuntRulesTest {
             }
             assertArrayEquals(new Peek[3], r.clues(true), "all found: nothing to tell");
         }
+    }
+
+    @Test
+    void whoeverLooksInVainForLongIsHelpedAndNeverKnows() {
+        for (long seed = 0; seed < 600; seed++) {
+            SkillLevel level = SkillLevel.values()[(int) (seed % 3)];
+            Random random = new Random(seed);
+            HuntRules r = new HuntRules(PLACES, random);
+            r.start(LILAH, level, false);
+            Set<Integer> seen = new HashSet<>();
+            int vain = 0;
+            while (r.phase() == Phase.HUNTING) { // she taps whatever is there, twice, and never looks at a picture
+                Peek[] kinds = r.clues(true);
+                int p = random.nextInt(PLACES.size());
+                boolean before = seen.contains(p);
+                int j = r.look(LILAH, p);
+                if (j >= 0) {
+                    assertEquals(PLACES.get(p).kind(), kinds[j], "the picture was true");
+                    assertFalse(before, "nothing comes to where she has looked");
+                    vain = 0;
+                } else {
+                    vain += seen.add(p) ? 1 : 0;
+                    assertTrue(vain <= HuntRules.PATIENCE || !Arrays.asList(kinds).contains(PLACES.get(p).kind()) || before,
+                            "the next of the right kind has it");
+                }
+                seen.add(p);
+                assertEquals(-1, r.look(LILAH, p));
+            }
+        }
+    }
+
+    @Test
+    void withATurtleInTheMiddleOfItWhatIsLeftIsNear() {
+        for (long seed = 0; seed < 2000; seed++) {
+            Random random = new Random(seed);
+            HuntRules r = new HuntRules(PLACES, random);
+            r.start(DAD, seed % 2 == 0 ? SkillLevel.HARD : SkillLevel.NORMAL, false);
+            int[] was = r.places();
+            Set<Integer> seen = new HashSet<>();
+            for (int i = random.nextInt(11); i > 0; i--) {
+                int p = random.nextInt(PLACES.size());
+                seen.add(p);
+                r.look(DAD, p);
+            }
+            if (r.phase() != Phase.HUNTING) {
+                continue; // that was quick
+            }
+            boolean[] found = {r.found(0), r.found(1), r.found(2)};
+            Peek[] told = r.clues(true);
+            r.nearer();
+            assertArrayEquals(told, r.clues(true), "every picture is as true as before");
+            assertEquals(SkillLevel.EASY, r.level());
+            int[] now = r.places();
+            for (int j = 0; j < 3; j++) {
+                if (found[j] || HuntRules.NEAR.contains(PLACES.get(was[j]).area())) {
+                    assertEquals(was[j], now[j]);
+                    continue;
+                }
+                assertTrue(HuntRules.NEAR.contains(PLACES.get(now[j]).area()));
+                Peek kind = PLACES.get(now[j]).kind();
+                boolean other = java.util.stream.IntStream.range(0, 30).anyMatch(i -> !seen.contains(i)
+                        && PLACES.get(i).kind() == kind && HuntRules.NEAR.contains(PLACES.get(i).area()));
+                assertTrue(!seen.contains(now[j]) || !other, "where nobody has looked, if there is such a place");
+            }
+            for (int j = 0; j < 3; j++) {
+                assertEquals(found[j] ? -1 : j, r.look(LILAH, now[j]));
+            }
+            assertEquals(Phase.FOUND, r.phase());
+        }
+    }
+
+    @Test
+    void whatSomebodyHidStaysWhereTheyHidIt() {
+        HuntRules r = new HuntRules(PLACES, new Random(5));
+        r.hiding(DAD, SkillLevel.NORMAL);
+        for (int p : new int[]{27, 20, 23}) {
+            assertEquals(Hid.IN, r.hide(DAD, p));
+        }
+        r.nearer();
+        assertArrayEquals(new int[]{27, 20, 23}, r.places());
+        assertEquals(1, r.mine(DAD, 20));
+        assertEquals(-1, r.mine(DAD, 0));
+        assertEquals(-1, r.mine(LILAH, 20));
+        for (int p = 0; p < 20; p++) {
+            assertEquals(-1, r.look(LILAH, p));
+        }
+        r.left(DAD);
+        r.nearer();
+        assertTrue(HuntRules.NEAR.contains(PLACES.get(r.places()[0]).area()), "with him gone it is the castle's again");
     }
 
     @Test

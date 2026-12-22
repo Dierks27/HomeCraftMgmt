@@ -113,15 +113,15 @@ class TiaraHuntTest {
         }
         assertEquals(Phase.FOUND, hunt.rules().phase());
         assertEquals(1, stage.tiaras.get(lilah.getUniqueId()), "written down at once");
+        assertTrue(stage.kit.evening().lit(CastleActivity.TIARA), "it counts with the last find, before the show");
+        assertEquals(1, stage.kit.levels().times(lilah.getUniqueId(), CastleActivity.TIARA));
         assertFalse(stands(EntityType.PARROT), "she isn't there to see it");
         toHall(lilah);
         stage.run(100);
         assertTrue(stands(EntityType.PARROT), "it brings the tiara back");
         assertTrue(stage.sees(lilah).contains("castle_lost_tiara_rose"));
-        assertFalse(stage.kit.evening().lit(CastleActivity.TIARA));
 
         stage.tap(lilah, CastleSite.PEDESTAL);
-        assertTrue(stage.kit.evening().lit(CastleActivity.TIARA), "it counts at once, before the show");
         assertEquals(1, stage.kit.levels().times(lilah.getUniqueId(), CastleActivity.TIARA));
         assertNull(stage.crowns.get(lilah.getUniqueId()));
         stage.run(TiaraHunt.CROWNING + 4);
@@ -277,16 +277,18 @@ class TiaraHuntTest {
      * past every place and tap whatever is not in {@code not}, for minutes. @return every tick, seen and heard
      */
     private static List<String> film(long seed, SkillLevel level, int[] three, Set<Integer> not, boolean first,
-                                     Consumer<FakeStage> then) {
+                                     int patience, Consumer<FakeStage> then) {
         FakeStage s = new FakeStage(seed);
         s.rooms.clear();
         s.rooms.addAll(Castle.rooms(s.kit, () -> s.now));
         TiaraHunt h = (TiaraHunt) s.rooms.stream().filter(x -> x instanceof TiaraHunt).findFirst().orElseThrow();
         List<String> out = new ArrayList<>();
         for (String name : List.of("Lilah", "Dad")) {
+            if (!first) {
+                s.counters.computeIfAbsent(FakeStage.player(name).getUniqueId(), k -> new HashMap<>()).put("castle.done.tiara", 1L);
+            }
             Player p = s.join(name, name.equals("Lilah"));
             if (!first) {
-                s.counters.computeIfAbsent(p.getUniqueId(), k -> new HashMap<>()).put("castle.done.tiara", 1L);
                 s.kit.levels().choose(p.getUniqueId(), CastleActivity.TIARA, level);
             }
             s.walk(p, 40.5, 16, 41);
@@ -294,9 +296,8 @@ class TiaraHuntTest {
         Player lilah = s.players.get(0);
         Player dad = s.players.get(1);
         s.tap(lilah, CastleSite.PEDESTAL);
-        if (three != null) {
-            h.rules().put(three);
-        }
+        h.rules().put(three);
+        h.rules().patience(patience);
         s.heard.clear();
         Random r = new Random(seed);
         List<String> others = List.of(CastleSite.PEDESTAL, "hostess", "parrot", CastleSite.TABLE, "unicorn", "jewelbox",
@@ -320,7 +321,7 @@ class TiaraHuntTest {
             out.add(s.heard.toString());
             s.heard.clear();
         }
-        assertEquals(3, h.rules().left(), "nobody found one");
+        assertTrue(h.rules().left() == 3 || patience < 30, "nobody found one");
         then.accept(s);
         s.run(1);
         out.add(moment(s) + "\n" + s.heard);
@@ -362,14 +363,90 @@ class TiaraHuntTest {
                 s.run(11);
                 s.taps.press(s.players.get(0), CastleSite.PEEK + one, s.where(s.players.get(0)), null, s.now);
             };
-            List<String> a = film(seed, level, here, not, first, tapped);
-            List<String> b = film(seed, level, there, not, first, tapped);
+            List<String> a = film(seed, level, here, not, first, 99, tapped);
+            List<String> b = film(seed, level, there, not, first, 99, tapped);
             assertEquals(a.size(), b.size());
             for (int i = 0; i < a.size() - 1; i++) {
                 assertEquals(a.get(i), b.get(i), "seed " + seed + ", moment " + i + ": something differs with the jewels in "
                         + Arrays.toString(here) + " and in " + Arrays.toString(there));
             }
             assertNotEquals(a.get(a.size() - 1), b.get(b.size() - 1), "and a tap on the right place shows it (so this test sees)");
+            // and with the help for whoever looks and looks in vain: it is the same wherever they are
+            if (seed % 3 == 0) {
+                Consumer<FakeStage> nothing = s -> {
+                };
+                assertEquals(film(seed, level, here, not, first, HuntRules.PATIENCE, nothing),
+                        film(seed, level, there, not, first, HuntRules.PATIENCE, nothing), "seed " + seed);
+            }
+        }
+    }
+
+    /** What {@code p} sees and hears in this moment, wherever they are. */
+    private static String forOne(FakeStage s, Player p) {
+        List<String> out = new ArrayList<>();
+        for (FakeStage.Standing x : s.standing.values()) {
+            if (x.body != null || x.everyone || x.seenBy.contains(p)) {
+                out.add((x.body == null ? x.thing.toString() : x.body.type() + " " + x.pose) + " at " + x.at);
+            }
+        }
+        out.sort(null);
+        s.lids.stream().map(c -> "lid " + c).sorted().forEach(out::add);
+        s.heard.stream().filter(h -> h.at() != null).forEach(h -> out.add(h.toString()));
+        s.heard.clear();
+        return String.join("\n", out) + s.hats;
+    }
+
+    /** She hides them in {@code three}, tapping each more than once, and goes and looks at them again while Dad hunts. */
+    private static List<String> hidden(long seed, int[] three, Set<Integer> not) {
+        FakeStage s = new FakeStage(seed);
+        TiaraHunt h = s.add(new TiaraHunt(s.kit, () -> s.now));
+        Player lilah = s.join("Lilah", true);
+        Player dad = s.join("Dad", true);
+        s.kit.levels().choose(dad.getUniqueId(), CastleActivity.TIARA, SkillLevel.NORMAL);
+        s.run(20);
+        s.tap(lilah, "jewelbox");
+        List<String> out = new ArrayList<>();
+        Random r = new Random(seed);
+        for (int place : three) {
+            for (int k = 0; k < 3; k++) { // a small hand taps three times
+                s.taps.press(lilah, CastleSite.PEEK + place, s.where(lilah), null, s.now);
+                for (int t = 0; t < 12; t++) {
+                    s.run(1);
+                    out.add(forOne(s, dad));
+                }
+            }
+        }
+        assertEquals(Phase.HUNTING, h.rules().phase());
+        assertEquals(3, h.rules().left(), "nobody has found one");
+        for (int i = 0; i < 60; i++) {
+            int n = r.nextInt(PLACES.size());
+            if (i % 5 == 0) { // one of her own
+                s.taps.press(lilah, CastleSite.PEEK + three[i / 5 % 3], s.where(lilah), null, s.now);
+            } else if (!not.contains(n)) {
+                s.taps.press(i % 2 == 0 ? dad : lilah, CastleSite.PEEK + n, s.where(dad), null, s.now);
+            }
+            for (int t = r.nextInt(25) + 11; t >= 0; t--) {
+                s.run(1);
+                out.add(forOne(s, dad));
+            }
+        }
+        assertEquals(3, h.rules().left(), "they are for Dad to find");
+        return out;
+    }
+
+    @Test
+    void nothingGivesAwayWhatSomebodyHid() {
+        // what Dad sees and hears is the same wherever she hides them, however often she taps there, then and later
+        for (long seed = 0; seed < 12; seed++) {
+            Random r = new Random(seed);
+            int[] here = HuntRules.choose(PLACES, SkillLevel.NORMAL, Set.of(), false, r);
+            int[] there = elsewhere(here, r);
+            List<String> a = hidden(seed, here, both(here, there));
+            List<String> b = hidden(seed, there, both(here, there));
+            assertEquals(a.size(), b.size());
+            for (int i = 0; i < a.size(); i++) {
+                assertEquals(a.get(i), b.get(i), "seed " + seed + ", moment " + i);
+            }
         }
     }
 
@@ -384,9 +461,9 @@ class TiaraHuntTest {
             Random r = new Random(seed);
             int[] here = HuntRules.choose(PLACES, SkillLevel.NORMAL, Set.of(), false, r);
             int[] there = HuntRules.choose(PLACES, SkillLevel.NORMAL, both(here, here), false, r);
-            List<String> a = film(seed, SkillLevel.NORMAL, here, both(here, there), false, s -> {
+            List<String> a = film(seed, SkillLevel.NORMAL, here, both(here, there), false, 99, s -> {
             });
-            List<String> b = film(seed, SkillLevel.NORMAL, there, both(here, there), false, s -> {
+            List<String> b = film(seed, SkillLevel.NORMAL, there, both(here, there), false, 99, s -> {
             });
             for (int i = 0; i < a.size(); i++) {
                 assertEquals(without(a.get(i), blocks), without(b.get(i), blocks), "seed " + seed + ", moment " + i);
@@ -412,8 +489,8 @@ class TiaraHuntTest {
         for (long seed = 0; seed < 20; seed++) {
             FakeStage s = new FakeStage(seed);
             TiaraHunt h = s.add(new TiaraHunt(s.kit, () -> s.now));
+            s.counters.computeIfAbsent(FakeStage.player("Lilah").getUniqueId(), k -> new HashMap<>()).put("castle.done.tiara", 1L);
             Player p = s.join("Lilah", true);
-            s.counters.computeIfAbsent(p.getUniqueId(), k -> new HashMap<>()).put("castle.done.tiara", 1L);
             s.walk(p, 40.5, 16, 41);
             s.tap(p, CastleSite.PEDESTAL);
             for (int i = 0; i < PLACES.size(); i++) {
@@ -443,6 +520,7 @@ class TiaraHuntTest {
                 toHall(lilah);
                 stage.tap(lilah, CastleSite.PEDESTAL);
                 stage.run(260); // the parrot gone, and the lesson over
+                hunt.rules().patience(99); // or she would find them all on the way
                 calm = stage.standing.size();
             }
             Set<Integer> not = both(hunt.rules().places(), hunt.rules().places());
@@ -535,7 +613,16 @@ class TiaraHuntTest {
         Player dad = again("Dad", SkillLevel.NORMAL);
         stage.tap(lilah, "jewelbox");
         assertEquals(Phase.HIDING, hunt.rules().phase());
+        stage.run(30);
         assertTrue(stage.sees(dad).contains("castle_curtain"));
+        assertFalse(stage.sees(dad).contains("castle_wish") || stage.sees(dad).contains("BOOKSHELF"));
+        List<String> how = stage.sees(lilah);
+        assertFalse(how.contains("castle_curtain"), "she isn't the one who must not look");
+        assertTrue(how.containsAll(List.of("FLOWERING_AZALEA", "BOOKSHELF", "DECORATED_POT", "PINK_SHULKER_BOX", "CHEST",
+                "castle_jewel_red")), "where one can hide it, and it drops in: " + how);
+        stage.heard.clear();
+        stage.tap(lilah, CastleSite.PEDESTAL);
+        assertFalse(stage.heard.isEmpty(), "and they hop when she asks");
         assertEquals("castle_jewel_red", stage.hands.get(lilah.getUniqueId()));
         stage.tap(dad, CastleSite.PEDESTAL);
         stage.tap(dad, "jewelbox");
@@ -555,10 +642,11 @@ class TiaraHuntTest {
                 stage.run(1);
             }
             assertTrue(stage.lids.isEmpty());
-            if (j == 0) { // the same place again: no
-                stage.tap(lilah, CastleSite.PEEK + hers[0]);
-                assertEquals("castle_jewel_green", stage.hands.get(lilah.getUniqueId()));
-            }
+            stage.tap(lilah, CastleSite.PEEK + hers[j]); // the same place again: no
+            assertEquals(j == 0 ? "castle_jewel_green" : j == 1 ? "castle_jewel_blue" : null, stage.hands.get(lilah.getUniqueId()));
+            assertEquals(3, hunt.rules().left());
+            assertTrue(stage.sees(lilah).stream().anyMatch(x -> x.startsWith("castle_jewel_") && !x.endsWith("dark")),
+                    "but she sees that there is one in there");
         }
         assertEquals(Phase.HUNTING, hunt.rules().phase());
         assertNull(stage.hands.get(lilah.getUniqueId()));
@@ -581,6 +669,245 @@ class TiaraHuntTest {
         assertEquals(red + 1, stage.sees(dad).stream().filter("castle_jewel_red"::equals).count(), "his turn at the jewel box");
         stage.tap(dad, "jewelbox");
         assertEquals(dad.getUniqueId(), hunt.rules().hider());
+    }
+
+    @Test
+    void whoeverHidThemMayFetchThemOnlyWhenNobodyElseLooks() {
+        for (boolean goes : new boolean[]{true, false}) {
+            FakeStage s = new FakeStage(4);
+            TiaraHunt h = s.add(new TiaraHunt(s.kit, () -> s.now));
+            Player lilah = s.join("Lilah", true);
+            Player dad = s.join("Dad", true);
+            s.run(20);
+            s.tap(lilah, "jewelbox");
+            int[] hers = {0, 12, 21};
+            for (int p : hers) {
+                s.tap(lilah, CastleSite.PEEK + p);
+            }
+            for (int p : hers) {
+                s.tap(lilah, CastleSite.PEEK + p);
+            }
+            assertEquals(3, h.rules().left());
+            if (goes) {
+                s.leave(dad);
+            } else { // he is there, and has forgotten all about it
+                s.run(20 * (TiaraHunt.HIDING_SECONDS + 2));
+            }
+            for (int p : hers) {
+                s.tap(lilah, CastleSite.PEEK + p);
+            }
+            assertEquals(Phase.FOUND, h.rules().phase());
+        }
+    }
+
+    @Test
+    void aJewelAndAFoodNeverShareAHand() {
+        TeaParty tea = stage.add(new TeaParty(stage.kit, () -> stage.now));
+        Player lilah = inHall("Lilah");
+        Player dad = inHall("Dad");
+        java.util.UUID id = lilah.getUniqueId();
+        stage.walk(lilah, 23, 16, 46);
+        for (int i = 0; i < TeaRules.LAYING; i++) {
+            stage.tap(lilah, CastleSite.TABLE);
+        }
+        stage.run(70);
+        stage.tap(lilah, CastleSite.FOOD + 2);
+        assertEquals(TeaRules.Food.values()[2], tea.hand(id));
+        stage.tap(lilah, "jewelbox");
+        assertNull(tea.hand(id), "the food is on the sideboard again");
+        assertEquals("castle_jewel_red", stage.hands.get(id));
+        stage.heard.clear();
+        stage.tap(lilah, CastleSite.FOOD + 3);
+        assertFalse(stage.heard.isEmpty());
+        assertEquals("castle_jewel_red", stage.hands.get(id), "first the jewels");
+        assertNull(tea.hand(id));
+        for (int p : new int[]{0, 12, 21}) {
+            stage.tap(lilah, CastleSite.PEEK + p);
+        }
+        assertNull(stage.hands.get(id));
+        stage.tap(lilah, CastleSite.FOOD + 3);
+        assertEquals(TeaRules.Food.values()[3].art(), stage.hands.get(id), "and now the tea");
+        assertEquals(TeaRules.Food.values()[3], tea.hand(id));
+        stage.tap(dad, CastleSite.PEEK + 0);
+        assertEquals(TeaRules.Food.values()[3].art(), stage.hands.get(id), "nobody takes it away from her");
+        stage.leave(lilah);
+        stage.tap(dad, CastleSite.FOOD + 1);
+        lilah = stage.join("Lilah", true);
+        stage.tap(lilah, CastleSite.FOOD + 1);
+        assertEquals(TeaRules.Food.values()[1], tea.hand(id), "nothing of last time is in her way");
+    }
+
+    // ---- nobody gets stuck, and nobody loses anything --------------------------------------------------------------------------------
+
+    @Test
+    void theTurtleBringsTheRestNearInTheMiddleOfAHunt() {
+        Player lilah = again("Lilah", SkillLevel.NORMAL);
+        stage.tap(lilah, CastleSite.PEDESTAL);
+        int garden = 27;
+        int tower = 20;
+        hunt.rules().put(garden, 14, 24); // two vases or bushes a long way off, and a bookcase in the ballroom
+        stage.run(130);
+        List<String> pictures = stage.sees(lilah);
+        assertEquals(Peek.VASE, PLACES.get(garden).kind());
+        assertEquals(Peek.VASE, PLACES.get(tower).kind());
+        look(lilah, 0); // the hall's vase: empty
+        stage.kit.levels().choose(lilah.getUniqueId(), CastleActivity.TIARA, SkillLevel.EASY);
+        stage.run(100);
+        int[] now = hunt.rules().places();
+        for (int p : now) {
+            assertTrue(HuntRules.NEAR.contains(PLACES.get(p).area()), "near by: " + PLACES.get(p));
+        }
+        assertEquals(14, now[1], "that one was near already");
+        assertEquals(Peek.VASE, PLACES.get(now[0]).kind());
+        assertNotEquals(0, now[0], "not where she has looked");
+        toHall(lilah);
+        stage.run(80);
+        Set<String> later = new TreeSet<>(stage.sees(lilah));
+        assertTrue(later.remove("castle_level_easy"));
+        later.add("castle_level_normal");
+        assertEquals(new TreeSet<>(pictures), later, "and the pictures are as true as before");
+        for (int p : now) {
+            look(lilah, p);
+        }
+        assertEquals(Phase.FOUND, hunt.rules().phase());
+    }
+
+    @Test
+    void theThirdOneIsTheRoseTiaraWhateverLayThere() {
+        Player lilah = FakeStage.player("Lilah");
+        stage.tiaras.put(lilah.getUniqueId(), 3);
+        stage.tiaras.put(FakeStage.player("Dad").getUniqueId(), 2);
+        lilah = again("Lilah", SkillLevel.NORMAL);
+        stage.now += 86_400_000L * (stage.now / 86_400_000L % 5 == 0 ? 2 : 1);
+        while (stage.sees(lilah).contains("castle_lost_tiara_rose")) {
+            stage.now += 86_400_000L;
+            stage.run(20);
+        }
+        stage.tap(lilah, CastleSite.PEDESTAL);
+        Player dad = again("Dad", SkillLevel.NORMAL);
+        for (int p : hunt.rules().places()) {
+            look(dad, p);
+        }
+        toHall(dad);
+        stage.run(100);
+        stage.tap(dad, CastleSite.PEDESTAL);
+        stage.run(20);
+        assertTrue(stage.sees(lilah).contains("castle_lost_tiara_rose"), "his is on its way");
+        stage.run(TiaraHunt.CROWNING);
+        assertEquals("tiara_rose", stage.crowns.get(dad.getUniqueId()));
+        assertNotEquals("tiara_rose", stage.crowns.get(lilah.getUniqueId()));
+        assertEquals(List.of(dad.getUniqueId()), stage.kept);
+    }
+
+    @Test
+    void whoeverGoesHomeBeforeTheCrowningHasItTheNextTime() {
+        for (boolean alone : new boolean[]{true, false}) {
+            FakeStage s = new FakeStage(8);
+            TiaraHunt h = s.add(new TiaraHunt(s.kit, () -> s.now));
+            Player lilah = s.join("Lilah", true);
+            java.util.UUID id = lilah.getUniqueId();
+            s.tiaras.put(id, 2);
+            Player dad = alone ? null : s.join("Dad", true);
+            s.run(20);
+            s.tap(lilah, CastleSite.PEDESTAL);
+            for (int p : h.rules().places()) {
+                s.tap(lilah, CastleSite.PEEK + p);
+            }
+            assertEquals(1, s.kit.levels().times(id, CastleActivity.TIARA), "the hunt is done, whatever comes");
+            s.leave(lilah); // bedtime
+            assertTrue(s.kept.isEmpty());
+            if (dad != null) {
+                s.run(100);
+                s.tap(dad, CastleSite.PEDESTAL);
+                s.run(300);
+                assertTrue(s.kept.isEmpty());
+            }
+            s.kit.levels().forget(id); // another day: only what was written down is known
+            lilah = s.join("Lilah", true);
+            s.run(20);
+            assertTrue(s.kept.isEmpty());
+            s.run(60);
+            assertEquals(List.of(id), s.kept, "here it is");
+            assertEquals("tiara_rose", s.crowns.get(id));
+            s.leave(lilah);
+            s.kit.levels().forget(id);
+            s.join("Lilah", true);
+            s.run(100);
+            assertEquals(1, s.kept.size(), "told once");
+        }
+    }
+
+    @Test
+    void oneHuntCountsOnceForWhoeverHunted() {
+        Player lilah = again("Lilah", SkillLevel.NORMAL);
+        Player dad = again("Dad", SkillLevel.NORMAL);
+        stage.tap(lilah, CastleSite.PEDESTAL);
+        for (int p : hunt.rules().places()) {
+            look(lilah, p);
+        }
+        assertEquals(1, stage.tiaras.get(lilah.getUniqueId()));
+        stage.leave(lilah);
+        lilah = inHall("Lilah"); // back at once, and it shines still
+        toHall(dad);
+        stage.run(100);
+        stage.tap(lilah, CastleSite.PEDESTAL);
+        stage.run(300);
+        assertEquals(1, stage.tiaras.get(lilah.getUniqueId()), "one hunt is one hunt");
+        assertEquals(2, stage.kit.levels().times(lilah.getUniqueId(), CastleActivity.TIARA));
+        assertFalse(stage.tiaras.containsKey(dad.getUniqueId()), "he looked for nothing");
+        assertEquals("tiara_rose", stage.crowns.get(lilah.getUniqueId()), "a crown she has all the same");
+    }
+
+    @Test
+    void aSillyHatMakesWayForTheCrown() { // the stage says no to a crown under a hat
+        Player lilah = again("Lilah", SkillLevel.NORMAL);
+        stage.tap(lilah, CastleSite.PEDESTAL);
+        hunt.rules().put(0, 1, 3);
+        stage.run(130);
+        look(lilah, 0);
+        look(lilah, 1);
+        look(lilah, 3); // the hat box
+        stage.run(60);
+        assertEquals(1, stage.hats.size());
+        toHall(lilah);
+        stage.tap(lilah, CastleSite.PEDESTAL);
+        stage.run(TiaraHunt.CROWNING + 4);
+        assertTrue(stage.hats.isEmpty() && stage.crowns.size() == 1);
+    }
+
+    @Test
+    void whoeverTapsAndTapsSeesItAllTheSame() {
+        Player lilah = inHall("Lilah");
+        for (int n : new int[]{3, 0, 1, 2, 4}) { // the hall's five
+            go(lilah, n);
+            int hat = 0;
+            Set<String> out = new HashSet<>();
+            Set<EntityType> who = new HashSet<>();
+            for (int k = 0; k < 40; k++) {
+                stage.heard.clear();
+                stage.tap(lilah, CastleSite.PEEK + n);
+                Spot m = middle(PLACES.get(n));
+                assertTrue(stage.heard.stream().anyMatch(x -> x.at() != null && x.at().from(m) < 1), "every tap is answered");
+                stage.run(3);
+                hat += stage.hats.isEmpty() ? 0 : 1;
+                stage.standing.values().stream().filter(x -> x.at.from(m) < 1.6).forEach(x -> {
+                    if (x.body != null) {
+                        who.add(x.body.type());
+                    } else if (x.thing instanceof Shown d && d.model() != null) {
+                        out.add(d.model());
+                    }
+                });
+            }
+            switch (PLACES.get(n).kind()) {
+                case HAT_BOX -> assertTrue(hat > 30, "a hat on her head nearly all the time: " + hat);
+                case VASE -> assertTrue(out.contains("hcm:castle_daisy") && who.contains(EntityType.CHICKEN), out + " " + who);
+                case CASE -> assertTrue(out.contains("hcm:castle_book") && who.contains(EntityType.CAT), out + " " + who);
+                case CHEST -> assertEquals(3, out.size(), out + "");
+                case BUSH -> assertTrue(out.size() == 3 && who.size() == 2, out + " " + who);
+            }
+            stage.run(260);
+            assertTrue(stage.lids.isEmpty() && stage.hats.isEmpty());
+        }
     }
 
     @Test

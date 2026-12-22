@@ -82,8 +82,9 @@ final class CastleScenes {
         TiaraHunt hunt = stage.add(new TiaraHunt(stage.kit, () -> stage.now));
         stage.add(new LadyThimble(stage.kit, () -> List.of(CastleActivity.TIARA), () -> stage.now));
         for (String name : two ? List.of("Lilah", "Dad") : List.of("Lilah")) {
+            stage.counters.computeIfAbsent(FakeStage.player(name).getUniqueId(), k -> new java.util.HashMap<>())
+                    .put("castle.done.tiara", 1L);
             Player p = stage.join(name, pack);
-            stage.counters.computeIfAbsent(p.getUniqueId(), k -> new java.util.HashMap<>()).put("castle.done.tiara", 1L);
             stage.kit.levels().choose(p.getUniqueId(), CastleActivity.TIARA, level);
         }
         stage.run(60);
@@ -110,6 +111,8 @@ final class CastleScenes {
         int all = CastlePlanner.SIZE_Y;
         View before = new View(40.5, 17.62, 42.2, 180, 4, 68, all);
         View near = new View(41.4, 17.7, 40.3, 162, 4, 62, all);
+        // where a small hand reaches it: two and a half blocks away, with the game's own view, looking straight ahead
+        View reach = new View(40.5, 17.62, 40, 180, 0, 70, all);
         FakeStage idle = hunt(3, SkillLevel.NORMAL, true, true);
         Player p = idle.players.get(0);
         draw(idle, p, before, new File(dir, "tiara-waits.png"), w, h);
@@ -121,7 +124,9 @@ final class CastleScenes {
         draw(idle, p, before, new File(dir, "tiara-stolen.png"), w, h);
         idle.run(100);
         draw(idle, p, before, new File(dir, "tiara-clues.png"), w, h);
-        draw(idle, p, near, new File(dir, "tiara-clues-near.png"), w, h);
+        draw(idle, p, reach, new File(dir, "tiara-clues-near.png"), w, h);
+        draw(idle, p, new View(40.5, 17.62, 40, 180, 10, 70, all), new File(dir, "tiara-clues-near-down.png"), w, h);
+        draw(idle, p, new View(43.2, 17.62, 38.6, 112, 0, 70, all), new File(dir, "tiara-clues-side.png"), w, h);
         ((TiaraHunt) idle.rooms.get(2)).rules().put(28, 19, 11); // the toy chest by the stable, for the picture
         idle.walk(p, 58.6, 16, 77.6);
         find(idle, 1);
@@ -142,15 +147,23 @@ final class CastleScenes {
         draw(end, end.players.get(0), new View(43.4, 18.4, 44, 140, 8, 72, all), new File(dir, "tiara-crowning.png"), w, h);
         end.run(40);
         draw(end, end.players.get(0), before, new File(dir, "tiara-three.png"), w, h);
+        draw(end, end.players.get(0), reach, new File(dir, "tiara-three-near.png"), w, h);
         FakeStage hide = hunt(5, SkillLevel.NORMAL, true, true);
         hide.tap(hide.players.get(0), "jewelbox");
         hide.run(30);
         draw(hide, hide.players.get(1), before, new File(dir, "tiara-hiding.png"), w, h);
+        draw(hide, hide.players.get(0), before, new File(dir, "tiara-hider-sees.png"), w, h);
+        hide.run(9);
+        draw(hide, hide.players.get(0), reach, new File(dir, "tiara-hider-sees-near.png"), w, h);
         FakeStage plain = hunt(3, SkillLevel.NORMAL, false, true);
         draw(plain, plain.players.get(0), near, new File(dir, "tiara-plain.png"), w, h);
         plain.tap(plain.players.get(0), CastleSite.PEDESTAL);
         plain.run(130);
         draw(plain, plain.players.get(0), before, new File(dir, "tiara-plain-clues.png"), w, h);
+        FakeStage plainHide = hunt(5, SkillLevel.NORMAL, false, true);
+        plainHide.tap(plainHide.players.get(0), "jewelbox");
+        plainHide.run(30);
+        draw(plainHide, plainHide.players.get(0), before, new File(dir, "tiara-plain-hider-sees.png"), w, h);
         // what each kind of thing answers: the hall's own five and the tea room's
         FakeStage funny = hunt(6, SkillLevel.NORMAL, true, false);
         Player q = funny.players.get(0);

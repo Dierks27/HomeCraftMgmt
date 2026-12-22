@@ -27,12 +27,19 @@ import java.util.UUID;
  * <p><b>Somebody hides</b> ({@link #hiding}): one jewel after the other in any place that is empty, while the others look
  * away. Whatever they leave, because they went away or time is up, the castle hides for them.
  *
+ * <p><b>Nobody gets stuck</b> in a hunt the castle hid, and nobody is told that they were helped: when somebody gentler
+ * joins in or the turtle is chosen, whatever isn't found yet is near by from then on ({@link #nearer}); and after
+ * {@value #PATIENCE} places in a row without a find, the next one of the right kind has it. The pictures stay true, and no
+ * place anybody has looked into fills up behind their back, unless there is no other.
+ *
  * <p><b>What anybody is ever told</b> is {@link #clues}: the kind of thing a jewel is in, and never more. The place itself
  * leaves this class only as the answer to a tap on it ({@link #look}). Any find counts for everybody.
  */
 final class HuntRules {
 
     static final int JEWELS = 3;
+    /** So many different places looked into in vain, and the next of the right kind has a jewel in it. */
+    static final int PATIENCE = 12;
 
     enum Phase {
         /** The tiara lies on its cushion. */
@@ -68,6 +75,10 @@ final class HuntRules {
     private final Set<Integer> last = new HashSet<>();
     private final Set<UUID> hunters = new LinkedHashSet<>();
     private UUID hider;
+    /** The places looked into in this hunt, the longest ago first; and those since the last find. */
+    private final Set<Integer> looked = new LinkedHashSet<>();
+    private final Set<Integer> vain = new HashSet<>();
+    private int patience = PATIENCE;
 
     HuntRules(List<PeekPlace> places, Random random) {
         this.places = List.copyOf(places);
@@ -120,6 +131,8 @@ final class HuntRules {
         Arrays.fill(at, -1);
         Arrays.fill(found, false);
         hunters.clear();
+        looked.clear();
+        vain.clear();
         hider = null;
         this.level = level;
     }
@@ -207,7 +220,7 @@ final class HuntRules {
 
     // ---- hunting ---------------------------------------------------------------------------------------------------------------
 
-    /** The jewel that is in {@code place} now, or -1. Only hiding another one there and {@link #look} ask. */
+    /** The jewel that is in {@code place} now, or -1. Only hiding another one there, {@link #look} and {@link #mine} ask. */
     private int jewel(int place) {
         for (int j = 0; j < JEWELS; j++) {
             if (at[j] == place && !found[j]) {
@@ -227,13 +240,63 @@ final class HuntRules {
         }
         hunters.add(by);
         int j = jewel(place);
+        if (j < 0 && hider == null && vain.size() >= patience && !looked.contains(place)) {
+            j = missing(place);
+        }
+        looked.remove(place);
+        looked.add(place);
+        vain.add(place);
         if (j >= 0) {
+            at[j] = place;
             found[j] = true;
+            vain.clear();
             if (left() == 0) {
                 phase = Phase.FOUND;
             }
         }
         return j;
+    }
+
+    /** A jewel still missing that is in {@code place}'s kind of thing, or -1. */
+    private int missing(int place) {
+        for (int j = 0; j < JEWELS && place >= 0 && place < places.size(); j++) {
+            if (!found[j] && places.get(at[j]).kind() == places.get(place).kind()) {
+                return j;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * The turtle's from now on: each jewel the castle hid further away is in the same kind of thing in the hall, the tea
+     * room or the ballroom instead, in one nobody has looked into yet, if there is one; else where that was longest ago.
+     */
+    void nearer() {
+        if (phase != Phase.HUNTING || hider != null) {
+            return;
+        }
+        level = SkillLevel.EASY;
+        List<Integer> order = new ArrayList<>(looked);
+        for (int j = 0; j < JEWELS; j++) {
+            PeekPlace was = places.get(at[j]);
+            if (found[j] || NEAR.contains(was.area())) {
+                continue;
+            }
+            List<Integer> near = new ArrayList<>();
+            for (int i = 0; i < places.size(); i++) {
+                if (places.get(i).kind() == was.kind() && NEAR.contains(places.get(i).area()) && jewel(i) < 0) {
+                    near.add(i);
+                }
+            }
+            Collections.shuffle(near, random);
+            near.sort(java.util.Comparator.comparingInt(order::indexOf)); // -1, never looked into, comes first
+            at[j] = near.get(0);
+        }
+    }
+
+    /** The jewel {@code by} hid in {@code place} themselves and nobody has found yet, or -1. */
+    int mine(UUID by, int place) {
+        return phase == Phase.HUNTING && by.equals(hider) ? jewel(place) : -1;
     }
 
     boolean found(int jewel) {
@@ -308,6 +371,11 @@ final class HuntRules {
     void forget() {
         begin(SkillLevel.EASY);
         phase = Phase.IDLE;
+    }
+
+    /** For the tests: another {@link #PATIENCE}. */
+    void patience(int patience) {
+        this.patience = patience;
     }
 
     /** For the tests: these three places, whatever was chosen. */

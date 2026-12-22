@@ -311,8 +311,14 @@ final class FakeStage implements CastleStage, CastleScreens {
 
     @Override
     public void crown(Player player, String piece, boolean keep) {
+        if (hats.containsKey(player.getUniqueId())) {
+            throw new AssertionError("a crown under a " + hats.get(player.getUniqueId()));
+        }
         crowns.put(player.getUniqueId(), piece);
         if (keep) {
+            if (!"tiara_rose".equals(piece)) {
+                throw new AssertionError("only the Rose Tiara is kept, not " + piece);
+            }
             kept.add(player.getUniqueId());
         }
     }

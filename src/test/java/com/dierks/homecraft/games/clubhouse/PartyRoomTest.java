@@ -957,12 +957,10 @@ class PartyRoomTest {
         assertEquals(BOX.minZ() + ClubhousePlanner.GROWN_SECRET_CZ + 1.0, cup.z(), 1e-9, "plan 19: on its plinth");
         assertEquals(ClubhousePlanner.PEDESTAL, at((int) Math.floor(cup.x()), (int) cup.y() - 1, (int) Math.floor(cup.z())));
         int up = BOX.minY() + ClubhousePlanner.UP_FLOOR + 1;
-        ClubhouseSite.Spot in = ClubhousePlanner.secretArrival(BOX);
-        for (int k = (int) Math.floor(in.z()); k < BOX.minZ() + TrophyHall.STAGE_Z - 1; k++) {
-            if (k == TrophyHall.STAGE_Z - 4 + BOX.minZ()) {
-                continue; // plan 19: the gold ring of the stage's own rug, which the runner leads onto
-            }
-            assertEquals(ClubhousePlanner.TROPHY_RUG, at((int) Math.floor(cup.x()), up, k), "the runner to the podium");
+        // the runner from the podium to the star under the dome, and from the star to the cup: red but for the star's rug
+        for (int k = TrophyHall.STAGE_Z + 2; k < TrophyHall.CUP_Z; k++) {
+            assertEquals(Math.abs(k - TrophyHall.DOME_Z) < 4 ? "minecraft:blue_carpet" : ClubhousePlanner.TROPHY_RUG,
+                    at((int) Math.floor(cup.x()), up, BOX.minZ() + k), "the runner to the podium and to the cup " + k);
         }
         // the old size's room is as it was
         List<ClubhousePlanner.Place3> oldShelf = ClubhousePlanner.secretShelf(OLD);

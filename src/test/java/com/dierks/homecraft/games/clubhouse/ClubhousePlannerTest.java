@@ -59,7 +59,7 @@ class ClubhousePlannerTest {
      * nothing else changed, and the old size's room has no trophy hall, so its hash is as it was. Plan 19 (0.69.0):
      * the trophy hall made over; with plan 18's hall put back the room is plan 18's ({@link TrophyHallTest}).
      */
-    static final String HASH = "2bbcf04db4fc"; // plan 20: plan 19's room (da3680f1cbb1) with the Parlor's ceiling closed
+    static final String HASH = "d553325a1231"; // plan 21: plan 20's room (2bbcf04db4fc) with the trophy hall opened up (TrophyHallTest)
     static final String OLD_HASH = "7af7bb2f904c"; // plan 20: plan 12's (f483b6018e6f), the same
     /** The box at its old size: the main room and the wing's first 16 rows. */
     static final Box OLD = Box.sized(MAIN.minX(), MAIN.minY(), MAIN.minZ(), 32, 16, ClubhouseSettings.OLD_SIZE_Z);
@@ -114,7 +114,7 @@ class ClubhousePlannerTest {
                 "moving the box moves the same room");
         assertNotEquals(SITE.plan().hash(), ClubhousePlanner.plan(moved).plan().hash(), "a hash names the blocks where"
                 + " they are");
-        assertEquals(20, ClubhousePlanner.ALGO, "plan 20: the great house of a tall box (GreatHouseTest); 19 (0.69.0): the trophy hall made over (TrophyHallTest); 18: its podium clear of the beams; merged plan 17 (0.61.0): the bigger Mini World downstairs, the high"
+        assertEquals(21, ClubhousePlanner.ALGO, "plan 21: the trophy hall opened up, no other room; before it: plan 20: the great house of a tall box (GreatHouseTest); 19 (0.69.0): the trophy hall made over (TrophyHallTest); 18: its podium clear of the beams; merged plan 17 (0.61.0): the bigger Mini World downstairs, the high"
                 + " Parlor and the attic upstairs (HighParlorTest pins the tall room): every server builds it once");
         assertEquals(OLD_HASH, ClubhousePlanner.plan(OLD).plan().hash(), "a wing kept at its old size is plan 12's"
                 + " room, block for block");
@@ -154,7 +154,7 @@ class ClubhousePlannerTest {
     /**
      * 0.42.0: the podium left the Great Hall (a hedge stands under the results board now) and "Photo time!" is on the
      * Trophy Room's podium: three heights, 1st in the room's middle and highest, each place in the middle of its plinth
-     * (gold, iron, copper), with air for a player, facing the archway. Without a Trophy Room it is the hall's green.
+     * (gold, iron, copper), with air for a player, facing the room. Without a Trophy Room it is the hall's green.
      */
     @Test
     void thePodiumIsInTheTrophyRoomThreeHeightsFirstHighest() {
@@ -176,7 +176,7 @@ class ClubhousePlannerTest {
                 assertNull(at(b, s.x() + dx, over + 1, s.z()), "and at the head");
                 assertNull(at(b, s.x() + dx, over + 2, s.z()), "and a block to spare (plan 18)");
             }
-            assertEquals(180f, s.yaw(), "facing the archway");
+            assertEquals(0f, s.yaw(), "facing the hall: plan 21 put its back to the north wall");
         }
         // the Great Hall has no podium now: the hedge under the board, the green's floor clear
         for (int i = 11; i <= 20; i++) {
@@ -1182,7 +1182,7 @@ class ClubhousePlannerTest {
         }
         // displays only: no block is theirs (the plan is the planner's alone, pinned)
         assertEquals(HASH, SITE.plan().hash(), "no block is a slot machine's");
-        assertEquals(20, ClubhousePlanner.ALGO, "plan 20 is the great house of a tall box; plans 18 and 19 were the trophy hall's; plan 10 was Mob Races' table, 11 the Arcade Room's, 13 the grown wing,"
+        assertEquals(21, ClubhousePlanner.ALGO, "plan 21: the trophy hall opened up, no other room; before it: plan 20 is the great house of a tall box; plans 18 and 19 were the trophy hall's; plan 10 was Mob Races' table, 11 the Arcade Room's, 13 the grown wing,"
                 + " 14 the Hold'em table, 15 the Party Room and the Parlor laid out again, 16 the TVs, 17 the high Parlor"
                 + " and the bigger Mini World; the slot machines changed no plan");
         assertEquals(6 + 4, ClubhousePlanner.parlorMachines(BOX).size(), "the first six machines are where they were,"
@@ -1262,7 +1262,7 @@ class ClubhousePlannerTest {
         assertEquals("machine_deepmine", com.dierks.homecraft.pack.ClubModels.machineFor("deep_mine").name());
         assertEquals("machine_mobs", com.dierks.homecraft.pack.ClubModels.machineFor("mob_slots").name());
         assertEquals(HASH, SITE.plan().hash(), "no block is theirs: they are displays only");
-        assertEquals(20, ClubhousePlanner.ALGO, "plan 20 is the great house of a tall box; plans 18 and 19 were the trophy hall's; plan 10 was Mob Races' table, 11 the Arcade Room's, 13 the grown wing,"
+        assertEquals(21, ClubhousePlanner.ALGO, "plan 21: the trophy hall opened up, no other room; before it: plan 20 is the great house of a tall box; plans 18 and 19 were the trophy hall's; plan 10 was Mob Races' table, 11 the Arcade Room's, 13 the grown wing,"
                 + " 14 the Hold'em table, 15 the Party Room and the Parlor laid out again, 16 the TVs, 17 the high Parlor"
                 + " and the bigger Mini World; the slot machines changed no plan");
         assertEquals(6 + 4, ClubhousePlanner.parlorMachines(BOX).size(), "the first six machines are where they were,"

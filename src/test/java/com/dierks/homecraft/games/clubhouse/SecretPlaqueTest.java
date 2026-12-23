@@ -33,15 +33,17 @@ class SecretPlaqueTest {
         assertEquals(Math.PI, 2 * Math.acos(Math.abs(t.getLeftRotation().w())), 1e-4, "half a turn about y");
     }
 
-    /** 0.69.0: the trophy hall's way out stands on its middle line, between two blocks; any other door on its block. */
+    /** 0.69.0: plan 19's way out of the trophy hall stood on its middle line, between two blocks; any other on its block. */
     @Test
     void aDoorBetweenTwoBlocksStandsInTheMiddle() {
         for (com.dierks.homecraft.games.gen.api.Box box : List.of(ClubhouseSettings.defaults().domeBox(),
                 ClubhouseSettings.defaults().box())) {
-            double x = ClubhousePlanner.secretExit(box).x();
+            double x = ClubhousePlanner.secretExit(box, ClubhousePlanner.Hall.PLAN_19).x();
             assertEquals(x - 0.5, SideRooms.doorX(x), 1e-9, "its middle on the line");
             assertEquals(x, SideRooms.doorX(ClubhousePlanner.secretExit(box, ClubhousePlanner.Hall.PLAN_18).x()) + 1.0,
                     1e-9, "an old hall's on its own block, west of the line");
+            ClubhousePlanner.Place3 now = ClubhousePlanner.secretExit(box);
+            assertEquals(Math.floor(now.x()), SideRooms.doorX(now.x()), 1e-9, "now it is in the east wall, on its block");
         }
         assertEquals(6095.0, SideRooms.doorX(6095.5), 1e-9);
         assertEquals(6095.0, SideRooms.doorX(6095.2), 1e-9, "a place an admin stood on: its block");

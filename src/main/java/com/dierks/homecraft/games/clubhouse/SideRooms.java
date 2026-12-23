@@ -1328,11 +1328,11 @@ final class SideRooms {
         return slot == 0 ? 0.9f : slot < TrophyShelf.PODIUM ? 0.8f : 0.45f;
     }
 
-    /** Where a cup's label or an empty glass case stands: the cup's place, or on the podium the middle of the step. */
+    /** Where a cup's label or an empty glass case stands: the pedestal's own, or on the podium the middle of the step. */
     static ClubhousePlanner.Place3 cupMiddle(int slot, ClubhousePlanner.Pedestal p) {
         ClubhousePlanner.Place3 c = p.trophy();
         ClubhousePlanner.Place3 h = p.head();
-        return slot >= TrophyShelf.PODIUM ? c : new ClubhousePlanner.Place3((c.x() + h.x()) / 2, c.y(),
+        return slot >= TrophyShelf.PODIUM ? p.label() : new ClubhousePlanner.Place3((c.x() + h.x()) / 2, c.y(),
                 (c.z() + h.z()) / 2, c.yaw());
     }
 

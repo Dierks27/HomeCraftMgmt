@@ -154,7 +154,7 @@ class ArcadeRoomTest {
             }
         }
         assertNotEquals(ClubhousePlanner.raceTable(BOX), f, "a second track: not the Parlor's");
-        assertEquals(20, ClubhousePlanner.ALGO, "a block change: every server builds the room once more (20: a tall box's great house; 18 and 19: the trophy hall, this table as it was; 14: the Parlor's"
+        assertEquals(21, ClubhousePlanner.ALGO, "plan 21: the trophy hall opened up, no other room; before it: a block change: every server builds the room once more (20: a tall box's great house; 18 and 19: the trophy hall, this table as it was; 14: the Parlor's"
                 + " Hold'em table; 15: the Party Room and the Parlor laid out again, this table as it was; 17: the high"
                 + " Parlor and the bigger Mini World, this table as it was)");
         assertEquals("kidrace", RaceShow.KID_TAP, "its tap opens the kid race, never a machine of chance");

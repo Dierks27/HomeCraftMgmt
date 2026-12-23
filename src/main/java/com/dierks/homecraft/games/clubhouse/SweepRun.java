@@ -25,7 +25,6 @@ final class SweepRun {
 
     /** How long it looks in once it has lifted a curtain (ticks). */
     static final int PEEP = 12;
-    private boolean peeping;
 
     /** What a tick did, for the live game's sounds. */
     enum Did {
@@ -39,6 +38,7 @@ final class SweepRun {
     }
 
     private final LookerBrain brain;
+    private final HideCovers covers;
     private final RegularWays ways;
     private final double perTick;
     private final double hearing;
@@ -53,11 +53,11 @@ final class SweepRun {
     private int calm;
     private WalkGrid.Point heardAt;
     private int heardTimes;
-    private final HideCovers covers;
     /** The place whose curtain it stands before, thinking; then lifts; the last one it lifted, while it goes in there. */
     private HidePlace before;
     private HidePlace lifted;
     private int think;
+    private boolean peeping;
 
     /** The place whose curtain it lifted last ({@link Did#LIFTED}). */
     HidePlace lifted() {
@@ -65,10 +65,12 @@ final class SweepRun {
     }
 
     /**
+     * @param covers  what is closed in the house now: it lifts a curtain before it goes in, or sees in from before it
      * @param speed   its pace, blocks a second (never over {@link HideRules#SWEEP_MAX})
      * @param hearing how near it hears a hider who walks (0: never)
      */
-    SweepRun(LookerBrain brain, HideCovers covers, RegularWays ways, WalkGrid.Point at, float yaw, double speed, double hearing) {
+    SweepRun(LookerBrain brain, HideCovers covers, RegularWays ways, WalkGrid.Point at, float yaw, double speed,
+             double hearing) {
         this.brain = brain;
         this.covers = covers;
         this.ways = ways;
@@ -154,7 +156,7 @@ final class SweepRun {
                 think = Math.max(1, brain.liftTicks());
                 return Did.NOTHING;
             }
-            if (next == null && lifted != null && covers.behind(at) == null && walk.peek() != null) {
+            if (next == null && lifted != null && covers.behind(at) == null) {
                 lifted = null; // it has left it, or gone by
             }
             walk.step();

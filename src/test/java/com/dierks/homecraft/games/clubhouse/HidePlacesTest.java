@@ -375,6 +375,32 @@ class HidePlacesTest {
         assertTrue(drawn <= 1300, "not more than a home computer draws easily: " + drawn);
     }
 
+    /** Two patches in one plane, one over the other, would flicker: each layer of colour has its own. */
+    @Test
+    void noPatchFightsWithAnother() {
+        List<String> bad = new ArrayList<>();
+        for (HidePiece piece : HideFurniture.ALL) {
+            List<ClubhousePlanner.Prop> flat = piece.props.stream().filter(p -> p.look().equals("panel")).toList();
+            for (int n = 0; n < flat.size(); n++) {
+                for (int m = n + 1; m < flat.size(); m++) {
+                    ClubhousePlanner.Prop p = flat.get(n);
+                    ClubhousePlanner.Prop q = flat.get(m);
+                    boolean alongX = Math.abs(p.yaw()) != 90;
+                    if (p.yaw() != q.yaw() || p.what().equals(q.what())
+                            || Math.abs(alongX ? p.z() - q.z() : p.x() - q.x()) > 1e-4) {
+                        continue;
+                    }
+                    double side = (p.sx() + q.sx()) / 2 - Math.abs(alongX ? p.x() - q.x() : p.z() - q.z());
+                    double up = Math.min(p.y() + p.sy(), q.y() + q.sy()) - Math.max(p.y(), q.y());
+                    if (side >= 1e-3 && up >= 1e-3) {
+                        bad.add(p.key() + p.what() + " and " + q.key() + q.what());
+                    }
+                }
+            }
+        }
+        assertEquals(List.of(), bad);
+    }
+
     /** Opened, a cover's pictures gather at its side, inside where they were: none flies about the room. */
     @Test
     void anOpenCoverGathersAtItsSide() {
@@ -426,7 +452,10 @@ class HidePlacesTest {
                 RegularWalk walk = new RegularWalk(way, 0f);
                 HidePlace through = null;
                 while (!walk.done()) {
+                    WalkGrid.Point was = new WalkGrid.Point(walk.x(), walk.y(), walk.z());
                     walk.step();
+                    assertTrue(Math.hypot(walk.x() - was.x(), walk.z() - was.z()) <= RegularWalk.PER_TICK + 1e-9
+                            && Math.abs(walk.y() - was.y()) < 0.6, n.name() + ": on foot all the way, up the stairs too: " + was);
                     HidePlace p = COVERS.behind(new WalkGrid.Point(walk.x(), walk.y(), walk.z()));
                     if (p != null && !p.equals(n.place())) {
                         through = p;

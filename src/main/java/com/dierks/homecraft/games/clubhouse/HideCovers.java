@@ -46,9 +46,14 @@ final class HideCovers {
         return !places.isEmpty();
     }
 
+    /** {@code key}'s cover is open now, or shut again. */
     void open(String key, boolean on) {
-        if (box != null && (on ? open.add(key) : open.remove(key))) {
-            changes++;
+        if (box != null) { // (a house with none has nobody's state to keep)
+            if (on) {
+                open.add(key);
+            } else {
+                open.remove(key);
+            }
         }
     }
 
@@ -61,13 +66,6 @@ final class HideCovers {
                 missing.remove(key);
             }
         }
-    }
-
-    private int changes;
-
-    /** Goes up each time one is opened or closed. */
-    int changes() {
-        return changes;
     }
 
     /** Whether {@code p} is closed now. */

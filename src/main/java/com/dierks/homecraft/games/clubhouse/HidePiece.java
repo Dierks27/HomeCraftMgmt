@@ -42,6 +42,7 @@ final class HidePiece {
     private final List<Side> opens = new ArrayList<>();
     private double[] last;
     private int layer;
+    private boolean bright;
     private int n;
 
     HidePiece(String key, String name, HideRoom room, SkillLevel level) {
@@ -131,7 +132,13 @@ final class HidePiece {
 
     private void moving(String block, double x0, double y0, double z0, double x1, double y1, double z1) {
         props.add(new ClubhousePlanner.Prop(cover(), block, true, x0, y0, z0, 0f, (float) (x1 - x0), (float) (y1 - y0),
-                (float) (z1 - z0), "block"));
+                (float) (z1 - z0), bright ? "block+lit" : "block"));
+    }
+
+    /** What is drawn from here on shines by itself, day and night. */
+    HidePiece lit() {
+        bright = true;
+        return this;
     }
 
     private String cover() {
@@ -268,7 +275,7 @@ final class HidePiece {
     /** A part standing at (x, y, z) by its middle, turned {@code yaw}. */
     HidePiece turned(String block, double x, double y, double z, double w, double h, double l, double yaw) {
         props.add(new ClubhousePlanner.Prop(fixed(), block, true, x, y, z, (float) yaw, (float) w, (float) h, (float) l,
-                "turn"));
+                bright ? "turn+lit" : "turn"));
         return this;
     }
 

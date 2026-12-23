@@ -3210,13 +3210,16 @@ games:
   # yet. Tap the post on the Party Room's party floor (or its tile on the Games screen's Little ones
   # tab, inside the Clubhouse): pick who looks (me, someone else, or an NPC helper), how many NPC
   # helpers hide too, and where (the Party Room, the Party Room and the Arcade, or the whole
-  # Clubhouse downstairs), then the big green Go. The looker counts with eyes covered while everyone
+  # Clubhouse, with its galleries and skywalk), then the big green Go. The looker counts with eyes covered while everyone
   # hides; a tap on a hider (or getting close to one you can see) finds them, and the found help look.
   # Name tags are hidden during a round. No tokens, no money: nothing is won or lost.
   # 0.68.0: two more picture choices on the setup screen. How clever the NPC helpers are (a turtle:
   # easy; two rabbits: normal; three foxes: hard), and what someone found does (a spyglass: help
   # look; a chair: sit out and watch from the dance floor). NPC helpers hide in spots worked out
   # from the room itself, never two in one, never the same one round after round.
+  # The great house has more than 70 hiding places of its own (curtains, cupboards, a clock, a cake...):
+  # a tap opens one, and nobody is found through a closed one. Nothing ever hints where somebody is; a
+  # looker who can't find the last one taps the post again after a while: "Come out, come out!"
   hide_seek:
     # false = no Hide and Seek (the post and the tile go away).
     enabled: true

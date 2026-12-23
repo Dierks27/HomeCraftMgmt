@@ -98,14 +98,14 @@ final class HideFurniture extends RoomWords {
 
     private void front() {
         piece("clock", "the grandfather clock", HideRoom.FRONT, NORMAL).in(8, 1, 1).out(8, 1, 2).plays(Fun.CLOCK)
-                .shell(E, "minecraft:dark_oak_planks", 8.05, 1, 1, 8.95, 3.35, 1.94)
-                .panel(S, 8.14, 8.86, 2.5, 3.24, DARK).panel(S, 8.2, 8.8, 1.3, 2.35, GILT)
-                .over().panel(S, 8.24, 8.76, 1.34, 2.31, 0xFF241812).panel(S, 8.19, 8.81, 2.55, 3.19, CREAM)
+                .shell(E, "minecraft:dark_oak_planks", 8.05, 1, 1, 8.95, 3.65, 1.94)
+                .panel(S, 8.14, 8.86, 2.78, 3.52, DARK).panel(S, 8.2, 8.8, 1.3, 2.35, GILT)
+                .over().panel(S, 8.24, 8.76, 1.34, 2.31, 0xFF241812).panel(S, 8.19, 8.81, 2.83, 3.47, CREAM)
                 .over().panel(S, 8.48, 8.52, 1.75, 2.31, GILT).panel(S, 8.38, 8.62, 1.52, 1.76, GILT)
-                .panel(E, 1.1, 1.84, 1.15, 3.2, SHADE).panel(W, 1.1, 1.84, 1.15, 3.2, SHADE)
-                .item("CLOCK", 8.5, 2.87, 1.975, 0, 0.62, "wall")
-                .trim(OAK, 7.98, 3.35, 1, 9.02, 3.5, 2.0).trim(OAK, 8.2, 3.5, 1.2, 8.8, 3.68, 1.85)
-                .trim(GOLD, 8.42, 3.68, 1.42, 8.58, 3.84, 1.58);
+                .panel(E, 1.1, 1.84, 1.15, 3.5, SHADE).panel(W, 1.1, 1.84, 1.15, 3.5, SHADE)
+                .item("CLOCK", 8.5, 3.15, 1.975, 0, 0.62, "wall")
+                .trim(OAK, 7.98, 3.65, 1, 9.02, 3.8, 2.0).trim(OAK, 8.2, 3.8, 1.2, 8.8, 3.98, 1.85)
+                .trim(GOLD, 8.42, 3.98, 1.42, 8.58, 4.14, 1.58);
 
         HidePiece guard = piece("sentry", "the guard's sentry box", HideRoom.FRONT, EASY).in(23, 1, 1).out(23, 1, 2)
                 .plays(Fun.TUNE).shell(E, "minecraft:white_wool", 23.04, 1.5, 1, 23.96, 3.35, 1.95)
@@ -114,7 +114,7 @@ final class HideFurniture extends RoomWords {
         guard.over().panel(S, 23.28, 23.72, 1.5, 2.12, RED).panel(S, 23.38, 23.62, 2.12, 2.44, 0xFFEFC19B)
                 .panel(S, 23.36, 23.64, 2.44, 2.98, BLACK) // a toy guard is painted in it, in his tall hat
                 .over().panel(S, 23.47, 23.53, 1.5, 2.1, SNOW).panel(S, 23.43, 23.46, 2.28, 2.33, BLACK)
-                .panel(S, 23.54, 23.57, 2.28, 2.33, BLACK).panel(S, 23.28, 23.72, 1.72, 1.78, GILT)
+                .panel(S, 23.54, 23.57, 2.28, 2.33, BLACK).over().panel(S, 23.28, 23.72, 1.72, 1.78, GILT)
                 .trim(wool("blue"), 22.98, 3.35, 0.98, 24.02, 3.55, 2.0).trim(wool("blue"), 23.18, 3.55, 1.16, 23.82, 3.8, 1.82)
                 .trim(wool("blue"), 23.36, 3.8, 1.34, 23.64, 4.05, 1.64).trim(GOLD, 23.43, 4.05, 1.42, 23.57, 4.19, 1.56);
 
@@ -164,7 +164,7 @@ final class HideFurniture extends RoomWords {
         for (double z : new double[]{1, 1.31, 1.64, 1.95}) {
             screen.panel(E, z, z + 0.05, 1, 3, BROWN);
         }
-        screen.panel(E, 1, 2, 2.93, 3, BROWN).panel(E, 1, 2, 1, 1.08, BROWN).panel(E, 1.12, 1.9, 1.9, 1.94, 0xFF6B4A35)
+        screen.panel(E, 1, 2, 2.93, 3, BROWN).panel(E, 1, 2, 1, 1.08, BROWN).over().panel(E, 1.12, 1.9, 1.9, 1.94, 0xFF6B4A35)
                 .panel(E, 1.55, 1.59, 1.6, 2.5, 0xFF6B4A35)
                 .over().panel(E, 1.42, 1.72, 2.4, 2.62, ROSE).panel(E, 1.5, 1.86, 2.2, 2.36, PINK)
                 .panel(E, 1.12, 1.28, 1.94, 2.06, ROSE).panel(E, 1.7, 1.84, 1.8, 1.9, PINK);
@@ -182,8 +182,16 @@ final class HideFurniture extends RoomWords {
             for (int c = 0; c < 2; c++) {
                 if (r != 2 || c != 0) { // one log is missing: a hole to look out of
                     double z = 11.09 + c * 0.49;
-                    logs.panel(E, z, z + 0.32, 1.09 + r * 0.49, 1.41 + r * 0.49, TAN)
-                            .panel(E, z + 0.1, z + 0.22, 1.19 + r * 0.49, 1.31 + r * 0.49, 0xFF9C6D3C);
+                    logs.panel(E, z, z + 0.32, 1.09 + r * 0.49, 1.41 + r * 0.49, TAN);
+                }
+            }
+        }
+        logs.over();
+        for (int r = 0; r < 4; r++) {
+            for (int c = 0; c < 2; c++) {
+                if (r != 2 || c != 0) {
+                    double z = 11.19 + c * 0.49;
+                    logs.panel(E, z, z + 0.12, 1.19 + r * 0.49, 1.31 + r * 0.49, 0xFF9C6D3C);
                 }
             }
         }
@@ -224,7 +232,7 @@ final class HideFurniture extends RoomWords {
 
         piece("windmill", "the mini-golf windmill", HideRoom.GREEN, NORMAL).in(6, 1, 29).out(6, 1, 28).plays(Fun.SQUEAK)
                 .shell(W, "minecraft:white_concrete", 6.05, 1, 29.05, 6.95, 3.25, 29.95)
-                .band("NWE", 1, 1.16, RED).panel(N, 6.28, 6.72, 1, 2.2, GREEN).panel(E, 29.3, 29.7, 2.1, 2.5, DARK)
+                .band("NWE", 1, 1.16, RED).over().panel(N, 6.28, 6.72, 1, 2.2, GREEN).panel(E, 29.3, 29.7, 2.1, 2.5, DARK)
                 .over().panel(N, 6.32, 6.68, 1.04, 2.16, 0xFF3FBF5F).over().panel(N, 6.6, 6.65, 1.55, 1.61, GILT)
                 .panel(E, 29.34, 29.66, 2.14, 2.46, SKY)
                 .trim(wool("red"), 5.98, 3.25, 28.98, 7.02, 3.5, 30).trim(wool("red"), 6.16, 3.5, 29.16, 6.84, 3.78, 29.84)
@@ -236,7 +244,7 @@ final class HideFurniture extends RoomWords {
         HidePiece bag = piece("golf_bag", "the giant golf bag", HideRoom.GREEN, NORMAL).in(1, 1, 24).out(2, 1, 24)
                 .plays(Fun.KNOCK).round(UP, "minecraft:red_wool", 1.5, 24.5, 0.48, 1.06, 2.95);
         bag.band("ES", 1.3, 1.42, 0xFF1F6B3A).band("ES", 1.9, 2.02, 0xFF1F6B3A).band("ES", 2.5, 2.62, 0xFF1F6B3A)
-                .band("ES", 2.8, 2.95, DARK).mid("ES", -0.06, 0.06, 1.1, 2.8, 0xA01F6B3A);
+                .band("ES", 2.8, 2.95, DARK).over().mid("ES", -0.06, 0.06, 1.1, 2.8, 0xA01F6B3A);
         for (int m = 0; m < 4; m++) {
             bag.turned("minecraft:iron_block", 1.28 + 0.16 * m, 2.9, 24.36 + 0.13 * ((m * 2) % 3), 0.05, 0.62 + 0.13 * (m % 3), 0.05,
                     0).turned(m % 2 == 0 ? "minecraft:iron_block" : "minecraft:dark_oak_planks", 1.32 + 0.16 * m,
@@ -280,7 +288,7 @@ final class HideFurniture extends RoomWords {
 
         piece("cushion_fort", "the cushion fort", HideRoom.DEN, EASY).in(14, 1, 27).out(14, 1, 28).plays(Fun.SQUEAK)
                 .shell(UP, "minecraft:light_blue_wool", 14, 1.45, 27, 15, 2.78, 27.95).folds("SE", 0.17)
-                .band("SE", 1.45, 1.55, PINK).over().panel(S, 14.22, 14.42, 1.95, 2.15, YELLOW)
+                .over().band("SE", 1.45, 1.55, PINK).over().panel(S, 14.22, 14.42, 1.95, 2.15, YELLOW)
                 .panel(S, 14.6, 14.78, 2.3, 2.48, SNOW).panel(S, 14.58, 14.74, 1.72, 1.88, ROSE)
                 .turned(wool("magenta"), 14.5, 2.78, 27.5, 0.8, 0.22, 0.7, 14).turned(wool("yellow"), 14.45, 3, 27.45, 0.5, 0.18,
                         0.5, -20);
@@ -311,7 +319,7 @@ final class HideFurniture extends RoomWords {
 
         piece("cubicle", "the changing cubicle", HideRoom.ROSE, EASY).in(29, 1, 29, 30, 1, 29).out(28, 1, 29)
                 .plays(Fun.SWISH).shell(N, "minecraft:pink_wool", 29.05, 1.5, 29.05, 31, 3.4, 30).folds("NW", 0.16)
-                .band("NW", 1.5, 1.6, 0xFFFFF0F6)
+                .over().band("NW", 1.5, 1.6, 0xFFFFF0F6)
                 .trim(GOLD, 28.98, 3.4, 29.0, 31, 3.48, 29.08).trim(GOLD, 28.98, 3.4, 29.0, 29.06, 3.48, 30);
 
         // opposite the mirror
@@ -340,7 +348,7 @@ final class HideFurniture extends RoomWords {
         piece("blossom_tree", "the hollow blossom tree", HideRoom.ROSE, NORMAL).in(30, 1, 23).out(29, 1, 23)
                 .plays(Fun.LEAVES).shell(UP, "minecraft:cherry_log[axis=y]", 30.05, 1, 23.05, 31, 4, 23.95)
                 .panel(W, 23.05, 23.13, 1, 4, 0x30000000).panel(W, 23.8, 23.95, 1, 4, 0x38000000)
-                .art(W, 23.5, 2.45, 0.09, new String[]{".pp.pp.", "ppppppp", "ppkkkpp", ".pkkkp.", "..pkp..", "...p..."},
+                .over().art(W, 23.5, 2.45, 0.09, new String[]{".pp.pp.", "ppppppp", "ppkkkpp", ".pkkkp.", "..pkp..", "...p..."},
                         Map.of('p', ROSE, 'k', BLACK)) // a heart to look out of
                 .trim("minecraft:cherry_log[axis=y]", 29.86, 1, 23.12, 30.05, 1.3, 23.4)
                 .trim("minecraft:cherry_log[axis=y]", 30.2, 1, 22.86, 30.55, 1.24, 23.05)
@@ -408,7 +416,7 @@ final class HideFurniture extends RoomWords {
 
         piece("dining_curtains", "the dining-room curtains", HideRoom.DINING, NORMAL).in(30, 1, 8, 30, 1, 9).out(29, 1, 8)
                 .plays(Fun.SWISH).shell(N, "minecraft:red_wool", 30.1, 1, 8, 31, 4, 10).folds("WNS", 0.17)
-                .band("WNS", 1, 1.1, GILT).trim(GOLD, 30.02, 4, 7.9, 30.12, 4.1, 10.1);
+                .over().band("WNS", 1, 1.1, GILT).trim(GOLD, 30.02, 4, 7.9, 30.12, 4.1, 10.1);
 
         HidePiece pot = piece("soup_pot", "the giant soup pot", HideRoom.DINING, NORMAL).in(30, 1, 21).out(30, 1, 22)
                 .plays(Fun.BUBBLES).round(UP, "minecraft:waxed_copper_block", 30.5, 21.5, 0.49, 1, 2.75);
@@ -455,11 +463,11 @@ final class HideFurniture extends RoomWords {
     private void gallery() {
         piece("tea_curtains", "behind the tea-room curtains", HideRoom.GALLERY, NORMAL)
                 .in(30, 6, 4, 30, 6, 3, 30, 6, 5).out(29, 6, 4).plays(Fun.SWISH)
-                .shell(N, "minecraft:pink_wool", 30.12, 6, 3, 31, 10, 6).folds("WNS", 0.18).band("WNS", 6, 6.12, 0xFFFFF0F6)
+                .shell(N, "minecraft:pink_wool", 30.12, 6, 3, 31, 10, 6).folds("WNS", 0.18).over().band("WNS", 6, 6.12, 0xFFFFF0F6)
                 .trim(GOLD, 30.04, 10, 2.9, 30.14, 10.1, 6.1);
         piece("sunset_curtains", "behind the sunset curtains", HideRoom.GALLERY, NORMAL)
                 .in(30, 6, 27, 30, 6, 26, 30, 6, 28).out(29, 6, 27).plays(Fun.SWISH)
-                .shell(N, "minecraft:orange_wool", 30.12, 6, 26, 31, 10, 29).folds("WNS", 0.18).band("WNS", 6, 6.12, YELLOW)
+                .shell(N, "minecraft:orange_wool", 30.12, 6, 26, 31, 10, 29).folds("WNS", 0.18).over().band("WNS", 6, 6.12, YELLOW)
                 .trim(GOLD, 30.04, 10, 25.9, 30.14, 10.1, 29.1);
 
         HidePiece statues = piece("statues", "the empty place among the statues", HideRoom.GALLERY, EASY).in(24, 6, 15)
@@ -488,7 +496,7 @@ final class HideFurniture extends RoomWords {
 
         piece("trunk", "the travelling trunk", HideRoom.GALLERY, NORMAL).in(24, 6, 1).out(24, 6, 2).plays(Fun.KNOCK)
                 .shell(E, "minecraft:brown_wool", 24.02, 6, 1, 24.98, 8.2, 1.95).band("SWE", 6, 6.12, DARK)
-                .band("SWE", 8.08, 8.2, DARK).panel(S, 24.24, 24.34, 6, 8.2, TAN).panel(S, 24.66, 24.76, 6, 8.2, TAN)
+                .band("SWE", 8.08, 8.2, DARK).over().panel(S, 24.24, 24.34, 6, 8.2, TAN).panel(S, 24.66, 24.76, 6, 8.2, TAN)
                 .panel(W, 1.2, 1.3, 6, 8.2, TAN).panel(W, 1.65, 1.75, 6, 8.2, TAN)
                 .over().panel(S, 24.4, 24.6, 7.05, 7.25, GILT).panel(S, 24.08, 24.22, 7.4, 7.62, RED)
                 .panel(S, 24.42, 24.62, 7.55, 7.75, SKY).panel(S, 24.78, 24.94, 6.8, 7.0, LIME).panel(S, 24.4, 24.62, 6.45, 6.62, YELLOW)
@@ -526,7 +534,7 @@ final class HideFurniture extends RoomWords {
             piece(left ? "sunrise_left" : "sunrise_right", left ? "the left sunrise curtain" : "the right sunrise curtain",
                     HideRoom.BRIDGE, NORMAL).in(x, 6, 30).out(x, 6, 29).plays(Fun.SWISH)
                     .shell(left ? W : E, "minecraft:yellow_wool", x, 6, 30.1, x + 1, 9.6, 31).folds("NWE", 0.17)
-                    .band("NWE", 6, 6.14, ORANGE).over().band("NWE", 7.3, 7.42, RED)
+                    .over().band("NWE", 6, 6.14, ORANGE).over().band("NWE", 7.3, 7.42, RED)
                     .trim(GOLD, x - 0.04, 9.6, 30.02, x + 1.04, 9.72, 30.12);
         }
     }
@@ -557,7 +565,7 @@ final class HideFurniture extends RoomWords {
             double k = z + 0.5;
             Side front = first ? W : E;
             HidePiece cloud = piece(first ? "cloud" : "sleepy_cloud", first ? "the little cloud" : "the sleepy cloud",
-                    HideRoom.SKYWALK, NORMAL).in(x, 6, z).out(first ? 16 : 15, 6, z).plays(Fun.SWISH)
+                    HideRoom.SKYWALK, NORMAL).in(x, 6, z).out(first ? 16 : 15, 6, z).plays(Fun.SWISH).lit()
                     .shell(UP, CLOUD, x + 0.02, 6, z - 0.12, x + 0.98, 8.0, z + 1.12)
                     .more(CLOUD, x + 0.06, 6.2, z - 0.42, x + 0.94, 7.7, z + 1.42)
                     .more(CLOUD, x + 0.1, 6.35, z + 0.08, x + 0.9, 8.35, z + 0.92);
@@ -643,7 +651,7 @@ final class HideFurniture extends RoomWords {
 
         HidePiece hatch = piece("launch_hatch", "the launch hatch in the wall", HideRoom.ARCADE, HARD).in(2, 1, 31)
                 .out(2, 1, 32).plays(Fun.KNOCK).dig(2, 2, 31, 31).shell(W, "minecraft:black_concrete", 2, 1, 31, 3, 3, 31.98)
-                .more("minecraft:purple_concrete", 2, 1, 31, 3, 2, 31.99).panel(S, 2.12, 2.88, 1.12, 2.88, 0x22FFFFFF).over();
+                .more("minecraft:purple_concrete", 2, 1, 31, 3, 2, 31.99);
         for (double[] r : new double[][]{{2.16, 1.18}, {2.8, 1.18}, {2.16, 2.78}, {2.8, 2.78}, {2.16, 1.98}, {2.8, 1.98}}) {
             hatch.panel(S, r[0], r[0] + 0.04, r[1], r[1] + 0.04, 0x60FFFFFF); // rivets
         }
@@ -760,7 +768,7 @@ final class HideFurniture extends RoomWords {
                 .shell(UP, "minecraft:red_wool", 28, 1.38, 42.05, 31, 3.5, 43).stripes("NW", 0.2, 0xFFFFF0D8)
                 .over().panel(N, 28.5, 30.5, 2.05, 3.2, GILT).over().panel(N, 28.58, 30.42, 2.12, 3.13, 0xFF20304F);
         stage.over().panel(N, 28.58, 28.86, 2.12, 3.13, 0xFF9C1F2C).panel(N, 30.14, 30.42, 2.12, 3.13, 0xFF9C1F2C)
-                .panel(N, 28.58, 30.42, 2.12, 2.24, 0xFF4E9A4B)
+                .over().panel(N, 28.58, 30.42, 2.12, 2.24, 0xFF4E9A4B)
                 .art(N, 29.86, 2.55, 0.075, new String[]{"y.y.y", "yyyyy", "sssss", "sksks", "sssss", ".sms.", "ppppp", "ppppp"},
                         Map.of('y', GILT, 's', 0xFFF2C9A0, 'k', BLACK, 'm', RED, 'p', ROSE))
                 .art(N, 29.14, 2.55, 0.075, new String[]{"g.g.g", "ggggg", "gwgwg", "gkgkg", "ggggg", "gmmmg", ".ggg.", "ggggg"},
@@ -807,15 +815,15 @@ final class HideFurniture extends RoomWords {
             }
         }
         g.set(17, 2, 62, HEDGE).set(18, 2, 62, HEDGE).set(18, 0, 57, WARM).set(17, 0, 55, WARM).set(17, 0, 61, GREENLAMP)
-                .shell(UP, "minecraft:green_wool", 17, 1, 55.06, 19, 3, 56).leafy("N", HEDGE)
+                .shell(UP, "minecraft:green_wool", 17, 1, 55.06, 19, 3, 55.93).leafy("NS", HEDGE)
                 .item("PINK_TULIP", 17.3, 1.35, 56.4, 0, 0.7, "face").item("OXEYE_DAISY", 18.75, 1.35, 58.6, 0, 0.7, "face")
                 .item("ALLIUM", 17.25, 1.4, 58.7, 0, 0.8, "face").item("CORNFLOWER", 18.8, 1.35, 56.3, 0, 0.7, "face")
-                .item("LANTERN", 17.5, 2.7, 57.5, 0, 0.6, "face");
+                .item("LANTERN", 17.28, 2.76, 57.5, 0, 0.42, "face");
         cat(g, 17.35, 1, 57.4);
 
         HidePiece shed = piece("garden_shed", "the gardener's nook, behind the secret garden", HideRoom.GARDEN, HARD)
                 .in(18, 1, 61, 17, 1, 61, 17, 1, 60, 18, 1, 60, 17, 1, 59, 18, 1, 59).out(18, 1, 58).plays(Fun.LEAVES)
-                .shell(UP, "minecraft:green_wool", 17, 1, 59.06, 19, 3, 60).leafy("N", HEDGE);
+                .shell(UP, "minecraft:green_wool", 17, 1, 59.06, 19, 3, 59.93).leafy("NS", HEDGE);
         shed.item("IRON_SHOVEL", 17.12, 1.8, 61.3, 90, 0.8, "wall").item("WOODEN_HOE", 17.12, 1.8, 60.6, 90, 0.8, "wall")
                 .turned("minecraft:flower_pot", 18.7, 1, 61.7, 0.9, 0.9, 0.9, 0).turned("minecraft:potted_poppy", 18.35, 1, 61.72,
                         0.9, 0.9, 0.9, 0);

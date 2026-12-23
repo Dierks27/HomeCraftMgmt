@@ -233,15 +233,19 @@ class TeaPartyTest {
         assertFalse(stage.sees(dad).contains("castle_candles_lit"));
         for (int n = 1; n <= 7; n++) {
             assertEquals(n >= 3, stage.sees(dad).contains("castle_cake_3"), "from the third lid on there is a cake to be had");
-            Map<Guest, List<Food>> said = new HashMap<>();
+            Map<Guest, List<List<String>>> said = new HashMap<>();
             stage.run(70);
             stage.walk(dad, 27, 16, 44.5);
             stage.tap(dad, CastleSite.TABLE);
             for (int i = 0; i < 1000 && party.rules().phase() != Phase.SERVING; i++) {
                 stage.run(1);
                 for (int g : guests()) {
-                    if (party.rules().open(g, dad.getUniqueId(), stage.now)) {
-                        said.put(party.rules().animal(g), party.rules().wants(g));
+                    Spot over = new Spot(FakeStage.SITE.stools().get(g).at().x() + 0.5, 0, FakeStage.SITE.stools().get(g).at().z() + 0.5, 0, 0);
+                    List<String> there = stage.standing.values().stream().filter(s -> s.seenBy.contains(dad) && s.at.from(over) < 1
+                            && s.thing instanceof CastleStage.Shown).map(s -> ((CastleStage.Shown) s.thing).model()).toList();
+                    if (there.contains("hcm:castle_wish")) { // the cloud over the guest, as he sees it
+                        said.computeIfAbsent(party.rules().animal(g), k -> new ArrayList<>()).add(there.stream().filter(m ->
+                                m.contains("_food_")).sorted().toList());
                     }
                 }
                 assertTrue(clouds(dad, "castle_wish") <= 1, "one after another");
@@ -250,7 +254,9 @@ class TeaPartyTest {
             assertEquals(0, clouds(dad, "castle_wish"));
             assertEquals(guests().size(), said.size());
             for (int g : guests()) {
-                assertEquals(said.get(party.rules().animal(g)), party.rules().wants(g));
+                List<List<String>> told = said.get(party.rules().animal(g));
+                List<String> wants = party.rules().wants(g).stream().map(f -> "hcm:" + f.art()).sorted().toList();
+                assertTrue(told.size() >= 20 * wants.size() && told.stream().allMatch(wants::equals), wants + " but " + told);
                 Spot stool = new Spot(FakeStage.SITE.stools().get(g).at().x() + 0.5, 0, FakeStage.SITE.stools().get(g).at().z() + 0.5, 0, 0);
                 assertTrue(stage.standing.values().stream().anyMatch(s -> s.body != null && s.at.from(stool) < 0.5), "it sits there");
                 serve(dad, g);

@@ -282,8 +282,8 @@ class RingGuideTest {
         assertTrue(stage.said.contains("trail"), "and a trail runs there");
         f.look(90, 4);
         assertEquals(180, Math.abs(stage.arrow.steer), 1, "looking west: turn left");
-        f.look(0, 6);
-        assertNull(stage.arrow, "back on the screen");
+        f.look(0, 1);
+        assertNull(stage.arrow, "back on the screen: gone at once, so it never points past the ring");
         stage.said.clear();
         f.look(0, 12);
         assertEquals(List.of(), stage.said, "and quiet again");

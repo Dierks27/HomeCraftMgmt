@@ -493,7 +493,7 @@ final class LiveCastleStage implements CastleStage {
     public void sway(UUID player, Spot to, int ticks) {
         if (seats.get(player) instanceof Display seat && seat.isValid()) {
             seat.setTeleportDuration(Math.max(0, Math.min(59, ticks)));
-            seat.teleport(location(seat.getWorld(), to), io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS);
+            seat.teleport(location(seat.getWorld(), to)); // whoever sits on it stays on it
         }
     }
 

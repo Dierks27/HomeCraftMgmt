@@ -98,7 +98,7 @@ public final class DressCatalog {
             new Piece(STARTER_SUIT, Kind.DRESS, "Black Tuxedo", 0, null, true, Material.LEATHER_CHESTPLATE, 0x1C1D26,
                     0x17181F),
             new Piece("suit_dinner", Kind.DRESS, "White Dinner Jacket", 40, null, false, Material.LEATHER_CHESTPLATE,
-                    0xF4EFE2, 0x17181F),
+                    0xE9E1CE, 0x17181F),
             new Piece("suit_midnight", Kind.DRESS, "Midnight Tails", 40, null, false, Material.LEATHER_CHESTPLATE,
                     0x1E2C5E, 0x182247),
             new Piece("suit_prince", Kind.DRESS, "Prince's Coat", 80, null, false, Material.LEATHER_CHESTPLATE, 0x2A56C6,

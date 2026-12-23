@@ -8,6 +8,7 @@ import com.dierks.homecraft.pack.Paint.Shape;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static com.dierks.homecraft.pack.DressArt.GOLD;
 import static com.dierks.homecraft.pack.DressArt.GOLD_DARK;
@@ -271,8 +272,34 @@ final class SuitArt {
     private static void pockets(Side f, int line, int square) {
         f.box(1.5, 8.5, 3, 9, line).box(5, 8.5, 6.5, 9, line);
         if (square >= 0) {
-            f.box(5.5, 5.5, 6.5, 6, square).dot(6, 5, square);
+            f.box(6, 5.5, 7, 6, square).dot(6, 5, square);
         }
+    }
+
+    /** Two studs down the middle of a shirt front, as wide as the knot over them. */
+    private static void studs(Side f, int rgb) {
+        f.box(3.5, 3.5, 4.5, 4, rgb).box(3.5, 5, 4.5, 5.5, rgb);
+    }
+
+    /**
+     * A coat worn open, its front cut away from the waist in a curve: narrow lapels down either edge, and between them a
+     * waistcoat with a straight foot and two small points, and the shirt over it. Below that the trousers show.
+     */
+    private static void open(Coat c, int lapel, int bright, int calm, int vest, int seam) {
+        Side f = c.front();
+        Shape open = (x, y) -> Math.abs(x - 4) < 1.75 + Math.pow(Math.max(0, y - 7.9) / 4.2, 1.6) * 2.6;
+        Shape waistcoat = open.and(rect(0, 0, 8, 9).or(poly(2, 9, 3.6, 9, 2.8, 9.8)).or(poly(4.4, 9, 6, 9, 5.2, 9.8)));
+        cutaway(c, open.minus(waistcoat));
+        f.fill(waistcoat, vest);
+        f.fill(waistcoat.and((x, y) -> !open.in(x - 0.5, y) || !open.in(x + 0.5, y)), seam); // in the coat's shadow
+        Shape v = poly(2, -1, 6, -1, 6, 0.6, 4, 4.7, 2, 0.6).and(open);
+        f.fill(poly(1.4, -1, 6.6, -1, 6.6, 0.8, 4, 5.7, 1.4, 0.8).and(open), seam); // the waistcoat's own edge
+        f.fill(v, 0xFFFFFF);
+        Shape left = poly(1, -1, 2.4, -1, 2.4, 7.2, 1.9, 7.2, 1.4, 4.4, 0.6, 3.4, 1, 2.6);
+        f.fill(both(left), lapel);
+        f.rim(left, 1, 0, bright).rim(other(left), -1, 0, bright);
+        f.fill((x, y) -> y > 7 && !open.in(x, y) && open.in(x, y + 0.5), calm);
+        f.fill((x, y) -> y > 7 && !open.in(x, y) && (open.in(x + 0.5, y) || open.in(x - 0.5, y)), calm);
     }
 
     /** The front's closed edge from the button down, opening a little at the foot over the trousers. */
@@ -295,12 +322,12 @@ final class SuitArt {
                 front(f, 7, rgb, legs);
                 shirt(f, opening(7), 0xFAFCFF);
                 Shape collar = shawl(7, 1.6);
-                f.fill(both(collar), 0xFFF9EA);
-                f.rim(collar, -1, 0, 0xA89B7E).rim(other(collar), 1, 0, 0xA89B7E);
+                f.fill(both(collar), 0xFFFFFF); // satin, a clear step whiter than the cloth
+                f.rim(collar, -1, 0, 0xBDB195).rim(other(collar), 1, 0, 0xBDB195);
                 f.fill(opening(7).and((x, y) -> !opening(7).in(x - 0.5, y) || !opening(7).in(x + 0.5, y)), 0xC3C8D8);
-                pockets(f, 0xB9AE95, 0x20222B);
+                pockets(f, 0xB9AE95, -1);
                 bow(f, 0x0E0E14, 0x4A4E60);
-                f.dot(3.5, 3.5, 0x1C1D26).dot(3.5, 5, 0x1C1D26);
+                studs(f, 0x1C1D26);
                 f.box(3.5, 7.5, 4.5, 8.5, 0x20222B).dot(3.5, 7.5, 0x5A6078);
                 f.box(5, 3, 6.5, 4.5, 0xFFC83A).box(5.5, 3.5, 6, 4, 0x6B3E12); // a sunflower
             }
@@ -308,21 +335,13 @@ final class SuitArt {
                 cloth(c, rgb, 0xFFFFFF, SILVER);
                 back(c, rgb, 0x0F1736, 0);
                 c.back().box(2.5, 8.5, 3, 9, SILVER).box(5, 8.5, 5.5, 9, SILVER);
-                // cut away to the waist, a white waistcoat under it, and the trousers below that
-                Shape cut = poly(4, 7, 5.5, 8, 6.5, 9, 9, 10, 9, 13, -1, 13, -1, 10, 1.5, 9, 2.5, 8);
-                Shape vest = poly(2.9, 5, 5.1, 5, 6.6, 7, 6.6, 9.6, 5.4, 10.6, 4, 9.5, 2.6, 10.6, 1.4, 9.6, 1.4, 7);
-                cutaway(c, cut.minus(vest));
-                f.fill(cut.and(vest), 0xF2F5FB);
-                f.rim(cut.and(vest), 0, 1, 0xB9C6E8);
-                shirt(f, opening(6.6), 0xFFFFFF);
-                lapels(f, peaked(6.6), 0x0F1736, 0x5570C8);
-                f.rim(cut.or(opening(6.6)), 0, -1, 0x5570C8);
-                f.fill(opening(6.6).and(rect(0, 0, 8, 3.5)), 0x98A6CC); // the shirt in the white bow's shadow
-                bow(f, 0xFFFFFF, 0xDCE3F4);
-                f.dot(3.5, 7.5, SILVER_DARK).dot(3.5, 8.5, SILVER_DARK);
-                for (double y : new double[]{5.5, 7}) {
-                    f.dot(2, y, SILVER).dot(5.5, y, SILVER);
+                open(c, 0x0F1736, 0x5570C8, 0x3E55A0, 0xF4F6FC, 0xC3CCE2);
+                bow(f, 0x8FD3FF, 0xEAF8FF); // ice blue: a white one is not seen on a white shirt
+                f.box(2.5, 3, 3.5, 3.5, 0xA9B8DA).box(4.5, 3, 5.5, 3.5, 0xA9B8DA).box(3.5, 2.5, 4.5, 3, 0xA9B8DA);
+                for (double y : new double[]{6.5, 7.5, 8.5}) {
+                    f.box(3.5, y - 0.5, 4.5, y, SILVER_DARK);
                 }
+                f.dot(1.5, 7.5, SILVER).dot(6, 7.5, SILVER);
                 f.box(5.5, 3, 6, 4.5, 0xBFE9FF).box(5, 3.5, 6.5, 4, 0xBFE9FF).dot(5.5, 3.5, 0xFFFFFF); // a snowflake
             }
             case "suit_prince" -> prince(c, rgb, legs);
@@ -343,7 +362,7 @@ final class SuitArt {
                 f.fill(both(collar), 0x16131A);
                 f.rim(collar, -1, 0, 0x6A6078).rim(other(collar), 1, 0, 0x6A6078);
                 bow(f, 0x0E0E14, 0x4A4E60);
-                f.dot(3.5, 3.5, GOLD).dot(3.5, 5, GOLD);
+                studs(f, GOLD);
                 for (double y : new double[]{8, 9.5}) { // two frogs
                     f.box(2, y, 6, y + 0.5, 0x16131A).dot(2, y - 0.5, 0x16131A).dot(5.5, y - 0.5, 0x16131A);
                     f.box(3.5, y, 4.5, y + 0.5, GOLD);
@@ -358,22 +377,10 @@ final class SuitArt {
                 cloth(c, rgb, 0xFFFFFF, 0xF2447F);
                 back(c, rgb, 0x8C93A6, 0);
                 c.back().box(2.5, 8.5, 3, 9, 0xFF8FC8).box(5, 8.5, 5.5, 9, 0xFF8FC8);
-                Shape cut = (x, y) -> y > 7 + Math.pow(Math.abs(x - 4) / 2.6, 2) * 3; // a morning coat's curve
-                Shape vest = poly(2, 4, 6, 4, 6.7, 9.6, 5.4, 10.6, 4, 9.6, 2.6, 10.6, 1.3, 9.6);
-                cutaway(c, cut.minus(vest));
-                Shape open = opening(8);
-                f.fill(cut.and(vest).or(open), 0xFF8FC8);
-                f.rim(cut.and(vest), 0, 1, 0xE070A8);
-                f.fill(open.and(rect(0, 0, 8, 5)), 0xE070A8); // its own edge, and the shirt above it
-                f.fill(open.and(poly(0, -1, 8, -1, 8, 3.6, 4, 5, 0, 3.6)), 0xFFFFFF);
-                f.box(3.5, 5.5, 4, 10, 0xE070A8);
-                lapels(f, peaked(7), 0x8C93A6, 0xD3D8E4);
-                f.rim(cut, 0, -1, 0x7C8296);
+                open(c, 0x8C93A6, 0xD3D8E4, 0x7C8296, 0xFF8FC8, 0xE070A8);
                 bow(f, 0xE02E6C, 0xFF9CC2);
-                for (double y : new double[]{7.5, 8.5}) {
-                    f.dot(4, y, 0xFFFFFF);
-                }
-                heart(f, 5, 4);
+                heart(f, 3, 6);
+                f.box(3.5, 8, 4.5, 8.5, 0xFFFFFF);
                 c.arm()[0].box(0, 8, 4, 8.5, 0xFF8FC8);
                 c.arm()[1].box(0, 8, 4, 8.5, 0xFF8FC8);
                 c.arm()[2].box(0, 8, 4, 8.5, 0xFF8FC8);
@@ -387,7 +394,7 @@ final class SuitArt {
                 shirt(f, opening(7), WHITE);
                 lapels(f, peaked(7), 0x24123F, 0x9B6BD6);
                 bow(f, GOLD, GOLD_DARK);
-                f.dot(3.5, 3.5, GOLD).dot(3.5, 5, GOLD);
+                studs(f, GOLD);
                 f.box(3.5, 7.5, 4.5, 8.5, GOLD).dot(3.5, 7.5, GOLD_LIGHT);
                 star(f, 1.5, 8.5);
                 star(f, 5, 9.5);
@@ -423,7 +430,7 @@ final class SuitArt {
                 pockets(f, 0x0C0D12, 0xFDFDFF);
                 f.box(1.5, 8, 3, 8.5, 0x343848).box(5, 8, 6.5, 8.5, 0x343848);
                 bow(f, 0x0E0E14, 0x4A4E60);
-                f.dot(3.5, 3.5, 0x1C1D26).dot(3.5, 5, 0x1C1D26);
+                studs(f, 0x1C1D26);
                 f.box(3.5, 7.5, 4.5, 8.5, 0x4A4E60).dot(3.5, 7.5, 0x9298B0);
                 f.box(5.5, 3, 6.5, 4, 0xD0213A).dot(5.5, 3, 0xFF6B7D).dot(5.5, 4, 0x3E8E3A); // a red rose
             }
@@ -444,10 +451,10 @@ final class SuitArt {
         s.box(x + 0.5, y, x + 1, y + 1.5, GOLD).box(x, y + 0.5, x + 1.5, y + 1, GOLD).dot(x + 0.5, y + 0.5, GOLD_LIGHT);
     }
 
-    /** The Pink Dress's white heart, small, on the breast. */
+    /** The Pink Dress's own white heart, small, on the waistcoat. */
     private static void heart(Side f, double x, double y) {
-        f.dot(x, y, 0xFFFFFF).dot(x + 1, y, 0xFFFFFF).box(x, y + 0.5, x + 1.5, y + 1, 0xFFFFFF).dot(x + 0.5, y + 1, 0xFFFFFF);
-        f.dot(x + 0.5, y, 0xF2447F);
+        f.dot(x, y, 0xFFFFFF).dot(x + 1.5, y, 0xFFFFFF).box(x, y + 0.5, x + 2, y + 1, 0xFFFFFF);
+        f.box(x + 0.5, y + 1, x + 1.5, y + 1.5, 0xFFFFFF);
     }
 
     /** The Prince's Coat: a closed blue tunic, gold collar, frogs and epaulettes, a crimson sash and a white belt. */
@@ -506,10 +513,11 @@ final class SuitArt {
         }
         c.hem().cloth(shade(navy, 0.8));
         Shape body = rect(0, 0, 8, 12);
+        double[] band = {0, 3, 5, 6.5, 8.5, 10, 12}; // the red one longer: the chin hides its top
         for (Side s : new Side[]{c.right(), c.front(), c.left()}) {
             for (int i = 0; i < 6; i++) {
-                s.fill(body.and(rect(0, i * 2, 8, i * 2 + 2)), RAINBOW[i]);
-                s.fill(body.and(rect(0, i * 2 + 1.5, 8, i * 2 + 2)), shade(RAINBOW[i], 0.93));
+                s.fill(body.and(rect(0, band[i], 8, band[i + 1])), RAINBOW[i]);
+                s.fill(body.and(rect(0, band[i + 1] - 0.5, 8, band[i + 1])), shade(RAINBOW[i], 0.93));
             }
         }
         Side f = c.front();
@@ -527,7 +535,7 @@ final class SuitArt {
             f.dot(at[0], at[1], GOLD_LIGHT);
         }
         f.box(5.5, 7.5, 6.5, 8, navy).box(1.5, 7.5, 2.5, 8, navy);
-        bow(f, 0xFF5FA8, 0xFFA8CF);
+        bow(f, navy, GOLD);
         // the back: navy satin with a half belt
         Side b = c.back().cloth(navy);
         b.box(2, 0, 6, 1, white).tint(rect(3.5, 1, 4, 12), 0.8);
@@ -690,12 +698,18 @@ final class SuitArt {
                 for (Side s : leg) {
                     s.box(0, 9, 4, 9.5, 0x30323E);
                 }
-                leg[1].box(1, 10.5, 2, 11, 0xC8CCDC).dot(1, 10.5, 0xFFFFFF).dot(2, 10.5, 0x6A7088).box(2.5, 11, 3.5, 11.5, 0x3E4254);
-                leg[1].box(1.5, 9.5, 2.5, 10, 0x6A7088);
+                leg[1].box(1, 10.5, 2, 11, 0xFFFFFF).box(0.5, 10, 3, 10.5, 0x2A2C38); // one glint on a round toe
                 leg[0].box(1, 10.5, 3.5, 11, 0x5A6078);
                 leg[3].tint(rect(0, 9.5, 4, 11.5), 0.7).box(1, 10, 3, 10.5, 0x3E4254);
             }
         }
+        // a dark line between the two, so that they are a pair of shoes and not one box: the two boxes overlap by a pixel and
+        // a half in front, each showing the other's edge, so the line is on the inner pixel's outer half, its edge soft
+        double top = piece.id().equals("shoes_spats") ? 8.5 : from;
+        double dark = lum(rgb) < 60 ? 0.2 : 0.45;
+        leg[1].tint(rect(3, top, 3.5, 12), dark).tint(rect(3.5, top, 4, 12), 0.82);
+        leg[3].tint(rect(0.5, top, 1, 12), dark).tint(rect(0, top, 0.5, 12), 0.82);
+        leg[2].tint(rect(0, top, 4, 12), 0.6);
         return t;
     }
 
@@ -723,12 +737,13 @@ final class SuitArt {
             case "cape_royal" -> 0xF8E4CC;
             default -> 0x9B6BD6;
         };
-        double deep = id.equals("cape_opera") ? 0.13 : 0.17;
+        boolean plain = id.equals("cape_opera"); // nothing on it but its folds: few, soft and not all alike
         // the outside: its columns run from the shoulder (0) to the spine
         new Side(t, 36, 2, 10, 20).each((x, y, i, r) -> {
             if (i < seam(r)) {
                 double d = seam(r) - i; // from the middle of the back
-                double fold = 1 + deep * Math.cos(d * Math.PI * 2 / 3.1) * Math.min(1, 0.35 + r / 9);
+                double fold = plain ? 1 + (0.07 + 0.05 * r / 20) * Math.cos(d * Math.PI * 2 / 5 + 0.9 * Math.sin(d * 0.8))
+                        : 1 + 0.17 * Math.cos(d * Math.PI * 2 / 3.1) * Math.min(1, 0.35 + r / 9);
                 t.set(x, y, shade(outside(id, piece, r, d), fold));
             }
         });
@@ -820,6 +835,9 @@ final class SuitArt {
         add(b, swatch, lo, y0, lo + t, lo + t, y1, hi - t);
         add(b, swatch, hi - t, y0, lo + t, hi, y1, hi - t);
     }
+
+    /** What is worn on the head and isn't made of anything that glints. */
+    static final Set<String> FELT = Set.of("hat_top", "hat_bowler", "moustache_curly");
 
     /** The box model of a gentleman's hat, crown or funny face; {@code null} for any other name. */
     static Shape3 shape(String id) {
@@ -919,14 +937,15 @@ final class SuitArt {
                 return new Shape3(sw, b);
             }
             case "moustache_curly" -> {
-                int[] sw = {0x4A2C17, 0x6E4526, 0x33200F};
-                add(b, 0, 6.4, 4.6, -0.15, 9.6, 5.9, 0.75);
-                pair(b, 0, 4.2, 4.2, -0.05, 6.6, 5.6, 0.75);
-                pair(b, 0, 2.8, 4.5, 0, 4.4, 5.8, 0.75);
-                pair(b, 1, 1.9, 5.3, 0, 2.9, 7.1, 0.75);
-                pair(b, 1, 2.5, 6.7, 0.05, 3.7, 7.3, 0.7);
-                pair(b, 1, 4.6, 5.3, -0.12, 6.2, 5.75, 0.7);
-                add(b, 2, 7.8, 4.7, -0.2, 8.2, 5.8, 0.75);
+                int[] sw = {0x4A2C17, 0x8A5A34, 0x33200F}; // over the mouth, well under the eyes; its upper edge light
+                add(b, 0, 6.4, 3.3, -0.15, 9.6, 4.5, 0.75);
+                add(b, 1, 6.4, 4.5, -0.15, 9.6, 4.9, 0.75);
+                pair(b, 0, 4.6, 2.9, -0.05, 6.5, 4.1, 0.75);
+                pair(b, 1, 4.6, 4.1, -0.05, 6.5, 4.5, 0.75);
+                pair(b, 0, 3.4, 3.2, 0, 4.7, 4.4, 0.75);
+                pair(b, 1, 2.6, 3.9, 0, 3.5, 5.6, 0.75);
+                pair(b, 1, 3.1, 5.3, 0.05, 4.1, 5.9, 0.7);
+                add(b, 2, 7.8, 3.3, -0.2, 8.2, 4.9, 0.75);
                 return new Shape3(sw, b);
             }
             default -> {
@@ -984,7 +1003,7 @@ final class SuitArt {
             for (int y : new int[]{13, 16, 19}) {
                 p.dot(16, y, GOLD).dot(17, y, GOLD);
             }
-            iconBow(p, 5.8, 0xFF5FA8, 0xFFC4E0);
+            iconBow(p, 5.8, 0x24305E, GOLD);
             return;
         }
         if (id.equals("suit_midnight") || id.equals("suit_rose")) { // the tails beside the legs
@@ -1010,8 +1029,8 @@ final class SuitArt {
             case "suit_midnight" -> {
                 satin = 0x0F1736;
                 edge = 0x6E88E0;
-                bow = 0xFFFFFF;
-                knot = 0xB9C6E8;
+                bow = 0x8FD3FF;
+                knot = 0xEAF8FF;
             }
             case "suit_velvet" -> {
                 satin = 0x16131A;
@@ -1060,9 +1079,6 @@ final class SuitArt {
             p.fill(poly(14, 8.5, 18, 8.5, 21, 17, 18.6, 19.5, 16, 17.8, 13.4, 19.5, 11, 17), 0xFF8FC8);
             p.fill(poly(9, 21, 9, 19.5, 11, 17, 13.4, 19.5, 16, 17.8, 18.6, 19.5, 21, 17, 23, 19.5, 23, 21), legs);
             p.fill(poly(13.2, 3, 18.8, 3, 16, 9.8), WHITE);
-            for (int y : new int[]{11, 13, 15}) {
-                p.dot(16, y, WHITE);
-            }
         } else {
             p.over(rect(15.5, 14, 16.4, 21), shade(c, lum(c) < 60 ? 0.5 : 0.8));
         }
@@ -1089,8 +1105,8 @@ final class SuitArt {
                 p.fill(rect(20, 10, 22, 11), GOLD);
             }
             case "suit_rose" -> {
-                p.fill(circle(19.9, 11.2, 1.1).or(circle(21.8, 11.2, 1.1)), WHITE);
-                p.fill(poly(18.8, 11.6, 22.9, 11.6, 20.85, 14), WHITE);
+                p.fill(two(circle(15, 13, 1.2)), WHITE); // her heart
+                p.fill(poly(13.8, 13.4, 18.2, 13.4, 16, 16), WHITE);
             }
             case "suit_starlight" -> {
                 for (double[] s : new double[][]{{11.5, 16.5}, {20.7, 13.6}, {20, 18.8}, {7, 14}, {25, 12}}) {
@@ -1269,6 +1285,23 @@ final class SuitArt {
                 }
             }
         }
+    }
+
+    /** The pane over a piece that isn't theirs yet: pale, seen through, with a golden padlock in its corner. */
+    static int[] locked() {
+        Paint p = new Paint();
+        p.fill(round(23, 14, 30, 24, 3).minus(round(25, 16, 28, 26, 1.2)), 0xD9E1EA);
+        p.fill(rect(22, 21, 31, 30), GOLD);
+        p.over(rect(22, 28, 31, 30), GOLD_DARK);
+        p.over(rect(22, 21, 31, 22), GOLD_LIGHT);
+        p.fill(rect(26, 23, 27, 27), 0x5A3A08);
+        p.outline();
+        for (int i = 0; i < p.px.length; i++) {
+            if (p.px[i] == 0) {
+                p.px[i] = 0x9CBCD0E8;
+            }
+        }
+        return p.px;
     }
 
     /** The picture that turns to the gentleman's page: a top hat over a moustache over a bow tie. */

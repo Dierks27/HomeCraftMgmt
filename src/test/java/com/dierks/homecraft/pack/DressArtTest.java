@@ -175,19 +175,40 @@ class DressArtTest {
             JsonObject model = json(ClubModels.itemPath(name)).getAsJsonObject("model");
             assertEquals("minecraft:model", model.get("type").getAsString());
             assertEquals("hcm:item/placeholder/" + name, model.get("model").getAsString());
-            JsonObject tint = model.getAsJsonArray("tints").get(0).getAsJsonObject();
-            assertEquals("minecraft:constant", tint.get("type").getAsString());
-            int value = tint.get("value").getAsInt();
-            boolean his = DressCatalog.GENTLEMAN.stream().anyMatch(p -> p.id().equals(of));
-            assertEquals(his ? DressArt.DUSK_TINT : DressArt.SHADOW_TINT, value, name);
-            int most = his ? 0x78 : 0x60; // a dark suit in the dark would look like every other
-            assertTrue((value >> 16 & 0xFF) < most && (value >> 8 & 0xFF) < most && (value & 0xFF) < most, "dark");
-            JsonObject flat = json(ClubModels.placeholderModelPath(name));
-            assertEquals("hcm:item/dressup/" + of, flat.getAsJsonObject("textures").get("layer0").getAsString(),
+            JsonObject pictures = json(ClubModels.placeholderModelPath(name)).getAsJsonObject("textures");
+            if (DressCatalog.GENTLEMAN.stream().anyMatch(p -> p.id().equals(of))) { // black in the dark is only black
+                assertFalse(model.has("tints"), name);
+                assertEquals("hcm:item/dressup/" + DressArt.LOCKED, pictures.get("layer1").getAsString(), name);
+            } else {
+                JsonObject tint = model.getAsJsonArray("tints").get(0).getAsJsonObject();
+                assertEquals("minecraft:constant", tint.get("type").getAsString());
+                int value = tint.get("value").getAsInt();
+                assertEquals(DressArt.SHADOW_TINT, value, name);
+                assertTrue((value >> 16 & 0xFF) < 0x60 && (value >> 8 & 0xFF) < 0x60 && (value & 0xFF) < 0x60, "dark");
+                assertFalse(pictures.has("layer1"), "the princess's page is as it was: " + name);
+            }
+            assertEquals("hcm:item/dressup/" + of, pictures.get("layer0").getAsString(),
                     "the piece's own picture: no second PNG to repaint");
             assertFalse(FILES.containsKey(DressArt.iconPath(name)));
         }
         assertEquals(DressCatalog.ALL.size() + 1, n, "every piece, and the unicorn");
+    }
+
+    @Test
+    void aGentlemansPieceNotOwnedYetIsBehindFrostedGlassWithAPadlock() throws IOException {
+        BufferedImage pane = image(DressArt.iconPath(DressArt.LOCKED));
+        int through = 0;
+        int lock = 0;
+        for (int y = 0; y < 32; y++) {
+            for (int x = 0; x < 32; x++) {
+                int a = pane.getRGB(x, y) >>> 24;
+                assertTrue(a >= 0x80, "nowhere clear");
+                lock += a == 255 ? 1 : 0;
+                through += a < 255 ? 1 : 0;
+                assertTrue(a < 255 || x >= 20 && y >= 12, "the padlock keeps to its corner: " + x + "," + y);
+            }
+        }
+        assertTrue(lock > 80 && through > 800, lock + " " + through);
     }
 
     // ---- what is worn on the head ------------------------------------------------------------------------------------

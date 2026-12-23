@@ -35,7 +35,9 @@ import static com.dierks.homecraft.pack.Paint.shade;
  *   <li><b>A picture of every piece</b> ({@code textures/item/dressup/<id>.png}, {@value #ICON} x {@value #ICON}): what
  *   the Wardrobe shows and what the worn item looks like in an inventory slot. Its item definition is
  *   {@code items/<id>.json} ({@code hcm:<id>}); {@code items/<id>_shadow.json} is the same picture tinted dark, the
- *   silhouette of a piece not owned yet (no second picture: a repainted picture's silhouette follows it).</li>
+ *   silhouette of a piece not owned yet (no second picture: a repainted picture's silhouette follows it). A gentleman's
+ *   piece would be as dark in the dark as it is by itself, so his are the same picture behind one pane of frosted glass with
+ *   a padlock ({@code textures/item/dressup/wardrobe_locked.png}).</li>
  *   <li><b>The head pieces, worn</b>: a small model of boxes ({@code models/item/dressup/<id>_worn.json}) with its own
  *   16 x 16 sheet of colour swatches ({@code textures/block/dressup/<id>.png}; under {@code block/}, where 26.x reads a
  *   box model's textures, see {@link PackModels}). The item definition picks it with {@code minecraft:select} on the
@@ -88,8 +90,8 @@ public final class DressArt {
 
     /** A silhouette's tint (ARGB): the picture's own colours times this. */
     static final int SHADOW_TINT = 0xFF2A2436;
-    /** A suit's: a black tuxedo's silhouette would be the same as every other suit's, so theirs is only dusky. */
-    static final int DUSK_TINT = 0xFF605A70;
+    /** What lies over a gentleman's piece that isn't theirs yet: frosted glass and a padlock, clear all but the picture. */
+    static final String LOCKED = "wardrobe_locked";
 
     private static final String NS = ClubModels.NS;
     private static final String ROOT = "assets/" + NS + "/";
@@ -721,6 +723,19 @@ public final class DressArt {
         return t.px;
     }
 
+    /** The same for a hat of felt: no glints, which are stray light patches on something big and dark, only softly shaded. */
+    static int[] felt(int[] swatches) {
+        Tex t = new Tex(16, 16);
+        double[] row = {1.05, 1, 0.97, 0.92};
+        for (int i = 0; i < 16; i++) {
+            for (int y = 0; y < 4; y++) {
+                t.fill(i % 4 * 4, i / 4 * 4 + y, i % 4 * 4 + 4, i / 4 * 4 + y + 1,
+                        shade(swatches[Math.min(i, swatches.length - 1)], row[y]));
+            }
+        }
+        return t.px;
+    }
+
     /** A box model's JSON: its swatch sheet as the one texture, each box's faces a little inside its swatch. */
     static String modelJson(String sheet, Shape3 s) {
         StringBuilder el = new StringBuilder();
@@ -1106,14 +1121,24 @@ public final class DressArt {
     }
 
     /** {@code name}'s silhouette, {@code hcm:<name>_shadow}: the same picture, tinted dark (a model of its own). */
-    private static void shadow(List<PackFile> out, String name, int tint) {
+    private static void shadow(List<PackFile> out, String name) {
         String shadow = name + "_shadow";
         out.add(new PackFile(ClubModels.itemPath(shadow), utf8("{\"model\":{\"type\":\"minecraft:model\","
                 + "\"model\":\"" + NS + ":item/placeholder/" + shadow + "\",\"tints\":[{\"type\":"
-                + "\"minecraft:constant\",\"value\":" + tint + "}]}}\n"), shadow, What.NAME));
+                + "\"minecraft:constant\",\"value\":" + SHADOW_TINT + "}]}}\n"), shadow, What.NAME));
         out.add(new PackFile(ClubModels.placeholderModelPath(shadow), utf8("{\"parent\":"
                 + "\"minecraft:item/generated\",\"textures\":{\"layer0\":\"" + NS + ":item/" + DIR + "/" + name
                 + "\"}}\n"), shadow, What.NAME));
+    }
+
+    /** A gentleman's piece not owned yet, under the same kind of name: its picture behind the frosted pane. */
+    private static void locked(List<PackFile> out, String name) {
+        String shadow = name + "_shadow";
+        out.add(new PackFile(ClubModels.itemPath(shadow), utf8("{\"model\":{\"type\":\"minecraft:model\","
+                + "\"model\":\"" + NS + ":item/placeholder/" + shadow + "\"}}\n"), shadow, What.NAME));
+        out.add(new PackFile(ClubModels.placeholderModelPath(shadow), utf8("{\"parent\":"
+                + "\"minecraft:item/generated\",\"textures\":{\"layer0\":\"" + NS + ":item/" + DIR + "/" + name
+                + "\",\"layer1\":\"" + NS + ":item/" + DIR + "/" + LOCKED + "\"}}\n"), shadow, What.NAME));
     }
 
     private static String layer(String type, String texture) {
@@ -1143,12 +1168,17 @@ public final class DressArt {
                     + "/" + id + "_worn\"}}],\"fallback\":" + flatDefinition(id) + "}}\n";
             out.add(new PackFile(ClubModels.itemPath(id), utf8(def), id, What.NAME));
             flat(out, id);
-            // its silhouette: the same picture, tinted dark
-            shadow(out, id, gentleman(p) ? DUSK_TINT : SHADOW_TINT);
+            // how it looks before it is theirs: the same picture, tinted dark or behind the pane
+            if (gentleman(p)) {
+                locked(out, id);
+            } else {
+                shadow(out, id);
+            }
             switch (p.kind()) {
                 case HEAD -> {
                     out.add(new PackFile(wornModelPath(id + "_worn"), utf8(modelJson(id, shape)), id, What.PATH));
-                    out.add(new PackFile(sheetPath(id), png(sheet(shape.swatches()), 16, 16), id, What.PATH));
+                    out.add(new PackFile(sheetPath(id), png(SuitArt.FELT.contains(id) ? felt(shape.swatches()) : sheet(shape.swatches()),
+                            16, 16), id, What.PATH));
                 }
                 case DRESS -> {
                     equipment(out, id, layer("humanoid", id), layer("humanoid_leggings", id));
@@ -1175,7 +1205,8 @@ public final class DressArt {
                     What.NAME));
             flat(out, name);
         }
-        shadow(out, CALL, SHADOW_TINT); // the unicorn's tile in the Wardrobe before it is theirs
+        out.add(new PackFile(iconPath(LOCKED), png(SuitArt.locked(), ICON, ICON), null, What.PATH));
+        shadow(out, CALL); // the unicorn's tile in the Wardrobe before it is theirs
         // the unicorn: its coat, and its horn (a box model, drawn by an item display)
         equipment(out, UNICORN, layer("horse_body", UNICORN));
         out.add(new PackFile(layerPath("horse_body", UNICORN), png(unicorn(), 64, 64), null, What.PATH));

@@ -998,6 +998,9 @@ public final class GamesConfig {
         for (String k : DailySettings.OPTIONAL_KEYS) {
             out.add(block(Slots.DAILY) + "." + k);
         }
+        for (String k : DailySettings.RETIRED_KEYS) {
+            out.add(block(Slots.DAILY) + "." + k);
+        }
         return List.copyOf(out);
     }
 

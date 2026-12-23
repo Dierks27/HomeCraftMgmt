@@ -72,6 +72,10 @@ public final class DropsTogether {
             games.tell(host, Refusal.of("Nobody is free to drop right now."));
             return;
         }
+        if (EndlessScores.is(base) && free.size() == 1) {
+            trials.beginTogether(free.get(0), base); // one alone has their own hearts, flag and records
+            return;
+        }
         if (lobby.start(host.getUniqueId(), 1) != null) {
             return;
         }
@@ -80,14 +84,31 @@ public final class DropsTogether {
             names.put(p.getUniqueId(), p.getName());
         }
         long wait = 20L * games.settings(com.dierks.homecraft.games.group.PlayTogether.SPEC).dropWaitSeconds();
-        DropTogether drop = new DropTogether(lobby.id(), base.id(), base.name(), DropperLayout.levels(base), names, wait);
+        boolean endless = EndlessScores.is(base);
+        DropTogether drop = endless
+                ? DropTogether.endless(lobby.id(), base.id(), base.name(), names, wait, flag(games, names.keySet()))
+                : new DropTogether(lobby.id(), base.id(), base.name(), DropperLayout.levels(base), names, wait);
         drops.put(lobby.id(), drop);
         say(lobby, "&bDrop together on " + base.name() + "! &7Everyone jumps on Go; whoever lands waits in the pool"
-                + " for the others.");
+                + " for the others." + (endless ? " You have 3 hearts together: a level costs one only when nobody lands it"
+                + " without a bonk." : ""));
         for (int i = 0; i < free.size(); i++) {
             UUID id = free.get(i).getUniqueId();
             games.later(trials, i / 2, () -> seat(drop, id, base));
         }
+    }
+
+    /**
+     * The level an endless group's first go starts on: the lowest of their flags, so everyone has been that deep; the
+     * top when somebody has none yet.
+     */
+    private static int flag(GamesService games, java.util.Collection<UUID> players) {
+        int low = Integer.MAX_VALUE;
+        for (UUID id : players) {
+            Long deepest = games.scores().best(id, EndlessScores.GAME, EndlessScores.DEEP);
+            low = Math.min(low, EndlessDrop.flag(deepest == null ? 0 : deepest));
+        }
+        return low == Integer.MAX_VALUE ? 1 : low;
     }
 
     private void seat(DropTogether drop, UUID id, Course base) {
@@ -143,6 +164,9 @@ public final class DropsTogether {
         PartyLobby lobby = trials.games().parties().get(drop.lobbyId());
         if (lobby != null) {
             lobby.finish();
+        }
+        if (drop.endless()) {
+            return; // it has no end to sum up: everybody read how deep they got when the hearts were gone
         }
         List<String> chat = new ArrayList<>();
         chat.add("&bDrop together on " + drop.courseName() + ":");

@@ -24,8 +24,19 @@ import java.util.UUID;
  * </ul>
  * A run that landed every level by itself is a normal counted run (its clock ran through the waits, so it is never
  * faster than the same drops alone), once, under Time Trials' own rules and caps.
+ *
+ * <p><b>The Endless Dropper together</b> ({@link #endless}). The levels are counted by their number, never by shaft
+ * ({@link #ENDLESS_LEVELS} of them, more than anyone falls in an evening), and the group has {@value EndlessDrop#HEARTS}
+ * hearts between them. A level costs one only when it is done and NOBODY landed it without a bonk, and never more than
+ * one, so one player's bonks can't end the go for the others, and anybody can save a level somebody else bonked. The
+ * flags give a heart back as they do alone. When the hearts are gone the group's number stands and everyone keeps
+ * falling for fun, until the leader starts a new go ({@link #newGo}): every run sees its number has changed on the
+ * same tick and goes to the level it starts on. Someone who leaves drops out; the others keep the hearts.
  */
 final class DropTogether {
+
+    /** How many levels an endless drop counts. Past the last one nobody waits for anybody, and all goes on. */
+    static final int ENDLESS_LEVELS = 1_000;
 
     /** After the first one stands on the ledge, the 3-2-1 waits this long for the rest (ticks). */
     static final long ARRIVE_TICKS = 200;
@@ -41,12 +52,17 @@ final class DropTogether {
         boolean done;
         boolean carried;
         boolean counted;
+        /** Endless: the level their own flag starts a go on (1: no flag). */
+        int flag = 1;
         long ms = -1;
         final boolean[] splashed;
+        /** Endless: the levels they bonked on before landing. */
+        final boolean[] bonked;
 
         Member(String name, int levels) {
             this.name = name;
             this.splashed = new boolean[levels];
+            this.bonked = new boolean[levels];
         }
 
         boolean dropping() {
@@ -66,12 +82,36 @@ final class DropTogether {
     private long goTick = -1;
     private boolean endedEarly;
 
+    /** Whether the levels go on for ever, and there are hearts. */
+    private final boolean endless;
+    /** Which go this is, from 1; a run on an older one goes to {@link #startLevel}. */
+    private int go = 1;
+    private int startLevel = 1;
+    private int hearts = EndlessDrop.HEARTS;
+    private boolean over;
+    /** The last level done with hearts left in this go (0: none yet). */
+    private int done;
+
     /**
      * @param levels    how many levels the Dropper has
      * @param names     who drops, in line-up order
      * @param waitTicks how long the others have to land once the first one has splashed
      */
     DropTogether(long lobbyId, String courseId, String courseName, int levels, Map<UUID, String> names, long waitTicks) {
+        this(lobbyId, courseId, courseName, levels, names, waitTicks, false);
+    }
+
+    /** An endless drop, its first go from level {@code startLevel} (1-based). */
+    static DropTogether endless(long lobbyId, String courseId, String courseName, Map<UUID, String> names, long waitTicks,
+                                int startLevel) {
+        DropTogether d = new DropTogether(lobbyId, courseId, courseName, ENDLESS_LEVELS, names, waitTicks, true);
+        d.startLevel = Math.max(1, startLevel);
+        return d;
+    }
+
+    private DropTogether(long lobbyId, String courseId, String courseName, int levels, Map<UUID, String> names,
+                         long waitTicks, boolean endless) {
+        this.endless = endless;
         this.lobbyId = lobbyId;
         this.courseId = courseId;
         this.courseName = courseName;
@@ -177,8 +217,128 @@ final class DropTogether {
         }
         if (all || endedEarly || tick - firstSplash[level] >= waitTicks) {
             released[level] = true;
+            if (endless) {
+                settle(level);
+            }
         }
         return released[level];
+    }
+
+    // ---- endless: the group's hearts ------------------------------------------------------------------------
+
+    /**
+     * Endless: {@code id} bonked on {@code level} (0-based) before landing it. It costs nothing by itself: whether the
+     * level costs a heart is known once it is done ({@link #settle}).
+     */
+    void bonked(UUID id, int level) {
+        Member m = members.get(id);
+        if (m != null && level >= 0 && level < levels && !m.splashed[level]) {
+            m.bonked[level] = true;
+        }
+    }
+
+    /** {@code level} is done, once: a heart when nobody landed it clean, a heart back on a flag, the group's number. */
+    private void settle(int level) {
+        if (over) {
+            return;
+        }
+        boolean clean = false;
+        for (Member m : members.values()) {
+            clean |= m.splashed[level] && !m.bonked[level];
+        }
+        if (!clean && --hearts <= 0) {
+            over = true;
+            return;
+        }
+        done = level + 1;
+        if (EndlessDrop.givesHeart(done) && hearts < EndlessDrop.HEARTS) {
+            hearts++;
+        }
+    }
+
+    boolean endless() {
+        return endless;
+    }
+
+    /** The hearts the group has left. */
+    int hearts() {
+        return hearts;
+    }
+
+    /** Whether the go is over (the hearts are gone); everyone falls on for fun. */
+    boolean goOver() {
+        return over;
+    }
+
+    /** How deep the group got in this go with hearts left (1-based), 0 before its first level. */
+    int done() {
+        return done;
+    }
+
+    /** The level the go is said to have reached: {@link #done}, or its start's before any was done. */
+    int reached() {
+        return done > 0 ? done : Math.max(1, startLevel - 1);
+    }
+
+    /** Which go it is, from 1. */
+    int goNumber() {
+        return go;
+    }
+
+    /** The level (1-based) this go started on. */
+    int startLevel() {
+        return startLevel;
+    }
+
+    /** Whether {@code id} leads now: the first in the line-up who is still dropping. */
+    boolean leads(UUID id) {
+        for (Map.Entry<UUID, Member> e : members.entrySet()) {
+            if (!e.getValue().left && !e.getValue().done) {
+                return e.getKey().equals(id);
+            }
+        }
+        return false;
+    }
+
+    /** {@code id}'s own flag starts a go on level {@code from} (1-based; 1: they have none). */
+    void flag(UUID id, int from) {
+        Member m = members.get(id);
+        if (m != null) {
+            m.flag = Math.max(1, from);
+        }
+    }
+
+    /** The level the group's flag starts a go on: the lowest of the flags of those still dropping (1: the top). */
+    int flag() {
+        int low = Integer.MAX_VALUE;
+        for (Member m : members.values()) {
+            if (!m.left && !m.done) {
+                low = Math.min(low, m.flag);
+            }
+        }
+        return low == Integer.MAX_VALUE ? 1 : low;
+    }
+
+    /**
+     * Endless: {@code by} starts a new go from level {@code from} (1-based), every heart back: only the leader, and
+     * only once this go is over. False when they can't.
+     */
+    boolean newGo(UUID by, int from) {
+        if (!endless || !over || !leads(by)) {
+            return false;
+        }
+        go++;
+        startLevel = Math.max(1, from);
+        hearts = EndlessDrop.HEARTS;
+        over = false;
+        done = 0;
+        java.util.Arrays.fill(firstSplash, -1);
+        java.util.Arrays.fill(released, false);
+        for (Member m : members.values()) {
+            java.util.Arrays.fill(m.splashed, false);
+            java.util.Arrays.fill(m.bonked, false);
+        }
+        return true;
     }
 
     /** {@code id} was carried past {@code level} with the others: it counts as landed; their run isn't counted. */

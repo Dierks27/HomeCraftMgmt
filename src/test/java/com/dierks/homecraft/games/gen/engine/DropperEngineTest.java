@@ -71,8 +71,12 @@ class DropperEngineTest {
         assertEquals(176, KeepArea.PLOT_Y, "as tall");
         assertEquals(336, KeepArea.PLOT_Z, "as long: a dropper fits in the plot size that was already there");
         Box build = LegacyBoxes.keep().build(1, Slots.FRESH_DROPPER);
-        assertEquals(List.of(64, 144, 16), List.of(build.sizeX(), build.sizeY(), build.sizeZ()),
-                "a kept Dropper stands in its plot at its own size (144 tall since the Long Drop, under the plot's 176)");
+        assertEquals(List.of(96, 176, 48), List.of(build.sizeX(), build.sizeY(), build.sizeZ()),
+                "a kept Dropper stands in its plot at its own size (exactly as tall as the plot)");
+        for (Slots.Def d : List.of(Slots.FRESH_DROPPER, Slots.DEEP_DROPPER, Slots.CLASSIC_DROPPER)) {
+            assertTrue(KeepArea.fits(d.half('A')) && Slots.CLASSIC_DROPPER.half('A').sizeZ() >= d.sizeZ(),
+                    d.name() + " fits a kept plot, and Classic Dropper");
+        }
         Box easy = LegacyBoxes.keep().build(1, Slots.EASY_DROPPER);
         assertEquals(List.of(64, 64, 16), List.of(easy.sizeX(), easy.sizeY(), easy.sizeZ()), "a kept Easy Dropper at 64");
     }

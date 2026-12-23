@@ -22,6 +22,8 @@ import com.dierks.homecraft.games.gen.api.GenBoards;
 import com.dierks.homecraft.games.gen.api.GenCopy;
 import com.dierks.homecraft.games.gen.api.GenTag;
 import com.dierks.homecraft.games.gen.api.Slots;
+import com.dierks.homecraft.games.gen.dropper.DropMarks;
+import com.dierks.homecraft.games.gen.dropper.DropRules;
 import com.dierks.homecraft.games.world.KitItems;
 import com.dierks.homecraft.games.world.Session;
 import com.dierks.homecraft.games.world.WorldEntities;
@@ -398,11 +400,20 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
      * ({@code null}: none set). Kept apart from the item so a screen's reads can be tested (an item
      * needs a server).
      */
-    public record Face(String course, Material icon, String name, List<String> lore, Boolean glint) {
+    public record Face(String course, Material icon, String name, List<String> lore, Boolean glint, int number) {
+
+        /** A tile with no number on it. */
+        public Face(String course, Material icon, String name, List<String> lore, Boolean glint) {
+            this(course, icon, name, lore, glint, 1);
+        }
 
         /** The tile. */
         public ItemStack item() {
             ItemStack i = Menus.icon(icon, name, lore.toArray(new String[0]));
+            if (number > 1) {
+                i.editMeta(m -> m.setMaxStackSize(64)); // a bucket holds no number of its own
+                Menus.count(i, number);
+            }
             return glint == null ? i : Menus.glint(i, glint);
         }
     }
@@ -460,6 +471,14 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
         List<Course> open = new ArrayList<>(openCourses());
         open.sort(Comparator.comparing(Course::id));
         for (Course c : open) {
+            if (EndlessScores.is(c)) { // no time and no star times: its board counts levels
+                GenTag t = c.gen();
+                out.course(c.id(), c.name(), c.kind().id(), c.tier().id(), null, null, null, new FeedWriter.Daily(
+                        t.date().toString(), games().generated().nextChangeAt(), null, null, t.cadence(),
+                        t.date().plusDays(t.cadence() - 1L).toString()));
+                out.board(c.id(), EndlessScores.GAME, EndlessScores.best(t), false, EndlessScores.UNIT);
+                continue;
+            }
             String board = board(c);
             GamesDao.ScoreRow r = recordOn(board);
             Long ms = r == null ? null : r.score();
@@ -674,8 +693,9 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
 
     /** An open course by id, or {@code null}. */
     public Course openCourse(String id) {
+        String now = id == null ? null : Slots.now(id).trim(); // a retired course's successor
         for (Course c : openCourses()) {
-            if (id != null && c.id().equalsIgnoreCase(id.trim())) {
+            if (now != null && c.id().equalsIgnoreCase(now)) {
                 return c;
             }
         }
@@ -742,6 +762,9 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
         List<String> ids = new ArrayList<>();
         String pinned = null;
         for (Course c : open) {
+            if (EndlessScores.is(c)) {
+                continue; // it has no finish to pay for
+            }
             ids.add(c.id());
             if (c.pinned()) {
                 pinned = c.id();
@@ -818,6 +841,9 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
      * to beat.
      */
     private Face dailyFace(Player viewer, Course c, String courseOfWeek, CupLink.Tiles cups) {
+        if (EndlessScores.is(c)) {
+            return endlessFace(viewer, c);
+        }
         GenTag t = c.gen();
         GamesService g = games();
         int cadence = GenCopy.words(t); // a Classic's board holds its original set's times: no "this week"
@@ -850,8 +876,25 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
         lore.add("&eClick to play");
         String fact = tileFact(c, cadence, stars);
         String name = t.recalled() ? "&6" + classicName(t, c.name()) + " &7- " + fact
-                : DailyText.tabName(Slots.of(t.slot()), c.name(), fact, DailyLookup.current(g, t.slot()), cadence);
-        return new Face(c.id(), icon(c.kind()), name + DailyLookup.codeSuffix(code) + cup.suffix(), lore, stars >= 3);
+                : DailyText.tabName(Slots.past(t.slot()), c.name(), fact, DailyLookup.current(g, t.slot()), cadence);
+        return new Face(c.id(), icon(c), name + DailyLookup.codeSuffix(code) + cup.suffix(), lore, stars >= 3,
+                DropperLook.number(c.id(), 0));
+    }
+
+    /** The Endless Dropper's tile: how deep the viewer has been, on it and in its NAME, and the records as levels. */
+    private Face endlessFace(Player viewer, Course c) {
+        GenTag t = c.gen();
+        EndlessRecords r = EndlessRecords.read(games(), viewer.getUniqueId(), t);
+        List<String> lore = new ArrayList<>();
+        for (String line : rulesFor(c)) {
+            lore.add("&7" + line);
+        }
+        lore.addAll(r.lines(t.cadence(), viewer.getUniqueId(), this::holder));
+        lore.add("&eClick to play");
+        String name = DailyText.tabName(Slots.past(t.slot()), c.name(), r.deepest() > 0 ? EndlessScores.level(r.deepest())
+                : "how deep can you get?", DailyLookup.current(games(), t.slot()), t.cadence());
+        return new Face(c.id(), icon(c), name + DailyLookup.codeSuffix(DailyLookup.code(games(), t)), lore, true,
+                DropperLook.number(c.id(), r.deepest()));
     }
 
     /**
@@ -874,7 +917,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
      * "(re-made)" when its row says so): the row's name may be cut to fit.
      */
     public static String classicName(GenTag t, String rowName) {
-        Slots.Def d = Slots.of(t.slot());
+        Slots.Def d = Slots.past(t.slot());
         return GenCopy.classicName(d == null ? rowName : GenCopy.slotName(d, t.cadence()), t.cadence(), t.day(),
                 rowName != null && rowName.contains("(re-made)"));
     }
@@ -900,6 +943,11 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
         boolean yours = viewer != null && viewer.getUniqueId().equals(record.player());
         return "&7Record: &f" + TrialText.time(record.score())
                 + (yours ? " &7(yours)" : " &7by &f" + holder(record.player()));
+    }
+
+    /** The item course {@code c} shows: a Fresh Dropper its own ({@link DropperLook}), else its kind's. */
+    public static Material icon(Course c) {
+        return DropperLook.plain(c.id(), icon(c.kind()));
     }
 
     /** The item a kind of course shows. */
@@ -974,6 +1022,10 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
     /** A course's all-time board (a Fresh course: its set's board). */
     public void showScores(Player player, String courseId, Runnable back) {
         Course c = course(courseId);
+        if (EndlessScores.is(c)) {
+            games().screens().scores(player, this, EndlessScores.best(c.gen()), false, back);
+            return;
+        }
         games().screens().scores(player, this, c == null ? Scores.course(courseId) : board(c), true, back);
     }
 
@@ -1223,7 +1275,8 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
         p.sendMessage(Text.of("&b" + course.name() + " &7(" + TrialText.label(course) + ")"
                 + (test ? " &d- test run: nothing is recorded" : "")));
         int n = course.checkpoints().size();
-        p.sendMessage(Text.of(course.kind() == TrialKind.DROPPER ? DropperText.ready(DropperLayout.levels(course))
+        p.sendMessage(Text.of(EndlessScores.is(course) ? DropperText.ENDLESS_READY
+                : course.kind() == TrialKind.DROPPER ? DropperText.ready(DropperLayout.levels(course))
                 : n == 0 ? "&7Get to the finish. Ready..."
                 : course.elytra() != null ? ringsReady(course)
                 : "&7Reach " + TrialText.checkpoints(n) + " in order, then the finish. Ready..."));
@@ -1478,7 +1531,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
             return;
         }
         Point here = position(p, run);
-        Point start = run.course.start().point();
+        Point start = run.drop != null ? run.drop.startPoint() : run.course.start().point(); // endless: its flag's ledge
         double off = boat ? here.flatDistance(start) : here.distance(start);
         if (off > FairPlay.START_RADIUS) {
             run.countdown = COUNTDOWN_TICKS + 1;
@@ -2046,6 +2099,9 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
      * hands them out (Sky Rings: the whole run's, and what a white ring means).
      */
     public static List<String> rulesFor(Course c) {
+        if (EndlessScores.is(c)) {
+            return DropperText.ENDLESS_RULES;
+        }
         List<String> rules = c.kind().rules();
         if (c.kind() != TrialKind.ELYTRA || c.elytra() == null || rules.size() < 2) {
             return rules;
@@ -2202,6 +2258,10 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
      * (and its resets' top-ups) never carries into the timed run.
      */
     void toStart(Player p, TrialRun run) {
+        if (run.drop != null) {
+            drops.back(p, run); // a Dropper's start is a ledge: the Endless Dropper's may be a flag's
+            return;
+        }
         Location at = backTo(run, -1);
         if (at != null) {
             run.lastReset = Bukkit.getCurrentTick();
@@ -2493,7 +2553,23 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
         }
         return new TrialFinish.Run(c.id(), c.name(), ms, today(), weekKey(), c.id().equals(courseOfWeek()),
                 featured(c.id()), s.firstClearFor(c.tier().id()), s.weeklyBestBonus(), s.courseOfWeekBonus(),
-                featuredBonus(), daily, run.drop == null ? -1 : run.drop.bonks(), c.tier());
+                featuredBonus(), daily, run.drop == null ? -1 : run.drop.bonks(), c.kind() == TrialKind.DROPPER
+                && DropRules.cleanForGold(DropMarks.mix(c)));
+    }
+
+    /**
+     * The Endless Dropper: {@code p} landed {@code level}, and it counts: its third of the course's first finish, once
+     * a set ({@link EndlessScores#share}), whole or not at all, under Time Trials' cap like every first finish.
+     */
+    void endlessShare(Player p, TrialRun run, int level) {
+        GenTag t = run.course.gen();
+        int tokens = EndlessScores.share(level, games().generated().dailyClear(t.slot(), t.cadence()));
+        if (tokens <= 0 || !games().generated().standing(t)) {
+            return;
+        }
+        games().rewards().payWhole(p, this, run.course.kind().source(), RewardKind.DAILY_CLEAR,
+                EndlessScores.shareRef(t, level), tokens, settings().dailyCap(), run.course.name() + ": "
+                        + EndlessScores.level(level) + " " + GenCopy.when(t.cadence()), DropperText.SHARE_LIMIT);
     }
 
     /** Where a counted run is recorded and paid: the scores, the finish lines, the capped rewards. */

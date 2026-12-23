@@ -38,7 +38,7 @@ class DropperRunTest {
     private static final long TICK = 50_000_000L;
 
     /** The player, as the run sees it: what it was told, where it was sent, what it holds. */
-    static final class FakePort implements DropperRun.Port {
+    static class FakePort implements DropperRun.Port {
         final TrialRun run;
         long tick = 1_000;
         long nanos = 5_000_000_000L;
@@ -492,7 +492,8 @@ class DropperRunTest {
     @Test
     void theKitsActionsAreTheDroppersOwn() {
         assertEquals("checkpoint", DropperRun.BACK_ACTION, "Back to the top is the course kit's slot-0 action");
-        assertEquals(4, DropperRun.ACTIONS.size(), "practice, straight, start timed run and back to the top");
-        assertEquals(4, Set.copyOf(DropperRun.ACTIONS).size(), "all different");
+        assertEquals(6, DropperRun.ACTIONS.size(), "practice, straight, start timed run, back to the top, and the endless"
+                + " one's new go and flag");
+        assertEquals(6, Set.copyOf(DropperRun.ACTIONS).size(), "all different");
     }
 }

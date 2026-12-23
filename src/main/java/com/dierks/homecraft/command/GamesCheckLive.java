@@ -244,7 +244,7 @@ final class GamesCheckLive implements GamesCheck.Facts {
                 String holds = null;
                 if (r.classic() && r.current() && r.live() != null) {
                     GenTag t = r.live();
-                    Slots.Def orig = Slots.of(t.slot());
+                    Slots.Def orig = Slots.past(t.slot());
                     String code = engine.code(t);
                     holds = (code == null ? "" : code + " ") + "(" + (orig == null ? t.slot() : orig.name()) + ", "
                             + GenCopy.editionDates(t.cadence(), t.day()) + ")";

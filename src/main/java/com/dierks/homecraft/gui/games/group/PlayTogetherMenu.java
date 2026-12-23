@@ -5,6 +5,7 @@ import com.dierks.homecraft.games.group.GroupCatalog;
 import com.dierks.homecraft.games.group.GroupText;
 import com.dierks.homecraft.games.group.Groups;
 import com.dierks.homecraft.games.group.PlayTogether;
+import com.dierks.homecraft.games.trial.DropperLook;
 import com.dierks.homecraft.gui.MenuStyle;
 import com.dierks.homecraft.gui.Menus;
 import com.dierks.homecraft.gui.games.GameMenu;
@@ -255,7 +256,10 @@ public final class PlayTogetherMenu extends GameMenu {
             if (!"again".equals(t.action())) {
                 icon = Menus.painted(plugin, viewer, icon, GroupCatalog.picture(entry));
             }
-            if ("pick".equals(t.action()) && entry.stars() > 1) {
+            if (entry.ready()) {
+                icon = DropperLook.dress(plugin.games(), viewer.getUniqueId(), entry.ref(), icon);
+            }
+            if ("pick".equals(t.action()) && entry.kind() == GroupCatalog.Kind.RACE && entry.stars() > 1) {
                 icon.editMeta(m -> m.setMaxStackSize(64)); // a bucket holds no number of its own
                 icon = Menus.count(icon, entry.stars()); // 1, 2, 3: how hard this one is
             }

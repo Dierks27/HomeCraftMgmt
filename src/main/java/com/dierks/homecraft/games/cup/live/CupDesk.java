@@ -197,7 +197,8 @@ public final class CupDesk {
 
     /** The course as the opt-in sees it. */
     public static CupOptIn.Course optInView(Course c) {
-        return new CupOptIn.Course(c.generated(), c.generated() && c.gen().recalled(), c.kind().id());
+        return new CupOptIn.Course(c.generated(), c.generated() && c.gen().recalled(),
+                com.dierks.homecraft.games.trial.EndlessScores.is(c) ? CupOptIn.ENDLESS : c.kind().id());
     }
 
     /** The layout a Cup on {@code c} is raced on. */
@@ -520,7 +521,7 @@ public final class CupDesk {
         } catch (SQLException | RuntimeException e) {
             // its id will do
         }
-        Slots.Def d = Slots.of(courseId);
+        Slots.Def d = Slots.past(courseId); // a Cup paid or refunded on a course since retired
         return d != null ? d.name() : TrialText.defaultName(courseId);
     }
 

@@ -136,9 +136,10 @@ The slot rows (§2) are still WP-D's: they come with their config rows and the p
   (the rounded mean; any mix with an X is hard), so `Stars.threshold(refMs, factor)` uses that tier's
   factor. EEE gives a 9.8 s reference (gold 19.6 s, shown as 20 s), EEMMH 17.4 s (gold 26.1 s, shown
   as 27 s), and EEMHX 19.1 s (hard: gold 23.875 s shown as 24 s, silver 34.38 s shown as 35 s,
-  minSeconds 9). **The bonk cap** (`TrialFinish.CLEAN_FOR_GOLD = HARD`): `TrialFinish.Run` carries
-  the run's bonks (-1 off a dropper) and the course's tier; in `settleDaily`, after `Stars.trial`, a
-  bonked run on a Hard dropper gets at most 2 stars, `Summary.bonkCapped` says so, and
+  minSeconds 9). **The bonk cap** (`DropRules.cleanForGold(mix)`: at most five levels, all E, M, H
+  or X, and hard; so EEMHX, played kept or recalled, but none of the wide droppers): `TrialFinish.Run`
+  carries the run's bonks (-1 off a dropper) and whether the rule applies; in `settleDaily`, after
+  `Stars.trial`, a bonked run there gets at most 2 stars, `Summary.bonkCapped` says so, and
   `DropperHooks.finished` adds "Gold time, but a bonk: 3 stars on a Hard dropper need a clean run."
   EEE (easy) and EEMMH (medium) are untouched; `game_dropper_clean` is unchanged. Tags freeze gold and
   silver at build, as before.

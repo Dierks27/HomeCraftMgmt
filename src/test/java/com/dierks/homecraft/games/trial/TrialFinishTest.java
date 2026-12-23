@@ -6,6 +6,8 @@ import com.dierks.homecraft.games.SkillRewards;
 import com.dierks.homecraft.games.gen.api.DailyStars;
 import com.dierks.homecraft.games.gen.api.GenBoards;
 import com.dierks.homecraft.games.gen.api.GenTag;
+import com.dierks.homecraft.games.gen.api.Slots;
+import com.dierks.homecraft.games.gen.dropper.DropRules;
 import com.dierks.homecraft.storage.GamesDao;
 import org.junit.jupiter.api.Test;
 
@@ -323,17 +325,20 @@ class TrialFinishTest {
                 35_000, List.of(), List.of(), 1L, 7);
     }
 
-    /** A dropper run on that layout with {@code bonks} in its timed run, on a course of {@code tier}. */
-    private static TrialFinish.Run dropperRun(long ms, int bonks, Tier tier) {
+    /** A dropper run on that layout with {@code bonks} in its timed run, where the third star needs a clean run or not. */
+    private static TrialFinish.Run dropperRun(long ms, int bonks, boolean cleanForGold) {
         return new TrialFinish.Run("fresh_dropper", "Dropper", ms, DAY, WEEK, false, false, 25, 7, 2, 3,
-                new TrialFinish.Daily(dropperTag(), STAR_WEEK, 15, GOALS), bonks, tier);
+                new TrialFinish.Daily(dropperTag(), STAR_WEEK, 15, GOALS), bonks, cleanForGold);
     }
 
     @Test
     void aBonkedGoldTimeOnAHardDropperIsTwoStarsAndTheSummarySaysWhy() {
-        assertEquals(Tier.HARD, TrialFinish.CLEAN_FOR_GOLD, "the rule is for Hard droppers (the Long Drop's)");
+        assertTrue(DropRules.cleanForGold("EEMHX"), "the rule is for the old hard droppers (the Long Drop's)");
+        for (Slots.Def d : List.of(Slots.FRESH_DROPPER, Slots.DEEP_DROPPER, Slots.ENDLESS_DROPPER)) {
+            assertFalse(DropRules.cleanForGold(d.tierOrMix()), d.name() + ": a longer one's stars are by time alone");
+        }
         DailyLedger ledger = new DailyLedger();
-        TrialFinish.Summary s = TrialFinish.settle(counted(20_000), dropperRun(20_000, 1, Tier.HARD), ledger);
+        TrialFinish.Summary s = TrialFinish.settle(counted(20_000), dropperRun(20_000, 1, true), ledger);
         assertEquals(2, s.stars(), "a gold time with a bonk: 2 stars");
         assertTrue(s.bonkCapped(), "and the summary says the bonk held the third back");
         assertEquals(List.of(2), ledger.starsTold, "the player is told 2");
@@ -342,20 +347,20 @@ class TrialFinishTest {
         assertEquals(2, s.added().added(), "and 2 go to the week");
 
         DailyLedger clean = new DailyLedger();
-        TrialFinish.Summary c = TrialFinish.settle(counted(20_000), dropperRun(20_000, 0, Tier.HARD), clean);
+        TrialFinish.Summary c = TrialFinish.settle(counted(20_000), dropperRun(20_000, 0, true), clean);
         assertEquals(3, c.stars(), "a clean gold time: 3 stars");
         assertFalse(c.bonkCapped(), "nothing held back");
         assertFalse(c.cleanNeeded(), "and no star left to ask for");
 
         DailyLedger silver = new DailyLedger();
-        TrialFinish.Summary v = TrialFinish.settle(counted(30_000), dropperRun(30_000, 3, Tier.HARD), silver);
+        TrialFinish.Summary v = TrialFinish.settle(counted(30_000), dropperRun(30_000, 3, true), silver);
         assertEquals(2, v.stars(), "a silver time with bonks is 2 stars by time");
         assertFalse(v.bonkCapped(), "and the bonks held nothing back: the line isn't shown");
         assertTrue(v.cleanNeeded(), "but the third star still needs a run with no bonks, and the next-star line says so");
         assertEquals(List.of(true), silver.cleanTold, "to the finish line too");
 
         DailyLedger slow = new DailyLedger();
-        TrialFinish.Summary one = TrialFinish.settle(counted(40_000), dropperRun(40_000, 2, Tier.HARD), slow);
+        TrialFinish.Summary one = TrialFinish.settle(counted(40_000), dropperRun(40_000, 2, true), slow);
         assertEquals(1, one.stars(), "finishing is always 1 star");
         assertFalse(one.cleanNeeded(), "and the next one (silver) is a matter of time alone");
         assertFalse(TrialFinish.Summary.NONE.cleanNeeded(), "a run that didn't count asks for nothing");
@@ -364,15 +369,16 @@ class TrialFinishTest {
 
     @Test
     void easyAndMediumDroppersAndEveryOtherCourseKeepStarsByTimeAlone() {
-        for (Tier tier : List.of(Tier.EASY, Tier.MEDIUM)) {
+        for (String mix : List.of("EEE", "EEMMH", "MPHTSGPX")) {
             DailyLedger ledger = new DailyLedger();
-            TrialFinish.Summary s = TrialFinish.settle(counted(20_000), dropperRun(20_000, 4, tier), ledger);
-            assertEquals(3, s.stars(), tier + ": a gold time with bonks is still 3 stars (the daughter's Easy Dropper)");
-            assertFalse(s.bonkCapped(), tier + ": nothing held back");
-            assertEquals(List.of(false), ledger.cleanTold, tier + ": and no clean run asked for");
+            TrialFinish.Summary s = TrialFinish.settle(counted(20_000), dropperRun(20_000, 4,
+                    DropRules.cleanForGold(mix)), ledger);
+            assertEquals(3, s.stars(), mix + ": a gold time with bonks is still 3 stars");
+            assertFalse(s.bonkCapped(), mix + ": nothing held back");
+            assertEquals(List.of(false), ledger.cleanTold, mix + ": and no clean run asked for");
         }
         DailyLedger other = new DailyLedger();
-        TrialFinish.Summary s = TrialFinish.settle(counted(20_000), dropperRun(20_000, -1, Tier.HARD), other);
+        TrialFinish.Summary s = TrialFinish.settle(counted(20_000), dropperRun(20_000, -1, true), other);
         assertEquals(3, s.stars(), "a course that isn't a dropper has no bonks (-1): a Hard parkour golds by time");
         assertFalse(s.bonkCapped(), "nothing held back");
         TrialFinish.Run plain = dailyRun(tag(SET_DAY, 0), 40_000, false, false);

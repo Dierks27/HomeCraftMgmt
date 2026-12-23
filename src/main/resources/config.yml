@@ -59,7 +59,7 @@ clock:
 # Written by the plugin: the last config revision applied to this file. Each release
 # runs only the steps a file is behind on, so a value you have tuned is never dragged
 # back through an earlier step. Don't edit this by hand.
-config_revision: 30
+config_revision: 31
 
 # GUI section titles — editable here or live in-game via /hcm admin (Admin Studio).
 # No section label is hard-coded. The store title supports {store} and {url}
@@ -2689,8 +2689,9 @@ games:
         fresh_golf: 25
         fresh_tiny_golf: 10
         fresh_boat: 15
-        fresh_dropper_easy: 10
         fresh_dropper: 15
+        fresh_dropper_deep: 20
+        fresh_dropper_endless: 15
       clear_daily:
         fresh_parkour_easy: 5
         fresh_parkour: 8
@@ -2699,8 +2700,9 @@ games:
         fresh_golf: 12
         fresh_tiny_golf: 5
         fresh_boat: 8
-        fresh_dropper_easy: 5
         fresh_dropper: 8
+        fresh_dropper_deep: 10
+        fresh_dropper_endless: 8
     # Star Chart goals: stars a player collects in a week, and the tokens each goal pays (once a
     # week, in full, under daily_cap above). Weekly and daily ends like the rewards; never above 80%
     # of what the week can give. A week's goals are fixed the first time they are shown or paid: a
@@ -2731,15 +2733,14 @@ games:
       silver: {easy: 3.0, medium: 2.2, hard: 1.8}
       # Sky Rings' own gold and silver on every tier (its expert time is a flown lap); 2.0 and 3.0 = easy's.
       rings: {gold: 1.4, silver: 2.0}
-    # Each course: on or off, its difficulty (tier, or mix of golf holes or dropper levels: E easy,
-    # M medium, H hard, X the Long Drop: a dropper level 128 blocks down that needs a 144-tall half,
-    # the Dropper's, not Easy Dropper's) and where its area starts (origin: x y z, x and z a multiple
-    # of 16). A course has two halves along x, the one you play and a spare one for the next set, 576
+    # Each course: on or off, its difficulty (tier, or mix: one letter per golf hole, E easy, M medium
+    # or H hard, or per dropper level, below) and where its area starts (origin: x y z, x and z a
+    # multiple of 16). A course has two halves along x, the one you play and a spare one for the next set, 576
     # blocks apart (half_gap: optional, 32-4096, a multiple of 16; a smaller gap lets players see the
     # spare half).
     # To move a course, empty it first (/hcm games gen clear <course> confirm), then change its origin.
-    # A course whose area moved or grew with an update (Golf of the Week, Classic Golf, Ice Boat, Sky Rings
-    # and Classic Sky Rings; the Dropper and Classic Dropper, 64 x 144 x 16 now, with the Long Drop) has
+    # A course whose area moved or grew with an update (Golf of the Week, Classic Golf, Ice Boat, Sky Rings,
+    # Classic Sky Rings, the Dropper and Classic Dropper) or was retired (Easy Dropper) has
     # its old area emptied by itself, ponds and pools first and only the plugin's own blocks;
     # /hcm games gen tidy <course> confirm does it by hand. /hcm games gen on|off|tier|mix wins over these.
     # Golf of the Week's halves are 128 x 16 x 224 (nine holes, 40 x 64 each) at x 8768; Tiny Golf's
@@ -2747,10 +2748,15 @@ games:
     # Sky Rings' halves are 512 x 176 x 512 at [6080, 128, 4096] (a loop of 20 rings, 8 rockets for the
     # whole run); Classic Sky Rings' the same at [1760, 128, 3328].
     # The droppers ship ON (they run only while Fresh Courses is on): glass shafts with water pools at
-    # the bottom, one level per letter of their mix (at most 5). Easy Dropper's half is 64 x 64 x 16
-    # (E, M and H levels only); the Dropper's is 64 x 144 x 16, so its mix may hold an X (the Long
-    # Drop, a Hard course: 3 stars need a run with no bonks). A dropper switched on later is built
-    # with the next set (or /hcm games gen reroll).
+    # the bottom, one level per letter of their mix. E easy, M medium, H hard, X the Long Drop (128
+    # blocks), and P picture (fall through a star, a flower...), S swirl (round and round), G giant
+    # steps, T tube, Z zigzag, L the Well (160 blocks), N needle (the smallest holes). The Dropper and
+    # the Deep Dropper take 1 to 10 levels, halves 96 x 176 x 48. The Endless Dropper takes 15 to 25,
+    # halves 96 x 176 x 96: after its last level it goes round the last 15 again. It has 3 hearts
+    # instead of a clock, a board of levels instead of times, no stars and no Weekly Cup; its
+    # first-finish tokens are paid a third each at levels 5, 10 and 15, and it can't be kept or
+    # recalled. All stand at x 8768, y 128, south of golf. A dropper switched on later is built with the
+    # next set (or /hcm games gen reroll).
     # Golf of the Week is Golf v4: holes of four lengths, par 2 to 5 (the E holes of its mix are the
     # short ones, the H holes the longest), a job for every club, and par from a first-time player. Sand,
     # trees, hills, and ponds in play on M and H holes only (never on Tiny Golf, whatever its mix: its 3
@@ -2767,8 +2773,9 @@ games:
       fresh_golf: {enabled: true, mix: EEEMMMMHH, origin: [8768, 160, 4096]}
       fresh_tiny_golf: {enabled: true, mix: EEE, origin: [7488, 160, 5504]}
       fresh_boat: {enabled: false, tier: medium, style: random, origin: [6080, 96, 2880]}
-      fresh_dropper_easy: {enabled: true, mix: EEE, origin: [7488, 160, 6768]}
-      fresh_dropper: {enabled: true, mix: EEMHX, origin: [7488, 160, 7360]}
+      fresh_dropper: {enabled: true, mix: MPHTSGPX, origin: [8768, 128, 5696]}
+      fresh_dropper_deep: {enabled: true, mix: SGTZXLGZNL, origin: [8768, 128, 6320]}
+      fresh_dropper_endless: {enabled: true, mix: MPHTSPGXSLPZTXGSZGZLTNZNL, origin: [8768, 128, 7568]}
     # Every set that was ever up is archived with its whole layout, so a past course can be brought
     # back exactly (/hcm games gen recall) or kept for good (/hcm games gen keep), and its board with it.
     # A course is a few KB (a Mountain Run about 0.4 MB, stored compact): a year of weekly sets for every
@@ -2791,7 +2798,7 @@ games:
         fresh_classic_parkour: {origin: [7488, 160, 6128]}
         fresh_classic_rings: {origin: [1760, 128, 3328]}
         fresh_classic_golf: {origin: [8768, 160, 4896]}
-        fresh_classic_dropper: {origin: [7488, 160, 7952]}
+        fresh_classic_dropper: {origin: [8768, 128, 6944]}
     # Kept courses (/hcm games gen keep): each becomes a normal course with a lasting board, built in
     # its own plot of this area and never touched by the generator again.
     keep:

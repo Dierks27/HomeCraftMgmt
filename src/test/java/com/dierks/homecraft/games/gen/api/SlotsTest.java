@@ -23,43 +23,46 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SlotsTest {
 
     @Test
-    void theSlotsAreTheSpecsNineInOrder() {
+    void theSlotsAreTheSpecsTenInOrder() {
         assertEquals(List.of("fresh_parkour_easy", "fresh_parkour", "fresh_parkour_hard", "fresh_rings",
-                "fresh_golf", "fresh_tiny_golf", "fresh_boat", "fresh_dropper_easy", "fresh_dropper"), Slots.ids(),
-                "the slots in display and config order (the two droppers of EVENTS-DROPPER-SPEC §B.1.2 last)");
-        assertEquals(List.of("easy", "medium", "hard", "easy", "EEEMMMMHH", "EEE", "medium", "EEE", "EEMHX"),
+                "fresh_golf", "fresh_tiny_golf", "fresh_boat", "fresh_dropper", "fresh_dropper_deep",
+                "fresh_dropper_endless"), Slots.ids(), "the slots in display and config order (the droppers last, easiest first)");
+        assertEquals(List.of("easy", "medium", "hard", "easy", "EEEMMMMHH", "EEE", "medium", "MPHTSGPX",
+                "SGTZXLGZNL", "MPHTSPGXSLPZTXGSZGZLTNZNL"),
                 Slots.ALL.stream().map(Slots.Def::tierOrMix).toList(),
-                "their shipped tiers and mixes (the Dropper's level 5 is the Long Drop, X)");
+                "their shipped tiers and mixes");
         assertEquals(List.of(TokenBalance.FRESH_PARKOUR_EASY_DAILY, TokenBalance.FRESH_PARKOUR_DAILY,
                 TokenBalance.FRESH_PARKOUR_HARD_DAILY, TokenBalance.FRESH_RINGS_DAILY, TokenBalance.FRESH_GOLF_DAILY,
-                TokenBalance.FRESH_TINY_GOLF_DAILY, TokenBalance.FRESH_BOAT_DAILY, TokenBalance.FRESH_DROPPER_EASY_DAILY,
-                TokenBalance.FRESH_DROPPER_DAILY), Slots.ALL.stream().map(Slots.Def::dailyClear).toList(),
+                TokenBalance.FRESH_TINY_GOLF_DAILY, TokenBalance.FRESH_BOAT_DAILY, TokenBalance.FRESH_DROPPER_DAILY,
+                TokenBalance.FRESH_DROPPER_DEEP_DAILY, TokenBalance.FRESH_DROPPER_ENDLESS_DAILY), Slots.ALL.stream().map(Slots.Def::dailyClear).toList(),
                 "their shipped first-finish tokens at a daily cadence: the token balance's, in slot order");
         assertEquals(List.of(TokenBalance.FRESH_PARKOUR_EASY_WEEKLY, TokenBalance.FRESH_PARKOUR_WEEKLY,
                 TokenBalance.FRESH_PARKOUR_HARD_WEEKLY, TokenBalance.FRESH_RINGS_WEEKLY, TokenBalance.FRESH_GOLF_WEEKLY,
-                TokenBalance.FRESH_TINY_GOLF_WEEKLY, TokenBalance.FRESH_BOAT_WEEKLY, TokenBalance.FRESH_DROPPER_EASY_WEEKLY,
-                TokenBalance.FRESH_DROPPER_WEEKLY), Slots.ALL.stream().map(Slots.Def::weeklyClear).toList(),
+                TokenBalance.FRESH_TINY_GOLF_WEEKLY, TokenBalance.FRESH_BOAT_WEEKLY, TokenBalance.FRESH_DROPPER_WEEKLY,
+                TokenBalance.FRESH_DROPPER_DEEP_WEEKLY, TokenBalance.FRESH_DROPPER_ENDLESS_WEEKLY), Slots.ALL.stream().map(Slots.Def::weeklyClear).toList(),
                 "and at a weekly one");
-        assertEquals(List.of(true, true, true, true, true, true, false, true, true),
+        assertEquals(List.of(true, true, true, true, true, true, false, true, true, true),
                 Slots.ALL.stream().map(Slots.Def::enabled).toList(),
                 "every slot ships on but the ice boat (the droppers too: they run only while Fresh Courses is on)");
         assertEquals(List.of("Easy Parkour", "Parkour", "Hard Parkour", "Sky Rings", "Golf of the Week", "Tiny Golf",
-                "Ice Boat", "Easy Dropper", "Dropper"), Slots.ALL.stream().map(Slots.Def::name).toList(),
+                "Ice Boat", "Dropper", "Deep Dropper", "Endless Dropper"), Slots.ALL.stream().map(Slots.Def::name).toList(),
                 "the names players see (weekly)");
         assertEquals("fresh_courses", Slots.DAILY, "the game's id and screen");
         assertEquals("fresh_parkour_tiers", Slots.DAILY_PARKOUR, "the level picker, not the middle course");
-        assertEquals(List.of("trials", "trials", "trials", "trials", "golf", "golf", "trials", "trials", "trials"),
+        assertEquals(List.of("trials", "trials", "trials", "trials", "golf", "golf", "trials", "trials", "trials",
+                "trials"),
                 Slots.ALL.stream().map(Slots.Def::game).toList(), "the game each row belongs to");
-        assertEquals(List.of("parkour", "parkour", "parkour", "elytra", "golf", "golf", "boat", "dropper", "dropper"),
+        assertEquals(List.of("parkour", "parkour", "parkour", "elytra", "golf", "golf", "boat", "dropper", "dropper",
+                "dropper"),
                 Slots.ALL.stream().map(Slots.Def::kind).toList(), "each row's kind");
-        assertEquals(List.of(0, 0, 0, 0, 9, 3, 0, 5, 5), Slots.ALL.stream().map(Slots.Def::plots).toList(),
-                "golf holds nine or three holes, a dropper five levels");
+        assertEquals(List.of(0, 0, 0, 0, 9, 3, 0, 10, 10, 25), Slots.ALL.stream().map(Slots.Def::plots).toList(),
+                "golf holds nine or three holes, a dropper ten levels, the endless one 25");
     }
 
     @Test
     void theDefaultHalvesAreTheSpecsTable() {
         // v4's merged table: Golf of the Week 128 x 16 x 224 at x 8768, the Mountain Run v2 480 x 176 x 640 north;
-        // Sky Rings v3's 512 x 176 x 512 in place; the Long Drop's 144-tall Dropper in place
+        // Sky Rings v3's 512 x 176 x 512 in place; the droppers' wide shafts under golf
         record Row(String id, int ax, int bx, int z1, int z2, int y1, int y2) {
         }
         List<Row> table = List.of(
@@ -70,8 +73,10 @@ class SlotsTest {
                 new Row("fresh_tiny_golf", 7488, 8128, 5504, 5551, 160, 175),
                 new Row("fresh_rings", 6080, 7168, 4096, 4607, 128, 303),
                 new Row("fresh_boat", 6080, 7136, 2880, 3519, 96, 271),
-                new Row("fresh_dropper_easy", 7488, 8128, 6768, 6783, 160, 223),
-                new Row("fresh_dropper", 7488, 8128, 7360, 7375, 160, 303),
+                new Row("fresh_dropper", 8768, 9440, 5696, 5743, 128, 303),
+                new Row("fresh_dropper_deep", 8768, 9440, 6320, 6367, 128, 303),
+                new Row("fresh_classic_dropper", 8768, 9440, 6944, 6991, 128, 303),
+                new Row("fresh_dropper_endless", 8768, 9440, 7568, 7663, 128, 303),
                 // Sky Rings v3: a 512 x 512 square, and its Classic the same size in the west
                 new Row("fresh_classic_rings", 1760, 2848, 3328, 3839, 128, 303));
         for (Row row : table) {
@@ -123,9 +128,9 @@ class SlotsTest {
         assertFalse(Slots.reserved("daily"), "the old daily id is free again: it never shipped");
         assertEquals(Set.of("fresh_parkour_easy", "fresh_parkour", "fresh_parkour_hard", "fresh_rings",
                 "fresh_golf", "fresh_tiny_golf", "fresh_boat", "fresh_dropper_easy", "fresh_dropper",
-                "fresh_classic_parkour", "fresh_classic_rings", "fresh_classic_golf", "fresh_classic_dropper",
+                "fresh_dropper_deep", "fresh_dropper_endless", "fresh_classic_parkour", "fresh_classic_rings", "fresh_classic_golf", "fresh_classic_dropper",
                 "fresh_courses", "fresh_parkour_tiers"), Slots.RESERVED,
-                "every slot, every Classics slot, the Fresh Courses screen and the level picker are reserved");
+                "every slot, the retired one, every Classics slot, the Fresh Courses screen and the level picker are reserved");
         assertNull(Slots.of("fresh_classic_golf"), "a Classics slot is not one the schedule builds");
         assertSame(Slots.CLASSIC_GOLF, Slots.any("Fresh_Classic_Golf"), "but it is found among every slot");
         assertTrue(Slots.reserved("FRESH_PARKOUR_TIERS"), "in any case");
@@ -154,7 +159,8 @@ class SlotsTest {
     @Test
     void onlyDroppersAndGolfMayHoldWaterTheBoatStaysDry() {
         // Course Variety §1.2: THE one predicate every water gate asks
-        for (Slots.Def d : List.of(Slots.EASY_DROPPER, Slots.FRESH_DROPPER, Slots.CLASSIC_DROPPER, Slots.DAILY_GOLF,
+        for (Slots.Def d : List.of(Slots.EASY_DROPPER, Slots.FRESH_DROPPER, Slots.DEEP_DROPPER,
+                Slots.ENDLESS_DROPPER, Slots.CLASSIC_DROPPER, Slots.DAILY_GOLF,
                 Slots.TINY_GOLF, Slots.CLASSIC_GOLF)) {
             assertTrue(d.mayHoldWater(), d.id() + " may hold water (pools, ponds)");
         }
@@ -168,77 +174,74 @@ class SlotsTest {
     }
 
     @Test
-    void aDropperTakesAMixOfUpToFiveLevels() {
-        assertTrue(Slots.FRESH_DROPPER.dropper() && Slots.FRESH_DROPPER.mixed(), "a dropper is set by a mix");
-        assertTrue(Slots.DAILY_GOLF.mixed() && !Slots.DAILY_GOLF.dropper(), "golf is mixed but no dropper");
-        assertFalse(Slots.SKY_RINGS.mixed(), "rings take a tier");
-        assertNull(Slots.FRESH_DROPPER.tierProblem("eemhh"), "a mix of levels, any case");
-        assertNull(Slots.EASY_DROPPER.tierProblem("H"), "one level is a mix");
-        assertNull(Slots.FRESH_DROPPER.tierProblem("HHHHH"), "five hard levels fit");
-        assertNotNull(Slots.FRESH_DROPPER.tierProblem("EEEEEE"), "six levels don't fit the half's five shafts");
-        assertNull(Slots.FRESH_DROPPER.tierProblem("EXE"), "an X (the Long Drop) fits the Dropper's 144-tall half");
-        assertNull(Slots.FRESH_DROPPER.tierProblem("XXXXX"), "five of them too");
-        assertNull(Slots.CLASSIC_DROPPER.tierProblem("EEMHX"), "and Classic Dropper, as tall, holds one");
-        String easyX = Slots.EASY_DROPPER.tierProblem("EEX");
-        assertEquals("an X level needs a half at least 141 tall (this one is 64): X is for the Dropper", easyX,
-                "but not the 64-tall Easy Dropper: refused at the command, with the height");
-        assertNull(Slots.EASY_DROPPER.tierProblem("EEMMH"), "which takes every other letter");
-        assertNotNull(Slots.FRESH_DROPPER.tierProblem("EQE"), "only E, M, H and X");
-        assertTrue(Slots.FRESH_DROPPER.tierProblem("EQE").contains("E, M, H and X"), "and says so");
-        assertEquals("a dropper mix is 1-5 of E, M and H (like EEE)", Slots.EASY_DROPPER.tierProblem("EEEEEE"),
-                "the Easy Dropper names only the letters its half takes, and its own mix as the example");
-        assertEquals("a dropper mix is 1-5 of E, M and H (like EEE)", Slots.EASY_DROPPER.tierProblem("medium"),
-                "a tier there too");
-        assertEquals("a dropper mix is 1-5 of E, M, H and X (like EEMHX)", Slots.FRESH_DROPPER.tierProblem("EEEEEE"),
-                "while the Dropper's names the X");
-        assertNotNull(Slots.FRESH_DROPPER.tierProblem("medium"), "a dropper doesn't take a tier");
-        assertTrue(Slots.FRESH_DROPPER.tierProblem("medium").contains("dropper mix"), "and says it is a dropper mix");
-        assertEquals("EEMHH", Slots.FRESH_DROPPER.normalise(" eemhh "), "a dropper's mix is upper-cased like golf's");
-        for (String mix : List.of("E", "EEE", "EEMMH", "MMMMM", "HHHHH", "EEMHX", "XXXXX", "EQE", "EEEEEE")) {
-            assertEquals(com.dierks.homecraft.games.gen.dropper.DropRules.mixProblem(mix, 5, 64, 144, "EEMHX"),
-                    Slots.FRESH_DROPPER.tierProblem(mix), mix + ": the slot's rule is the Dropper's own mix rule");
-            assertEquals(com.dierks.homecraft.games.gen.dropper.DropRules.mixProblem(mix, 5, 64, 64, "EEE"),
-                    Slots.EASY_DROPPER.tierProblem(mix), mix + ": the Easy Dropper's too, at its own height");
+    void aRetiredSlotIsNeverListedButItsNameAndCodeAreReadForEver() {
+        assertEquals(List.of(Slots.EASY_DROPPER), Slots.RETIRED, "the Easy Dropper");
+        for (Slots.Def d : Slots.RETIRED) {
+            assertNull(Slots.of(d.id()), "no course to build, list or set");
+            assertFalse(Slots.ids().contains(d.id()) || Slots.isSlot(d.id()) || Slots.ALL.contains(d));
+            assertNull(Slots.any(d.id()));
+            assertTrue(Slots.reserved(d.id()), "no hand-built course can take its id");
+            assertSame(d, Slots.past(" " + d.id().toUpperCase() + " "), "what is stored under it is read with it");
         }
+        assertEquals(List.of(64, 64, 16, 5), List.of(Slots.EASY_DROPPER.sizeX(), Slots.EASY_DROPPER.sizeY(),
+                Slots.EASY_DROPPER.sizeZ(), Slots.EASY_DROPPER.plots()), "its definition as it always was");
+        assertEquals("EEE", Slots.EASY_DROPPER.tierOrMix());
+        assertEquals(List.of(5, 10), List.of(Slots.EASY_DROPPER.dailyClear(), Slots.EASY_DROPPER.weeklyClear()));
+        assertSame(Slots.FRESH_DROPPER, Slots.past("fresh_dropper"), "a slot that is up is itself");
+        assertNull(Slots.past("river_run"));
+        assertEquals("fresh_dropper", Slots.now("Fresh_Dropper_Easy"), "a sign or a board for it opens the Dropper");
+        for (String id : List.of("fresh_dropper", "fresh_golf", "river_run", "")) {
+            assertEquals(id, Slots.now(id), "any other id is left as it is");
+        }
+        assertNull(Slots.now(null));
     }
 
     @Test
-    void theDropperRegionsAreTheSpecsAndClearOfEverythingElse() {
-        assertEquals(Slots.DROPPER, Slots.CLASSIC_DROPPER.generator(), "Classic Dropper holds droppers");
-        Box classic = Slots.CLASSIC_DROPPER.half('A');
-        assertEquals(List.of(7488, 160, 7952, 7551, 303, 7967), List.of(classic.minX(), classic.minY(), classic.minZ(),
-                classic.maxX(), classic.maxY(), classic.maxZ()), "Classic Dropper's half A (the spec's table, 144 tall)");
-        assertSame(Slots.CLASSIC_DROPPER, Slots.classicFor(Slots.EASY_DROPPER), "Easy Dropper is recalled into it");
-        assertSame(Slots.CLASSIC_DROPPER, Slots.classicFor(Slots.FRESH_DROPPER), "and so is the Dropper");
-        assertSame(Slots.CLASSIC_DROPPER, Slots.classicByWord("dropper"), "the word dropper names it");
+    void aDropperTakesAMixOfItsKindsLetters() {
+        assertTrue(Slots.FRESH_DROPPER.dropper() && Slots.FRESH_DROPPER.mixed(), "a dropper is set by a mix");
+        assertTrue(Slots.DAILY_GOLF.mixed() && !Slots.DAILY_GOLF.dropper(), "golf is mixed but no dropper");
+        for (Slots.Def d : List.of(Slots.FRESH_DROPPER, Slots.DEEP_DROPPER, Slots.CLASSIC_DROPPER)) {
+            assertNull(d.tierProblem("eemhx"), d.id() + ": an old mix, any case");
+            assertNull(d.tierProblem("L"), d.id() + ": one level, the Well (its shaft needs 176 rows)");
+            assertNull(d.tierProblem("XLNZTGSPHM"), d.id() + ": ten of any kind");
+            assertNotNull(d.tierProblem("XLNZTGSPHME"), d.id() + ": eleven don't fit");
+            assertNotNull(d.tierProblem("medium"), d.id() + ": nor a tier");
+            assertTrue(d.tierProblem("EQE").contains("like " + d.tierOrMix()), d.id() + ": and it says what does");
+        }
+        assertEquals("EEMHH", Slots.FRESH_DROPPER.normalise(" eemhh "), "upper-cased like golf's");
+        assertNull(Slots.ENDLESS_DROPPER.tierProblem("EEEEEEEEEEEEEEE"), "15 levels");
+        assertNotNull(Slots.ENDLESS_DROPPER.tierProblem("EEEEEEEEEEEEEE"), "14 are fewer than its lap");
+        assertNotNull(Slots.ENDLESS_DROPPER.tierProblem("EEEEEEEEEEEEEEEEEEEEEEEEEE"), "26 don't fit");
+        assertEquals("an X level needs a half at least 141 tall (this one is 64): X is for the Dropper",
+                Slots.EASY_DROPPER.tierProblem("EEX"), "the retired one's half is as small as it was");
+        assertNotNull(Slots.EASY_DROPPER.tierProblem("P"), "with no wide shafts");
+    }
+
+    @Test
+    void onlyTheEndlessOneIsEndless() {
         List<Slots.Def> every = new java.util.ArrayList<>(Slots.ALL);
         every.addAll(Slots.CLASSICS);
-        assertEquals(List.of(64, 64, 16), List.of(Slots.EASY_DROPPER.sizeX(), Slots.EASY_DROPPER.sizeY(),
-                Slots.EASY_DROPPER.sizeZ()), "Easy Dropper's half is 64 x 64 x 16, unchanged by the Long Drop");
-        for (Slots.Def d : List.of(Slots.FRESH_DROPPER, Slots.CLASSIC_DROPPER)) {
-            assertEquals(List.of(64, 144, 16), List.of(d.sizeX(), d.sizeY(), d.sizeZ()),
-                    d.id() + ": a 64 x 144 x 16 half, tall enough for the Long Drop (141 rows)");
-            assertEquals(303, d.half('A').maxY(), d.id() + ": y 160..303, inside the world's 312");
+        every.addAll(Slots.RETIRED);
+        for (Slots.Def d : every) {
+            assertEquals(d == Slots.ENDLESS_DROPPER, d.endless(), d.id());
         }
-        for (Slots.Def d : List.of(Slots.EASY_DROPPER, Slots.FRESH_DROPPER, Slots.CLASSIC_DROPPER)) {
-            assertEquals(4, d.half('A').sizeX() / 16, d.id() + ": 4 chunks along x");
-            assertEquals(0, d.half('A').minZ() % 16, d.id() + ": 1 chunk along z, on its line");
-            for (Slots.Def other : every) {
-                if (other == d) {
-                    continue;
-                }
-                for (char h : new char[]{'A', 'B'}) {
-                    for (char k : new char[]{'A', 'B'}) {
-                        assertTrue(d.half(h).gap(other.half(k)) >= 32, d.id() + " " + h + " and " + other.id() + " "
-                                + k + " are at least 32 blocks apart");
-                    }
-                }
-            }
+        assertNull(Slots.classicFor(Slots.ENDLESS_DROPPER), "it is never brought back");
+        for (Slots.Def d : List.of(Slots.EASY_DROPPER, Slots.FRESH_DROPPER, Slots.DEEP_DROPPER)) {
+            assertSame(Slots.CLASSIC_DROPPER, Slots.classicFor(d), d.name() + " is recalled into Classic Dropper");
+            assertTrue(d.sizeX() <= Slots.CLASSIC_DROPPER.sizeX() && d.sizeY() <= Slots.CLASSIC_DROPPER.sizeY()
+                    && d.sizeZ() <= Slots.CLASSIC_DROPPER.sizeZ(), "and fits it");
         }
-        assertEquals(576, Slots.FRESH_DROPPER.half('A').minZ() - Slots.EASY_DROPPER.half('A').maxZ() - 1,
-                "the dropper regions stand a row (576 blocks) apart in z, in the east column");
-        assertEquals(576, Slots.CLASSIC_DROPPER.half('A').minZ() - Slots.FRESH_DROPPER.half('A').maxZ() - 1,
-                "and Classic Dropper a row after the Dropper");
-        assertEquals(Slots.TINY_GOLF.originX(), Slots.EASY_DROPPER.originX(), "the same column as Tiny Golf");
+        assertSame(Slots.CLASSIC_DROPPER, Slots.classicByWord("dropper"), "the word dropper names it");
+    }
+
+    @Test
+    void theDroppersStandARowApartUnderGolf() {
+        List<Slots.Def> col = List.of(Slots.CLASSIC_GOLF, Slots.FRESH_DROPPER, Slots.DEEP_DROPPER, Slots.CLASSIC_DROPPER,
+                Slots.ENDLESS_DROPPER);
+        for (int i = 1; i < col.size(); i++) {
+            assertEquals(col.get(0).originX(), col.get(i).originX(), "one column");
+            assertEquals(576, col.get(i).half('A').minZ() - col.get(i - 1).half('A').maxZ() - 1,
+                    col.get(i).name() + " is 576 blocks from " + col.get(i - 1).name());
+        }
     }
 }

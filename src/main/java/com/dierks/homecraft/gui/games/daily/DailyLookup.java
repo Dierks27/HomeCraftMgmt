@@ -159,9 +159,13 @@ public final class DailyLookup {
 
     /** Whether the player has had the first-finish reward of the set {@code tag} is in (a recall: the original's). */
     public static boolean freshClearPaid(GamesService games, UUID player, String gameId, GenTag tag) {
+        return rewardPaid(games, player, gameId, SkillRewards.freshClearRef(tag.slot(), tag.edition()));
+    }
+
+    /** Whether {@code player} had the first-finish reward kept under {@code ref} (a share of the Endless Dropper's too). */
+    public static boolean rewardPaid(GamesService games, UUID player, String gameId, String ref) {
         try {
-            return games.dao().rewardPaid(player, gameId, RewardKind.DAILY_CLEAR,
-                    SkillRewards.freshClearRef(tag.slot(), tag.edition()));
+            return games.dao().rewardPaid(player, gameId, RewardKind.DAILY_CLEAR, ref);
         } catch (SQLException e) {
             log(games, Level.WARNING, "Fresh Courses: could not read a player's rewards", e);
             return false;
@@ -268,6 +272,9 @@ public final class DailyLookup {
             }
             List<GenTag> set = new ArrayList<>();
             for (Slots.Def d : Slots.ALL) {
+                if (d.endless()) {
+                    continue; // it has no finish, so a set is whole without it
+                }
                 GenTag t = e.liveTag(d.id());
                 if (t != null && e.live(d.id(), t)) {
                     set.add(t);

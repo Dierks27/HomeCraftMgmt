@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * exactly what the engine sees.
  *
  * <p>The Dropper since the Long Drop: its halves are 144 tall, so its 0.35 claim (64 tall) reads as resized
- * at the same spot. The guard keeps the spot; the engine records the old claim as an old area and empties it
+ * at another spot (the wide shafts moved it): the engine records the old claim as an old area and empties it
  * by itself, water first (an INFO, never the "claimed at another place" WARN); being off, nothing is built.
  */
 class LegacyLayoutEngineTest {
@@ -80,6 +80,10 @@ class LegacyLayoutEngineTest {
     private DailySettings v035() {
         List<DailySettings.SlotConfig> slots = new ArrayList<>();
         for (DailySettings.SlotConfig c : host.settings.slots()) {
+            if (!LegacyBoxes.courses().contains(c.def())) {
+                slots.add(c); // a course 0.35 didn't have: off here
+                continue;
+            }
             slots.add(c.withOrigin(LegacyBoxes.origin(c.def())).withHalfGap(Slots.LEGACY_HALF_GAP));
         }
         return host.settings.withSlots(slots);

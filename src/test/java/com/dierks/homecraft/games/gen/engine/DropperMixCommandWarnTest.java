@@ -27,7 +27,7 @@ class DropperMixCommandWarnTest {
 
     private static final String SLOT = "fresh_dropper";
     private static final String WARN = "fresh_dropper uses the mix EEMMH you set with the mix command, not the"
-            + " shipped EEMHX, so it has no Long Drop: /hcm games gen mix fresh_dropper EEMHX";
+            + " shipped MPHTSGPX: /hcm games gen mix fresh_dropper MPHTSGPX";
 
     private Host host;
     private Map<String, Planner> planners;
@@ -35,7 +35,7 @@ class DropperMixCommandWarnTest {
 
     @BeforeEach
     void setUp() {
-        host = new Host(GenKit.at(2026, 9, 29, 4, 0) + 40_000, SLOT, "fresh_dropper_easy");
+        host = new Host(GenKit.at(2026, 9, 29, 4, 0) + 40_000, SLOT, "fresh_dropper_deep");
         planners = new LinkedHashMap<>();
         for (String id : List.of(Slots.PARKOUR, Slots.RINGS, Slots.GOLF, Slots.BOAT, Slots.DROPPER)) {
             planners.put(id, new FakePlanner(id));
@@ -71,23 +71,23 @@ class DropperMixCommandWarnTest {
     }
 
     @Test
-    void aMixWithTheLongDropOrNoneSetSaysNothing() throws Exception {
+    void theShippedMixOrNoneSetSaysNothing() throws Exception {
         boot();
         assertEquals(0, host.logged(Level.WARNING, "you set with the mix command"), "nothing set: " + said());
         gen.stop();
-        host.store.meta(GenAdminKeys.tier(SLOT), "EEMHX");
-        host.store.meta(GenAdminKeys.tier("fresh_dropper_easy"), "EMH");
+        host.store.meta(GenAdminKeys.tier(SLOT), "MPHTSGPX");
         boot();
-        assertEquals(0, host.logged(Level.WARNING, "you set with the mix command"), "an X, and the Easy Dropper: "
+        assertEquals(0, host.logged(Level.WARNING, "you set with the mix command"), "the shipped one: "
                 + said());
     }
 
     @Test
-    void onlyAMixWithoutAnXWhereTheShippedOneHasItLosesTheLongDrop() {
-        assertTrue(GenService.lostLongDrop(Slots.FRESH_DROPPER, "EEMMH"));
-        assertFalse(GenService.lostLongDrop(Slots.FRESH_DROPPER, "EEMHX"));
-        assertFalse(GenService.lostLongDrop(Slots.FRESH_DROPPER, ""));
-        assertFalse(GenService.lostLongDrop(Slots.EASY_DROPPER, "EEE"));
-        assertFalse(GenService.lostLongDrop(Slots.SKY_RINGS, "easy"));
+    void anyDropperMixButTheShippedOneIsAnOwnersOwn() {
+        assertTrue(GenService.ownMix(Slots.FRESH_DROPPER, "EEMMH"));
+        assertTrue(GenService.ownMix(Slots.DEEP_DROPPER, "SSSS"));
+        assertFalse(GenService.ownMix(Slots.FRESH_DROPPER, "MPHTSGPX"));
+        assertFalse(GenService.ownMix(Slots.FRESH_DROPPER, ""));
+        assertFalse(GenService.ownMix(Slots.SKY_RINGS, "medium"));
+        assertFalse(GenService.ownMix(Slots.DAILY_GOLF, "EEE"));
     }
 }

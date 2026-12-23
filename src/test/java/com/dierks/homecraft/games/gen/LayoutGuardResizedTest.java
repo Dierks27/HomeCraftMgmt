@@ -30,14 +30,20 @@ class LayoutGuardResizedTest {
         return LayoutGuard.AREAS.stream().filter(a -> a.id().equals(id)).findFirst().orElseThrow();
     }
 
+    /** A grown place at its shipped spot; one 0.35 never had isn't in its file (the backfill writes it). */
+    private static Held shipped(String id) {
+        return area(id).legacy().equals(area(id).shipped()) ? Held.ABSENT : Held.SHIPPED;
+    }
+
     private static List<Integer> list(Object raw) {
         return ((List<?>) raw).stream().map(o -> ((Number) o).intValue()).toList();
     }
 
     @Test
-    void theFiveGrownPlacesAreTheResizedOnes() {
-        assertEquals(Set.of("fresh_golf", "fresh_classic_golf", "fresh_boat", "fresh_rings", "fresh_classic_rings"),
-                LayoutGuard.RESIZED, "golf's two, the boat and Sky Rings' two");
+    void theGrownPlacesAreTheResizedOnes() {
+        assertEquals(Set.of("fresh_golf", "fresh_classic_golf", "fresh_boat", "fresh_rings", "fresh_classic_rings",
+                "fresh_dropper", "fresh_classic_dropper", "fresh_dropper_deep", "fresh_dropper_endless"), LayoutGuard.RESIZED,
+                "golf's two, the boat, Sky Rings' two and the Droppers");
         for (Area a : LayoutGuard.AREAS) {
             assertEquals(LayoutGuard.RESIZED.contains(a.id()), a.resized(), a.id());
         }
@@ -56,7 +62,7 @@ class LayoutGuardResizedTest {
         List<String> log = new ArrayList<>();
         LayoutGuard.apply(c, Decision.LEGACY, true, List.of("Parkour's area is claimed"), null, log);
         for (String id : LayoutGuard.RESIZED) {
-            assertEquals(Held.SHIPPED, LayoutGuard.held(c, area(id)), id + ": its new spot, even on a legacy server");
+            assertEquals(shipped(id), LayoutGuard.held(c, area(id)), id + ": its new spot, even on a legacy server");
             assertNull(c.get(area(id).gapPath()), id + ": and the default gap");
         }
         assertEquals(Held.LEGACY, LayoutGuard.held(c, area("fresh_tiny_golf")), "Tiny Golf keeps 0.35's spot");
@@ -91,7 +97,7 @@ class LayoutGuardResizedTest {
         LayoutGuard.apply(c, Decision.NEW, true, List.of(), null, log);
         assertEquals(Held.LEGACY, LayoutGuard.held(c, area("fresh_tiny_golf")), "Tiny Golf stays at 0.35's");
         for (String id : LayoutGuard.RESIZED) {
-            assertEquals(Held.SHIPPED, LayoutGuard.held(c, area(id)), id + ": ... but a grown place always moves");
+            assertEquals(shipped(id), LayoutGuard.held(c, area(id)), id + ": ... but a grown place always moves");
         }
         assertTrue(log.stream().anyMatch(l -> l.contains(Slots.DAILY_GOLF.name())), "and is named as moved: " + log);
     }

@@ -493,7 +493,7 @@ public final class DailyCourses implements Game {
         DailySettings st = settings();
         int on = 0;
         for (DailySettings.SlotConfig c : st.slots()) {
-            on += c.enabled() ? 1 : 0;
+            on += c.enabled() && !c.def().endless() ? 1 : 0; // the Endless Dropper gives no stars
         }
         return st.starGoals(DailyStars.weekMax(on, Math.max(1, edition().startsInWeek(weekKey))));
     }

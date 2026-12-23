@@ -75,7 +75,7 @@ public final class DropperText {
      * "Start".
      */
     public static String startName(Course course, TimeTrialsSettings settings) {
-        return course != null && course.kind() == TrialKind.DROPPER && DropperRun.offers(settings)
+        return course != null && course.kind() == TrialKind.DROPPER && !EndlessScores.is(course) && DropperRun.offers(settings)
                 ? START_WITH_PRACTICE : START;
     }
 
@@ -112,6 +112,58 @@ public final class DropperText {
     public static final String HELPED_SUBTITLE = "&7Great dropping together";
     public static final String HELPED = "&aYou made it to the bottom! &7(With a little help from the group, so no time"
             + " for you this drop.)";
+
+    // ---- the Endless Dropper ----------------------------------------------------------------------------
+
+    /** A flag, before the first go: where does it start? */
+    public static final String WHERE_TITLE = "&bWhere from?";
+    public static final String WHERE_BAR = "&eFrom the top, or from your flag? &7Pick one in your hotbar";
+    /** A new go from the top. */
+    public static final String NEW_GO_ITEM = "&aNew go!";
+    public static final List<String> NEW_GO_LORE = List.of("&7From the top, with 3 hearts.");
+    /** A new go from the flag. */
+    public static final String FLAG_ITEM = "&eFrom my flag";
+    public static final List<String> FLAG_LORE = List.of("&7From your deepest flag, with 3 hearts.",
+            "&7Your best counts from the top.");
+    /** The kit's way back up while a go is on. */
+    public static final String LEDGE_ITEM = "&eBack to the ledge";
+    public static final List<String> LEDGE_LORE = List.of("&7Costs a heart once you have jumped.");
+    /** The go is over: under how deep it was. */
+    public static final String NEW_BEST = "&6New best!";
+    public static final String OVER_SUBTITLE = "&7Great falling!";
+    /** The course screen's rules. */
+    public static final List<String> ENDLESS_RULES = List.of("Fall through the holes into the water.",
+            "It never ends: how deep can you get?", "You have 3 hearts, and a bonk takes one.",
+            "Every 5th level is a flag, and gives a heart back.");
+
+    /** A share of the first finish held back by the day's token limit: nothing of it is used up. */
+    public static final String SHARE_LIMIT = "&7You've reached today's token limit - land this level again another day"
+            + " for its tokens.";
+
+    /** The hearts as they are shown, never a word: "&amp;c❤❤&amp;8❤". */
+    public static String hearts(int left) {
+        int n = Math.max(0, Math.min(EndlessDrop.HEARTS, left));
+        return (n > 0 ? "&c" + "❤".repeat(n) : "") + (n < EndlessDrop.HEARTS ? "&8" + "❤".repeat(EndlessDrop.HEARTS - n) : "");
+    }
+
+    /** The action bar: the hearts and the level, nothing to read. */
+    public static String endlessBar(int hearts, int level, boolean test, boolean voided) {
+        return (test ? "&dTest " : "") + hearts(hearts) + " &fLevel " + level + (voided ? " &8(won't count)" : "");
+    }
+
+    /** The go is over: "&amp;bLevel 11!". */
+    public static String overTitle(int level) {
+        return "&bLevel " + level + "!";
+    }
+
+    /** ...and in chat, for whoever reads ({@code again}: they can start the new go themselves). */
+    public static String over(int level, boolean best, boolean again) {
+        return "&bYou got to level " + level + "! " + (best ? "&6That's a new best! " : "")
+                + (again ? "&7Keep falling, or start a new go in your hotbar." : "&7Keep falling as long as you like.");
+    }
+
+    /** "&amp;7Endless Dropper: how deep can you get? 3 hearts. Ready..." */
+    public static final String ENDLESS_READY = "&7It never ends: how deep can you get? You have 3 hearts. Ready...";
 
     /** The pool's action bar: "&7Waiting for Lilah &8(12)". */
     public static String waitingFor(java.util.List<String> names, int seconds) {
@@ -167,21 +219,37 @@ public final class DropperText {
         java.util.List<String> out = new java.util.ArrayList<>(List.of(OFFER_TITLE, OFFER_SUBTITLE, OFFER, OFFER_BAR,
                 PRACTICE_ITEM, STRAIGHT_ITEM, TIMED_ITEM, PRACTICE_TITLE, PRACTICE_SUBTITLE, PRACTICE_BAR,
                 PRACTICE_SPLASH, PRACTICE_BONK, PRACTICE_SKIPPED, BACK_ITEM, TIP, CLOCK_RULE, PRACTICE_ON_START,
-                START_WITH_PRACTICE, BONK_TITLE, SPLASH_TITLE, GOLD_BUT_BONK, DropperLayout.GEOMETRY_REFUSED));
+                START_WITH_PRACTICE, BONK_TITLE, SPLASH_TITLE, GOLD_BUT_BONK, DropperLayout.GEOMETRY_REFUSED,
+                TOGETHER_TITLE, TOGETHER_SUBTITLE, WAIT_START_BAR, WAIT_SUBTITLE, CARRY_TITLE, CARRY_SUBTITLE,
+                WHERE_TITLE, WHERE_BAR, NEW_GO_ITEM, FLAG_ITEM, LEDGE_ITEM, NEW_BEST, OVER_SUBTITLE, ENDLESS_READY,
+                SHARE_LIMIT));
+        out.addAll(NEW_GO_LORE);
+        out.addAll(FLAG_LORE);
+        out.addAll(LEDGE_LORE);
+        out.addAll(ENDLESS_RULES);
+        for (int level : new int[]{1, 9, 10, 25, 26, 999}) {
+            out.add(overTitle(level));
+            out.add(over(level, true, true));
+            out.add(over(level, false, false));
+            for (int h = 0; h <= EndlessDrop.HEARTS; h++) {
+                out.add(hearts(h));
+                out.add(endlessBar(h, level, h == 1, h == 2));
+            }
+        }
         out.addAll(PRACTICE_LORE);
         out.addAll(STRAIGHT_LORE);
         out.addAll(TIMED_LORE);
         out.addAll(BACK_LORE);
-        for (int n = 1; n <= 5; n++) {
+        for (int n = 1; n <= 10; n++) {
             out.add(ready(n));
             out.add(levelTitle(n));
             out.add(levelSubtitle(n));
             out.add(bonkSubtitle(n));
             out.add(bonks(n - 1));
-            out.add(splashSubtitle(21_400, n - 1));
-            out.add(clock(12_400, n, 5, n - 1, false, false));
-            out.add(clock(12_400, n, 5, n - 1, true, false));
-            out.add(clock(12_400, n, 5, n - 1, false, true));
+            out.add(splashSubtitle(21_400, Math.min(3, n - 1)));
+            out.add(clock(12_400, n, 10, n - 1, false, false));
+            out.add(clock(12_400, n, 10, n - 1, true, false));
+            out.add(clock(12_400, n, 10, n - 1, false, true));
         }
         return out;
     }

@@ -177,7 +177,7 @@ final class KeepService {
                 String why = row == null ? "its archived course is gone" : null;
                 if (why == null) {
                     j.row = row;
-                    j.def = Slots.of(row.slot());
+                    j.def = Slots.past(row.slot());
                     j.id = p[6];
                     j.fresh = p[7].equals("1");
                     j.remade = p[8].equals("1");
@@ -733,9 +733,13 @@ final class KeepService {
             report.accept("&cThe world " + world + " isn't loaded.");
             return;
         }
-        Slots.Def def = Slots.of(row.slot());
+        Slots.Def def = Slots.past(row.slot());
         if (def == null) {
             report.accept("&c" + row.code() + " was made for a course that no longer exists.");
+            return;
+        }
+        if (def.endless()) {
+            report.accept("&c" + row.code() + " can't be kept: &7" + ENDLESS + ".");
             return;
         }
         String already = keptAs(row);
@@ -873,6 +877,10 @@ final class KeepService {
         j.plan = moved;
         return null;
     }
+
+    /** Why an Endless Dropper is neither kept nor recalled, as an admin reads it. */
+    static final String ENDLESS = "the Endless Dropper has no finish, and its hearts, flags and records belong to the one"
+            + " that is up now. It stays in the archive, and its records stay on their boards";
 
     /**
      * Why a course whose half is {@code half} can't be kept: it doesn't fit a plot (pinned at 144 x 176 x
@@ -1204,7 +1212,7 @@ final class KeepService {
      * (a Dropper, golf), so its plot may too.
      */
     static boolean mayHoldWater(String id) {
-        Slots.Def d = id == null ? null : Slots.of(id);
+        Slots.Def d = id == null ? null : Slots.past(id);
         if (d == null && id != null) {
             d = Slots.classic(id);
         }

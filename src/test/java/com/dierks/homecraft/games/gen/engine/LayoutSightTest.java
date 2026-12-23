@@ -52,9 +52,10 @@ class LayoutSightTest {
         NEW.put(Slots.CLASSIC_GOLF, new int[]{g, 160, 4896});
         NEW.put(Slots.TINY_GOLF, new int[]{e, 160, 5504});
         NEW.put(Slots.CLASSIC_PARKOUR, new int[]{e, 160, 6128});
-        NEW.put(Slots.EASY_DROPPER, new int[]{e, 160, 6768});
-        NEW.put(Slots.FRESH_DROPPER, new int[]{e, 160, 7360});
-        NEW.put(Slots.CLASSIC_DROPPER, new int[]{e, 160, 7952});
+        NEW.put(Slots.FRESH_DROPPER, new int[]{g, 128, 5696});
+        NEW.put(Slots.DEEP_DROPPER, new int[]{g, 128, 6320});
+        NEW.put(Slots.CLASSIC_DROPPER, new int[]{g, 128, 6944});
+        NEW.put(Slots.ENDLESS_DROPPER, new int[]{g, 128, 7568});
     }
 
     /** The areas v4 grew, at their own (0.36) spots and sizes: what RETIRE empties after the update. */
@@ -88,9 +89,9 @@ class LayoutSightTest {
      */
     static String rangeProblem(String name, Box b) {
         String id = name.substring(0, name.indexOf(':'));
-        if (id.equals(Slots.DAILY_GOLF.id()) || id.equals(Slots.CLASSIC_GOLF.id())) {
+        if (id.equals(Slots.DAILY_GOLF.id()) || id.equals(Slots.CLASSIC_GOLF.id()) || id.contains("dropper")) {
             return b.minX() >= 8192 && b.maxX() <= 16383 && b.minZ() >= 4096 && b.maxZ() <= 8191 ? null
-                    : name + " leaves golf's binade x 8192..16383, z 4096..8191: " + b.describe();
+                    : name + " leaves golf's and the droppers' binade x 8192..16383, z 4096..8191: " + b.describe();
         }
         if (id.equals(Slots.ICE_BOAT.id()) || id.equals(Slots.CLASSIC_RINGS.id())) {
             return b.minX() % 16 == 0 && b.minZ() % 16 == 0 ? null : name + " isn't 16-aligned: " + b.describe();
@@ -103,7 +104,7 @@ class LayoutSightTest {
     static final Box NEW_ARENA = Box.sized(6688, 176, 8544, 48, 40, 48);
     static final KeepArea NEW_KEEP = new KeepArea(1760, 128, 7296, 24, Sight.GAP);
 
-    /** Every box of the new layout by name: 26 halves, the Clubhouse, the arena and 24 plots. */
+    /** Every box of the new layout by name: 28 halves, the Clubhouse, the arena and 24 plots. */
     static Map<String, Box> newLayout() {
         Map<String, Box> out = new LinkedHashMap<>();
         for (Map.Entry<Slots.Def, int[]> e : NEW.entrySet()) {
@@ -125,7 +126,9 @@ class LayoutSightTest {
     /** The same at 0.35's spots. */
     static Map<String, Box> legacyLayout() {
         Map<String, Box> out = new LinkedHashMap<>();
-        for (Slots.Def d : NEW.keySet()) {
+        List<Slots.Def> built = new ArrayList<>(LegacyBoxes.courses());
+        built.addAll(Slots.CLASSICS);
+        for (Slots.Def d : built) {
             for (char h : new char[]{'A', 'B'}) {
                 out.put(d.id() + ":" + h, LegacyBoxes.half(d, h));
             }
@@ -191,7 +194,7 @@ class LayoutSightTest {
     @Test
     void nothingOfTheNewLayoutIsInSightOfAnythingElseAtViewDistance32() {
         Map<String, Box> layout = newLayout();
-        assertEquals(54, layout.size(), "26 halves, the Clubhouse, the arena, the playroom, the castle and 24 plots");
+        assertEquals(56, layout.size(), "28 halves, the Clubhouse, the arena, the playroom, the castle and 24 plots");
         assertEquals(List.of(), Sight.pairs(spots(layout), Sight.DESIGN_VIEW), "no pair in sight at 32");
         assertEquals(0, orderedInSight(layout, Sight.DESIGN_VIEW), "not one way round either");
         assertEquals(0, bruteInSight(layout, Sight.DESIGN_VIEW), "and the brute force agrees: nothing sent anywhere");
@@ -253,6 +256,22 @@ class LayoutSightTest {
                         Sight.chunksApart(o.getValue(), Sight.REACH, n.getValue()));
                 assertTrue(d >= 34, n.getKey() + " is " + d + " chunks from 0.35's " + o.getKey()
                         + ": an old spot never shows from a new one, even before it is tidied");
+            }
+        }
+    }
+
+    @Test
+    void theDroppersOldAreasAreOutOfSightOfEverythingNew() {
+        // 0.36 to 0.70: Easy Dropper 64 tall, the Dropper and Classic Dropper 144; emptied after the update
+        int[][] old = {{6768, 64}, {7360, 144}, {7952, 144}};
+        for (int[] o : old) {
+            for (int x : new int[]{7488, 8128}) {
+                Box b = Box.sized(x, 160, o[0], 64, o[1], 16);
+                for (Map.Entry<String, Box> n : newLayout().entrySet()) {
+                    assertTrue(Math.min(Sight.chunksApart(n.getValue(), Sight.REACH, b),
+                            Sight.chunksApart(b, Sight.REACH, n.getValue())) >= 35, n.getKey() + " and the old area at z "
+                            + o[0]);
+                }
             }
         }
     }

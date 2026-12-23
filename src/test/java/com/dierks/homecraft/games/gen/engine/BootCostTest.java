@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class BootCostTest {
 
-    static final String EASY = Slots.EASY_DROPPER.id();
+    static final String EASY = Slots.DEEP_DROPPER.id();
     static final String DROPPER = Slots.FRESH_DROPPER.id();
     static final String BOAT = Slots.ICE_BOAT.id();
 

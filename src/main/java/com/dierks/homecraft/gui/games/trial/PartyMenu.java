@@ -83,11 +83,14 @@ public final class PartyMenu extends GameMenu {
         boolean racing = party.busy(me);
         Course raced = trials.course(lobby.course());
         boolean dropper = raced != null && raced.kind() == TrialKind.DROPPER;
+        boolean endless = com.dierks.homecraft.games.trial.EndlessScores.is(raced);
         String course = party.courseName(lobby);
         PlayTogether together = PlayTogether.of(plugin.games());
         set(4, Menus.icon(Material.CAKE, (dropper ? "&dDrop together: " : "&dRace together: ") + course + " &7- "
                 + lobby.size() + " coming", "&7Free, just for fun: no entry, no prizes.",
-                "&7Your time also counts on the course,", "&7like any run.", "&7Leader: &f" + party.name(lobby.host())),
+                endless ? "&73 hearts for all of you: a level costs one"
+                : "&7Your time also counts on the course,", endless ? "&7only when nobody lands it without a bonk."
+                : "&7like any run.", "&7Leader: &f" + party.name(lobby.host())),
                 null);
 
         List<PartyRace.Line> last = party.lastResults(lobby);
@@ -278,7 +281,8 @@ public final class PartyMenu extends GameMenu {
         return Menus.icon(Material.CAKE, "&dPlay together &7- " + (group > 1 ? "your group of " + group
                 : "free, up to " + trials.settings().partyMax()), dropper ? "&7Drop together: everyone in the shaft,"
                 : "&7Race together: one 3-2-1 for everyone,", dropper ? "&7and whoever lands waits for the others."
-                : "&7and nobody is cut off at the end.", "&7Your time counts as a normal run.",
+                : "&7and nobody is cut off at the end.", com.dierks.homecraft.games.trial.EndlessScores.is(course)
+                ? "&7You have 3 hearts together." : "&7Your time counts as a normal run.",
                 "&7No entry and no prizes - just fun.");
     }
 

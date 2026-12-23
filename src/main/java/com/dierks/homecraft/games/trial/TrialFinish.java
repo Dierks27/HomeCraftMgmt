@@ -50,17 +50,15 @@ import java.util.List;
  * original's, so whoever cleared it back then isn't paid again; its stars are its own board's
  * ({@link GenBoards#stars(GenTag)}), so they count toward this week's chart.
  *
- * <p><b>The clean-run rule</b> ({@link #CLEAN_FOR_GOLD}): on a Hard dropper (the Dropper since the Long
- * Drop, or any mix whose rounded tier is hard) the third star needs a run with no bonks. A gold time with
+ * <p><b>The clean-run rule</b> ({@code DropRules.cleanForGold}): on a small hard dropper (at most five levels, all E, M, H
+ * or X: the Dropper from the Long Drop until the wide shafts, still played kept or recalled) the third star needs a run
+ * with no bonks. A gold time with
  * a bonk is 2 stars, and the result says why ({@link Summary#bonkCapped}); after any bonked run there,
- * the next-star line asks for a run with no bonks ({@link Summary#cleanNeeded}). Easy and medium droppers, and
+ * the next-star line asks for a run with no bonks ({@link Summary#cleanNeeded}). Easy and medium droppers, the longer ones, and
  * every other course, keep stars by time alone: a Long Drop has 9 s of slack inside its gold time, three
  * deep bonks' worth, so without the rule a first visit could gold it through the plates.
  */
 final class TrialFinish {
-
-    /** The dropper tier whose third star needs a clean run (no bonks): hard. */
-    static final Tier CLEAN_FOR_GOLD = Tier.HARD;
 
     private TrialFinish() {
     }
@@ -176,16 +174,16 @@ final class TrialFinish {
      * @param featuredBonus {@code games.featured_bonus}
      * @param daily        what a Fresh course adds, or {@code null} for a hand-built course
      * @param bonks        a dropper run's bonks in the timed run; -1 for any other course
-     * @param tier         the course's tier (a dropper's is its mix's rounded one), or {@code null}
+     * @param cleanForGold a dropper whose third star needs a run with no bonks ({@code DropRules.cleanForGold})
      */
     record Run(String course, String name, long ms, long day, long weekKey, boolean courseOfWeek, boolean featured,
-               int firstClear, int weeklyBest, int weekBonus, int featuredBonus, Daily daily, int bonks, Tier tier) {
+               int firstClear, int weeklyBest, int weekBonus, int featuredBonus, Daily daily, int bonks, boolean cleanForGold) {
 
         /** A run that isn't a dropper's (no bonks, no clean-run rule). */
         Run(String course, String name, long ms, long day, long weekKey, boolean courseOfWeek, boolean featured,
             int firstClear, int weeklyBest, int weekBonus, int featuredBonus, Daily daily) {
             this(course, name, ms, day, weekKey, courseOfWeek, featured, firstClear, weeklyBest, weekBonus,
-                    featuredBonus, daily, -1, null);
+                    featuredBonus, daily, -1, false);
         }
 
         /** A hand-built course's run. */
@@ -195,9 +193,9 @@ final class TrialFinish {
                     featuredBonus, null);
         }
 
-        /** Whether the clean-run rule holds its third star back: a bonked run on a {@link #CLEAN_FOR_GOLD} dropper. */
+        /** Whether the clean-run rule holds its third star back: a bonked run where it applies. */
         boolean bonkCapped() {
-            return bonks > 0 && tier == CLEAN_FOR_GOLD;
+            return bonks > 0 && cleanForGold;
         }
     }
 
@@ -212,7 +210,7 @@ final class TrialFinish {
      * @param weekStars the Star Chart total after it, or -1 (not a Fresh course, or not recorded)
      * @param added     what recording the stars did, or {@code null} (not a Fresh course, or not recorded)
      * @param bonkCapped whether a gold time earned 2 stars, not 3, because the run bonked on a Hard dropper
-     *                   ({@link #CLEAN_FOR_GOLD}); the result says so
+     *                   (the clean-run rule); the result says so
      * @param cleanNeeded whether the next star needs a run with no bonks: 2 stars from a bonked run on a
      *                    Hard dropper, by a gold time held back or a silver one, so "Next star: under 0:24"
      *                    never reads as done when the run was already under it

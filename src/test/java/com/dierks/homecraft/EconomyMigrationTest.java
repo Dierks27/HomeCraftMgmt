@@ -105,6 +105,11 @@ class EconomyMigrationTest {
         assertEquals(FallingFloorsSettings.defaults().dailyCap(), floors.dailyCap(), why + ": Falling Floors' cap");
     }
 
+    /** The frozen table's steps whose keys are still there: revision 31 takes the Easy Dropper's rewards out. */
+    private static List<EconomyMigration.Step> steps() {
+        return EconomyMigration.STEPS.stream().filter(s -> !s.path().endsWith(".fresh_dropper_easy")).toList();
+    }
+
     // ---- (a) the files that shipped ----------------------------------------------------------------
 
     @Test
@@ -113,7 +118,7 @@ class EconomyMigrationTest {
         assertEquals(19, c.getInt("config_revision"), "fixture: 0.36 is revision 19");
         List<String> log = HomeCraftManagement.migrateConfig(c, "world");
         assertEquals(List.of(), warns(log), "nothing the owner changed: no WARN");
-        for (EconomyMigration.Step s : EconomyMigration.STEPS) {
+        for (EconomyMigration.Step s : steps()) {
             assertTrue(EconomyMigration.same(c.get(s.path()), s.now()), s.path() + " is the new default: " + c.get(s.path()));
         }
         assertEquals(HomeCraftManagement.CONFIG_REVISION, c.getInt("config_revision"), "stamped 20");
@@ -137,7 +142,7 @@ class EconomyMigrationTest {
         List<String> log = HomeCraftManagement.migrateConfig(c, "world");
         assertEquals(List.of(), warns(log), "nothing the owner changed: no WARN");
         assertTrue(LayoutGuard.pending(c), "revision 19 still marks a 0.35 file for the layout guard");
-        for (EconomyMigration.Step s : EconomyMigration.STEPS) {
+        for (EconomyMigration.Step s : steps()) {
             assertTrue(EconomyMigration.same(c.get(s.path()), s.now()), s.path() + " is the new default: " + c.get(s.path()));
         }
         HomeCraftManagement.backfillConfig(c, LayoutFixtures.bundled());
@@ -230,7 +235,7 @@ class EconomyMigrationTest {
             assertEquals(k[1], c.get((String) k[0]), "and the owner's own value");
             assertEquals(lottoComment, String.join("\n", c.getComments("arcade.lotto")),
                     k[0] + ": the ticket's section comment stays, it describes the owner's ticket");
-            for (EconomyMigration.Step s : EconomyMigration.STEPS) {
+            for (EconomyMigration.Step s : steps()) {
                 if (!s.path().equals(EconomyMigration.TICKET)) {
                     assertTrue(EconomyMigration.same(c.get(s.path()), s.now()), s.path() + " moved as usual");
                 }
@@ -385,7 +390,7 @@ class EconomyMigrationTest {
         YamlConfiguration at20 = LayoutFixtures.v036();
         at20.set("config_revision", EconomyMigration.REVISION);
         HomeCraftManagement.migrateConfig(at20, "world");
-        for (EconomyMigration.Step s : EconomyMigration.STEPS) {
+        for (EconomyMigration.Step s : steps()) {
             assertTrue(EconomyMigration.same(at20.get(s.path()), s.old()),
                     s.path() + ": a file already at 20 is never dragged through 20 again, so it keeps " + s.old()
                             + ", not " + at20.get(s.path()));
@@ -410,7 +415,8 @@ class EconomyMigrationTest {
         YamlConfiguration v036 = LayoutFixtures.v036();
         YamlConfiguration bundled = LayoutFixtures.bundled();
         Set<String> paths = new HashSet<>();
-        for (EconomyMigration.Step s : EconomyMigration.STEPS) {
+        assertEquals(EconomyMigration.STEPS.size() - 2, steps().size(), "all but the retired Easy Dropper's two rewards");
+        for (EconomyMigration.Step s : steps()) {
             assertTrue(paths.add(s.path()), s.path() + " once");
             assertTrue(EconomyMigration.same(v035.get(s.path()), s.old()), s.path() + ": 0.35 shipped " + s.old());
             assertTrue(EconomyMigration.same(v036.get(s.path()), s.old()), s.path() + ": 0.36 shipped " + s.old());
@@ -466,7 +472,7 @@ class EconomyMigrationTest {
 
     @Test
     void noQuestAchievementOrGameOfChanceValueIsInTheTable() {
-        for (EconomyMigration.Step s : EconomyMigration.STEPS) {
+        for (EconomyMigration.Step s : steps()) {
             assertFalse(s.path().startsWith("arcade.quests") || s.path().startsWith("arcade.achievements"),
                     s.path() + ": quests and achievements are unchanged (D7)");
             for (GameSpec<?> spec : GameCatalog.SPECS) {
@@ -488,7 +494,7 @@ class EconomyMigrationTest {
         assertTrue(c.saveToString().contains("Keep each at or under 4"), "fixture: 0.36 says it");
         List<String> log = HomeCraftManagement.migrateConfig(c, "world");
         YamlConfiguration bundled = LayoutFixtures.bundled();
-        for (EconomyMigration.Step s : EconomyMigration.STEPS) {
+        for (EconomyMigration.Step s : steps()) {
             assertEquals(bundled.getComments(s.path()), c.getComments(s.path()), s.path() + " has the bundled comment");
         }
         for (String section : EconomyMigration.COMMENT_SECTIONS) {

@@ -1,6 +1,5 @@
 package com.dierks.homecraft.games.gen;
 
-import com.dierks.homecraft.games.gen.api.Slots;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -23,18 +22,18 @@ class DropperMixMigrationTest {
     private static final String MIX = "games.fresh.slots.fresh_dropper.mix";
     private static final String EASY_MIX = "games.fresh.slots.fresh_dropper_easy.mix";
 
-    /** The bundled file as every version before this one shipped the Dropper's mix. */
+    /** 0.70.0's file with the mix every version before 0.38.5 shipped: what revision 25 met. */
     private static YamlConfiguration before() {
-        YamlConfiguration c = LayoutFixtures.bundled();
+        YamlConfiguration c = LayoutFixtures.v0700();
         c.set(MIX, "EEMMH");
         return c;
     }
 
     @Test
-    void itIsRevision25AndTheShippedMixIsTheDroppersNewOne() {
+    void itIsRevision25AndItsMixesAreFrozen() {
         assertEquals(25, DropperMixMigration.REVISION, "config revision 25");
         assertEquals("EEMMH", DropperMixMigration.OLD_MIX, "what every version before shipped");
-        assertEquals("EEMHX", Slots.FRESH_DROPPER.tierOrMix(), "what this one ships: level 5 is the Long Drop");
+        assertEquals("EEMHX", DropperMixMigration.NEW_MIX, "what 0.38.5 to 0.70.0 shipped: level 5 is the Long Drop");
         assertEquals("games.fresh.slots.fresh_dropper.mix", DropperMixMigration.KEY, "the one key it may write");
     }
 
@@ -44,7 +43,7 @@ class DropperMixMigrationTest {
         List<String> log = new ArrayList<>();
         assertTrue(DropperMixMigration.apply(c, log), "the file changes");
         assertEquals("EEMHX", c.getString(MIX), "EEMMH becomes EEMHX");
-        assertEquals(LayoutFixtures.bundled().saveToString(), c.saveToString(), "now exactly the bundled file: every"
+        assertEquals(LayoutFixtures.v0700().saveToString(), c.saveToString(), "now exactly 0.70.0's file: every"
                 + " other key as it was (enabled, origin, the Easy Dropper, the Classic)");
         assertEquals(1, log.size(), "one line: " + log);
         assertFalse(log.get(0).startsWith(LayoutGuard.WARN), "an INFO: nothing for the owner to do");
@@ -84,7 +83,7 @@ class DropperMixMigrationTest {
 
     @Test
     void aMixAlreadyThereAMissingKeyAndABareSwitchAreLeftAloneWithoutAWord() {
-        YamlConfiguration already = LayoutFixtures.bundled();
+        YamlConfiguration already = LayoutFixtures.v0700();
         List<String> log = new ArrayList<>();
         assertFalse(DropperMixMigration.apply(already, log), "the shipped EEMHX needs nothing");
         assertEquals(List.of(), log, "and no word");

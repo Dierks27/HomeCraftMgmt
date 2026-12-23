@@ -82,7 +82,9 @@ public final class Featured {
             }
             List<String> ids = new ArrayList<>();
             for (Game.Playable p : games.guard(g, g::playables, List.<Game.Playable>of())) {
-                ids.add(p.id());
+                if (!endless(p.id())) {
+                    ids.add(p.id());
+                }
             }
             if (ids.isEmpty()) {
                 if (!(g.kind() == GameKind.TRIAL || g.kind() == GameKind.GOLF)) {
@@ -104,7 +106,7 @@ public final class Featured {
     private Pick choose(long day, String setting) {
         if (!"auto".equals(setting)) {
             GamesService.Target t = games.resolve(setting);
-            if (t != null && featurable(t.game())) {
+            if (t != null && featurable(t.game()) && !(t.playable() != null && endless(t.playable().id()))) {
                 return new Pick(day, setting, t.playable() == null ? t.game().id() : t.playable().id(), t.game().id());
             }
         }
@@ -114,6 +116,12 @@ public final class Featured {
         }
         GamesService.Target t = games.resolve(id);
         return new Pick(day, setting, id, t == null ? id : t.game().id());
+    }
+
+    /** The Endless Dropper has no finish to pay the bonus for, so it is never the pick. */
+    private static boolean endless(String playId) {
+        com.dierks.homecraft.games.gen.api.Slots.Def d = com.dierks.homecraft.games.gen.api.Slots.of(playId);
+        return d != null && d.endless();
     }
 
     private boolean stillOpen(Pick p) {

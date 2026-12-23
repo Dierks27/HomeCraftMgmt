@@ -268,7 +268,7 @@ public final class NewCoursesNudge {
 
     /**
      * A course's name in the line: "Easy", "Parkour", "Hard", "Sky Rings", "Golf" (both golf courses),
-     * "Ice Boat", "Dropper" (both droppers).
+     * "Ice Boat", "Dropper" (all three of them, once).
      */
     public static String shortName(String slotId) {
         String id = slotId == null ? "" : slotId;
@@ -284,10 +284,10 @@ public final class NewCoursesNudge {
         if (id.equals(Slots.DAILY_GOLF.id()) || id.equals(Slots.TINY_GOLF.id())) {
             return "Golf";
         }
-        if (id.equals(Slots.EASY_DROPPER.id()) || id.equals(Slots.FRESH_DROPPER.id())) {
+        Slots.Def d = Slots.of(id);
+        if (d != null && d.dropper()) {
             return "Dropper";
         }
-        Slots.Def d = Slots.of(id);
         return d == null ? id : d.name();
     }
 

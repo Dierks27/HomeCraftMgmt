@@ -2,6 +2,7 @@ package com.dierks.homecraft.games.trial;
 
 import com.dierks.homecraft.games.NoPush;
 import com.dierks.homecraft.games.world.KitItems;
+import com.dierks.homecraft.util.Fireworks;
 import com.dierks.homecraft.util.Sounds;
 import com.dierks.homecraft.util.Text;
 import org.bukkit.Bukkit;
@@ -62,7 +63,28 @@ final class DropperHooks {
 
     /** A dropper run begins on level 1's ledge: not collidable, and the practice drop's offer (or not). */
     DropperRun start(Player p, TrialRun run) {
+        if (EndlessScores.is(run.course)) {
+            EndlessDrop endless = new EndlessDrop(DropperLayout.levels(run.course), run.course.gen().editionKey(),
+                    run.test ? null : book(run.player));
+            return DropperRun.start(run, port(p, run), false, run.together, endless);
+        }
         return DropperRun.start(run, port(p, run), DropperRun.offers(trials.settings()), run.together);
+    }
+
+    /** {@code player}'s Endless Dropper records ({@link EndlessScores}): a row is written as its number rises. */
+    private EndlessDrop.Book book(UUID player) {
+        return new EndlessDrop.Book() {
+            @Override
+            public long read(String board) {
+                Long best = trials.games().scores().best(player, EndlessScores.GAME, board);
+                return best == null ? 0 : best;
+            }
+
+            @Override
+            public void write(String board, int level) {
+                trials.games().scores().submit(player, EndlessScores.GAME, board, level, false);
+            }
+        };
     }
 
     /** The countdown's tick: true while the offer or the practice drop holds it (nothing counts down). */
@@ -120,6 +142,8 @@ final class DropperHooks {
                 }
                 d.bonk(port(p, run), DropperRules.Why.KIT);
             }
+            case DropperRun.NEW_GO_ACTION -> d.again(port(p, run), false);
+            case DropperRun.FLAG_ACTION -> d.again(port(p, run), true);
             default -> {
                 return false;
             }
@@ -277,9 +301,21 @@ final class DropperHooks {
             }
             case PRACTICE -> KitItems.put(inv, 0, item.apply(DropperRun.TIMED_ACTION));
             case DROP -> KitItems.put(inv, 0, item.apply(DropperRun.BACK_ACTION));
+            case ENDLESS -> KitItems.put(inv, 0, item.apply(LEDGE_ITEM));
+            case AGAIN -> KitItems.put(inv, 0, item.apply(DropperRun.NEW_GO_ACTION));
+            case AGAIN_FLAG -> {
+                KitItems.put(inv, 0, item.apply(DropperRun.NEW_GO_ACTION));
+                KitItems.put(inv, 1, item.apply(DropperRun.FLAG_ACTION));
+            }
+            case FUN -> {
+                // falling for fun behind the leader: only the way out
+            }
         }
         KitItems.put(inv, 8, item.apply(LEAVE_ACTION));
     }
+
+    /** Endless' "Back to the ledge": the same action as "Back to the top", in the words of a go with hearts. */
+    static final String LEDGE_ITEM = "ledge";
 
     /** The kit's "Leave game" (the kit guard answers it for every game). */
     static final String LEAVE_ACTION = "leave";
@@ -295,6 +331,12 @@ final class DropperHooks {
                     DropperText.TIMED_LORE);
             case DropperRun.BACK_ACTION -> item(action, Material.RECOVERY_COMPASS, DropperText.BACK_ITEM,
                     DropperText.BACK_LORE);
+            case LEDGE_ITEM -> item(DropperRun.BACK_ACTION, Material.RECOVERY_COMPASS, DropperText.LEDGE_ITEM,
+                    DropperText.LEDGE_LORE);
+            case DropperRun.NEW_GO_ACTION -> com.dierks.homecraft.gui.Menus.glint(item(action, Material.HEART_OF_THE_SEA,
+                    DropperText.NEW_GO_ITEM, DropperText.NEW_GO_LORE), true);
+            case DropperRun.FLAG_ACTION -> item(action, Material.LIGHT_BLUE_BANNER, DropperText.FLAG_ITEM,
+                    DropperText.FLAG_LORE);
             default -> KitItems.item(trials, LEAVE_ACTION, Material.OAK_DOOR, "&cLeave game",
                     com.dierks.homecraft.games.clubhouse.ClubhouseText.leaveLore(fromClub));
         };
@@ -396,6 +438,16 @@ final class DropperHooks {
             @Override
             public void finish(long nanos) {
                 trials.finish(p, run, nanos);
+            }
+
+            @Override
+            public void flag() {
+                Fireworks.burstInView(p); // harmless, and bursts over the shaft, where they look
+            }
+
+            @Override
+            public void share(int level) {
+                trials.endlessShare(p, run, level);
             }
         };
     }

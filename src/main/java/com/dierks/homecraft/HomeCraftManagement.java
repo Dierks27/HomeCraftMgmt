@@ -110,10 +110,13 @@ public final class HomeCraftManagement extends JavaPlugin {
      * welcome turkey goes off ({@link TurkeyMinisMigration}).
      * 30 = outfits are shown in Rosebell Castle too: {@code castle} joins {@code dressup.show_in} where the list still has
      * the Clubhouse ({@link CastleConfigMigration}); the {@code games.castle} block itself is the backfill's.
-     * Each of 20, 21, 22, 23, 24, 25 and 27 also refreshes the comments it makes stale, where they are still the
+     * 31 = three Droppers, and no easy one: the Dropper's mix EEMHX becomes MPHTSGPX and its halves and Classic Dropper's
+     * grow to 96 x 176 x 48 at new spots ({@link com.dierks.homecraft.games.gen.GamesAreaMigration}), wherever the owner
+     * hasn't changed them; the Easy Dropper's rows go ({@link com.dierks.homecraft.games.gen.DroppersMigration}).
+     * Each of 20, 21, 22, 23, 24, 25, 27 and 31 also refreshes the comments it makes stale, where they are still the
      * plugin's own words ({@link ShippedComments}); 26 makes none stale.
      */
-    static final int CONFIG_REVISION = 30;
+    static final int CONFIG_REVISION = 31;
 
     /**
      * Prefix on a migration log line that should be logged as a WARNING rather than INFO: a step
@@ -1131,6 +1134,13 @@ public final class HomeCraftManagement extends JavaPlugin {
         if (out.changed()) {
             reloadConfig();
         }
+        try {
+            // what a retired Fresh course left in the database goes to its successor, before the Games read any of it
+            com.dierks.homecraft.games.gen.RetiredSlots.run(database, System.currentTimeMillis()).forEach(getLogger()::info);
+        } catch (SQLException | RuntimeException e) {
+            getLogger().log(java.util.logging.Level.SEVERE, "The Easy Dropper's leftovers could not be handed over: "
+                    + e.getMessage() + ". It is tried again at the next start; nothing was changed.", e);
+        }
         return out;
     }
 
@@ -1573,13 +1583,13 @@ public final class HomeCraftManagement extends JavaPlugin {
             // Sky Rings v3: its halves and Classic Sky Rings' grow to 512 x 176 x 512; Sky Rings grows in place, the
             // Classic moves west, wherever the shipped spot is untouched; the owner's own stay. See GamesAreaMigration.
             com.dierks.homecraft.games.gen.GamesAreaMigration.apply(c,
-                    com.dierks.homecraft.games.gen.GamesAreaMigration.REVISION, log);
+                    com.dierks.homecraft.games.gen.GamesAreaMigration.RINGS, log);
             // The Long Drop: the Dropper's shipped mix EEMMH becomes EEMHX wherever the owner hasn't changed it; the
             // owner's own stays, with a WARN. The taller halves are the engine's job at the restart. See
             // DropperMixMigration.
             com.dierks.homecraft.games.gen.DropperMixMigration.apply(c, log);
             // One refresh for both: the slots comment both features make stale is the same comment.
-            ShippedComments.refresh(c, com.dierks.homecraft.games.gen.GamesAreaMigration.REVISION);
+            ShippedComments.refresh(c, com.dierks.homecraft.games.gen.GamesAreaMigration.RINGS);
         }
         if (from < 26) {
             // Thanksgiving: the show window, Feast Week, Crate's new foods and the Turkey Mini, each only where the
@@ -1606,6 +1616,15 @@ public final class HomeCraftManagement extends JavaPlugin {
             // Rosebell Castle: outfits are shown there too, where the list still has the Clubhouse. See
             // CastleConfigMigration.
             CastleConfigMigration.apply(c, log);
+        }
+        if (from < 31) {
+            // Three Droppers, no easy one: the Dropper's and Classic Dropper's bigger areas and the Dropper's shipped mix
+            // move wherever the owner hasn't changed them; the Easy Dropper's rows go. The new courses are the
+            // backfill's; what the database holds of the Easy one is RetiredSlots'. See DroppersMigration.
+            com.dierks.homecraft.games.gen.GamesAreaMigration.apply(c,
+                    com.dierks.homecraft.games.gen.GamesAreaMigration.REVISION, log);
+            com.dierks.homecraft.games.gen.DroppersMigration.apply(c, log);
+            ShippedComments.refresh(c, com.dierks.homecraft.games.gen.DroppersMigration.REVISION);
         }
         if (from < CONFIG_REVISION) {
             c.set("config_revision", CONFIG_REVISION);

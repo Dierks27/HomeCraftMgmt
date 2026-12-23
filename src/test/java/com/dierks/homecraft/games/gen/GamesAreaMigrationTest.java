@@ -164,7 +164,7 @@ class GamesAreaMigrationTest {
     void skyRingsGrowsInPlaceAndItsClassicMovesWest() {
         YamlConfiguration c = v038();
         List<String> log = new ArrayList<>();
-        assertTrue(GamesAreaMigration.apply(c, GamesAreaMigration.REVISION, log), "the file changes");
+        assertTrue(GamesAreaMigration.apply(c, GamesAreaMigration.RINGS, log), "the file changes");
         assertEquals(List.of(6080, 128, 4096), list(c.get(SLOTS + "fresh_rings.origin")), "Sky Rings stays: it grows"
                 + " in place there");
         assertEquals(List.of(1760, 128, 3328), list(c.get(CLASSICS + "fresh_classic_rings.origin")),
@@ -174,7 +174,7 @@ class GamesAreaMigrationTest {
         assertTrue(!log.get(0).startsWith(LayoutGuard.WARN) && log.get(0).contains("Sky Rings areas")
                 && log.get(0).contains("Classic Sky Rings [6080, 128, 4992] -> [1760, 128, 3328]")
                 && log.get(0).contains("emptied by themselves"), "an INFO saying what moved: " + log);
-        assertFalse(GamesAreaMigration.apply(c, GamesAreaMigration.REVISION, new ArrayList<>()),
+        assertFalse(GamesAreaMigration.apply(c, GamesAreaMigration.RINGS, new ArrayList<>()),
                 "a second run changes nothing");
     }
 
@@ -183,7 +183,7 @@ class GamesAreaMigrationTest {
         YamlConfiguration c = LayoutFixtures.v035();
         c.set(SLOTS + "fresh_rings.half_gap", 32);
         c.set(CLASSICS + "fresh_classic_rings", List.of(4608, 128, 4736)); // a bare list, as 0.35 allowed
-        GamesAreaMigration.apply(c, GamesAreaMigration.REVISION, new ArrayList<>());
+        GamesAreaMigration.apply(c, GamesAreaMigration.RINGS, new ArrayList<>());
         assertEquals(List.of(6080, 128, 4096), list(c.get(SLOTS + "fresh_rings.origin")),
                 "0.35's rings spot is ours: at x 4096 a 512-wide half would grow onto Classic Parkour's");
         assertNull(c.get(SLOTS + "fresh_rings.half_gap"), "and its 0.35 gap goes");
@@ -200,7 +200,7 @@ class GamesAreaMigrationTest {
         c.set(CLASSICS + "fresh_classic_rings.origin", List.of(6080, 128, 4096 + 1024));
         c.set(CLASSICS + "fresh_classic_rings.half_gap", 32);
         List<String> log = new ArrayList<>();
-        GamesAreaMigration.apply(c, GamesAreaMigration.REVISION, log);
+        GamesAreaMigration.apply(c, GamesAreaMigration.RINGS, log);
         assertEquals(List.of(6400, 128, 4096), list(c.get(SLOTS + "fresh_rings.origin")), "the owner's spot stays");
         assertEquals(List.of(6080, 128, 5120), list(c.get(CLASSICS + "fresh_classic_rings.origin")), "and theirs");
         assertEquals(32, c.getInt(CLASSICS + "fresh_classic_rings.half_gap"), "with the gap they set");
@@ -214,7 +214,7 @@ class GamesAreaMigrationTest {
         YamlConfiguration gap = v038();
         gap.set(SLOTS + "fresh_rings.half_gap", 32);
         List<String> said = new ArrayList<>();
-        GamesAreaMigration.apply(gap, GamesAreaMigration.REVISION, said);
+        GamesAreaMigration.apply(gap, GamesAreaMigration.RINGS, said);
         assertEquals(32, gap.getInt(SLOTS + "fresh_rings.half_gap"), "a 32 beside the 0.36 spot is the owner's own");
         assertTrue(said.stream().anyMatch(l -> l.startsWith(LayoutGuard.WARN) && l.contains(
                 "games.fresh.slots.fresh_rings.half_gap 32 for Sky Rings at [6080, 128, 4096]")), "named: " + said);
@@ -230,7 +230,7 @@ class GamesAreaMigrationTest {
                 "but not Classic Sky Rings");
         YamlConfiguration d = v036();
         d.set(CLASSICS + "fresh_classic_rings.origin", List.of(6080, 128, 4992));
-        GamesAreaMigration.apply(d, GamesAreaMigration.REVISION, new ArrayList<>());
+        GamesAreaMigration.apply(d, GamesAreaMigration.RINGS, new ArrayList<>());
         assertEquals(List.of(7488, 160, 4096), list(d.get(SLOTS + "fresh_golf.origin")), "25 leaves golf");
         assertEquals(List.of(1760, 128, 3328), list(d.get(CLASSICS + "fresh_classic_rings.origin")),
                 "and moves Classic Sky Rings");
@@ -244,12 +244,14 @@ class GamesAreaMigrationTest {
     @Test
     void theMovesAreTheMergedTable() {
         assertEquals(List.of(Slots.DAILY_GOLF, Slots.ICE_BOAT, Slots.CLASSIC_GOLF, Slots.SKY_RINGS,
-                Slots.CLASSIC_RINGS), GamesAreaMigration.MOVES.stream().map(GamesAreaMigration.Move::def).toList(),
-                "the five grown areas");
-        assertEquals(List.of(21, 21, 21, 25, 25), GamesAreaMigration.MOVES.stream().map(GamesAreaMigration.Move::revision)
-                .toList(), "the v4 areas in revision 21, Sky Rings' in 25");
-        assertEquals(LayoutGuard.RESIZED, java.util.Set.copyOf(GamesAreaMigration.MOVES.stream()
-                .map(m -> m.def().id()).toList()), "the same five the legacy guard never keeps at 0.35's shape");
+                Slots.CLASSIC_RINGS, Slots.FRESH_DROPPER, Slots.CLASSIC_DROPPER), GamesAreaMigration.MOVES.stream().map(GamesAreaMigration.Move::def).toList(),
+                "the grown areas");
+        assertEquals(List.of(21, 21, 21, 25, 25, 31, 31), GamesAreaMigration.MOVES.stream().map(GamesAreaMigration.Move::revision)
+                .toList(), "the v4 areas in revision 21, Sky Rings' in 25, the droppers' in 31");
+        java.util.Set<String> resized = new java.util.HashSet<>(LayoutGuard.RESIZED);
+        resized.removeAll(java.util.Set.of(Slots.DEEP_DROPPER.id(), Slots.ENDLESS_DROPPER.id())); // new: nowhere to move from
+        assertEquals(resized, java.util.Set.copyOf(GamesAreaMigration.MOVES.stream()
+                .map(m -> m.def().id()).toList()), "the same the legacy guard never keeps at 0.35's shape");
         for (GamesAreaMigration.Move m : GamesAreaMigration.MOVES) {
             LayoutGuard.Area a = LayoutGuard.AREAS.stream().filter(x -> x.id().equals(m.def().id())).findFirst()
                     .orElseThrow();
@@ -257,7 +259,8 @@ class GamesAreaMigrationTest {
             assertEquals(a.shipped(), m.to(), m.def().id() + ": it moves to the shipped spot");
         }
         assertEquals(21, GamesAreaMigration.V4, "revision 21 (20 is the token balance)");
-        assertEquals(25, GamesAreaMigration.REVISION, "and 25, Sky Rings v3 (24 is the Firework Remote)");
+        assertEquals(25, GamesAreaMigration.RINGS, "and 25, Sky Rings v3 (24 is the Firework Remote)");
+        assertEquals(31, GamesAreaMigration.REVISION, "and 31, the wide droppers (30 is the castle's)");
         assertEquals(List.of(List.of(4096, 128, 4352)), GamesAreaMigration.MOVES.get(3).shipped(),
                 "Sky Rings: only 0.35's spot moves (0.36-0.38's is today's)");
         assertEquals(List.of(List.of(6080, 128, 4992), List.of(4608, 128, 4736)), GamesAreaMigration.MOVES.get(4)

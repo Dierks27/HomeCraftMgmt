@@ -81,7 +81,7 @@ class ShippedLayoutTest {
         for (Map.Entry<Slots.Def, int[]> e : LayoutSightTest.NEW.entrySet()) {
             assertArrayEquals(e.getValue(), e.getKey().origin(), e.getKey().id() + ": §1.5's origin");
         }
-        assertEquals(13, LayoutSightTest.NEW.size(), "nine courses and four Classics");
+        assertEquals(14, LayoutSightTest.NEW.size(), "ten courses and four Classics");
         assertEquals(LayoutSightTest.NEW_CLUBHOUSE, ClubhouseSettings.defaults().mainBox(), "the Clubhouse's main box");
         assertEquals(LayoutSightTest.NEW_ARENA, FallingFloorsSettings.defaults().box(), "the arena's box");
         assertEquals(LayoutSightTest.NEW_KEEP, DailySettings.Archive.shipped().keep(), "24 plots from x 1760, z 7296");
@@ -109,7 +109,7 @@ class ShippedLayoutTest {
     @Test
     void nothingShippedIsInSightOfAnythingElseAtViewDistance32EvenWithAHundredKeptPlots() {
         Map<String, Box> layout = shipped(BIG_KEEP);
-        assertEquals(26 + 4 + BIG_KEEP, layout.size(), "26 halves, 4 extras and 100 plots");
+        assertEquals(28 + 4 + BIG_KEEP, layout.size(), "28 halves, 4 extras and 100 plots");
         assertEquals(List.of(), Sight.pairs(spots(layout), Sight.DESIGN_VIEW), "no pair in sight at 32");
         assertEquals(0, bruteInSight(layout, Sight.DESIGN_VIEW), "the brute force agrees: no chunk of one is sent"
                 + " to anyone on another");

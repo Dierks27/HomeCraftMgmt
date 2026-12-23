@@ -483,7 +483,7 @@ class RetireTest {
                 "the admin who asked is told: " + said);
         said.clear();
         gen.tidy(DROPPER, false, said::add);
-        assertTrue(said.get(0).contains("has no old area to empty. The last one (half A x 7488..7551"),
+        assertTrue(said.get(0).contains("has no old area to empty. The last one (half A x " + oldA.minX() + ".." + oldA.maxX() + ""),
                 "and asked again, it says what was done: " + said);
     }
 

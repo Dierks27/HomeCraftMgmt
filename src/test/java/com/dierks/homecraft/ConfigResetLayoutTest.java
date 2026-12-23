@@ -36,7 +36,7 @@ class ConfigResetLayoutTest {
     /** A 0.35 install that built everything the layout has, after the guard kept its spots. */
     private static Install legacy(Disk disk) {
         Install install = new Install();
-        for (Slots.Def d : Slots.ALL) {
+        for (Slots.Def d : com.dierks.homecraft.games.gen.api.LegacyBoxes.courses()) {
             install.edition(d);
         }
         install.recall(Slots.CLASSIC_GOLF).kept(1).clubhouse().arena();

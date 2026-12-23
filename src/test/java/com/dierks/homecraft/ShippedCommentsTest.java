@@ -134,7 +134,8 @@ class ShippedCommentsTest {
         assertTrue(launcher.contains("(1-30, admins too)") && launcher.contains("Firework Remote")
                 && launcher.contains("Mega, Super, Ultra and Ultimate"), launcher);
         String slots = String.join("\n", after.getComments("games.fresh.slots"));
-        assertTrue(slots.contains("X the Long Drop") && slots.contains("64 x 144 x 16"), "revision 25's: " + slots);
+        assertTrue(slots.contains("X the Long Drop") && slots.contains("96 x 176 x 48")
+                && !slots.contains("Easy Dropper's"), "revision 25's and 31's: " + slots);
         assertEquals(bundled.getComments("arcade.holiday_shows"), after.getComments("arcade.holiday_shows"),
                 "the new holiday section comes with its comment (the backfill's)");
         assertTrue(slots.contains("Sky Rings' halves are 512 x 176 x 512") && slots.contains("Classic Golf, Ice Boat,"
@@ -230,13 +231,13 @@ class ShippedCommentsTest {
                 "games.race_night.max_race_minutes"),
                 ShippedComments.refresh(c, GamesAreaMigration.V4), "21: the areas' and the run's");
         assertEquals(List.of(), ShippedComments.refresh(c, GamesAreaMigration.V4), "and a second run has none left");
-        assertEquals(com.dierks.homecraft.games.gen.DropperMixMigration.REVISION, GamesAreaMigration.REVISION,
+        assertEquals(com.dierks.homecraft.games.gen.DropperMixMigration.REVISION, GamesAreaMigration.RINGS,
                 "Sky Rings' areas and the Long Drop are one revision, so one refresh");
         assertEquals(List.of("games.fresh.slots", "games.fresh.keep.area"),
-                ShippedComments.refresh(LayoutFixtures.v0381(), GamesAreaMigration.REVISION),
+                ShippedComments.refresh(LayoutFixtures.v0381(), GamesAreaMigration.RINGS),
                 "25 on 0.38.1's file (0.38.4's texts are the same): the slots' comment, for Sky Rings and the Long"
                 + " Drop, and the keep comment, for Sky Rings");
-        assertEquals(List.of(), ShippedComments.refresh(LayoutFixtures.v036(), GamesAreaMigration.REVISION),
+        assertEquals(List.of(), ShippedComments.refresh(LayoutFixtures.v036(), GamesAreaMigration.RINGS),
                 "and nothing on 0.36's, whose two are 21's to refresh");
     }
 
@@ -247,6 +248,7 @@ class ShippedCommentsTest {
         YamlConfiguration v0372 = LayoutFixtures.v0372();
         YamlConfiguration v0380 = LayoutFixtures.v0380();
         YamlConfiguration v0381 = LayoutFixtures.v0381();
+        YamlConfiguration v0700 = LayoutFixtures.v0700();
         YamlConfiguration bundled = LayoutFixtures.bundled();
         Set<String> keys = new HashSet<>();
         for (ShippedComments.Stale s : ShippedComments.STALE) {
@@ -261,7 +263,7 @@ class ShippedCommentsTest {
                 }
             }
             Set<String> shipped = new HashSet<>();
-            for (YamlConfiguration old : List.of(v035, v036, v0372, v0380, v0381)) {
+            for (YamlConfiguration old : List.of(v035, v036, v0372, v0380, v0381, v0700)) {
                 if (old.getInt("config_revision", 0) >= s.revision()) {
                     continue; // a file this revision never meets
                 }
@@ -273,7 +275,7 @@ class ShippedCommentsTest {
             assertEquals(shipped, s.shipped(), s.key() + " (revision " + s.revision() + "): exactly the stale texts"
                     + " the versions before it shipped (where they had the key)");
             assertFalse(s.shipped().contains(fingerprint(bundled, s.key())), s.key() + ": never this version's");
-            for (YamlConfiguration old : List.of(v036, v0372, v0380, v0381)) {
+            for (YamlConfiguration old : List.of(v036, v0372, v0380, v0381, v0700)) {
                 YamlConfiguration saved = new YamlConfiguration();
                 saved.loadFromString(old.saveToString());
                 assertEquals(fingerprint(old, s.key()), fingerprint(saved, s.key()),

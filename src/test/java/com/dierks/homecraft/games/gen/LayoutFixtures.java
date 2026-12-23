@@ -72,6 +72,15 @@ public final class LayoutFixtures {
         return load("/config-0.38.1.yml");
     }
 
+    /**
+     * 0.70.0's bundled config.yml, exactly as a 0.70.0 install has it on disk (a verbatim copy of 778284d's,
+     * {@code src/test/resources/config-0.70.0.yml}, revision 30): the file the three Droppers' revision 31 meets on the
+     * owner's server.
+     */
+    public static YamlConfiguration v0700() {
+        return load("/config-0.70.0.yml");
+    }
+
     /** This version's bundled config.yml: a fresh install's file. */
     public static YamlConfiguration bundled() {
         return load("/config.yml");
@@ -136,7 +145,7 @@ public final class LayoutFixtures {
     /** What 0.35.0 built each place as: the same map at its own spots and gaps. */
     public static Map<String, List<Box>> legacyPlaces() {
         Map<String, List<Box>> out = new LinkedHashMap<>();
-        List<Slots.Def> all = new ArrayList<>(Slots.ALL);
+        List<Slots.Def> all = new ArrayList<>(com.dierks.homecraft.games.gen.api.LegacyBoxes.courses());
         all.addAll(Slots.CLASSICS);
         for (Slots.Def d : all) {
             out.put(d.id(), List.of(com.dierks.homecraft.games.gen.api.LegacyBoxes.half(d, 'A'),

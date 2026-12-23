@@ -60,6 +60,17 @@ public final class LegacyBoxes {
     private LegacyBoxes() {
     }
 
+    /**
+     * The nine courses 0.35.0 had, in its order: today's without the two Droppers it didn't, and with the Easy Dropper,
+     * since retired.
+     */
+    public static java.util.List<Slots.Def> courses() {
+        java.util.List<Slots.Def> out = new java.util.ArrayList<>(Slots.ALL);
+        out.removeIf(d -> !ORIGINS.containsKey(d.id()));
+        out.add(out.indexOf(Slots.FRESH_DROPPER), Slots.EASY_DROPPER);
+        return java.util.List.copyOf(out);
+    }
+
     /** {@code def}'s half size in 0.35.0 and 0.36.0, {x, y, z} (a copy). */
     public static int[] size(Slots.Def def) {
         int[] s = SIZES.get(def.id());

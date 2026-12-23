@@ -37,8 +37,21 @@ public final class StatsCard {
     private StatsCard() {
     }
 
-    /** A personal best: the course, the time, the place on its board (0: not known). */
-    public record Best(String course, long ms, int rank) {
+    /**
+     * A personal best: the course, the time (or, {@code levels}, how deep on the Endless Dropper), the place on its
+     * board (0: not known).
+     */
+    public record Best(String course, long ms, int rank, boolean levels) {
+
+        public Best(String course, long ms, int rank) {
+            this(course, ms, rank, false);
+        }
+
+        /** What it reads: "1:02.4", or "level 14". */
+        public String text() {
+            return levels ? com.dierks.homecraft.games.trial.EndlessScores.level(ms)
+                    : com.dierks.homecraft.games.trial.TrialText.time(ms);
+        }
     }
 
     /**
@@ -99,6 +112,10 @@ public final class StatsCard {
                 runs += w.runs();
             }
         }
+        GamesDao.PlayerBoard deep = trials.get(com.dierks.homecraft.games.trial.EndlessScores.DEEP);
+        if (deep != null) {
+            bests.add(new Best(com.dierks.homecraft.games.gen.api.Slots.ENDLESS_DROPPER.name(), deep.score(), 0, true));
+        }
         bests.sort(Comparator.comparingInt((Best b) -> b.rank() <= 0 ? Integer.MAX_VALUE : b.rank())
                 .thenComparing(b -> b.course().toLowerCase(Locale.ROOT)));
         Map<String, GamesDao.PlayerBoard> golf = byBoard(p.golf());
@@ -152,7 +169,7 @@ public final class StatsCard {
         }
         for (int i = 0; i < Math.min(WALL_BESTS, m.bests().size()); i++) {
             Best best = m.bests().get(i);
-            b.append('\n').append(ClubBoardText.best(best.course(), best.ms(), best.rank()));
+            b.append('\n').append(ClubBoardText.best(best.course(), best.text(), best.rank()));
         }
         return b.append('\n').append(ClubBoardText.ONLY_YOU).toString();
     }

@@ -119,4 +119,20 @@ class FeaturedTest {
     void thePickChangesAtTheNextLocalMidnight() {
         assertEquals(GamesKit.at(2026, 3, 11, 0, 0), games.featured().until(), "midnight where the players live");
     }
+
+    @Test
+    void theEndlessDropperIsNeverThePick() {
+        trials.playables.add(new Game.Playable("fresh_dropper_endless", "Endless Dropper", trials,
+                TokenService.Source.GAMES_PARKOUR, "hard"));
+        assertFalse(games.featured().candidates().contains("fresh_dropper_endless"), "it has no finish to pay for");
+        assertEquals("fresh_dropper_endless", games.resolve("fresh_dropper_endless").playable().id(), "but it opens");
+    }
+
+    @Test
+    void theRetiredEasyDroppersNameOpensTheDropper() {
+        assertNull(games.resolve("fresh_dropper_easy"), "(no Dropper up)");
+        trials.playables.add(new Game.Playable("fresh_dropper", "Dropper", trials, TokenService.Source.GAMES_PARKOUR,
+                "hard"));
+        assertEquals("fresh_dropper", games.resolve(" Fresh_Dropper_Easy ").playable().id(), "a sign, a command, an NPC");
+    }
 }

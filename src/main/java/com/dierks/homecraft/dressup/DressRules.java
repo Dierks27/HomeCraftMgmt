@@ -30,7 +30,13 @@ import java.util.Set;
  *   <li><b>The slot holds anything else</b> (an elytra, a pumpkin, a Prize Counter hat): nothing. The piece stays chosen
  *   and shows again when the slot is free.</li>
  * </ul>
- * So the real items in an inventory are the same before and after any number of changes of outfit ({@link #reconcile}
+ * <b>Taking it off by hand.</b> At home a piece comes off the way armour does: a click, a shift-click, a number key or
+ * the drop key on it puts it back in the Wardrobe ({@link #click}, {@link #offAt}), one layer at a time: the dress, then
+ * the wings, then the real armour that was under them. And what is put on last is what shows: armour put on by hand sends
+ * the pieces it would be hidden by back to the Wardrobe ({@link #hiding}), while a piece put on in the Wardrobe is drawn
+ * over the armour that is on.
+ *
+ * <p>So the real items in an inventory are the same before and after any number of changes of outfit ({@link #reconcile}
  * only edits how one looks, and makes or deletes placeholders), and there is no second, hidden set of armour to exploit.
  */
 public final class DressRules {
@@ -248,6 +254,58 @@ public final class DressRules {
             case PLACEHOLDER -> Act.REMOVE;
             case SKINNED -> Act.UNSKIN;
             default -> Act.KEEP;
+        };
+    }
+
+    // ---- by hand ---------------------------------------------------------------------------------------------------
+
+    /** What becomes of a click on an armour slot at home. */
+    public enum Click {
+        /** Nothing of dress-up's is in the slot: the game's own business. */
+        LEAVE,
+        /** Real armour is on its way into the slot: the piece makes way and the game does the rest. */
+        MAKE_WAY,
+        /** The piece comes off, back to the Wardrobe; the click moves nothing. */
+        TAKE_OFF,
+        /** Something that doesn't go there: the click does nothing, as on any armour slot. */
+        REFUSE
+    }
+
+    /**
+     * What a click on an armour slot does.
+     *
+     * @param have   what is in the slot
+     * @param coming whether the click brings a real item with it (on the cursor, from a hot bar slot, from the off hand)
+     * @param fits   whether that item is worn in this slot
+     */
+    public static Click click(State have, boolean coming, boolean fits) {
+        if (have != State.PLACEHOLDER && have != State.SKINNED) {
+            return Click.LEAVE;
+        }
+        return !coming ? Click.TAKE_OFF : fits ? Click.MAKE_WAY : Click.REFUSE;
+    }
+
+    /**
+     * The piece that comes off when {@code slot} is clicked, or null when nothing of the outfit shows there. A dress fills
+     * the chest and the legs and comes off whole from either; wings worn with it stay, and come off with the next click.
+     */
+    public static Kind offAt(EquipmentSlot slot, Outfit on) {
+        for (Kind kind : hiding(slot)) {
+            if (on != null && on.get(kind) != null) {
+                return kind;
+            }
+        }
+        return null;
+    }
+
+    /** The kinds of piece drawn over an armour slot, the outermost first: what armour put on there by hand sends away. */
+    public static List<Kind> hiding(EquipmentSlot slot) {
+        return switch (slot) {
+            case HEAD -> List.of(Kind.HEAD);
+            case CHEST -> List.of(Kind.DRESS, Kind.WINGS);
+            case LEGS -> List.of(Kind.DRESS);
+            case FEET -> List.of(Kind.SHOES);
+            default -> List.of();
         };
     }
 

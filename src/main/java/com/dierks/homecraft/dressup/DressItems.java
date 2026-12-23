@@ -19,6 +19,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -106,6 +107,7 @@ public final class DressItems {
         ItemStack item = new ItemStack(BASE);
         ItemMeta meta = item.getItemMeta();
         meta.itemName(Text.of("&d" + piece.name()));
+        meta.lore(List.of(Text.of("&7Click: back to the Wardrobe")));
         meta.getPersistentDataContainer().set(PIECE, PersistentDataType.STRING, look.key());
         meta.getPersistentDataContainer().set(OWNER, PersistentDataType.STRING, owner == null ? "" : owner.toString());
         item.setItemMeta(meta);

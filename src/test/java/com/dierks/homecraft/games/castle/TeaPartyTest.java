@@ -465,6 +465,17 @@ class TeaPartyTest {
         assertEquals(2, party.rules().bells());
     }
 
+    /** From the stools on the east side the bells stand before the lid: under the lid a tap on them is meant for it. */
+    @Test
+    void aBellBeforeTheLidLiftsIt() {
+        Player dad = atTea("Dad", true);
+        choose(dad, SkillLevel.HARD);
+        lay(dad);
+        stage.tap(dad, TeaParty.TEABELL + 2);
+        assertEquals(Phase.TELLING, party.rules().phase());
+        assertEquals(3, party.rules().bells());
+    }
+
     /** The donut looks lovely, but her cake is over there: that is what a tap on the sideboard says. */
     @Test
     void theSideboardPointsToTheCake() {

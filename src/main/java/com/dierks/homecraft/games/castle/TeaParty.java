@@ -629,6 +629,11 @@ final class TeaParty implements CastleRoom {
 
     /** One of the fox's three bells. */
     private void ring(Player p, int n) {
+        if (rules.phase() == Phase.LID) { // from the east stools the bells stand before the lid, and there is nothing to ask yet
+            swing();
+            lift(p);
+            return;
+        }
         boolean helper = helper(p);
         Answer a = rules.ring(p.getUniqueId(), helper, clock.getAsLong());
         Spot at = bell(Math.max(0, Math.min(TeaRules.BELLS - 1, n)));

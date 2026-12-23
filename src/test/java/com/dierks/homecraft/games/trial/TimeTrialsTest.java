@@ -229,7 +229,7 @@ class TimeTrialsTest {
     }
 
     @Test
-    void aRingsTitleSaysWhatTheNextLegIs() {
+    void aRingsLineSaysWhatTheNextLegIs() {
         Course c = skyRings();
         assertEquals(TimeTrials.LEG_GLIDE, TimeTrials.nextLeg(c, 0), "ring 1, then a glide");
         assertEquals(TimeTrials.LEG_CLIMB, TimeTrials.nextLeg(c, 1), "ring 2, then a climb");

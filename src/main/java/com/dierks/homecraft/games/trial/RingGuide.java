@@ -132,6 +132,7 @@ final class RingGuide {
         int settle;
         boolean lost;
         boolean through;
+        boolean moved;
         Point last;
         long lit;
 
@@ -185,12 +186,17 @@ final class RingGuide {
         Point eye = TimeTrials.point(at);
         boolean draws = stage.draws(p);
         int index = run.progress == null ? 0 : run.progress.reachedTargets();
-        if (index != f.index) {
+        boolean afresh = f.moved && !run.suspended;
+        if (index != f.index || afresh) {
             f.index = index;
             f.miss.reset();
             arrowDown(f);
-            relight(p, f, eye, draws, f.through);
+            relight(p, f, eye, draws, f.through && !afresh);
             f.through = false;
+            if (afresh) {
+                f.moved = false;
+                f.last = null; // the jump itself is no flight away from the ring
+            }
         }
         if (f.flaring != null && tick >= f.flareEnds) {
             f.flaring.remove();
@@ -204,8 +210,7 @@ final class RingGuide {
             stage.dust(p, ring);
         }
         if (run.suspended) { // being put back: from there it starts afresh
-            f.miss.reset();
-            f.last = null;
+            f.moved = true;
             arrowDown(f);
             return;
         }
@@ -214,6 +219,17 @@ final class RingGuide {
         if (tick % TRAIL_EVERY == 0 && run.phase == TrialRun.Phase.RUNNING
                 && (f.lost || f.miss.missed() || eye.distance(ring.at()) > FAR)) {
             stage.trail(p, eye, ring.at());
+        }
+    }
+
+    /**
+     * {@code id} was put somewhere else (back at the last ring, to the start): from there it all starts afresh, with
+     * the next tick. Told by the teleport itself, as one that lands between two ticks is never seen under way.
+     */
+    void moved(UUID id) {
+        Flight f = flights.get(id);
+        if (f != null) {
+            f.moved = true;
         }
     }
 
@@ -262,6 +278,11 @@ final class RingGuide {
         }
     }
 
+    /** How many ticks the game has had. */
+    long ticks() {
+        return tick;
+    }
+
     /** How many flights have lights now. */
     int flights() {
         return flights.size();
@@ -281,6 +302,7 @@ final class RingGuide {
             f.next = stage.light(p, eye, f.hoops.get(f.index), true);
             f.after = f.index + 1 < f.hoops.size() && !f.miss.missed()
                     ? stage.light(p, eye, f.hoops.get(f.index + 1), false) : null;
+            share(f, stage.riding(p)); // who rides along sees the jump with them
         }
         if (wasAfter != null) {
             wasAfter.remove();
@@ -306,7 +328,10 @@ final class RingGuide {
         if (gone && tick - f.lit >= LOOK_EVERY * 2 || eye.flatDistance(f.anchor) > stage.reach(p)) {
             relight(p, f, eye, true, false);
         }
-        List<Player> riding = stage.riding(p);
+        share(f, stage.riding(p));
+    }
+
+    private static void share(Flight f, List<Player> riding) {
         for (Light l : new Light[]{f.next, f.after}) {
             if (l != null) {
                 l.share(riding);
@@ -363,6 +388,9 @@ final class RingGuide {
         if (f.arrow == null || !f.arrow.up()) {
             f.arrow = stage.arrow(p);
             f.told = Double.NaN;
+            if (f.arrow != null) {
+                f.arrow.share(stage.riding(p));
+            }
         }
         if (f.arrow != null && (Double.isNaN(f.told) || tick % TURN_EVERY == 0
                 && Math.abs(Math.IEEEremainder(f.steer - f.told, 360)) >= TURN_LEAST)) {

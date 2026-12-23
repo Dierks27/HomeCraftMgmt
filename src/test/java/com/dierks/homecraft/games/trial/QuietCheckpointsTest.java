@@ -122,4 +122,26 @@ class QuietCheckpointsTest {
         assertEquals(" | Checkpoint 1 of 10 - " + TrialText.time(1_000L), seen.titles().get(0), "the rest plain");
         assertTrue(holds.stream().allMatch(h -> h == 0), "the clock line is never held");
     }
+
+    @Test
+    void aRingIsToldOnTheActionBarAndNothingStandsAcrossTheNextOne() {
+        List<Course.Mark> rings = List.of(new Course.Mark(0, 255, -100, 7), new Course.Mark(0, 290, -200, 7));
+        Course sky = new Course("fresh_rings", TrialKind.ELYTRA, "Sky Rings", Tier.EASY, "games",
+                new Course.Spot(0, 280, 0, 180, 0), rings, new Course.Mark(0, 270, -300, 7), 130.0, 32, true, false, 1,
+                null, new Course.Elytra(4, List.of(2, 1, 0), "LG"));
+        Seen seen = player();
+        List<Integer> holds = new ArrayList<>();
+        ride(sky, seen, holds);
+        assertEquals(List.of(), seen.titles(), "no title: the next ring lights up just there");
+        assertEquals(List.of("Ring 1/2 · " + TrialText.time(1_000L) + " · " + TimeTrials.LEG_CLIMB,
+                "Ring 2/2 · " + TrialText.time(2_000L) + " · " + TimeTrials.LEG_GLIDE), seen.bars());
+        assertEquals(20 + TimeTrials.QUIET_HOLD, (int) holds.get(0), "long enough to read");
+
+        Course hand = new Course("canyon", TrialKind.ELYTRA, "Canyon", Tier.EASY, "games",
+                new Course.Spot(0, 280, 0, 180, 0), rings, new Course.Mark(0, 270, -300, 7), null, null, true, false, 1);
+        Seen by = player();
+        ride(hand, by, new ArrayList<>());
+        assertEquals(List.of(), by.titles(), "a hand-built flying course too");
+        assertEquals("Checkpoint 1/2 · " + TrialText.time(1_000L), by.bars().get(0));
+    }
 }

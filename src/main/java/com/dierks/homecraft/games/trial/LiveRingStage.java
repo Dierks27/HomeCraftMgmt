@@ -38,11 +38,12 @@ import java.util.function.Consumer;
  */
 final class LiveRingStage implements RingGuide.Stage {
 
-    /** The colour to follow: no sky, cloud, land or ring of a course has it. */
+    /** The colour to follow: no sky, cloud or land has it. The rainbow's magenta ring comes nearest, unlit. */
     static final int PINK = 0xFF2BD6;
     private static final Color FOLLOW = Color.fromRGB(PINK);
-    private static final Material NEXT = Material.PINK_WOOL;
-    private static final Material AFTER = Material.MAGENTA_CONCRETE;
+    /** Pinks no ring is built of, strong enough without the glow too (a shader may leave it out). */
+    static final Material NEXT = Material.BRAIN_CORAL_BLOCK;
+    static final Material AFTER = Material.PINK_CONCRETE;
     /** Seen from this many times a display's 64 blocks. */
     private static final float VIEW = 8f;
     /** A flyer farther than this from the anchor gets a new one (Paper sends displays 128 blocks far as shipped). */

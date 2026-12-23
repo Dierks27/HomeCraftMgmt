@@ -1,19 +1,24 @@
 package com.dierks.homecraft.games.trial;
 
+import com.dierks.homecraft.games.gen.api.Palette;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -47,6 +52,7 @@ class RingGuideTest {
             boolean up = true;
             boolean flared;
             int beats;
+            boolean wide;
             List<Player> riding = List.of();
 
             Lamp(RingWay.Hoop ring, Point anchor) {
@@ -68,6 +74,7 @@ class RingGuideTest {
             @Override
             public void beat(boolean wide) {
                 beats++;
+                this.wide = wide;
             }
 
             @Override
@@ -84,6 +91,7 @@ class RingGuideTest {
         final class Pointer implements RingGuide.Arrow {
             double steer = Double.NaN;
             boolean up = true;
+            List<Player> riding = List.of();
 
             Pointer() {
                 standing.add(this);
@@ -101,6 +109,7 @@ class RingGuideTest {
 
             @Override
             public void share(List<Player> riding) {
+                this.riding = List.copyOf(riding);
             }
 
             @Override
@@ -324,9 +333,72 @@ class RingGuideTest {
         stage.said.clear();
         f.look(0, 20);
         assertEquals(200, stage.next.ring.at().z());
+        assertTrue(stage.standing.contains(stage.after), "the ring after it is marked again");
+        assertEquals(0, stage.next.beats, "and the next one stands still at its own size");
+        assertEquals(Set.of(stage.next, stage.after), stage.standing);
         assertTrue(stage.next.anchor.distance(new Point(0, 200, 100)) < 96, "hung where they are");
         assertFalse(stage.said.contains("past"));
         assertNull(stage.arrow);
+    }
+
+    /** Put {@code f} back at ring 1, facing ring 2, by a teleport that lands between two ticks. */
+    private static void landsBackAtRingOne(Flyer f) {
+        f.at = new Location(f.world, 0, 200, 100, 0, 0);
+        f.run.progress.jump(TimeTrials.point(f.at), 0);
+        f.guide.moved(f.id);
+    }
+
+    @Test
+    void putBackBetweenTwoTicksNobodyIsToldToTurnBack() {
+        Flyer f = new Flyer(guide, COURSE);
+        f.go();
+        f.fly(0, 160, 0); // 60 of the 100 blocks to ring 2, then a landing
+        landsBackAtRingOne(f);
+        f.look(0, 60);
+        assertFalse(stage.said.contains("past"), "the jump back is no flight past the ring: " + stage.said);
+        assertEquals(Set.of(stage.next, stage.after), stage.standing, "both rings are lit, no arrow");
+        assertEquals(200, stage.next.ring.at().z());
+        assertEquals(0, stage.next.beats);
+        f.fly(0, 195, 0);
+        assertEquals(300, stage.next.ring.at().z(), "and on it goes");
+        assertFalse(stage.said.contains("past"));
+    }
+
+    @Test
+    void aMissEndsWhenTheyArePutBackBetweenTwoTicks() {
+        Flyer f = new Flyer(guide, COURSE);
+        f.go();
+        f.fly(0, 100, 0);
+        f.fly(40, 260, 0);
+        assertTrue(stage.said.contains("past") && stage.arrow != null);
+        landsBackAtRingOne(f);
+        stage.said.clear();
+        f.tick();
+        assertEquals(Set.of(stage.next, stage.after), stage.standing, "at once: no arrow, both rings lit");
+        f.look(0, 20);
+        assertEquals(0, stage.next.beats, "the hoop beats no more");
+        assertEquals(List.of(), stage.said);
+        f.fly(20, 200, 0);
+        f.fly(20, 250, 0);
+        assertEquals(1, stage.said.stream().filter("past"::equals).count(), "a new miss is told again");
+    }
+
+    @Test
+    void timeTrialsTellsTheGuideOfItsOwnTeleportAndOfAnyOther() {
+        TimeTrials trials = new TimeTrials(null, stage);
+        Flyer f = new Flyer(trials.ringGuide, COURSE);
+        trials.replaceRun(f.run);
+        f.go();
+        f.fly(0, 160, 0);
+        Location from = f.at;
+        f.at = new Location(f.world, 0, 200, 100, 0, 0);
+        f.run.expect = f.at; // sendBack, and its teleport landing before the guide's next tick
+        f.run.suspended = true;
+        trials.teleported(new PlayerTeleportEvent(f.player, from, f.at));
+        assertFalse(f.run.suspended, "the run's own");
+        f.look(0, 30);
+        assertFalse(stage.said.contains("past"), "starts afresh: " + stage.said);
+        assertEquals(Set.of(stage.next, stage.after), stage.standing);
     }
 
     @Test
@@ -407,6 +479,16 @@ class RingGuideTest {
         assertTrue(stage.standing.contains(hers), "one flight's end leaves the other's lights");
         a.look(0, RingGuide.LOOK_EVERY);
         assertEquals(List.of(b.player), hers.riding, "who rides along sees what the flyer sees");
+        while (guide.ticks() % RingGuide.LOOK_EVERY != 0) {
+            a.tick(); // just looked after: the next time is far off
+        }
+        a.run.progress.reachNext(0);
+        a.tick();
+        assertEquals(300, stage.next.ring.at().z());
+        assertEquals(List.of(b.player), stage.next.riding, "a new light at once, not at the next look");
+        assertEquals(List.of(b.player), stage.after.riding);
+        a.look(-90, RingGuide.SETTLE + 1);
+        assertEquals(List.of(b.player), stage.arrow.riding, "and the arrow too");
         assertEquals(1, guide.flights());
     }
 
@@ -438,6 +520,16 @@ class RingGuideTest {
         assertNull(stage.arrow);
         f.look(-90, 10);
         assertNotNull(stage.arrow, "and it is back");
+    }
+
+    @Test
+    void theLightsAreOfNoColourARingIsBuiltIn() {
+        List<String> rings = new ArrayList<>(Palette.RAINBOW);
+        rings.addAll(List.of(Palette.FINISH, Palette.TOWER));
+        for (Material m : List.of(LiveRingStage.NEXT, LiveRingStage.AFTER)) {
+            assertFalse(rings.contains("minecraft:" + m.name().toLowerCase(Locale.ROOT)), m + " is a ring's own colour");
+        }
+        assertNotEquals(LiveRingStage.NEXT, LiveRingStage.AFTER);
     }
 
     @Test

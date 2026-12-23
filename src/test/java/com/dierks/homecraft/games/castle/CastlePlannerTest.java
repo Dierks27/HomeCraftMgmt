@@ -205,7 +205,7 @@ class CastlePlannerTest {
         }
         assertEquals(Map.of(CastleSite.HOME, 8, CastleSite.BED, 6, CastleSite.BELL, 1, CastleSite.PEDESTAL, 2,
                 CastleSite.TABLE, 21, CastleSite.FOOD, 8, CastleSite.SEAT, 6, CastleSite.PEEK, 30, CastleSite.FLOWER, 30,
-                CastleSite.GARDEN, 2 * (7 * 11 - 15)), n);
+                CastleSite.GARDEN, 2 * (7 * 11 - 15 + 4)), n);
         assertEquals(6, SITE.tips().size(), "a flag for every tower");
         assertEquals(6, SITE.stools().size());
         assertEquals(8, SITE.foods().size());

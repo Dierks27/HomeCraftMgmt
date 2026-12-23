@@ -1782,6 +1782,9 @@ public final class CastlePlanner {
                     places.taps.putIfAbsent(cell(x, GROUND, z), CastleSite.GARDEN);
                 }
             }
+            for (int[] c : new int[][]{{x0, 67}, {x0 + 6, 67}, {x0, 77}, {x0 + 6, 77}}) { // the bush before a corner's bed
+                places.taps.put(cell(c[0], FEET, c[1]), CastleSite.GARDEN);
+            }
         }
         for (int z : new int[]{69, 71, 75, 77}) { // between the lamp posts, from the bridge on
             for (int x : new int[]{37, 43}) {

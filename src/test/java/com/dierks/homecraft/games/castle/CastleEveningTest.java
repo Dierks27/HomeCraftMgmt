@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -126,6 +127,33 @@ class CastleEveningTest {
         assertTrue(stage.skies.isEmpty() && stage.standing.isEmpty() && stage.hands.isEmpty());
     }
 
+    /** A ball ends right on the middle of the floor, a tea party at the table, a hunt before the pedestal: there they are. */
+    @Test
+    void theThreeRosesStandBeforeHerWhereTheActivityEnds() {
+        Player lilah = join("Lilah");
+        Map<CastleActivity, Spot> ends = Map.of(CastleActivity.TEA, FakeStage.SITE.spot("tea_room"),
+                CastleActivity.BALL, FakeStage.SITE.spot("waltz"),
+                CastleActivity.TIARA, FakeStage.SITE.spot("hall").plus(0, 0, -3.5));
+        for (CastleActivity a : CastleActivity.values()) {
+            Spot at = ends.get(a);
+            stage.where.put(lilah, at);
+            evening().finished(List.of(lilah), a);
+            stage.run(30);
+            int seen = 0;
+            for (FakeStage.Standing s : stage.standing.values()) {
+                if (s.thing instanceof Shown p && String.valueOf(p.model()).startsWith("hcm:castle_rose")
+                        && FakeStage.SITE.roses().stream().noneMatch(r -> r.from(s.at) < 1)) {
+                    double far = Math.hypot(s.at.x() - at.x(), s.at.z() - at.z());
+                    double up = Math.toDegrees(Math.atan2(s.at.y() + 0.5 - at.y() - 1.62, far));
+                    assertTrue(far > 2.5 && far < 7 && up > 0 && up < 30, a + ": " + far + " away and " + up + " degrees up");
+                    seen++;
+                }
+            }
+            assertEquals(3, seen, "all three, after " + a);
+            stage.run(130);
+        }
+    }
+
     @Test
     void theRoseWaitsForTheActivitysOwnShow() {
         boolean[] on = {true};
@@ -227,6 +255,12 @@ class CastleEveningTest {
         assertTrue(Arrays.stream(new int[]{1, 6, 8, 13}).anyMatch(n -> rules().bed(n) != EveningRules.BARE));
         stage.tap(lilah, CastleSite.GARDEN, new Spot(c.x() + 40, c.y(), c.z(), 0, 0));
         assertEquals(2, rules().planted());
+        Cell corner = BEDS.get(26);
+        Cell bush = new Cell(corner.x() + 1, corner.y() + 1, corner.z() + 1); // the bush at the corner hides the bed behind it from whoever comes by the path
+        assertEquals(CastleSite.GARDEN, FakeStage.SITE.tap(bush.x(), bush.y(), bush.z()));
+        done(CastleActivity.TEA, lilah);
+        stage.tap(lilah, CastleSite.GARDEN, new Spot(bush.x() + 0.3, bush.y() + 1, bush.z() + 0.2, 0, 0));
+        assertNotEquals(EveningRules.BARE, rules().bed(26), "its top is as good as the bed");
     }
 
     @Test

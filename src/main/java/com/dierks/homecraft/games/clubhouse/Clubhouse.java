@@ -430,10 +430,6 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (sideRooms != null) {
             out.add("side rooms up: " + sideRooms.statusLine()); // 0.41.0
         }
-        ClubhousePlanner.Place3 book = r.hand() ? null : r.parlorStar();
-        if (book != null) { // plan 20: only an admin reads this
-            out.add(parlorLine(book));
-        }
         if (sportsBar != null) {
             out.add("score TVs and ticker up: " + sportsBar.count()); // 0.60.0
         }
@@ -450,13 +446,6 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             out.add(christmas.statusLine()); // 0.62.0
         }
         return out;
-    }
-
-    /** Where the secret way into the Game Parlor is, for the admins' status. */
-    static String parlorLine(ClubhousePlanner.Place3 book) {
-        return "the secret way into the Game Parlor: crouch and tap the book at " + (int) Math.floor(book.x()) + " "
-                + (int) Math.floor(book.y()) + " " + (int) Math.floor(book.z()) + " (only for players with both "
-                + SideRooms.PARLOR_WAY_IN.replace("+", " and ") + ")";
     }
 
     /**

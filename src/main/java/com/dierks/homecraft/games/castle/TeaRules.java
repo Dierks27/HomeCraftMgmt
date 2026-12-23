@@ -112,10 +112,11 @@ final class TeaRules {
     static final long SAME_MS = 3000;
     /** The cups are there so long before they can clink, so nobody taps past them. */
     static final long CUPS_MS = 1500;
-    /** The stools the animals take, in the order they are taken; the last two are never theirs. */
+    /** The stools the animals take, in the order they are taken, leaving out where a player has sat down. */
     private static final int[] ANIMAL_SEATS = {2, 3, 0, 1, 4, 5};
-    private static final int MOST = 4;
     private static final int[] PLAYER_SEATS = {4, 5, 1, 0, 3, 2};
+    /** Until the guests are drawn so many players have a place at most, so there is always room for four animals. */
+    private static final int EARLY = 2;
 
     private static Course course(Kind kind, int swaps, int... wishes) {
         return new Course(kind, wishes, swaps);
@@ -331,11 +332,23 @@ final class TeaRules {
             come = EnumSet.copyOf(all.subList(0, n));
         } while (come.equals(last));
         last = come;
+        List<Integer> theirs = animalSeats();
         for (int i = 0; i < n; i++) {
-            Seat s = seats[ANIMAL_SEATS[i]];
+            Seat s = seats[theirs.get(i)];
             s.animal = all.get(i);
             s.comes = true;
         }
+    }
+
+    /** The stools for the animals, the first first: none where a player has their place. */
+    private List<Integer> animalSeats() {
+        List<Integer> out = new ArrayList<>();
+        for (int s : ANIMAL_SEATS) {
+            if (!places.containsValue(s) || seats[s].animal != null) {
+                out.add(s);
+            }
+        }
+        return out;
     }
 
     private static int most(SkillLevel level) {
@@ -347,12 +360,7 @@ final class TeaRules {
         if (phase != Phase.LAYING) {
             return seats[seat].animal != null;
         }
-        for (int i = 0; i < most(next); i++) {
-            if (ANIMAL_SEATS[i] == seat) {
-                return true;
-            }
-        }
-        return false;
+        return animalSeats().subList(0, most(next)).contains(seat);
     }
 
     // ---- a course -----------------------------------------------------------------------------------------------------------
@@ -381,10 +389,14 @@ final class TeaRules {
         Course c = courses(level).get(n);
         swaps = c.swaps();
         List<Seat> here = new ArrayList<>();
-        for (int i = 0; i < MOST; i++) { // whoever has come stays, and as many more as it takes
-            Seat s = seats[ANIMAL_SEATS[i]];
-            if (s.animal != null && (!s.comes || i < c.guests())) {
+        long there = Arrays.stream(seats).filter(s -> s.animal != null && !s.comes).count();
+        for (int i : ANIMAL_SEATS) { // whoever has come stays, and as many more as it takes
+            Seat s = seats[i];
+            if (s.animal != null && s.comes && there < c.guests()) {
                 s.comes = false;
+                there++;
+            }
+            if (s.animal != null && !s.comes) {
                 here.add(s);
             }
         }
@@ -683,8 +695,56 @@ final class TeaRules {
 
     /** Whether nobody has this stool, or will have: until the guests are drawn only two are sure to stay free. */
     boolean free(int seat) {
-        return seat >= 0 && seat < SEATS && seats[seat].animal == null && !places.containsValue(seat)
-                && (phase != Phase.LAYING || seat == PLAYER_SEATS[0] || seat == PLAYER_SEATS[1]);
+        return mayRest(null, seat);
+    }
+
+    /**
+     * Whether {@code who} may sit down on this stool, whatever is going on: it is theirs, or nobody has it or will have.
+     */
+    boolean mayRest(UUID who, int seat) {
+        if (seat < 0 || seat >= SEATS || seats[seat].animal != null) {
+            return false;
+        }
+        int others = 0;
+        for (Map.Entry<UUID, Integer> e : places.entrySet()) {
+            if (!e.getKey().equals(who) && e.getValue() >= 0) {
+                others++;
+                if (e.getValue() == seat) {
+                    return false;
+                }
+            }
+        }
+        return phase != Phase.BARE && phase != Phase.LAYING || others < EARLY;
+    }
+
+    /**
+     * {@code who} sits down here: from now on this is their place, and what is theirs comes along, a wish too.
+     *
+     * @return whether they may
+     */
+    boolean sit(UUID who, int seat, long now) {
+        if (!mayRest(who, seat)) {
+            return false;
+        }
+        stirred(who, now);
+        gone.remove(who);
+        int was = place(who);
+        if (was >= 0 && was != seat) {
+            if (who.equals(seats[was].player)) {
+                seats[seat] = seats[was];
+            }
+            seats[was] = new Seat();
+        }
+        places.put(who, seat);
+        return true;
+    }
+
+    /** They got up from their stool. It stays theirs while there is a party; before one it is anybody's again. */
+    void stood(UUID who) {
+        if (phase == Phase.BARE) {
+            places.remove(who);
+            tapped.remove(who);
+        }
     }
 
     /** Whether {@code who} may sit down here as a guest: a free stool, or their own, while this course is still to be served. */

@@ -81,7 +81,8 @@ class CastleAliveTest {
     /** What Lady Thimble holds up: the picture that goes where she goes. */
     private String picture() {
         for (FakeStage.Standing s : stage.standing.values()) {
-            if (s.thing instanceof Shown d && d.model() != null && s.at.from(lady()) < 0.01 && s.at.y() > lady().y() + 2) {
+            if (s.thing instanceof Shown d && d.model() != null && !d.model().equals("hcm:castle_wish") // the cloud it is in
+                    && s.at.from(lady()) < 0.01 && s.at.y() > lady().y() + 2) {
                 return d.model().substring("hcm:".length());
             }
         }
@@ -301,5 +302,17 @@ class CastleAliveTest {
         stage.where.put(lilah, at.plus(500, 0, 0));
         toy.second();
         assertTrue(stage.standing.isEmpty(), "nobody near it");
+    }
+
+    /** The owner, of 0.70.0: "it looks like the teacup is part of her hat because it's not actually floating above" it. */
+    @Test
+    void herThoughtFloatsClearOfTheTallestHat() {
+        double tip = com.dierks.homecraft.dressup.DressCatalog.ALL.stream()
+                .map(p -> com.dierks.homecraft.pack.DressArt.boxes(p.id())).flatMap(List::stream).mapToDouble(b -> b[4]).max()
+                .orElseThrow();
+        // a worn head model: 0.625 of an item, a player's own 15/16, its point (8, 8, 8) on the middle of the head
+        double top = (24 + 4) / 16.0 * 0.9375 + (tip - 8) / 16 * 0.625 * 0.9375;
+        assertTrue(top <= LadyThimble.HAT_TOP + 0.02, "the tallest thing on a head ends at " + top);
+        assertTrue(LadyThimble.OVER_HAT > top + 0.1, "her thought begins at " + LadyThimble.OVER_HAT);
     }
 }

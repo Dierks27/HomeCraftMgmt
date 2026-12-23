@@ -69,6 +69,9 @@ final class CastleVisits {
         /** On the plaza and counted in: the kit, a bell, a few petals. */
         void welcome(Player p, boolean fromClub);
 
+        /** They get up from whatever they sit on: nobody goes anywhere sitting. */
+        void rise(Player p);
+
         /** What the castle put on them comes off, while they are still in its session. */
         void calm(Player p);
 
@@ -180,7 +183,11 @@ final class CastleVisits {
 
     /** A visit is over: back to the Clubhouse if they came from it, else home with their things. */
     void sendBack(Player p) {
-        if (ours(p) && !backToClub(p)) {
+        if (!ours(p)) {
+            return;
+        }
+        live.rise(p);
+        if (!backToClub(p)) {
             live.leave(p, EndReason.FINISH);
         }
     }
@@ -254,6 +261,7 @@ final class CastleVisits {
                 gone(id);
             } else if (closing) {
                 live.tell(p, CastleText.RESTART_HOME);
+                live.rise(p);
                 live.leave(p, EndReason.FINISH);
             } else {
                 in.add(p);

@@ -44,6 +44,7 @@ final class CastleKit {
     private final Random random;
     private final List<CastleSet> sets = new ArrayList<>();
     private CastleEvening evening;
+    private final CastleSeats seats;
     private Supplier<CastleSettings> settings = CastleSettings::defaults;
     private LadyThimble hostess;
 
@@ -59,6 +60,7 @@ final class CastleKit {
         this.screens = screens;
         this.random = random;
         this.evening = new CastleEvening(this);
+        this.seats = new CastleSeats(this);
     }
 
     /** Every named place, in the world. Never null while anybody visits. */
@@ -88,6 +90,11 @@ final class CastleKit {
     /** The one call an activity makes when it is done. */
     CastleEvening evening() {
         return evening;
+    }
+
+    /** Every cushion one can sit on, and who sits where. */
+    CastleSeats seats() {
+        return seats;
     }
 
     /** The screens with pictures to choose from. */

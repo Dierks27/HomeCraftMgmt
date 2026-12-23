@@ -116,7 +116,10 @@ class CastleServiceTest {
                 .anyMatch(s -> s.contains("bell")), "only what differed was written");
     }
 
-    /** 0.70.0's castle (plan 1) had four wild plants where golden bushes come: with plan 2 only they go from a built one. */
+    /**
+     * 0.70.0's castle (plan 1) had four wild plants where golden bushes come, no lights where the animals watch the fireworks,
+     * stairs for seats and no shelf for the menu: only those blocks change in one that stands already.
+     */
     @Test
     void aCastleThatStandsAlreadyIsBroughtUpToDateBlockByBlock() {
         begin();
@@ -125,12 +128,30 @@ class CastleServiceTest {
         world.put(BOX.minX() + 43, BOX.minY() + 16, BOX.minZ() + 69, "minecraft:short_grass");
         world.put(BOX.minX() + 43, BOX.minY() + 16, BOX.minZ() + 71, "minecraft:lily_of_the_valley");
         world.put(BOX.minX() + 43, BOX.minY() + 16, BOX.minZ() + 75, "minecraft:oxeye_daisy");
+        CastleSite site = service.site();
+        int old = 4;
+        for (CastleSite.Spot s : site.friends()) {
+            world.put((int) Math.floor(s.x()), (int) Math.floor(s.y()) + 1, (int) Math.floor(s.z()), "minecraft:air");
+            old++;
+        }
+        List<CastleSite.Seat> seats = new java.util.ArrayList<>(site.stools());
+        seats.addAll(site.benches());
+        for (CastleSite.Seat s : seats) {
+            world.put(s.at().x(), s.at().y(), s.at().z(), "minecraft:cherry_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]");
+            old++;
+        }
+        for (CastleSite.Cell c : site.foods()) {
+            world.put(c.x(), c.y() + 1, c.z(), "minecraft:air");
+            world.put(c.x(), c.y() + 2, c.z(), "minecraft:air");
+            old += 2;
+        }
+        assertEquals(4 + 6 + 48 + 16, old);
         service.stop();
         long before = world.writes;
         begin();
         built();
         assertEquals(0, differences());
-        assertEquals(4, world.writes - before, "four blocks, and no other is touched");
+        assertEquals(old, world.writes - before, "those blocks, and no other is touched");
         assertEquals("games,7936,144,8544,80,64,96", host.claim, "it is the castle's box as before");
     }
 

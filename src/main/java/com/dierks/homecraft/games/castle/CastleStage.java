@@ -2,6 +2,7 @@ package com.dierks.homecraft.games.castle;
 
 import com.dierks.homecraft.games.castle.CastleSite.Cell;
 import com.dierks.homecraft.games.castle.CastleSite.Spot;
+import org.bukkit.DyeColor;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.entity.Entity;
@@ -26,7 +27,7 @@ import java.util.function.Consumer;
 interface CastleStage {
 
     /** Something that can stand in the world. */
-    sealed interface Thing permits Shown, Body, TapBox {
+    sealed interface Thing permits Shown, Body, TapBox, Cushion {
     }
 
     /** How a display turns: not at all, round to whoever looks, or right at them. */
@@ -87,6 +88,10 @@ interface CastleStage {
     record TapBox(double width, double height) implements Thing {
     }
 
+    /** A cushion of the game's own, where there are any ({@link CastleStage#cushions}): a block wide, a quarter high. */
+    record Cushion(DyeColor colour) implements Thing {
+    }
+
     /** What a person does with their body. */
     enum Pose {
         STAND, BOW
@@ -117,6 +122,9 @@ interface CastleStage {
     /** A person waves; an animal does nothing. */
     void wave(UUID id);
 
+    /** Whether this server has a {@link Cushion} to stand somewhere (26.3 has). */
+    boolean cushions();
+
     // ---- who sees it -------------------------------------------------------------------------------------------------------
 
     /** Everybody who could see the castle's things: the players in its world. */
@@ -132,6 +140,15 @@ interface CastleStage {
 
     /** Where a player stands and which way they look. */
     Spot where(Player player);
+
+    /** Whether they press any key to walk, or to jump, right now: somebody who sits doesn't move with it. */
+    boolean moves(Player player);
+
+    /**
+     * Whether they reach what stands about ({@link Thing}) as far as a block, 4.5 instead of 3: somebody small stands a step
+     * too far away. It is never saved, and saying it twice changes nothing.
+     */
+    void reach(Player player, boolean far);
 
     /**
      * A picture in their hand until {@link #hold} says otherwise: a model of {@code CastleArt}; {@code null}: nothing.

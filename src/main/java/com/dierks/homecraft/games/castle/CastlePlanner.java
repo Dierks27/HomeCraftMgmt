@@ -46,9 +46,9 @@ public final class CastlePlanner {
 
     /**
      * The plan's version: 2 keeps eight places by the path free of wild flowers, for the golden bushes; 3 has unseen lights
-     * where the animals watch the fireworks.
+     * where the animals watch the fireworks; 4 has a slab for a cushion wherever somebody sits, and a shelf for the menu.
      */
-    public static final int ALGO = 3;
+    public static final int ALGO = 4;
     /** What its plan is called. */
     public static final String SLOT = "castle";
     /** The box, in blocks. */
@@ -978,8 +978,8 @@ public final class CastlePlanner {
             b.put(47, FEET + 6, z - 1, "magenta_wall_banner[facing=west]");
         }
         for (int z = 38; z <= 40; z++) { // benches to rest on
-            b.put(33, FEET, z, stair("cherry", 3, false));
-            b.put(47, FEET, z, stair("cherry", 1, false));
+            bench(33, FEET, z, 3);
+            bench(47, FEET, z, 1);
         }
         for (int x : new int[]{37, 43}) { // flowers by the gate, inside
             b.put(x, FEET, 53, CARVED);
@@ -988,6 +988,18 @@ public final class CastlePlanner {
         for (int k = 0; k < 3; k++) {
             places.roses.add(spot(37 + 3 * k + 0.5, FEET + 3, 31.1, 0, 0));
         }
+    }
+
+    /** A slab for a cushion; its back is to the north (0), the east (1), the south (2) or the west (3), as a stair's is. */
+    private CastleSite.Seat seat(int x, int y, int z, int way) {
+        b.put(x, y, z, slab("cherry", false));
+        return new CastleSite.Seat(cell(x, y, z), new float[]{0, 90, 180, -90}[way]);
+    }
+
+    /** A seat anywhere but at the tea table: a tap on it is a tap to sit down. */
+    private void bench(int x, int y, int z, int way) {
+        places.taps.put(cell(x, y, z), CastleSite.BENCH + places.benches.size());
+        places.benches.add(seat(x, y, z, way));
     }
 
     /** A gilded chandelier on a chain, {@code arm} blocks each way, hung from under {@code ceiling}. */
@@ -1027,12 +1039,15 @@ public final class CastlePlanner {
         }
         int[][] stools = {{23, 40, 0}, {23, 48, 2}, {19, 42, 3}, {19, 46, 3}, {27, 42, 1}, {27, 46, 1}};
         for (int[] s : stools) {
-            b.put(s[0], FEET, s[1], stair("cherry", s[2], false));
-            places.stools.add(new CastleSite.Seat(cell(s[0], FEET, s[1]), new float[]{0, 90, 180, -90}[s[2]]));
+            places.stools.add(seat(s[0], FEET, s[1], s[2]));
         }
         for (int z = 39; z <= 49; z++) { // the sideboard, with the foods' unseen places on it
             b.put(15, FEET, z, stair("cherry", 3, true));
             b.put(15, FEET + 1, z, CastleBlocks.BARRIER);
+        }
+        for (int z = 40; z <= 47; z++) { // and a shelf over it, for the menu's pictures
+            b.put(15, FEET + 2, z, slab("cherry", true));
+            b.put(15, FEET + 3, z, CastleBlocks.BARRIER); // nobody hops up there among them
         }
         // a cornice of flowers and blossoms under the glass
         for (int x = 15; x <= 31; x++) {
@@ -1111,10 +1126,10 @@ public final class CastlePlanner {
             chandelier(c[0], c[1], FEET + 12, 1);
         }
         for (int z : new int[]{32, 34, 36, 38, 48}) { // chairs along the walls
-            b.put(49, FEET, z, stair("cherry", 3, false));
+            bench(49, FEET, z, 3);
         }
         for (int z : new int[]{32, 34, 36, 44, 46, 48}) {
-            b.put(65, FEET, z, stair("cherry", 1, false));
+            bench(65, FEET, z, 1);
         }
         for (int[] c : new int[][]{{49, 33}, {49, 37}, {65, 33}, {65, 47}}) {
             b.put(c[0], FEET, c[1], CARVED);
@@ -1145,7 +1160,7 @@ public final class CastlePlanner {
         }
         for (int x = 34; x <= 46; x++) { // seats in the windows over the gate
             if (x != 37 && x != 38 && x != 42 && x != 43) {
-                b.put(x, GALLERY, 53, stair("cherry", 2, false));
+                bench(x, GALLERY, 53, 2);
             }
         }
         for (int x : new int[]{37, 43}) {
@@ -1163,15 +1178,15 @@ public final class CastlePlanner {
         }
         b.put(40, GALLERY, 41, RAIL);
         b.put(40, GALLERY + 1, 41, "pink_carpet");
-        b.put(39, GALLERY, 41, stair("cherry", 3, false));
-        b.put(41, GALLERY, 41, stair("cherry", 1, false));
+        bench(39, GALLERY, 41, 3);
+        bench(41, GALLERY, 41, 1);
         b.put(45, GALLERY, 32, "lectern[facing=south,has_book=true,powered=false]"); // a big book by the north windows
         b.put(44, GALLERY, 31, CARVED);
         b.put(44, GALLERY + 1, 31, "pink_candle[candles=3,lit=true,waterlogged=false]");
         b.put(36, GALLERY, 31, CARVED);
         b.put(36, GALLERY + 1, 31, "potted_pink_tulip");
         for (int z = 50; z <= 51; z++) { // a soft corner on the east side
-            b.put(47, GALLERY, z, stair("cherry", 1, false));
+            bench(47, GALLERY, z, 1);
         }
         for (int z = 52; z <= 53; z++) { // flowers fill the corner: behind the window seat nobody could step out of it
             b.put(47, GALLERY, z, CARVED);
@@ -1253,7 +1268,7 @@ public final class CastlePlanner {
         for (int dx = -1; dx <= 1; dx++) { // roses in the north window, across the stair
             b.put(TX + dx, ROOM, TZ - 8, ROSES);
         }
-        b.put(12, ROOM, 28, stair("cherry", 3, false)); // a seat under the west window
+        bench(12, ROOM, 28, 3); // a seat under the west window
         b.put(22, ROOM, 33, RAIL); // a doll's tea table with two chairs
         b.put(22, ROOM + 1, 33, "white_carpet");
         b.put(21, ROOM, 33, stair("cherry", 3, false));
@@ -1491,7 +1506,7 @@ public final class CastlePlanner {
         // benches: at the back, by the fountain, by the arrival plaza
         for (int[] s : new int[][]{{43, 24, 2}, {44, 24, 2}, {17, 71, 0}, {18, 71, 0}, {33, 88, 3}, {33, 87, 3},
                 {47, 88, 1}, {47, 87, 1}}) {
-            b.put(s[0], FEET, s[1], stair("cherry", s[2], false));
+            bench(s[0], FEET, s[1], s[2]);
             keep(s[0] - 1, s[0] + 1, s[1] - 1, s[1] + 1);
         }
     }
@@ -1629,7 +1644,7 @@ public final class CastlePlanner {
             b.put(x0 + c[0] * 3 / 2, FEET, z0 + c[1] * 3 / 2, ROSES);
         }
         for (int k = -1; k <= 1; k++) {
-            b.put(x0 + k, FEET, z0 - 3, stair("cherry", 0, false));
+            bench(x0 + k, FEET, z0 - 3, 0);
         }
         for (int dx = -4; dx <= 4; dx++) {
             for (int dz = -4; dz <= 4; dz++) {

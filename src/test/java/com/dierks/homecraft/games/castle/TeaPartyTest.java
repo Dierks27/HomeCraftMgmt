@@ -210,8 +210,9 @@ class TeaPartyTest {
         assertEquals(1, stage.kit.levels().times(lilah.getUniqueId(), CastleActivity.TEA), "counted before the show is over");
         stage.run(TeaParty.GOODBYE + 40);
         assertEquals(Phase.BARE, party.rules().phase());
+        stage.walk(lilah, 28, 16, 44.5);
         stage.run(CastleEvening.ROSES);
-        assertEquals(before + FakeStage.FLOWER - 1, stage.standing.size(), "the room as it was, but for its picture over a grey rose");
+        assertEquals(before + FakeStage.FLOWER, stage.standing.size(), "the room as it was");
         assertEquals(0, stage.count(Body.class));
 
         lay(lilah);
@@ -541,10 +542,13 @@ class TeaPartyTest {
         assertTrue(stage.sees(lilah).contains("castle_cloth_mint"));
         choose(lilah, SkillLevel.HARD);
         assertTrue(stage.sees(lilah).contains("castle_cloth_peach"));
-        assertEquals(4, clouds(lilah, "castle_plate_white"), "places for four");
+        assertEquals(4, clouds(lilah, "castle_bowl_white"), "places for four, with bowls for the starter");
         choose(lilah, SkillLevel.NORMAL);
         assertTrue(stage.sees(lilah).contains("castle_cloth_pink"));
-        assertEquals(3, clouds(lilah, "castle_plate_white"));
+        assertEquals(3, clouds(lilah, "castle_bowl_white"));
+        choose(lilah, SkillLevel.EASY);
+        assertEquals(2, clouds(lilah, "castle_plate_white"), "the turtle begins with the main course");
+        choose(lilah, SkillLevel.NORMAL);
         stage.tap(lilah, CastleSite.TABLE);
         assertEquals(SkillLevel.NORMAL, party.rules().level());
     }
@@ -570,26 +574,43 @@ class TeaPartyTest {
 
     // ---- for two ---------------------------------------------------------------------------------------------------------------------------------
 
+    private void walkOff(Player p) {
+        stage.walking.add(p.getUniqueId());
+        stage.run(3);
+        stage.walking.clear();
+        assertFalse(stage.sits(p.getUniqueId()));
+    }
+
     @Test
     void forTwoWithDadAsAGuest() {
+        stage.cushions = true;
         Player lilah = atTea("Lilah", true);
         lay(lilah);
         lift(lilah);
-        assertFalse(stage.sees(lilah).contains("castle_chair"), "no chair for one");
-        Player dad = atTea("Dad", false);
-        assertTrue(stage.sees(lilah).contains("castle_chair") && stage.sees(dad).contains("CHERRY_STAIRS"));
-        int seat = 5;
-        assertTrue(party.rules().free(seat));
         stage.wishTapped = 1;
+        stage.tap(lilah, CastleSite.SEAT + 5);
+        stage.run(20);
+        assertTrue(stage.sits(lilah.getUniqueId()) && stage.screens.isEmpty(), "nobody is there to bring her anything");
+        walkOff(lilah);
+        Player dad = atTea("Dad", false);
+        int seat = 4;
+        assertTrue(party.rules().free(seat));
         stage.tap(dad, CastleSite.SEAT + seat);
-        assertEquals(List.of("wish"), stage.screens);
+        assertTrue(stage.sits(dad.getUniqueId()));
+        assertEquals(List.of(), stage.screens, "he only sits down");
+        stage.run(12);
+        assertEquals(List.of("wish"), stage.screens, "and is asked in a moment");
         assertEquals(dad.getUniqueId(), party.rules().guest(seat));
         Food his = party.rules().wants(seat).get(0);
-        stage.walk(dad, 28.4, 16, 47.5);
-        stage.run(20);
         Spot him = stage.where(dad);
         assertTrue(stage.standing.values().stream().anyMatch(s -> s.thing instanceof CastleStage.Shown c
-                && "hcm:castle_wish".equals(c.model()) && s.at.from(him) < 0.1 && s.at.y() > him.y() + 2), "over his head");
+                && "hcm:castle_wish".equals(c.model()) && s.at.from(him) < 0.1 && s.at.y() > him.y() + 2.6), "clear of any hat");
+        // he thinks again, and closes it: he sits and wishes as before
+        stage.wishTapped = -1;
+        stage.tap(dad, CastleSite.SEAT + seat);
+        assertEquals(List.of("wish", "wish"), stage.screens);
+        assertTrue(stage.sits(dad.getUniqueId()));
+        assertEquals(List.of(his), party.rules().wants(seat));
         for (int g : guests()) {
             serve(lilah, g);
         }
@@ -599,14 +620,40 @@ class TeaPartyTest {
         stage.taps.press(lilah, CastleTaps.VISITOR, him, dad, stage.now); // she taps him
         assertEquals(Phase.CLEARING, party.rules().phase());
         assertTrue(stage.sees(lilah).contains("castle_plate_blue") && stage.sees(lilah).contains("castle_plate_pink"));
+        assertTrue(stage.sits(dad.getUniqueId()), "he sits there as long as he likes");
+        // the sweets: his place hops, and a tap on it asks him again
+        waitFor(Phase.LID);
+        assertTrue(stage.sees(lilah).contains("castle_dessert_blue"), "with a dish for the sweets");
+        assertEquals(2, stage.screens.size(), "nobody is asked without a tap");
+        assertTrue(stage.standing.values().stream().anyMatch(s -> s.thing instanceof CastleStage.TapBox && s.at.from(plate(seat)) < 0.1));
+        stage.wishTapped = 0;
+        stage.tap(dad, TeaParty.PLACE + seat);
+        assertEquals(3, stage.screens.size());
+        assertEquals(1, party.rules().wants(seat).size());
+        lift(lilah);
+        serve(lilah, seat);
+        for (int g : guests()) {
+            serve(lilah, g);
+        }
         stage.run(70);
-        courses(lilah);
+        assertEquals(Phase.CAKE, party.rules().phase());
+        Spot cake = where("castle_cake_3");
         for (int i = 0; i < 3; i++) {
             stage.tap(lilah, CastleSite.TABLE);
         }
-        assertEquals(Phase.CAKE, party.rules().phase());
-        for (int i = 0; i < 3; i++) {
-            stage.tap(dad, CastleSite.SEAT + seat); // from his own stool is as good
+        // from his stool he bites; another stool with the cake half eaten: it comes along, and that tap bites nothing
+        stage.tap(dad, TeaParty.PLACE + seat);
+        assertEquals(2, party.rules().cake(dad.getUniqueId()));
+        int other = 0;
+        while (!party.rules().free(other)) {
+            other++;
+        }
+        stage.tap(dad, CastleSite.SEAT + other);
+        assertEquals(2, party.rules().cake(dad.getUniqueId()));
+        assertEquals(other, party.rules().place(dad.getUniqueId()));
+        assertEquals(cake.y(), where("castle_cake_3") == null ? cake.y() : 0, 1e-9);
+        for (int i = 0; i < 2; i++) {
+            stage.tap(dad, TeaParty.PLACE + other);
         }
         assertEquals(Phase.CHEERS, party.rules().phase());
         stage.run(30);
@@ -615,33 +662,105 @@ class TeaPartyTest {
         stage.tap(dad, CastleSite.TABLE);
         assertEquals(Phase.OVER, party.rules().phase());
         assertEquals(1, stage.kit.levels().times(lilah.getUniqueId(), CastleActivity.TEA));
-        assertEquals(1, stage.kit.levels().times(dad.getUniqueId(), CastleActivity.TEA), "he sat down: it is his too");
-        assertTrue(stage.most < 170, "never too much at once: " + stage.most);
+        assertEquals(1, stage.kit.levels().times(dad.getUniqueId(), CastleActivity.TEA), "he was a guest: it is his too");
+        stage.run(TeaParty.GOODBYE + 40);
+        assertTrue(stage.sits(dad.getUniqueId()));
+        assertEquals(other, party.rules().place(dad.getUniqueId()), "and there his place is at the next one");
         stage.leave(dad);
         stage.leave(lilah);
         assertTrue(stage.standing.isEmpty());
     }
 
+    /** Whoever sits down before the guests are drawn keeps the stool: the animals sit elsewhere, on every level. */
+    @Test
+    void theAnimalsLeaveThemTheirStools() {
+        for (int a = 0; a < 6; a++) {
+            for (int b = 0; b < 6; b++) {
+                if (a == b) {
+                    continue;
+                }
+                TeaPartyTest t = new TeaPartyTest();
+                Player lilah = t.atTea("Lilah", true);
+                Player dad = t.atTea("Dad", true);
+                Player gran = t.atTea("Gran", true);
+                t.choose(dad, SkillLevel.values()[(a + b) % 3]);
+                t.stage.tap(lilah, CastleSite.SEAT + a);
+                t.stage.tap(dad, CastleSite.SEAT + b);
+                int third = 0;
+                while (third == a || third == b) {
+                    third++;
+                }
+                t.stage.tap(gran, CastleSite.SEAT + third);
+                assertFalse(t.stage.sits(gran.getUniqueId()), "there are guests to come");
+                for (int i = 0; t.party.rules().phase() != Phase.LID; i++) {
+                    t.stage.tap(i % 2 == 0 ? lilah : dad, CastleSite.TABLE); // from where they sit
+                }
+                t.stage.run(80);
+                int n = t.guests().size();
+                assertEquals(new int[]{2, 2, 3}[(a + b) % 3], n);
+                assertFalse(t.guests().contains(a) || t.guests().contains(b));
+                assertEquals(a, t.party.rules().place(lilah.getUniqueId()));
+                assertEquals(b, t.party.rules().place(dad.getUniqueId()));
+                assertTrue(t.stage.sits(lilah.getUniqueId()) && t.stage.sits(dad.getUniqueId()));
+                if ((a + b) % 3 == 2) {
+                    t.stage.tap(lilah, CastleSite.TABLE);
+                    assertEquals(Phase.TELLING, t.party.rules().phase(), "the fox tells it to whoever sits there");
+                }
+            }
+        }
+    }
+
+    /** She sat down before there was anything to choose from: she is asked when the first lid is on the table. */
+    @Test
+    void whoeverSitsWhileTheTableIsLaidIsAskedAtTheFirstLid() {
+        Player lilah = atTea("Lilah", true);
+        Player dad = atTea("Dad", true);
+        stage.tap(lilah, CastleSite.SEAT + 4);
+        stage.run(30);
+        stage.wishTapped = 0;
+        for (int i = 0; i < TeaRules.LAYING; i++) {
+            assertEquals(List.of(), stage.screens);
+            stage.tap(dad, CastleSite.TABLE);
+        }
+        stage.run(15);
+        assertEquals(List.of("wish"), stage.screens);
+        assertEquals(lilah.getUniqueId(), party.rules().guest(4));
+        TeaPartyTest t = new TeaPartyTest(); // but nobody on the fox
+        Player a = t.atTea("Lilah", true);
+        Player b = t.atTea("Dad", true);
+        t.choose(b, SkillLevel.HARD);
+        t.stage.tap(a, CastleSite.SEAT + 4);
+        t.lay(b);
+        assertEquals(List.of(), t.stage.screens);
+    }
+
     /** The most there can ever be: the fox's four guests with three wishes each, two players, and the rest. */
     @Test
     void theFullestTableIsNotTooMuch() {
-        stage.add(new CastleScenery(stage.kit));
-        stage.add(new LadyThimble(stage.kit, () -> List.of(CastleActivity.TEA), () -> stage.now));
-        Player lilah = atTea("Lilah", true);
-        Player dad = atTea("Dad", true);
-        choose(dad, SkillLevel.HARD);
-        lay(lilah, dad);
-        stage.run(20);
-        for (int n = 0; n < 6; n++) {
-            course(dad);
+        for (boolean own : new boolean[]{true, false}) { // with cushions of the server's own, and with ours
+            TeaPartyTest t = new TeaPartyTest();
+            FakeStage s = t.stage;
+            s.cushioned = true;
+            s.cushions = own;
+            s.add(new CastleScenery(s.kit));
+            s.add(new LadyThimble(s.kit, () -> List.of(CastleActivity.TEA), () -> s.now));
+            Player lilah = t.atTea("Lilah", true);
+            Player dad = t.atTea("Dad", true);
+            t.choose(dad, SkillLevel.HARD);
+            t.lay(lilah, dad);
+            s.run(20);
+            for (int n = 0; n < 6; n++) {
+                t.course(dad);
+            }
+            t.lift(dad);
+            assertEquals(4, t.guests().size());
+            int with = s.most;
+            s.pack.remove(lilah);
+            s.run(40);
+            System.out.println("the fullest table" + (own ? ", on 26.3" : "") + ": " + with + ", one of them without the pack " + s.most);
+            assertTrue(with <= (own ? 155 : 170), "all with the pack: " + with);
+            assertTrue(s.most <= (own ? 285 : 315), "one of them without: " + s.most);
         }
-        lift(dad);
-        assertEquals(4, guests().size());
-        assertTrue(stage.most <= 130, "all with the pack: " + stage.most);
-        stage.pack.remove(lilah);
-        stage.run(40);
-        assertTrue(stage.most <= 270, "one of them without: " + stage.most);
-        System.out.println("the fullest table: " + stage.most);
     }
 
     @Test
@@ -735,7 +854,7 @@ class TeaPartyTest {
         }
     }
 
-    /** She taps the pink stool, the cloth is there, so she taps it again, and again. */
+    /** She sits down and lays the whole table from there, whichever stool it is; the tap that sits down does nothing else. */
     @Test
     void theWholeTableIsLaidFromOneStool() {
         for (int seat = 0; seat < TeaRules.SEATS; seat++) {
@@ -743,13 +862,26 @@ class TeaPartyTest {
             TeaParty t = s.add(new TeaParty(s.kit, () -> s.now));
             Player p = s.join("Lilah", true);
             s.walk(p, 28, 16, 44.5);
+            s.tap(p, CastleSite.SEAT + seat);
+            assertTrue(s.sits(p.getUniqueId()));
+            assertEquals(0, t.rules().laid());
+            assertEquals(seat, t.rules().place(p.getUniqueId()));
             for (int i = 1; i <= TeaRules.LAYING; i++) {
                 s.heard.clear();
-                s.tap(p, CastleSite.SEAT + seat);
+                s.tap(p, CastleSite.TABLE);
                 assertEquals(i, t.rules().laid());
                 assertFalse(s.heard.isEmpty());
             }
             assertEquals(Phase.LID, t.rules().phase());
+            s.run(170);
+            assertEquals(Phase.SERVING, t.rules().phase());
+            Food f = t.rules().board().get(3);
+            s.tap(p, CastleSite.FOOD + 3);
+            assertEquals(f.art(), s.hands.get(p.getUniqueId()));
+            assertFalse(s.sits(p.getUniqueId()), "off with it");
+            s.tap(p, CastleSite.SEAT + seat);
+            assertTrue(s.sits(p.getUniqueId()));
+            assertEquals(f.art(), s.hands.get(p.getUniqueId()), "she sits down with it, and has it still");
         }
     }
 
@@ -871,34 +1003,11 @@ class TeaPartyTest {
         stage.tap(dad, CastleSite.FOOD + 3);
         assertNull(stage.hands.get(dad.getUniqueId()), "later on it is put back");
         fetch(dad, one);
-        int free = 0;
-        while (!party.rules().free(free)) {
-            free++;
-        }
-        assertTrue(stage.sees(dad).contains("castle_chair"));
-        stage.wishTapped = 2;
-        stage.tap(dad, CastleSite.SEAT + free);
-        assertEquals(List.of("wish"), stage.screens, "a chair is a chair, whatever he carries");
-        assertNull(stage.hands.get(dad.getUniqueId()));
-        assertEquals(dad.getUniqueId(), party.rules().guest(free));
-        // she brings it: one dish a course, so there is no chair for him until the next
-        Food his = party.rules().wants(free).get(0);
-        fetch(lilah, his);
-        stage.tap(lilah, CastleSite.SEAT + free);
-        stage.run(20);
-        assertFalse(stage.sees(dad).contains("castle_chair"), "no chair that can't be sat on");
-        assertTrue(stage.sees(lilah).contains("castle_chair"));
         for (int g : guests()) { // whatever is in a hand when the course is done goes back
-            if (g == guests().get(1)) {
-                fetch(dad, one);
-            }
             serve(lilah, g);
         }
         assertEquals(Phase.CLEARING, party.rules().phase());
         assertNull(stage.hands.get(dad.getUniqueId()));
-        waitFor(Phase.LID);
-        stage.run(20);
-        assertTrue(stage.sees(dad).contains("castle_chair"));
     }
 
     @Test

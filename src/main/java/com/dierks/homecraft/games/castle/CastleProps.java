@@ -1,8 +1,10 @@
 package com.dierks.homecraft.games.castle;
 
 import com.dierks.homecraft.games.castle.CastleSite.Spot;
+import com.dierks.homecraft.games.castle.CastleStage.Cushion;
 import com.dierks.homecraft.games.castle.CastleStage.Shown;
 import com.dierks.homecraft.games.castle.CastleStage.TapBox;
+import com.dierks.homecraft.games.castle.CastleStage.Thing;
 import com.dierks.homecraft.games.castle.CastleStage.Turn;
 import com.dierks.homecraft.pack.CastleArt;
 import org.bukkit.Material;
@@ -148,7 +150,7 @@ final class CastleProps {
         NONE, MODEL, PLAIN
     }
 
-    private record Box(Spot at, TapBox box, String key, UUID id) {
+    private record Box(Spot at, Thing thing, String key, UUID id) {
     }
 
     private final CastleStage stage;
@@ -260,6 +262,39 @@ final class CastleProps {
         }
     }
 
+    /** So high goes a {@link #hop}. */
+    static final double HOP = 0.12;
+
+    /** A little hop, and it always lands where it stands: for a thing that calls, and what lies under it stays clear. */
+    void hop(String name) {
+        Standing s = props.get(name);
+        if (s != null) {
+            lift(s, HOP);
+            set.after(4, () -> {
+                if (props.get(name) == s) {
+                    lift(s, 0);
+                }
+            });
+        }
+        Box b = boxes.get(name);
+        if (b != null && b.id() != null && b.thing() instanceof Cushion) {
+            stage.move(b.id(), b.at().plus(0, HOP, 0), 3);
+            set.after(4, () -> {
+                if (boxes.get(name) == b && stage.stands(b.id())) {
+                    stage.move(b.id(), b.at(), 3);
+                }
+            });
+        }
+    }
+
+    private void lift(Standing s, double up) {
+        for (UUID id : s.ids) {
+            if (id != null) {
+                stage.move(id, s.prop.at().plus(0, up, 0), 3);
+            }
+        }
+    }
+
     boolean has(String name) {
         return props.containsKey(name);
     }
@@ -294,18 +329,22 @@ final class CastleProps {
      * ({@link CastleTaps#answer}). Boxes of different keys must not overlap: a tap lands on the first its ray meets.
      */
     void tap(String name, Spot at, double width, double height, String key) {
+        touch(name, at, new TapBox(width, height), key);
+    }
+
+    /** {@link #tap}, with anything that can be touched: a cushion is its own box. */
+    void touch(String name, Spot at, Thing thing, String key) {
         Box was = boxes.get(name);
-        TapBox box = new TapBox(width, height);
-        if (was != null && was.at().equals(at) && was.box().equals(box) && was.key().equals(key) && was.id() != null
+        if (was != null && was.at().equals(at) && was.thing().equals(thing) && was.key().equals(key) && was.id() != null
                 && stage.stands(was.id())) {
             return;
         }
         untap(was);
-        UUID id = stage.stand(box, at);
+        UUID id = stage.stand(thing, at);
         if (id != null) {
             taps.mark(id, key);
         }
-        boxes.put(name, new Box(at, box, key, id));
+        boxes.put(name, new Box(at, thing, key, id));
     }
 
     private void untap(Box b) {
@@ -403,7 +442,7 @@ final class CastleProps {
         }
         for (Map.Entry<String, Box> e : List.copyOf(boxes.entrySet())) {
             Box b = e.getValue();
-            tap(e.getKey(), b.at(), b.box().width(), b.box().height(), b.key());
+            touch(e.getKey(), b.at(), b.thing(), b.key());
         }
     }
 

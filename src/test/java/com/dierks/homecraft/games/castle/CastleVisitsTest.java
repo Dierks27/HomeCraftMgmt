@@ -26,9 +26,11 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -59,6 +61,9 @@ class CastleVisitsTest {
     private final Map<UUID, Player> online = new LinkedHashMap<>();
     /** What a room of the castle was told. */
     private final List<String> room = new ArrayList<>();
+    /** Who reaches further than anywhere else, and who was told to get up before they went. */
+    private final Set<UUID> farReach = new HashSet<>();
+    private final Set<UUID> stoodUp = new HashSet<>();
     private Player lilah;
     private Player dad;
     private Player gran;
@@ -131,8 +136,15 @@ class CastleVisitsTest {
 
         @Override
         public void welcome(Player p, boolean fromClub) {
+            farReach.add(id(p));
             rail.stripKit(p.getUniqueId());
             rail.putKit(p.getUniqueId(), Castle.HOME_SLOT, "kit:castle:home:" + (fromClub ? "clubhouse" : "home"));
+        }
+
+        @Override
+        public void rise(Player p) {
+            assertTrue(visits.inside(p), "while the session is still the castle's");
+            stoodUp.add(id(p));
         }
 
         @Override
@@ -141,6 +153,7 @@ class CastleVisitsTest {
 
         @Override
         public void forget(UUID id) {
+            farReach.remove(id); // Castle.forget: the longer arm goes with the visit
         }
     }
 
@@ -207,6 +220,7 @@ class CastleVisitsTest {
         assertTrue(castle.visit(p), bench.heard(id(p)));
         arrive();
         assertTrue(service.visiting(id(p)), p.getName() + " is in");
+        assertTrue(farReach.contains(id(p)));
         assertTrue(CastleSettings.defaults().box().contains(rail.place(id(p)).x(), rail.place(id(p)).y(),
                 rail.place(id(p)).z()), "in the castle's garden: " + rail.place(id(p)));
         assertEquals(1, rail.items(id(p)).size(), "with the castle's item only: " + rail.items(id(p)));
@@ -224,6 +238,7 @@ class CastleVisitsTest {
         assertEquals(THINGS, rail.items(id(p)), "with their things, once");
         assertFalse(service.visiting(id(p)));
         assertFalse(rail.holdsKit(id(p)));
+        assertFalse(farReach.contains(id(p)), "their arms are as long as anywhere");
     }
 
     /** In the Clubhouse again, as its visitor, with its kit. */
@@ -231,6 +246,7 @@ class CastleVisitsTest {
         assertEquals("clubhouse", rail.session(id(p)).gameId(), "the session is the Clubhouse's again");
         assertTrue(club.visits().in(id(p)));
         assertFalse(service.visiting(id(p)));
+        assertFalse(farReach.contains(id(p)), "their arms are as long as anywhere");
         assertFalse(rail.items(id(p)).stream().anyMatch(i -> i.startsWith("kit:castle")), "without the castle's item");
         rail.leave(id(p), EndReason.FINISH);
         arrive();
@@ -310,6 +326,8 @@ class CastleVisitsTest {
         assertTrue(club.visits().in(id(lilah)));
         assertTrue(bench.heard(id(lilah)).contains("Back in the Clubhouse"), bench.heard(id(lilah)));
         assertEquals(List.of("came Lilah", "left Lilah", "stop"), room, "the rooms heard it, though no session ended");
+        assertEquals(Set.of(id(lilah)), stoodUp, "nobody is handed over sitting");
+        assertTrue(farReach.isEmpty(), "their arms are as long as anywhere");
         rail.leave(id(lilah), EndReason.FINISH);
         arrive();
         List<String> all = new ArrayList<>(THINGS);
@@ -409,6 +427,7 @@ class CastleVisitsTest {
         home(lilah);
         home(dad);
         assertTrue(bench.heard(id(lilah)).contains("restarts in a minute"), bench.heard(id(lilah)));
+        assertEquals(Set.of(id(lilah), id(dad)), stoodUp);
         assertEquals(List.of("left Lilah", "left Dad", "stop"), room.subList(2, room.size()));
     }
 

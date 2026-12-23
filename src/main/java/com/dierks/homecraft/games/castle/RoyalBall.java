@@ -72,6 +72,8 @@ final class RoyalBall implements CastleRoom {
     private static final double FROG_SIZE = 1.9;
     /** Over a frog: where its picture hangs. */
     private static final double SIGN = 1.75;
+    /** A tap on that picture is a tap on its frog. */
+    static final double TAP_HIGH = 2.7;
     /** The eye over a tile that is shown. */
     private static final double EYE = 0.95;
     /** From a step until the next pattern may begin, and until the turtle's next tile may glow (ticks). */
@@ -231,7 +233,7 @@ final class RoyalBall implements CastleRoom {
             Spot at = seat(n);
             set.props().put("lily." + n, Prop.art("castle_lily", at.plus(0, 0.01, 0)).scale(0.95));
             if (set.figures().get(name(n)) == null) {
-                Figure f = set.figures().add(name(n), body(n), at.plus(0, 0.09, 0)).tap(FROG + n, 1.6, 1.5);
+                Figure f = set.figures().add(name(n), body(n), at.plus(0, 0.09, 0)).tap(FROG + n, 1.6, TAP_HIGH);
                 f.wear(n == 0 ? "castle_top_hat" : n == 1 ? "castle_crown" : "castle_bow", 0.9, 0.16, n == 1 ? 0.85 : 0.72);
             }
             set.props().put("plays." + n, switch (n) {

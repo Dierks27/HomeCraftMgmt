@@ -26,7 +26,19 @@ public final class CastleSignArt {
 
     static List<Art> all() {
         return List.of(note(), tiara(), house(), bell(), gift(), rose(true), rose(false), portcullis(), pennant(), mirror(),
-                turtle(), rabbit(), fox(), stand(), toy());
+                turtle(), rabbit(), fox(), grey(turtle()), grey(rabbit()), grey(fox()), stand(), toy());
+    }
+
+    /** The same animal in stone: a level nobody has finished yet. */
+    private static Art grey(Art of) {
+        int[] to = new int[of.swatches().length];
+        for (int i = 0; i < to.length; i++) {
+            int c = of.swatches()[i];
+            double lit = ((c >> 16 & 255) * 0.3 + (c >> 8 & 255) * 0.59 + (c & 255) * 0.11) / 255;
+            int g = (int) (70 + 95 * lit);
+            to[i] = g << 16 | g << 8 | Math.min(255, g + 10);
+        }
+        return new Art(of.name() + "_grey", to, of.cubes(), List.of(new CastleArt.Part(Material.GRAY_DYE, 0, 0, 0, 0.6, 0.6, 0.6)));
     }
 
     /** Two notes joined, for the ballroom. */

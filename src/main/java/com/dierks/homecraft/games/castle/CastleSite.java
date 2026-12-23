@@ -81,7 +81,7 @@ public final class CastleSite {
     public record PeekPlace(Peek kind, Area area, Cell at) {
     }
 
-    /** A stool at the tea table: its block, and the way someone on it looks. */
+    /** Somewhere to sit: a slab with a cushion on it, and the way whoever sits there looks. */
     public record Seat(Cell at, float yaw) {
     }
 
@@ -94,6 +94,8 @@ public final class CastleSite {
     public static final String FOOD = "food:";
     /** A stool at the tea table, numbered as {@link #stools}. */
     public static final String SEAT = "seat:";
+    /** Any other seat, numbered as {@link #benches}. */
+    public static final String BENCH = "bench:";
     public static final String PEEK = "peek:";
     /** A flower bed, numbered as {@link #flowers}. */
     public static final String FLOWER = "flower:";
@@ -106,6 +108,7 @@ public final class CastleSite {
         final Map<Cell, String> taps = new LinkedHashMap<>();
         final List<PeekPlace> peeks = new ArrayList<>();
         final List<Seat> stools = new ArrayList<>();
+        final List<Seat> benches = new ArrayList<>();
         final List<Cell> foods = new ArrayList<>();
         final List<Cell> tiles = new ArrayList<>();
         final List<Cell> frogs = new ArrayList<>();
@@ -165,6 +168,11 @@ public final class CastleSite {
 
     public List<Seat> stools() {
         return List.copyOf(places.stools);
+    }
+
+    /** Every other seat: the hall's and the garden's benches, the ballroom's chairs, the window seats. */
+    public List<Seat> benches() {
+        return List.copyOf(places.benches);
     }
 
     /** The unseen cells over the sideboard, one for each food, in order. */
@@ -236,6 +244,17 @@ public final class CastleSite {
     /** Everywhere a visitor can walk to from where they arrive (feet, in offsets from the box). */
     Set<CastleWalk.Stand> reach() {
         return walk.reach();
+    }
+
+    /** How high the floors are that can be walked to at this block's column, in the world. */
+    List<Double> floors(Cell at) {
+        List<Double> out = new ArrayList<>();
+        for (double y : walk.floors(at.x() - box.minX(), at.z() - box.minZ())) {
+            if (walk.reach().contains(new CastleWalk.Stand(at.x() - box.minX(), at.z() - box.minZ(), y))) {
+                out.add(box.minY() + y);
+            }
+        }
+        return out;
     }
 
     CastleWalk walk() {

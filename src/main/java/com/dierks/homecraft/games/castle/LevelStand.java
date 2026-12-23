@@ -91,7 +91,7 @@ final class LevelStand {
                 set.props().put("level.crown", Prop.art("castle_crown", seat.ahead(head[1] * BIG, 0).plus(0, head[0] * BIG, 0))
                         .scale(0.55).light(15));
             }
-            set.props().tap(name(l) + ".tap", here, BOX, 1.6, key() + l.ordinal());
+            set.props().tap(name(l) + ".tap", here, is ? BOX : BOX - 0.12, is ? 1.7 : 1.1, key() + l.ordinal()); // as high as it is seen
         }
     }
 

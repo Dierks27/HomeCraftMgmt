@@ -130,7 +130,7 @@ class TiaraHuntTest {
         assertTrue(stage.kept.isEmpty(), "for as long as she is here");
         assertEquals(2, stage.sees(lilah).stream().filter("castle_lost_tiara_rose_dark"::equals).count(), "two more to go");
         stage.run(200);
-        assertEquals(before + FakeStage.FLOWER - 1, stage.standing.size(), "everything is as it was, but for the tiara on its rose: " + stage.sees(lilah));
+        assertEquals(before + FakeStage.FLOWER, stage.standing.size(), "everything is as it was: " + stage.sees(lilah));
         assertEquals("tiara_rose", stage.crowns.get(lilah.getUniqueId()));
         stage.leave(lilah);
         assertTrue(stage.standing.isEmpty() && stage.crowns.isEmpty());
@@ -382,6 +382,44 @@ class TiaraHuntTest {
         }
     }
 
+    private static List<String> boxes(FakeStage s, int place) {
+        Spot m = middle(PLACES.get(place));
+        return s.standing.values().stream().filter(x -> x.thing instanceof CastleStage.TapBox && x.at.from(m) < 1.3
+                && Math.abs(x.at.y() - m.y()) < 1.5).map(x -> x.thing + " at " + x.at).sorted().toList();
+    }
+
+    /** What is out of a place can be tapped itself, for as long as it is out; the same whether a jewel was there or not. */
+    @Test
+    void whatPopsOutIsThatPlaceToATapAndSaysNothing() {
+        for (int n = 0; n < PLACES.size(); n++) {
+            List<List<String>> ways = new ArrayList<>();
+            for (int with = 0; with < 2; with++) {
+                FakeStage s = new FakeStage(3);
+                TiaraHunt h = s.add(new TiaraHunt(s.kit));
+                Player lilah = s.join("Lilah", true);
+                s.kit.levels().choose(lilah.getUniqueId(), CastleActivity.TIARA, SkillLevel.NORMAL);
+                Spot m = middle(PLACES.get(n));
+                s.where.put(lilah, m.plus(0.5, 0, 1.6));
+                s.run(20);
+                int else1 = (n + 7) % 30;
+                s.tap(lilah, CastleSite.PEDESTAL);
+                h.rules().put(with == 0 ? n : (n + 15) % 30, else1, (n + 11) % 30);
+                s.run(130);
+                List<String> calm = boxes(s, n);
+                s.tap(lilah, CastleSite.PEEK + n);
+                List<String> out = new ArrayList<>(boxes(s, n));
+                assertTrue(out.size() > calm.size(), "a box over what comes out of " + PLACES.get(n));
+                ways.add(out);
+                s.heard.clear();
+                s.run(20);
+                assertEquals(out, boxes(s, n), "as long as it is out");
+                s.run(200);
+                assertEquals(calm, boxes(s, n), "and gone with it");
+            }
+            assertEquals(ways.get(0), ways.get(1), "a jewel or none: the same boxes at " + PLACES.get(n));
+        }
+    }
+
     /** What {@code p} sees and hears in this moment, wherever they are. */
     private static String forOne(FakeStage s, Player p) {
         List<String> out = new ArrayList<>();
@@ -515,14 +553,14 @@ class TiaraHuntTest {
     @Test
     void everyPlaceAlwaysAnswersHuntOrNot() {
         Player lilah = inHall("Lilah");
-        int calm = stage.standing.size();
+        int calm = stage.standing.size() - 3; // the three roses have their boxes while somebody is there
         for (boolean on : new boolean[]{false, true}) {
             if (on) {
                 toHall(lilah);
                 stage.tap(lilah, CastleSite.PEDESTAL);
                 stage.run(260); // the parrot gone, and the lesson over
                 hunt.rules().patience(99); // or she would find them all on the way
-                calm = stage.standing.size();
+                calm = stage.standing.size() - 3;
             }
             Set<Integer> not = both(hunt.rules().places(), hunt.rules().places());
             for (int n = 0; n < PLACES.size(); n++) {
@@ -546,8 +584,9 @@ class TiaraHuntTest {
                         stage.tap(lilah, CastleSite.PEEK + n); // again in the middle of it
                     }
                     stage.run(240);
-                    long bell = stage.kit.visitors(Area.TOWER_ROOM).size(); // up there it has its box to tap
-                    assertEquals(calm + bell, stage.standing.size(), "something is left at " + PLACES.get(n) + ": " + stage.sees(lilah));
+                    long bell = stage.kit.visitors(Area.TOWER_ROOM).size(); // up there it has its box to tap, in the hall the roses
+                    long roses = stage.kit.visitors(Area.HALL).isEmpty() ? 0 : 3;
+                    assertEquals(calm + bell + roses, stage.standing.size(), "something is left at " + PLACES.get(n) + ": " + stage.sees(lilah));
                     assertTrue(stage.lids.isEmpty() && stage.hats.isEmpty(), PLACES.get(n) + "");
                 }
                 Peek kind = PLACES.get(n).kind();

@@ -47,6 +47,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.ChunkUnloadEvent;
 import org.bukkit.event.world.WorldLoadEvent;
+import org.bukkit.event.world.WorldUnloadEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.MainHand;
@@ -232,6 +233,14 @@ public final class HouseMirrors implements Listener {
     @EventHandler
     public void onWorldLoad(WorldLoadEvent e) {
         read(e.getWorld());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onWorldUnload(WorldUnloadEvent e) {
+        List<Standing> all = worlds.remove(e.getWorld().getUID());
+        if (all != null) {
+            all.forEach(HouseMirrors::down);
+        }
     }
 
     @EventHandler
@@ -500,8 +509,9 @@ public final class HouseMirrors implements Listener {
         MirrorPlace m = s.place;
         Block foot = s.world.getBlockAt(m.x(), m.y(), m.z());
         BlockBreakEvent ask = new BlockBreakEvent(foot, p);
-        if (p.getGameMode() == GameMode.ADVENTURE || (plugin.config().respectTownPerms() && !plugin.protection().canBuild(p, foot.getLocation())) || !ask(ask)
-                || ask.isCancelled()) {
+        boolean may = p.getGameMode() != GameMode.ADVENTURE && (!plugin.config().respectTownPerms()
+                || plugin.protection().canBuild(p, foot.getLocation()));
+        if (!may || !ask(ask) || ask.isCancelled()) {
             p.sendActionBar(Text.of("&dYou can't take this mirror down."));
             Sounds.refused(p);
             return;

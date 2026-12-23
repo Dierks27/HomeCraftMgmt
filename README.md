@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.73.0-dinner-is-served`
+- **Version:** `0.74.0-how-deep`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,21 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.74.0: how deep can you get?** The owner: "we both have absolutely fallen in love with the dropper game. Lilah is already doing the
+dropper in hard mode. So the easy mode essentially can just be thrown away ... if we could slightly change the color of each level".
+- **The Dropper** has eight levels (mix `MHPSGHTX`) in wider shafts, with new kinds of drop: the Picture, the Swirl, Giant Steps, the
+  Tube, and the Long Drop at the end. **The Deep Dropper** (`fresh_dropper_deep`) has ten, with the Zigzag, the Needle and the Well,
+  160 blocks down.
+- **The Endless Dropper:** three hearts, a flag every five levels to start again from, the same levels for everybody all week, and a
+  best depth to beat, alone or as a team with three hearts. The leader of a team picks where it starts.
+- **Shades:** every plate of a shaft is another shade of one colour, from dark at the top to light above the water.
+- **The Easy Dropper is retired.** Its times, stars, tokens and past courses stay; old ones can still be recalled into Classic
+  Dropper. Its area empties itself. This week's Dropper is built again; open Cup entries on the two old ones are given back.
+- Everybody is put on a ledge looking straight out over the drop. A hiccup of the server in mid-air is no bonk. Together, whoever is
+  taken along past a level but lands half of them still gets a star and the first finish's tokens.
+- **Tip:** Options > Video Settings > Clouds: OFF. The game's clouds drift through the deep shafts and hide the plates below.
+- Config revision 31 (an owner's own mix and wait are kept). **Back to 0.73.0:** put the saved `config.yml` back with the jar.
 
 **0.73.0: dinner is served.** The owner, after an hour and a half at the tea table: "I didn't notice any difference between the hard mode
 and the medium mode ... in the hard mode, make it like a Simon Says ... maybe it would be best if we did like a coursed meal".

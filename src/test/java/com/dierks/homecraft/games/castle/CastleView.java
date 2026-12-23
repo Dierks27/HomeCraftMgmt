@@ -99,6 +99,8 @@ final class CastleView {
     private final Map<String, JsonObject> models = new HashMap<>();
     private final byte[] sky;
     private final byte[] block;
+    /** How far into the night it is: 0 by day, 1 with stars. */
+    private double night;
 
     /** The plan's blocks; {@code assets} is the client's {@code assets/minecraft} folder. */
     CastleView(Plan plan, Path assets) throws IOException {
@@ -120,6 +122,33 @@ final class CastleView {
         this.sky = new byte[cells.length];
         this.block = new byte[cells.length];
         light();
+    }
+
+    /** The sky at a time of day (18000: midnight). */
+    void time(long time) {
+        night = time >= 13500 ? 1 : time <= 11000 ? 0 : (time - 11000) / 2500.0;
+    }
+
+    /** A firework at {@code p}, wide open: sparks on a ball, a star's five beams, or a cloud of them. */
+    void sparks(double[] p, CastleStage.Burst how, int[] colours) {
+        java.util.Random r = new java.util.Random((long) (p[0] * 97 + p[1] * 13 + p[2]));
+        Tex white = new Tex(1, 1, new int[]{0xFFFFFFFF});
+        double far = how == CastleStage.Burst.BIG ? 5.5 : 3.4;
+        for (int i = 0; i < (how == CastleStage.Burst.BIG ? 260 : 130); i++) {
+            double[] d = {r.nextGaussian(), r.nextGaussian(), r.nextGaussian()};
+            double l = Math.sqrt(dot(d, d));
+            double f = far * (how == CastleStage.Burst.SPARKS ? r.nextDouble() : 0.55 + 0.45 * (i % 4) / 3.0);
+            if (how == CastleStage.Burst.STAR) {
+                double a = Math.PI * 2 * (i % 10) / 10;
+                double out = i % 2 == 0 ? 1 : 0.45;
+                d = new double[]{Math.sin(a) * out, Math.cos(a) * out, 0};
+                l = 1;
+                f = far * (0.3 + 0.7 * r.nextDouble());
+            }
+            double[] c = {p[0] + d[0] / l * f, p[1] + d[1] / l * f - 0.3, p[2] + d[2] / l * f};
+            double h = 0.09;
+            box(c, 0, new double[]{-h, -h, -h}, new double[]{h, h, h}, 0, 0, 0, 0, 0, white, colours[i % colours.length], 2);
+        }
     }
 
     private int at(int x, int y, int z) {
@@ -250,9 +279,9 @@ final class CastleView {
         }
         double s = curve(sky0);
         double l = curve(block0);
-        double r = Math.min(1, Math.max(s, l * 1.0));
-        double g = Math.min(1, Math.max(s, l * 0.93));
-        double b = Math.min(1, Math.max(s, l * 0.82));
+        double r = Math.min(1, Math.max(s * (1 - 0.83 * night), l * 1.0));
+        double g = Math.min(1, Math.max(s * (1 - 0.80 * night), l * 0.93));
+        double b = Math.min(1, Math.max(s * (1 - 0.68 * night), l * 0.82));
         return new double[]{r * ao, g * ao, b * ao};
     }
 
@@ -747,9 +776,12 @@ final class CastleView {
         }
         if (left > 0) {
             double up = Math.max(0, Math.min(1, d[1] * 1.6 + 0.25));
-            out[0] += left * (190 - 70 * up);
-            out[1] += left * (214 - 46 * up);
-            out[2] += left * (255);
+            double dusk = night > 0 && night < 1 ? Math.max(0, 1 - Math.abs(d[1]) * 3) : 0;
+            int star = CastleBuilder.hash((int) Math.floor(d[0] * 130), (int) Math.floor(d[1] * 130), (int) Math.floor(d[2] * 130), 3, 420);
+            double shine = night >= 1 && star == 0 && d[1] > 0 ? 190 : 0;
+            out[0] += left * ((190 - 70 * up) * (1 - 0.93 * night) + 150 * dusk + shine);
+            out[1] += left * ((214 - 46 * up) * (1 - 0.92 * night) + 60 * dusk + shine);
+            out[2] += left * (255 * (1 - 0.82 * night) + 40 * dusk + shine);
         }
         return out;
     }

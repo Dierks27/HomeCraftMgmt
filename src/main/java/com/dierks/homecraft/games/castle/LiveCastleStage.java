@@ -16,11 +16,14 @@ import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.FireworkEffect;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.SoundCategory;
+import org.bukkit.WeatherType;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -34,6 +37,7 @@ import org.bukkit.entity.Chicken;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Firework;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
@@ -42,6 +46,7 @@ import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.FireworkMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.profile.PlayerTextures;
 import org.bukkit.util.Transformation;
@@ -446,6 +451,37 @@ final class LiveCastleStage implements CastleStage {
         }
     }
 
+    @Override
+    public void reward(Player player, CastleActivity activity) {
+        CastleRewards.pay(game.games(), game, game.settings(), player, activity.id());
+    }
+
+    // ---- the sky -----------------------------------------------------------------------------------------------------------------------
+
+    @Override
+    public void sky(Player player, long time) {
+        if (player.isPlayerTimeRelative() || player.getPlayerTimeOffset() != time) {
+            player.setPlayerTime(time, false);
+        }
+        if (player.getPlayerWeather() != WeatherType.CLEAR) {
+            player.setPlayerWeather(WeatherType.CLEAR); // no stars behind clouds
+        }
+    }
+
+    @Override
+    public void daylight(UUID player) {
+        Player p = Bukkit.getPlayer(player);
+        if (p == null) {
+            return; // gone from the server, and the sky with them
+        }
+        if (!p.isPlayerTimeRelative() || p.getPlayerTimeOffset() != 0) {
+            p.resetPlayerTime();
+        }
+        if (p.getPlayerWeather() != null) {
+            p.resetPlayerWeather();
+        }
+    }
+
     // ---- sounds and sparkles -------------------------------------------------------------------------------------------------------------
 
     @Override
@@ -476,6 +512,33 @@ final class LiveCastleStage implements CastleStage {
             if (w != null) {
                 w.spawnParticle(what, at.x(), at.y(), at.z(), count, spread, spread, spread, speed);
             }
+        } catch (RuntimeException | LinkageError ignored) {
+            // decoration
+        }
+    }
+
+    @Override
+    public void firework(Spot at, Burst how, int... colours) {
+        World w = world();
+        if (w == null || !w.isChunkLoaded((int) Math.floor(at.x()) >> 4, (int) Math.floor(at.z()) >> 4)) {
+            return;
+        }
+        try {
+            List<Color> all = java.util.Arrays.stream(colours).mapToObj(Color::fromRGB).toList();
+            FireworkEffect effect = FireworkEffect.builder().with(switch (how) {
+                case BALL -> FireworkEffect.Type.BALL;
+                case BIG -> FireworkEffect.Type.BALL_LARGE;
+                case STAR -> FireworkEffect.Type.STAR;
+                case SPARKS -> FireworkEffect.Type.BURST;
+            }).withColor(all.get(0)).withFade(all.get(all.size() - 1)).trail(how == Burst.BIG).flicker(how != Burst.STAR).build();
+            w.spawn(location(w, at), Firework.class, f -> {
+                WorldEntities.tag(f, game, null);
+                f.setPersistent(false);
+                FireworkMeta meta = f.getFireworkMeta();
+                meta.addEffect(effect);
+                meta.setPower(0);
+                f.setFireworkMeta(meta);
+            }).detonate();
         } catch (RuntimeException | LinkageError ignored) {
             // decoration
         }

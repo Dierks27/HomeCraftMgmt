@@ -1,0 +1,498 @@
+package com.dierks.homecraft.games.castle;
+
+import com.dierks.homecraft.games.castle.CastleFigures.Figure;
+import com.dierks.homecraft.games.castle.CastleProps.Prop;
+import com.dierks.homecraft.games.castle.CastleSite.Area;
+import com.dierks.homecraft.games.castle.CastleSite.Cell;
+import com.dierks.homecraft.games.castle.CastleSite.Spot;
+import com.dierks.homecraft.games.castle.CastleStage.Body;
+import com.dierks.homecraft.games.castle.EveningRules.Inside;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.entity.Cat;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Player;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+/**
+ * Her tower room: the big present after the fireworks, and the five gifts that came out of one, each of which stays and
+ * answers a tap with all it can do.
+ *
+ * <p><b>The box</b> is as tall as she is and opens with three taps: it wobbles, it wobbles and its lid jumps, and with the
+ * third the lid flies off and what was in it turns before her, goes to its place and shows what it does. What was in it is
+ * written down with the tap, before any of that ({@link EveningRules#open}).
+ *
+ * <p>In the order they come: a music box whose dancer turns to a tune, a kitten in a basket that purrs, a lamp that fills the
+ * ceiling with stars, a rocking horse, and a snow globe that lets it snow indoors. A thing that is tapped while it plays
+ * hops and plays on.
+ *
+ * <p>All of it stands only while somebody is in the tower.
+ */
+final class TowerGifts {
+
+    /** So many taps open the box. */
+    static final int TAPS = 3;
+    /** How long each gift plays (ticks). */
+    static final int[] PLAYS = {Melody.TWINKLE.length() + 20, 80, 320, 130, Melody.SLEIGH.length() + 20};
+    /** Turning before her, out of the box, before it goes to its place. */
+    static final int SHOWN = 76;
+    private static final String BOX = "giftbox";
+    private static final String GIFT = "gift:";
+    private static final double BIG = 1.35;
+    /** Which of the planner's five places each gift has. */
+    private static final int[] PLACE = {2, 0, 4, 1, 3};
+    private static final List<String> ART = List.of("castle_music_box", "castle_basket", "castle_star_lamp", "castle_rocking_horse",
+            "castle_snow_globe");
+    private static final double[] SIZE = {1.05, 0.95, 0.95, 0.95, 1};
+    private static final String KITTEN = "kitten";
+    /** The kitten lies so high in its basket. */
+    private static final double BLANKET = 0.15;
+    private static final int STARS = 16;
+
+    private final CastleKit kit;
+    private final CastleSet set;
+    private final Supplier<EveningRules> rules;
+    private final Runnable save;
+    private final Consumer<UUID> flowers;
+    private final Runnable bush;
+    private int taps;
+    /** The fireworks are still on: the box comes after them. */
+    private boolean later;
+    /** The gift on its way from the box to its place, or -1. */
+    private int onItsWay = -1;
+    /** Something came out and turns before her: no other box yet. */
+    private boolean opening;
+    private final Set<Integer> playing = new HashSet<>();
+    private boolean open;
+    private int unseen;
+    private int ticks;
+
+    /**
+     * @param save    writes the rules down
+     * @param flowers somebody has a flower to plant out of a box
+     * @param bush    a golden bush came out of a box
+     */
+    TowerGifts(CastleKit kit, Supplier<EveningRules> rules, Runnable save, Consumer<UUID> flowers, Runnable bush) {
+        this.kit = kit;
+        this.set = kit.set();
+        this.rules = rules;
+        this.save = save;
+        this.flowers = flowers;
+        this.bush = bush;
+        kit.taps().answer(BOX, tap -> box());
+        kit.taps().answer(GIFT, tap -> play(tap.number()));
+    }
+
+    // ---- places --------------------------------------------------------------------------------------------------------------
+
+    private static Spot on(Cell c) {
+        return new Spot(c.x() + 0.5, c.y(), c.z() + 0.5, 0, 0);
+    }
+
+    /** Where the box stands, its front to whoever comes in from the balcony. */
+    private Spot boxAt() {
+        return on(kit.site().cell("gift_box")).facing(kit.site().spot("balcony"));
+    }
+
+    /** Where gift {@code n} stands, turned to the middle of the room. */
+    private Spot place(int n) {
+        return on(kit.site().gifts().get(PLACE[n])).facing(kit.site().spot("tower_room").plus(2, 0, 2));
+    }
+
+    // ---- the box -----------------------------------------------------------------------------------------------------------------
+
+    /** Whether a box stands there to be opened. */
+    boolean waits() {
+        return rules.get().boxes() > 0 && !later;
+    }
+
+    /** The bell was rung: whatever comes waits until {@link #arrive}. */
+    void later() {
+        later = rules.get().boxes() > 0;
+    }
+
+    /** The fireworks are over: down it comes, softly. */
+    void arrive() {
+        if (!later) {
+            return;
+        }
+        later = false;
+        if (!open || opening) {
+            return;
+        }
+        Spot at = boxAt();
+        Spot high = at.plus(0, 3.6, 0);
+        box(high);
+        set.after(2, () -> {
+            for (String part : List.of("box.body", "box.lid")) {
+                set.props().glide(part, at, 30);
+            }
+        });
+        for (int i = 0; i < 6; i++) {
+            Spot by = high.plus(0, -i * 0.6, 0);
+            set.after(2 + i * 5, () -> kit.stage().sparkle(by, Particle.END_ROD, 6, 0.6, 0.02));
+        }
+        set.after(32, () -> {
+            kit.stage().sound(at, "block.wool.place", 1, 0.7);
+            kit.stage().sound(at, "block.note_block.bell", 1, 1.5);
+            set.props().bounce("box.lid");
+            kit.stage().sparkle(at.plus(0, 1, 0), Particle.CHERRY_LEAVES, 30, 0.9, 0);
+        });
+    }
+
+    private void box(Spot at) {
+        set.props().put("box.body", Prop.art("castle_giftbox", at).scale(BIG));
+        set.props().put("box.lid", Prop.art("castle_giftlid", at).scale(BIG).shift(0, 11 / 16.0 * BIG, 0));
+        set.props().tap("box.tap", boxAt(), 1.35, 1.75, BOX);
+    }
+
+    private void box() {
+        if (!waits() || opening) {
+            return;
+        }
+        Spot at = boxAt();
+        taps++;
+        if (taps < TAPS) {
+            for (int i = 0; i < 6; i++) { // from side to side, and still
+                float lean = i == 5 ? 0 : (i % 2 == 0 ? 6 : -6) * taps;
+                set.after(1 + i * 3, () -> {
+                    for (String part : List.of("box.body", "box.lid")) {
+                        set.props().glide(part, new Spot(at.x(), at.y(), at.z(), at.yaw(), lean), 3);
+                    }
+                });
+            }
+            kit.stage().sound(at, "block.wool.hit", 1, 0.8 + taps * 0.2);
+            for (int i = 0; i <= taps; i++) {
+                double pitch = 0.8 + 0.2 * taps + i * 0.2;
+                set.after(1 + i * 4, () -> kit.stage().sound(at, "block.note_block.bit", 0.7, pitch));
+            }
+            if (taps == TAPS - 1) { // something in there wants to come out
+                kit.stage().sparkle(at.plus(0, 1.2, 0), Particle.END_ROD, 14, 0.5, 0.05);
+                kit.stage().sound(at, "block.note_block.chime", 0.8, 1.6);
+            }
+            return;
+        }
+        open(at);
+    }
+
+    private void open(Spot at) {
+        List<Player> here = kit.visitors(Area.TOWER_ROOM);
+        List<UUID> ids = new ArrayList<>();
+        here.forEach(p -> ids.add(p.getUniqueId()));
+        Inside in = rules.get().open(ids, kit.random());
+        if (in == null) {
+            return;
+        }
+        ids.forEach(id -> {
+            if (in == Inside.FLOWERS) {
+                flowers.accept(id);
+            }
+        });
+        save.run(); // theirs before anything is shown
+        taps = 0;
+        opening = true;
+        int gift = rules.get().gifts() - 1;
+        set.props().take("box.tap");
+        set.props().glide("box.lid", at.plus(1.2, 3.4, 0.6).turned(at.yaw() + 140), 16);
+        set.after(17, () -> set.props().take("box.lid"));
+        set.after(6, () -> set.props().size("box.body", 0.05, 10));
+        set.after(17, () -> set.props().take("box.body"));
+        kit.stage().sound(at, "entity.firework_rocket.blast", 0.8, 1.2);
+        kit.stage().sound(at, "entity.firework_rocket.twinkle", 0.8, 1.3);
+        kit.stage().sound(at, "ui.toast.challenge_complete", 0.7, 1.3);
+        for (Material m : List.of(Material.PINK_WOOL, Material.YELLOW_WOOL, Material.LIGHT_BLUE_WOOL, Material.LIME_WOOL,
+                Material.PURPLE_WOOL)) { // confetti
+            for (int i = 0; i < 3; i++) {
+                set.after(1 + i * 5, () -> kit.stage().crumbs(at.plus(0, 1.7, 0), m, 10));
+            }
+        }
+        for (int i = 0; i < 4; i++) {
+            set.after(1 + i * 14, () -> kit.stage().sparkle(at.plus(0, 2.4, 0), Particle.CHERRY_LEAVES, 30, 1.6, 0));
+        }
+        kit.stage().sparkle(at.plus(0, 1, 0), Particle.END_ROD, 30, 0.5, 0.12);
+        double[] tune = {1, 1.26, 1.5, 2, 1.5, 2};
+        for (int i = 0; i < tune.length; i++) {
+            double pitch = tune[i];
+            set.after(4 + i * 5, () -> kit.stage().sound(at, "block.note_block.bell", 1, pitch));
+        }
+        String art = in == Inside.GIFT ? ART.get(gift) : in == Inside.BUSH ? "castle_golden_rose" : "castle_flower_daisy";
+        double size = in == Inside.GIFT ? SIZE[gift] : 0.9;
+        onItsWay = in == Inside.GIFT ? gift : -1;
+        Spot up = at.plus(0, 0.75, 0);
+        set.after(6, () -> set.props().grow("new", Prop.art(art, up).scale(size * 1.25).light(15)));
+        for (int i = 1; i <= 12; i++) { // round it goes, for all to see
+            float yaw = at.yaw() + i * 45;
+            set.after(14 + i * 5, () -> set.props().glide("new", up.turned(yaw), 5));
+        }
+        set.after(SHOWN, () -> {
+            switch (in) {
+                case GIFT -> {
+                    Spot to = place(gift);
+                    set.props().size("new", size, 18);
+                    set.props().glide("new", new Spot(to.x(), to.y() + 1.2, to.z(), to.yaw(), 0), 18);
+                    set.after(19, () -> set.props().glide("new", to, 6));
+                    set.after(26, () -> landed(gift));
+                }
+                case BUSH, FLOWERS -> {
+                    if (in == Inside.BUSH) { // out over the balcony and down to the others
+                        set.props().glide("new", kit.site().spot("balcony").plus(0, 1.6, 0), 24);
+                        kit.stage().sound(at, "entity.firework_rocket.launch", 0.6, 1.5);
+                    }
+                    set.props().size("new", 0.05, 24);
+                    set.after(25, () -> {
+                        set.props().take("new");
+                        opening = false;
+                        if (in == Inside.BUSH) {
+                            bush.run();
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    /** It stands where it stays from now on, and shows what it does. */
+    private void landed(int gift) {
+        set.props().take("new");
+        onItsWay = -1;
+        opening = false;
+        kit.stage().sound(place(gift), "block.wool.place", 0.9, 1);
+        stands();
+        play(gift);
+    }
+
+    // ---- the gifts --------------------------------------------------------------------------------------------------------------------
+
+    /** Every gift that is there, in its place. */
+    private void stands() {
+        for (int n = 0; n < EveningRules.GIFTS; n++) {
+            boolean there = n < rules.get().gifts() && n != onItsWay;
+            String name = "gift." + n;
+            if (!there) {
+                set.props().takeAll(name);
+                if (n == 1) {
+                    set.figures().remove(KITTEN);
+                }
+                continue;
+            }
+            Spot at = place(n);
+            if (!playing.contains(n)) { // what plays moves by itself
+                set.props().put(name, Prop.art(ART.get(n), at).scale(SIZE[n]));
+            }
+            set.props().tap(name + ".tap", at, 1.05, n == 3 ? 1.5 : 1.2, GIFT + n);
+            if (n == 0 && !playing.contains(0)) {
+                set.props().put(name + ".dancer", Prop.art("castle_dancer", dancer()).scale(0.62));
+            }
+            if (n == 1 && set.figures().get(KITTEN) == null) {
+                set.figures().add(KITTEN, Body.animal(EntityType.CAT, 1.15).young().with(e -> {
+                    if (e instanceof Cat c) {
+                        c.setCatType(Cat.Type.RED);
+                        c.setSitting(true);
+                    }
+                }), at.plus(0, BLANKET, 0));
+            }
+        }
+    }
+
+    private Spot dancer() {
+        return place(0).plus(0, 7.9 / 16 * SIZE[0], 0);
+    }
+
+    private void play(int n) {
+        if (n < 0 || n >= EveningRules.GIFTS || n >= rules.get().gifts() || n == onItsWay) {
+            return;
+        }
+        Spot at = place(n);
+        if (!playing.add(n)) { // it plays on
+            set.props().bounce("gift." + n);
+            kit.stage().sound(at, "block.note_block.chime", 0.5, 1.6);
+            return;
+        }
+        set.after(PLAYS[n], () -> {
+            playing.remove(n);
+            stands();
+        });
+        kit.stage().sparkle(at.plus(0, 1.1, 0), Particle.HAPPY_VILLAGER, 6, 0.4, 0);
+        switch (n) {
+            case 0 -> music(at);
+            case 1 -> kitten(at);
+            case 2 -> stars(at);
+            case 3 -> horse(at);
+            default -> snow(at);
+        }
+    }
+
+    /** The dancer turns while her tune plays, and bows down to her plate when it is over. */
+    private void music(Spot at) {
+        sing(Melody.TWINKLE, at.plus(0, 1, 0));
+        Spot d = dancer();
+        for (int i = 0; i * 4 < Melody.TWINKLE.length(); i++) {
+            int k = i;
+            set.after(1 + i * 4, () -> {
+                set.props().glide("gift.0.dancer", d.plus(0, k % 6 < 3 ? 0.06 : 0, 0).turned(d.yaw() + k * 30), 4);
+                if (k % 8 == 0) {
+                    kit.stage().sparkle(d.plus(0, 1, 0), Particle.NOTE, 1, 0.3, 1);
+                }
+            });
+        }
+        set.after(Melody.TWINKLE.length() + 6, () -> set.props().glide("gift.0.dancer", d, 6));
+    }
+
+    private void sing(Melody m, Spot at) {
+        for (Melody.Hit h : m.hits()) {
+            set.after(1 + h.at(), () -> kit.stage().sound(at, h.voice().sound(), h.volume(), h.voice().pitch(h.note())));
+        }
+    }
+
+    /** It purrs, mews and rolls its head: hearts. */
+    private void kitten(Spot at) {
+        Figure f = set.figures().get(KITTEN);
+        set.props().bounce("gift.1");
+        kit.stage().sound(at, "entity.cat.purreow", 0.9, 1.5);
+        for (int i = 0; i < 3; i++) {
+            int k = i;
+            set.after(10 + i * 22, () -> {
+                kit.stage().sound(at, "entity.cat.purr", 1, 1.2);
+                kit.stage().sparkle(at.plus(0, 1, 0), Particle.HEART, 2, 0.3, 0);
+                if (f != null && k < 2) {
+                    f.nod();
+                }
+            });
+        }
+        if (f != null) {
+            Player near = kit.nearest(at, 6);
+            if (near != null) {
+                f.face(kit.stage().where(near));
+            }
+            f.hop(2);
+            set.after(66, () -> kit.stage().sound(at, "entity.cat.ambient", 0.8, 1.7));
+        }
+    }
+
+    /** The ceiling is full of stars that wander round. */
+    private void stars(Spot at) {
+        Spot middle = kit.site().spot("tower_room").plus(2, 5.35, 2);
+        set.props().put("gift.2", Prop.art(ART.get(2), at).scale(SIZE[2]).light(15));
+        kit.stage().sound(at, "block.beacon.activate", 0.5, 1.8);
+        for (int i = 0; i < STARS; i++) {
+            double far = i % 3 == 0 ? 2.6 : i % 3 == 1 ? 4.6 : 6;
+            double from = Math.PI * 2 * i / STARS + i % 3;
+            String name = "star." + i;
+            double size = 0.5 + i % 4 * 0.13;
+            double down = i % 2 * 0.5;
+            double pitch = Math.pow(2, (new int[]{0, 7, 4, 12, 9, 2}[i % 6] - 3) / 12.0);
+            set.after(2 + i * 3, () -> {
+                set.props().grow(name, Prop.art("castle_star", round(middle, far, from).plus(0, -down, 0)).scale(size).upright().light(15));
+                kit.stage().sound(middle.plus(0, -3, 0), "block.note_block.chime", 0.5, pitch);
+            });
+            for (int k = 1; k <= 6; k++) {
+                double angle = from + k * 0.28;
+                set.after(10 + i * 3 + (k - 1) * 40, () -> set.props().glide(name, round(middle, far, angle).plus(0, -down, 0), 40));
+            }
+            set.after(PLAYS[2] - 24 + i % 5 * 4, () -> set.props().size(name, 0.03, 5));
+        }
+        for (int i = 0; i < 9; i++) {
+            set.after(20 + i * 30, () -> kit.stage().sparkle(middle.plus(0, -1.4, 0), Particle.END_ROD, 6, 3, 0.005));
+        }
+        set.after(PLAYS[2] - 1, () -> set.props().takeAll("star."));
+    }
+
+    private static Spot round(Spot middle, double far, double angle) {
+        return middle.plus(Math.sin(angle) * far, 0, Math.cos(angle) * far);
+    }
+
+    /** It rocks and gallops on the spot, slower and slower. */
+    private void horse(Spot at) {
+        kit.stage().sound(at, "entity.horse.ambient", 0.8, 1.6);
+        for (int i = 0; i < 24; i++) {
+            float lean = (float) ((i % 2 == 0 ? 13 : -13) * (i < 14 ? 1 : (24 - i) / 11.0));
+            double loud = i < 14 ? 0.7 : 0.4;
+            int k = i;
+            set.after(2 + i * 5, () -> {
+                set.props().glide("gift.3", new Spot(at.x(), at.y(), at.z(), at.yaw(), k == 23 ? 0 : lean), 5);
+                kit.stage().sound(at, "entity.horse.gallop", loud, 1.5);
+                if (k % 6 == 0) {
+                    kit.stage().sparkle(at.plus(0, 1.7, 0), Particle.HEART, 1, 0.3, 0);
+                }
+            });
+        }
+        set.after(124, () -> kit.stage().sound(at, "entity.horse.breathe", 0.8, 1.5));
+    }
+
+    /** It is shaken, and it snows in the whole room. */
+    private void snow(Spot at) {
+        for (int i = 0; i < 7; i++) {
+            float lean = i == 6 ? 0 : i % 2 == 0 ? 11 : -11;
+            set.after(1 + i * 3, () -> set.props().glide("gift.4", new Spot(at.x(), at.y(), at.z(), at.yaw(), lean), 3));
+        }
+        kit.stage().sound(at, "block.powder_snow.step", 1, 1.2);
+        sing(Melody.SLEIGH, at.plus(0, 1, 0));
+        Spot middle = kit.site().spot("tower_room").plus(2, 0, 2);
+        for (int t = 14; t < Melody.SLEIGH.length() - 30; t += 2) {
+            set.after(t, () -> {
+                for (int i = 0; i < 3; i++) {
+                    double far = Math.sqrt(kit.random().nextDouble()) * 7;
+                    kit.stage().sparkle(round(middle, far, kit.random().nextDouble() * Math.PI * 2).plus(0, 5, 0), Particle.SNOWFLAKE, 2, 0.4,
+                            0.01);
+                }
+            });
+        }
+    }
+
+    // ---- every tick, every second ------------------------------------------------------------------------------------------------------------
+
+    void tick() {
+        ticks++;
+    }
+
+    void second() {
+        boolean here = !kit.visitors(Area.TOWER_ROOM).isEmpty() || !kit.visitors(Area.STAIR).isEmpty();
+        unseen = here ? 0 : unseen + 1;
+        if (!here && (unseen > 8 || !open)) {
+            if (open) {
+                forget();
+                set.clear();
+            }
+            return;
+        }
+        open = true;
+        stands();
+        if (opening) {
+            return;
+        }
+        if (waits()) {
+            if (!set.props().has("box.body")) {
+                taps = 0;
+                box(boxAt());
+            }
+            if (ticks % 60 < 20) { // it wants to be opened
+                set.props().bounce("box.lid");
+                kit.stage().sparkle(boxAt().plus(0, 1.6, 0), Particle.HAPPY_VILLAGER, 3, 0.5, 0);
+            }
+        } else if (!later) {
+            set.props().takeAll("box.");
+        }
+    }
+
+    void stop() {
+        forget();
+        later = false;
+    }
+
+    /** Nothing is in the middle of anything any more. */
+    private void forget() {
+        taps = 0;
+        onItsWay = -1;
+        opening = false;
+        playing.clear();
+        open = false;
+        unseen = 0;
+    }
+}

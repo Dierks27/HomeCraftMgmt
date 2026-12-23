@@ -112,7 +112,7 @@ class CastleApartTest {
         for (List<Integer> at : List.of(List.of(ff.box().maxX() + 1 + 16, 176, ff.box().minZ()),
                 List.of(club.box().minX(), 160, club.box().minZ()),
                 List.of(fresh.slots().get(0).origin()[0], 160, fresh.slots().get(0).origin()[2]))) {
-            CastleSettings there = new CastleSettings(true, at, 6, 60, true);
+            CastleSettings there = new CastleSettings(true, at, 6, 60, true, true, 2, 6);
             assertEquals(List.of(), CastleRegions.extras(there, fresh, ff, club, LavaSettings.defaults()), at.toString());
         }
         assertEquals(List.of(), CastleRegions.extras(null, fresh, ff, club, moved), "no settings, no box");

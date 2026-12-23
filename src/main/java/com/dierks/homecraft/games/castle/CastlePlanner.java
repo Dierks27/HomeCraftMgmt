@@ -44,8 +44,8 @@ import static com.dierks.homecraft.games.castle.CastleBuilder.stair;
  */
 public final class CastlePlanner {
 
-    /** The plan's version. */
-    public static final int ALGO = 1;
+    /** The plan's version: 2 keeps eight places by the path free of wild flowers, for the golden bushes. */
+    public static final int ALGO = 2;
     /** What its plan is called. */
     public static final String SLOT = "castle";
     /** The box, in blocks. */
@@ -1776,6 +1776,22 @@ public final class CastlePlanner {
         for (int n = 0; n < places.flowers.size(); n++) {
             places.taps.put(places.flowers.get(n), CastleSite.FLOWER + n);
         }
+        for (int x0 : new int[]{29, 45}) { // round the beds: a small hand aims badly
+            for (int x = x0; x <= x0 + 6; x++) {
+                for (int z = 67; z <= 77; z++) {
+                    places.taps.putIfAbsent(cell(x, GROUND, z), CastleSite.GARDEN);
+                }
+            }
+        }
+        for (int z : new int[]{69, 71, 75, 77}) { // between the lamp posts, from the bridge on
+            for (int x : new int[]{37, 43}) {
+                places.bushes.add(spot(x + 0.5, FEET, z + 0.5, x == 37 ? -90 : 90, 0));
+                keep(x, z);
+            }
+        }
+        for (double[] f : new double[][]{{17.5, 67.5}, {20.5, 69}, {23.5, 67.5}, {26.5, 68.5}, {15.5, 70.5}, {25.5, 71.5}}) {
+            places.friends.add(spot(f[0], FEET, f[1], 180, -25));
+        }
         for (int row = 0; row < 3; row++) {
             for (int c = 0; c < 3; c++) {
                 places.tiles.add(cell(53 + 3 * c, FEET, 36 + 3 * row));
@@ -1793,6 +1809,7 @@ public final class CastlePlanner {
         places.spots.put("gallery", spot(40.5, GALLERY, 47.5, 180, 0));
         places.spots.put("tower_room", spot(18.5, ROOM, 26.5, 180, 0));
         places.spots.put("balcony", spot(20.5, ROOM, 38.5, 0, 15));
+        places.spots.put("balcony_door", spot(20.5, ROOM + 2.75, 36.9, 0, 0));
         places.spots.put("table", spot(TABLE_X + 0.5, FEET + 1, TABLE_Z + 0.5, 0, 0));
         places.spots.put("mirror", spot(33.02, GALLERY, 50, -90, 0));
         places.spots.put("unicorn", spot(60.5, FEET, 74.5, 0, 0));

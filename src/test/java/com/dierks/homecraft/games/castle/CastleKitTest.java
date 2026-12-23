@@ -459,7 +459,12 @@ class CastleKitTest {
         assertEquals(3, stage.sees(lilah).stream().filter("castle_rose"::equals).count(), "three roses asleep");
         List<CastleActivity> all = List.of(CastleActivity.TEA, CastleActivity.BALL, CastleActivity.TIARA);
         assertEquals(CastleActivity.TEA, evening.next(all));
+        stage.run(100);
         evening.finished(List.of(lilah), CastleActivity.TEA);
+        assertTrue(evening.lit(CastleActivity.TEA), "counted at once");
+        stage.run(20);
+        assertEquals(2, stage.sees(dad).stream().filter("castle_rose_lit"::equals).count(), "in the window and over the table");
+        stage.run(CastleEvening.ROSES + 20);
         assertEquals(1, stage.sees(dad).stream().filter("castle_rose_lit"::equals).count(), "everybody sees it lit");
         assertEquals(1, stage.kit.levels().times(lilah.getUniqueId(), CastleActivity.TEA));
         assertEquals(0, stage.kit.levels().times(dad.getUniqueId(), CastleActivity.TEA));
@@ -474,6 +479,10 @@ class CastleKitTest {
         all.forEach(a -> evening.finished(List.of(again), a));
         assertNull(evening.next(all));
         stage.leave(again);
+        assertNull(evening.next(all), "nobody has rung the bell: it waits for them");
+        Player last = stage.join("Lilah", true);
+        stage.tap(last, CastleSite.BELL);
+        stage.leave(last);
         assertEquals(CastleActivity.TEA, evening.next(all), "a new evening");
         assertTrue(stage.standing.isEmpty());
     }

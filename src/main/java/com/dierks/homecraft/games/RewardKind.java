@@ -74,7 +74,9 @@ public enum RewardKind {
     /**
      * 0.62.0, the Hub's Snowball Fight: playing a round to its end, and winning it, each once per round (ref
      * {@code snow:<start>:play} or {@code snow:<start>:win}, {@link SkillRewards#snowRef}). Capped: the game's
-     * {@code daily_cap} and the server's skill cap. Appended after every old kind: the kinds are stored by name.
+     * {@code daily_cap} and the server's skill cap. Appended after every old kind: the kinds are stored by name. Rosebell
+     * Castle's first tea party, ball and lost tiara of a day are paid as one too (ref {@code castle:<activity>:<day>},
+     * {@link SkillRewards#castleRef}).
      */
     ROUND_PRIZE;
 

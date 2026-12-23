@@ -16,7 +16,7 @@ import java.util.function.Supplier;
  * Lady Thimble, the hostess. She stands on the path when somebody arrives, curtseys, holds up the picture of something
  * not done yet this evening, and walks there with them: in front, never too far (she stops, turns and waves when they
  * dawdle), and waits beside it with the picture still over her head. When that is done she walks to the next one, and
- * with everything done to the tower's arch with a bell.
+ * with everything done to the tower's arch, with a bell until it is rung and a present until it is open.
  *
  * <p>She only ever leads to an activity, never to a place in it, and says nothing. She walks the planner's own straight
  * lines ({@link CastleSite#ways}), which the tests keep clear.
@@ -48,6 +48,8 @@ final class LadyThimble implements CastleRoom {
     private boolean walking;
     private boolean led;
     private CastleActivity target;
+    /** What she holds up, or {@code null}. */
+    private String picture;
     private int alone;
     private int seconds;
     /** She is wanted where she stands for so many seconds more. */
@@ -126,8 +128,7 @@ final class LadyThimble implements CastleRoom {
         }
         target = kit.evening().next(offered.get());
         led = true;
-        lady.wear(PICTURE, Prop.art(target == null ? "castle_bell" : target.art(), lady.at()).scale(0.75).upright()
-                .light(15), 2.35, 0);
+        show(lady, target == null ? kit.evening().upstairs() : target.art());
         List<Spot> out = line(target);
         List<Spot> route = new ArrayList<>(trail);
         java.util.Collections.reverse(route); // back to the hall's middle
@@ -140,6 +141,16 @@ final class LadyThimble implements CastleRoom {
             walking = false;
             greet(lady);
         });
+    }
+
+    /** She holds this picture over her head, or none. */
+    private void show(Figure lady, String art) {
+        picture = art;
+        if (art == null) {
+            lady.takeOff(PICTURE);
+        } else {
+            lady.wear(PICTURE, Prop.art(art, lady.at()).scale(0.75).upright().light(15), 2.35, 0);
+        }
     }
 
     /**
@@ -160,7 +171,7 @@ final class LadyThimble implements CastleRoom {
             puff(post);
         }
         lady.place(them == null ? post : post.facing(them));
-        lady.wear(PICTURE, Prop.art(CastleActivity.TIARA.art(), lady.at()).scale(0.75).upright().light(15), 2.35, 0);
+        show(lady, CastleActivity.TIARA.art());
         lady.bow();
         trail = way;
         target = CastleActivity.TIARA;
@@ -274,6 +285,9 @@ final class LadyThimble implements CastleRoom {
             }
             led = false;
             set.after(CastleFigures.BOW + 10, this::lead);
+        } else if (target == null && !java.util.Objects.equals(picture, kit.evening().upstairs())) {
+            show(lady, kit.evening().upstairs()); // the bell was rung: a present; and when that is open, nothing is left to do
+            greet(lady);
         } else if (seconds % 6 == 0) {
             greet(lady);
         }
@@ -310,6 +324,7 @@ final class LadyThimble implements CastleRoom {
         walking = false;
         led = false;
         target = null;
+        picture = null;
         alone = 0;
         busy = 0;
     }

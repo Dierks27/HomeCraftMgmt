@@ -133,7 +133,8 @@ class TeaPartyTest {
         assertEquals(1, stage.kit.levels().times(lilah.getUniqueId(), CastleActivity.TEA), "counted before the show is over");
         stage.run(TeaParty.GOODBYE + 40);
         assertEquals(Phase.BARE, party.rules().phase());
-        assertEquals(before, stage.standing.size(), "the room as it was");
+        stage.run(CastleEvening.ROSES);
+        assertEquals(before + FakeStage.FLOWER, stage.standing.size(), "the room as it was");
         assertEquals(0, stage.count(Body.class));
 
         lay(lilah);

@@ -135,6 +135,12 @@ final class TiaraHunt implements CastleRoom {
         return CastleActivity.TIARA;
     }
 
+    /** From the last find until everybody is crowned. */
+    @Override
+    public boolean busy() {
+        return rules != null && rules.phase() == Phase.FOUND || !flights.isEmpty() || worn;
+    }
+
     HuntRules rules() {
         if (rules == null) {
             rules = new HuntRules(kit.site().peeks(), kit.random());

@@ -25,6 +25,13 @@ final class CastleScenes {
     /** Everything on {@code stage} as {@code who} sees it, from {@code v}. */
     static void draw(FakeStage stage, Player who, View v, File to, int w, int h) throws IOException {
         CastleView view = new CastleView(FakeStage.SITE.plan(), CastleView.assetsFolder());
+        view.time(stage.skies.getOrDefault(who.getUniqueId(), 1000L));
+        for (FakeStage.Rocket r : stage.rockets) { // those that opened in the last moment
+            if (stage.now - r.at() < 900) {
+                view.sparks(new double[]{r.where().x() - FakeStage.SITE.box().minX(), r.where().y() - FakeStage.SITE.box().minY(),
+                        r.where().z() - FakeStage.SITE.box().minZ()}, r.how(), r.colours());
+            }
+        }
         var box = FakeStage.SITE.box();
         for (FakeStage.Standing s : stage.standing.values()) {
             double[] p = {s.at.x() - box.minX(), s.at.y() - box.minY(), s.at.z() - box.minZ()};

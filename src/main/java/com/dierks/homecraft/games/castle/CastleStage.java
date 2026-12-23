@@ -173,6 +173,20 @@ interface CastleStage {
     /** The crown they were lent goes back; nothing, when they had none. */
     void uncrown(UUID player);
 
+    /**
+     * The first {@code activity} somebody finishes on a day is worth a few tokens (the castle's settings say how many, and
+     * the day's limits); nothing, the second time.
+     */
+    void reward(Player player, CastleActivity activity);
+
+    // ---- the sky ------------------------------------------------------------------------------------------------------------------
+
+    /** The time of day {@code player} sees, with no clouds before it, until {@link #daylight}: 6000 is noon, 18000 midnight. */
+    void sky(Player player, long time);
+
+    /** They see the world's own sky again; nothing, when they do already. */
+    void daylight(UUID player);
+
     // ---- sounds and sparkles --------------------------------------------------------------------------------------------------
 
     /** A sound for everybody near ({@code sound} is its id, {@code block.bell.use}). */
@@ -183,6 +197,14 @@ interface CastleStage {
 
     /** {@code count} of a particle, spread so far each way; one with colours or an item of its own can't be used. */
     void sparkle(Spot at, Particle what, int count, double spread, double speed);
+
+    /** How a firework opens. */
+    enum Burst {
+        BALL, BIG, STAR, SPARKS
+    }
+
+    /** A firework that opens there now, in these colours; it hurts nobody. */
+    void firework(Spot at, Burst how, int... colours);
 
     /** Crumbs of {@code material}. */
     void crumbs(Spot at, Material material, int count);

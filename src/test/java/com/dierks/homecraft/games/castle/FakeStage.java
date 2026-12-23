@@ -45,8 +45,17 @@ final class FakeStage implements CastleStage, CastleScreens {
     record Heard(String what, Spot at) {
     }
 
+    /** A firework, and when. */
+    record Rocket(long at, Spot where, Burst how, int[] colours) {
+    }
+
+    final List<Rocket> rockets = new ArrayList<>();
+
     static final CastleSite SITE = CastlePlanner.plan(CastleSettings.defaults().box());
     private static final Map<Cell, String> BLOCKS = SITE.blocks();
+
+    /** What shows somebody with a flower in their hand where to go: one over the gate, two over the garden. */
+    static final int FLOWER = 3;
 
     final Map<UUID, Standing> standing = new LinkedHashMap<>();
     final List<Heard> heard = new ArrayList<>();
@@ -71,6 +80,14 @@ final class FakeStage implements CastleStage, CastleScreens {
     /** Whether anything can be put there (a chunk that isn't loaded). */
     boolean loaded = true;
     boolean storeBroken;
+    /** The evening as it is kept: what a castle that starts again finds. */
+    String evening;
+    /** How often it was written. */
+    int written;
+    long day = 20_000;
+    /** What each sees for a sky ({@code null}: the world's own), and the tokens each was given. */
+    final Map<UUID, Long> skies = new HashMap<>();
+    final Map<UUID, List<CastleActivity>> rewards = new HashMap<>();
     /** The most that ever stood at once. */
     int most;
     long now = 1_000_000;
@@ -104,6 +121,25 @@ final class FakeStage implements CastleStage, CastleScreens {
     FakeStage(long seed) {
         kit.random().setSeed(seed);
         rooms.add(kit.evening());
+        kit.evening().after(() -> rooms.stream().anyMatch(CastleRoom::busy));
+        kit.evening().keep(new CastleEvening.Store() {
+            @Override
+            public String load() throws Exception {
+                if (storeBroken) {
+                    throw new Exception("no database");
+                }
+                return evening;
+            }
+
+            @Override
+            public void save(String line) throws Exception {
+                if (storeBroken) {
+                    throw new Exception("no database");
+                }
+                evening = line;
+                written++;
+            }
+        }, () -> day);
     }
 
     // ---- the castle's part --------------------------------------------------------------------------------------------------
@@ -326,6 +362,33 @@ final class FakeStage implements CastleStage, CastleScreens {
     @Override
     public void uncrown(UUID player) {
         crowns.remove(player);
+    }
+
+    @Override
+    public void reward(Player player, CastleActivity activity) {
+        rewards.computeIfAbsent(player.getUniqueId(), k -> new ArrayList<>()).add(activity);
+    }
+
+    @Override
+    public void sky(Player player, long time) {
+        if (!players.contains(player)) {
+            throw new AssertionError("a sky for somebody who isn't here");
+        }
+        skies.put(player.getUniqueId(), time);
+    }
+
+    @Override
+    public void daylight(UUID player) {
+        skies.remove(player);
+    }
+
+    @Override
+    public void firework(Spot at, Burst how, int... colours) {
+        if (!SITE.box().contains(at.x(), at.y(), at.z()) || colours.length == 0) {
+            throw new AssertionError("a firework outside the castle: " + at);
+        }
+        heard.add(new Heard("firework", at));
+        rockets.add(new Rocket(now, at, how, colours));
     }
 
     @Override

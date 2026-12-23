@@ -54,6 +54,7 @@ final class TeaParty implements CastleRoom {
     static final int EMPTY_SECONDS = 180;
     /** The goodbye after the cheers (ticks). */
     static final int GOODBYE = 160;
+    static final int CHEERING = 50;
     /** Nearer the sideboard than this, the wishes close (rabbit, fox). */
     static final double AT_SIDEBOARD = 2.3;
     /** A plate's middle from the table's, and where the cup stands beside it. */
@@ -127,6 +128,8 @@ final class TeaParty implements CastleRoom {
     private int cloth;
     private int empty;
     private int ticks;
+    /** When it was over. */
+    private int over;
 
     /** One food served: the same object as long as it is that one that is being eaten. */
     private static final class Serving {
@@ -159,6 +162,12 @@ final class TeaParty implements CastleRoom {
     @Override
     public CastleActivity activity() {
         return CastleActivity.TEA;
+    }
+
+    /** While everybody cheers; the animals' goodbye may well have a rose over it. */
+    @Override
+    public boolean busy() {
+        return rules.phase() == Phase.OVER && ticks - over < CHEERING;
     }
 
     /** For the tests. */
@@ -822,6 +831,7 @@ final class TeaParty implements CastleRoom {
 
     /** Cheers! The count first, then the show: petals, bells, everybody hops, and the animals go home. */
     private void over() {
+        over = ticks;
         List<Player> done = new ArrayList<>();
         Set<UUID> earned = rules.earned();
         for (Player p : kit.visitors()) {

@@ -146,7 +146,7 @@ class CastleVisitsTest {
 
     @BeforeEach
     void setUp() {
-        CastleSettings settings = new CastleSettings(true, CastleSettings.ORIGIN, 2, 60, true);
+        CastleSettings settings = new CastleSettings(true, CastleSettings.ORIGIN, 2, 60, true, true, 2, 6);
         bench = new GamesBench(GamesBench.at(2026, 12, 22, 15, 0), List.of(Clubhouse.SPEC, Castle.SPEC), "clubhouse",
                 ClubhouseSettings.defaults(), "castle", settings);
         rail = new SessionBench(bench.games(), bench.dao());

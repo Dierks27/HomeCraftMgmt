@@ -68,6 +68,7 @@ class CastleAliveTest {
         assertTrue(off(lady(), 51.5, 44.5) < 0.1, "and on to the ball: " + lady());
         assertTrue(stage.sees(lilah).contains("castle_note"));
         stage.kit.evening().finished(List.of(lilah), CastleActivity.BALL);
+        stage.kit.evening().finished(List.of(lilah), CastleActivity.TIARA);
         for (int i = 0; i < 40; i++) {
             stage.run(20);
             stage.where.put(lilah, lady().plus(1, 0, 1));

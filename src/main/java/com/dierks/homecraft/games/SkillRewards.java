@@ -286,6 +286,11 @@ public final class SkillRewards {
         return "snow:" + startedAt + ":" + part;
     }
 
+    /** Rosebell Castle's first tea party, ball or lost tiara of a day: {@code castle:<activity>:<day>}. */
+    public static String castleRef(String activity, long day) {
+        return "castle:" + activity + ":" + day;
+    }
+
     /** A hole-in-one on a hole today: {@code hio:<course>:<hole>:<day>}. */
     public static String holeInOneRef(String course, int hole, long day) {
         return "hio:" + course + ":" + hole + ":" + day;

@@ -129,7 +129,7 @@ class TiaraHuntTest {
         assertTrue(stage.kept.isEmpty(), "for as long as she is here");
         assertEquals(2, stage.sees(lilah).stream().filter("castle_lost_tiara_rose_dark"::equals).count(), "two more to go");
         stage.run(200);
-        assertEquals(before, stage.standing.size(), "everything is as it was: " + stage.sees(lilah));
+        assertEquals(before + FakeStage.FLOWER, stage.standing.size(), "everything is as it was: " + stage.sees(lilah));
         assertEquals("tiara_rose", stage.crowns.get(lilah.getUniqueId()));
         stage.leave(lilah);
         assertTrue(stage.standing.isEmpty() && stage.crowns.isEmpty());
@@ -1028,7 +1028,7 @@ class TiaraHuntTest {
     @Test
     void withoutThePicturesThereAreNone() {
         CastleSettings d = CastleSettings.defaults();
-        stage.kit.settings(() -> new CastleSettings(true, d.origin(), d.maxPlayers(), d.idleMinutes(), false));
+        stage.kit.settings(() -> new CastleSettings(true, d.origin(), d.maxPlayers(), d.idleMinutes(), true, false, 2, 6));
         Player lilah = again("Lilah", SkillLevel.NORMAL);
         stage.tap(lilah, CastleSite.PEDESTAL);
         stage.run(200);

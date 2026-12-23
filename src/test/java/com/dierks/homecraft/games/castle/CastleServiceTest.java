@@ -116,6 +116,21 @@ class CastleServiceTest {
                 .anyMatch(s -> s.contains("bell")), "only what differed was written");
     }
 
+    /** 0.70.0's castle had one lily of the valley more (plan 1): with plan 2 that is all that changes in a built one. */
+    @Test
+    void aCastleThatStandsAlreadyIsBroughtUpToDateBlockByBlock() {
+        begin();
+        built();
+        world.put(BOX.minX() + 43, BOX.minY() + 16, BOX.minZ() + 71, "minecraft:lily_of_the_valley");
+        service.stop();
+        long before = world.writes;
+        begin();
+        built();
+        assertEquals(0, differences());
+        assertEquals(1, world.writes - before, "one block, and no other is touched");
+        assertEquals("games,7936,144,8544,80,64,96", host.claim, "it is the castle's box as before");
+    }
+
     @Test
     void visitorsAreCountedAndACheckWaitsUntilTheyAreGone() {
         begin();
@@ -217,10 +232,10 @@ class CastleServiceTest {
         begin();
         built();
         assertTrue(service.builtWith(host.settings, "games"));
-        CastleSettings moved = new CastleSettings(true, List.of(9104, 144, 8544), 2, 60, true);
+        CastleSettings moved = new CastleSettings(true, List.of(9104, 144, 8544), 2, 60, true, true, 2, 6);
         assertFalse(service.builtWith(moved, "games"), "another corner: visitors go back, then a new one starts");
         assertFalse(service.builtWith(host.settings, "other"), "another world too");
-        assertTrue(service.builtWith(new CastleSettings(true, CastleSettings.ORIGIN, 9, 30, true), "games"),
+        assertTrue(service.builtWith(new CastleSettings(true, CastleSettings.ORIGIN, 9, 30, true, true, 2, 6), "games"),
                 "how many may come and how long they may rest is read as it goes");
     }
 

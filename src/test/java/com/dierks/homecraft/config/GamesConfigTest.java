@@ -990,6 +990,9 @@ class GamesConfigTest {
         junk.put("max_players", 99);
         junk.put("idle_minutes", 0);
         junk.put("clue_pictures", false);
+        junk.put("evening_sky", false);
+        junk.put("tokens", 11);
+        junk.put("daily_cap", -1);
         com.dierks.homecraft.games.castle.CastleSettings read = com.dierks.homecraft.games.castle.CastleSettings
                 .parse(new GamesConfig.Node("games.castle", junk, warns::add), c);
         assertEquals(7936, read.origin().get(0), "onto the 16-block grid");
@@ -998,6 +1001,9 @@ class GamesConfigTest {
         assertEquals(12, read.maxPlayers());
         assertEquals(5, read.idleMinutes());
         assertTrue(c.cluePictures() && !read.cluePictures());
-        assertEquals(4, warns.size(), "each clamp is said: " + warns);
+        assertTrue(c.eveningSky() && !read.eveningSky());
+        assertEquals(List.of(2, 6), List.of(c.tokens(), c.dailyCap()), "two each for the first of each a day");
+        assertEquals(List.of(10, 0), List.of(read.tokens(), read.dailyCap()));
+        assertEquals(6, warns.size(), "each clamp is said: " + warns);
     }
 }

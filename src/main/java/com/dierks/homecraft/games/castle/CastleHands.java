@@ -48,6 +48,11 @@ final class CastleHands {
         return true;
     }
 
+    /** Whether there is nothing in their hand. */
+    boolean free(Player p) {
+        return !held.containsKey(p.getUniqueId());
+    }
+
     /** What {@code of} had put in their hand goes; anything else stays. */
     void empty(Player p, Object of) {
         Held was = held.get(p.getUniqueId());

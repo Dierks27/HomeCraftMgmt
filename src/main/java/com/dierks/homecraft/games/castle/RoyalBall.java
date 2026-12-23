@@ -150,6 +150,12 @@ final class RoyalBall implements CastleRoom {
         return CastleActivity.BALL;
     }
 
+    /** The finale, up to the last bow. */
+    @Override
+    public boolean busy() {
+        return rules.phase() == Phase.FINALE;
+    }
+
     /** For the tests. */
     BallRules rules() {
         return rules;

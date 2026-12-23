@@ -21,6 +21,7 @@ import com.dierks.homecraft.games.world.Session;
 import com.dierks.homecraft.games.world.WorldEntities;
 import com.dierks.homecraft.gui.Menus;
 import com.dierks.homecraft.pack.CastleArt;
+import com.dierks.homecraft.storage.GenMetaDao;
 import com.dierks.homecraft.util.Sounds;
 import com.dierks.homecraft.util.Text;
 import net.kyori.adventure.title.Title;
@@ -62,9 +63,9 @@ import java.util.logging.Logger;
  * Rosebell Castle: a real castle on an island of its own in the Games world, for a four-year-old who can't read and plays
  * by pictures and single taps, and for whoever comes with her. She arrives in the garden, looking up at it.
  *
- * <p>Id {@code castle}; kind {@link GameKind#TRIAL} (a free place, as the Floor Is Lava is). <b>Ships off</b>
- * ({@link CastleSettings}) until everything to do in it is there: this class is the place itself, and each thing to do is
- * a {@link CastleRoom} in {@link #rooms}, made with the {@link CastleKit}.
+ * <p>Id {@code castle}; kind {@link GameKind#TRIAL} (a free place, as the Floor Is Lava is). This class is the place
+ * itself, and each thing to do is a {@link CastleRoom} in {@link #rooms}, made with the {@link CastleKit}: a tea party, a
+ * ball, a hunt for the lost tiara, and the evening that comes of them ({@link CastleEvening}).
  *
  * <p><b>Coming in.</b> The toy castle in the Clubhouse ({@link CastleToy}), the Games screen's Little ones tab, the Arcade's button, {@code /hcm play castle}, or a group's
  * Play together. From home that is a world session of its own (her things are kept safe and come back); from the Clubhouse
@@ -85,6 +86,8 @@ public final class Castle implements Game {
     public static final GameSpec<CastleSettings> SPEC = new GameSpec<>("castle", GameKind.TRIAL, CastleSettings.KEYS,
             CastleSettings.defaults(), CastleSettings::parse, Castle::new, null);
 
+    /** Where the roses, the garden and the gifts are kept in {@code hcm_meta}: nothing of them is in the castle's blocks. */
+    static final String EVENING_KEY = "gen.castle.evening";
     /** The kit's one action: its own, with one tap (the shared {@code leave} needs two). */
     static final String HOME = "home";
     /** The pocket the Home item is in: the last. */
@@ -129,6 +132,17 @@ public final class Castle implements Game {
         }), new LiveCastleScreens(this, stage), new Random());
         this.toy = new CastleToy(stage, taps, () -> ready() ? CastleToySpot.place(games()) : null, this::fromToy);
         kit.settings(this::settings);
+        kit.evening().keep(new CastleEvening.Store() {
+            @Override
+            public String load() throws Exception {
+                return new GenMetaDao(plugin().database()).get(EVENING_KEY);
+            }
+
+            @Override
+            public void save(String line) throws Exception {
+                new GenMetaDao(plugin().database()).set(EVENING_KEY, line);
+            }
+        }, () -> games().clock().dayKey());
         rooms.addAll(rooms(kit, System::currentTimeMillis));
     }
 
@@ -144,6 +158,7 @@ public final class Castle implements Game {
         all.add(new RoyalBall(kit));
         all.add(new TiaraHunt(kit, clock));
         all.add(new LadyThimble(kit, () -> offered(all), clock));
+        kit.evening().after(() -> all.stream().anyMatch(CastleRoom::busy));
         return all;
     }
 
@@ -183,6 +198,11 @@ public final class Castle implements Game {
         }
     }
 
+    /** The roses, the garden and the gifts, for the admin's command. */
+    CastleEvening evening() {
+        return kit.evening();
+    }
+
     /** How hard each player has each activity, for the admin's command. */
     CastleLevels levels() {
         return kit.levels();
@@ -205,10 +225,9 @@ public final class Castle implements Game {
         return CastleText.NAME;
     }
 
-    /** Never used: the castle moves no tokens yet. */
     @Override
     public TokenService.Source source() {
-        return TokenService.Source.GAMES_RACE_NIGHT;
+        return TokenService.Source.GAMES_CASTLE;
     }
 
     @Override
@@ -282,6 +301,7 @@ public final class Castle implements Game {
     @Override
     public void start() {
         stopCastle();
+        kit.evening().wake();
         if (ctx.plugin() == null) {
             return; // the framework's own tests: no server
         }
@@ -463,9 +483,9 @@ public final class Castle implements Game {
         }
     }
 
-    /** The going-home tune's {@code n}th note: up the scale by the doors, down a lullaby's by the bed. */
+    /** The going-home tune's {@code n}th note: up the scale by the doors, how Brahms's lullaby begins by the bed. */
     static float note(HomeDoor.From from, int n) {
-        int[] steps = from == HomeDoor.From.BED ? new int[]{7, 4, 7, 4, 2, 0} : new int[]{0, 4, 7, 12, 7, 12};
+        int[] steps = from == HomeDoor.From.BED ? new int[]{4, 4, 7, 4, 4, 7} : new int[]{0, 4, 7, 12, 7, 12};
         return (float) Math.pow(2, (steps[Math.floorMod(n, steps.length)] - 6) / 12.0);
     }
 

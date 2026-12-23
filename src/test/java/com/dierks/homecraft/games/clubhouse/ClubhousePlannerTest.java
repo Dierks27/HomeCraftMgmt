@@ -496,7 +496,7 @@ class ClubhousePlannerTest {
         ClubhousePlanner.Prop potProp = ClubhousePlanner.decor(BOX, ClubhousePlanner.Rooms.BOTH).stream()
                 .filter(x -> x.key().equals("feast.pot")).findFirst().orElseThrow();
         assertEquals(pot[0] + 0.5, potProp.x(), 1e-9, "the Feast Pot, a small pot on the cloth's middle");
-        assertEquals(pot[1], potProp.y() - potProp.sy() / 2, 1e-6, "its bottom on the cloth");
+        assertEquals(pot[1], potProp.y(), 1e-6, "its bottom on the cloth");
         assertTrue(potProp.sx() < 1f, "smaller than a block");
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
@@ -1061,7 +1061,7 @@ class ClubhousePlannerTest {
         s = ClubhousePlanner.parlorArrival(BOX);
         standsAt(b, s.x(), s.y(), s.z(), "the Game Parlor's arrival");
         s = ClubhousePlanner.parlorReturn(BOX);
-        standsAt(b, s.x(), s.y(), s.z(), "back in the 19th Hole");
+        standsAt(b, s.x(), s.y(), s.z(), "back by the north wall");
         assertTrue(ClubhousePlanner.secretInside(BOX).contains((int) Math.floor(ClubhousePlanner.secretCentre(BOX).x()),
                 (int) Math.floor(ClubhousePlanner.secretCentre(BOX).y()), (int) Math.floor(ClubhousePlanner
                         .secretCentre(BOX).z())), "the pedestal is in the secret room");
@@ -1078,16 +1078,15 @@ class ClubhousePlannerTest {
         assertNotNull(ob.get(key((int) Math.floor(door.x()), (int) door.y(), (int) Math.floor(door.z()) + 1)),
                 "against the Trophy Room's back wall");
         assertEquals(180f, door.yaw(), "facing into the room");
-        // 0.52.1: the Parlor's way in is a secret book: the reading nook's top row, nothing drawn, a crouched tap
+        // 0.52.1: the Parlor's way in is a crouched tap, nothing drawn; plan 20: on a plank of the bare north wall
         ClubhousePlanner.Place3 book = ClubhousePlanner.parlorStar(BOX);
         int lx = (int) Math.floor(book.x());
         int ly = (int) Math.floor(book.y());
         int lz = (int) Math.floor(book.z());
-        assertEquals(ClubhousePlanner.BOOKS, b.get(key(lx, ly, lz)), "it is one of the nook's books");
-        assertEquals(ClubhousePlanner.BOOKS, b.get(key(lx, ly - 2, lz)), "in the wall of books, top row");
-        assertNull(b.get(key(lx, ly + 1, lz)) == null ? null : (ClubhousePlanner.BOOKS.equals(b.get(key(lx, ly + 1, lz)))
-                ? "a book over it" : null), "the top row");
-        assertNull(b.get(key(lx + 1, ly, lz)), "its face is open to the room, to be tapped");
+        for (int[] d : new int[][]{{0, 0}, {-1, 0}, {1, 0}, {0, -1}}) {
+            assertEquals(ClubhousePlanner.PLANKS, b.get(key(lx + d[0], ly + d[1], lz)), "a plank among planks");
+        }
+        assertNull(b.get(key(lx, ly, lz + 1)), "its face is open to the room, to be tapped");
         assertEquals(ClubhousePlanner.PARLOR_GAMES.size(), ClubhousePlanner.parlorMachines(BOX).size(),
                 "a place for every machine");
         for (ClubhousePlanner.Place3 m : ClubhousePlanner.parlorMachines(BOX)) {

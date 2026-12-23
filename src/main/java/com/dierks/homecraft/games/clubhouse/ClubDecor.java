@@ -152,7 +152,7 @@ final class ClubDecor {
         Shown pot = shown.get("feast.pot");
         potTap(w, pot == null ? null : pot.prop());
         if (anyoneIn && pot != null && (beat & 1) == 0) {
-            w.spawnParticle(Particle.WHITE_SMOKE, pot.prop().x(), pot.prop().y() + 0.4, pot.prop().z(), 2, 0.08, 0.05,
+            w.spawnParticle(Particle.WHITE_SMOKE, pot.prop().x(), pot.prop().y() + pot.prop().sy(), pot.prop().z(), 2, 0.08, 0.05,
                     0.08, 0.005);
         }
     }
@@ -467,7 +467,7 @@ final class ClubDecor {
             potAt = null;
             return;
         }
-        Location at = new Location(w, pot.x(), pot.y() - pot.sy() / 2 - 0.05, pot.z());
+        Location at = new Location(w, pot.x(), pot.y() - 0.05, pot.z());
         if (e != null && e.isValid() && at.equals(potAt)) {
             return;
         }

@@ -90,7 +90,7 @@ final class ChristmasFunDecor {
             new Place("round the back of the tree", 17.4, 6 + CARPET, 29.4, -20),
             new Place("on the little tea table upstairs", 27.5, 7 + CARPET, 4.5, 90),
             new Place("at the end of the trophy shelf", 30.5, 7, 8.5, 90),
-            new Place("in the corner behind the putting green", 2.6, 1, 30.4, -150),
+            new Place("in the corner behind the putting green", 1.5, 1 + CARPET, 29.5, -150),
             new Place("on the putting green", 4.9, 1 + CARPET, 25.0, -60),
             new Place("in the Rose Corner", 29.4, 1, 23.5, 90),
             new Place("in the corner past the bar", 1.5, 1, 1.5, -45),
@@ -139,7 +139,7 @@ final class ChristmasFunDecor {
             BEHIND_THE_TALL_TREE,
             new Place("beside the fireplace", 1.6, 1, 11.5, -120),
             new Place("on the bar", 4.5, 2, 5.0, -90),
-            new Place("in the corner by the planter", 29.4, 1, 30.4, 150),
+            new Place("in the Rose Corner, by the jukebox", 30.3, 1, 29.4, 130),
             new Place("in the Arcade Room, on the ball pit's wall", 2.5, 2 + CARPET, 56.5, -135),
             new Place("in the Arcade Room, by the bean bags", 3.5, 1 + CARPET, 58.5, 0),
             new Place("in the Party Room, by the trampoline", 28.0, 1, 39.5, 90),
@@ -148,10 +148,10 @@ final class ChristmasFunDecor {
             BEHIND_THE_TALL_TREE,
             new Place("beside the fireplace", 1.6, 1, 11.5, -120),
             new Place("on the bar", 4.5, 2, 5.0, -90),
-            new Place("in the corner by the planter", 29.4, 1, 30.4, 150),
+            new Place("in the Rose Corner, by the jukebox", 30.3, 1, 29.4, 130),
             new Place("on the putting green", 5.5, 1 + CARPET, 28.5, 135),
             new Place("at the end of the trophy shelf", 30.5, 7, 24.5, 90),
-            new Place("behind the putting green's flag", 2.5, 1 + CARPET, 28.5, -90),
+            new Place("behind the putting green's flag", 1.5, 1 + CARPET, 27.3, -90),
             new Place("behind a pillar", 9.5, 1, 5.5, -90));
 
     /** Santa's plate: on the low table in front of the fire, between the armchairs; the glass stands beside it. */

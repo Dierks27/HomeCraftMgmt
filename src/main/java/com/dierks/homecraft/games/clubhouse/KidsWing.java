@@ -110,6 +110,8 @@ final class KidsWing extends RoomWords {
         }
         lives();
         booths();
+        northWall();
+        pitWall();
         machines();
         lamps(1, 14);
     }
@@ -134,6 +136,43 @@ final class KidsWing extends RoomWords {
                 if (i == 15) {
                     set(i, 4, k, k == k0 ? concrete(BOOTH[n]) : BLACK);
                 }
+            }
+        }
+    }
+
+    /** A rocket in lamps, four wide, for the wall beside the archway (the top row first). */
+    private static final String[] ROCKET = {".rr.", ".ww.", ".oo.", "rwwr", "rwwr", ".yy."};
+
+    /**
+     * The room's own north wall beside its archway, black and neon as the others, with a rocket on it (its hall side is the
+     * putting green's painted view: {@link GrandHall#CORNER_Z}).
+     */
+    private void northWall() {
+        for (int i = 1; i <= 13; i++) {
+            for (int j = 1; j <= (i <= 4 ? TOP : i <= 6 ? GrandHall.DECK : 0); j++) {
+                set(i, j, 31, j == 1 || j == 3 ? PURPLE : j == 2 && i % 3 == 0 ? neon(i / 3) : j == TOP ? neon(i / 4) : BLACK);
+            }
+            if (i >= 5) {
+                set(i, GrandHall.DECK, 31, i % 2 == 1 ? PURPLE : neon(i / 2));
+            }
+        }
+        for (int r = 0; r < ROCKET.length; r++) {
+            for (int c = 0; c < 4; c++) {
+                char p = ROCKET[r].charAt(c);
+                if (p != '.') {
+                    set(1 + c, TOP - r, 31, p == 'r' ? concrete("red") : p == 'w' ? CLOUD : p == 'o' ? concrete("cyan") : WARM);
+                }
+            }
+        }
+    }
+
+    /** The long wall's south end: a rainbow with lamps behind the ball pit, pink and yellow behind the bean bags. */
+    private void pitWall() {
+        for (int k = 50; k <= 62; k++) {
+            for (int j = 1; j <= 3; j++) {
+                boolean lamp = j == 3 && (k == 51 || k == 53 || k == 55 || k == 59);
+                set(0, j, k, lamp ? neon(k) : k <= 56 ? RAINBOW[Math.min(k - 50, 5)] : concrete(k == 58 || k == 60
+                        ? "yellow" : k == 57 || k == 61 ? "magenta" : k == 59 ? "pink" : "purple"));
             }
         }
     }
@@ -259,9 +298,13 @@ final class KidsWing extends RoomWords {
                 }
             }
         }
-        for (int i = 27; i <= 30; i++) { // the hall's dark panelling shows on this side too: light, over the trampoline
-            set(i, 5, 31, concrete("pink"));
-            set(i, 6, 31, WHITE);
+        for (int i = 25; i <= 30; i++) { // the wall behind the trampoline (its hall side is behind GrandHall.CORNER_Z's)
+            for (int j = 1; j <= (i < 27 ? GrandHall.DECK : TOP); j++) {
+                set(i, j, 31, side(i, 31, j));
+            }
+        }
+        for (int i = 19; i <= 24; i++) {
+            set(i, GrandHall.DECK, 31, SKY); // and over the archway
         }
         toys();
         dollRoof();
@@ -288,6 +331,21 @@ final class KidsWing extends RoomWords {
         for (int k = ClubhousePlanner.CAVE_Z - 1; k <= ClubhousePlanner.CAVE_Z + 1; k++) {
             set(ClubhousePlanner.CAVE_X1, 3, k, k == ClubhousePlanner.CAVE_Z ? GrandHall.DEEP : concrete("yellow"));
         }
+    }
+
+    /** The cups along the garden path are drawn at this size, under the skywalk's floor. */
+    static final float PATH_CUP = 0.7f;
+
+    /** The first cup, where the garden path leaves the dance floor: the way to the trophy hall begins here. */
+    static ClubhousePlanner.Place3 pathCup(Box box) {
+        return new ClubhousePlanner.Place3(box.minX() + 18.0, box.minY() + 3.95, box.minZ() + ClubhousePlanner.MINI_Z0 + 0.5,
+                180f);
+    }
+
+    /** The second, before the Mini World's side door, where its brick road begins, turned to whoever comes down the path. */
+    static ClubhousePlanner.Place3 doorCup(Box box) {
+        return new ClubhousePlanner.Place3(box.minX() + 18.3, box.minY() + 3.95,
+                box.minZ() + ClubhousePlanner.MINI_SIDE_DOOR[1] + 0.2, 155f);
     }
 
     /** Where the cup hangs over the cave's mouth, facing whoever comes down the road. */
@@ -362,8 +420,9 @@ final class KidsWing extends RoomWords {
         }
     }
 
-    private static final int[][] CHEESE = {{22, 1, 56}, {22, 3, 58}, {22, 2, 59}, {25, 2, 56}, {25, 1, 58}, {25, 4, 59}, {24, 1, 55},
-            {25, 4, 55}, {23, 1, 59}, {25, 3, 57}};
+    private static final int[][] CHEESE = {{22, 1, 56}, {22, 3, 58}, {22, 2, 59}, {25, 1, 58}, {25, 4, 59}, {24, 1, 55},
+            {25, 4, 55}, {23, 1, 59}, {25, 3, 57}, {25, 1, 55}, {25, 2, 57}, {25, 3, 58}, {25, 1, 59}, {22, 3, 55}, {24, 3, 55},
+            {23, 2, 54}, {24, 1, 54}, {23, 4, 55}};
 
     /** The Mouse House: white walls, a red roof with a ridge, a lit window; the little castle in white and purple. */
     private void mousePaint() {
@@ -376,7 +435,7 @@ final class KidsWing extends RoomWords {
         for (int[] c : CHEESE) { // its walls are cheese: holes in a deeper yellow, and a lit window on each side
             set(c[0], c[1], c[2], concrete("yellow"));
         }
-        for (int[] c : new int[][]{{22, 4, 57}, {25, 4, 57}, {25, 3, 55}}) {
+        for (int[] c : new int[][]{{22, 4, 57}, {25, 4, 57}, {25, 3, 55}, {24, 2, 55}, {25, 2, 56}, {25, 2, 58}, {24, 4, 55}}) {
             set(c[0], c[1], c[2], WARM);
         }
     }

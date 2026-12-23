@@ -75,8 +75,8 @@ public final class ClubMirrorSpot {
 
     /** The same in the tall house (plan 20): what stands near its south wall. */
     static final List<Other> TALL_FIGURES = List.of(
-            new Other("the Elf's place in the corner behind the putting green", 2.6, 30.4, 0.8),
-            new Other("a reindeer's place in the corner by the planter", 29.4, 30.4, 0.9));
+            new Other("the Elf's place in the corner behind the putting green", 1.5, 29.5, 0.8),
+            new Other("a reindeer's place in the Rose Corner", 30.3, 29.4, 0.9));
 
     static List<Other> figures(Box box) {
         return ClubhousePlanner.high(box) ? TALL_FIGURES : FIGURES;
@@ -121,8 +121,8 @@ public final class ClubMirrorSpot {
         double east = box.minX() + archEast + wide + 3.0;
         double mid = box.minX() + (archWest + wide + archEast) / 2.0;
         if (ClubhousePlanner.high(box)) { // plan 20: the Rose Corner's wall, made for it; the far corners if ever not
-            return List.of(GrandHall.mirrorWall(box), new Spot(box.minX() + 31.0, floor, south - 1.0, -1, 0),
-                    new Spot(box.minX() + 1.0, floor, south - 1.0, 1, 0));
+            return List.of(GrandHall.mirrorWall(box), new Spot(box.minX() + 31.0, floor, south - 2.0, -1, 0),
+                    new Spot(box.minX() + 1.0, floor, south - 2.0, 1, 0));
         }
         return List.of(new Spot(west, floor, south, 0, -1),
                 new Spot(east, floor, south, 0, -1),

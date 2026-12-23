@@ -3020,27 +3020,31 @@ public final class ClubhousePlanner {
      * top row, second from its south end. Nothing marks it, and only a crouched tap opens it (a plain tap does
      * nothing), the way a secret passage opens when you know which book to pull. The place is the book block itself.
      * (0.50.0-0.52.0: a small lever beside the books; 0.45.0-0.49.0: a glowing gold star.) Plan 20, a tall box: a book of
-     * the library upstairs, in the last bookcase before the north windows, far from anything a child taps.
+     * the library upstairs, in the last bookcase before the north windows, far from anything a child taps; any other box
+     * {@link #PARLOR_BOOK}.
      */
     public static Place3 parlorStar(Box box) {
         int[] book = high(box) ? GrandHall.BOOK : PARLOR_BOOK;
-        return new Place3(box.minX() + book[0] + 0.5, box.minY() + book[1], box.minZ() + book[2] + 0.5, -90f);
+        return new Place3(box.minX() + book[0] + 0.5, box.minY() + book[1], box.minZ() + book[2] + 0.5, high(box) ? -90f : 0f);
     }
 
-    /** The secret book (x, y, z offsets): the nook's top row, second from its south end. */
-    static final int[] PARLOR_BOOK = {1, 3, 18};
+    /**
+     * The way in of a Clubhouse that isn't tall (x, y, z offsets): since plan 20 one plank of the hall's bare north wall,
+     * at a grown-up's height, between the bar and the podium. (It was a book of the nook, two blocks from the jukebox and
+     * beside a hiding place.) No block changed for it: it is a plank like its neighbours, more than four and a half blocks
+     * from anything a child taps, sits on or hides at.
+     */
+    static final int[] PARLOR_BOOK = {9, 3, 0};
 
     /** The reading nook's wall of books runs along the west wall from z 13 to here. */
     static final int NOOK_Z1 = 19;
-
-    static final int PARLOR_DOOR_Z = 21;
 
     public static ClubhouseSite.Spot parlorReturn(Box box) {
         if (high(box)) { // before its bookcase
             return new ClubhouseSite.Spot(box.minX() + 3.5, box.minY() + GrandHall.DECK + 1,
                     box.minZ() + GrandHall.BOOK[2] + 0.5, -90f);
         }
-        return new ClubhouseSite.Spot(box.minX() + 2.5, box.minY() + 1, box.minZ() + PARLOR_DOOR_Z + 0.5, -90f);
+        return new ClubhouseSite.Spot(box.minX() + PARLOR_BOOK[0] + 0.5, box.minY() + 1, box.minZ() + 2.5, 0f); // before it
     }
 
     public static ClubhouseSite.Spot parlorArrival(Box box) {
@@ -3379,8 +3383,9 @@ public final class ClubhousePlanner {
         double z0 = box.minZ();
         // the Feast Pot: a small pot of food on the cloth (its bottom on the cloth's top), bread and a pie by it
         int[] pot = pot(box);
-        out.add(Prop.item("feast.pot", "CAULDRON", pot[0] + 0.5, y0 + 2 + POT_SIZE / 2, pot[2] + 0.5, 0f, POT_SIZE,
-                "fixed"));
+        out.add(potProp(pot[0] + 0.5, y0 + 2, pot[2] + 0.5));
+        out.add(new Prop("feast.stew", "ORANGE_TERRACOTTA", true, pot[0] + 0.5, y0 + 2 + POT_SIZE * 0.5, pot[2] + 0.5, 0f,
+                POT_SIZE * 0.76f, POT_SIZE * 0.3f, POT_SIZE * 0.76f, "turn"));
         out.add(Prop.item("feast.bread", "BREAD", pot[0] - 0.1, y0 + 2.02, pot[2] + 1.2, 0f, 0.4f, "flat"));
         out.add(Prop.item("feast.pie", "PUMPKIN_PIE", pot[0] + 1.1, y0 + 2.02, pot[2] - 0.2, 0f, 0.4f, "flat"));
         // the back bar's bottles stand ON its shelves (0.44.2: the shelves' own items, ClubDecor.stockBar); glasses
@@ -3738,8 +3743,13 @@ public final class ClubhousePlanner {
         return out;
     }
 
-    /** The Feast Pot's size on the cloth (blocks). */
-    static final float POT_SIZE = 0.6f;
+    /** The Feast Pot's size on the cloth (blocks): a real cauldron, whole from every side, a little smaller than a block. */
+    static final float POT_SIZE = 0.9f;
+
+    /** The Feast Pot standing at (x, z) with its bottom at {@code y}. */
+    static Prop potProp(double x, double y, double z) {
+        return new Prop("feast.pot", "CAULDRON", true, x, y, z, 0f, POT_SIZE, POT_SIZE, POT_SIZE, "turn");
+    }
 
     /**
      * The planner's regions in {@code box} with {@code rooms} (0.42.0), by name: what a save says it covers, so a room

@@ -226,7 +226,7 @@ class ChristmasFunDecorTest {
         }
         for (ClubhousePlanner.Prop d : ClubhousePlanner.decor(box, r.rooms())) {
             if (d.key().equals("feast.pot")) {
-                out.add(new Tap("the Feast Pot", d.x(), d.y() - d.sy() / 2 - 0.05, d.z(), Math.max(0.9f, d.sx() + 0.2f),
+                out.add(new Tap("the Feast Pot", d.x(), d.y() - 0.05, d.z(), Math.max(0.9f, d.sx() + 0.2f),
                         Math.max(0.9f, d.sy() + 0.3f)));
             } else if ("tap".equals(d.look())) {
                 out.add(tapOf(d));

@@ -1512,9 +1512,7 @@ public final class ClubhouseRoom {
         }
         int[] right = right(at.yaw());
         int[] last = cells.get(com.dierks.homecraft.arcade.feast.FeastRules.CELLS / 2 - 1);
-        return ClubhousePlanner.Prop.item("feast.pot", "CAULDRON", last[0] + right[0] + 0.5,
-                last[1] + ClubhousePlanner.POT_SIZE / 2, last[2] + right[1] + 0.5, 0f, ClubhousePlanner.POT_SIZE,
-                "fixed");
+        return ClubhousePlanner.potProp(last[0] + right[0] + 0.5, last[1], last[2] + right[1] + 0.5);
     }
 
     /** Whether feet at (x, y, z) are in the Arcade Room (0.42.0, its sound): the generated room's, or near a cabinet. */
@@ -1594,9 +1592,9 @@ public final class ClubhouseRoom {
             return List.of();
         }
         List<WaySigns.Sign> out = new ArrayList<>(WaySigns.of(site.box(), builtRooms()));
-        if (out.stream().anyMatch(s -> s.what().equals(WaySigns.CUPS))
+        if (out.stream().anyMatch(s -> s.what().startsWith(WaySigns.CUPS))
                 && !ClubhousePlanner.secretDoor(site.box()).equals(secretDoor())) {
-            out.removeIf(s -> s.what().equals(WaySigns.CUPS));
+            out.removeIf(s -> s.what().startsWith(WaySigns.CUPS));
         }
         return out;
     }

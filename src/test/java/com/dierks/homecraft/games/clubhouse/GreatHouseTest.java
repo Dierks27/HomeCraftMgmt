@@ -80,39 +80,7 @@ class GreatHouseTest {
         assertNotEquals(ClubhousePlanner.BOOKS, at(i, j, k + 2), "second from the left: who faces it (west) has south on the"
                 + " left, and there the case ends");
         assertNotEquals(ClubhousePlanner.BOOKS, at(i, j + 1, k), "its top row");
-        List<Object[]> near = new ArrayList<>();
-        for (List<ChristmasFunDecor.Place> l : List.of(ChristmasFunDecor.elves(DOME), ChristmasFunDecor.deerOwn(DOME),
-                ChristmasFunDecor.deerSpare(DOME))) {
-            for (ChristmasFunDecor.Place p : l) {
-                near.add(new Object[]{p.name(), DOME.minX() + p.x(), DOME.minY() + p.y(), DOME.minZ() + p.z()});
-            }
-        }
-        for (ClubhousePlanner.Seat s : ClubhousePlanner.seats(DOME)) {
-            near.add(new Object[]{"a seat", s.x(), s.y(), s.z()});
-        }
-        for (HideNooks.Nook n : HideNooks.of(SITE, HideArea.CLUBHOUSE)) {
-            near.add(new Object[]{n.name(), n.point().x(), n.point().y(), n.point().z()});
-        }
-        for (HideSpots.Spot h : HideSpots.all(DOME)) {
-            near.add(new Object[]{h.name(), DOME.minX() + h.i() + 0.5, DOME.minY() + 1.0, DOME.minZ() + h.k() + 0.5});
-        }
-        for (int n = 0; n < 16; n++) {
-            double[] at = ChristmasDecor.presentAt(DOME, n, 16);
-            near.add(new Object[]{"a present", DOME.minX() + at[0], DOME.minY() + 6.0, DOME.minZ() + at[1]});
-        }
-        int[] juke = ClubhousePlanner.jukebox(DOME);
-        int[] pot = ClubhousePlanner.pot(DOME);
-        near.add(new Object[]{"the jukebox", juke[0] + 0.5, (double) juke[1], juke[2] + 0.5});
-        near.add(new Object[]{"the Feast Pot", pot[0] + 0.5, (double) pot[1], pot[2] + 0.5});
-        for (int[] c : ClubhousePlanner.trophyFrames(DOME)) {
-            near.add(new Object[]{"a record", c[0] + 0.5, (double) c[1], c[2] + 0.5});
-        }
-        for (Object[] n : near) {
-            double far = Math.sqrt(Math.pow((double) n[1] - book.x(), 2) + Math.pow((double) n[2] - book.y() - 0.5, 2)
-                    + Math.pow((double) n[3] - book.z(), 2));
-            boolean under = (double) n[2] < DOME.minY() + GrandHall.DECK; // the bar is under the floor it is on
-            assertTrue(far >= 4.5 || under, n[0] + " is " + far + " from the secret book");
-        }
+        awayFromPlay(SITE);
         ClubhouseSite.Spot back = ClubhousePlanner.parlorReturn(DOME);
         assertTrue(RegularSpots.standOn(B, (int) Math.floor(back.x()), (int) back.y(), (int) Math.floor(back.z())) >= 0);
         assertTrue(SITE.in(back.x(), back.y(), back.z()));
@@ -121,6 +89,67 @@ class GreatHouseTest {
         RegularWays ways = RegularWays.of(SITE, ALL);
         assertNotNull(ways.upFrom());
         assertEquals(ways.door().key(), ways.upFrom().key());
+    }
+
+    /**
+     * The secret way in of every size of the house: four and a half blocks from whatever a child taps, sits on, hides at or
+     * looks for (the owner: "I dont want kids in there"), and whoever comes back stands before it.
+     */
+    @Test
+    void theSecretWayInIsOutOfTheWayInEverySize() {
+        for (Box box : List.of(DOME, S.highBox(), S.box(), S.oldBox())) {
+            ClubhouseSite site = ClubhousePlanner.plan(box);
+            awayFromPlay(site);
+            ClubhousePlanner.Place3 book = ClubhousePlanner.parlorStar(box);
+            ClubhouseSite.Spot back = ClubhousePlanner.parlorReturn(box);
+            Map<Long, String> b = RegularSpots.blocks(site.plan());
+            assertTrue(RegularSpots.standOn(b, (int) Math.floor(back.x()), (int) back.y(), (int) Math.floor(back.z())) >= 0);
+            assertTrue(site.in(back.x(), back.y(), back.z()));
+            assertTrue(Math.hypot(back.x() - book.x(), back.z() - book.z()) < 3, "before it");
+        }
+    }
+
+    private static void awayFromPlay(ClubhouseSite site) {
+        Box box = site.box();
+        ClubhousePlanner.Place3 book = ClubhousePlanner.parlorStar(box);
+        List<Object[]> near = new ArrayList<>();
+        for (List<ChristmasFunDecor.Place> l : List.of(ChristmasFunDecor.elves(box), ChristmasFunDecor.deerOwn(box),
+                ChristmasFunDecor.deerSpare(box))) {
+            for (ChristmasFunDecor.Place p : l) {
+                near.add(new Object[]{p.name(), box.minX() + p.x(), box.minY() + p.y(), box.minZ() + p.z()});
+            }
+        }
+        for (ClubhousePlanner.Seat s : ClubhousePlanner.seats(box)) {
+            near.add(new Object[]{"a seat", s.x(), s.y(), s.z()});
+        }
+        for (HideNooks.Nook n : HideNooks.of(site, HideArea.CLUBHOUSE)) {
+            near.add(new Object[]{n.name(), n.point().x(), n.point().y(), n.point().z()});
+        }
+        for (HideSpots.Spot h : HideSpots.all(box)) {
+            near.add(new Object[]{h.name(), box.minX() + h.i() + 0.5, box.minY() + 1.0, box.minZ() + h.k() + 0.5});
+        }
+        for (int n = 0; n < 16; n++) {
+            double[] at = ChristmasDecor.presentAt(box, n, 16);
+            near.add(new Object[]{"a present", box.minX() + at[0], box.minY() + (ClubhousePlanner.high(box) ? 6.0 : 1.0), box.minZ() + at[1]});
+        }
+        int[] juke = ClubhousePlanner.jukebox(box);
+        int[] pot = ClubhousePlanner.pot(box);
+        near.add(new Object[]{"the jukebox", juke[0] + 0.5, (double) juke[1], juke[2] + 0.5});
+        near.add(new Object[]{"the Feast Pot", pot[0] + 0.5, (double) pot[1], pot[2] + 0.5});
+        for (int[] c : ClubhousePlanner.trophyFrames(box)) {
+            near.add(new Object[]{"a record", c[0] + 0.5, (double) c[1], c[2] + 0.5});
+        }
+        int[] stand = ClubhousePlanner.stand(box);
+        near.add(new Object[]{"the shrink bottle", stand[0] + 0.5, (double) stand[1], stand[2] + 0.5});
+        for (int[] c : ClubhousePlanner.barShelves(box)) {
+            near.add(new Object[]{"a silly drink", c[0] + 0.5, (double) c[1], c[2] + 0.5});
+        }
+        for (Object[] n : near) {
+            double far = Math.sqrt(Math.pow((double) n[1] - book.x(), 2) + Math.pow((double) n[2] - book.y() - 0.5, 2)
+                    + Math.pow((double) n[3] - book.z(), 2));
+            boolean under = ClubhousePlanner.high(box) && (double) n[2] < box.minY() + GrandHall.DECK; // the bar is under the floor it is on
+            assertTrue(far >= 4.5 || under, n[0] + " is " + far + " from the secret way in, " + box.describe());
+        }
     }
 
     /** The way to the trophy hall (the Mini World's tiny door and back) never passes the Parlor. */
@@ -307,7 +336,7 @@ class GreatHouseTest {
     @Test
     void thePicturesHangFreeAndAreSeen() {
         List<WaySigns.Sign> signs = WaySigns.of(DOME, ALL);
-        assertEquals(List.of(WaySigns.BAR, WaySigns.DRESS, WaySigns.CUPS), signs.stream().map(WaySigns.Sign::what).toList());
+        assertEquals(List.of(WaySigns.BAR, WaySigns.DRESS, WaySigns.CUPS, WaySigns.CUPS_PATH, WaySigns.CUPS_DOOR), signs.stream().map(WaySigns.Sign::what).toList());
         for (WaySigns.Sign s : signs) {
             double x = s.at().x() - DOME.minX();
             double y = s.at().y() - DOME.minY();
@@ -323,8 +352,22 @@ class GreatHouseTest {
                 }
             }
             boolean cups = s.what().equals(WaySigns.CUPS);
-            assertTrue(y - half > (cups ? 1 + 2.1 : 1 + 3.1), "over the head of whoever jumps under it (or walks into the"
+            assertTrue(y - half > (cups ? 1 + 2.1 : s.what().startsWith(WaySigns.CUPS) ? 1 + 2.4 : 1 + 3.1), "over the head of whoever jumps under it (or walks into the"
                     + " cave): " + s);
+            if (s.what().equals(WaySigns.CUPS_PATH)) { // the way to the trophy hall is seen from the party
+                for (double[] from : new double[][]{{18.6, 41.5}, {20.5, 38.5}, {21.5, 34.5}, {19.5, 32.5}, {23.5, 36.5}}) {
+                    assertTrue(clear(new double[]{from[0], 1 + 1.05, from[1]}, new double[]{x, y, z - 0.1}), "the first cup from "
+                            + from[0] + "," + from[1]);
+                }
+                assertEquals(180f, s.at().yaw(), "its face to the dance floor");
+                continue;
+            }
+            if (s.what().equals(WaySigns.CUPS_DOOR)) {
+                for (double k = 44.5; k < 51; k++) {
+                    assertTrue(clear(new double[]{18, 1 + 1.05, k}, new double[]{x, y, z}), "the second all along the path");
+                }
+                continue;
+            }
             if (cups) {
                 for (int[] c : KidsWing.ROAD_AT) {
                     if (c[1] == ClubhousePlanner.CAVE_Z) {
@@ -333,14 +376,19 @@ class GreatHouseTest {
                 }
                 continue;
             }
+            int inView = 0;
             for (ClubhouseSite.Spot from : SITE.spawns()) {
                 double[] eye = {from.x() - DOME.minX(), 1 + 1.05, from.z() - DOME.minZ()};
                 assertTrue(clear(eye, new double[]{x, y, z}), "seen from every arrival spot: " + s);
                 double toX = eye[0] - x;
                 double toZ = eye[2] - z;
                 double facing = (-Math.sin(yaw) * toX + Math.cos(yaw) * toZ) / Math.hypot(toX, toZ);
-                assertTrue(facing > (s.what().equals(WaySigns.DRESS) ? 0.6 : 0), "its face, not its edge: " + s + " from " + from);
+                assertTrue(facing > 0.6, "its face, not its edge: " + s + " from " + from);
+                double aside = Math.toDegrees(Math.atan2(Math.abs(toX), -toZ)); // everybody arrives looking south
+                inView += aside < 50 ? 1 : 0;
+                assertTrue(aside < 50 || eye[2] > 5, "in view from the front door: " + s + " from " + from + ": " + aside);
             }
+            assertTrue(inView >= 11, "in view as they arrive, without turning: " + s + ": " + inView);
         }
         assertEquals(List.of(WaySigns.BAR, WaySigns.DRESS), WaySigns.of(DOME, new ClubhousePlanner.Rooms(true, true, false,
                 true)).stream().map(WaySigns.Sign::what).toList(), "no trophy hall, no cup");

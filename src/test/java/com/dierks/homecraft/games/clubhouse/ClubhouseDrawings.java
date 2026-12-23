@@ -70,10 +70,11 @@ final class ClubhouseDrawings {
         VIEWS.put("rose-1", new View(23.5, 1, 24.5, -62, 6, 84));
         VIEWS.put("rose-2", new View(21.5, 1, 27.6, -100, 0, 80));
         VIEWS.put("dining-2", new View(24.6, 1, 16.6, -152, 0, 84)); // along the tables
+        VIEWS.put("feast-1", new View(23.5, 1, 16, -105, 0, 75)); // the Feast Pot
         VIEWS.put("bar-2", new View(6.8, 1, 1.6, 22, 0, 84)); // down the bar to the fire and the green
         VIEWS.put("tree-1", new View(12.5, 6, 28.5, -80, 6, 80)); // round the back of December's tree
         VIEWS.put("signs-1", new View(20.4, 1, 15.5, -25, -8, 70)); // the pictures: the party, the dresses
-        VIEWS.put("signs-2", new View(15, 1, 8.5, 95, -10, 70)); // the silly drinks
+        VIEWS.put("signs-2", new View(14, 1, 5.5, 14, -10, 62)); // the silly drinks, as they arrive
         VIEWS.put("den-1", new View(11, 1, 28.8, -90, 4, 80));
         VIEWS.put("stairs-1", new View(9.8, 1, 14.5, 25, -4, 80));
         VIEWS.put("library-1", new View(3.4, 6, 24.5, 172, -4, 82));
@@ -95,11 +96,13 @@ final class ClubhouseDrawings {
         VIEWS.put("arcade-1", new View(10.5, 1, 32.5, 12, -4, 84));
         VIEWS.put("arcade-2", new View(11.5, 1, 48.0, 38, 4, 84)); // the ball pit
         VIEWS.put("arcade-3", new View(10.5, 1, 58.5, 25, 4, 85)); // the prize counter and the nook
-        VIEWS.put("arcade-4", new View(9.8, 1, 57.5, 172, -6, 86)); // back to the archway
+        VIEWS.put("arcade-4", new View(10.8, 1, 50.5, 166, -8, 86)); // back to the archway
         VIEWS.put("party-room-1", new View(20.5, 1, 32.5, -14, -4, 86));
         VIEWS.put("party-room-3", new View(21.5, 1, 36.5, -8, -12, 80)); // the toadstool
         VIEWS.put("party-room-4", new View(23.5, 1, 37.5, 60, -4, 85, 1.05)); // a small child's look round
         VIEWS.put("party-room-2", new View(23.4, 1, 41.6, 158, 4, 82)); // back to the archway
+        VIEWS.put("path-1", new View(20.5, 1, 38, 20, -6, 75)); // the first cup: the way to the trophy hall
+        VIEWS.put("path-2", new View(18, 1, 47.5, -4, -8, 80)); // the second, at the side door
         VIEWS.put("mini-world-1", new View(20.4, 1, 52.7, -80, -4, 80, SMALL)); // along the lane
         VIEWS.put("mini-world-2", new View(28.5, 4, 60.5, 145, 22, 85)); // from the castle's lookout
         VIEWS.put("mini-world-3", new View(22.5, 1, 50.6, 180, -4, 85, SMALL)); // the maze's prize
@@ -316,8 +319,8 @@ final class ClubhouseDrawings {
             v.block("purple_concrete", x + t[0] - 0.12, 1.4 + t[1], z - 0.29 + (t[0] == 0 ? 0.3 : 0), 0.24, 0.25, 0.24, 15);
         }
         v.block("yellow_concrete", x - 0.12, 1.2, z - 0.33, 0.24, 0.4, 0.05, 15);
-        v.block("gold_block", 25.05, 1.0, 30.75, 1.9, 2.8, 0.15, -1);
-        v.block("light_blue_concrete", 25.25, 1.2, 30.7, 1.5, 2.4, 0.1, 12);
+        v.block("gold_block", 25.05, 1.0, 29.75, 1.9, 2.8, 0.15, -1);
+        v.block("light_blue_concrete", 25.25, 1.2, 29.7, 1.5, 2.4, 0.1, 12);
     }
 
     /** A pack ball's round picture. */

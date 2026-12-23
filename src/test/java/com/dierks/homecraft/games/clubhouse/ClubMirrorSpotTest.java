@@ -82,7 +82,7 @@ class ClubMirrorSpotTest {
             }
             // in the main room, on its floor, against its south wall, looking north into the room
             assertEquals(box.minY() + 1.0, spot.y());
-            assertEquals(box.minZ() + ClubhousePlanner.MAIN_Z - 1.0, spot.z());
+            assertEquals(ClubhousePlanner.high(box) ? box.minZ() + GrandHall.CORNER_Z : box.minZ() + ClubhousePlanner.MAIN_Z - 1.0, spot.z());
             assertEquals(0, spot.outX());
             assertEquals(-1, spot.outZ());
             assertEquals(180f, spot.yaw());

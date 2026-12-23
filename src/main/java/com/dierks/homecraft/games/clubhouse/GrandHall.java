@@ -70,6 +70,12 @@ final class GrandHall extends RoomWords {
     static final int BAR_Z1 = 9;
     static final int CHIMNEY_Z0 = 12;
     static final int CHIMNEY_Z1 = 16;
+    /**
+     * The south wall of the putting green's corner and of the Rose Corner (and, over them, of the galleries' two corners)
+     * stands one row in from the hall's own: that one's other side is a children's room's, painted as the room is
+     * ({@link KidsWing}).
+     */
+    static final int CORNER_Z = 30;
     /** The record frames' height, in the case along the east gallery. */
     static final int TROPHY_Y = 7;
     /** The secret book (x, y, z): the library's last bookcase before the north windows, its top row, second from the left. */
@@ -89,10 +95,13 @@ final class GrandHall extends RoomWords {
     static final String BLOSSOM = "minecraft:cherry_leaves[distance=7,persistent=true,waterlogged=false]";
     /**
      * The view painted round the putting green's corner, left to right as somebody on the green sees it (six columns on
-     * the south wall, eight on the west one), from the ceiling down: b sky, w cloud, y the low sun (behind the flag), g and t
+     * the south wall, seven on the west one), from the ceiling down: b sky, w cloud, y the low sun (behind the flag), g and t
      * a tree and its trunk, l and g the hills.
      */
-    private static final String[] VIEW = {"bgbbwwbbyybwwb", "gggbbbbbyybbbb", "ltllllbbllllbl", "lllgglllggglll"};
+    private static final String[] VIEW = {"bgbbwwbbyybww", "gggbbbbbyybbb", "ltllllbbllllb", "lllgglllgggll"};
+
+    /** The picture between the fire and the green: the sun going down in the sea (p, o the sky, s the sun, y its light). */
+    private static final String[] SUNSET = {"poop", "osso", "byyb"};
 
     /** Whether the Arcade Room (the west half) and the Party Room (the east half) are built. */
     private final boolean arcade;
@@ -573,6 +582,17 @@ final class GrandHall extends RoomWords {
                 set(0, j, k, j == 1 ? OAK : k % 5 == 1 ? ClubhousePlanner.log("y") : j == 4 ? ClubhousePlanner.log("z") : GREENWALL);
             }
         }
+        for (int r = 0; r < SUNSET.length; r++) { // between the fire and the green, a framed picture in the wall
+            for (int c = 0; c < 4; c++) {
+                char p = SUNSET[r].charAt(c);
+                set(0, 4 - r, 21 - c, p == 's' ? WARM : concrete(p == 'o' ? "orange" : p == 'p' ? "pink" : p == 'y' ? "yellow"
+                        : "blue"));
+            }
+        }
+        for (int j = 2; j <= 4; j++) {
+            set(0, j, 17, GOLD);
+            set(0, j, 22, GOLD);
+        }
         for (int k = 2; k <= 10; k++) {
             set(1, 1, k, ClubhousePlanner.barrel("east"));
             set(1, 2, k, ClubhousePlanner.shelf("east"));
@@ -641,10 +661,10 @@ final class GrandHall extends RoomWords {
                 set(i, 1, k, i == 6 || k == 24 || k == 29 ? carpet("lime") : ClubhousePlanner.GREEN);
             }
         }
-        for (int n = 0; n < 14; n++) {
+        for (int n = 0; n < 13; n++) {
             for (int j = 1; j <= 4; j++) {
                 char c = VIEW[4 - j].charAt(n);
-                set(n < 6 ? 6 - n : 0, j, n < 6 ? 31 : 36 - n, c == 'y' ? WARM : wool(c == 'w' ? "white" : c == 't' ? "brown"
+                set(n < 6 ? 6 - n : 0, j, n < 6 ? CORNER_Z : 35 - n, c == 'y' ? WARM : wool(c == 'w' ? "white" : c == 't' ? "brown"
                         : c == 'l' ? "lime" : c == 'g' ? "green" : "light_blue"));
             }
         }
@@ -666,8 +686,8 @@ final class GrandHall extends RoomWords {
         set(cx, 0, cz, ClubhousePlanner.CUP);
         set(cx, 1, cz, ClubhousePlanner.POLE);
         set(cx, 2, cz, ClubhousePlanner.POLE);
-        set(1, 1, 30, ClubhousePlanner.PLANTER);
-        set(1, 2, 30, ClubhousePlanner.SHRUB);
+        set(1, 1, 23, ClubhousePlanner.PLANTER);
+        set(1, 2, 23, ClubhousePlanner.SHRUB);
     }
 
     // ---- the dining room, the Rose Corner ----------------------------------------------------------------
@@ -738,15 +758,15 @@ final class GrandHall extends RoomWords {
         set(30, 1, z - 1, ClubhousePlanner.shelf("west"));
         set(30, 1, z + 1, ClubhousePlanner.shelf("west"));
         for (int j = 1; j <= 4; j++) { // the mirror's alcove
-            set(25, j, 31, j == 4 ? PINKLAMP : wool("magenta"));
-            set(26, j, 31, j == 4 ? PINKLAMP : wool("magenta"));
-            set(27, j, 31, j == 4 ? GOLD : PILLAR);
-            set(28, j, 31, concrete("pink"));
-            set(29, j, 31, WHITE);
-            set(30, j, 31, concrete("pink"));
+            set(25, j, CORNER_Z, j == 4 ? PINKLAMP : wool("magenta"));
+            set(26, j, CORNER_Z, j == 4 ? PINKLAMP : wool("magenta"));
+            set(27, j, CORNER_Z, j == 4 ? GOLD : PILLAR);
+            set(28, j, CORNER_Z, concrete("pink"));
+            set(29, j, CORNER_Z, WHITE);
+            set(30, j, CORNER_Z, concrete("pink"));
         }
         for (int i = 25; i <= 28; i++) {
-            for (int k = z - 2; k <= 30; k++) {
+            for (int k = z - 2; k < CORNER_Z; k++) {
                 set(i, 1, k, carpet(i == 25 || i == 28 || k == z - 2 ? "white" : "pink"));
             }
         }
@@ -761,11 +781,11 @@ final class GrandHall extends RoomWords {
                 }
             }
         }
-        for (int[] at : new int[][]{{30, 4, 30}, {30, 3, 30}, {29, 4, 30}, {30, 4, 29}, {30, 4, 23}, {29, 4, 23}}) {
+        for (int[] at : new int[][]{{30, 4, 29}, {29, 4, 29}, {30, 4, 23}, {29, 4, 23}}) {
             set(at[0], at[1], at[2], BLOSSOM); // a cherry tree's branches in its two corners
         }
-        set(30, 1, 30, ClubhousePlanner.PLANTER);
-        set(30, 2, 30, "minecraft:potted_cherry_sapling");
+        set(24, 1, CORNER_Z, ClubhousePlanner.PLANTER); // beside the way in, in the recess of the archway's jamb
+        set(24, 2, CORNER_Z, "minecraft:potted_cherry_sapling");
     }
 
     // ---- upstairs ----------------------------------------------------------------------------------------
@@ -803,6 +823,13 @@ final class GrandHall extends RoomWords {
         }
         set(3, 7, 12, STANDING);
         set(3, 7, 13, ClubhousePlanner.FLOWERS);
+        for (int i = 2; i <= 4; i++) { // the corner's bookcase (behind it: the Arcade Room's own wall)
+            for (int j = 6; j <= 9; j++) {
+                set(i, j, CORNER_Z, j < 9 ? BOOKS : OAK);
+            }
+        }
+        set(2, 10, CORNER_Z, ClubhousePlanner.FLOWERS);
+        set(4, 10, CORNER_Z, ClubhousePlanner.CANDLES);
         for (int k : new int[]{10, 15, 21}) { // green on the bookcases' tops, and candles
             set(1, 9, k, ClubhousePlanner.FLOWERS);
             set(1, 9, k + 1, ClubhousePlanner.CANDLES);
@@ -824,6 +851,12 @@ final class GrandHall extends RoomWords {
                 set(30, 8, k, WARM);
             }
         }
+        for (int i = 27; i <= 29; i++) { // a gold star in its corner (behind it: the Party Room's own wall)
+            for (int j = 6; j <= 9; j++) {
+                set(i, j, CORNER_Z, j == 6 ? OAK : j == 9 ? GOLD : i == 28 && j == 8 ? WARM : DEEP);
+            }
+        }
+        set(28, 10, CORNER_Z, ClubhousePlanner.FLOWERS);
         int x = TEA[0];
         int z = TEA[1];
         for (int i = x - 2; i <= x + 2; i++) {
@@ -842,7 +875,7 @@ final class GrandHall extends RoomWords {
 
     private void chandeliers() {
         for (int k : new int[]{7, 18}) {
-            int h = 14;
+            int h = 17; // over the line from any place to the results board
             for (int j = h + 1; j <= 21; j++) {
                 if (get(15, j, k).equals(ClubhousePlanner.AIR)) {
                     both(15, j, k, CHAIN);
@@ -869,7 +902,7 @@ final class GrandHall extends RoomWords {
             if (k % 2 == 1 || k == 10) {
                 set(22, DECK - 1, k, LEAVES);
             }
-            if (k != 9 && k != 10) { // there the bar's picture hangs: barSign
+            if (k != 14 && k != 15) { // there the bar's picture hangs: barSign
                 set(9, DECK, k, LEAVES);
                 if (k % 2 == 1) {
                     set(9, DECK - 1, k, LEAVES);
@@ -948,7 +981,7 @@ final class GrandHall extends RoomWords {
 
     /** The dress-up mirror's wall, between its velvet hangings in the Rose Corner. */
     static ClubMirrorSpot.Spot mirrorWall(Box box) {
-        return new ClubMirrorSpot.Spot(box.minX() + 26.0, box.minY() + 1.0, box.minZ() + ClubhousePlanner.MAIN_Z - 1, 0, -1);
+        return new ClubMirrorSpot.Spot(box.minX() + 26.0, box.minY() + 1.0, box.minZ() + CORNER_Z, 0, -1);
     }
 
     /** The toy castle's niche and the step before it. */
@@ -958,11 +991,11 @@ final class GrandHall extends RoomWords {
     }
 
     /**
-     * Where the bar's picture (a bottle, {@link WaySigns}) hangs: its middle, on the west gallery's edge, facing the
-     * arrivals.
+     * Where the bar's picture (a bottle, {@link WaySigns}) hangs: its middle, at the west gallery's edge down the hall,
+     * turned to the arrivals, who all look south: beside the joystick, over the way in to the bar and the fire.
      */
     static ClubhousePlanner.Place3 barSign(Box box) {
-        return new ClubhousePlanner.Place3(box.minX() + 9.4, box.minY() + 5.3, box.minZ() + 9.5, -90f);
+        return new ClubhousePlanner.Place3(box.minX() + 9.7, box.minY() + 5.3, box.minZ() + 14.9, -135f);
     }
 
     /**
@@ -970,7 +1003,7 @@ final class GrandHall extends RoomWords {
      * the arrivals so they see more than its edge.
      */
     static ClubhousePlanner.Place3 roseSign(Box box) {
-        return new ClubhousePlanner.Place3(box.minX() + 22.1, box.minY() + 4.9, box.minZ() + 22.4, 135f);
+        return new ClubhousePlanner.Place3(box.minX() + 22.54, box.minY() + 4.9, box.minZ() + 22.4, 135f);
     }
 
     /** The road's picture: on the bridge over it, facing whoever arrives. */

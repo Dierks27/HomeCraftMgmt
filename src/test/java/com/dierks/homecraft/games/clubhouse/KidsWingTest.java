@@ -62,6 +62,28 @@ class KidsWingTest {
         assertTrue(colours.size() >= 6, colours.toString());
     }
 
+    /** Turned round to the hall, each room still shows its own walls: never the back of the green's hills or of the roses. */
+    @Test
+    void eachRoomsWallToTheHallIsItsOwn() {
+        for (int j = 1; j <= GrandHall.DECK; j++) {
+            for (int i = 1; i <= 6; i++) {
+                String s = at(i, j, 31);
+                assertTrue(HouseCheck.stopsSight(s) && (s.contains("concrete") || s.contains("froglight")), "the Arcade Room's: "
+                        + i + "," + j + " " + s);
+                assertTrue(HouseCheck.stopsSight(at(i, j, GrandHall.CORNER_Z)), "the green's, on its own side");
+                String party = at(31 - i, j, 31);
+                assertTrue(party.contains("lime") || party.equals(KidsWing.SKY) || party.equals(KidsWing.CLOUD),
+                        "hills and sky behind the trampoline: " + (31 - i) + "," + j + " " + party);
+                assertTrue(HouseCheck.stopsSight(at(31 - i, j, GrandHall.CORNER_Z)), "the roses', on its own side");
+            }
+        }
+        Set<String> pit = new HashSet<>();
+        for (int k = 50; k <= 61; k++) {
+            pit.add(at(0, 2, k));
+        }
+        assertTrue(pit.size() >= 7, "a rainbow behind the balls: " + pit);
+    }
+
     /** The road is one unbroken line of bricks from the side door's sill to the cave's mouth, walked without a step. */
     @Test
     void theBrickRoadLeadsFromTheSideDoorToTheCave() {

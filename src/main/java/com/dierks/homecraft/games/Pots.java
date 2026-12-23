@@ -21,7 +21,8 @@ import java.util.logging.Level;
  *       the pot.</li>
  * </ul>
  * Three Wilds takes both: the seed through the round, and the added part on top ({@link #take}), after which the pot
- * reads as its seed again. The whole server is told (a moment later, once the reels have stopped), and the console.
+ * reads as its seed again. Whoever is in the Game Parlor is told (a moment later, once the reels have stopped), and the console: nobody else
+ * (the owner's fixed rule: nothing downstairs, where the children are, points to the Parlor).
  *
  * <p><b>Never twice.</b> Everything here runs on the server's main thread. {@link #take} writes the kept amount back
  * to zero FIRST and pays only what that write let go of; if the bank then refuses, the amount is kept as owed to the
@@ -40,7 +41,7 @@ public final class Pots {
      */
     static final String KEY_TAKEN = Parlor.KEY + "pots_taken";
     /**
-     * How long after the spin the server is told, in ticks: just past the slowest reels (a Bedrock player's stop at
+     * How long after the spin the Parlor is told, in ticks: just past the slowest reels (a Bedrock player's stop at
      * 30), so the line never gives the result away to the player still watching them turn. The pot itself is taken
      * and paid at once.
      */
@@ -124,7 +125,7 @@ public final class Pots {
 
     /**
      * Three Wilds: {@code player} takes {@code game}'s pot. The added part is written back to zero, then paid on top
-     * of the round (or kept as owed to the player until the bank takes it); the server is told, and so is the
+     * of the round (or kept as owed to the player until the bank takes it); the Parlor is told, and so is the
      * console.
      *
      * @param seedCents what the round itself just paid for the line (the pot's seed), for the lines told
@@ -153,7 +154,11 @@ public final class Pots {
                 + Parlor.money(cents) + " on top" + (paid ? "" : ", kept until the bank takes it") + ")");
         String line = "&6" + player.getName() + " &ejust took the pot on &6" + game.name() + "&e: &a"
                 + Parlor.money(total) + "&e!";
-        Runnable tell = () -> games.host().broadcast(line);
+        Runnable tell = () -> {
+            java.util.Set<Player> who = new java.util.LinkedHashSet<>(games.parlorPlayers());
+            who.add(player); // who may have left it just now
+            games.host().tell(who, line);
+        };
         if (games.host().later(TELL_AFTER_TICKS, tell) == null) {
             tell.run(); // nothing can be scheduled (the server is stopping): say it now
         }

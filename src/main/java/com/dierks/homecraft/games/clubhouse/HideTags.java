@@ -53,16 +53,38 @@ final class HideTags {
     }
 
     private final Supplier<Board> board;
+    /** The team this one keeps. */
+    private final String team;
     /** Who is on the team through this helper now → the team they were on before ({@code null}: none). */
     private final Map<String, String> held = new HashMap<>();
 
     HideTags(Supplier<Board> board) {
+        this(board, TEAM);
+    }
+
+    /** The same over a team of its own (the Game Parlor's, {@link ParlorGuard}). */
+    HideTags(Supplier<Board> board, String team) {
         this.board = board;
+        this.team = team;
     }
 
     /** Over the main scoreboard, read when it is used. */
     static HideTags live() {
-        return new HideTags(HideTags::mainBoard);
+        return live(TEAM);
+    }
+
+    static HideTags live(String team) {
+        return new HideTags(HideTags::mainBoard, team);
+    }
+
+    /** The team {@code entry} is on now, or {@code null}. */
+    String teamOf(String entry) {
+        Board b = board();
+        try {
+            return b == null || entry == null ? null : b.teamOf(entry);
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
     }
 
     /** {@code entry} (a player's name, or an entity's id) has no name tag until {@link #off}. False if it couldn't. */
@@ -79,9 +101,9 @@ final class HideTags {
                 return true;
             }
             String before = b.teamOf(entry);
-            b.ensureHidden(TEAM);
-            b.add(TEAM, entry);
-            held.put(entry, TEAM.equals(before) ? null : before);
+            b.ensureHidden(team);
+            b.add(team, entry);
+            held.put(entry, team.equals(before) ? null : before);
             return true;
         } catch (RuntimeException | LinkageError e) {
             return false;
@@ -103,8 +125,8 @@ final class HideTags {
             return;
         }
         try {
-            if (TEAM.equals(b.teamOf(entry))) {
-                b.remove(TEAM, entry);
+            if (team.equals(b.teamOf(entry))) {
+                b.remove(team, entry);
             }
             if (mine && before != null && b.exists(before) && b.teamOf(entry) == null
                     && (backTo == null || backTo.test(before))) {
@@ -137,12 +159,12 @@ final class HideTags {
             return 0;
         }
         try {
-            if (!b.exists(TEAM)) {
+            if (!b.exists(team)) {
                 return 0;
             }
-            Set<String> left = new HashSet<>(b.entries(TEAM));
+            Set<String> left = new HashSet<>(b.entries(team));
             for (String entry : left) {
-                b.remove(TEAM, entry);
+                b.remove(team, entry);
             }
             return left.size();
         } catch (RuntimeException | LinkageError e) {

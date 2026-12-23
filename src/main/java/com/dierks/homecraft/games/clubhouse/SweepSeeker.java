@@ -26,15 +26,18 @@ import java.util.random.RandomGenerator;
  * Normal searches just as methodically as Hard; what makes it easier is its pace, its shorter view and that it never
  * listens.
  *
- * <p><b>Unless a hider could have moved there.</b> When a hider still hidden has moved to a new place
- * ({@link #moved}), every cleared place within {@value #REOPEN} blocks of where they are now is open again; when the
- * looker heard them ({@link #heard}: Hard only), it goes to look there next. When nothing is left open and someone is
- * still hidden, everything it cannot see from where it stands is open again and it starts over.
+ * <p><b>Unless it heard somebody there</b> ({@link #heard}: Hard only): then every cleared place within {@value #REOPEN}
+ * blocks of the sound is open again, and it goes to look there next. When nothing is left open and someone is still
+ * hidden, everything it cannot see from where it stands is open again and it starts over. (Plan 20: it is told nothing
+ * else about a hider who moves: it finds what it sees and hears.)
+ *
+ * <p><b>Behind a curtain</b> (plan 20, {@link HideCovers}) it sees nothing: it goes there, lifts it and looks
+ * ({@link SweepRun}). A Hard looker thinks of every one of them, a Normal one forgets a hard one now and then.
  *
  * <p>It only ever decides where to walk and look. Finding someone is the live game's: near enough, in view, and a
  * clear line to them through the real blocks; never through a wall.
  */
-final class SweepSeeker {
+final class SweepSeeker implements LookerBrain {
 
     /** The side of a square of the area (blocks): the Clubhouse's rooms are two of them wide. */
     static final int SECTOR = 8;
@@ -56,10 +59,20 @@ final class SweepSeeker {
     private final HideSight sight;
     private final double view;
     private final RandomGenerator rng;
+    private final double lowest;
     private final int ox;
     private final int oz;
     private WalkGrid.Point heard;
     private int sweeps;
+    /** Plan 20: the great house's hiding places, by each of their blocks, and how well it remembers the hard ones. */
+    private final Map<HidePlace, List<Long>> places = new java.util.LinkedHashMap<>();
+    private final boolean thorough;
+    /** In the great house and Mouse Town, whose hiding places are written down: far too much floor to look over first. */
+    private boolean great;
+    /** Of a hundred hard places, a Normal looker forgets this many each time round. */
+    static final int FORGETS_PCT = 45;
+    static final int LIFT_TICKS = 22;
+    static final int LIFT_QUICK = 12;
 
     /**
      * @param cells  where a hider could be: the walk grid's cells on the party floor's floor inside the area, no seats
@@ -68,24 +81,52 @@ final class SweepSeeker {
      */
     SweepSeeker(List<WalkGrid.Cell> cells, List<HideNooks.Nook> nooks, HideSight sight, double view,
                 RandomGenerator rng) {
+        this(cells, nooks, sight, view, rng, true);
+    }
+
+    /** @param thorough whether it looks behind every curtain (Hard), or forgets a hard one now and then (Normal) */
+    SweepSeeker(List<WalkGrid.Cell> cells, List<HideNooks.Nook> nooks, HideSight sight, double view,
+                RandomGenerator rng, boolean thorough) {
+        this.thorough = thorough;
         this.cells = List.copyOf(cells);
         this.sight = sight;
         this.view = view;
         this.rng = rng;
         int minX = Integer.MAX_VALUE;
         int minZ = Integer.MAX_VALUE;
+        double low = Double.MAX_VALUE;
         for (WalkGrid.Cell c : cells) {
             byKey.put(c.key(), c);
             open.add(c.key());
             minX = Math.min(minX, c.x());
             minZ = Math.min(minZ, c.z());
+            low = Math.min(low, c.h());
         }
+        this.lowest = low;
         this.ox = cells.isEmpty() ? 0 : Math.floorDiv(minX, SECTOR) * SECTOR;
         this.oz = cells.isEmpty() ? 0 : Math.floorDiv(minZ, SECTOR) * SECTOR;
         for (HideNooks.Nook n : nooks) {
+            great |= n.place() != null;
             if (byKey.containsKey(n.key())) {
                 // how many blocks nearer this spot counts as, this round
                 spots.put(n.key(), SPOT_PULL * n.score() - rng.nextDouble() * SPOT_TASTE);
+            }
+        }
+        for (WalkGrid.Cell c : cells) {
+            HidePlace p = sight.covers().behind(RegularWays.centre(c));
+            if (p != null) {
+                places.computeIfAbsent(p, k -> new java.util.ArrayList<>()).add(c.key());
+            }
+        }
+        forget();
+    }
+
+    /** What it doesn't think of this time round: now and then a hard place. */
+    private void forget() {
+        for (Map.Entry<HidePlace, List<Long>> e : places.entrySet()) {
+            if (!thorough && e.getKey().level() == com.dierks.homecraft.games.SkillLevel.HARD
+                    && rng.nextInt(100) < FORGETS_PCT) {
+                e.getValue().forEach(open::remove);
             }
         }
     }
@@ -96,7 +137,8 @@ final class SweepSeeker {
     }
 
     /** Whether {@code cell} has been looked into (and not opened again since). */
-    boolean cleared(WalkGrid.Cell cell) {
+    @Override
+    public boolean cleared(WalkGrid.Cell cell) {
         return cell != null && byKey.containsKey(cell.key()) && !open.contains(cell.key());
     }
 
@@ -112,7 +154,12 @@ final class SweepSeeker {
     }
 
     private long sector(WalkGrid.Cell c) {
-        return sector(c.cx(), c.cz());
+        return sector(c.cx(), c.cz(), c.h());
+    }
+
+    /** The square a place is in, on its own floor (plan 20: the galleries lie over the aisles). */
+    private long sector(double x, double z, double h) {
+        return cells.isEmpty() || h - lowest < STOREY ? sector(x, z) : sector(x, z) ^ (1L << 62);
     }
 
     /**
@@ -120,7 +167,8 @@ final class SweepSeeker {
      * clear line to is cleared ({@code allRound}: it is standing and looking about; else only what is in front of it).
      * Returns how many were.
      */
-    int seen(WalkGrid.Point at, float yaw, boolean allRound) {
+    @Override
+    public int seen(WalkGrid.Point at, float yaw, boolean allRound) {
         int n = 0;
         for (Iterator<Long> it = open.iterator(); it.hasNext(); ) {
             WalkGrid.Cell c = byKey.get(it.next());
@@ -141,13 +189,14 @@ final class SweepSeeker {
     }
 
     /** A place it could not walk to: never tried again this sweep. */
-    void skip(WalkGrid.Cell cell) {
+    @Override
+    public void skip(WalkGrid.Cell cell) {
         if (cell != null) {
             open.remove(cell.key());
         }
     }
 
-    /** A hider still hidden is at {@code where} now, having moved: the cleared places round there are open again. */
+    /** Somebody was heard at {@code where}: the cleared places round there are open again. */
     void moved(WalkGrid.Point where) {
         if (where == null) {
             return;
@@ -160,7 +209,8 @@ final class SweepSeeker {
     }
 
     /** It heard a hider at {@code where}: it goes to look there next ({@link #moved} too). */
-    void heard(WalkGrid.Point where) {
+    @Override
+    public void heard(WalkGrid.Point where) {
         if (where != null) {
             heard = where;
             moved(where);
@@ -176,7 +226,8 @@ final class SweepSeeker {
      * The next place to walk to from {@code from}, or {@code null} only when the area has no place at all. Call
      * {@link #seen} when it gets there (and on the way).
      */
-    WalkGrid.Cell next(WalkGrid.Point from) {
+    @Override
+    public WalkGrid.Cell next(WalkGrid.Point from) {
         if (cells.isEmpty()) {
             return null;
         }
@@ -193,27 +244,31 @@ final class SweepSeeker {
             for (WalkGrid.Cell c : cells) {
                 open.add(c.key());
             }
+            forget();
             seen(from, 0f, true);
             if (open.isEmpty()) {
                 return cells.get(rng.nextInt(cells.size()));
             }
         }
-        long here = sector(from.x(), from.z());
+        long here = sector(from.x(), from.z(), from.y());
         WalkGrid.Cell spot = best(from, here, true);
         if (spot != null) {
             return spot; // a hiding spot in this square
+        }
+        WalkGrid.Cell near = best(from, null, true);
+        if (great && near != null) {
+            return near; // so many places to look into: the open floor between them it sees as it goes by, and at the end
         }
         WalkGrid.Cell rest = best(from, here, false);
         if (rest != null) {
             return rest; // what is left of this square
         }
         // the nearest square with anything open: its hiding spots first
-        WalkGrid.Cell near = best(from, null, true);
         WalkGrid.Cell any = best(from, null, false);
         if (near == null) {
             return any;
         }
-        return any != null && sector(any) != sector(near) && flat(any, from) + SECTOR < flat(near, from) ? any : near;
+        return any != null && sector(any) != sector(near) && walk(any, from) + SECTOR < walk(near, from) ? any : near;
     }
 
     /**
@@ -232,7 +287,7 @@ final class SweepSeeker {
             if (in != null && sector(c) != in) {
                 continue;
             }
-            double cost = flat(c, from) + Math.abs(c.h() - from.y()) - (spotsOnly ? pull : 0);
+            double cost = walk(c, from) - (spotsOnly ? pull : 0);
             if (cost < bestCost - 1e-9 || (Math.abs(cost - bestCost) <= 1e-9 && best != null && k < best.key())) {
                 best = c;
                 bestCost = cost;
@@ -256,9 +311,25 @@ final class SweepSeeker {
     }
 
     /** How many ticks it looks about once it gets somewhere. */
-    int lookTicks() {
+    @Override
+    public int lookTicks() {
         return LOOK_TICKS + rng.nextInt(LOOK_MORE + 1);
     }
+
+    @Override
+    public int liftTicks() {
+        return thorough ? LIFT_QUICK : LIFT_TICKS;
+    }
+
+    /** How far a place is to a looker, near enough: one on another floor of the house is a walk over the stairs away. */
+    static double walk(WalkGrid.Cell c, WalkGrid.Point p) {
+        double up = Math.abs(c.h() - p.y());
+        return flat(c, p) + up + (up > STOREY ? STAIRS : 0);
+    }
+
+    /** Two places this far apart in height are on two floors (blocks), and how much further that counts. */
+    static final double STOREY = 4.5;
+    static final double STAIRS = 24;
 
     private static double flat(WalkGrid.Cell c, WalkGrid.Point p) {
         return Math.hypot(c.cx() - p.x(), c.cz() - p.z());

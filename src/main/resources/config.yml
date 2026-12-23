@@ -2218,7 +2218,7 @@ games:
   # ---- motherlode ----
   # The Motherlode: the slot machine with the big building pot. It is played for money
   # only, in the Clubhouse's Game Parlor, at one set price. Part of every spin goes into
-  # a pot everyone can see; three Wilds takes the whole pot, the server is told, and the
+  # a pot everyone can see; three Wilds takes the whole pot, the Parlor is told, and the
   # pot starts again. Its biggest size is set with /hcm games parlor pot cap.
   motherlode:
     # false = The Motherlode is closed.
@@ -2961,8 +2961,11 @@ games:
       # top three on a podium. Your own trophies sparkle when you walk in. false = not built.
       # (In the grown Clubhouse this room is the Kids' Party Room with its Mini World.)
       enabled: true
-      # Seconds the bar's tiny drink (and the shrink bottles by the Mini World) lasts at most while
-      # you are in the Mini World (20-300); it ends as you leave it. Elsewhere it lasts 20 seconds.
+      # Seconds the tiny drink lasts, at least four minutes (so only 241-300 change anything). The
+      # pink bottles on the toadstool tables, the shrink bottles by the Mini World and the bar's tiny
+      # drink are the same: as small as a mouse, everywhere in the Clubhouse, and smaller still in the
+      # Mini World and in Mouse Town. The cake beside a bottle makes you big again. Nobody ever grows
+      # back in a mouse hole: they stay small until they are out of it.
       mini_drink_seconds: 60
     secret_room:
       # A secret room over the Trophy Room with each player's own trophies (their bests, medals and
@@ -2971,9 +2974,15 @@ games:
       # hcm.clubhouse.secretroom, everyone's unless you take it away). false = not built.
       enabled: true
     parlor:
-      # The Game Parlor over the Arcade Room, through a secret book in the 19th Hole (a crouched tap) (for
-      # players with hcm.clubhouse.parlor and hcm.games.chance): the games of chance as machines you
-      # tap, with their usual rules (the day's token limit, Take a break). false = not built.
+      # The Game Parlor, a closed room over the children's rooms that nothing downstairs shows: the
+      # games of chance as machines you tap, with their usual rules (the day's token limit, Take a
+      # break). The way in is a secret book. Go up the white stairs just past the fireplace to the
+      # library, then along the books to the last bookcase by the tall windows (between two white
+      # pillars, five books wide). Top row, second book from the left: crouch and tap it. (In a lower
+      # Clubhouse it is a plank of the north wall, between the bar and the podium.) /hcm games clubhouse
+      # status says where it is. Everybody can open it until you lock them out: do that for a child with
+      # /lp user <player> permission set hcm.clubhouse.parlor false. Only for players with both hcm.clubhouse.parlor and
+      # hcm.games.chance; anyone else who gets in there is put out. false = not built.
       enabled: true
   # The Hub (0.44.0): the big first-join spawn world, visited like the Clubhouse (/hcm play hub, the
   # Hub button in /hcm arcade). Your things stay safe at home; you arrive in Adventure mode with Your
@@ -3215,13 +3224,16 @@ games:
   # yet. Tap the post on the Party Room's party floor (or its tile on the Games screen's Little ones
   # tab, inside the Clubhouse): pick who looks (me, someone else, or an NPC helper), how many NPC
   # helpers hide too, and where (the Party Room, the Party Room and the Arcade, or the whole
-  # Clubhouse downstairs), then the big green Go. The looker counts with eyes covered while everyone
+  # Clubhouse, with its galleries and skywalk), then the big green Go. The looker counts with eyes covered while everyone
   # hides; a tap on a hider (or getting close to one you can see) finds them, and the found help look.
   # Name tags are hidden during a round. No tokens, no money: nothing is won or lost.
   # 0.68.0: two more picture choices on the setup screen. How clever the NPC helpers are (a turtle:
   # easy; two rabbits: normal; three foxes: hard), and what someone found does (a spyglass: help
   # look; a chair: sit out and watch from the dance floor). NPC helpers hide in spots worked out
   # from the room itself, never two in one, never the same one round after round.
+  # The great house has more than 70 hiding places of its own (curtains, cupboards, a clock, a cake...):
+  # a tap opens one, and nobody is found through a closed one. Nothing ever hints where somebody is; a
+  # looker who can't find the last one taps the post again after a while: "Come out, come out!"
   hide_seek:
     # false = no Hide and Seek (the post and the tile go away).
     enabled: true
@@ -3231,14 +3243,11 @@ games:
     seek_seconds: 180
     # Seconds of cheering before the setup screen comes back (3-30).
     end_seconds: 8
-    # Seconds into the looking before a hider still hidden giggles now and then (0-600).
-    hint_after_seconds: 45
-    # Seconds between two giggles of one hider (5-120); twice as often near the end.
-    hint_every_seconds: 15
-    # The looker hears a note every two seconds once the giggles start: higher when nearer someone.
-    # (The giggles and this note are Easy's. On Normal a hider only giggles now and then in the last
-    # third of the looking, with no note; on Hard there is no hint at all.)
-    warmer_colder: true
+    # The same two for "the whole Clubhouse" in the great house, with its stairs, galleries and skywalk:
+    # there is more to walk and more to look into (never shorter than the two above). When a helper looks, the
+    # looking lasts 2 minutes at most on Easy, 3 on Normal and 4 on Hard, so no child waits in a cupboard for long.
+    house_count_seconds: 40
+    house_seek_seconds: 240
     # How near (blocks) the looker must get to a hider they can see to find them without a tap (1-5).
     find_reach: 2.5
     # What a new setup screen starts on (the screen's two pictures choose for a round, and the choice
@@ -3253,8 +3262,8 @@ games:
     # How near (blocks) an NPC looker must get to a hider it can see to find them, whichever way it
     # faces (1-5). Every level.
     npc_reach: 2.0
-    # The most NPC helpers that may hide in one round (0-3).
-    max_helpers: 3
+    # The most NPC helpers that may hide in one round (0-4).
+    max_helpers: 4
     # Normal: the NPC looker searches room by room, the hiding spots first. How fast it walks (blocks
     # a second, 1-4: never as fast as a person, who walks about 4.3).
     normal_speed: 3.0

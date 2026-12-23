@@ -110,7 +110,8 @@ public final class WallBoards {
     }
 
     /**
-     * The generated room's board {@code which} in {@code box}: the results on the north wall facing south, this
+     * The generated room's board {@code which} in {@code box} (the whole box: its hall is its first rows; in the tall house
+     * the boards hang where {@link GrandHall} framed them): the results on the north wall facing south, this
      * week's best on the east wall facing west, now playing on the south wall facing north, my stats on the west wall
      * facing east; {@code null} for any other word.
      */
@@ -121,12 +122,26 @@ public final class WallBoards {
         // the walls' inner faces: north z = minZ + 1, east x = maxX, south z = maxZ, west x = minX + 1 (Box.sized);
         // the room's air runs from minX + 1 to maxX, so its middle is minX + 16 on a 32-block box
         double midX = (box.minX() + 1 + box.maxX()) / 2.0;
-        double midZ = (box.minZ() + 1 + box.maxZ()) / 2.0;
+        int south = box.minZ() + ClubhousePlanner.MAIN_Z - 1;
+        double midZ = (box.minZ() + 1 + south) / 2.0;
         double y = box.minY() + BOTTOM;
+        if (ClubhousePlanner.high(box)) {
+            return switch (which) {
+                case RESULTS -> new Wall(midX, box.minY() + GrandHall.RESULTS_Y + 0.25, south - OFF_WALL, turn(180f), SCALE,
+                        LINE_WIDTH, Back.PANEL);
+                case PLAYING -> new Wall(midX, box.minY() + GrandHall.PLAYING_Y + 0.25, box.minZ() + 1 + OFF_WALL, turn(0f),
+                        SCALE, WALL_WIDTH, Back.PANEL);
+                case FAME -> new Wall(box.maxX() - OFF_WALL, box.minY() + GrandHall.SIDE_BOARD_Y + 0.25, midZ, turn(90f),
+                        SCALE, WALL_WIDTH, Back.PANEL);
+                case STATS -> new Wall(box.minX() + 1 + OFF_WALL, box.minY() + GrandHall.SIDE_BOARD_Y + 0.25, midZ,
+                        turn(-90f), SCALE, WALL_WIDTH, Back.PANEL);
+                default -> null;
+            };
+        }
         return switch (which) {
             case RESULTS -> new Wall(midX, y, box.minZ() + 1 + OFF_WALL, turn(0f), SCALE, LINE_WIDTH, Back.PANEL);
             case FAME -> new Wall(box.maxX() - OFF_WALL, y, midZ, turn(90f), SCALE, WALL_WIDTH, Back.PANEL);
-            case PLAYING -> new Wall(midX, y, box.maxZ() - OFF_WALL, turn(180f), SCALE, WALL_WIDTH, Back.PANEL);
+            case PLAYING -> new Wall(midX, y, south - OFF_WALL, turn(180f), SCALE, WALL_WIDTH, Back.PANEL);
             case STATS -> new Wall(box.minX() + 1 + OFF_WALL, y, midZ, turn(-90f), SCALE, WALL_WIDTH, Back.PANEL);
             default -> null;
         };

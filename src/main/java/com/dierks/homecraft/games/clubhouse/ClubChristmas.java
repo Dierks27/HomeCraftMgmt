@@ -150,8 +150,9 @@ final class ClubChristmas {
             return;
         }
         // the star's glow, and each visitor's own present sparkling for them alone
-        double sy = box.minY() + 1 + ChristmasDecor.starY();
-        w.spawnParticle(Particle.END_ROD, box.minX() + ChristmasDecor.TREE_X, sy, box.minZ() + ChristmasDecor.TREE_Z,
+        ChristmasDecor.Where tree = ChristmasDecor.Where.of(box);
+        double sy = box.minY() + tree.treeY() + ChristmasDecor.starY();
+        w.spawnParticle(Particle.END_ROD, box.minX() + tree.treeX(), sy, box.minZ() + tree.treeZ(),
                 2, 0.25, 0.25, 0.25, 0.01);
         if (view.presents()) {
             List<ChristmasDecor.Named> names = names(view);

@@ -18,7 +18,8 @@ final class OldTrophyHall {
 
     /** The tall box's hash and the old height's in plan 18. */
     static final String HIGH_HASH = "acdcc4603096";
-    static final String LOW_HASH = "ef0f25dd8fc5";
+    /** Plan 18's old height was ef0f25dd8fc5; this is it with plan 20's closed ceiling in the Parlor. */
+    static final String LOW_HASH = "57ee8a2e5fd8";
 
     private OldTrophyHall() {
     }

@@ -141,8 +141,9 @@ final class GamesKit {
         final Map<UUID, Double> money = new LinkedHashMap<>();
         /** The Parlor's rules as kept ({@code hcm_meta}'s stand-in); null = memory only. */
         Map<String, String> parlorKept;
-        /** Every line told to the whole server (a pot taken), colour codes and all. */
+        /** Every line told to the Parlor (a pot taken), colour codes and all, and who read it. */
         final List<String> shouted = new ArrayList<>();
+        final List<String> shoutedTo = new ArrayList<>();
 
         Host(long now) {
             this(now, c -> c);
@@ -291,8 +292,9 @@ final class GamesKit {
         }
 
         @Override
-        public void broadcast(String legacy) {
+        public void tell(java.util.Collection<? extends Player> who, String legacy) {
             shouted.add(legacy);
+            who.forEach(p -> shoutedTo.add(p.getName()));
         }
 
         @Override

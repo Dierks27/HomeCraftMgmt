@@ -206,7 +206,7 @@ class SweepSeekerTest {
 
     private static SweepRun run(SkillLevel skill, long seed) {
         HideSeekSettings.Level level = HideSeekSettings.defaults().level(skill);
-        return new SweepRun(brain(level.view(), seed), HideSim.WAYS, HideSim.count(), HideSpots.COUNT_YAW,
+        return new SweepRun(brain(level.view(), seed), HideCovers.NONE, HideSim.WAYS, HideSim.count(), HideSpots.COUNT_YAW,
                 level.speed(), level.hearing());
     }
 
@@ -241,7 +241,13 @@ class SweepSeekerTest {
         sneaky.listen(Map.of(dad, new SweepRun.Hider(from, true)));
         assertEquals(SweepRun.Did.NOTHING, sneaky.listen(Map.of(dad, new SweepRun.Hider(to, true))),
                 "sneaking at 6 blocks: not heard");
-        assertFalse(sneaky.brain().cleared(HideSim.GRID.at(to)), "but the places round them are open again");
+        WalkGrid.Cell there = HideSim.GRID.at(to);
+        SweepRun fair = run(SkillLevel.HARD, 2);
+        fair.brain().seen(new WalkGrid.Point(to.x() + 1, to.y(), to.z()), 90f, true);
+        assertTrue(fair.brain().cleared(there), "a place it has looked into");
+        fair.listen(Map.of(dad, new SweepRun.Hider(from, true)));
+        fair.listen(Map.of(dad, new SweepRun.Hider(to, true)));
+        assertTrue(fair.brain().cleared(there), "somebody creeps there unheard: it knows nothing of it");
 
         SweepRun normal = run(SkillLevel.NORMAL, 3);
         normal.listen(Map.of(dad, new SweepRun.Hider(from, false)));

@@ -69,6 +69,12 @@ final class ClubSanta {
      * the hall's middle, by the fireplace, in the Foyer among the arrivals, the gallery, by the bar.
      */
     static final int[][] STOPS = {{15, 8, 180}, {16, 12, 0}, {8, 26, 90}, {15, 22, 180}, {24, 16, -90}, {7, 6, 90}};
+    /** The same in the tall house (plan 20): before the arrivals, by the toy castle, the fire, the road, the tables, the bar. */
+    static final int[][] TALL_STOPS = {{15, 12, 180}, {16, 20, 180}, {6, 14, 90}, {10, 22, 180}, {25, 9, -90}, {6, 6, 90}};
+
+    static int[][] stops(Box box) {
+        return ClubhousePlanner.high(box) ? TALL_STOPS : STOPS;
+    }
 
     /** The suit's colours (the Santa Cap collector's red), and its trim. */
     static final int RED = 0xB02E26;
@@ -163,7 +169,7 @@ final class ClubSanta {
                 return;
             }
             if (stop >= 0) {
-                m.setRotation(STOPS[stop][2], 0f);
+                m.setRotation(stops(siteOf.box())[stop][2], 0f);
             }
             stayUntil = now + STAY_MS + rng.nextInt(STAY_MORE_MS);
         }
@@ -229,7 +235,7 @@ final class ClubSanta {
         }
         List<RegularWalk.Leg> legs = ways == null ? null : ways.walkIn(to);
         if (legs == null) {
-            make(w, new Location(w, to.x(), to.y(), to.z(), STOPS[0][2], 0f));
+            make(w, new Location(w, to.x(), to.y(), to.z(), stops(siteOf.box())[0][2], 0f));
             stayUntil = now + STAY_MS;
             return;
         }
@@ -251,7 +257,7 @@ final class ClubSanta {
         List<RegularWalk.Leg> legs = ways == null ? null
                 : ways.route(new WalkGrid.Point(here.getX(), here.getY(), here.getZ()), p, null);
         if (legs == null) {
-            m.teleport(new Location(w, p.x(), p.y(), p.z(), STOPS[to][2], 0f));
+            m.teleport(new Location(w, p.x(), p.y(), p.z(), stops(siteOf.box())[to][2], 0f));
             stayUntil = now + STAY_MS + rng.nextInt(STAY_MORE_MS);
             return;
         }
@@ -286,7 +292,7 @@ final class ClubSanta {
 
     /** Where stop {@code n} of {@link #STOPS} is in {@code box} on {@code grid}, or {@code null} off the grid (pure). */
     static WalkGrid.Point stopPoint(Box box, WalkGrid grid, int n) {
-        int[] s = STOPS[n];
+        int[] s = stops(box)[n];
         WalkGrid.Cell c = grid.at(box.minX() + s[0] + 0.5, box.minY() + 1.1, box.minZ() + s[1] + 0.5);
         return c == null ? null : RegularWays.centre(c);
     }

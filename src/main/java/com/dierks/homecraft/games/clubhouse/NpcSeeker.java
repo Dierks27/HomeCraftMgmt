@@ -1,98 +1,128 @@
 package com.dierks.homecraft.games.clubhouse;
 
+import com.dierks.homecraft.games.SkillLevel;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.random.RandomGenerator;
 
 /**
- * Where an NPC seeker looks next in Hide and Seek (0.61.0; pure but for its random numbers): a place on the walk grid
- * in the round's area, walked to slowly ({@link HideRules#npcPerTick}), then a look about before the next.
+ * Where an Easy NPC looker goes to look (0.61.0; pure but for the random numbers it is given): it wanders, this way and
+ * that, and never knows where anybody is. More often than not it goes and looks at a hiding place, mostly an easy one, now
+ * and then a normal one, never a hard one; else somewhere at random at least {@value #WANDER_MIN} blocks off. It goes to
+ * what is near of what it thinks of, and all but the last few places it soon forgets: it may come by again.
  *
- * <p><b>Fun to be found by, or not.</b> At the start it mostly wanders: a place anywhere in the area, a few blocks from
- * where it is. As the seeking goes on it more and more often goes to look near someone still hidden ({@link #warm}:
- * one look in {@value #WARM_START_PCT} hundredths at first, {@value #WARM_END_PCT} by the end), and a look near someone
- * lands within {@value #NEAR_HIDER} blocks of them, not on them. So a good hiding spot is often still a good one a
- * minute in, and the NPC usually finds a little one before the time is up, but not always; the tests run it many times
- * over the Party Room's real grid to keep it there.
+ * <p>(It used to go to look near somebody still hidden, more and more often as the time went. No longer: a looker finds
+ * what it sees, or it isn't fair.)
  */
-final class NpcSeeker {
+final class NpcSeeker implements LookerBrain {
 
-    /** How often it goes to look near someone still hidden: at the start of the seeking and at its end (hundredths). */
-    static final int WARM_START_PCT = 6;
-    static final int WARM_END_PCT = 70;
-    /** A look near someone lands within this many blocks of them. */
-    static final double NEAR_HIDER = 3.0;
+    /** How often it goes to a hiding place, of a hundred; the rest it wanders. */
+    static final int SPOT_PCT = 75;
+    /** Of this many places it might go to it takes the nearest: it ambles from one thing to the next, not to and fro. */
+    static final int THINKS_OF = 4;
+    /** How many times as likely an easy place is as a normal one. */
+    static final int EASY_TIMES = 3;
     /** A wander goes at least this far from where it is (when the area has such a place). */
     static final double WANDER_MIN = 4.0;
     /** How long it looks about at each place (ticks), and how much longer at most. */
     static final int LOOK_TICKS = 30;
     static final int LOOK_MORE = 20;
+    static final int LIFT_TICKS = 24;
 
     private final List<WalkGrid.Cell> cells;
+    private final List<WalkGrid.Cell> spots = new ArrayList<>();
     private final RandomGenerator rng;
+    /** The last few places it went to: not there again at once. */
+    private final java.util.ArrayDeque<Long> lately = new java.util.ArrayDeque<>();
+    static final int REMEMBERS = 6;
+    /** In the great house and in Mouse Town there is more to look into, so it wanders less and forgets later. */
+    static final int SPOT_PCT_GREAT = 85;
+    static final int REMEMBERS_GREAT = 16;
+    /** Nor does it dawdle there: it looks about for less than half as long, so a hider hears somebody come by now and then. */
+    static final int LOOK_GREAT = 12;
+    static final int LOOK_MORE_GREAT = 8;
+    static final int LIFT_GREAT = 14;
+    /** And of more places it takes the nearest: less of its time goes in walking from one end to the other. */
+    static final int THINKS_OF_GREAT = 12;
+    private boolean great;
 
-    /** @param cells where it may go: the walk grid's cells on the party floor's floor inside the area, no seats */
-    NpcSeeker(List<WalkGrid.Cell> cells, RandomGenerator rng) {
+    /**
+     * @param cells where it may go: the walk grid's cells inside the area, no seats
+     * @param nooks the area's hiding spots
+     */
+    NpcSeeker(List<WalkGrid.Cell> cells, List<HideNooks.Nook> nooks, RandomGenerator rng) {
         this.cells = List.copyOf(cells);
         this.rng = rng;
+        for (HideNooks.Nook n : nooks) {
+            great |= n.place() != null;
+            SkillLevel level = n.place() == null ? SkillLevel.NORMAL : n.place().level();
+            for (int m = 0; m < (level == SkillLevel.EASY ? EASY_TIMES : level == SkillLevel.NORMAL ? 1 : 0); m++) {
+                if (!n.potion() && this.cells.contains(n.cell())) { // (it never drinks to look in a mouse hole)
+                    spots.add(n.cell());
+                }
+            }
+        }
     }
 
     List<WalkGrid.Cell> cells() {
         return cells;
     }
 
-    /** How often (0 to 1) a look goes near someone hidden, {@code progress} (0 to 1) into the seeking. */
-    static double warm(double progress) {
-        double p = Math.max(0, Math.min(1, progress));
-        return (WARM_START_PCT + (WARM_END_PCT - WARM_START_PCT) * p) / 100.0;
-    }
-
-    /**
-     * The next place to look, from {@code from}, {@code progress} into the seeking, with the hiders still hidden at
-     * {@code hidden} (their feet). {@code null} only when the area has no place at all.
-     */
-    WalkGrid.Cell next(WalkGrid.Point from, double progress, List<WalkGrid.Point> hidden) {
+    /** The next place to look, from {@code from}; {@code null} only when the area has no place at all. */
+    @Override
+    public WalkGrid.Cell next(WalkGrid.Point from) {
         if (cells.isEmpty()) {
             return null;
         }
-        if (hidden != null && !hidden.isEmpty() && rng.nextDouble() < warm(progress)) {
-            WalkGrid.Point h = hidden.get(rng.nextInt(hidden.size()));
-            WalkGrid.Cell near = nearHider(h);
-            if (near != null) {
-                return near;
+        List<WalkGrid.Cell> among = !spots.isEmpty() && rng.nextInt(100) < (great ? SPOT_PCT_GREAT : SPOT_PCT) ? spots : cells;
+        WalkGrid.Cell best = null;
+        int thought = 0;
+        int thinks = from == null ? 1 : great ? THINKS_OF_GREAT : THINKS_OF;
+        for (int tries = 0; tries < 4 * thinks && thought < thinks; tries++) {
+            WalkGrid.Cell c = among.get(rng.nextInt(among.size()));
+            if (!lately.contains(c.key()) && (from == null || flat(c, from) >= WANDER_MIN)) {
+                thought++;
+                best = best == null || SweepSeeker.walk(c, from) < SweepSeeker.walk(best, from) ? c : best;
             }
         }
-        for (int tries = 0; tries < 12; tries++) {
-            WalkGrid.Cell c = cells.get(rng.nextInt(cells.size()));
-            if (from == null || flat(c, from) >= WANDER_MIN) {
-                return c;
-            }
+        best = best == null ? cells.get(rng.nextInt(cells.size())) : best;
+        lately.addLast(best.key());
+        if (lately.size() > (great ? REMEMBERS_GREAT : REMEMBERS)) {
+            lately.removeFirst();
         }
-        return cells.get(rng.nextInt(cells.size()));
+        return best;
     }
 
-    /** A place within {@link #NEAR_HIDER} of {@code h} (one at random), else the nearest to it. */
-    WalkGrid.Cell nearHider(WalkGrid.Point h) {
-        List<WalkGrid.Cell> close = new ArrayList<>();
-        WalkGrid.Cell nearest = null;
-        double best = Double.MAX_VALUE;
-        for (WalkGrid.Cell c : cells) {
-            double d = flat(c, h);
-            if (d <= NEAR_HIDER && Math.abs(c.h() - h.y()) <= HideRules.NPC_UP) {
-                close.add(c);
-            }
-            double d3 = d + Math.abs(c.h() - h.y());
-            if (d3 < best) {
-                best = d3;
-                nearest = c;
-            }
-        }
-        return close.isEmpty() ? nearest : close.get(rng.nextInt(close.size()));
+    /** It keeps no list of what it has seen. */
+    @Override
+    public int seen(WalkGrid.Point at, float yaw, boolean allRound) {
+        return 0;
     }
 
-    /** How many ticks it looks about once it gets somewhere. */
-    int lookTicks() {
-        return LOOK_TICKS + rng.nextInt(LOOK_MORE + 1);
+    @Override
+    public boolean cleared(WalkGrid.Cell cell) {
+        return false;
+    }
+
+    @Override
+    public void skip(WalkGrid.Cell cell) {
+        // it just goes somewhere else
+    }
+
+    @Override
+    public void heard(WalkGrid.Point where) {
+        // it never listens
+    }
+
+    @Override
+    public int lookTicks() {
+        return great ? LOOK_GREAT + rng.nextInt(LOOK_MORE_GREAT + 1) : LOOK_TICKS + rng.nextInt(LOOK_MORE + 1);
+    }
+
+    @Override
+    public int liftTicks() {
+        return great ? LIFT_GREAT : LIFT_TICKS;
     }
 
     private static double flat(WalkGrid.Cell c, WalkGrid.Point p) {

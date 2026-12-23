@@ -68,9 +68,15 @@ final class HideNooks {
      * @param furniture whether any of that is furniture (low, or with floor behind it), not just a wall
      * @param seenFrom  how many places within {@value #SEEN_RADIUS} blocks see into it
      * @param named     a hand-written spot
+     * @param place     plan 20: the great house's hiding place it is, or {@code null}
      */
     record Nook(String name, WalkGrid.Cell cell, HideArea room, int cover, boolean furniture, int seenFrom,
-                double score, boolean named) {
+                double score, boolean named, HidePlace place) {
+
+        Nook(String name, WalkGrid.Cell cell, HideArea room, int cover, boolean furniture, int seenFrom, double score,
+             boolean named) {
+            this(name, cell, room, cover, furniture, seenFrom, score, named, null);
+        }
 
         WalkGrid.Point point() {
             return RegularWays.centre(cell);
@@ -79,6 +85,24 @@ final class HideNooks {
         long key() {
             return cell.key();
         }
+
+        /** Whether it is a mouse hole of the great house: somebody big needs the potion to get in. */
+        boolean potion() {
+            return place != null && place.low() && place.room() != HideRoom.MINI && place.room().area != HideArea.TOWN;
+        }
+    }
+
+    /**
+     * What a helper may be dealt of {@code pool} in a round at {@code level} (pure): on Easy never a mouse hole, and on the
+     * other levels one helper at most in one, whoever deals and however often.
+     */
+    static List<Nook> dealt(List<Nook> pool, Collection<Nook> taken, SkillLevel level) {
+        return level == SkillLevel.EASY || taken.stream().anyMatch(Nook::potion) ? big(pool) : pool;
+    }
+
+    /** {@code pool} without the great house's mouse holes. */
+    static List<Nook> big(List<Nook> pool) {
+        return pool.stream().filter(n -> !n.potion()).toList();
     }
 
     private static final Map<String, List<Nook>> CACHE = Collections.synchronizedMap(
@@ -98,12 +122,31 @@ final class HideNooks {
         List<Nook> out = CACHE.get(key);
         if (out == null) {
             Box box = site.box();
-            out = find(WalkGrid.of(site.plan(), List.of()), HideSight.of(site.plan(), ClubhousePlanner.grown(box)
+            out = ClubhousePlanner.high(box) || MouseTown.is(box) ? written(site, area) : find(WalkGrid.of(site.plan(), List.of()), HideSight.of(site.plan(), ClubhousePlanner.grown(box)
                     ? ClubhousePlanner.miniWorld(box) : null), box, area);
             CACHE.put(key, out);
         }
         return out;
     }
+
+    /**
+     * Plan 20: the great house's own hiding places in {@code area}, each a nook at its best block. They are all as good to
+     * a looker ({@value #WRITTEN}): which ones helpers take is their level's deck's business ({@link HideDeck}).
+     */
+    static List<Nook> written(ClubhouseSite site, HideArea area) {
+        WalkGrid grid = HidePlaces.grid(site);
+        List<Nook> out = new ArrayList<>();
+        for (HidePlace p : HidePlaces.of(site)) {
+            WalkGrid.Cell cell = grid.at(p.at(site.box(), 0));
+            if (area.holds(p.room().area) && cell != null) {
+                out.add(new Nook(p.name(), cell, p.room().area, 0, true, 0, WRITTEN, true, p));
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    /** Every written place's score. */
+    static final double WRITTEN = 8;
 
     /** {@link #of} from the grid and the sight themselves. */
     static List<Nook> find(WalkGrid grid, HideSight sight, Box box, HideArea area) {
@@ -117,7 +160,7 @@ final class HideNooks {
         int floor = cells.isEmpty() ? -1 : grid.floor(cells.get(0));
         List<Nook> out = new ArrayList<>();
         // the hand-written spots first: places a child hides, kept whatever they score
-        for (HideSpots.Spot s : HideSpots.of(area)) {
+        for (HideSpots.Spot s : HideSpots.of(box, area)) {
             WalkGrid.Cell cell = grid.at(HideSpots.point(box, s));
             if (cell == null || cell.seat() || grid.floor(cell) != floor) {
                 continue;
@@ -139,6 +182,9 @@ final class HideNooks {
             WalkGrid.Point p = RegularWays.centre(cell);
             if (flat(cell, post) < HOME_CLEAR || flat(cell, count) < HOME_CLEAR || near(watch, p, HOME_CLEAR)) {
                 continue;
+            }
+            if (ClubhousePlanner.high(box) && near(GrandHall.toyNiche(box), p, 2)) {
+                continue; // the toy castle's own place: a tap there is its
             }
             if (sight.sees(count, p) || sight.sees(post, p)) {
                 continue; // in sight of the start
@@ -250,7 +296,7 @@ final class HideNooks {
         return Math.hypot(c.cx() - p.x(), c.cz() - p.z());
     }
 
-    private static double dist(WalkGrid.Cell a, WalkGrid.Cell b) {
+    static double dist(WalkGrid.Cell a, WalkGrid.Cell b) {
         return Math.hypot(a.cx() - b.cx(), a.cz() - b.cz()) + Math.abs(a.h() - b.h());
     }
 
@@ -280,9 +326,10 @@ final class HideNooks {
                 cell.cz());
         String room = small ? "Mini World" : switch (room(box, cell)) {
             case PARTY -> "Party Room";
-            case KIDS -> ClubhousePlanner.arcadeInside(box).contains(cell.cx(), cell.h(), cell.cz()) ? "Arcade"
+            case KIDS -> ClubhousePlanner.inArcade(box, cell.cx(), cell.h(), cell.cz()) ? "Arcade"
                     : "Foyer";
             case CLUBHOUSE -> "main room";
+            case TOWN -> "Mouse Town";
         };
         return room + " nook " + (cell.x() - box.minX()) + "," + (cell.z() - box.minZ());
     }

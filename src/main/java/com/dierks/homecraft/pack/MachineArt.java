@@ -11,7 +11,8 @@ import java.util.function.Function;
  * Every painted machine there is, by its {@link ClubModels} name: the arcade cabinets, the Parlor's machines, the cups
  * and the door signs. {@link ClubModels} asks here first for a name's box model; a name nobody has painted yet keeps its
  * plain boxes. The makers are in a class a family, so several can be worked on at once:
- * {@link MachineShow} (the pieces that set the level), {@link MachineArcade}, {@link MachineSlots}, {@link MachineParlor}.
+ * {@link MachineShow} (the pieces that set the level), {@link MachineArcade}, {@link MachineSlots}, {@link MachineParlor},
+ * {@link MachineSigns}.
  *
  * <p><b>In the pack</b> a machine's pictures are {@code assets/hcm/textures/block/machine/<name>_<n>.png}: under
  * {@code block/}, because a box model's faces are looked up in the block atlas (an {@code item/} texture there is the
@@ -40,6 +41,7 @@ final class MachineArt {
             MachineArcade.add(makers);
             MachineSlots.add(makers);
             MachineParlor.add(makers);
+            MachineSigns.add(makers);
             m = new LinkedHashMap<>();
             for (Map.Entry<String, Function<String, MachineModel>> e : makers.entrySet()) {
                 if (ClubModels.named(e.getKey()) == null) {

@@ -26,7 +26,7 @@ class FloorPlansTest {
         Box box = ClubhouseSettings.defaults().highBox();
         ClubhouseSite site = ClubhousePlanner.plan(box);
         List<FloorPlans.Floor> floors = FloorPlans.floors(box);
-        assertEquals(3, floors.size(), "plan 17: downstairs, the high Parlor and the attic");
+        assertEquals(5, floors.size(), "the wing, the whole ground floor, the galleries, the Parlor and the attic");
         for (FloorPlans.Floor f : floors) {
             BufferedImage img = FloorPlans.draw(site, f);
             assertTrue(img.getWidth() > 32 * FloorPlans.CELL && img.getHeight() > 30 * FloorPlans.CELL);

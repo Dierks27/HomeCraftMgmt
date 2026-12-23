@@ -209,6 +209,7 @@ final class LiveLavaHost implements LavaHost {
                 // as above
             }
         }
+        out.addAll(Clubhouse.townExtra(g)); // Mouse Town under the Clubhouse, once it stands
         out.addAll(com.dierks.homecraft.games.castle.CastleRegions.live(g)); // Rosebell Castle's, where it fits itself
         return out;
     }

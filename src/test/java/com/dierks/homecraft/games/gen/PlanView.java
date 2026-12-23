@@ -70,6 +70,8 @@ public final class PlanView {
         final double vv;
         /** Of a thing that stands free (its corners are the box's own, not a block's), how brightly it is lit, else 0. */
         double free;
+        /** Seen only from its own side, as the game draws a block display's faces and a text's background. */
+        boolean front;
 
         Quad(double[] tl, double[] tr, double[] bl, Tex tex, double u0, double v0, double u1, double v1, int rot,
              int cull, int tint) {
@@ -383,7 +385,7 @@ public final class PlanView {
             Quad best = null;
             double least = wall + 1e-9;
             for (Quad q : here) {
-                double tt = hit(eye, d, q, 0, 0, 0);
+                double tt = q.front && dot(q.n, d) >= 0 ? -1 : hit(eye, d, q, 0, 0, 0);
                 if (tt > after && tt < least) {
                     least = tt;
                     best = q;
@@ -452,9 +454,11 @@ public final class PlanView {
 
     private final Map<Integer, List<Quad>> loose = new HashMap<>();
 
-    /** A face standing free, seen from both sides, at its corners (top left, top right, bottom left) and its picture's. */
-    private void loose(double[] tl, double[] tr, double[] bl, Tex tex, double[] uv, int rot, int tint, double light) {
+    /** A face standing free, seen from both sides (or its front alone), at its corners (top left, top right, bottom left) and its picture's. */
+    private void loose(double[] tl, double[] tr, double[] bl, Tex tex, double[] uv, int rot, int tint, double light,
+                       boolean front) {
         Quad q = new Quad(tl, tr, bl, tex, uv[0], uv[1], uv[2], uv[3], rot, -1, tint);
+        q.front = front;
         if (q.uu < 1e-9 || q.vv < 1e-9) {
             return;
         }
@@ -494,6 +498,11 @@ public final class PlanView {
      * @param own the light it is drawn in (0 to 15), or -1 for the light where it stands
      */
     private void stand(List<Quad> quads, double[] p, double[] anchor, double[] size, double yaw, double tip, int own) {
+        stand(quads, p, anchor, size, yaw, tip, own, false);
+    }
+
+    private void stand(List<Quad> quads, double[] p, double[] anchor, double[] size, double yaw, double tip, int own,
+                       boolean front) {
         double light = lightAt(p, own);
         double a = Math.toRadians(yaw);
         double t = Math.toRadians(tip);
@@ -510,7 +519,8 @@ public final class PlanView {
                 w[k] = new double[]{p[0] + x * Math.cos(a) - z * Math.sin(a), p[1] + y,
                         p[2] + x * Math.sin(a) + z * Math.cos(a)};
             }
-            loose(w[0], w[1], w[2], q.tex, new double[]{q.u0, q.v0, q.u1, q.v1}, q.rot, q.tint, own >= 15 ? 1.2 : light);
+            loose(w[0], w[1], w[2], q.tex, new double[]{q.u0, q.v0, q.u1, q.v1}, q.rot, q.tint, own >= 15 ? 1.2 : light,
+                    front);
         }
     }
 
@@ -521,13 +531,27 @@ public final class PlanView {
     /** A block display: {@code state} drawn {@code sx} x {@code sy} x {@code sz} with its low corner at the place. */
     public void block(String state, double x, double y, double z, double sx, double sy, double sz, int own)
             throws IOException {
-        stand(quadsOf(state), new double[]{x, y, z}, CORNER, new double[]{sx, sy, sz}, 0, 0, own);
+        stand(quadsOf(state), new double[]{x, y, z}, CORNER, new double[]{sx, sy, sz}, 0, 0, own, true);
     }
 
     /** A block display standing on its place by its foot's middle, turned to {@code yaw}. */
     public void turned(String state, double x, double y, double z, double sx, double sy, double sz, double yaw, int own)
             throws IOException {
-        stand(quadsOf(state), new double[]{x, y, z}, FOOT, new double[]{sx, sy, sz}, yaw, 0, own);
+        stand(quadsOf(state), new double[]{x, y, z}, FOOT, new double[]{sx, sy, sz}, yaw, 0, own, true);
+    }
+
+    /** A bar standing free by its middle, turned to {@code yaw}. */
+    public void sail(String state, double x, double y, double z, double sx, double sy, double sz, double yaw, int own)
+            throws IOException {
+        stand(quadsOf(state), new double[]{x, y, z}, MIDDLE, new double[]{sx, sy, sz}, yaw, 0, own, true);
+    }
+
+    /** A flat patch of colour (a text display's background), {@code w} x {@code h} over its place, toward {@code yaw}. */
+    public void panel(int argb, double x, double y, double z, double w, double h, double yaw, int own) {
+        BufferedImage img = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        img.setRGB(0, 0, argb);
+        stand(List.of(new Quad(new double[]{-w / 2, h, 0}, new double[]{w / 2, h, 0}, new double[]{-w / 2, 0, 0}, texOf(img), 0,
+                0, 16, 16, 0, -1, 0xFFFFFF)), new double[]{x, y, z}, CORNER, new double[]{1, 1, 1}, yaw, 0, own, true);
     }
 
     /** A flag turned on its corner about its middle, which is its place. */
@@ -544,7 +568,7 @@ public final class PlanView {
             }
             out.add(new Quad(c[0], c[1], c[2], q.tex, q.u0, q.v0, q.u1, q.v1, q.rot, -1, q.tint));
         }
-        stand(out, new double[]{x, y, z}, CORNER, new double[]{1, 1, 1}, yaw, 0, own);
+        stand(out, new double[]{x, y, z}, CORNER, new double[]{1, 1, 1}, yaw, 0, own, true);
     }
 
     /**

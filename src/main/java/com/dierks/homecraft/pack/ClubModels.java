@@ -146,6 +146,13 @@ public final class ClubModels {
         machine("video_poker", "machine_video_poker", Material.PAPER, "minecraft:block/green_wool", Kind.CABINET);
         machine("creeper_fuse", "machine_creeper_fuse", Material.CREEPER_HEAD, "minecraft:block/lime_concrete",
                 Kind.CABINET);
+        // plan 20, the great house's pictures ({@link MachineSigns}): a toadstool for the Party Room (the cups left it for
+        // the trophy hall, and the cup hangs over the way up there now), a pink bottle for the bar's silly drinks, a
+        // princess dress for the mirror. Their stand-ins: a toadstool's block, a pink bottle, a tunic (dyed pink)
+        ALL.add(new Model("door_party", Kind.DOOR, Material.RED_MUSHROOM_BLOCK, "minecraft:block/red_mushroom_block",
+                DOOR_SIZE));
+        ALL.add(new Model("door_bar", Kind.DOOR, Material.DRAGON_BREATH, "minecraft:block/pink_concrete", DOOR_SIZE));
+        ALL.add(new Model("door_dress", Kind.DOOR, Material.LEATHER_CHESTPLATE, "minecraft:block/pink_wool", DOOR_SIZE));
     }
 
     private static void machine(String game, String name, Material icon, String screen, Kind kind) {
@@ -199,6 +206,21 @@ public final class ClubModels {
     /** The sign over the Arcade Room's door ({@code arcade}) or the Trophy Room's. */
     public static Model door(boolean arcade) {
         return named(arcade ? "door_arcade" : "door_trophy");
+    }
+
+    /** The Party Room's picture: a giant toadstool, as round its Mini World's door (plan 20). */
+    public static Model party() {
+        return named("door_party");
+    }
+
+    /** The picture that shows the way to the bar's silly drinks: a pink bottle. */
+    public static Model bar() {
+        return named("door_bar");
+    }
+
+    /** The picture that shows the way to the dress-up mirror: a princess dress. */
+    public static Model dress() {
+        return named("door_dress");
     }
 
     // ---- the placeholders ---------------------------------------------------------------------------

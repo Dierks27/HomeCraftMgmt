@@ -12,8 +12,9 @@ final class HideText {
     static final String NAME = "Hide and Seek";
 
     static final List<String> RULES = List.of("One looks, everyone else hides.",
-            "The looker counts with eyes covered.", "Tap someone (or get close) to find them.",
-            "Found? Help look, or sit and watch.", "Free, just for fun.");
+            "The looker counts with eyes covered.", "Tap a curtain or a door: it opens.",
+            "Tap someone (or get close) to find them.",
+            "Found? Help look, or sit and watch.");
 
     // ---- the count ----
     static final String COVER = "&eCover your eyes!";
@@ -27,9 +28,9 @@ final class HideText {
     // ---- the seeking ----
     static final String FOUND_YOU = "&dFound you!";
     static final String HELP_NOW = "&7Now help find the others!";
-    static final String WATCH_NOW = "&7Now watch from the dance floor!";
+    static final String WATCH_NOW = "&7Now sit and watch!";
     static final String WATCH_TITLE = "&dYou were found!";
-    static final String WATCH_HERE = "&eWatch from the dance floor!";
+    static final String WATCH_HERE = "&eWatch from here!";
     static final String NEW_SEEKER = "&eYou look now!";
     static final String PUT_BACK = "&eThe game is in here!";
 
@@ -69,10 +70,16 @@ final class HideText {
         return "&aHide! &f" + seconds;
     }
 
-    /** The action bar while looking: "Looking: 2 hiding - 1:40". */
-    static String seekBar(int hidden, String left) {
-        return "&e" + hidden + " still hiding &7- " + left;
+    /** The action bar while looking: a little face for everybody who hid, green once found, and the time left. */
+    static String seekBar(int found, int all, String left) {
+        return "&a" + "\u263a ".repeat(found) + "&8" + "\u263a ".repeat(Math.max(0, all - found)) + "&7" + left;
     }
+
+    static final String CALLED = "&dCome out, come out!";
+    static final String HERE_I_AM = "&dHere I am!";
+    /** The Clubhouse kit's horn (for whoever looks) and bell (for whoever hides from a helper), once the looking may end. */
+    static final String KIT_CALL = "&dCome out, come out!";
+    static final String KIT_HERE = "&dHere I am!";
 
     /** "Pip is looking!" for an NPC seeker. */
     static String npcLooks(String npc) {

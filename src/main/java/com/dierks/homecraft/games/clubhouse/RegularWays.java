@@ -3,7 +3,9 @@ package com.dierks.homecraft.games.clubhouse;
 import com.dierks.homecraft.games.gen.api.Box;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -22,6 +24,105 @@ final class RegularWays {
     /** The Parlor's way up: the cell downstairs and the cell upstairs ({@code null}: no Parlor). */
     private final WalkGrid.Cell upFrom;
     private final WalkGrid.Cell upTo;
+
+    /** Plan 20, for Hide and Seek: a stair from one floor of the grid to another, walked over these points either way. */
+    record Stair(WalkGrid.Cell low, WalkGrid.Cell high, List<WalkGrid.Point> points) {
+    }
+
+    private List<Stair> stairs = List.of();
+    /** Plan 20: the blocks behind each closed cover, by the place they are in: no way leads through one to elsewhere. */
+    private Map<Long, String> behind = Map.of();
+    /** A place that is left into another one, and that one. */
+    private Map<String, String> through = Map.of();
+
+    /**
+     * Plan 20: Hide and Seek's ways about the house: up and down its two stairs, and never through a hiding place's
+     * curtain on the way to somewhere else.
+     */
+    static RegularWays seek(ClubhouseSite site) {
+        WalkGrid g = HidePlaces.grid(site);
+        RegularWays out = new RegularWays(g, null, null, null);
+        Box box = site.box();
+        boolean town = MouseTown.is(box); // (its stairs are steps of its one floor)
+        if (!ClubhousePlanner.high(box) && !town) {
+            return out;
+        }
+        List<Stair> stairs = new ArrayList<>();
+        for (double x : town ? new double[0] : new double[]{GrandHall.STAIR_X0 + 1.5, 31 - GrandHall.STAIR_X0 - 0.5}) {
+            double wx = box.minX() + x;
+            double y = box.minY();
+            double z = box.minZ();
+            WalkGrid.Cell low = g.at(wx, y + 1, z + GrandHall.STAIR_Z0 - 0.5);
+            WalkGrid.Cell high = g.at(wx, y + GrandHall.DECK + 1, z + GrandHall.STAIR_Z0 + 5.5);
+            if (low != null && high != null && g.floor(low) >= 0 && g.floor(high) >= 0 && g.floor(low) != g.floor(high)) {
+                stairs.add(new Stair(low, high, List.of(centre(low), new WalkGrid.Point(wx, y + 1, z + GrandHall.STAIR_Z0),
+                        new WalkGrid.Point(wx, y + GrandHall.DECK + 1, z + GrandHall.STAIR_Z0 + 5), centre(high))));
+            }
+        }
+        if (!town) { // up the doll's staircase, to her bedroom
+            double sx = box.minX() + ClubhousePlanner.PORCH_X + 0.5;
+            double y = box.minY() + 1;
+            double z = box.minZ() + ClubhousePlanner.STEP_Z[0];
+            WalkGrid.Cell low = g.at(sx, y, z + 1.5);
+            WalkGrid.Cell high = g.at(sx + 1, y + ClubhousePlanner.HOUSE_UP, z - 2.5);
+            if (low != null && high != null && g.floor(low) >= 0 && g.floor(high) >= 0 && g.floor(low) != g.floor(high)) {
+                stairs.add(new Stair(low, high, List.of(centre(low), new WalkGrid.Point(sx, y, z + 1), new WalkGrid.Point(sx,
+                        y + ClubhousePlanner.HOUSE_UP, z - 2.5), centre(high))));
+            }
+        }
+        out.stairs = List.copyOf(stairs);
+        Map<Long, String> behind = new HashMap<>();
+        for (HidePlace p : HidePlaces.of(site)) {
+            for (int n = 0; p.closed() && n < p.cells().size(); n++) {
+                WalkGrid.Cell c = g.at(p.at(box, n));
+                if (c != null) {
+                    behind.put(c.key(), p.key());
+                }
+            }
+        }
+        out.behind = Map.copyOf(behind);
+        Map<String, String> through = new HashMap<>();
+        for (HidePlace p : HidePlaces.of(site)) {
+            WalkGrid.Cell c = g.at(p.outside(box));
+            if (c != null && behind.containsKey(c.key()) && !behind.get(c.key()).equals(p.key())) {
+                through.put(p.key(), behind.get(c.key()));
+            }
+        }
+        out.through = Map.copyOf(through);
+        return out;
+    }
+
+    /** The floors Hide and Seek is played on: the one {@code c} is on and those its stairs lead to. */
+    Set<Integer> floorsFrom(WalkGrid.Cell c) {
+        Set<Integer> out = new java.util.HashSet<>(List.of(grid.floor(c)));
+        for (Stair s : stairs) {
+            if (out.contains(grid.floor(s.low())) || out.contains(grid.floor(s.high()))) {
+                out.add(grid.floor(s.low()));
+                out.add(grid.floor(s.high()));
+            }
+        }
+        return out;
+    }
+
+    /** {@code avoid} and every block behind a curtain but those of the two places this way starts and ends in. */
+    private Set<Long> around(WalkGrid.Cell a, WalkGrid.Cell b, Set<Long> avoid) {
+        if (behind.isEmpty()) {
+            return avoid;
+        }
+        Set<String> own = new java.util.HashSet<>();
+        for (WalkGrid.Cell end : List.of(a, b)) { // its own, and the one it is reached through (a nook behind a garden)
+            for (String k = behind.get(end.key()); k != null && own.add(k); ) {
+                k = through.get(k);
+            }
+        }
+        Set<Long> out = new java.util.HashSet<>(avoid == null ? Set.of() : avoid);
+        for (Map.Entry<Long, String> e : behind.entrySet()) {
+            if (!own.contains(e.getValue())) {
+                out.add(e.getKey());
+            }
+        }
+        return out;
+    }
 
     RegularWays(WalkGrid grid, WalkGrid.Cell door, WalkGrid.Cell upFrom, WalkGrid.Cell upTo) {
         this.grid = grid;
@@ -56,16 +157,15 @@ final class RegularWays {
         WalkGrid.Cell from = null;
         if (rooms.parlor()) {
             ClubhouseSite.Spot a = ClubhousePlanner.parlorArrival(box);
-            ClubhouseSite.Spot r = ClubhousePlanner.parlorReturn(box);
             up = g.at(a.x(), a.y(), a.z());
-            from = g.at(r.x(), r.y(), r.z());
+            from = door(g, site.spawns()); // out by the front door: a regular never shows the secret way in
         }
         return new RegularWays(g, door(g, site.spawns()), from, up);
     }
 
     /**
-     * The front door: of the Foyer's arrival spots on the grid, the one at the back of the Foyer nearest its middle
-     * (the furthest from the podium), on the floor with the most cells.
+     * The front door: of the arrival spots on the grid, the one at their backs nearest the middle (the southernmost row
+     * where they face north, the northernmost in the tall house, where they face south), on the floor with the most cells.
      */
     static WalkGrid.Cell door(WalkGrid g, List<ClubhouseSite.Spot> spawns) {
         WalkGrid.Cell best = null;
@@ -79,7 +179,8 @@ final class RegularWays {
             if (c == null || g.floor(c) < 0 || c.seat()) {
                 continue;
             }
-            if (best == null || s.z() > bestSpot.z() + 1e-9
+            double back = s.yaw() == 0f ? bestSpot == null ? 0 : bestSpot.z() - s.z() : bestSpot == null ? 0 : s.z() - bestSpot.z();
+            if (best == null || back > 1e-9
                     || (Math.abs(s.z() - bestSpot.z()) < 1e-9 && Math.abs(s.x() - mid) < Math.abs(bestSpot.x() - mid) - 1e-9)) {
                 best = c;
                 bestSpot = s;
@@ -127,6 +228,30 @@ final class RegularWays {
             RegularWalk.Leg leg = leg(from, a, to, b, avoid);
             return leg == null ? null : List.of(leg);
         }
+        List<RegularWalk.Leg> best = null;
+        double least = Double.MAX_VALUE;
+        for (Stair s : stairs) { // plan 20: by whichever stair is the shorter way
+            boolean up = grid.floor(a) == grid.floor(s.low()) && grid.floor(b) == grid.floor(s.high());
+            if (!up && !(grid.floor(a) == grid.floor(s.high()) && grid.floor(b) == grid.floor(s.low()))) {
+                continue;
+            }
+            WalkGrid.Cell foot = up ? s.low() : s.high();
+            WalkGrid.Cell top = up ? s.high() : s.low();
+            RegularWalk.Leg first = leg(from, a, centre(foot), foot, avoid);
+            RegularWalk.Leg second = leg(centre(top), top, to, b, avoid);
+            if (first == null || second == null || first.length() + second.length() >= least) {
+                continue;
+            }
+            least = first.length() + second.length();
+            List<WalkGrid.Point> all = new ArrayList<>(first.points()); // one walk, no jump between its parts
+            List<WalkGrid.Point> steps = up ? s.points() : s.points().reversed();
+            all.addAll(steps.subList(1, steps.size()));
+            all.addAll(second.points().subList(1, second.points().size()));
+            best = List.of(new RegularWalk.Leg(all, false));
+        }
+        if (best != null) {
+            return best;
+        }
         if (upFrom == null) {
             return null;
         }
@@ -167,7 +292,8 @@ final class RegularWays {
     }
 
     private RegularWalk.Leg leg(WalkGrid.Point from, WalkGrid.Cell a, WalkGrid.Point to, WalkGrid.Cell b,
-                                Set<Long> avoid) {
+                                Set<Long> taken) {
+        Set<Long> avoid = around(a, b, taken);
         List<WalkGrid.Cell> cells = grid.path(a, b, avoid);
         if (cells == null) {
             return null;

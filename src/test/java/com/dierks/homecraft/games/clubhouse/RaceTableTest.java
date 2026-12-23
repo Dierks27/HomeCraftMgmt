@@ -43,8 +43,10 @@ class RaceTableTest {
      * room's middle line (its rows and height as they were).
      */
     private static final Box HIGH = SETTINGS.highBox();
-    private static final int HX0 = HIGH.minX() + ClubhousePlanner.HIGH_TRACK_X0;
+    private static final int HX0 = HIGH.minX() + SecretParlor.TRACK_X0;
     private static final int HX1 = HX0 + RaceTrack.LENGTH - 1;
+    /** Plan 20: where feet stand in the high Parlor, two blocks higher than in a lower box's. */
+    private static final int HFEET = HIGH.minY() + SecretParlor.FLOOR + 1;
 
     private static long key(int x, int y, int z) {
         return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (y & 0xFFF);
@@ -126,7 +128,7 @@ class RaceTableTest {
             }
         }
         assertEquals(24, cells.size());
-        assertEquals(19, ClubhousePlanner.ALGO, "plans 18 and 19 changed the trophy hall, nothing here; plan 10 built this table; plan 11 the Arcade Room's; plan 13 grew the"
+        assertEquals(20, ClubhousePlanner.ALGO, "plan 20 moved the high Parlor two blocks up, its table with it; plans 18 and 19 changed the trophy hall; plan 10 built this table; plan 11 the Arcade Room's; plan 13 grew the"
                 + " wing round it; plan 14 the Parlor's Hold'em table; plan 15 laid the Parlor out again round it, the"
                 + " table itself block for block as it was (the owner: \"the race track is the big hit still\"); plan 17"
                 + " the high Parlor, the table moved as one piece onto the middle line (HighParlorTest)");
@@ -242,9 +244,9 @@ class RaceTableTest {
             }
         }
         assertEquals(4 + 24, lanterns, "four lanterns, and the 24 invisible lights over the table");
-        assertEquals(24 + 24 + 24 + 4 + 2 + RaceTrack.LENGTH, b.size() - without.size(), "the table, the light the"
-                + " racers run in, the barrier, four lanterns, two chains and the beam over its north row (it was"
-                + " there): nothing else is in the table's column");
+        assertEquals(24 + 24 + 24 + 4 + 24, b.size() - without.size(), "the table, the light the racers run in, the"
+                + " barrier, four lanterns, and the beam and the closed ceiling over it (plan 20): nothing else is in the"
+                + " table's column");
     }
 
     // ---- the track drawn on it -------------------------------------------------------------------------------
@@ -464,31 +466,31 @@ class RaceTableTest {
         assertEquals(ClubhousePlanner.raceTable(HIGH), spot.frame(), "plan 17: in the high Parlor");
         assertFalse(spot.own());
         assertTrue(spot.built(), "built and checked: the table is there");
-        assertEquals(ClubhousePlanner.TRACK_TABLE, host.world.at(HX0, FEET, Z0), "the table was written");
-        assertEquals(ClubhousePlanner.BARRIER, host.world.at(HX1, FEET + 2, Z1), "and its barrier");
+        assertEquals(ClubhousePlanner.TRACK_TABLE, host.world.at(HX0, HFEET, Z0), "the table was written");
+        assertEquals(ClubhousePlanner.BARRIER, host.world.at(HX1, HFEET + 2, Z1), "and its barrier");
         assertTrue(r.parlorMachines().stream().noneMatch(m -> m.game().equals("mob_races")), "it is not a machine");
         assertEquals(15, r.parlorMachines().size(), "the fifteen machines are where they were (plan 14: four more)");
 
         // a room standing without the table: the boot's build writes just that (plan 17: its lanterns hang from the
-        // high ceiling, a lantern and four links of chain each)
+        // high ceiling, a lantern and two links of chain each)
         for (int x = HX0; x <= HX1; x++) {
             for (int z = Z0; z <= Z1; z++) {
-                host.world.put(x, FEET, z, ClubhousePlanner.PARLOR_CARPET);
-                host.world.put(x, FEET + 1, z, "minecraft:air");
-                host.world.put(x, FEET + 2, z, "minecraft:air");
+                host.world.put(x, HFEET, z, ClubhousePlanner.PARLOR_CARPET);
+                host.world.put(x, HFEET + 1, z, "minecraft:air");
+                host.world.put(x, HFEET + 2, z, "minecraft:air");
             }
         }
         for (int x : new int[]{HX0, HX1}) {
-            for (int y = ClubhousePlanner.HIGH_HANG + 1; y < ClubhousePlanner.HIGH_TOP; y++) {
+            for (int y = SecretParlor.HANG + 1; y < SecretParlor.TOP; y++) {
                 host.world.put(x, HIGH.minY() + y, Z1, "minecraft:air");
             }
         }
         long before = host.world.writes;
         ClubhouseRoom updated = room();
         ready(updated);
-        assertEquals(24 + 24 + 24 + 2 * 5, host.world.writes - before, "the table, the light over it, its barrier and"
+        assertEquals(24 + 24 + 24 + 2 * 3, host.world.writes - before, "the table, the light over it, its barrier and"
                 + " the two lanterns on their chains, and nothing else, are built");
-        assertEquals(ClubhousePlanner.TRACK_TABLE, host.world.at(HX0 + 3, FEET, Z0 + 1));
+        assertEquals(ClubhousePlanner.TRACK_TABLE, host.world.at(HX0 + 3, HFEET, Z0 + 1));
         assertTrue(updated.raceTrack().built());
     }
 

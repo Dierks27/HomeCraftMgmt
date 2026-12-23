@@ -7,7 +7,7 @@ import com.dierks.homecraft.games.GameSpec;
 
 /**
  * The Motherlode: the big building pot. One set price ($5 a spin as shipped), money only; every spin feeds
- * a pot everyone can see, three Wilds takes the whole pot and the whole server is told, and it starts again at its
+ * a pot everyone can see, three Wilds takes the whole pot and everyone in the Parlor is told, and it starts again at its
  * seed ($50 as shipped: the Wild line's 10 times the price).
  *
  * <p>Its own game: {@code games.motherlode}, its own plays a day, ledger source and odds. See {@link PotSlots}.

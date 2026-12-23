@@ -137,7 +137,9 @@ final class LiveCastleHost implements CastleHost {
             facts = new Regions.WorldFacts(port.name(), listed, port.minHeight(), port.maxHeight(), port.border(),
                     port.spawn(), d == null ? null : d.safeSpot());
         }
-        return CastleRegions.problems(box, d, CastleRegions.liveOthers(games()), handBuilt(), facts);
+        List<Regions.Extra> others = new ArrayList<>(CastleRegions.liveOthers(games()));
+        others.addAll(com.dierks.homecraft.games.clubhouse.Clubhouse.townExtra(games())); // Mouse Town, once it stands
+        return CastleRegions.problems(box, d, others, handBuilt(), facts);
     }
 
     /** Every hand-built course's footprint, or {@code null} when the rows can't be read now. */

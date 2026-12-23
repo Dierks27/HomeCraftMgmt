@@ -104,10 +104,10 @@ interface GamesHost {
     }
 
     /**
-     * Tell the whole server one line (a pot machine's pot was taken), in {@code &} colour codes. Nothing in
-     * a test that doesn't listen.
+     * Tell {@code who} one line (a pot machine's pot was taken), in {@code &} colour codes. Nothing in a test that
+     * doesn't listen.
      */
-    default void broadcast(String legacy) {
+    default void tell(Collection<? extends Player> who, String legacy) {
     }
 
     /** The online player with this id, or {@code null}. */
@@ -173,8 +173,10 @@ interface GamesHost {
             }
 
             @Override
-            public void broadcast(String legacy) {
-                Bukkit.broadcast(com.dierks.homecraft.util.Text.of(legacy));
+            public void tell(Collection<? extends Player> who, String legacy) {
+                for (Player p : who) {
+                    p.sendMessage(com.dierks.homecraft.util.Text.of(legacy));
+                }
             }
 
             @Override

@@ -180,8 +180,18 @@ final class SideRooms {
             if (at != null) {
                 String key = "door:" + which;
                 keep.add(key);
-                put(w, key, which + "@" + at, at, () -> door(w, arcade, at));
+                ClubModels.Model m = WaySigns.archway(room.hand() ? null : room.box(), arcade);
+                put(w, key, m.name() + "@" + at, at, () -> door(w, m, at, room.hand() ? 1f
+                            : ClubhousePlanner.doorScale(room.box())));
             }
+        }
+        for (WaySigns.Sign sign : room.waySigns()) { // plan 20: a picture at the bar, the mirror, the way to the cups
+            if (sign.what().equals(WaySigns.DRESS) && !mirrorOn()) {
+                continue; // never a picture of something that isn't there
+            }
+            String key = "door:" + sign.what();
+            keep.add(key);
+            put(w, key, sign.what() + "@" + sign.at(), sign.at(), () -> door(w, sign.model(), sign.at(), sign.size()));
         }
         List<TrophyShelf.Cup> nowCups = List.of();
         if (s.trophyRoom()) {
@@ -403,8 +413,8 @@ final class SideRooms {
                 String label = club.games().guard(g, g::machineLabel, g.name());
                 String sig = m.game() + "@" + m.at() + (label.equals(g.name()) ? "" : "#" + label);
                 // plan 13: a board game an owner-built room placed is drawn as a board, at the board's own size
-                put(w, key, sig, m.at(), board ? () -> wallBoard(w, m.game(), m.at(), ClubhousePlanner.BOARD_W,
-                        ClubhousePlanner.BOARD_H) : () -> machine(w, m.game(), m.at()));
+                put(w, key, sig, m.at(), board ? () -> wallBoard(w, new ClubhousePlanner.Board(m.game(), m.at(),
+                        ClubhousePlanner.BOARD_W, ClubhousePlanner.BOARD_H)) : () -> machine(w, m.game(), m.at()));
             }
             // plan 13: the generated Parlor's wall boards (the sportsbook's), each only while its game is there and open
             List<ClubhousePlanner.Board> boards = room.parlorBoards();
@@ -418,7 +428,7 @@ final class SideRooms {
                 keep.add(key);
                 String label = club.games().guard(g, g::machineLabel, g.name());
                 String sig = bd + (label.equals(g.name()) ? "" : "#" + label);
-                put(w, key, sig, bd.at(), () -> wallBoard(w, bd.game(), bd.at(), bd.width(), bd.height()));
+                put(w, key, sig, bd.at(), () -> wallBoard(w, bd));
                 if (g instanceof Sportsbook sb) { // 0.56.0: tonight's games on the board, kept up to date
                     // 0.57.1 (the owner: "The games should rotate through, they only show the first 4-5 games"): every
                     // game on the board, WALL_GAMES at a time, the next page every WALL_PAGE_SECONDS
@@ -572,7 +582,11 @@ final class SideRooms {
      * without the pack too). A row of tap targets over its face, one a block, each opens {@code machine:<game>} (the
      * games of chance's own gate), and its name hangs over it.
      */
-    private Shown wallBoard(World w, String gameId, ClubhousePlanner.Place3 at, int width, int height) {
+    private Shown wallBoard(World w, ClubhousePlanner.Board bd) {
+        String gameId = bd.game();
+        ClubhousePlanner.Place3 at = bd.at();
+        int width = bd.width();
+        int height = bd.height();
         // 0.56.0: a wall board is the dark board, for everyone, with its live lines on it (a cabinet-sized model in
         // front of a seven-wide wall read as one machine standing in an empty space)
         ClubModels.Model m = null;
@@ -600,8 +614,10 @@ final class SideRooms {
         }
         Game game = club.games().game(gameId);
         String name = game != null ? club.games().guard(game, game::machineLabel, game.name()) : gameId;
-        all.add(label(w, new Location(w, g[6] + g[10] * 0.15, at.y() + BOARD_UP + g[4] + 0.15,
-                g[7] + g[11] * 0.15), "&a" + name, 0.6f).getUniqueId());
+        if (bd.named()) {
+            all.add(label(w, new Location(w, g[6] + g[10] * 0.15, at.y() + BOARD_UP + g[4] + 0.15,
+                    g[7] + g[11] * 0.15), "&a" + name, 0.6f).getUniqueId());
+        }
         if (game instanceof Sportsbook) {
             TextDisplay text = w.spawn(new Location(w, g[6] - g[10] * (0.5 - BOARD_THICK - 0.02), at.y() + BOARD_UP + 0.1,
                     g[7] - g[11] * (0.5 - BOARD_THICK - 0.02), WallBoards.snap(at.yaw()), 0f), TextDisplay.class, e -> {
@@ -780,16 +796,21 @@ final class SideRooms {
                 if (!allOf(PARLOR_WAY_IN, p::hasPermission)) {
                     return; // nothing at all: no message, no sound
                 }
+                if (HideAndSeek.roundOn(club.games())) {
+                    return; // plan 20: whoever hides crouches, and may tap a book: in a round it is one like any other
+                }
                 if (!p.isSneaking()) {
                     return; // 0.52.1: only a crouched tap opens it; a plain tap on the book does nothing at all
                 }
                 p.playSound(e.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 0.9f, 0.8f);
                 p.playSound(p.getLocation(), Sound.BLOCK_WOODEN_DOOR_OPEN, 0.8f, 0.7f);
                 club.moveTo(p, room.parlorArrival());
+                club.parlorGuard().entered(p); // no name tag through the floor, not even for a second
             }
             case "parlor:out" -> {
                 p.playSound(p.getLocation(), Sound.BLOCK_WOODEN_DOOR_CLOSE, 0.8f, 1.0f);
                 club.moveTo(p, room.parlorReturn());
+                club.parlorLeft(p.getUniqueId());
             }
             case RaceShow.KID_TAP -> {
                 // plan 11, the Arcade Room's race table: a chime and sparkles, then the racers' screen through
@@ -816,7 +837,8 @@ final class SideRooms {
                     if (!p.hasPermission(com.dierks.homecraft.games.PlayGate.PERMISSION_CHANCE)) {
                         return; // never an error wall: the machine just doesn't answer
                     }
-                    if (room.inParlor(p.getWorld().getName(), p.getX(), p.getY(), p.getZ())) {
+                    if (ParlorGuard.may(p)
+                            && room.inParlor(p.getWorld().getName(), p.getX(), p.getY(), p.getZ())) {
                         club.games().parlorGuest(p.getUniqueId()); // in now, for this tap's gate
                     }
                     String what = tap.substring("machine:".length());
@@ -845,15 +867,43 @@ final class SideRooms {
         p.spawnParticle(Particle.END_ROD, p.getLocation().add(0, 1, 0), 20, 0.4, 0.7, 0.4, 0.04);
     }
 
-    /** The Clubhouse's visitors standing in the Game Parlor, told to the games (their gate lets chance through there). */
+    /**
+     * The players standing in the Game Parlor, told to the games (their gate lets chance through there, and what is heard
+     * there goes to them alone); plan 20: nobody else may be in there ({@link ParlorGuard}).
+     */
     private void parlorGuests(ClubhouseRoom room, World w) {
-        List<UUID> in = new ArrayList<>();
-        for (Player p : w.getPlayers()) {
-            if (room.inParlor(w.getName(), p.getX(), p.getY(), p.getZ())) {
-                in.add(p.getUniqueId());
+        club.games().parlorGuests(club.parlorGuard().second(w.getPlayers(), ParlorGuard.Where.of(room),
+                club::outOfParlor));
+        if (room.parlorStar() != null && ++keysAt % ParlorKeys.EVERY == 0) {
+            for (String name : ParlorKeys.tell(org.bukkit.Bukkit.getOnlinePlayers(), id -> keysTold(room, id), id -> {
+                keysTold.add(id);
+                try {
+                    room.meta(ParlorKeys.TOLD + id, "1");
+                } catch (Exception e) {
+                    // not kept: read again after the next restart
+                }
+            }, (admin, line) -> admin.sendMessage(Text.of(line)))) {
+                club.plugin().getLogger().info("[Parlor] told the admins that " + name + " can open the secret Game Parlor");
             }
         }
-        club.games().parlorGuests(in);
+    }
+
+    private int keysAt;
+    private final Set<UUID> keysTold = new HashSet<>();
+
+    /** Whether the admins have read that {@code id} can open the Parlor (when that can't be read now: not again now). */
+    private boolean keysTold(ClubhouseRoom room, UUID id) {
+        if (!keysTold.contains(id)) {
+            try {
+                if (room.meta(ParlorKeys.TOLD + id) == null) {
+                    return false;
+                }
+            } catch (Exception e) {
+                return true;
+            }
+            keysTold.add(id);
+        }
+        return true;
     }
 
     // ---- the secret room's own trophies, one set per visitor -------------------------------------------
@@ -1213,15 +1263,30 @@ final class SideRooms {
         return new Shown(gameId, all, models, plain);
     }
 
-    /** A door sign: the model, drawn 1.5 times, or its stand-in (a lever: a joystick; a totem: a trophy). */
-    private Shown door(World w, boolean arcade, ClubhousePlanner.Place3 at) {
-        ClubModels.Model m = ClubModels.door(arcade);
-        List<UUID> models = List.of(model(w, m, loc(w, at, 0)).getUniqueId());
+    /** Whether the dress-up mirror may stand in the Clubhouse ({@code dressup.mirror}). */
+    private boolean mirrorOn() {
+        com.dierks.homecraft.dressup.DressService d = club.plugin() == null ? null : club.plugin().wardrobe();
+        return d != null && d.settings().enabled() && d.settings().mirror();
+    }
+
+    /** What a sign is without the pack: its item, a tunic dyed the dress's pink. */
+    private static ItemStack standIn(ClubModels.Model m) {
+        ItemStack it = new ItemStack(m.fallback());
+        if (it.getItemMeta() instanceof org.bukkit.inventory.meta.LeatherArmorMeta meta) {
+            meta.setColor(org.bukkit.Color.fromRGB(0xFF86C4));
+            it.setItemMeta(meta);
+        }
+        return it;
+    }
+
+    /** A door sign: the model, drawn {@code size} times its own size, or its stand-in (a lever: a joystick; a totem). */
+    private Shown door(World w, ClubModels.Model m, ClubhousePlanner.Place3 at, float size) {
+        List<UUID> models = List.of(model(w, m, loc(w, at, 0), size).getUniqueId());
         List<UUID> plain = List.of(w.spawn(loc(w, at, 0), ItemDisplay.class, e -> {
             hidden(e);
-            e.setItemStack(new ItemStack(m.fallback()));
+            e.setItemStack(standIn(m));
             e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
-            e.setTransformation(scale(1.6f));
+            e.setTransformation(scale(1.6f * size));
             e.setRotation(at.yaw(), 0f);
             e.setBrightness(new Display.Brightness(15, 15));
         }).getUniqueId());
@@ -1284,11 +1349,15 @@ final class SideRooms {
 
     /** A model's display: {@code item_model hcm:<name>}, drawn as built ({@code NONE}), its north side to its yaw. */
     private ItemDisplay model(World w, ClubModels.Model m, Location at) {
+        return model(w, m, at, 1f);
+    }
+
+    private ItemDisplay model(World w, ClubModels.Model m, Location at, float size) {
         return w.spawn(at, ItemDisplay.class, e -> {
             hidden(e);
             e.setItemStack(modelItem(m));
             e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
-            e.setTransformation(scale(m.scale()));
+            e.setTransformation(scale(m.scale() * size));
             e.setRotation(at.getYaw(), 0f);
         });
     }
@@ -1446,6 +1515,7 @@ final class SideRooms {
         if (club.games() != null) {
             club.games().parlorGuests(List.of());
         }
+        club.parlorGuard().stop();
         applied.clear();
         lavaAt = null;
         cups = List.of();

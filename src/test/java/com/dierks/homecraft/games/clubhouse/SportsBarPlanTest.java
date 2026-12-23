@@ -199,6 +199,18 @@ class SportsBarPlanTest {
                 }
             }
         }
+        // plan 20: the Parlor's closed ceiling out again (there was air between the beams), its lamps back on chains
+        for (int i = 1; i <= 14; i++) {
+            for (int k = ClubhousePlanner.MAIN_Z + 1; k < BOX.sizeZ() - 1; k++) {
+                all.remove(key(i, ClubhousePlanner.UP_TOP, k), ClubhousePlanner.MARBLE_WHITE);
+            }
+        }
+        for (int[] c : ClubhousePlanner.CARD_PENDANTS) {
+            all.put(key(c[0], ClubhousePlanner.UP_TOP, c[1]), ClubhousePlanner.CHAIN);
+        }
+        for (int i : new int[]{ClubhousePlanner.TRACK_X0, ClubhousePlanner.TRACK_X0 + 7}) {
+            all.put(key(i, ClubhousePlanner.UP_TOP, ClubhousePlanner.TRACK_Z0 + 2), ClubhousePlanner.CHAIN);
+        }
         palette = new ArrayList<>();
         ops = new ArrayList<>();
         for (Map.Entry<String, String> e : all.entrySet()) {

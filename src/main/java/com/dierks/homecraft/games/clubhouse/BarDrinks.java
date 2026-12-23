@@ -3,14 +3,9 @@ package com.dierks.homecraft.games.clubhouse;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
-import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.attribute.Attribute;
-import org.bukkit.attribute.AttributeInstance;
-import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
@@ -30,16 +25,15 @@ import java.util.concurrent.ThreadLocalRandom;
  * <p><b>The silly things</b> ({@link Silly}): tiny you, super bouncy, floaty, zoomy, glowing, big burps and hiccups,
  * hearts, a rainbow trail, a music cloud. Each lasts {@link #SILLY_TICKS} or less; a new drink replaces the last one.
  * Potion effects are the plugin's own (the games' effect guard lets a plugin's through) and end when the visit does,
- * since leaving puts the player's own state back. Tiny you is a transient scale modifier (never saved with the
- * player), taken off when it runs out, when the player leaves the Clubhouse and when the Clubhouse stops.
+ * since leaving puts the player's own state back. Tiny you is the potion that makes a mouse ({@link ClubSizes}, which
+ * also sees to it that nobody grows back in a hole).
  *
  * <p><b>Tinier still in the Mini World</b> (0.61.0; the owner: "its really fun to drink the bottle of shrinking in the
- * bar and then run into mini world and get even smaller!"): tiny you and the Mini World's size multiply, to about a
- * quarter of a block tall. While its drinker is in the Mini World tiny you lasts longer, up to
- * {@code games.clubhouse.trophy_room.mini_drink_seconds} from the drink ({@link #tinyLimit}), and ends as they leave it;
- * five seconds before it wears off there, a soft chime and a few sparkles say so ({@link #warnAt}). The shrink-bottle
- * stand by the Mini World's doorways gives tiny you every time ({@link #drinkTiny}). It never wears off inside the Mouse
- * House's mouse hole: it waits until its drinker is through ({@code Clubhouse#inMouseHole}).
+ * bar and then run into mini world and get even smaller!") and in Mouse Town: about a quarter of a block tall. Plan 20:
+ * tiny you lasts {@link #TINY_TICKS} everywhere (longer when {@code games.clubhouse.trophy_room.mini_drink_seconds} says
+ * so), and every sip starts it again; five seconds before it wears off a soft chime and a few sparkles say so. The
+ * shrink-bottle stand by the Mini World's doorways and the bottles on the toadstool tables give it every time
+ * ({@link #drinkTiny}, {@link #sip}), and a bite of the cake beside them ends it ({@link #cake}).
  *
  * <p>Everything here runs on the main thread from the Clubhouse's tick.
  */
@@ -52,9 +46,9 @@ final class BarDrinks {
     static final int GULPS = 3;
     /** A tap on the shelf within this long of the last is the same tap (both hands, a held button). */
     static final long TAP_MS = 1_200;
-    /** Tiny you's size. */
-    static final double TINY = 0.5;
-    /** 0.61.0: the warning before tiny you wears off in the Mini World comes this long before (ticks). */
+    /** How long tiny you lasts (ticks): long enough to go exploring. A cake ends it any time. */
+    static final int TINY_TICKS = 4 * 60 * 20;
+    /** 0.61.0: the warning before tiny you wears off in the Mini World comes this long before (ticks; plan 20: everywhere). */
     static final int WARN_TICKS = 5 * 20;
 
     /** What a drink does. */
@@ -63,7 +57,6 @@ final class BarDrinks {
     }
 
     private final Clubhouse club;
-    private final NamespacedKey tinyKey;
     /** Each drinker: the drink in progress or the silly thing running. */
     private final Map<UUID, Drinker> drinkers = new HashMap<>();
     private final Map<UUID, Long> tapAt = new HashMap<>();
@@ -80,7 +73,6 @@ final class BarDrinks {
 
     BarDrinks(Clubhouse club) {
         this.club = club;
-        this.tinyKey = club.plugin() == null ? null : new NamespacedKey(club.plugin(), "clubhouse_tiny");
     }
 
     /** A pick of what a drink does, never the same twice in a row for one player when it can help it. */
@@ -106,17 +98,33 @@ final class BarDrinks {
         drink(p, shelf, slot, now, Silly.TINY);
     }
 
-    /**
-     * How long tiny you lasts (ticks from its start) for a drinker who is ({@code inMini}) or isn't in the Mini World now
-     * (pure): {@code miniTicks} there (never less than outside), {@link #SILLY_TICKS} anywhere else.
-     */
-    static int tinyLimit(boolean inMini, int miniTicks) {
-        return inMini ? Math.max(SILLY_TICKS, miniTicks) : SILLY_TICKS;
+    /** Plan 20: {@code p} tapped the pink bottle on a toadstool table (it is never empty): tiny you. */
+    void sip(Player p, long now) {
+        Long last = tapAt.get(p.getUniqueId());
+        if (last == null || now - last >= TAP_MS) {
+            tapAt.put(p.getUniqueId(), now);
+            start(p, Silly.TINY);
+        }
     }
 
-    /** Whether the wearing-off warning plays at {@code t} ticks into tiny you (pure): in the Mini World, once. */
-    static boolean warnAt(int t, boolean inMini, int miniTicks) {
-        return inMini && t == tinyLimit(true, miniTicks) - WARN_TICKS;
+    /** Plan 20: {@code p} had a bite of the cake: the potion is over, and they grow where there is room. */
+    void cake(Player p) {
+        p.getWorld().playSound(p.getLocation(), Sound.ENTITY_GENERIC_EAT, 0.8f, 1.2f);
+        Drinker d = drinkers.get(p.getUniqueId());
+        if (d != null && d.silly == Silly.TINY) {
+            drinkers.remove(p.getUniqueId());
+            end(p, d.silly);
+        }
+    }
+
+    /** How long tiny you lasts (ticks from its start), with {@code miniTicks} from config (pure). */
+    static int tinyLimit(int miniTicks) {
+        return Math.max(TINY_TICKS, miniTicks);
+    }
+
+    /** Whether the wearing-off warning plays at {@code t} ticks into tiny you (pure): once. */
+    static boolean warnAt(int t, int miniTicks) {
+        return t == tinyLimit(miniTicks) - WARN_TICKS;
     }
 
     private void drink(Player p, org.bukkit.block.Block shelf, int slot, long now, Silly only) {
@@ -130,8 +138,13 @@ final class BarDrinks {
             p.playSound(p.getLocation(), Sound.BLOCK_GLASS_HIT, 0.6f, 1.4f); // an empty place: nothing to drink
             return;
         }
+        start(p, only);
+    }
+
+    private void start(Player p, Silly only) {
+        UUID id = p.getUniqueId();
         Drinker was = drinkers.get(id);
-        if (was != null) {
+        if (was != null && !(was.silly == Silly.TINY && only == Silly.TINY)) { // (another sip of the same only starts it again)
             end(p, was.silly); // a new drink replaces the last silly thing
         }
         Silly s = only != null ? only
@@ -197,19 +210,15 @@ final class BarDrinks {
             }
             int t = d.age - start;
             boolean tiny = d.silly == Silly.TINY;
-            boolean inMini = tiny && club.inMiniWorld(en.getKey());
-            int limit = tiny ? tinyLimit(inMini, club.settings().miniDrinkSeconds() * 20) : SILLY_TICKS;
+            int limit = tiny ? tinyLimit(club.settings().miniDrinkSeconds() * 20) : SILLY_TICKS;
             if (t == 0) {
                 begin(p, d.silly);
             } else if (t >= limit) {
-                if (tiny && club.inMouseHole(p)) {
-                    continue; // 0.61.0: never grows back in the mouse hole: as soon as they are through it
-                }
                 end(p, d.silly);
                 it.remove();
             } else {
                 during(p, d.silly, t);
-                if (tiny && warnAt(t, inMini, club.settings().miniDrinkSeconds() * 20)) {
+                if (tiny && warnAt(t, club.settings().miniDrinkSeconds() * 20)) {
                     Location at = p.getLocation().add(0, 0.3, 0);
                     p.playSound(at, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.9f, 0.7f); // 0.61.0: five seconds to go
                     p.getWorld().spawnParticle(Particle.WAX_OFF, at, 10, 0.15, 0.2, 0.15, 0.0);
@@ -226,7 +235,7 @@ final class BarDrinks {
         int secs = SILLY_TICKS;
         switch (s) {
             case TINY -> {
-                scale(p, TINY);
+                club.sizes().potion(p.getUniqueId(), true);
                 p.getWorld().playSound(at, Sound.ENTITY_BAT_TAKEOFF, 0.5f, 2.0f);
             }
             case BOUNCY -> effect(p, PotionEffectType.JUMP_BOOST, secs, 2);
@@ -248,7 +257,7 @@ final class BarDrinks {
     /** While it lasts: the ones that are particles and sounds keep going. */
     private void during(Player p, Silly s, int t) {
         Location feet = p.getLocation();
-        Location head = feet.clone().add(0, 2.1 * (s == Silly.TINY ? TINY : 1), 0);
+        Location head = feet.clone().add(0, 2.1 * club.sizes().of(p.getUniqueId()), 0);
         switch (s) {
             case BURPS -> {
                 if (t % 50 == 25 && t < SILLY_TICKS - 40) { // a hiccup every couple of seconds
@@ -309,7 +318,7 @@ final class BarDrinks {
     /** The silly thing is over: anything it changed goes back (its effects end by themselves). */
     private void end(Player p, Silly s) {
         if (s == Silly.TINY) {
-            scale(p, 1);
+            club.sizes().potion(p.getUniqueId(), false);
         }
         for (PotionEffectType type : new PotionEffectType[]{PotionEffectType.JUMP_BOOST, PotionEffectType.LEVITATION,
                 PotionEffectType.SLOW_FALLING, PotionEffectType.SPEED, PotionEffectType.GLOWING}) {
@@ -335,31 +344,12 @@ final class BarDrinks {
         p.addPotionEffect(new PotionEffect(type, ticks, amplifier, true, false, true));
     }
 
-    /** Tiny you: a transient modifier (never saved with the player); {@code 1} takes it off. */
-    private void scale(Player p, double size) {
-        if (tinyKey == null) {
-            return;
-        }
-        AttributeInstance a = p.getAttribute(Attribute.SCALE);
-        if (a == null) {
-            return;
-        }
-        a.removeModifier(tinyKey);
-        if (size != 1) {
-            a.addTransientModifier(new AttributeModifier(tinyKey, size - 1,
-                    AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
-        }
-    }
-
     /** {@code id} left the Clubhouse (or quit): whatever their drink changed goes back now. */
     void gone(UUID id, Player p) {
         tapAt.remove(id);
         Drinker d = drinkers.remove(id);
         if (p != null && d != null) {
             end(p, d.silly);
-        }
-        if (p != null) {
-            scale(p, 1); // whatever happened, nobody leaves tiny
         }
     }
 
@@ -369,7 +359,6 @@ final class BarDrinks {
             Player p = Bukkit.getPlayer(id);
             if (p != null) {
                 end(p, drinkers.get(id).silly);
-                scale(p, 1);
             }
         }
         drinkers.clear();

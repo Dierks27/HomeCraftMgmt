@@ -33,13 +33,14 @@ class CastleToySpotTest {
             }
         }
         Set<List<Double>> places = new java.util.HashSet<>();
+        Set<List<Double>> tall = new java.util.HashSet<>();
         for (Object[] room : rooms) {
             Box box = (Box) room[0];
             ClubhousePlanner.Rooms built = (ClubhousePlanner.Rooms) room[1];
             ClubhouseSite site = ClubhousePlanner.plan(box, built);
             ClubMirrorSpot.Spot s = CastleToySpot.pick(site, built);
             assertNotNull(s, "a place in " + box);
-            places.add(List.of(s.x() - box.minX(), s.y() - box.minY(), s.z() - box.minZ()));
+            (ClubhousePlanner.high(box) ? tall : places).add(List.of(s.x() - box.minX(), s.y() - box.minY(), s.z() - box.minZ()));
             assertEquals(box.minY() + 1.0, s.y());
             List<ClubhousePlanner.Prop> christmas = ChristmasDecor.props(box, true, List.of(), List.of(), Set.of());
             assertNull(ClubMirrorSpot.blocked(s, ClubMirrorSpot.blocks(site.plan()), site.spawns(),
@@ -58,22 +59,24 @@ class CastleToySpotTest {
             WalkGrid.Point toy = new WalkGrid.Point(x, s.y(), z);
             assertTrue(stands.stream().anyMatch(p -> Math.hypot(p.x() - x, p.z() - z) < 2.5 && sight.sees(p, toy)),
                     "and it can be walked up to");
-            ClubhouseSite.Spot first = site.spawns().get(0); // whoever comes alone, looking north
+            ClubhouseSite.Spot first = site.spawns().get(0); // whoever comes alone, looking north (plan 20: south)
+            double ahead = first.yaw() == 0f ? z - first.z() : first.z() - z;
             assertTrue(sight.sees(new WalkGrid.Point(first.x(), first.y(), first.z()), toy)
-                    && Math.abs(Math.toDegrees(Math.atan2(x - first.x(), first.z() - z))) < 30, "before her eyes as she comes");
-            for (ChristmasFunDecor.Place p : ChristmasFunDecor.ELF_SPOTS) {
+                    && Math.abs(Math.toDegrees(Math.atan2(x - first.x(), ahead))) < 30, "before her eyes as she comes");
+            for (ChristmasFunDecor.Place p : ChristmasFunDecor.elves(box)) {
                 assertTrue(p.z() >= ClubhousePlanner.MAIN_Z || Math.max(Math.abs(x - box.minX() - p.x()),
                         Math.abs(z - box.minZ() - p.z())) >= (CastleToySpot.TAP_W + 0.8) / 2, "clear of the Elf " + p.name());
             }
         }
         System.out.println("the toy castle stands at " + places);
         assertEquals(1, places.size(), "the main room never moves, so neither does it: " + places);
+        assertEquals(Set.of(List.of(16.0, 1.0, 25.0)), tall, "the tall house: in the niche made for it");
     }
 
     /** Where the toy first stood: whoever came from the Foyer to the Elf beside the fireplace tapped the toy instead. */
     @Test
     void neverBetweenTheElfAndWhoeverFindsHim() {
-        Box box = SETTINGS.highBox();
+        Box box = SETTINGS.box();
         ClubhouseSite site = ClubhousePlanner.plan(box, new ClubhousePlanner.Rooms(true, true));
         ClubMirrorSpot.Spot corner = new ClubMirrorSpot.Spot(box.minX() + 4, box.minY() + 1.0,
                 box.minZ() + ClubhousePlanner.MAIN_Z - 1, 0, -1);

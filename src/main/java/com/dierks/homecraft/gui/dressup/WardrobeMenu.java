@@ -1,6 +1,7 @@
 package com.dierks.homecraft.gui.dressup;
 
 import com.dierks.homecraft.HomeCraftManagement;
+import com.dierks.homecraft.dressup.DressCatalog;
 import com.dierks.homecraft.dressup.DressRules;
 import com.dierks.homecraft.dressup.DressRules.Buy;
 import com.dierks.homecraft.dressup.DressService;
@@ -9,6 +10,7 @@ import com.dierks.homecraft.dressup.Outfit;
 import com.dierks.homecraft.dressup.Piece;
 import com.dierks.homecraft.dressup.Piece.Kind;
 import com.dierks.homecraft.dressup.WardrobeLayout;
+import com.dierks.homecraft.dressup.WardrobePage;
 import com.dierks.homecraft.gui.Menu;
 import com.dierks.homecraft.gui.MenuStyle;
 import com.dierks.homecraft.gui.Menus;
@@ -23,6 +25,7 @@ import io.papermc.paper.datacomponent.item.TooltipDisplay;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Color;
 import org.bukkit.Material;
+import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -37,6 +40,10 @@ import java.util.UUID;
  * everything off. A tap on a silhouette shows how it is got: a page that asks "buy it?" with its price in tokens and a
  * green and a red button, or the picture of its goal with how many are left. The unicorn is under the rows.
  *
+ * <p>There are two pages with the same rows ({@link WardrobePage}): the princess's, pink, and the gentleman's, blue. The
+ * picture at the bottom right (a top hat, a moustache and a bow tie; or a crown over a pink dress) turns to the other one,
+ * and the Wardrobe opens at the page somebody used last.
+ *
  * <p>Opened by {@code /hcm wardrobe} and by tapping the mirror in the Clubhouse. A games screen ({@link GameScreen}), so
  * it opens in the Clubhouse and the Hub too: it never hands anyone an item (a piece worn at home goes into an armour
  * slot by {@link DressService}, not from here), and like every {@link Menu} each click and drag is cancelled.
@@ -50,9 +57,12 @@ public final class WardrobeMenu extends Menu implements GameScreen {
     /** Whether the unicorn's "buy it?" page is shown. */
     private final boolean askingUnicorn;
     private final boolean draws;
+    /** The page shown, and the one a piece's own page goes back to. */
+    private final WardrobePage page;
 
     private WardrobeMenu(HomeCraftManagement plugin, Player player, Runnable back, Piece asking, boolean askingUnicorn) {
         super(plugin);
+        this.page = plugin.wardrobe() == null ? WardrobePage.PRINCESS : plugin.wardrobe().page(player.getUniqueId());
         this.player = player;
         this.back = back;
         this.asking = asking;
@@ -108,7 +118,7 @@ public final class WardrobeMenu extends Menu implements GameScreen {
             case HEAD -> piece.plain();
             case DRESS -> Material.LEATHER_CHESTPLATE;
             case SHOES -> Material.LEATHER_BOOTS;
-            case WINGS -> Material.FEATHER;
+            case WINGS -> DressCatalog.cape(piece) ? Material.ELYTRA : Material.FEATHER;
         };
     }
 
@@ -143,15 +153,16 @@ public final class WardrobeMenu extends Menu implements GameScreen {
         return item;
     }
 
-    /** The pink panes between the pictures. */
+    /** The panes between the pictures: pink on the princess's page, blue on the gentleman's. */
     private static final ItemStack PANE = Menus.icon(Material.PINK_STAINED_GLASS_PANE, " ");
+    private static final ItemStack BLUE_PANE = Menus.icon(Material.LIGHT_BLUE_STAINED_GLASS_PANE, " ");
 
     // ---- the screens -------------------------------------------------------------------------------------------------
 
     @Override
     protected void build() {
         for (int i = 0; i < WardrobeLayout.SIZE; i++) {
-            set(i, PANE, null);
+            set(i, page == WardrobePage.GENTLEMAN ? BLUE_PANE : PANE, null);
         }
         if (askingUnicorn) {
             buildAskUnicorn();
@@ -170,13 +181,13 @@ public final class WardrobeMenu extends Menu implements GameScreen {
         for (Kind kind : Kind.values()) {
             Piece on = outfit.get(kind);
             if (on == null) {
-                set(WardrobeLayout.row(kind), Menus.icon(Material.ARMOR_STAND, "&7" + kind.title()), null);
+                set(WardrobeLayout.row(kind), Menus.icon(Material.ARMOR_STAND, "&7" + page.title(kind)), null);
             } else {
                 set(WardrobeLayout.row(kind), glint(piece(on, true, "&d&l" + on.name() + " &a✔", "&7Tap: take it off")),
                         e -> act(service.takeOff(player, kind), false));
             }
         }
-        for (Map.Entry<Piece, Integer> at : WardrobeLayout.slots().entrySet()) {
+        for (Map.Entry<Piece, Integer> at : WardrobeLayout.slots(page).entrySet()) {
             Piece p = at.getKey();
             boolean mine = service.owns(id, p);
             if (mine && outfit.has(p)) {
@@ -193,6 +204,7 @@ public final class WardrobeMenu extends Menu implements GameScreen {
         set(WardrobeLayout.OFF, picture(DressArt.OFF, Material.ARMOR_STAND, -1, "&fTake everything off"),
                 e -> act(service.takeOffAll(player), false));
         unicornTile();
+        pageTile();
         set(WardrobeLayout.TOKENS, Menus.exact(Menus.icon(Material.SUNFLOWER, "&6Your tokens: &e"
                 + plugin.tokens().balance(id)), plugin.tokens().balance(id)), null);
         set(WardrobeLayout.EXIT, Menus.exit(plugin, player, back != null), e -> {
@@ -201,6 +213,19 @@ public final class WardrobeMenu extends Menu implements GameScreen {
             } else {
                 e.getWhoClicked().closeInventory();
             }
+        });
+    }
+
+    /** The other page's picture: one tap turns to it. */
+    private void pageTile() {
+        WardrobePage to = page.other();
+        ItemStack tile = to == WardrobePage.GENTLEMAN
+                ? picture(DressArt.GENTLEMAN, Material.LEATHER_CHESTPLATE, 0x1C1D26, "&b&lSuits", "&7Tap: hats, suits, capes")
+                : picture(DressArt.PRINCESS, Material.GOLDEN_HELMET, -1, "&d&lDresses", "&7Tap: crowns, dresses, wings");
+        set(WardrobeLayout.PAGE, tile, e -> {
+            plugin.wardrobe().turnPage(player, to);
+            player.playSound(player.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 0.7f, 1.2f);
+            main().open(player);
         });
     }
 

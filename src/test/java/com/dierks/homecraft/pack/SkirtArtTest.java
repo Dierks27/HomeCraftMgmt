@@ -3,6 +3,7 @@ package com.dierks.homecraft.pack;
 import com.dierks.homecraft.dressup.DressCatalog;
 import com.dierks.homecraft.dressup.Piece;
 import com.dierks.homecraft.dressup.Piece.Kind;
+import com.dierks.homecraft.dressup.WardrobePage;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -119,7 +120,7 @@ class SkirtArtTest {
         assertTrue(DressArt.names().containsAll(SkirtArt.names()));
         assertTrue(PackModels.modelNames().containsAll(SkirtArt.names()));
         assertEquals("skirt_pink", SkirtArt.name("dress_pink"), "the name CraftBridge Client looks for");
-        for (Piece dress : DressCatalog.of(Kind.DRESS)) {
+        for (Piece dress : DressCatalog.of(Kind.DRESS, WardrobePage.PRINCESS)) {
             for (String part : List.of("", "_seated", "_waist")) {
                 String name = SkirtArt.name(dress.id()) + part;
                 JsonObject model = json(ClubModels.itemPath(name)).getAsJsonObject("model");
@@ -279,7 +280,7 @@ class SkirtArtTest {
     @Test
     void eachIsPaintedInItsOwnDresssColours() throws IOException {
         Set<String> seen = new HashSet<>();
-        for (Piece dress : DressCatalog.of(Kind.DRESS)) {
+        for (Piece dress : DressCatalog.of(Kind.DRESS, WardrobePage.PRINCESS)) {
             byte[] png = FILES.get(DressArt.sheetPath(SkirtArt.name(dress.id())));
             assertNotNull(png);
             BufferedImage img = ImageIO.read(new ByteArrayInputStream(png));
@@ -316,7 +317,7 @@ class SkirtArtTest {
                 assertTrue(!new String(f.getValue(), StandardCharsets.UTF_8).contains("skirt_"), f.getKey());
             }
         }
-        for (Piece dress : DressCatalog.of(Kind.DRESS)) {
+        for (Piece dress : DressCatalog.of(Kind.DRESS, WardrobePage.PRINCESS)) {
             assertArrayEquals(DressArt.png(DressArt.skirt(dress), 64, 32),
                     FILES.get(DressArt.layerPath("humanoid_leggings", dress.id())));
         }
@@ -331,5 +332,16 @@ class SkirtArtTest {
         assertNotNull(without.get(DressArt.sheetPath("skirt_pink")), "which still needs the sheet");
         assertNull(without.get(DressArt.sheetPath("skirt_blue")));
         assertNotNull(without.get(ClubModels.itemPath("skirt_blue")));
+    }
+
+    @Test
+    void aSuitHasNoSkirt() {
+        List<String> hers = DressCatalog.of(Kind.DRESS, WardrobePage.PRINCESS).stream().map(p -> SkirtArt.name(p.id()))
+                .toList();
+        for (String name : DressArt.names()) { // cut from a suit's id, a skirt would have a name nobody ever gave
+            assertTrue(!name.startsWith("skirt_") || hers.stream().anyMatch(name::startsWith), name);
+        }
+        assertEquals(DressCatalog.of(Kind.DRESS, WardrobePage.PRINCESS).size() * SkirtArt.PARTS.size(),
+                DressArt.names().stream().filter(n -> n.startsWith("skirt_")).count(), "a skirt for a dress only");
     }
 }

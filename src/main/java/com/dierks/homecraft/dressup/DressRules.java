@@ -412,6 +412,32 @@ public final class DressRules {
         return owns(piece, rows) ? null : "That isn't yours yet.";
     }
 
+    /**
+     * Whether a piece just earned by a goal goes on by itself: a gentleman's only on somebody in a suit or with nothing of
+     * the princess's on, a princess's on anybody who isn't in a suit (a top hat never lands on a crown in the middle of her
+     * tea party, nor a crown on his top hat). The Rose Tiara always does: the crowning is what it is for. Whatever doesn't go
+     * on waits in the Wardrobe.
+     */
+    public static boolean goesOn(Piece prize, Outfit outfit) {
+        if (prize == null) {
+            return false;
+        }
+        if (prize.id().equals(DressCatalog.ROSE_TIARA) || outfit == null) {
+            return true;
+        }
+        boolean suit = DressCatalog.suit(outfit.get(Kind.DRESS));
+        if (DressCatalog.page(prize) == WardrobePage.PRINCESS) {
+            return !suit;
+        }
+        for (Kind kind : Kind.values()) {
+            Piece on = outfit.get(kind);
+            if (!suit && on != null && DressCatalog.page(on) == WardrobePage.PRINCESS) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** How a buy ends. */
     public enum Buy {
         /** Bought: the row and the tokens in one write. */

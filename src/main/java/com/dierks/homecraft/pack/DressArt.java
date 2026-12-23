@@ -3,6 +3,7 @@ package com.dierks.homecraft.pack;
 import com.dierks.homecraft.dressup.DressCatalog;
 import com.dierks.homecraft.dressup.Piece;
 import com.dierks.homecraft.dressup.Piece.Kind;
+import com.dierks.homecraft.dressup.WardrobePage;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -51,7 +52,10 @@ import static com.dierks.homecraft.pack.Paint.shade;
  *   <li><b>The dresses' real skirts</b> ({@link SkirtArt}): a flared box model for each dress ({@code hcm:skirt_pink}),
  *   one spread over a lap ({@code hcm:skirt_pink_seated}) and a waistband with a bow ({@code hcm:skirt_pink_waist}), for
  *   a client with CraftBridge Client, which draws them on the wearer's body. Nobody else ever sees them, and the painted dress is the same for everyone.</li>
- *   <li>Two menu pictures: {@code hcm:wardrobe_mirror} and {@code hcm:wardrobe_off} (a hanger: take everything off).</li>
+ *   <li><b>The gentleman's page</b>: suits, hats, shoes and capes, painted by {@link SuitArt} and put in the pack exactly
+ *   like the dresses, crowns, shoes and wings. A suit has no skirt model.</li>
+ *   <li>Four menu pictures: {@code hcm:wardrobe_mirror}, {@code hcm:wardrobe_off} (a hanger: take everything off), and the
+ *   pictures that turn the Wardrobe's page, {@code hcm:wardrobe_gentleman} and {@code hcm:wardrobe_princess}.</li>
  * </ul>
  *
  * <p><b>The owner's art wins, file by file.</b> A drop-in with a file at the same path as one of the textures,
@@ -75,9 +79,12 @@ public final class DressArt {
     public static final String UNICORN = "unicorn";
     public static final String HORN = "unicorn_horn";
     public static final String CALL = "unicorn_call";
-    /** The Wardrobe's own two pictures. */
+    /** The Wardrobe's mirror and hanger. */
     public static final String MIRROR = "wardrobe_mirror";
     public static final String OFF = "wardrobe_off";
+    /** The pictures that turn its page: to the gentleman's, and back to the princess's. */
+    public static final String GENTLEMAN = "wardrobe_gentleman";
+    public static final String PRINCESS = "wardrobe_princess";
 
     /** A silhouette's tint (ARGB): the picture's own colours times this. */
     static final int SHADOW_TINT = 0xFF2A2436;
@@ -90,11 +97,11 @@ public final class DressArt {
 
     // ---- names ---------------------------------------------------------------------------------------------------
 
-    /** The flat pictures that are no piece: the unicorn's call, the mirror, the hanger. */
-    static final List<String> EXTRA_ICONS = List.of(CALL, MIRROR, OFF);
+    /** The flat pictures that are no piece: the unicorn's call, the mirror, the hanger, the two pages. */
+    static final List<String> EXTRA_ICONS = List.of(CALL, MIRROR, OFF, GENTLEMAN, PRINCESS);
 
     /**
-     * Every model name here ({@code hcm:<name>}, an item definition each): each piece and its silhouette, the three
+     * Every model name here ({@code hcm:<name>}, an item definition each): each piece and its silhouette, the
      * extra pictures, the horn, and the dresses' skirts.
      */
     public static List<String> names() {
@@ -214,7 +221,9 @@ public final class DressArt {
     public static int[] icon(String name) {
         Paint p = new Paint();
         Piece piece = DressCatalog.get(name);
-        if (piece != null) {
+        if (piece != null && gentleman(piece)) {
+            SuitArt.icon(p, piece);
+        } else if (piece != null) {
             switch (piece.kind()) {
                 case HEAD -> headIcon(p, piece);
                 case DRESS -> dressIcon(p, piece);
@@ -228,11 +237,20 @@ public final class DressArt {
             mirrorIcon(p);
         } else if (OFF.equals(name)) {
             hangerIcon(p);
+        } else if (GENTLEMAN.equals(name)) {
+            SuitArt.gentlemanIcon(p);
+        } else if (PRINCESS.equals(name)) {
+            SuitArt.princessIcon(p);
         } else {
             throw new IllegalArgumentException("no picture for " + name);
         }
         p.outline();
         return p.px;
+    }
+
+    /** Whether {@link SuitArt} paints it. */
+    private static boolean gentleman(Piece piece) {
+        return DressCatalog.page(piece) == WardrobePage.GENTLEMAN;
     }
 
     private static void headIcon(Paint p, Piece piece) {
@@ -648,7 +666,7 @@ public final class DressArt {
                 return new Shape3(sw, b);
             }
             default -> {
-                return null;
+                return SuitArt.shape(name);
             }
         }
     }
@@ -735,6 +753,35 @@ public final class DressArt {
     static final int ARM_U = 40;
     static final int LEG_U = 0;
     static final int SIDES_V = 20;
+
+    /** What is painted on one layer for one piece: its dots, {@code w} by {@code h}. */
+    public record Sheet(int[] px, int w, int h) {
+        byte[] png() {
+            return DressArt.png(px, w, h);
+        }
+    }
+
+    /**
+     * A piece's texture on an equipment layer ({@code humanoid}, {@code humanoid_leggings}, {@code wings}): the one place
+     * the pack, the tests and the pictures drawn from the plans ask, whoever paints it.
+     */
+    public static Sheet sheet(String layer, Piece piece) {
+        if (gentleman(piece)) {
+            Tex t = switch (piece.kind()) {
+                case DRESS -> layer.equals("humanoid") ? SuitArt.jacket(piece) : SuitArt.trousers(piece);
+                case SHOES -> SuitArt.shoes(piece);
+                case WINGS -> SuitArt.cape(piece);
+                default -> throw new IllegalArgumentException(piece.id() + " has no layer");
+            };
+            return new Sheet(t.px, t.w, t.h);
+        }
+        return new Sheet(switch (piece.kind()) {
+            case DRESS -> layer.equals("humanoid") ? bodice(piece) : skirt(piece);
+            case SHOES -> shoes(piece);
+            case WINGS -> wings(piece);
+            default -> throw new IllegalArgumentException(piece.id() + " has no layer");
+        }, 64, 32);
+    }
 
     /** A dress's chest layer: the bodice round the body with a scoop neck and a sash, and two puff sleeves. */
     public static int[] bodice(Piece piece) {
@@ -1107,16 +1154,16 @@ public final class DressArt {
                         equipment(out, chestAsset(id, w.id()), layer("humanoid", id), layer("humanoid_leggings", id),
                                 layer("wings", w.id()));
                     }
-                    out.add(new PackFile(layerPath("humanoid", id), png(bodice(p), 64, 32), null, What.PATH));
-                    out.add(new PackFile(layerPath("humanoid_leggings", id), png(skirt(p), 64, 32), null, What.PATH));
+                    out.add(new PackFile(layerPath("humanoid", id), sheet("humanoid", p).png(), null, What.PATH));
+                    out.add(new PackFile(layerPath("humanoid_leggings", id), sheet("humanoid_leggings", p).png(), null, What.PATH));
                 }
                 case SHOES -> {
                     equipment(out, id, layer("humanoid", id));
-                    out.add(new PackFile(layerPath("humanoid", id), png(shoes(p), 64, 32), null, What.PATH));
+                    out.add(new PackFile(layerPath("humanoid", id), sheet("humanoid", p).png(), null, What.PATH));
                 }
                 case WINGS -> {
                     equipment(out, id, layer("wings", id));
-                    out.add(new PackFile(layerPath("wings", id), png(wings(p), 64, 32), null, What.PATH));
+                    out.add(new PackFile(layerPath("wings", id), sheet("wings", p).png(), null, What.PATH));
                 }
                 default -> throw new IllegalStateException("no files for " + p.kind());
             }
@@ -1136,7 +1183,7 @@ public final class DressArt {
         out.add(new PackFile(wornModelPath(HORN), utf8(modelJson(HORN, horn)), HORN, What.PATH));
         out.add(new PackFile(sheetPath(HORN), png(sheet(horn.swatches()), 16, 16), HORN, What.PATH));
         // the dresses' real skirts: three box models each, in one sheet (drawn by CraftBridge Client)
-        for (Piece p : DressCatalog.of(Kind.DRESS)) {
+        for (Piece p : DressCatalog.of(Kind.DRESS, WardrobePage.PRINCESS)) {
             String skirt = SkirtArt.name(p.id());
             for (String part : SkirtArt.PARTS) {
                 String name = skirt + part;

@@ -595,15 +595,15 @@ final class CastleView {
             com.dierks.homecraft.dressup.Piece piece = com.dierks.homecraft.dressup.DressCatalog.get(id);
             switch (piece.kind()) {
                 case DRESS -> {
-                    Tex skirt = new Tex(64, 32, com.dierks.homecraft.pack.DressArt.skirt(piece));
-                    Tex bodice = new Tex(64, 32, com.dierks.homecraft.pack.DressArt.bodice(piece));
+                    Tex skirt = worn("humanoid_leggings", piece);
+                    Tex bodice = worn("humanoid", piece);
                     legs(p, yaw, 0.5, skirt, light);
                     layer(p, yaw, -4, 12, 8, 0.5, 16, skirt, light);
                     layer(p, yaw, -4, 12, 8, 1, 16, bodice, light);
                     layer(p, yaw, -8, 12, 4, 1, 40, bodice, light);
                     layer(p, yaw, 4, 12, 4, 1, 40, bodice, light);
                 }
-                case SHOES -> legs(p, yaw, 1, new Tex(64, 32, com.dierks.homecraft.pack.DressArt.shoes(piece)), light);
+                case SHOES -> legs(p, yaw, 1, worn("humanoid", piece), light);
                 case HEAD -> {
                     double k = 0.625 / 16; // a head's model is drawn about its middle, its front to the north
                     for (double[] b : com.dierks.homecraft.pack.DressArt.boxes(id)) {
@@ -616,6 +616,11 @@ final class CastleView {
                 }
             }
         }
+    }
+
+    private static Tex worn(String layer, com.dierks.homecraft.dressup.Piece piece) {
+        com.dierks.homecraft.pack.DressArt.Sheet s = com.dierks.homecraft.pack.DressArt.sheet(layer, piece);
+        return new Tex(s.w(), s.h(), s.px());
     }
 
     private void legs(double[] p, double yaw, double out, Tex tex, double light) {

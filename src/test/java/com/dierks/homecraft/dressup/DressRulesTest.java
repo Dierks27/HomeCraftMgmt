@@ -531,4 +531,25 @@ class DressRulesTest {
         }
         assertEquals(List.of(Goal.values()), withPieces);
     }
+
+    @Test
+    void anEarnedPieceNeverLandsOnWhatTheOtherIsWearing() {
+        Piece top = DressCatalog.get("hat_top");
+        Piece star = DressCatalog.get("tiara_star");
+        Piece rose = DressCatalog.get(DressCatalog.ROSE_TIARA);
+        Outfit hers = Outfit.of(List.of("crown_gold", "dress_pink"));
+        Outfit his = Outfit.of(List.of("suit_tuxedo", "shoes_patent"));
+        assertFalse(DressRules.goesOn(top, hers), "her first tea party doesn't put a top hat over her crown");
+        assertTrue(DressRules.goesOn(top, his));
+        assertTrue(DressRules.goesOn(top, Outfit.NONE));
+        assertTrue(DressRules.goesOn(top, Outfit.of(List.of("shoes_brogue"))), "nothing of the princess's on");
+        assertTrue(DressRules.goesOn(top, his.with(DressCatalog.get("crown_gold"))), "a suit says whose it is");
+        assertFalse(DressRules.goesOn(top, Outfit.of(List.of("shoes_ruby"))));
+        assertTrue(DressRules.goesOn(star, hers));
+        assertTrue(DressRules.goesOn(star, Outfit.NONE));
+        assertFalse(DressRules.goesOn(star, his), "nor a tiara on a gentleman's top hat");
+        assertTrue(DressRules.goesOn(rose, his), "the crowning promises the Rose Tiara to whoever found it");
+        assertTrue(DressRules.goesOn(rose, hers));
+        assertFalse(DressRules.goesOn(null, hers));
+    }
 }

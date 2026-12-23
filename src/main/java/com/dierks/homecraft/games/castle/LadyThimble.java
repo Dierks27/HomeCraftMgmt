@@ -38,6 +38,13 @@ final class LadyThimble implements CastleRoom {
     private static final String NAME = "lady";
     private static final String KEY = "hostess";
     private static final String PICTURE = "picture";
+    /** The cloud her picture is in, the tea guests' own: she is thinking of it. */
+    private static final String CLOUD = "cloud";
+    private static final double WIDE = 1.15;
+    /** Where the cloud begins, over her feet: clear of the tip of the princess hat ({@link #HAT_TOP}). */
+    static final double OVER_HAT = 2.62;
+    /** The top of a princess hat on somebody's head, in blocks over their feet. */
+    static final double HAT_TOP = 2.48;
 
     private final CastleKit kit;
     private final CastleSet set;
@@ -156,13 +163,16 @@ final class LadyThimble implements CastleRoom {
         return !passed && kit.evening().leftover() ? null : kit.evening().next(offered.get());
     }
 
-    /** She holds this picture over her head, or none. */
+    /** She thinks of this: its picture in a little cloud over her tall hat (the owner: it looked like part of the hat). */
     private void show(Figure lady, String art) {
         picture = art;
         if (art == null) {
             lady.takeOff(PICTURE);
+            lady.takeOff(CLOUD);
         } else {
-            lady.wear(PICTURE, Prop.art(art, lady.at()).scale(0.75).upright().light(15), 2.35, 0);
+            lady.wear(CLOUD, Prop.art("castle_wish", lady.at()).scale(WIDE).upright().light(15), OVER_HAT, 0);
+            lady.wear(PICTURE, Prop.art(art, lady.at()).scale(0.62).shift(0, 0.62 * WIDE - 0.22, 0.2 * WIDE).upright()
+                    .light(15), OVER_HAT, 0);
         }
     }
 

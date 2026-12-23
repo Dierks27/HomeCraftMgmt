@@ -59,8 +59,22 @@ public final class WardrobeMenu extends Menu implements GameScreen {
         this.askingUnicorn = askingUnicorn;
         DressService service = plugin.wardrobe();
         this.draws = service != null && service.draws(player);
-        init(WardrobeLayout.SIZE, Text.of(asking != null ? MenuStyle.title("Wardrobe", asking.name())
-                : askingUnicorn ? MenuStyle.title("Wardrobe", "Unicorn") : MenuStyle.title("Wardrobe")));
+        init(WardrobeLayout.SIZE, Text.of(title(service)));
+    }
+
+    /** The title says the numbers a stack can't: what they have, or what this costs. */
+    private String title(DressService service) {
+        if (askingUnicorn) {
+            int price = plugin.unicorns() == null || service == null || service.ownsUnicorn(player.getUniqueId()) ? 0
+                    : plugin.unicorns().settings().price();
+            return price > 0 ? MenuStyle.title("Unicorn", price + " tokens") : MenuStyle.title("Wardrobe", "Unicorn");
+        }
+        if (asking != null) {
+            int price = service == null || service.owns(player.getUniqueId(), asking) ? 0 : service.settings().price(asking);
+            return price > 0 ? MenuStyle.title(asking.name(), price + " tokens")
+                    : MenuStyle.title("Wardrobe", asking.name());
+        }
+        return MenuStyle.title("Wardrobe", plugin.tokens().balance(player.getUniqueId()) + " tokens");
     }
 
     /**
@@ -179,8 +193,8 @@ public final class WardrobeMenu extends Menu implements GameScreen {
         set(WardrobeLayout.OFF, picture(DressArt.OFF, Material.ARMOR_STAND, -1, "&fTake everything off"),
                 e -> act(service.takeOffAll(player), false));
         unicornTile();
-        set(WardrobeLayout.TOKENS, Menus.count(Menus.icon(Material.SUNFLOWER, "&6Your tokens: &e"
-                + plugin.tokens().balance(id)), Math.max(1, Math.min(64, plugin.tokens().balance(id)))), null);
+        set(WardrobeLayout.TOKENS, Menus.exact(Menus.icon(Material.SUNFLOWER, "&6Your tokens: &e"
+                + plugin.tokens().balance(id)), plugin.tokens().balance(id)), null);
         set(WardrobeLayout.EXIT, Menus.exit(plugin, player, back != null), e -> {
             if (back != null) {
                 back.run();
@@ -252,7 +266,7 @@ public final class WardrobeMenu extends Menu implements GameScreen {
         if (goal != null) {
             int target = service.settings().target(goal);
             int done = DressRules.progress(service.goal(id, goal), target);
-            set(WardrobeLayout.GOAL_DO, Menus.count(Menus.icon(goal.picture(), "&e" + goal.words(),
+            set(WardrobeLayout.GOAL_DO, Menus.exact(Menus.icon(goal.picture(), "&e" + goal.words(),
                     "&f" + done + " &7of &f" + target), Math.max(1, target - done)), null);
             set(WardrobeLayout.GOAL_ARROW, Menus.icon(Material.ARROW, "&f→"), null);
             set(WardrobeLayout.GOAL_PIECE, piece(p, true, "&d" + p.name(), "&7Yours when it's done!"), null);
@@ -260,7 +274,7 @@ public final class WardrobeMenu extends Menu implements GameScreen {
         if (price > 0) {
             int have = plugin.tokens().balance(id);
             set(WardrobeLayout.ASK_PIECE, piece(p, true, "&d&l" + p.name()), null);
-            set(WardrobeLayout.ASK_PRICE, Menus.count(Menus.icon(Material.SUNFLOWER, "&6" + price + " tokens",
+            set(WardrobeLayout.ASK_PRICE, Menus.exact(Menus.icon(Material.SUNFLOWER, "&6" + price + " tokens",
                     "&7You have &e" + have), price), null);
             if (have >= price) {
                 set(WardrobeLayout.ASK_YES, Menus.icon(Material.LIME_CONCRETE, "&a&lYes!", "&7Buy the " + p.name()),
@@ -318,7 +332,7 @@ public final class WardrobeMenu extends Menu implements GameScreen {
         int have = plugin.tokens().balance(id);
         set(WardrobeLayout.ASK_PIECE, picture(DressArt.CALL, Material.GOAT_HORN, -1, "&d&lA unicorn",
                 "&7To call and to ride."), null);
-        set(WardrobeLayout.ASK_PRICE, Menus.count(Menus.icon(Material.SUNFLOWER, "&6" + price + " tokens",
+        set(WardrobeLayout.ASK_PRICE, Menus.exact(Menus.icon(Material.SUNFLOWER, "&6" + price + " tokens",
                 "&7You have &e" + have), price), null);
         if (price > 0 && have >= price) {
             set(WardrobeLayout.ASK_YES, Menus.icon(Material.LIME_CONCRETE, "&a&lYes!", "&7Buy a unicorn"), e -> {

@@ -58,7 +58,7 @@ import java.util.function.Function;
  * migration couldn't save it, so it was never marked) counts as marked, so nothing is stamped or
  * started until the decision is in the file.
  *
- * <p><b>What each decision writes</b> ({@link #apply}), for the 16 places ({@link #AREAS}):
+ * <p><b>What each decision writes</b> ({@link #apply}), for the 17 places ({@link #AREAS}):
  * <ul>
  *   <li>{@link Decision#LEGACY}: every place's 0.35 origin (one whose key was missing before the
  *       backfill wrote the new value gets its 0.35 value back; an owner's own stays), and
@@ -78,7 +78,7 @@ import java.util.function.Function;
  * Ice Boat are bigger from v4 on, and Sky Rings and Classic Sky Rings from Sky Rings v3 on, so no decision keeps
  * their 0.35 spot or shape: both write their shipped spot (an owner's own stays) and drop a {@code half_gap: 32}.
  * Config revisions 21 and 25 ({@code GamesAreaMigration}) move a file that is already past revision 19 the same
- * way; the engine empties their old areas (RETIRE).
+ * way; the engine empties their old areas (RETIRE). The droppers followed with revision 31.
  */
 public final class LayoutGuard {
 
@@ -121,7 +121,7 @@ public final class LayoutGuard {
     }
 
     /**
-     * One of the 16 places whose spot this version moves.
+     * One of the 17 places whose spot this version moves.
      *
      * @param id      the slot id, or {@code keep}, {@code clubhouse}, {@code falling_floors}
      * @param name    what an owner reads
@@ -203,9 +203,11 @@ public final class LayoutGuard {
     }
 
     /**
-     * The 16 places, in config order: the nine courses, the four Classics, the keep area, then the
+     * The 17 places, in config order: the ten courses, the four Classics, the keep area, then the
      * arena and the Clubhouse. The 0.35 origins are written out, not read from anywhere: they are
-     * what 0.35.0 shipped, whatever this version ships.
+     * what 0.35.0 shipped, whatever this version ships. A course 0.35.0 didn't have (the Deep and the Endless Dropper)
+     * has its shipped spot there too, so no decision ever moves it. The Easy Dropper's place is gone with it
+     * ({@link Slots#RETIRED}); what it built still counts as built ({@link #all}).
      */
     public static final List<Area> AREAS = List.of(
             slot(Slots.DAILY_PARKOUR_EASY, 4096, 160, 4096),
@@ -215,8 +217,9 @@ public final class LayoutGuard {
             slot(Slots.DAILY_GOLF, 4864, 160, 4096),
             slot(Slots.TINY_GOLF, 5120, 160, 4096),
             slot(Slots.ICE_BOAT, 4480, 160, 4352),
-            slot(Slots.EASY_DROPPER, 5376, 160, 4096),
             slot(Slots.FRESH_DROPPER, 5376, 160, 4160),
+            shippedOnly(Slots.DEEP_DROPPER),
+            shippedOnly(Slots.ENDLESS_DROPPER),
             slot(Slots.CLASSIC_PARKOUR, 4096, 160, 4736),
             slot(Slots.CLASSIC_RINGS, 4608, 128, 4736),
             slot(Slots.CLASSIC_GOLF, 4352, 160, 4736),
@@ -233,13 +236,19 @@ public final class LayoutGuard {
      * Golf of the Week and Classic Golf (128 x 16 x 224 now; a 128-wide half at a 0.35 spot would overlap Tiny
      * Golf's 0.35 box), the Ice Boat (the Mountain Run v2's 480 x 176 x 640), and Sky Rings and Classic Sky
      * Rings (Sky Rings v3's 512 x 176 x 512; at 0.35's x 4096 it would grow onto Classic Parkour's and the keep
-     * area's 0.35 boxes). None is ever "legacy-held": each takes its shipped spot and the default gap in BOTH
+     * area's 0.35 boxes), and the droppers (96 x 176 x 48 with the wide shafts, the Endless one 96 deep). None is ever "legacy-held": each takes its shipped spot and the default gap in BOTH
      * decisions, unless the owner set their own spot, which stays (the slot then resizes in place). Whatever
      * stood at its old spot is emptied by itself (RETIRE, {@code gen.<slot>.old}), so moving it never strands
      * blocks.
      */
     public static final Set<String> RESIZED = Set.of(Slots.DAILY_GOLF.id(), Slots.CLASSIC_GOLF.id(),
-            Slots.ICE_BOAT.id(), Slots.SKY_RINGS.id(), Slots.CLASSIC_RINGS.id());
+            Slots.ICE_BOAT.id(), Slots.SKY_RINGS.id(), Slots.CLASSIC_RINGS.id(), Slots.FRESH_DROPPER.id(),
+            Slots.CLASSIC_DROPPER.id(), Slots.DEEP_DROPPER.id(), Slots.ENDLESS_DROPPER.id());
+
+    /** A course no version before this one had: its only spot is the shipped one. */
+    private static Area shippedOnly(Slots.Def def) {
+        return slot(def, def.originX(), def.originY(), def.originZ());
+    }
 
     private static Area slot(Slots.Def def, int x, int y, int z) {
         return new Area(def.id(), def.name(), Slots.isClassic(def.id()) ? Kind.CLASSIC : Kind.SLOT,
@@ -410,6 +419,7 @@ public final class LayoutGuard {
     private static List<Slots.Def> all() {
         List<Slots.Def> out = new ArrayList<>(Slots.ALL);
         out.addAll(Slots.CLASSICS);
+        out.addAll(Slots.RETIRED); // what was built for a course since retired was built all the same
         return out;
     }
 
@@ -432,6 +442,9 @@ public final class LayoutGuard {
     private static List<String> located(Facts f, boolean shipped) {
         List<String> out = new ArrayList<>();
         for (Slots.Def d : all()) {
+            if (!shipped && (d == Slots.DEEP_DROPPER || d == Slots.ENDLESS_DROPPER)) {
+                continue; // 0.35 never had them, whatever gap an owner gives them
+            }
             List<String> claims = new ArrayList<>();
             String claim = f.meta().get(GenAdminKeys.claim(d.id()));
             if (Regions.claimOrigin(claim) != null) {
@@ -663,7 +676,7 @@ public final class LayoutGuard {
                 + " config.yml now says so (the 0.35 origins, half_gap: 32 for each course and Classic, and"
                 + " keep.plot_gap: 0). From some courses players can see others; /hcm games check lists them and"
                 + " how to move one by hand (README \"Moving an area by hand\"). Golf of the Week, Classic Golf, the"
-                + " Ice Boat, Sky Rings and Classic Sky Rings are bigger now, so they take their new spots; what stands"
+                + " Ice Boat, Sky Rings, Classic Sky Rings and the Droppers are bigger now, so they take their new spots; what stands"
                 + " at their old ones is emptied by itself."
                 + (own.isEmpty() ? "" : " Your own spots stay too: " + String.join(", ", own) + "."));
         return changed;
@@ -815,7 +828,7 @@ public final class LayoutGuard {
         if (raw == null) {
             return Held.ABSENT;
         }
-        if (same(raw, a.legacy())) {
+        if (same(raw, a.legacy()) && !a.legacy().equals(a.shipped())) {
             return Held.LEGACY;
         }
         return same(raw, a.shipped()) ? Held.SHIPPED : Held.OWN;

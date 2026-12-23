@@ -23,7 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * read the file 0.36 left, at revision 19. Rather than build Golf v4 at 0.36's spot at its new size (half B
  * straddling x 8192) and move it again once the file is saved, the three areas revision 21 moves are held
  * where they were built: off, with the reason, and nothing done there; everything else reads as usual.
- * Revision 25 (Sky Rings v3) the same for Sky Rings' two areas: a file at 21-24 holds only those.
+ * Revision 25 (Sky Rings v3) the same for Sky Rings' two areas, and revision 31 (the wide droppers) for the Dropper's and
+ * Classic Dropper's: a file at 25-30 holds only those two.
  */
 class AreaRevisionHoldTest {
 
@@ -63,12 +64,12 @@ class AreaRevisionHoldTest {
                     + " area"), s.id() + ": naming its own revision: " + s.held());
         }
         for (Slots.Def def : Slots.ALL) {
-            if (!List.of(Slots.DAILY_GOLF, Slots.ICE_BOAT, Slots.SKY_RINGS).contains(def)) {
+            if (!List.of(Slots.DAILY_GOLF, Slots.ICE_BOAT, Slots.SKY_RINGS, Slots.FRESH_DROPPER).contains(def)) {
                 assertTrue(d.slot(def.id()).placed(), def.id() + ": every other course reads as usual");
                 assertNull(d.slot(def.id()).held(), def.id() + ": not held");
             }
         }
-        assertTrue(d.archive().classic(Slots.CLASSIC_DROPPER.id()).placed(), "and every other Classic");
+        assertTrue(d.archive().classic(Slots.CLASSIC_PARKOUR.id()).placed(), "and every other Classic");
     }
 
     @Test
@@ -101,6 +102,26 @@ class AreaRevisionHoldTest {
         assertTrue(d.slot(Slots.DAILY_GOLF.id()).placed(), "golf moved at 21 and is read as usual");
         assertNull(d.slot(Slots.DAILY_GOLF.id()).held(), "not held");
         assertTrue(d.archive().classic(Slots.CLASSIC_GOLF.id()).placed(), "nor Classic Golf");
+    }
+
+    @Test
+    void aFile070LeftHoldsOnlyTheDroppersTwoWhereTheyWereBuilt() {
+        YamlConfiguration c = LayoutFixtures.v0700(); // read-only: revision 31 couldn't be written
+        assertTrue(GamesAreaMigration.unsaved(c), "below revision 31");
+        DailySettings d = fresh(c);
+        for (DailySettings.SlotConfig s : List.of(d.slot(Slots.FRESH_DROPPER.id()),
+                d.archive().classic(Slots.CLASSIC_DROPPER.id()))) {
+            assertFalse(s.placed() || s.enabled(), s.id() + ": held where it was built");
+            assertTrue(s.held().contains("still at config revision 30") && s.held().contains("revision 31 moves this"
+                    + " area"), s.id() + ": " + s.held());
+        }
+        for (Slots.Def def : Slots.ALL) {
+            if (def != Slots.FRESH_DROPPER) {
+                assertNull(d.slot(def.id()).held(), def.id() + ": not held");
+                assertTrue(d.slot(def.id()).placed(), def.id() + ": read as usual (a new one at its shipped spot)");
+            }
+        }
+        assertTrue(d.archive().classic(Slots.CLASSIC_RINGS.id()).placed(), "nor the other Classics");
     }
 
     @Test

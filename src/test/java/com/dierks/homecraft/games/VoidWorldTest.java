@@ -72,6 +72,8 @@ class VoidWorldTest {
         for (Slots.Def d : Slots.ALL) {
             places.add(d.half('A'));
             places.add(d.half('B'));
+        }
+        for (Slots.Def d : LegacyBoxes.courses()) {
             places.add(LegacyBoxes.half(d, 'A'));
             places.add(LegacyBoxes.half(d, 'B'));
         }

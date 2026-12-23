@@ -49,7 +49,7 @@ class GameCatalogTest {
             assertTrue(GameCatalog.taken(" " + id.toUpperCase() + " "), id + " in any case, with spaces");
             assertTrue(GameCatalog.taken(id, games), id + " with the service's check too");
         }
-        assertEquals(15, Slots.RESERVED.size(), "nine slots (the two droppers too), four Classics slots, the Fresh"
+        assertEquals(17, Slots.RESERVED.size(), "ten slots (the three droppers too), the retired one, four Classics slots, the Fresh"
                 + " Courses screen and the level picker");
         assertFalse(GameCatalog.taken("fresh_golf_2"), "a name that only starts like one is free");
         assertFalse(GameCatalog.taken("daily"), "the old daily id never shipped and is free");

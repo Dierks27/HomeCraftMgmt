@@ -132,12 +132,18 @@ public final class TokenBalance {
     /** {@code fresh_boat}: the Mountain Run (a 2-3 minute run). */
     public static final int FRESH_BOAT_WEEKLY = 15;
     public static final int FRESH_BOAT_DAILY = 8;
-    /** {@code fresh_dropper_easy}. */
+    /** {@code fresh_dropper_easy}: retired, no config row; what a recalled edition of it still pays. */
     public static final int FRESH_DROPPER_EASY_WEEKLY = 10;
     public static final int FRESH_DROPPER_EASY_DAILY = 5;
     /** {@code fresh_dropper}. */
     public static final int FRESH_DROPPER_WEEKLY = 15;
     public static final int FRESH_DROPPER_DAILY = 8;
+    /** {@code fresh_dropper_deep}: ten hard levels, a couple of minutes and a good few bonks the first time. */
+    public static final int FRESH_DROPPER_DEEP_WEEKLY = 20;
+    public static final int FRESH_DROPPER_DEEP_DAILY = 10;
+    /** {@code fresh_dropper_endless}: paid a third each at levels 5, 10 and 15 (5 + 5 + 5; daily 2 + 3 + 3). */
+    public static final int FRESH_DROPPER_ENDLESS_WEEKLY = 15;
+    public static final int FRESH_DROPPER_ENDLESS_DAILY = 8;
     /** {@code star_goals.weekly_tokens} (the goals stay 6 and 12 stars). */
     public static final List<Integer> STAR_WEEKLY_TOKENS = List.of(5, 10);
     /** {@code star_goals.daily_tokens} (the goals stay 10 and 25 stars). */

@@ -70,6 +70,10 @@ public final class CourseMenu extends GameMenu {
 
     @Override
     protected void build() {
+        if (com.dierks.homecraft.games.trial.EndlessScores.is(course)) {
+            buildEndless();
+            return;
+        }
         if (course.generated()) {
             buildDaily();
             return;
@@ -84,7 +88,7 @@ public final class CourseMenu extends GameMenu {
         if (trials.featured(course.id())) {
             head.add("&6★ Today's pick");
         }
-        set(4, Menus.icon(TimeTrials.icon(course.kind()), "&e" + course.name() + " &7(" + TrialText.label(course) + ")",
+        set(4, Menus.icon(TimeTrials.icon(course), "&e" + course.name() + " &7(" + TrialText.label(course) + ")",
                 head.toArray(new String[0])), null);
         List<String> rules = new ArrayList<>(TimeTrials.rulesFor(course));
         rules.add(course.kind() == TrialKind.DROPPER ? DropperText.CLOCK_RULE : "The clock keeps running when you go back.");
@@ -160,7 +164,7 @@ public final class CourseMenu extends GameMenu {
         GamesService games = plugin.games();
         GenTag t = course.gen();
         int cadence = GenCopy.words(t); // a Classic's board holds its original set's times: no "this week"
-        Slots.Def slot = Slots.of(t.slot());
+        Slots.Def slot = Slots.past(t.slot());
         boolean week = course.id().equals(trials.courseOfWeek());
         List<String> head = new ArrayList<>();
         head.add("&7" + TrialText.route(course));
@@ -182,7 +186,7 @@ public final class CourseMenu extends GameMenu {
         if (trials.featured(course.id())) {
             head.add("&6★ Today's pick");
         }
-        set(4, Menus.icon(TimeTrials.icon(course.kind()), headerName(course, slot, DailyLookup.code(games, t)),
+        set(4, Menus.icon(TimeTrials.icon(course), headerName(course, slot, DailyLookup.code(games, t)),
                 head.toArray(new String[0])), null);
         List<String> rules = new ArrayList<>(TimeTrials.rulesFor(course));
         rules.add(course.kind() == TrialKind.DROPPER ? DropperText.CLOCK_RULE : "The clock keeps running when you go back.");
@@ -212,6 +216,74 @@ public final class CourseMenu extends GameMenu {
         riderButton(); // WP-CH
         adminTools(); // WP-ADM
         exitTile();
+    }
+
+    /** The slots the Endless Dropper's big Start fills. */
+    static final int[] BIG_START = {12, 13, 14};
+
+    /**
+     * The Endless Dropper: a big Start, and how deep everybody got, as levels: 9 its tokens, 10 the viewer's deepest (the
+     * number on it), 11 the board, 15 this set's best, 16 the best ever, 17 the best together.
+     */
+    private void buildEndless() {
+        fill();
+        GamesService games = plugin.games();
+        GenTag t = course.gen();
+        int cadence = t.cadence();
+        java.util.UUID me = viewer.getUniqueId();
+        com.dierks.homecraft.games.trial.EndlessRecords r =
+                com.dierks.homecraft.games.trial.EndlessRecords.read(games, me, t);
+        List<String> head = new ArrayList<>(List.of("&7" + TrialText.route(course)));
+        head.add("&7" + GenCopy.schedule(cadence, DailyLookup.edition(games).rebuildDay(), null) + ".");
+        long now = games.clock().nowMillis();
+        long next = trials.generated().nextChangeAt();
+        if (!DailyLookup.current(games, t.slot())) {
+            head.add(GenCopy.previous(cadence));
+        } else if (next > now) {
+            head.add(GenCopy.newIn(next - now));
+        }
+        head.add("&7Your deepest and your flag stay when it changes.");
+        set(4, Menus.glint(Menus.icon(TimeTrials.icon(course), headerName(course, Slots.past(t.slot()),
+                DailyLookup.code(games, t)), head.toArray(new String[0])), true), null);
+        helpTile(new ArrayList<>(TimeTrials.rulesFor(course)));
+        set(9, endlessTokens(games, t), null);
+        set(10, com.dierks.homecraft.games.trial.DropperLook.dress(games, me, course.id(),
+                Menus.icon(TimeTrials.icon(course), r.deepestLine())), null);
+        set(11, Menus.icon(Material.OAK_SIGN, "&eHigh scores", "&7Who got the deepest in one go."),
+                e -> trials.showScores(viewer, course.id(), this::reopen));
+        for (int slot : BIG_START) {
+            set(slot, startTile(), e -> trials.startFromScreen(viewer, course.id()));
+        }
+        set(15, Menus.icon(Material.IRON_INGOT, r.setLine(cadence, me, trials::holder)), null);
+        set(16, Menus.icon(Material.GOLD_INGOT, r.everLine(me, trials::holder)), null);
+        set(17, Menus.icon(Material.DIAMOND, r.teamLine(cadence, trials::holder)), null);
+        if (PartyRaces.offered(course.kind())) {
+            set(PARTY_SLOT, PartyMenu.tile(plugin, trials, viewer, course), e -> trials.raceWithFriends(viewer, course.id(),
+                    this::reopen));
+        }
+        adminTools(); // WP-ADM
+        exitTile();
+    }
+
+    /** The Endless Dropper's tokens: a third each at three levels, in the NAME what is still to have. */
+    private ItemStack endlessTokens(GamesService games, GenTag t) {
+        List<String> lore = new ArrayList<>();
+        int total = DailyLookup.freshClear(games, t);
+        int left = 0;
+        for (int i = 0; i < com.dierks.homecraft.games.trial.EndlessScores.shares(); i++) {
+            int level = com.dierks.homecraft.games.trial.EndlessScores.paidLevel(i);
+            int tokens = com.dierks.homecraft.games.trial.EndlessScores.share(level, total);
+            if (tokens <= 0) {
+                continue;
+            }
+            boolean paid = DailyLookup.rewardPaid(games, viewer.getUniqueId(), trials.id(),
+                    com.dierks.homecraft.games.trial.EndlessScores.shareRef(t, level));
+            left += paid ? 0 : tokens;
+            lore.add(paid ? "&a✔ Level " + level + " landed" : "&7Land level " + level + ": &6" + TrialText.tokens(tokens));
+        }
+        lore.add("&7Once each " + GenCopy.when(t.cadence()) + ", on the way down.");
+        return Menus.icon(Material.GOLD_NUGGET, left > 0 ? "&eTokens for landing &7- &6" + TrialText.tokens(left)
+                : "&eTokens for landing &7- &a✔ done", lore.toArray(new String[0]));
     }
 
     /**
@@ -262,7 +334,8 @@ public final class CourseMenu extends GameMenu {
         List<String> lore = new ArrayList<>(List.of("&7You go to the start line", "&7with only the course kit.",
                 "&7Your things come back when", "&7you finish or leave."));
         TimeTrialsSettings s = trials.settings();
-        if (course.kind() == TrialKind.DROPPER && s.warmupsOn()) {
+        if (course.kind() == TrialKind.DROPPER && s.warmupsOn()
+                && !com.dierks.homecraft.games.trial.EndlessScores.is(course)) {
             lore.add(DropperText.PRACTICE_ON_START);
         }
         return Menus.icon(Material.LIME_CONCRETE, DropperText.startName(course, s), lore.toArray(new String[0]));

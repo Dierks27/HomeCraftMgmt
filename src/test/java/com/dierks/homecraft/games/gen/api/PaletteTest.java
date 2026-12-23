@@ -67,6 +67,28 @@ class PaletteTest {
     }
 
     @Test
+    void theDroppersOwnBlocksArePinnedAndNobodyElses() {
+        assertEquals(new TreeSet<>(Set.of("minecraft:cyan_concrete", "minecraft:light_blue_wool",
+                "minecraft:diamond_block", "minecraft:nether_wart_block", "minecraft:pink_terracotta",
+                "minecraft:pink_wool", "minecraft:pale_oak_planks", "minecraft:dark_oak_planks",
+                "minecraft:spruce_planks", "minecraft:oak_planks", "minecraft:obsidian", "minecraft:magenta_wool",
+                "minecraft:brown_concrete", "minecraft:orange_terracotta", "minecraft:orange_wool", "minecraft:light")),
+                new TreeSet<>(Palette.DROPPER_BLOCKS), "the shades of its plates, and its lamps' light");
+        for (String b : Palette.DROPPER_BLOCKS) {
+            assertFalse(Palette.allowed(b), b + " isn't on the shared list");
+            assertNotNull(Material.matchMaterial(b), b + " is a real block");
+            assertEquals(!b.equals("minecraft:light"), Palette.dropperBlock(b), b + ": plain, but the light needs its level");
+        }
+        assertEquals("minecraft:light[level=15]", Palette.LAMP, "as bright as a light gets");
+        assertTrue(Palette.dropperBlock(Palette.LAMP), "the lamp");
+        for (String bad : List.of("minecraft:light[level=14]", "minecraft:light[level=15,waterlogged=true]",
+                "minecraft:obsidian[x=1]", "minecraft:stone", "minecraft:water[level=0]")) {
+            assertFalse(Palette.dropperBlock(bad), bad + " isn't one of them");
+        }
+        assertEquals(List.of(), Palette.stateProblems(List.of(Palette.LAMP)), "its state is a sound one");
+    }
+
+    @Test
     void eachGlassColourIsAStainedGlassOnTheAllowlist() {
         assertEquals(List.of("red", "orange", "yellow", "blue", "purple", "pink", "light_blue"), Palette.GLASS_COLOURS,
                 "the Dropper's rainbow, then Falling Floors' pink and light blue");
@@ -290,7 +312,9 @@ class PaletteTest {
                 continue;
             }
             if (f.getType() == String.class) {
-                assertTrue(Palette.allowed((String) f.get(null)), f.getName() + " is on the allowlist");
+                String b = (String) f.get(null);
+                assertTrue(Palette.allowed(b) || Palette.dropperBlock(b), f.getName()
+                        + " is on the allowlist, or the Dropper's own");
                 named++;
             }
         }

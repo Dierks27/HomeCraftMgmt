@@ -114,4 +114,14 @@ class StatsCardTest {
         assertEquals(0, old.weekPoints(), "0.38.3's shape: no points");
         assertTrue(StatsCard.board("Sam", old).contains(ClubBoardText.statsWeek(0, 0)), "says none yet");
     }
+
+    @Test
+    void theEndlessDropperReadsAsALevelNeverATime() {
+        ClubData.Snapshot snap = new ClubData.Snapshot(List.of(), List.of(), 0, -1, null, 0, Set.of(ME));
+        StatsCard.Mine m = StatsCard.build(snap, new ClubData.Personal(List.of(new GamesDao.PlayerBoard("best:all", 9, 1, 3),
+                new GamesDao.PlayerBoard("deep", 14, 1, 9)), List.of(), Map.of(), List.of()));
+        assertEquals(List.of(new StatsCard.Best("Endless Dropper", 14, 0, true)), m.bests());
+        assertTrue(StatsCard.board("Sam", m).contains("Endless Dropper &7level 14"), StatsCard.board("Sam", m));
+        assertEquals(0, m.runsThisWeek(), "and its landings are no runs");
+    }
 }

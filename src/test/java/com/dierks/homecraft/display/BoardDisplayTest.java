@@ -257,4 +257,20 @@ class BoardDisplayTest {
         assertFalse(BoardDisplay.resolve("@board:race_night", new World()).ok(),
                 "a lookup without Race Night (the default) knows no such board");
     }
+
+    @Test
+    void theEndlessDropperShowsLevelsAndTheRetiredEasyOneItsSuccessor() {
+        World w = new World();
+        w.live.put("fresh_dropper_endless", new GenTag("fresh_dropper_endless", "dropper", 2, 20_731, 1, 1L, 'A', "abc", 1,
+                2, 3, List.of(), List.of(), 1L, 7));
+        BoardDisplay.Resolved r = BoardDisplay.resolve("@board:fresh_dropper_endless", w).resolved();
+        assertEquals("fresh_dropper_endless", r.game(), "its records are kept under a game of their own");
+        assertEquals("best:" + w.live.get("fresh_dropper_endless").editionKey(), r.board(), "this set's");
+        assertFalse(r.lower(), "deeper is better");
+        assertEquals("level 14", BoardDisplay.value(r.unit(), 14), "a level, never a time");
+        assertTrue(BoardDisplay.screen(r.title(), BoardDisplay.ranked(List.of("Lilah"), List.of(14L)), r.unit(),
+                r.playId()).toString().contains("Lilah &7level 14"));
+        BoardDisplay.Resolved easy = BoardDisplay.resolve("@board:fresh_dropper_easy", w).resolved();
+        assertEquals("fresh_dropper", easy.playId(), "a display still bound to it shows the Dropper");
+    }
 }

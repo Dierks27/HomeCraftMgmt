@@ -38,6 +38,9 @@ class LayoutGuardTest {
         return LayoutGuard.AREAS.stream().filter(a -> a.id().equals(id)).findFirst().orElseThrow();
     }
 
+    /** The courses no version before had: 0.35's file has no entry for them (the backfill writes the shipped one). */
+    private static final java.util.Set<String> NEW = java.util.Set.of("fresh_dropper_deep", "fresh_dropper_endless");
+
     private static List<Integer> list(Object raw) {
         List<Integer> out = new ArrayList<>();
         for (Object o : (List<?>) raw) {
@@ -51,8 +54,13 @@ class LayoutGuardTest {
     @Test
     void theFrozenTableIsExactlyWhat0350ShippedAndWhatItBuiltAt() {
         YamlConfiguration v035 = LayoutFixtures.v035();
-        assertEquals(16, LayoutGuard.AREAS.size(), "9 courses, 4 Classics, the keep area, the arena and the Clubhouse");
+        assertEquals(17, LayoutGuard.AREAS.size(), "10 courses, 4 Classics, the keep area, the arena and the Clubhouse");
         for (Area a : LayoutGuard.AREAS) {
+            if (NEW.contains(a.id())) {
+                assertEquals(a.shipped(), a.legacy(), a.id() + ": 0.35 never had it, so its only spot is the shipped one");
+                assertEquals(Held.ABSENT, LayoutGuard.held(v035, a), a.id());
+                continue;
+            }
             assertEquals(a.legacy(), list(LayoutGuard.origin(v035, a)), a.id() + ": 0.35.0's config.yml says so");
             assertEquals(Held.LEGACY, LayoutGuard.held(v035, a), a.id() + ": a 0.35 file holds exactly it");
             if (a.def() != null) {
@@ -74,7 +82,7 @@ class LayoutGuardTest {
         for (Area a : LayoutGuard.AREAS) {
             assertEquals(a.shipped(), list(LayoutGuard.origin(bundled, a)), a.id() + ": the bundled config.yml");
             assertEquals(Held.SHIPPED, LayoutGuard.held(bundled, a), a.id() + ": a fresh install holds it");
-            assertFalse(a.shipped().equals(a.legacy()), a.id() + ": every place moves");
+            assertEquals(NEW.contains(a.id()), a.shipped().equals(a.legacy()), a.id() + ": every old place moves");
             if (a.def() != null) {
                 assertEquals(List.of(a.def().originX(), a.def().originY(), a.def().originZ()), a.shipped(),
                         a.id() + ": the slot's own default");
@@ -208,7 +216,8 @@ class LayoutGuardTest {
         assertFalse(LayoutGuard.pending(c), "the mark is gone");
         for (Area a : LayoutGuard.AREAS) {
             if (a.resized()) {
-                assertEquals(Held.SHIPPED, LayoutGuard.held(c, a), a.id() + " takes its v4 spot: v4 grew it");
+                assertEquals(NEW.contains(a.id()) ? Held.ABSENT : Held.SHIPPED, LayoutGuard.held(c, a),
+                        a.id() + " takes its shipped spot: it grew since");
                 if (a.gapPath() != null) {
                     assertNull(c.get(a.gapPath()), a.gapPath() + ": no 0.35 gap, so the default 576");
                 }
@@ -222,20 +231,16 @@ class LayoutGuardTest {
         assertEquals(1, log.size(), "one line: " + log);
         assertTrue(log.get(0).startsWith(LayoutGuard.WARN) && log.get(0).contains("Parkour's area is claimed")
                 && log.get(0).contains("Moving an area by hand"), "a warning that says why and how to move: " + log);
-        assertTrue(log.get(0).contains("Golf of the Week, Classic Golf, the Ice Boat, Sky Rings and Classic Sky Rings"
-                + " are bigger now"), "and that the five grown areas take their new spots: " + log);
+        assertTrue(log.get(0).contains("Golf of the Week, Classic Golf, the Ice Boat, Sky Rings, Classic Sky Rings and"
+                + " the Droppers are bigger now"), "and that the grown areas take their new spots: " + log);
         Map<String, List<Box>> want = new java.util.LinkedHashMap<>(
                 LayoutFixtures.legacyPlaces());
         for (String id : LayoutGuard.RESIZED) {
             want.put(id, LayoutFixtures.shippedPlaces().get(id));
         }
-        for (Slots.Def d : List.of(Slots.FRESH_DROPPER, Slots.CLASSIC_DROPPER)) {
-            // the Long Drop grew these in place: 0.35's spot and gap, 144 tall now (the engine empties the old area)
-            want.put(d.id(), List.of(LegacyBoxes.tall(d, 'A'), LegacyBoxes.tall(d, 'B')));
-        }
+        want.remove(Slots.EASY_DROPPER.id()); // retired: no entry is read for it
         assertEquals(want, LayoutFixtures.places(LayoutFixtures.reread(c)),
-                "every place reads back exactly where and as 0.35 built it, the five grown ones at their new spots,"
-                + " the Dropper and Classic Dropper at their 0.35 spot but taller");
+                "every place reads back exactly where and as 0.35 built it, the grown ones at their new spots");
         String once = c.saveToString();
         assertFalse(LayoutGuard.apply(c, Decision.LEGACY, false, List.of(), null, new ArrayList<>()),
                 "a second run changes nothing");
@@ -250,8 +255,8 @@ class LayoutGuardTest {
         c.set(area("clubhouse").originPath(), null);
         c.set(area("fresh_parkour").originPath(), new ArrayList<>(area("fresh_parkour").shipped()));
         LayoutGuard.markPending(c);
-        assertEquals(List.of("fresh_golf", "fresh_tiny_golf", "clubhouse"), LayoutGuard.missing(c),
-                "the mark notes what was missing");
+        assertEquals(List.of("fresh_golf", "fresh_tiny_golf", "fresh_dropper_deep", "fresh_dropper_endless", "clubhouse"),
+                LayoutGuard.missing(c), "the mark notes what was missing (the new courses too)");
         c.set(area("fresh_tiny_golf").originPath(), new ArrayList<>(area("fresh_tiny_golf").shipped())); // the backfill
         c.set(area("fresh_golf").originPath(), new ArrayList<>(area("fresh_golf").shipped()));
         c.set(area("clubhouse").originPath(), new ArrayList<>(area("clubhouse").shipped()));
@@ -288,7 +293,8 @@ class LayoutGuardTest {
         List<String> log = new ArrayList<>();
         assertTrue(LayoutGuard.apply(c, Decision.NEW, true, List.of(), null, log), "the file changes");
         for (Area a : LayoutGuard.AREAS) {
-            assertEquals(Held.SHIPPED, LayoutGuard.held(c, a), a.id() + " takes its new spot");
+            assertEquals(NEW.contains(a.id()) ? Held.ABSENT : Held.SHIPPED, LayoutGuard.held(c, a),
+                    a.id() + " takes its new spot");
             if (a.gapPath() != null) {
                 assertNull(c.get(a.gapPath()), a.gapPath() + ": none written, so the default (576) holds");
             }
@@ -394,6 +400,9 @@ class LayoutGuardTest {
     void theShippedAndLegacyLayoutsNeverCrowdEachOther() {
         for (Area a : LayoutGuard.AREAS) {
             for (Area b : LayoutGuard.AREAS) {
+                if (NEW.contains(b.id())) {
+                    continue; // it has no 0.35 spot
+                }
                 List<Box> mine = a.boxes(new int[]{a.shipped().get(0), a.shipped().get(1), a.shipped().get(2)},
                         a.gapPath() == null ? -1 : (a.def() != null ? Slots.HALF_GAP : KeepArea.DEFAULT_GAP), 24);
                 List<Box> theirs = b.boxes(new int[]{b.legacy().get(0), b.legacy().get(1), b.legacy().get(2)},

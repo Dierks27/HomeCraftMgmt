@@ -167,6 +167,26 @@ public final class Palette {
      */
     public static final Set<String> POOL_WATER = Set.of("minecraft:water[level=0]");
 
+    // ---- the Dropper's own: shades and lamps ----------------------------------------------------------
+
+    /**
+     * An invisible lamp of the strongest light: it stands in the open air of a Dropper's shafts, so the
+     * plates' shades read the same at the bottom of a deep one as at the top, and at night. Nothing collides
+     * with it and nothing but another light source ever changes it.
+     */
+    public static final String LAMP = "minecraft:light[level=15]";
+    /**
+     * What a Dropper may use besides {@link #ALLOWED}: the shades of its plates (full cubes that never fall,
+     * flow, melt, tick or burn on their own), and the light of {@link #LAMP}. Block ids, without states. A
+     * separate set, never in {@code ALLOWED}, so every other generator's lint still refuses them; the
+     * Dropper's validator says how each may stand. Pinned by a test.
+     */
+    public static final Set<String> DROPPER_BLOCKS = Set.of("minecraft:cyan_concrete", "minecraft:light_blue_wool",
+            "minecraft:diamond_block", "minecraft:nether_wart_block", "minecraft:pink_terracotta",
+            "minecraft:pink_wool", "minecraft:pale_oak_planks", "minecraft:dark_oak_planks",
+            "minecraft:spruce_planks", "minecraft:oak_planks", "minecraft:obsidian", "minecraft:magenta_wool",
+            "minecraft:brown_concrete", "minecraft:orange_terracotta", "minecraft:orange_wool", "minecraft:light");
+
     /** Every block id a plan may use, without block states. Pinned by a test. */
     public static final Set<String> ALLOWED = union(Set.of(
             "minecraft:lime_concrete", "minecraft:green_concrete", "minecraft:light_blue_concrete",
@@ -207,6 +227,15 @@ public final class Palette {
     /** Whether a plan may use this block. Water never: see {@link #poolWater}. */
     public static boolean allowed(String blockData) {
         return ALLOWED.contains(id(blockData));
+    }
+
+    /**
+     * Whether a Dropper's plan may use this block though no other may ({@link #DROPPER_BLOCKS}): one of its
+     * shades, plain, or exactly {@link #LAMP}.
+     */
+    public static boolean dropperBlock(String blockData) {
+        String id = id(blockData);
+        return DROPPER_BLOCKS.contains(id) && (id.equals(id(LAMP)) ? LAMP.equals(blockData) : id.equals(blockData));
     }
 
     /**

@@ -1,5 +1,8 @@
 package com.dierks.homecraft.games.trial;
 
+import com.dierks.homecraft.games.gen.api.Slots;
+import com.dierks.homecraft.games.gen.dropper.DropMarks;
+import com.dierks.homecraft.games.gen.dropper.DropRules;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -87,6 +90,41 @@ class DropTogetherTest {
         assertTrue(d.landed(LILAH, 1));
         assertTrue(d.wasCarried(LILAH));
         assertFalse(d.wasCarried(DAD));
+    }
+
+    @Test
+    void theWaitIsAboutSevenFallsHoweverDeepTheLevelIs() {
+        for (Slots.Def slot : List.of(Slots.FRESH_DROPPER, Slots.DEEP_DROPPER, Slots.ENDLESS_DROPPER)) {
+            List<DropRules.Level> kinds = DropRules.levels(slot.tierOrMix());
+            Course c = marks(kinds);
+            long[] waits = DropTogether.waits(c, 400);
+            assertEquals(kinds.size(), waits.length);
+            for (int i = 0; i < waits.length; i++) {
+                DropRules.Level kind = kinds.get(i);
+                assertTrue(waits[i] >= 400 && waits[i] <= 800, slot.name() + " " + kind + " waits " + waits[i]);
+                assertTrue(waits[i] >= 6 * (kind.fallTicks() + 20), kind + ": at least six whole tries in " + waits[i]);
+                assertEquals(Math.max(100, waits[i] / 4), DropTogether.waits(c, 100)[i], 1,
+                        kind + ": an owner's shorter wait is shorter on every level");
+            }
+        }
+        assertEquals(List.of(400L, 420L), java.util.Arrays.stream(DropTogether.waits(marks(List.of(
+                DropRules.Level.MEDIUM, DropRules.Level.HARD)), 400)).boxed().toList(), "the short ones as they were");
+        DropTogether d = DropTogether.endless(7, "e", "Endless", Map.of(DAD, "Dad"), new long[]{100, 200, 300});
+        assertEquals(200, d.waitTicks(1));
+        assertEquals(100, d.waitTicks(3), "level 4 is shaft 1 again: it waits as long");
+    }
+
+    /** A course with a level of each of {@code kinds}, by its marks alone. */
+    private static Course marks(List<DropRules.Level> kinds) {
+        List<Course.Mark> cps = new ArrayList<>();
+        for (int i = 0; i < kinds.size(); i++) {
+            if (i > 0) {
+                cps.add(DropMarks.ledge(3.5 + 16 * i, 296, 3.5));
+            }
+            cps.add(DropMarks.pool(8 + 16 * i, 296 - kinds.get(i).drop(), 8, kinds.get(i).pool()));
+        }
+        return new Course("d", TrialKind.DROPPER, "Dropper", Tier.HARD, "games", new Course.Spot(3.5, 296, 3.5, 0, 30),
+                cps.subList(0, cps.size() - 1), cps.get(cps.size() - 1), 100.0, 4, true, false, 1);
     }
 
     @Test
@@ -273,8 +311,16 @@ class DropTogetherTest {
         assertEquals(1, dad.drop.level(), "the wait is over: Dad is on level 2");
         assertEquals(1, lilah.drop.level(), "and so is Lilah: carried along");
         assertTrue(lilah.drop.carried());
-        assertEquals(DropperRun.CARRIED, lilah.run.voided, "her own run isn't counted this drop");
-        assertNull(dad.run.voided, "Dad's is");
+        assertNull(lilah.run.voided, "nothing is wrong with her run, and her clock never says it won't count");
+        assertFalse(lilah.drop.clockLine(lilah.port.nanos).contains("won't count"));
+        FairPlay.Verdict good = new FairPlay.Verdict(FairPlay.Kind.COUNTED, null);
+        assertEquals(DropperRun.CARRIED, DropperHooks.judged(lilah.run, good).reason(), "but it has no time");
+        assertFalse(DropperHooks.judged(lilah.run, good).counts());
+        assertEquals(good, DropperHooks.judged(dad.run, good), "Dad's has");
+        FairPlay.Verdict flew = new FairPlay.Verdict(FairPlay.Kind.VOID, "flying");
+        assertEquals(flew, DropperHooks.judged(lilah.run, flew), "and a run that broke a rule is that, carried or not");
+        assertTrue(lilah.drop.helpedFinish(), "one of three levels: she can still finish it");
+        assertFalse(dad.drop.helpedFinish(), "his is an ordinary one");
         assertTrue(lilah.port.titles.contains(DropperText.CARRY_TITLE + "|" + DropperText.CARRY_SUBTITLE),
                 lilah.port.titles.toString());
         assertEquals(0, lilah.drop.bonks(), "being carried is never a bonk");
@@ -297,6 +343,19 @@ class DropTogetherTest {
         assertTrue(DropperText.HELPED.startsWith("&a"), "her line is green");
         assertFalse(DropperText.HELPED.contains("didn't count"));
         assertFalse(DropperText.HELPED_TITLE.contains("&c"));
+        assertTrue(DropperText.HELPED_STAR.startsWith("&a") && DropperText.HELPED_STAR.contains("a star"));
+    }
+
+    @Test
+    void theResultsOfAFinishWithHelpAreNeverARedDidntCount() {
+        assertTrue(result(false, DropperRun.CARRIED).helped());
+        assertFalse(result(false, "flying").helped(), "a run that broke a rule still says so");
+        assertFalse(result(true, null).helped());
+    }
+
+    private static TimeTrials.Result result(boolean counted, String reason) {
+        return new TimeTrials.Result("fresh_dropper", "Dropper", 60_000, counted, false, reason, false, false, null, 0, null,
+                3);
     }
 
     @Test

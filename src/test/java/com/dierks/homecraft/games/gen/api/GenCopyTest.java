@@ -77,13 +77,22 @@ class GenCopyTest {
         assertNull(GenCopy.golfTeeFeature(null, 1, 2), "nor nothing");
         for (List<String> sign : List.of(GenCopy.boatRun(), GenCopy.boatFinalDrop(), GenCopy.boatSandPit(),
                 GenCopy.boatSnowyBend(), GenCopy.boatSnowDrift(),
-                GenCopy.golfTee(18, 6, GenCopy.TeeFeature.TERRACES), GenCopy.dropperLevel(5, 5, true),
-                GenCopy.dropperLevel(1, 1, true))) {
+                GenCopy.golfTee(18, 6, GenCopy.TeeFeature.TERRACES), GenCopy.dropperLevel(5, 5, 'X'),
+                GenCopy.dropperLevel(1, 1, 'X'))) {
             assertTrue(GenCopy.everySign().contains(sign), "every new sign is in the copy test's list: " + sign);
         }
         assertEquals(List.of("LEVEL 5 of 5", "THE LONG DROP", "steer all the", "way down!"),
-                GenCopy.dropperLevel(5, 5, true), "the Long Drop's sign says what to do");
-        assertEquals(GenCopy.dropperLevel(2, 5), GenCopy.dropperLevel(2, 5, false), "any other level keeps its words");
+                GenCopy.dropperLevel(5, 5, 'X'), "the Long Drop's sign says what to do");
+        for (char c : "EMH".toCharArray()) {
+            assertEquals(List.of("LEVEL 2 of 5", "Step off and", "fall into the", "WATER!"),
+                    GenCopy.dropperLevel(2, 5, c), c + ": the plain levels keep their words");
+        }
+        assertEquals(List.of("LEVEL 5 of 8", "THE SWIRL", "round and", "round!"), GenCopy.dropperLevel(5, 8, 'S'),
+                "a kind of its own says what it is");
+        assertEquals(List.of("LEVEL 10 of 10", "THE WELL", "down, down,", "down!"), GenCopy.dropperLevel(10, 10, 'L'),
+                "ten levels are still counted");
+        assertEquals(List.of("ENDLESS DROPPER", "THE NEEDLE", "tiny holes,", "steady now!"),
+                GenCopy.dropperLevel(23, 25, 'N'), "more are the Endless Dropper's");
     }
 
     @Test

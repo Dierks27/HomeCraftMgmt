@@ -107,6 +107,23 @@ class DropperRulesTest {
     }
 
     @Test
+    void aHiccupInTheAirIsNoLandingButStandingThereForASecondIs() {
+        DropperRules.Landing l = new DropperRules.Landing();
+        for (int i = 0; i < 12; i++) {
+            assertFalse(l.tick(80, 100, true, false, false), "held up by the connection for " + i + " ticks, falling");
+        }
+        assertFalse(l.tick(70, 100, true, false, false), "the moves arrive: on the way down again");
+        assertFalse(l.tick(60, 100, true, false, true), "the plate");
+        assertFalse(l.tick(60, 100, true, false, true));
+        assertTrue(l.tick(60, 100, true, false, true), "standing on it is a landing as soon as ever");
+        boolean landed = false;
+        for (int i = 0; i <= DropperRules.STILL_ANYWAY; i++) {
+            landed |= l.tick(50, 100, true, false, false);
+        }
+        assertTrue(landed, "nobody hangs in a shaft by saying they stand on nothing");
+    }
+
+    @Test
     void aFallingBodyIsNeverALanding() {
         DropperRules.Landing l = new DropperRules.Landing();
         double y = 98.5;
@@ -165,9 +182,25 @@ class DropperRulesTest {
     void theShaftIsTheLedgesOwn() {
         Course.Mark ledge = DropperCourses.LEDGE_2;
         assertTrue(DropperRules.inShaft(ledge, at(24.5, 70, 12.5)), "under its own ledge");
-        assertTrue(DropperRules.inShaft(ledge, at(22.5 + 11, 70, 10.5)), "to its far wall");
-        assertFalse(DropperRules.inShaft(ledge, at(22.5 + 12, 70, 10.5)), "past it");
+        assertTrue(DropperRules.inShaft(ledge, at(22.5 + 11, 70, 10.5)), "to a narrow shaft's far wall");
+        assertTrue(DropperRules.inShaft(ledge, at(22.5 + 12.2, 70, 10.5)),
+                "and to a wide one's: 15 inside, the ledge's middle 1.5 from its wall, half a body from the far one");
+        assertFalse(DropperRules.inShaft(ledge, at(22.5 + 15.5, 70, 10.5)), "past it");
         assertFalse(DropperRules.inShaft(null, at(0, 0, 0)), "no ledge, no shaft");
+    }
+
+    @Test
+    void aLandingAtTheFarWallOfAWideShaftIsABonk() {
+        // the ledge stands in one corner of a 15 x 15 shaft from (100, 200); the body leans on both far walls
+        Course.Mark ledge = DropMarks.ledge(102.5, 100, 201.5);
+        Point corner = at(100 + 15 - 0.3, 70, 200 + 15 - 0.3);
+        assertTrue(DropperRules.inShaft(ledge, corner), "the far corner is in the shaft");
+        DropperRules.Landing l = new DropperRules.Landing();
+        boolean bonk = false;
+        for (int tick = 0; tick < 3; tick++) {
+            bonk |= l.tick(corner.y(), ledge.y(), DropperRules.inShaft(ledge, corner), false);
+        }
+        assertTrue(bonk, "so standing still there is a landing, and back up to the ledge it goes");
     }
 
     @Test

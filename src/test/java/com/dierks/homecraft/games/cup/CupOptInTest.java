@@ -56,4 +56,12 @@ class CupOptInTest {
         assertNotNull(CupOptIn.cantSwitchOn(fresh("parkour"), false), "the admin is told why");
         assertNull(CupOptIn.cantSwitchOn(fresh("parkour"), true), "weekly: fine");
     }
+
+    @Test
+    void theEndlessDropperNeverRunsACup() {
+        CupOptIn.Course endless = fresh(CupOptIn.ENDLESS);
+        assertFalse(CupOptIn.on(null, endless, true), "there is no time to win it with");
+        assertFalse(CupOptIn.on(true, endless, true), "whatever was chosen");
+        assertNotNull(CupOptIn.cantSwitchOn(endless, true), "and the admin is told why");
+    }
 }

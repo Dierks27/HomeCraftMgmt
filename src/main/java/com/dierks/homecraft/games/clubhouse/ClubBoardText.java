@@ -145,7 +145,17 @@ public final class ClubBoardText {
 
     /** "&amp;fSky Rings &amp;71:02.4 &amp;e#2": a personal best and its place on the course's board. */
     public static String best(String course, long ms, int rank) {
-        return "&f" + course(course) + " &7" + TrialText.time(ms) + (rank > 0 ? " &e#" + rank : "");
+        return best(course, TrialText.time(ms), rank);
+    }
+
+    /** Now playing on the Endless Dropper: the course and how deep, "Endless Dropper, level 12". */
+    public static String deep(String course, int level) {
+        return course + ", " + TrialText.level(level);
+    }
+
+    /** {@link #best(String, long, int)} with the best as it reads: a time, or "level 14". */
+    public static String best(String course, String best, int rank) {
+        return "&f" + course(course) + " &7" + best + (rank > 0 ? " &e#" + rank : "");
     }
 
     /** "&amp;7No course times yet - go set one!". */

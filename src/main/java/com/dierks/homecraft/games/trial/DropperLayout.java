@@ -109,15 +109,15 @@ public final class DropperLayout {
         return pool != null && p != null && DropMarks.inPool(pool, p.x(), p.y(), p.z());
     }
 
-    /** The yaw that faces from a ledge toward its pool (a later ledge's mark carries no facing). */
+    /** The yaw a run is put on a later ledge with: straight out over the shaft ({@link DropMarks#facing}). */
     public static float facing(Course.Mark ledge, Course.Mark pool) {
         return DropMarks.facing(ledge, pool);
     }
 
     /**
      * Where a run stands on level {@code level}'s ledge: level 1's is the course's start spot (its own
-     * facing); a later one's is its ledge mark, facing its pool and looking down into the shaft as
-     * the start does.
+     * facing); a later one's is its ledge mark, facing straight out over the shaft and looking down
+     * into it as the start does (a course made before planner version 2 faces its pool).
      *
      * @return {x, y, z, yaw, pitch}, or {@code null} when the course has no such level
      */

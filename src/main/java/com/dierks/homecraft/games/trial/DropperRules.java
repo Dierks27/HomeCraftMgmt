@@ -31,6 +31,8 @@ public final class DropperRules {
     public static final double STILL = 0.01;
     /** ...and this many still ticks in a row are a landing... */
     public static final int STILL_TICKS = 2;
+    /** This many of them are a landing even for a player whose game says it stands on nothing. */
+    public static final int STILL_ANYWAY = 20;
     /** ...when the feet are at least this far below the ledge top (a jump off the ledge peaks above it). */
     public static final double BELOW_LEDGE = 1.5;
 
@@ -112,12 +114,13 @@ public final class DropperRules {
     }
 
     /**
-     * Whether a point is in the shaft of the level whose ledge is {@code ledge}: within a shaft's
-     * width of the ledge (the ledge stands against one wall, so this covers the whole shaft).
+     * Whether a point is in the shaft of the level whose ledge is {@code ledge}: within the widest shaft's
+     * width of the ledge (the ledge stands against one wall, so this covers the whole shaft, its far wall
+     * too). A narrower shaft's neighbour may be that near as well, but nobody on this level can be in it.
      */
     public static boolean inShaft(Course.Mark ledge, Point p) {
-        return ledge != null && p != null && Math.abs(p.x() - ledge.x()) <= DropperGeometry.INSIDE
-                && Math.abs(p.z() - ledge.z()) <= DropperGeometry.INSIDE;
+        return ledge != null && p != null && Math.abs(p.x() - ledge.x()) <= DropperGeometry.WIDE
+                && Math.abs(p.z() - ledge.z()) <= DropperGeometry.WIDE;
     }
 
     /**
@@ -140,11 +143,20 @@ public final class DropperRules {
          * @return whether this tick completes a landing (the watch starts over after one)
          */
         public boolean tick(double y, double ledgeTop, boolean inShaft, boolean inWater) {
+            return tick(y, ledgeTop, inShaft, inWater, true);
+        }
+
+        /**
+         * {@link #tick(double, double, boolean, boolean)} for a real player: {@code grounded} is whether their game says
+         * it stands on something. A connection's hiccup holds a faller still in the air for a few ticks, and that is no
+         * landing; standing as still as that for {@link #STILL_ANYWAY} ticks is one whatever the game says.
+         */
+        public boolean tick(double y, double ledgeTop, boolean inShaft, boolean inWater, boolean grounded) {
             boolean counts = !Double.isNaN(lastY) && lastY - y <= STILL && y <= ledgeTop - BELOW_LEDGE && inShaft
                     && !inWater;
             lastY = y;
             still = counts ? still + 1 : 0;
-            if (still >= STILL_TICKS) {
+            if (still >= (grounded ? STILL_TICKS : STILL_ANYWAY)) {
                 reset();
                 return true;
             }

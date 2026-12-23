@@ -200,7 +200,7 @@ public final class GenArgs {
         if (CourseCode.is(w.get(0))) {
             which = which(w.remove(0));
         } else {
-            Slots.Def def = Slots.of(w.get(0));
+            Slots.Def def = Slots.past(w.get(0));
             if (def == null) {
                 return Recall.bad("No Fresh Course called '" + w.get(0) + "'. " + String.join(", ", Slots.ids()));
             }
@@ -256,7 +256,7 @@ public final class GenArgs {
             which = which(w.remove(0));
             slot = which.slot();
         } else {
-            Slots.Def def = Slots.of(w.get(0));
+            Slots.Def def = Slots.past(w.get(0));
             if (def == null) {
                 return Keep.bad("'" + w.get(0) + "' isn't a course code or a Fresh Course. " + String.join(", ",
                         Slots.ids()));
@@ -300,7 +300,7 @@ public final class GenArgs {
         }
         String slot = null;
         if (!first.equalsIgnoreCase("all")) {
-            Slots.Def def = Slots.of(first);
+            Slots.Def def = Slots.past(first);
             if (def == null) {
                 return new History(null, 1, null, "No Fresh Course called '" + first + "'. " + String.join(", ",
                         Slots.ids()) + ", or all.");

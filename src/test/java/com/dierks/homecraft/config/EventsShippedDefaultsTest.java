@@ -91,7 +91,8 @@ class EventsShippedDefaultsTest {
 
         DailySettings fresh = parsed.settings(DailyCourses.SPEC);
         assertFalse(fresh.enabled(), "Fresh Courses ships OFF: nothing is built until the owner turns it on");
-        assertTrue(fresh.slot("fresh_dropper_easy").enabled(), "Easy Dropper ships on inside games.fresh");
+        assertTrue(fresh.slot("fresh_dropper_deep").enabled()
+                && fresh.slot("fresh_dropper_endless").enabled(), "the Deep and the Endless Dropper ship on inside games.fresh");
         assertTrue(fresh.slot("fresh_dropper").enabled(), "the Dropper ships on inside games.fresh");
         assertFalse(fresh.slot("fresh_boat").enabled(), "the Ice Boat ships off");
 

@@ -17,10 +17,10 @@ import java.util.List;
  * RETIRE empties it by itself, at the sizes the old claim RECORDED, the water first, and then forgets it.
  *
  * <p><b>Only our own blocks go.</b> A Fresh Courses plan may only ever place a block of {@link Palette}'s
- * allowlist (or a sealed pool's still water), and every old half was guarded while it stood. So a block
- * that isn't on the list ({@link #ours}) can only be someone else's (a WorldEdit paste, say): it is left
- * exactly where it is and named in the console and {@code /hcm games check}. Water is always drained,
- * whatever made it: a pool left standing once its walls are gone would flow out over the sky.
+ * allowlist (or a sealed pool's still water, or a Dropper's own shades and lamps), and every old half was
+ * guarded while it stood. So a block that isn't on the list ({@link #ours}) can only be someone else's (a
+ * WorldEdit paste, say): it is left exactly where it is and named in the console and
+ * {@code /hcm games check}. Water is always drained, whatever made it: a pool left standing once its walls are gone would flow out over the sky.
  *
  * <p><b>Never into anything else.</b> Before a single block is written, the old halves, grown by
  * {@value Regions#CLEARANCE} blocks, must not meet any other area that may hold something ({@link #inTheWay}):
@@ -34,11 +34,14 @@ public final class OldAreas {
     }
 
     /**
-     * Whether a block may be Fresh Courses' own: a block of {@link Palette#ALLOWED} (whatever its states),
-     * or water of any level (a pond or pool, or what flowed from one).
+     * Whether a block may be Fresh Courses' own: a block of {@link Palette#ALLOWED} or
+     * {@link Palette#DROPPER_BLOCKS} (whatever its states), or water of any level (a pond or pool, or what
+     * flowed from one). A Dropper's blocks count in any slot's old area: an area's record doesn't say what
+     * stood in it, and one left standing would be nobody's to take away.
      */
     public static boolean ours(String blockData) {
-        return blockData != null && (Palette.allowed(blockData) || BuildJob.fluid(blockData));
+        return blockData != null && (Palette.allowed(blockData)
+                || Palette.DROPPER_BLOCKS.contains(Palette.id(blockData)) || BuildJob.fluid(blockData));
     }
 
     /** Whether a block is someone else's and stays as it is: {@link #ours} is false. */

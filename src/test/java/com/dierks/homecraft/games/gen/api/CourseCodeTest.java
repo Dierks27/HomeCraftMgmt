@@ -20,10 +20,10 @@ class CourseCodeTest {
 
     @Test
     void everySlotHasItsOwnWord() {
-        assertEquals(List.of("EASY", "PARK", "HARD", "RINGS", "GOLF", "TINY", "BOAT", "EDROP", "DROP"),
-                List.copyOf(CourseCode.SLOT_CODES.values()), "the owner's words, in slot order");
+        assertEquals(List.of("EASY", "PARK", "HARD", "RINGS", "GOLF", "TINY", "BOAT", "DROP", "DEEP", "TOWER", "EDROP"),
+                List.copyOf(CourseCode.SLOT_CODES.values()), "the owner's words, in slot order, the retired Easy Dropper's last");
         Set<String> words = new HashSet<>(CourseCode.SLOT_CODES.values());
-        assertEquals(Slots.ALL.size(), words.size(), "one word per slot, none shared");
+        assertEquals(Slots.ALL.size() + Slots.RETIRED.size(), words.size(), "one word per slot, none shared");
         for (Slots.Def d : Slots.ALL) {
             assertTrue(CourseCode.SLOT_CODES.containsKey(d.id()), d.id() + " has a code word");
         }
@@ -31,7 +31,9 @@ class CourseCodeTest {
             assertNull(CourseCode.slotCode(d.id()), "a Classics slot makes no editions of its own, so no code word");
         }
         assertEquals("DROP-12", CourseCode.format("fresh_dropper", 12), "the Dropper's code (EVENTS-DROPPER-SPEC §B.1.8)");
-        assertEquals("fresh_dropper_easy", CourseCode.parse("edrop-3").slot(), "Easy Dropper's, typed in any case");
+        assertEquals("fresh_dropper_easy", CourseCode.parse("edrop-3").slot(), "Easy Dropper's old ones still read, in any case");
+        assertEquals("fresh_dropper_deep", CourseCode.parse("deep-1").slot());
+        assertEquals("TOWER-3", CourseCode.format("fresh_dropper_endless", 3));
         assertEquals("fresh_dropper", CourseCode.parse("DROP-3").slot(), "and DROP is not EDROP");
     }
 

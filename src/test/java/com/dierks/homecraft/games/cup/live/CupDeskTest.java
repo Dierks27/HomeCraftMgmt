@@ -760,4 +760,35 @@ class CupDeskTest {
         host.now = ROLLOVER - 6 * 60_000L; // 03:54
         assertNull(desk.enter(alice, lava), "a minute before the hold, entries are still taken");
     }
+
+    @Test
+    void theCupOnTheRetiredEasyDropperIsCalledOffAndEveryEntryComesBack() throws Exception {
+        Course easy = fresh("fresh_dropper_easy", TrialKind.DROPPER, "Easy Dropper", tag("fresh_dropper_easy", W, 0, "e",
+                null));
+        host.put(easy);
+        assertNull(desk.enter(alice, easy));
+        assertNull(desk.enter(bob, easy));
+        host.courses.remove("fresh_dropper_easy"); // the update took its row (RetiredSlots)
+        host.wanted.remove("fresh_dropper_easy"); // and the engine no longer knows it
+        List<CupDesk.Closed> closed = desk.tick();
+        assertEquals(1, closed.size());
+        assertEquals(CupPlan.VoidReason.CLOSED, closed.get(0).plan().reason());
+        assertEquals(20, balance(alice), "every entry back in full");
+        assertEquals(20, balance(bob));
+        assertTrue(queued(alice).contains("The Weekly Cup on Easy Dropper was called off"), "by its own name: "
+                + queued(alice));
+        assertEquals(List.of(), desk.tick(), "once");
+    }
+
+    @Test
+    void theEndlessDropperTakesNoEntry() throws Exception {
+        Course endless = fresh("fresh_dropper_endless", TrialKind.DROPPER, "Endless Dropper",
+                tag("fresh_dropper_endless", W, 0, "e", null));
+        host.put(endless);
+        assertFalse(desk.runsCup(endless));
+        dao.choose(endless.id(), true);
+        assertFalse(desk.runsCup(endless), "not even switched on");
+        assertNotNull(desk.enter(alice, endless));
+        assertEquals(20, balance(alice));
+    }
 }

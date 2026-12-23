@@ -355,18 +355,16 @@ class GenAdminTest {
         run("mix fresh_tiny_golf EXE");
         assertTrue(heard().contains("E, M and H"), "golf has no Long Drop: " + heard());
         run("mix fresh_dropper");
-        assertTrue(heard().contains("<E, M, H and X, like EEMHX>"), "a dropper's usage names the X: " + heard());
+        assertTrue(heard().contains("<E, M, H, X, P, S, G, T, Z, L and N, like MPHTSGPX>"), "a dropper's usage names its letters: " + heard());
         run("mix fresh_tiny_golf");
         assertTrue(heard().contains("<E, M and H, like EEE>"), "golf's doesn't: " + heard());
-        run("mix fresh_dropper_easy");
-        assertTrue(heard().contains("<E, M and H, like EEE>"), "nor the Easy Dropper's: its half can't hold one: "
+        run("mix fresh_dropper_easy EEE");
+        assertTrue(heard().contains("No Fresh Course called 'fresh_dropper_easy'"), "the retired one takes none: "
                 + heard());
-        run("mix fresh_dropper_easy EEEEEE");
-        assertTrue(heard().contains("1-5 of E, M and H (like EEE)") && !heard().contains("X"),
-                "and a bad mix there is never offered the X it would refuse: " + heard());
-        run("mix fresh_dropper_easy EEX");
-        assertTrue(heard().contains("141 tall") && heard().contains("X is for the Dropper"),
-                "an X on the 64-tall Easy Dropper is refused at the command: " + heard());
+        run("mix fresh_dropper MPHTSGPXMPH");
+        assertTrue(heard().contains("1-10 of"), "eleven levels don't fit ten shafts: " + heard());
+        run("mix fresh_dropper_endless EEE");
+        assertTrue(heard().contains("15-25"), "the endless one needs its lap: " + heard());
         run("mix fresh_dropper XXXXX");
         run("tier fresh_rings Medium");
         run("mix fresh_tiny_golf emh");
@@ -487,8 +485,10 @@ class GenAdminTest {
         assertEquals(List.of("fresh_classic_parkour", "fresh_classic_rings", "fresh_classic_golf", "fresh_classic_dropper",
                 "parkour", "rings", "golf", "dropper"), admin.tab(console, new String[]{"recall", ""}),
                 "Classics slots and kinds");
-        assertEquals(List.of("fresh_dropper_easy", "fresh_dropper"), admin.tab(console, new String[]{"recall",
-                "dropper", ""}), "both droppers go into Classic Dropper");
+        assertEquals(List.of("fresh_dropper", "fresh_dropper_deep", "fresh_dropper_easy"), admin.tab(console,
+                new String[]{"recall", "dropper", ""}), "what goes into Classic Dropper: the retired one's old courses too,"
+                + " never the endless one");
+        assertTrue(admin.tab(console, new String[]{"history", ""}).contains("fresh_dropper_easy"), "its history too");
         assertEquals(List.of("fresh_parkour_easy", "fresh_parkour", "fresh_parkour_hard"),
                 admin.tab(console, new String[]{"recall", "parkour", ""}), "the courses a kind can hold");
         assertEquals(List.of("fresh_golf", "fresh_tiny_golf"), admin.tab(console, new String[]{"recall",
@@ -517,8 +517,8 @@ class GenAdminTest {
                 "verbs by prefix");
         assertTrue(admin.tab(console, new String[]{"reroll", ""}).contains("all"), "reroll offers all");
         assertEquals(List.of("fresh_golf"), admin.tab(console, new String[]{"mix", "fresh_g"}), "mix offers golf only");
-        assertEquals(List.of("fresh_golf", "fresh_tiny_golf", "fresh_dropper_easy", "fresh_dropper"),
-                admin.tab(console, new String[]{"mix", ""}), "both golf courses and both droppers (EVENTS-DROPPER-SPEC §B.1.2)");
+        assertEquals(List.of("fresh_golf", "fresh_tiny_golf", "fresh_dropper", "fresh_dropper_deep", "fresh_dropper_endless"),
+                admin.tab(console, new String[]{"mix", ""}), "both golf courses and the droppers");
         assertFalse(admin.tab(console, new String[]{"tier", ""}).contains("fresh_dropper"), "tier offers no dropper");
         assertFalse(admin.tab(console, new String[]{"tier", ""}).contains("fresh_tiny_golf"), "tier offers no golf");
         assertEquals(List.of("next"), admin.tab(console, new String[]{"plan", "fresh_rings", ""}), "plan next");

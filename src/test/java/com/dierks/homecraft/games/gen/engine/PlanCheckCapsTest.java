@@ -4,6 +4,7 @@ import com.dierks.homecraft.games.gen.api.BlockOp;
 import com.dierks.homecraft.games.gen.api.Box;
 import com.dierks.homecraft.games.gen.api.Plan;
 import com.dierks.homecraft.games.gen.api.Slots;
+import com.dierks.homecraft.games.gen.dropper.DropperValidator;
 import com.dierks.homecraft.games.gen.golf.GolfValidator;
 import org.junit.jupiter.api.Test;
 
@@ -28,7 +29,9 @@ class PlanCheckCapsTest {
         assertEquals(400_000, PlanCheck.maxOps(Slots.BOAT, 4), "the Mountain Run v2");
         assertEquals(400_000, PlanCheck.maxOps(Slots.BOAT, 5), "and later");
         assertEquals(100_000, PlanCheck.maxOps(Slots.PARKOUR, 9), "parkour");
-        assertEquals(100_000, PlanCheck.maxOps(Slots.DROPPER, 1), "the Dropper");
+        assertEquals(100_000, PlanCheck.maxOps(Slots.DROPPER, 1), "a Dropper made before version 2: as before");
+        assertEquals(250_000, PlanCheck.maxOps(Slots.DROPPER, 2), "one that may have 25 wide shafts");
+        assertEquals(PlanCheck.maxOps(Slots.DROPPER, 2), DropperValidator.maxOps(2), "its own validator's cap");
         assertTrue(PlanCheck.maxOps(Slots.GOLF, 4) >= GolfValidator.MAX_OPS && PlanCheck.maxOps(Slots.GOLF, 4)
                 >= PlanCheck.MAX_OPS, "golf: never below its own validator's cap");
         assertEquals(100_000, PlanCheck.maxOps((Slots.Def) null, null), "no generator: the shared cap");

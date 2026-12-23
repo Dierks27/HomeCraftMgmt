@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  */
 public final class CourseCode {
 
-    /** The slot codes, by slot id, in slot order. */
+    /** The slot codes, by slot id, in slot order, the retired slots' last. */
     public static final Map<String, String> SLOT_CODES;
 
     private static final Pattern CODE = Pattern.compile("([A-Za-z]{2,8})-(\\d{1,9})");
@@ -33,8 +33,10 @@ public final class CourseCode {
         m.put(Slots.DAILY_GOLF.id(), "GOLF");
         m.put(Slots.TINY_GOLF.id(), "TINY");
         m.put(Slots.ICE_BOAT.id(), "BOAT");
-        m.put(Slots.EASY_DROPPER.id(), "EDROP");
         m.put(Slots.FRESH_DROPPER.id(), "DROP");
+        m.put(Slots.DEEP_DROPPER.id(), "DEEP");
+        m.put(Slots.ENDLESS_DROPPER.id(), "TOWER");
+        m.put(Slots.EASY_DROPPER.id(), "EDROP"); // retired: its old codes still name its old courses
         SLOT_CODES = java.util.Collections.unmodifiableMap(m);
     }
 

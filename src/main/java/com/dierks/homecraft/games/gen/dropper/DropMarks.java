@@ -13,7 +13,7 @@ import java.util.List;
  * start        = level 1's ledge spot, facing the shaft
  * checkpoints  = [pool1, ledge2, pool2, ledge3, ..., pool(n-1), ledge(n)]
  * finish       = pool(n)
- * ledge mark   = the ledge's centre at feet height, radius 2.5
+ * ledge mark   = the ledge's centre at feet height, radius 2.5 and a hair that says which way the shaft is
  * pool mark    = (pool x, surfaceY - (r - 0.5), pool z), radius r = h + 1 (h: the pool's half-width)
  * pool box     = [x +- h] x [surfaceY - 3, surfaceY + 0.5] x [z +- h]
  * splash box   = the pool box, x and z pulled in by half a player's width (0.3)
@@ -29,15 +29,37 @@ import java.util.List;
  */
 public final class DropMarks {
 
-    /** The pool sizes a mark may name: Hard's 5, the Long Drop's 6, Medium's 7 and Easy's whole floor, 11. */
-    public static final List<Integer> POOL_SIZES = List.of(5, 6, 7, 11);
+    /** The pool sizes a mark may name: Hard's and Needle's 5 up to Easy's 11. */
+    public static final List<Integer> POOL_SIZES = List.of(5, 6, 7, 8, 9, 10, 11);
 
     private DropMarks() {
     }
 
-    /** A ledge's mark: its centre (x, z) at the ledge top. */
+    /** The ways a ledge's mark can name, in the order of the hairs on its radius. */
+    private static final List<DropProgram.Dir> WAYS = List.of(DropProgram.Dir.N, DropProgram.Dir.E, DropProgram.Dir.S,
+            DropProgram.Dir.W);
+    /** Hairs in a block: one hair is a hundredth, the finest a stored course's radius keeps ({@code CourseCodec}). */
+    private static final int HAIRS = 100;
+
+    /** A ledge's mark that doesn't say which way its shaft is, as planner version 1 wrote it: its centre (x, z) at the ledge top. */
     public static Course.Mark ledge(double x, double ledgeTop, double z) {
         return new Course.Mark(x, ledgeTop, z, DropperGeometry.LEDGE_RADIUS);
+    }
+
+    /**
+     * A ledge's mark that says which way its shaft is: straight out from the wall the ledge stands against. A mark
+     * has no facing of its own, so its radius is one to four hundredths over 2.5 (north, east, south, west);
+     * nothing that asks whether somebody is on the ledge can tell the difference.
+     */
+    public static Course.Mark ledge(double x, double ledgeTop, double z, DropProgram.Dir forward) {
+        return new Course.Mark(x, ledgeTop, z, (DropperGeometry.LEDGE_RADIUS * HAIRS + WAYS.indexOf(forward) + 1) / HAIRS);
+    }
+
+    /** The way a ledge mark says its shaft is, or {@code null} for one that doesn't (or whose radius is no ledge's). */
+    public static DropProgram.Dir forward(Course.Mark ledge) {
+        double hairs = (ledge.radius() - DropperGeometry.LEDGE_RADIUS) * HAIRS;
+        int way = (int) Math.rint(hairs) - 1;
+        return Math.abs(hairs - Math.rint(hairs)) < 1e-6 && way >= 0 && way < WAYS.size() ? WAYS.get(way) : null;
     }
 
     /** A pool's mark: its centre (x, z), its water surface, its size a side. */
@@ -147,11 +169,15 @@ public final class DropMarks {
     }
 
     /**
-     * Minecraft's yaw (0 = south, 90 = west) facing from a ledge toward its pool, for the hop onto a
-     * later level's ledge (its mark carries no facing).
+     * Minecraft's yaw (0 = south, 90 = west) for the hop onto a later level's ledge: straight out over the
+     * shaft, as level 1's start faces, so whoever just walks on leaves by the front edge, where the proof's
+     * pilots leave. A pool may lie far to one side, and walking toward it can go off the ledge's side, past
+     * every start that was proven. A mark that doesn't say its way (planner version 1's) faces its pool, as
+     * it always did.
      */
     public static float facing(Course.Mark ledge, Course.Mark pool) {
-        return yaw(pool.x() - ledge.x(), pool.z() - ledge.z());
+        DropProgram.Dir way = forward(ledge);
+        return way != null ? yaw(way.ux(), way.uz()) : yaw(pool.x() - ledge.x(), pool.z() - ledge.z());
     }
 
     /** Minecraft's yaw for a heading (dx, dz). */
@@ -194,9 +220,10 @@ public final class DropMarks {
     }
 
     /**
-     * The mix a dropper course was made from, read back from its pools (11 a side is Easy, 7 Medium,
-     * 6 the Long Drop, 5 Hard): what the validator needs for a plan that arrives without its slot's
-     * mix, a recalled or kept one. {@code null} when a pool names no tier or the course isn't a dropper.
+     * The mix a dropper course was made from, read back from its marks: each level's pool size and its
+     * drop from ledge to water, together, name one kind (7 a side is Medium's 40 blocks down, Tube's 152
+     * down). What the validator needs for a plan that arrives without its slot's mix, a recalled or kept
+     * one. {@code null} when a level names no kind or the course isn't a dropper.
      */
     public static String mix(Course c) {
         if (c == null || c.start() == null || c.finish() == null || c.checkpoints().size() % 2 != 0) {
@@ -206,9 +233,10 @@ public final class DropMarks {
         for (int level = 0; level < levels(c); level++) {
             Course.Mark pool = poolOf(c, level);
             double side = 2 * halfWidth(pool);
+            double drop = ledgeOf(c, level).y() - surface(pool);
             DropRules.Level tier = null;
             for (DropRules.Level l : DropRules.Level.values()) {
-                if (Math.abs(side - l.pool()) < 1e-9) {
+                if (Math.abs(side - l.pool()) < 1e-9 && Math.abs(drop - l.drop()) < 1e-9) {
                     tier = l;
                 }
             }
@@ -244,7 +272,8 @@ public final class DropMarks {
             Course.Mark ledge = ledgeOf(c, level);
             Course.Mark pool = poolOf(c, level);
             String name = "level " + (level + 1);
-            if (level > 0 && Math.abs(ledge.radius() - DropperGeometry.LEDGE_RADIUS) > 1e-9) {
+            if (level > 0 && Math.abs(ledge.radius() - DropperGeometry.LEDGE_RADIUS) > 1e-9
+                    && forward(ledge) == null) {
                 out.add(name + "'s ledge mark has radius " + ledge.radius() + ", not "
                         + DropperGeometry.LEDGE_RADIUS + " (marks out of order?)");
             }
@@ -261,8 +290,8 @@ public final class DropMarks {
             if (ledge.y() - s < DropRules.MIN_DROP) {
                 out.add(name + "'s pool is " + (ledge.y() - s) + " below its ledge; at least " + DropRules.MIN_DROP);
             }
-            if (Math.abs(pool.x() - ledge.x()) > DropperGeometry.INSIDE
-                    || Math.abs(pool.z() - ledge.z()) > DropperGeometry.INSIDE) {
+            if (Math.abs(pool.x() - ledge.x()) > DropperGeometry.WIDE
+                    || Math.abs(pool.z() - ledge.z()) > DropperGeometry.WIDE) {
                 out.add(name + "'s pool isn't under its ledge");
             }
             double floor = floorRow(pool);

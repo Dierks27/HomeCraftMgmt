@@ -319,13 +319,15 @@ public final class GamesService {
         if (id == null) {
             return null;
         }
+        // a sign, a board or somebody's memory may still name a course that was retired: its successor opens
+        String name = com.dierks.homecraft.games.gen.api.Slots.now(id).trim();
         for (Game game : games) {
             if (!enabled(game)) {
                 continue;
             }
             Collection<Game.Playable> playables = guard(game, game::playables, List.of());
             for (Game.Playable p : playables) {
-                if (p.id().equalsIgnoreCase(id.trim())) {
+                if (p.id().equalsIgnoreCase(name)) {
                     return new Target(game, p);
                 }
             }

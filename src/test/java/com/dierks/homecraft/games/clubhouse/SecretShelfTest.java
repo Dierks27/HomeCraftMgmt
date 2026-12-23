@@ -148,4 +148,16 @@ class SecretShelfTest {
                 List.of(a))));
         assertEquals(List.of(b), SecretShelf.fresh(List.of(a, b), SecretShelf.seen("old,a")), "b still bursts");
     }
+
+    @Test
+    void theEndlessDropperIsOneTrophyAndReadsAsALevel() {
+        List<SecretShelf.Trophy> t = SecretShelf.trophies(List.of(
+                new GamesDao.Mine("fresh_dropper_endless", "best:7:38", 9, 4),
+                new GamesDao.Mine("fresh_dropper_endless", "best:all", 11, 5),
+                new GamesDao.Mine("fresh_dropper_endless", "deep", 14, 14),
+                new GamesDao.Mine("fresh_dropper_endless", "team:all", 6, 2)), games());
+        assertEquals(1, t.size(), "one, for how deep: " + t);
+        assertTrue(t.get(0).label().contains("Endless Dropper") && t.get(0).label().contains("level 14"),
+                t.get(0).label());
+    }
 }

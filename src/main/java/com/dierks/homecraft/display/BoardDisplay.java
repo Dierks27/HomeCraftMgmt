@@ -4,6 +4,7 @@ import com.dierks.homecraft.games.gen.api.GenBoards;
 import com.dierks.homecraft.games.gen.api.GenCopy;
 import com.dierks.homecraft.games.gen.api.GenTag;
 import com.dierks.homecraft.games.gen.api.Slots;
+import com.dierks.homecraft.games.trial.EndlessScores;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -197,18 +198,18 @@ public final class BoardDisplay {
 
     /** {@link #resolve(String, Lookup)} for a parsed target. */
     public static Result resolve(Target t, Lookup l) {
-        Slots.Def slot = Slots.of(t.id());
+        Slots.Def slot = Slots.of(Slots.now(t.id())); // a display still bound to a retired course: its successor
         Slots.Def classic = Slots.classic(t.id());
         if (slot != null || classic != null) {
             if (t.board() != null) {
                 return Result.fail("A Fresh course always shows its current set's board: use @board:" + t.id() + ".");
             }
-            GenTag tag = l.liveTag(t.id());
+            GenTag tag = l.liveTag(slot != null ? slot.id() : classic.id());
             Slots.Def d = slot != null ? slot : classic;
             String unit = d.golf() ? "strokes" : "ms";
             String game = d.golf() ? Slots.GAME_GOLF : Slots.GAME_TRIALS;
             if (classic != null) {
-                Slots.Def original = tag == null ? null : Slots.of(tag.slot());
+                Slots.Def original = tag == null ? null : Slots.past(tag.slot());
                 String title = tag == null || original == null ? classic.name()
                         : GenCopy.classicName(GenCopy.slotName(original, tag.cadence()), tag.cadence(), tag.day(),
                         false);
@@ -216,6 +217,10 @@ public final class BoardDisplay {
                         classic.id()));
             }
             int cadence = tag == null ? l.cadence() : tag.cadence();
+            if (slot.endless()) { // levels, not times: the most in one go from the top, in this set
+                return Result.ok(new Resolved(EndlessScores.GAME, tag == null ? null : EndlessScores.best(tag), false,
+                        EndlessScores.UNIT, GenCopy.boardTitle(slot.name(), cadence), slot.id()));
+            }
             String title = GenCopy.boardTitle(GenCopy.slotName(slot, cadence), cadence);
             return Result.ok(new Resolved(game, tag == null ? null : GenBoards.day(tag), true, unit, title, slot.id()));
         }
@@ -260,6 +265,9 @@ public final class BoardDisplay {
             long t = Math.max(0, v);
             long seconds = (t / 1000) % 60;
             return t / 60_000 + ":" + (seconds < 10 ? "0" : "") + seconds + "." + (t / 100) % 10;
+        }
+        if (u.equals(EndlessScores.UNIT)) {
+            return EndlessScores.level(v);
         }
         String word = v == 1 && u.endsWith("s") ? u.substring(0, u.length() - 1) : u;
         return v + " " + word;

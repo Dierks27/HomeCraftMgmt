@@ -3,6 +3,7 @@ package com.dierks.homecraft.games.trial;
 import com.dierks.homecraft.games.gen.api.GenCopy;
 import com.dierks.homecraft.games.gen.api.Plan;
 import com.dierks.homecraft.games.gen.api.SignText;
+import com.dierks.homecraft.games.gen.dropper.DropRules;
 import com.dierks.homecraft.games.gen.dropper.DropperPlanner;
 import com.dierks.homecraft.gui.games.daily.DailyText;
 import org.junit.jupiter.api.Test;
@@ -86,11 +87,12 @@ class DropperCopyTest {
 
     @Test
     void theLevelSignsFitASignOnEveryPlan() {
-        assertEquals(List.of("LEVEL 2 of 5", "Step off and", "fall into the", "WATER!"), GenCopy.dropperLevel(2, 5),
+        assertEquals(List.of("LEVEL 2 of 5", "Step off and", "fall into the", "WATER!"), GenCopy.dropperLevel(2, 5, 'M'),
                 "the spec's sign");
-        assertEquals(GenCopy.dropperLevel(3, 3), DropperPlanner.signLines(3, 3), "the planner writes GenCopy's words");
+        assertEquals(GenCopy.dropperLevel(3, 3, 'E'), DropperPlanner.signLines(3, 3, DropRules.Level.EASY),
+                "the planner writes GenCopy's words");
         assertEquals(List.of("LEVEL 5 of 5", "THE LONG DROP", "steer all the", "way down!"),
-                GenCopy.dropperLevel(5, 5, true), "the Long Drop's sign");
+                GenCopy.dropperLevel(5, 5, 'X'), "the Long Drop's sign");
         List<List<String>> signs = new ArrayList<>();
         for (String mix : List.of("EEE", "EEMMH", "HHHHH", "EEMHX")) {
             Plan p = DropperCourses.plan(mix, 4);
@@ -99,7 +101,7 @@ class DropperCopyTest {
             }
             assertEquals(mix.length(), p.signs().size(), mix + ": one sign a level");
         }
-        assertTrue(signs.contains(GenCopy.dropperLevel(5, 5, true)), "the EEMHX plan's level 5 carries the Long Drop's");
+        assertTrue(signs.contains(GenCopy.dropperLevel(5, 5, 'X')), "the EEMHX plan's level 5 carries the Long Drop's");
         for (List<String> sign : signs) {
             assertTrue(sign.size() <= 4, "at most 4 lines: " + sign);
             for (String line : sign) {

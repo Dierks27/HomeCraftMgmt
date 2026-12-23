@@ -74,7 +74,7 @@ final class OwnerServer {
      * ever had. Sky Rings v3's own move is GamesAreaMigrationTest's and LayoutSightTest's.
      */
     static final List<String> OTHERS = List.of("fresh_parkour_easy", "fresh_parkour", "fresh_parkour_hard",
-            TINY, "fresh_dropper_easy", "fresh_dropper");
+            TINY, "fresh_dropper", "fresh_dropper_deep");
 
     /** The boxes the update may change: the moved areas, old and new. */
     static final List<Box> MOVED = List.of(GOLF_A, GOLF_B, CLASSIC_A, CLASSIC_B, BOAT_A, BOAT_B, GOLF_V4_A, GOLF_V4_B,

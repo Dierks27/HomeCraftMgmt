@@ -13,13 +13,14 @@ import java.util.Set;
  * the plan is ever handed over.
  *
  * <p><b>Everything comes from the voxels and the marks.</b> The ledge is the lime blocks under its
- * mark; the shaft's inside is where the glass is, walking out from the ledge; the way the shaft
+ * mark; the shaft's inside is where the walls are, walking out from the ledge; the way the shaft
  * faces is away from the one wall the ledge stands against; the pool is its mark's box; the layers
  * are the rows between the ledge and the water that hold anything solid. A witness program says only
  * which keys are held; where it goes, what it passes and where it lands are worked out here.
  *
  * <p><b>Where a pilot aims.</b> At each layer, the largest open square round the witness's crossing
- * point (the nearest one when there are several): the hole a child sees the way going through.
+ * point (the nearest one when there are several): the hole a child sees the way going through. On a line
+ * kind the pilots don't aim at holes: they follow the path the witness flew ({@link #line}).
  */
 public final class DropCheck {
 
@@ -60,7 +61,7 @@ public final class DropCheck {
                     false);
         }
 
-        /** How far block (x, z) is from the ledge's back wall, in blocks along forward (0-10). */
+        /** How far block (x, z) is from the ledge's back wall, in blocks along forward (0 is against it). */
         public int forwardCell(int x, int z) {
             return switch (forward) {
                 case S -> z - z1;
@@ -133,7 +134,7 @@ public final class DropCheck {
                 }
             }
         }
-        // the inside: walk out from the ledge's middle, over it, to the glass each way
+        // the inside: walk out from the ledge's middle, over it, to the wall each way
         int x1 = cx;
         while (x1 - 1 >= w.half().minX() && w.get(x1 - 1, ledgeTop, cz) != DropWorld.WALL) {
             x1--;
@@ -150,9 +151,14 @@ public final class DropCheck {
         while (z2 + 1 <= w.half().maxZ() && w.get(cx, ledgeTop, z2 + 1) != DropWorld.WALL) {
             z2++;
         }
-        if (x2 - x1 + 1 != DropperGeometry.INSIDE || z2 - z1 + 1 != DropperGeometry.INSIDE) {
-            return new Read(null, name + "'s shaft isn't " + DropperGeometry.INSIDE + " x " + DropperGeometry.INSIDE
-                    + " inside glass at its ledge (" + (x2 - x1 + 1) + " x " + (z2 - z1 + 1) + ")");
+        int side = x2 - x1 + 1;
+        // E, M, H and X stand in either layout's shafts, a line kind only in its own
+        boolean narrow = !tier.line() && side == DropperGeometry.INSIDE;
+        if (z2 - z1 + 1 != side || (side != tier.side() && !narrow)) {
+            String want = tier.line() ? tier.side() + " x " + tier.side() : DropperGeometry.INSIDE + " x "
+                    + DropperGeometry.INSIDE + " or " + tier.side() + " x " + tier.side();
+            return new Read(null, name + "'s shaft isn't " + want + " inside its walls at its ledge (" + side + " x "
+                    + (z2 - z1 + 1) + ")");
         }
         int size = DropperGeometry.LEDGE;
         if (lb[2] - lb[0] + 1 != size || lb[3] - lb[1] + 1 != size) {
@@ -262,7 +268,7 @@ public final class DropCheck {
 
     /** {x, z, side} of the largest open square holding (px, pz), the nearest when several; or null. */
     private static int[] square(DropWorld w, View v, int row, double px, double pz) {
-        for (int k = DropperGeometry.INSIDE; k >= 1; k--) {
+        for (int k = v.x2() - v.x1() + 1; k >= 1; k--) {
             int[] best = null;
             double bestD = Double.MAX_VALUE;
             int xLo = Math.max(v.x1(), (int) Math.floor(px) - k + 1);
@@ -336,6 +342,54 @@ public final class DropCheck {
                 out.add(new Miss(p.label(), r));
                 if (firstOnly) {
                     return out;
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Where a line kind's pilots leave the ledge, the hardest first. */
+    static final double[] LINE_EXITS = {1.2, -1.2, 0.6, -0.6, 0};
+    /** How far off a line kind's pilots hold every key, in degrees. */
+    static final double[] LINE_AIMS = {-5, 5, 0};
+    /**
+     * The clearance a line kind's pilots keep. It covers the starts in between: with 0.05, and no pilot
+     * holding its keys dead straight, about one Needle in 500 touched someone who left between two sampled
+     * starts; with this, none in 2,400.
+     */
+    static final double LINE_CLEARANCE = 0.08;
+
+    /**
+     * Fly a line kind's pilots ({@link LinePilot}) along {@code path}, the way its witness flew
+     * ({@link Flight#result}): from five places along the ledge's edge and three moments of a walking step,
+     * walking and jumping off, on time and a tick late, holding every key straight or 5 degrees off to either
+     * side, 180 flights with {@link #LINE_CLEARANCE} to spare. Every one that doesn't splash; {@code firstOnly}
+     * and {@code work} as for {@link #pilots}.
+     */
+    public static List<Miss> line(DropWorld w, View v, List<double[]> path, boolean firstOnly, long[] work) {
+        List<Miss> out = new ArrayList<>();
+        for (double exit : LINE_EXITS) {
+            for (double timing : DropPilot.TIMINGS) {
+                for (int late : new int[]{1, 0}) {
+                    for (boolean jump : new boolean[]{true, false}) {
+                        for (double aim : LINE_AIMS) {
+                            DropRun.Result r = DropRun.fly(w, DropPilot.start(v.edgeX(), v.edgeZ(), v.fx(), v.fz(),
+                                            -v.fz(), v.fx(), exit, timing, v.ledgeTop(), jump),
+                                    new LinePilot(path, late, aim, v.fx(), v.fz()), LINE_CLEARANCE,
+                                    DropSim.MAX_TICKS, Double.NaN, false);
+                            if (work != null) {
+                                work[0] += r.ticks();
+                            }
+                            if (!r.splashed()) {
+                                out.add(new Miss("along the line, " + (jump ? "jump" : "walk") + " off at " + exit
+                                        + ", " + DropPilot.step(timing) + ", " + late + " ticks late, " + aim
+                                        + " degrees off", r));
+                                if (firstOnly) {
+                                    return out;
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

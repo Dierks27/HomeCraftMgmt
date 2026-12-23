@@ -1,6 +1,8 @@
 package com.dierks.homecraft.games.group;
 
+import com.dierks.homecraft.games.gen.api.Slots;
 import com.dierks.homecraft.games.golf.GolfLook;
+import com.dierks.homecraft.games.trial.DropperLook;
 import com.dierks.homecraft.games.trial.Tier;
 import com.dierks.homecraft.games.trial.TrialKind;
 import com.dierks.homecraft.pack.PlayArt;
@@ -54,23 +56,30 @@ public final class GroupCatalog {
 
     /**
      * The picture a course's tile wears. There are three or four parkours and Droppers side by side, and a child who
-     * can't read tells them apart by this alone, so each step of difficulty has its own: a parkour is a block to jump
-     * on, green, yellow, red or black; a Dropper is a bucket, with a fish in it, of water, of snow or of milk. Sky
-     * Rings and the boats keep the picture they have everywhere (there is one of each).
+     * can't read tells them apart by this alone, so each has its own: a parkour is a block to jump on, green, yellow,
+     * red or black by how hard it is; a Dropper has the picture it has everywhere ({@link DropperLook}), by its id. Sky
+     * Rings and the boats keep theirs too (there is one of each).
      */
-    public static String courseIcon(TrialKind kind, Tier tier) {
+    public static String courseIcon(String id, TrialKind kind, Tier tier) {
         int n = tier == null ? 0 : tier.ordinal();
         return switch (kind) {
             case PARKOUR -> List.of("LIME_WOOL", "YELLOW_WOOL", "RED_WOOL", "BLACK_WOOL").get(n);
-            case DROPPER -> List.of("TROPICAL_FISH_BUCKET", "WATER_BUCKET", "POWDER_SNOW_BUCKET", "MILK_BUCKET").get(n);
+            case DROPPER -> DropperLook.plain(id, Material.WATER_BUCKET).name();
             case ELYTRA -> "ELYTRA";
             case BOAT -> "OAK_BOAT";
         };
     }
 
-    /** The number on a course's tile: 1 easy, 2 medium, 3 hard, 4 beyond that (1 where there is only one). */
-    public static int stars(TrialKind kind, Tier tier) {
-        return tier == null || (kind != TrialKind.PARKOUR && kind != TrialKind.DROPPER) ? 1 : tier.ordinal() + 1;
+    /**
+     * The number on a course's tile: a parkour's 1 easy, 2 medium, 3 hard, 4 beyond that; a Dropper's place on its
+     * ladder ({@link DropperLook#number}; the Endless one's is the viewer's own, put on by the screen); 1 where there is
+     * only one.
+     */
+    public static int stars(String id, TrialKind kind, Tier tier) {
+        if (kind == TrialKind.DROPPER) {
+            return DropperLook.number(id, 0);
+        }
+        return tier == null || kind != TrialKind.PARKOUR ? 1 : tier.ordinal() + 1;
     }
 
     /**
@@ -226,8 +235,9 @@ public final class GroupCatalog {
         if (pick == null) {
             return null;
         }
+        String ref = Slots.now(pick.ref()); // a course retired since they picked it: its successor
         for (Entry e : entries) {
-            if (e.gameId().equals(pick.gameId()) && e.ref().equalsIgnoreCase(pick.ref())) {
+            if (e.gameId().equals(pick.gameId()) && e.ref().equalsIgnoreCase(ref)) {
                 return e;
             }
         }

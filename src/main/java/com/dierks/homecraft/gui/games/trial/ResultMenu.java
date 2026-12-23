@@ -64,7 +64,7 @@ public final class ResultMenu extends GameMenu {
             GamesDao.ScoreRow record = trials.recordOn(daily.board());
             set(15, Menus.icon(Material.GOLD_INGOT, trials.setBestLine(record, viewer, daily.cadence())
                     .replaceFirst("^&7", "&6")), null);
-            if (result.counted() && daily.stars() > 0) {
+            if ((result.counted() || result.helped()) && daily.stars() > 0) {
                 set(14, Menus.glint(Menus.icon(Material.NETHER_STAR, starsName(daily), starsLore(daily)),
                         daily.stars() >= 3), null);
             }
@@ -78,6 +78,8 @@ public final class ResultMenu extends GameMenu {
             set(16, Menus.icon(Material.GOLD_NUGGET, result.earned() > 0 ? "&eEarned &6" + TrialText.tokens(result.earned())
                     : "&7No tokens from this run", daily != null ? "&7Your time is on " + boardWords(daily.cadence())
                     + " board." : "&7Your time is on the high scores."), null);
+        } else if (result.helped() && result.earned() > 0) {
+            set(16, Menus.icon(Material.GOLD_NUGGET, "&eEarned &6" + TrialText.tokens(result.earned())), null);
         }
         exitTile();
         if (trials.inClubhouse(viewer)) { // 0.38.3: the way on from the Clubhouse, its key fact in the NAME
@@ -124,6 +126,10 @@ public final class ResultMenu extends GameMenu {
         if (result.test()) {
             return Menus.icon(Material.PAPER, "&dTest run &7- nothing recorded", result.reason() == null
                     ? "&7It would have counted." : "&7It wouldn't have counted: " + result.reason() + ".");
+        }
+        if (result.helped()) {
+            return Menus.icon(Material.LIME_DYE, "&aYou made it!", "&7With a little help from your group.",
+                    "&7Land every level yourself for a time.");
         }
         if (!result.counted()) {
             return Menus.icon(Material.REDSTONE, "&cThat run didn't count", "&7" + capital(result.reason()) + ".");

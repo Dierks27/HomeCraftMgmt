@@ -32,8 +32,13 @@ class OldAreasTest {
                 "states don't matter: the block is the plan's");
         assertTrue(OldAreas.ours("minecraft:water[level=0]"), "a pond's still water is ours");
         assertTrue(OldAreas.ours("minecraft:water[level=5]"), "and so is water that flowed out of one: drained too");
-        for (String b : List.of("minecraft:bedrock", "minecraft:diamond_block", "minecraft:oak_planks",
-                "minecraft:chest[facing=north]", "minecraft:lava[level=0]", "minecraft:spruce_planks")) {
+        for (String b : Palette.DROPPER_BLOCKS) {
+            assertTrue(OldAreas.ours(b), b + " is a Dropper's own: a plan may have set it");
+        }
+        assertTrue(OldAreas.ours("minecraft:light[level=15,waterlogged=false]"),
+                "a lamp as the world spells it: never left hanging in an emptied area");
+        for (String b : List.of("minecraft:bedrock", "minecraft:emerald_block", "minecraft:birch_planks",
+                "minecraft:chest[facing=north]", "minecraft:lava[level=0]", "minecraft:crafting_table")) {
             assertFalse(OldAreas.ours(b), b + " is no plan's: it is someone else's and stays");
             assertTrue(OldAreas.foreign(b), b + " is foreign");
         }

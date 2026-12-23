@@ -6,6 +6,7 @@ import com.dierks.homecraft.storage.GamesDao;
 import com.dierks.homecraft.storage.TokenDao;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -99,7 +100,7 @@ public final class ClubData {
     }
 
     /**
-     * One viewer's own numbers, as read: their boards in each game, their place on each course's board they have a
+     * One viewer's own numbers, as read: their boards in each game (the Endless Dropper's with the trials'), their place on each course's board they have a
      * time on, and their token ledger's totals by source since the week began.
      */
     public record Personal(List<GamesDao.PlayerBoard> trials, List<GamesDao.PlayerBoard> golf,
@@ -238,7 +239,9 @@ public final class ClubData {
                     break;
                 }
             }
-            personal.put(v, new Personal(trials, db.boardsOf(v, GOLF), ranks, db.totals(s.weekStart(), v), points,
+            List<GamesDao.PlayerBoard> mine = new ArrayList<>(trials);
+            mine.addAll(db.boardsOf(v, com.dierks.homecraft.games.trial.EndlessScores.GAME)); // levels: StatsCard reads "deep"
+            personal.put(v, new Personal(mine, db.boardsOf(v, GOLF), ranks, db.totals(s.weekStart(), v), points,
                     place));
         }
         return new Raw(week, records, golfWeek, golfRecords, cups, personal, family, wins, lastWeek);

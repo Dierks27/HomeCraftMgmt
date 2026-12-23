@@ -11,6 +11,7 @@ import com.dierks.homecraft.games.gen.api.GenCopy;
 import com.dierks.homecraft.games.gen.api.GenTag;
 import com.dierks.homecraft.games.gen.api.Slots;
 import com.dierks.homecraft.games.gen.engine.GenService;
+import com.dierks.homecraft.games.trial.EndlessScores;
 import com.dierks.homecraft.gui.MenuStyle;
 import com.dierks.homecraft.gui.Menus;
 import com.dierks.homecraft.gui.games.daily.DailyLookup;
@@ -93,6 +94,9 @@ public final class ScoresMenu extends GameMenu {
         if (u.equals("ms")) {
             return time(value);
         }
+        if (u.equals(EndlessScores.UNIT)) {
+            return EndlessScores.level(value); // how deep: "level 14"
+        }
         String word = value == 1 && u.endsWith("s") ? u.substring(0, u.length() - 1) : u;
         return value + " " + word;
     }
@@ -103,11 +107,24 @@ public final class ScoresMenu extends GameMenu {
      * {@link #unitFor(String, String)}.
      */
     static String unitFor(String board, String cabinetUnit, GameKind kind) {
+        if (endless(board)) {
+            return EndlessScores.UNIT;
+        }
         GenBoards.Board b = GenBoards.parse(board);
         if (b != null) {
             return b.kind() == GenBoards.Kind.DAY ? (kind == GameKind.GOLF ? "strokes" : "ms") : "stars";
         }
         return unitFor(board, cabinetUnit);
+    }
+
+    /** Whether {@code board} is one of the Endless Dropper's: levels, kept under a game of its own. */
+    static boolean endless(String board) {
+        return board != null && (board.startsWith(EndlessScores.BEST) || board.startsWith(EndlessScores.TEAM));
+    }
+
+    /** The {@code game_scores} game {@code board} is kept under: {@code game}'s, but the Endless Dropper's its own. */
+    static String gameOf(Game game, String board) {
+        return endless(board) ? EndlessScores.GAME : game.id();
     }
 
     /** The unit a board is kept in: courses are times, golf is strokes, a cabinet's is its own. */
@@ -215,7 +232,7 @@ public final class ScoresMenu extends GameMenu {
     /** A Fresh course's name: the live course's, else its slot's, else the id. */
     private static String dailyName(String id, Function<String, String> courseName) {
         String name = courseName.apply(id);
-        Slots.Def slot = Slots.any(id);
+        Slots.Def slot = Slots.classic(id) != null ? Slots.classic(id) : Slots.past(id);
         return (name == null || name.equals(id)) && slot != null ? slot.name() : name == null ? id : name;
     }
 
@@ -234,6 +251,12 @@ public final class ScoresMenu extends GameMenu {
         }
         Edition ed = DailyLookup.edition(games);
         long now = games.clock().nowMillis();
+        if (endless(board)) {
+            boolean team = board.startsWith(EndlessScores.TEAM);
+            Edition.Key k = Edition.Key.parse(board.substring(board.indexOf(':') + 1));
+            return Slots.ENDLESS_DROPPER.name() + (team ? " together" : "") + " · "
+                    + (k == null ? "ever" : setLabel(k.cadence(), ed.startDayOf(k), ed, now));
+        }
         return boardLabel(board, today, ed, now, ed.weekKey(ed.day(now)), id -> courseName(games, game, id),
                 b -> recalledBoard(games, b));
     }
@@ -278,13 +301,13 @@ public final class ScoresMenu extends GameMenu {
         String unit = unitFor(board, Screens.published(games, game).cabinetUnit(), game.kind());
         String label = label(games, game, board, plugin.clock().dayKey());
 
-        Long best = games.scores().best(viewer.getUniqueId(), game.id(), board);
+        Long best = games.scores().best(viewer.getUniqueId(), gameOf(game, board), board);
         set(BEST, Menus.glint(Menus.icon(Material.GOLD_INGOT,
                 best == null ? "&7No score of yours yet" : "&eYour best: &f" + score(unit, best),
                 "&7" + game.name() + " &8· &7" + label,
                 lowerIsBetter ? "&7Lower is better." : "&7Higher is better."), best != null), null);
 
-        List<GamesDao.ScoreRow> top = games.scores().top(game.id(), board, lowerIsBetter, TOP.length);
+        List<GamesDao.ScoreRow> top = games.scores().top(gameOf(game, board), board, lowerIsBetter, TOP.length);
         if (top.isEmpty()) {
             set(22, Menus.icon(Material.PAPER, "&7No scores yet", "&7Be the first on this board!"), null);
             return;
@@ -431,7 +454,7 @@ public final class ScoresMenu extends GameMenu {
             boolean course = en.board().contains(":");
             String name = course ? "&e" + label + " &7(" + en.game().name() + ")"
                     : "&b" + en.game().name() + " &7- " + label;
-            GamesDao.ScoreRow record = games.scores().record(en.game().id(), en.board(), en.lowerIsBetter());
+            GamesDao.ScoreRow record = games.scores().record(gameOf(en.game(), en.board()), en.board(), en.lowerIsBetter());
             List<String> lore = new ArrayList<>();
             if (record == null) {
                 lore.add("&7No scores yet.");

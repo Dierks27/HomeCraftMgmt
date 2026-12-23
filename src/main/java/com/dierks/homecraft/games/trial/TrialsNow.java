@@ -53,6 +53,12 @@ public final class TrialsNow {
         List<Run> out = new ArrayList<>();
         for (TrialRun r : new ArrayList<>(t.liveRuns())) {
             Progress p = r.progress;
+            if (r.drop != null && r.drop.endless() != null) { // how deep, never a checkpoint or a clock
+                out.add(new Run(r.player, com.dierks.homecraft.games.clubhouse.ClubBoardText
+                        .deep(r.course.name(), r.drop.endless().level()), 0, 0, 0,
+                        r.phase == TrialRun.Phase.COUNTDOWN, false, false, false));
+                continue;
+            }
             out.add(new Run(r.player, r.course.name(), p == null ? 0 : p.reachedCheckpoints(),
                     p == null ? r.course.checkpoints().size() : p.checkpoints(), r.running() ? r.elapsedMs(nanos) : 0,
                     r.phase == TrialRun.Phase.COUNTDOWN && !r.warmup, r.warmup, r.race != null,
@@ -74,6 +80,9 @@ public final class TrialsNow {
         long week = t.weekKey();
         List<ClubData.CourseBoards> out = new ArrayList<>();
         for (Course c : t.openCourses()) {
+            if (EndlessScores.is(c)) {
+                continue; // it keeps levels, not times (ClubData reads them on their own)
+            }
             String record = TimeTrials.board(c);
             if (c.generated()) {
                 boolean thisWeek = c.gen().recall() == null && c.gen().day() >= week;

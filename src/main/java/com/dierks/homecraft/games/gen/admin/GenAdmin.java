@@ -326,7 +326,7 @@ public final class GenAdmin implements GameAdmin {
                 }
                 if (arg == null) {
                     say(sender, "&cUsage: /hcm games gen " + verb + " " + id + " " + (def.dropper()
-                            ? "<" + DropRules.letters(def.sizeY()) + ", like " + def.tierOrMix() + ">" : def.mixed()
+                            ? "<" + DropRules.letters(def.sizeX(), def.sizeY()) + ", like " + def.tierOrMix() + ">" : def.mixed()
                             ? "<E, M and H, like " + def.tierOrMix() + ">" : "<easy|medium|hard>"));
                     return;
                 }
@@ -676,9 +676,10 @@ public final class GenAdmin implements GameAdmin {
             case "history" -> {
                 if (n == 2) {
                     List<String> ids = new ArrayList<>(Slots.ids());
+                    Slots.RETIRED.forEach(d -> ids.add(d.id())); // its past courses are still there
                     ids.add("all");
                     match(out, last, ids);
-                } else if (n == 3 && Slots.of(args[1]) != null) {
+                } else if (n == 3 && Slots.past(args[1]) != null) {
                     match(out, last, List.of("last", "date", "2"));
                 }
             }
@@ -690,13 +691,15 @@ public final class GenAdmin implements GameAdmin {
                 } else if (n == 3 && Slots.classicByWord(args[1]) != null) {
                     Slots.Def c = Slots.classicByWord(args[1]);
                     List<String> ids = new ArrayList<>();
-                    for (Slots.Def d : Slots.ALL) {
+                    List<Slots.Def> all = new ArrayList<>(Slots.ALL);
+                    all.addAll(Slots.RETIRED);
+                    for (Slots.Def d : all) {
                         if (Slots.classicFor(d) == c) {
                             ids.add(d.id());
                         }
                     }
                     match(out, last, ids);
-                } else if (n == 4 && Slots.of(args[2]) != null) {
+                } else if (n == 4 && Slots.past(args[2]) != null) {
                     match(out, last, List.of("last", "date", "seed:"));
                 } else if (n >= 3) {
                     match(out, last, List.of("7", "forever", "confirm"));

@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.75.0-mouse-town`
+- **Version:** `0.75.1-front-door`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,12 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.75.1: in by the front door.** The owner, on the first walk round: "when you enter the mouse world, you come in from the roof, which is
+really odd"; "when you go into the trophy room, you're still small, so everything looks off in scale".
+- **Mouse Town** has a mouse hole of its own in the wall beside the big clock. One comes out of it onto the floor, the whole town
+  ahead, and walking back into it goes home, as the gold tile's bubble does. Nobody falls out of the sky any more.
+- **The trophy hall:** whoever goes in is their own size there, whatever is left of the pink bottle.
 
 **0.75.0: a new Clubhouse, and a town under its floor.** The owner: "Kind of clean up the whole place ... able to rearrange however they
 would like"; "some great places and A LOT of them to hide in"; "SHE LOVES being tiny ... I wish it was a larger small world".

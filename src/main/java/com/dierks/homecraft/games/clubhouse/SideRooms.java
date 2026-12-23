@@ -786,6 +786,7 @@ final class SideRooms {
                 }
                 whoosh(p);
                 club.moveTo(p, room.secretArrival());
+                club.ownSize(p); // 0.75.1: with the potion in them too they were a mouse in the trophy hall
                 whoosh(p);
             }
             case "secret:out" -> {

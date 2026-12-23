@@ -66,7 +66,7 @@ class MouseTownTest {
         assertEquals(HOUSE.minX(), BOX.minX());
         assertEquals(HOUSE.sizeZ(), BOX.sizeZ(), "as long as the house");
         assertFalse(BOX.intersects(HOUSE), "and none of it is the house's");
-        assertEquals("8638c38f46d8", SITE.plan().hash(), "a change of the town is a decision");
+        assertEquals("11fd87610d19", SITE.plan().hash(), "a change of the town is a decision");
         Box far = BOX.translate(320, -8, 640);
         assertEquals(SITE.plan().ops().size(), MouseTown.plan(far).plan().ops().size(), "the same anywhere");
     }
@@ -230,9 +230,42 @@ class MouseTownTest {
                 }
             }
         }
-        ClubhouseSite.Spot pipe = MouseTown.pipe(BOX);
-        assertTrue(MouseTown.inside(BOX).contains(pipe.x(), pipe.y(), pipe.z()) && SITE.in(pipe.x(), pipe.y(), pipe.z()));
-        assertNull(MouseTown.lift(BOX, pipe.x(), BOX.minY() + 1, pipe.z()), "nobody lands on the way up");
+    }
+
+    /** 0.75.1: one comes in on the floor, by a mouse hole in the wall, with room to walk on; never out of the sky again. */
+    @Test
+    void oneComesInByAMouseHoleAndMayGoHomeByIt() {
+        ClubhouseSite.Spot in = MouseTown.door(BOX);
+        WalkGrid.Cell cell = GRID.at(in.x(), in.y(), in.z());
+        assertTrue(FLOOR.contains(cell), "on the floor, and from there to everywhere");
+        assertEquals(BOX.minY() + 1, in.y(), 1e-9);
+        assertEquals("minecraft:black_concrete", at(MouseTown.DOOR, 1, 0), "the dark hole behind the frame");
+        assertFalse(MouseTown.inDoor(BOX, in.x(), in.y(), in.z()), "they don't stand in it as they arrive");
+        assertTrue(MouseTown.byDoor(BOX, in.x(), in.z()), "but beside it, so it doesn't take them back at once");
+        assertTrue(MouseTown.inDoor(BOX, in.x(), in.y(), BOX.minZ() + 1.1), "up against it one is in it");
+        assertFalse(MouseTown.inDoor(BOX, in.x() + 0.6, in.y(), BOX.minZ() + 1.1), "not beside its post");
+        for (int n = 0; n <= 60; n++) { // straight on into the square: nothing in the way, and no bubble
+            double z = in.z() + n * 0.1;
+            double x = in.x() + Math.tan(Math.toRadians(-in.yaw())) * n * 0.1;
+            assertTrue(WalkGrid.free(at((int) Math.floor(x - BOX.minX()), 1, (int) Math.floor(z - BOX.minZ()))), "free at " + n);
+            assertNull(MouseTown.lift(BOX, x, BOX.minY() + 1, z), "the way in is not the way home");
+        }
+        for (ClubhousePlanner.Prop p : TownPlaces.decor(BOX)) { // no table, no mouse and no button in the doorway
+            if ("tap".equals(p.look())) {
+                assertTrue(Math.hypot(p.x() - in.x(), p.z() - in.z()) > 1, p.key() + " is not in it");
+            }
+        }
+        for (ClubhousePlanner.Prop p : MouseHoles.tables(BOX, MouseHoles.TOWN_TABLES)) {
+            assertTrue(Math.hypot(p.x() - in.x(), p.z() - in.z()) > 0.9, p.key() + " is not in it");
+        }
+        for (int i = 14; i <= 17; i++) {
+            for (int k = 7; k <= 10; k++) {
+                assertTrue(WalkGrid.free(at(i, 20, k)), "no pipe hangs in the sky");
+            }
+        }
+        for (HidePlace p : PLACES) {
+            assertFalse(p.holds(BOX, in.x(), in.y(), in.z()), p.key() + " is no doorway");
+        }
     }
 
     /** The middle of the great maze has a way home of its own, on the same gold tile with the same little house over it. */
@@ -403,7 +436,7 @@ class MouseTownTest {
             assertTrue(MouseTown.inside(BOX).contains(p.x(), p.y(), p.z()), p.key() + " is in the town");
             assertFalse(p.what().toLowerCase().contains("parlor"), p.key());
         }
-        assertTrue(all.size() <= 460, "not more than a home computer draws easily: " + all.size());
+        assertTrue(all.size() <= 480, "not more than a home computer draws easily (0.75.1: 18 more for the mouse hole one comes in by): " + all.size());
         for (double[] t : MouseHoles.TOWN_TABLES) {
             WalkGrid.Cell c = GRID.at(BOX.minX() + t[0], BOX.minY() + 1, BOX.minZ() + t[1]);
             assertNotNull(c, "a table stands on the floor: " + t[0] + "," + t[1]);

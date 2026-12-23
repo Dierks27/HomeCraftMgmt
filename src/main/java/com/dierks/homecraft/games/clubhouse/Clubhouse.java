@@ -782,6 +782,13 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         }
     }
 
+    /** 0.75.1: {@code p} goes where everything is made for people: whatever is left of the tiny potion is over. */
+    void ownSize(Player p) {
+        if (drinks != null) {
+            drinks.notTiny(p);
+        }
+    }
+
     /** Mouse Town's hiding places' curtains and doors. */
     ClubHides townHides() {
         return townHides;

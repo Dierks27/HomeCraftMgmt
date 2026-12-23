@@ -75,6 +75,8 @@ final class TiaraHunt implements CastleRoom {
     private final PeekPlaces peeks;
     private final LevelStand stand;
     private HuntRules rules;
+    /** How hard this hunt is, as it began; {@code null} while there is none. */
+    private CastleLevels.Round round;
 
     /** Which tiara it is now. */
     private String tiara = DressCatalog.ROSE_TIARA;
@@ -255,27 +257,16 @@ final class TiaraHunt implements CastleRoom {
         }
     }
 
-    /** The gentlest level of everybody here but {@code but}: whoever begins, her first hunt is the turtle's. */
-    private SkillLevel level(UUID but) {
-        SkillLevel level = null;
-        for (Player p : kit.visitors()) {
-            SkillLevel theirs = kit.levels().level(p.getUniqueId(), CastleActivity.TIARA);
-            if (!p.getUniqueId().equals(but) && (level == null || theirs.ordinal() < level.ordinal())) {
-                level = theirs;
-            }
-        }
-        return level == null ? SkillLevel.EASY : level;
-    }
-
     // ---- the theft -----------------------------------------------------------------------------------------------------------------------
 
     private void start(Player p) {
-        SkillLevel level = level(null);
+        SkillLevel level = kit.levels().next(CastleActivity.TIARA);
         boolean lesson = level == SkillLevel.EASY && kit.visitors().stream().anyMatch(v ->
                 kit.levels().times(v.getUniqueId(), CastleActivity.TIARA) == 0);
         if (!rules().start(p.getUniqueId(), level, lesson)) {
             return;
         }
+        round = kit.levels().begin(CastleActivity.TIARA);
         turn = null;
         prizes.clear();
         clouds = 0;
@@ -367,7 +358,7 @@ final class TiaraHunt implements CastleRoom {
     // ---- the clouds ------------------------------------------------------------------------------------------------------------------------
 
     private boolean allAtOnce() {
-        return rules().level() != SkillLevel.HARD || level(rules().hider()) != SkillLevel.HARD; // gentler from now on
+        return rules().level() != SkillLevel.HARD;
     }
 
     private Peek[] clues() {
@@ -476,7 +467,11 @@ final class TiaraHunt implements CastleRoom {
                 }
             }
         }
-        kit.evening().finished(all, CastleActivity.TIARA);
+        SkillLevel level = rules().level();
+        kit.evening().finished(all, CastleActivity.TIARA, level);
+        if (round != null) {
+            all.forEach(p -> kit.levels().finished(p.getUniqueId(), round, level));
+        }
     }
 
     /** Over the place: which are found and which are still missing; after the last, the tiara itself: back to the hall. */
@@ -687,10 +682,12 @@ final class TiaraHunt implements CastleRoom {
             remind(p); // she has them already: off you go
             return;
         }
-        if (!two() || worn || !flights.isEmpty() || !rules().hiding(p.getUniqueId(), level(p.getUniqueId()))) {
+        if (!two() || worn || !flights.isEmpty()
+                || !rules().hiding(p.getUniqueId(), kit.levels().next(CastleActivity.TIARA))) {
             kit.stage().sound(p, "block.note_block.hat", 0.6, 1.4);
             return;
         }
+        round = kit.levels().begin(CastleActivity.TIARA);
         turn = null;
         prizes.clear();
         hiding = 0;
@@ -836,7 +833,7 @@ final class TiaraHunt implements CastleRoom {
     /** They had long enough, or are gone: the castle hides what is left. */
     private void hideRest() {
         Player p = visitor(rules().hider());
-        rules().hideRest(level(rules().hider()));
+        rules().hideRest(rules().level());
         if (p != null) {
             hold(p);
         }
@@ -883,9 +880,8 @@ final class TiaraHunt implements CastleRoom {
             hideRest();
         }
         unsought = phase == Phase.HUNTING && rules().hider() != null ? unsought + 1 : 0;
-        if (phase == Phase.HUNTING && rules().hider() == null && rules().level() != SkillLevel.EASY
-                && level(null) == SkillLevel.EASY) {
-            rules().nearer(); // the turtle's from now on, and nobody is any the wiser
+        if (phase != Phase.IDLE && round != null) {
+            rules().gentler(kit.levels().now(round)); // the turtle's jewels are nearer from now on, and nobody is any the wiser
         }
         if (phase == Phase.FOUND && kit.hostess() != null) {
             kit.hostess().stay(CastleActivity.TIARA);
@@ -951,6 +947,11 @@ final class TiaraHunt implements CastleRoom {
         }
         clouds();
         guide();
+        if (phase == Phase.IDLE) {
+            props.take("medal");
+        } else { // how hard it is, for everybody to see
+            props.put("medal", Prop.art(LevelStand.art(rules().level()), beside(0, 0.9)).scale(0.7).upright().light(15));
+        }
         if (phase == Phase.HIDING) {
             UUID hider = rules().hider();
             props.grow("curtain", Prop.art("castle_curtain", top().plus(0, 0.15, 0)).scale(1.15).shift(0, 0, 0.85).upright()

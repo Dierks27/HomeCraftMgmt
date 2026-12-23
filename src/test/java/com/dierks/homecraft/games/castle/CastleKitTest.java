@@ -382,34 +382,13 @@ class CastleKitTest {
     // ---- how hard ------------------------------------------------------------------------------------------------------------------------
 
     @Test
-    void theFirstGoIsGentleThenItIsTheRabbitUnlessTheyChose() {
-        UUID lilah = new UUID(0, 1);
-        CastleLevels levels = stage.kit.levels();
-        assertEquals(SkillLevel.EASY, levels.level(lilah, CastleActivity.TEA));
-        levels.done(lilah, CastleActivity.TEA);
-        assertEquals(SkillLevel.NORMAL, levels.level(lilah, CastleActivity.TEA));
-        assertEquals(SkillLevel.EASY, levels.level(lilah, CastleActivity.BALL), "each thing has its own first go");
-        levels.choose(lilah, CastleActivity.TEA, SkillLevel.HARD);
-        levels.done(lilah, CastleActivity.TEA);
-        assertEquals(SkillLevel.HARD, levels.level(lilah, CastleActivity.TEA));
-        assertEquals(Map.of("castle.done.tea", 2L, "castle.level.tea", 3L), stage.counters.get(lilah));
-        levels.forget(lilah);
-        assertEquals(SkillLevel.HARD, levels.level(lilah, CastleActivity.TEA), "read again");
-        assertEquals(2, levels.times(lilah, CastleActivity.TEA));
-        stage.storeBroken = true;
-        UUID dad = new UUID(0, 2);
-        assertEquals(SkillLevel.EASY, levels.level(dad, CastleActivity.TEA), "no database: a gentle game, not none");
-        levels.choose(dad, CastleActivity.TEA, SkillLevel.NORMAL);
-        assertEquals(SkillLevel.NORMAL, levels.level(dad, CastleActivity.TEA));
-    }
-
-    @Test
     void anAdminSeesAndSetsHowHardItIs() {
         CastleLevels levels = stage.kit.levels();
         UUID lilah = new UUID(0, 1);
         assertTrue(CastleAdmin.level(levels, lilah, "Lilah", new String[]{"level", "Lilah", "tea"}).contains("easy"));
         assertTrue(CastleAdmin.level(levels, lilah, "Lilah", new String[]{"level", "Lilah", "tea", "hard"}).contains("hard"));
-        assertEquals(SkillLevel.HARD, levels.level(lilah, CastleActivity.TEA));
+        assertEquals(SkillLevel.HARD, levels.next(CastleActivity.TEA));
+        assertEquals(SkillLevel.HARD, levels.usual(lilah, CastleActivity.TEA));
         assertTrue(CastleAdmin.level(levels, null, null, new String[]{"level", "Nobody", "tea"}).contains("isn't online"));
         for (String[] wrong : new String[][]{{"level"}, {"level", "Lilah"}, {"level", "Lilah", "tee"},
                 {"level", "Lilah", "tea", "harder"}}) {
@@ -433,21 +412,67 @@ class CastleKitTest {
         assertFalse(e.on());
     }
 
+    /** All three stand there for everybody; the one it is is big, bright and crowned, and one tap changes that. */
     @Test
-    void theStandShowsEachTheirOwnAnimalAndOneTapChangesIt() {
+    void theStandShowsEverybodyWhichOneItIs() {
         Player lilah = stage.join("Lilah", true);
         Player dad = stage.join("Dad", false);
-        LevelStand stand = new LevelStand(stage.kit, set, CastleActivity.BALL);
-        stage.kit.levels().choose(dad.getUniqueId(), CastleActivity.BALL, SkillLevel.HARD);
+        int[] told = {0};
+        LevelStand stand = new LevelStand(stage.kit, set, CastleActivity.BALL, () -> told[0]++);
         stand.second(at);
-        assertTrue(stage.sees(lilah).contains("castle_level_easy") && !stage.sees(lilah).contains("castle_level_hard"));
-        assertTrue(stage.sees(dad).contains("FOX_SPAWN_EGG") && !stage.sees(dad).contains("TURTLE_SPAWN_EGG"));
-        stage.levelTapped = SkillLevel.NORMAL;
-        stage.tap(lilah, "level.ball");
-        assertEquals(List.of("level"), stage.screens);
-        assertTrue(stage.sees(lilah).contains("castle_level_normal") && !stage.sees(lilah).contains("castle_level_easy"));
-        assertEquals(SkillLevel.NORMAL, stage.kit.levels().level(lilah.getUniqueId(), CastleActivity.BALL));
-        assertEquals(SkillLevel.HARD, stage.kit.levels().level(dad.getUniqueId(), CastleActivity.BALL));
+        assertTrue(stage.sees(lilah).containsAll(List.of("castle_level_easy", "castle_level_normal", "castle_level_hard",
+                "castle_crown")));
+        assertTrue(stage.sees(dad).containsAll(List.of("TURTLE_SPAWN_EGG", "RABBIT_SPAWN_EGG", "FOX_SPAWN_EGG", "GOLD_NUGGET")));
+        assertEquals("castle_level_easy", biggest());
+        stage.tap(lilah, "level.ball:2");
+        assertTrue(stage.screens.isEmpty(), "no menu");
+        assertEquals(1, told[0]);
+        assertEquals(SkillLevel.HARD, stage.kit.levels().next(CastleActivity.BALL));
+        assertEquals("castle_level_hard", biggest());
+        stage.tap(dad, "level.ball:1");
+        assertEquals("castle_level_normal", biggest(), "the last tap counts");
+        stand.second(at);
+        // from the left: the turtle, the rabbit, the fox, and no tap box in another
+        for (double yaw : new double[]{0, 90, -90, -45, 180}) {
+            stand.second(at.turned(yaw));
+            List<Spot> boxes = stage.standing.values().stream().filter(s -> s.thing instanceof CastleStage.TapBox)
+                    .map(s -> s.at).toList();
+            assertEquals(3, boxes.size());
+            for (int i = 0; i < 3; i++) {
+                for (int j = 0; j < i; j++) {
+                    assertTrue(Math.max(Math.abs(boxes.get(i).x() - boxes.get(j).x()), Math.abs(boxes.get(i).z()
+                            - boxes.get(j).z())) > LevelStand.BOX, "at " + yaw);
+                }
+            }
+        }
+    }
+
+    private String biggest() {
+        return stage.standing.values().stream().filter(s -> s.thing instanceof CastleStage.Shown d && d.model() != null
+                        && d.model().startsWith("hcm:castle_level_") && !d.model().endsWith("stand") && d.light() == 15)
+                .map(s -> ((CastleStage.Shown) s.thing).model().substring(4)).reduce((x, y) -> x + "+" + y).orElse("none");
+    }
+
+    /** Three times the turtle, and nobody ever moved on: the rabbit hops for whoever is near. That is all. */
+    @Test
+    void theRabbitHopsForSomebodyWhoKnowsTheTurtleWell() {
+        Player lilah = stage.join("Lilah", true);
+        LevelStand stand = new LevelStand(stage.kit, set, CastleActivity.BALL);
+        for (int finished = 0; finished < 4; finished++) {
+            stage.heard.clear();
+            for (int i = 0; i < 30; i++) {
+                stand.second(stage.where(lilah).plus(2, 0, 0));
+            }
+            assertEquals(finished < 3 ? 0 : 3, stage.heard.stream().filter(h -> h.what().contains("chime")).count());
+            assertEquals(SkillLevel.EASY, stage.kit.levels().next(CastleActivity.BALL), "nobody is moved up");
+            stage.kit.levels().done(lilah.getUniqueId(), CastleActivity.BALL);
+        }
+        stage.kit.levels().choose(lilah.getUniqueId(), CastleActivity.BALL, SkillLevel.HARD);
+        stage.heard.clear();
+        for (int i = 0; i < 30; i++) {
+            stand.second(stage.where(lilah).plus(2, 0, 0));
+        }
+        assertTrue(stage.heard.isEmpty());
     }
 
     // ---- the evening --------------------------------------------------------------------------------------------------------------------------

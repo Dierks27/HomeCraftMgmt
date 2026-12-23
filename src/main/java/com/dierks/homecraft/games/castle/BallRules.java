@@ -46,7 +46,7 @@ import java.util.UUID;
  * is danced on without. Whoever comes to the right tile while a lone dancer isn't there takes the step and the place with
  * it, so a grown-up who only wanted to help never keeps it. Somebody who moves about on the floor takes the place of one
  * who is long gone, and a second one dances along from the next group on. The gold is for whoever danced a step. The ball
- * is as hard as it is for the gentlest who is there.
+ * is as hard as it was chosen, for everybody; a gentler choice counts from the next group on.
  */
 final class BallRules {
 
@@ -221,7 +221,7 @@ final class BallRules {
     /**
      * A frog was tapped. Whoever stands ready already goes on standing ready.
      *
-     * @param level how hard it is for the gentlest in the room
+     * @param level how hard it is, for everybody
      * @param room  how many are in it
      */
     void call(SkillLevel level, int room) {
@@ -256,7 +256,7 @@ final class BallRules {
         empty = 0;
     }
 
-    /** Somebody gentler is here as well: from the next group on it is as hard as it is for them. */
+    /** A gentler level was chosen: from the next group on it is that one. */
     void gentler(SkillLevel theirs) {
         if (theirs.ordinal() < level.ordinal()) {
             level = theirs;

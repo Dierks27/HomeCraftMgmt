@@ -28,9 +28,13 @@ import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
@@ -90,6 +94,8 @@ public final class Castle implements Game {
 
     /** Where the roses, the garden and the gifts are kept in {@code hcm_meta}: nothing of them is in the castle's blocks. */
     static final String EVENING_KEY = "gen.castle.evening";
+    /** What lets a visitor reach the castle's things as far as its blocks. */
+    private static final NamespacedKey REACH = NamespacedKey.fromString("hcm:castle_reach");
     /** The kit's one action: its own, with one tap (the shared {@code leave} needs two). */
     static final String HOME = "home";
     /** The pocket the Home item is in: the last. */
@@ -210,7 +216,7 @@ public final class Castle implements Game {
         return kit.evening();
     }
 
-    /** How hard each player has each activity, for the admin's command. */
+    /** How hard each activity is, for the admin's command. */
     CastleLevels levels() {
         return kit.levels();
     }
@@ -354,6 +360,7 @@ public final class Castle implements Game {
                 Player p = Bukkit.getPlayer(id);
                 if (p != null) {
                     calm(p);
+                    reach(p, false);
                 }
             }
             s.stop();
@@ -580,6 +587,7 @@ public final class Castle implements Game {
     /** On the plaza and counted in: the kit, a bell and a few petals. */
     private void welcome(Player p, boolean fromClub) {
         p.setFallDistance(0f);
+        reach(p, true);
         idle.stirred(p.getUniqueId(), games().clock().nowMillis());
         giveKit(p, fromClub);
         p.sendMessage(Text.of(CastleText.WELCOME));
@@ -590,6 +598,27 @@ public final class Castle implements Game {
             p.spawnParticle(Particle.CHERRY_LEAVES, p.getLocation().add(0, 2.5, 0), 25, 1.5, 0.6, 1.5, 0);
         } catch (RuntimeException | LinkageError ignored) {
             // decoration
+        }
+    }
+
+    /**
+     * Somebody small stands a step too far away: what lies on a table, and whoever sits at it, is reached as far as a block
+     * is. Gone with their visit, and never saved.
+     */
+    private static void reach(Player p, boolean on) {
+        try {
+            AttributeInstance near = p.getAttribute(Attribute.ENTITY_INTERACTION_RANGE);
+            AttributeInstance blocks = p.getAttribute(Attribute.BLOCK_INTERACTION_RANGE);
+            if (near == null || blocks == null) {
+                return;
+            }
+            near.removeModifier(REACH);
+            double more = blocks.getValue() - near.getValue();
+            if (on && more > 0) {
+                near.addTransientModifier(new AttributeModifier(REACH, more, AttributeModifier.Operation.ADD_NUMBER));
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // they reach as far as anywhere
         }
     }
 
@@ -647,6 +676,10 @@ public final class Castle implements Game {
         falls.forget(id);
         idle.forget(id);
         kit.levels().forget(id);
+        Player p = Bukkit.getPlayer(id);
+        if (p != null) {
+            reach(p, false);
+        }
     }
 
     /** What the castle put on them comes off, while they are still in its session. */

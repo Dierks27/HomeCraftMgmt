@@ -27,8 +27,8 @@ import java.util.UUID;
  * <p><b>Somebody hides</b> ({@link #hiding}): one jewel after the other in any place that is empty, while the others look
  * away. Whatever they leave, because they went away or time is up, the castle hides for them.
  *
- * <p><b>Nobody gets stuck</b> in a hunt the castle hid, and nobody is told that they were helped: when somebody gentler
- * joins in or the turtle is chosen, whatever isn't found yet is near by from then on ({@link #nearer}); and after
+ * <p><b>Nobody gets stuck</b> in a hunt the castle hid, and nobody is told that they were helped: when the
+ * turtle is chosen meanwhile ({@link #gentler}), whatever isn't found yet is near by from then on ({@link #nearer}); and after
  * {@value #PATIENCE} places in a row without a find, the next one of the right kind has it. The pictures stay true, and no
  * place anybody has looked into fills up behind their back, unless there is no other.
  *
@@ -265,6 +265,16 @@ final class HuntRules {
             }
         }
         return -1;
+    }
+
+    /** A gentler level was chosen: it is that one from now on, and the turtle's jewels are {@link #nearer}. */
+    void gentler(SkillLevel now) {
+        if (phase != Phase.IDLE && now.ordinal() < level.ordinal()) {
+            if (now == SkillLevel.EASY) {
+                nearer();
+            }
+            level = now;
+        }
     }
 
     /**

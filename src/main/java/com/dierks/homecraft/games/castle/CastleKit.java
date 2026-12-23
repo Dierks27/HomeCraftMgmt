@@ -29,7 +29,7 @@ import java.util.function.Supplier;
  *                                                                       // visitors may still be in, and it can come twice
  * }
  * }</pre>
- * and when a round is won, {@code kit.evening().finished(players, activity())}: the flower, the rose, the count, the
+ * and when a round is won, {@code kit.evening().finished(players, activity(), level)}: the flower, the rose, the count, the
  * tokens are all behind that one call.
  */
 final class CastleKit {
@@ -55,6 +55,7 @@ final class CastleKit {
         this.hands = new CastleHands(stage);
         this.taps = taps;
         this.levels = levels;
+        levels.visitors(() -> visitors.get().stream().map(Player::getUniqueId).toList());
         this.screens = screens;
         this.random = random;
         this.evening = new CastleEvening(this);
@@ -79,7 +80,7 @@ final class CastleKit {
         return taps;
     }
 
-    /** How hard each player has each activity. */
+    /** How hard each activity is. */
     CastleLevels levels() {
         return levels;
     }
@@ -164,10 +165,11 @@ final class CastleKit {
         List.copyOf(sets).forEach(CastleSet::second);
     }
 
-    /** Whatever anybody left standing goes, and every lid is down. */
+    /** Whatever anybody left standing goes, what anybody chose too, and every lid is down. */
     void clear() {
         sets.forEach(CastleSet::clear);
         hands.clear();
+        levels.clear();
         stage.lidsDown();
     }
 }

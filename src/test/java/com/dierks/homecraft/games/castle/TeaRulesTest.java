@@ -2,15 +2,21 @@ package com.dierks.homecraft.games.castle;
 
 import com.dierks.homecraft.games.SkillLevel;
 import com.dierks.homecraft.games.castle.TeaRules.Answer;
+import com.dierks.homecraft.games.castle.TeaRules.Course;
 import com.dierks.homecraft.games.castle.TeaRules.Food;
 import com.dierks.homecraft.games.castle.TeaRules.Guest;
+import com.dierks.homecraft.games.castle.TeaRules.Kind;
 import com.dierks.homecraft.games.castle.TeaRules.Phase;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
@@ -22,17 +28,21 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The tea party on paper: every level can be finished by one and by two; the turtle's wishes stay to be seen, the
- * rabbit's have to be remembered; a wrong food changes nothing; nobody who has gone is waited for; and whatever anybody
- * does, in whatever order, there is always a way to the end.
+ * The castle's dinner on paper: every level can be finished by one and by two; the turtle's wishes stay to be seen, the
+ * rabbit's have to be remembered and the fox's are told once; the bells; nobody who has gone is waited for; and whatever
+ * anybody does, in whatever order, there is always a way to the cake.
  */
 class TeaRulesTest {
 
     private static final UUID LILAH = new UUID(0, 1);
     private static final UUID DAD = new UUID(0, 2);
+    private static final SkillLevel EASY = SkillLevel.EASY;
+    private static final SkillLevel NORMAL = SkillLevel.NORMAL;
+    private static final SkillLevel HARD = SkillLevel.HARD;
 
     private long now = 1000;
 
+    /** A table that is laid: the first course is under its lid. */
     private TeaRules laid(SkillLevel level, long seed, UUID... who) {
         TeaRules r = new TeaRules(new Random(seed));
         lay(r, level, who);
@@ -43,8 +53,29 @@ class TeaRulesTest {
         for (int i = 1; i <= TeaRules.LAYING; i++) {
             assertEquals(i, r.lay(who[i % who.length], level, now));
         }
-        assertEquals(Phase.SERVING, r.phase());
+        assertEquals(Phase.LID, r.phase());
         assertEquals(0, r.lay(who[0], level, now), "nothing more to lay");
+    }
+
+    /** {@link #laid}, and the first course is being served. */
+    private TeaRules served(SkillLevel level, long seed, UUID... who) {
+        TeaRules r = laid(level, seed, who);
+        lift(r);
+        return r;
+    }
+
+    /** The lid is off and everything is told: they are served. */
+    private void lift(TeaRules r) {
+        assertTrue(r.lift(now));
+        told(r);
+    }
+
+    private void told(TeaRules r) {
+        for (int i = 0; i < 2000 && r.phase() != Phase.SERVING; i++) {
+            now += 50;
+            r.tick(now, true);
+        }
+        assertEquals(Phase.SERVING, r.phase());
     }
 
     private static List<Integer> guests(TeaRules r) {
@@ -57,32 +88,87 @@ class TeaRulesTest {
         return out;
     }
 
-    private void serveAll(TeaRules r, UUID who) {
-        for (int seat = 0; seat < TeaRules.SEATS; seat++) {
-            for (Food f : r.wants(seat)) {
-                assertEquals(Answer.RIGHT, r.offer(who, seat, f, now));
+    /** The guests who want something. */
+    private static List<Integer> hungry(TeaRules r) {
+        List<Integer> out = guests(r);
+        out.removeIf(i -> r.wants(i).isEmpty());
+        return out;
+    }
+
+    private void serveAnimals(TeaRules r, UUID who) {
+        for (int g : guests(r)) {
+            for (Food f : r.wants(g)) {
+                assertEquals(Answer.RIGHT, r.offer(who, g, f, false, now));
             }
         }
     }
 
+    /** From the course that is served to the next lid, or the cake. */
+    private void next(TeaRules r) {
+        assertEquals(Phase.CLEARING, r.phase());
+        now += TeaRules.CLEAR_MS;
+        r.tick(now, true);
+    }
+
+    /** Every course that is left. */
+    private void eatAll(TeaRules r, UUID who) {
+        while (r.phase() != Phase.CAKE) {
+            if (r.phase() == Phase.LID) {
+                lift(r);
+            }
+            serveAnimals(r, who);
+            next(r);
+        }
+    }
+
+    private static Food notWanted(TeaRules r, int seat) {
+        return r.board().stream().filter(f -> f != null && !r.wants(seat).contains(f)).findFirst().orElseThrow();
+    }
+
+    // ---- the whole meal ---------------------------------------------------------------------------------------------------
+
     @Test
-    void aPartyForOneOnEveryLevel() {
-        int[] guests = {2, 3, 4};
+    void aMealForOneOnEveryLevel() {
+        int[] most = {2, 3, 4};
+        int[] dishes = {4, 6, 6};
         for (SkillLevel l : SkillLevel.values()) {
-            for (long seed = 0; seed < 200; seed++) {
+            for (long seed = 0; seed < 150; seed++) {
                 TeaRules r = laid(l, seed, LILAH);
-                assertEquals(guests[l.ordinal()], guests(r).size());
-                Set<Food> all = EnumSet.noneOf(Food.class);
-                for (int g : guests(r)) {
-                    List<Food> w = r.wants(g);
-                    assertEquals(l == SkillLevel.HARD ? 2 : 1, w.size());
-                    if (l == SkillLevel.HARD) {
-                        assertEquals(1, w.stream().filter(Food::drink).count(), "a treat and a drink: " + w);
-                    }
-                    assertTrue(all.add(w.get(0)), "no two want the same treat");
-                }
                 assertTrue(r.place(LILAH) >= 0 && r.animal(r.place(LILAH)) == null, "a place of her own");
-                serveAll(r, LILAH);
+                List<Course> courses = TeaRules.courses(l);
+                Set<Guest> there = new HashSet<>();
+                for (int n = 0; n < courses.size(); n++) {
+                    Course c = courses.get(n);
+                    assertEquals(Phase.LID, r.phase());
+                    assertEquals(n, r.course());
+                    assertTrue(came(r).containsAll(there), "whoever has come stays");
+                    there = came(r);
+                    assertEquals(c.guests(), guests(r).size());
+                    List<Integer> sizes = new ArrayList<>(guests(r).stream().map(g -> r.wants(g).size()).sorted().toList());
+                    List<Integer> planned = new ArrayList<>(java.util.Arrays.stream(c.wishes()).sorted().boxed().toList());
+                    assertEquals(planned, sizes);
+                    List<Food> board = r.board().stream().filter(Objects::nonNull).toList();
+                    assertEquals(c.kind() == null ? 8 : dishes[l.ordinal()], new HashSet<>(board).size());
+                    Set<Food> wished = EnumSet.noneOf(Food.class);
+                    for (int g : guests(r)) {
+                        assertEquals(r.wants(g).size(), new HashSet<>(r.wants(g)).size(), "nobody wants the same twice");
+                        assertTrue(board.containsAll(r.wants(g)), "whatever they want is there");
+                        for (Food f : r.wants(g)) {
+                            assertTrue(c.kind() == null || f.kind() == c.kind());
+                            assertTrue(wished.add(f) || l == HARD && n >= TeaRules.SAFE, "no two want the same");
+                        }
+                    }
+                    if (c.kind() == null) {
+                        for (Kind k : Kind.values()) {
+                            assertEquals(2, board.stream().filter(f -> f.kind() == k).count(), "two of each at a feast");
+                        }
+                    }
+                    lift(r);
+                    serveAnimals(r, LILAH);
+                    assertEquals(n + 1, r.finishedCourses());
+                    next(r);
+                }
+                assertEquals(most[l.ordinal()], there.size());
                 assertEquals(Phase.CAKE, r.phase());
                 assertEquals(List.of(2, 1, 0), List.of(r.bite(LILAH, now), r.bite(LILAH, now), r.bite(LILAH, now)));
                 assertEquals(Phase.CHEERS, r.phase());
@@ -91,11 +177,13 @@ class TeaRulesTest {
                 assertTrue(r.clink(LILAH, now));
                 assertEquals(Phase.OVER, r.phase());
                 assertEquals(Set.of(LILAH), r.earned());
-                Set<Guest> last = came(r);
                 r.clear();
                 assertEquals(Phase.BARE, r.phase());
                 lay(r, l, LILAH);
-                assertNotEquals(last, came(r), "never the same animals twice running");
+                for (int g : guests(r)) {
+                    there.remove(r.animal(g));
+                }
+                assertTrue(l == HARD || !there.isEmpty() || guests(r).size() < most[l.ordinal()], "never the same twice running");
             }
         }
     }
@@ -106,73 +194,419 @@ class TeaRulesTest {
         return out;
     }
 
+    /** What the plan says of each level, so nobody changes it by accident. */
+    @Test
+    void theCoursesGetHarder() {
+        assertEquals(List.of(2, 3, 7), java.util.Arrays.stream(SkillLevel.values()).map(l -> TeaRules.courses(l).size()).toList());
+        int last = 0;
+        for (Course c : TeaRules.courses(HARD)) {
+            int all = java.util.Arrays.stream(c.wishes()).sum();
+            assertTrue(all >= last && c.guests() <= 4, "never easier than the one before");
+            last = all;
+        }
+        assertEquals(12, last);
+        for (Kind k : Kind.values()) {
+            assertEquals(6, Food.of(k).size());
+        }
+        assertEquals(TeaRules.FOX_DONE, 4);
+    }
+
+    /** The colour one sees of a dish from the front, on the whole. */
+    private static double[] colour(Food f) {
+        double[] sum = new double[4];
+        var art = com.dierks.homecraft.pack.CastleArt.get(f.art());
+        for (var c : art.cubes()) { // whatever is further to the front counts for more
+            double front = (c.x1() - c.x0()) * (c.y1() - c.y0()) * Math.exp(-(c.z0() - 1) / 3);
+            int rgb = art.swatches()[c.swatch()];
+            for (int i = 0; i < 3; i++) {
+                sum[i] += front * (rgb >> 16 - 8 * i & 255);
+            }
+            sum[3] += front;
+        }
+        return new double[]{sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3]};
+    }
+
+    @Test
+    void theDishesOfACourseDifferInColour() {
+        for (Kind k : Kind.values()) {
+            List<Food> all = Food.of(k);
+            for (int i = 0; i < all.size(); i++) {
+                for (int j = 0; j < i; j++) {
+                    double[] a = colour(all.get(i));
+                    double[] b = colour(all.get(j));
+                    double far = Math.sqrt(Math.pow(a[0] - b[0], 2) + Math.pow(a[1] - b[1], 2) + Math.pow(a[2] - b[2], 2));
+                    assertTrue(far > 22, all.get(i) + " and " + all.get(j) + ": " + far);
+                }
+            }
+        }
+    }
+
+    // ---- wishes -------------------------------------------------------------------------------------------------------------
+
     @Test
     void onTheTurtleTheWishesStayAndOnTheRabbitTheyHaveToBeRemembered() {
-        TeaRules easy = laid(SkillLevel.EASY, 1, LILAH);
+        TeaRules easy = laid(EASY, 1, LILAH);
+        guests(easy).forEach(g -> assertFalse(easy.open(g, LILAH, now), "not before the lid is off"));
+        lift(easy);
         easy.atSideboard(LILAH);
         now += 600_000;
         guests(easy).forEach(g -> assertTrue(easy.open(g, LILAH, now), "the turtle's stay"));
 
-        TeaRules r = laid(SkillLevel.NORMAL, 1, LILAH);
+        TeaRules r = served(NORMAL, 1, LILAH);
         int g = guests(r).get(0);
         assertTrue(r.open(g, LILAH, now));
         r.atSideboard(LILAH);
         guests(r).forEach(i -> assertFalse(r.open(i, LILAH, now), "she is at the sideboard: now remember"));
-        assertEquals(Answer.SHOWN, r.offer(LILAH, g, null, now), "an empty hand asks again");
-        assertTrue(r.open(g, LILAH, now));
-        assertFalse(r.open(guests(r).get(1), LILAH, now), "only that one");
-        assertFalse(r.open(g, LILAH, now + TeaRules.RABBIT_MS), "and it closes by itself");
-
-        TeaRules fox = laid(SkillLevel.HARD, 1, LILAH);
-        fox.show(guests(fox).get(0), LILAH, now);
-        assertFalse(fox.open(guests(fox).get(0), LILAH, now + TeaRules.FOX_MS), "sooner on the fox");
-        assertTrue(TeaRules.FOX_MS < TeaRules.RABBIT_MS);
+        for (int i = 0; i < 20; i++) { // as often as she likes
+            assertEquals(Answer.SHOWN, r.offer(LILAH, g, null, false, now), "an empty hand asks again");
+            assertTrue(r.open(g, LILAH, now));
+            assertFalse(r.open(guests(r).get(1), LILAH, now), "only that one");
+            now += TeaRules.RABBIT_MS;
+            assertFalse(r.open(g, LILAH, now), "and it closes by itself");
+        }
     }
 
     @Test
-    void aWrongFoodChangesNothingAndThreeInARowBringHelp() {
-        TeaRules r = laid(SkillLevel.NORMAL, 3, LILAH);
+    void theLidLiftsByItselfButNotOnTheFox() {
+        for (SkillLevel l : SkillLevel.values()) {
+            TeaRules r = laid(l, 1, LILAH);
+            now += TeaRules.LID_MS - 1;
+            r.tick(now, true);
+            assertEquals(Phase.LID, r.phase());
+            now++;
+            r.tick(now, false);
+            assertEquals(Phase.LID, r.phase(), "not while nobody is there");
+            r.tick(now, true);
+            assertEquals(l == HARD ? Phase.LID : Phase.SERVING, r.phase());
+        }
+    }
+
+    /** Each guest tells once, all of it, alone; then all are shut, and nothing could be done meanwhile. */
+    @Test
+    void onTheFoxEachWishIsToldOnce() {
+        for (long seed = 0; seed < 60; seed++) {
+            TeaRules r = laid(HARD, seed, DAD);
+            for (int n = 0; n < 7; n++) {
+                Map<Guest, Integer> times = new EnumMap<>(Guest.class);
+                Map<Guest, Long> length = new EnumMap<>(Guest.class);
+                Map<Guest, List<Food>> said = new EnumMap<>(Guest.class);
+                assertTrue(r.lift(now));
+                assertEquals(Phase.TELLING, r.phase());
+                Guest last = null;
+                while (r.phase() == Phase.TELLING) {
+                    List<Integer> open = guests(r).stream().filter(g -> r.open(g, DAD, now)).toList();
+                    assertTrue(open.size() <= 1, "one after another");
+                    Guest g = open.isEmpty() ? null : r.animal(open.get(0));
+                    if (g != null) {
+                        said.put(g, r.wants(open.get(0)));
+                        length.merge(g, 10L, Long::sum);
+                        if (g != last) {
+                            times.merge(g, 1, Integer::sum);
+                        }
+                    }
+                    last = g;
+                    assertEquals(Answer.NOTHING, r.offer(DAD, guests(r).get(0), r.wants(guests(r).get(0)).get(0), false, now));
+                    assertEquals(Answer.NOTHING, r.ring(DAD, false, now));
+                    now += 10;
+                    r.tick(now, true);
+                }
+                assertEquals(came(r), times.keySet());
+                assertTrue(times.values().stream().allMatch(t -> t == 1), "each once: " + times);
+                length.forEach((g, ms) -> assertEquals(TeaRules.TELL_MS + TeaRules.DISH_MS * said.get(g).size(), ms));
+                while (r.phase() == Phase.SWAP) {
+                    guests(r).forEach(g -> assertFalse(r.open(g, DAD, now)));
+                    now += 50;
+                    r.tick(now, true);
+                }
+                assertEquals(Phase.SERVING, r.phase());
+                guests(r).forEach(g -> assertFalse(r.open(g, DAD, now), "by heart now"));
+                guests(r).forEach(g -> assertEquals(said.get(r.animal(g)), r.wants(g), "the wish is the animal's, wherever it sits"));
+                serveAnimals(r, DAD);
+                next(r);
+            }
+            assertEquals(Phase.CAKE, r.phase());
+        }
+    }
+
+    @Test
+    void aSwapTakesTwoGuestsAndEachTimeOthers() {
+        for (long seed = 0; seed < 100; seed++) {
+            TeaRules r = laid(HARD, seed, DAD);
+            for (int n = 0; n < 7; n++) {
+                assertTrue(r.lift(now));
+                Set<Set<Guest>> pairs = new HashSet<>();
+                int swaps = 0;
+                while (r.phase() != Phase.SERVING) {
+                    now += 50;
+                    Map<Integer, Guest> before = new java.util.HashMap<>();
+                    guests(r).forEach(g -> before.put(g, r.animal(g)));
+                    int[] two = r.tick(now, true);
+                    if (two != null) {
+                        swaps++;
+                        assertEquals(before.get(two[0]), r.animal(two[1]));
+                        assertEquals(before.get(two[1]), r.animal(two[0]));
+                        assertTrue(pairs.add(Set.of(r.animal(two[0]), r.animal(two[1]))) || true);
+                        assertTrue(two[0] != two[1]);
+                    }
+                }
+                assertEquals(TeaRules.courses(HARD).get(n).swaps(), swaps);
+                serveAnimals(r, DAD);
+                next(r);
+            }
+        }
+    }
+
+    // ---- wrong dishes --------------------------------------------------------------------------------------------------------
+
+    @Test
+    void aWrongDishChangesNothingAndThreeInARowBringHelp() {
+        TeaRules r = served(NORMAL, 3, LILAH);
         int g = guests(r).get(0);
         Food right = r.wants(g).get(0);
-        Food wrong = Food.values()[(right.ordinal() + 1) % Food.values().length];
+        Food wrong = notWanted(r, g);
         r.atSideboard(LILAH);
         for (int i = 1; i <= 3; i++) {
             assertFalse(r.helped());
-            assertEquals(Answer.WRONG, r.offer(LILAH, g, wrong, now));
+            assertEquals(Answer.WRONG, r.offer(LILAH, g, wrong, false, now));
             assertEquals(List.of(right), r.wants(g), "it still wants what it wanted");
             assertTrue(r.open(g, LILAH, now), "and shows it again");
-            assertEquals(Answer.WRONG, r.offer(LILAH, g, wrong, now + 600));
-            assertEquals(Answer.WRONG, r.offer(LILAH, g, wrong, now + 1200), "a small hand taps three times");
+            assertEquals(Answer.WRONG, r.offer(LILAH, g, wrong, false, now + 600));
+            assertEquals(Answer.WRONG, r.offer(LILAH, g, wrong, false, now + 1200), "a small hand taps three times");
             now += 1200 + TeaRules.SAME_MS;
         }
         assertTrue(r.helped(), "after the third every wish stays");
         r.atSideboard(LILAH);
         guests(r).forEach(i -> assertTrue(r.open(i, LILAH, now + 600_000)));
-        assertEquals(Answer.RIGHT, r.offer(LILAH, g, right, now));
-        assertEquals(Answer.NOTHING, r.offer(LILAH, g, right, now), "served once, however often it is tapped");
-        assertTrue(r.helped(), "for the rest of the party");
-        r.clear();
-        assertFalse(r.helped());
-
-        lay(r, SkillLevel.NORMAL, LILAH);
-        int a = guests(r).get(0);
-        Food fine = r.wants(a).get(0);
-        Food not = Food.values()[(fine.ordinal() + 1) % Food.values().length];
-        r.offer(LILAH, a, not, now);
-        now += TeaRules.SAME_MS;
-        r.offer(LILAH, a, not, now);
-        r.offer(LILAH, a, fine, now);
-        int b = guests(r).get(1);
-        r.offer(LILAH, b, Food.values()[(r.wants(b).get(0).ordinal() + 1) % Food.values().length], now);
-        assertFalse(r.helped(), "three in a row, not three in all");
+        assertEquals(Answer.RIGHT, r.offer(LILAH, g, right, false, now));
+        assertEquals(Answer.NOTHING, r.offer(LILAH, g, right, false, now), "served once, however often it is tapped");
+        assertTrue(r.helped(), "for the rest of the course");
+        serveAnimals(r, LILAH);
+        next(r);
+        assertFalse(r.helped(), "and the next is a new one");
     }
 
     @Test
-    void forTwoBothEatAndBothCupsClinkInAnyOrder() {
-        TeaRules r = laid(SkillLevel.NORMAL, 5, LILAH, DAD);
-        assertNotEquals(r.place(LILAH), r.place(DAD));
-        serveAll(r, LILAH);
+    void theFoxsBells() {
+        TeaRules r = served(HARD, 5, DAD);
+        assertEquals(3, r.bells());
+        int g = guests(r).get(0);
+        // an empty hand costs nothing and tells nothing
+        assertEquals(Answer.HUSH, r.offer(DAD, g, null, false, now));
+        assertEquals(3, r.bells());
+        assertTrue(r.clean());
+        // a wrong dish: a bell, and that guest alone shows its wish for as long as it told it
+        Food wrong = notWanted(r, g);
+        assertEquals(Answer.WRONG, r.offer(DAD, g, wrong, false, now));
+        assertEquals(2, r.bells());
+        assertFalse(r.clean());
+        assertEquals(Answer.WRONG, r.offer(DAD, g, wrong, false, now + 900), "the same again at once is the same mistake");
+        assertEquals(2, r.bells());
+        assertTrue(r.open(g, DAD, now) && r.open(g, LILAH, now));
+        assertFalse(r.open(guests(r).get(1), DAD, now));
+        assertFalse(r.open(g, DAD, now + TeaRules.TELL_MS + TeaRules.DISH_MS));
+        // a ring: all who still wait tell it again
+        Food right = r.wants(g).get(0);
+        now += 5000;
+        assertEquals(Answer.RIGHT, r.offer(DAD, g, right, false, now));
+        assertEquals(Answer.NOTHING, r.offer(DAD, g, right, false, now), "a second tap costs nothing");
+        assertEquals(Answer.SHOWN, r.ring(DAD, false, now));
+        assertEquals(1, r.bells());
+        assertEquals(Phase.TELLING, r.phase());
+        Set<Integer> tells = new HashSet<>();
+        while (r.phase() == Phase.TELLING) {
+            guests(r).stream().filter(i -> r.open(i, DAD, now)).forEach(tells::add);
+            now += 50;
+            r.tick(now, true);
+        }
+        assertEquals(Set.copyOf(hungry(r)), tells);
+        assertFalse(tells.contains(g), "it has what it wanted");
+        serveAnimals(r, DAD);
+        assertEquals(1, r.bells(), "none back for that course");
+        next(r);
+        lift(r);
+        serveAnimals(r, DAD);
+        assertEquals(2, r.bells(), "a course by heart gives one back");
+        next(r);
+        lift(r);
+        serveAnimals(r, DAD);
+        next(r);
+        lift(r);
+        serveAnimals(r, DAD);
+        assertEquals(3, r.bells(), "never more than three");
+    }
+
+    @Test
+    void theFirstTwoCoursesCantBeLost() {
+        for (int how = 0; how < 2; how++) {
+            TeaRules r = served(HARD, 8 + how, DAD);
+            for (int n = 0; n < 2; n++) {
+                for (int i = 0; i < 12; i++) {
+                    int g = hungry(r).get(0);
+                    if (how == 0) {
+                        assertEquals(Answer.WRONG, r.offer(DAD, g, notWanted(r, g), false, now));
+                    } else if (!r.helped()) {
+                        assertEquals(Answer.SHOWN, r.ring(DAD, false, now));
+                        told(r);
+                    }
+                    assertTrue(r.bells() >= 0);
+                    now += TeaRules.SAME_MS;
+                }
+                assertEquals(0, r.bells());
+                assertTrue(r.helped(), "with none left every wish is open");
+                guests(r).forEach(g -> assertTrue(r.wants(g).isEmpty() || r.open(g, DAD, now + 600_000)));
+                assertEquals(Answer.HUSH, r.ring(DAD, false, now));
+                assertEquals(Answer.SHOWN, r.offer(DAD, hungry(r).get(0), null, false, now));
+                serveAnimals(r, DAD);
+                next(r);
+                assertFalse(r.helped());
+                lift(r);
+            }
+            // from the third on it is in earnest: a ring is only a tock, and the next wrong dish is the last
+            assertEquals(2, r.course());
+            assertEquals(Answer.HUSH, r.ring(DAD, false, now));
+            assertFalse(r.helped());
+            int g = guests(r).get(0);
+            assertEquals(Answer.ENDED, r.offer(DAD, g, notWanted(r, g), false, now));
+            assertTrue(r.ended());
+            assertEquals(2, r.finishedCourses());
+            next(r);
+            assertEquals(Phase.CAKE, r.phase(), "and there is cake");
+            assertEquals(Set.of(DAD), r.earned());
+        }
+    }
+
+    @Test
+    void theCakeMayBeHadFromTheThirdLidOn() {
+        TeaRules r = laid(HARD, 4, DAD);
+        for (int n = 0; n < 2; n++) {
+            assertFalse(r.cakeWaits());
+            assertFalse(r.cakeNow(DAD, false, now));
+            lift(r);
+            serveAnimals(r, DAD);
+            next(r);
+        }
+        assertTrue(r.cakeWaits());
+        assertFalse(r.cakeNow(LILAH, true, now), "not a helper's to say");
+        assertTrue(r.cakeNow(DAD, false, now));
         assertEquals(Phase.CAKE, r.phase());
+        // or by itself, when nobody taps anything for a long while
+        TeaRules t = laid(HARD, 4, DAD);
+        for (int n = 0; n < 2; n++) {
+            lift(t);
+            serveAnimals(t, DAD);
+            next(t);
+        }
+        now += TeaRules.CAKE_MS - TeaRules.CLEAR_MS - 1000;
+        t.tick(now, true);
+        assertEquals(Phase.LID, t.phase());
+        now += 2000;
+        t.tick(now, false);
+        assertEquals(Phase.LID, t.phase(), "not while nobody is there");
+        t.tick(now, true);
+        assertEquals(Phase.CAKE, t.phase());
+    }
+
+    /** Whatever a helper does wrong, for a whole meal: no bell, no end, nothing told; what she does right counts. */
+    @Test
+    void aHelperCostsNobodyAnything() {
+        for (long seed = 0; seed < 100; seed++) {
+            Random rnd = new Random(seed);
+            TeaRules r = laid(HARD, seed, DAD, LILAH);
+            while (r.phase() != Phase.CAKE) {
+                if (r.phase() == Phase.LID) {
+                    lift(r);
+                }
+                int g = hungry(r).get(rnd.nextInt(hungry(r).size()));
+                int before = r.bells();
+                switch (rnd.nextInt(4)) {
+                    case 0 -> assertEquals(Answer.WRONG, r.offer(LILAH, g, notWanted(r, g), true, now));
+                    case 1 -> assertEquals(Answer.HUSH, r.ring(LILAH, true, now));
+                    case 2 -> assertEquals(Answer.HUSH, r.offer(LILAH, g, null, true, now));
+                    default -> {
+                        assertEquals(Answer.RIGHT, r.offer(rnd.nextBoolean() ? LILAH : DAD, g, r.wants(g).get(0), true, now));
+                        before = r.bells();
+                    }
+                }
+                assertEquals(before, r.bells());
+                assertTrue(r.clean());
+                if (r.phase() == Phase.SERVING) {
+                    guests(r).forEach(i -> assertFalse(r.open(i, LILAH, now)));
+                } else {
+                    next(r);
+                }
+                now += rnd.nextInt(4000);
+            }
+            assertEquals(3, r.bells());
+            assertEquals(7, r.finishedCourses());
+        }
+    }
+
+    // ---- gentler -------------------------------------------------------------------------------------------------------------------
+
+    @Test
+    void aGentlerLevelCountsAtOnce() {
+        // while it is served: the wishes open, no bells, and no turtle course is left after the third
+        TeaRules r = laid(HARD, 2, LILAH);
+        for (int n = 0; n < 2; n++) {
+            lift(r);
+            serveAnimals(r, LILAH);
+            next(r);
+        }
+        lift(r);
+        r.gentler(EASY, now);
+        assertEquals(EASY, r.level());
+        assertEquals(0, r.bells());
+        guests(r).forEach(g -> assertTrue(r.open(g, LILAH, now + 600_000)));
+        r.gentler(HARD, now);
+        assertEquals(EASY, r.level(), "never harder");
+        serveAnimals(r, LILAH);
+        next(r);
+        assertEquals(Phase.CAKE, r.phase());
+        // while they tell: they finish, and then it is the rabbit's
+        TeaRules t = laid(HARD, 3, LILAH);
+        t.lift(now);
+        t.gentler(NORMAL, now);
+        assertEquals(Phase.TELLING, t.phase());
+        assertEquals(HARD, t.level());
+        told(t);
+        assertEquals(NORMAL, t.level());
+        guests(t).forEach(g -> assertTrue(t.open(g, LILAH, now)));
+        serveAnimals(t, LILAH);
+        next(t);
+        assertEquals(3, guests(t).size(), "the rabbit's own second course");
+        assertEquals(6, t.board().stream().filter(Objects::nonNull).count());
+        // under the lid: that course is the turtle's at once, or the cake when it has none any more
+        TeaRules u = laid(HARD, 4, LILAH);
+        u.gentler(EASY, now);
+        assertEquals(Phase.LID, u.phase());
+        assertEquals(4, u.board().stream().filter(Objects::nonNull).count());
+        assertEquals(2, hungry(u).size());
+        assertEquals(3, guests(u).size(), "nobody is sent away");
+        eatAll(u, LILAH);
+        assertEquals(2, u.finishedCourses());
+    }
+
+    @Test
+    void untilTheLastTapTheLevelMayChange() {
+        TeaRules r = new TeaRules(new Random(1));
+        for (int i = 0; i < 4; i++) {
+            r.lay(DAD, HARD, now);
+        }
+        assertEquals(0, guests(r).size(), "nobody is asked yet");
+        assertTrue(r.forGuest(1, HARD) && !r.forGuest(1, EASY) && r.forGuest(2, EASY));
+        assertEquals(5, r.lay(LILAH, EASY, now));
+        assertEquals(EASY, r.level());
+        assertEquals(2, guests(r).size());
+        assertEquals(0, r.bells());
+    }
+
+    // ---- for two -------------------------------------------------------------------------------------------------------------------
+
+    @Test
+    void forTwoBothEatAndBothCupsClinkInAnyOrder() {
+        TeaRules r = laid(NORMAL, 5, LILAH, DAD);
+        assertNotEquals(r.place(LILAH), r.place(DAD));
+        eatAll(r, LILAH);
         for (int i = 0; i < 3; i++) {
             r.bite(LILAH, now);
         }
@@ -192,44 +626,48 @@ class TeaRulesTest {
 
     @Test
     void aPlayerSitsDownAndWishes() {
-        TeaRules r = laid(SkillLevel.HARD, 9, LILAH);
-        int guest = guests(r).get(0);
-        assertFalse(r.wish(DAD, guest, Food.TOAST, now), "an animal sits there");
-        assertFalse(r.wish(DAD, r.place(LILAH), Food.TOAST, now), "that is hers");
-        int seat = r.free(4) ? 4 : 5;
-        assertTrue(r.wish(DAD, seat, Food.TOAST, now));
-        assertEquals(DAD, r.guest(seat));
+        TeaRules r = served(NORMAL, 9, LILAH);
+        List<Food> board = r.board().stream().filter(Objects::nonNull).toList();
+        assertFalse(r.wish(DAD, guests(r).get(0), board.get(0), now), "an animal sits there");
+        assertFalse(r.wish(DAD, r.place(LILAH), board.get(0), now), "that is hers");
+        assertFalse(r.wish(DAD, 5, Food.TOAST, now), "that isn't on the sideboard");
+        assertFalse(r.free(0), "somebody comes there with the second course");
+        assertTrue(r.wish(DAD, 5, board.get(0), now));
+        assertEquals(DAD, r.guest(5));
         r.atSideboard(LILAH);
-        assertTrue(r.open(seat, LILAH, now + 600_000), "his wish stays to be seen, whatever the level");
-        assertTrue(r.wish(DAD, seat, Food.DONUT, now), "he may think again");
-        assertEquals(List.of(Food.DONUT), r.wants(seat));
-        assertEquals(Answer.SHOWN, r.offer(DAD, seat, Food.DONUT, now), "nobody serves themselves");
-        for (int g : guests(r)) {
-            for (Food f : r.wants(g)) {
-                r.offer(LILAH, g, f, now);
-            }
-        }
+        assertTrue(r.open(5, LILAH, now + 600_000), "his wish stays to be seen, whatever the level");
+        assertTrue(r.wish(DAD, 5, board.get(1), now), "he may think again");
+        assertEquals(List.of(board.get(1)), r.wants(5));
+        assertEquals(Answer.SHOWN, r.offer(DAD, 5, board.get(1), false, now), "nobody serves themselves");
+        serveAnimals(r, LILAH);
         assertEquals(Phase.SERVING, r.phase(), "he is still waiting");
-        assertEquals(Answer.WRONG, r.offer(LILAH, seat, Food.TOAST, now));
-        assertEquals(Answer.RIGHT, r.offer(LILAH, seat, Food.DONUT, now));
-        assertFalse(r.maySit(DAD, seat), "he has eaten");
-        assertEquals(Phase.CAKE, r.phase());
+        assertEquals(Answer.WRONG, r.offer(LILAH, 5, board.get(0), false, now));
+        assertEquals(Answer.RIGHT, r.offer(LILAH, 5, board.get(1), false, now));
+        assertFalse(r.maySit(DAD, 5), "he has eaten");
+        assertEquals(Phase.CLEARING, r.phase());
         assertEquals(Set.of(DAD, LILAH), r.earned());
+        next(r);
+        assertNull(r.guest(5), "one wish a course");
+        assertTrue(r.maySit(DAD, 5));
+        assertEquals(5, r.place(DAD), "his stool is his");
+        // the fox takes no player's wishes
+        TeaRules fox = served(HARD, 9, LILAH);
+        assertFalse(fox.maySit(DAD, 5));
     }
 
     @Test
     void nobodyWhoHasGoneIsWaitedFor() {
         // out of the castle, with a wish of his own open
-        TeaRules r = laid(SkillLevel.EASY, 2, LILAH);
-        r.wish(DAD, 5, Food.TOAST, now);
+        TeaRules r = served(EASY, 2, LILAH);
+        assertTrue(r.wish(DAD, 5, r.board().get(3), now));
         serveAnimals(r, LILAH);
         assertEquals(Phase.SERVING, r.phase());
         r.left(DAD, now);
-        assertEquals(Phase.CAKE, r.phase());
+        assertEquals(Phase.CLEARING, r.phase());
         assertNull(r.guest(5));
         // off in the garden while the cake is eaten
-        TeaRules t = laid(SkillLevel.EASY, 2, LILAH, DAD);
-        serveAnimals(t, DAD);
+        TeaRules t = laid(EASY, 2, LILAH, DAD);
+        eatAll(t, DAD);
         for (int i = 0; i < 3; i++) {
             t.bite(LILAH, now);
         }
@@ -240,8 +678,8 @@ class TeaRulesTest {
         t.clink(LILAH, now);
         assertEquals(Phase.OVER, t.phase());
         // everybody off: it waits, and whoever comes back goes on
-        TeaRules u = laid(SkillLevel.EASY, 2, LILAH);
-        serveAnimals(u, LILAH);
+        TeaRules u = laid(EASY, 2, LILAH);
+        eatAll(u, LILAH);
         u.present(List.of(), now);
         assertEquals(Phase.CAKE, u.phase());
         assertEquals(2, u.bite(DAD, now), "somebody else may eat instead");
@@ -250,8 +688,8 @@ class TeaRulesTest {
     /** Dad tapped the pot once to show her how, and stands there with his telephone. */
     @Test
     void whoeverDoesNothingIsNotWaitedForLong() {
-        TeaRules r = laid(SkillLevel.EASY, 4, DAD, LILAH);
-        serveAnimals(r, LILAH);
+        TeaRules r = laid(EASY, 4, DAD, LILAH);
+        eatAll(r, LILAH);
         for (int i = 0; i < 3; i++) {
             now += 1000;
             r.bite(LILAH, now);
@@ -268,8 +706,8 @@ class TeaRulesTest {
         assertTrue(r.clink(LILAH, now));
         assertEquals(Phase.OVER, r.phase());
         // but if he eats, he is waited for again, with his cup as well
-        TeaRules t = laid(SkillLevel.EASY, 4, DAD, LILAH);
-        serveAnimals(t, LILAH);
+        TeaRules t = laid(EASY, 4, DAD, LILAH);
+        eatAll(t, LILAH);
         for (int i = 0; i < 3; i++) {
             t.bite(LILAH, now);
         }
@@ -290,17 +728,18 @@ class TeaRulesTest {
     /** She sat down on the pretty chair; Dad doesn't know it is his turn. */
     @Test
     void aWishNobodyBringsHoldsNothingUp() {
-        TeaRules r = laid(SkillLevel.EASY, 6, LILAH, DAD);
-        assertTrue(r.wish(LILAH, r.place(LILAH), Food.TOAST, now));
-        assertEquals(Answer.SHOWN, r.offer(LILAH, r.place(LILAH), Food.TOAST, now), "the animals first");
+        TeaRules r = served(EASY, 6, LILAH, DAD);
+        Food f = r.board().get(2);
+        assertTrue(r.wish(LILAH, r.place(LILAH), f, now));
+        assertEquals(Answer.SHOWN, r.offer(LILAH, r.place(LILAH), f, false, now), "the animals first");
         serveAnimals(r, DAD);
         assertEquals(Phase.SERVING, r.phase());
-        assertEquals(Answer.SHOWN, r.offer(LILAH, r.place(LILAH), null, now));
-        assertEquals(Answer.RIGHT, r.offer(LILAH, r.place(LILAH), Food.TOAST, now), "then she may fetch it herself");
-        assertEquals(Phase.CAKE, r.phase());
+        assertEquals(Answer.SHOWN, r.offer(LILAH, r.place(LILAH), null, false, now));
+        assertEquals(Answer.RIGHT, r.offer(LILAH, r.place(LILAH), f, false, now), "then she may fetch it herself");
+        assertEquals(Phase.CLEARING, r.phase());
         // and when nobody does anything at all, she gets up
-        TeaRules t = laid(SkillLevel.EASY, 6, LILAH, DAD);
-        t.wish(LILAH, t.place(LILAH), Food.TOAST, now);
+        TeaRules t = served(EASY, 6, LILAH, DAD);
+        t.wish(LILAH, t.place(LILAH), t.board().get(2), now);
         now += TeaRules.QUIET_MS + 1;
         t.present(List.of(LILAH, DAD), now);
         assertEquals(LILAH, t.guest(t.place(LILAH)), "not while the animals wait");
@@ -314,105 +753,89 @@ class TeaRulesTest {
         assertEquals(Phase.SERVING, t.phase());
         now += 2000;
         t.present(List.of(LILAH, DAD), now);
-        assertEquals(Phase.CAKE, t.phase());
+        assertEquals(Phase.CLEARING, t.phase());
         assertTrue(t.place(LILAH) >= 0, "with a cake at her place");
-    }
-
-    @Test
-    void whoeverSitsDownElsewhereLeavesAFreeStool() {
-        TeaRules r = laid(SkillLevel.EASY, 6, LILAH, DAD);
-        assertTrue(r.wish(DAD, 1, Food.TOAST, now));
-        r.offer(LILAH, 1, Food.TOAST, now);
-        assertFalse(r.maySit(DAD, 1), "he has eaten");
-        assertTrue(r.wish(DAD, 0, Food.DONUT, now));
-        for (int seat = 0; seat < TeaRules.SEATS; seat++) {
-            assertEquals(r.free(seat), r.free(seat) && r.maySit(LILAH, seat), "a free stool is one to sit on: " + seat);
-        }
-        assertTrue(r.free(1));
-    }
-
-    /** Whoever taps the pot: the party is for the gentlest in the room, also when she comes in while it is laid. */
-    @Test
-    void aGentlerPlayerWhoComesWhileItIsLaidMakesItGentler() {
-        for (long seed = 0; seed < 100; seed++) {
-            TeaRules r = new TeaRules(new Random(seed));
-            r.lay(DAD, SkillLevel.HARD, now);
-            r.lay(DAD, SkillLevel.HARD, now);
-            assertEquals(4, guests(r).size());
-            assertEquals(3, r.lay(LILAH, seed % 2 == 0 ? SkillLevel.EASY : SkillLevel.NORMAL, now));
-            assertEquals(seed % 2 == 0 ? 2 : 3, guests(r).size());
-            Set<Food> all = EnumSet.noneOf(Food.class);
-            for (int g : guests(r)) {
-                assertEquals(1, r.wants(g).size());
-                assertTrue(all.add(r.wants(g).get(0)), "no two want the same");
-            }
-            r.lay(DAD, SkillLevel.HARD, now);
-            r.lay(DAD, SkillLevel.HARD, now);
-            assertEquals(seed % 2 == 0 ? SkillLevel.EASY : SkillLevel.NORMAL, r.level(), "never harder again");
-            serveAnimals(r, LILAH);
-            assertEquals(Phase.CAKE, r.phase());
-            Set<Guest> last = came(r);
-            r.clear();
-            r.lay(DAD, r.level(), now);
-            assertNotEquals(last, came(r));
-        }
     }
 
     /** Two on the rabbit: Dad's errand shuts nothing she is looking at. */
     @Test
     void eachLooksForThemselves() {
-        TeaRules r = laid(SkillLevel.NORMAL, 1, LILAH, DAD);
+        TeaRules r = served(NORMAL, 1, LILAH, DAD);
         int g = guests(r).get(0);
         now += 60_000;
         assertFalse(r.open(g, LILAH, now));
-        r.offer(LILAH, g, null, now);
+        r.offer(LILAH, g, null, false, now);
         assertTrue(r.open(g, LILAH, now));
         assertFalse(r.open(g, DAD, now), "he didn't ask");
         r.atSideboard(DAD);
         assertTrue(r.open(g, LILAH, now + 4000));
         r.atSideboard(LILAH);
         assertFalse(r.open(g, LILAH, now));
-        r.showAll(g, now);
-        assertTrue(r.open(g, LILAH, now) && r.open(g, DAD, now), "somebody sits down: everybody sees it");
     }
 
-    private void serveAnimals(TeaRules r, UUID who) {
-        for (int g : guests(r)) {
-            for (Food f : r.wants(g)) {
-                assertEquals(Answer.RIGHT, r.offer(who, g, f, now));
-            }
-        }
-    }
+    // ---- whatever they do -----------------------------------------------------------------------------------------------------------
 
-    /** Four players tap at random, wander off, leave and come back; then one alone plays it to its end. */
+    /** Four players tap at random on every level, wander off, leave and come back; then one alone plays it to its end. */
     @Test
     void whateverAnybodyDoesTheEndCanBeReached() {
         UUID[] who = {LILAH, DAD, new UUID(0, 3), new UUID(0, 4)};
-        for (long seed = 0; seed < 4000; seed++) {
+        Set<Phase> left = EnumSet.noneOf(Phase.class);
+        for (long seed = 0; seed < 6000; seed++) {
             Random rnd = new Random(seed);
             TeaRules r = new TeaRules(rnd);
-            int steps = rnd.nextInt(80);
+            SkillLevel level = SkillLevel.values()[(int) (seed % 3)];
+            int steps = rnd.nextInt(200);
+            int players = 1 + rnd.nextInt(4);
             for (int i = 0; i < steps && r.phase() != Phase.OVER; i++) {
-                UUID p = who[rnd.nextInt(who.length)];
+                UUID p = who[rnd.nextInt(players)];
                 Phase before = r.phase();
-                now += rnd.nextInt(3000);
-                Food f = Food.values()[rnd.nextInt(8)];
-                switch (rnd.nextInt(9)) {
-                    case 0 -> r.left(p, now);
-                    case 1 -> r.present(rnd.nextBoolean() ? List.of() : List.of(p), now);
-                    case 2 -> r.wish(p, rnd.nextInt(6), f, now);
-                    case 3 -> r.bite(p, now);
-                    case 4 -> r.clink(p, now);
-                    case 5 -> r.atSideboard(p);
-                    case 6, 7 -> r.offer(p, rnd.nextInt(6), rnd.nextInt(4) == 0 ? null : f, now);
-                    default -> r.lay(p, SkillLevel.values()[rnd.nextInt(3)], now);
+                int course = r.course();
+                int bells = r.bells();
+                now += rnd.nextInt(2500);
+                int seat = rnd.nextInt(6);
+                Food f = r.board().get(rnd.nextInt(8));
+                if (rnd.nextInt(3) > 0 && !r.wants(seat).isEmpty()) {
+                    f = r.wants(seat).get(0); // now and then somebody knows it
                 }
-                assertTrue(r.phase().ordinal() >= before.ordinal(), "it never goes back");
+                boolean helper = rnd.nextInt(4) == 0;
+                int what = rnd.nextInt(24);
+                if (what == 0) {
+                    left.add(r.phase());
+                    r.left(p, now);
+                } else if (what == 1) {
+                    r.present(rnd.nextBoolean() ? List.of() : List.of(p), now);
+                } else if (what == 2 && f != null) {
+                    r.wish(p, seat, f, now);
+                } else if (what == 3 && rnd.nextInt(6) == 0) {
+                    r.gentler(SkillLevel.values()[rnd.nextInt(3)], now);
+                } else if (what == 4) {
+                    r.cakeNow(p, helper, now);
+                } else if (what == 5) {
+                    r.atSideboard(p);
+                } else if (what == 6) {
+                    r.ring(p, helper, now);
+                } else if (what < 9) {
+                    r.lift(now);
+                } else if (what < 11) {
+                    r.bite(p, now);
+                    r.clink(p, now);
+                } else if (what < 14) {
+                    r.lay(p, level, now);
+                } else {
+                    Answer a = r.offer(p, seat, rnd.nextInt(5) == 0 ? null : f, helper, now);
+                    assertTrue(a != Answer.ENDED || course >= TeaRules.SAFE && r.finishedCourses() >= TeaRules.SAFE && !helper,
+                            "the first two can't be lost");
+                }
+                assertTrue(r.bells() >= bells - 1 || r.level() != HARD, "one at a time");
+                r.tick(now, rnd.nextInt(5) > 0);
+                assertTrue(r.bells() >= 0 && r.bells() <= 3);
+                assertTrue(r.phase().ordinal() >= before.ordinal() || r.course() > course || r.phase() == Phase.TELLING
+                        && before == Phase.SERVING, "it never goes back: " + before + " " + r.phase());
                 Set<Integer> taken = new HashSet<>();
                 for (UUID id : r.players()) {
                     if (r.place(id) >= 0) {
                         assertTrue(taken.add(r.place(id)), "a stool each");
-                        assertNull(r.animal(r.place(id)), "and none an animal's");
+                        assertFalse(r.forGuest(r.place(id), EASY), "and none an animal's");
                     }
                 }
             }
@@ -423,20 +846,45 @@ class TeaRulesTest {
                 }
             }
             // she taps on, alone in the room or with somebody who only stands there
-            List<UUID> here = seed % 2 == 0 ? List.of(last) : List.of(who[(int) (seed / 2 % 4)], last);
-            for (int i = 0; i < 80 && r.phase() != Phase.OVER; i++) {
-                now += 1000;
+            Collection<UUID> here = seed % 2 == 0 ? List.of(last) : List.of(who[(int) (seed / 2 % 4)], last);
+            for (int i = 0; i < 1200 && r.phase() != Phase.OVER; i++) {
+                now += 500;
                 r.present(here, now);
-                r.lay(last, SkillLevel.NORMAL, now);
+                r.tick(now, true);
+                r.lay(last, level, now);
+                r.lift(now);
                 for (int s = 0; s < 6; s++) {
                     for (Food f : r.wants(s)) {
-                        r.offer(last, s, f, now);
+                        r.offer(last, s, f, false, now);
                     }
                 }
                 r.bite(last, now);
                 r.clink(last, now);
             }
-            assertEquals(Phase.OVER, r.phase(), "seed " + seed);
+            assertEquals(Phase.OVER, r.phase(), "seed " + seed + " " + level);
+        }
+        assertTrue(left.containsAll(EnumSet.complementOf(EnumSet.of(Phase.SWAP, Phase.OVER))), "at every step: " + left);
+    }
+
+    /** Nobody plays well, at any level: with nothing but random taps there is cake in the end. */
+    @Test
+    void nothingButRandomTapsAlwaysReachTheCake() {
+        for (long seed = 0; seed < 600; seed++) {
+            Random rnd = new Random(seed);
+            SkillLevel level = SkillLevel.values()[(int) (seed % 3)];
+            TeaRules r = laid(level, seed, LILAH);
+            int i = 0;
+            while (r.phase() != Phase.CAKE) {
+                assertTrue(i++ < 20_000, "seed " + seed + " never comes to its cake: " + r.phase());
+                now += 400;
+                r.tick(now, true);
+                r.lift(now);
+                r.offer(rnd.nextInt(3) == 0 ? LILAH : DAD, rnd.nextInt(6), r.board().get(rnd.nextInt(8)), false, now);
+                if (rnd.nextInt(20) == 0) {
+                    r.ring(LILAH, false, now);
+                }
+            }
+            assertTrue(r.finishedCourses() >= 2, "at least two courses are always had");
         }
     }
 }

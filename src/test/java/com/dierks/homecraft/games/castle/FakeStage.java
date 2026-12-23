@@ -1,6 +1,5 @@
 package com.dierks.homecraft.games.castle;
 
-import com.dierks.homecraft.games.SkillLevel;
 import com.dierks.homecraft.games.castle.CastleSite.Cell;
 import com.dierks.homecraft.games.castle.CastleSite.Spot;
 import org.bukkit.Material;
@@ -73,9 +72,8 @@ final class FakeStage implements CastleStage, CastleScreens {
     /** The chests and hat boxes whose lids are up. */
     final Set<Cell> lids = new HashSet<>();
     final Map<UUID, Map<String, Long>> counters = new HashMap<>();
-    /** What the next screen is answered with. */
-    SkillLevel levelTapped;
-    TeaRules.Food wishTapped;
+    /** Which picture of the next screen is tapped, or -1: none. */
+    int wishTapped = -1;
     final List<String> screens = new ArrayList<>();
     /** Whether anything can be put there (a chunk that isn't loaded). */
     boolean loaded = true;
@@ -200,6 +198,7 @@ final class FakeStage implements CastleStage, CastleScreens {
         where.remove(p);
         hands.remove(p.getUniqueId());
         hats.remove(p.getUniqueId());
+        kit.levels().forget(p.getUniqueId());
         rooms.forEach(r -> r.left(p.getUniqueId()));
         if (players.isEmpty()) {
             rooms.forEach(CastleRoom::stop);
@@ -527,18 +526,10 @@ final class FakeStage implements CastleStage, CastleScreens {
     // ---- the screens --------------------------------------------------------------------------------------------------------------
 
     @Override
-    public void askLevel(Player player, SkillLevel now, Consumer<SkillLevel> then) {
-        screens.add("level");
-        if (levelTapped != null) {
-            then.accept(levelTapped);
-        }
-    }
-
-    @Override
-    public void askWish(Player player, Consumer<TeaRules.Food> then) {
+    public void askWish(Player player, List<TeaRules.Food> choices, Consumer<TeaRules.Food> then) {
         screens.add("wish");
-        if (wishTapped != null) {
-            then.accept(wishTapped);
+        if (wishTapped >= 0) {
+            then.accept(choices.get(wishTapped % choices.size()));
         }
     }
 

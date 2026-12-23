@@ -1,8 +1,11 @@
 package com.dierks.homecraft.games.castle;
 
+import com.dierks.homecraft.games.SkillLevel;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,7 +16,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * What an evening in the castle leaves behind, shared by everybody who visits: the three roses, whether the bell was rung,
+ * What an evening in the castle leaves behind, shared by everybody who visits: the three roses, which levels were
+ * ever finished, whether the bell was rung,
  * the flowers in the garden and the golden bushes by its path, the gifts in the tower room, the boxes still to be opened,
  * and the flowers somebody still has to plant.
  *
@@ -46,6 +50,8 @@ final class EveningRules {
     }
 
     private final Set<CastleActivity> roses = EnumSet.noneOf(CastleActivity.class);
+    /** Which levels were ever finished of each activity: 1 the turtle, 2 the rabbit, 4 the fox. Everybody's, for ever. */
+    private final Map<CastleActivity, Integer> beaten = new EnumMap<>(CastleActivity.class);
     private boolean rung;
     /** The day the last box came ({@code Long.MIN_VALUE}: none yet), and how many wait to be opened. */
     private long day = Long.MIN_VALUE;
@@ -79,6 +85,25 @@ final class EveningRules {
             owe(p, random);
         }
         return roses.add(activity);
+    }
+
+    /** {@code activity} was finished at {@code level}. @return whether that is new */
+    boolean beat(CastleActivity activity, SkillLevel level) {
+        int was = beaten.getOrDefault(activity, 0);
+        int now = was | 1 << level.ordinal();
+        beaten.put(activity, now);
+        return now != was;
+    }
+
+    /** The levels {@code activity} was ever finished at. */
+    Set<SkillLevel> beaten(CastleActivity activity) {
+        Set<SkillLevel> out = EnumSet.noneOf(SkillLevel.class);
+        for (SkillLevel l : SkillLevel.values()) {
+            if ((beaten.getOrDefault(activity, 0) & 1 << l.ordinal()) != 0) {
+                out.add(l);
+            }
+        }
+        return out;
     }
 
     private void owe(UUID player, Random random) {
@@ -253,7 +278,17 @@ final class EveningRules {
         List<String> o = new ArrayList<>();
         owed.forEach((p, f) -> o.add(p + ":" + f));
         return "roses=" + String.join(",", r) + ";rung=" + (rung ? 1 : 0) + ";day=" + (day == Long.MIN_VALUE ? "" : day) + ";boxes="
-                + boxes + ";gifts=" + gifts + ";gold=" + gold + ";beds=" + new String(beds) + ";owed=" + String.join(",", o);
+                + boxes + ";gifts=" + gifts + ";gold=" + gold + ";beds=" + new String(beds) + ";owed=" + String.join(",", o)
+                + (beaten.isEmpty() ? "" : ";beaten=" + masks());
+    }
+
+    /** {@code tea:1,ball:0,tiara:0}. */
+    private String masks() {
+        List<String> out = new ArrayList<>();
+        for (CastleActivity a : CastleActivity.values()) {
+            out.add(a.id() + ":" + beaten.getOrDefault(a, 0));
+        }
+        return String.join(",", out);
     }
 
     /** What {@link #write} wrote; {@code null} or nothing is a castle nobody has finished anything in. */
@@ -286,6 +321,18 @@ final class EveningRules {
             case "beds" -> {
                 for (int i = 0; i < Math.min(BEDS, value.length()); i++) {
                     beds[i] = FLOWERS.indexOf(value.charAt(i)) < 0 ? BARE : value.charAt(i);
+                }
+            }
+            case "beaten" -> {
+                for (String s : value.split(",")) {
+                    int at = s.indexOf(':');
+                    CastleActivity a = at < 0 ? null : CastleActivity.of(s.substring(0, at).trim());
+                    if (a != null) {
+                        long n = number(s.substring(at + 1).trim(), 0, Long.MIN_VALUE, Long.MAX_VALUE);
+                        if (n > 0 && n <= 7) {
+                            beaten.put(a, (int) n);
+                        }
+                    }
                 }
             }
             case "owed" -> {
@@ -321,6 +368,7 @@ final class EveningRules {
     void add(EveningRules since) {
         boolean finale = rung || since.rung;
         roses.addAll(since.roses);
+        since.beaten.forEach((a, n) -> beaten.merge(a, n, (x, y) -> x | y));
         rung = finale;
         day = Math.max(day, since.day);
         boxes += since.boxes;
@@ -347,6 +395,7 @@ final class EveningRules {
         return "evening: roses lit " + (r.isEmpty() ? "none" : String.join(", ", r)) + (rung ? " (the bell was rung)" : ready()
                 ? " (the bell waits)" : "") + "; garden " + planted() + "/" + BEDS + " flowers" + (hands > 0 ? " and " + hands
                 + " to plant" : "") + ", " + gold + "/" + GOLD + " golden bushes; tower room " + gifts + "/" + GIFTS + " gifts"
-                + (boxes > 0 ? ", " + boxes + " box" + (boxes == 1 ? "" : "es") + " to open" : "");
+                + (boxes > 0 ? ", " + boxes + " box" + (boxes == 1 ? "" : "es") + " to open" : "")
+                + (beaten.isEmpty() ? "" : "; finished (1 turtle, 2 rabbit, 4 fox) " + masks());
     }
 }

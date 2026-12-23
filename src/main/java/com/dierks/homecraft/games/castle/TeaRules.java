@@ -19,41 +19,133 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The tea party's rules, and nothing of the server: who sits where, who wants what, what a tap does, when it is over.
+ * The castle's dinner, and nothing of the server: who sits where, who wants what, what a tap does, when it is over.
  * {@link TeaParty} shows it.
  *
  * <ol>
- *   <li><b>Laying.</b> Five taps on the table lay the cloth, the plates, the cups, the cake stand and the candles.</li>
- *   <li><b>Serving.</b> Animals sit down, each with a wish. On the turtle two of them, and their wishes stay to be seen. On
- *       the rabbit three, and a wish closes after {@value #RABBIT_MS} ms, or as soon as whoever looks goes to the
- *       sideboard, so it has to be remembered on the way; a tap on the guest shows it again to whoever tapped. Each player
- *       has their own five seconds: nobody's errand shuts a cloud another is looking at. On the fox four, with a treat and
- *       a drink each, closing sooner. A wrong food changes nothing but the count: after three different ones in a row every
- *       wish stays open.</li>
+ *   <li><b>Laying.</b> Five taps on the table lay it. With the fifth the level is settled and the guests are drawn; the same
+ *       ones stay for the whole meal.</li>
+ *   <li><b>Courses</b> ({@link #COURSES}: how many, of what, and for how many guests). Each begins under a silver lid
+ *       ({@link #lift}); then the guests tell what they would like, and are served.
+ *       <ul>
+ *         <li><b>The turtle's</b> wishes stay to be seen.</li>
+ *         <li><b>The rabbit's</b> close after {@value #RABBIT_MS} ms, or as soon as whoever looks goes to the sideboard; a
+ *             tap on the guest shows it again to whoever tapped, as often as they like. Three different wrong dishes in a
+ *             row, and they stay open for the rest of the course.</li>
+ *         <li><b>The fox's</b> are told once, one guest after another, and shut again, and then it is all by heart. In the
+ *             last courses two guests change seats before anybody may serve: a wish belongs to the guest, not to the
+ *             seat.</li>
+ *       </ul></li>
  *   <li><b>Cake.</b> Three bites each for whoever has been playing.</li>
  *   <li><b>Cheers.</b> Each of them taps their cup, in any order.</li>
  * </ol>
- * The party is as hard as it is for the gentlest of those in the room, so a grown-up who begins it skips nobody's first go.
  *
- * <p>A player may sit down as a guest too, at a stool no animal has, and wish for something; when the animals are all
- * served and nobody brings it, they may fetch it themselves. Nobody who has left is waited for, nor somebody who does
- * nothing while the others are done, and somebody who only watches never is. No step can be lost or gone back on, so every
- * party can be finished by whoever is there.
+ * <p><b>The fox's three bells.</b> A ring ({@link #ring}) has every wish still open told once more, and costs one. So does a
+ * wrong dish, and that guest alone shows its wish again. A course with neither gives one back. With no bell left the first
+ * {@value #SAFE} courses simply open every wish; after those the next wrong dish ends the meal, which goes straight on to
+ * the cake. So everybody has their cake, and how far one came is the only thing there is to win. From the third lid on the
+ * cake may be had instead of the next course.
+ *
+ * <p><b>A helper</b> ({@link CastleLevels#helper}) can serve, but can cost nobody anything.
+ *
+ * <p>A player may sit down as a guest too (not on the fox), at a stool no animal has or will have, and wish for one dish of
+ * the course; when the animals are all served and nobody brings it, they may fetch it themselves. Nobody who has left is
+ * waited for, nor somebody who does nothing while the others are done, and somebody who only watches never is. Every party
+ * can be finished by whoever is there.
  */
 final class TeaRules {
 
-    /** What stands on the sideboard, in this order. */
+    /** What kind of dish it is, and so in which course it comes. */
+    enum Kind {
+        STARTER, MAIN, DRINK, SWEET
+    }
+
+    /** One course: of which kind ({@code null}: a feast, two dishes of each), one number of wishes for each guest who has any. */
+    record Course(Kind kind, int[] wishes, int swaps) {
+
+        int guests() {
+            return wishes.length;
+        }
+    }
+
+    // ---- everything there is to tune ------------------------------------------------------------------------------------
+
+    /** The courses of the turtle, the rabbit and the fox. */
+    private static final List<List<Course>> COURSES = List.of(
+            List.of(course(Kind.MAIN, 0, 1, 1), course(Kind.SWEET, 0, 1, 1)),
+            List.of(course(Kind.STARTER, 0, 1, 1), course(Kind.MAIN, 0, 1, 1, 1), course(Kind.SWEET, 0, 2, 1, 1)),
+            List.of(course(Kind.STARTER, 0, 1, 1, 1), course(Kind.MAIN, 0, 1, 1, 1, 1), course(Kind.DRINK, 0, 2, 2, 1, 1),
+                    course(Kind.SWEET, 0, 2, 2, 2, 2), course(null, 1, 3, 2, 2, 2), course(null, 1, 3, 3, 2, 2),
+                    course(null, 2, 3, 3, 3, 3)));
+    /** So many dishes stand on the sideboard: on the turtle, on the other two, and at a feast. */
+    private static final int[] DISHES = {4, 6, 8};
+    /** The fox's telling: each guest's cloud is open so long, and so much longer for each dish; and between two of them. */
+    static final long TELL_MS = 800;
+    static final long DISH_MS = 1000;
+    static final long PAUSE_MS = 300;
+    /** Two guests changing seats take so long. */
+    static final long SWAP_MS = 1900;
+    static final int BELLS = 3;
+    /** The fox's first courses, which can't be lost and in which no two want the same; after them the cake may be had. */
+    static final int SAFE = 2;
+    /** The fox's course that makes it count as finished. */
+    static final int FOX_DONE = 4;
+    /** A cloud closes by itself after so long (the rabbit). */
+    static final long RABBIT_MS = 5000;
+
+    static final int LAYING = 5;
+    static final int SEATS = 6;
+    static final int BITES = 3;
+    /** Between two courses everybody is happy for so long. */
+    static final long CLEAR_MS = 3000;
+    /** The lid lifts by itself after so long (not on the fox). */
+    static final long LID_MS = 8000;
+    /** On the fox the cake comes by itself when it may, and nobody taps anything for so long. */
+    static final long CAKE_MS = 90_000;
+    /** A guest left alone with their wish gets up after so long, so the party can go on. */
+    static final long ALONE_MS = 20_000;
+    /** With only players' wishes left and nobody tapping anything for so long, they get up as well. */
+    static final long QUIET_MS = 45_000;
+    /** Whoever does nothing for so long is not waited for with cake or cups once somebody else is done. */
+    static final long IDLE_MS = 20_000;
+    /** The same wrong dish for the same guest again within so long is the same mistake (a small hand taps three times). */
+    static final long SAME_MS = 3000;
+    /** The cups are there so long before they can clink, so nobody taps past them. */
+    static final long CUPS_MS = 1500;
+    /** The stools the animals take, in the order they are taken; the last two are never theirs. */
+    private static final int[] ANIMAL_SEATS = {2, 3, 0, 1, 4, 5};
+    private static final int MOST = 4;
+    private static final int[] PLAYER_SEATS = {4, 5, 1, 0, 3, 2};
+
+    private static Course course(Kind kind, int swaps, int... wishes) {
+        return new Course(kind, wishes, swaps);
+    }
+
+    /** What is served at this level, course by course. */
+    static List<Course> courses(SkillLevel level) {
+        return COURSES.get(level.ordinal());
+    }
+
+    // ---- dishes and guests ------------------------------------------------------------------------------------------------
+
+    /** Everything the kitchen can do. */
     enum Food {
-        DONUT("Donut", false), CUPCAKE("Glow cupcake", false), SHORTCAKE("Strawberry shortcake", false),
-        ICE_CREAM("Ice cream", false), TOAST("Toast with jam", false), WAFFLES("Waffles", false),
-        HOT_CHOCOLATE("Hot chocolate", true), LEMONADE("Berry lemonade", true);
+        TOMATO_SOUP("Tomato soup", Kind.STARTER), CHEESE("Cheese", Kind.STARTER), EGG("Boiled egg", Kind.STARTER),
+        MELON("Melon", Kind.STARTER), CARROTS("Carrot sticks", Kind.STARTER), SALAD("Green salad", Kind.STARTER),
+        PIZZA("Pizza", Kind.MAIN), BURGER("Burger", Kind.MAIN), SPAGHETTI("Spaghetti", Kind.MAIN), FISH("Fish", Kind.MAIN),
+        DRUMSTICK("Drumstick", Kind.MAIN), PANCAKES("Pancakes", Kind.MAIN),
+        HOT_CHOCOLATE("Hot chocolate", Kind.DRINK), LEMONADE("Berry lemonade", Kind.DRINK), MILK("Milk", Kind.DRINK),
+        ORANGE_JUICE("Orange juice", Kind.DRINK), BLUEBERRY_SHAKE("Blueberry shake", Kind.DRINK),
+        MINT_TEA("Mint tea", Kind.DRINK),
+        DONUT("Donut", Kind.SWEET), CUPCAKE("Glow cupcake", Kind.SWEET), SHORTCAKE("Strawberry shortcake", Kind.SWEET),
+        ICE_CREAM("Ice cream", Kind.SWEET), TOAST("Toast with jam", Kind.SWEET), WAFFLES("Waffles", Kind.SWEET);
 
         private final String label;
-        private final boolean drink;
+        private final Kind kind;
 
-        Food(String label, boolean drink) {
+        Food(String label, Kind kind) {
             this.label = label;
-            this.drink = drink;
+            this.kind = kind;
         }
 
         /** Its name, for whoever reads. */
@@ -61,63 +153,74 @@ final class TeaRules {
             return label;
         }
 
+        Kind kind() {
+            return kind;
+        }
+
+        /** Whether it is drunk, or spooned up: it sounds so. */
         boolean drink() {
-            return drink;
+            return kind == Kind.DRINK || this == TOMATO_SOUP;
         }
 
         /** Its model. */
         String art() {
             return "castle_food_" + name().toLowerCase(java.util.Locale.ROOT);
         }
+
+        /** All of a kind, in order. */
+        static List<Food> of(Kind kind) {
+            List<Food> out = new ArrayList<>();
+            for (Food f : values()) {
+                if (f.kind == kind) {
+                    out.add(f);
+                }
+            }
+            return out;
+        }
     }
 
-    /** Who may come to tea. */
+    /** Who may come to dinner. */
     enum Guest {
-        FOX, CAT, RABBIT, PANDA, FROG, PARROT, CHICK, AXOLOTL
+        PIG, CAT, LAMB, PANDA, FROG, PARROT, CHICK, AXOLOTL
     }
 
     /** Where a party is. */
     enum Phase {
         /** Nothing laid: a teapot on a bare table. */
         BARE,
-        LAYING, SERVING, CAKE, CHEERS,
+        LAYING,
+        /** A course waits under its lid. */
+        LID,
+        /** The fox's guests say what they would like, one after another; then two may change seats. */
+        TELLING, SWAP,
+        SERVING,
+        /** A course is done, or the last bell was spent: a moment's joy. */
+        CLEARING,
+        CAKE, CHEERS,
         /** Done: the animals say goodbye, then the table is cleared. */
         OVER
     }
 
-    /** What offering a food did. */
+    /** What a tap did. */
     enum Answer {
         /** That was it: it is eaten, and the hand is empty. */
         RIGHT,
-        /** Not that one: a shake of the head; the food stays in the hand. */
+        /** Not that one: a shake of the head; the dish stays in the hand. */
         WRONG,
-        /** Nothing in the hand: the wish is shown (again). */
+        /** Not that one, and there was no bell left: now there is cake. */
+        ENDED,
+        /** The wish is shown (again). */
         SHOWN,
-        /** They have what they wanted already, or nobody sits there who wants anything. */
+        /** The fox's guests say nothing more by themselves; or there is no bell left to ring. */
+        HUSH,
+        /** They have what they wanted already, nobody sits there who wants anything, or it isn't the time. */
         NOTHING
     }
 
-    static final int LAYING = 5;
-    static final int SEATS = 6;
-    static final int BITES = 3;
-    static final long RABBIT_MS = 5000;
-    static final long FOX_MS = 4000;
-    /** A guest left alone with their wish gets up after so long, so the party can go on. */
-    static final long ALONE_MS = 20_000;
-    /** With only players' wishes left and nobody tapping anything for so long, they get up as well. */
-    static final long QUIET_MS = 45_000;
-    /** Whoever does nothing for so long is not waited for with cake or cups once somebody else is done. */
-    static final long IDLE_MS = 20_000;
-    /** The same wrong food for the same guest again within so long is the same mistake (a small hand taps three times). */
-    static final long SAME_MS = 3000;
-    /** The cups are there so long before they can clink, so nobody taps past them. */
-    static final long CUPS_MS = 1500;
-    /** The stools the animals take, and the players' places, in the order they are taken. */
-    private static final int[] ANIMAL_SEATS = {2, 3, 0, 1};
-    private static final int[] PLAYER_SEATS = {4, 5, 1, 0, 3, 2};
-
     private static final class Seat {
         Guest animal;
+        /** They are drawn, and come when the course needs them. */
+        boolean comes;
         UUID player;
         final List<Food> wants = new ArrayList<>();
         final List<Food> got = new ArrayList<>();
@@ -128,6 +231,17 @@ final class TeaRules {
         boolean waiting() {
             return got.size() < wants.size();
         }
+
+        void serveNew() {
+            wants.clear();
+            got.clear();
+            theirs.clear();
+            openUntil = 0;
+        }
+    }
+
+    /** One guest's turn to tell. */
+    private record Turn(int seat, long from, long to) {
     }
 
     /** Somebody's last wrong try. */
@@ -139,7 +253,21 @@ final class TeaRules {
     private final Easing easing = new Easing();
     private Phase phase = Phase.BARE;
     private SkillLevel level = SkillLevel.EASY;
+    /** A gentler level that waits for the telling to be over. */
+    private SkillLevel soon;
     private int laid;
+    /** The course that is on, and how many were finished. */
+    private int course;
+    private int finished;
+    private final Food[] board = new Food[8];
+    private final List<Turn> turns = new ArrayList<>();
+    private int swaps;
+    private final Set<Set<Integer>> swapped = new HashSet<>();
+    private int bells;
+    /** Whether nobody rang or did anything wrong in this course; whether every wish is open for the rest of it. */
+    private boolean clean = true;
+    private boolean open;
+    private boolean ended;
     /** Everybody who has tapped something of this party, in order, and the stool that is theirs (-1: none was free). */
     private final Map<UUID, Integer> places = new LinkedHashMap<>();
     private final Set<UUID> earned = new LinkedHashSet<>();
@@ -173,55 +301,29 @@ final class TeaRules {
     /**
      * A tap on the table while it is laid; the first begins a party.
      *
-     * @param gentlest the lowest level of everybody in the room now: the party is that, also when they come in while it is
-     *                 still being laid
+     * @param level how hard it is to be, as chosen now: with the last tap it is settled
      * @return how much is laid now (1 to {@value #LAYING}), or 0 when there is nothing to lay
      */
-    int lay(UUID who, SkillLevel gentlest, long now) {
+    int lay(UUID who, SkillLevel level, long now) {
         if (phase == Phase.BARE) {
-            level = gentlest;
             phase = Phase.LAYING;
-            invite();
         }
         if (phase != Phase.LAYING) {
             return 0;
         }
-        if (gentlest.ordinal() < level.ordinal()) {
-            fewer(gentlest);
-        }
+        this.level = level;
         join(who, now);
         if (++laid >= LAYING) {
-            phase = Phase.SERVING;
-            for (int i = 0; i < SEATS; i++) {
-                showAll(i, now + 2000); // they are still sitting down
-            }
+            bells = level == SkillLevel.HARD ? BELLS : 0;
+            invite();
+            begin(0, now);
         }
         return laid;
     }
 
-    private static int guests(SkillLevel level) {
-        return level == SkillLevel.EASY ? 2 : level == SkillLevel.NORMAL ? 3 : 4;
-    }
-
-    /** Nobody has come in yet: some of the guests stay at home, and nobody wants two things. */
-    private void fewer(SkillLevel now) {
-        level = now;
-        Set<Guest> come = EnumSet.noneOf(Guest.class);
-        for (int i = 0; i < ANIMAL_SEATS.length; i++) {
-            Seat s = seats[ANIMAL_SEATS[i]];
-            if (i < guests(now)) {
-                s.wants.subList(1, s.wants.size()).clear();
-                come.add(s.animal);
-            } else if (s.animal != null) {
-                seats[ANIMAL_SEATS[i]] = new Seat();
-            }
-        }
-        last = come;
-    }
-
-    /** Who comes, where they sit and what they want: never the same animals twice running. */
+    /** Who comes, and where they will sit: never the same animals twice running, and none where a player is. */
     private void invite() {
-        int n = guests(level);
+        int n = most(level);
         List<Guest> all = new ArrayList<>(Arrays.asList(Guest.values()));
         Set<Guest> come;
         do {
@@ -229,24 +331,321 @@ final class TeaRules {
             come = EnumSet.copyOf(all.subList(0, n));
         } while (come.equals(last));
         last = come;
-        List<Food> treats = new ArrayList<>();
-        List<Food> drinks = new ArrayList<>();
-        for (Food f : Food.values()) {
-            (f.drink() ? drinks : treats).add(f);
-        }
-        List<Food> foods = new ArrayList<>(Arrays.asList(Food.values()));
-        Collections.shuffle(foods, random);
-        Collections.shuffle(treats, random);
         for (int i = 0; i < n; i++) {
             Seat s = seats[ANIMAL_SEATS[i]];
             s.animal = all.get(i);
-            if (level == SkillLevel.HARD) {
-                s.wants.add(treats.get(i));
-                s.wants.add(drinks.get(random.nextInt(drinks.size())));
-            } else {
-                s.wants.add(foods.get(i)); // no two want the same
+            s.comes = true;
+        }
+    }
+
+    private static int most(SkillLevel level) {
+        return courses(level).stream().mapToInt(Course::guests).max().orElse(0);
+    }
+
+    /** Whether this place is laid for an animal: {@code next} is what the level would be, as long as that isn't settled. */
+    boolean forGuest(int seat, SkillLevel next) {
+        if (phase != Phase.LAYING) {
+            return seats[seat].animal != null;
+        }
+        for (int i = 0; i < most(next); i++) {
+            if (ANIMAL_SEATS[i] == seat) {
+                return true;
             }
         }
+        return false;
+    }
+
+    // ---- a course -----------------------------------------------------------------------------------------------------------
+
+    /** Course {@code n} waits under its lid; when there is none, it is time for the cake. */
+    private void begin(int n, long now) {
+        since = now;
+        course = n;
+        for (Seat s : seats) {
+            s.serveNew();
+            s.player = null; // a wish is for one course
+        }
+        Arrays.fill(board, null);
+        turns.clear();
+        swapped.clear();
+        wrong.clear();
+        easing.reset();
+        clean = true;
+        open = false;
+        if (n >= courses(level).size()) {
+            phase = Phase.CAKE;
+            settle(now);
+            return;
+        }
+        phase = Phase.LID;
+        Course c = courses(level).get(n);
+        swaps = c.swaps();
+        List<Seat> here = new ArrayList<>();
+        for (int i = 0; i < MOST; i++) { // whoever has come stays, and as many more as it takes
+            Seat s = seats[ANIMAL_SEATS[i]];
+            if (s.animal != null && (!s.comes || i < c.guests())) {
+                s.comes = false;
+                here.add(s);
+            }
+        }
+        List<Food> dishes = cook(c);
+        Collections.shuffle(here, random); // who gets how much, and there may be more of them than wishes
+        List<Food> left = new ArrayList<>(dishes);
+        Collections.shuffle(left, random);
+        boolean apart = level != SkillLevel.HARD || n < SAFE;
+        for (int i = 0; i < Math.min(here.size(), c.guests()); i++) {
+            List<Food> from = left;
+            if (!apart) {
+                from = new ArrayList<>(dishes);
+                Collections.shuffle(from, random);
+            }
+            for (int k = 0; k < c.wishes()[i]; k++) {
+                here.get(i).wants.add(from.remove(0));
+            }
+        }
+        lay(dishes, here);
+    }
+
+    /** The dishes this course is chosen from: all six of a kind, or two of each. */
+    private List<Food> cook(Course c) {
+        List<Food> out = new ArrayList<>();
+        for (Kind k : c.kind() == null ? Kind.values() : new Kind[]{c.kind()}) {
+            List<Food> all = Food.of(k);
+            Collections.shuffle(all, random);
+            out.addAll(c.kind() == null ? all.subList(0, 2) : all);
+        }
+        return out;
+    }
+
+    /** Everything somebody wants stands on the sideboard, and others beside it, in the middle of its eight places. */
+    private void lay(List<Food> dishes, List<Seat> here) {
+        int n = dishes.size() == 8 ? DISHES[2] : level == SkillLevel.EASY ? DISHES[0] : DISHES[1];
+        Set<Food> on = new LinkedHashSet<>();
+        here.forEach(s -> on.addAll(s.wants));
+        for (Food f : dishes) {
+            if (on.size() < n) {
+                on.add(f);
+            }
+        }
+        List<Food> row = new ArrayList<>(on);
+        Collections.shuffle(row, random);
+        for (int i = 0; i < row.size(); i++) {
+            board[(board.length - row.size()) / 2 + i] = row.get(i);
+        }
+    }
+
+    /** The sideboard's eight places, {@code null} where nothing stands. */
+    List<Food> board() {
+        return Collections.unmodifiableList(Arrays.asList(board));
+    }
+
+    /** The lid comes off. @return whether there was one */
+    boolean lift(long now) {
+        if (phase != Phase.LID) {
+            return false;
+        }
+        lastTap = now;
+        if (level == SkillLevel.HARD) {
+            tell(now);
+        } else {
+            serve(now);
+        }
+        return true;
+    }
+
+    /** Every guest who still waits tells what for, once, in an order nobody knows. */
+    private void tell(long now) {
+        phase = Phase.TELLING;
+        since = now;
+        turns.clear();
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < SEATS; i++) {
+            if (seats[i].waiting()) {
+                order.add(i);
+                seats[i].openUntil = 0;
+                seats[i].theirs.clear();
+            }
+        }
+        Collections.shuffle(order, random);
+        long at = now + PAUSE_MS;
+        for (int seat : order) {
+            long to = at + telling(seats[seat]);
+            turns.add(new Turn(seat, at, to));
+            at = to + PAUSE_MS;
+        }
+    }
+
+    private static long telling(Seat s) {
+        return TELL_MS + DISH_MS * (s.wants.size() - s.got.size());
+    }
+
+    private void serve(long now) {
+        phase = Phase.SERVING;
+        since = now;
+        if (soon != null) {
+            level = soon;
+            soon = null;
+            bells = 0;
+        }
+        if (level != SkillLevel.HARD) {
+            for (int i = 0; i < SEATS; i++) {
+                showAll(i, now);
+            }
+        }
+        settle(now);
+    }
+
+    /**
+     * Whatever goes on by itself: the telling, the guests who change seats, the next lid, the cake.
+     *
+     * @param somebody whether anybody is in the room
+     * @return the two stools whose guests have just changed places, else {@code null}
+     */
+    int[] tick(long now, boolean somebody) {
+        switch (phase) {
+            case LID -> {
+                if (level != SkillLevel.HARD && somebody && now - since >= LID_MS) {
+                    lift(now);
+                }
+            }
+            case TELLING -> {
+                if (now >= (turns.isEmpty() ? now : turns.get(turns.size() - 1).to() + PAUSE_MS)) {
+                    return swap(now);
+                }
+            }
+            case SWAP -> {
+                if (now - since >= SWAP_MS) {
+                    return swap(now);
+                }
+            }
+            case CLEARING -> {
+                if (now - since >= CLEAR_MS) {
+                    begin(ended ? courses(level).size() : course + 1, now);
+                }
+            }
+            default -> {
+            }
+        }
+        if ((phase == Phase.LID || phase == Phase.SERVING) && cakeWaits() && somebody && now - lastTap >= CAKE_MS) {
+            cake(now);
+        }
+        return null;
+    }
+
+    /** The next two change places, or the sideboard opens. */
+    private int[] swap(long now) {
+        List<Integer> who = new ArrayList<>();
+        for (int i = 0; i < SEATS; i++) {
+            if (seats[i].animal != null && !seats[i].comes && seats[i].waiting()) {
+                who.add(i);
+            }
+        }
+        if (swaps <= 0 || who.size() < 2) {
+            serve(now);
+            return null;
+        }
+        swaps--;
+        phase = Phase.SWAP;
+        since = now;
+        do {
+            Collections.shuffle(who, random);
+        } while (who.size() > 2 && swapped.contains(Set.of(who.get(0), who.get(1))));
+        int a = who.get(0);
+        int b = who.get(1);
+        swapped.add(Set.of(a, b));
+        Seat s = seats[a];
+        seats[a] = seats[b];
+        seats[b] = s;
+        return new int[]{a, b};
+    }
+
+    /**
+     * A gentler level was chosen, for the meal that is on. This course: its wishes are as that level shows them, and the
+     * bells are gone (while the wishes are being told: after that). Afterwards that level's own courses go on from the next
+     * one, or there is cake when it has none.
+     */
+    void gentler(SkillLevel now, long at) {
+        if (now.ordinal() >= (soon == null ? level : soon).ordinal()) {
+            return;
+        }
+        switch (phase) {
+            case TELLING, SWAP -> soon = now;
+            case LID -> { // nobody has seen anything of this one
+                level = now;
+                bells = 0;
+                begin(course, at);
+            }
+            case SERVING -> {
+                level = now;
+                bells = 0;
+                for (int i = 0; i < SEATS; i++) {
+                    showAll(i, at);
+                }
+            }
+            case BARE, LAYING, OVER -> {
+            }
+            default -> {
+                level = now;
+                bells = 0;
+            }
+        }
+    }
+
+    // ---- the fox's bells and its cake ---------------------------------------------------------------------------------------
+
+    /**
+     * {@code who} rings a bell. {@link Answer#SHOWN}: they all tell it once more; {@link Answer#HUSH}: nothing but a sound (a
+     * helper's ring, or none is left); {@link Answer#NOTHING}: not now.
+     */
+    Answer ring(UUID who, boolean helper, long now) {
+        stirred(who, now);
+        if (phase != Phase.SERVING || level != SkillLevel.HARD) {
+            return Answer.NOTHING;
+        }
+        if (helper || open) {
+            return Answer.HUSH;
+        }
+        if (bells == 0 && course >= SAFE) {
+            return Answer.HUSH;
+        }
+        clean = false;
+        if (bells == 0) {
+            open = true;
+            return Answer.SHOWN;
+        }
+        bells--;
+        swaps = 0;
+        tell(now);
+        return Answer.SHOWN;
+    }
+
+    /** How many bells still stand. */
+    int bells() {
+        return bells;
+    }
+
+    /** Whether the cake may be had now instead of another course. */
+    boolean cakeWaits() {
+        return level == SkillLevel.HARD && finished >= SAFE;
+    }
+
+    /** {@code who} would rather have the cake now. @return whether it comes */
+    boolean cakeNow(UUID who, boolean helper, long now) {
+        stirred(who, now);
+        if (phase != Phase.LID || !cakeWaits() || helper) {
+            return false;
+        }
+        cake(now);
+        return true;
+    }
+
+    private void cake(long now) {
+        begin(courses(level).size(), now);
+    }
+
+    /** Whether the last bell was spent, and that ended the courses. */
+    boolean ended() {
+        return ended;
     }
 
     // ---- who plays -------------------------------------------------------------------------------------------------------------
@@ -282,20 +681,22 @@ final class TeaRules {
         places.put(who, free);
     }
 
-    /** Whether nobody has this stool. */
+    /** Whether nobody has this stool, or will have: until the guests are drawn only two are sure to stay free. */
     boolean free(int seat) {
-        return seat >= 0 && seat < SEATS && seats[seat].animal == null && !places.containsValue(seat);
+        return seat >= 0 && seat < SEATS && seats[seat].animal == null && !places.containsValue(seat)
+                && (phase != Phase.LAYING || seat == PLAYER_SEATS[0] || seat == PLAYER_SEATS[1]);
     }
 
-    /** Whether {@code who} may sit down here as a guest: a free stool, or their own, while there is still tea to serve. */
+    /** Whether {@code who} may sit down here as a guest: a free stool, or their own, while this course is still to be served. */
     boolean maySit(UUID who, int seat) {
-        return (phase == Phase.LAYING || phase == Phase.SERVING) && seat >= 0 && seat < SEATS
-                && (free(seat) || place(who) == seat) && seats[seat].got.isEmpty();
+        return (phase == Phase.LID || phase == Phase.SERVING) && level != SkillLevel.HARD && seat >= 0 && seat < SEATS
+                && (free(seat) || place(who) == seat) && seats[seat].got.isEmpty()
+                && !(place(who) >= 0 && !seats[place(who)].got.isEmpty());
     }
 
     /** {@code who} sits down here and wishes for {@code food} (again: the wish changes). @return whether they may */
     boolean wish(UUID who, int seat, Food food, long now) {
-        if (!maySit(who, seat)) {
+        if (!maySit(who, seat) || !board().contains(food)) {
             return false;
         }
         stirred(who, now);
@@ -303,7 +704,7 @@ final class TeaRules {
         gone.remove(who);
         int was = place(who);
         if (was >= 0 && was != seat) {
-            seats[was] = new Seat(); // whatever they ate there: the stool is anybody's again
+            seats[was] = new Seat();
         }
         places.put(who, seat);
         Seat s = seats[seat];
@@ -372,25 +773,28 @@ final class TeaRules {
 
     // ---- serving ---------------------------------------------------------------------------------------------------------------------
 
-    /** {@code who} offers {@code food} ({@code null}: an empty hand) to whoever sits here. */
-    Answer offer(UUID who, int seat, Food food, long now) {
+    /**
+     * {@code who} offers {@code food} ({@code null}: an empty hand) to whoever sits here.
+     *
+     * @param helper they only help: whatever they do wrong is a giggle
+     */
+    Answer offer(UUID who, int seat, Food food, boolean helper, long now) {
         stirred(who, now);
         if (phase != Phase.SERVING || seat < 0 || seat >= SEATS || !seats[seat].waiting()) {
             return Answer.NOTHING;
         }
         Seat s = seats[seat];
+        boolean fox = level == SkillLevel.HARD;
         if (food == null || who.equals(s.player) && animalsWait()) { // nobody serves themselves before the animals
+            if (fox) {
+                return open ? Answer.SHOWN : Answer.HUSH;
+            }
             show(seat, who, now);
             return Answer.SHOWN;
         }
         join(who, now);
         if (!left(s).contains(food)) {
-            Wrong was = wrong.put(who, new Wrong(seat, food, now));
-            if (was == null || was.seat() != seat || was.food() != food || now - was.at() >= SAME_MS) {
-                easing.wrong();
-            }
-            show(seat, who, now); // and the wish to look at again
-            return Answer.WRONG;
+            return wrong(who, seat, food, helper, now);
         }
         s.got.add(food);
         earned.add(who);
@@ -398,6 +802,35 @@ final class TeaRules {
         wrong.remove(who);
         settle(now);
         return Answer.RIGHT;
+    }
+
+    private Answer wrong(UUID who, int seat, Food food, boolean helper, long now) {
+        Wrong was = wrong.put(who, new Wrong(seat, food, now));
+        boolean again = was != null && was.seat() == seat && was.food() == food && now - was.at() < SAME_MS;
+        if (level != SkillLevel.HARD) {
+            if (!again) {
+                easing.wrong();
+            }
+            show(seat, who, now); // and the wish to look at again
+            return Answer.WRONG;
+        }
+        if (helper || again || open) {
+            return Answer.WRONG;
+        }
+        clean = false;
+        if (bells == 0 && course >= SAFE) {
+            ended = true;
+            phase = Phase.CLEARING;
+            since = now;
+            return Answer.ENDED;
+        }
+        if (bells == 0) {
+            open = true;
+        } else {
+            bells--;
+            seats[seat].openUntil = now + telling(seats[seat]); // that one alone, for everybody
+        }
+        return Answer.WRONG;
     }
 
     /** Whether an animal still waits for something. */
@@ -416,46 +849,63 @@ final class TeaRules {
         return out;
     }
 
-    /** What whoever sits here still waits for. */
+    /** What whoever sits here still waits for (that they wait for something shows from the lid on). */
     List<Food> wants(int seat) {
-        return phase == Phase.SERVING || phase == Phase.LAYING ? left(seats[seat]) : List.of();
-    }
-
-    private long shut(long now) {
-        return now + (level == SkillLevel.HARD ? FOX_MS : RABBIT_MS);
+        return switch (phase) {
+            case LID, TELLING, SWAP, SERVING -> left(seats[seat]);
+            default -> List.of();
+        };
     }
 
     /** The wish here is open for a while to {@code who}, who asked. */
     void show(int seat, UUID who, long now) {
-        seats[seat].theirs.put(who, shut(now));
+        seats[seat].theirs.put(who, now + RABBIT_MS);
     }
 
-    /** The wish here is open for a while to everybody: whoever has it sat down. */
-    void showAll(int seat, long now) {
-        seats[seat].openUntil = shut(now);
+    /** The wish here is open for a while to everybody. */
+    private void showAll(int seat, long now) {
+        seats[seat].openUntil = now + RABBIT_MS;
         seats[seat].theirs.clear();
     }
 
     /** Whether {@code who} sees the wish here now. */
     boolean open(int seat, UUID who, long now) {
         Seat s = seats[seat];
-        return phase == Phase.SERVING && s.waiting() && (level == SkillLevel.EASY || easing.on() || s.player != null
-                || now < s.theirs.getOrDefault(who, s.openUntil));
+        if (!s.waiting()) {
+            return false;
+        }
+        if (phase == Phase.TELLING) {
+            return telling(now) == seat;
+        }
+        return s.player != null && (phase == Phase.LID || phase == Phase.SERVING) || phase == Phase.SERVING
+                && (level == SkillLevel.EASY || helped() || now < s.theirs.getOrDefault(who, s.openUntil));
+    }
+
+    /** Whose turn it is to tell, or -1 between two of them. */
+    int telling(long now) {
+        for (Turn t : turns) {
+            if (phase == Phase.TELLING && now >= t.from() && now < t.to()) {
+                return t.seat();
+            }
+        }
+        return -1;
     }
 
     /**
-     * {@code who} comes to the sideboard: the animals' wishes close to them, to be remembered (not on the turtle, nor with
-     * help). Whoever else is looking at one goes on looking.
+     * {@code who} comes to the sideboard: on the rabbit the animals' wishes close to them, to be remembered. Whoever else is
+     * looking at one goes on looking.
      */
     void atSideboard(UUID who) {
-        for (Seat s : seats) {
-            s.theirs.put(who, 0L);
+        if (level == SkillLevel.NORMAL) {
+            for (Seat s : seats) {
+                s.theirs.put(who, 0L);
+            }
         }
     }
 
-    /** Whether every wish stays open since somebody was stuck. */
+    /** Whether every wish stays open for the rest of this course, since somebody was stuck. */
     boolean helped() {
-        return easing.on();
+        return level == SkillLevel.HARD ? open : easing.on();
     }
 
     // ---- cake and cheers ------------------------------------------------------------------------------------------------------------------
@@ -513,8 +963,12 @@ final class TeaRules {
                     return;
                 }
             }
-            phase = Phase.CAKE;
+            phase = Phase.CLEARING;
             since = now;
+            finished++;
+            if (level == SkillLevel.HARD && clean) {
+                bells = Math.min(BELLS, bells + 1);
+            }
         }
         if (phase == Phase.CAKE && done(now)) {
             phase = Phase.CHEERS;
@@ -562,9 +1016,24 @@ final class TeaRules {
         return laid;
     }
 
+    /** Which course it is, or was last (from 0); as many as there are when the cake has come. */
+    int course() {
+        return course;
+    }
+
+    /** How many courses were finished. */
+    int finishedCourses() {
+        return finished;
+    }
+
+    /** Whether nobody rang or did anything wrong in this course. */
+    boolean clean() {
+        return clean;
+    }
+
     /** The animal on this stool, or {@code null}. */
     Guest animal(int seat) {
-        return seats[seat].animal;
+        return seats[seat].comes ? null : seats[seat].animal;
     }
 
     /** The player who sits here as a guest, or {@code null}. */
@@ -590,7 +1059,19 @@ final class TeaRules {
     /** The table is bare again, for a new party. */
     void clear() {
         phase = Phase.BARE;
+        level = SkillLevel.EASY;
+        soon = null;
         laid = 0;
+        course = 0;
+        finished = 0;
+        swaps = 0;
+        bells = 0;
+        ended = false;
+        open = false;
+        clean = true;
+        Arrays.fill(board, null);
+        turns.clear();
+        swapped.clear();
         places.clear();
         earned.clear();
         bites.clear();

@@ -54,7 +54,7 @@ class TiaraHuntTest {
     private Player again(String name, SkillLevel level) {
         java.util.UUID id = FakeStage.player(name).getUniqueId();
         stage.counters.computeIfAbsent(id, k -> new HashMap<>()).put("castle.done.tiara", 1L);
-        stage.counters.get(id).put("castle.level.tiara", (long) level.number());
+        stage.counters.get(id).put("castle.usual.tiara", (long) level.number());
         return inHall(name);
     }
 
@@ -302,7 +302,7 @@ class TiaraHuntTest {
         s.heard.clear();
         Random r = new Random(seed);
         List<String> others = List.of(CastleSite.PEDESTAL, "hostess", "parrot", CastleSite.TABLE, "unicorn", "jewelbox",
-                CastleSite.SEAT + 2, CastleSite.FOOD + 3, "level.tiara");
+                CastleSite.SEAT + 2, CastleSite.FOOD + 3, "level.tea:1");
         for (int i = 0; i < 90; i++) {
             Player who = r.nextInt(3) == 0 ? dad : lilah;
             int by = r.nextInt(PLACES.size());
@@ -712,9 +712,10 @@ class TiaraHuntTest {
         for (int i = 0; i < TeaRules.LAYING; i++) {
             stage.tap(lilah, CastleSite.TABLE);
         }
-        stage.run(70);
+        stage.run(20 * 12); // they come, and the lid lifts by itself
+        List<TeaRules.Food> board = tea.rules().board();
         stage.tap(lilah, CastleSite.FOOD + 2);
-        assertEquals(TeaRules.Food.values()[2], tea.hand(id));
+        assertEquals(board.get(2), tea.hand(id));
         stage.tap(lilah, "jewelbox");
         assertNull(tea.hand(id), "the food is on the sideboard again");
         assertEquals("castle_jewel_red", stage.hands.get(id));
@@ -728,15 +729,38 @@ class TiaraHuntTest {
         }
         assertNull(stage.hands.get(id));
         stage.tap(lilah, CastleSite.FOOD + 3);
-        assertEquals(TeaRules.Food.values()[3].art(), stage.hands.get(id), "and now the tea");
-        assertEquals(TeaRules.Food.values()[3], tea.hand(id));
+        assertEquals(board.get(3).art(), stage.hands.get(id), "and now the tea");
+        assertEquals(board.get(3), tea.hand(id));
         stage.tap(dad, CastleSite.PEEK + 0);
-        assertEquals(TeaRules.Food.values()[3].art(), stage.hands.get(id), "nobody takes it away from her");
+        assertEquals(board.get(3).art(), stage.hands.get(id), "nobody takes it away from her");
         stage.leave(lilah);
-        stage.tap(dad, CastleSite.FOOD + 1);
+        stage.tap(dad, CastleSite.FOOD + 2);
         lilah = stage.join("Lilah", true);
-        stage.tap(lilah, CastleSite.FOOD + 1);
-        assertEquals(TeaRules.Food.values()[1], tea.hand(id), "nothing of last time is in her way");
+        stage.tap(lilah, CastleSite.FOOD + 2);
+        assertEquals(board.get(2), tea.hand(id), "nothing of last time is in her way");
+    }
+
+    /** The picture that was tapped is what is hunted, and stands before the pedestal for everybody. */
+    @Test
+    void theChosenLevelIsHunted() {
+        Player lilah = inHall("Lilah");
+        Player dad = inHall("Dad");
+        stage.tap(dad, "level.tiara:2");
+        stage.tap(lilah, CastleSite.PEDESTAL);
+        stage.run(130);
+        assertEquals(SkillLevel.HARD, hunt.rules().level(), "though she has never hunted");
+        assertEquals(1, clouds(lilah));
+        assertEquals(2, stage.sees(lilah).stream().filter("castle_level_hard"::equals).count(), "on its stand and on the floor");
+        stage.tap(lilah, "level.tiara:0");
+        stage.run(20);
+        assertEquals(SkillLevel.HARD, hunt.rules().level(), "his hunt: hers is the next");
+        stage.leave(dad);
+        stage.run(20);
+        assertEquals(SkillLevel.EASY, hunt.rules().level(), "he has gone, so it is hers now");
+        assertEquals(3, clouds(lilah));
+        for (int p : hunt.rules().places()) {
+            assertTrue(HuntRules.NEAR.contains(PLACES.get(p).area()));
+        }
     }
 
     // ---- nobody gets stuck, and nobody loses anything --------------------------------------------------------------------------------
@@ -765,8 +789,6 @@ class TiaraHuntTest {
         toHall(lilah);
         stage.run(80);
         Set<String> later = new TreeSet<>(stage.sees(lilah));
-        assertTrue(later.remove("castle_level_easy"));
-        later.add("castle_level_normal");
         assertEquals(new TreeSet<>(pictures), later, "and the pictures are as true as before");
         for (int p : now) {
             look(lilah, p);

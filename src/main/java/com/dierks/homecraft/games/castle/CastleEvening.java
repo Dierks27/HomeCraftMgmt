@@ -1,5 +1,6 @@
 package com.dierks.homecraft.games.castle;
 
+import com.dierks.homecraft.games.SkillLevel;
 import com.dierks.homecraft.games.castle.CastleFigures.Figure;
 import com.dierks.homecraft.games.castle.CastleProps.Prop;
 import com.dierks.homecraft.games.castle.CastleSite.Area;
@@ -20,8 +21,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.LongSupplier;
@@ -109,6 +112,8 @@ final class CastleEvening implements CastleRoom {
     /** The roses as they are seen, which is a moment later than they are lit. */
     private final Set<CastleActivity> shown = EnumSet.noneOf(CastleActivity.class);
     private boolean known;
+    /** Levels finished for the first time, until that was shown. */
+    private final Map<CastleActivity, SkillLevel> fresh = new EnumMap<>(CastleActivity.class);
     /** The next thing waits for the last one until this tick. */
     private int next;
     private boolean tolled;
@@ -254,12 +259,17 @@ final class CastleEvening implements CastleRoom {
     /**
      * {@code players} finished {@code activity} together: once each, whoever is still visiting. Call it at the moment it
      * is done, before any show, so a restart in the middle of the show loses nothing.
+     *
+     * @param beaten the level it was finished at; {@code null}: none that counts
      */
-    void finished(Collection<Player> players, CastleActivity activity) {
+    void finished(Collection<Player> players, CastleActivity activity, SkillLevel beaten) {
         if (players.isEmpty()) {
             return;
         }
         see();
+        if (beaten != null && rules().beat(activity, beaten)) { // written with the rose
+            fresh.put(activity, beaten);
+        }
         List<UUID> ids = new ArrayList<>();
         players.forEach(p -> ids.add(p.getUniqueId()));
         boolean first = rules().finished(ids, activity, kit.random());
@@ -276,6 +286,29 @@ final class CastleEvening implements CastleRoom {
             kit.stage().reward(p, activity);
         }
         due.add(new Due(activity, ids, first, ticks));
+    }
+
+    /** {@link #finished(Collection, CastleActivity, SkillLevel)}, with no level to it. */
+    void finished(Collection<Player> players, CastleActivity activity) {
+        finished(players, activity, null);
+    }
+
+    /** {@code activity} is as good as finished at {@code level}, whatever comes now: written down at once. */
+    void beat(CastleActivity activity, SkillLevel level) {
+        if (rules().beat(activity, level)) {
+            fresh.put(activity, level);
+            save();
+        }
+    }
+
+    /** The levels {@code activity} was ever finished at, by anybody. */
+    Set<SkillLevel> beaten(CastleActivity activity) {
+        return rules().beaten(activity);
+    }
+
+    /** The level of {@code activity} that is new and hasn't been shown yet, or {@code null}; asked once. */
+    SkillLevel fresh(CastleActivity activity) {
+        return fresh.remove(activity);
     }
 
     /** Whether this activity's rose is lit. */
@@ -712,6 +745,7 @@ final class CastleEvening implements CastleRoom {
     public void came(Player player) {
         see();
         newcomer |= rules().rung();
+        before(player);
         if (kit.settings().eveningSky()) { // it is what it is, at once
             sky = kit.visitors().size() <= 1 || sky < 0 ? SKY[shown.size()] : sky;
             kit.stage().sky(player, (long) sky % DAY);
@@ -721,6 +755,19 @@ final class CastleEvening implements CastleRoom {
         held = 0;
         greeted = ticks + 100;
         garden.came(player);
+    }
+
+    /** What they finished before anybody wrote down at which level: the turtle's, at least. */
+    private void before(Player player) {
+        boolean any = false;
+        for (CastleActivity a : CastleActivity.values()) {
+            if (rules().beaten(a).isEmpty() && kit.levels().times(player.getUniqueId(), a) > 0) {
+                any |= rules().beat(a, SkillLevel.EASY);
+            }
+        }
+        if (any) {
+            save();
+        }
     }
 
     @Override
@@ -745,6 +792,7 @@ final class CastleEvening implements CastleRoom {
         }
         due.clear();
         shown.clear();
+        fresh.clear();
         known = false;
         next = 0;
         greeted = 0;

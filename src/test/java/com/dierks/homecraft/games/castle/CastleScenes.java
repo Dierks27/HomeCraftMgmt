@@ -48,6 +48,9 @@ final class CastleScenes {
                 };
                 String skin = s.body.face() == null ? null : "player/slim/" + s.body.face();
                 view.body(name, skin, p, s.at.yaw(), s.body.scale());
+                if (s.body.type() == org.bukkit.entity.EntityType.SHEEP && s.body.baby()) {
+                    view.body("SHEEP_BABY_WOOL", p, s.at.yaw(), s.body.scale() * 1.01);
+                }
                 if (s.body.type() == org.bukkit.entity.EntityType.MANNEQUIN) {
                     view.gown(s.body.outfit(), p, s.at.yaw());
                 }
@@ -58,32 +61,154 @@ final class CastleScenes {
         System.out.println(to);
     }
 
-    /** A tea party laid and served to a moment: {@code level}'s guests, their wishes open. */
-    static FakeStage tea(long seed, SkillLevel level, boolean pack, boolean two) {
+    /** A dinner, laid at {@code level}, with so many courses served: the next is under its lid. */
+    static FakeStage tea(long seed, SkillLevel level, boolean pack, boolean two, int courses) {
         FakeStage stage = new FakeStage(seed);
         TeaParty party = stage.add(new TeaParty(stage.kit, () -> stage.now));
         stage.add(new CastleScenery(stage.kit));
         stage.add(new LadyThimble(stage.kit, () -> List.of(CastleActivity.TEA), () -> stage.now));
         Player lilah = stage.join("Lilah", pack);
-        stage.kit.levels().choose(lilah.getUniqueId(), CastleActivity.TEA, level);
         for (int i = 0; i < 40; i++) {
             stage.run(20);
-            stage.walk(lilah, 29, 16, 44.5);
+            stage.walk(lilah, 28, 16, 44.5);
         }
         if (two) {
             Player dad = stage.join("Dad", pack);
-            stage.kit.levels().choose(dad.getUniqueId(), CastleActivity.TEA, level); // it goes by the gentlest
             stage.walk(dad, 28.6, 16, 47.6);
+        }
+        stage.kit.levels().choose(lilah.getUniqueId(), CastleActivity.TEA, level);
+        if (level == SkillLevel.HARD) {
+            stage.kit.levels().note(lilah.getUniqueId(), TeaParty.BEST, 3);
         }
         for (int i = 0; i < TeaRules.LAYING; i++) {
             stage.tap(stage.players.get(two ? i % 2 : 0), CastleSite.TABLE, FakeStage.SITE.spot("table"));
         }
         stage.run(70);
-        if (two) {
-            stage.wishTapped = Food.WAFFLES;
-            stage.tap(stage.players.get(1), CastleSite.SEAT + party.rules().place(stage.players.get(1).getUniqueId()));
+        for (int n = 0; n < courses; n++) {
+            lift(stage, TeaRules.Phase.SERVING);
+            serve(stage);
+            stage.run(130);
         }
         return stage;
+    }
+
+    static TeaRules rules(FakeStage stage) {
+        return ((TeaParty) stage.rooms.get(1)).rules();
+    }
+
+    /** The lid comes off, and time goes by until {@code phase}. */
+    static void lift(FakeStage stage, TeaRules.Phase phase) {
+        stage.walk(stage.players.get(0), 28, 16, 44.5);
+        stage.tap(stage.players.get(0), CastleSite.TABLE, FakeStage.SITE.spot("table"));
+        for (int i = 0; i < 1000 && rules(stage).phase() != phase; i++) {
+            stage.run(1);
+        }
+    }
+
+    /** Everybody has what they want. */
+    static void serve(FakeStage stage) {
+        for (int seat = 0; seat < TeaRules.SEATS; seat++) {
+            for (Food f : rules(stage).wants(seat)) {
+                stage.tap(stage.players.get(0), CastleSite.FOOD + rules(stage).board().indexOf(f));
+                stage.tap(stage.players.get(0), CastleSite.SEAT + seat);
+            }
+        }
+    }
+
+    /** The tea room at every moment there is something to look at. */
+    private static void teas(File dir, int w, int h) throws IOException {
+        int all = CastlePlanner.SIZE_Y;
+        View room = new View(30.4, 18.9, 41, 72, 14, 78, all);
+        View door = new View(30.8, 17.62, 44.5, 90, 4, 75, all);
+        View seat = new View(28.6, 17.62, 44.9, 90, 14, 75, all);
+        View board = new View(18.8, 17.62, 44, 90, -2, 88, all);
+        View levels = new View(31.6, 17.62, 42.4, 135, 14, 62, all);
+        FakeStage bare = tea(3, SkillLevel.EASY, true, false, 0);
+        draw(bare, bare.players.get(0), door, new File(dir, "tea-turtle-lid.png"), w, h);
+        draw(bare, bare.players.get(0), levels, new File(dir, "tea-levels.png"), w, h);
+        lift(bare, TeaRules.Phase.SERVING);
+        bare.run(20);
+        draw(bare, bare.players.get(0), door, new File(dir, "tea-turtle.png"), w, h);
+        draw(bare, bare.players.get(0), board, new File(dir, "tea-turtle-sideboard.png"), w, h);
+        FakeStage rabbit = tea(3, SkillLevel.NORMAL, true, true, 2);
+        draw(rabbit, rabbit.players.get(0), board, new File(dir, "tea-rabbit-covered.png"), w, h);
+        lift(rabbit, TeaRules.Phase.SERVING);
+        rabbit.wishTapped = 1;
+        rabbit.tap(rabbit.players.get(1), CastleSite.SEAT + 5);
+        rabbit.run(20);
+        draw(rabbit, rabbit.players.get(0), room, new File(dir, "tea-rabbit.png"), w, h);
+        FakeStage fox = tea(11, SkillLevel.HARD, true, false, 2);
+        draw(fox, fox.players.get(0), room, new File(dir, "tea-fox-lid.png"), w, h);
+        draw(fox, fox.players.get(0), seat, new File(dir, "tea-fox-near.png"), w, h);
+        lift(fox, TeaRules.Phase.SERVING);
+        draw(fox, fox.players.get(0), board, new File(dir, "tea-drinks.png"), w, h);
+        draw(fox, fox.players.get(0), new View(19.8, 17.62, 44, 90, 0, 70, all), new File(dir, "tea-drinks-far.png"), w, h);
+        int first = 0;
+        while (rules(fox).animal(first) == null) {
+            first++;
+        }
+        for (Food f : rules(fox).board()) {
+            if (f != null && !rules(fox).wants(first).contains(f)) {
+                fox.tap(fox.players.get(0), CastleSite.FOOD + rules(fox).board().indexOf(f));
+                break;
+            }
+        }
+        fox.tap(fox.players.get(0), CastleSite.SEAT + first);
+        fox.run(10);
+        draw(fox, fox.players.get(0), room, new File(dir, "tea-fox-wrong.png"), w, h);
+        FakeStage feast = tea(12, SkillLevel.HARD, true, false, 6);
+        lift(feast, TeaRules.Phase.TELLING);
+        feast.run(40);
+        draw(feast, feast.players.get(0), room, new File(dir, "tea-feast-telling.png"), w, h);
+        for (int i = 0; i < 1000 && rules(feast).phase() != TeaRules.Phase.SWAP; i++) {
+            feast.run(1);
+        }
+        feast.run(12);
+        draw(feast, feast.players.get(0), room, new File(dir, "tea-feast-swap.png"), w, h);
+        for (int i = 0; i < 1000 && rules(feast).phase() != TeaRules.Phase.SERVING; i++) {
+            feast.run(1);
+        }
+        feast.run(20);
+        draw(feast, feast.players.get(0), board, new File(dir, "tea-feast-sideboard.png"), w, h);
+        serve(feast);
+        feast.run(36);
+        draw(feast, feast.players.get(0), room, new File(dir, "tea-feast-finale.png"), w, h);
+        FakeStage plain = tea(3, SkillLevel.HARD, false, false, 3);
+        draw(plain, plain.players.get(0), room, new File(dir, "tea-plain-lid.png"), w, h);
+        lift(plain, TeaRules.Phase.SERVING);
+        draw(plain, plain.players.get(0), board, new File(dir, "tea-plain-sideboard.png"), w, h);
+        FakeStage cake = tea(5, SkillLevel.EASY, true, true, 2);
+        View end = new View(29.4, 18.4, 45.6, 100, 22, 66, all);
+        cake.tap(cake.players.get(0), CastleSite.TABLE);
+        cake.run(20);
+        draw(cake, cake.players.get(0), end, new File(dir, "tea-cake.png"), w, h);
+        for (int i = 0; i < 3; i++) {
+            cake.tap(cake.players.get(0), CastleSite.TABLE);
+            cake.tap(cake.players.get(1), CastleSite.TABLE);
+        }
+        cake.run(46);
+        draw(cake, cake.players.get(0), end, new File(dir, "tea-cups.png"), w, h);
+        cake.tap(cake.players.get(0), CastleSite.TABLE);
+        cake.run(8);
+        draw(cake, cake.players.get(0), end, new File(dir, "tea-clink.png"), w, h);
+    }
+
+    /** All the dishes of the kitchen on the tea table's cloth, a kind in each row, as big as in a cloud. */
+    private static void dishes(File dir, int w, int h) throws IOException {
+        for (boolean pack : new boolean[]{true, false}) {
+            FakeStage stage = new FakeStage(1);
+            Player p = stage.join("Lilah", pack);
+            CastleSet set = stage.kit.set();
+            Spot m = FakeStage.SITE.spot("table");
+            for (Food f : Food.values()) {
+                int row = f.kind().ordinal();
+                int col = f.ordinal() % 6;
+                set.props().put(f.name(), CastleProps.Prop.art(f.art(), new Spot(m.x() - 1.2 + (3 - row) * 0.1, m.y() + 0.3 + (3 - row) * 0.72,
+                        m.z() + (2.5 - col) * 0.8, -90, 0)).scale(0.62).light(15));
+            }
+            stage.run(20);
+            draw(stage, p, new View(26.2, 18.6, 44.5, 90, 0, 72, CastlePlanner.SIZE_Y), new File(dir, "dishes" + (pack ? "" : "-plain") + ".png"), w, h);
+        }
     }
 
     /** A hunt for the lost tiara, just begun by one or two who play at {@code level}, seen from before the pedestal. */
@@ -192,7 +317,7 @@ final class CastleScenes {
         }
     }
 
-    /** {@code <folder> [width height [hunt]]}, with {@code HCM_CLIENT_ASSETS} and {@code HCM_MOBS} set. */
+    /** {@code <folder> [width height [hunt | tea only]]}, with {@code HCM_CLIENT_ASSETS} and {@code HCM_MOBS} set. */
     public static void main(String[] args) throws IOException {
         File dir = new File(args[0]);
         int w = args.length > 2 ? Integer.parseInt(args[1]) : 1600;
@@ -202,29 +327,11 @@ final class CastleScenes {
             return;
         }
         int all = CastlePlanner.SIZE_Y;
-        View tea = new View(29.4, 18.75, 48.4, 127, 15, 72, all);
-        FakeStage rabbit = tea(3, SkillLevel.NORMAL, true, false);
-        draw(rabbit, rabbit.players.get(0), tea, new File(dir, "tea-rabbit.png"), w, h);
-        draw(rabbit, rabbit.players.get(0), new View(23.6, 18.1, 46.6, 178, 14, 66, all), new File(dir, "tea-guest.png"), w,
-                h);
-        draw(rabbit, rabbit.players.get(0), new View(18.6, 17.62, 44, 90, 8, 80, all), new File(dir, "tea-sideboard.png"), w,
-                h);
-        FakeStage plain = tea(3, SkillLevel.NORMAL, false, false);
-        draw(plain, plain.players.get(0), tea, new File(dir, "tea-without-pack.png"), w, h);
-        FakeStage fox = tea(11, SkillLevel.HARD, true, true);
-        draw(fox, fox.players.get(0), new View(30.4, 18.9, 41, 72, 14, 78, all), new File(dir, "tea-fox-for-two.png"), w, h);
-        draw(fox, fox.players.get(0), new View(26.4, 17.9, 44.6, -142, 12, 66, all), new File(dir, "tea-level.png"), w, h);
-        FakeStage cake = tea(5, SkillLevel.EASY, true, true);
-        TeaRules rules = ((TeaParty) cake.rooms.get(1)).rules();
-        for (int seat = 0; seat < TeaRules.SEATS; seat++) {
-            for (Food f : rules.wants(seat)) {
-                cake.tap(cake.players.get(0), CastleSite.FOOD + f.ordinal());
-                cake.tap(cake.players.get(0), CastleSite.SEAT + seat);
-            }
+        dishes(dir, w, h);
+        teas(dir, w, h);
+        if (args.length == 5) { // only the tea room's
+            return;
         }
-        cake.tap(cake.players.get(0), CastleSite.TABLE);
-        cake.run(80);
-        draw(cake, cake.players.get(0), new View(29.9, 18.9, 44, 90, 20, 66, all), new File(dir, "tea-cake.png"), w, h);
         FakeStage hall = new FakeStage(1);
         hall.add(new CastleScenery(hall.kit));
         hall.add(new LadyThimble(hall.kit, () -> List.of(CastleActivity.TEA), () -> hall.now));

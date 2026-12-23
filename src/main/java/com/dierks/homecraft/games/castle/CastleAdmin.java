@@ -26,8 +26,8 @@ import java.util.UUID;
  *   <li>{@code claim}: whether the box is claimed. {@code claim confirm} claims it even with blocks in it (the next build
  *       clears them) and opens it again.</li>
  *   <li>{@code tp}: onto the plaza to look round, as an admin (not a visit, nothing taken); only once it is built.</li>
- *   <li>{@code level}: how hard one activity is for somebody online, or make it so (what a tap on the turtle, the rabbit
- *       or the fox beside it does).</li>
+ *   <li>{@code level}: how hard one activity is now, for everybody, and what somebody online usually plays; with a level both
+ *       are that (as if they had tapped the turtle, the rabbit or the fox beside it and finished it).</li>
  *   <li>{@code gifts}: how many of the five gifts stand there, or make it so many; the next finale then brings a box, today
  *       too, so what somebody's trying out used is put back.</li>
  * </ul>
@@ -41,8 +41,8 @@ final class CastleAdmin implements GameAdmin {
     static final List<String> SUBS = List.of("status", "rebuild", "claim", "tp", "level", "gifts");
     static final List<String> HELP = List.of("&e/hcm games castle status|rebuild|claim [confirm]|tp &7- Rosebell Castle:"
             + " what it is doing, check it against its plan, claim its box, go and look",
-            "&e/hcm games castle level <player> <tea|ball|tiara> [easy|normal|hard] &7- how hard it is for them (the"
-                    + " turtle, the rabbit or the fox by that activity)",
+            "&e/hcm games castle level <player> <tea|ball|tiara> [easy|normal|hard] &7- how hard it is now and what"
+                    + " they usually play (the turtle, the rabbit or the fox by that activity), or make it so",
             "&e/hcm games castle gifts [0-5] &7- how many gifts stand in the tower room, or make it so many (the next"
                     + " fireworks bring a box again, today too)");
     /** Refused while it isn't built and checked: there may be nothing to stand on. */
@@ -155,9 +155,11 @@ final class CastleAdmin implements GameAdmin {
         }
         if (to != null) {
             levels.choose(id, a, to);
+            levels.usual(id, a, to);
         }
-        return "&7" + name + ": " + a.id() + " is &f" + levels.level(id, a).id() + "&7, finished "
-                + levels.times(id, a) + " times";
+        SkillLevel usual = levels.usual(id, a);
+        return "&7" + a.id() + " is &f" + levels.next(a).id() + "&7 for everybody now; " + name + ": usually &f"
+                + (usual == null ? "none yet" : usual.id()) + "&7, finished " + levels.times(id, a) + " times";
     }
 
     private static String notRunning(String why) {

@@ -1,6 +1,5 @@
 package com.dierks.homecraft.games.castle;
 
-import com.dierks.homecraft.games.SkillLevel;
 import com.dierks.homecraft.games.castle.BallBand.Sound;
 import com.dierks.homecraft.games.castle.BallRules.Colour;
 import com.dierks.homecraft.games.castle.BallRules.Event;
@@ -99,6 +98,8 @@ final class RoyalBall implements CastleRoom {
     private final BallRules rules;
     private final BallBand band = new BallBand();
     private final LevelStand stand;
+    /** How hard this ball is, as it began; {@code null} while there is none. */
+    private CastleLevels.Round round;
 
     /** The frog that plays, or -1; and which ball this is, so nothing meant for the last one touches the next. */
     private int frog = -1;
@@ -283,7 +284,9 @@ final class RoyalBall implements CastleRoom {
         } else if (n == frog) { // where was it?
             if (phase == Phase.CALL) {
                 caller = p.getUniqueId();
-                rules.call(gentlest(p), kit.visitors(Area.BALLROOM).size());
+                round = kit.levels().begin(CastleActivity.BALL); // nobody has danced yet: as it is chosen now
+                rules.call(round.level(), kit.visitors(Area.BALLROOM).size());
+                medal();
             }
             BallRules.What what = rules.again();
             if (what == BallRules.What.SHOW) {
@@ -303,19 +306,18 @@ final class RoyalBall implements CastleRoom {
         }
     }
 
-    /** It goes by the gentlest, whoever taps the frog. */
-    private SkillLevel gentlest(Player p) {
-        SkillLevel level = kit.levels().level(p.getUniqueId(), CastleActivity.BALL);
-        for (Player other : kit.visitors(Area.BALLROOM)) {
-            SkillLevel theirs = kit.levels().level(other.getUniqueId(), CastleActivity.BALL);
-            level = theirs.ordinal() < level.ordinal() ? theirs : level;
+    /** How hard this ball is, for everybody to see: the animal on the stage, beside the frog that plays. */
+    private void medal() {
+        if (rules.phase() == Phase.REST) {
+            set.props().take("medal");
+        } else {
+            set.props().put("medal", Prop.art(LevelStand.art(rules.level()), seat(frog).plus(-1, 0, 0.3)).scale(0.7).upright()
+                    .light(15));
         }
-        return level;
     }
 
     /** A tap on a frog: its tune hums, the couples come, and the shoes hop from the frog to where it begins. */
     private void begin(Player p, int n) {
-        SkillLevel level = gentlest(p);
         boolean going = rules.phase() != Phase.REST;
         ball++;
         frog = n;
@@ -323,7 +325,8 @@ final class RoyalBall implements CastleRoom {
         clearFloor();
         set.props().takeAll("lamp.");
         rules.rest();
-        rules.call(level, kit.visitors(Area.BALLROOM).size());
+        round = kit.levels().begin(CastleActivity.BALL);
+        rules.call(round.level(), kit.visitors(Area.BALLROOM).size());
         band.begin(tune());
         kit.stage().sparkle(seat(n).plus(0, 1.6, 0), Particle.NOTE, 4, 0.4, 0);
         if (!going) {
@@ -333,6 +336,7 @@ final class RoyalBall implements CastleRoom {
         come(seat(n).plus(0, 1, 0.8));
         floor();
         signs();
+        medal();
     }
 
     // ---- the couples ------------------------------------------------------------------------------------------------------------
@@ -481,6 +485,7 @@ final class RoyalBall implements CastleRoom {
         frogs();
         signs();
         stand.second(kit.site().spot("waltz").plus(-7.9, 0, 0.1).turned(-90));
+        medal();
         List<Player> here = kit.visitors(Area.BALLROOM);
         List<UUID> ids = here.stream().map(Player::getUniqueId).toList();
         greeted.retainAll(ids);
@@ -502,10 +507,8 @@ final class RoyalBall implements CastleRoom {
             }
             return;
         }
-        for (Player p : here) {
-            if (rules.phase() == Phase.CALL || rules.colour(p.getUniqueId()) != null) {
-                rules.gentler(kit.levels().level(p.getUniqueId(), CastleActivity.BALL));
-            }
+        if (round != null) {
+            rules.gentler(kit.levels().now(round));
         }
         for (int n = 0; n < rules.step(); n++) {
             set.props().put("lamp." + n, light(n));
@@ -975,7 +978,10 @@ final class RoyalBall implements CastleRoom {
                 players.add(p);
             }
         }
-        kit.evening().finished(players, CastleActivity.BALL); // before any show, so nothing can take it from them
+        kit.evening().finished(players, CastleActivity.BALL, rules.level()); // before any show, so nothing can take it from them
+        if (round != null) {
+            players.forEach(p -> kit.levels().finished(p.getUniqueId(), round, rules.level()));
+        }
         hear(band.ping());
         band.finale();
         wave = 0;

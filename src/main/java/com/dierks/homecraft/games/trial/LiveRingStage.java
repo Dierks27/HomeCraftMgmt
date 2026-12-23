@@ -44,6 +44,8 @@ final class LiveRingStage implements RingGuide.Stage {
     /** Pinks no ring is built of, strong enough without the glow too (a shader may leave it out). */
     static final Material NEXT = Material.BRAIN_CORAL_BLOCK;
     static final Material AFTER = Material.PINK_CONCRETE;
+    /** The ring after next glows as well, or a short view's fog hides it (100 to 200 blocks off), but in a dull shade. */
+    private static final Color LATER = Color.fromRGB(0xA8689F);
     /** Seen from this many times a display's 64 blocks. */
     private static final float VIEW = 8f;
     /** A flyer farther than this from the anchor gets a new one (Paper sends displays 128 blocks far as shipped). */
@@ -270,10 +272,8 @@ final class LiveRingStage implements RingGuide.Stage {
                 BlockDisplay made = LiveRingStage.this.spawn(flyer, at, BlockDisplay.class, d -> {
                     d.setBlock(look);
                     d.setTransformation(as(b));
-                    if (next) {
-                        d.setGlowing(true);
-                        d.setGlowColorOverride(FOLLOW);
-                    }
+                    d.setGlowing(true); // no fog and no hill hides an outline
+                    d.setGlowColorOverride(next ? FOLLOW : LATER);
                 }, false);
                 if (made == null) {
                     remove();

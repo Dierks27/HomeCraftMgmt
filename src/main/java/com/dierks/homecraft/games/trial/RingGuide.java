@@ -15,8 +15,8 @@ import java.util.UUID;
  * who can't read:
  * <ul>
  *   <li>the <b>next ring</b> has a thick glowing hoop of light round it, one colour on every course and by day and
- *       night, seen through clouds and whatever is in between; the one after it a thin dashed one, so the line can be
- *       planned; a ring flown through loses its light;</li>
+ *       night, seen through clouds and whatever is in between; the one after it a thin, dull, dashed one, so the line can
+ *       be planned; a ring flown through loses its light;</li>
  *   <li>when the next ring isn't on the screen, an <b>arrow</b> of the same colour before the eyes points the way to
  *       turn, and a trail of light runs from the flyer to the ring (also to one far off);</li>
  *   <li>through a ring: its hoop flares, sparks and a chime, and the light is on the next one. <b>Past</b> a ring: a
@@ -104,7 +104,7 @@ final class RingGuide {
     /** The arrow turns this often, and only by this much or more (degrees). */
     static final int TURN_EVERY = 2;
     static final double TURN_LEAST = 1.5;
-    /** The ring is off the screen (or back on it) this many ticks before the arrow comes (or goes). */
+    /** The ring is off the screen this many ticks before the arrow comes; back on it, the arrow goes at once. */
     static final int SETTLE = 4;
     /** Closer than this past the ring's own edge it slides off the screen because they are at it: no arrow. */
     static final double AT_IT = 14;
@@ -370,7 +370,7 @@ final class RingGuide {
         boolean atIt = !f.miss.missed() && eye.distance(ring.at()) < ring.radius() + AT_IT;
         boolean want = f.lost ? !s.within(RingWay.SEEN) : !s.within(RingWay.LOST) && !atIt;
         f.settle = want == f.lost ? 0 : f.settle + 1;
-        if (f.settle >= SETTLE || want && f.miss.missed()) {
+        if (f.settle >= SETTLE || !want || f.miss.missed()) { // in sight again: gone at once
             f.lost = want;
             f.settle = 0;
         }

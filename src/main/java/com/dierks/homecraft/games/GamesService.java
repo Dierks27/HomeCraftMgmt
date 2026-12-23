@@ -832,7 +832,7 @@ public final class GamesService {
      * rooms are under it.
      */
     public List<Player> parlorPlayers() {
-        return players(parlorGuests, org.bukkit.Bukkit::getPlayer);
+        return players(parlorGuests, host::online);
     }
 
     static <P> List<P> players(Collection<UUID> ids, java.util.function.Function<UUID, P> online) {

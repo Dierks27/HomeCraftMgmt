@@ -2214,7 +2214,7 @@ games:
   # ---- motherlode ----
   # The Motherlode: the slot machine with the big building pot. It is played for money
   # only, in the Clubhouse's Game Parlor, at one set price. Part of every spin goes into
-  # a pot everyone can see; three Wilds takes the whole pot, the server is told, and the
+  # a pot everyone can see; three Wilds takes the whole pot, the Parlor is told, and the
   # pot starts again. Its biggest size is set with /hcm games parlor pot cap.
   motherlode:
     # false = The Motherlode is closed.
@@ -2965,8 +2965,9 @@ games:
       # break). The way in is a secret book. Go up the white stairs just past the fireplace to the
       # library, then along the books to the last bookcase by the tall windows (between two white
       # pillars, five books wide). Top row, second book from the left: crouch and tap it. (In a lower
-      # Clubhouse it is the wall of books beside the jukebox, the same book.) /hcm games clubhouse
-      # status says where it is. Only for players with both hcm.clubhouse.parlor and
+      # Clubhouse it is a plank of the north wall, between the bar and the podium.) /hcm games clubhouse
+      # status says where it is. Everybody can open it until you lock them out: do that for a child with
+      # /lp user <player> permission set hcm.clubhouse.parlor false. Only for players with both hcm.clubhouse.parlor and
       # hcm.games.chance; anyone else who gets in there is put out. false = not built.
       enabled: true
   # The Hub (0.44.0): the big first-join spawn world, visited like the Clubhouse (/hcm play hub, the

@@ -1,14 +1,17 @@
 package com.dierks.homecraft.games.clubhouse;
 
 import com.dierks.homecraft.games.NoPush;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffectType;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -22,7 +25,7 @@ import java.util.function.Predicate;
  *   spot. A teleport into it is stopped before it happens ({@link #keptOut}).</li>
  *   <li><b>Nothing of whoever is in there shows outside</b>: a name tag is seen through floors and walls, and so is the
  *   bar's glowing drink, so everyone inside is on a team whose name tags are never shown ({@link #TEAM}; as Hide and
- *   Seek's, {@link HideTags}), and stops glowing. Both end as they leave, quit, or the Clubhouse stops; a crash's
+ *   Seek's, {@link HideTags}), and stops glowing; and nobody's locator bar shows their dot ({@link LocatorBar}). All end as they leave, quit, or the Clubhouse stops; a crash's
  *   leftovers come off at the start ({@link #start}).</li>
  * </ul>
  * What is heard in there goes to those inside alone ({@code GamesService#parlorSound}).
@@ -42,7 +45,8 @@ final class ParlorGuard {
             return new Where() {
                 @Override
                 public boolean in(Player p) {
-                    return room.inParlor(p.getWorld().getName(), p.getX(), p.getY(), p.getZ());
+                    // (the owner's own arrival spot counts a few blocks round it; the walls HCM built, all of the room)
+                    return walled(p) || room.inParlor(p.getWorld().getName(), p.getX(), p.getY(), p.getZ());
                 }
 
                 @Override
@@ -56,20 +60,28 @@ final class ParlorGuard {
     private final HideTags tags;
     /** Who is on the team now: their name on the scoreboard. */
     private final Map<UUID, String> inside = new HashMap<>();
+    /** Who is off the locator bar now. */
+    private final Set<UUID> offBar = new HashSet<>();
     /** Whether a player is on the Clubhouse's no-push team now (a visitor is put back on it, one gone home isn't). */
     private final Predicate<UUID> visitor;
-    /** Ends a player's glow (the bar's drink): an outline is seen through every floor. */
-    private final Consumer<Player> glowOff;
+    /** Ends a player's glow (the bar's drink, an outline seen through every floor) and takes their dot off everyone's bar. */
+    private final Consumer<Player> unseen;
+    /** The dot of a player who left is back on the locator bar. */
+    private final Consumer<UUID> seenAgain;
 
-    ParlorGuard(HideTags tags, Predicate<UUID> visitor, Consumer<Player> glowOff) {
+    ParlorGuard(HideTags tags, Predicate<UUID> visitor, Consumer<Player> unseen, Consumer<UUID> seenAgain) {
         this.tags = tags;
         this.visitor = visitor;
-        this.glowOff = glowOff;
+        this.unseen = unseen;
+        this.seenAgain = seenAgain;
     }
 
     /** The server's own: over the main scoreboard. */
     static ParlorGuard live(Predicate<UUID> visitor) {
-        return new ParlorGuard(HideTags.live(TEAM), visitor, p -> p.removePotionEffect(PotionEffectType.GLOWING));
+        return new ParlorGuard(HideTags.live(TEAM), visitor, p -> {
+            p.removePotionEffect(PotionEffectType.GLOWING);
+            LocatorBar.off(p, LocatorBar.PARLOR);
+        }, id -> LocatorBar.on(Bukkit.getPlayer(id), LocatorBar.PARLOR));
     }
 
     /** Whether a player may be in the Parlor: both permissions. */
@@ -85,6 +97,7 @@ final class ParlorGuard {
     /** The team is emptied (it survives a crash). Returns how many were still on it. */
     int start() {
         inside.clear();
+        offBar.clear();
         return tags.clearAll();
     }
 
@@ -109,7 +122,7 @@ final class ParlorGuard {
             in.add(p.getUniqueId());
             entered(p);
         }
-        for (UUID id : List.copyOf(inside.keySet())) {
+        for (UUID id : held()) {
             if (!in.contains(id)) {
                 left(id);
             }
@@ -117,9 +130,17 @@ final class ParlorGuard {
         return in;
     }
 
-    /** {@code p} is in the Parlor: no name tag, no glow. */
+    /** Everyone something is hidden of now. */
+    private Set<UUID> held() {
+        Set<UUID> all = new HashSet<>(inside.keySet());
+        all.addAll(offBar);
+        return all;
+    }
+
+    /** {@code p} is in the Parlor: no name tag, no glow, on nobody's locator bar. */
     void entered(Player p) {
-        glowOff.accept(p);
+        unseen.accept(p);
+        offBar.add(p.getUniqueId());
         tagOff(p.getUniqueId(), p.getName());
     }
 
@@ -132,6 +153,9 @@ final class ParlorGuard {
 
     /** {@code id} is out of the Parlor (or of the Clubhouse): their name tag back, on the team they came from. */
     void left(UUID id) {
+        if (offBar.remove(id)) {
+            seenAgain.accept(id);
+        }
         String entry = inside.remove(id);
         if (entry != null) {
             tags.off(entry, team -> !HideTags.TEAM.equals(team) && (!NoPush.TEAM.equals(team) || visitor.test(id)));
@@ -140,7 +164,7 @@ final class ParlorGuard {
 
     /** Everyone's back (the Clubhouse closed or stopped). */
     void stop() {
-        for (UUID id : List.copyOf(inside.keySet())) {
+        for (UUID id : held()) {
             left(id);
         }
     }

@@ -282,10 +282,11 @@ class PotMachinesTest {
         assertEquals("The Motherlode · $50", lode.machineLabel());
         assertEquals("0", host.parlorKept.get(Pots.KEY + LODE), "and is kept that way");
 
-        // the whole server is told, once (when the reels have stopped, never before); so is the console
+        // those in the Parlor are told, and nobody else, once (when the reels have stopped, never before); so is the console
         assertEquals(List.of(), host.shouted, "not while the reels still turn");
         host.runTasks();
         assertEquals(1, host.shouted.size(), host.shouted.toString());
+        assertEquals(List.of("Alex"), host.shoutedTo, "the player, and whoever is in the Parlor with them: not the server");
         String told = host.shouted.get(0);
         assertTrue(told.contains("Alex") && told.contains("The Motherlode")
                 && told.contains(Parlor.money(5000 + onTop)), told);

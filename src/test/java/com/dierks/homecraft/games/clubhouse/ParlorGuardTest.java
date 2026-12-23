@@ -121,9 +121,14 @@ class ParlorGuardTest {
     private final Who dad = new Who("Dad");
     private final Who child = new Who("Child");
     private final Board board = new Board();
+    /** Whose dot is on nobody's locator bar. */
+    private final Set<String> offBar = new HashSet<>();
     private final NoPush push = new NoPush(() -> board);
     private final ParlorGuard guard = new ParlorGuard(new HideTags(() -> board, ParlorGuard.TEAM), push::isOn,
-            p -> glowEnds(p.getName()));
+            p -> {
+                glowEnds(p.getName());
+                offBar.add(p.getName());
+            }, id -> offBar.remove(id.equals(dad.id) ? "Dad" : "Child"));
     private final List<String> out = new ArrayList<>();
 
     private void glowEnds(String name) {
@@ -201,8 +206,10 @@ class ParlorGuardTest {
         assertFalse(board.tagShows("Dad"), "no name tag through the floor");
         assertFalse(dad.glows, "nor an outline");
         assertTrue(guard.holds(dad.id));
+        assertEquals(Set.of("Dad"), offBar, "nor a dot on the locator bar of whoever is under him");
         dad.in = false;
         second();
+        assertEquals(Set.of(), offBar, "on it again downstairs");
         assertEquals(NoPush.TEAM, board.teamOf("Dad"), "back downstairs: the Clubhouse's team again");
         // leaving the Clubhouse from in there: the name-tag team first, then the no-push team (Clubhouse.gone)
         board.teams.add("family");
@@ -217,6 +224,7 @@ class ParlorGuardTest {
         dad.in = true;
         second();
         guard.stop();
+        assertEquals(Set.of(), offBar);
         push.off(dad.id, "Dad");
         assertNull(board.teamOf("Dad"));
     }
@@ -247,6 +255,41 @@ class ParlorGuardTest {
         assertEquals(1, guard.start());
         assertNull(board.teamOf("Dad"));
         assertEquals(HideTags.TEAM, board.teamOf("Child"), "the other team is its own game's");
+    }
+
+    /** Hide and Seek's hiders too: the seeker's bar would show where each one is. */
+    @Test
+    void hidersAreOffTheLocatorBarAsTheirNameTagsAre() throws IOException {
+        String s = Files.readString(MAIN.resolve("clubhouse/HideAndSeek.java"));
+        assertEquals(1, s.split("tags\\.on\\(", -1).length - 1);
+        assertTrue(s.contains("LocatorBar.off(mp, LocatorBar.HIDING)") && s.contains("LocatorBar.on(p, LocatorBar.HIDING)"));
+    }
+
+    /** All of the room HCM built counts as in there, also when the owner moved its arrival spot to a corner. */
+    @Test
+    void theWholeRoomIsInThere() throws IOException {
+        String s = Files.readString(MAIN.resolve("clubhouse/ParlorGuard.java"));
+        assertTrue(s.contains("return walled(p) || room.inParlor("));
+    }
+
+    /** The admins read once, ever, about each player who can open the Parlor and is no admin, with the way to lock them out. */
+    @Test
+    void theAdminsReadOnceWhoCanOpenIt() {
+        Set<UUID> told = new HashSet<>();
+        List<String> read = new ArrayList<>();
+        java.util.function.Supplier<List<String>> look = () -> ParlorKeys.tell(List.of(dad.player, child.player),
+                told::contains, told::add, (a, line) -> read.add(a.getName() + ": " + line));
+        assertEquals(List.of(), look.get(), "no admin is on: it waits");
+        assertEquals(Set.of(), told);
+        dad.has.add(ParlorKeys.ADMIN);
+        assertEquals(List.of("Child"), look.get());
+        assertEquals(1, read.size());
+        assertTrue(read.get(0).startsWith("Dad: ") && read.get(0).contains("/lp user Child permission set hcm.clubhouse.parlor"
+                + " false"), read.toString());
+        assertEquals(List.of(), look.get(), "once");
+        told.clear();
+        child.has.remove(PARLOR);
+        assertEquals(List.of(), look.get(), "locked out already: nothing to say");
     }
 
     // ---- nothing in there is heard or seen outside -------------------------------------------------------------------

@@ -32,7 +32,10 @@ class ParlorWayInTest {
     void theOwnersWordsNameTheRightBook() throws java.io.IOException {
         ClubhousePlanner.Place3 book = ClubhousePlanner.parlorStar(ClubhouseSettings.defaults().domeBox());
         assertEquals("the secret way into the Game Parlor: crouch and tap the book at 6081 168 8549 (only for players"
-                + " with both hcm.clubhouse.parlor and hcm.games.chance)", ClubhouseAdmin.parlorLine(book));
+                + " with both hcm.clubhouse.parlor and hcm.games.chance)", ClubhouseAdmin.parlorLine(book, true));
+        assertEquals("the secret way into the Game Parlor: crouch and tap the north wall's plank at 6089 163 8544 (only for"
+                + " players with both hcm.clubhouse.parlor and hcm.games.chance)", ClubhouseAdmin.parlorLine(
+                ClubhousePlanner.parlorStar(ClubhouseSettings.defaults().box()), false));
         for (String f : java.util.List.of("config.yml", "plugin.yml")) {
             String s = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources", f))
                     .replaceAll("\\s+#?\\s*", " ");

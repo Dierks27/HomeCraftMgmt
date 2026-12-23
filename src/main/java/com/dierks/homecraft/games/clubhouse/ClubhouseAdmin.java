@@ -235,15 +235,15 @@ final class ClubhouseAdmin implements GameAdmin {
         }
         ClubhousePlanner.Place3 book = room.hand() ? null : room.parlorStar();
         if (book != null) { // plan 20: only an admin reads this
-            out.add("&7" + parlorLine(book));
+            out.add("&7" + parlorLine(book, ClubhousePlanner.high(room.box())));
         }
         out.add("&7" + visitors + " in it now");
         return out;
     }
 
     /** Where the secret way into the Game Parlor is, for the admins' status. */
-    static String parlorLine(ClubhousePlanner.Place3 book) {
-        return "the secret way into the Game Parlor: crouch and tap the book at " + (int) Math.floor(book.x()) + " "
+    static String parlorLine(ClubhousePlanner.Place3 book, boolean tall) {
+        return "the secret way into the Game Parlor: crouch and tap the " + (tall ? "book" : "north wall's plank") + " at " + (int) Math.floor(book.x()) + " "
                 + (int) Math.floor(book.y()) + " " + (int) Math.floor(book.z()) + " (only for players with both "
                 + SideRooms.PARLOR_WAY_IN.replace("+", " and ") + ")";
     }

@@ -712,6 +712,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
             }
             entries.put(m.id(), mp.getName());
             tags.on(mp.getName());
+            LocatorBar.off(mp, LocatorBar.HIDING); // nor is a dot on the seeker's bar where they hide
             mp.closeInventory();
             mp.sendMessage(Text.of(HideText.looks(looker)));
             if (m.id().equals(r.seeker())) {
@@ -1264,6 +1265,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
             tags.off(entry, team -> !NoPush.TEAM.equals(team) || (np != null && np.isOn(id)));
         }
         if (p != null) {
+            LocatorBar.on(p, LocatorBar.HIDING);
             unblind(p);
             if (glowing.remove(id)) {
                 p.removePotionEffect(PotionEffectType.GLOWING);

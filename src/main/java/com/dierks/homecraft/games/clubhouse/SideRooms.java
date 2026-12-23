@@ -871,6 +871,36 @@ final class SideRooms {
     private void parlorGuests(ClubhouseRoom room, World w) {
         club.games().parlorGuests(club.parlorGuard().second(w.getPlayers(), ParlorGuard.Where.of(room),
                 club::outOfParlor));
+        if (room.parlorStar() != null && ++keysAt % ParlorKeys.EVERY == 0) {
+            for (String name : ParlorKeys.tell(org.bukkit.Bukkit.getOnlinePlayers(), id -> keysTold(room, id), id -> {
+                keysTold.add(id);
+                try {
+                    room.meta(ParlorKeys.TOLD + id, "1");
+                } catch (Exception e) {
+                    // not kept: read again after the next restart
+                }
+            }, (admin, line) -> admin.sendMessage(Text.of(line)))) {
+                club.plugin().getLogger().info("[Parlor] told the admins that " + name + " can open the secret Game Parlor");
+            }
+        }
+    }
+
+    private int keysAt;
+    private final Set<UUID> keysTold = new HashSet<>();
+
+    /** Whether the admins have read that {@code id} can open the Parlor (when that can't be read now: not again now). */
+    private boolean keysTold(ClubhouseRoom room, UUID id) {
+        if (!keysTold.contains(id)) {
+            try {
+                if (room.meta(ParlorKeys.TOLD + id) == null) {
+                    return false;
+                }
+            } catch (Exception e) {
+                return true;
+            }
+            keysTold.add(id);
+        }
+        return true;
     }
 
     // ---- the secret room's own trophies, one set per visitor -------------------------------------------

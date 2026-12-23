@@ -59,8 +59,8 @@ class ClubhousePlannerTest {
      * nothing else changed, and the old size's room has no trophy hall, so its hash is as it was. Plan 19 (0.69.0):
      * the trophy hall made over; with plan 18's hall put back the room is plan 18's ({@link TrophyHallTest}).
      */
-    static final String HASH = "da3680f1cbb1"; // plan 19: plan 18's room (ef0f25dd8fc5) with the trophy hall made over
-    static final String OLD_HASH = "f483b6018e6f";
+    static final String HASH = "2bbcf04db4fc"; // plan 20: plan 19's room (da3680f1cbb1) with the Parlor's ceiling closed
+    static final String OLD_HASH = "7af7bb2f904c"; // plan 20: plan 12's (f483b6018e6f), the same
     /** The box at its old size: the main room and the wing's first 16 rows. */
     static final Box OLD = Box.sized(MAIN.minX(), MAIN.minY(), MAIN.minZ(), 32, 16, ClubhouseSettings.OLD_SIZE_Z);
     /** The least block light over anything a mob could stand on: spawning needs 0; a margin, and it reads lit. */
@@ -940,7 +940,7 @@ class ClubhousePlannerTest {
         ClubSave.Saved back = ClubSave.read(ClubSave.text(snap, "abc", regions), BOX);
         assertEquals(b, blocks(back.plan()), "the file reads back the same blocks");
         assertEquals("abc", back.generatedHash());
-        assertEquals(java.util.Set.of("main", "arcade", "trophy", "secret", "parlor"), back.regions());
+        assertEquals(java.util.Set.of("main", "arcade", "trophy", "secret", "parlor", "parlor.ceiling"), back.regions());
         Box moved = BOX.translate(160, 0, -64);
         assertEquals(snap.ops().size(), ClubSave.read(ClubSave.text(snap, null, regions), moved).plan().ops().size(),
                 "offsets: a moved origin moves the save");
@@ -993,6 +993,46 @@ class ClubhousePlannerTest {
                 ClubhousePlanner.regions(BOX, ClubhousePlanner.Rooms.BOTH).keySet()), BOX);
         assertEquals(all.plan(), ClubSave.merged(all, SITE.plan(), ClubhousePlanner.regions(BOX,
                 ClubhousePlanner.Rooms.BOTH)), "a save that knows every region is used as it is");
+    }
+
+    /**
+     * Plan 20 (the owner: "The casino stuff has to stay in a secret space"): the Parlor of a box that isn't tall has a
+     * whole ceiling under its glass, its lamps hung from it; and a Parlor the owner saved before gets that ceiling and
+     * nothing else.
+     */
+    @Test
+    void theLowParlorsCeilingIsShutInASavedRoomToo() {
+        for (Box box : List.of(BOX, OLD)) {
+            Map<Long, String> b = blocks(ClubhousePlanner.plan(box).plan());
+            Box in = ClubhousePlanner.parlorInside(box);
+            for (int x = in.minX(); x <= in.maxX(); x++) {
+                for (int z = in.minZ(); z <= in.maxZ(); z++) {
+                    int top = box.minY() + ClubhousePlanner.UP_TOP;
+                    assertTrue(HouseCheck.stopsSight(b.get(key(x, top, z))), "whole at " + x + "," + z);
+                    assertEquals(ClubhousePlanner.ROOF_GLASS, b.get(key(x, top + 1, z)), "glass over it");
+                    if (ClubhousePlanner.HANGING.equals(b.get(key(x, top - 1, z)))) {
+                        assertNotNull(b.get(key(x, top, z)), "a lamp hangs from something");
+                    }
+                }
+            }
+            // a room saved before: the owner's block in the Parlor stays, its glass roof is closed under
+            Map<Long, String> old = new java.util.HashMap<>(b);
+            long gold = key(in.minX() + 6, in.minY(), in.maxZ() - 1);
+            old.put(gold, "minecraft:gold_block");
+            for (int x = in.minX(); x <= in.maxX(); x++) {
+                for (int z = in.minZ(); z <= in.maxZ(); z++) {
+                    old.remove(key(x, box.minY() + ClubhousePlanner.UP_TOP, z));
+                }
+            }
+            Map<String, Box> regions = ClubhousePlanner.regions(box, ClubhousePlanner.Rooms.BOTH);
+            Set<String> before = new HashSet<>(regions.keySet());
+            before.remove("parlor.ceiling");
+            Plan snap = ClubSave.snapshot(box, at -> old.get(key(at[0], at[1], at[2])));
+            Map<Long, String> now = blocks(ClubSave.merged(ClubSave.read(ClubSave.text(snap, null, before), box),
+                    ClubhousePlanner.plan(box).plan(), regions));
+            b.put(gold, "minecraft:gold_block");
+            assertEquals(b, now, "the owner's Parlor under a closed ceiling");
+        }
     }
 
     // ---- 0.43.0: the two rooms upstairs ----------------------------------------------------------------------

@@ -244,9 +244,9 @@ class RaceTableTest {
             }
         }
         assertEquals(4 + 24, lanterns, "four lanterns, and the 24 invisible lights over the table");
-        assertEquals(24 + 24 + 24 + 4 + 2 + RaceTrack.LENGTH, b.size() - without.size(), "the table, the light the"
-                + " racers run in, the barrier, four lanterns, two chains and the beam over its north row (it was"
-                + " there): nothing else is in the table's column");
+        assertEquals(24 + 24 + 24 + 4 + 24, b.size() - without.size(), "the table, the light the racers run in, the"
+                + " barrier, four lanterns, and the beam and the closed ceiling over it (plan 20): nothing else is in the"
+                + " table's column");
     }
 
     // ---- the track drawn on it -------------------------------------------------------------------------------

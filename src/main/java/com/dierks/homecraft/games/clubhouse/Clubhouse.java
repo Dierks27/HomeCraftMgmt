@@ -165,6 +165,11 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     private ClubCushions cushions;
     /** 0.41.0: the Arcade Room's cabinets, the Trophy Room's cups and the door signs; null with no server. */
     private SideRooms sideRooms;
+    /** Plan 20: who may be in the Game Parlor, and nothing of them showing outside it. */
+    private final ParlorGuard parlorGuard = ParlorGuard.live(id -> {
+        NoPush np = noPush();
+        return np != null && np.isOn(id);
+    });
     /** 0.60.0: the sports corner's TVs and score ticker, and the owner's own score TVs. */
     private SportsBar sportsBar;
     /** 0.42.0: the decoration that isn't blocks (the Feast Pot, the bar, the jukebox's records, the green, prizes). */
@@ -425,6 +430,10 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (sideRooms != null) {
             out.add("side rooms up: " + sideRooms.statusLine()); // 0.41.0
         }
+        ClubhousePlanner.Place3 book = r.hand() ? null : r.parlorStar();
+        if (book != null) { // plan 20: only an admin reads this
+            out.add(parlorLine(book));
+        }
         if (sportsBar != null) {
             out.add("score TVs and ticker up: " + sportsBar.count()); // 0.60.0
         }
@@ -441,6 +450,13 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             out.add(christmas.statusLine()); // 0.62.0
         }
         return out;
+    }
+
+    /** Where the secret way into the Game Parlor is, for the admins' status. */
+    static String parlorLine(ClubhousePlanner.Place3 book) {
+        return "the secret way into the Game Parlor: crouch and tap the book at " + (int) Math.floor(book.x()) + " "
+                + (int) Math.floor(book.y()) + " " + (int) Math.floor(book.z()) + " (only for players with both "
+                + SideRooms.PARLOR_WAY_IN.replace("+", " and ") + ")";
     }
 
     /**
@@ -464,6 +480,11 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         feastTable = new FeastTable(this);
         cushions = new ClubCushions(log());
         sideRooms = new SideRooms(this);
+        int stillHidden = parlorGuard.start();
+        if (stillHidden > 0) {
+            log().warning("Clubhouse: " + stillHidden + " name(s) were still on the " + ParlorGuard.TEAM
+                    + " team (a crash) - taken off it");
+        }
         sportsBar = new SportsBar(this);
         decor = new ClubDecor(this);
         christmas = new ClubChristmas(this, decor); // 0.62.0
@@ -499,6 +520,14 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         g.on(this, org.bukkit.event.player.PlayerMoveEvent.class, EventPriority.HIGH, true, e -> watch.moved(e));
         g.on(this, org.bukkit.event.player.PlayerTeleportEvent.class, EventPriority.LOW, true,
                 e -> watch.teleported(e));
+        // plan 20: no teleport leads into the Game Parlor but for a player with both its permissions
+        g.on(this, org.bukkit.event.player.PlayerTeleportEvent.class, EventPriority.HIGH, true, e -> {
+            org.bukkit.Location to = e.getTo();
+            if (to.getWorld() != null && ParlorGuard.keptOut(room, e.getPlayer(), to.getWorld().getName(), to.getX(),
+                    to.getY(), to.getZ())) {
+                e.setCancelled(true);
+            }
+        });
         g.on(this, com.destroystokyo.paper.event.player.PlayerStartSpectatingEntityEvent.class, EventPriority.NORMAL,
                 true, e -> watch.spectating(e));
         g.on(this, org.bukkit.event.player.PlayerChangedWorldEvent.class, EventPriority.MONITOR, false,
@@ -1104,6 +1133,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (boards != null) {
             boards.gone(id);
         }
+        parlorGuard.left(id); // its name-tag team before the no-push team, as Hide and Seek's
         if (visits.leave(id) != null) {
             noPushOff(id, p);
         }
@@ -2673,6 +2703,27 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             p.setFallDistance(0f);
             visits.recheck(p.getUniqueId(), now());
         }
+    }
+
+    ParlorGuard parlorGuard() {
+        return parlorGuard;
+    }
+
+    /** {@code id} went out of the Game Parlor: their name tag back, and nothing from in there is heard. */
+    void parlorLeft(UUID id) {
+        parlorGuard.left(id);
+        games().parlorLeft(id);
+    }
+
+    /** Somebody in the Game Parlor who may not be: whatever is on their screen closed, and at an arrival spot. */
+    void outOfParlor(Player p) {
+        ClubhouseRoom r = room;
+        if (r == null) {
+            return;
+        }
+        p.closeInventory();
+        p.leaveVehicle();
+        moveTo(p, r.spawn(nextSpot++));
     }
 
     /** 0.61.0: whether {@code id} is small from the Party Room's Mini World now (the tiny drink lasts longer there). */

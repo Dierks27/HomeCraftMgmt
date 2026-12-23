@@ -34,7 +34,7 @@ class TrophyHallTest {
             CORNER.minZ()), 30, true, true, true);
     private static final Box DOME = S.domeBox();
     /** The whole room with the dome, pinned. */
-    static final String DOME_HASH = "3249cba26aaa";
+    static final String DOME_HASH = "d24e614444be";
 
     private record Room(String name, ClubhouseSite site, Map<Long, String> b, TrophyHall.Form form) {
         static Room of(String name, Box box) {
@@ -101,7 +101,7 @@ class TrophyHallTest {
 
     /**
      * Plan 20 built the house round the hall and left the hall as it was, block for block; at the old height plan 18's
-     * hall put back is plan 18's room: no other room changed there. The dome adds only itself.
+     * hall put back is plan 18's room but for the Parlor's closed ceiling: no other room changed there. The dome adds only itself.
      */
     @Test
     void theTrophyHallIsPlan19s() {

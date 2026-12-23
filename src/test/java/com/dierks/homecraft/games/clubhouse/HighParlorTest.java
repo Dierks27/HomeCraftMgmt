@@ -45,7 +45,7 @@ class HighParlorTest {
      * the castle, the Mouse House, the toadstool, the shrink-bottle stand), its upstairs from the High Parlor (the high
      * Parlor, the attic and its trophy hall). The High Parlor's branch alone was 70833e01c7c3.
      */
-    static final String HIGH_HASH = "aae5ba6417e8"; // plan 20: the great house
+    static final String HIGH_HASH = "16b3513c8098"; // plan 20: the great house
 
     private static final int F = SecretParlor.FLOOR;
     private static final int FEET = F + 1;
@@ -134,7 +134,7 @@ class HighParlorTest {
         int places = 0;
         int whole = 0;
         Set<String> hung = Set.of("minecraft:iron_chain", "minecraft:lantern", "minecraft:white_candle",
-                "minecraft:dark_oak_fence", ClubhousePlanner.PLANKS, ClubhousePlanner.TV_FRAME, ClubhousePlanner.TV_SCREEN);
+                ClubhousePlanner.GOLD, "minecraft:ochre_froglight", ClubhousePlanner.TV_FRAME, ClubhousePlanner.TV_SCREEN);
         for (int i = 1; i <= 30; i++) {
             for (int k = ClubhousePlanner.MAIN_Z + 1; k <= HIGH.sizeZ() - 2; k++) {
                 if (!stands(i, k)) {
@@ -257,7 +257,7 @@ class HighParlorTest {
         for (int k = z0 - 1; k <= z0 + w; k++) {
             for (int j = y0 - 1; j <= y0 + h; j++) {
                 boolean screen = k >= z0 && k < z0 + w && j >= y0 && j < y0 + h;
-                assertEquals(screen ? ClubhousePlanner.TV_SCREEN : j == SecretParlor.CEILING ? ClubhousePlanner.PLANKS
+                assertEquals(screen ? ClubhousePlanner.TV_SCREEN : j == SecretParlor.CEILING ? SecretParlor.TILE
                         : ClubhousePlanner.TV_FRAME, at(x, j, k), "the screen in its frame, under the ceiling, at " + x
                         + "," + j + "," + k);
                 if (screen) {

@@ -112,8 +112,12 @@ final class ClubhouseDrawings {
         VIEWS.put("mini-world-10", new View(22.6, 1, 53.7, 150, -24, 92, SMALL)); // a flower with a lamp in it
         VIEWS.put("parlor-1", new View(15.5, UP, 34.5, 0, -10, 80)); // the way in
         VIEWS.put("parlor-2", new View(19.8, UP, 50.5, -90, -18, 80)); // from the lounge to the video wall
-        VIEWS.put("parlor-3", new View(26.5, UP, 58.5, 128, -8, 80));
+        VIEWS.put("parlor-3", new View(12.5, UP, 60.5, -150, -4, 80)); // from the back row's machines
         VIEWS.put("parlor-4", new View(3.5, UP, 47.5, -118, -6, 80)); // the card corner
+        VIEWS.put("parlor-5", new View(3.5, UP, 59.5, -160, 0, 80)); // along the machines
+        VIEWS.put("parlor-6", new View(27.5, UP, 43.5, 120, -6, 80)); // the high tables and the races
+        VIEWS.put("parlor-7", new View(16, UP, 53, 180, -20, 85)); // back to the door
+        VIEWS.put("secret-book", new View(5.4, 6, 4.9, 90, -4, 80)); // what the father looks for, upstairs
         VIEWS.put("trophy-hall-1", new View(15.5, ATTIC, 34.5, 0, -2, 75)); // the way in
         VIEWS.put("trophy-hall-2", new View(20.8, ATTIC, 46.2, 82, -14, 70)); // where the owner took a picture
         VIEWS.put("trophy-hall-3", new View(15.5, ATTIC, 51.5, 0, -2, 80)); // the ledges and the big cup

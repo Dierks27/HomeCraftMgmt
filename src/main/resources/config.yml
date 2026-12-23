@@ -2960,9 +2960,14 @@ games:
       # hcm.clubhouse.secretroom, everyone's unless you take it away). false = not built.
       enabled: true
     parlor:
-      # The Game Parlor over the Arcade Room, through a secret book in a bookcase (a crouched tap) (for
-      # players with hcm.clubhouse.parlor and hcm.games.chance): the games of chance as machines you
-      # tap, with their usual rules (the day's token limit, Take a break). false = not built.
+      # The Game Parlor, a closed room over the children's rooms that nothing downstairs shows: the
+      # games of chance as machines you tap, with their usual rules (the day's token limit, Take a
+      # break). The way in is a secret book. Go up the white stairs just past the fireplace to the
+      # library, then along the books to the last bookcase by the tall windows (between two white
+      # pillars, five books wide). Top row, second book from the left: crouch and tap it. (In a lower
+      # Clubhouse it is the wall of books beside the jukebox, the same book.) /hcm games clubhouse
+      # status says where it is. Only for players with both hcm.clubhouse.parlor and
+      # hcm.games.chance; anyone else who gets in there is put out. false = not built.
       enabled: true
   # The Hub (0.44.0): the big first-join spawn world, visited like the Clubhouse (/hcm play hub, the
   # Hub button in /hcm arcade). Your things stay safe at home; you arrive in Adventure mode with Your

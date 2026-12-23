@@ -49,16 +49,18 @@ class GreatHouseTest {
     /** No line of sight and no walk leads into the Parlor from anywhere, or out of the house, whichever rooms are on. */
     @Test
     void nothingShowsTheParlorAndNobodyGetsInOrOut() {
-        for (Box box : List.of(DOME, S.highBox())) {
+        for (Box box : List.of(DOME, S.highBox(), S.box(), S.oldBox())) {
             for (ClubhousePlanner.Rooms r : HouseCheck.combinations()) {
                 HouseCheck c = new HouseCheck(box, r);
-                String what = box.sizeY() + " high, " + r;
+                String what = box.sizeY() + " x " + box.sizeZ() + ", " + r;
                 assertEquals(List.of(), c.parlorSeenFrom(), what + ": seen into the Parlor from");
                 assertEquals(List.of(), c.waysOut(), what);
             }
         }
-        // the check sees a hole when there is one: the old Parlor's glass roof
-        assertFalse(new HouseCheck(S.box(), ALL).parlorSeenFrom().isEmpty(), "a lower box's Parlor has a roof of glass");
+        // the check sees a hole when there is one (as {@link ParlorLeakTest}'s eyes do)
+        HouseCheck open = new HouseCheck(S.box(), ALL);
+        open.put(5, ClubhousePlanner.UP_TOP, 42, "minecraft:glass");
+        assertFalse(open.parlorSeenFrom().isEmpty(), "a pane in a lower box's ceiling, under its roof of glass");
     }
 
     /**
@@ -90,6 +92,13 @@ class GreatHouseTest {
         }
         for (HideNooks.Nook n : HideNooks.of(SITE, HideArea.CLUBHOUSE)) {
             near.add(new Object[]{n.name(), n.point().x(), n.point().y(), n.point().z()});
+        }
+        for (HideSpots.Spot h : HideSpots.all(DOME)) {
+            near.add(new Object[]{h.name(), DOME.minX() + h.i() + 0.5, DOME.minY() + 1.0, DOME.minZ() + h.k() + 0.5});
+        }
+        for (int n = 0; n < 16; n++) {
+            double[] at = ChristmasDecor.presentAt(DOME, n, 16);
+            near.add(new Object[]{"a present", DOME.minX() + at[0], DOME.minY() + 6.0, DOME.minZ() + at[1]});
         }
         int[] juke = ClubhousePlanner.jukebox(DOME);
         int[] pot = ClubhousePlanner.pot(DOME);

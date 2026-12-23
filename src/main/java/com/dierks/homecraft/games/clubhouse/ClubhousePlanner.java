@@ -112,7 +112,7 @@ public final class ClubhousePlanner {
      * up the whole place"): in a tall box the house is new but for that hall ({@link GrandHall}, {@link KidsWing},
      * {@link SecretParlor}): one high hall under a vault of glass with galleries all round it, the children's two rooms
      * nine blocks high with a skywalk over them, and the Parlor two blocks higher, shut from every side (the owner: "The
-     * casino stuff has to stay in a secret space though - I dont want kids in there"). A lower box keeps plan 19's rooms.
+     * casino stuff has to stay in a secret space though - I dont want kids in there"). A lower box keeps plan 19's rooms, its Parlor's ceiling closed under the glass.
      */
     public static final int ALGO = 20;
     /** The plan's "slot" name. */
@@ -2234,7 +2234,7 @@ public final class ClubhousePlanner {
      */
     static final int[][] GROWN_PARLOR_WALL = {{1, MAIN_Z + 21, -90}, {1, MAIN_Z + 24, -90}, {14, MAIN_Z + 9, 90},
             {14, MAIN_Z + 12, 90}};
-    /** Plan 15: the lanterns on chains over the card tables (x, z: over each one's felt). */
+    /** Plan 15: the lanterns over the card tables (x, z: over each one's felt). */
     static final int[][] CARD_PENDANTS = {{3, MAIN_Z + 11}, {9, MAIN_Z + 11}, {3, MAIN_Z + 17}, {9, MAIN_Z + 17}};
     public static final String FELT_BLOCK = "minecraft:green_wool";
     public static final String BRASS = "minecraft:waxed_cut_copper";
@@ -2382,10 +2382,21 @@ public final class ClubhousePlanner {
         raceTable(b);
     }
 
-    /** The Parlor's shell, its red carpet over hidden lights, and the brass rail along its back wall. */
+    /**
+     * The Parlor's shell, its red carpet over hidden lights, and the brass rail along its back wall. Plan 20 (the owner:
+     * "The casino stuff has to stay in a secret space"): a white ceiling between the beams, under the glass, so nobody
+     * looks down into it from outside; its lamps hang from it.
+     */
     private static void parlorFloor(Builder b) {
         int x0 = ARCADE_X0;
         upShell(b, x0, PLANKS);
+        for (int i = x0 + 1; i <= x0 + 14; i++) {
+            for (int k = MAIN_Z + 1; k <= b.z1; k++) {
+                if (b.get(i, UP_TOP, k).equals(AIR)) {
+                    b.set(i, UP_TOP, k, MARBLE_WHITE);
+                }
+            }
+        }
         for (int i = x0 + 2; i <= x0 + 13; i++) {
             for (int k = SIDE_Z0 + 2; k <= b.z1 - 1; k++) {
                 b.set(i, UP_FLOOR + 1, k, PARLOR_CARPET);
@@ -2438,8 +2449,7 @@ public final class ClubhousePlanner {
                 b.set(i, UP_TOP - 1, k, HANGING); // hung from the beams
             }
         }
-        for (int[] p : CARD_PENDANTS) { // a lantern on a chain over each card table
-            b.set(x0 + p[0], UP_TOP, p[1], CHAIN);
+        for (int[] p : CARD_PENDANTS) { // a lantern over each card table
             b.set(x0 + p[0], UP_TOP - 1, p[1], HANGING);
         }
         for (int i : new int[]{x0 + 1, x0 + 14}) { // a planter either side of the door
@@ -2838,7 +2848,7 @@ public final class ClubhousePlanner {
      * the eye, an invisible light block ({@link #TRACK_LIGHT}) so that the track and the racers are lit as brightly as
      * anything in the room, all over. An invisible barrier lies over that: nobody can step or jump onto the track, and
      * nothing is in the way of seeing it or of walking round it. Two lanterns already hang from the beam over its
-     * north corners; two more hang on chains over its south ones.
+     * north corners; two more hang over its south ones.
      */
     static void raceTable(Builder b) {
         int x0 = b.high ? SecretParlor.TRACK_X0 : TRACK_X0; // plan 17: the same table, moved as one piece
@@ -2853,7 +2863,6 @@ public final class ClubhousePlanner {
             return; // its lanterns hang from the high ceiling ({@link SecretParlor#PENDANTS})
         }
         for (int i : new int[]{TRACK_X0, TRACK_X0 + RaceTrack.LENGTH - 1}) {
-            b.set(ARCADE_X0 + i, UP_TOP, TRACK_Z0 + RaceTrack.DEPTH - 1, CHAIN);
             b.set(ARCADE_X0 + i, UP_TOP - 1, TRACK_Z0 + RaceTrack.DEPTH - 1, HANGING);
         }
     }
@@ -3759,6 +3768,10 @@ public final class ClubhousePlanner {
             }
             if (rooms.parlor()) {
                 out.put("parlor", new Box(box.minX() + ARCADE_X0, box.minY() + UP_FLOOR, box.minZ() + MAIN_Z,
+                        box.minX() + ARCADE_X0 + 15, box.maxY(), box.maxZ()));
+                // plan 20: its closed ceiling has a name of its own, so an owner's saved Parlor gets it too and is
+                // otherwise left as it is (nobody may look into it from outside)
+                out.put("parlor.ceiling", new Box(box.minX() + ARCADE_X0, box.minY() + UP_TOP, box.minZ() + MAIN_Z,
                         box.minX() + ARCADE_X0 + 15, box.maxY(), box.maxZ()));
             }
         }

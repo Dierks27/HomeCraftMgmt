@@ -819,6 +819,52 @@ public final class GamesService {
         boolean parlorOpen();
     }
 
+    /** {@code player} left the Game Parlor just now (its door; before the once-a-second word). */
+    public void parlorLeft(UUID player) {
+        if (player != null) {
+            parlorGuests.remove(player);
+        }
+    }
+
+    /**
+     * Plan 20 (the owner: "The casino stuff has to stay in a secret space"): the players in the Game Parlor now. What is
+     * heard and seen in there is for them alone: a world's own sound and an outline go through floors, and the children's
+     * rooms are under it.
+     */
+    public List<Player> parlorPlayers() {
+        return players(parlorGuests, org.bukkit.Bukkit::getPlayer);
+    }
+
+    static <P> List<P> players(Collection<UUID> ids, java.util.function.Function<UUID, P> online) {
+        List<P> out = new ArrayList<>();
+        for (UUID id : ids) {
+            P p = online.apply(id);
+            if (p != null) {
+                out.add(p);
+            }
+        }
+        return out;
+    }
+
+    /** A sound at {@code at} in the Game Parlor, for whoever is in there. */
+    public void parlorSound(org.bukkit.Location at, org.bukkit.Sound sound, float volume, float pitch) {
+        for (Player p : parlorPlayers()) {
+            if (p.getWorld().equals(at.getWorld())) {
+                p.playSound(at, sound, volume, pitch);
+            }
+        }
+    }
+
+    /** Particles at {@code at} in the Game Parlor, for whoever is in there. */
+    public void parlorParticles(org.bukkit.Particle what, org.bukkit.Location at, int count, double dx, double dy,
+                                double dz, double speed) {
+        for (Player p : parlorPlayers()) {
+            if (p.getWorld().equals(at.getWorld())) {
+                p.spawnParticle(what, at, count, dx, dy, dz, speed);
+            }
+        }
+    }
+
     /** The Clubhouse's word on who is in its Game Parlor (everyone else is out). */
     public void parlorGuests(java.util.Collection<UUID> now) {
         parlorGuests.retainAll(now == null ? java.util.Set.of() : now);

@@ -38,6 +38,9 @@ import java.util.UUID;
  * made, so nothing is broken and nobody is hurt. The head is a display, not a mob (it can't move, be hit, or go off by
  * itself), and a game entity ({@link WorldEntities#tag}): never saved, swept at every start.
  *
+ * <p><b>Heard and seen in the Parlor alone</b> (plan 20): the children's rooms are under it, and a hiss, a bang or a
+ * glowing outline goes through a floor.
+ *
  * <p>The machine is found by its tap ({@code machine:creeper_fuse}, the Clubhouse's), near whoever is in the Parlor,
  * once each fuse. With no machine placed there is no head; the bar and the screen are the game either way. Nothing
  * here touches a token: it only reads {@link CreeperFuse}.
@@ -88,6 +91,7 @@ final class FuseShow {
         World w = at.getWorld();
         ItemDisplay d = w.spawn(at, ItemDisplay.class, e -> {
             WorldEntities.tag(e, fuse, null);
+            e.setVisibleByDefault(false); // its flashing outline is seen through floors: only for those in the Parlor
             e.setItemStack(new ItemStack(Material.CREEPER_HEAD));
             e.setBillboard(Display.Billboard.VERTICAL);
             e.setBrightness(new Display.Brightness(15, 15));
@@ -95,7 +99,8 @@ final class FuseShow {
             e.setTransformation(scale(0.8f));
         });
         head = d.getUniqueId();
-        w.playSound(at, Sound.ENTITY_CREEPER_PRIMED, 1.0f, 1.0f);
+        show();
+        fuse.games().parlorSound(at, Sound.ENTITY_CREEPER_PRIMED, 1.0f, 1.0f);
     }
 
     /** It went off (a bang and smoke, nothing more) or burned out (a fizzle); the head comes down a moment later. */
@@ -104,14 +109,13 @@ final class FuseShow {
         if (at == null) {
             return;
         }
-        World w = at.getWorld();
         if (burnedOut) {
-            w.playSound(at, Sound.BLOCK_FIRE_EXTINGUISH, 1.0f, 1.0f);
-            w.spawnParticle(Particle.SMOKE, at, 30, 0.3, 0.3, 0.3, 0.02);
+            fuse.games().parlorSound(at, Sound.BLOCK_FIRE_EXTINGUISH, 1.0f, 1.0f);
+            fuse.games().parlorParticles(Particle.SMOKE, at, 30, 0.3, 0.3, 0.3, 0.02);
         } else {
-            w.playSound(at, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, 1.0f);
-            w.spawnParticle(Particle.EXPLOSION, at, 3, 0.4, 0.4, 0.4, 0.0);
-            w.spawnParticle(Particle.POOF, at, 25, 0.5, 0.5, 0.5, 0.05);
+            fuse.games().parlorSound(at, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, 1.0f);
+            fuse.games().parlorParticles(Particle.EXPLOSION, at, 3, 0.4, 0.4, 0.4, 0.0);
+            fuse.games().parlorParticles(Particle.POOF, at, 25, 0.5, 0.5, 0.5, 0.05);
         }
         Entity e = head == null ? null : Bukkit.getEntity(head);
         if (e instanceof ItemDisplay d) {
@@ -207,6 +211,9 @@ final class FuseShow {
         if (!(e instanceof ItemDisplay d)) {
             return;
         }
+        if (ticks % 10 == 0) {
+            show();
+        }
         double p = fuse.progress();
         d.setInterpolationDelay(0);
         d.setInterpolationDuration(2);
@@ -216,7 +223,22 @@ final class FuseShow {
             d.setGlowing(!d.isGlowing());
         }
         if (ticks % 40 == 0 && at != null) {
-            at.getWorld().playSound(at, Sound.ENTITY_CREEPER_PRIMED, 0.5f, (float) (0.8 + 0.6 * p));
+            fuse.games().parlorSound(at, Sound.ENTITY_CREEPER_PRIMED, 0.5f, (float) (0.8 + 0.6 * p));
+        }
+    }
+
+    /** The head is shown to whoever is in the Parlor now, and to nobody else. */
+    private void show() {
+        Entity e = head == null ? null : Bukkit.getEntity(head);
+        if (e == null) {
+            return;
+        }
+        for (Player p : e.getWorld().getPlayers()) {
+            if (fuse.inParlor(p.getUniqueId())) {
+                p.showEntity(plugin, e);
+            } else {
+                p.hideEntity(plugin, e);
+            }
         }
     }
 

@@ -3,8 +3,6 @@ package com.dierks.homecraft.games.clubhouse;
 import com.dierks.homecraft.games.chance.mobraces.RaceTrack;
 
 import static com.dierks.homecraft.games.clubhouse.ClubhousePlanner.AIR;
-import static com.dierks.homecraft.games.clubhouse.ClubhousePlanner.BRASS;
-import static com.dierks.homecraft.games.clubhouse.ClubhousePlanner.CABINET;
 import static com.dierks.homecraft.games.clubhouse.ClubhousePlanner.CANDLES;
 import static com.dierks.homecraft.games.clubhouse.ClubhousePlanner.CHAIN;
 import static com.dierks.homecraft.games.clubhouse.ClubhousePlanner.FENCE;
@@ -20,7 +18,6 @@ import static com.dierks.homecraft.games.clubhouse.ClubhousePlanner.STANDING;
 import static com.dierks.homecraft.games.clubhouse.ClubhousePlanner.STOOL;
 import static com.dierks.homecraft.games.clubhouse.ClubhousePlanner.TV_FRAME;
 import static com.dierks.homecraft.games.clubhouse.ClubhousePlanner.TV_SCREEN;
-import static com.dierks.homecraft.games.clubhouse.ClubhousePlanner.log;
 
 /**
  * The Game Parlor of a tall box, over the whole wing (plan 17's room, two blocks higher since plan 20 and shut from
@@ -76,7 +73,12 @@ final class SecretParlor extends RoomWords {
             {TRACK_X0, MAIN_Z + 4 + RaceTrack.DEPTH - 1}, {TRACK_X0 + RaceTrack.LENGTH - 1,
             MAIN_Z + 4 + RaceTrack.DEPTH - 1}};
     /** The chandeliers (x, z): over the north corners and the slots corner (never in front of the video wall). */
-    static final int[][] CHANDELIERS = {{6, MAIN_Z + 5}, {25, MAIN_Z + 5}, {8, MAIN_Z + 24}};
+    static final int[][] CHANDELIERS = {{5, BEAM_Z[0]}, {26, BEAM_Z[0]}, {5, BEAM_Z[3]}};
+    /** The card corner's rug (x, rows): four tables and their chairs on it. */
+    static final int CARDS_X0 = 4;
+    static final int CARDS_X1 = 15;
+    static final int CARDS_Z0 = MAIN_Z + 9;
+    static final int CARDS_Z1 = MAIN_Z + 19;
     /** The planters: the corners, either side of the door, along the back wall behind the lounge. */
     static final int[][] PLANTERS = {{1, MAIN_Z + 1}, {13, MAIN_Z + 1}, {18, MAIN_Z + 1}, {30, MAIN_Z + 1},
             {1, MAIN_Z + 30}, {16, MAIN_Z + 30}, {21, MAIN_Z + 30}, {26, MAIN_Z + 30}, {30, MAIN_Z + 30}};
@@ -123,97 +125,78 @@ final class SecretParlor extends RoomWords {
      */
     static final int LOUNGE_X0 = 17;
     static final int LOUNGE_X1 = 23;
-    static final int LOUNGE_Z0 = MAIN_Z + 12;
-    static final int LOUNGE_Z1 = MAIN_Z + 24;
+    static final int LOUNGE_Z0 = MAIN_Z + 13;
+    static final int LOUNGE_Z1 = MAIN_Z + 23;
     static final int[][] LOUNGE_CHAIRS = {{22, MAIN_Z + 14}, {22, MAIN_Z + 18}, {22, MAIN_Z + 22},
             {18, MAIN_Z + 16}, {18, MAIN_Z + 20}};
     static final int[][] LOUNGE_TABLES = {{22, MAIN_Z + 16}, {22, MAIN_Z + 20}};
     static final int[][] LOUNGE_LAMPS = {{18, MAIN_Z + 13}, {18, MAIN_Z + 23}};
 
 
+    /** The ceiling's fill, a dark green tile: from outside, under the glass, it is a plain green roof. */
+    static final String TILE = "minecraft:dark_prismarine";
+    /** Its posts and arches' ground, over the machines' heads. */
+    private static final String TEAL = "minecraft:warped_planks";
+    /** Four marble columns under the beams' crossings (x; rows), never before the video wall. */
+    static final int[] COLUMN_Z = {BEAM_Z[0], BEAM_Z[3]};
+
+    /** How far along a wall (its first and last places inside are 1 and 30, or their rows): 0 in the corners, 14 in the middle. */
+    private static int wall(int along) {
+        return Math.min(along - 1, 30 - along);
+    }
+
+    /** Whether a marble pilaster stands there: in the corners, every seven, and a pair in the middle of the wall. */
+    private static boolean post(int along) {
+        return Math.floorMod(wall(along), 7) == 0;
+    }
+
+    /** Whether nothing may hang there (from the video wall's rows to its viewers): under the ceiling east of the columns. */
+    private static boolean beforeScreen(int i, int k) {
+        return i > BEAM_X[1] && k >= VIDEO_Z0 - 1 && k <= VIDEO_Z0 + VIDEO_W;
+    }
+
     /**
-     * A whole floor over the children's rooms, walls with no window in them, an opaque ceiling under a roof of glass, a
-     * red carpet over hidden lights and the brass rail along the back wall. With the Parlor switched off it stands empty
-     * under the attic.
+     * A whole floor over the children's rooms, walls with no window in them, an opaque ceiling under a roof of glass. With
+     * the Parlor switched off it stands empty under the attic.
      */
     private void shell() {
         int z0 = MAIN_Z;
         int z1 = b.z1 + 1;
         for (int i = 0; i <= 31; i++) {
             for (int k = z0; k <= z1; k++) {
-                set(i, FLOOR, k, OAK);
-                set(i, ROOF, k, CLEAR);
-                boolean coffer = i % 4 == 0 || k % 4 == 0;
-                boolean attic = ClubhousePlanner.overAttic(i, k);
-                set(i, CEILING, k, !attic ? OAK : i % 4 == 2 && k % 4 == 2 ? LAMP : coffer ? log(i % 4 == 0 ? "z" : "x")
-                        : concrete("black"));
                 boolean edgeX = i == 0 || i == 31;
                 boolean edgeZ = k == z0 || k == z1;
+                boolean rim = i <= 1 || i >= 30 || k <= z0 + 1 || k >= b.z1;
+                set(i, FLOOR, k, edgeX || edgeZ ? WHITE : rim ? MAT : OAK); // the machines stand on a dark stone rim
+                set(i, ROOF, k, CLEAR);
+                set(i, CEILING, k, edgeX || edgeZ ? WHITE : TILE);
                 if (!edgeX && !edgeZ) {
                     continue;
                 }
-                String axis = edgeZ && !edgeX ? "x" : "z";
-                int along = edgeZ ? i : k - z0;
                 for (int j = FLOOR + 1; j <= TOP; j++) {
-                    String block;
-                    if (edgeX && edgeZ) {
-                        block = log("y");
-                    } else if (j <= FLOOR + 2 || j == TOP) {
-                        block = OAK;
-                    } else if (j == FLOOR + 3 || j == TOP - 1) {
-                        block = log(axis); // the chair rail and the crown
-                    } else {
-                        block = skin(along, j);
-                    }
-                    set(i, j, k, block);
+                    set(i, j, k, skin(edgeX && edgeZ ? 1 : edgeZ ? i : k - z0, j));
                 }
             }
-        }
-        for (int k : BEAM_Z) { // only under the attic: the top row is the video wall's, and nothing hangs before it
-            for (int i = BEAM_X[0]; i <= BEAM_X[1]; i++) {
-                set(i, TOP, k, log("x"));
-            }
-        }
-        for (int k = z0 + 1; k <= b.z1; k++) { // beside the attic: beams with warm lamps set in them, under a dark roof
-            for (int i : new int[]{2, 5, 26}) {
-                if (i == 26 && k >= VIDEO_Z0 - 1 && k <= VIDEO_Z0 + VIDEO_W) {
-                    continue; // nothing hangs before the video wall
-                }
-                set(i, TOP, k, (k - z0) % 4 == 2 ? WARM : (k - z0) % 4 == 0 ? log("z") : GOLD);
-            }
-        }
-        for (int i : BEAM_X) {
-            for (int k = z0 + 1; k <= b.z1; k++) {
-                set(i, TOP, k, in(BEAM_Z, k) ? OAK : log("z"));
-            }
-        }
-        for (int i = 2; i <= 29; i++) {
-            for (int k = MAIN_Z + 2; k <= b.z1 - 1; k++) {
-                boolean edge = i == 2 || i == 29 || k == MAIN_Z + 2 || k == b.z1 - 1;
-                boolean trim = i == 3 || i == 28 || k == MAIN_Z + 3 || k == b.z1 - 2;
-                int di = Math.min(Math.floorMod(i - 6, 5), 5 - Math.floorMod(i - 6, 5)); // gold flowers in rows
-                int dk = Math.min(Math.floorMod(k - MAIN_Z - 6, 6), 6 - Math.floorMod(k - MAIN_Z - 6, 6));
-                set(i, FLOOR + 1, k, edge ? carpet("black") : trim ? carpet("yellow")
-                        : di + dk == 0 ? carpet("black") : di + dk == 1 ? carpet("orange") : PARLOR_CARPET);
-                if (Math.floorMod(i, 3) == 2 && Math.floorMod(k - MAIN_Z, 3) == 2) {
-                    set(i, FLOOR, k, LAMP);
-                }
-            }
-        }
-        for (int i = 1; i <= 30; i++) {
-            set(i, FLOOR + 3, b.z1 + 1, BRASS); // the brass rail along the back wall
         }
         lining();
+        ceiling();
+        carpet();
     }
 
     /**
      * The outer walls, whole blocks with no window and no lamp in them: from outside a plain white upper
-     * storey with the hall's blue hangings, and nothing that says there is a room.
+     * storey with the hall's blue hangings under a green roof, and nothing that says there is a room. Their foot is the
+     * machines' wall inside: white marble with a dark band, a pilaster every seven.
      */
     private static String skin(int along, int j) {
-        int m = Math.floorMod(along - 2, 7);
-        return m >= 2 && m <= 5 && j >= FLOOR + 6 && j <= TOP - 2 ? j == TOP - 2 ? GOLD : wool("blue")
-                : WHITE;
+        int m = Math.floorMod(wall(along), 7);
+        if (m == 0) {
+            return j == FLOOR + 1 ? CHISELED : j == FLOOR + 4 ? GOLD : PILLAR;
+        }
+        if (j == FLOOR + 2 || j == FLOOR + 3) {
+            return TILE; // a dark band behind the machines, of the roof's tiles
+        }
+        return m >= 2 && m <= 5 && j >= FLOOR + 6 && j <= TOP - 2 ? j == TOP - 2 ? GOLD : wool("blue") : WHITE;
     }
 
     /** Its lining, a block in from the outer walls and over the machines' heads: nothing of it shows outside. */
@@ -232,16 +215,109 @@ final class SecretParlor extends RoomWords {
         }
     }
 
-    /** The lining: dark teal between gilded posts, a fan of warm lamps in each bay. */
+    /** The lining: dark green between white pilasters with gold capitals, a gilded arch of warm lamps in each bay. */
     private static String bay(int along, int j) {
-        int m = Math.floorMod(along - 2, 7);
+        int m = Math.floorMod(wall(along), 7);
+        if (j == TOP) {
+            return m == 0 ? GOLD : WHITE; // the cornice
+        }
         if (m == 0) {
-            return j == TOP - 1 || j == FLOOR + 5 ? GOLD : "minecraft:polished_blackstone";
+            return j == TOP - 1 || j == FLOOR + 5 ? GOLD : PILLAR;
         }
         int d = Math.abs(2 * m - 7); // 5, 3, 1, 1, 3, 5
         int foot = FLOOR + 5;
         return d == 1 && j >= foot && j <= foot + 2 ? WARM : d <= 3 && j == foot + 3 || d == 1
-                && j == foot + 4 || d == 3 && j >= foot && j < foot + 3 ? GOLD : "minecraft:warped_planks";
+                && j == foot + 4 || d == 3 && j >= foot && j < foot + 3 ? GOLD : TEAL;
+    }
+
+    /**
+     * The ceiling: white beams between dark green coffers, a gilded star of warm lamps in each; beside the
+     * attic they hang a block lower (a lamp in the ceiling itself would shine out of the roof there), but before the video
+     * wall, where all is dark and open to the top.
+     */
+    private void ceiling() {
+        for (int i = 2; i <= 29; i++) {
+            for (int k = MAIN_Z + 2; k <= b.z1 - 1; k++) {
+                boolean beam = in(BEAM_Z, k);
+                if (!beforeScreen(i, k) && (beam || i < BEAM_X[0] || i > BEAM_X[1])) {
+                    set(i, TOP, k, beam ? "minecraft:quartz_pillar[axis=x]" : TILE);
+                }
+            }
+        }
+        for (int i : BEAM_X) {
+            for (int k = MAIN_Z + 2; k <= b.z1 - 1; k++) {
+                set(i, TOP, k, in(BEAM_Z, k) ? GOLD : "minecraft:quartz_pillar[axis=z]");
+            }
+        }
+        for (int i : new int[]{BEAM_X[0] + 5, BEAM_X[1] - 5}) { // the ribs between the three rows of coffers
+            for (int k = MAIN_Z + 1; k <= b.z1; k++) {
+                set(i, CEILING, k, WHITE);
+            }
+        }
+        for (int n = 0; n < 5; n++) {
+            int k = MAIN_Z + 3 + 6 * n; // each coffer's middle row
+            for (int i : new int[]{10, 15, 20}) {
+                star(i, CEILING, k);
+            }
+            star(4, TOP, k);
+            if (!beforeScreen(26, k)) {
+                star(26, TOP, k);
+            }
+        }
+    }
+
+    /** A gilded star of two warm lamps (the west one at i). */
+    private void star(int i, int j, int k) {
+        for (int a = 0; a <= 1; a++) {
+            set(i + a, j, k, WARM);
+            set(i + a, j, k - 1, GOLD);
+            set(i + a, j, k + 1, GOLD);
+        }
+        set(i - 1, j, k, GOLD);
+        set(i + 2, j, k, GOLD);
+    }
+
+    /** The gold flowers in the carpet (their middles: x, z), in the open floor north and south of the rugs. */
+    private static final int[][] FLOWERS = {{5, MAIN_Z + 5}, {27, MAIN_Z + 6}, {5, MAIN_Z + 26}, {10, MAIN_Z + 26},
+            {15, MAIN_Z + 26}, {20, MAIN_Z + 26}, {25, MAIN_Z + 26}};
+
+    /** The carpet over hidden lights: red in a gold edge, a gold flower here and there. */
+    private void carpet() {
+        for (int i = 2; i <= 29; i++) {
+            for (int k = MAIN_Z + 2; k <= b.z1 - 1; k++) {
+                boolean edge = i == 2 || i == 29 || k == MAIN_Z + 2 || k == b.z1 - 1;
+                set(i, FLOOR + 1, k, edge ? carpet("yellow") : PARLOR_CARPET);
+                if (Math.floorMod(i, 3) == 2 && Math.floorMod(k - MAIN_Z, 3) == 2) {
+                    set(i, FLOOR, k, LAMP);
+                }
+            }
+        }
+        for (int[] f : FLOWERS) {
+            set(f[0], FLOOR + 1, f[1], carpet("yellow"));
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                set(f[0] + d[0], FLOOR + 1, f[1] + d[1], carpet("orange"));
+            }
+        }
+    }
+
+    /** A black velvet rug in a gold edge. */
+    private void rug(int i0, int i1, int k0, int k1) {
+        for (int i = i0; i <= i1; i++) {
+            for (int k = k0; k <= k1; k++) {
+                set(i, FLOOR + 1, k, i == i0 || i == i1 || k == k0 || k == k1 ? carpet("yellow") : LOUNGE_RUG);
+            }
+        }
+    }
+
+    /** The four columns under the crossings of the beams. */
+    private void columns() {
+        for (int i : BEAM_X) {
+            for (int k : COLUMN_Z) {
+                for (int j = FLOOR + 1; j < TOP; j++) {
+                    set(i, j, k, j == FLOOR + 1 ? CHISELED : j == TOP - 1 ? GOLD : PILLAR);
+                }
+            }
+        }
     }
 
     /**
@@ -268,6 +344,8 @@ final class SecretParlor extends RoomWords {
      */
     private void furnish() {
         int floor = FLOOR + 1;
+        rug(CARDS_X0, CARDS_X1, CARDS_Z0, CARDS_Z1);
+        columns();
         for (int[] t : TABLE) {
             ClubhousePlanner.cardTable(b, t);
         }
@@ -286,6 +364,7 @@ final class SecretParlor extends RoomWords {
         for (int[] c : CHANDELIERS) {
             chandelier(c[0], c[1]);
         }
+        crown();
         for (int[] p : PLANTERS) {
             set(p[0], floor, p[1], PLANTER);
             set(p[0], floor + 1, p[1], SHRUB);
@@ -310,7 +389,7 @@ final class SecretParlor extends RoomWords {
         set(i, j, k, HANGING);
     }
 
-    /** A chandelier (as the main room's), its lanterns at {@value #HANG} + 1: 7 blocks of air under them. */
+    /** A chandelier: a lamp in a gold cross, candles on its ends and lanterns under them, {@value #HANG} + 1 the lowest. */
     private void chandelier(int ci, int ck) {
         int hub = HANG + 2;
         for (int j = hub + 1; j <= TOP; j++) {
@@ -318,24 +397,39 @@ final class SecretParlor extends RoomWords {
                 set(ci, j, ck, CHAIN);
             }
         }
-        set(ci, hub, ck, OAK);
-        set(ci, hub - 1, ck, HANGING);
-        int[][] arms = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-        for (int[] a : arms) {
-            set(ci + a[0], hub, ck + a[1], FENCE);
+        set(ci, hub, ck, WARM);
+        for (int[] a : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            set(ci + a[0], hub, ck + a[1], GOLD);
             set(ci + a[0], hub + 1, ck + a[1], CANDLES);
             set(ci + a[0], hub - 1, ck + a[1], HANGING);
+        }
+    }
+
+    /** The great chandelier over Mob Races' table, on the room's middle line: a gold star with ten lanterns under it. */
+    private void crown() {
+        int k = MAIN_Z + 5;
+        int hub = HANG + 2;
+        for (int i = 15; i <= 16; i++) {
+            set(i, hub + 2, k, CHAIN);
+            set(i, hub + 1, k, GOLD);
+            set(i, hub, k, WARM);
+            for (int d = -1; d <= 1; d += 2) {
+                set(i, hub, k + d, GOLD);
+                set(i, hub - 1, k + d, HANGING);
+                set(i, hub + 1, k + d, CANDLES);
+            }
+        }
+        for (int a = 1; a <= 2; a++) {
+            both(16 + a, hub, k, GOLD);
+            both(16 + a, hub + 1, k, CANDLES);
+            both(16 + a, hub - 1, k, HANGING);
         }
     }
 
     /** The lounge: its rug, its armchairs facing the media wall (east), side tables and floor lamps. */
     private void lounge() {
         int floor = FLOOR + 1;
-        for (int i = LOUNGE_X0; i <= LOUNGE_X1; i++) {
-            for (int k = LOUNGE_Z0; k <= LOUNGE_Z1; k++) {
-                set(i, floor, k, LOUNGE_RUG);
-            }
-        }
+        rug(LOUNGE_X0, LOUNGE_X1, LOUNGE_Z0, LOUNGE_Z1);
         for (int[] c : LOUNGE_CHAIRS) {
             ClubhousePlanner.armchair(b, c[0], floor, c[1], "west", "RED");
         }
@@ -356,7 +450,7 @@ final class SecretParlor extends RoomWords {
     private void bar() {
         int floor = FLOOR + 1;
         for (int k = BAR_Z0; k <= BAR_Z1; k++) {
-            set(BAR_X, floor, k, CABINET);
+            set(BAR_X, floor, k, k == BAR_Z0 || k == BAR_Z1 ? GOLD : k % 2 == 0 ? WHITE : PILLAR);
         }
         for (int k : STOOL_Z) {
             b.seat(BAR_X - 1, floor, k, STOOL, "RED", -90f);
@@ -364,7 +458,13 @@ final class SecretParlor extends RoomWords {
         for (int k = MEDIA_Z0; k <= MEDIA_Z1; k++) {
             for (int j = floor; j <= TOP; j++) {
                 boolean post = k == MEDIA_Z0 || k == MEDIA_Z1 || k == VIDEO_Z0 - 2;
-                set(MEDIA_X, j, k, mediaScreen(j, k) ? TV_SCREEN : post ? j % 4 == 0 ? GOLD : BRASS : TV_FRAME);
+                set(MEDIA_X, j, k, mediaScreen(j, k) ? TV_SCREEN : post ? j == floor || j == VIDEO_Y0 - 1 || j == TOP ? GOLD
+                        : PILLAR : TV_FRAME);
+            }
+        }
+        for (int k : new int[]{MEDIA_Z0 - 2, MEDIA_Z0 - 1, MEDIA_Z1 + 1, MEDIA_Z1 + 2}) { // a red curtain either side
+            for (int j = floor; j <= TOP; j++) {
+                set(MEDIA_X, j, k, j == TOP ? GOLD : k % 2 == 0 ? wool("red") : "minecraft:red_nether_bricks");
             }
         }
         int k = HANG_TV_Z;

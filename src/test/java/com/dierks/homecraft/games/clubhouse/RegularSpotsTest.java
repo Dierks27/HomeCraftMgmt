@@ -121,8 +121,8 @@ class RegularSpotsTest {
                     || s.kind() == RegularSpots.Kind.TABLE;
             assertEquals(parlorKind, s.parlor(), "the slots, the track and the table are the Parlor's: " + s);
         }
-        // a player who can't go into the Parlor never sees a regular there; nobody with NPCs off sees any
-        assertFalse(ClubRegulars.mayShow(true, true, false), "a Parlor regular, a player who can't go in: hidden");
+        // a player outside the Parlor never sees a regular there (nor its name through the floor); with NPCs off, none
+        assertFalse(ClubRegulars.mayShow(true, true, false), "a Parlor regular, a player downstairs: hidden");
         assertTrue(ClubRegulars.mayShow(true, true, true));
         assertTrue(ClubRegulars.mayShow(true, false, false), "downstairs: shown to everyone with NPCs on");
         assertFalse(ClubRegulars.mayShow(false, false, true), "NPCs off: none");

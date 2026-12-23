@@ -105,6 +105,130 @@ final class HouseCheck {
         return out;
     }
 
+    /** For a test of the check itself: another block at box offset (x, y, z). */
+    void put(int x, int y, int z, String state) {
+        blocks.put(RegularSpots.key(box.minX() + x, box.minY() + y, box.minZ() + z), state);
+    }
+
+    /**
+     * How many eyes see into the Parlor, and how many looked, by where they are: every place to stand that is reached on
+     * foot from the arrival spots, the galleries, the skywalk and the trophy hall, standing and in a jump (a little to each
+     * side of the block's middle too), and a ring of places round and over the house. They look at the middle of every
+     * third block of the Parlor's air each way.
+     */
+    Map<String, int[]> eyesIntoTheParlor() {
+        int w = box.sizeX();
+        int h = box.sizeY();
+        int d = box.sizeZ();
+        boolean[] stops = new boolean[w * h * d];
+        for (int x = 0; x < w; x++) {
+            for (int y = 0; y < h; y++) {
+                for (int z = 0; z < d; z++) {
+                    stops[(y * d + z) * w + x] = stopsSight(at(x, y, z));
+                }
+            }
+        }
+        Box p = ClubhousePlanner.parlorInside(box);
+        List<double[]> air = new ArrayList<>();
+        for (int x = p.minX() - box.minX(); x <= p.maxX() - box.minX(); x++) {
+            for (int y = p.minY() - box.minY(); y <= p.maxY() - box.minY(); y++) {
+                for (int z = p.minZ() - box.minZ(); z <= p.maxZ() - box.minZ(); z++) {
+                    if ((x + y + z) % 9 == 0 && !stops[(y * d + z) * w + x]) {
+                        air.add(new double[]{x + 0.5, y + 0.5, z + 0.5});
+                    }
+                }
+            }
+        }
+        Map<String, List<double[]>> from = new java.util.TreeMap<>();
+        for (int x = 1; x < w - 1; x++) {
+            for (int y = 1; y < h - 1; y++) {
+                for (int z = 1; z < d - 1; z++) {
+                    int[] c = {x, y, z};
+                    if (in(p, c) || !stand(x, y, z) || !site.in(box.minX() + x + 0.5, box.minY() + y + 0.05,
+                            box.minZ() + z + 0.5)) {
+                        continue;
+                    }
+                    String room = in(ClubhousePlanner.secretInside(box), c) ? "the trophy hall"
+                            : z >= ClubhousePlanner.MAIN_Z && ClubhousePlanner.high(box) && y >= GrandHall.DECK
+                            && KidsWing.walk(box).contains(box.minX() + x + 0.5, box.minY() + y + 0.05, box.minZ() + z + 0.5)
+                            ? "the skywalk"
+                            : z >= ClubhousePlanner.MAIN_Z ? x < w / 2 ? "the Arcade Room" : "the Party Room"
+                            : y >= 5 && ClubhousePlanner.high(box) ? "the galleries" : "the hall";
+                    for (double[] o : new double[][]{{0, 0}, {0.4, 0.4}, {-0.4, -0.4}}) {
+                        from.computeIfAbsent(room + ", standing", k -> new ArrayList<>()).add(new double[]{x + 0.5 + o[0],
+                                y + 1.62, z + 0.5 + o[1]});
+                        from.computeIfAbsent(room + ", in a jump", k -> new ArrayList<>()).add(new double[]{x + 0.5 + o[0],
+                                y + 2.87, z + 0.5 + o[1]});
+                    }
+                }
+            }
+        }
+        List<double[]> out = from.computeIfAbsent("outside", k -> new ArrayList<>());
+        for (int far : new int[]{3, 12, 30}) {
+            for (int y = -10; y <= h + 20; y += 5) {
+                for (int s = -far; s <= d + far; s += 4) {
+                    out.add(new double[]{-far, y, s});
+                    out.add(new double[]{w + far, y, s});
+                    if (s <= w + far) {
+                        out.add(new double[]{s, y, -far});
+                        out.add(new double[]{s, y, d + far});
+                    }
+                }
+            }
+        }
+        for (int x = 0; x < w; x += 2) { // over the roof, looking straight down
+            for (int z = 0; z < d; z += 2) {
+                out.add(new double[]{x + 0.5, h + 4, z + 0.5});
+            }
+        }
+        Map<String, int[]> seen = new java.util.LinkedHashMap<>();
+        for (Map.Entry<String, List<double[]>> e : from.entrySet()) {
+            long n = e.getValue().parallelStream().filter(eye -> {
+                for (double[] a : air) {
+                    if (clear(stops, w, h, d, eye, a)) {
+                        return true;
+                    }
+                }
+                return false;
+            }).count();
+            seen.put(e.getKey(), new int[]{(int) n, e.getValue().size()});
+        }
+        return seen;
+    }
+
+    /** Whether the line from {@code a} to {@code b} meets no block that stops sight, walked block by block. */
+    private static boolean clear(boolean[] stops, int w, int h, int d, double[] a, double[] b) {
+        int[] c = new int[3];
+        int[] end = new int[3];
+        int[] step = new int[3];
+        double[] t = new double[3];
+        double[] each = new double[3];
+        for (int i = 0; i < 3; i++) {
+            double far = b[i] - a[i];
+            c[i] = (int) Math.floor(a[i]);
+            end[i] = (int) Math.floor(b[i]);
+            step[i] = far > 0 ? 1 : -1;
+            each[i] = Math.abs(far) < 1e-12 ? 1e18 : 1 / Math.abs(far);
+            t[i] = Math.abs(far) < 1e-12 ? 1e18 : (far > 0 ? c[i] + 1 - a[i] : a[i] - c[i]) * each[i];
+        }
+        for (int n = 0; n < 1000; n++) {
+            if (c[0] >= 0 && c[1] >= 0 && c[2] >= 0 && c[0] < w && c[1] < h && c[2] < d
+                    && stops[(c[1] * d + c[2]) * w + c[0]]) {
+                return false;
+            }
+            if (c[0] == end[0] && c[1] == end[1] && c[2] == end[2]) {
+                return true;
+            }
+            int i = t[0] <= t[1] && t[0] <= t[2] ? 0 : t[1] <= t[2] ? 1 : 2;
+            if (t[i] > 1) {
+                return true;
+            }
+            c[i] += step[i];
+            t[i] += each[i];
+        }
+        return true;
+    }
+
     // ---- standing and walking ------------------------------------------------------------------------------------------
 
     /** A block whose top a mob or a player can stand on. */

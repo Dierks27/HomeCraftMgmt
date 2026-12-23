@@ -2022,6 +2022,12 @@ public final class ClubhouseRoom {
         return near(handParlorRoom, x, y, z, UP_REACH);
     }
 
+    /** Whether feet are inside the generated Game Parlor's walls, wherever its arrival spot is. */
+    boolean inParlorWalls(String worldName, double x, double y, double z) {
+        return !hand && worldName != null && worldName.equalsIgnoreCase(world()) && parlorBuilt()
+                && ClubhousePlanner.parlorInside(site.box()).contains(x, y, z);
+    }
+
     private static boolean near(Place p, double x, double y, double z, double reach) {
         return p != null && Math.abs(x - p.x()) <= reach && Math.abs(z - p.z()) <= reach && Math.abs(y - p.y()) <= 4;
     }

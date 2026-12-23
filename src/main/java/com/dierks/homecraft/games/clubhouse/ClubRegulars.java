@@ -61,8 +61,8 @@ import java.util.UUID;
  * to see, a chunk gone, any trouble) it steps there as it always has.
  *
  * <p><b>Who sees them.</b> Everyone is hidden one by default and shown it: never a player who has NPCs off, and a
- * regular in the Game Parlor only to a player who may go in there (the lever's own permissions). A Bedrock player may
- * not be shown mannequins at all: nothing here depends on it.
+ * regular in the Game Parlor only to a player who is in there too. A Bedrock player may not
+ * be shown mannequins at all: nothing here depends on it.
  *
  * <p>The regulars' trouble is never the Clubhouse's: anything that goes wrong takes them down with one WARN and they
  * are tried again a minute later; trouble with a walk has them step to their places for a minute instead.
@@ -458,12 +458,12 @@ final class ClubRegulars {
         m.getEquipment().setItemInMainHand(null);
     }
 
-    /** Each player in the world sees the regulars meant for them: none with NPCs off; the Parlor's only if allowed. */
+    /** Each player in the world sees the regulars meant for them: none with NPCs off; the Parlor's only in there. */
     private void views(World w, CpuPlayers npcs) {
         for (Player p : w.getPlayers()) {
             Set<UUID> mine = shown.computeIfAbsent(p.getUniqueId(), k -> new HashSet<>());
             boolean wants = npcs.wants(p.getUniqueId());
-            boolean parlor = SideRooms.allOf(SideRooms.PARLOR_WAY_IN, p::hasPermission);
+            boolean parlor = club.games().inParlor(p.getUniqueId()) && ParlorGuard.may(p);
             for (Body b : bodies.values()) {
                 Entity e = b.mannequin == null ? null : Bukkit.getEntity(b.mannequin);
                 if (e == null) {
@@ -479,9 +479,12 @@ final class ClubRegulars {
         }
     }
 
-    /** Whether a regular is shown to a player (pure): they have NPCs on, and a Parlor regular only if they may go in. */
-    static boolean mayShow(boolean wantsNpcs, boolean inParlor, boolean mayEnterParlor) {
-        return wantsNpcs && (!inParlor || mayEnterParlor);
+    /**
+     * Whether a regular is shown to a player (pure): they have NPCs on, and a Parlor regular only if they are in there
+     * too (its name would show through the floor).
+     */
+    static boolean mayShow(boolean wantsNpcs, boolean upstairs, boolean viewerInParlor) {
+        return wantsNpcs && (!upstairs || viewerInParlor);
     }
 
     private void shownForget(UUID mannequin) {
@@ -759,13 +762,13 @@ final class ClubRegulars {
             if (cheer && b.at.kind() == RegularSpots.Kind.TRACK) {
                 m.swingMainHand();
                 m.swingOffHand();
-                w.spawnParticle(Particle.HAPPY_VILLAGER, at.clone().add(0, 2.0, 0), 6, 0.3, 0.2, 0.3, 0.0);
-                w.playSound(at, Sound.ENTITY_VILLAGER_CELEBRATE, 0.4f, 1.3f);
+                sparkle(w, b, Particle.HAPPY_VILLAGER, at.clone().add(0, 2.0, 0), 6, 0.3, 0.2, 0.3, 0.0);
+                sound(w, b, at, Sound.ENTITY_VILLAGER_CELEBRATE, 0.4f, 1.3f);
                 continue;
             }
             if (turn != null && turn.npc() == b.npc && b.at.kind() == RegularSpots.Kind.TABLE && rng.nextInt(2) == 0) {
                 m.swingMainHand(); // it plays its move at the table
-                w.playSound(at, Sound.ITEM_BOOK_PAGE_TURN, 0.3f, 1.4f);
+                sound(w, b, at, Sound.ITEM_BOOK_PAGE_TURN, 0.3f, 1.4f);
             }
             if (wave(m, b, now, visitors)) {
                 continue;
@@ -778,17 +781,36 @@ final class ClubRegulars {
                 case BAR -> {
                     m.getEquipment().setItemInMainHand(new ItemStack(Material.POTION));
                     m.swingMainHand();
-                    w.playSound(at, Sound.ENTITY_GENERIC_DRINK, 0.5f, 1.1f);
-                    w.spawnParticle(Particle.HAPPY_VILLAGER, at.clone().add(0, 1.6, 0), 4, 0.2, 0.2, 0.2, 0.0);
+                    sound(w, b, at, Sound.ENTITY_GENERIC_DRINK, 0.5f, 1.1f);
+                    sparkle(w, b, Particle.HAPPY_VILLAGER, at.clone().add(0, 1.6, 0), 4, 0.2, 0.2, 0.2, 0.0);
                     b.drinking = true;
                 }
                 case SLOTS -> {
                     m.swingMainHand();
-                    w.playSound(at, Sound.BLOCK_NOTE_BLOCK_HAT, 0.25f, 1.8f); // a quiet spin
+                    sound(w, b, at, Sound.BLOCK_NOTE_BLOCK_HAT, 0.25f, 1.8f); // a quiet spin
                 }
-                case TABLE -> w.playSound(at, Sound.ITEM_BOOK_PAGE_TURN, 0.25f, 1.2f);
+                case TABLE -> sound(w, b, at, Sound.ITEM_BOOK_PAGE_TURN, 0.25f, 1.2f);
                 default -> m.setRotation(b.at.yaw() + (rng.nextInt(61) - 30), 0f); // a look about
             }
+        }
+    }
+
+    /** A sound by {@code b}: one in the Game Parlor is heard by those in there alone (plan 20). */
+    private void sound(World w, Body b, Location at, Sound sound, float volume, float pitch) {
+        if (b.upstairs) {
+            club.games().parlorSound(at, sound, volume, pitch);
+        } else {
+            w.playSound(at, sound, volume, pitch);
+        }
+    }
+
+    /** Particles by {@code b}, for the same players. */
+    private void sparkle(World w, Body b, Particle what, Location at, int count, double dx, double dy, double dz,
+                         double speed) {
+        if (b.upstairs) {
+            club.games().parlorParticles(what, at, count, dx, dy, dz, speed);
+        } else {
+            w.spawnParticle(what, at, count, dx, dy, dz, speed);
         }
     }
 

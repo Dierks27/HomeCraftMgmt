@@ -802,10 +802,12 @@ final class SideRooms {
                 p.playSound(e.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 0.9f, 0.8f);
                 p.playSound(p.getLocation(), Sound.BLOCK_WOODEN_DOOR_OPEN, 0.8f, 0.7f);
                 club.moveTo(p, room.parlorArrival());
+                club.parlorGuard().entered(p); // no name tag through the floor, not even for a second
             }
             case "parlor:out" -> {
                 p.playSound(p.getLocation(), Sound.BLOCK_WOODEN_DOOR_CLOSE, 0.8f, 1.0f);
                 club.moveTo(p, room.parlorReturn());
+                club.parlorLeft(p.getUniqueId());
             }
             case RaceShow.KID_TAP -> {
                 // plan 11, the Arcade Room's race table: a chime and sparkles, then the racers' screen through
@@ -832,7 +834,8 @@ final class SideRooms {
                     if (!p.hasPermission(com.dierks.homecraft.games.PlayGate.PERMISSION_CHANCE)) {
                         return; // never an error wall: the machine just doesn't answer
                     }
-                    if (room.inParlor(p.getWorld().getName(), p.getX(), p.getY(), p.getZ())) {
+                    if (ParlorGuard.may(p)
+                            && room.inParlor(p.getWorld().getName(), p.getX(), p.getY(), p.getZ())) {
                         club.games().parlorGuest(p.getUniqueId()); // in now, for this tap's gate
                     }
                     String what = tap.substring("machine:".length());
@@ -861,15 +864,13 @@ final class SideRooms {
         p.spawnParticle(Particle.END_ROD, p.getLocation().add(0, 1, 0), 20, 0.4, 0.7, 0.4, 0.04);
     }
 
-    /** The Clubhouse's visitors standing in the Game Parlor, told to the games (their gate lets chance through there). */
+    /**
+     * The players standing in the Game Parlor, told to the games (their gate lets chance through there, and what is heard
+     * there goes to them alone); plan 20: nobody else may be in there ({@link ParlorGuard}).
+     */
     private void parlorGuests(ClubhouseRoom room, World w) {
-        List<UUID> in = new ArrayList<>();
-        for (Player p : w.getPlayers()) {
-            if (room.inParlor(w.getName(), p.getX(), p.getY(), p.getZ())) {
-                in.add(p.getUniqueId());
-            }
-        }
-        club.games().parlorGuests(in);
+        club.games().parlorGuests(club.parlorGuard().second(w.getPlayers(), ParlorGuard.Where.of(room),
+                club::outOfParlor));
     }
 
     // ---- the secret room's own trophies, one set per visitor -------------------------------------------
@@ -1481,6 +1482,7 @@ final class SideRooms {
         if (club.games() != null) {
             club.games().parlorGuests(List.of());
         }
+        club.parlorGuard().stop();
         applied.clear();
         lavaAt = null;
         cups = List.of();

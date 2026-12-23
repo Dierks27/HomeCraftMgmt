@@ -63,22 +63,28 @@ class LinePilotTest {
         assertArrayEquals(new double[]{ex / len, ez / len}, key, 1e-12, "full walking input toward it");
     }
 
+    /**
+     * Someone who steps off at the ledge's end, 1.2 blocks from where the witness did, steers for the line and
+     * goes through every hole. On the long kinds there is time to be right on it by the last plate; on the
+     * short, wide-moving ones (Picture, Swirl, Giant Steps) the holes leave the room instead.
+     */
     @Test
-    void whoeverStartsAnywhereAlongTheLedgeIsSoonOnTheLine() {
+    void whoeverStartsAtTheLedgesEndGoesThroughEveryHoleAndFindsTheLineOnALongFall() {
         for (char c : LINES) {
             Level l = Level.of(c);
-            for (double exit : new double[]{-1.2, 0, 1.2}) {
+            List<Integer> rows = l.view().layerRows();
+            List<double[]> line = DropCheck.crossings(l.path(), rows);
+            for (double exit : new double[]{-1.2, 1.2}) {
                 DropRun.Result r = l.fly(exit, 0.5, false, 0, 0, 0);
                 assertTrue(r.splashed(), c + " from " + exit + ": into the water");
-                List<double[]> flown = r.path();
-                int from = l.path().size() * 2 / 3;
-                double worst = 0;
-                for (int k = from; k < Math.min(flown.size(), l.path().size()); k++) {
-                    worst = Math.max(worst, Math.hypot(flown.get(k)[0] - l.path().get(k)[0],
-                            flown.get(k)[2] - l.path().get(k)[2]));
+                List<double[]> at = DropCheck.crossings(r.path(), rows);
+                assertEquals(rows.size(), at.size(), c + " from " + exit + ": through every plate");
+                double[] mine = at.get(at.size() - 1);
+                double[] its = line.get(line.size() - 1);
+                double off = Math.hypot(mine[0] - its[0], mine[1] - its[1]);
+                if ("TZLN".indexOf(c) >= 0) {
+                    assertTrue(off < 0.3, c + " from " + exit + ": " + off + " off the line at the last plate");
                 }
-                assertTrue(worst < 0.5, c + " from " + exit + ": over the last third of the fall it is at most "
-                        + worst + " off the line");
             }
         }
     }

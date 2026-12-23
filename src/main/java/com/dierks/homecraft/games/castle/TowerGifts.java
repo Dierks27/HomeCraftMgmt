@@ -507,6 +507,9 @@ final class TowerGifts {
         if (rules.get().gifts() <= HORSE || onItsWay == HORSE) {
             return;
         }
+        if (rider == null) {
+            kit.seats().up(p.getUniqueId()); // from the window seat straight into the saddle
+        }
         if (rider == null && kit.stage().sit(p, saddle())) {
             rider = p.getUniqueId();
             kit.stage().sound(saddle(), "entity.horse.saddle", 0.8, 1.2);

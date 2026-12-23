@@ -169,6 +169,24 @@ class CastleSeatsTest {
         assertFalse(stage.sits(lilah.getUniqueId()));
     }
 
+    @Test
+    void fromTheWindowSeatIntoTheSaddle() {
+        stage.kit.evening().gifts(5);
+        Player lilah = stage.join("Lilah", true);
+        int window = 0;
+        while (FakeStage.SITE.area(seat(window).at().x(), seat(window).at().y(), seat(window).at().z()) != Area.TOWER_ROOM) {
+            window++;
+        }
+        stage.where.put(lilah, FakeStage.SITE.spot("tower_room"));
+        stage.run(40);
+        stage.tap(lilah, CastleSite.BENCH + (window - STOOLS));
+        assertTrue(seats.sits(lilah.getUniqueId()));
+        stage.tap(lilah, "gift:" + 3);
+        assertFalse(seats.sits(lilah.getUniqueId()));
+        assertTrue(stage.sits(lilah.getUniqueId()), "she rides");
+        stage.leave(lilah);
+    }
+
     /** The colours are the tea table's: a guest's or nobody's white, the first player's pink, the second's blue. */
     @Test
     void whoseStoolItIsCanBeSeen() {

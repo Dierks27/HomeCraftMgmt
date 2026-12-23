@@ -989,6 +989,7 @@ class GamesConfigTest {
         junk.put("origin", List.of(7940, 9999, 8550));
         junk.put("max_players", 99);
         junk.put("idle_minutes", 0);
+        junk.put("clue_pictures", false);
         com.dierks.homecraft.games.castle.CastleSettings read = com.dierks.homecraft.games.castle.CastleSettings
                 .parse(new GamesConfig.Node("games.castle", junk, warns::add), c);
         assertEquals(7936, read.origin().get(0), "onto the 16-block grid");
@@ -996,6 +997,7 @@ class GamesConfigTest {
         assertTrue(read.box().maxY() <= com.dierks.homecraft.games.gen.engine.Regions.MAX_Y, "its spire in the world");
         assertEquals(12, read.maxPlayers());
         assertEquals(5, read.idleMinutes());
+        assertTrue(c.cluePictures() && !read.cluePictures());
         assertEquals(4, warns.size(), "each clamp is said: " + warns);
     }
 }

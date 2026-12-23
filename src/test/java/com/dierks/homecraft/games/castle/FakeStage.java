@@ -56,6 +56,11 @@ final class FakeStage implements CastleStage, CastleScreens {
     final Map<UUID, String> hands = new HashMap<>();
     /** What is on each head from {@link #hat}. */
     final Map<UUID, Material> hats = new HashMap<>();
+    /** The crown each was lent, and how many lost tiaras each has found (three: the Rose Tiara is theirs). */
+    final Map<UUID, String> crowns = new HashMap<>();
+    final Map<UUID, Integer> tiaras = new HashMap<>();
+    /** Who was told that the Rose Tiara is theirs. */
+    final List<UUID> kept = new ArrayList<>();
     /** The chests and hat boxes whose lids are up. */
     final Set<Cell> lids = new HashSet<>();
     final Map<UUID, Map<String, Long>> counters = new HashMap<>();
@@ -288,6 +293,39 @@ final class FakeStage implements CastleStage, CastleScreens {
     @Override
     public List<String> outfit(Player player) {
         return List.of("dress_pink");
+    }
+
+    @Override
+    public boolean owns(Player player, String piece) {
+        return "tiara_rose".equals(piece) && tiaras.getOrDefault(player.getUniqueId(), 0) >= 3;
+    }
+
+    @Override
+    public Prize hunted(Player player) {
+        if (owns(player, "tiara_rose")) {
+            return null;
+        }
+        int n = tiaras.merge(player.getUniqueId(), 1, Integer::sum);
+        return new Prize(n, 3, n == 3);
+    }
+
+    @Override
+    public void crown(Player player, String piece, boolean keep) {
+        if (hats.containsKey(player.getUniqueId())) {
+            throw new AssertionError("a crown under a " + hats.get(player.getUniqueId()));
+        }
+        crowns.put(player.getUniqueId(), piece);
+        if (keep) {
+            if (!"tiara_rose".equals(piece)) {
+                throw new AssertionError("only the Rose Tiara is kept, not " + piece);
+            }
+            kept.add(player.getUniqueId());
+        }
+    }
+
+    @Override
+    public void uncrown(UUID player) {
+        crowns.remove(player);
     }
 
     @Override

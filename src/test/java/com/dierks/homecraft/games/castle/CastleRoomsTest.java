@@ -50,7 +50,7 @@ class CastleRoomsTest {
         for (CastleActivity a : CastleActivity.values()) {
             keys.add("level." + a.id());
         }
-        keys.addAll(List.of("mirror", "unicorn", "hostess"));
+        keys.addAll(List.of("mirror", "unicorn", "hostess", "jewelbox", "parrot"));
         // the places worth standing in: every room's middle, and the tea room and the dance floor more often
         List<String> spots = List.of("hall", "tea_room", "tea_room", "ballroom", "ballroom", "gallery", "tower_room");
         for (long seed = 0; seed < 60; seed++) {
@@ -99,7 +99,7 @@ class CastleRoomsTest {
                 List.copyOf(stage.players).forEach(stage::leave);
             }
             assertEquals(0, stage.standing.size(), "seed " + seed);
-            assertTrue(stage.lids.isEmpty() && stage.hands.isEmpty() && stage.hats.isEmpty());
+            assertTrue(stage.lids.isEmpty() && stage.hands.isEmpty() && stage.hats.isEmpty() && stage.crowns.isEmpty());
         }
     }
 }

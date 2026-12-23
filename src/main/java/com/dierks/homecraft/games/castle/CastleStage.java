@@ -19,7 +19,7 @@ import java.util.function.Consumer;
  * left standing" or "did that place give itself away" is a question with an answer.
  *
  * <p>A room of the castle seldom needs this itself: it shows things with {@link CastleProps}, moves figures with
- * {@link CastleFigures}, and uses the stage for {@link #sound}, {@link #sparkle}, {@link #hold} and {@link #hat}, and for
+ * {@link CastleFigures}, and uses the stage for {@link #sound}, {@link #sparkle} and {@link #hat}, and for
  * what a block of the castle can do ({@link #lid}, {@link #wobble}, {@link #ring}). Whatever stands is
  * tagged as the castle's, never saved, and swept when the castle starts. Main thread only.
  */
@@ -133,7 +133,10 @@ interface CastleStage {
     /** Where a player stands and which way they look. */
     Spot where(Player player);
 
-    /** A picture in their hand until {@link #hold} says otherwise: a model of {@code CastleArt}; {@code null}: nothing. */
+    /**
+     * A picture in their hand until {@link #hold} says otherwise: a model of {@code CastleArt}; {@code null}: nothing.
+     * Rooms ask {@link CastleHands}, which knows whose it is.
+     */
     void hold(Player player, String art, String name);
 
     /**
@@ -144,6 +147,31 @@ interface CastleStage {
 
     /** What they have on from the Wardrobe (piece ids). */
     List<String> outfit(Player player);
+
+    /** Whether a piece of the Wardrobe is theirs for good. */
+    boolean owns(Player player, String piece);
+
+    /**
+     * One more lost tiara found counts towards the Rose Tiara, written down at once.
+     *
+     * @param have so many now, of {@code need}
+     * @param now  it became theirs with this one: {@link #crown} says so to them, and puts it on for good
+     */
+    record Prize(int have, int need, boolean now) {
+    }
+
+    /** One more for them, or {@code null} when it is theirs already, or can't be. */
+    Prize hunted(Player player);
+
+    /**
+     * A crown of the Wardrobe on their head until {@link #uncrown}, whatever they have on, for everybody to see.
+     *
+     * @param keep it is the Rose Tiara and has just become theirs ({@link Prize#now})
+     */
+    void crown(Player player, String piece, boolean keep);
+
+    /** The crown they were lent goes back; nothing, when they had none. */
+    void uncrown(UUID player);
 
     // ---- sounds and sparkles --------------------------------------------------------------------------------------------------
 

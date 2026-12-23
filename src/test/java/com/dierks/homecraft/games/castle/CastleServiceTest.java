@@ -217,10 +217,10 @@ class CastleServiceTest {
         begin();
         built();
         assertTrue(service.builtWith(host.settings, "games"));
-        CastleSettings moved = new CastleSettings(true, List.of(9104, 144, 8544), 2, 60);
+        CastleSettings moved = new CastleSettings(true, List.of(9104, 144, 8544), 2, 60, true);
         assertFalse(service.builtWith(moved, "games"), "another corner: visitors go back, then a new one starts");
         assertFalse(service.builtWith(host.settings, "other"), "another world too");
-        assertTrue(service.builtWith(new CastleSettings(true, CastleSettings.ORIGIN, 9, 30), "games"),
+        assertTrue(service.builtWith(new CastleSettings(true, CastleSettings.ORIGIN, 9, 30, true), "games"),
                 "how many may come and how long they may rest is read as it goes");
     }
 

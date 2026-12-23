@@ -3377,6 +3377,9 @@ games:
     max_players: 6
     # A visitor who neither steps nor taps for this many minutes goes home (5-240), warned a minute before.
     idle_minutes: 60
+    # The lost tiara: a picture of the KIND of thing each jewel is in (a vase, a bookcase...), over the
+    # cushion in the hall. Nothing ever shows the place itself. false = no picture at all.
+    clue_pictures: true
 
 # ---------------------------------------------------------------------
 #  The Kitchen (0.63)
@@ -3537,12 +3540,14 @@ dressup:
     wings_fairy: 60
     wings_butterfly: 60
   # The small goals (1-10000): pick this many flowers for the Flower Crown, feed this many
-  # animals for the Meadow Dress, jump this many times for the Glass Slippers. (The Star Tiara
-  # is for the first look in the mirror.)
+  # animals for the Meadow Dress, jump this many times for the Glass Slippers, find the lost
+  # tiara in Rosebell Castle this many times for the Rose Tiara. (The Star Tiara is for the
+  # first look in the mirror.)
   goals:
     flowers: 10
     animals: 6
     jumps: 100
+    tiara: 3
 
 # ---------------------------------------------------------------------
 #  The unicorn

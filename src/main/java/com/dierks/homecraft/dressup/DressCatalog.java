@@ -9,13 +9,13 @@ import java.util.Locale;
 
 /**
  * The Wardrobe's catalog (the owner: "She is going into her princess phase ... She takes her little magic wand
- * everywhere!!"): five things for the head, six dresses, three pairs of shoes and two pairs of wings.
+ * everywhere!!"): six things for the head, six dresses, three pairs of shoes and two pairs of wings.
  *
  * <p><b>How each is got.</b> Everyone starts with the Gold Crown and the Pink Dress. Most of the rest are bought with
  * tokens in the Wardrobe (modest prices: a day or two of the kids' games each; {@code dressup.prices} changes them),
- * and four are earned by a small picture goal ({@link Goal}): the Flower Crown for picking flowers, the Meadow Dress for
- * feeding animals, the Glass Slippers for jumping and the Star Tiara for finding the mirror in the Clubhouse. An admin
- * gives any of them with {@code /hcm wardrobe give}.
+ * and five are earned by a small picture goal ({@link Goal}): the Flower Crown for picking flowers, the Meadow Dress for
+ * feeding animals, the Glass Slippers for jumping, the Star Tiara for finding the mirror in the Clubhouse and the Rose
+ * Tiara for finding the lost tiara in Rosebell Castle three times. An admin gives any of them with {@code /hcm wardrobe give}.
  *
  * <p>Pure: no server. <b>Append only</b>: an owned piece is a row named by its id, so an id is never renamed or reused.
  */
@@ -24,6 +24,9 @@ public final class DressCatalog {
     /** The first crown and the first dress: everyone's from the start. */
     public static final String STARTER_HEAD = "crown_gold";
     public static final String STARTER_DRESS = "dress_pink";
+
+    /** The one that is lost and found in Rosebell Castle. */
+    public static final String ROSE_TIARA = "tiara_rose";
 
     /** Every piece, in the order the Wardrobe shows them (by kind, then as listed). */
     public static final List<Piece> ALL = List.of(
@@ -37,6 +40,8 @@ public final class DressCatalog {
                     0xF5C431),
             new Piece("hat_princess", Kind.HEAD, "Princess Hat", 50, null, false, Material.LEATHER_HELMET, 0xFF8FC8,
                     0xF5C431),
+            new Piece(ROSE_TIARA, Kind.HEAD, "Rose Tiara", 0, Goal.TIARA, false, Material.GOLDEN_HELMET, 0xF7B0A0,
+                    0xF2447F),
             // ---- dresses ----
             new Piece(STARTER_DRESS, Kind.DRESS, "Pink Dress", 0, null, true, Material.LEATHER_CHESTPLATE, 0xFF8FC8,
                     0xFFFFFF),

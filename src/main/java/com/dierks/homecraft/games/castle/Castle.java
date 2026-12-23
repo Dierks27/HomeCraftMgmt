@@ -128,6 +128,7 @@ public final class Castle implements Game {
             }
         }), new LiveCastleScreens(this, stage), new Random());
         this.toy = new CastleToy(stage, taps, () -> ready() ? CastleToySpot.place(games()) : null, this::fromToy);
+        kit.settings(this::settings);
         rooms.addAll(rooms(kit, System::currentTimeMillis));
     }
 
@@ -141,7 +142,7 @@ public final class Castle implements Game {
         all.add(new CastleScenery(kit, () -> offered(all)));
         all.add(new TeaParty(kit, clock));
         all.add(new RoyalBall(kit));
-        all.add(new TiaraHunt(kit));
+        all.add(new TiaraHunt(kit, clock));
         all.add(new LadyThimble(kit, () -> offered(all), clock));
         return all;
     }

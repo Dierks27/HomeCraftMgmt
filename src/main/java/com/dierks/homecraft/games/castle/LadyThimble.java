@@ -50,6 +50,8 @@ final class LadyThimble implements CastleRoom {
     private CastleActivity target;
     private int alone;
     private int seconds;
+    /** She is wanted where she stands for so many seconds more. */
+    private int busy;
 
     /**
      * @param offered what there is to do now, in the order she would lead to it
@@ -61,6 +63,7 @@ final class LadyThimble implements CastleRoom {
         this.offered = offered;
         this.clock = clock;
         kit.taps().answer(KEY, this::tapped);
+        kit.hostess(this);
     }
 
     /** What she wears: a purple gown and a princess's hat, as each player's pack draws them. */
@@ -114,6 +117,13 @@ final class LadyThimble implements CastleRoom {
         if (lady == null) {
             return;
         }
+        if (walking) {
+            return; // asked twice (she was wanted elsewhere in between)
+        }
+        if (busy > 0) {
+            set.after(20, this::lead);
+            return;
+        }
         target = kit.evening().next(offered.get());
         led = true;
         lady.wear(PICTURE, Prop.art(target == null ? "castle_bell" : target.art(), lady.at()).scale(0.75).upright()
@@ -130,6 +140,53 @@ final class LadyThimble implements CastleRoom {
             walking = false;
             greet(lady);
         });
+    }
+
+    /**
+     * She is wanted beside the pedestal (to crown somebody): she is there at once, in a puff of petals when she was
+     * somewhere else, bows to whoever stands at {@code them}, and leads nobody on for so many seconds.
+     *
+     * @return where she stands, or {@code null} when she isn't here
+     */
+    Spot attend(Spot them, int seconds) {
+        Figure lady = set.figures().get(NAME);
+        if (lady == null) {
+            return null;
+        }
+        List<Spot> way = line(CastleActivity.TIARA);
+        Spot post = way.get(way.size() - 1);
+        if (lady.at().from(post) > 0.5) {
+            puff(lady.at());
+            puff(post);
+        }
+        lady.place(them == null ? post : post.facing(them));
+        lady.wear(PICTURE, Prop.art(CastleActivity.TIARA.art(), lady.at()).scale(0.75).upright().light(15), 2.35, 0);
+        lady.bow();
+        trail = way;
+        target = CastleActivity.TIARA;
+        walking = false;
+        led = true;
+        alone = 0;
+        busy = seconds;
+        return post;
+    }
+
+    /**
+     * Something of {@code at} is still to come, though its rose is lit already (a crowning): said once a second, she waits
+     * where she is beside it and leads nobody on. Nothing, when she is elsewhere.
+     */
+    void stay(CastleActivity at) {
+        if (target == at && !walking) {
+            busy = Math.max(busy, 2);
+        }
+    }
+
+    /** She claps, or waves: a gesture of somebody else's moment. */
+    void wave() {
+        Figure lady = set.figures().get(NAME);
+        if (lady != null) {
+            lady.wave();
+        }
     }
 
     /** Her line from the hall's middle to an activity, or to the tower's arch. */
@@ -182,6 +239,10 @@ final class LadyThimble implements CastleRoom {
     public void second() {
         seconds++;
         Figure lady = set.figures().get(NAME);
+        if (busy > 0) {
+            busy--;
+            return;
+        }
         if (lady == null || !led) {
             return;
         }
@@ -250,5 +311,6 @@ final class LadyThimble implements CastleRoom {
         led = false;
         target = null;
         alone = 0;
+        busy = 0;
     }
 }

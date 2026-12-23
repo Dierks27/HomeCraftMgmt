@@ -1,8 +1,10 @@
 package com.dierks.homecraft.games.castle;
 
+import com.dierks.homecraft.dressup.DressCatalog;
 import com.dierks.homecraft.dressup.DressItems;
 import com.dierks.homecraft.dressup.DressRules;
 import com.dierks.homecraft.dressup.DressService;
+import com.dierks.homecraft.dressup.Goal;
 import com.dierks.homecraft.dressup.Outfit;
 import com.dierks.homecraft.games.castle.CastleSite.Cell;
 import com.dierks.homecraft.games.castle.CastleSite.Spot;
@@ -77,6 +79,8 @@ final class LiveCastleStage implements CastleStage {
     private final Map<UUID, Map<Player, List<String>>> sent = new HashMap<>();
     /** Who has just changed: the server's own news of it goes out first, or it would undo the pack's look again. */
     private final Set<UUID> changed = new HashSet<>();
+    /** Who wears a gold helmet for a crown, since nobody is dressed up here: a silly hat goes over it and off again. */
+    private final Set<UUID> helmets = new HashSet<>();
     /** The chests and hat boxes whose lids are up. */
     private final Set<Cell> lids = new HashSet<>();
 
@@ -291,7 +295,7 @@ final class LiveCastleStage implements CastleStage {
      * the last time waits for the next.
      */
     void dressed() {
-        DressService wardrobe = game.plugin() == null ? null : game.plugin().wardrobe();
+        DressService wardrobe = wardrobe();
         for (Map.Entry<UUID, Body> e : people.entrySet()) {
             if (changed.remove(e.getKey()) || wardrobe == null || e.getValue().outfit().isEmpty()
                     || !(standing.get(e.getKey()) instanceof Mannequin m) || !m.isValid()) {
@@ -388,13 +392,58 @@ final class LiveCastleStage implements CastleStage {
             KitItems.put(inv, HEAD, KitItems.tag(game, HAT, new ItemStack(hat), "&f" + name));
         } else if (HAT.equals(KitItems.action(inv.getItem(HEAD)))) {
             KitItems.clear(inv, HEAD);
+            if (helmets.contains(player.getUniqueId())) {
+                hat(player, Material.GOLDEN_HELMET, "Tiara");
+            }
         }
     }
 
     @Override
     public List<String> outfit(Player player) {
-        DressService wardrobe = game.plugin() == null ? null : game.plugin().wardrobe();
-        return wardrobe == null ? List.of() : List.copyOf(wardrobe.outfit(player.getUniqueId()).ids());
+        DressService wardrobe = wardrobe();
+        return wardrobe == null ? List.of() : List.copyOf(wardrobe.shown(player.getUniqueId()).ids());
+    }
+
+    private DressService wardrobe() {
+        return game.plugin() == null ? null : game.plugin().wardrobe();
+    }
+
+    @Override
+    public boolean owns(Player player, String piece) {
+        DressService wardrobe = wardrobe();
+        return wardrobe != null && wardrobe.owns(player.getUniqueId(), DressCatalog.get(piece));
+    }
+
+    @Override
+    public Prize hunted(Player player) {
+        DressService wardrobe = wardrobe();
+        if (wardrobe == null || !wardrobe.on(player) || !wardrobe.ready(player.getUniqueId())
+                || owns(player, DressCatalog.ROSE_TIARA)) {
+            return null;
+        }
+        boolean now = wardrobe.tally(player, Goal.TIARA, 1);
+        int need = wardrobe.settings().target(Goal.TIARA);
+        return new Prize(now ? need : (int) Math.min(need, wardrobe.goal(player.getUniqueId(), Goal.TIARA)), need, now);
+    }
+
+    @Override
+    public void crown(Player player, String piece, boolean keep) {
+        DressService wardrobe = wardrobe();
+        if (wardrobe != null && keep) {
+            wardrobe.earned(player, DressCatalog.get(piece));
+        } else if (wardrobe == null || !wardrobe.lend(player, DressCatalog.get(piece))) {
+            helmets.add(player.getUniqueId());
+            hat(player, Material.GOLDEN_HELMET, "Tiara"); // nobody is dressed here: a gold helmet will do
+        }
+    }
+
+    @Override
+    public void uncrown(UUID player) {
+        helmets.remove(player);
+        DressService wardrobe = wardrobe();
+        if (wardrobe != null) {
+            wardrobe.unlend(player);
+        }
     }
 
     // ---- sounds and sparkles -------------------------------------------------------------------------------------------------------------

@@ -21,11 +21,14 @@ import java.util.List;
  * @param origin      the box's min corner {x, y, z}; x and z on the 16-block grid
  * @param maxPlayers  the most visitors at once
  * @param idleMinutes a visitor who neither moves nor taps for this long goes home
+ * @param cluePictures whether the lost tiara's hunt shows what kind of thing each jewel is in
  */
-public record CastleSettings(boolean enabled, List<Integer> origin, int maxPlayers, int idleMinutes) {
+public record CastleSettings(boolean enabled, List<Integer> origin, int maxPlayers, int idleMinutes,
+                             boolean cluePictures) {
 
     /** The leaves under {@code games.castle}, in config order. */
-    public static final List<String> KEYS = List.of("enabled", "origin", "max_players", "idle_minutes");
+    public static final List<String> KEYS = List.of("enabled", "origin", "max_players", "idle_minutes",
+            "clue_pictures");
 
     /**
      * The shipped corner: east of the Floor Is Lava on the Clubhouse's row, 576 blocks from it and more from everything
@@ -44,7 +47,7 @@ public record CastleSettings(boolean enabled, List<Integer> origin, int maxPlaye
 
     /** The shipped settings: on, at {@link #ORIGIN}, 6 visitors, home after an hour of standing still. */
     public static CastleSettings defaults() {
-        return new CastleSettings(true, ORIGIN, 6, 60);
+        return new CastleSettings(true, ORIGIN, 6, 60, true);
     }
 
     /** Read {@code games.castle} over {@code d}; never throws. */
@@ -62,7 +65,7 @@ public record CastleSettings(boolean enabled, List<Integer> origin, int maxPlaye
             origin = List.of(x, y, z);
         }
         return new CastleSettings(enabled, origin, n.whole("max_players", d.maxPlayers(), 1, MAX_PLAYERS),
-                n.whole("idle_minutes", d.idleMinutes(), MIN_IDLE, MAX_IDLE));
+                n.whole("idle_minutes", d.idleMinutes(), MIN_IDLE, MAX_IDLE), n.bool("clue_pictures", d.cluePictures()));
     }
 
     /** The castle's box, {@value CastlePlanner#SIZE_X} x {@value CastlePlanner#SIZE_Y} x {@value CastlePlanner#SIZE_Z}. */

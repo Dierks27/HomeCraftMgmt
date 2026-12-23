@@ -282,6 +282,26 @@ public final class DressArt {
                     flower(p, f[0], f[1], f[2]);
                 }
             }
+            case "tiara_rose" -> { // an arch of rose gold, a rose on its peak and at each end, a jewel of each colour
+                int dark = shade(piece.colour(), 0.72);
+                p.fill(ellipse(16, 27, 13.5, 14).minus(ellipse(16, 31.5, 11.5, 12)).and(Paint.above(27)), piece.colour());
+                p.over(ellipse(16, 27, 13.5, 14).minus(ellipse(16, 28.2, 13.2, 13.4)), dark);
+                p.fill(poly(11, 18, 16, 7, 21, 18), piece.colour());
+                p.over(poly(11, 18, 16, 7, 13.5, 18), 0xFFDCCB);
+                p.fill(poly(5.5, 21, 8, 13.5, 11, 18.5), piece.colour());
+                p.fill(poly(21, 18.5, 24, 13.5, 26.5, 21), piece.colour());
+                p.fill(circle(13.4, 9.4, 1.6), 0x5DB548);
+                p.fill(circle(18.6, 9.4, 1.6), 0x5DB548);
+                rose(p, 16, 6.5, 3.6, piece.accent());
+                rose(p, 5, 24, 3, piece.accent());
+                rose(p, 27, 24, 3, piece.accent());
+                p.fill(rect(14, 13, 18, 18), 0x2FBF5B);
+                p.dot(14, 13, 0xBDF5CB);
+                p.fill(circle(10.2, 18.5, 1.8), 0xE5233A);
+                p.dot(9, 17, 0xFFB3BD);
+                p.fill(circle(21.8, 18.5, 1.8), 0x3F8BE5);
+                p.dot(21, 17, 0xC6E2FF);
+            }
             default -> { // hat_princess: a tall cone, a gold band, a veil from its tip
                 p.fill(poly(22, 3, 30, 9, 29, 22, 25, 15, 24, 6), 0xFFF0F8); // the veil, behind
                 p.over(poly(26, 8, 29, 11, 28.5, 20, 26, 14), 0xF6D3E8);
@@ -295,6 +315,14 @@ public final class DressArt {
                 p.fill(star(16, 19, 2.2, 1.0), GOLD_LIGHT);
             }
         }
+    }
+
+    /** A rose from the front: petals round a pale heart. */
+    private static void rose(Paint p, double cx, double cy, double r, int petal) {
+        p.fill(circle(cx, cy, r), petal);
+        p.over(circle(cx - r * 0.25, cy - r * 0.25, r * 0.68), 0xFF8FB5);
+        p.over(circle(cx, cy, r * 0.42), petal);
+        p.over(circle(cx, cy, r * 0.2), 0xFFE08A);
     }
 
     /** A little five-petalled flower. */
@@ -554,6 +582,38 @@ public final class DressArt {
                 }
                 return new Shape3(sw, b);
             }
+            case "tiara_rose" -> {
+                Piece piece = DressCatalog.get(name);
+                int gold = piece.colour();
+                int[] sw = {gold, shade(gold, 0.72), 0xFFDCCB, piece.accent(), 0xFF8FB5, 0xFFE08A, 0x5DB548, 0xE5233A,
+                        0x2FBF5B, 0x3F8BE5, 0xFFF6F0};
+                // an open band of rose gold, rising in curls to a peak
+                b.add(new Box(2.2, 14.6, 2.5, 13.8, 16, 3.6, 0));
+                b.add(new Box(2.2, 14.6, 3.6, 3.3, 16, 10.4, 0));
+                b.add(new Box(12.7, 14.6, 3.6, 13.8, 16, 10.4, 0));
+                b.add(new Box(2.1, 14.3, 2.4, 13.9, 14.8, 3.7, 1));
+                b.add(new Box(5.4, 16, 2.6, 10.6, 17.1, 3.5, 0));
+                b.add(new Box(6.2, 17.1, 2.6, 9.8, 18.4, 3.5, 0));
+                b.add(new Box(7, 18.4, 2.7, 9, 20, 3.4, 0));
+                for (double[] s : new double[][]{{3.7, 17.2, 1.1}, {4.9, 18, 0.9}, {10.2, 18, 0.9}, {11.2, 17.2, 1.1}}) {
+                    b.add(new Box(s[0], 16, 2.7, s[0] + s[2], s[1], 3.4, 0)); // a point, and a pearl on it
+                    b.add(new Box(s[0] + 0.1, s[1], 2.65, s[0] + s[2] - 0.1, s[1] + 0.8, 3.45, 10));
+                }
+                // a rose on the peak and one at each temple, with their leaves
+                rose(b, 8, 21.2, 1.9);
+                rose(b, 2.5, 17, 1.4);
+                rose(b, 13.5, 17, 1.4);
+                b.add(new Box(5.1, 19.8, 2.7, 6.9, 20.7, 3.3, 6));
+                b.add(new Box(9.1, 19.8, 2.7, 10.9, 20.7, 3.3, 6));
+                // the three jewels, in rose gold settings: red, green, blue from the left, as somebody sees them
+                b.add(new Box(7, 16.7, 2.2, 9, 18.7, 2.6, 2));
+                b.add(new Box(7.2, 16.9, 1.8, 8.8, 18.5, 2.3, 8));
+                b.add(new Box(4, 14.8, 2.1, 5.6, 16.4, 2.5, 2));
+                b.add(new Box(4.2, 15, 1.8, 5.4, 16.2, 2.2, 9));
+                b.add(new Box(10.4, 14.8, 2.1, 12, 16.4, 2.5, 2));
+                b.add(new Box(10.6, 15, 1.8, 11.8, 16.2, 2.2, 7));
+                return new Shape3(sw, b);
+            }
             case "hat_princess" -> {
                 Piece piece = DressCatalog.get(name);
                 int[] sw = {piece.colour(), shade(piece.colour(), 0.82), GOLD, GOLD_DARK, 0xFFF0F8, 0xF6D3E8,
@@ -591,6 +651,14 @@ public final class DressArt {
                 return null;
             }
         }
+    }
+
+    /** A rose on the front of the Rose Tiara, {@code r} wide each way about (x, y): two plates of petals and a heart. */
+    private static void rose(List<Box> b, double x, double y, double r) {
+        b.add(new Box(x - r, y - r * 0.6, 2.4, x + r, y + r * 0.6, 3.7, 3));
+        b.add(new Box(x - r * 0.6, y - r, 2.45, x + r * 0.6, y + r, 3.65, 3));
+        b.add(new Box(x - r * 0.65, y - r * 0.65, 2, x + r * 0.65, y + r * 0.65, 2.4, 4));
+        b.add(new Box(x - r * 0.28, y - r * 0.28, 1.75, x + r * 0.28, y + r * 0.28, 2, 5));
     }
 
     /** Four walls of a square ring from {@code lo} to {@code hi} (x and z), {@code t} thick. */

@@ -37,18 +37,22 @@ final class CastleKit {
     private final Supplier<CastleSite> site;
     private final Supplier<List<Player>> visitors;
     private final CastleStage stage;
+    private final CastleHands hands;
     private final CastleTaps taps;
     private final CastleLevels levels;
     private final CastleScreens screens;
     private final Random random;
     private final List<CastleSet> sets = new ArrayList<>();
     private CastleEvening evening;
+    private Supplier<CastleSettings> settings = CastleSettings::defaults;
+    private LadyThimble hostess;
 
     CastleKit(Supplier<CastleSite> site, Supplier<List<Player>> visitors, CastleStage stage, CastleTaps taps,
               CastleLevels levels, CastleScreens screens, Random random) {
         this.site = site;
         this.visitors = visitors;
         this.stage = stage;
+        this.hands = new CastleHands(stage);
         this.taps = taps;
         this.levels = levels;
         this.screens = screens;
@@ -61,9 +65,14 @@ final class CastleKit {
         return site.get();
     }
 
-    /** Sounds, sparkles, lids and bells, what is in a hand or on a head, where a player stands. */
+    /** Sounds, sparkles, lids and bells, what is on a head, where a player stands. */
     CastleStage stage() {
         return stage;
+    }
+
+    /** What each visitor carries, whichever room it is of. */
+    CastleHands hands() {
+        return hands;
     }
 
     CastleTaps taps() {
@@ -83,6 +92,24 @@ final class CastleKit {
     /** The screens with pictures to choose from. */
     CastleScreens screens() {
         return screens;
+    }
+
+    /** The castle's settings as they are now ({@code games.castle}). */
+    CastleSettings settings() {
+        return settings.get();
+    }
+
+    void settings(Supplier<CastleSettings> settings) {
+        this.settings = settings;
+    }
+
+    /** Lady Thimble, for something she does herself ({@link LadyThimble#attend}); {@code null} when nobody made her. */
+    LadyThimble hostess() {
+        return hostess;
+    }
+
+    void hostess(LadyThimble lady) {
+        this.hostess = lady;
     }
 
     Random random() {
@@ -140,6 +167,7 @@ final class CastleKit {
     /** Whatever anybody left standing goes, and every lid is down. */
     void clear() {
         sets.forEach(CastleSet::clear);
+        hands.clear();
         stage.lidsDown();
     }
 }

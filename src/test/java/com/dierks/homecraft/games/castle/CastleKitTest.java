@@ -9,6 +9,7 @@ import com.dierks.homecraft.games.castle.CastleSite.Spot;
 import com.dierks.homecraft.games.castle.CastleStage.Body;
 import com.dierks.homecraft.games.castle.CastleStage.Shown;
 import com.dierks.homecraft.games.castle.CastleStage.TapBox;
+import com.dierks.homecraft.pack.CastleArt;
 import org.bukkit.Material;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
@@ -43,21 +44,22 @@ class CastleKitTest {
 
     @Test
     void whoeverHasThePackSeesTheModelAndEverybodyElseThePlainLook() {
+        String plain = CastleArt.get("castle_giftbox").plain().get(0).material().name();
         Player lilah = stage.join("Lilah", true);
         Player dad = stage.join("Dad", false);
         stage.run(1);
         List<String> before = stage.sees(dad);
-        set.props().put("pot", Prop.art("castle_teapot", at));
-        assertTrue(stage.sees(lilah).contains("castle_teapot") && !stage.sees(lilah).contains("FLOWER_POT"));
-        assertTrue(stage.sees(dad).contains("FLOWER_POT") && !stage.sees(dad).contains("castle_teapot"));
+        set.props().put("pot", Prop.art("castle_giftbox", at));
+        assertTrue(stage.sees(lilah).contains("castle_giftbox") && !stage.sees(lilah).contains(plain));
+        assertTrue(stage.sees(dad).contains(plain) && !stage.sees(dad).contains("castle_giftbox"));
         Player gran = stage.join("Gran", true);
         stage.run(20);
-        assertTrue(stage.sees(gran).contains("castle_teapot"), "somebody new sees it within a second");
+        assertTrue(stage.sees(gran).contains("castle_giftbox"), "somebody new sees it within a second");
         stage.pack.remove(lilah);
         stage.run(20);
-        assertTrue(stage.sees(lilah).contains("FLOWER_POT") && !stage.sees(lilah).contains("castle_teapot"), "her pack is off");
+        assertTrue(stage.sees(lilah).contains(plain) && !stage.sees(lilah).contains("castle_giftbox"), "her pack is off");
         set.props().take("pot");
-        assertFalse(stage.sees(dad).contains("FLOWER_POT"));
+        assertFalse(stage.sees(dad).contains(plain));
         assertTrue(stage.sees(dad).containsAll(before));
     }
 

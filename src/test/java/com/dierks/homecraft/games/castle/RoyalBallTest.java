@@ -125,7 +125,7 @@ class RoyalBallTest {
         stage.where.put(lilah, FakeStage.SITE.spot("ballroom").plus(-6.5, 0, 3));
         stage.run(30);
         stage.run(CastleEvening.ROSES);
-        assertEquals(before + FakeStage.FLOWER, stage.standing.size(), "the room as it was: " + stage.sees(lilah));
+        assertEquals(before + FakeStage.FLOWER - 1, stage.standing.size(), "the room as it was, but for its picture over a grey rose: " + stage.sees(lilah));
 
         stage.tap(lilah, "frog:1");
         on(lilah, BallRules.START);

@@ -134,7 +134,7 @@ class TeaPartyTest {
         stage.run(TeaParty.GOODBYE + 40);
         assertEquals(Phase.BARE, party.rules().phase());
         stage.run(CastleEvening.ROSES);
-        assertEquals(before + FakeStage.FLOWER, stage.standing.size(), "the room as it was");
+        assertEquals(before + FakeStage.FLOWER - 1, stage.standing.size(), "the room as it was, but for its picture over a grey rose");
         assertEquals(0, stage.count(Body.class));
 
         lay(lilah);

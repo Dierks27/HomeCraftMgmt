@@ -958,16 +958,19 @@ final class GrandHall extends RoomWords {
     }
 
     /**
-     * Where the bar's picture (a bottle) hangs: its middle, on the west gallery's edge, facing the arrivals. The place is
-     * kept free for it.
+     * Where the bar's picture (a bottle, {@link WaySigns}) hangs: its middle, on the west gallery's edge, facing the
+     * arrivals.
      */
     static ClubhousePlanner.Place3 barSign(Box box) {
         return new ClubhousePlanner.Place3(box.minX() + 9.4, box.minY() + 5.3, box.minZ() + 9.5, -90f);
     }
 
-    /** Where the Rose Corner's picture (a dress) hangs: over its way in, facing the road to the Party Room. */
+    /**
+     * Where the Rose Corner's picture (a dress) hangs: over its way in, by the road to the Party Room, turned halfway to
+     * the arrivals so they see more than its edge.
+     */
     static ClubhousePlanner.Place3 roseSign(Box box) {
-        return new ClubhousePlanner.Place3(box.minX() + 22.6, box.minY() + 5.3, box.minZ() + 24.5, 90f);
+        return new ClubhousePlanner.Place3(box.minX() + 22.1, box.minY() + 4.9, box.minZ() + 22.4, 135f);
     }
 
     /** The road's picture: on the bridge over it, facing whoever arrives. */

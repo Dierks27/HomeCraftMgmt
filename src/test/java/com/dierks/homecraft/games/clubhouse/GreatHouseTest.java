@@ -291,24 +291,56 @@ class GreatHouseTest {
         }
     }
 
-    /** The two places kept for the bar's and the Rose Corner's pictures: free air a picture wide, over every head. */
+    /**
+     * The pictures at the bar, the mirror and the cave to the cups hang in free air, over every head, each seen from where it
+     * is looked for: the first two from every arrival spot, the cup by whoever comes down the Mini World's road.
+     */
     @Test
-    void theBarsAndTheRoseCornersPicturesHaveTheirPlaces() {
-        for (ClubhousePlanner.Place3 p : List.of(GrandHall.barSign(DOME), GrandHall.roseSign(DOME))) {
-            double x = p.x() - DOME.minX();
-            double y = p.y() - DOME.minY();
-            double z = p.z() - DOME.minZ();
-            for (double along = -0.75; along <= 0.76; along += 0.25) {
-                for (double up = -0.7; up <= 0.71; up += 0.2) {
-                    assertTrue(air(at((int) Math.floor(x), (int) Math.floor(y + up), (int) Math.floor(z + along))),
-                            "free: " + p + " " + at((int) Math.floor(x), (int) Math.floor(y + up), (int) Math.floor(z + along)));
+    void thePicturesHangFreeAndAreSeen() {
+        List<WaySigns.Sign> signs = WaySigns.of(DOME, ALL);
+        assertEquals(List.of(WaySigns.BAR, WaySigns.DRESS, WaySigns.CUPS), signs.stream().map(WaySigns.Sign::what).toList());
+        for (WaySigns.Sign s : signs) {
+            double x = s.at().x() - DOME.minX();
+            double y = s.at().y() - DOME.minY();
+            double z = s.at().z() - DOME.minZ();
+            double half = s.model().scale() * s.size() / 2;
+            double yaw = Math.toRadians(s.at().yaw());
+            for (double along = -half; along <= half + 0.01; along += half / 3) {
+                for (double up = -half; up <= half + 0.01; up += half / 3) {
+                    int i = (int) Math.floor(x + along * Math.cos(yaw));
+                    int j = (int) Math.floor(y + up);
+                    int k = (int) Math.floor(z + along * Math.sin(yaw));
+                    assertTrue(air(at(i, j, k)), "free: " + s + " " + at(i, j, k));
                 }
             }
-            assertTrue(y - 0.75 > 1 + 2.4, "over the head of whoever jumps under it");
-            long seen = SITE.spawns().stream().filter(s -> clear(new double[]{s.x() - DOME.minX(), 1 + 1.05, s.z()
-                    - DOME.minZ()}, new double[]{x, y, z})).count();
-            assertEquals(16, seen, "seen from every arrival spot: " + p);
+            boolean cups = s.what().equals(WaySigns.CUPS);
+            assertTrue(y - half > (cups ? 1 + 2.1 : 1 + 3.1), "over the head of whoever jumps under it (or walks into the"
+                    + " cave): " + s);
+            if (cups) {
+                for (int[] c : KidsWing.ROAD_AT) {
+                    if (c[1] == ClubhousePlanner.CAVE_Z) {
+                        assertTrue(clear(new double[]{c[0] + 0.9, 1 + 0.6, c[1] + 0.5}, new double[]{x, y, z}), "from the road");
+                    }
+                }
+                continue;
+            }
+            for (ClubhouseSite.Spot from : SITE.spawns()) {
+                double[] eye = {from.x() - DOME.minX(), 1 + 1.05, from.z() - DOME.minZ()};
+                assertTrue(clear(eye, new double[]{x, y, z}), "seen from every arrival spot: " + s);
+                double toX = eye[0] - x;
+                double toZ = eye[2] - z;
+                double facing = (-Math.sin(yaw) * toX + Math.cos(yaw) * toZ) / Math.hypot(toX, toZ);
+                assertTrue(facing > (s.what().equals(WaySigns.DRESS) ? 0.6 : 0), "its face, not its edge: " + s + " from " + from);
+            }
         }
+        assertEquals(List.of(WaySigns.BAR, WaySigns.DRESS), WaySigns.of(DOME, new ClubhousePlanner.Rooms(true, true, false,
+                true)).stream().map(WaySigns.Sign::what).toList(), "no trophy hall, no cup");
+        assertEquals(List.of(), WaySigns.of(S.box(), ALL), "a lower house has none");
+        assertEquals("door_party", WaySigns.archway(DOME, false).name(), "the cups are not in the Party Room");
+        assertEquals("door_party", WaySigns.archway(S.box(), false).name());
+        assertEquals("door_trophy", WaySigns.archway(S.oldBox(), false).name(), "a small wing still has its cups there");
+        assertEquals("door_trophy", WaySigns.archway(null, false).name(), "a room the owner built");
+        assertEquals("door_arcade", WaySigns.archway(DOME, true).name());
     }
 
     @Test

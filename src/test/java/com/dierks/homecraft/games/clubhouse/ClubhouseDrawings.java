@@ -72,6 +72,8 @@ final class ClubhouseDrawings {
         VIEWS.put("dining-2", new View(24.6, 1, 16.6, -152, 0, 84)); // along the tables
         VIEWS.put("bar-2", new View(6.8, 1, 1.6, 22, 0, 84)); // down the bar to the fire and the green
         VIEWS.put("tree-1", new View(12.5, 6, 28.5, -80, 6, 80)); // round the back of December's tree
+        VIEWS.put("signs-1", new View(20.4, 1, 15.5, -25, -8, 70)); // the pictures: the party, the dresses
+        VIEWS.put("signs-2", new View(15, 1, 8.5, 95, -10, 70)); // the silly drinks
         VIEWS.put("den-1", new View(11, 1, 28.8, -90, 4, 80));
         VIEWS.put("stairs-1", new View(9.8, 1, 14.5, 25, -4, 80));
         VIEWS.put("library-1", new View(3.4, 6, 24.5, 172, -4, 82));
@@ -95,12 +97,19 @@ final class ClubhouseDrawings {
         VIEWS.put("arcade-3", new View(10.5, 1, 58.5, 25, 4, 85)); // the prize counter and the nook
         VIEWS.put("arcade-4", new View(9.8, 1, 57.5, 172, -6, 86)); // back to the archway
         VIEWS.put("party-room-1", new View(20.5, 1, 32.5, -14, -4, 86));
+        VIEWS.put("party-room-3", new View(21.5, 1, 36.5, -8, -12, 80)); // the toadstool
+        VIEWS.put("party-room-4", new View(23.5, 1, 37.5, 60, -4, 85, 1.05)); // a small child's look round
         VIEWS.put("party-room-2", new View(23.4, 1, 41.6, 158, 4, 82)); // back to the archway
         VIEWS.put("mini-world-1", new View(20.4, 1, 52.7, -80, -4, 80, SMALL)); // along the lane
         VIEWS.put("mini-world-2", new View(28.5, 4, 60.5, 145, 22, 85)); // from the castle's lookout
         VIEWS.put("mini-world-3", new View(22.5, 1, 50.6, 180, -4, 85, SMALL)); // the maze's prize
         VIEWS.put("mini-world-4", new View(23.6, 1, 61.4, 62, -6, 85, SMALL)); // the cave
         VIEWS.put("mini-world-5", new View(26.4, 1, 45.4, -62, 2, 88, SMALL)); // the doll's house
+        VIEWS.put("mini-world-6", new View(20.4, 1, 53.5, -84, 0, 80, SMALL)); // in at the side door: the brick road
+        VIEWS.put("mini-world-7", new View(25.7, 1, 61.4, 94, -12, 80, SMALL)); // its end: the cave under the cup
+        VIEWS.put("mini-world-8", new View(28.5, 5, 48.5, -152, 4, 88, SMALL)); // the doll's bedroom
+        VIEWS.put("mini-world-9", new View(28.4, 1, 50.5, -128, 2, 88, SMALL)); // and living room
+        VIEWS.put("mini-world-10", new View(22.6, 1, 53.7, 150, -24, 92, SMALL)); // a flower with a lamp in it
         VIEWS.put("parlor-1", new View(15.5, UP, 34.5, 0, -10, 80)); // the way in
         VIEWS.put("parlor-2", new View(19.8, UP, 50.5, -90, -18, 80)); // from the lounge to the video wall
         VIEWS.put("parlor-3", new View(26.5, UP, 58.5, 128, -8, 80));
@@ -201,10 +210,15 @@ final class ClubhouseDrawings {
         }
         // the archways' signs, the cabinets, the Parlor's machines, its ticket booth and its doors
         for (boolean arcade : new boolean[]{true, false}) {
-            ClubModels.Model dm = ClubModels.door(arcade);
+            ClubModels.Model dm = WaySigns.archway(box, arcade);
             ClubhousePlanner.Place3 da = ClubhousePlanner.door(box, arcade);
             v.model(ClubModels.placeholderFiles(Set.of()).get("assets/hcm/models/item/placeholder/" + dm.name() + ".json"),
                     da.x() - x0, da.y() - y0 + dm.up(), da.z() - z0, da.yaw(), dm.scale() * ClubhousePlanner.doorScale(box), -1);
+        }
+        for (WaySigns.Sign s : WaySigns.of(box, ClubhousePlanner.Rooms.BOTH)) {
+            v.model(ClubModels.placeholderFiles(Set.of()).get("assets/hcm/models/item/placeholder/" + s.model().name()
+                    + ".json"), s.at().x() - x0, s.at().y() - y0, s.at().z() - z0, s.at().yaw(), s.model().scale() * s.size(),
+                    -1);
         }
         String[] games = {"whack_a_zombie", "simon_says", "mini_match", "tic_tac_toe", "snake", "floor_is_lava",
                 "creeper_sweeper", "ore_merge", "connect_four", "kid_bingo"};

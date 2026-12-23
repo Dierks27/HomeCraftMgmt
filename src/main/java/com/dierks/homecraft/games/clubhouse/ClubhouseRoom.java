@@ -1586,6 +1586,22 @@ public final class ClubhouseRoom {
     }
 
     /**
+     * Plan 20: the pictures at the generated room's bar, mirror and way up to the cups ({@link WaySigns}); the last not when
+     * the owner put that door somewhere else. None in an owner-built room.
+     */
+    List<WaySigns.Sign> waySigns() {
+        if (hand || site == null || !open()) {
+            return List.of();
+        }
+        List<WaySigns.Sign> out = new ArrayList<>(WaySigns.of(site.box(), builtRooms()));
+        if (out.stream().anyMatch(s -> s.what().equals(WaySigns.CUPS))
+                && !ClubhousePlanner.secretDoor(site.box()).equals(secretDoor())) {
+            out.removeIf(s -> s.what().equals(WaySigns.CUPS));
+        }
+        return out;
+    }
+
+    /**
      * Whether feet at (x, y, z) are in the Trophy Room (0.41.0, for the shimmer): the generated room's, or within
      * {@value #SHELF_REACH} blocks of the owner-built shelf's start.
      */

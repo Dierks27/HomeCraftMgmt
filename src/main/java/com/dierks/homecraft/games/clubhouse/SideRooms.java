@@ -180,9 +180,18 @@ final class SideRooms {
             if (at != null) {
                 String key = "door:" + which;
                 keep.add(key);
-                put(w, key, which + "@" + at, at, () -> door(w, arcade, at, room.hand() ? 1f
+                ClubModels.Model m = WaySigns.archway(room.hand() ? null : room.box(), arcade);
+                put(w, key, m.name() + "@" + at, at, () -> door(w, m, at, room.hand() ? 1f
                             : ClubhousePlanner.doorScale(room.box())));
             }
+        }
+        for (WaySigns.Sign sign : room.waySigns()) { // plan 20: a picture at the bar, the mirror, the way to the cups
+            if (sign.what().equals(WaySigns.DRESS) && !mirrorOn()) {
+                continue; // never a picture of something that isn't there
+            }
+            String key = "door:" + sign.what();
+            keep.add(key);
+            put(w, key, sign.what() + "@" + sign.at(), sign.at(), () -> door(w, sign.model(), sign.at(), sign.size()));
         }
         List<TrophyShelf.Cup> nowCups = List.of();
         if (s.trophyRoom()) {
@@ -1220,13 +1229,28 @@ final class SideRooms {
         return new Shown(gameId, all, models, plain);
     }
 
+    /** Whether the dress-up mirror may stand in the Clubhouse ({@code dressup.mirror}). */
+    private boolean mirrorOn() {
+        com.dierks.homecraft.dressup.DressService d = club.plugin() == null ? null : club.plugin().wardrobe();
+        return d != null && d.settings().enabled() && d.settings().mirror();
+    }
+
+    /** What a sign is without the pack: its item, a tunic dyed the dress's pink. */
+    private static ItemStack standIn(ClubModels.Model m) {
+        ItemStack it = new ItemStack(m.fallback());
+        if (it.getItemMeta() instanceof org.bukkit.inventory.meta.LeatherArmorMeta meta) {
+            meta.setColor(org.bukkit.Color.fromRGB(0xFF86C4));
+            it.setItemMeta(meta);
+        }
+        return it;
+    }
+
     /** A door sign: the model, drawn {@code size} times its own size, or its stand-in (a lever: a joystick; a totem). */
-    private Shown door(World w, boolean arcade, ClubhousePlanner.Place3 at, float size) {
-        ClubModels.Model m = ClubModels.door(arcade);
+    private Shown door(World w, ClubModels.Model m, ClubhousePlanner.Place3 at, float size) {
         List<UUID> models = List.of(model(w, m, loc(w, at, 0), size).getUniqueId());
         List<UUID> plain = List.of(w.spawn(loc(w, at, 0), ItemDisplay.class, e -> {
             hidden(e);
-            e.setItemStack(new ItemStack(m.fallback()));
+            e.setItemStack(standIn(m));
             e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
             e.setTransformation(scale(1.6f * size));
             e.setRotation(at.yaw(), 0f);

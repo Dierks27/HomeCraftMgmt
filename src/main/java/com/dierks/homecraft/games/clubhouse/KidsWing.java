@@ -108,8 +108,49 @@ final class KidsWing extends RoomWords {
         for (int n = 0; n < 5; n++) {
             art(0, 33 + n * 6, n, true);
         }
+        lives();
+        booths();
         machines();
         lamps(1, 14);
+    }
+
+    /** Behind each cabinet place, in the places' order: its own colour of wall, none like its neighbour's or its machine's. */
+    private static final String[] BOOTH = {"light_blue", "yellow", "purple", "magenta", "yellow", "light_blue", "orange",
+            "orange", "lime", "magenta", "cyan", "light_blue", "orange"};
+
+    /**
+     * A booth for every cabinet: the wall behind it, three wide and three high, in a colour of its own with a lamp over the
+     * machine, so each stands out and is found again ("the pink one"). In the wall only: nothing before a machine moves.
+     */
+    private void booths() {
+        List<ClubhousePlanner.Place3> all = ClubhousePlanner.cabinets(b.box);
+        for (int n = 0; n < all.size(); n++) {
+            int i = all.get(n).yaw() > 0 ? 15 : 0;
+            int k0 = (int) Math.floor(all.get(n).z()) - b.box.minZ();
+            for (int k = k0 - 1; k <= k0 + 1; k++) {
+                for (int j = 1; j <= 3; j++) {
+                    set(i, j, k, j == 3 && k == k0 ? neon(n) : concrete(BOOTH[n]));
+                }
+                if (i == 15) {
+                    set(i, 4, k, k == k0 ? concrete(BOOTH[n]) : BLACK);
+                }
+            }
+        }
+    }
+
+    /** Three hearts on the back wall over the prize stall: every game starts with three. */
+    private void lives() {
+        String[] heart = {"#.#", "#o#", ".#."};
+        for (int n = 0; n < 3; n++) {
+            for (int r = 0; r < 3; r++) {
+                for (int c = 0; c < 3; c++) {
+                    char p = heart[r].charAt(c);
+                    if (p != '.') {
+                        set(2 + n * 4 + c, 8 - r, 63, p == 'o' ? PINKLAMP : concrete(r == 0 ? "pink" : "red"));
+                    }
+                }
+            }
+        }
     }
 
     /** The machines on their mats, the prize stall, the claw machines, the kid race and the things to play with. */
@@ -218,12 +259,60 @@ final class KidsWing extends RoomWords {
                 }
             }
         }
+        for (int i = 27; i <= 30; i++) { // the hall's dark panelling shows on this side too: light, over the trampoline
+            set(i, 5, 31, concrete("pink"));
+            set(i, 6, 31, WHITE);
+        }
         toys();
         dollRoof();
         mousePaint();
         paint();
         toadstoolDoor();
+        road();
+        flowers();
         lamps(17, 30);
+    }
+
+    /** The yellow brick road from the Mini World's side door to its cave (x, z), so the way up to the cups is seen. */
+    static final int[][] ROAD_AT = {{20, 53}, {21, 53}, {22, 53}, {23, 53}, {24, 53}, {25, 53}, {26, 53}, {26, 54}, {26, 55},
+            {26, 56}, {26, 57}, {26, 58}, {26, 59}, {26, 60}, {26, 61}, {25, 61}, {24, 61}, {23, 61}};
+    /** The cup over the cave's mouth is drawn at half an archway sign's size: a big one to whoever is small there. */
+    static final float CUP_SIGN = 0.5f;
+
+    /** The road, set in the floor, a lamp every third brick; and the cave's mouth in the trophy hall's blue and gold. */
+    private void road() {
+        for (int n = 0; n < ROAD_AT.length; n++) {
+            set(ROAD_AT[n][0], 1, ROAD_AT[n][1], ClubhousePlanner.AIR);
+            set(ROAD_AT[n][0], 0, ROAD_AT[n][1], n % 3 == 1 ? WARM : concrete(n % 3 == 0 ? "yellow" : "orange"));
+        }
+        for (int k = ClubhousePlanner.CAVE_Z - 1; k <= ClubhousePlanner.CAVE_Z + 1; k++) {
+            set(ClubhousePlanner.CAVE_X1, 3, k, k == ClubhousePlanner.CAVE_Z ? GrandHall.DEEP : concrete("yellow"));
+        }
+    }
+
+    /** Where the cup hangs over the cave's mouth, facing whoever comes down the road. */
+    static ClubhousePlanner.Place3 cupSign(Box box) {
+        return new ClubhousePlanner.Place3(box.minX() + ClubhousePlanner.CAVE_X1 + 1.4, box.minY() + 3.5,
+                box.minZ() + ClubhousePlanner.CAVE_Z + 0.5, -90f);
+    }
+
+    /** The lamp flowers (x, z), each rising out of a hedge, and their petals' and lamps' colours. */
+    private static final int[][] FLOWER_AT = {{21, 51}, {19, 57}, {19, 61}};
+    private static final String[][] FLOWER = {{"pink", "ochre"}, {"yellow", "pearlescent"}, {"magenta", "ochre"}};
+
+    /** Giant flowers with a lamp for a heart, open to the sky on a green stem three high; they stand in nobody's way. */
+    private void flowers() {
+        for (int n = 0; n < FLOWER_AT.length; n++) {
+            int x = FLOWER_AT[n][0];
+            int z = FLOWER_AT[n][1];
+            for (int j = 1; j <= 3; j++) {
+                set(x, j, z, "minecraft:bamboo_block[axis=y]");
+            }
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                set(x + d[0], 4, z + d[1], concrete(FLOWER[n][0]));
+            }
+            set(x, 4, z, "minecraft:" + FLOWER[n][1] + "_froglight[axis=y]");
+        }
     }
 
     /** The ceiling: a sky with clouds, a warm lamp in the middle of each. */
@@ -273,6 +362,9 @@ final class KidsWing extends RoomWords {
         }
     }
 
+    private static final int[][] CHEESE = {{22, 1, 56}, {22, 3, 58}, {22, 2, 59}, {25, 2, 56}, {25, 1, 58}, {25, 4, 59}, {24, 1, 55},
+            {25, 4, 55}, {23, 1, 59}, {25, 3, 57}};
+
     /** The Mouse House: white walls, a red roof with a ridge, a lit window; the little castle in white and purple. */
     private void mousePaint() {
         for (int k = ClubhousePlanner.MOUSE_Z0; k <= ClubhousePlanner.MOUSE_Z1; k++) {
@@ -281,12 +373,20 @@ final class KidsWing extends RoomWords {
             set(22, 6, k, stairs("mangrove", "east", false));
             set(25, 6, k, stairs("mangrove", "west", false));
         }
+        for (int[] c : CHEESE) { // its walls are cheese: holes in a deeper yellow, and a lit window on each side
+            set(c[0], c[1], c[2], concrete("yellow"));
+        }
+        for (int[] c : new int[][]{{22, 4, 57}, {25, 4, 57}, {25, 3, 55}}) {
+            set(c[0], c[1], c[2], WARM);
+        }
     }
 
     private static final String[][] PICTURES = { // on the long wall: the sun, a hot-air balloon, a blossom tree
             {".yyy.", "yyoyy", "yoooy", "yyoyy", ".yyy."},
             {".rwr.", "rwrwr", "rwrwr", ".rwr.", "..b.."},
             {".mmm.", "mmpmm", "pmmmm", ".mbm.", "..b.."}};
+    /** The flowers painted on the walls' hills (x, y, z, colour). */
+    private static final int[][] WALL_FLOWER = {{16, 3, 37, 0}, {16, 3, 43, 1}, {16, 3, 49, 2}, {31, 3, 35, 0}};
     private static final int[][] PICTURE_AT = {{40, 9}, {56, 9}, {60, 7}};
 
     /** The Party Room's painted things: pictures on the long wall, flowers on the hills, the castle white and purple. */
@@ -305,13 +405,14 @@ final class KidsWing extends RoomWords {
                 }
             }
         }
-        for (int k = 33; k <= 61; k++) {
-            for (int i : new int[]{16, 31}) {
-                int j = (int) Math.floor(hill(k) - 0.4);
-                if (k % 5 == 1 && j >= 1 && j <= 3) {
-                    set(i, j, k, k % 2 == 0 ? concrete("pink") : k % 4 == 1 ? concrete("yellow") : CLOUD);
-                }
+        for (int[] f : WALL_FLOWER) { // big flowers on the hills, a lamp for a heart, down to their stems
+            String petal = concrete(f[3] == 0 ? "pink" : f[3] == 1 ? "yellow" : "white");
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                set(f[0], f[1] + d[0], f[2] + d[1], petal);
             }
+            set(f[0], f[1], f[2], f[3] == 1 ? PINKLAMP : WARM);
+            set(f[0], 1, f[2], concrete("green")); // its stem and a leaf
+            set(f[0], 1, f[2] + 1, concrete("green"));
         }
         for (int i = 20; i <= 30; i++) { // the little castle: white walls, purple battlements
             for (int k = 55; k <= 62; k++) {
@@ -339,6 +440,54 @@ final class KidsWing extends RoomWords {
         for (int i = 27; i <= 30; i++) {
             set(i, 4, 44, CLOUD);
             set(i, 4, 51, i == 27 ? get(27, 4, 51) : CLOUD);
+        }
+        dollRooms();
+    }
+
+    /**
+     * The doll's house: white corners outside; in each room a wallpaper of its own, a window with a hill in it, a rug and
+     * bright furniture (the same pieces in the same places: nothing new to climb).
+     */
+    private void dollRooms() {
+        for (int j = 1; j <= 7; j++) {
+            set(27, j, 44, CLOUD);
+            if (j > 3) {
+                set(27, j, 51, CLOUD);
+            }
+        }
+        String[][] paper = {{"yellow", "white"}, {"pink", "magenta"}, {"purple", "pink"}, {"light_blue", "white"}};
+        for (int room = 0; room < 4; room++) { // the kitchen, the living room, the bedroom, the bathroom
+            int k0 = room % 2 == 0 ? 45 : 49;
+            int j0 = room < 2 ? 1 : 5;
+            for (int k = k0; k < k0 + (room % 2 == 0 ? 3 : 2); k++) {
+                for (int j = j0; j < j0 + 3; j++) {
+                    set(31, j, k, wool(paper[room][(k + j) % 2]));
+                }
+            }
+        }
+        for (int j : new int[]{2, 6}) { // a window in the kitchen and in the bedroom: sky over a hill
+            set(31, j, 46, SKY);
+            set(31, j + 1, 46, CLOUD);
+        }
+        set(28, 1, 45, stairs("cherry", "north", false)); // the kitchen's chair and counter
+        set(30, 1, 45, concrete("cyan"));
+        set(30, 1, 46, concrete("cyan"));
+        set(30, 1, 49, wool("magenta")); // the sofa
+        set(30, 1, 50, wool("magenta"));
+        set(29, 5, 46, wool("purple")); // the bed, the toy box, the wardrobe
+        for (int j = 5; j <= 7; j++) {
+            set(30, j, 45, "minecraft:cherry_planks");
+        }
+        for (int i = 27; i <= 30; i++) { // the rugs
+            for (int k = 45; k <= 50; k++) {
+                for (int j : new int[]{1, 5}) {
+                    String s = get(i, j, k);
+                    if (s.endsWith("_carpet")) {
+                        set(i, j, k, carpet(k < 48 ? (i + k) % 2 == 0 ? "white" : "pink" : j == 5 ? (i + k) % 2 == 0
+                                ? "light_blue" : "white" : (i + k) % 2 == 0 ? "magenta" : "pink"));
+                    }
+                }
+            }
         }
     }
 
@@ -373,22 +522,22 @@ final class KidsWing extends RoomWords {
                 set(16, 8, k, ClubhousePlanner.HANGING);
             }
         }
-        // the slide down into the ball pit: a red chute between two sides on yellow legs
+        // the slide down into the ball pit: a white chute between two sides, each step of it a colour of the rainbow
         for (int k : SLIDE_Z) {
             for (int n = 0; n < 5; n++) {
                 int i = 12 - n;
                 set(i, 5 - n, k, stairs("smooth_quartz", "east", false));
                 for (int j = 1; j < 5 - n; j++) {
-                    set(i, j, k, i >= 10 && j < 3 ? ClubhousePlanner.AIR : concrete("yellow"));
+                    set(i, j, k, i >= 10 && j < 3 ? ClubhousePlanner.AIR : RAINBOW[n]);
                 }
             }
         }
         for (int n = 0; n < 5; n++) { // its two sides
             for (int k : new int[]{SLIDE_Z[0] - 1, SLIDE_Z[1] + 1}) {
                 int i = 12 - n;
-                set(i, 5 - n, k, n < 4 ? concrete("red") : ClubhousePlanner.PIT_WALL[(i + k) % 4]);
+                set(i, 5 - n, k, n < 4 ? RAINBOW[n] : ClubhousePlanner.PIT_WALL[(i + k) % 4]);
                 if (n == 3) {
-                    set(i, 1, k, concrete("yellow")); // its foot: no gap one block high to creep into
+                    set(i, 1, k, RAINBOW[n]); // its foot: no gap one block high to creep into
                 }
                 set(i, 6 - n, k, n == 0 ? RAIL : n < 4 ? "minecraft:yellow_carpet" : ClubhousePlanner.PIT_RIM);
             }
@@ -412,6 +561,10 @@ final class KidsWing extends RoomWords {
         }
     }
 
+    /** The white spots of the cap (along it, up, out: -1 is the party floor's side, 1 the maze's). */
+    private static final java.util.Set<String> CAP_DOTS = java.util.Set.of("-2,5,-1", "1,5,-1", "0,6,-1", "-3,5,0",
+            "2,6,0", "-1,7,0", "2,5,1", "-1,5,1");
+
     /** The giant toadstool round the Mini World's front door: a white stem, a red cap, two lit windows. */
     private void toadstoolDoor() {
         int x = MINI_DOOR[0];
@@ -421,15 +574,17 @@ final class KidsWing extends RoomWords {
                 set(x + side, j, z, j == 3 ? WARM : ("minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]"));
             }
         }
-        for (int i = -3; i <= 3; i++) {
-            for (int j = 4; j <= 7; j++) {
-                double r = Math.hypot(i, (j - 3.6) * 1.05);
-                if (j == 4 && Math.abs(i) < 2 || r > 3.7) {
-                    continue;
+        int[] wide = {3, 2, 1}; // how far the cap reaches either way: rows 5, 6 and 7; a step less before and behind
+        for (int out = -1; out <= 1; out++) {
+            for (int j = 5; j <= 7; j++) {
+                int far = wide[j - 5] - Math.abs(out);
+                for (int i = -far; i <= far; i++) {
+                    set(x + i, j, z + out, CAP_DOTS.contains(i + "," + j + "," + out) ? CLOUD : ClubhousePlanner.CAP);
                 }
-                boolean dot = (i == -2 && j == 5) || (i == 1 && j == 6) || (i == 3 && j == 4) || (i == -1 && j == 7);
-                set(x + i, j, z, dot ? CLOUD : ClubhousePlanner.CAP);
             }
+        }
+        for (int side : new int[]{-3, -2, 2, 3}) {
+            set(x + side, 4, z, side == 3 ? CLOUD : ClubhousePlanner.CAP);
         }
         for (int side : new int[]{-3, 3}) { // the cap's rim comes down onto the hedge: no low gap to creep or grow stuck in
             set(x + side, 3, z, ClubhousePlanner.CAP);

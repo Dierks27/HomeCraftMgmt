@@ -109,7 +109,7 @@ public final class HideSeekMenu extends GameMenu {
             Material picture = Material.matchMaterial(HideSeekLayout.foundPicture(choice));
             set(HideSeekLayout.foundSlot(choice), Menus.glint(Menus.icon(picture == null ? Material.SPYGLASS : picture,
                     HideSeekLayout.foundName(choice), choice ? "&7Whoever is found looks too."
-                            : "&7Whoever is found watches from the dance floor."), choice == helps),
+                            : "&7Whoever is found sits and watches."), choice == helps),
                     in ? e -> found(choice) : null);
         }
         // who looks
@@ -171,12 +171,16 @@ public final class HideSeekMenu extends GameMenu {
         set(HideSeekLayout.AREA_LABEL, Menus.icon(Material.MAP, "&fWhere?"), null);
         HideArea area = lobby == null ? HideArea.PARTY : lobby.area();
         for (HideArea a : HideArea.values()) {
+            if (!hide.offered(a)) {
+                continue; // no Mouse Town here
+            }
             Material m = switch (a) {
                 case PARTY -> Material.CAKE;
                 case KIDS -> Material.JUKEBOX;
                 case CLUBHOUSE -> Material.BIRCH_DOOR;
+                case TOWN -> Material.POTION;
             };
-            set(HideSeekLayout.areaSlot(a), Menus.count(Menus.glint(Menus.icon(m, HideSeekLayout.areaName(a)),
+            set(HideSeekLayout.areaSlot(a), Menus.count(Menus.glint(pink(Menus.icon(m, HideSeekLayout.areaName(a))),
                     a == area), a.size()), in ? e -> where(a) : null);
         }
         // the big button
@@ -241,6 +245,16 @@ public final class HideSeekMenu extends GameMenu {
         } else {
             bigJoin("&a&lJoin next time!");
         }
+    }
+
+    /** Mouse Town's picture is the pink bottle that makes one small, as it stands on the toadstool tables. */
+    private static ItemStack pink(ItemStack icon) {
+        if (icon.getItemMeta() instanceof org.bukkit.inventory.meta.PotionMeta meta) {
+            meta.setBasePotionType(org.bukkit.potion.PotionType.REGENERATION);
+            meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
+            icon.setItemMeta(meta);
+        }
+        return icon;
     }
 
     private void bigJoin(String name) {

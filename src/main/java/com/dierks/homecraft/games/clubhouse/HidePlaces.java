@@ -41,6 +41,7 @@ final class HidePlaces {
                     && !p.key().startsWith("panel"));
             case GARDEN -> party && (arcade || !p.key().endsWith("_door"));
             case PARTY, MINI -> party;
+            case MICE -> arcade && party; // (behind the wall of the one is the wall of the other)
             case SKYWALK -> arcade && party;
             case BRIDGE -> !p.key().startsWith("sunrise") || arcade && party;
             case GREEN -> arcade || !p.key().equals("ticket_booth");
@@ -50,13 +51,16 @@ final class HidePlaces {
 
     /** The places of the house {@code site}, or none when it isn't a great house. */
     static List<HidePlace> of(ClubhouseSite site) {
+        if (site != null && MouseTown.is(site.box())) {
+            return TownPlaces.PLACES; // the town is always HCM's own, whole
+        }
         if (site == null || !ClubhousePlanner.high(site.box())) {
             return List.of();
         }
         String key = site.plan().hash() + "@" + site.box();
         return CACHE.computeIfAbsent(key, k -> {
             Box box = site.box();
-            WalkGrid grid = WalkGrid.of(site.plan(), List.of());
+            WalkGrid grid = grid(site);
             boolean arcade = site.in(box.minX() + 12.5, box.minY() + 1, box.minZ() + 40.5);
             boolean party = site.in(box.minX() + 21.5, box.minY() + 1, box.minZ() + 37.5);
             ClubhousePlanner.Rooms rooms = new ClubhousePlanner.Rooms(arcade, party, false, false);
@@ -68,6 +72,30 @@ final class HidePlaces {
             }
             return List.copyOf(out);
         });
+    }
+
+    /**
+     * The ground Hide and Seek is played on in {@code site}: where a body stands, and the holes one block high that are
+     * hiding places for somebody small; all of Mouse Town.
+     */
+    static WalkGrid grid(ClubhouseSite site) {
+        if (MouseTown.is(site.box())) {
+            return WalkGrid.mice(site.plan());
+        }
+        if (!ClubhousePlanner.high(site.box())) {
+            return WalkGrid.of(site.plan(), List.of());
+        }
+        Box box = site.box();
+        Set<Long> low = new HashSet<>();
+        for (HidePlace p : ALL) {
+            if (p.low()) {
+                p.cells().forEach(c -> low.add(RegularSpots.key(box.minX() + c[0], box.minY() + c[1], box.minZ() + c[2])));
+            }
+        }
+        if (!low.isEmpty()) {
+            MouseHoles.ways().forEach(c -> low.add(RegularSpots.key(box.minX() + c[0], box.minY() + c[1], box.minZ() + c[2])));
+        }
+        return low.isEmpty() ? WalkGrid.of(site.plan(), List.of()) : WalkGrid.small(site.plan(), low);
     }
 
     /** Whether every block of {@code p}, and the one it is left by, can be stood in. */
@@ -132,8 +160,8 @@ final class HidePlaces {
     static List<Box> boxes(Box box, HidePlace p) {
         List<Box> out = new ArrayList<>();
         for (int[] c : p.cells()) {
-            out.add(new Box(box.minX() + c[0], box.minY() + c[1], box.minZ() + c[2], box.minX() + c[0], box.minY() + c[1] + 1,
-                    box.minZ() + c[2]));
+            out.add(new Box(box.minX() + c[0], box.minY() + c[1], box.minZ() + c[2], box.minX() + c[0], box.minY() + c[1]
+                    + (p.low() ? 0 : 1), box.minZ() + c[2]));
         }
         return out;
     }

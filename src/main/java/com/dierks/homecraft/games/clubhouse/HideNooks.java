@@ -85,6 +85,16 @@ final class HideNooks {
         long key() {
             return cell.key();
         }
+
+        /** Whether it is a mouse hole of the great house: somebody big needs the potion to get in. */
+        boolean potion() {
+            return place != null && place.low() && place.room() != HideRoom.MINI && place.room().area != HideArea.TOWN;
+        }
+    }
+
+    /** {@code pool} without the great house's mouse holes. */
+    static List<Nook> big(List<Nook> pool) {
+        return pool.stream().filter(n -> !n.potion()).toList();
     }
 
     private static final Map<String, List<Nook>> CACHE = Collections.synchronizedMap(
@@ -104,7 +114,7 @@ final class HideNooks {
         List<Nook> out = CACHE.get(key);
         if (out == null) {
             Box box = site.box();
-            out = ClubhousePlanner.high(box) ? written(site, area) : find(WalkGrid.of(site.plan(), List.of()), HideSight.of(site.plan(), ClubhousePlanner.grown(box)
+            out = ClubhousePlanner.high(box) || MouseTown.is(box) ? written(site, area) : find(WalkGrid.of(site.plan(), List.of()), HideSight.of(site.plan(), ClubhousePlanner.grown(box)
                     ? ClubhousePlanner.miniWorld(box) : null), box, area);
             CACHE.put(key, out);
         }
@@ -116,11 +126,11 @@ final class HideNooks {
      * a looker ({@value #WRITTEN}): which ones helpers take is their level's deck's business ({@link HideDeck}).
      */
     static List<Nook> written(ClubhouseSite site, HideArea area) {
-        WalkGrid grid = WalkGrid.of(site.plan(), List.of());
+        WalkGrid grid = HidePlaces.grid(site);
         List<Nook> out = new ArrayList<>();
         for (HidePlace p : HidePlaces.of(site)) {
             WalkGrid.Cell cell = grid.at(p.at(site.box(), 0));
-            if (p.room().area.ordinal() <= area.ordinal() && cell != null) {
+            if (area.holds(p.room().area) && cell != null) {
                 out.add(new Nook(p.name(), cell, p.room().area, 0, true, 0, WRITTEN, true, p));
             }
         }
@@ -311,6 +321,7 @@ final class HideNooks {
             case KIDS -> ClubhousePlanner.inArcade(box, cell.cx(), cell.h(), cell.cz()) ? "Arcade"
                     : "Foyer";
             case CLUBHOUSE -> "main room";
+            case TOWN -> "Mouse Town";
         };
         return room + " nook " + (cell.x() - box.minX()) + "," + (cell.z() - box.minZ());
     }

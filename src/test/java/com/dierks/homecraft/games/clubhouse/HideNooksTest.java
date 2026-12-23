@@ -44,7 +44,7 @@ class HideNooksTest {
             ClubhouseSite.Spot c = HideSpots.count(box);
             WalkGrid.Point count = new WalkGrid.Point(c.x(), c.y(), c.z());
             int floor = grid.floor(grid.at(count));
-            for (HideArea area : HideArea.values()) {
+            for (HideArea area : HideArea.HOUSE) {
                 List<HideNooks.Nook> pool = HideNooks.of(site, area);
                 assertEquals(pool, HideNooks.find(grid, sight, box, area), area + ": the same every time");
                 Set<Long> keys = new HashSet<>();
@@ -90,7 +90,7 @@ class HideNooksTest {
     @Test
     void thereAreManyMoreSpotsThanTheHandWrittenList() {
         Map<HideArea, Integer> sizes = new HashMap<>();
-        for (HideArea area : HideArea.values()) {
+        for (HideArea area : HideArea.HOUSE) {
             List<HideNooks.Nook> pool = HideNooks.of(HideSim.SITE, area);
             sizes.put(area, pool.size());
             List<String> names = pool.stream().map(HideNooks.Nook::name).toList();
@@ -145,7 +145,7 @@ class HideNooksTest {
         assertEquals(0, door[1], "a doorway is no corner: " + door[0] + " sides");
         ClubhouseSite.Spot start = HideSpots.start(BOX);
         assertEquals(0, HideNooks.cover(sight, grid, grid.at(start.x(), start.y(), start.z()))[0], "open floor");
-        for (HideArea a : HideArea.values()) {
+        for (HideArea a : HideArea.HOUSE) {
             for (HideNooks.Nook n : HideNooks.of(HideSim.SITE, a)) {
                 assertFalse(n.key() == arch.key(), "nobody hides in a doorway");
             }
@@ -154,7 +154,7 @@ class HideNooksTest {
 
     @Test
     void twoHelpersNeverShareASpotNorHideSideBySide() {
-        for (HideArea area : HideArea.values()) {
+        for (HideArea area : HideArea.HOUSE) {
             List<HideNooks.Nook> pool = HideNooks.of(HideSim.SITE, area);
             for (SkillLevel level : SkillLevel.values()) {
                 for (long seed = 0; seed < 60; seed++) {
@@ -243,7 +243,7 @@ class HideNooksTest {
             assertNotNull(grid.at(at.x(), at.y(), at.z()), "a place to stand");
             List<WalkGrid.Cell> cells = HideNpcs.homeCells(grid, box);
             assertTrue(cells.size() >= 30, "room for everyone found: " + cells.size());
-            for (HideArea a : HideArea.values()) {
+            for (HideArea a : HideArea.HOUSE) {
                 assertTrue(HideArea.contains(a.boxes(box), at.x(), at.y(), at.z()), a + ": home is inside the area");
                 for (int x = home.minX(); x <= home.maxX(); x++) {
                     for (int z = home.minZ(); z <= home.maxZ(); z++) {

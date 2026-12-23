@@ -280,7 +280,7 @@ final class ClubhouseDrawings {
         boards(v, box, x0, y0, z0);
     }
 
-    private static void prop(PlanView v, ClubhousePlanner.Prop p, double x0, double y0, double z0, double face)
+    static void prop(PlanView v, ClubhousePlanner.Prop p, double x0, double y0, double z0, double face)
             throws IOException {
         double x = p.x() - x0;
         double y = p.y() - y0;

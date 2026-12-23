@@ -5,23 +5,14 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
-import org.bukkit.attribute.Attribute;
-import org.bukkit.attribute.AttributeInstance;
-import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.util.Vector;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
@@ -39,10 +30,8 @@ import java.util.function.Predicate;
  *   so nobody is ever bounced out. Nobody in a Clubhouse session takes fall damage (the games' guard cancels all of
  *   it), so a tumble off the side is only a tumble.</li>
  *   <li><b>The Mini World.</b> A visitor whose feet are in it ({@link ClubhouseRoom#miniWorld}: through its little
- *   doorway) is made {@value #MINI} of their size (the {@code SCALE} attribute, a transient modifier: never saved with
- *   the player, so a quit, a crash or a restart can't keep anyone small), and their own size again the moment their
- *   feet are anywhere else: out of a doorway, sent home, in another world, a spectator. Leaving the Clubhouse by any
- *   way at all ({@link #gone}), the Clubhouse stopping ({@link #stop}) and joining ({@link #joined}) take it off too.
+ *   doorway) is made {@value #MINI} of their size, and their own size again the moment their feet are anywhere else: out of a
+ *   doorway, sent home, in another world, a spectator ({@link ClubSizes} does it, with the potion's).
  *   Jumping and stepping are not scaled by the game (26.2 reads jump strength and step height as they are), so a small
  *   visitor still steps up a slab and hops a block, as everyone does; nothing in the Mini World is under two blocks
  *   high, so growing back anywhere in it never sticks anyone in a block. Bedrock players (Geyser) are sized the same
@@ -69,10 +58,8 @@ final class PartyRoom {
     /** The doorways sparkle while anyone is this near (blocks). */
     static final double DOOR_NEAR = 6;
 
-    private final Clubhouse club;
-    private final NamespacedKey key;
-    /** Who is small now (each has the modifier on). */
-    private final Set<UUID> small = new HashSet<>();
+    /** The Mini World while it stands ({@link ClubSizes} makes whoever is in it small). */
+    private Box smallHere;
     private final Map<UUID, Integer> bouncedAt = new HashMap<>();
     private final Map<UUID, Boolean> capped = new HashMap<>();
     private final Map<UUID, double[]> lastAt = new HashMap<>();
@@ -83,17 +70,12 @@ final class PartyRoom {
     private boolean miniThere;
     private int miniReadAt = Integer.MIN_VALUE / 2;
 
-    PartyRoom(Clubhouse club) {
-        this.club = club;
-        this.key = club.plugin() == null ? null : new NamespacedKey(club.plugin(), "clubhouse_mini");
+    /** Where the Mini World makes a visitor small now, or {@code null}. */
+    Box smallHere() {
+        return smallHere;
     }
 
     // ---- pure -------------------------------------------------------------------------------------------------
-
-    /** Whether a visitor with feet at (x, y, z) is small: a visitor, not a spectator, in the Mini World (pure). */
-    static boolean smallAt(Box mini, boolean visitor, boolean spectator, double x, double y, double z) {
-        return mini != null && visitor && !spectator && mini.contains(x, y, z);
-    }
 
     /**
      * What the trampoline does to a visitor this tick (pure): {@code BOUNCE} to send them up (on the slime, not
@@ -167,18 +149,8 @@ final class PartyRoom {
             miniThere = l != null && w.isChunkLoaded(l[0] >> 4, l[2] >> 4)
                     ? w.getBlockAt(l[0], l[1], l[2]).getType() == Material.PURPLE_CONCRETE : miniThere;
         }
-        Box sizeBox = mini != null && miniThere ? mini : null;
-        for (UUID id : new ArrayList<>(small)) {
-            Player p = Bukkit.getPlayer(id);
-            if (p == null) {
-                small.remove(id); // gone: Clubhouse.gone took it off, and it was never saved
-                continue;
-            }
-            if (!(w != null && p.getWorld().equals(w) && smallAt(sizeBox, visitor.test(id),
-                    p.getGameMode() == GameMode.SPECTATOR, p.getX(), p.getY(), p.getZ()))) {
-                grow(p, true);
-            }
-        }
+        smallHere = mini != null && miniThere ? mini : null;
+        Box sizeBox = smallHere;
         if (w == null) {
             return;
         }
@@ -196,9 +168,6 @@ final class PartyRoom {
             double y = p.getY();
             double z = p.getZ();
             boolean spectator = p.getGameMode() == GameMode.SPECTATOR;
-            if (!small.contains(id) && smallAt(sizeBox, true, spectator, x, y, z)) {
-                shrink(p);
-            }
             if (tramp != null && !spectator && tramp.contains(x, y, z)) {
                 bounce(p, w, tramp);
             } else {
@@ -272,49 +241,8 @@ final class PartyRoom {
         w.spawnParticle(Particle.END_ROD, at, 12, 0.3, 0.6, 0.3, 0.02);
     }
 
-    // ---- sizes ------------------------------------------------------------------------------------------------
-
-    /** Small: the modifier on (transient: never saved), a little whoosh down and sparkles. */
-    private void shrink(Player p) {
-        AttributeInstance a = key == null ? null : p.getAttribute(Attribute.SCALE);
-        if (a == null) {
-            return;
-        }
-        a.removeModifier(key);
-        a.addTransientModifier(new AttributeModifier(key, MINI - 1, AttributeModifier.Operation.MULTIPLY_SCALAR_1,
-                EquipmentSlotGroup.ANY));
-        small.add(p.getUniqueId());
-        Location at = p.getLocation().add(0, 0.5, 0);
-        p.getWorld().playSound(at, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 0.8f, 1.8f);
-        p.getWorld().spawnParticle(Particle.WAX_ON, at, 14, 0.3, 0.5, 0.3, 0.0);
-    }
-
-    /** Their own size again (with a whoosh up and sparkles when {@code fuss}). Safe to call on anyone. */
-    private void grow(Player p, boolean fuss) {
-        small.remove(p.getUniqueId());
-        AttributeInstance a = key == null ? null : p.getAttribute(Attribute.SCALE);
-        if (a == null || a.getModifier(key) == null) {
-            return;
-        }
-        a.removeModifier(key);
-        if (fuss) {
-            Location at = p.getLocation().add(0, 1, 0);
-            p.getWorld().playSound(at, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 0.8f, 0.9f);
-            p.getWorld().spawnParticle(Particle.WAX_OFF, at, 14, 0.3, 0.6, 0.3, 0.0);
-        }
-    }
-
-    /** Whether {@code id} is small now (the status line, the tests). */
-    boolean small(UUID id) {
-        return small.contains(id);
-    }
-
-    /** {@code id} left the Clubhouse (any way, a quit too): their own size, and forgotten. */
-    void gone(UUID id, Player p) {
-        if (p != null) {
-            grow(p, false);
-        }
-        small.remove(id);
+    /** {@code id} left the Clubhouse (any way, a quit too): forgotten. */
+    void gone(UUID id) {
         bouncedAt.remove(id);
         capped.remove(id);
         lastAt.remove(id);
@@ -322,22 +250,8 @@ final class PartyRoom {
         nookAt.remove(id);
     }
 
-    /** Someone joined: never small (the modifier is never saved; this is only to be sure). */
-    void joined(Player p) {
-        if (p != null) {
-            grow(p, false);
-        }
-    }
-
-    /** The Clubhouse stops: everyone their own size. */
+    /** The Clubhouse stops. */
     void stop() {
-        for (UUID id : List.copyOf(small)) {
-            Player p = Bukkit.getPlayer(id);
-            if (p != null) {
-                grow(p, false);
-            }
-        }
-        small.clear();
         bouncedAt.clear();
         capped.clear();
         lastAt.clear();

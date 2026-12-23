@@ -72,6 +72,7 @@ final class HideFurniture extends RoomWords {
         party();
         garden();
         mini();
+        all.addAll(MouseHoles.pieces()); // and those for whoever is small
     }
 
     /** Every piece, in the order of the walk through the house. */

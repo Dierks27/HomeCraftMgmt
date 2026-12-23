@@ -169,7 +169,7 @@ final class HideNpcs implements WorldNpcs {
         this.grid = grid;
         sneakTo = new ArrayList<>(pool);
         if (covers.any()) { // each a chance to be tried first, but nobody sneaks to where a shoe shows
-            sneakTo.removeIf(n -> n.place() != null && n.place().level() == SkillLevel.EASY);
+            sneakTo.removeIf(n -> n.place() != null && n.place().level() == SkillLevel.EASY || n.potion());
             java.util.Collections.shuffle(sneakTo, new java.util.Random(rng.nextLong()));
         }
         homeCells = homeCells(grid, box);
@@ -700,8 +700,8 @@ final class HideNpcs implements WorldNpcs {
             b.tagged = game.tags().on(body.getUniqueId().toString());
             body.setCustomNameVisible(false);
         }
-        Box mini = game.miniWorld();
-        boolean small = mini != null && mini.contains(b.at.x(), b.at.y() + 0.1, b.at.z());
+        // small where a player is (the Mini World, Mouse Town), in a hole one block high, and all the way to one it hides in
+        boolean small = sight != null && sight.scale(b.at) < 1 || !b.seeker && b.spot != null && b.spot.potion() && !b.home;
         if (small != b.small) {
             size(body, small);
             b.small = small;

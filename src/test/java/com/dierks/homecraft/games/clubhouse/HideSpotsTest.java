@@ -48,7 +48,7 @@ class HideSpotsTest {
         double[] trampoline = {BOX.minX() + 28.5, BOX.minY() + 4.0, BOX.minZ() + 34.5};
         double[] pit = {BOX.minX() + 7.5, BOX.minY() + 1, BOX.minZ() + 53.5};
         double[] bar = {BOX.minX() + 2.5, BOX.minY() + 1, BOX.minZ() + 5.5};
-        for (HideArea a : HideArea.values()) {
+        for (HideArea a : HideArea.HOUSE) {
             List<Box> boxes = a.boxes(BOX);
             assertTrue(HideArea.contains(boxes, party.minX() + 5.5, party.minY(), party.minZ() + 3.5),
                     a + " has the party floor");
@@ -119,7 +119,7 @@ class HideSpotsTest {
         WalkGrid grid = WalkGrid.of(site.plan(), List.of());
         Box parlor = ClubhousePlanner.parlorInside(high);
         Box attic = ClubhousePlanner.secretInside(high);
-        for (HideArea a : HideArea.values()) {
+        for (HideArea a : HideArea.HOUSE) {
             for (Box b : a.boxes(high)) {
                 assertFalse(b.intersects(parlor), a + " never reaches the high Parlor: " + b);
                 assertFalse(b.intersects(attic), a + " never reaches the attic: " + b);
@@ -146,7 +146,7 @@ class HideSpotsTest {
             assertNotNull(new RegularWays(grid, null, null, null).route(from, RegularWays.centre(c), null),
                     s.name() + ": an NPC walks there from the post");
         }
-        for (HideArea a : HideArea.values()) {
+        for (HideArea a : HideArea.HOUSE) {
             for (WalkGrid.Cell c : HideNpcs.areaCells(grid, high, a.boxes(high))) {
                 assertFalse(parlor.contains(c.cx(), c.h(), c.cz()) || attic.contains(c.cx(), c.h(), c.cz()),
                         a + ": an NPC looker never looks upstairs");
@@ -216,14 +216,14 @@ class HideSpotsTest {
         WalkGrid.Cell sc = GRID.at(start.x(), start.y(), start.z());
         assertNotNull(sc);
         assertEquals(floor, GRID.floor(sc));
-        for (HideArea a : HideArea.values()) {
+        for (HideArea a : HideArea.HOUSE) {
             assertTrue(HideArea.contains(a.boxes(BOX), start.x(), start.y(), start.z()), "a stray goes back inside " + a);
         }
     }
 
     @Test
     void anNpcLookerHasThePartyRoomToLookIn() {
-        for (HideArea a : HideArea.values()) {
+        for (HideArea a : HideArea.HOUSE) {
             List<WalkGrid.Cell> cells = HideNpcs.areaCells(GRID, BOX, a.boxes(BOX));
             assertTrue(cells.size() > 150, a + ": somewhere to look, " + cells.size());
             for (WalkGrid.Cell c : cells) {

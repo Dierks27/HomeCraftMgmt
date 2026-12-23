@@ -182,6 +182,11 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     private RaceShow kidShow;
     /** 0.50.0: the back bar's bottles, to drink. */
     private BarDrinks drinks;
+    /** Plan 20: everybody's size; the small ones' ways; Mouse Town under the house, and its curtains. */
+    private ClubSizes sizes;
+    private MouseWays mice;
+    private MouseTownRoom town;
+    private ClubHides townHides;
     /** 0.59.0: the Party Room's trampoline, Mini World and maze prize, and the Arcade Room's moving balls. */
     private PartyRoom party;
     private BallPit ballPit;
@@ -447,6 +452,9 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (christmas != null) {
             out.add(christmas.statusLine()); // 0.62.0
         }
+        if (town != null) {
+            out.add(town.statusLine()); // plan 20
+        }
         return out;
     }
 
@@ -480,9 +488,20 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         decor = new ClubDecor(this);
         hides = new ClubHides(this, decor);
         christmas = new ClubChristmas(this, decor); // 0.62.0
-        decor.extra(christmas::props);
+        mice = new MouseWays(this);
+        townHides = new ClubHides(this, decor);
+        decor.extra(r -> {
+            List<ClubhousePlanner.Prop> more = new ArrayList<>(christmas.props(r));
+            more.addAll(mice.props(r));
+            return more;
+        });
+        sizes = new ClubSizes(new org.bukkit.NamespacedKey(plugin(), "clubhouse_mini"), (p, to) -> {
+            if (inOurSession(p) ? games().sessions().teleport(p, to) : p.teleport(to)) {
+                p.setFallDistance(0f);
+            }
+        });
         drinks = new BarDrinks(this);
-        party = new PartyRoom(this);
+        party = new PartyRoom();
         ballPit = new BallPit(decor);
         com.dierks.homecraft.games.world.KitGuardListener.tapBlocks(tapBlock); // 0.51.1
         raceShow = new RaceShow(this);
@@ -491,6 +510,8 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         g.onCheer(cheerListener); // 0.41.0
         watch = new WatchLive(this, new WatchVisibility(WatchLive.viewers(plugin())));
         room = newRoom();
+        town = new MouseTownRoom(host, settings());
+        town.visitors(visits::in);
         GenRegionGuard.register(g, this, () -> (world, x, y, z) -> guardedAt(world, x, y, z), log());
         guardEdits(g);
         g.on(this, EntityDamageByEntityEvent.class, EventPriority.LOWEST, false, e -> {
@@ -569,8 +590,8 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
                 e.setCancelled(true);
                 return;
             }
-            if (hides != null && hides.tapped(e.getPlayer(), e.getRightClicked(),
-                    e.getHand() == org.bukkit.inventory.EquipmentSlot.HAND, now())) { // plan 20: a curtain, a door
+            if (tappedHere(e.getPlayer(), e.getRightClicked(),
+                    e.getHand() == org.bukkit.inventory.EquipmentSlot.HAND)) { // plan 20: a curtain, a door, a bottle
                 e.setCancelled(true);
                 return;
             }
@@ -598,7 +619,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
                 e.setCancelled(true);
                 return;
             }
-            if (hides != null && hides.tapped(e.getPlayer(), e.getAttacked(), true, now())) {
+            if (tappedHere(e.getPlayer(), e.getAttacked(), true)) {
                 e.setCancelled(true);
                 return;
             }
@@ -621,8 +642,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
                 e.setCancelled(true);
                 return;
             }
-            if (hides != null && e.getDamager() instanceof Player tapper
-                    && hides.tapped(tapper, e.getEntity(), true, now())) {
+            if (e.getDamager() instanceof Player tapper && tappedHere(tapper, e.getEntity(), true)) {
                 e.setCancelled(true);
                 return;
             }
@@ -686,6 +706,72 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         new com.dierks.homecraft.gui.games.clubhouse.FeastPotMenu(plugin(), this, p, f).open(p);
     }
 
+    /** Plan 20: a tap on a hiding place's curtain (the house's or Mouse Town's), or on a toadstool table's bottle or cake. */
+    private boolean tappedHere(Player p, org.bukkit.entity.Entity e, boolean hand) {
+        return mice != null && mice.tapped(p, e, hand, now()) || hides != null && hides.tapped(p, e, hand, now())
+                || townHides != null && townHides.tapped(p, e, hand, now());
+    }
+
+    /** {@code rebuild confirm} said so: Mouse Town is claimed, built and checked again too. */
+    void townAgain() {
+        if (town != null) {
+            town.again();
+        }
+    }
+
+    /** Mouse Town while it is open, or {@code null}. */
+    ClubhouseSite town() {
+        return town == null ? null : town.site();
+    }
+
+    /** How big everybody is. */
+    ClubSizes sizes() {
+        return sizes;
+    }
+
+    /** The key of the decoration {@code e} is, or {@code null}. */
+    String decorKey(org.bukkit.entity.Entity e) {
+        return decor == null ? null : decor.keyOf(e);
+    }
+
+    /** What stands about is drawn now, not at the next second (somebody is on the way down to Mouse Town). */
+    void drawNow() {
+        if (decor != null && room != null && room.open()) {
+            decor.second(room, true);
+        }
+    }
+
+    void sip(Player p, long now) {
+        if (drinks != null) {
+            drinks.sip(p, now);
+        }
+    }
+
+    void cake(Player p) {
+        if (drinks != null) {
+            drinks.cake(p);
+        }
+    }
+
+    /** Mouse Town's hiding places' curtains and doors. */
+    ClubHides townHides() {
+        return townHides;
+    }
+
+    /** Mouse Town's things are to stand: somebody goes there. */
+    void wakeTown() {
+        if (mice != null) {
+            mice.awake();
+            drawNow();
+            townHides.second(town());
+        }
+    }
+
+    /** Whether Mouse Town's things stand now: somebody is there, or was a moment ago. */
+    boolean townAwake() {
+        return mice != null && mice.isAwake();
+    }
+
     /** Plan 20: the hiding places' curtains and doors, or {@code null} before the start. */
     ClubHides hides() {
         return hides;
@@ -715,7 +801,17 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             drinks.stop();
         }
         if (party != null) {
-            party.stop(); // 0.59.0: nobody stays small
+            party.stop();
+        }
+        if (sizes != null) {
+            sizes.stop(); // 0.59.0: nobody stays small
+        }
+        if (mice != null) {
+            mice.stop();
+        }
+        if (town != null) {
+            town.stop();
+            town = null;
         }
         if (ballPit != null) {
             ballPit.clear();
@@ -728,6 +824,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         }
         if (decor != null) {
             hides.remove();
+            townHides.remove();
             decor.remove();
         }
         if (raceShow != null) {
@@ -799,7 +896,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             watch.joined(player);
         }
         if (party != null) {
-            party.joined(player); // 0.59.0: never small after a crash or a restart (the size is never saved anyway)
+            sizes.gone(player.getUniqueId(), player); // 0.59.0: never small after a crash (the size is never saved anyway)
         }
         ClubhouseRoom r = room;
         if (r != null && r.planChanged() && player.hasPermission("hcm.games.admin")
@@ -1129,7 +1226,13 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             drinks.gone(id, p); // nobody leaves tiny
         }
         if (party != null) {
-            party.gone(id, p); // 0.59.0: nor small from the Mini World
+            party.gone(id);
+        }
+        if (sizes != null) {
+            sizes.gone(id, p); // nor small from anywhere
+        }
+        if (mice != null) {
+            mice.gone(id);
         }
         if (christmas != null) {
             christmas.gone(id); // 0.62.0
@@ -1164,6 +1267,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     private void tick() {
         if (hides != null) {
             hides.tick();
+            townHides.tick();
         }
         ClubhouseRoom r = room;
         if (r != null) {
@@ -1173,7 +1277,21 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             drinks.tick(); // 0.50.0: the bar's drinks: the gulps, then something silly for a while
         }
         if (party != null) {
-            party.tick(r, visits::in, now()); // 0.59.0: the trampoline's bounce, the Mini World's size, the maze's prize
+            party.tick(r, visits::in, now()); // 0.59.0: the trampoline's bounce, the maze's prize
+        }
+        if (town != null) {
+            town.tick();
+        }
+        if (sizes != null && r != null) { // plan 20: everybody's size, then the small ones' ways
+            List<com.dierks.homecraft.games.gen.api.Box> small = new ArrayList<>(2);
+            if (party != null && party.smallHere() != null) {
+                small.add(party.smallHere());
+            }
+            if (town() != null) {
+                small.add(MouseTown.inside(town().box()));
+            }
+            sizes.tick(Bukkit.getWorld(r.world()), small, visits::in);
+            mice.tick(r, visits::in, now());
         }
         if (ballPit != null) {
             ballPit.tick(r); // 0.59.0: the ball pit's balls scatter and jiggle
@@ -1231,6 +1349,10 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             return;
         }
         r.second();
+        if (town != null) {
+            town.second(r);
+            r.under(town() == null ? null : MouseTown.inside(town().box()));
+        }
         long now = now();
         if (!r.open()) {
             for (ClubVisits.Visit v : visits.all()) {
@@ -1345,6 +1467,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (decor != null) {
             decor.second(r, visits.size() > 0); // 0.42.0
             hides.second(r);
+            townHides.second(mice.isAwake() ? town() : null);
         }
         if (raceShow != null) {
             raceShow.second(r);
@@ -1476,6 +1599,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         }
         if (decor != null) {
             hides.remove();
+            townHides.remove();
             decor.remove();
         }
         if (christmas != null) {
@@ -2344,7 +2468,8 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     /** Whether (x, y, z) of {@code world} is in the generated Clubhouse's box while it is guarded. */
     private boolean guardedAt(String world, int x, int y, int z) {
         ClubhouseRoom r = room;
-        return r != null && r.guarded() && world != null && world.equalsIgnoreCase(r.world()) && r.box().contains(x, y, z);
+        return r != null && r.guarded() && world != null && world.equalsIgnoreCase(r.world()) && r.box().contains(x, y, z)
+                || town != null && town.guards(world, x, y, z);
     }
 
     /**
@@ -2371,9 +2496,11 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
 
     private void refuseEdit(Cancellable e, Player player, Block block) {
         ClubhouseRoom r = room;
-        if (block == null || r == null || !r.refuses(player != null && player.hasPermission("hcm.games.admin"))
+        boolean below = block != null && town != null && town.guards(block.getWorld().getName(), block.getX(), block.getY(),
+                block.getZ()); // Mouse Town is always HCM's own, whatever is done to the house
+        if (block == null || r == null || !below && (!r.refuses(player != null && player.hasPermission("hcm.games.admin"))
                 || !block.getWorld().getName().equalsIgnoreCase(r.world())
-                || !r.box().contains(block.getX(), block.getY(), block.getZ())) {
+                || !r.box().contains(block.getX(), block.getY(), block.getZ()))) {
             return; // 0.42.0: in edit mode an admin's edit goes through
         }
         e.setCancelled(true);
@@ -2744,34 +2871,19 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         moveTo(p, r.spawn(nextSpot++));
     }
 
-    /** 0.61.0: whether {@code id} is small from the Party Room's Mini World now (the tiny drink lasts longer there). */
-    boolean inMiniWorld(UUID id) {
-        return party != null && party.small(id);
-    }
-
-    /** 0.61.0: whether {@code p}'s feet are in the Mouse House's mouse hole, where nobody grows back. */
-    boolean inMouseHole(Player p) {
-        ClubhouseRoom r = room;
-        Box hole = r == null ? null : r.mouseHole();
-        return hole != null && p != null && p.getWorld().getName().equalsIgnoreCase(r.world())
-                && PartyRoom.inMouseHole(hole, p.getX(), p.getY(), p.getZ());
-    }
-
     /**
-     * 0.61.0: {@code p}, in the Mouse House (its room or its hole) as they leave the Clubhouse or it stops, is put on the
-     * lane in front of it first, so whatever makes them grow back next does it out in the Mini World. Nobody elsewhere
-     * (one already at home after their visit ended) is moved.
+     * 0.61.0: {@code p}, small where nobody has room for their own size (the Mouse House, a mouse hole, anywhere in Mouse
+     * Town) as they leave the Clubhouse or it stops, is put at an arrival spot first, so whatever makes them grow back next
+     * does it out in the open. Nobody elsewhere (one already at home after their visit ended) is moved.
      */
     void outOfMouseHouse(Player p) {
         ClubhouseRoom r = room;
-        if (p == null || r == null || !p.isOnline() || !p.getWorld().getName().equalsIgnoreCase(r.world())) {
+        if (p == null || r == null || sizes == null || !p.isOnline() || !sizes.small(p.getUniqueId())
+                || !r.contains(p.getWorld().getName(), p.getX(), p.getY(), p.getZ())) {
             return;
         }
-        Box hole = r.mouseHole();
-        Box nook = r.mouseRoom();
-        ClubhouseSite.Spot out = r.mouseOut();
-        if (out != null && PartyRoom.inMouseHouse(hole, nook, p.getX(), p.getY(), p.getZ())) {
-            moveTo(p, out);
+        if (town() != null && MouseTown.inside(town().box()).contains(p.getX(), p.getY(), p.getZ()) || !ClubSizes.fits(p)) {
+            moveTo(p, r.spawn(nextSpot++));
         }
     }
 

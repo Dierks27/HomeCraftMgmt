@@ -38,7 +38,7 @@ final class HideSight {
             new LinkedHashMap<>(4, 0.75f, true) {
                 @Override
                 protected boolean removeEldestEntry(Map.Entry<String, HideSight> eldest) {
-                    return size() > 4;
+                    return size() > 8;
                 }
             });
 
@@ -90,7 +90,7 @@ final class HideSight {
 
     /** Whether {@code block} stops a line of sight: anything a body bumps into, but a carpet. */
     static boolean inTheWay(String block) {
-        return block != null && !WalkGrid.free(block) && !WalkGrid.carpet(block);
+        return block != null && !MouseHoles.TABLE_TOP.equals(block) && !WalkGrid.free(block) && !WalkGrid.carpet(block);
     }
 
     /** Whether the block at (x, y, z) stops a line of sight. */
@@ -98,9 +98,13 @@ final class HideSight {
         return solid.contains(RegularSpots.key(x, y, z));
     }
 
-    /** How big a body with feet at {@code p} is: {@link PartyRoom#MINI} in the Mini World, else 1. */
+    /**
+     * How big a body with feet at {@code p} is: {@link PartyRoom#MINI} in the Mini World (or Mouse Town), and wherever
+     * something is right over its feet's block, for nobody else gets in there; else 1.
+     */
     double scale(WalkGrid.Point p) {
-        return mini != null && mini.contains(p.x(), p.y() + 0.1, p.z()) ? PartyRoom.MINI : 1.0;
+        return mini != null && mini.contains(p.x(), p.y() + 0.1, p.z())
+                || solid((int) Math.floor(p.x()), (int) Math.floor(p.y() + 0.1) + 1, (int) Math.floor(p.z())) ? PartyRoom.MINI : 1.0;
     }
 
     /** Whether the straight line between two points passes no block that is in the way. */

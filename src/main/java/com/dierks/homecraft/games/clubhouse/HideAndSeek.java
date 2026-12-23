@@ -165,10 +165,9 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     static final int PICTURE_TICKS = (int) (HideRound.FOUND_SHOW_MS / 50);
     static final double PICTURE_AHEAD = 1.6;
     static final float PICTURE_SIZE = 0.5f;
-    /** The start post's entities, and where it stands. */
-    private final List<UUID> post = new ArrayList<>();
-    private ClubhousePlanner.Place3 postAt;
-    private Interaction postTap;
+    /** The start posts: on the party floor, and by the clock in Mouse Town. */
+    private final Post housePost = new Post();
+    private final Post townPost = new Post();
 
     public HideAndSeek(GameContext ctx) {
         this.ctx = ctx;
@@ -294,7 +293,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         }
         workedOut = site.plan().hash();
         Bukkit.getScheduler().runTaskAsynchronously(ctx.plugin(), () -> {
-            for (HideArea a : HideArea.values()) {
+            for (HideArea a : HideArea.HOUSE) {
                 HideNooks.of(site, a);
             }
         });
@@ -345,7 +344,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     /** Everything put back: the round (if one is on) ends at once, the post comes down, the setup is forgotten. */
     private void stopAll(boolean tell) {
         endNow(tell);
-        removePost();
+        removePosts();
         lobby = null;
         lastSkill = null; // a reload starts on config's again
         lastFound = null;
@@ -445,6 +444,36 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         return r == null || r.hand() || r.miniWorld() == null || r.site() == null ? null : r.site().box();
     }
 
+    /** The house or the town a round in {@code area} is played in, or {@code null} while it isn't there. */
+    ClubhouseSite site(HideArea area) {
+        Clubhouse c = club();
+        return box() == null ? null : area == HideArea.TOWN ? c.town() : c.room().site();
+    }
+
+    /** Where rounds may be played now: everywhere, but Mouse Town only while it is open. */
+    public boolean offered(HideArea area) {
+        return area != HideArea.TOWN || site(area) != null;
+    }
+
+    /** The box of the round that is on, else the house's. */
+    private Box field() {
+        ClubhouseSite s = round == null ? null : site(round.area());
+        return s == null ? round != null && round.area() == HideArea.TOWN ? null : box() : s.box();
+    }
+
+    /** Whether the round that is on is played in Mouse Town. */
+    private boolean inTown() {
+        return round != null && round.area() == HideArea.TOWN;
+    }
+
+    /** Everybody is a mouse there, and a mouse is found from nearer by: this much of a big one's reach. */
+    static final double MOUSE_REACH = 0.7;
+
+    /** Whether {@code id} is in a round that is on. */
+    static boolean plays(GamesService games, UUID id) {
+        return roundOn(games) && games.game(SPEC.id()) instanceof HideAndSeek h && h.round.in(id);
+    }
+
     /** The Clubhouse's world, or {@code null}. */
     World world() {
         Clubhouse c = club();
@@ -454,6 +483,10 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
 
     /** The Mini World's box (where a body is small), or {@code null}. */
     Box miniWorld() {
+        if (inTown()) {
+            Box town = field();
+            return town == null ? null : MouseTown.inside(town);
+        }
         Clubhouse c = club();
         ClubhouseRoom r = c == null ? null : c.room();
         return r == null ? null : r.miniWorld();
@@ -506,7 +539,13 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
 
     /** A new setup for {@code first}, on the choices picked last ({@link #skill()}, {@link #foundHelps()}). */
     private HideLobby newLobby(UUID first) {
-        return new HideLobby(npcsWelcome(List.of(first)), skill(), foundHelps());
+        HideLobby l = new HideLobby(npcsWelcome(List.of(first)), skill(), foundHelps());
+        Player p = Bukkit.getServer() == null ? null : Bukkit.getPlayer(first);
+        ClubhouseSite town = p == null ? null : site(HideArea.TOWN);
+        if (town != null && MouseTown.inside(town.box()).contains(p.getX(), p.getY(), p.getZ())) {
+            l.area(HideArea.TOWN); // whoever asks for it down there plays down there
+        }
+        return l;
     }
 
     /**
@@ -550,7 +589,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
 
     /** {@code p} picks where. */
     public void area(Player p, HideArea a) {
-        if (lobby != null && lobby.in(p.getUniqueId())) {
+        if (lobby != null && lobby.in(p.getUniqueId()) && offered(a)) {
             lobby.area(a);
             chime(p, 1.0f);
             changed();
@@ -614,7 +653,11 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
      */
     public boolean go(Player p) {
         Clubhouse c = club();
-        Box box = box();
+        if (lobby != null && !offered(lobby.area())) {
+            lobby.area(HideArea.CLUBHOUSE); // Mouse Town closed meanwhile
+        }
+        ClubhouseSite site = site(lobby == null ? HideArea.PARTY : lobby.area());
+        Box box = site == null ? null : site.box();
         World w = world();
         if (c == null || box == null || w == null || (round != null && round.phase() != HideRound.Phase.DONE)) {
             refuse(p, null);
@@ -657,17 +700,20 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         SkillLevel skill = lobby.skill();
         // 0.68.0: the hiding spots are worked out from the room; no two helpers share one, and none hides where it
         // did lately while there is somewhere else
-        List<HideNooks.Nook> pool = HideNooks.of(c.room().site(), area);
-        boolean great = ClubhousePlanner.high(box);
+        List<HideNooks.Nook> pool = HideNooks.of(site, area);
+        boolean town = area == HideArea.TOWN;
+        boolean great = ClubhousePlanner.high(box) || town;
+        boolean mouse = false;
         Map<CpuPlayer, HideNooks.Nook> npcHiders = new LinkedHashMap<>();
         for (CpuPlayer n : picked) {
-            HideNooks.Nook nook = great ? deck.next(pool, npcHiders.values(), skill, new java.util.Random(rng.nextLong()))
+            HideNooks.Nook nook = great ? deck.next(mouse || skill == SkillLevel.EASY ? HideNooks.big(pool) : pool, npcHiders.values(), skill, new java.util.Random(rng.nextLong()))
                     : HideNooks.pick(pool, npcHiders.values(), hidIn.get(n.key()), lastSpots, skill,
                     new java.util.Random(rng.nextLong()));
             if (nook == null) {
                 cpu.release(n, HideNpcs.WHERE);
                 continue;
             }
+            mouse |= nook.potion(); // one of them at most drinks and hides in a mouse hole
             npcHiders.put(n, nook);
         }
         List<HideRound.Cast> hiders = new ArrayList<>();
@@ -703,9 +749,12 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
             }
         }
         lobby.started(npcSeeker != null ? null : cast.seeker());
+        if (town) {
+            c.wakeTown();
+        }
         lastGood.clear();
         if (npcSeeker != null || !npcHiders.isEmpty()) {
-            npcs.begin(r, cpu, npcSeeker, npcHiders, c.room().site(), area.boxes(box), s.level(skill), pool);
+            npcs.begin(r, cpu, npcSeeker, npcHiders, site, area.boxes(box), town ? s.level(skill).mice() : s.level(skill), pool);
         }
         String looker = seeker.name();
         for (HideRound.Member m : r.members()) {
@@ -732,6 +781,9 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
                 title(mp, HideText.HIDE, HideText.HIDE_SMALL, 0, 40, 10);
             }
             mp.playSound(mp.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1.0f, 1.2f);
+            if (town) { // everybody drinks, and is a mouse
+                mp.playSound(mp.getLocation(), Sound.ENTITY_GENERIC_DRINK, 0.9f, 1.3f);
+            }
         }
         changed();
         return true;
@@ -786,7 +838,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
             return;
         }
         Clubhouse c = club();
-        Box box = box();
+        Box box = box() == null ? null : field();
         if (c == null || box == null) {
             endNow(true); // the Clubhouse closed under the round
             return;
@@ -873,7 +925,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         if (w == null) {
             return;
         }
-        double reach = settings().findReach();
+        double reach = settings().findReach() * (inTown() ? MOUSE_REACH : 1);
         HideCovers covers = covers();
         for (HideRound.Member f : r.finders()) {
             Player p = f.npc() ? null : Bukkit.getPlayer(f.id());
@@ -911,7 +963,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
 
     private ClubHides hides() {
         Clubhouse c = club();
-        return c == null ? null : c.hides();
+        return c == null ? null : inTown() ? c.townHides() : c.hides();
     }
 
     /** What the hiding places' curtains and doors hide just now. */
@@ -1374,7 +1426,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     // ---- once a second ----------------------------------------------------------------------------------------
 
     private void second() {
-        drawPost();
+        drawPosts();
         if (lobby != null) {
             boolean dropped = false;
             for (UUID id : lobby.players()) {
@@ -1482,23 +1534,37 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
 
     // ---- the start post ---------------------------------------------------------------------------------------
 
-    /** The post stands while the Party Room does (made again where it changed or a chunk unloaded it). */
-    private void drawPost() {
-        Box box = box();
+    /** A start post: its entities, where it stands, and what is tapped. */
+    private static final class Post {
+        final List<UUID> parts = new ArrayList<>();
+        ClubhousePlanner.Place3 at;
+        Interaction tap;
+    }
+
+    /** The posts stand while the Party Room does, and Mouse Town's while somebody is there. */
+    private void drawPosts() {
+        drawPost(housePost, box());
+        Clubhouse c = club();
+        ClubhouseSite town = box() == null || !c.townAwake() ? null : c.town();
+        drawPost(townPost, town == null ? null : town.box());
+    }
+
+    /** One of them (made again where it changed or a chunk unloaded it). */
+    private void drawPost(Post post, Box box) {
         World w = world();
         ClubhousePlanner.Place3 at = box == null ? null : HideSpots.post(box);
         if (at == null || w == null || !w.isChunkLoaded((int) Math.floor(at.x()) >> 4, (int) Math.floor(at.z()) >> 4)) {
-            removePost();
+            removePost(post);
             return;
         }
-        boolean whole = at.equals(postAt) && !post.isEmpty();
-        for (UUID id : post) {
+        boolean whole = at.equals(post.at) && !post.parts.isEmpty();
+        for (UUID id : post.parts) {
             Entity e = Bukkit.getEntity(id);
             whole &= e != null && e.isValid();
         }
         if (!whole) {
-            removePost();
-            makePost(w, at);
+            removePost(post);
+            makePost(post, w, at);
         }
         Location eye = new Location(w, at.x(), at.y() + EYE_UP, at.z());
         boolean near = false;
@@ -1510,22 +1576,22 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         }
     }
 
-    private void makePost(World w, ClubhousePlanner.Place3 at) {
-        postAt = at;
-        postTap = w.spawn(new Location(w, at.x(), at.y(), at.z()), Interaction.class, e -> {
+    private void makePost(Post post, World w, ClubhousePlanner.Place3 at) {
+        post.at = at;
+        post.tap = w.spawn(new Location(w, at.x(), at.y(), at.z()), Interaction.class, e -> {
             WorldEntities.tag(e, this, null);
             e.setInteractionWidth(1.0f);
             e.setInteractionHeight(2.0f);
             e.setResponsive(true);
         });
-        post.add(postTap.getUniqueId());
-        post.add(w.spawn(new Location(w, at.x() - 0.4, at.y(), at.z() - 0.4), BlockDisplay.class, e -> {
+        post.parts.add(post.tap.getUniqueId());
+        post.parts.add(w.spawn(new Location(w, at.x() - 0.4, at.y(), at.z() - 0.4), BlockDisplay.class, e -> {
             WorldEntities.tag(e, this, null);
             e.setBlock(Material.PINK_SHULKER_BOX.createBlockData());
             e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.8f, 0.8f, 0.8f),
                     new Quaternionf()));
         }).getUniqueId());
-        post.add(w.spawn(new Location(w, at.x(), at.y() + EYE_UP, at.z()), ItemDisplay.class, e -> {
+        post.parts.add(w.spawn(new Location(w, at.x(), at.y() + EYE_UP, at.z()), ItemDisplay.class, e -> {
             WorldEntities.tag(e, this, null);
             e.setItemStack(new ItemStack(Material.ENDER_EYE));
             e.setBillboard(Display.Billboard.CENTER);
@@ -1533,7 +1599,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
                     new Quaternionf()));
             e.setBrightness(new Display.Brightness(15, 15));
         }).getUniqueId());
-        post.add(w.spawn(new Location(w, at.x(), at.y() + LABEL_UP, at.z()), TextDisplay.class, e -> {
+        post.parts.add(w.spawn(new Location(w, at.x(), at.y() + LABEL_UP, at.z()), TextDisplay.class, e -> {
             WorldEntities.tag(e, this, null);
             e.setBillboard(Display.Billboard.CENTER);
             e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.5f, 0.5f, 0.5f),
@@ -1546,20 +1612,25 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         }).getUniqueId());
     }
 
-    private void removePost() {
-        for (UUID id : post) {
+    private void removePosts() {
+        removePost(housePost);
+        removePost(townPost);
+    }
+
+    private static void removePost(Post post) {
+        for (UUID id : post.parts) {
             Entity e = Bukkit.getServer() == null ? null : Bukkit.getEntity(id);
             if (e != null) {
                 e.remove();
             }
         }
-        post.clear();
-        postAt = null;
-        postTap = null;
+        post.parts.clear();
+        post.at = null;
+        post.tap = null;
     }
 
     /** Whether the post stands now (the status, the live check). */
     boolean postUp() {
-        return postTap != null && postTap.isValid();
+        return housePost.tap != null && housePost.tap.isValid();
     }
 }

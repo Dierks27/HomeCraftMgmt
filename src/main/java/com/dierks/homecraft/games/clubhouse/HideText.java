@@ -28,9 +28,9 @@ final class HideText {
     // ---- the seeking ----
     static final String FOUND_YOU = "&dFound you!";
     static final String HELP_NOW = "&7Now help find the others!";
-    static final String WATCH_NOW = "&7Now watch from the dance floor!";
+    static final String WATCH_NOW = "&7Now sit and watch!";
     static final String WATCH_TITLE = "&dYou were found!";
-    static final String WATCH_HERE = "&eWatch from the dance floor!";
+    static final String WATCH_HERE = "&eWatch from here!";
     static final String NEW_SEEKER = "&eYou look now!";
     static final String PUT_BACK = "&eThe game is in here!";
 

@@ -23,9 +23,10 @@ import java.util.List;
  * @param out    the block outside it that somebody steps out to, {x, y, z}
  * @param covers what is closed in front of it (none: an open place)
  * @param play   what a tap on it does for fun while no round is on
+ * @param low    whether it is one block high, a hole for somebody small (a potion, or Mouse Town, makes a child so)
  */
 record HidePlace(String key, String name, HideRoom room, SkillLevel level, List<int[]> cells, int[] out,
-                 List<Cover> covers, Fun play) {
+                 List<Cover> covers, Fun play, boolean low) {
 
     /** Every picture's, tap's and part's key starts with this. */
     static final String PREFIX = "hide.";

@@ -76,6 +76,12 @@ public record HideSeekSettings(boolean enabled, int countSeconds, int seekSecond
      * @param moves   the most times a helper hiding sneaks to another spot in a round
      */
     public record Level(boolean sweep, double speed, double reach, double view, double hearing, int moves) {
+
+        /** The same among mice, in Mouse Town: they find each other from nearer by. */
+        Level mice() {
+            return new Level(sweep, speed, reach * HideAndSeek.MOUSE_REACH, Math.max(reach * HideAndSeek.MOUSE_REACH, view * 0.85),
+                    hearing, moves);
+        }
     }
 
     /**
@@ -139,11 +145,11 @@ public record HideSeekSettings(boolean enabled, int countSeconds, int seekSecond
 
     /** How long the count is in {@code area} of a house that is {@code great} (plan 20) or not: never shorter there. */
     public long countMs(HideArea area, boolean great) {
-        return great && area == HideArea.CLUBHOUSE ? Math.max(countSeconds, houseCountSeconds) * 1000L : countMs();
+        return great && area.ordinal() >= HideArea.CLUBHOUSE.ordinal() ? Math.max(countSeconds, houseCountSeconds) * 1000L : countMs();
     }
 
     /** How long the seeking is there. */
     public long seekMs(HideArea area, boolean great) {
-        return great && area == HideArea.CLUBHOUSE ? Math.max(seekSeconds, houseSeekSeconds) * 1000L : seekMs();
+        return great && area.ordinal() >= HideArea.CLUBHOUSE.ordinal() ? Math.max(seekSeconds, houseSeekSeconds) * 1000L : seekMs();
     }
 }

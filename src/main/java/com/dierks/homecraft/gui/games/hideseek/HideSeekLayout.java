@@ -17,7 +17,8 @@ import java.util.List;
  *          three foxes), 6-7 what someone found does (a spyglass: help look; a chair: sit out and watch)
  *  row 1   who looks:   10 the spyglass, 12 me (your head), 14 someone else, 16 a helper (an NPC)
  *  row 2   who plays:   18 heads, 19-22 everyone in (tap your own to leave), 23-26 the helpers (tap + for one more)
- *  row 3   where:       27 the map, 29 the Party Room (a cake), 31 and the Arcade (a jukebox), 33 everywhere (a door)
+ *  row 3   where:       27 the map, 29 the Party Room (a cake), 31 and the Arcade (a jukebox), 33 everywhere (a door),
+ *          35 Mouse Town (the pink potion: everybody tiny), while it is open
  *  row 4   36-44 one big button: Join (your head in its middle), or Go (green), or waiting (yellow)
  *  row 5   48 How to play, 49 All done
  * </pre>
@@ -44,7 +45,7 @@ public final class HideSeekLayout {
     /** The helpers' places. */
     public static final int[] HELPERS = {23, 24, 25, 26};
     public static final int AREA_LABEL = 27;
-    public static final int[] AREAS = {29, 31, 33};
+    public static final int[] AREAS = {29, 31, 33, 35};
     /** The big button's row. */
     public static final int BIG_FROM = 36;
     public static final int BIG_TO = 44;
@@ -123,6 +124,7 @@ public final class HideSeekLayout {
             case PARTY -> "&dParty Room";
             case KIDS -> "&dParty Room &7+ &bArcade";
             case CLUBHOUSE -> "&6The whole Clubhouse";
+            case TOWN -> "&dMouse Town &7- everybody tiny!";
         };
     }
 

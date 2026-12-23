@@ -53,7 +53,7 @@ class HideRulesTest {
                 "longer in the whole great house");
         for (HideArea a : HideArea.values()) {
             assertEquals(d.countMs(), d.countMs(a, false), "an older house as before");
-            assertTrue(a == HideArea.CLUBHOUSE || d.seekMs(a, true) == d.seekMs(), "and its rooms alone");
+            assertTrue(a == HideArea.CLUBHOUSE || a == HideArea.TOWN || d.seekMs(a, true) == d.seekMs(), "and its rooms alone");
         }
         List<String> warns = new ArrayList<>();
         HideSeekSettings read = HideSeekSettings.parse(new GamesConfig.Node("games.hide_seek", Map.of(

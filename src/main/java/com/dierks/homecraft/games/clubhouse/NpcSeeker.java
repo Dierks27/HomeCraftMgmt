@@ -18,7 +18,7 @@ import java.util.random.RandomGenerator;
 final class NpcSeeker implements LookerBrain {
 
     /** How often it goes to a hiding place, of a hundred; the rest it wanders. */
-    static final int SPOT_PCT = 75;
+    static final int SPOT_PCT = 85;
     /** Of this many places it might go to it takes the nearest: it ambles from one thing to the next, not to and fro. */
     static final int THINKS_OF = 4;
     /** How many times as likely an easy place is as a normal one. */
@@ -35,7 +35,7 @@ final class NpcSeeker implements LookerBrain {
     private final RandomGenerator rng;
     /** The last few places it went to: not there again at once. */
     private final java.util.ArrayDeque<Long> lately = new java.util.ArrayDeque<>();
-    static final int REMEMBERS = 6;
+    static final int REMEMBERS = 16;
 
     /**
      * @param cells where it may go: the walk grid's cells inside the area, no seats
@@ -47,7 +47,7 @@ final class NpcSeeker implements LookerBrain {
         for (HideNooks.Nook n : nooks) {
             SkillLevel level = n.place() == null ? SkillLevel.NORMAL : n.place().level();
             for (int m = 0; m < (level == SkillLevel.EASY ? EASY_TIMES : level == SkillLevel.NORMAL ? 1 : 0); m++) {
-                if (this.cells.contains(n.cell())) {
+                if (!n.potion() && this.cells.contains(n.cell())) { // (it never drinks to look in a mouse hole)
                     spots.add(n.cell());
                 }
             }

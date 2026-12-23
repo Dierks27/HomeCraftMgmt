@@ -43,6 +43,7 @@ final class HidePiece {
     private double[] last;
     private int layer;
     private boolean bright;
+    private boolean low;
     private int n;
 
     HidePiece(String key, String name, HideRoom room, SkillLevel level) {
@@ -52,12 +53,18 @@ final class HidePiece {
         this.level = level;
     }
 
+    /** It is a hole one block high, for somebody small alone. */
+    HidePiece low() {
+        low = true;
+        return this;
+    }
+
     HidePlace place() {
         List<Cover> all = new ArrayList<>();
         for (int c = 0; c < covers.size(); c++) {
             all.add(new Cover(covers.get(c), opens.get(c)));
         }
-        return new HidePlace(key, name, room, level, cells, out, all, play);
+        return new HidePlace(key, name, room, level, cells, out, all, play, low);
     }
 
     // ---- the place -----------------------------------------------------------------------------------------------
@@ -111,6 +118,26 @@ final class HidePiece {
             }
         }
         return more(block, x0, y0, z0, x1, y1, z1);
+    }
+
+    /**
+     * A new cover that is only a thin skin over the front of a hole in a wall: no block is drawn in it, the patches that
+     * follow on it are seen from the room alone, and whoever is in the hole looks out.
+     */
+    HidePiece skin(Side open, double x0, double y0, double z0, double x1, double y1, double z1) {
+        covers.add(new ArrayList<>());
+        opens.add(open);
+        double[] b = {x0, y0, z0, x1, y1, z1};
+        covers.getLast().add(b);
+        last = b;
+        layer = 0;
+        boolean wall = x1 - x0 < z1 - z0;
+        for (double a = wall ? z0 : x0; a < (wall ? z1 : x1) - 0.3; a++) {
+            props.add(new ClubhousePlanner.Prop(HidePlace.PREFIX + key + ".tap" + (covers.size() - 1) + "." + n++, "INTERACTION",
+                    false, wall ? (x0 + x1) / 2 - 0.3 : a + 0.5, y0, wall ? a + 0.5 : (z0 + z1) / 2 - 0.3, 0f, 0.9f, (float) (y1 - y0),
+                    0.9f, "tap"));
+        }
+        return this;
     }
 
     /** Another box of the same cover (its parts all hold whoever stands in it, so none is seen from inside). */
@@ -173,6 +200,16 @@ final class HidePiece {
         double z = s.dz == 0 ? mid : (s.dz < 0 ? last[2] : last[5]) + s.dz * off;
         props.add(new ClubhousePlanner.Prop(cover(), String.format("#%08X", argb), false, x, b0, z, s.yaw,
                 (float) (a1 - a0), (float) (b1 - b0), 1f, "panel"));
+        return this;
+    }
+
+    /** A patch on side {@code s} of a block of the house whose face there is at {@code face}: it never moves. */
+    HidePiece panel0(Side s, double face, double a0, double a1, double b0, double b1, int argb) {
+        double mid = (a0 + a1) / 2;
+        double x = s.dx == 0 ? mid : face + s.dx * LAYER;
+        double z = s.dz == 0 ? mid : face + s.dz * LAYER;
+        props.add(new ClubhousePlanner.Prop(fixed(), String.format("#%08X", argb), false, x, b0, z, s.yaw, (float) (a1 - a0),
+                (float) (b1 - b0), 1f, "panel"));
         return this;
     }
 
@@ -260,6 +297,27 @@ final class HidePiece {
                     panel(s, a, a + (c1 - c) * dot, b - dot, b, ink.get(p));
                 }
                 c = c1;
+            }
+        }
+        return this;
+    }
+
+    /** The same picture on a block of the house whose face there is at {@code face}: it never moves. */
+    HidePiece art0(Side s, double face, double mid, double up, double dot, String[] art, java.util.Map<Character, Integer> ink) {
+        for (int r = 0; r < art.length; r++) {
+            for (int c = 0; c < art[r].length(); c++) {
+                int c1 = c;
+                while (c1 < art[r].length() && art[r].charAt(c1) == art[r].charAt(c)) {
+                    c1++;
+                }
+                if (art[r].charAt(c) != '.') {
+                    double b = up + (art.length / 2.0 - r) * dot;
+                    double half = art[r].length() / 2.0;
+                    boolean turned = s == Side.NORTH || s == Side.EAST;
+                    double a = turned ? mid + (half - c1) * dot : mid + (c - half) * dot;
+                    panel0(s, face, a, a + (c1 - c) * dot, b - dot, b, ink.get(art[r].charAt(c)));
+                }
+                c = c1 - 1;
             }
         }
         return this;

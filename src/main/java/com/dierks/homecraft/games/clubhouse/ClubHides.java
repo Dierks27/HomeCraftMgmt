@@ -66,7 +66,11 @@ final class ClubHides {
 
     /** Once a second: the places of the room that stands, and which of their pictures are really there. */
     void second(ClubhouseRoom room) {
-        ClubhouseSite site = room == null || room.hand() ? null : room.site();
+        second(room == null || room.hand() ? null : room.site());
+    }
+
+    /** The same for the places of {@code site} (Mouse Town has a set of its own), {@code null}: none. */
+    void second(ClubhouseSite site) {
         String now = site == null ? null : site.plan().hash() + "@" + site.box();
         if (!java.util.Objects.equals(now, planOf)) {
             remove();
@@ -79,7 +83,7 @@ final class ClubHides {
         Set<String> drawn = new HashSet<>();
         for (ClubDecor.Placed p : decor.placed(HidePlace.PREFIX)) {
             Entity e = "tap".equals(p.prop().look()) ? null : Bukkit.getEntity(p.id());
-            if (e != null && e.isValid() && p.prop().block()) {
+            if (e != null && e.isValid() && p.prop().key().contains(".c")) { // a cover's own picture
                 drawn.add(HidePlaces.keyOf(p.prop().key()));
             }
         }

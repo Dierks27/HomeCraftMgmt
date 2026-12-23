@@ -88,7 +88,7 @@ final class WalkGrid {
             new LinkedHashMap<>(4, 0.75f, true) {
                 @Override
                 protected boolean removeEldestEntry(Map.Entry<String, WalkGrid> eldest) {
-                    return size() > 4;
+                    return size() > 10;
                 }
             });
 
@@ -101,8 +101,15 @@ final class WalkGrid {
     /** Each cell's extra cost for being beside something. */
     private final Map<Long, Double> beside;
     private final long buildNanos;
+    /** The stairs of a grid whose stairs are climbed ({@link #mice}): from one to the next is a whole block up. */
+    private final Set<Long> climbed;
 
     private WalkGrid(Box box, Map<Long, Cell> cells, long started) {
+        this(box, cells, started, Set.of());
+    }
+
+    private WalkGrid(Box box, Map<Long, Cell> cells, long started, Set<Long> climbed) {
+        this.climbed = climbed;
         this.box = box;
         this.cells = cells;
         this.columns = new HashMap<>();
@@ -160,6 +167,66 @@ final class WalkGrid {
             }
         }
         return new WalkGrid(box, cells, started);
+    }
+
+    /**
+     * Mouse Town's grid: for bodies as small as everybody is there, so one block of air is room enough, and a stair is a
+     * step on a way, not a seat.
+     */
+    static WalkGrid mice(Plan plan) {
+        return small(plan, null);
+    }
+
+    /**
+     * {@link #of(Plan)} with the blocks {@code low} besides (by {@link RegularSpots#key}): ways one block high that only
+     * somebody small gets through, dear to go through on the way to anywhere else. {@code null}: every one there is, and
+     * its stairs to climb.
+     */
+    static WalkGrid small(Plan plan, Set<Long> low) {
+        String key = plan.hash() + "@" + plan.half() + "-small" + (low == null ? "" : low.hashCode());
+        WalkGrid g = CACHE.get(key);
+        if (g == null) {
+            long started = System.nanoTime();
+            Map<Long, String> blocks = RegularSpots.blocks(plan);
+            Box box = plan.half();
+            Map<Long, Cell> cells = new HashMap<>();
+            Set<Long> climbed = new java.util.HashSet<>();
+            for (int x = box.minX(); x <= box.maxX(); x++) {
+                for (int z = box.minZ(); z <= box.maxZ(); z++) {
+                    for (int y = box.minY() + 1; y < box.maxY(); y++) {
+                        long at = RegularSpots.key(x, y, z);
+                        Cell c = cell(blocks, x, y, z);
+                        boolean squeezed = c == null && (low == null || low.contains(at));
+                        if (squeezed) {
+                            c = squeezed(blocks, x, y, z);
+                        }
+                        if (c == null) {
+                            continue;
+                        }
+                        if (low == null && c.seat()) {
+                            c = new Cell(x, y, z, c.h(), false, false);
+                            if (ClubhousePlanner.id(blocks.get(at)).endsWith("_stairs")) {
+                                climbed.add(at);
+                            }
+                        } else if (low != null && squeezed) {
+                            c = new Cell(x, y, z, c.h(), false, true);
+                        }
+                        cells.put(at, c);
+                    }
+                }
+            }
+            g = new WalkGrid(box, cells, started, climbed);
+            CACHE.put(key, g);
+        }
+        return g;
+    }
+
+    /** The cell of a block with something right over it: room for somebody small. */
+    private static Cell squeezed(Map<Long, String> b, int x, int y, int z) {
+        String feet = b.get(RegularSpots.key(x, y, z));
+        String under = b.get(RegularSpots.key(x, y - 1, z));
+        return (free(feet) && !trapdoor(feet) || MouseHoles.TABLE_TOP.equals(feet)) && flatTop(under) ? new Cell(x, y, z, y, false, false)
+                : carpet(feet) && under != null && !free(under) ? new Cell(x, y, z, y + CARPET, false, false) : null;
     }
 
     private static boolean kept(List<Box> keepOut, int x, int y, int z) {
@@ -299,7 +366,8 @@ final class WalkGrid {
         Cell best = null;
         for (int dy = -1; dy <= 1; dy++) {
             Cell c = cells.get(RegularSpots.key(a.x() + dx, a.y() + dy, a.z() + dz));
-            if (c != null && Math.abs(c.h() - a.h()) <= STEP + EPS
+            double step = !climbed.isEmpty() && climbed.contains(a.key()) && c != null && climbed.contains(c.key()) ? 1 : STEP;
+            if (c != null && Math.abs(c.h() - a.h()) <= step + EPS
                     && (best == null || Math.abs(c.h() - a.h()) < Math.abs(best.h() - a.h()))) {
                 best = c;
             }
@@ -519,8 +587,8 @@ final class WalkGrid {
 
     /** Whether a body walks straight from {@code a} to {@code b}: every point on the way, and a body's width round it, on cells. */
     boolean straight(Cell a, Cell b, Set<Long> avoid) {
-        if (a.seat() || b.seat()) {
-            return false;
+        if (a.seat() || b.seat() || !climbed.isEmpty() && Math.abs(a.h() - b.h()) > 0.1) {
+            return false; // (up a stair it goes step by step)
         }
         double dx = b.cx() - a.cx();
         double dz = b.cz() - a.cz();

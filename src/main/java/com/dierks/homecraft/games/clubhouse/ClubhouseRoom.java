@@ -2872,8 +2872,15 @@ public final class ClubhouseRoom {
                     <= HAND_REACH && Math.abs(y - handSpawn.y()) <= HAND_REACH
                     || near(handSecretRoom, x, y, z, UP_REACH) || near(handParlorRoom, x, y, z, UP_REACH);
         }
-        return site != null && site.in(x, y, z) || (overrides() && (near(handSecretRoom, x, y, z, UP_REACH)
+        return site != null && (site.in(x, y, z) || under != null && under.contains(x, y, z)) || (overrides() && (near(handSecretRoom, x, y, z, UP_REACH)
                 || near(handParlorRoom, x, y, z, UP_REACH)));
+    }
+
+    /** Mouse Town's air under the house while it is open ({@link MouseTownRoom}): in the Clubhouse too. */
+    private Box under;
+
+    void under(Box town) {
+        this.under = town;
     }
 
     /** How far from an owner-built room's arrival spot still counts as in it. */

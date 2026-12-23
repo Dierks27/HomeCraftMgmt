@@ -420,8 +420,8 @@ final class HouseCheck {
     }
 
     /**
-     * Everywhere somebody gets to by walking, hopping and falling from the arrival spots, small or not (as small as the
-     * bar's drink makes them, and in the Mini World as small as both make them).
+     * Everywhere somebody gets to by walking, hopping and falling from the arrival spots, small or not (a mouse with the
+     * potion, and in the Mini World a crumb: {@link ClubSizes}).
      */
     Set<Top> climbed() {
         int roof = Math.min(box.sizeY(), 23);
@@ -448,7 +448,7 @@ final class HouseCheck {
             for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
                 for (Top n : all.getOrDefault(RegularSpots.key(t.x() + d[0], 0, t.z() + d[1]), List.of())) {
                     boolean small = mini != null && in(mini, new int[]{n.x(), 1, n.z()});
-                    double body = BODY * BarDrinks.TINY * (small ? PartyRoom.MINI : 1);
+                    double body = BODY * (small ? ClubSizes.CRUMB : ClubSizes.MOUSE);
                     double up = n.h() - t.h();
                     if (up <= HOP + 1e-9 && n.room() >= Math.max(0, -up) + body && t.room() >= Math.max(0, up) + body
                             && seen.add(n)) {
@@ -460,13 +460,20 @@ final class HouseCheck {
         return seen;
     }
 
-    /** Where a small body gets to and a whole one has no room: growing back there would stick somebody. */
+    /**
+     * Where a small body gets to and a whole one has no room, but for the holes that are made for it ({@link MouseHoles}):
+     * a crevice nobody meant. (Nobody grows in either: {@link ClubSizes}.)
+     */
     List<String> tight() {
         List<String> out = new ArrayList<>();
         int[] hole = rooms.trophy() && ClubhousePlanner.grown(box) ? new int[]{ClubhousePlanner.mouseHole(box).minX()
                 - box.minX(), ClubhousePlanner.mouseHole(box).minZ() - box.minZ()} : new int[]{-1, -1};
+        Set<String> holes = new java.util.HashSet<>();
+        MouseHoles.ways().forEach(c -> holes.add(c[0] + "," + c[1] + "," + c[2]));
+        HidePlaces.ALL.stream().filter(HidePlace::low).forEach(p -> p.cells().forEach(c -> holes.add(c[0] + "," + c[1] + ","
+                + c[2])));
         for (Top t : climbed()) {
-            if (t.room() < BODY && !(t.x() == hole[0] && t.z() == hole[1])) {
+            if (t.room() < BODY && !holes.contains(t.x() + "," + Math.round(t.h()) + "," + t.z()) && !(t.x() == hole[0] && t.z() == hole[1])) {
                 out.add(t.x() + "," + t.z() + " at " + t.h() + " has " + t.room());
             }
         }

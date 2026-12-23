@@ -22,7 +22,17 @@ public enum HideArea {
     /** The Party Room, the Arcade Room and the Foyer between them. */
     KIDS,
     /** The main room, the Arcade Room and the Party Room (plan 20: with the galleries and the skywalk). */
-    CLUBHOUSE;
+    CLUBHOUSE,
+    /** Mouse Town under the floor ({@link MouseTown}): everybody who plays there is a mouse. Its box is its own. */
+    TOWN;
+
+    /** The areas of the house, the smallest first. */
+    static final List<HideArea> HOUSE = List.of(PARTY, KIDS, CLUBHOUSE);
+
+    /** Whether a hiding place of {@code other}'s is in this one too: the house's grow, the town is by itself. */
+    boolean holds(HideArea other) {
+        return this == TOWN || other == TOWN ? this == other : other.ordinal() <= ordinal();
+    }
 
     /** How many rooms it is (a bigger number: a bigger area), the screen's count on its picture. */
     public int size() {
@@ -31,14 +41,18 @@ public enum HideArea {
 
     /** The boxes of air this area is, in the generated Clubhouse's box {@code box} (with its grown wing). */
     public List<Box> boxes(Box box) {
+        if (this == TOWN) {
+            return MouseTown.is(box) ? List.of(MouseTown.inside(box)) : List.of();
+        }
         List<Box> out = new ArrayList<>(rooms(box));
         if (ClubhousePlanner.high(box)) { // plan 20
             if (this == CLUBHOUSE) {
                 out.add(ClubhousePlanner.mainInside(box)); // up the stairs too: the galleries, the bridge
                 out.addAll(GrandHall.upperWays(box, ClubhousePlanner.Rooms.BOTH)); // and the skywalk
             }
+            out.addAll(MouseHoles.air(box)); // the mouse holes in its wall
             for (HidePlace p : HidePlaces.ALL) { // and the hiding places in its walls
-                if (p.room().area.ordinal() <= ordinal()) {
+                if (holds(p.room().area)) {
                     out.addAll(HidePlaces.boxes(box, p));
                 }
             }
@@ -96,6 +110,6 @@ public enum HideArea {
 
     /** The area after this one on the screen (round and round). */
     public HideArea next() {
-        return values()[(ordinal() + 1) % values().length];
+        return ordinal() + 1 < HOUSE.size() ? HOUSE.get(ordinal() + 1) : PARTY;
     }
 }

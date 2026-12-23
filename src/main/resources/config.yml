@@ -2950,8 +2950,11 @@ games:
       # top three on a podium. Your own trophies sparkle when you walk in. false = not built.
       # (In the grown Clubhouse this room is the Kids' Party Room with its Mini World.)
       enabled: true
-      # Seconds the bar's tiny drink (and the shrink bottles by the Mini World) lasts at most while
-      # you are in the Mini World (20-300); it ends as you leave it. Elsewhere it lasts 20 seconds.
+      # Seconds the tiny drink lasts, at least four minutes (so only 241-300 change anything). The
+      # pink bottles on the toadstool tables, the shrink bottles by the Mini World and the bar's tiny
+      # drink are the same: as small as a mouse, everywhere in the Clubhouse, and smaller still in the
+      # Mini World and in Mouse Town. The cake beside a bottle makes you big again. Nobody ever grows
+      # back in a mouse hole: they stay small until they are out of it.
       mini_drink_seconds: 60
     secret_room:
       # A secret room over the Trophy Room with each player's own trophies (their bests, medals and

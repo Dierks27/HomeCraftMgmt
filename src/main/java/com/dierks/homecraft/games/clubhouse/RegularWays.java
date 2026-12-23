@@ -40,14 +40,15 @@ final class RegularWays {
      * curtain on the way to somewhere else.
      */
     static RegularWays seek(ClubhouseSite site) {
-        WalkGrid g = WalkGrid.of(site.plan(), List.of());
+        WalkGrid g = HidePlaces.grid(site);
         RegularWays out = new RegularWays(g, null, null, null);
         Box box = site.box();
-        if (!ClubhousePlanner.high(box)) {
+        boolean town = MouseTown.is(box); // (its stairs are steps of its one floor)
+        if (!ClubhousePlanner.high(box) && !town) {
             return out;
         }
         List<Stair> stairs = new ArrayList<>();
-        for (double x : new double[]{GrandHall.STAIR_X0 + 1.5, 31 - GrandHall.STAIR_X0 - 0.5}) {
+        for (double x : town ? new double[0] : new double[]{GrandHall.STAIR_X0 + 1.5, 31 - GrandHall.STAIR_X0 - 0.5}) {
             double wx = box.minX() + x;
             double y = box.minY();
             double z = box.minZ();
@@ -56,6 +57,17 @@ final class RegularWays {
             if (low != null && high != null && g.floor(low) >= 0 && g.floor(high) >= 0 && g.floor(low) != g.floor(high)) {
                 stairs.add(new Stair(low, high, List.of(centre(low), new WalkGrid.Point(wx, y + 1, z + GrandHall.STAIR_Z0),
                         new WalkGrid.Point(wx, y + GrandHall.DECK + 1, z + GrandHall.STAIR_Z0 + 5), centre(high))));
+            }
+        }
+        if (!town) { // up the doll's staircase, to her bedroom
+            double sx = box.minX() + ClubhousePlanner.PORCH_X + 0.5;
+            double y = box.minY() + 1;
+            double z = box.minZ() + ClubhousePlanner.STEP_Z[0];
+            WalkGrid.Cell low = g.at(sx, y, z + 1.5);
+            WalkGrid.Cell high = g.at(sx + 1, y + ClubhousePlanner.HOUSE_UP, z - 2.5);
+            if (low != null && high != null && g.floor(low) >= 0 && g.floor(high) >= 0 && g.floor(low) != g.floor(high)) {
+                stairs.add(new Stair(low, high, List.of(centre(low), new WalkGrid.Point(sx, y, z + 1), new WalkGrid.Point(sx,
+                        y + ClubhousePlanner.HOUSE_UP, z - 2.5), centre(high))));
             }
         }
         out.stairs = List.copyOf(stairs);

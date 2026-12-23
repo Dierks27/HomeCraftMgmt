@@ -1,6 +1,6 @@
 package com.dierks.homecraft.games.clubhouse;
 
-/** The parts of the great house the hiding places are spread over (plan 20), and the smallest area each one is in. */
+/** The parts of the great house the hiding places are spread over (plan 20) and Mouse Town's, and the smallest area each one is in. */
 enum HideRoom {
 
     FRONT("by the front door", HideArea.CLUBHOUSE),
@@ -19,7 +19,22 @@ enum HideRoom {
     TOYS("among the Arcade Room's toys", HideArea.KIDS),
     PARTY("in the Party Room", HideArea.PARTY),
     GARDEN("on the garden path", HideArea.PARTY),
-    MINI("in the Mini World", HideArea.PARTY);
+    MINI("in the Mini World", HideArea.PARTY),
+    /** The mouse holes in the wall between the children's rooms. */
+    MICE("in the mouse holes", HideArea.PARTY),
+
+    /** Mouse Town's own ({@link MouseTown}). */
+    TOWN_SQUARE("on Button Square", HideArea.TOWN),
+    TOWN_BLOCKS("in the toy castle", HideArea.TOWN),
+    TOWN_TEA("at the tea picnic", HideArea.TOWN),
+    TOWN_BOOKS("on the mountain of books", HideArea.TOWN),
+    TOWN_POND("by the pond and the train", HideArea.TOWN),
+    TOWN_STREET("on Mouse Street", HideArea.TOWN),
+    TOWN_GROVE("under the toadstools", HideArea.TOWN),
+    TOWN_MAZE("in the great maze", HideArea.TOWN),
+    TOWN_SHELF("on the shelf", HideArea.TOWN),
+    TOWN_CHEESE("in the cheese", HideArea.TOWN),
+    TOWN_TEDDY("by the teddy bear", HideArea.TOWN);
 
     final String where;
     final HideArea area;

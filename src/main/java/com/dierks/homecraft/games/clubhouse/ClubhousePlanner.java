@@ -629,6 +629,9 @@ public final class ClubhousePlanner {
         if (b.high) {
             more.addAll(GrandHall.upperWays(box, r));
             more.addAll(HidePlaces.dugOut(box, r)); // the hiding places in the walls are rooms too
+            if (r.arcade() && r.trophy()) {
+                more.addAll(MouseHoles.air(box));
+            }
         }
         if (r.secret()) {
             more.add(secretInside(box));

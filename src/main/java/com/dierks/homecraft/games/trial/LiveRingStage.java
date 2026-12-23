@@ -54,8 +54,6 @@ final class LiveRingStage implements RingGuide.Stage {
     private static final float ARROW_SIZE = 3.6f;
     /** The letter's middle over its line's foot, in blocks at size 1. */
     private static final float ARROW_MIDDLE = 0.14f;
-    /** What rides a player sits this far over their eyes. */
-    private static final float OVER_EYES = 0.2f;
 
     /** The trail's sparks: from this far before the eyes, this far apart, this many at most. */
     private static final double TRAIL_FROM = 7;
@@ -105,7 +103,7 @@ final class LiveRingStage implements RingGuide.Stage {
 
     @Override
     public void past(Player p) {
-        TimeTrials.title(p, "&d&l↩", "&fTurn back for the pink ring", 30);
+        TimeTrials.title(p, "", "&dTurn back!", 30);
         decorate(() -> p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 1f, 1.2f));
         GamesService games = trials.games();
         games.later(trials, 5, () -> decorate(() -> p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO,
@@ -201,13 +199,16 @@ final class LiveRingStage implements RingGuide.Stage {
         }
     }
 
-    /** The arrow {@code steer} degrees round its oval, pointing outward, in the flyer's own view. */
+    /**
+     * The arrow {@code steer} degrees round its oval, pointing outward, in the flyer's own view. What a player carries
+     * sits 0.2 over their eyes, so the oval does too: the lines under the crosshair stay clear of the arrow.
+     */
     static Transformation pose(double steer) {
         double a = Math.toRadians(steer);
         Quaternionf turn = new Quaternionf().rotateZ((float) (a - Math.PI / 2));
         Vector3f middle = turn.transform(new Vector3f(0, ARROW_MIDDLE * ARROW_SIZE, 0));
         Vector3f place = new Vector3f((float) (RingWay.OVAL_X * Math.cos(a)),
-                (float) (RingWay.OVAL_Y * Math.sin(a)) - OVER_EYES, -RingWay.AHEAD).sub(middle);
+                (float) (RingWay.OVAL_Y * Math.sin(a)), -RingWay.AHEAD).sub(middle);
         return new Transformation(place, turn, new Vector3f(ARROW_SIZE), new Quaternionf());
     }
 

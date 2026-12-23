@@ -20,7 +20,7 @@ import java.util.UUID;
  *   <li>when the next ring isn't on the screen, an <b>arrow</b> of the same colour before the eyes points the way to
  *       turn, and a trail of light runs from the flyer to the ring (also to one far off);</li>
  *   <li>through a ring: its hoop flares, sparks and a chime, and the light is on the next one. <b>Past</b> a ring: a
- *       turn-back sign and two falling notes, the hoop beats, and only that ring is lit until they turn.</li>
+ *       "Turn back!" and two falling notes, the hoop beats, and only that ring is lit until they turn.</li>
  * </ul>
  *
  * <p><b>The same for everybody</b> (a race, Race Night and the Weekly Cup are won by time): it is on for every flight,
@@ -50,7 +50,7 @@ final class RingGuide {
         /** Sparks and a chime: through a ring. */
         void through(Player p);
 
-        /** The turn-back sign and its notes: past a ring. */
+        /** "Turn back!" and two falling notes: past a ring. */
         void past(Player p);
 
         /** A trail of light from {@code eye} toward {@code to}. */

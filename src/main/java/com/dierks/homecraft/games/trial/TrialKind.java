@@ -25,7 +25,7 @@ public enum TrialKind {
                     "Land on every checkpoint in order.",
                     "Fall and you go back to your last checkpoint.")),
     ELYTRA("elytra", "Elytra", 80, 4.0, TokenService.Source.GAMES_ELYTRA,
-            List.of("Glide through every ring in order.",
+            List.of("Glide through the rings: the next one glows pink.",
                     "Rockets give a boost: back to 3 at every ring.",
                     "Landing or water sends you back to your last ring.")),
     BOAT("boat", "Boat", 75, 3.0, TokenService.Source.GAMES_BOAT,

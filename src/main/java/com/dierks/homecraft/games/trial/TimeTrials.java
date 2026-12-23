@@ -2049,11 +2049,11 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
     }
 
     /**
-     * Sky Rings' line as a run is armed: "Fly 19 rings in order, then the gold ring. 8 rockets for the whole run,
+     * Sky Rings' line as a run is armed: "Fly 19 rings, the pink one next, then the gold ring. 8 rockets for the whole run,
      * none at the rings."
      */
     static String ringsReady(Course c) {
-        return "&7Fly " + c.checkpoints().size() + " rings in order, then the gold ring. " + kitRockets(c)
+        return "&7Fly " + c.checkpoints().size() + " rings, the pink one next, then the gold ring. " + kitRockets(c)
                 + " rockets for the whole run, none at the rings.";
     }
 

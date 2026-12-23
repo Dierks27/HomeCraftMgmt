@@ -347,6 +347,18 @@ class DropTogetherTest {
     }
 
     @Test
+    void theResultsOfAFinishWithHelpAreNeverARedDidntCount() {
+        assertTrue(result(false, DropperRun.CARRIED).helped());
+        assertFalse(result(false, "flying").helped(), "a run that broke a rule still says so");
+        assertFalse(result(true, null).helped());
+    }
+
+    private static TimeTrials.Result result(boolean counted, String reason) {
+        return new TimeTrials.Result("fresh_dropper", "Dropper", 60_000, counted, false, reason, false, false, null, 0, null,
+                3);
+    }
+
+    @Test
     void aRunThatEndsAnyOtherWayIsNeverWaitedFor() {
         DropTogether together = drop(DAD, LILAH);
         Dropper dad = new Dropper(DAD, course);

@@ -1692,7 +1692,7 @@ New courses the server builds by itself: Easy Parkour, Parkour, Hard Parkour, Sk
 - **Costs:** Free, like every Fresh Course.
 - **The courses:** the Dropper has 8 levels and ends with the Long Drop: 128 blocks straight down through 8 floors that come every third of a second, about half with false holes beside the real one. The Deep Dropper has 10 harder ones, with the Well among them: 160 blocks. The Endless Dropper never ends (see below). All three are new with every set.
 - **The kinds of level:** besides the ones with a hole to find in every floor there are the Picture (fall through a snowflake, a flower, a star or a heart), the Swirl (round and round), Giant Steps (few floors, far apart), the Tube (a narrow shaft), the Zigzag, the Well and the Needle (the smallest holes).
-- **The colours:** every shaft has one colour, and each floor on the way down is a different shade of it, dark at the top and light below, so you can tell them apart when you look down. The water at the end is plain blue.
+- **The colours:** every shaft has one colour, and each floor on the way down is a different shade of it, dark above and light below, and dark again after the lightest; the last floor is always a light one, so you can tell them apart when you look down. The water at the end is plain blue. The game's own clouds drift through the deep shafts, about 100 blocks under the ledge, and can hide the floors below them: Options, Video Settings, Clouds: OFF makes the way down clear.
 
 **How to play**
 

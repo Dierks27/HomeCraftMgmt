@@ -191,8 +191,8 @@ class GrownWingTest {
             assertEquals(y, ps.get(n).trophy().y(), 1e-9, "upstairs: " + n);
             if (n < 3 || corner) {
                 assertEquals(0f, ps.get(n).trophy().yaw(), "facing the hall, south: " + n);
-                assertEquals(BOX.minX() + new double[]{23.5, 21.5, 26.5, 18.5, 0, 0, 0, 29.5}[n], ps.get(n).trophy().x(),
-                        1e-9, "2nd still at the champion's right hand: " + n);
+                assertEquals(BOX.minX() + new double[]{23.5, 21.5, 26.5, 17.5, 0, 0, 0, 30.5}[n], ps.get(n).trophy().x(),
+                        1e-9, "2nd still at the champion's right hand, a corner's cup by the wall: " + n);
             } else {
                 assertEquals(oldPs.get(n).trophy().x(), ps.get(n).trophy().x(), 1e-9, "the same wall: " + n);
                 assertEquals(oldPs.get(n).trophy().yaw(), ps.get(n).trophy().yaw(), "facing the same way: " + n);

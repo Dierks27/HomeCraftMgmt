@@ -516,10 +516,11 @@ public final class ClubhouseRoom {
         Box b = now.box();
         ClubhouseSite.Spot was = ClubhousePlanner.roomPodium(b, ClubhousePlanner.Hall.PLAN_17).get(0);
         ClubhouseSite.Spot is = ClubhousePlanner.roomPodium(b, ClubhousePlanner.Hall.PLAN_19).get(0); // the hall's middle
+        ClubhouseSite.Spot north = ClubhousePlanner.roomPodium(b).get(0);
         ClubhousePlanner.Place3 cup = ClubhousePlanner.secretCentre(b);
         java.util.Set<List<Integer>> chunks = new java.util.LinkedHashSet<>();
-        for (double[] s : new double[][]{{was.x(), was.z()}, {is.x(), is.z()}, {cup.x(), cup.z()}, {cup.x(),
-                cup.z() - 1}}) {
+        for (double[] s : new double[][]{{was.x(), was.z()}, {is.x(), is.z()}, {north.x(), north.z()}, {cup.x(),
+                cup.z()}, {cup.x(), cup.z() - 1}}) {
             for (int dx = -1; dx <= 0; dx++) {
                 chunks.add(List.of(((int) Math.floor(s[0]) + dx) >> 4, (int) Math.floor(s[1]) >> 4));
             }

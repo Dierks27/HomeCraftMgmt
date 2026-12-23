@@ -462,7 +462,8 @@ final class TrophyHall {
 
     /**
      * The low ceiling, in the row the glass roof had: glass from deep blue by the walls to white over the middle (glass
-     * all of it, so nothing can stand on the roof), and short beams out from the walls with a lantern under each gold end. Nothing is over the middle.
+     * all of it, so nothing can stand on the roof), and short beams out from the walls with a lantern under each gold
+     * end. Nothing is over the middle.
      */
     private void lowCeiling() {
         for (int u = 0; u <= LAST; u++) {
@@ -527,10 +528,9 @@ final class TrophyHall {
                 }
             }
         }
-        for (int h = 1; h <= 5; h++) { // two columns carry the great arch toward the podium
-            both(3, h, DOME_Z - 7, h == 5 ? QUARTZ : h == 4 ? GOLD : h == 1 ? CHISELED : PILLAR);
-        }
-        both(3, 5, DOME_Z + 7, GOLD); // the other's feet hang free: there one walks round the big cup
+        // the great arches' feet hang free: a column under each stood in the way round the big cup, left one block to the
+        // records, and hid 3rd's step from whoever stands at the door
+        both(3, 5, DOME_Z + 7, GOLD); // (the one toward the podium has its gold in the corner's ceiling)
         for (int z : new int[]{Z0 + 2, Z0 + 6, DOME_Z + 9, Z1 - 2}) { // lamps nobody sees: the vaults by night
             both(7, 8, z, light(15));
         }
@@ -558,7 +558,7 @@ final class TrophyHall {
                 boolean back = z > DOME_Z; // there the ledges' upper cups stand in the walls' top row: it stays open
                 if (!inside(u, z) && !wall && !arch) {
                     if (!back) {
-                        set(u, WALLS, z, QUARTZ); // the corners' own low ceiling
+                        set(u, WALLS, z, dz == 7 && dx == 4.5 ? GOLD : QUARTZ); // the corners' own low ceiling
                     } else if (dz == 7 && dx == 3.5) {
                         set(u, WALLS, z, shoulder(u < 8 ? "west" : "east")); // out from the arch's foot
                     }

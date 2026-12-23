@@ -532,9 +532,15 @@ public final class ClubhousePlanner {
 
     /**
      * A trophy pedestal (0.41.0): where the trophy stands (its feet: the pedestal's top), where its holder's head
-     * stands (the block beside it), and the way both face.
+     * stands (the block beside it), and the way both face. Its label hangs over {@code label} and its glass case stands
+     * there while it is empty: where the trophy does, or, in the trophy hall's corners (plan 21), the pair's middle, so a
+     * long name reaches neither the wall nor the podium.
      */
-    public record Pedestal(Place3 trophy, Place3 head) {
+    public record Pedestal(Place3 trophy, Place3 head, Place3 label) {
+
+        public Pedestal(Place3 trophy, Place3 head) {
+            this(trophy, head, trophy);
+        }
     }
 
     private ClubhousePlanner() {
@@ -2700,11 +2706,16 @@ public final class ClubhousePlanner {
 
         /**
          * The hall of a grown {@code box}, going by the blocks that are there ({@code at}: the block at {x, y, z}, or
-         * {@code null} for air): plan 19's and the one of now have the big cup's four pillars (plan 18's had one), and
-         * only plan 19's has 1st's step in the hall's middle.
+         * {@code null} for air): the one of now has 1st's gold step at the north wall, where every one before had its
+         * way in; plan 19's has the big cup's four pillars (plan 18's had one) and 1st's step in the hall's middle. The
+         * podium of now is looked for first: the owner may put anything on the free floor (a Christmas tree under the
+         * dome), and that must never be taken for an old podium.
          */
         static Hall of(Box box, java.util.function.Function<int[], String> at) {
             if (!grown(box)) {
+                return NOW;
+            }
+            if (firstStep(box, at, HALL_PODIUM_Z)) {
                 return NOW;
             }
             if (oldPodium(box, at)) {
@@ -2718,13 +2729,18 @@ public final class ClubhousePlanner {
                     return PLAN_18;
                 }
             }
+            return firstStep(box, at, MID_HALL_PODIUM_Z) ? PLAN_19 : NOW;
+        }
+
+        /** Whether something solid is where both blocks of 1st's step would be, in row {@code z}. */
+        private static boolean firstStep(Box box, java.util.function.Function<int[], String> at, int z) {
+            int[] h = hallAt(box);
             for (int u = 7; u <= 8; u++) {
-                if (WalkGrid.free(at.apply(new int[]{box.minX() + h[0] + u, box.minY() + h[1] + 2,
-                        box.minZ() + MID_HALL_PODIUM_Z}))) {
-                    return NOW;
+                if (WalkGrid.free(at.apply(new int[]{box.minX() + h[0] + u, box.minY() + h[1] + 2, box.minZ() + z}))) {
+                    return false;
                 }
             }
-            return PLAN_19;
+            return true;
         }
     }
 
@@ -3364,11 +3380,13 @@ public final class ClubhousePlanner {
                 out.add(new Pedestal(new Place3(x + 1.5 - head, y, z, yaw), new Place3(x + 0.5 + head, y, z, yaw)));
             }
             for (int[] side : new int[][]{{h[0] + 1, -90}, {h[0] + 14, 90}}) {
-                if (hall == Hall.NOW) { // the first of either side is in the corner by the podium, its cup the inner one
-                    double y = box.minY() + h[1] + 2;
+                if (hall == Hall.NOW) { // the first of either side is in the corner by the podium, its cup by the wall
+                    double y = box.minY() + h[1] + 2; // (by the podium the lantern at its end stood before the cup)
                     double z = box.minZ() + TrophyHall.CORNER_Z + 0.5;
                     double x = box.minX() + side[0] + 0.5;
-                    out.add(new Pedestal(new Place3(x + (side[1] < 0 ? 1 : -1), y, z, 0f), new Place3(x, y, z, 0f)));
+                    int in = side[1] < 0 ? 1 : -1;
+                    out.add(new Pedestal(new Place3(x, y, z, 0f), new Place3(x + in, y, z, 0f),
+                            new Place3(x + in * 0.5, y, z, 0f)));
                 }
                 for (int z : hall == Hall.NOW ? TrophyHall.RECORD_Z : hall == Hall.PLAN_19 ? TrophyHall.RECORD_Z_19
                         : OLD_HALL_RECORD_Z) {

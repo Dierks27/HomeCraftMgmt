@@ -34,7 +34,7 @@ class TrophyHallTest {
             CORNER.minZ()), 30, true, true, true);
     private static final Box DOME = S.domeBox();
     /** The whole room with the dome, pinned. */
-    static final String DOME_HASH = "637c8a14b4eb";
+    static final String DOME_HASH = "3e337c0cfaca";
 
     private record Room(String name, ClubhouseSite site, Map<Long, String> b, TrophyHall.Form form) {
         static Room of(String name, Box box) {
@@ -102,9 +102,10 @@ class TrophyHallTest {
     /**
      * The hall of now, with its dome and under its low ceiling. Changed on purpose (the owner, of plan 19's: "make the
      * door into the trophy room in the center of the room and take the podium and move that to the other side ... It
-     * feels very tight"): the door in the east wall, the podium against the north one, the middle free.
+     * feels very tight"): the door in the east wall, the podium against the north one, the middle free, and no column
+     * under the great arches (one hid 3rd's step from the door and left a block to skirt by).
      */
-    static final String HALL_HASH = "2ab76af081d6";
+    static final String HALL_HASH = "70c7d173dd80";
     static final String LOW_CEILING_HASH = "a066a70e3bb1";
     /** Plan 19's own hall, taken from plan 19's own room: with its dome, and under its low ceiling. */
     static final String PLAN_19_HASH = "a4ff65a2ebfc";
@@ -241,6 +242,13 @@ class TrophyHallTest {
                         - cup.x()), "the outside " + n);
             }
             assertEquals(all.get(4).trophy(), SideRooms.cupMiddle(4, all.get(4)));
+            for (int n : new int[]{3, 7}) { // in the corners a label has a block to either side: no wall cuts a name
+                ClubhousePlanner.Place3 mid = SideRooms.cupMiddle(n, all.get(n));
+                assertEquals((all.get(n).trophy().x() + all.get(n).head().x()) / 2, mid.x(), 1e-9);
+                for (double dx : new double[]{-0.95, 0.95}) {
+                    assertTrue(clear(r.in(mid.x() + dx, mid.y() + SideRooms.CUP_LABEL_UP, mid.z())), r.name() + " " + n);
+                }
+            }
             List<ClubhousePlanner.Seat> seats = ClubhousePlanner.secretSeats(box);
             assertEquals(6, seats.size(), "four across from the door, two beside it");
             for (ClubhousePlanner.Seat s : seats) {
@@ -472,6 +480,48 @@ class TrophyHallTest {
             }
         }
         return true;
+    }
+
+    /** From the podium's step to the back wall the floor is bare between the walls' shelves, but for the cup's plinth. */
+    @Test
+    void nothingStandsOnTheFloorButTheBigCup() {
+        for (Room r : ROOMS) {
+            for (int u = 2; u <= 13; u++) {
+                for (int z = TrophyHall.STAGE_Z + 2; z < TrophyHall.Z1 - 1; z++) {
+                    boolean plinth = (u == 7 || u == 8) && (z == TrophyHall.CUP_Z || z == TrophyHall.CUP_Z + 1);
+                    assertEquals(!plinth, WalkGrid.carpet(r.at(u, 1, z)) && clear(r.at(u, 2, z)) && clear(r.at(u, 3, z)),
+                            r.name() + ": " + u + "," + z);
+                }
+            }
+        }
+    }
+
+    /**
+     * What the owner builds on the free floor and saves (a Christmas tree under the dome, a tall thing where plan 17 had
+     * its podium) is never taken for an old hall's podium: his door and his winners stay where they are.
+     */
+    @Test
+    void whatTheOwnerPutsUnderTheDomeIsNoOldPodium() {
+        for (Room r : ROOMS) {
+            Map<Long, String> b = new HashMap<>(r.b());
+            Box box = r.box();
+            for (int u = 6; u <= 9; u++) {
+                for (int z : new int[]{45, 46, 48, 49}) {
+                    for (int h = 1; h <= 4; h++) {
+                        b.put(RegularSpots.key(box.minX() + r.form().x0() + u, box.minY() + r.form().floor() + h,
+                                box.minZ() + z), "minecraft:spruce_leaves[persistent=true]");
+                    }
+                }
+                b.remove(RegularSpots.key(box.minX() + r.form().x0() + u, box.minY() + r.form().floor() + 2,
+                        box.minZ() + 48));
+                assertEquals(ClubhousePlanner.Hall.NOW, ClubhousePlanner.Hall.of(box, at -> b.get(RegularSpots.key(at[0],
+                        at[1], at[2]))), r.name());
+                b.put(RegularSpots.key(box.minX() + r.form().x0() + u, box.minY() + r.form().floor() + 2,
+                        box.minZ() + 48), "minecraft:spruce_leaves[persistent=true]");
+                assertEquals(ClubhousePlanner.Hall.NOW, ClubhousePlanner.Hall.of(box, at -> b.get(RegularSpots.key(at[0],
+                        at[1], at[2]))), r.name());
+            }
+        }
     }
 
     /** Under the dome is the star and nothing else: three blocks and more round its middle, up to the chandelier. */

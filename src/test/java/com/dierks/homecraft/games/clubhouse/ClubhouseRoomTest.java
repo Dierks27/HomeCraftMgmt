@@ -1043,6 +1043,14 @@ class ClubhouseRoomTest {
         assertEquals(seats + 6, r.seats().size(), "and its two benches");
         assertTrue(r.decor().stream().anyMatch(p -> p.key().startsWith(TrophyHall.DECOR)));
         r.edit();
+        Box attic = ClubhousePlanner.regions(DOME, ClubhousePlanner.Rooms.BOTH).get("secret.attic");
+        for (int x = attic.minX(); x <= attic.maxX(); x++) { // his hall stands there, not a mix with the new podium
+            for (int y = attic.minY() + 1; y <= attic.maxY(); y++) {
+                for (int z = attic.minZ(); z <= attic.maxZ(); z++) {
+                    host.world.put(x, y, z, "minecraft:air");
+                }
+            }
+        }
         for (Map.Entry<Long, String> e : OldTrophyHall.blocks(ClubhousePlanner.plan(DOME).plan(), DOME).entrySet()) {
             long k = e.getKey();
             host.world.put((int) (k >> 38), (int) (k << 52 >>> 52), (int) (k << 26 >> 38), e.getValue());
@@ -1329,9 +1337,16 @@ class ClubhouseRoomTest {
         assertEquals(id, later.savedId(), "the save is kept");
     }
 
-    /** The trophy hall's podium as plan 17 built it (three, two and one high, three rows nearer the door), in the world. */
+    /**
+     * The trophy hall's podium as plan 17 built it (three, two and one high, three rows nearer the door), in the world;
+     * the one of now by the north wall is gone with it (a hall has one podium, and that one says which hall it is).
+     */
     private void plan17Podium(Box b) {
         int[] h = ClubhousePlanner.hallAt(b);
+        for (int u = 7; u <= 8; u++) {
+            host.world.put(b.minX() + h[0] + u, b.minY() + h[1] + 2, b.minZ() + ClubhousePlanner.HALL_PODIUM_Z,
+                    "minecraft:air");
+        }
         String[] top = {"minecraft:gold_block", "minecraft:iron_block", "minecraft:waxed_copper_block"};
         for (int n = 0; n < 3; n++) {
             for (int dx = 0; dx < 2; dx++) {

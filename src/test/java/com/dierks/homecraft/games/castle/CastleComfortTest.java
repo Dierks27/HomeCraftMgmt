@@ -66,7 +66,10 @@ class CastleComfortTest {
                 assertTrue(p >= 0.5f && p <= 2f, from + " " + n + ": " + p);
             }
         }
-        assertTrue(Castle.note(HomeDoor.From.BED, 5) < Castle.note(HomeDoor.From.BED, 0), "the lullaby comes down");
+        float[] lullaby = {4, 4, 7, 4, 4, 7}; // how Brahms's begins: mi mi so, mi mi so
+        for (int n = 0; n < lullaby.length; n++) {
+            assertEquals(Math.pow(2, (lullaby[n] - 6) / 12), Castle.note(HomeDoor.From.BED, n), 1e-6);
+        }
         assertTrue(Castle.note(HomeDoor.From.DOOR, 5) > Castle.note(HomeDoor.From.DOOR, 0), "the door's goes up");
     }
 

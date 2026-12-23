@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * The evening's models ({@link CastleArt} says how to add one): the garden's singing flowers, their sprout and the dark
- * shape of the one that is missing from a bed, the golden rose bush, the big present and its lid, and the five gifts of the
+ * shape of the one that is missing from a bed, the golden rose bush, the clouds the animals ride on, the big present and its lid, and the five gifts of the
  * tower room (a music box and its dancer, a kitten's basket, a lamp of stars, a rocking horse, a snow globe).
  */
 public final class CastleEveningArt {
@@ -37,7 +37,7 @@ public final class CastleEveningArt {
         for (String f : FLOWERS) {
             out.add(flower(f));
         }
-        out.addAll(List.of(dark(), sprout(), goldenBush(), box(), lid(), musicBox(), dancer(), basket(), starLamp(), star(),
+        out.addAll(List.of(dark(), sprout(), goldenBush(), cloud(), box(), lid(), musicBox(), dancer(), basket(), starLamp(), star(),
                 rockingHorse(), snowGlobe()));
         return out;
     }
@@ -173,6 +173,18 @@ public final class CastleEveningArt {
         return m.glow(false).plain(Material.QUARTZ_BLOCK, 0, 0, 0, 0.6, 0.34, 0.6).plain(Material.MOSS_BLOCK, 0, 0.34, 0, 0.8, 0.7, 0.8)
                 .plain(Material.GOLD_BLOCK, -0.2, 0.55, -0.42, 0.22, 0.22, 0.1).plain(Material.GOLD_BLOCK, 0.22, 0.75, -0.42, 0.22, 0.22,
                         0.1).plain(Material.GOLD_BLOCK, 0, 1.04, 0, 0.3, 0.2, 0.3).done();
+    }
+
+    /** A little cloud to sit on, a star on its front. */
+    private static Art cloud() {
+        Model m = new Model("castle_cloud", WHITE, 0xF1E6F7, 0xFFDCEB, 0xFFE27A, 0xFFF6D0);
+        m.box(-9, 2, -6, 9, 6.6, 6, 0).box(-11.4, 2.6, -4, -9, 5.6, 4, 1).box(9, 2.6, -4, 11.4, 5.6, 4, 1)
+                .box(-6.6, 1, -4.6, 6.6, 2, 4.6, 2).box(-7, 2.6, -8, 7, 5.8, -6, 1).box(-7, 2.6, 6, 7, 5.8, 8, 1);
+        m.box(-10, 4.6, -5, -4.4, 8, -0.4, 0).box(4.8, 4.6, -4.6, 10.2, 7.6, 0.6, 0).box(-9.6, 4.6, 1, -4.6, 7.4, 6.4, 1)
+                .box(4.4, 4.6, 1.4, 9.6, 8.2, 6.4, 1);
+        m.glow(true).block(0, 2.8, -8.2, 3.4, 1.1, 0.5, 3).block(0, 2, -8.2, 1.1, 2.9, 0.5, 3).block(0, 3, -8.5, 1.1, 0.8, 0.3, 4);
+        return m.glow(false).plain(Material.WHITE_WOOL, 0, 0.08, 0, 1.3, 0.34, 0.95).plain(Material.PINK_WOOL, 0, 0.02, 0, 0.9, 0.1, 0.6)
+                .plain(Material.GOLD_BLOCK, 0, 0.18, -0.48, 0.2, 0.2, 0.04).done();
     }
 
     // ---- the present ---------------------------------------------------------------------------------------------------------------

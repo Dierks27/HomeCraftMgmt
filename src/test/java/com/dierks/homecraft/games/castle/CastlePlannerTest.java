@@ -221,8 +221,11 @@ class CastlePlannerTest {
             assertTrue(walked(c.x() - BOX.minX(), c.z() - BOX.minZ(), CastlePlanner.FEET), "and it can be walked to: " + c);
         }
         for (Spot s : SITE.friends()) {
-            Cell c = new Cell((int) Math.floor(s.x()), (int) s.y() - 1, (int) Math.floor(s.z()));
-            assertTrue(BLOCKS.get(c).contains("grass_block"), "the animals sit on the lawn: " + BLOCKS.get(c));
+            assertTrue(BOX.contains(s.x(), s.y(), s.z()) && s.from(SITE.spot("balcony")) > 6);
+            for (int i = 0; i < 18; i++) {
+                Cell c = new Cell((int) Math.floor(s.x()) + i % 3 - 1, (int) s.y() - 1 + i / 9, (int) Math.floor(s.z()) + i / 3 % 3 - 1);
+                assertNull(BLOCKS.get(c), "the animals' clouds are in the open air: " + c + " " + BLOCKS.get(c));
+            }
         }
         for (Cell c : SITE.foods()) {
             assertEquals("minecraft:" + CastleBlocks.BARRIER, BLOCKS.get(c), "an unseen cell over the sideboard");

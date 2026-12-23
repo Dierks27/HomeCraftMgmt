@@ -366,11 +366,11 @@ class CastleEveningTest {
         stage.tap(lilah, CastleSite.BELL);
         assertTrue(stage.evening.contains("rung=1") && stage.evening.contains("boxes=1"), "written before the first rocket");
         stage.run(100);
-        assertEquals(6, stage.standing.values().stream().filter(s -> s.body != null).count(), "the animals gather");
+        assertEquals(6, stage.standing.values().stream().filter(s -> s.body != null).count(), "the animals ride up");
         for (FakeStage.Heard h : stage.heard) {
             if (h.what().equals("firework")) {
                 double high = h.at().y() - FakeStage.SITE.spot("balcony").y();
-                assertTrue(high >= 3 && high < 12 && h.at().from(FakeStage.SITE.spot("balcony")) > 10, "at her eyes, not in them: " + h);
+                assertTrue(high >= 3 && high < 12 && h.at().from(FakeStage.SITE.spot("balcony")) > 14, "at her eyes, not in them: " + h);
             }
         }
         assertEquals(0, see(lilah, "castle_giftbox"), "the present comes after them");

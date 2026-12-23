@@ -96,7 +96,8 @@ public final class CastleSignArt {
         for (double[] d : new double[][]{{-3.2, 2}, {3.2, 5}, {-3.2, 5.6}, {3.2, 1.8}}) {
             m.block(d[0], d[1], -5.05, 1, 1, 0.3, 4);
         }
-        return m.plain(Material.PINK_SHULKER_BOX, 0.8).done();
+        return m.plain(Material.PINK_WOOL, 0, 0, 0, 0.66, 0.6, 0.66).plain(Material.GOLD_BLOCK, 0, 0, 0, 0.16, 0.62, 0.69)
+                .plain(Material.GOLD_BLOCK, 0, 0.62, 0, 0.4, 0.18, 0.16).done();
     }
 
     /** A rose on a gold hook, glowing, or grey and asleep. */

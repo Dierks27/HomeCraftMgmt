@@ -36,7 +36,7 @@ import java.util.function.LongSupplier;
  *
  * <p><b>The bell.</b> With the third the tower's bell tolls and hops over the tower's arch in the hall (with a present, when
  * there is one to be had). Whoever climbs up and taps the golden bell on the balcony has fireworks before their eyes, to the
- * Ode to Joy, and animals below that hop to it; and the first time on a day a big present comes down into the tower room
+ * Ode to Joy, and animals on little clouds that hop to it; and the first time on a day a big present comes down into the tower room
  * ({@link TowerGifts}). Tapped before its time the bell rings too, and shows which roses are lit and which are missing.
  *
  * <p>When everybody has gone home after that, the next evening begins.
@@ -64,11 +64,10 @@ final class CastleEvening implements CastleRoom {
     static final int ROSES = 100;
     /** The fireworks, to the last note. */
     static final int SHOW = Melody.JOY.length() + 16;
-    /** The animals stay on the lawn for so long after them. */
-    static final int LINGER = 300;
+    /** The animals stay for so long after them. */
+    static final int LINGER = 160;
     /** Colours of the fireworks and of the garden's. */
     static final int[] COLOURS = {0xFF6FA8, 0xFFD94F, 0xB48CFF, 0x5AA9FF, 0xFFB3D1, 0x7DE08A, 0xFF8A3C};
-    private static final String FRIEND = "friend:";
 
     private final CastleKit kit;
     private final CastleSet set;
@@ -107,13 +106,6 @@ final class CastleEvening implements CastleRoom {
         this.garden = new CastleGarden(kit, this::rules, this::save);
         this.gifts = new TowerGifts(kit, this::rules, this::save, garden::give, garden::bushComes);
         kit.taps().answer(CastleSite.BELL, tap -> bell());
-        kit.taps().answer(FRIEND, tap -> {
-            Figure f = set.figures().get(FRIEND + tap.number());
-            if (f != null) {
-                f.hop(2);
-                kit.stage().sparkle(f.at().plus(0, 1.6, 0), Particle.HEART, 3, 0.4, 0);
-            }
-        });
     }
 
     // ---- what is kept ------------------------------------------------------------------------------------------------------
@@ -432,39 +424,41 @@ final class CastleEvening implements CastleRoom {
     /** One of them, over the garden, as high as her eyes on the balcony. */
     private void firework(int n, Burst how) {
         Spot b = kit.site().spot("balcony");
-        double side = (n * 5 % 11 - 5) * 1.35;
-        Spot at = new Spot(b.x() + side, b.y() + 4 + n * 3 % 7, b.z() + 15 + n * 7 % 9, 0, 0);
+        double side = n * 5 % 11 - 2; // between the front tower and the hall's roof
+        Spot at = new Spot(b.x() + side, b.y() + 3.5 + n * 3 % 7, b.z() + 15 + n * 7 % 8, 0, 0);
         kit.stage().firework(at, how, COLOURS[n % COLOURS.length], COLOURS[(n + 2) % COLOURS.length]);
     }
 
-    /** Animals come hopping onto the lawn below, and hop to the music. */
+    /** Animals ride up on little clouds, round the balcony, and hop to the music; afterwards they sink away again. */
     private void friends() {
         List<Spot> places = kit.site().friends();
         List<Body> who = List.of(
-                Body.animal(EntityType.FOX, 2.3).young().with(e -> {
+                Body.animal(EntityType.FOX, 1.5).young().with(e -> {
                     if (e instanceof Fox f) {
                         f.setFoxType(Fox.Type.RED);
+                        f.setSitting(true);
                     }
-                }), Body.animal(EntityType.PANDA, 2.1).young(), Body.animal(EntityType.CAT, 2.6).young().with(e -> {
+                }), Body.animal(EntityType.PANDA, 1.5).young(), Body.animal(EntityType.CAT, 1.7).young().with(e -> {
                     if (e instanceof Cat c) {
                         c.setCatType(Cat.Type.CALICO);
+                        c.setSitting(true);
                     }
-                }), Body.animal(EntityType.SHEEP, 2).young(), Body.animal(EntityType.RABBIT, 2.6).with(e -> {
+                }), Body.animal(EntityType.FROG, 1.5), Body.animal(EntityType.RABBIT, 1.6).with(e -> {
                     if (e instanceof Rabbit r) {
                         r.setRabbitType(Rabbit.Type.WHITE);
                     }
-                }), Body.animal(EntityType.CHICKEN, 2.4).young());
+                }), Body.animal(EntityType.CHICKEN, 2).young());
         for (int i = 0; i < places.size(); i++) {
             int n = i;
-            String name = FRIEND + i;
+            String name = "friend." + i;
             Spot to = places.get(i);
-            Spot from = to.plus(0, 0, 8);
+            Spot below = to.plus(0, -7, 1.5);
             set.after(6 + i * 9, () -> {
-                Figure f = set.figures().add(name, who.get(n), from).tap(FRIEND + n, 1.6, 1.6);
-                kit.stage().sparkle(from.plus(0, 0.8, 0), Particle.POOF, 8, 0.4, 0.02);
-                leap(f, to, 3);
+                Figure f = set.figures().add(name, who.get(n), below).wear("cloud", Prop.art("castle_cloud", below).light(13), -0.48, 0);
+                f.leap(to, 0, 50, () -> f.hop(2));
+                kit.stage().sound(to, "block.wool.place", 0.8, 1.4);
             });
-            for (int t = 60 + n * 6; t < SHOW; t += 24) { // on the beat, one after the other
+            for (int t = 72 + n * 6; t < SHOW; t += 24) { // on the beat, one after the other
                 set.after(t, () -> {
                     Figure f = set.figures().get(name);
                     if (f != null && !f.going()) {
@@ -475,24 +469,14 @@ final class CastleEvening implements CastleRoom {
             set.after(SHOW + LINGER + n * 12, () -> {
                 Figure f = set.figures().get(name);
                 if (f != null) {
-                    kit.stage().sparkle(f.at().plus(0, 0.8, 0), Particle.POOF, 10, 0.4, 0.02);
-                    set.figures().remove(name);
+                    f.nod();
+                    f.leap(below.turned(to.yaw()), 0, 50, () -> {
+                        kit.stage().sparkle(f.at().plus(0, 0.6, 0), Particle.POOF, 8, 0.4, 0.02);
+                        set.figures().remove(name);
+                    });
                 }
             });
         }
-    }
-
-    /** So many leaps to {@code to}, and there it looks up at the balcony. */
-    private void leap(Figure f, Spot to, int more) {
-        Spot at = f.at();
-        Spot step = new Spot(at.x() + (to.x() - at.x()) / more, to.y(), at.z() + (to.z() - at.z()) / more, to.yaw(), 0);
-        f.leap(step, 1, 9, () -> {
-            if (more > 1) {
-                leap(f, to, more - 1);
-            } else {
-                f.place(to);
-            }
-        });
     }
 
     // ---- the sky ------------------------------------------------------------------------------------------------------------------------

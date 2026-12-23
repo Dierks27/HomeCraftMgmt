@@ -1271,7 +1271,7 @@ public final class CastlePlanner {
             b.put(TX + c[0], ROOM + 6, TZ + c[1], CHAIN);
             b.put(TX + c[0], ROOM + 5, TZ + c[1], HANGING);
         }
-        int[][] gifts = {{13, 27}, {14, 31}, {24, 34}, {26, 32}, {27, 29}};
+        int[][] gifts = {{15, 28}, {14, 31}, {18, 34}, {26, 32}, {26, 29}};
         for (int[] g : gifts) {
             places.gifts.add(cell(g[0], ROOM, g[1]));
         }
@@ -1789,8 +1789,9 @@ public final class CastlePlanner {
                 keep(x, z);
             }
         }
-        for (double[] f : new double[][]{{17.5, 67.5}, {20.5, 69}, {23.5, 67.5}, {26.5, 68.5}, {15.5, 70.5}, {25.5, 71.5}}) {
-            places.friends.add(spot(f[0], FEET, f[1], 180, -25));
+        for (double[] f : new double[][]{{12.5, 37.4, 47}, {16, 38, 49.4}, {19.6, 37.3, 50.4}, {23.2, 38.1, 50}, {26.6, 37.5, 48.4},
+                {29, 38.2, 45.6}}) { // in the air before the balcony, over the tea room's roof
+            places.friends.add(spot(f[0], f[1], f[2], 180, 0).facing(spot(20.5, ROOM, 38.5, 0, 0)));
         }
         for (int row = 0; row < 3; row++) {
             for (int c = 0; c < 3; c++) {
@@ -1809,7 +1810,7 @@ public final class CastlePlanner {
         places.spots.put("gallery", spot(40.5, GALLERY, 47.5, 180, 0));
         places.spots.put("tower_room", spot(18.5, ROOM, 26.5, 180, 0));
         places.spots.put("balcony", spot(20.5, ROOM, 38.5, 0, 15));
-        places.spots.put("balcony_door", spot(20.5, ROOM + 2.75, 36.9, 0, 0));
+        places.spots.put("balcony_door", spot(20.5, ROOM + 2.3, 36.9, 0, 0));
         places.spots.put("table", spot(TABLE_X + 0.5, FEET + 1, TABLE_Z + 0.5, 0, 0));
         places.spots.put("mirror", spot(33.02, GALLERY, 50, -90, 0));
         places.spots.put("unicorn", spot(60.5, FEET, 74.5, 0, 0));

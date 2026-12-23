@@ -50,7 +50,7 @@ final class TowerGifts {
     private static final int[] PLACE = {2, 0, 4, 1, 3};
     private static final List<String> ART = List.of("castle_music_box", "castle_basket", "castle_star_lamp", "castle_rocking_horse",
             "castle_snow_globe");
-    private static final double[] SIZE = {1.05, 0.95, 0.95, 0.95, 1};
+    private static final double[] SIZE = {1.2, 1.1, 1.1, 1.15, 1.2};
     private static final String KITTEN = "kitten";
     /** The kitten lies so high in its basket. */
     private static final double BLANKET = 0.15;
@@ -103,7 +103,8 @@ final class TowerGifts {
 
     /** Where gift {@code n} stands, turned to the middle of the room. */
     private Spot place(int n) {
-        return on(kit.site().gifts().get(PLACE[n])).facing(kit.site().spot("tower_room").plus(2, 0, 2));
+        Spot at = on(kit.site().gifts().get(PLACE[n])).facing(kit.site().spot("tower_room").plus(2, 0, 2));
+        return n == 3 ? at.turned(at.yaw() + 55) : at; // a horse is seen from its side
     }
 
     // ---- the box -----------------------------------------------------------------------------------------------------------------
@@ -148,8 +149,8 @@ final class TowerGifts {
     }
 
     private void box(Spot at) {
-        set.props().put("box.body", Prop.art("castle_giftbox", at).scale(BIG));
-        set.props().put("box.lid", Prop.art("castle_giftlid", at).scale(BIG).shift(0, 11 / 16.0 * BIG, 0));
+        set.props().put("box.body", Prop.art("castle_giftbox", at).scale(BIG).light(15));
+        set.props().put("box.lid", Prop.art("castle_giftlid", at).scale(BIG).shift(0, 11 / 16.0 * BIG, 0).light(15));
         set.props().tap("box.tap", boxAt(), 1.35, 1.75, BOX);
     }
 
@@ -284,11 +285,11 @@ final class TowerGifts {
             }
             Spot at = place(n);
             if (!playing.contains(n)) { // what plays moves by itself
-                set.props().put(name, Prop.art(ART.get(n), at).scale(SIZE[n]));
+                set.props().put(name, Prop.art(ART.get(n), at).scale(SIZE[n]).light(14));
             }
-            set.props().tap(name + ".tap", at, 1.05, n == 3 ? 1.5 : 1.2, GIFT + n);
+            set.props().tap(name + ".tap", at, 1.2, n == 3 ? 1.7 : 1.35, GIFT + n);
             if (n == 0 && !playing.contains(0)) {
-                set.props().put(name + ".dancer", Prop.art("castle_dancer", dancer()).scale(0.62));
+                set.props().put(name + ".dancer", Prop.art("castle_dancer", dancer()).scale(0.7).light(15));
             }
             if (n == 1 && set.figures().get(KITTEN) == null) {
                 set.figures().add(KITTEN, Body.animal(EntityType.CAT, 1.15).young().with(e -> {
@@ -379,7 +380,7 @@ final class TowerGifts {
     /** The ceiling is full of stars that wander round. */
     private void stars(Spot at) {
         Spot middle = kit.site().spot("tower_room").plus(2, 5.35, 2);
-        set.props().put("gift.2", Prop.art(ART.get(2), at).scale(SIZE[2]).light(15));
+        set.props().put("gift.2", Prop.art(ART.get(2), at).scale(SIZE[2]).light(14));
         kit.stage().sound(at, "block.beacon.activate", 0.5, 1.8);
         for (int i = 0; i < STARS; i++) {
             double far = i % 3 == 0 ? 2.6 : i % 3 == 1 ? 4.6 : 6;

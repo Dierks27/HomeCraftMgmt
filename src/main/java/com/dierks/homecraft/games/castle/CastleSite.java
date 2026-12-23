@@ -197,7 +197,7 @@ public final class CastleSite {
         return List.copyOf(places.bushes);
     }
 
-    /** Where the animals watch the fireworks from: on the lawn below the balcony, looking up at it. */
+    /** Where the animals watch the fireworks from: in a half round before the balcony, each on a cloud of its own. */
     public List<Spot> friends() {
         return List.copyOf(places.friends);
     }

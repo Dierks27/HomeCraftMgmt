@@ -46,7 +46,7 @@ final class CastleGarden {
     static final int BACK = 160;
     /** The whole bloom (ticks). */
     static final int BLOOM = 270;
-    private static final double SIZE = 0.8;
+    private static final double SIZE = 0.98;
     private static final String BUSH = "goldbush:";
     /** Six notes across, all friends of each other, and a voice for each row from the castle on. */
     private static final int[] SCALE = {0, 2, 4, 7, 9, 12};
@@ -238,7 +238,7 @@ final class CastleGarden {
     }
 
     private Prop flower(int n, char f) {
-        return Prop.art(art(f), bed(n)).scale(SIZE).upright();
+        return Prop.art(art(f), bed(n)).scale(SIZE).upright().light(14); // they shine a little when it is night
     }
 
     /** A flower somebody taps hops and sings its note. */
@@ -264,8 +264,8 @@ final class CastleGarden {
         }
         String name = "what." + p.getName();
         set.props().takeAll(name + ".");
-        Prop dark = Prop.art("castle_flower_dark", at).scale(SIZE).upright().light(12).only(v -> v == p);
-        Prop picture = Prop.art(next.art(), at.plus(0, 1.25, 0)).scale(0.6).upright().light(15).only(v -> v == p);
+        Prop dark = Prop.art("castle_flower_dark", at).scale(SIZE).upright().light(15).only(v -> v == p);
+        Prop picture = Prop.art(next.art(), at.plus(0, 1.45, 0)).scale(0.6).upright().light(15).only(v -> v == p);
         set.props().grow(name + ".flower", dark);
         set.props().grow(name + ".picture", picture);
         kit.stage().sound(p, "block.note_block.chime", 0.6, 1.2);
@@ -440,7 +440,7 @@ final class CastleGarden {
         for (int i = 0; i < EveningRules.GOLD; i++) {
             Spot at = kit.site().bushes().get(i);
             if (i < n) {
-                set.props().grow("gold." + i, Prop.art("castle_golden_rose", at).scale(0.85));
+                set.props().grow("gold." + i, Prop.art("castle_golden_rose", at).scale(0.95).light(13));
             } else {
                 set.props().take("gold." + i);
             }
@@ -465,7 +465,7 @@ final class CastleGarden {
             for (int n : near.subList(0, Math.min(SHAPES, near.size()))) {
                 String name = "shape." + p.getName() + "." + n;
                 now.add(name);
-                set.props().put(name, Prop.art("castle_flower_dark", bed(n)).scale(SIZE).upright().light(12).only(v -> v == p));
+                set.props().put(name, Prop.art("castle_flower_dark", bed(n)).scale(SIZE).upright().light(15).only(v -> v == p));
                 if (ticks % 40 < 20) {
                     set.props().bounce(name);
                 }
@@ -484,7 +484,7 @@ final class CastleGarden {
             if ((seen(n) != EveningRules.BARE || shapes.stream().anyMatch(s -> s.endsWith("." + bed)))
                     && kit.nearest(bed(n), REACH) != null) {
                 now.add("box." + n);
-                set.props().tap("box." + n, bed(n), 0.95, 1.1, CastleSite.FLOWER + n);
+                set.props().tap("box." + n, bed(n), 0.95, 1.25, CastleSite.FLOWER + n);
             }
         }
         for (int i = 0; i < rules.get().gold() - coming; i++) {

@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.72.0-suit-up`
+- **Version:** `0.73.0-dinner-is-served`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,22 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.73.0: dinner is served.** The owner, after an hour and a half at the tea table: "I didn't notice any difference between the hard mode
+and the medium mode ... in the hard mode, make it like a Simon Says ... maybe it would be best if we did like a coursed meal".
+- **You choose, and that is what you play:** the turtle, the rabbit and the fox stand beside the tea party, the ball and the hunt.
+  A tap counts for everybody, and the animal stands in the room while you play. (Until now the gentlest level in the room was
+  played, whatever anybody had chosen.) Earlier choices don't count any more.
+- **A meal in courses**, with sixteen new dishes under silver lids. The turtle has two courses, the rabbit three.
+- **The fox is a memory game for grown-ups:** every guest tells its wish once. Three golden bells make them say it again; a wrong
+  dish costs a bell, a perfect course wins one back. Seven courses, in the last ones the guests change seats, and a best to beat. A
+  small child at the table has a little turtle at her place: her mistakes are free. The fox's ball (five steps, then seven) and
+  the fox's hunt (no pictures of what a jewel is in) are harder too.
+- **Tap the thing itself:** the cake to eat it, the cup to drink, a guest or its cloud to serve. The last cup stands on its plate.
+- **Cushions:** every seat in the castle can be sat on (real cushions on 26.3); one tap sits down, any walking key gets up.
+- **The three roses** in the hall (tea party, ball, lost tiara) each have a turtle, a rabbit and a fox of stone under them; a level
+  that is finished comes to life for good.
+- The castle's plan number is 4: a castle already built changes its seats at the first start. **Back to 0.72.0:** the jar alone.
 
 **0.72.0: suits for Dad, and a mirror for her house.** Lilah's rule: nobody comes into the castle without dressing up. The owner:
 "Well, Dad isn't going to wear a dress. So I'm going to need a bunch of handsome tuxedo type of things".

@@ -55,6 +55,8 @@ final class LadyThimble implements CastleRoom {
     /** What she thinks of for a gentleman, and for somebody in plain clothes. */
     static final String BOW_TIE = "castle_bow_tie";
     static final String DRESSING = "hcm:wardrobe_mirror";
+    /** So much further back she stands when she greets with a picture: right before them it would be over their view. */
+    private static final double BACK = 1.2;
     /** Somebody this near is seen to have dressed up. */
     static final double SEES = 14;
 
@@ -117,7 +119,7 @@ final class LadyThimble implements CastleRoom {
         greeted = now;
         greetedAs = look;
         guest = player.getUniqueId();
-        Spot at = kit.site().ways().get(0).get(0);
+        Spot at = kit.site().ways().get(0).get(0).plus(0, 0, look == Dressed.GOWN ? 0 : -BACK);
         Spot them = kit.stage().where(player);
         Figure old = set.figures().get(NAME);
         if (old != null) {
@@ -126,6 +128,7 @@ final class LadyThimble implements CastleRoom {
         Figure lady = set.figures().add(NAME, body(), them == null ? at : at.facing(them)).tap(KEY, 1.0, 2.0);
         puff(at);
         List<Spot> in = new ArrayList<>(kit.site().ways().get(0));
+        in.set(0, at);
         java.util.Collections.reverse(in);
         trail = in;
         walking = false;

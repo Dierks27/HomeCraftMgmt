@@ -157,9 +157,9 @@ final class CastleWelcome implements CastleRoom {
         Spot at = mirror(kit.site());
         put("frame", Prop.art("castle_mirror", at.ahead(0.59, 0)).scale(SCALE).light(15));
         put("glass", Prop.item(Material.PACKED_ICE, at.ahead(0.5, 0)).stretch(1.6, 2.6, 0.05).light(15));
-        put("gown", Prop.model("hcm:dress_pink", Material.PINK_DYE, at.ahead(0.58, 0)).scale(0.62).shift(PICTURE, 0.95, 0)
+        put("gown", Prop.model("hcm:dress_pink", Material.PINK_DYE, at.ahead(0.58, 0)).scale(0.9).shift(PICTURE, 1.1, 0)
                 .light(15));
-        put("suit", Prop.model("hcm:suit_tuxedo", Material.BLACK_DYE, at.ahead(0.58, 0)).scale(0.62).shift(-PICTURE, 0.95, 0)
+        put("suit", Prop.model("hcm:suit_tuxedo", Material.BLACK_DYE, at.ahead(0.58, 0)).scale(0.9).shift(-PICTURE, 1.1, 0)
                 .light(15));
         set.props().tap(PROP + "tap.gown", at.ahead(0.5, BOX), BOX_WIDE, 2.75, GOWN);
         set.props().tap(PROP + "tap.suit", at.ahead(0.5, -BOX), BOX_WIDE, 2.75, SUIT);

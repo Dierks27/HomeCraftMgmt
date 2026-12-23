@@ -31,6 +31,8 @@ public final class MirrorRoom {
     public static final double WIDEST_PX = 10.55;
     /** The same for a real elytra, which the game folds behind the back. */
     public static final double ELYTRA_PX = 15.3;
+    /** The same for a hat with a brim ({@link #brimmed}). */
+    public static final double BRIM_PX = 12.1;
     /** How far a skirt's hem reaches to the front and the back of somebody who looks straight out of the glass. */
     public static final double HEM_PX = 9.75;
     /** From the soles to the tip of the tallest hat, tilted as far as {@link #pitch} lets it. */
@@ -39,6 +41,8 @@ public final class MirrorRoom {
     /** How big the figure is in a mirror it turns round in, with an elytra on, and in one it only looks out of. */
     public static final double SCALE = 0.755;
     public static final double ELYTRA = 0.52;
+    /** And under a hat with a brim: a little smaller, so that all of the brim is behind the glass. */
+    public static final double BRIM = 0.655;
     public static final double SHOP_SCALE = 0.8;
     /** How far a reflection hops with its player, and how deep it curtsies when they crouch in a skirt or with wings. */
     public static final double HOP = 0.26;
@@ -55,6 +59,14 @@ public final class MirrorRoom {
     private static final float NECK = 50;
 
     private MirrorRoom() {
+    }
+
+    /** The hats with a brim that is wider than a skirt. */
+    private static final java.util.Set<String> BRIMS = java.util.Set.of("hat_top", "hat_bowler", "hat_straw");
+
+    /** Whether this head piece (an id, or null) has a brim that needs {@link #BRIM}. */
+    public static boolean brimmed(String piece) {
+        return piece != null && BRIMS.contains(piece);
     }
 
     /** A head's tilt in the mirror: a hat as tall as a child is wide leans out of a case sooner than its wearer sees it. */

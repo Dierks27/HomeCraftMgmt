@@ -114,9 +114,11 @@ class MirrorReachTest {
                     }
                 }
             }
-            assertTrue(far <= MirrorRoom.WIDEST_PX, p.id() + " reaches " + far);
+            boolean brim = MirrorRoom.brimmed(p.id());
+            assertTrue(far <= (brim ? MirrorRoom.BRIM_PX : MirrorRoom.WIDEST_PX), p.id() + " reaches " + far);
             assertTrue(tall <= MirrorRoom.TALLEST_PX, p.id() + " is " + tall + " tall");
         }
+        assertTrue(MirrorRoom.BRIM_PX * MirrorRoom.PX * MirrorRoom.BRIM <= MirrorRoom.REACH, "a hat with a brim");
         assertTrue(MirrorRoom.STAGE + MirrorRoom.HOP + MirrorRoom.TALLEST_PX * MirrorRoom.PX * MirrorRoom.SCALE
                 <= MirrorRoom.HIGH, "the tallest hat, hopping");
         assertTrue(MirrorRoom.STAGE + MirrorRoom.TALLEST_PX * MirrorRoom.PX * MirrorRoom.SHOP_SCALE <= MirrorRoom.HIGH);

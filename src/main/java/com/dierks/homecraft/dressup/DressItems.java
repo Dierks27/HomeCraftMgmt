@@ -207,6 +207,15 @@ public final class DressItems {
         return DressArt.dressOf(asset(worn)) != null;
     }
 
+    /** The head piece {@code worn} is drawn as (its id), or null. */
+    static String headPiece(ItemStack worn) {
+        if (worn == null || worn.getType().isAir()) {
+            return null;
+        }
+        Key shown = worn.getData(DataComponentTypes.ITEM_MODEL);
+        return shown != null && shown.namespace().equals("hcm") ? shown.value() : null;
+    }
+
     private static String asset(ItemStack worn) {
         if (worn == null || worn.getType().isAir()) {
             return null;

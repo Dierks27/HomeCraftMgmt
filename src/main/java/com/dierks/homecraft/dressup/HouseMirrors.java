@@ -128,6 +128,8 @@ public final class HouseMirrors implements Listener {
         float points;
         /** Whether a wide skirt is drawn on it, for somebody or other. */
         boolean skirt;
+        /** Whether a hat with a wide brim is drawn on it, for somebody or other. */
+        boolean brim;
 
         Figure(Mannequin body, MirrorPlace.Image at) {
             this.body = body;
@@ -954,7 +956,8 @@ public final class HouseMirrors implements Listener {
         AttributeInstance mine = p.getAttribute(Attribute.SCALE);
         AttributeInstance theirs = f.body.getAttribute(Attribute.SCALE);
         // tiny before the mirror is tiny in it; never too big for the case
-        double scale = (mine == null ? 1 : Math.min(1, mine.getValue())) * (elytra(p) ? MirrorRoom.ELYTRA : MirrorRoom.SCALE);
+        double scale = (mine == null ? 1 : Math.min(1, mine.getValue())) * (elytra(p) ? MirrorRoom.ELYTRA
+                : f.brim ? MirrorRoom.BRIM : MirrorRoom.SCALE);
         if (theirs != null && Math.abs(theirs.getBaseValue() - scale) > 0.001) {
             theirs.setBaseValue(scale);
         }
@@ -970,6 +973,7 @@ public final class HouseMirrors implements Listener {
         Map<EquipmentSlot, ItemStack> pack = service.asSeen(p, true); // as whoever draws the pack sees them
         f.wings.wear(DressItems.wings(pack.get(EquipmentSlot.CHEST)));
         f.skirt = DressItems.dressed(pack.get(EquipmentSlot.CHEST)) || DressItems.dressed(pack.get(EquipmentSlot.LEGS));
+        f.brim = MirrorRoom.brimmed(DressItems.headPiece(pack.get(EquipmentSlot.HEAD)));
         Map<EquipmentSlot, ItemStack> now = service.asSeen(p, service.draws(p));
         now.put(EquipmentSlot.CHEST, DressItems.wingless(now.get(EquipmentSlot.CHEST)));
         boolean straight = MirrorRoom.straight(f.turned(s.place));

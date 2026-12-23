@@ -50,7 +50,7 @@ class BuildJobLeaveTest {
         }
         w.put(4110, 164, 4110, Palette.sign(4));
         w.put(4111, 170, 4111, "minecraft:bedrock");
-        w.put(4125, 171, 4125, "minecraft:oak_planks");
+        w.put(4125, 171, 4125, "minecraft:birch_planks");
         return w;
     }
 
@@ -62,10 +62,10 @@ class BuildJobLeaveTest {
         assertTrue(job.done(), "done, not failed: " + job.error());
         assertEquals(2, w.blocks.size(), "only the two foreign blocks are left");
         assertEquals("minecraft:bedrock", w.at(4111, 170, 4111), "the bedrock stands");
-        assertEquals("minecraft:oak_planks", w.at(4125, 171, 4125), "and the planks");
+        assertEquals("minecraft:birch_planks", w.at(4125, 171, 4125), "and the planks");
         assertEquals(ours, job.writes(), "every block of ours was taken away, once");
         assertEquals(2, job.left(), "the verify pass counted the two it left");
-        assertEquals(List.of("4111,170,4111 minecraft:bedrock", "4125,171,4125 minecraft:oak_planks"), job.leftAt(),
+        assertEquals(List.of("4111,170,4111 minecraft:bedrock", "4125,171,4125 minecraft:birch_planks"), job.leftAt(),
                 "and named them");
         assertEquals(2, job.pass(), "the converge, then a verify pass that found nothing of ours: foreign blocks"
                 + " never fail it");

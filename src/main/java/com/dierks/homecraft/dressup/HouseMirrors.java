@@ -1027,7 +1027,7 @@ public final class HouseMirrors implements Listener {
             double along = Math.max(-0.8, Math.min(0.8, t * 2.1));
             double up = Math.abs(t) < 0.38 ? 2.75 : 2.75 * (1 - Math.abs(t)) / 0.62;
             s.world.spawnParticle(i % 2 == 0 ? Particle.END_ROD : Particle.WAX_OFF,
-                    MirrorFrame.point(s.world, spot, along, Math.max(0.1, up), 1.05), 1, 0.05, 0.05, 0.05, 0.005);
+                    MirrorFrame.point(s.world, spot, along, Math.max(0.1, up), 1.25), 1, 0.05, 0.05, 0.05, 0.005);
         }
     }
 

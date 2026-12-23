@@ -142,7 +142,8 @@ public final class MirrorArt {
         b.add(new Box(11, 0, back, 12.6, 41, front, new Face[]{null, side, null, wall, cream, cream}));
         b.add(new Box(-12.6, 0, back, -11, 41, front, new Face[]{null, wall, null, side, cream, cream}));
         b.add(new Box(-11, 39.6, back, 11, 41, front, new Face[]{null, null, null, null, cream, wall}));
-        b.add(new Box(-11, 0, back, 11, 0.6, front, new Face[]{null, null, null, null, cream, cream}));
+        // (a rug under it, a sixteenth high, stays under its floor)
+        b.add(new Box(-11, 0, back, 11, 1.15, front, new Face[]{null, null, null, null, cream, cream}));
         // gold round its edges: a plinth, a cornice, the two corners at the back
         both(b, 12.6, 0, 0.1, 13.3, 2.2, front, G);
         both(b, 12.6, 2.2, 0.1, 13, 2.7, front, GL);
@@ -175,7 +176,7 @@ public final class MirrorArt {
         // the figure's little stage: a gold rim, a pink cushion
         double mid = (MirrorRoom.BACK + MirrorRoom.GLASS) * 8;
         double top = MirrorRoom.STAGE * 16;
-        stage(b, mid, 7.5, 0.6, top - 1.2, G);
+        stage(b, mid, 7.5, 1.15, top - 1.2, G);
         stage(b, mid, 7.65, top - 1.6, top - 1.1, GL);
         stage(b, mid, 7.1, top - 1.1, top, PK);
         curtain(b, front - 0.45);

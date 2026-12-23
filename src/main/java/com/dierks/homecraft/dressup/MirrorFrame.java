@@ -70,9 +70,10 @@ final class MirrorFrame {
             out.add(new Bar(Material.SMOOTH_QUARTZ, Math.min(a, b), Math.max(a, b), 0, top, 0.035, FRAME_OUT));
         }
         out.add(new Bar(Material.SMOOTH_QUARTZ, -half, half, INNER_H, top, 0.035, FRAME_OUT));
-        out.add(new Bar(Material.SMOOTH_QUARTZ, -half, half, 0, 0.05, 0.035, FRAME_OUT));
-        out.add(new Bar(Material.GOLD_BLOCK, -0.42, 0.42, 0.05, 0.13, mid - 0.38, mid + 0.38));
-        out.add(new Bar(Material.PINK_WOOL, -0.38, 0.38, 0.13, MirrorRoom.STAGE, mid - 0.34, mid + 0.34));
+        // the floor: a rug under the mirror, a sixteenth high, stays under it
+        out.add(new Bar(Material.SMOOTH_QUARTZ, -half, half, 0, 0.07, 0.035, FRAME_OUT));
+        out.add(new Bar(Material.GOLD_BLOCK, -0.42, 0.42, 0.07, 0.14, mid - 0.38, mid + 0.38));
+        out.add(new Bar(Material.PINK_WOOL, -0.38, 0.38, 0.14, MirrorRoom.STAGE, mid - 0.34, mid + 0.34));
         // a pink curtain close behind the glass, over everybody's head
         out.add(new Bar(Material.PINK_WOOL, -half, half, 2.2, INNER_H, 0.95, 1));
         out.add(new Bar(Material.PINK_WOOL, -half, -half + 0.2, 1.95, 2.2, 0.95, 1));

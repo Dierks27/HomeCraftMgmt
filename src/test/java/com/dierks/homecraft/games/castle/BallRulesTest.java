@@ -144,6 +144,9 @@ class BallRulesTest {
                         f.step();
                     }
                     assertEquals(Phase.GOLD, f.rules.phase());
+                    assertNotEquals(BallRules.MIDDLE, last, "the gold is somewhere to go to");
+                    f.run(10);
+                    assertEquals(Phase.GOLD, f.rules.phase());
                     different.add(walked);
                     f.step();
                     assertEquals(Phase.FINALE, f.rules.phase());

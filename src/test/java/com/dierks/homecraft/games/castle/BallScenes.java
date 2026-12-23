@@ -122,7 +122,7 @@ final class BallScenes {
         rabbit.shown(-1);
         rabbit.draw(from(57.5, 46.4, 180, 6, 78), new File(dir, "ball-look-the-eye-opens.png"), w, h);
         rabbit.stage.run(Tune.DANUBE.bar());
-        rabbit.draw(from(57.5, 46.4, 180, 6, 78), new File(dir, "ball-look.png"), w, h);
+        rabbit.draw(door, new File(dir, "ball-look.png"), w, h);
         BallScenes two = new BallScenes(7, SkillLevel.EASY, true, true).begin(1).start().steps(8);
         two.stage.run(50);
         two.draw(door, new File(dir, "ball-for-two.png"), w, h);

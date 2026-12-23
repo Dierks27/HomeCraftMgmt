@@ -386,8 +386,8 @@ final class BallRules {
         join(out);
         groupAt = step;
         List<Integer> tiles = new ArrayList<>();
-        for (int i = size(level, step); i > 0; i--) {
-            int t = next(last, before);
+        for (int i = 0; i < size(level, step); i++) {
+            int t = next(last, before, two() || step + i == STEPS - 1);
             tiles.add(t);
             before = last;
             last = t;
@@ -398,11 +398,15 @@ final class BallRules {
         show(out);
     }
 
-    /** A tile beside {@code from}: seldom the one before it, and never the middle for two (they would meet there). */
-    private int next(int from, int back) {
+    /**
+     * A tile beside {@code from}, seldom the one before it.
+     *
+     * @param round not the middle: two would meet there, and after the last step it turns to gold, for somebody to go to
+     */
+    private int next(int from, int back, boolean round) {
         List<Integer> to = new ArrayList<>();
         for (int t = 0; t < TILES; t++) {
-            if (beside(from, t) && !(two() && t == MIDDLE)) {
+            if (beside(from, t) && !(round && t == MIDDLE)) {
                 int often = t == back ? level == SkillLevel.HARD ? 1 : 0 : straight(from, t) ? 4 : 2;
                 for (int i = 0; i < often; i++) {
                     to.add(t);

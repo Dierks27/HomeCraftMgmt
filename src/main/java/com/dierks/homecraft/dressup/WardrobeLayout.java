@@ -33,6 +33,8 @@ public final class WardrobeLayout {
     public static final int PAGE = 53;
     /** The most pieces a row holds, after what is on now (the first row one fewer: the hanger is at its end). */
     public static final int ROW = 8;
+    /** How to make a mirror for your house (the bottom row, before the page's picture). */
+    public static final int MAKE_MIRROR = 51;
 
     /** On the page that asks "buy it?": the piece, its price, yes and no. */
     public static final int ASK_PIECE = 13;
@@ -43,6 +45,11 @@ public final class WardrobeLayout {
     public static final int GOAL_DO = 20;
     public static final int GOAL_ARROW = 22;
     public static final int GOAL_PIECE = 24;
+    /** On the mirror's recipe page: the crafting grid's first square, the arrow, the mirror, and what to do with it. */
+    public static final int RECIPE_GRID = 1;
+    public static final int RECIPE_ARROW = 14;
+    public static final int RECIPE_MADE = 16;
+    public static final int RECIPE_HOW = 39;
 
     private WardrobeLayout() {
     }

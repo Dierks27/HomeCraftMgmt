@@ -56,7 +56,7 @@ commands:
       /hcm admin             - open the Admin Studio (manage & import Minis)
       /hcm auction           - open the Mini Auction House
       /hcm reload            - reload config.yml and re-register recipes
-      /hcm give <printer|pc|vending|display [plain|royal]|mailbox [variant]|pallet|arcade|muffler|golem_brush> [player]
+      /hcm give <printer|pc|vending|display [plain|royal]|mailbox [variant]|pallet|arcade|muffler|mirror|golem_brush> [player]
       /hcm give <card <id>|pack <id>|binder|filament <color> <n>> [player]
       /hcm give prize <id> [player]  - admin: give back a lost prize (free)
       /hcm market list|price <item>|buy <item> <qty>|sell <item> <qty>
@@ -88,6 +88,7 @@ commands:
       /hcm wand              - the Magic Wand's spell wheel (or swap hands with the wand in your hand)
       /hcm wand give <player> | unlock <player> <spell|all> | reset <player> | status [player]  - admin: the Magic Wand
       /hcm wardrobe          - the dress-up Wardrobe: crowns, dresses, shoes and wings to put on
+      /hcm wardrobe mirror   - how to make a Wardrobe Mirror for your house
       /hcm wardrobe give|take <player> <piece|all>  - admin: a piece of the Wardrobe (list, status [player])
       /hcm unicorn           - call your unicorn (the same as its horn); /hcm unicorn dismiss sends it off
       /hcm unicorn give|take <player>  - admin: the unicorn (dismiss [player|all], status)
@@ -331,7 +332,7 @@ permissions:
     description: Cast spells with the Magic Wand and open its spell wheel (/hcm wand).
     default: true
   hcm.wardrobe.use:
-    description: Open the dress-up Wardrobe (/hcm wardrobe, the Clubhouse's mirror) and wear its pieces. Without it a player is not dressed and the mirror does nothing for them.
+    description: Open the dress-up Wardrobe (/hcm wardrobe, the Clubhouse's mirror or one in a house) and wear its pieces. Without it a player is not dressed and a mirror does nothing for them.
     default: true
   hcm.unicorn.use:
     description: Call and ride your unicorn (its horn, /hcm unicorn, the Wardrobe's tile). Without it no unicorn comes and one that is out is sent away.

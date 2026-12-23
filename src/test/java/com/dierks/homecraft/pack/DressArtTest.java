@@ -132,7 +132,8 @@ class DressArtTest {
     void everyPictureIsAFlatIconOnAClearSquare() throws IOException {
         Set<String> seen = new HashSet<>();
         for (String name : DressArt.names()) {
-            if (name.endsWith("_shadow") || name.equals(DressArt.HORN) || name.startsWith("skirt_")) {
+            if (name.endsWith("_shadow") || name.equals(DressArt.HORN) || name.equals(MirrorArt.NAME)
+                    || name.startsWith("skirt_")) {
                 continue;
             }
             BufferedImage img = image(DressArt.iconPath(name));
@@ -643,5 +644,29 @@ class DressArtTest {
         // and come back when the drop-in is taken out again
         PackModels.write(folder, all, Set.of(), Set.of());
         assertArrayEquals(FILES.get(coat), Files.readAllBytes(folder.resolve(coat)));
+    }
+
+    @Test
+    void anAssetSaysWhichDressAndWhichWingsItIs() {
+        for (Piece dress : DressCatalog.of(Piece.Kind.DRESS)) {
+            String alone = "hcm:" + DressArt.chestAsset(dress.id(), null);
+            String wide = dress.id().startsWith("dress_") ? dress.id() : null; // a suit has no skirt
+            assertEquals(wide, DressArt.dressOf(alone));
+            assertEquals(dress.id(), DressArt.gownOrSuitOf(alone));
+            assertNull(DressArt.wingsOf(alone));
+            for (Piece wings : DressCatalog.of(Piece.Kind.WINGS)) {
+                String both = "hcm:" + DressArt.chestAsset(dress.id(), wings.id());
+                assertEquals(wide, DressArt.dressOf(both));
+                assertEquals(dress.id(), DressArt.gownOrSuitOf(both));
+                assertEquals(wings.id(), DressArt.wingsOf(both));
+                assertEquals(wings.id(), DressArt.wingsOf("hcm:" + DressArt.chestAsset(null, wings.id())));
+                assertNull(DressArt.dressOf("hcm:" + DressArt.chestAsset(null, wings.id())));
+            }
+        }
+        for (String other : new String[]{null, "minecraft:gold", "hcm:shoes_ruby", "minecraft:dress_pink", "hcm:"}) {
+            assertNull(DressArt.dressOf(other), other);
+            assertNull(DressArt.gownOrSuitOf(other), other);
+            assertNull(DressArt.wingsOf(other), other);
+        }
     }
 }

@@ -87,6 +87,9 @@ import java.util.logging.Level;
  *   outfit, a tick after anything that could have changed them (a join, a respawn, a change of world or of game mode, any
  *   click, a drop, armour put on by hand) and once a second besides. Real armour is never moved: see
  *   {@link DressRules}.</li>
+ *   <li><b>Off with a click</b>: at home a piece that is on comes off as armour does, by a click, a shift-click, a number
+ *   key or the drop key in the armour slot, in creative mode too; it is taken off as in the Wardrobe, so it is written
+ *   down and never comes back by itself. Armour put on by hand sends what would hide it back to the Wardrobe.</li>
  *   <li><b>Showing in the Clubhouse and the Hub</b> ({@link Mode#SHOWN}): a session's inventory is the game's, so
  *   nothing is put in it. The outfit is sent as equipment packets, twice a second, for the armour slots the game leaves
  *   empty, to everyone who sees the wearer and to the wearer.</li>
@@ -121,6 +124,9 @@ public final class DressService implements Listener {
     /** A join's first look-over waits for the session recovery and Multiverse-Inventories; a second follows. */
     static final long JOIN_DELAY = 3L;
     static final long JOIN_AGAIN = 40L;
+    /** In creative the two halves of a swap come this close together; armour swapped out may be carried this long (ticks). */
+    private static final int SWAP_TICKS = 5;
+    private static final int CARRY_TICKS = 1200;
     /** The permission to open the Wardrobe (everyone has it). */
     public static final String USE = "hcm.wardrobe.use";
 
@@ -137,6 +143,12 @@ public final class DressService implements Listener {
         WardrobePage page = WardrobePage.PRINCESS;
         /** Whether packets of ours stand in for this player's real equipment for someone. */
         boolean overridden;
+        /** Real armour a click or a use is putting on, by its slot, until the next tick says whether it went on. */
+        final Map<EquipmentSlot, ItemStack> coming = new EnumMap<>(EquipmentSlot.class);
+        /** In creative: the armour that went on by the last swap, and the restyled armour it swapped out, with their ticks. */
+        ItemStack swappedIn;
+        ItemStack swappedOut;
+        int swapped;
         /** At home: the viewers who were sent the other look at the last pass ({@link DressRules#showAtHome}). */
         final Set<UUID> sentTo = new HashSet<>();
     }
@@ -148,6 +160,7 @@ public final class DressService implements Listener {
     private final List<BukkitTask> tasks = new ArrayList<>();
     private DressSettings settings = DressSettings.OFF;
     private ClubMirror mirror;
+    private HouseMirrors houses;
 
     public DressService(HomeCraftManagement plugin, DressDao dao) {
         this.plugin = plugin;
@@ -160,7 +173,12 @@ public final class DressService implements Listener {
     public void start() {
         readSettings();
         mirror = new ClubMirror(plugin, this);
+        houses = new HouseMirrors(plugin, this);
         sweepLeftovers();
+        plugin.getServer().getPluginManager().registerEvents(houses, plugin);
+        houses.start();
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::mirrors, HouseMirrors.MOVE_TICKS,
+                HouseMirrors.MOVE_TICKS));
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::viewAll, VIEW_TICKS, VIEW_TICKS));
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::sweepAll, SWEEP_TICKS, SWEEP_TICKS));
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::flushAll, FLUSH_TICKS, FLUSH_TICKS));
@@ -199,6 +217,9 @@ public final class DressService implements Listener {
         if (mirror != null) {
             mirror.remove();
         }
+        if (houses != null) {
+            houses.stop();
+        }
         players.clear();
         pending.clear();
     }
@@ -210,6 +231,11 @@ public final class DressService implements Listener {
     /** The Clubhouse's mirror. */
     public ClubMirror mirror() {
         return mirror;
+    }
+
+    /** The mirrors in people's houses. */
+    public HouseMirrors houseMirrors() {
+        return houses;
     }
 
     // ---- reading -------------------------------------------------------------------------------------------------
@@ -455,6 +481,10 @@ public final class DressService implements Listener {
                 pending.remove(id);
                 Player now = Bukkit.getPlayer(id);
                 if (now != null) {
+                    Loaded l = loaded(id);
+                    if (l != null) {
+                        armourPutOn(now, l);
+                    }
                     apply(now);
                 }
             }, Math.max(1L, ticks));
@@ -515,6 +545,15 @@ public final class DressService implements Listener {
         if (mirror != null) {
             mirror.second();
         }
+        if (houses != null) {
+            houses.second();
+        }
+    }
+
+    /** Every other tick: what moves in the mirrors. */
+    private void mirrors() {
+        houses.tick();
+        mirror.tick();
     }
 
     /**
@@ -917,6 +956,26 @@ public final class DressService implements Listener {
         return out;
     }
 
+    /**
+     * What is on {@code p}'s four armour slots as a viewer who draws the pack ({@code viewerDraws}) or doesn't sees it: a
+     * reflection's clothes. At home that is what is really there, in the viewer's look; where an outfit is only shown by
+     * packets, that outfit over the slots that are empty. An empty slot is air, never left out.
+     */
+    Map<EquipmentSlot, ItemStack> asSeen(Player p, boolean viewerDraws) {
+        Map<EquipmentSlot, ItemStack> out = real(p);
+        Loaded l = loaded(p.getUniqueId());
+        if (l == null) {
+            return out;
+        }
+        Mode mode = mode(p);
+        if (mode == Mode.SHOWN) {
+            out.putAll(shownTo(p, DressRules.looks(shown(l)), viewerDraws));
+        } else if (mode == Mode.WORN && viewerDraws != draws(p)) {
+            out.putAll(seenBy(p, DressRules.looks(l.outfit), viewerDraws));
+        }
+        return out;
+    }
+
     /** Send {@code viewer} what {@code subject} wears in these slots. @return whether anything was sent */
     static boolean send(Player viewer, LivingEntity subject, Map<EquipmentSlot, ItemStack> items) {
         if (items.isEmpty() || !viewer.isOnline()) {
@@ -1049,9 +1108,14 @@ public final class DressService implements Listener {
     }
 
     /**
-     * A click, before the game acts on it. A placeholder can't be picked up, but makes way when real armour is put in
-     * its slot (by hand, by a number key or the off-hand key, by a shift-click); restyled armour gets its own look back
-     * before a click can move it.
+     * A click, before the game acts on it. On a piece that is on at home it takes the piece off ({@link DressRules#click}):
+     * nothing is picked up, the piece is back in the Wardrobe, and real armour that was under it shows. Real armour on its
+     * way into the slot (from the cursor, by a number key or the off-hand key, by a shift-click) finds the slot empty, or
+     * the armour there with its own look back, and the game does the rest; what it would have been hidden by comes off a
+     * tick later ({@link #armourPutOn}).
+     *
+     * <p>In creative mode the client moves things about by itself and only says what is in a slot now, so a piece it took
+     * away arrives as "this slot is empty", and the picture of it on its cursor goes a tick later ({@link #clearPicture}).
      */
     @EventHandler(priority = EventPriority.LOWEST)
     public void onClick(InventoryClickEvent e) {
@@ -1062,43 +1126,180 @@ public final class DressService implements Listener {
         try {
             EquipmentSlot slot = e.getClickedInventory() == inv ? armourSlotOf(e.getSlot()) : null;
             if (slot != null) {
-                ItemStack there = inv.getItem(slot);
-                Facts f = DressItems.facts(slot, there, p.getUniqueId());
-                if (f.state() == State.SKINNED) {
-                    inv.setItem(slot, DressItems.unskinned(there));
-                } else if (f.state() == State.PLACEHOLDER) {
-                    ItemStack coming = switch (e.getClick()) {
-                        case NUMBER_KEY -> e.getHotbarButton() >= 0 ? inv.getItem(e.getHotbarButton()) : null;
-                        case SWAP_OFFHAND -> inv.getItemInOffHand();
-                        case LEFT, RIGHT, CREATIVE -> e.getCursor();
-                        default -> null;
-                    };
-                    if (coming != null && !DressItems.isPlaceholder(coming) && DressItems.wornOn(coming) == slot) {
-                        inv.setItem(slot, null); // the armour then goes into an empty slot
-                    } else {
-                        e.setCancelled(true);
-                    }
-                }
+                onArmourClick(e, p, slot);
             } else if (e.getClick() == ClickType.SHIFT_LEFT || e.getClick() == ClickType.SHIFT_RIGHT) {
                 // a shift-click on armour in the player's own inventory screen puts it on
                 ItemStack moving = e.getCurrentItem();
                 EquipmentSlot to = DressItems.wornOn(moving);
                 if (to != null && e.getView().getTopInventory().getType() == InventoryType.CRAFTING
-                        && !DressItems.isPlaceholder(moving)
-                        && DressItems.isPlaceholder(inv.getItem(to))) {
-                    inv.setItem(to, null);
+                        && !DressItems.isPlaceholder(moving) && DressItems.free(inv.getItem(to))) {
+                    if (DressItems.isPlaceholder(inv.getItem(to))) {
+                        inv.setItem(to, null);
+                    }
+                    coming(p, to, moving);
                 }
             }
             // a placeholder anywhere it shouldn't be is never moved by hand; the look-over deletes it
-            if (slot == null && (DressItems.isPlaceholder(e.getCurrentItem())
-                    || (e instanceof InventoryCreativeEvent && DressItems.isPlaceholder(e.getCursor())))) {
+            if (slot == null && DressItems.isPlaceholder(e.getCurrentItem())) {
                 e.setCancelled(true);
+                clearPicture(e, p);
+            } else if (slot == null && e instanceof InventoryCreativeEvent) {
+                onReport(e, p);
             }
         } catch (RuntimeException ex) {
             plugin.getLogger().log(Level.WARNING, "Wardrobe: a click by " + p.getName() + " couldn't be read", ex);
         }
         if (loaded(p.getUniqueId()) != null) {
             later(p);
+        }
+    }
+
+    /** A creative client says that something is in the bag now, or dropped: {@link DressRules#report}. */
+    private void onReport(InventoryClickEvent e, Player p) {
+        ItemStack said = e.getCursor();
+        State what = DressItems.facts(null, said, p.getUniqueId()).state();
+        if (what != State.PLACEHOLDER && what != State.SKINNED) {
+            return;
+        }
+        Loaded l = loaded(p.getUniqueId());
+        int age = l == null ? Integer.MAX_VALUE : Bukkit.getCurrentTick() - l.swapped;
+        ItemStack there = e.getClickedInventory() == p.getInventory() ? e.getCurrentItem() : null;
+        boolean cameFrom = age <= SWAP_TICKS && l.swappedIn != null && there != null && there.isSimilar(l.swappedIn)
+                && there.getAmount() == l.swappedIn.getAmount();
+        boolean out = age <= CARRY_TICKS && l.swappedOut != null && said.isSimilar(l.swappedOut);
+        switch (DressRules.report(what, cameFrom, out)) {
+            case LEAVE -> l.swappedOut = null; // once
+            case EMPTY -> {
+                e.setCancelled(true);
+                p.getInventory().setItem(e.getSlot(), null);
+                l.swappedIn = null;
+                clearPicture(e, p);
+            }
+            default -> {
+                e.setCancelled(true);
+                clearPicture(e, p);
+            }
+        }
+    }
+
+    /**
+     * A creative client picks a piece up on its own cursor before it asks, and a refusal alone leaves the picture there:
+     * its whole inventory is sent again, cursor and all, once the click is over.
+     */
+    private void clearPicture(InventoryClickEvent e, Player p) {
+        if (e instanceof InventoryCreativeEvent) {
+            Bukkit.getScheduler().runTask(plugin, p::updateInventory);
+        }
+    }
+
+    /** A click on one of the four armour slots. */
+    private void onArmourClick(InventoryClickEvent e, Player p, EquipmentSlot slot) {
+        PlayerInventory inv = p.getInventory();
+        ItemStack there = inv.getItem(slot);
+        ItemStack with = switch (e.getClick()) {
+            case NUMBER_KEY -> e.getHotbarButton() >= 0 ? inv.getItem(e.getHotbarButton()) : null;
+            case SWAP_OFFHAND -> inv.getItemInOffHand();
+            case LEFT, RIGHT, CREATIVE, MIDDLE, DOUBLE_CLICK -> e.getCursor();
+            default -> null; // a shift-click and the drop key bring nothing
+        };
+        boolean bringing = with != null && !with.getType().isAir() && with.getAmount() > 0;
+        if (e instanceof InventoryCreativeEvent && bringing && there != null && with.isSimilar(there)) {
+            // the creative screen saying what is in the slot already: nobody moved anything
+            if (DressItems.isPlaceholder(there)) {
+                e.setCancelled(true);
+            }
+            return;
+        }
+        boolean fits = bringing && !DressItems.isPlaceholder(with) && DressItems.wornOn(with) == slot;
+        State have = DressItems.facts(slot, there, p.getUniqueId()).state();
+        switch (DressRules.click(have, bringing, fits)) {
+            case MAKE_WAY -> {
+                Loaded l = loaded(p.getUniqueId());
+                if (e instanceof InventoryCreativeEvent && l != null) { // it reports the other half of the swap by itself
+                    l.swappedIn = with.clone();
+                    l.swappedOut = have == State.SKINNED ? there.clone() : null;
+                    l.swapped = Bukkit.getCurrentTick();
+                }
+                inv.setItem(slot, have == State.PLACEHOLDER ? null : DressItems.unskinned(there));
+                if (have == State.PLACEHOLDER) { // the client swapped by itself: the piece is on its cursor now
+                    clearPicture(e, p);
+                }
+            }
+            case REFUSE -> e.setCancelled(true);
+            case TAKE_OFF -> {
+                e.setCancelled(true);
+                takeOffByHand(p, slot);
+                clearPicture(e, p);
+            }
+            default -> {
+            }
+        }
+        if (fits) {
+            coming(p, slot, with);
+        }
+    }
+
+    /**
+     * The piece that shows in {@code slot} was clicked at home: it goes back to the Wardrobe with a soft sound, and stays
+     * there until it is put on again. (Anywhere but at home a placeholder is a crash's leftover: the look-over's.)
+     */
+    private void takeOffByHand(Player p, EquipmentSlot slot) {
+        Loaded l = loaded(p.getUniqueId());
+        Kind kind = l == null ? null : DressRules.offAt(slot, l.outfit);
+        if (kind == null || mode(p) != Mode.WORN) {
+            return;
+        }
+        Piece piece = l.outfit.get(kind);
+        String no = takeOff(p, kind);
+        if (no != null) {
+            p.sendActionBar(Text.of("&d" + no));
+            return;
+        }
+        chime(p, false);
+        p.sendActionBar(Text.of("&dBack in your Wardrobe: " + piece.name()));
+    }
+
+    /** {@code item}, real armour, is about to be put on in {@code slot} by hand: looked at again in a tick. */
+    private void coming(Player p, EquipmentSlot slot, ItemStack item) {
+        Loaded l = loaded(p.getUniqueId());
+        if (l != null && DressRules.offAt(slot, l.outfit) != null) {
+            ItemStack one = DressItems.unskinned(item);
+            one.setAmount(1);
+            l.coming.put(slot, one);
+        }
+    }
+
+    /**
+     * What was put on last is what shows: real armour (or an elytra, a pumpkin) that really went on by hand since the last
+     * tick sends the pieces it would be hidden by back to the Wardrobe. Armour that comes any other way (a grave handing
+     * it back) leaves the outfit as it was.
+     */
+    private void armourPutOn(Player p, Loaded l) {
+        if (l.coming.isEmpty()) {
+            return;
+        }
+        Map<EquipmentSlot, ItemStack> coming = new EnumMap<>(l.coming);
+        l.coming.clear();
+        if (mode(p) != Mode.WORN) {
+            return;
+        }
+        List<String> off = new ArrayList<>();
+        Outfit next = l.outfit;
+        for (Map.Entry<EquipmentSlot, ItemStack> c : coming.entrySet()) {
+            ItemStack now = p.getInventory().getItem(c.getKey());
+            if (now == null || now.getType().isAir() || DressItems.isPlaceholder(now)
+                    || !DressItems.unskinned(now).isSimilar(c.getValue())) {
+                continue; // it never went on
+            }
+            for (Kind kind : DressRules.hiding(c.getKey())) {
+                if (next.get(kind) != null) {
+                    off.add(next.get(kind).name());
+                    next = next.without(kind);
+                }
+            }
+        }
+        if (!off.isEmpty() && change(p, l, next) == null) {
+            p.sendActionBar(Text.of("&dBack in your Wardrobe: " + String.join(", ", off)));
         }
     }
 
@@ -1116,7 +1317,10 @@ public final class DressService implements Listener {
         }
     }
 
-    /** Armour put on from the hand (a right-click swaps it with what is on): a placeholder makes way first. */
+    /**
+     * Armour put on from the hand (a right-click swaps it with what is on): a placeholder makes way first, and what the
+     * armour would be hidden by comes off a tick later if it really went on (a tap on a chest only opens the chest).
+     */
     @EventHandler(priority = EventPriority.LOWEST)
     public void onUse(PlayerInteractEvent e) {
         if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) {
@@ -1130,11 +1334,15 @@ public final class DressService implements Listener {
             }
             ItemStack there = p.getInventory().getItem(slot);
             Facts f = DressItems.facts(slot, there, p.getUniqueId());
+            if (f.state() == State.SKINNED && DressItems.unskinned(there).isSimilar(e.getItem())) {
+                return; // the same armour as is on already: the game swaps nothing, and nothing comes off
+            }
             if (f.state() == State.PLACEHOLDER) {
                 p.getInventory().setItem(slot, null);
             } else if (f.state() == State.SKINNED) {
                 p.getInventory().setItem(slot, DressItems.unskinned(there));
             }
+            coming(p, slot, e.getItem());
             if (loaded(p.getUniqueId()) != null) {
                 later(p);
             }
@@ -1221,6 +1429,13 @@ public final class DressService implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onTap(PlayerInteractEntityEvent e) {
+        if (houses != null && houses.is(e.getRightClicked())) {
+            e.setCancelled(true);
+            if (e.getHand() == EquipmentSlot.HAND) {
+                houses.tapped(e.getRightClicked(), e.getPlayer());
+            }
+            return;
+        }
         if (mirror != null && mirror.is(e.getRightClicked())) {
             e.setCancelled(true);
             if (e.getHand() == EquipmentSlot.HAND) {
@@ -1231,6 +1446,10 @@ public final class DressService implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onHit(EntityDamageByEntityEvent e) {
+        if (houses != null && houses.hit(e.getEntity(), e.getDamager() instanceof Player p ? p : null)) {
+            e.setCancelled(true);
+            return;
+        }
         if (mirror != null && mirror.is(e.getEntity())) {
             e.setCancelled(true);
             if (e.getDamager() instanceof Player p) {
@@ -1250,7 +1469,7 @@ public final class DressService implements Listener {
     @EventHandler
     public void onEntitiesLoad(EntitiesLoadEvent e) {
         for (Entity en : e.getEntities()) {
-            if (ClubMirror.ours(en) && (mirror == null || !mirror.is(en))) {
+            if (ClubMirror.ours(en) && (mirror == null || !mirror.is(en)) && (houses == null || !houses.is(en))) {
                 en.remove();
             }
         }
@@ -1267,7 +1486,7 @@ public final class DressService implements Listener {
             }
         }
         if (n > 0) {
-            plugin.getLogger().info("Wardrobe: removed " + n + " leftover part(s) of the mirror.");
+            plugin.getLogger().info("Wardrobe: removed " + n + " leftover part(s) of a mirror.");
         }
     }
 

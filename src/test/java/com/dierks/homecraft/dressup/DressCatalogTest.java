@@ -202,8 +202,8 @@ class DressCatalogTest {
             Map<Piece, Integer> slots = WardrobeLayout.slots(page);
             shown.addAll(slots.keySet());
             Set<Integer> used = new HashSet<>(List.of(WardrobeLayout.OFF, WardrobeLayout.UNICORN, WardrobeLayout.TOKENS,
-                    WardrobeLayout.EXIT, WardrobeLayout.PAGE));
-            assertEquals(5, used.size());
+                    WardrobeLayout.EXIT, WardrobeLayout.PAGE, WardrobeLayout.MAKE_MIRROR));
+            assertEquals(6, used.size());
             for (Kind k : Kind.values()) {
                 assertTrue(used.add(WardrobeLayout.row(k)), k + "'s own row");
                 assertEquals(0, WardrobeLayout.row(k) % 9, "a row starts at the left edge");
@@ -225,6 +225,13 @@ class DressCatalogTest {
                 WardrobeLayout.ASK_YES, WardrobeLayout.ASK_NO, WardrobeLayout.GOAL_DO, WardrobeLayout.GOAL_ARROW,
                 WardrobeLayout.GOAL_PIECE, WardrobeLayout.EXIT));
         assertEquals(8, ask.size(), "nothing on a piece's own page shares a slot");
+        Set<Integer> make = new HashSet<>(List.of(WardrobeLayout.RECIPE_ARROW, WardrobeLayout.RECIPE_MADE,
+                WardrobeLayout.RECIPE_HOW, WardrobeLayout.RECIPE_HOW + 1, WardrobeLayout.RECIPE_HOW + 2,
+                WardrobeLayout.EXIT));
+        for (int i = 0; i < 9; i++) {
+            make.add(WardrobeLayout.RECIPE_GRID + i / 3 * 9 + i % 3);
+        }
+        assertEquals(15, make.size(), "nor on the page that shows how to make a mirror");
         assertTrue(WardrobeLayout.ASK_YES % 9 < WardrobeLayout.ASK_NO % 9, "yes on the left, no on the right");
     }
 

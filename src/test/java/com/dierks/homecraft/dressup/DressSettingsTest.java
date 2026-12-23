@@ -59,6 +59,7 @@ class DressSettingsTest {
         YamlConfiguration c = new YamlConfiguration();
         c.set("dressup.enabled", false);
         c.set("dressup.mirror", false);
+        c.set("dressup.house_mirror", false);
         c.set("dressup.worlds", List.of("World", " lobby "));
         c.set("dressup.show_in", List.of("clubhouse"));
         c.set("dressup.prices.dress_blue", 5);
@@ -69,6 +70,12 @@ class DressSettingsTest {
         assertEquals(List.of(), warns);
         assertFalse(s.enabled());
         assertFalse(s.mirror());
+        assertFalse(s.houseMirror());
+        assertFalse(s.makesMirrors());
+        assertTrue(DressSettings.DEFAULTS.makesMirrors(), "as shipped a mirror can be made for a house");
+        assertFalse(DressSettings.OFF.makesMirrors());
+        c.set("dressup.house_mirror", true);
+        assertFalse(DressSettings.parse(c, warns::add).makesMirrors(), "with dress-up off there is nothing to open");
         assertEquals(Set.of("world", "lobby"), s.worlds());
         assertEquals(Set.of("clubhouse"), s.showIn());
         assertEquals(5, s.price(DressCatalog.get("dress_blue")));

@@ -339,8 +339,7 @@ public final class HomeCraftManagement extends JavaPlugin {
         this.protection = new ProtectionService(this);
         this.items = new CustomItems(config);
         this.blockService = new CustomBlockService(this, placedBlockDao);
-        this.recipeManager = new RecipeManager(this, config, items);
-        this.recipeManager.registerRecipes();
+        this.recipeManager = new RecipeManager(this, config, items); // (its recipes go on below, once the pack is known)
 
         // Finite-stock market engine (Phase 2.5).
         this.economy = new EconomyService(this);
@@ -742,6 +741,8 @@ public final class HomeCraftManagement extends JavaPlugin {
         } catch (Throwable t) {
             getLogger().warning("Pack: couldn't add HCM's models: " + t.getMessage());
         }
+        // after the pack: whether the Wardrobe Mirror's recipe shows its picture is known now, so it is registered once
+        this.recipeManager.registerRecipes();
         if (kitchen != null) {
             // The Kitchen starts here, after the pack: whether its recipes carry pictures is known now, so they are
             // registered once. (It used to start earlier and register all 61 a second time here.)

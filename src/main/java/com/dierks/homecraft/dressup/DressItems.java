@@ -19,6 +19,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -106,6 +107,7 @@ public final class DressItems {
         ItemStack item = new ItemStack(BASE);
         ItemMeta meta = item.getItemMeta();
         meta.itemName(Text.of("&d" + piece.name()));
+        meta.lore(List.of(Text.of("&7Click: back to the Wardrobe")));
         meta.getPersistentDataContainer().set(PIECE, PersistentDataType.STRING, look.key());
         meta.getPersistentDataContainer().set(OWNER, PersistentDataType.STRING, owner == null ? "" : owner.toString());
         item.setItemMeta(meta);
@@ -176,6 +178,41 @@ public final class DressItems {
         }
         out.editPersistentDataContainer(pdc -> pdc.remove(SKIN));
         return out;
+    }
+
+    // ---- a figure in a mirror ------------------------------------------------------------------------------------
+
+    /** The wings {@code worn} on the chest is drawn with (their id), or null when it has none of the Wardrobe's. */
+    static String wings(ItemStack worn) {
+        return DressArt.wingsOf(asset(worn));
+    }
+
+    /** {@code worn} without the Wardrobe's wings, for a figure whose wings are drawn apart: the dress alone, or air. */
+    static ItemStack wingless(ItemStack worn) {
+        String asset = asset(worn);
+        if (DressArt.wingsOf(asset) == null) {
+            return worn;
+        }
+        String dress = DressArt.gownOrSuitOf(asset);
+        if (dress == null) {
+            return new ItemStack(Material.AIR);
+        }
+        ItemStack out = worn.clone();
+        out.setData(DataComponentTypes.EQUIPPABLE, Equippable.equippable(EquipmentSlot.CHEST).assetId(model(dress)).build());
+        return out;
+    }
+
+    /** Whether a dress of the Wardrobe's is drawn on {@code worn} (and so, for some, a wide skirt). */
+    static boolean dressed(ItemStack worn) {
+        return DressArt.dressOf(asset(worn)) != null;
+    }
+
+    private static String asset(ItemStack worn) {
+        if (worn == null || worn.getType().isAir()) {
+            return null;
+        }
+        Equippable e = worn.getData(DataComponentTypes.EQUIPPABLE);
+        return e == null || e.assetId() == null ? null : e.assetId().asString();
     }
 
     // ---- reading -------------------------------------------------------------------------------------------------

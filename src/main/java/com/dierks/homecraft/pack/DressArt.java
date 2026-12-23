@@ -56,6 +56,7 @@ import static com.dierks.homecraft.pack.Paint.shade;
  *   a client with CraftBridge Client, which draws them on the wearer's body. Nobody else ever sees them, and the painted dress is the same for everyone.</li>
  *   <li><b>The gentleman's page</b>: suits, hats, shoes and capes, painted by {@link SuitArt} and put in the pack exactly
  *   like the dresses, crowns, shoes and wings. A suit has no skirt model.</li>
+ *   <li><b>The mirror for a house</b> ({@link MirrorArt}): {@code hcm:house_mirror}, a box model with three sheets.</li>
  *   <li>Four menu pictures: {@code hcm:wardrobe_mirror}, {@code hcm:wardrobe_off} (a hanger: take everything off), and the
  *   pictures that turn the Wardrobe's page, {@code hcm:wardrobe_gentleman} and {@code hcm:wardrobe_princess}.</li>
  * </ul>
@@ -106,7 +107,7 @@ public final class DressArt {
 
     /**
      * Every model name here ({@code hcm:<name>}, an item definition each): each piece and its silhouette, the
-     * extra pictures, the horn, and the dresses' skirts.
+     * extra pictures, the horn, the mirror for a house, and the dresses' skirts.
      */
     public static List<String> names() {
         List<String> out = new ArrayList<>();
@@ -117,6 +118,7 @@ public final class DressArt {
         out.addAll(EXTRA_ICONS);
         out.add(CALL + "_shadow");
         out.add(HORN);
+        out.add(MirrorArt.NAME);
         out.addAll(SkirtArt.names());
         return out;
     }
@@ -132,6 +134,28 @@ public final class DressArt {
             return wings;
         }
         return wings == null ? dress : dress + "__" + wings;
+    }
+
+    /** The wings an equipment asset ({@code hcm:} and a {@link #chestAsset}) is drawn with, or null. */
+    public static String wingsOf(String asset) {
+        String name = asset == null || !asset.startsWith(NS + ":") ? "" : asset.substring(NS.length() + 1);
+        int at = name.indexOf("__");
+        String wings = at < 0 ? name : name.substring(at + 2);
+        return wings.startsWith("wings_") || wings.startsWith("cape_") ? wings : null; // a cape hangs where wings do
+    }
+
+    /** The dress or suit an equipment asset is of, without what is worn on the back with it, or null when it is neither. */
+    public static String gownOrSuitOf(String asset) {
+        String name = asset == null || !asset.startsWith(NS + ":") ? "" : asset.substring(NS.length() + 1);
+        int at = name.indexOf("__");
+        String body = at < 0 ? name : name.substring(0, at);
+        return body.startsWith("dress_") || body.startsWith("suit_") ? body : null;
+    }
+
+    /** The dress an equipment asset is of (it has a wide skirt), or null when it is no dress. */
+    public static String dressOf(String asset) {
+        String body = gownOrSuitOf(asset);
+        return body != null && body.startsWith("dress_") ? body : null;
     }
 
     // ---- paths -------------------------------------------------------------------------------------------------------
@@ -1215,6 +1239,17 @@ public final class DressArt {
                 + NS + ":item/" + DIR + "/" + HORN + "\"}}\n"), HORN, What.NAME));
         out.add(new PackFile(wornModelPath(HORN), utf8(modelJson(HORN, horn)), HORN, What.PATH));
         out.add(new PackFile(sheetPath(HORN), png(sheet(horn.swatches()), 16, 16), HORN, What.PATH));
+        // the mirror for a house: its model and its three sheets (drawn by an item display)
+        String mirror = MirrorArt.NAME;
+        out.add(new PackFile(ClubModels.itemPath(mirror), utf8("{\"model\":{\"type\":\"minecraft:model\",\"model\":\""
+                + NS + ":item/" + DIR + "/" + mirror + "\"}}\n"), mirror, What.NAME));
+        out.add(new PackFile(wornModelPath(mirror), utf8(MirrorArt.json()), mirror, What.PATH));
+        out.add(new PackFile(sheetPath(mirror), png(MirrorArt.sheet(), MirrorArt.SHEET, MirrorArt.SHEET), mirror,
+                What.PATH));
+        out.add(new PackFile(sheetPath(MirrorArt.PANELS), png(MirrorArt.panels(), MirrorArt.SHEET, MirrorArt.SHEET), mirror,
+                What.PATH));
+        out.add(new PackFile(sheetPath(MirrorArt.GLASS), png(MirrorArt.glass(), MirrorArt.SHEET, MirrorArt.SHEET), mirror,
+                What.PATH));
         // the dresses' real skirts: three box models each, in one sheet (drawn by CraftBridge Client)
         for (Piece p : DressCatalog.of(Kind.DRESS, WardrobePage.PRINCESS)) {
             String skirt = SkirtArt.name(p.id());

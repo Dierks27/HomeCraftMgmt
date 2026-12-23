@@ -1249,6 +1249,10 @@ recipes:
   sound_muffler:
     shape: ["WWW", "WNW", "WWW"]
     ingredients: { W: "#wool", N: NOTE_BLOCK }
+  # The Wardrobe Mirror for a house (dressup.house_mirror): glass between two gold posts, any small flower on top.
+  mirror:
+    shape: ["GFG", "GPG", "GPG"]
+    ingredients: { G: GOLD_INGOT, F: "#small_flowers", P: GLASS }
 
 # ---------------------------------------------------------------------
 #  The Sound Muffler — a block that hushes noisy things near it.
@@ -3520,7 +3524,9 @@ wand:
 # ---------------------------------------------------------------------
 #  Dress-up: the Wardrobe
 #  Crowns and tiaras, dresses, sparkly shoes and fairy wings to put on, as
-#  pictures: /hcm wardrobe, or tap the mirror in the Clubhouse. They are for
+#  pictures: /hcm wardrobe, or tap the mirror in the Clubhouse or one of your
+#  own (house_mirror). At home a piece comes off with a click on it in the
+#  armour slot, and armour put on by hand sends it back too. They are for
 #  looks only (no protection), are never dropped or lost on death, and sit
 #  with real armour: an empty armour slot shows the piece, plain armour in
 #  the slot is drawn as the piece and keeps working, and nothing of dress-up
@@ -3540,6 +3546,9 @@ dressup:
   # Only the Clubhouse, the Hub and Rosebell Castle are sensible here; in every other game nobody is dressed.
   show_in: [clubhouse, hub, castle]
   mirror: true                  # the mirror in the Clubhouse's Foyer (tap it for the Wardrobe)
+  # The Wardrobe Mirror for a house: a tall gold mirror that shows whoever stands before it what they have on;
+  # tap it for the Wardrobe, crouch and hit it to take it down. Its recipe is recipes.mirror, further up.
+  house_mirror: true            # false: none can be crafted or put up (the ones that stand stay)
   # What each piece costs in tokens (0-10000; 0 = not for sale, an admin gives it).
   prices:
     tiara_silver: 30

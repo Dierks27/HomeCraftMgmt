@@ -87,6 +87,11 @@ public final class GuideMenu extends Menu {
             set(53, Menus.icon(Material.ARROW, "&f" + TITLES[page + 1] + " ▶"),
                     e -> new GuideMenu(plugin, player, page + 1, back).open(player));
         }
+        if (com.dierks.homecraft.gui.dressup.MirrorRecipeMenu.on(plugin)) { // dress-up: a mirror of your own
+            set(51, com.dierks.homecraft.gui.dressup.MirrorRecipeMenu.tile(plugin, player, "&dA mirror for your house",
+                    "&7How to make one"), e -> com.dierks.homecraft.gui.dressup.MirrorRecipeMenu.open(plugin, player,
+                    () -> new GuideMenu(plugin, player, page, back).open(player)));
+        }
         set(49, Menus.exit(plugin, player, back != null), e -> {
             if (back != null) {
                 back.run();

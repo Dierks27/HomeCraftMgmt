@@ -12,7 +12,8 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.World;
-import org.bukkit.entity.BlockDisplay;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Mannequin;
@@ -20,9 +21,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.util.Transformation;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -40,20 +38,14 @@ import java.util.UUID;
  * <p><b>Where</b>: {@link ClubMirrorSpot}, worked out from the room's plan and checked to be clear; no mirror in a
  * Clubhouse built by hand, or while the Clubhouse is closed.
  *
- * <p><b>What it is made of</b>: block displays (vanilla gold and glass, so it needs no pack), a mannequin and an
- * interaction. Every part is tagged ({@link DressItems#ENTITY}), never saved, can't be hurt or moved, and is swept when
+ * <p><b>What it is made of</b>: the frame and the closed case every Wardrobe Mirror has ({@link MirrorCase}: the figure is
+ * seen through the glass and from nowhere else), a mannequin, its wings and an interaction. Every part is tagged ({@link DressItems#ENTITY}), never saved, can't be hurt or moved, and is swept when
  * a chunk loads with one in it or the plugin starts. The figure wears the vanilla stand-ins, so nobody is ever shown a
  * missing model; viewers with the pack are sent the pack's look by equipment packets.
  */
 public final class ClubMirror {
 
-    /** The frame's inner width and height, its bars' thickness, and how far in front of the wall it stands (blocks). */
-    static final double INNER_W = 1.34;
-    static final double INNER_H = 2.5;
-    static final double BAR = 0.14;
-    static final double FRAME_OUT = 0.8;
-    /** The figure stands this far from the wall; the tap target is {@link ClubMirrorSpot}'s (it keeps the box clear). */
-    static final double FIGURE_OUT = 0.42;
+    /** The tap target is {@link ClubMirrorSpot}'s (it keeps the box clear). */
     static final double TAP_OUT = ClubMirrorSpot.TAP_OUT;
     static final float TAP_W = (float) ClubMirrorSpot.TAP_W;
     static final float TAP_H = (float) ClubMirrorSpot.TAP_H;
@@ -71,7 +63,8 @@ public final class ClubMirror {
 
     private final HomeCraftManagement plugin;
     private final DressService service;
-    private final List<UUID> parts = new ArrayList<>();
+    private MirrorCase frame;
+    private MirrorWings wings;
     private UUID figure;
     private UUID tap;
     private ClubMirrorSpot.Place at;
@@ -99,7 +92,7 @@ public final class ClubMirror {
     /** Whether {@code e} is a part of this mirror. */
     boolean is(Entity e) {
         return e != null && (e.getUniqueId().equals(tap) || e.getUniqueId().equals(figure)
-                || parts.contains(e.getUniqueId()));
+                || frame != null && frame.has(e) || wings != null && wings.is(e));
     }
 
     // ---- standing --------------------------------------------------------------------------------------------------
@@ -135,6 +128,9 @@ public final class ClubMirror {
         if (m == null) {
             return;
         }
+        for (Player p : w.getPlayers()) {
+            frame.show(plugin, p, service.draws(p));
+        }
         long now = System.currentTimeMillis();
         Player who = reflecting == null ? null : Bukkit.getPlayer(reflecting);
         if (who != null && (now > reflectUntil || !who.getWorld().equals(w)
@@ -160,16 +156,8 @@ public final class ClubMirror {
     }
 
     private boolean standing() {
-        if (figure == null || tap == null || Bukkit.getEntity(figure) == null || Bukkit.getEntity(tap) == null) {
-            return false;
-        }
-        for (UUID id : parts) {
-            Entity e = Bukkit.getEntity(id);
-            if (e == null || !e.isValid()) {
-                return false;
-            }
-        }
-        return true;
+        return figure != null && tap != null && Bukkit.getEntity(figure) != null && Bukkit.getEntity(tap) != null
+                && frame != null && frame.standing() && wings != null && wings.valid();
     }
 
     private Mannequin figure() {
@@ -179,7 +167,7 @@ public final class ClubMirror {
 
     /** Every part is taken down. */
     void remove() {
-        Set<UUID> all = new HashSet<>(parts);
+        Set<UUID> all = new HashSet<>();
         if (figure != null) {
             all.add(figure);
         }
@@ -192,64 +180,29 @@ public final class ClubMirror {
                 e.remove();
             }
         }
-        parts.clear();
+        if (frame != null) {
+            frame.remove();
+            frame = null;
+        }
+        if (wings != null) {
+            wings.remove();
+            wings = null;
+        }
         figure = null;
         tap = null;
         at = null;
         reflecting = null;
     }
 
-    private static void tag(Entity e, String what) {
-        e.setPersistent(false);
-        e.getPersistentDataContainer().set(DressItems.ENTITY, PersistentDataType.STRING, what);
-    }
-
-    /** A point of the mirror: {@code along} the wall from its middle, {@code up} from the floor, {@code out} into the room. */
-    private static Location point(World w, ClubMirrorSpot.Spot s, double along, double up, double out) {
-        boolean acrossX = s.outX() == 0;
-        return new Location(w, s.x() + (acrossX ? along : out * s.outX()), s.y() + up,
-                s.z() + (acrossX ? out * s.outZ() : along));
-    }
-
-    /** One bar of the frame (or the glass): a block display stretched over the box between two of its corners. */
-    private void bar(World w, ClubMirrorSpot.Spot s, Material block, double a0, double a1, double y0, double y1,
-                     double o0, double o1) {
-        Location p = point(w, s, a0, y0, o0);
-        Location q = point(w, s, a1, y1, o1);
-        Location min = new Location(w, Math.min(p.getX(), q.getX()), y0 + s.y(), Math.min(p.getZ(), q.getZ()));
-        float sx = (float) Math.abs(p.getX() - q.getX());
-        float sz = (float) Math.abs(p.getZ() - q.getZ());
-        BlockDisplay d = w.spawn(min, BlockDisplay.class, made -> {
-            tag(made, "frame");
-            made.setBlock(block.createBlockData());
-            made.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
-                    new Vector3f(sx, (float) (y1 - y0), sz), new Quaternionf()));
-        });
-        parts.add(d.getUniqueId());
-    }
-
     private void build(World w, ClubMirrorSpot.Place place) {
         ClubMirrorSpot.Spot s = place.spot();
-        double half = INNER_W / 2;
-        // the frame: two posts, a top and a foot, and the glass between them
-        bar(w, s, Material.GOLD_BLOCK, -half - BAR, -half, 0, INNER_H + BAR, FRAME_OUT, FRAME_OUT + BAR);
-        bar(w, s, Material.GOLD_BLOCK, half, half + BAR, 0, INNER_H + BAR, FRAME_OUT, FRAME_OUT + BAR);
-        bar(w, s, Material.GOLD_BLOCK, -half, half, INNER_H, INNER_H + BAR, FRAME_OUT, FRAME_OUT + BAR);
-        bar(w, s, Material.GOLD_BLOCK, -half, half, 0, 0.08, FRAME_OUT, FRAME_OUT + BAR);
-        bar(w, s, Material.LIGHT_BLUE_STAINED_GLASS, -half, half, 0.08, INNER_H, FRAME_OUT + 0.05, FRAME_OUT + 0.09);
-        // a little crown on top of the frame, so it reads as the dressing mirror from across the room
-        bar(w, s, Material.GOLD_BLOCK, -0.3, 0.3, INNER_H + BAR, INNER_H + BAR + 0.12, FRAME_OUT, FRAME_OUT + BAR);
-        bar(w, s, Material.GOLD_BLOCK, -0.3, -0.18, INNER_H + BAR + 0.12, INNER_H + BAR + 0.3, FRAME_OUT,
-                FRAME_OUT + BAR);
-        bar(w, s, Material.GOLD_BLOCK, -0.06, 0.06, INNER_H + BAR + 0.12, INNER_H + BAR + 0.38, FRAME_OUT,
-                FRAME_OUT + BAR);
-        bar(w, s, Material.GOLD_BLOCK, 0.18, 0.3, INNER_H + BAR + 0.12, INNER_H + BAR + 0.3, FRAME_OUT,
-                FRAME_OUT + BAR);
+        frame = new MirrorCase(w, s);
         // the figure in it
-        Location stand = point(w, s, 0, 0, FIGURE_OUT);
+        Location stand = MirrorFrame.point(w, s, 0, MirrorRoom.STAGE, MirrorRoom.FIGURE_OUT);
         stand.setYaw(s.yaw());
+        wings = new MirrorWings(stand);
         Mannequin m = w.spawn(stand, Mannequin.class, made -> {
-            tag(made, "figure");
+            MirrorFrame.tag(made, "figure");
             made.setInvulnerable(true);
             made.setImmovable(true);
             made.setGravity(false);
@@ -259,10 +212,14 @@ public final class ClubMirror {
             made.setRemoveWhenFarAway(false);
             made.setDescription(Text.of("&dTap the mirror!"));
             LookName.give(made, "&dWardrobe Mirror");
+            AttributeInstance scale = made.getAttribute(Attribute.SCALE);
+            if (scale != null) { // it never turns, so it may be a little bigger than one that does
+                scale.setBaseValue(MirrorRoom.SHOP_SCALE);
+            }
         });
         figure = m.getUniqueId();
-        Interaction i = w.spawn(point(w, s, 0, 0, TAP_OUT), Interaction.class, made -> {
-            tag(made, "tap");
+        Interaction i = w.spawn(MirrorFrame.point(w, s, 0, 0, TAP_OUT), Interaction.class, made -> {
+            MirrorFrame.tag(made, "tap");
             made.setInteractionWidth(TAP_W);
             made.setInteractionHeight(TAP_H);
             made.setResponsive(true);
@@ -283,13 +240,14 @@ public final class ClubMirror {
             ItemStack item = DressItems.placeholder(looks.get(slot), false, null);
             m.getEquipment().setItem(slot, item, true);
         }
+        wings.wear(outfit.get(Piece.Kind.WINGS) == null ? null : outfit.get(Piece.Kind.WINGS).id());
         viewSoon();
     }
 
     /**
      * Twice a second: viewers with the pack are sent the pack's look of what the figure wears, in every armour slot. A
      * slot with nothing to show is sent empty, which is what the figure really has there ({@link #show} sets it to
-     * nothing): wings worn alone are only ever this packet, so nothing else would take them off a viewer's screen.
+     * nothing). The wings are at its back, not on it ({@link MirrorWings}).
      */
     void view() {
         Mannequin m = figure();
@@ -297,9 +255,11 @@ public final class ClubMirror {
             return;
         }
         Map<EquipmentSlot, ItemStack> pack = DressRules.everySlot(DressRules.looks(shown),
-                look -> DressItems.placeholder(look, true, null), new ItemStack(Material.AIR));
+                look -> DressItems.wingless(DressItems.placeholder(look, true, null)), new ItemStack(Material.AIR));
         for (Player viewer : m.getTrackedBy()) {
-            if (service.draws(viewer)) {
+            boolean draws = service.draws(viewer);
+            wings.show(plugin, viewer, draws);
+            if (draws) {
                 DressService.send(viewer, m, pack);
             }
         }
@@ -326,8 +286,13 @@ public final class ClubMirror {
         if (!service.on(p)) {
             return; // dress-up is off, or off for them: the mirror is only a mirror
         }
-        service.count(p, Goal.MIRROR, 1);
         reflect(p);
+        open(plugin, service, p);
+    }
+
+    /** What a tap on any mirror does: it counts for the Star Tiara, chimes, and the Wardrobe opens. */
+    static void open(HomeCraftManagement plugin, DressService service, Player p) {
+        service.count(p, Goal.MIRROR, 1);
         p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f, 1.5f);
         WardrobeMenu.open(plugin, p, null);
     }
@@ -363,8 +328,20 @@ public final class ClubMirror {
         show(m, outfit.empty() ? Outfit.of(Set.of(DressCatalog.STARTER_HEAD)) : outfit);
     }
 
+    /** The wings' soft beat (every other tick, with the mirrors in people's houses). */
+    void tick() {
+        Mannequin m = wings == null || at == null ? null : figure();
+        if (m != null) {
+            wings.follow(m.getLocation(), at.spot().yaw(), at.spot().yaw(), MirrorRoom.SHOP_SCALE);
+        }
+    }
+
     /** {@code id} left the server: their reflection goes back to the shop window at the next second. */
     void gone(UUID id) {
+        if (frame != null) {
+            frame.forget(id);
+            wings.forget(id);
+        }
         if (id.equals(reflecting)) {
             reflectUntil = 0;
         }

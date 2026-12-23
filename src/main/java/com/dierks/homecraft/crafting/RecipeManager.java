@@ -30,6 +30,7 @@ import java.util.Map;
  *   <li>The <b>PC</b> recipe is additionally matched inside the Printer / legacy
  *       Workbench craft grid ({@link #matchPc}) — same config entry, same result.</li>
  * </ul>
+ * The Wardrobe Mirror ({@code recipes.mirror}, {@code dressup.MirrorItem}) is registered with them.
  * The retired Mini Workbench has no recipe. On {@code /hcm reload} only what changed is registered again.
  */
 public final class RecipeManager {
@@ -78,7 +79,15 @@ public final class RecipeManager {
                 skipped.add(def.key());
                 continue;
             }
-            ItemStack result = items.forRecipeKey(def.key());
+            boolean mirror = com.dierks.homecraft.dressup.MirrorItem.RECIPE.equals(def.key());
+            if (mirror && !com.dierks.homecraft.dressup.DressSettings.parse(plugin.getConfig(), null).makesMirrors()) {
+                skipped.add(def.key());
+                continue;
+            }
+            // the Wardrobe Mirror's picture is on its recipe while the pack draws it, as the Kitchen's foods' are
+            ItemStack result = mirror ? com.dierks.homecraft.food.KitchenItems.look(
+                    com.dierks.homecraft.dressup.MirrorItem.ID, 1, plugin.wand() != null && plugin.wand().pictured())
+                    : items.forRecipeKey(def.key());
             if (result == null) {
                 plugin.getLogger().warning("Recipe '" + def.key() + "' has no matching block — ignored.");
                 continue;

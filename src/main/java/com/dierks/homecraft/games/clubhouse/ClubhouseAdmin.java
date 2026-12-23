@@ -197,7 +197,9 @@ final class ClubhouseAdmin implements GameAdmin {
                         game.quietMusic(); // while the room is still open: the disc out before the phase changes
                     }
                     out.addAll(room.rebuild(confirm));
-                    if (confirm) {
+                    if (!confirm) {
+                        out.addAll(game.townWarning()); // what goes under it clears a box of its own
+                    } else if (room.rebuildStarted()) {
                         game.townAgain(); // Mouse Town under it too
                     }
                 }

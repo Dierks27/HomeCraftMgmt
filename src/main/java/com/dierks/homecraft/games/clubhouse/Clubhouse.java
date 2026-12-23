@@ -496,9 +496,11 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             return more;
         });
         sizes = new ClubSizes(new org.bukkit.NamespacedKey(plugin(), "clubhouse_mini"), (p, to) -> {
-            if (inOurSession(p) ? games().sessions().teleport(p, to) : p.teleport(to)) {
+            boolean there = inOurSession(p) ? games().sessions().teleport(p, to) : p.teleport(to);
+            if (there) {
                 p.setFallDistance(0f);
             }
+            return there;
         });
         drinks = new BarDrinks(this);
         party = new PartyRoom();
@@ -510,8 +512,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         g.onCheer(cheerListener); // 0.41.0
         watch = new WatchLive(this, new WatchVisibility(WatchLive.viewers(plugin())));
         room = newRoom();
-        town = new MouseTownRoom(host, settings());
-        town.visitors(visits::in);
+        town = newTown();
         GenRegionGuard.register(g, this, () -> (world, x, y, z) -> guardedAt(world, x, y, z), log());
         guardEdits(g);
         g.on(this, EntityDamageByEntityEvent.class, EventPriority.LOWEST, false, e -> {
@@ -712,11 +713,37 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
                 || townHides != null && townHides.tapped(p, e, hand, now());
     }
 
+    private MouseTownRoom newTown() {
+        MouseTownRoom t = new MouseTownRoom(host, settings());
+        t.visitors(visits::in);
+        return t;
+    }
+
     /** {@code rebuild confirm} said so: Mouse Town is claimed, built and checked again too. */
     void townAgain() {
         if (town != null) {
             town.again();
         }
+    }
+
+    /** What {@code rebuild} does to the box under the house, for whoever is about to say {@code confirm}. */
+    List<String> townWarning() {
+        return town == null ? List.of() : List.of(town.rebuildLine());
+    }
+
+    /**
+     * Mouse Town's box while its blocks are HCM's, for the other games' areas to keep clear of (none before it was ever
+     * built: an area that is there first is never closed by it).
+     */
+    public static List<com.dierks.homecraft.games.gen.engine.Regions.Extra> townExtra(GamesService games) {
+        try {
+            if (games != null && games.game(SPEC.id()) instanceof Clubhouse c && c.town != null && c.town.held() != null) {
+                return List.of(new com.dierks.homecraft.games.gen.engine.Regions.Extra(ClubhouseRegions.TOWN, c.town.held()));
+            }
+        } catch (RuntimeException | LinkageError e) {
+            // nothing to keep apart from
+        }
+        return List.of();
     }
 
     /** Mouse Town while it is open, or {@code null}. */
@@ -1605,6 +1632,13 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (christmas != null) {
             christmas.remove(); // 0.62.0
         }
+        if (mice != null) {
+            mice.stop();
+        }
+        if (town != null) {
+            town.stop(); // the new house's town lies under the new house
+        }
+        town = newTown();
         room = newRoom();
         room.start();
         return true;

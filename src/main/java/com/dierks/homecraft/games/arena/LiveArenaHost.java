@@ -201,6 +201,7 @@ class LiveArenaHost implements ArenaHost {
         if (lava != null) {
             out.addAll(com.dierks.homecraft.games.lava.LavaRegions.extras(lava));
         }
+        out.addAll(Clubhouse.townExtra(games())); // Mouse Town under the Clubhouse, once it stands
         out.addAll(com.dierks.homecraft.games.castle.CastleRegions.live(games())); // where it fits itself
         return out;
     }

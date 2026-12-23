@@ -95,6 +95,83 @@ class MouseTownRoomTest {
         assertEquals(0, host.world.count(BOX));
     }
 
+    /** {@code /hcm reload} with another origin: the town goes where the house goes, and never writes at its old place again. */
+    @Test
+    void theTownGoesWithTheHouse() {
+        ClubhouseRoom house = house();
+        MouseTownRoom town = new MouseTownRoom(host, SETTINGS);
+        assertNull(town.held(), "never built: nobody has to keep clear of it");
+        run(town, house);
+        assertEquals(BOX, town.held());
+        assertEquals(BOX, new MouseTownRoom(host, SETTINGS).held(), "nor forgotten at the next start, before it is open again");
+        for (int down : new int[]{30, 0}) { // 30 lower: the new house stands where the old town was
+            ClubhouseSettings there = moved(down == 0 ? 192 : 0, -down);
+            ClubhouseRoom next = new ClubhouseRoom(host, there);
+            clear(there.domeBox()); // (an owner who moves it onto something says rebuild confirm)
+            next.start();
+            for (int n = 0; n < 6_000 && !next.open(); n++) {
+                next.tick();
+                if (n % 20 == 0) {
+                    next.second();
+                }
+            }
+            assertTrue(next.open());
+            long blocks = host.world.count(there.domeBox());
+            for (int n = 0; n < 6_000 && !(town.open() && town.box().equals(there.miceBox())); n++) { // the very same town, never told
+                town.tick();
+                if (n % 20 == 0) {
+                    town.second(next);
+                }
+            }
+            assertEquals(there.miceBox(), town.box(), "under the new house");
+            assertTrue(town.open(), town.statusLine());
+            assertEquals(there.miceBox(), town.site().box());
+            assertEquals(blocks, host.world.count(there.domeBox()), "and not one block written into it");
+            assertFalse(town.guards("games", BOX.minX() + 3, BOX.minY() + 3, BOX.minZ() + 3), "the old place is nobody's now");
+        }
+    }
+
+    private void clear(Box b) {
+        for (int x = b.minX(); x <= b.maxX(); x++) {
+            for (int y = b.minY(); y <= b.maxY(); y++) {
+                for (int z = b.minZ(); z <= b.maxZ(); z++) {
+                    host.world.put(x, y, z, "minecraft:air");
+                }
+            }
+        }
+    }
+
+    private static ClubhouseSettings moved(int dx, int dy) {
+        Box b = SETTINGS.box();
+        return new ClubhouseSettings(true, List.of(b.minX() + dx, b.minY() + dy, b.minZ()), 30, true, true, true);
+    }
+
+    /** {@code rebuild confirm} is a word for now: refused, or with no town to build, it claims nothing weeks later. */
+    @Test
+    void aConfirmIsForThisRebuildAlone() {
+        ClubhouseRoom house = house();
+        host.world.put(BOX.minX() + 5, BOX.minY() + 5, BOX.minZ() + 5, "minecraft:diamond_block");
+        MouseTownRoom town = new MouseTownRoom(host, SETTINGS);
+        assertTrue(town.rebuildLine().contains(BOX.describe()), "the warning names the town's own box: " + town.rebuildLine());
+        run(town, house);
+        assertFalse(town.open());
+        assertTrue(town.rebuildLine().contains("1 block"), "and says why there is none: " + town.rebuildLine());
+        host.problems.add("too near the arena");
+        assertFalse(house.rebuild(true).isEmpty());
+        assertFalse(house.rebuildStarted(), "refused: nothing begins, and the town isn't told");
+        town.again(); // told while its box can't be used
+        town.second(house);
+        host.problems.clear();
+        town.stop();
+        run(town, house);
+        assertFalse(town.open(), "the box is free to use again, but nobody said it may be cleared");
+        assertEquals("minecraft:diamond_block", host.world.at(BOX.minX() + 5, BOX.minY() + 5, BOX.minZ() + 5));
+        assertTrue(house.rebuild(true).getFirst().contains("being built"));
+        assertTrue(house.rebuildStarted());
+        assertFalse(house.rebuild(false).isEmpty());
+        assertFalse(house.rebuildStarted(), "asking what it would do starts nothing");
+    }
+
     @Test
     void aLowerHouseHasNone() {
         host.loftProblems.add("too high");

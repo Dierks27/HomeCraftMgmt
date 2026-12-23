@@ -200,10 +200,11 @@ final class GamesCheckLive implements GamesCheck.Facts {
                 new BukkitWorldPort(plugin, w).spawn(), st.safeSpot());
         List<GamesCheck.Region> regions = new ArrayList<>();
         // WP-D fix, and WP-CH: the arena's box and the Clubhouse's, as Fresh Courses' vet and keep see them
-        List<Regions.Extra> extraBoxes = DailyCourses.extraBoxes(st, cfg.settings(FallingFloors.SPEC),
+        List<Regions.Extra> extraBoxes = new ArrayList<>(DailyCourses.extraBoxes(st, cfg.settings(FallingFloors.SPEC),
                 cfg.settings(com.dierks.homecraft.games.clubhouse.Clubhouse.SPEC),
                 cfg.settings(com.dierks.homecraft.games.lava.FloorIsLava.SPEC),
-                cfg.settings(com.dierks.homecraft.games.castle.Castle.SPEC));
+                cfg.settings(com.dierks.homecraft.games.castle.Castle.SPEC)));
+        extraBoxes.addAll(com.dierks.homecraft.games.clubhouse.Clubhouse.townExtra(games())); // and what stands under it
         for (DailySettings.SlotConfig c : all) {
             Slots.Def def = Slots.any(c.id());
             if (def == null) {

@@ -30,7 +30,7 @@ final class MouseTownRoom {
     private enum Phase { WAITING, SCANNING, BUILDING, READY, OUT }
 
     private final RoomHost host;
-    private final Box box;
+    private Box box;
     private final BuildBudget budget;
     private ClubhouseSite site;
     private Phase phase = Phase.WAITING;
@@ -40,6 +40,8 @@ final class MouseTownRoom {
     /** {@code rebuild confirm} claims it with blocks in it, as the rest of the house. */
     private boolean confirm;
     private Predicate<UUID> visitor = id -> false;
+    /** Whether the claim in the database is for this very box ({@code null}: not read yet). */
+    private Boolean claimed;
 
     MouseTownRoom(RoomHost host, ClubhouseSettings settings) {
         this.host = host;
@@ -75,6 +77,49 @@ final class MouseTownRoom {
                 && room.miniWorld() != null;
     }
 
+    /**
+     * The town lies under the house, so when the house is built somewhere else ({@code /hcm reload} with another origin) it
+     * goes with it and starts from nothing: what stood under the old place is neither written to nor guarded any more, as
+     * the old house's blocks aren't.
+     */
+    private void under(Box house) {
+        Box now = MouseTown.under(house);
+        if (!now.equals(box)) {
+            cancel();
+            box = now;
+            site = null;
+            out = null;
+            confirm = false;
+            claimed = null;
+            phase = Phase.WAITING;
+        }
+    }
+
+    /**
+     * Its box while its blocks are HCM's, for the other games' areas to keep clear of ({@link ClubhouseRegions}): built, being
+     * built, or claimed at some earlier start; {@code null} when it was never built here (nothing is kept free for it).
+     */
+    Box held() {
+        if (phase == Phase.READY || phase == Phase.BUILDING) {
+            return box;
+        }
+        if (claimed == null) {
+            try {
+                String claim = host.meta(CLAIM_KEY);
+                claimed = claim != null && claim.endsWith(ClubhouseRoom.claimText("", box));
+            } catch (Exception e) {
+                return null; // the database isn't there yet: asked again
+            }
+        }
+        return claimed ? box : null;
+    }
+
+    /** What {@code rebuild} says it will do to the box below, when the house has a town (or would have one). */
+    String rebuildLine() {
+        return "&7Mouse Town goes under it (" + box.describe() + "): anything else in that box is cleared too."
+                + (phase == Phase.OUT ? " &eThere is none now: " + out : "");
+    }
+
     /** {@code /hcm games clubhouse rebuild confirm}: from the start again, and claim it whatever is in it. */
     void again() {
         cancel();
@@ -91,8 +136,12 @@ final class MouseTownRoom {
                 phase = Phase.WAITING;
                 out = null;
             }
+            if (room != null && room.open()) {
+                confirm = false; // a house that has no town: the word was for this rebuild, not for one weeks from now
+            }
             return;
         }
+        under(room.site().box());
         if (phase != Phase.WAITING || job != null) {
             return;
         }
@@ -103,6 +152,7 @@ final class MouseTownRoom {
         }
         List<String> problems = host.regionProblems(box, world);
         if (problems != null && !problems.isEmpty()) {
+            confirm = false;
             leaveOut("its box (" + box.describe() + ") can't be used: " + problems.get(0));
             return;
         }
@@ -112,12 +162,12 @@ final class MouseTownRoom {
         } catch (Exception e) {
             return; // the database isn't there: asked again in a second
         }
-        boolean claimed = ClubhouseRoom.claimText(world, box).equals(claim);
-        if (!claimed && confirm) {
-            claimed = claim();
+        boolean ours = ClubhouseRoom.claimText(world, box).equals(claim);
+        if (!ours && confirm) {
+            ours = claim();
         }
         confirm = false;
-        if (claimed) {
+        if (ours) {
             build(port);
         } else if (phase == Phase.WAITING) {
             job = new BuildJob(port, box, null, BuildJob.Mode.SCAN);
@@ -128,6 +178,7 @@ final class MouseTownRoom {
     private boolean claim() {
         try {
             host.meta(CLAIM_KEY, ClubhouseRoom.claimText(world, box));
+            claimed = true;
             return true;
         } catch (Exception e) {
             host.logger().log(Level.WARNING, "Clubhouse: could not record Mouse Town's claim", e);

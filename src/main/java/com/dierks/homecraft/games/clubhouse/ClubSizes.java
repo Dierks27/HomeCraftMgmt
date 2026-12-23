@@ -51,7 +51,8 @@ final class ClubSizes {
 
     /** Puts a player a step aside. */
     interface Mover {
-        void move(Player p, Location to);
+        /** Whether they are there now (another plugin may say no, or somebody rides on them). */
+        boolean move(Player p, Location to);
     }
 
     private final NamespacedKey key;
@@ -134,17 +135,26 @@ final class ClubSizes {
                 set(p, want, true);
             } else if (want > have && ticks % AGAIN == 0) {
                 double[] at = roomFor(p.getX(), p.getY(), p.getZ(), want, b -> !w.hasCollisionsIn(b));
-                if (at != null) {
-                    if (at[0] != p.getX() || at[2] != p.getZ()) {
-                        Location to = p.getLocation();
-                        to.setX(at[0]);
-                        to.setZ(at[2]);
-                        mover.move(p, to);
-                    }
+                if (at != null && ready(at, p.getX(), p.getZ(), () -> aside(p, at))) {
                     set(p, want, true);
                 }
             }
         }
+    }
+
+    private boolean aside(Player p, double[] at) {
+        Location to = p.getLocation();
+        to.setX(at[0]);
+        to.setZ(at[2]);
+        return mover.move(p, to);
+    }
+
+    /**
+     * Whether somebody at (x, z) grows now that there is room at {@code at} (pure): where they are, or once {@code aside} has
+     * really put them there. If it hasn't they stay small beside their wall, and it is tried again in a moment.
+     */
+    static boolean ready(double[] at, double x, double z, java.util.function.BooleanSupplier aside) {
+        return at[0] == x && at[2] == z || aside.getAsBoolean();
     }
 
     /** Whether {@code p} has room for their own size where they are. */

@@ -1158,6 +1158,7 @@ public final class ClubhouseRoom {
      */
     public List<String> rebuild(boolean confirm) {
         List<String> out = new ArrayList<>();
+        rebuildStarted = false;
         if (!confirm) {
             out.add("&e/hcm games clubhouse rebuild confirm &7builds the generated Clubhouse again and checks it"
                     + " (" + box.describe() + "). Anything else in its box is cleared.");
@@ -1180,8 +1181,16 @@ public final class ClubhouseRoom {
         confirmLoft = rooms.parlor();
         confirmDome = rooms.secret();
         settle();
+        rebuildStarted = true;
         out.add("&aThe Clubhouse is being built and checked. &7/hcm games clubhouse status shows how it goes.");
         return out;
+    }
+
+    private boolean rebuildStarted;
+
+    /** Whether the last {@link #rebuild} really began: what goes with the house (Mouse Town) is built again only then. */
+    boolean rebuildStarted() {
+        return rebuildStarted;
     }
 
     /** {@code /hcm games clubhouse off}: closed until {@code generated}, {@code here} or {@code rebuild confirm}. */

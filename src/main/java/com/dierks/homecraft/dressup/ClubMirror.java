@@ -192,7 +192,7 @@ public final class ClubMirror {
 
     private void build(World w, ClubMirrorSpot.Place place) {
         ClubMirrorSpot.Spot s = place.spot();
-        for (MirrorFrame.Bar b : MirrorFrame.frame()) {
+        for (MirrorFrame.Bar b : MirrorFrame.frame(Material.LIGHT_BLUE_STAINED_GLASS)) {
             parts.add(MirrorFrame.spawn(w, s, b).getUniqueId());
         }
         // the figure in it

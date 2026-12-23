@@ -51,7 +51,7 @@ public final class MirrorRecipeMenu extends Menu implements GameScreen {
         return true;
     }
 
-    /** The mirror's tile: its picture for whoever draws the pack, a blue pane for anybody else. */
+    /** The mirror's tile: its picture for whoever draws the pack, a pane of glass for anybody else. */
     public static ItemStack tile(HomeCraftManagement plugin, Player player, String name, String... lore) {
         DressService service = plugin.wardrobe();
         ItemStack look = KitchenItems.look(MirrorItem.ID, 1, service != null && service.draws(player));

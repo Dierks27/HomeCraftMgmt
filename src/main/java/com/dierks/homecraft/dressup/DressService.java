@@ -1174,7 +1174,7 @@ public final class DressService implements Listener {
             return;
         }
         chime(p, false);
-        p.sendActionBar(Text.of("&dThe " + piece.name() + " is back in your Wardrobe"));
+        p.sendActionBar(Text.of("&dBack in your Wardrobe: " + piece.name()));
     }
 
     /** {@code item}, real armour, is about to be put on in {@code slot} by hand: looked at again in a tick. */

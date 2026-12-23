@@ -29,9 +29,9 @@ public final class MirrorItem {
     public static final String RECIPE = "mirror";
     /** The vanilla block underneath: no recipe names it, and it can't be had in survival. */
     public static final Material BASE = Material.BUDDING_AMETHYST;
-    /** Its picture for a holder with the pack, and for one without: a tall blue pane. */
+    /** Its picture for a holder with the pack, and for one without: a pane of glass. */
     public static final String MODEL = DressArt.modelId(DressArt.MIRROR);
-    static final Key PLAIN_MODEL = Key.key("minecraft", "light_blue_stained_glass_pane");
+    static final Key PLAIN_MODEL = Key.key("minecraft", "glass_pane");
     /** Its name, '&amp;'-coded. */
     public static final String NAME = "&dWardrobe Mirror";
     static final List<String> LORE = List.of("&7Put it up in your house, then tap it", "&7Crouch and hit it to take it down");

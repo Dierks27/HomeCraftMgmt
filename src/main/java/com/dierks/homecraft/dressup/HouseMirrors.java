@@ -636,7 +636,7 @@ public final class HouseMirrors implements Listener {
     private void build(Standing s) {
         down(s);
         var spot = s.place.spot();
-        List<MirrorFrame.Bar> bars = new ArrayList<>(MirrorFrame.frame());
+        List<MirrorFrame.Bar> bars = new ArrayList<>(MirrorFrame.frame(Material.GLASS)); // clear: a face's colours show
         bars.addAll(MirrorFrame.box());
         for (MirrorFrame.Bar b : bars) {
             s.plain.add(MirrorFrame.spawn(s.world, spot, b));
@@ -988,10 +988,15 @@ public final class HouseMirrors implements Listener {
 
     /** Once round in a costume before the mirror: petals and sparkles, here and in the glass. */
     private void twirled(Standing s, Player p, Figure f) {
-        for (Location at : List.of(p.getLocation(), f.body.getLocation())) {
-            s.world.spawnParticle(Particle.CHERRY_LEAVES, at.clone().add(0, 1.6, 0), 16, 0.45, 0.4, 0.45, 0);
-            s.world.spawnParticle(Particle.END_ROD, at.clone().add(0, 0.9, 0), 14, 0.45, 0.6, 0.45, 0.02);
+        Location at = p.getLocation();
+        for (int i = 0; i < 20; i++) { // a ring round them, never in their eyes
+            double a = Math.PI * 2 * i / 20;
+            s.world.spawnParticle(i % 2 == 0 ? Particle.CHERRY_LEAVES : Particle.END_ROD, at.getX() + Math.cos(a) * 1.1,
+                    at.getY() + 0.3 + (i % 5) * 0.2, at.getZ() + Math.sin(a) * 1.1, 1, 0.05, 0.1, 0.05, 0.01);
         }
+        Location there = f.body.getLocation();
+        s.world.spawnParticle(Particle.CHERRY_LEAVES, there.clone().add(0, 1.9, 0), 8, 0.3, 0.1, 0.1, 0);
+        s.world.spawnParticle(Particle.END_ROD, there.clone().add(0, 0.9, 0), 12, 0.35, 0.6, 0.1, 0.01);
         float[] notes = {1.0f, 1.26f, 1.5f, 2.0f};
         for (int i = 0; i < notes.length; i++) {
             float note = notes[i];

@@ -36,8 +36,8 @@ final class MirrorFrame {
     record Bar(Material block, double a0, double a1, double y0, double y1, double o0, double o1) {
     }
 
-    /** The frame: two posts, a top and a foot, the glass between them, and a little crown on top. */
-    static List<Bar> frame() {
+    /** The frame: two posts, a top and a foot, a pane of {@code glass} between them, and a little crown on top. */
+    static List<Bar> frame(Material glass) {
         double half = INNER_W / 2;
         double o1 = FRAME_OUT + BAR;
         double top = INNER_H + BAR;
@@ -46,7 +46,7 @@ final class MirrorFrame {
         out.add(new Bar(Material.GOLD_BLOCK, half, half + BAR, 0, top, FRAME_OUT, o1));
         out.add(new Bar(Material.GOLD_BLOCK, -half, half, INNER_H, top, FRAME_OUT, o1));
         out.add(new Bar(Material.GOLD_BLOCK, -half, half, 0, 0.08, FRAME_OUT, o1));
-        out.add(new Bar(Material.LIGHT_BLUE_STAINED_GLASS, -half, half, 0.08, INNER_H, FRAME_OUT + 0.05, FRAME_OUT + 0.09));
+        out.add(new Bar(glass, -half, half, 0.08, INNER_H, FRAME_OUT + 0.05, FRAME_OUT + 0.09));
         // a little crown on top of the frame, so it reads as the dressing mirror from across the room
         out.add(new Bar(Material.GOLD_BLOCK, -0.3, 0.3, top, top + 0.12, FRAME_OUT, o1));
         out.add(new Bar(Material.GOLD_BLOCK, -0.3, -0.18, top + 0.12, top + 0.3, FRAME_OUT, o1));
@@ -55,12 +55,12 @@ final class MirrorFrame {
         return out;
     }
 
-    /** The case behind the frame of a mirror that may stand in the middle of a room: a back, two sides and a lid. */
+    /** The case behind the frame of a mirror that may stand in the middle of a room: a back (silver inside), two sides and a lid. */
     static List<Bar> box() {
         double half = INNER_W / 2;
         double in = 0.05;
         return List.of(new Bar(Material.SMOOTH_QUARTZ, -half - BAR + 0.02, half + BAR - 0.02, 0, INNER_H + BAR - 0.02, 0.005, 0.03),
-                new Bar(Material.LIGHT_BLUE_CONCRETE_POWDER, -half, half, 0.02, INNER_H, 0.03, in),
+                new Bar(Material.IRON_BLOCK, -half, half, 0.02, INNER_H, 0.03, in),
                 new Bar(Material.SMOOTH_QUARTZ, -half - BAR + 0.02, -half, 0, INNER_H + BAR - 0.02, 0.03, FRAME_OUT),
                 new Bar(Material.SMOOTH_QUARTZ, half, half + BAR - 0.02, 0, INNER_H + BAR - 0.02, 0.03, FRAME_OUT),
                 new Bar(Material.SMOOTH_QUARTZ, -half, half, INNER_H, INNER_H + BAR - 0.02, 0.03, FRAME_OUT));

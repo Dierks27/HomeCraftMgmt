@@ -717,10 +717,10 @@ final class MouseTown extends RoomWords {
         for (int k = 32; k <= 35; k++) {
             set(24, 1, k, k == 35 ? "minecraft:purple_terracotta" : concrete("purple"));
         }
-        match(24, 15);
-        match(24, 20);
-        match(24, 25);
-        match(24, 30);
+        match(24, 15); // beside the ways into the alley behind the houses, never in one
+        match(24, 21);
+        match(24, 26);
+        match(24, 31);
     }
 
     // ---- toadstools and flowers ---------------------------------------------------------------------------------------

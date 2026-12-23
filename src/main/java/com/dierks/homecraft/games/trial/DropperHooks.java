@@ -142,13 +142,37 @@ final class DropperHooks {
                 }
                 d.bonk(port(p, run), DropperRules.Why.KIT);
             }
-            case DropperRun.NEW_GO_ACTION -> d.again(port(p, run), false);
-            case DropperRun.FLAG_ACTION -> d.again(port(p, run), true);
+            case DropperRun.NEW_GO_ACTION -> d.again(port(p, run), 1);
             default -> {
-                return false;
+                int from = flagLevel(action);
+                if (from <= 1) {
+                    return false;
+                }
+                d.again(port(p, run), from);
             }
         }
         return true;
+    }
+
+    /**
+     * What a finished run comes to once its time is judged: one that would count, but was carried past a level with its
+     * group, has no time ({@link DropperRun#CARRIED}); anything else stays as it was judged.
+     */
+    static FairPlay.Verdict judged(TrialRun run, FairPlay.Verdict v) {
+        return run.drop != null && run.drop.carried() && v.counts()
+                ? new FairPlay.Verdict(FairPlay.Kind.VOID, DropperRun.CARRIED) : v;
+    }
+
+    /** The level a flag's action starts on ("dropper_flag_16"), or 0 for any other action. */
+    static int flagLevel(String action) {
+        if (!action.startsWith(DropperRun.FLAG_ACTION)) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(action.substring(DropperRun.FLAG_ACTION.length()));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     /**
@@ -235,6 +259,7 @@ final class DropperHooks {
         }
         if (d.carried()) {
             return; // carried along with the group: its kind lines were said at the finish, never a bonk count
+            // (nor a clean drop, whatever it earned)
         }
         p.sendMessage(Text.of(DropperText.bonks(d.bonks())));
         if (!counted) {
@@ -277,23 +302,36 @@ final class DropperHooks {
     // ---- the kits -------------------------------------------------------------------------------
 
     /**
-     * Hand the player one of the Dropper's kits: slot 0 (and 1), and "Leave game" in 8 ({@code fromClub}: its
+     * Hand the player one of the Dropper's kits: slot 0 in hand, and "Leave game" in 8 ({@code fromClub}: its
      * second click goes back to the Clubhouse, as the lore says; 0.38.3).
      */
     void giveKit(Player p, DropperRun.Kit kit, boolean fromClub) {
+        giveKit(p, kit, List.of(), fromClub);
+    }
+
+    /** {@link #giveKit(Player, DropperRun.Kit, boolean)} with the levels its flags start on, the deepest first. */
+    void giveKit(Player p, DropperRun.Kit kit, List<Integer> flags, boolean fromClub) {
         PlayerInventory inv = p.getInventory();
-        kit(KitItems.slots(inv), kit, action -> kitItem(action, fromClub));
+        kit(KitItems.slots(inv), kit, flags, action -> kitItem(action, fromClub));
         inv.setHeldItemSlot(0);
     }
 
     /**
-     * One of the Dropper's kits into {@code inv}: slot 0 (and 1 for the offer), and "Leave game" in 8.
-     * Slot 1 is otherwise the first empty slot of the whole run, where an auction win or a Mini lands
-     * mid-session: a kit change takes only the offer's button out of it, and a kit item goes in only once
-     * their thing has moved aside (final gate #16).
+     * One of the Dropper's kits into {@code inv}: slot 0 (and 1 for the offer), the flags and the top on the
+     * Endless Dropper, and "Leave game" in 8. The slots between are otherwise the first empty ones of the whole
+     * run, where an auction win or a Mini lands mid-session: a kit change takes only kit items out of them, and a
+     * kit item goes in only once their thing has moved aside (final gate #16).
+     *
+     * <p>Before a go the deepest flag comes first and the top last, so a stray click never starts a child further up
+     * than they have been. Once a go is over, "Back to the ledge" stays where it was the whole time, in hand, and the
+     * new goes start {@value #AGAIN_SLOT} slots on: they have to be reached for.
+     *
+     * @param flags the levels the flags start on, the deepest first ({@link EndlessDrop#FLAGS} at most)
      */
-    static <I> void kit(KitItems.Slots<I> inv, DropperRun.Kit kit, Function<String, I> item) {
-        KitItems.clear(inv, 1);
+    static <I> void kit(KitItems.Slots<I> inv, DropperRun.Kit kit, List<Integer> flags, Function<String, I> item) {
+        for (int slot = 1; slot < 8; slot++) {
+            KitItems.clear(inv, slot);
+        }
         switch (kit) {
             case OFFER -> {
                 KitItems.put(inv, 0, item.apply(DropperRun.PRACTICE_ACTION));
@@ -302,20 +340,31 @@ final class DropperHooks {
             case PRACTICE -> KitItems.put(inv, 0, item.apply(DropperRun.TIMED_ACTION));
             case DROP -> KitItems.put(inv, 0, item.apply(DropperRun.BACK_ACTION));
             case ENDLESS -> KitItems.put(inv, 0, item.apply(LEDGE_ITEM));
-            case AGAIN -> KitItems.put(inv, 0, item.apply(DropperRun.NEW_GO_ACTION));
-            case AGAIN_FLAG -> {
-                KitItems.put(inv, 0, item.apply(DropperRun.NEW_GO_ACTION));
-                KitItems.put(inv, 1, item.apply(DropperRun.FLAG_ACTION));
+            case WHERE -> goes(inv, 0, flags, item);
+            case AGAIN -> {
+                KitItems.put(inv, 0, item.apply(LEDGE_FREE_ITEM));
+                goes(inv, AGAIN_SLOT, flags, item);
             }
-            case FUN -> {
-                // falling for fun behind the leader: only the way out
-            }
+            case FUN -> KitItems.put(inv, 0, item.apply(LEDGE_FREE_ITEM));
         }
         KitItems.put(inv, 8, item.apply(LEAVE_ACTION));
     }
 
+    /** Where a new go starts from, from slot {@code at} on: each flag, the deepest first, then the top. */
+    private static <I> void goes(KitItems.Slots<I> inv, int at, List<Integer> flags, Function<String, I> item) {
+        for (int from : flags) {
+            KitItems.put(inv, at++, item.apply(DropperRun.FLAG_ACTION + from));
+        }
+        KitItems.put(inv, at, item.apply(DropperRun.NEW_GO_ACTION));
+    }
+
+    /** The first slot of the new goes once a go is over. */
+    static final int AGAIN_SLOT = 3;
+
     /** Endless' "Back to the ledge": the same action as "Back to the top", in the words of a go with hearts. */
     static final String LEDGE_ITEM = "ledge";
+    /** ...and of one whose hearts are gone. */
+    static final String LEDGE_FREE_ITEM = "ledge_free";
 
     /** The kit's "Leave game" (the kit guard answers it for every game). */
     static final String LEAVE_ACTION = "leave";
@@ -333,14 +382,26 @@ final class DropperHooks {
                     DropperText.BACK_LORE);
             case LEDGE_ITEM -> item(DropperRun.BACK_ACTION, Material.RECOVERY_COMPASS, DropperText.LEDGE_ITEM,
                     DropperText.LEDGE_LORE);
+            case LEDGE_FREE_ITEM -> item(DropperRun.BACK_ACTION, Material.RECOVERY_COMPASS, DropperText.LEDGE_ITEM,
+                    DropperText.LEDGE_FREE_LORE);
             case DropperRun.NEW_GO_ACTION -> com.dierks.homecraft.gui.Menus.glint(item(action, Material.HEART_OF_THE_SEA,
                     DropperText.NEW_GO_ITEM, DropperText.NEW_GO_LORE), true);
-            case DropperRun.FLAG_ACTION -> item(action, Material.LIGHT_BLUE_BANNER, DropperText.FLAG_ITEM,
-                    DropperText.FLAG_LORE);
-            default -> KitItems.item(trials, LEAVE_ACTION, Material.OAK_DOOR, "&cLeave game",
+            default -> flagLevel(action) > 1 ? flag(action, flagLevel(action)) : KitItems.item(trials, LEAVE_ACTION, Material.OAK_DOOR, "&cLeave game",
                     com.dierks.homecraft.games.clubhouse.ClubhouseText.leaveLore(fromClub));
         };
     }
+
+    /** A flag to start from: a banner with its level as the number on it, as a tile shows one. */
+    private ItemStack flag(String action, int level) {
+        ItemStack out = item(action, Material.LIGHT_BLUE_BANNER, DropperText.flagItem(level), DropperText.FLAG_LORE);
+        int n = Math.min(MAX_NUMBER, level);
+        out.editMeta(m -> m.setMaxStackSize(MAX_NUMBER)); // a banner holds no more than 16 of its own
+        out.setAmount(n);
+        return out;
+    }
+
+    /** The most an item can show as its number. */
+    private static final int MAX_NUMBER = 99;
 
     private ItemStack item(String action, Material m, String name, List<String> lore) {
         return KitItems.item(trials, action, m, name, lore.toArray(new String[0]));
@@ -387,6 +448,11 @@ final class DropperHooks {
             @Override
             public void kit(DropperRun.Kit kit) {
                 giveKit(p, kit, run.fromClub);
+            }
+
+            @Override
+            public void kit(DropperRun.Kit kit, List<Integer> flags) {
+                giveKit(p, kit, flags, run.fromClub);
             }
 
             @Override

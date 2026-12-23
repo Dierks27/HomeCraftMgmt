@@ -112,22 +112,26 @@ public final class DropperText {
     public static final String HELPED_SUBTITLE = "&7Great dropping together";
     public static final String HELPED = "&aYou made it to the bottom! &7(With a little help from the group, so no time"
             + " for you this drop.)";
+    /** The same when it is a finish all the same ({@link DropperRun#helpedFinish}): its star is on its way. */
+    public static final String HELPED_STAR = "&aYou made it to the bottom! &7(With a little help from the group: a star,"
+            + " and no time this drop.)";
 
     // ---- the Endless Dropper ----------------------------------------------------------------------------
 
     /** A flag, before the first go: where does it start? */
     public static final String WHERE_TITLE = "&bWhere from?";
-    public static final String WHERE_BAR = "&eFrom the top, or from your flag? &7Pick one in your hotbar";
+    public static final String WHERE_BAR = "&eFrom a flag, or from the top? &7Pick one in your hotbar";
     /** A new go from the top. */
     public static final String NEW_GO_ITEM = "&aNew go!";
     public static final List<String> NEW_GO_LORE = List.of("&7From the top, with 3 hearts.");
-    /** A new go from the flag. */
-    public static final String FLAG_ITEM = "&eFrom my flag";
-    public static final List<String> FLAG_LORE = List.of("&7From your deepest flag, with 3 hearts.",
-            "&7Your best counts from the top.");
+    /** Every flag's lore: what a go from the top has that one from a flag hasn't. */
+    public static final List<String> FLAG_LORE = List.of("&7Start here, with 3 hearts.",
+            "&7The way from the top has the tokens for", "&7landing levels 5, 10 and 15, and your best.");
     /** The kit's way back up while a go is on. */
     public static final String LEDGE_ITEM = "&eBack to the ledge";
     public static final List<String> LEDGE_LORE = List.of("&7Costs a heart once you have jumped.");
+    /** ...and once the hearts are gone. */
+    public static final List<String> LEDGE_FREE_LORE = List.of("&7It costs nothing now: fall as long as you like.");
     /** The go is over: under how deep it was. */
     public static final String NEW_BEST = "&6New best!";
     public static final String OVER_SUBTITLE = "&7Great falling!";
@@ -135,6 +139,16 @@ public final class DropperText {
     public static final List<String> ENDLESS_RULES = List.of("Fall through the holes into the water.",
             "It never ends: how deep can you get?", "You have 3 hearts, and a bonk takes one.",
             "Every 5th level is a flag, and gives a heart back.");
+
+    /** A flag to start from, its level in the NAME (and on the picture): "&amp;eFrom the flag at level 6". */
+    public static String flagItem(int level) {
+        return "&eFrom the flag at " + TrialText.level(level);
+    }
+
+    /** What the others read while the leader is asked where from. */
+    public static String whereBar(String leader) {
+        return "&7" + (leader == null || leader.isEmpty() ? "The leader" : "&f" + leader + "&7") + " picks where you start...";
+    }
 
     /** A share of the first finish held back by the day's token limit: nothing of it is used up. */
     public static final String SHARE_LIMIT = "&7You've reached today's token limit - land this level again another day"
@@ -221,8 +235,10 @@ public final class DropperText {
                 PRACTICE_SPLASH, PRACTICE_BONK, PRACTICE_SKIPPED, BACK_ITEM, TIP, CLOCK_RULE, PRACTICE_ON_START,
                 START_WITH_PRACTICE, BONK_TITLE, SPLASH_TITLE, GOLD_BUT_BONK, DropperLayout.GEOMETRY_REFUSED,
                 TOGETHER_TITLE, TOGETHER_SUBTITLE, WAIT_START_BAR, WAIT_SUBTITLE, CARRY_TITLE, CARRY_SUBTITLE,
-                WHERE_TITLE, WHERE_BAR, NEW_GO_ITEM, FLAG_ITEM, LEDGE_ITEM, NEW_BEST, OVER_SUBTITLE, ENDLESS_READY,
-                SHARE_LIMIT));
+                WHERE_TITLE, WHERE_BAR, NEW_GO_ITEM, LEDGE_ITEM, NEW_BEST, OVER_SUBTITLE, ENDLESS_READY,
+                SHARE_LIMIT, HELPED, HELPED_STAR, HELPED_TITLE, HELPED_SUBTITLE, flagItem(6), flagItem(116), whereBar("Dad"),
+                whereBar("")));
+        out.addAll(LEDGE_FREE_LORE);
         out.addAll(NEW_GO_LORE);
         out.addAll(FLAG_LORE);
         out.addAll(LEDGE_LORE);

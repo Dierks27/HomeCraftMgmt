@@ -3364,8 +3364,10 @@ games:
     # games.trials.party_max is still the most racers in one race.
     race_minutes: 20
     # A drop together (the Droppers): whoever splashes waits in the pool. This many seconds after
-    # the first splash (5-120), everyone goes to the next level together; someone who hasn't landed
-    # by then is simply carried along (their own run isn't timed that drop).
+    # the first splash (5-120; up to about twice as long on a level that is a long way down),
+    # everyone goes to the next level together; someone who hasn't landed by then is simply carried
+    # along. Their own run has no time that drop; whoever landed at least half of the levels still
+    # gets a star and the first-finish tokens.
     drop_wait_seconds: 20
   # Rosebell Castle (/hcm play castle, its picture on the Games screen's Little ones tab, or Play
   # together): a princess castle on its own floating island in the Games world, with a garden, a great

@@ -7,6 +7,7 @@ import com.dierks.homecraft.games.clubhouse.ClubDoor;
 import com.dierks.homecraft.games.clubhouse.ClubRoute;
 import com.dierks.homecraft.games.clubhouse.ClubVisits;
 import com.dierks.homecraft.games.clubhouse.Clubhouse;
+import com.dierks.homecraft.games.world.Session;
 import com.dierks.homecraft.util.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -35,6 +36,11 @@ public final class DropsTogether {
     private final Map<Long, DropTogether> drops = new HashMap<>();
     /** A dropper on their way to the first ledge: the drop their run joins when it is made. */
     private final Map<UUID, DropTogether> coming = new HashMap<>();
+    /**
+     * The Endless drops where one player of the line-up falls alone, on their own hearts and records: the drop is theirs
+     * in {@link #drops} only so that the group knows a game is on until they are done. Their run never joins it.
+     */
+    private final Map<DropTogether, UUID> alone = new HashMap<>();
 
     DropsTogether(TimeTrials trials) {
         this.trials = trials;
@@ -72,10 +78,6 @@ public final class DropsTogether {
             games.tell(host, Refusal.of("Nobody is free to drop right now."));
             return;
         }
-        if (EndlessScores.is(base) && free.size() == 1) {
-            trials.beginTogether(free.get(0), base); // one alone has their own hearts, flag and records
-            return;
-        }
         if (lobby.start(host.getUniqueId(), 1) != null) {
             return;
         }
@@ -84,11 +86,25 @@ public final class DropsTogether {
             names.put(p.getUniqueId(), p.getName());
         }
         long wait = 20L * games.settings(com.dierks.homecraft.games.group.PlayTogether.SPEC).dropWaitSeconds();
+        long[] waits = DropTogether.waits(base, wait);
         boolean endless = EndlessScores.is(base);
-        DropTogether drop = endless
-                ? DropTogether.endless(lobby.id(), base.id(), base.name(), names, wait, flag(games, names.keySet()))
-                : new DropTogether(lobby.id(), base.id(), base.name(), DropperLayout.levels(base), names, wait);
+        DropTogether drop = endless ? DropTogether.endless(lobby.id(), base.id(), base.name(), names, waits)
+                : new DropTogether(lobby.id(), base.id(), base.name(), DropperLayout.levels(base), names, waits);
         drops.put(lobby.id(), drop);
+        if (endless && free.size() == 1) {
+            UUID id = free.get(0).getUniqueId(); // one alone has their own hearts, flags and records
+            alone.put(drop, id);
+            if (!trials.beginTogether(free.get(0), base)) {
+                drop.left(id);
+            }
+            return;
+        }
+        if (endless) {
+            for (UUID id : names.keySet()) {
+                drop.deepest(id, best(games, id, EndlessScores.DEEP), best(games, id, EndlessScores.TEAM_ALL));
+            }
+            drop.ask(); // a group with a flag: its leader is asked where from, on the first ledge
+        }
         say(lobby, "&bDrop together on " + base.name() + "! &7Everyone jumps on Go; whoever lands waits in the pool"
                 + " for the others." + (endless ? " You have 3 hearts together: a level costs one only when nobody lands it"
                 + " without a bonk." : ""));
@@ -98,17 +114,9 @@ public final class DropsTogether {
         }
     }
 
-    /**
-     * The level an endless group's first go starts on: the lowest of their flags, so everyone has been that deep; the
-     * top when somebody has none yet.
-     */
-    private static int flag(GamesService games, java.util.Collection<UUID> players) {
-        int low = Integer.MAX_VALUE;
-        for (UUID id : players) {
-            Long deepest = games.scores().best(id, EndlessScores.GAME, EndlessScores.DEEP);
-            low = Math.min(low, EndlessDrop.flag(deepest == null ? 0 : deepest));
-        }
-        return low == Integer.MAX_VALUE ? 1 : low;
+    private static long best(GamesService games, UUID id, String board) {
+        Long best = games.scores().best(id, EndlessScores.GAME, board);
+        return best == null ? 0 : best;
     }
 
     private void seat(DropTogether drop, UUID id, Course base) {
@@ -140,6 +148,12 @@ public final class DropsTogether {
         }
         for (DropTogether drop : new ArrayList<>(drops.values())) {
             coming.entrySet().removeIf(e -> e.getValue() == drop && stale(e.getKey()));
+            UUID one = alone.get(drop);
+            Player p = one == null ? null : Bukkit.getPlayer(one);
+            if (one != null && !falling(trials.run(one), p == null ? null : trials.sessions().session(p), trials.id(),
+                    drop.courseId())) {
+                drop.left(one);
+            }
             if (drop.over()) {
                 finish(drop);
             }
@@ -159,8 +173,24 @@ public final class DropsTogether {
         return true;
     }
 
+    /**
+     * Whether somebody who fell alone is still on the course {@code courseId}, or on their way there: the group's game
+     * is on until they are done.
+     *
+     * @param run    their run now, or {@code null}
+     * @param s      their session now, or {@code null} (at home, or gone)
+     * @param trials Time Trials' id
+     */
+    static boolean falling(TrialRun run, Session s, String trials, String courseId) {
+        if (run != null) {
+            return run.course.id().equals(courseId);
+        }
+        return s != null && (s.phase() == Session.Phase.ENTERING || trials.equals(s.gameId()));
+    }
+
     private void finish(DropTogether drop) {
         drops.remove(drop.lobbyId());
+        alone.remove(drop);
         PartyLobby lobby = trials.games().parties().get(drop.lobbyId());
         if (lobby != null) {
             lobby.finish();
@@ -208,7 +238,7 @@ public final class DropsTogether {
         for (UUID id : lobby.members()) {
             Player p = Bukkit.getPlayer(id);
             TrialRun run = trials.run(id);
-            if (p != null && run != null && run.together == drop) {
+            if (p != null && run != null && (run.together == drop || id.equals(alone.get(drop)))) {
                 out(p, "&7The drop was ended. Great dropping!");
             }
             drop.left(id);
@@ -233,6 +263,7 @@ public final class DropsTogether {
     void stop() {
         drops.clear();
         coming.clear();
+        alone.clear();
     }
 
     private void say(PartyLobby lobby, String line) {

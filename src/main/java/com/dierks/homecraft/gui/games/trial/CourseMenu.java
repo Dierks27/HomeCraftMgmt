@@ -256,7 +256,7 @@ public final class CourseMenu extends GameMenu {
         }
         set(15, Menus.icon(Material.IRON_INGOT, r.setLine(cadence, me, trials::holder)), null);
         set(16, Menus.icon(Material.GOLD_INGOT, r.everLine(me, trials::holder)), null);
-        set(17, Menus.icon(Material.CAKE, r.teamLine(cadence, trials::holder)), null);
+        set(17, Menus.icon(Material.DIAMOND, r.teamLine(cadence, trials::holder)), null);
         if (PartyRaces.offered(course.kind())) {
             set(PARTY_SLOT, PartyMenu.tile(plugin, trials, viewer, course), e -> trials.raceWithFriends(viewer, course.id(),
                     this::reopen));
@@ -279,9 +279,9 @@ public final class CourseMenu extends GameMenu {
             boolean paid = DailyLookup.rewardPaid(games, viewer.getUniqueId(), trials.id(),
                     com.dierks.homecraft.games.trial.EndlessScores.shareRef(t, level));
             left += paid ? 0 : tokens;
-            lore.add(paid ? "&a✔ Level " + level : "&7Level " + level + ": &6" + TrialText.tokens(tokens));
+            lore.add(paid ? "&a✔ Level " + level + " landed" : "&7Land level " + level + ": &6" + TrialText.tokens(tokens));
         }
-        lore.add("&7Once each " + GenCopy.when(t.cadence()) + ".");
+        lore.add("&7Once each " + GenCopy.when(t.cadence()) + ", on the way down.");
         return Menus.icon(Material.GOLD_NUGGET, left > 0 ? "&eTokens for landing &7- &6" + TrialText.tokens(left)
                 : "&eTokens for landing &7- &a✔ done", lore.toArray(new String[0]));
     }

@@ -2,6 +2,7 @@ package com.dierks.homecraft.games.trial;
 
 import com.dierks.homecraft.games.trial.EndlessDropTest.Faller;
 import com.dierks.homecraft.games.trial.EndlessDropTest.Rows;
+import com.dierks.homecraft.games.world.Session;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -21,6 +22,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * whoever hasn't landed is carried along; the numbers written are the group's for each of them, never a solo best; the
  * leader's new go takes everyone on one tick; someone leaving takes no hearts with them; and round the last shafts the
  * group still counts levels, not shafts.
+ *
+ * <p>Also that a group is never stuck where it once got to: the leader picks the start, a level nobody lands takes the
+ * hearts in the end, and nobody's own flag stands past a level they were carried along.
  */
 class EndlessTogetherTest {
 
@@ -35,14 +39,49 @@ class EndlessTogetherTest {
     private final Rows lilahs = new Rows();
 
     private void start(int from) {
+        arrive();
+        dad.go();
+        lilah.go();
+        assertEquals(from, together.startLevel());
+    }
+
+    /** Both on the first ledge, a group with a flag still to be asked where from; the 3-2-1 hasn't counted. */
+    private void line() {
         Map<UUID, String> names = new LinkedHashMap<>();
         names.put(DAD, "Dad");
         names.put(LILAH, "Lilah");
-        together = DropTogether.endless(7, "fresh_dropper_endless", "Endless Dropper", names, WAIT, from);
+        together = DropTogether.endless(7, "fresh_dropper_endless", "Endless Dropper", names, new long[]{WAIT});
+        for (UUID id : names.keySet()) {
+            Rows r = id == DAD ? dads : lilahs;
+            together.deepest(id, r.read("deep"), r.read("team:all")); // DropsTogether's
+        }
+        together.ask();
         dad = new Faller(dads, false, together, DAD);
         lilah = new Faller(lilahs, false, together, LILAH);
+    }
+
+    private void arrive() {
+        line();
         assertTrue(dad.drop.waitsForGroup(dad.port), "Dad waits for Lilah");
         assertFalse(lilah.drop.waitsForGroup(lilah.port), "one 3-2-1 for both");
+    }
+
+    /** A countdown tick for both; whether either still waits. */
+    private boolean waiting() {
+        dad.port.tick++;
+        lilah.port.tick = dad.port.tick;
+        boolean d = dad.drop.waitsForGroup(dad.port);
+        return lilah.drop.waitsForGroup(lilah.port) | d;
+    }
+
+    /** The leader picks {@code from}, and both are off from its ledge. */
+    private void pick(int from) {
+        line();
+        assertTrue(waiting());
+        dad.drop.again(dad.port, from);
+        for (int i = 0; i < 4 && waiting(); i++) {
+            // to the ledge, and together again there
+        }
         dad.go();
         lilah.go();
     }
@@ -125,9 +164,30 @@ class EndlessTogetherTest {
         assertEquals(3, together.hearts(), "Dad landed it clean");
         assertEquals(List.of(), lilah.port.shares, "no tokens for a level she was carried past");
         assertEquals(List.of(1), dad.port.shares);
-        assertEquals(1L, lilahs.rows.get("deep"), "but it is as deep as she has been");
+        assertNull(lilahs.rows.get("deep"), "and not as deep as she has been by herself");
+        assertEquals(2L, lilahs.rows.get("team:all"), "but as deep as they have been together");
         both();
         assertEquals(List.of(2), lilah.port.shares);
+    }
+
+    @Test
+    void herOwnFlagNeverStandsPastALevelSheWasCarriedAlong() {
+        lilahs.rows.put("deep", 7L);
+        dads.rows.put("deep", 7L);
+        pick(6);
+        both(); // 6: she had been there
+        assertEquals(7L, lilahs.rows.get("deep"));
+        dad.splash(); // 7: she is carried
+        idle((int) WAIT + 6);
+        for (int i = 0; i < 14; i++) {
+            both(); // and lands every one after it, down to 21
+        }
+        assertEquals(22, lilah.level());
+        assertEquals(22L, dads.rows.get("deep"), "he landed them all");
+        assertEquals(7L, lilahs.rows.get("deep"), "she never landed 7: her own flag is still the one at 6");
+        assertEquals(6, EndlessDrop.flag(lilahs.read("deep")));
+        assertEquals(22L, lilahs.rows.get("team:all"));
+        assertEquals(21, together.flag(), "together they may start where they got to together");
     }
 
     @Test
@@ -139,25 +199,206 @@ class EndlessTogetherTest {
         bothBonk();
         both();
         assertEquals(1, together.hearts());
-        assertEquals(4L, dads.rows.get("team:all"));
+        assertEquals(5L, dads.rows.get("team:all"));
         bothBonk();
         both(); // level 5: the last heart goes first, so its flag gives nothing back
         assertTrue(together.goOver());
         assertEquals(4, together.done());
         for (Rows r : List.of(dads, lilahs)) {
-            assertEquals(4L, r.rows.get("team:7:38"), "the level the last heart went on doesn't count, as alone");
-            assertEquals(4L, r.rows.get("team:all"));
-            assertEquals(5L, r.rows.get("deep"));
+            assertEquals(5L, r.rows.get("team:7:38"), "they got to level 5, as alone");
+            assertEquals(5L, r.rows.get("team:all"));
+            assertEquals(6L, r.rows.get("deep"));
             assertTrue(r.rows.keySet().stream().noneMatch(b -> b.startsWith("best:")), "never a solo record");
         }
-        assertTrue(dad.port.titles.contains(DropperText.overTitle(4) + "|" + DropperText.NEW_BEST), dad.port.titles
+        assertTrue(dad.port.titles.contains(DropperText.overTitle(5) + "|" + DropperText.NEW_BEST), dad.port.titles
                 .toString());
-        assertEquals(DropperRun.Kit.AGAIN_FLAG, dad.lastKit(), "the leader starts the next one");
-        assertEquals(DropperRun.Kit.FUN, lilah.lastKit(), "she only has the way out");
+        assertEquals(DropperRun.Kit.AGAIN, dad.lastKit(), "the leader starts the next one");
+        assertEquals(List.of(6), dad.port.offered, "from their flag, or the top");
+        assertEquals(DropperRun.Kit.FUN, lilah.lastKit(), "she has the way back to the ledge");
         both();
         assertEquals(7, lilah.level(), "and everyone falls on for fun");
-        assertEquals(4L, lilahs.rows.get("team:all"));
-        assertEquals(6L, lilahs.rows.get("deep"));
+        assertEquals(5L, lilahs.rows.get("team:all"));
+        assertEquals(7L, lilahs.rows.get("deep"));
+    }
+
+    // ---- never stuck ---------------------------------------------------------------------------------------
+
+    @Test
+    void theLeaderIsAskedWhereFromBeforeTheShared321() {
+        for (Rows r : List.of(dads, lilahs)) {
+            r.rows.put("deep", 22L);
+        }
+        line();
+        assertEquals(DropperRun.Kit.WHERE, dad.lastKit());
+        assertEquals(List.of(21, 16, 11), dad.port.offered);
+        assertEquals(DropperRun.Kit.ENDLESS, lilah.lastKit(), "she only waits");
+        assertTrue(waiting());
+        assertTrue(waiting(), "both are there, and nothing counts until he has said");
+        assertTrue(lilah.port.bars.contains(DropperText.whereBar("Dad")), lilah.port.bars.toString());
+        lilah.drop.again(lilah.port, 1);
+        assertTrue(together.asking(), "it is his to say");
+        dad.drop.again(dad.port, 17);
+        assertTrue(together.asking(), "and only one of the flags, or the top");
+        dad.drop.again(dad.port, 1);
+        assertFalse(together.asking());
+        int waits = 0;
+        while (waiting()) {
+            assertTrue(++waits < 5, "then the 3-2-1");
+        }
+        dad.go();
+        lilah.go();
+        assertEquals(1, dad.level(), "both on level 1, the easy one");
+        assertEquals(1, lilah.level());
+        assertEquals(0, lilah.port.teleports.size(), "where they stood already");
+        assertEquals(DropperRun.Kit.ENDLESS, dad.lastKit());
+        both();
+        assertEquals(List.of(1), lilah.port.shares, "and the week's tokens at 5, 10 and 15 are ahead of them");
+        assertEquals(2, together.reached());
+    }
+
+    @Test
+    void aFlagTakesEveryoneToItsLedgeBeforeThe321() {
+        for (Rows r : List.of(dads, lilahs)) {
+            r.rows.put("deep", 12L);
+        }
+        pick(11);
+        for (Faller f : List.of(dad, lilah)) {
+            assertEquals(11, f.level());
+            assertEquals(DropperLayout.stand(f.run.course, 10)[0], f.port.lastTeleport()[0], 1e-9);
+            assertEquals(1, f.port.teleports.size());
+        }
+        both();
+        assertEquals(12, lilah.level());
+    }
+
+    @Test
+    void aLeaderWhoSaysNothingStartsThemAtTheTopAndOneWhoLeavesPassesTheQuestionOn() {
+        for (Rows r : List.of(dads, lilahs)) {
+            r.rows.put("deep", 12L);
+        }
+        line();
+        waiting();
+        dad.port.tick += DropTogether.ASK_TICKS;
+        waiting();
+        assertFalse(together.asking());
+        assertEquals(1, together.startLevel());
+        for (int i = 0; i < 4; i++) {
+            waiting();
+        }
+        assertFalse(waiting(), "off they go");
+
+        line();
+        waiting();
+        dad.drop.end(dad.port);
+        lilah.port.tick++;
+        lilah.drop.waitsForGroup(lilah.port);
+        assertEquals(DropperRun.Kit.WHERE, lilah.lastKit(), "she leads now, and is asked");
+        lilah.drop.again(lilah.port, 6);
+        assertEquals(6, together.startLevel());
+    }
+
+    @Test
+    void aGroupMayStartWhereAllOfThemGotToInAGroup() {
+        dads.rows.put("deep", 40L);
+        dads.rows.put("team:all", 24L);
+        lilahs.rows.put("deep", 7L);
+        lilahs.rows.put("team:all", 17L);
+        line();
+        assertEquals(16, together.flag(), "her 17 with a group, which is deeper than her own 7");
+        lilahs.rows.put("team:all", 3L);
+        line();
+        assertEquals(6, together.flag(), "else her own");
+        lilahs.rows.clear();
+        line();
+        assertEquals(1, together.flag());
+        assertFalse(together.asking(), "somebody who has never been down: from the top, and nothing to ask");
+    }
+
+    @Test
+    void aLevelNobodyCanLandTakesTheHeartsInTheEndAndThenANewGoIsThere() {
+        both();
+        for (int i = 1; i <= DropTogether.STUCK * 3; i++) {
+            assertFalse(together.goOver());
+            lilah.bonk();
+            assertEquals(3 - (i - 1) / DropTogether.STUCK, together.hearts(), "her bonks alone cost nothing");
+            dad.port.tick = lilah.port.tick;
+            dad.bonk();
+            assertEquals(3 - i / DropTogether.STUCK, together.hearts(), "bonk " + i + " of both");
+        }
+        assertTrue(together.goOver());
+        idle(2);
+        assertEquals(2, dad.level(), "still on level 2's ledge");
+        assertTrue(dad.port.titles.contains(DropperText.overTitle(2) + "|" + DropperText.NEW_BEST), dad.port.titles
+                .toString());
+        assertEquals(DropperRun.Kit.AGAIN, dad.lastKit());
+        assertEquals(DropperRun.Kit.FUN, lilah.lastKit());
+        assertEquals(2L, dads.rows.get("team:all"));
+        idle(40);
+        dad.drop.again(dad.port, 1);
+        idle(4);
+        assertEquals(1, lilah.level());
+        assertEquals(3, together.hearts());
+        bothBonk();
+        assertEquals(3, together.hearts(), "and the count of bonks starts over too");
+    }
+
+    @Test
+    void aLevelThatHasCostAHeartWhileNobodyCouldLandItCostsNoSecondOneWhenItIsDone() {
+        for (int i = 0; i < DropTogether.STUCK; i++) {
+            bothBonk();
+        }
+        assertEquals(2, together.hearts());
+        both();
+        assertEquals(2, together.hearts());
+        assertEquals(1, together.done());
+        bothBonk();
+        both();
+        assertEquals(1, together.hearts(), "the next one is a level like any other");
+    }
+
+    @Test
+    void whateverSomeoneWasDoingInTheOldGoIsNeverWrittenIntoTheNewOne() {
+        loseAll(); // levels 1 to 3
+        idle(40);
+        dad.drop.again(dad.port, 1); // a new go, and in the same tick she splashes into level 4, for fun
+        Point l = lilah.ledge();
+        lilah.port.tick = dad.port.tick;
+        for (double y = 100; y > 66; y -= 3) {
+            if (!lilah.drop.hopping()) {
+                lilah.port.nanos += EndlessDropTest.TICK;
+                lilah.drop.moved(lilah.port, DropperCourses.at(l.x() + 2, y, 12.5), lilah.port.nanos);
+            }
+        }
+        assertFalse(together.landed(LILAH, 3), "it was the old go's level 4");
+        idle(4);
+        assertEquals(1, lilah.level(), "she is on level 1 with Dad");
+        assertEquals(1, dad.level());
+        for (int level = 1; level <= 3; level++) {
+            both();
+        }
+        idle(6);
+        assertEquals(4, lilah.level(), "and level 4 is still to do");
+        assertFalse(together.released(3, dad.port.tick));
+
+        loseAllFrom4();
+        idle(40);
+        lilah.tick(DropperCourses.at(lilah.ledge().x() + 2, 90, 12.5), false);
+        dad.port.tick = lilah.port.tick;
+        dad.drop.again(dad.port, 1);
+        lilah.port.tick += DropperRules.BONK_GAP;
+        lilah.drop.bonk(lilah.port, DropperRules.Why.FALL_DAMAGE);
+        idle(4);
+        both();
+        dad.bonk();
+        both();
+        assertEquals(3, together.hearts(), "nor is a bonk");
+    }
+
+    private void loseAllFrom4() {
+        while (!together.goOver()) {
+            bothBonk();
+            both();
+        }
     }
 
     private void loseAll() {
@@ -172,9 +413,9 @@ class EndlessTogetherTest {
     void theLeadersNewGoTakesEveryoneToItsLedgeOnOneTick() {
         loseAll();
         idle(40);
-        lilah.drop.again(lilah.port, false);
+        lilah.drop.again(lilah.port, 1);
         assertEquals(1, together.goNumber(), "only the leader's click starts it");
-        dad.drop.again(dad.port, false);
+        dad.drop.again(dad.port, 1);
         assertEquals(2, together.goNumber());
         int d = dad.port.teleports.size();
         int l = lilah.port.teleports.size();
@@ -197,7 +438,7 @@ class EndlessTogetherTest {
         idle(40);
         lilah.splash(); // she waits in level 4's pool
         dad.port.tick = lilah.port.tick;
-        dad.drop.again(dad.port, false);
+        dad.drop.again(dad.port, 1);
         idle(4);
         assertEquals(1, lilah.level());
         assertFalse(lilah.drop.hopping(), "on the first ledge, free to jump");
@@ -238,10 +479,10 @@ class EndlessTogetherTest {
     }
 
     @Test
-    void theGroupStartsAtTheLowestFlagAndGoesRoundByLevelNumber() {
+    void theGroupsFlagIsTheLowerOfTheirsAndItGoesRoundByLevelNumber() {
         dads.rows.put("deep", 31L);
         lilahs.rows.put("deep", 27L);
-        start(26); // DropsTogether's: the lower of 31 and 26
+        pick(26);
         assertEquals(26, together.flag(), "the lower of theirs");
         assertEquals(10, dad.drop.level(), "shaft 11");
         for (int i = 0; i < 16; i++) {
@@ -250,9 +491,28 @@ class EndlessTogetherTest {
         assertEquals(42, lilah.level(), "through 41, which is shaft 11 again: each level is done once by its number");
         assertEquals(11, lilah.drop.level());
         assertEquals(3, together.hearts());
-        assertEquals(41L, lilahs.rows.get("team:all"));
+        assertEquals(42L, lilahs.rows.get("team:all"));
         lilah.drop.end(lilah.port);
-        assertEquals(41, together.flag(), "without her, Dad's own: he has been through 41, so 41");
+        assertEquals(41, together.flag(), "without her, Dad's own: he has got to 42, so 41");
+    }
+
+    @Test
+    void aGroupsGameIsOnWhileOneOfThemFallsAlone() {
+        TrialRun run = new TrialRun(DAD, EndlessDropTest.course(5), false, 1);
+        String endless = run.course.id();
+        Session coming = session("trials", Session.Phase.ENTERING);
+        Session there = session("trials", Session.Phase.ACTIVE);
+        Session club = session("clubhouse", Session.Phase.ACTIVE);
+        assertTrue(DropsTogether.falling(run, there, "trials", endless), "falling");
+        assertTrue(DropsTogether.falling(null, coming, "trials", endless), "on the way from home");
+        assertTrue(DropsTogether.falling(null, there, "trials", endless), "just there");
+        assertFalse(DropsTogether.falling(null, club, "trials", endless), "back in the Clubhouse: the game is over");
+        assertFalse(DropsTogether.falling(null, null, "trials", endless), "home, or gone");
+        assertFalse(DropsTogether.falling(run, there, "trials", "fresh_dropper"), "or on another course by now");
+    }
+
+    private static Session session(String game, Session.Phase phase) {
+        return new Session(DAD, game, "", "s", "games", phase, 0);
     }
 
     @Test

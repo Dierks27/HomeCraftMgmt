@@ -268,6 +268,11 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
             this(courseId, courseName, ms, counted, test, reason, personalBest, record, best, earned, daily, -1);
         }
 
+        /** A Dropper finished in company, past a level or two they were carried along (it has no time). */
+        public boolean helped() {
+            return !counted && !test && DropperRun.CARRIED.equals(reason);
+        }
+
         /** Whether it was a dropper run (its bonks are counted). */
         public boolean dropper() {
             return bonks >= 0;
@@ -2409,6 +2414,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
         verdict = FairPlay.explained(verdict, run.course, run.progress.startNanos(), run.progress.times(), tooFast, ms,
                 run.course.minSecondsOr(s.minSeconds())); // which leg, how fast: the line and the log say
         verdict = withRider(p, run, verdict); // WP-CH: rider_runs_count false makes a ride just for fun
+        verdict = DropperHooks.judged(run, verdict); // 0.68.0: carried along in a drop together: no time
         String name = run.course.name();
         GenTag tag = run.course.gen();
         String code = tag == null ? null : DailyLookup.code(games(), tag);
@@ -2431,8 +2437,12 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
             case VOID, STALE -> {
                 if (run.drop != null && run.drop.carried()) {
                     // 0.68.0: carried along in a drop together: never a red "didn't count" for a small child
-                    p.sendMessage(Text.of(DropperText.HELPED));
-                    title(p, DropperText.HELPED_TITLE, DropperText.HELPED_SUBTITLE, 50);
+                    if (DropperRun.CARRIED.equals(verdict.reason()) && run.drop.helpedFinish()) {
+                        summary = TrialFinish.helped(finishedRun(run, ms, s), ledger(p, run, s, ms));
+                    }
+                    p.sendMessage(Text.of(summary.stars() > 0 ? DropperText.HELPED_STAR : DropperText.HELPED));
+                    title(p, DropperText.HELPED_TITLE, summary.stars() > 0
+                            ? com.dierks.homecraft.games.gen.api.Stars.text(summary.stars()) : DropperText.HELPED_SUBTITLE, 50);
                     sound(() -> Sounds.received(p));
                     break;
                 }

@@ -273,15 +273,39 @@ final class TrialFinish {
         GamesDao.StarsAdded added = ledger.addStars(GenBoards.stars(tag), weekBoard, stars);
         boolean cleanNeeded = run.bonkCapped() && stars == Stars.MAX - 1;
         ledger.stars(stars, added, cleanNeeded);
+        int earned = firstFinish(run, daily, ledger);
+        earned += acrossGames(run, ledger);
+        earned += goals(added, daily.goals(), weekBoard, ledger::payGoal);
+        return new Summary(set, ScoreResult.NONE, earned, stars, added == null ? -1 : added.weekTotal(), added,
+                bonkCapped, cleanNeeded);
+    }
+
+    /**
+     * A Dropper finished in company by somebody who was carried past a level or two and landed at least half by
+     * themselves ({@link DropperRun#helpedFinish}): it is a finish, so one star and what the first finish pays, in this
+     * set and ever. It has no time, so nothing goes on a board and nothing else is paid. Nothing at all on a course that
+     * isn't a Fresh one's: its finish is its time.
+     */
+    static Summary helped(Run run, Ledger ledger) {
+        Daily daily = run.daily();
+        if (daily == null || daily.tag() == null) {
+            return Summary.NONE;
+        }
+        String weekBoard = GenBoards.week(daily.weekKey());
+        GamesDao.StarsAdded added = ledger.addStars(GenBoards.stars(daily.tag()), weekBoard, 1);
+        int earned = firstFinish(run, daily, ledger) + goals(added, daily.goals(), weekBoard, ledger::payGoal);
+        return new Summary(ScoreResult.NONE, ScoreResult.NONE, earned, 1, added == null ? -1 : added.weekTotal(), added);
+    }
+
+    /** A Fresh course's first finish: the slot's, once ever, and the set's, whole or not at all. */
+    private static int firstFinish(Run run, Daily daily, Ledger ledger) {
+        GenTag tag = daily.tag();
         int earned = firstClear(run, tag.slot(), ledger);
         if (daily.freshClear() > 0) {
             earned += ledger.payWhole(RewardKind.DAILY_CLEAR, SkillRewards.freshClearRef(tag.slot(), tag.edition()),
                     daily.freshClear(), run.name() + ": " + GenCopy.firstFinishReason(GenCopy.words(tag)));
         }
-        earned += acrossGames(run, ledger);
-        earned += goals(added, daily.goals(), weekBoard, ledger::payGoal);
-        return new Summary(set, ScoreResult.NONE, earned, stars, added == null ? -1 : added.weekTotal(), added,
-                bonkCapped, cleanNeeded);
+        return earned;
     }
 
     /** Pays one goal: its ref, its tokens and its line; the tokens actually paid. */

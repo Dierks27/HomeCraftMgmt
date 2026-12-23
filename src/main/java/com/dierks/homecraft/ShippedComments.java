@@ -42,7 +42,8 @@ import java.util.Set;
  * Revision 28 (the Clubhouse's side rooms, {@link ClubhouseRoomsMigration}) makes {@code games.clubhouse.origin}'s stale:
  * it said the box is 32 x 16 x 32. 0.35.0 through 0.40.0 shipped one text.
  * Revision 31 (three Droppers, {@link com.dierks.homecraft.games.gen.DroppersMigration}) makes the slots' stale once more:
- * it told of an Easy Dropper and at most five levels. 0.38.5 through 0.70.0 shipped one text.
+ * it told of an Easy Dropper and at most five levels. 0.38.5 through 0.70.0 shipped one text. And {@code
+ * games.group.drop_wait_seconds}': every level had one wait, and whoever was carried along got nothing.
  *
  * <p><b>Only the plugin's own words.</b> A comment is replaced only while it is exactly, byte for byte, one
  * an earlier version of this plugin shipped on that key (0.35.0's, 0.36.0's, 0.37.2's, 0.38.0's or 0.38.1's), told
@@ -133,6 +134,8 @@ final class ShippedComments {
             new Stale("games.fresh.slots", REV_RINGS, Set.of("da5555ee01b0e940")),
             // the slots once more: an Easy Dropper, "at most 5" levels, halves of 64 x 144 x 16 (0.38.5-0.70.0)
             new Stale("games.fresh.slots", REV_DROPPERS, Set.of("8895c93d25f08d16")),
+            // a drop together's one wait for every level, and nothing for whoever was carried along (0.68.0-0.70.0)
+            new Stale("games.group.drop_wait_seconds", REV_DROPPERS, Set.of("469a631b5055a0c1")),
             // "well under 5 MB" (0.35) and "a Mountain Run about 50 KB ... about 6 MB" (0.36): now 0.4 MB, 25 MB
             new Stale("games.fresh.archive", REV_AREAS, Set.of("58fe358d73bbc064", "0081a1a17d71e8e9")),
             // the plots, without what fits one (0.35, 0.36): Golf v4 does; a Mountain Run v2 can't be kept

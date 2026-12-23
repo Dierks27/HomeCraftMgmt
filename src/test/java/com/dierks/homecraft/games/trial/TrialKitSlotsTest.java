@@ -4,6 +4,7 @@ import com.dierks.homecraft.games.world.KitItems;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -59,7 +60,7 @@ class TrialKitSlotsTest {
     }
 
     private static void dropperKit(Inv inv, DropperRun.Kit kit) {
-        DropperHooks.kit(inv, kit, action -> "kit:trials:" + action);
+        DropperHooks.kit(inv, kit, List.of(), action -> "kit:trials:" + action);
     }
 
     @Test

@@ -6,13 +6,16 @@ import com.dierks.homecraft.games.gen.api.Slots;
 
 /**
  * The Endless Dropper's records: levels, never times, so they stand apart from Time Trials' boards, in
- * {@code game_scores} under a game of their own ({@link #GAME}), higher is better:
+ * {@code game_scores} under a game of their own ({@link #GAME}), higher is better. A level is always the one somebody
+ * got TO, as their screen says it while they fall there ({@link EndlessDrop#reached}): landing level 8 is level 9.
  * <ul>
- *   <li>{@code best:<editionKey>} and {@code best:all}: the most levels landed in one go from the top, alone, in one
- *       set and ever;</li>
- *   <li>{@code deep}: the deepest level ever landed, from any start, also after the hearts were gone and also in a
- *       group. It is what the flags are read from ({@link EndlessDrop#flag}), so it lasts across the weeks;</li>
- *   <li>{@code team:<editionKey>} and {@code team:all}: how deep a group got with hearts left, a row for each member.</li>
+ *   <li>{@code best:<editionKey>} and {@code best:all}: how deep one go from the top got, alone, in one set and
+ *       ever;</li>
+ *   <li>{@code deep}: the deepest the player ever got by landing every level on the way themselves, from any start,
+ *       also after the hearts were gone and also in a group (but never past a level they were carried along). It is
+ *       what their flags are read from ({@link EndlessDrop#flag}), so it lasts across the weeks;</li>
+ *   <li>{@code team:<editionKey>} and {@code team:all}: how deep a group got with hearts left, a row for each
+ *       member; what a group's flags are read from, besides.</li>
  * </ul>
  * A row is written when its number rises, at the landing, so a crash loses nothing.
  */
@@ -25,11 +28,11 @@ public final class EndlessScores {
 
     public static final String BEST = "best:";
     public static final String TEAM = "team:";
-    /** The most levels in one go from the top, ever. */
+    /** The deepest go from the top, ever. */
     public static final String BEST_ALL = BEST + "all";
     /** The deepest a group ever got. */
     public static final String TEAM_ALL = TEAM + "all";
-    /** The deepest level ever landed, from any start. */
+    /** The deepest the player ever got by themselves, from any start. */
     public static final String DEEP = "deep";
 
     /** The levels whose first landing in a set pays a share of the course's first finish. */
@@ -48,7 +51,7 @@ public final class EndlessScores {
         return GAME.equals(game);
     }
 
-    /** The set's own board: the most levels in one go from the top on the layout {@code tag} names. */
+    /** The set's own board: the deepest go from the top on the layout {@code tag} names. */
     public static String best(GenTag tag) {
         return BEST + tag.editionKey();
     }

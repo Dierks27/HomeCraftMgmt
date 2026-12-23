@@ -388,6 +388,26 @@ class TrialFinishTest {
     }
 
     @Test
+    void aFinishWithALittleHelpIsAStarAndTheFirstFinishButNeverATime() {
+        DailyLedger ledger = new DailyLedger();
+        TrialFinish.Summary s = TrialFinish.helped(dropperRun(20_000, 6, false), ledger);
+        assertEquals(1, s.stars(), "a finish is a star, however fast somebody else was");
+        assertEquals(1, s.added().added());
+        assertEquals(ScoreResult.NONE, s.course(), "no time stands");
+        assertTrue(ledger.calls.stream().noneMatch(c -> c.startsWith("submit") || c.startsWith("announce")
+                || c.startsWith("finished")), "nothing on a board: " + ledger.calls);
+        assertEquals(40, s.earned(), "25 for the first finish ever and 15 for this week's: " + ledger.calls);
+        TrialFinish.Summary again = TrialFinish.helped(dropperRun(20_000, 6, false), ledger);
+        assertEquals(0, again.earned(), "once");
+        assertEquals(0, again.added().added());
+        TrialFinish.Summary own = TrialFinish.settle(counted(40_000), dropperRun(40_000, 2, false), ledger);
+        assertEquals(1, own.stars());
+        assertEquals(0, own.added().added(), "her own finish later is the same star, and no second reward");
+        assertEquals(TrialFinish.Summary.NONE, TrialFinish.helped(new TrialFinish.Run("old", "Kept Dropper", 20_000, DAY,
+                WEEK, false, false, 25, 7, 2, 3), new DailyLedger()), "a kept course's finish is its time");
+    }
+
+    @Test
     void aFreshCourseWritesItsSetsBoardOnly() {
         DailyLedger ledger = new DailyLedger();
         TrialFinish.settle(counted(60_000), dailyRun(tag(SET_DAY, 0), 60_000, false, false), ledger);

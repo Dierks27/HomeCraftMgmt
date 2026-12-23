@@ -14,12 +14,12 @@ import java.util.function.Function;
  * The Endless Dropper's records as one viewer's screen shows them, read once for one build of it: levels with their
  * holders' names, never a time ({@link EndlessScores}).
  *
- * @param set     the most levels in one go from the top in this set, or {@code null}
+ * @param set     how deep the deepest go from the top in this set, or {@code null}
  * @param ever    the same, ever
  * @param team    the deepest a group got in this set, or {@code null}
  * @param teamEver the same, ever
  * @param mine    the viewer's own best in this set, 0 for none
- * @param deepest the viewer's deepest level ever, 0 for none
+ * @param deepest the deepest level the viewer ever got to by themselves, 0 for none
  */
 public record EndlessRecords(GamesDao.ScoreRow set, GamesDao.ScoreRow ever, GamesDao.ScoreRow team,
                              GamesDao.ScoreRow teamEver, long mine, long deepest) {
@@ -54,7 +54,7 @@ public record EndlessRecords(GamesDao.ScoreRow set, GamesDao.ScoreRow ever, Game
                 + names.apply(r.player()) + "'s group";
     }
 
-    /** "&amp;bYour deepest: &amp;flevel 16". */
+    /** "&amp;bYour deepest: &amp;flevel 16", by themselves. */
     public String deepestLine() {
         return deepest <= 0 ? "&7You haven't been down yet" : "&bYour deepest: &f" + EndlessScores.level(deepest);
     }

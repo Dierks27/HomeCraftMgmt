@@ -28,8 +28,8 @@ import java.util.List;
  * <p><b>The Endless Dropper</b> ({@link EndlessDrop}, the levels, hearts, flags and records). It has no finish: at the
  * last pool the run gets a fresh {@link Progress} on the same clock with everything up to its next shaft's ledge
  * reached ({@link #aim}), and hops there like anywhere else, so {@link Port#finish} is never called. There is no practice
- * drop; someone with a flag is asked where to start instead, with the same two items a finished go offers. In a group
- * the go is {@link DropTogether}'s.
+ * drop; someone with a flag is asked where to start instead, with the flags and the top a finished go offers too. In a
+ * group the go is {@link DropTogether}'s, and the leader is the one who is asked.
  *
  * <p><b>Collisions.</b> The runner can't be pushed by another faller in the same shaft: it goes on the
  * games' no-push team ({@code games/NoPush}: only a team's collision rule stops player pushing) and is
@@ -52,6 +52,11 @@ final class DropperRun {
 
         /** Hand the player one of the Dropper's kits. */
         void kit(Kit kit);
+
+        /** {@link #kit(Kit)} with the levels its flags start on, the deepest first ({@link Kit#WHERE}, {@link Kit#AGAIN}). */
+        default void kit(Kit kit, List<Integer> flags) {
+            kit(kit);
+        }
 
         void title(String big, String small, int stayTicks);
 
@@ -99,11 +104,14 @@ final class DropperRun {
         DROP,
         /** Endless, a go is on: "Back to the ledge". */
         ENDLESS,
-        /** Endless, the go is over: "New go!" from the top. */
+        /** Endless, before the first go, with a flag: "From a flag", each of them, and the top. */
+        WHERE,
+        /**
+         * Endless, the go is over: "Back to the ledge" stays in hand, free now, and well away from it lie the flags and
+         * "New go!". A click out of habit, or a punch at the air, never throws anybody off the level they are on.
+         */
         AGAIN,
-        /** Endless, the go is over (or not begun) and there is a flag: "New go!" and "From my flag". */
-        AGAIN_FLAG,
-        /** Endless in a group, the go is over and somebody else leads: only the way out. */
+        /** Endless in a group, the go is over and somebody else leads: "Back to the ledge", free now. */
         FUN
     }
 
@@ -133,14 +141,12 @@ final class DropperRun {
     static final String TIMED_ACTION = "dropper_timed";
     static final String BACK_ACTION = "checkpoint";
     static final String NEW_GO_ACTION = "dropper_new_go";
-    static final String FLAG_ACTION = "dropper_flag";
-    /** Every kit action the Dropper answers. */
+    /** The flags' action; the level it starts on follows it: "dropper_flag_16". */
+    static final String FLAG_ACTION = "dropper_flag_";
+    /** Every kit action the Dropper answers (the flags' without their levels). */
     static final List<String> ACTIONS = List.of(PRACTICE_ACTION, STRAIGHT_ACTION, TIMED_ACTION, BACK_ACTION, NEW_GO_ACTION,
             FLAG_ACTION);
-    /**
-     * Endless: "New go!" answers only this long after the last heart (ticks). It lies where "Back to the ledge" was,
-     * and a click meant for that one must not throw anybody back to the top.
-     */
+    /** Endless: a new go answers only this long after the last heart (ticks): a click still on its way is no choice. */
     static final long AGAIN_AFTER = 30;
     /** Endless: this far under the ledge top (blocks) the player has left it, and going back is a bonk. */
     static final double LEFT_LEDGE = 0.5;
@@ -170,6 +176,8 @@ final class DropperRun {
     private int waitLevel = -1;
     /** Dropping together: carried past a level with the others (the run isn't counted). */
     private boolean carried;
+    /** ...and how many. */
+    private int carriedLevels;
     /** The Endless Dropper's levels, hearts and records, or {@code null} on a Dropper with a finish. */
     private EndlessDrop endless;
     /** Endless: the progress that has been set to the go's level ({@link #aim}); the clock's own is made at Go. */
@@ -182,8 +190,11 @@ final class DropperRun {
     /** Endless in a group: which of the group's goes this run is on, and the kit it holds. */
     private int goSeen;
     private Kit kit;
+    private List<Integer> kitFlags = List.of();
+    /** Endless in a group: the level the first go starts on, as this run last saw it ({@link DropTogether#pick}). */
+    private int startSeen = 1;
 
-    /** Why a run that was carried past a level doesn't count. */
+    /** Why a run that was carried past a level has no time (nothing else of its is wrong). */
     static final String CARRIED = "carried along with the group";
 
     private DropperRun(TrialRun run, boolean collidableBefore) {
@@ -252,17 +263,15 @@ final class DropperRun {
         stage = Stage.TIMED;
         if (together != null) {
             goSeen = together.goNumber();
-            together.flag(run.player, endless.flag());
-            endless.go(together.startLevel());
-            give(port, Kit.ENDLESS);
+            endless.go(1);
             port.title(DropperText.TOGETHER_TITLE, DropperText.TOGETHER_SUBTITLE, 50);
-            toStartLedge(port);
+            startTogether(port);
             return;
         }
         endless.go(1);
         if (endless.flag() > 1) {
             stage = Stage.OFFER;
-            give(port, Kit.AGAIN_FLAG);
+            give(port, Kit.WHERE);
             port.title(DropperText.WHERE_TITLE, DropperText.OFFER_SUBTITLE, 60);
             port.sound(Cue.CHOICE);
             return;
@@ -277,9 +286,39 @@ final class DropperRun {
         }
     }
 
+    /**
+     * Endless in a group, before Go: the leader holds the question while it is open (whoever leads then), and once the
+     * first go's level is said everybody goes to its ledge.
+     *
+     * @return whether the run is on its way there now
+     */
+    private boolean startTogether(Port port) {
+        boolean asked = together.asking() && together.leads(run.player);
+        if (asked && kit != Kit.WHERE) {
+            give(port, Kit.WHERE);
+            port.title(DropperText.WHERE_TITLE, DropperText.OFFER_SUBTITLE, 60);
+            port.sound(Cue.CHOICE);
+        } else if (!asked && kit != Kit.ENDLESS) {
+            give(port, Kit.ENDLESS);
+        }
+        if (startSeen == together.startLevel()) {
+            return false;
+        }
+        startSeen = together.startLevel();
+        endless.go(startSeen);
+        toStartLedge(port);
+        return true;
+    }
+
     private void give(Port port, Kit k) {
         kit = k;
-        port.kit(k);
+        kitFlags = k == Kit.WHERE || k == Kit.AGAIN ? flags() : List.of();
+        port.kit(k, kitFlags);
+    }
+
+    /** Endless: the flags a go may start from: the player's own, or the group's. */
+    private List<Integer> flags() {
+        return EndlessDrop.flags(together == null ? endless.flag() : together.flag());
     }
 
     // ---- what it is -----------------------------------------------------------------------------
@@ -363,31 +402,34 @@ final class DropperRun {
     }
 
     /**
-     * Endless: "New go!" (from the top) or "From my flag". Before the first go it picks where that starts, and the
-     * 3-2-1 begins; once a go is over it starts the next one at once, with no 3-2-1. While a go is on it is nothing.
-     * In a group only the leader's counts, and it is everybody's: each run sees the group's go has changed on its next
-     * tick, all on the same one.
+     * Endless: "New go!" ({@code from} 1: the top) or a flag's (the level it starts on; one that isn't among the flags
+     * offered is nothing). Before the first go it picks where that starts, and the 3-2-1 begins; once a go is over it
+     * starts the next one at once, with no 3-2-1. While a go is on it is nothing. In a group only the leader's counts,
+     * and it is everybody's: each run sees the group's go has changed on its next tick, all on the same one.
      */
-    void again(Port port, boolean fromFlag) {
-        if (endless == null) {
+    void again(Port port, int from) {
+        if (endless == null || (from != 1 && !kitFlags.contains(from))) {
             return;
         }
         if (stage == Stage.OFFER) {
             stage = Stage.TIMED;
-            endless.go(fromFlag ? endless.flag() : 1);
+            endless.go(from);
             run.countdown = TimeTrials.COUNTDOWN_TICKS + 1;
             give(port, Kit.ENDLESS);
             toStartLedge(port);
+            return;
+        }
+        if (together != null && together.pick(run.player, from)) {
             return;
         }
         if (!overTold || !run.running() || port.tick() - overAt < AGAIN_AFTER) {
             return;
         }
         if (together != null) {
-            together.newGo(run.player, fromFlag ? together.flag() : 1);
+            together.newGo(run.player, from);
             return;
         }
-        newGo(port, fromFlag ? endless.flag() : 1);
+        newGo(port, from);
     }
 
     /** Endless: onto the ledge of level {@code from} on this tick, with every heart. */
@@ -403,6 +445,19 @@ final class DropperRun {
         give(port, Kit.ENDLESS);
         port.title(DropperText.levelTitle(endless.level()), DropperText.hearts(endless.hearts()), 30);
         port.sound(Cue.CHOICE);
+    }
+
+    /**
+     * Endless in a group: the leader has started a new go and this run is still in the old one: it goes to the new one's
+     * ledge now. Whatever it was doing in the old one is over, so nothing of it is ever written into the new.
+     */
+    private boolean followNewGo(Port port) {
+        if (endless == null || together == null || together.goNumber() == goSeen) {
+            return false;
+        }
+        goSeen = together.goNumber();
+        newGo(port, together.startLevel());
+        return true;
     }
 
     /**
@@ -572,6 +627,9 @@ final class DropperRun {
         if (counted()) {
             port.share(endless.level());
         }
+        if (followNewGo(port)) {
+            return;
+        }
         if (together != null) {
             waiting = true;
             waitLevel = endless.level() - 1;
@@ -589,12 +647,13 @@ final class DropperRun {
     /**
      * Endless, in a group: the level is done for everyone, and the run goes on to the next one with them.
      *
+     * @param own whether the player landed it (false: carried along)
      * @param big the title over the group's hearts
      */
-    private void groupNext(Port port, String big) {
-        flagDue = endless.passed(counted()).flag();
-        endless.team(together.done(), counted());
-        together.flag(run.player, endless.flag());
+    private void groupNext(Port port, boolean own, String big) {
+        flagDue = endless.passed(own, counted()).flag();
+        endless.team(together.depth(), counted());
+        together.deepest(run.player, endless.deepest(), together.depth());
         aim();
         hopping = true;
         waiting = false;
@@ -619,15 +678,26 @@ final class DropperRun {
     }
 
     private Kit overKit() {
-        if (together != null && !together.leads(run.player)) {
-            return Kit.FUN;
-        }
-        return (together == null ? endless.flag() : together.flag()) > 1 ? Kit.AGAIN_FLAG : Kit.AGAIN;
+        return together != null && !together.leads(run.player) ? Kit.FUN : Kit.AGAIN;
     }
 
-    /** Whether the run was carried past a level with its group (it isn't counted, and reads kindly at the end). */
+    /** Whether the kit in hand is still the one a go that is over asks for: the leader may have left, or a flag been reached. */
+    private boolean overKitStands() {
+        return kit == overKit() && (kit != Kit.AGAIN || kitFlags.equals(flags()));
+    }
+
+    /** Whether the run was carried past a level with its group (it has no time, and reads kindly at the end). */
     boolean carried() {
         return carried;
+    }
+
+    /**
+     * Whether a carried run is a finish all the same: the player landed at least half of the levels by themselves. It
+     * has no time and no board, but its star and the set's first-finish tokens ({@link TrialFinish#helped}): bonking a
+     * few times on one hard level in the company of somebody quicker must not cost a small child the whole run.
+     */
+    boolean helpedFinish() {
+        return carried && carriedLevels * 2 <= DropperLayout.levels(course);
     }
 
     /** The group it drops with, or {@code null}. */
@@ -640,19 +710,27 @@ final class DropperRun {
      * ({@link DropTogether#go}); the countdown starts over from the top each tick it waits.
      */
     boolean waitsForGroup(Port port) {
-        if (together == null || stage != Stage.TIMED || together.go(run.player, port.tick())) {
+        if (together == null || stage != Stage.TIMED) {
+            return false;
+        }
+        if (endless != null && startTogether(port)) {
+            return true; // to the ledge the leader picked: the 3-2-1 waits for everybody there
+        }
+        if (together.go(run.player, port.tick())) {
             return false;
         }
         if (++ticks % BAR_EVERY == 1) {
-            port.actionBar(DropperText.WAIT_START_BAR);
+            port.actionBar(!together.asking() ? DropperText.WAIT_START_BAR : kit == Kit.WHERE ? DropperText.WHERE_BAR
+                    : DropperText.whereBar(together.leaderName()));
         }
         return true;
     }
 
     /**
      * Dropping together: the level is done for the group and this run hasn't landed in its pool. It is carried
-     * along: its pool counts as reached (so the run goes on from the next ledge), the run is marked not counted, and
-     * it hops with the others; past the last pool, it finishes with them.
+     * along: its pool counts as reached (so the run goes on from the next ledge), it will have no time
+     * ({@link TimeTrials} judges a carried run at its finish), and it hops with the others; past the last pool, it
+     * finishes with them.
      */
     private void carry(Port port, int level) {
         Progress pr = run.progress;
@@ -662,9 +740,7 @@ final class DropperRun {
             r = pr.reachNext(nanos);
         } while (r != null && !DropperLayout.isPool(r.index()));
         carried = true;
-        if (run.voided == null) {
-            run.voided = CARRIED;
-        }
+        carriedLevels++;
         together.carried(run.player, level);
         landing.reset();
         if (r == null || r.finish()) {
@@ -687,20 +763,18 @@ final class DropperRun {
             return; // not started, or finished: nothing to watch
         }
         if (endless != null) {
-            if (together != null && together.goNumber() != goSeen) {
-                goSeen = together.goNumber();
-                newGo(port, together.startLevel()); // the leader's new go: everyone's, on the same tick
-            } else if (aimed != run.progress) {
-                aim(); // the first tick after Go
+            // the leader's new go is everyone's, on the same tick; else the first tick after Go
+            if (!followNewGo(port) && aimed != run.progress) {
+                aim();
             }
-            if (overTold && kit != overKit()) {
+            if (overTold && !overKitStands()) {
                 give(port, overKit()); // the leader left, or a flag was reached for fun
             }
         }
         if (hopping && waiting) {
             if (together == null || together.released(waitLevel, port.tick())) {
                 if (endless != null) {
-                    groupNext(port, DropperText.levelTitle(endless.level() + 1));
+                    groupNext(port, true, DropperText.levelTitle(endless.level() + 1));
                     return;
                 }
                 waiting = false;
@@ -734,11 +808,14 @@ final class DropperRun {
             if (endless != null) {
                 together.carried(run.player, count);
                 port.sound(Cue.SPLASH);
-                groupNext(port, DropperText.CARRY_TITLE);
+                groupNext(port, false, DropperText.CARRY_TITLE);
                 return;
             }
             carry(port, level); // the others have landed and waited: on we go together
             return;
+        }
+        if (endless != null && together != null && !overTold && together.goOver()) {
+            tellOver(port); // the last heart went on a level nobody could land
         }
         Course.Mark ledge = DropperLayout.ledgeOf(course, level);
         boolean water = inWater || DropperLayout.inPool(DropperLayout.poolOf(course, level), here);
@@ -760,6 +837,9 @@ final class DropperRun {
         if (stage == Stage.PRACTICE) {
             endPractice(port, PracticeEnd.BONKED);
             return true;
+        }
+        if (run.running() && followNewGo(port)) {
+            return true; // it was a bonk in a go that is over: the new one doesn't know of it
         }
         long now = port.tick();
         if (stage != Stage.TIMED || !DropperRules.counts(run.running(), hopping, run.suspended, now, lastBonk)) {

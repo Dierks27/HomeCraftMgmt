@@ -71,6 +71,8 @@ class EndlessDropTest {
         static final class Port extends DropperRunTest.FakePort {
             int flags;
             final List<Integer> shares = new ArrayList<>();
+            /** The flags the kit in hand offers. */
+            List<Integer> offered = List.of();
 
             Port(TrialRun run) {
                 super(run);
@@ -79,6 +81,12 @@ class EndlessDropTest {
             @Override
             public void flag() {
                 flags++;
+            }
+
+            @Override
+            public void kit(DropperRun.Kit kit, List<Integer> flags) {
+                super.kit(kit, flags);
+                offered = flags;
             }
 
             @Override
@@ -187,12 +195,16 @@ class EndlessDropTest {
     }
 
     @Test
-    void aFlagIsJustPastTheDeepestFifthLevelEverLanded() {
-        int[][] want = {{0, 1}, {4, 1}, {5, 6}, {9, 6}, {10, 11}, {24, 21}, {25, 26}, {33, 31}};
+    void aFlagIsTheLastOneTheyGotToAndTheOnesBeforeItCanBePickedToo() {
+        int[][] want = {{0, 1}, {4, 1}, {5, 1}, {6, 6}, {10, 6}, {11, 11}, {25, 21}, {26, 26}, {34, 31}};
         for (int[] w : want) {
             assertEquals(w[1], EndlessDrop.flag(w[0]), "deepest " + w[0]);
-            assertTrue(EndlessDrop.flag(w[0]) <= w[0] + 1, "never past where they have been");
+            assertTrue(EndlessDrop.flag(w[0]) <= Math.max(1, w[0]), "never past where they have been");
         }
+        assertEquals(List.of(), EndlessDrop.flags(1), "no flag yet: only the top");
+        assertEquals(List.of(6), EndlessDrop.flags(6));
+        assertEquals(List.of(11, 6), EndlessDrop.flags(11));
+        assertEquals(List.of(41, 36, 31), EndlessDrop.flags(41), "three at most, the deepest first");
     }
 
     @Test
@@ -221,7 +233,8 @@ class EndlessDropTest {
         f.land();
         assertEquals(2, f.level());
         assertEquals(DropperText.levelTitle(2) + "|" + DropperText.hearts(3), f.lastTitle(), "hearts, nothing to read");
-        assertEquals(List.of("best:7:38=1", "best:all=1", "deep=1"), f.rows.writes, "written at the landing");
+        assertEquals(List.of("best:7:38=2", "best:all=2", "deep=2"), f.rows.writes,
+                "written at the landing: the level they got to, as the title and the bar say it");
         assertEquals(DropperText.hearts(3) + " &fLevel 2", f.drop.clockLine(f.port.nanos));
     }
 
@@ -236,7 +249,7 @@ class EndlessDropTest {
         assertEquals(DropperText.BONK_TITLE + "|" + DropperText.hearts(2), f.lastTitle());
         f.land();
         assertEquals(4, f.level(), "and on it goes");
-        assertEquals(3L, f.rows.rows.get("best:all"));
+        assertEquals(4L, f.rows.rows.get("best:all"));
     }
 
     @Test
@@ -288,8 +301,8 @@ class EndlessDropTest {
         assertEquals(started, f.run.progress.startNanos(), "one clock from Go");
         assertEquals(List.of(), f.port.finishes, "Time Trials' finish is never called");
         assertTrue(f.run.running());
-        assertEquals(43L, f.rows.rows.get("best:all"));
-        assertEquals(43L, f.rows.rows.get("deep"));
+        assertEquals(44L, f.rows.rows.get("best:all"));
+        assertEquals(44L, f.rows.rows.get("deep"));
     }
 
     @Test
@@ -301,19 +314,24 @@ class EndlessDropTest {
         f.bonk();
         EndlessDrop e = f.drop.endless();
         assertTrue(e.over());
-        assertEquals(DropperText.overTitle(11) + "|" + DropperText.NEW_BEST, f.lastTitle(), "how deep, and a new best");
+        assertEquals(DropperText.overTitle(12) + "|" + DropperText.NEW_BEST, f.lastTitle(),
+                "how deep, and a new best: the very number the bar shows, never one less");
         assertEquals(12, f.level(), "still on level 12's ledge");
+        assertEquals(12, e.reached());
         assertEquals(DropperLayout.stand(f.run.course, 11)[0], f.port.lastTeleport()[0], 1e-9);
-        assertEquals(DropperRun.Kit.AGAIN_FLAG, f.lastKit(), "New go!, and From my flag (11)");
+        assertEquals(DropperRun.Kit.AGAIN, f.lastKit(), "Back to the ledge, and further on the flags and New go!");
+        assertEquals(List.of(11, 6), f.port.offered);
         f.bonk();
         f.land(4);
         assertEquals(16, f.level(), "nothing else changes: bonk or land, it goes on");
-        assertEquals(11L, f.rows.rows.get("best:all"), "the go is over: its number stands");
-        assertEquals(11L, f.rows.rows.get("best:7:38"));
-        assertEquals(15L, f.rows.rows.get("deep"), "the deepest rises for fun");
+        assertEquals(12L, f.rows.rows.get("best:all"), "the go is over: its number stands");
+        assertEquals(12L, f.rows.rows.get("best:7:38"));
+        assertEquals(16L, f.rows.rows.get("deep"), "the deepest rises for fun");
         assertEquals(1, f.port.titles.stream().filter(t -> t.contains(DropperText.NEW_BEST)).count(), "told once");
         assertFalse(f.port.titles.toString().toLowerCase().contains("lost"), "nobody is ever told they lost");
         assertEquals(16, e.flag(), "and moves their flag");
+        f.tick(f.ledge(), false);
+        assertEquals(List.of(16, 11, 6), f.port.offered, "which the hotbar offers at once");
     }
 
     @Test
@@ -324,10 +342,13 @@ class EndlessDropTest {
         f.bonk();
         f.bonk();
         assertEquals(DropperRun.Kit.AGAIN, f.lastKit(), "no flag yet: only New go!");
-        f.drop.again(f.port, false);
-        assertEquals(4, f.level(), "the click that was meant for Back to the ledge throws nobody to the top");
+        assertEquals(List.of(), f.port.offered);
+        f.drop.again(f.port, 1);
+        assertEquals(4, f.level(), "a click still on its way throws nobody to the top");
         f.port.tick += DropperRun.AGAIN_AFTER;
-        f.drop.again(f.port, false);
+        f.drop.again(f.port, 6);
+        assertEquals(4, f.level(), "nor one on a flag they don't have");
+        f.drop.again(f.port, 1);
         for (int i = 0; i < 5 && f.drop.hopping(); i++) {
             f.tick(null, false);
         }
@@ -342,14 +363,14 @@ class EndlessDropTest {
         f.bonk();
         f.bonk();
         f.bonk();
-        assertEquals(DropperText.overTitle(2) + "|" + DropperText.OVER_SUBTITLE, f.lastTitle(), "no new best this time");
+        assertEquals(DropperText.overTitle(3) + "|" + DropperText.OVER_SUBTITLE, f.lastTitle(), "no new best this time");
         f.port.tick += 100;
-        f.drop.again(f.port, true);
+        f.drop.again(f.port, 1);
         for (int i = 0; i < 5 && f.drop.hopping(); i++) {
             f.tick(null, false);
         }
         f.land(4);
-        assertEquals(4L, f.rows.rows.get("best:all"), "and this one is");
+        assertEquals(5L, f.rows.rows.get("best:all"), "and this one is");
     }
 
     @Test
@@ -359,8 +380,9 @@ class EndlessDropTest {
         rows.rows.put("best:all", 7L);
         Faller f = new Faller(rows);
         assertEquals(DropperRun.Stage.OFFER, f.drop.stage(), "the 3-2-1 waits for the pick");
-        assertEquals(List.of(DropperRun.Kit.AGAIN_FLAG), f.port.kits);
-        f.drop.again(f.port, true);
+        assertEquals(List.of(DropperRun.Kit.WHERE), f.port.kits);
+        assertEquals(List.of(11, 6), f.port.offered, "both flags they have reached");
+        f.drop.again(f.port, 11);
         assertEquals(TimeTrials.COUNTDOWN_TICKS + 1, f.run.countdown, "then a whole 3-2-1");
         assertEquals(11, f.level(), "on level 11's ledge");
         assertEquals(DropperLayout.stand(f.run.course, 10)[0], f.drop.startPoint().x(), 1e-9, "where the count holds them");
@@ -368,20 +390,104 @@ class EndlessDropTest {
         assertEquals(20, f.run.progress.reachedTargets(), "everything up to that ledge is behind them");
         f.land(5);
         assertEquals(16, f.level());
-        assertEquals(List.of("deep=13", "deep=14", "deep=15"), rows.writes, "only the deepest, and only once it rises");
+        assertEquals(List.of("deep=13", "deep=14", "deep=15", "deep=16"), rows.writes, "only the deepest, and only once it rises");
         assertEquals(List.of(11, 12, 13, 14, 15), f.port.shares, "a share is a landing, however they got there");
     }
 
     @Test
-    void theTopCanBePickedToo() {
+    void theTopAndAnEarlierFlagCanBePickedToo() {
         Rows rows = new Rows();
         rows.rows.put("deep", 12L);
         Faller f = new Faller(rows);
-        f.drop.again(f.port, false);
+        f.drop.again(f.port, 1);
         assertEquals(1, f.level());
         assertEquals(0, f.port.teleports.size(), "they stand there already");
         f.go().land();
-        assertEquals(1L, rows.rows.get("best:all"));
+        assertEquals(2L, rows.rows.get("best:all"));
+
+        Faller six = new Faller(rows);
+        six.drop.again(six.port, 6);
+        assertEquals(6, six.level(), "the flag before the deepest: easier levels are never gone");
+        six.go().land();
+        assertEquals(12L, rows.rows.get("deep"), "and nothing sinks");
+    }
+
+    /** One hotbar: what lies in each slot, by its kit action. */
+    private static final class Hotbar implements com.dierks.homecraft.games.world.KitItems.Slots<String> {
+        final String[] slots = new String[41];
+
+        @Override
+        public String get(int slot) {
+            return slots[slot];
+        }
+
+        @Override
+        public void set(int slot, String item) {
+            slots[slot] = item;
+        }
+
+        @Override
+        public int firstEmpty() {
+            for (int i = 0; i < 36; i++) {
+                if (slots[i] == null) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        @Override
+        public boolean empty(String item) {
+            return item == null;
+        }
+
+        @Override
+        public boolean kit(String item) {
+            return !item.startsWith("mine");
+        }
+    }
+
+    @Test
+    void whenTheHeartsAreGoneTheItemInHandIsStillTheLedgeAndANewGoHasToBeReachedFor() {
+        Hotbar bar = new Hotbar();
+        DropperHooks.kit(bar, DropperRun.Kit.ENDLESS, List.of(), a -> a);
+        assertEquals(DropperHooks.LEDGE_ITEM, bar.slots[0]);
+        bar.slots[4] = "mine: a Mini that arrived meanwhile";
+        DropperHooks.kit(bar, DropperRun.Kit.AGAIN, List.of(16, 11, 6), a -> a);
+        assertEquals(DropperHooks.LEDGE_FREE_ITEM, bar.slots[0], "the same click as all game: back to the ledge, free");
+        assertEquals("mine: a Mini that arrived meanwhile", bar.slots[1], "theirs moves aside");
+        assertNull(bar.slots[2]);
+        assertEquals(List.of("dropper_flag_16", "dropper_flag_11", "dropper_flag_6", DropperRun.NEW_GO_ACTION),
+                List.of(bar.slots[3], bar.slots[4], bar.slots[5], bar.slots[6]), "the flags before the top");
+        assertEquals(DropperHooks.LEAVE_ACTION, bar.slots[8]);
+        DropperHooks.kit(bar, DropperRun.Kit.ENDLESS, List.of(), a -> a);
+        assertNull(bar.slots[3], "a new go: they are gone again");
+        assertNull(bar.slots[6]);
+        assertEquals("mine: a Mini that arrived meanwhile", bar.slots[1]);
+        DropperHooks.kit(bar, DropperRun.Kit.FUN, List.of(), a -> a);
+        assertEquals(DropperHooks.LEDGE_FREE_ITEM, bar.slots[0], "behind the leader too there is a way back up");
+        DropperHooks.kit(bar, DropperRun.Kit.WHERE, List.of(6), a -> a);
+        assertEquals("dropper_flag_6", bar.slots[0], "before a go the flag comes first");
+        assertEquals(16, DropperHooks.flagLevel("dropper_flag_16"));
+        assertEquals(0, DropperHooks.flagLevel("dropper_flag_x"));
+        assertEquals(0, DropperHooks.flagLevel(DropperRun.NEW_GO_ACTION));
+    }
+
+    @Test
+    void aHabitOfClickingNeverThrowsAChildOffTheLevelTheyAreOn() {
+        Faller f = new Faller(new Rows()).go();
+        f.land(8);
+        f.bonk();
+        f.bonk();
+        f.bonk();
+        assertEquals(DropperText.overTitle(9), f.lastTitle().split("\\|")[0]);
+        for (int i = 0; i < 20; i++) {
+            f.port.tick += 40;
+            f.drop.bonk(f.port, DropperRules.Why.KIT); // the item in slot 0, over and over
+        }
+        assertEquals(9, f.level(), "still level 9");
+        f.land();
+        assertEquals(10, f.level(), "and on it goes");
     }
 
     @Test

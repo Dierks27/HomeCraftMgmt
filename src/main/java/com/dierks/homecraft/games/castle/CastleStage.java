@@ -179,6 +179,20 @@ interface CastleStage {
      */
     void reward(Player player, CastleActivity activity);
 
+    // ---- sitting --------------------------------------------------------------------------------------------------------------------
+
+    /** They sit down with {@code at} under them, looking its way, until they crouch or {@link #rise}. @return whether they do */
+    boolean sit(Player player, Spot at);
+
+    /** Whether they still sit where {@link #sit} put them. */
+    boolean sits(UUID player);
+
+    /** What they sit on moves there, with them, in so many ticks; nothing, when they don't sit. */
+    void sway(UUID player, Spot to, int ticks);
+
+    /** They get up, if they still sit, and stand at {@code to} ({@code null}: right where they are). */
+    void rise(UUID player, Spot to);
+
     // ---- the sky ------------------------------------------------------------------------------------------------------------------
 
     /** The time of day {@code player} sees, with no clouds before it, until {@link #daylight}: 6000 is noon, 18000 midnight. */

@@ -16,7 +16,8 @@ import java.util.function.Supplier;
  * Lady Thimble, the hostess. She stands on the path when somebody arrives, curtseys, holds up the picture of something
  * not done yet this evening, and walks there with them: in front, never too far (she stops, turns and waves when they
  * dawdle), and waits beside it with the picture still over her head. When that is done she walks to the next one, and
- * with everything done to the tower's arch, with a bell until it is rung and a present until it is open.
+ * with everything done to the tower's arch, with a bell until it is rung, a present until it is open, and the little house
+ * when there is nothing left but to go home. A present still shut from another evening comes before everything else.
  *
  * <p>She only ever leads to an activity, never to a place in it, and says nothing. She walks the planner's own straight
  * lines ({@link CastleSite#ways}), which the tests keep clear.
@@ -32,6 +33,8 @@ final class LadyThimble implements CastleRoom {
     static final double GO = 5;
     /** Nobody comes for so many seconds: she goes on alone and waits there. */
     static final int PATIENCE = 25;
+    /** Nobody goes up to another evening's present for so many seconds: then it is this evening's turn. */
+    static final int PRESENT = 60;
     private static final String NAME = "lady";
     private static final String KEY = "hostess";
     private static final String PICTURE = "picture";
@@ -54,6 +57,9 @@ final class LadyThimble implements CastleRoom {
     private int seconds;
     /** She is wanted where she stands for so many seconds more. */
     private int busy;
+    /** How long she has stood below another evening's present, and whether that was enough for this visit. */
+    private int waited;
+    private boolean passed;
 
     /**
      * @param offered what there is to do now, in the order she would lead to it
@@ -94,6 +100,7 @@ final class LadyThimble implements CastleRoom {
         trail = in;
         walking = false;
         led = false;
+        passed = false;
         set.after(15, () -> {
             if (still(lady)) {
                 lady.bow();
@@ -126,9 +133,10 @@ final class LadyThimble implements CastleRoom {
             set.after(20, this::lead);
             return;
         }
-        target = kit.evening().next(offered.get());
+        target = wanted();
         led = true;
-        show(lady, target == null ? kit.evening().upstairs() : target.art());
+        waited = 0;
+        show(lady, target == null ? kit.evening().last() : target.art());
         List<Spot> out = line(target);
         List<Spot> route = new ArrayList<>(trail);
         java.util.Collections.reverse(route); // back to the hall's middle
@@ -141,6 +149,11 @@ final class LadyThimble implements CastleRoom {
             walking = false;
             greet(lady);
         });
+    }
+
+    /** What she leads to: {@code null} is up into the tower. */
+    private CastleActivity wanted() {
+        return !passed && kit.evening().leftover() ? null : kit.evening().next(offered.get());
     }
 
     /** She holds this picture over her head, or none. */
@@ -278,15 +291,20 @@ final class LadyThimble implements CastleRoom {
             }
             return;
         }
-        CastleActivity next = kit.evening().next(offered.get());
+        if (target == null && kit.evening().leftover()) {
+            boolean up = !kit.visitors(CastleSite.Area.STAIR).isEmpty() || !kit.visitors(CastleSite.Area.TOWER_ROOM).isEmpty();
+            waited = up ? 0 : waited + 1;
+            passed = waited >= PRESENT;
+        }
+        CastleActivity next = wanted();
         if (next != target) {
             if (them != null && them.from(lady.at()) < 14) {
                 lady.bow();
             }
             led = false;
             set.after(CastleFigures.BOW + 10, this::lead);
-        } else if (target == null && !java.util.Objects.equals(picture, kit.evening().upstairs())) {
-            show(lady, kit.evening().upstairs()); // the bell was rung: a present; and when that is open, nothing is left to do
+        } else if (target == null && !java.util.Objects.equals(picture, kit.evening().last())) {
+            show(lady, kit.evening().last()); // the bell was rung: a present; and when that is open, home
             greet(lady);
         } else if (seconds % 6 == 0) {
             greet(lady);
@@ -327,5 +345,7 @@ final class LadyThimble implements CastleRoom {
         picture = null;
         alone = 0;
         busy = 0;
+        waited = 0;
+        passed = false;
     }
 }

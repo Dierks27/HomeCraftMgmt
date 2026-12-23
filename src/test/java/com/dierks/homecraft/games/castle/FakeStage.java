@@ -85,6 +85,11 @@ final class FakeStage implements CastleStage, CastleScreens {
     /** How often it was written. */
     int written;
     long day = 20_000;
+    /** What the evening said in the server's log. */
+    final List<String> logged = new ArrayList<>();
+    private final java.util.logging.Logger log = java.util.logging.Logger.getAnonymousLogger();
+    /** Where whoever sits sits. */
+    final Map<UUID, Spot> seats = new HashMap<>();
     /** What each sees for a sky ({@code null}: the world's own), and the tokens each was given. */
     final Map<UUID, Long> skies = new HashMap<>();
     final Map<UUID, List<CastleActivity>> rewards = new HashMap<>();
@@ -121,7 +126,22 @@ final class FakeStage implements CastleStage, CastleScreens {
     FakeStage(long seed) {
         kit.random().setSeed(seed);
         rooms.add(kit.evening());
-        kit.evening().after(() -> rooms.stream().anyMatch(CastleRoom::busy));
+        kit.evening().after(a -> rooms.stream().anyMatch(r -> r.busy() && (a == null || r.activity() == a)));
+        log.setUseParentHandlers(false);
+        log.addHandler(new java.util.logging.Handler() {
+            @Override
+            public void publish(java.util.logging.LogRecord r) {
+                logged.add(r.getLevel() + " " + r.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        });
         kit.evening().keep(new CastleEvening.Store() {
             @Override
             public String load() throws Exception {
@@ -139,7 +159,7 @@ final class FakeStage implements CastleStage, CastleScreens {
                 evening = line;
                 written++;
             }
-        }, () -> day);
+        }, () -> day, () -> log);
     }
 
     // ---- the castle's part --------------------------------------------------------------------------------------------------
@@ -185,6 +205,9 @@ final class FakeStage implements CastleStage, CastleScreens {
             rooms.forEach(CastleRoom::stop);
             kit.clear();
         }
+        if (seats.containsKey(p.getUniqueId())) {
+            throw new AssertionError(p + " is gone and still sits there");
+        }
     }
 
     /**
@@ -194,6 +217,9 @@ final class FakeStage implements CastleStage, CastleScreens {
     void castleStops() {
         rooms.forEach(CastleRoom::stop);
         kit.clear();
+        if (!seats.isEmpty()) {
+            throw new AssertionError("somebody still sits there");
+        }
         players.clear();
         where.clear();
         hands.clear();
@@ -210,6 +236,9 @@ final class FakeStage implements CastleStage, CastleScreens {
             ticks++;
             now += 50;
             if (players.isEmpty()) {
+                if (ticks % 20 == 0) {
+                    kit.evening().retry();
+                }
                 continue;
             }
             kit.tick();
@@ -370,9 +399,42 @@ final class FakeStage implements CastleStage, CastleScreens {
     }
 
     @Override
+    public boolean sit(Player player, Spot at) {
+        if (seats.containsKey(player.getUniqueId())) {
+            return false;
+        }
+        seats.put(player.getUniqueId(), at);
+        where.put(player, at.plus(0, -0.6, 0));
+        return true;
+    }
+
+    @Override
+    public boolean sits(UUID player) {
+        return seats.containsKey(player);
+    }
+
+    @Override
+    public void sway(UUID player, Spot to, int ticks) {
+        seats.computeIfPresent(player, (id, was) -> to);
+    }
+
+    @Override
+    public void rise(UUID player, Spot to) {
+        seats.remove(player);
+        for (Player p : players) {
+            if (to != null && p.getUniqueId().equals(player)) {
+                where.put(p, to);
+            }
+        }
+    }
+
+    @Override
     public void sky(Player player, long time) {
         if (!players.contains(player)) {
             throw new AssertionError("a sky for somebody who isn't here");
+        }
+        if (time < 0 || time >= 24_000) {
+            throw new AssertionError("no such time of day: " + time);
         }
         skies.put(player.getUniqueId(), time);
     }

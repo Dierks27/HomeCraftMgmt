@@ -1,6 +1,7 @@
 package com.dierks.homecraft.games.castle;
 
 import com.dierks.homecraft.games.SkillLevel;
+import com.dierks.homecraft.games.castle.CastleSite.Area;
 import com.dierks.homecraft.games.castle.CastleSite.Peek;
 import com.dierks.homecraft.games.castle.CastleSite.PeekPlace;
 import com.dierks.homecraft.games.castle.CastleSite.Spot;
@@ -40,7 +41,7 @@ class TiaraHuntTest {
     private static final List<PeekPlace> PLACES = FakeStage.SITE.peeks();
 
     private final FakeStage stage = new FakeStage();
-    private final TiaraHunt hunt = stage.add(new TiaraHunt(stage.kit, () -> stage.now));
+    private final TiaraHunt hunt = stage.add(new TiaraHunt(stage.kit));
 
     private Player inHall(String name) {
         Player p = stage.join(name, true);
@@ -129,7 +130,7 @@ class TiaraHuntTest {
         assertTrue(stage.kept.isEmpty(), "for as long as she is here");
         assertEquals(2, stage.sees(lilah).stream().filter("castle_lost_tiara_rose_dark"::equals).count(), "two more to go");
         stage.run(200);
-        assertEquals(before + FakeStage.FLOWER, stage.standing.size(), "everything is as it was: " + stage.sees(lilah));
+        assertEquals(before + FakeStage.FLOWER - 1, stage.standing.size(), "everything is as it was, but for the tiara on its rose: " + stage.sees(lilah));
         assertEquals("tiara_rose", stage.crowns.get(lilah.getUniqueId()));
         stage.leave(lilah);
         assertTrue(stage.standing.isEmpty() && stage.crowns.isEmpty());
@@ -185,7 +186,7 @@ class TiaraHuntTest {
         }
         Set<String> days = new HashSet<>();
         for (int d = 0; d < 5; d++) { // now it is another one each day
-            stage.now += 86_400_000L;
+            stage.day++;
             stage.run(20);
             days.add(stage.sees(lilah).stream().filter(m -> m.startsWith("castle_lost_")).findFirst().orElseThrow());
         }
@@ -233,7 +234,7 @@ class TiaraHuntTest {
         Spot there = middle(PLACES.get(lesson));
         for (long seed = 0; seed < 40; seed++) {
             FakeStage s = new FakeStage(seed);
-            TiaraHunt h = s.add(new TiaraHunt(s.kit, () -> s.now));
+            TiaraHunt h = s.add(new TiaraHunt(s.kit));
             Player p = s.join("Lilah", true);
             s.walk(p, 40.5, 16, 41);
             s.tap(p, CastleSite.PEDESTAL);
@@ -399,7 +400,7 @@ class TiaraHuntTest {
     /** She hides them in {@code three}, tapping each more than once, and goes and looks at them again while Dad hunts. */
     private static List<String> hidden(long seed, int[] three, Set<Integer> not) {
         FakeStage s = new FakeStage(seed);
-        TiaraHunt h = s.add(new TiaraHunt(s.kit, () -> s.now));
+        TiaraHunt h = s.add(new TiaraHunt(s.kit));
         Player lilah = s.join("Lilah", true);
         Player dad = s.join("Dad", true);
         s.kit.levels().choose(dad.getUniqueId(), CastleActivity.TIARA, SkillLevel.NORMAL);
@@ -488,7 +489,7 @@ class TiaraHuntTest {
     void anUntouchedPlaceDoesNothingAtAll() {
         for (long seed = 0; seed < 20; seed++) {
             FakeStage s = new FakeStage(seed);
-            TiaraHunt h = s.add(new TiaraHunt(s.kit, () -> s.now));
+            TiaraHunt h = s.add(new TiaraHunt(s.kit));
             s.counters.computeIfAbsent(FakeStage.player("Lilah").getUniqueId(), k -> new HashMap<>()).put("castle.done.tiara", 1L);
             Player p = s.join("Lilah", true);
             s.walk(p, 40.5, 16, 41);
@@ -545,7 +546,8 @@ class TiaraHuntTest {
                         stage.tap(lilah, CastleSite.PEEK + n); // again in the middle of it
                     }
                     stage.run(240);
-                    assertEquals(calm, stage.standing.size(), "something is left at " + PLACES.get(n) + ": " + stage.sees(lilah));
+                    long bell = stage.kit.visitors(Area.TOWER_ROOM).size(); // up there it has its box to tap
+                    assertEquals(calm + bell, stage.standing.size(), "something is left at " + PLACES.get(n) + ": " + stage.sees(lilah));
                     assertTrue(stage.lids.isEmpty() && stage.hats.isEmpty(), PLACES.get(n) + "");
                 }
                 Peek kind = PLACES.get(n).kind();
@@ -675,7 +677,7 @@ class TiaraHuntTest {
     void whoeverHidThemMayFetchThemOnlyWhenNobodyElseLooks() {
         for (boolean goes : new boolean[]{true, false}) {
             FakeStage s = new FakeStage(4);
-            TiaraHunt h = s.add(new TiaraHunt(s.kit, () -> s.now));
+            TiaraHunt h = s.add(new TiaraHunt(s.kit));
             Player lilah = s.join("Lilah", true);
             Player dad = s.join("Dad", true);
             s.run(20);
@@ -778,9 +780,8 @@ class TiaraHuntTest {
         stage.tiaras.put(lilah.getUniqueId(), 3);
         stage.tiaras.put(FakeStage.player("Dad").getUniqueId(), 2);
         lilah = again("Lilah", SkillLevel.NORMAL);
-        stage.now += 86_400_000L * (stage.now / 86_400_000L % 5 == 0 ? 2 : 1);
         while (stage.sees(lilah).contains("castle_lost_tiara_rose")) {
-            stage.now += 86_400_000L;
+            stage.day++;
             stage.run(20);
         }
         stage.tap(lilah, CastleSite.PEDESTAL);
@@ -803,7 +804,7 @@ class TiaraHuntTest {
     void whoeverGoesHomeBeforeTheCrowningHasItTheNextTime() {
         for (boolean alone : new boolean[]{true, false}) {
             FakeStage s = new FakeStage(8);
-            TiaraHunt h = s.add(new TiaraHunt(s.kit, () -> s.now));
+            TiaraHunt h = s.add(new TiaraHunt(s.kit));
             Player lilah = s.join("Lilah", true);
             java.util.UUID id = lilah.getUniqueId();
             s.tiaras.put(id, 2);
@@ -914,7 +915,7 @@ class TiaraHuntTest {
     void whoeverLeavesWhileTheyAreHiddenTheHuntGoesOn() {
         for (int j = 0; j < 3; j++) {
             FakeStage s = new FakeStage(j);
-            TiaraHunt h = s.add(new TiaraHunt(s.kit, () -> s.now));
+            TiaraHunt h = s.add(new TiaraHunt(s.kit));
             Player lilah = s.join("Lilah", true);
             Player dad = s.join("Dad", false);
             s.run(20);
@@ -962,7 +963,7 @@ class TiaraHuntTest {
     void everyTapIsAnswered() {
         for (long seed = 0; seed < 25; seed++) {
             FakeStage s = new FakeStage(seed);
-            s.add(new TiaraHunt(s.kit, () -> s.now));
+            s.add(new TiaraHunt(s.kit));
             Player lilah = s.join("Lilah", true);
             Player dad = s.join("Dad", true);
             s.run(20);
@@ -992,7 +993,7 @@ class TiaraHuntTest {
     void whereverItIsLeftNothingStands() {
         for (long seed = 0; seed < 120; seed++) {
             FakeStage s = new FakeStage(seed);
-            TiaraHunt h = s.add(new TiaraHunt(s.kit, () -> s.now));
+            TiaraHunt h = s.add(new TiaraHunt(s.kit));
             Random r = new Random(seed);
             Player lilah = s.join("Lilah", r.nextBoolean());
             if (r.nextBoolean()) {

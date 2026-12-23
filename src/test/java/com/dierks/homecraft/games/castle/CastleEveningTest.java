@@ -129,10 +129,16 @@ class CastleEveningTest {
     @Test
     void theRoseWaitsForTheActivitysOwnShow() {
         boolean[] on = {true};
+        CastleActivity[] show = {CastleActivity.TIARA};
         stage.add(new CastleRoom() {
             @Override
             public boolean busy() {
                 return on[0];
+            }
+
+            @Override
+            public CastleActivity activity() {
+                return show[0];
             }
         });
         Player lilah = join("Lilah");
@@ -144,6 +150,7 @@ class CastleEveningTest {
         stage.run(80);
         assertTrue(see(lilah, "castle_rose_lit") > 0 && hand(lilah) != null);
         on[0] = true;
+        show[0] = CastleActivity.TEA;
         evening().finished(List.of(lilah), CastleActivity.TEA);
         stage.run(CastleEvening.PATIENCE + 60);
         stage.run(CastleEvening.ROSES);
@@ -207,9 +214,9 @@ class CastleEveningTest {
         Player lilah = join("Lilah");
         toBed(lilah, 0);
         stage.tap(lilah, CastleSite.FLOWER + 0);
-        assertTrue(see(lilah, "castle_flower_dark") == 1 && see(lilah, "castle_teapot") == 1, "a tea party brings a flower");
+        assertTrue(see(lilah, "castle_flower_dark") == 1 && see(lilah, "castle_teapot") == 2, "a tea party brings a flower");
         stage.run(80);
-        assertTrue(see(lilah, "castle_flower_dark") == 0 && see(lilah, "castle_teapot") == 0);
+        assertTrue(see(lilah, "castle_flower_dark") == 0 && see(lilah, "castle_teapot") == 1, "but for the one in the hall's window");
         done(CastleActivity.TEA, lilah);
         Cell c = BEDS.get(7);
         stage.tap(lilah, CastleSite.GARDEN, new Spot(c.x() + 1.4, c.y() + 1, c.z() + 0.5, 0, 0));
@@ -306,6 +313,74 @@ class CastleEveningTest {
         assertEquals(1, see(lilah, "castle_golden_rose"), "for ever");
     }
 
+    /** Three flowers and three quick taps, as she comes out of tea, a ball and a hunt: three grow. */
+    @Test
+    void sheTapsThreeBedsInTwoSecondsAndThreeFlowersGrow() {
+        Player lilah = join("Lilah");
+        for (CastleActivity a : List.of(CastleActivity.TEA, CastleActivity.BALL, CastleActivity.BALL)) {
+            done(a, lilah);
+        }
+        toBed(lilah, 13);
+        stage.run(200);
+        for (int n : new int[]{13, 14, 7}) {
+            assertTrue(see(lilah, "castle_flower_dark") >= CastleGarden.SHAPES - 2, "she is shown where they go all the while");
+            stage.tap(lilah, CastleSite.FLOWER + n);
+            stage.run(2);
+        }
+        assertEquals(3, rules().planted());
+        assertEquals(1, see(lilah, "castle_tiara"), "nobody tells her now what would bring a flower: only the hall's window does");
+        stage.run(60);
+        for (int n : new int[]{13, 14, 7}) {
+            assertNotEquals(EveningRules.BARE, rules().bed(n), "each where she tapped: " + n);
+        }
+        assertNull(hand(lilah));
+        assertEquals(0, see(lilah, "castle_flower_dark"));
+        stage.tap(lilah, CastleSite.FLOWER + 0);
+        assertEquals(1, see(lilah, "castle_flower_dark"), "now she has none, and is told");
+    }
+
+    /** The same bed tapped again and again takes one flower; and a cake in the hand isn't a flower. */
+    @Test
+    void theNextFlowerGoesNowhereSheDidntMean() {
+        Player lilah = join("Lilah");
+        done(CastleActivity.TEA, lilah);
+        done(CastleActivity.BALL, lilah);
+        toBed(lilah, 13);
+        stage.run(200);
+        stage.tap(lilah, CastleSite.FLOWER + 13);
+        stage.tap(lilah, CastleSite.FLOWER + 13);
+        assertEquals(1, rules().planted());
+        assertTrue(stage.kit.hands().give(lilah, this, "castle_food_donut", "Donut", true, () -> { }));
+        stage.run(30);
+        stage.tap(lilah, CastleSite.FLOWER + 14);
+        assertEquals(1, rules().planted());
+        assertEquals(1, see(lilah, "castle_tiara"), "she has a flower: nothing but the cake is in the way");
+        assertEquals(0, see(lilah, "castle_flower_dark"));
+        stage.kit.hands().empty(lilah, this);
+        stage.run(CastleGarden.BACK + 20);
+        stage.tap(lilah, CastleSite.FLOWER + 14);
+        assertEquals(2, rules().planted());
+    }
+
+    /** She goes to bed with the thirtieth flower in her hand: the garden she planted waits until she has seen it. */
+    @Test
+    void theGardenDoesNotBloomBehindTheWelcome() {
+        stage.evening = "roses=;rung=0;day=;boxes=0;gifts=0;gold=0;beds=" + "abcdefg".repeat(4) + "a.;owed=";
+        Player lilah = join("Lilah");
+        done(CastleActivity.TEA, lilah);
+        stage.leave(lilah);
+        assertTrue(rules().full() && rules().gold() == 0);
+        lilah = stage.join("Lilah", true);
+        stage.run(CastleGarden.GREETING - 25);
+        assertTrue(rules().full(), "she has only just come");
+        assertEquals(30, stage.sees(lilah).stream().filter(s -> s.startsWith("castle_flower_")).count(), "and sees all thirty");
+        stage.run(50);
+        assertEquals(1, rules().gold());
+        stage.run(CastleGarden.BLOOM + 40);
+        assertEquals(1, see(lilah, "castle_golden_rose"));
+        stage.evening = null;
+    }
+
     @Test
     void theGardenStandsOnlyWhileItCanBeSeenAndHasBoxesOnlyNearSomebody() {
         Player lilah = join("Lilah");
@@ -338,8 +413,216 @@ class CastleEveningTest {
         assertEquals(2, see(lilah, "castle_rose_lit"), "one of three");
         assertEquals(4, see(lilah, "castle_rose"));
         assertEquals(0, fireworks());
+        assertEquals(List.of(0L, 2L, 2L), List.of(see(lilah, "castle_teapot"), see(lilah, "castle_note"), see(lilah, "castle_tiara")),
+                "a ball and a tiara it still takes: in the row, and in the hall's window");
         stage.run(80);
-        assertEquals(1, see(lilah, "castle_rose_lit"));
+        assertEquals(2, see(lilah, "castle_note"), "long enough to be looked at");
+        stage.run(40);
+        assertEquals(List.of(1L, 1L), List.of(see(lilah, "castle_rose_lit"), see(lilah, "castle_note")));
+    }
+
+    /** Where a ray from her eyes meets a box that means {@code BELL}, or {@code null}. */
+    private boolean hitsTheBell(Spot eye, Spot target) {
+        for (FakeStage.Standing s : stage.standing.values()) {
+            if (s.thing instanceof TapBox b && s.at.from(bell()) < 0.01) {
+                for (double t = 0; t <= 1.3; t += 0.005) {
+                    double x = eye.x() + (target.x() - eye.x()) * t - s.at.x();
+                    double y = eye.y() + (target.y() - eye.y()) * t - s.at.y();
+                    double z = eye.z() + (target.z() - eye.z()) * t - s.at.z();
+                    if (Math.abs(x) <= b.width() / 2 && Math.abs(z) <= b.width() / 2 && y >= 0 && y <= b.height()) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static Spot bell() {
+        Cell c = FakeStage.SITE.cell("bell");
+        return new Spot(c.x() + 0.5, c.y(), c.z() + 0.5, 0, 0);
+    }
+
+    /** What hops over the bell is as good as the bell: she taps what she sees. */
+    @Test
+    void theBigPictureOverTheBellIsTheBell() {
+        Player lilah = join("Lilah");
+        for (CastleActivity a : CastleActivity.values()) {
+            done(a, lilah);
+        }
+        stage.run(90);
+        assertFalse(hitsTheBell(bell().plus(-2, 1.62, -1), bell()), "nothing to tap stands up there while nobody is there");
+        to(lilah, "balcony");
+        Spot sign = null;
+        for (FakeStage.Standing s : stage.standing.values()) {
+            if (s.thing instanceof Shown d && "hcm:castle_bell".equals(d.model())) {
+                sign = s.at.plus(0, d.sy() / 2, 0);
+            }
+        }
+        Spot floor = FakeStage.SITE.spot("balcony");
+        for (double[] from : new double[][]{{0, 0}, {-2, 0}, {-1.5, -1.5}, {0.8, -1}, {1.3, 0.7}}) {
+            Spot eye = floor.plus(from[0], 1.62, from[1]);
+            assertTrue(hitsTheBell(eye, sign), "the picture's middle, from " + eye);
+            assertTrue(hitsTheBell(eye, bell().plus(0, 0.5, 0)), "and the bell itself");
+        }
+        assertTrue(floor.plus(1.2, 0, 0.45).from(bell()) > 0.6, "her eyes are never in it where she can stand");
+        to(lilah, "hall");
+        assertFalse(hitsTheBell(bell().plus(-2, 1.62, -1), bell()));
+    }
+
+    /** Dad was first at the bell and Lilah still on the stair; and once more, and once more. */
+    @Test
+    void theShowCanBeHadAgainButOnlyOnePresent() {
+        Player dad = join("Dad");
+        Player lilah = stage.join("Lilah", true);
+        ready(dad);
+        stage.tap(dad, CastleSite.BELL);
+        stage.run(CastleEvening.SHOW + 40);
+        long shots = fireworks();
+        to(lilah, "balcony");
+        stage.tap(lilah, CastleSite.BELL);
+        assertEquals(shots + 1, fireworks(), "the animals are still there: a little star");
+        stage.run(CastleEvening.ALL);
+        assertEquals(1, see(lilah, "castle_bell"), "it can be rung again");
+        for (int i = 0; i < 2; i++) {
+            stage.heard.clear();
+            stage.tap(lilah, CastleSite.BELL);
+            stage.run(100);
+            assertEquals(6, stage.standing.values().stream().filter(s -> s.body != null).count(), "the animals too");
+            assertEquals(0, see(lilah, "castle_bell"));
+            stage.run(CastleEvening.SHOW - 100);
+            assertTrue(fireworks() > 25 && stage.sounds().contains(Tune.Voice.BELL.sound()), "all of it");
+            assertEquals(1, rules().boxes(), "and no other present");
+            assertEquals(1, see(lilah, "castle_giftbox"));
+            stage.run(CastleEvening.ALL);
+        }
+        assertTrue(rules().rung());
+    }
+
+    /** Down before the balcony, over their heads and in through the door; and whoever is elsewhere hears it. */
+    @Test
+    void thePresentComesWhereSheIsLooking() {
+        Player lilah = join("Lilah");
+        ready(lilah);
+        stage.tap(lilah, CastleSite.BELL);
+        stage.run(CastleEvening.SHOW - 2);
+        assertEquals(0, see(lilah, "castle_giftbox"));
+        Spot b = FakeStage.SITE.spot("balcony");
+        boolean before = false;
+        boolean over = false;
+        for (int t = 0; t < TowerGifts.COMES + 30; t++) {
+            stage.run(1);
+            for (FakeStage.Standing s : stage.standing.values()) {
+                if (s.thing instanceof Shown d && "hcm:castle_giftbox".equals(d.model())) {
+                    before |= s.at.z() > b.z() + 2 && Math.abs(s.at.x() - b.x()) < 1 && s.at.y() - b.y() < 3;
+                    over |= Math.abs(s.at.z() - b.z()) < 0.5 && s.at.y() - b.y() >= 2;
+                }
+            }
+            if (t == 20) {
+                stage.tap(lilah, "giftbox");
+                t += 11;
+            }
+        }
+        assertTrue(before && over);
+        Cell c = FakeStage.SITE.cell("gift_box");
+        assertTrue(stage.standing.values().stream().anyMatch(s -> s.thing instanceof Shown d && "hcm:castle_giftbox".equals(d.model())
+                && s.at.x() == c.x() + 0.5 && s.at.y() == c.y() && s.at.z() == c.z() + 0.5), "it stands where it is opened");
+        stage.tap(lilah, "giftbox");
+        stage.tap(lilah, "giftbox");
+        assertEquals(0, rules().gifts(), "a tap while it was in the air was none");
+        stage.tap(lilah, "giftbox");
+        assertEquals(1, rules().gifts());
+    }
+
+    /** After the present there is only going home, and that has a picture and an end. */
+    @Test
+    void afterThePresentTheLittleHouseShowsTheWayAndSheMayComeStraightBack() {
+        Player dad = join("Dad");
+        Player lilah = stage.join("Lilah", true);
+        ready(lilah);
+        assertEquals("castle_bell", evening().last());
+        stage.tap(lilah, CastleSite.BELL);
+        assertNull(evening().last(), "first the fireworks");
+        stage.run(CastleEvening.ALL + 40);
+        assertEquals("castle_gift", evening().last());
+        assertEquals(0, see(lilah, "castle_house"));
+        for (int k = 0; k < 3; k++) {
+            stage.tap(lilah, "giftbox");
+        }
+        assertNull(evening().last());
+        stage.run(200);
+        assertEquals("castle_house", evening().last());
+        assertEquals(1, see(lilah, "castle_house"), "over the bed");
+        to(lilah, "hall");
+        assertEquals(0, see(lilah, "castle_house"));
+
+        stage.leave(lilah);
+        assertTrue(rules().rung(), "Dad is still at it");
+        lilah = stage.join("Lilah", true);
+        assertTrue(!rules().rung() && rules().roses().isEmpty() && stage.evening.contains("roses=;rung=0"), "a new evening for her");
+        assertEquals(18000L, stage.skies.get(lilah.getUniqueId()), "it is still night");
+        long last = 18000;
+        for (int i = 0; i < 70; i++) { // and the sun comes up
+            stage.run(2);
+            long now = (stage.skies.get(dad.getUniqueId()) + 6000) % 24000;
+            assertTrue(now >= (last + 6000) % 24000 || last >= 18000, last + " " + now);
+            last = stage.skies.get(dad.getUniqueId());
+        }
+        assertEquals(List.of(1000L, 1000L), List.of(stage.skies.get(lilah.getUniqueId()), stage.skies.get(dad.getUniqueId())));
+        assertEquals(0, see(lilah, "castle_rose_lit"));
+        done(CastleActivity.TEA, lilah);
+        assertEquals(1, see(lilah, "castle_rose_lit"), "tea lights a rose again");
+    }
+
+    /** Whoever comes back while the present is still shut opens it first, and then the next evening begins. */
+    @Test
+    void theNextEveningWaitsForThePresentAndForTheShow() {
+        Player dad = join("Dad");
+        Player lilah = stage.join("Lilah", true);
+        ready(lilah);
+        stage.leave(lilah);
+        to(dad, "balcony");
+        stage.tap(dad, CastleSite.BELL);
+        lilah = stage.join("Lilah", true);
+        stage.run(CastleEvening.ALL + 100);
+        assertTrue(rules().rung() && rules().boxes() == 1);
+        to(lilah, "tower_room");
+        for (int k = 0; k < 3; k++) {
+            stage.tap(lilah, "giftbox");
+        }
+        stage.run(60);
+        assertTrue(rules().rung(), "it is turning before her");
+        stage.run(100);
+        assertFalse(rules().rung());
+        assertEquals(1, rules().gifts());
+    }
+
+    /** It is Dad who is looking for a jewel, or doesn't know that he is to tap the pedestal: her tea has its rose all the same. */
+    @Test
+    void nobodysRoseWaitsForSomebodyElse() {
+        stage.add(new CastleRoom() {
+            @Override
+            public boolean busy() {
+                return true;
+            }
+
+            @Override
+            public CastleActivity activity() {
+                return CastleActivity.TIARA;
+            }
+        });
+        Player lilah = join("Lilah");
+        Player dad = stage.join("Dad", true);
+        evening().finished(List.of(dad), CastleActivity.TIARA);
+        evening().finished(List.of(lilah), CastleActivity.TEA);
+        stage.run(80);
+        assertTrue(hand(lilah) != null && see(lilah, "castle_rose_lit") > 0);
+        assertNull(hand(dad), "his comes with his crown");
+        evening().finished(List.of(lilah), CastleActivity.BALL);
+        stage.run(CastleEvening.PATIENCE + CastleEvening.ROSES);
+        assertFalse(evening().calls(), "the bell lets everybody finish");
+        stage.run(CastleEvening.HUSH);
+        assertTrue(evening().calls(), "but not for ever");
     }
 
     @Test
@@ -376,7 +659,7 @@ class CastleEveningTest {
         assertEquals(0, see(lilah, "castle_giftbox"), "the present comes after them");
         stage.tap(lilah, CastleSite.BELL);
         assertTrue(stage.evening.contains("boxes=1"), "ringing again brings no other");
-        stage.run(CastleEvening.SHOW);
+        stage.run(CastleEvening.SHOW + TowerGifts.COMES);
         assertTrue(fireworks() > 25, fireworks() + " fireworks");
         assertEquals(1, see(lilah, "castle_giftbox"));
         assertEquals("castle_gift", evening().upstairs());
@@ -385,9 +668,6 @@ class CastleEveningTest {
         assertEquals(0, stage.standing.values().stream().filter(s -> s.body != null).count(), "the animals went to bed");
 
         to(lilah, "tower_room");
-        long shots = fireworks();
-        stage.tap(lilah, CastleSite.BELL);
-        assertEquals(shots + 1, fireworks(), "one more, for a good night");
         stage.tap(lilah, "giftbox");
         stage.tap(lilah, "giftbox");
         assertEquals(0, rules().gifts(), "it wobbles, and wobbles");
@@ -440,7 +720,7 @@ class CastleEveningTest {
             ready(lilah);
             assertEquals(i == 0, evening().brings());
             stage.tap(lilah, CastleSite.BELL);
-            stage.run(CastleEvening.SHOW + 40);
+            stage.run(CastleEvening.SHOW + 140);
             assertTrue(fireworks() > 25 * (i + 1), "but fireworks");
             to(lilah, "tower_room");
             assertEquals(i == 0 ? 1 : 0, see(lilah, "castle_giftbox"));
@@ -492,6 +772,50 @@ class CastleEveningTest {
         assertEquals(0, see(lilah, "castle_snow_globe"), "nobody is up there");
     }
 
+    /** One tap and she is up; it gallops until she has had enough, and she stands beside it again. */
+    @Test
+    void sheRidesTheRockingHorse() {
+        evening().gifts(5);
+        Player lilah = join("Lilah");
+        Player dad = stage.join("Dad", true);
+        to(lilah, "tower_room");
+        to(dad, "tower_room");
+        UUID id = lilah.getUniqueId();
+        Cell c = FakeStage.SITE.gifts().get(1);
+        Spot floor = new Spot(c.x() + 0.5, c.y(), c.z() + 0.5, 0, 0);
+        stage.tap(lilah, "gift:3");
+        assertTrue(stage.sits(id) && stage.seats.get(id).from(floor) < 0.3 && stage.seats.get(id).y() - floor.y() > 0.7);
+        stage.tap(dad, "gift:3");
+        assertEquals(1, stage.seats.size(), "one at a time");
+        stage.run(60);
+        Spot one = stage.seats.get(id);
+        stage.run(5);
+        assertNotEquals(one, stage.seats.get(id), "it carries her along");
+        stage.run(TowerGifts.RIDE - 90);
+        assertTrue(stage.sits(id), "a good long ride");
+        stage.run(250);
+        assertFalse(stage.sits(id), "and then down");
+        assertTrue(stage.where(lilah).from(floor) > 1 && stage.where(lilah).from(floor) < 2 && stage.where(lilah).y() == floor.y());
+        stage.tap(lilah, "gift:3");
+        stage.run(30);
+        stage.seats.remove(id); // she crouches
+        stage.run(2);
+        assertEquals(floor.y(), stage.where(lilah).y(), 1e-6);
+        assertTrue(stage.where(lilah).from(floor) > 1, "beside it, not in it");
+        stage.tap(lilah, "gift:3");
+        assertTrue(stage.sits(id));
+        stage.leave(lilah); // FakeStage says so when she still sits
+        stage.tap(dad, "gift:3");
+        assertTrue(stage.sits(dad.getUniqueId()));
+        stage.castleStops();
+        assertTrue(stage.seats.isEmpty() && stage.standing.isEmpty());
+        evening().gifts(3);
+        lilah = join("Lilah");
+        to(lilah, "tower_room");
+        stage.tap(lilah, "gift:3");
+        assertTrue(stage.seats.isEmpty(), "there is none yet");
+    }
+
     /** Every box there can be: five gifts, eight golden bushes, and then flowers. */
     @Test
     void thereIsAlwaysSomethingInTheBox() {
@@ -501,7 +825,7 @@ class CastleEveningTest {
             Player lilah = join("Lilah");
             ready(lilah);
             stage.tap(lilah, CastleSite.BELL);
-            stage.run(CastleEvening.SHOW + 40);
+            stage.run(CastleEvening.SHOW + 140);
             to(lilah, "tower_room");
             int flowers = rules().flowers(lilah.getUniqueId());
             for (int k = 0; k < 3; k++) {
@@ -571,6 +895,40 @@ class CastleEveningTest {
         assertEquals(written, stage.written, "and only when there is something to write");
     }
 
+    /** The database is full just as the last of them goes home: it is written when it can be, with nobody there; and it is said. */
+    @Test
+    void anEveningThatCouldNotBeSavedIsSavedWhenNobodyIsThereAndTheLogSaysSo() {
+        Player lilah = join("Lilah");
+        done(CastleActivity.TEA, lilah);
+        assertTrue(stage.logged.isEmpty());
+        stage.storeBroken = true;
+        done(CastleActivity.BALL, lilah);
+        assertTrue(evening().words().contains("NOT SAVED"), evening().words());
+        stage.leave(lilah);
+        assertEquals(1, stage.logged.size(), "once, not every second: " + stage.logged);
+        assertTrue(stage.logged.get(0).startsWith("WARNING Rosebell Castle"));
+        String was = stage.evening;
+        stage.run(100);
+        assertEquals(was, stage.evening);
+        evening().wake(); // a reload in between
+        stage.storeBroken = false;
+        stage.run(20);
+        assertTrue(stage.evening.contains("roses=tea,ball"), stage.evening);
+        assertEquals(2, stage.logged.size());
+        assertTrue(stage.logged.get(1).startsWith("INFO"));
+        assertFalse(evening().words().contains("NOT SAVED"));
+        int written = stage.written;
+        stage.run(200);
+        assertEquals(written, stage.written, "and then nothing runs");
+        crash();
+        assertEquals(2, rules().planted());
+        stage.storeBroken = true;
+        stage.logged.clear();
+        evening().wake();
+        assertTrue(evening().words().contains("can't be read"), evening().words());
+        assertEquals(1, stage.logged.size());
+    }
+
     /** The server may stop at any tick of a whole evening: nothing is there twice, and nothing is gone. */
     @Test
     void aRestartAtAnyMomentNeitherRepeatsNorLosesAnything() {
@@ -614,7 +972,7 @@ class CastleEveningTest {
         for (int i = 0; i < 2; i++) { // no two boxes to tap in the way of each other
             List<FakeStage.Standing> boxes = stage.standing.values().stream().filter(s -> s.thing instanceof TapBox
                     && FakeStage.SITE.area(s.at.x(), s.at.y(), s.at.z()) == Area.TOWER_ROOM).toList();
-            assertEquals(5 + i, boxes.size());
+            assertEquals(6 + i, boxes.size(), "the gifts, the bell, and the present");
             for (FakeStage.Standing a : boxes) {
                 for (FakeStage.Standing b : boxes) {
                     double wide = (((TapBox) a.thing).width() + ((TapBox) b.thing).width()) / 2;
@@ -623,8 +981,20 @@ class CastleEveningTest {
             }
             ready(lilah);
             stage.tap(lilah, CastleSite.BELL);
-            stage.run(CastleEvening.SHOW + 60);
+            stage.run(CastleEvening.SHOW + 160);
         }
+        for (int k = 0; k < 3; k++) {
+            stage.tap(lilah, "giftbox");
+        }
+        stage.run(CastleEvening.ALL);
+        Spot bed = FakeStage.SITE.spot("bed");
+        int beside = 0;
+        for (FakeStage.Standing s : stage.standing.values()) {
+            if (s.thing instanceof TapBox && s.at.from(bed) < 3) {
+                beside++;
+            }
+        }
+        assertEquals(1, beside, "the little house over it, and nothing else to tap within reach of the bed's own tap");
     }
 
     @Test

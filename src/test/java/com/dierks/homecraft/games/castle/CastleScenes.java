@@ -90,7 +90,7 @@ final class CastleScenes {
     static FakeStage hunt(long seed, SkillLevel level, boolean pack, boolean two) {
         FakeStage stage = new FakeStage(seed);
         stage.add(new CastleScenery(stage.kit));
-        TiaraHunt hunt = stage.add(new TiaraHunt(stage.kit, () -> stage.now));
+        TiaraHunt hunt = stage.add(new TiaraHunt(stage.kit));
         stage.add(new LadyThimble(stage.kit, () -> List.of(CastleActivity.TIARA), () -> stage.now));
         for (String name : two ? List.of("Lilah", "Dad") : List.of("Lilah")) {
             stage.counters.computeIfAbsent(FakeStage.player(name).getUniqueId(), k -> new java.util.HashMap<>())

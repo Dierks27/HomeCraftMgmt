@@ -1821,12 +1821,12 @@ A princess castle on its own island in the sky, made for a child who can't read 
 - **Lost tiara.** A parrot scatters its three jewels. Look into bushes, books, vases, hat boxes and toy chests. The clouds over the cushion show the kind of thing each jewel is in, and nothing ever leads you there. Three hunts and the Rose Tiara is yours for good.
 - **How hard.** The first go at each is gentle. After that it is the rabbit's level; tap the turtle, the rabbit or the fox beside each to change it for yourself.
 - **Roses and the sky.** Tea, ball and tiara each light one of the three roses in the hall's window, and the sky moves on: morning, afternoon, sunset, and a night full of stars. A rose stays lit until all three are, over days if need be.
-- **The garden.** Everything you finish puts a flower in your hand. Tap an empty flower bed and it grows there for good. Tap a flower and it sings. If you go home with a flower in your hand it is planted for you. When all thirty beds are full the garden turns into fireworks, a golden bush stands by the path for ever, and the beds begin again.
-- **The bell.** With three roses the tower's bell calls. Climb up and tap the golden bell on the balcony: fireworks, and animals on little clouds that hop to the music.
-- **The presents.** The first time each day the bell also brings a big present. Three taps open it. Five gifts stay in the tower room and each does something when you tap it. After the fifth, the box holds a golden bush for the garden.
+- **The garden.** Everything you finish puts a flower in your hand. Tap an empty flower bed and it grows there for good. Tap a flower and it sings. With more than one to plant, just tap the next empty bed. If you go home with a flower in your hand it is planted for you. When all thirty beds are full the garden turns into fireworks, a golden bush stands by the path for ever, and the beds begin again.
+- **The bell.** With three roses the tower's bell calls. Climb up and tap the golden bell on the balcony: fireworks, and animals on little clouds that hop to the music. Tap it again when the animals have gone and the whole show plays once more. Rung too early, it shows three roses, and over each grey one the picture of what lights it.
+- **The presents.** The first time each day the bell also brings a big present. Three taps open it. Five gifts stay in the tower room and each does something when you tap it; the rocking horse can be ridden (crouch to get down). A present you didn't open waits for you, and Lady Thimble takes you to it first. After the fifth, the box holds a golden bush for the garden.
 - **Tokens.** 2 for your first tea party, ball and tiara of the day, 6 a day at most, inside the day's limit for all games.
 
-The roses, the garden and the gifts belong to everybody together. The next evening begins when everybody has gone home after the bell.
+The roses, the garden and the gifts belong to everybody together. When the bell has been rung and the present is open, Lady Thimble holds up a little house: go home, and the next evening begins, also when somebody else is still in the castle.
 
 ### Little things to do in the Clubhouse (0.50.0)
 

@@ -24,8 +24,11 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * What finishing something means. An activity makes one call, {@link #finished}, and knows nothing more about it; from
@@ -39,12 +42,14 @@ import java.util.function.LongSupplier;
  * <p><b>The bell.</b> With the third the tower's bell tolls and hops over the tower's arch in the hall (with a present, when
  * there is one to be had). Whoever climbs up and taps the golden bell on the balcony has fireworks before their eyes, to the
  * Ode to Joy, and animals on little clouds that hop to it; and the first time on a day a big present comes down into the tower room
- * ({@link TowerGifts}). Tapped before its time the bell rings too, and shows which roses are lit and which are missing.
+ * ({@link TowerGifts}). Tapped before its time the bell rings too, and shows which roses are lit, and over each that is
+ * missing what would light it. Tapped again afterwards it plays the whole show again, as often as anybody likes.
  *
- * <p>When everybody has gone home after that, the next evening begins.
+ * <p>After that there is only going home: Lady Thimble and the bed in the tower show the little house. When everybody has
+ * gone, or somebody comes in again while others are still there, the next evening begins.
  *
  * <p>Everything is written down the moment it happens and before anything is shown ({@link Store}); what can't be written is
- * tried again every second, and a line that can't be read is never written over.
+ * tried again every second (and said so once in the log), and a line that can't be read is never written over.
  */
 final class CastleEvening implements CastleRoom {
 
@@ -62,12 +67,21 @@ final class CastleEvening implements CastleRoom {
     static final int PACE = 60;
     /** What is due waits this long for an activity's show at most (ticks). */
     static final int PATIENCE = 1800;
+    /** And the bell's call so long for the show of somebody who has done it before. */
+    static final int HUSH = 600;
     /** The three roses stand over the place so long. */
     static final int ROSES = 100;
     /** The fireworks, to the last note. */
     static final int SHOW = Melody.JOY.length() + 16;
+    /** The bell and whatever is shown over it: what a tap there is meant for, so high. */
+    static final double BELL_HIGH = 2.6;
+    private static final int DAY = 24_000;
     /** The animals stay for so long after them. */
     static final int LINGER = 160;
+    /** From the first note until the last animal has sunk away: then the bell can play it all again. */
+    static final int ALL = SHOW + LINGER + 130;
+    /** The roses over a bell rung too early stay so long. */
+    static final int MISSING = 100;
     /** Colours of the fireworks and of the garden's. */
     static final int[] COLOURS = {0xFF6FA8, 0xFFD94F, 0xB48CFF, 0x5AA9FF, 0xFFB3D1, 0x7DE08A, 0xFF8A3C};
 
@@ -77,12 +91,15 @@ final class CastleEvening implements CastleRoom {
     private final TowerGifts gifts;
     private Store store;
     private LongSupplier day = () -> 0;
-    private BooleanSupplier busy = () -> false;
+    private Predicate<CastleActivity> busy = a -> false;
+    private Supplier<Logger> log = () -> Logger.getLogger("HomeCraftMgmt");
 
     private EveningRules rules;
     /** The kept line couldn't be read: nothing is written until it was, and what happened meanwhile comes on top. */
     private boolean unread;
     private boolean dirty;
+    /** The log knows that the database fails. */
+    private boolean told;
 
     /** Something finished whose rose and flowers are still to be seen. */
     private record Due(CastleActivity activity, List<UUID> players, boolean first, int since) {
@@ -95,11 +112,19 @@ final class CastleEvening implements CastleRoom {
     /** The next thing waits for the last one until this tick. */
     private int next;
     private boolean tolled;
+    /** So long the bell has waited for somebody else's show (ticks). */
+    private int held;
     /** Somebody has just come: the bell lets Lady Thimble greet them first. */
     private int greeted;
     /** The tick the fireworks began, or -1. */
     private int show = -1;
+    /** From this tick on the bell can play the whole show again. */
+    private int again;
+    /** Somebody came in after the bell was rung: the next evening begins for them as soon as this one is quite over. */
+    private boolean newcomer;
     private double sky = -1;
+    /** The sun is coming up on the next evening: the sky goes on through the night's end, not back. */
+    private boolean dawn;
     private int ticks;
 
     CastleEvening(CastleKit kit) {
@@ -116,23 +141,43 @@ final class CastleEvening implements CastleRoom {
      * Where it is kept, and what day it is.
      *
      * @param day the players' own day, as a number
+     * @param log who is told when it can't be read or written
      */
-    void keep(Store store, LongSupplier day) {
+    void keep(Store store, LongSupplier day, Supplier<Logger> log) {
         this.store = store;
         this.day = day;
+        this.log = log;
         wake();
     }
 
-    /** Whether some activity's show is on just now that the rose and the bell wait for. */
-    void after(BooleanSupplier busy) {
+    /**
+     * Whether an activity's own show is on just now, or any activity's ({@code null}): a rose waits for its own, so nobody's
+     * waits for somebody else's, and the bell for them all.
+     */
+    void after(Predicate<CastleActivity> busy) {
         this.busy = busy;
     }
 
-    /** The castle starts: what is kept is read again when it is needed. */
+    /** The day it is for the players: a new present, new tokens, another tiara on the cushion. */
+    long today() {
+        return day.getAsLong();
+    }
+
+    /** The castle starts: what is kept is read again when it is needed, unless there is something that couldn't be written yet. */
     void wake() {
-        rules = null;
-        unread = false;
-        dirty = false;
+        if (!dirty) {
+            rules = null;
+            unread = false;
+        }
+    }
+
+    /** Once a second while nobody is visiting: what the last of them did is still to be written, if it couldn't be. */
+    void retry() {
+        if (!dirty) {
+            return;
+        }
+        read();
+        save();
     }
 
     EveningRules rules() {
@@ -154,8 +199,24 @@ final class CastleEvening implements CastleRoom {
             dirty |= kept.nextEvening(); // the bell was rung, and then the server was gone: so is everybody who rang it
             kept.add(rules);
             rules = kept;
+            works();
         } catch (Exception e) {
-            // later: nothing is written over it until then
+            fails("read", e); // later: nothing is written over it until then
+        }
+    }
+
+    private void fails(String what, Exception e) {
+        if (!told) {
+            told = true;
+            log.get().log(Level.WARNING, "Rosebell Castle: the roses, the garden and the gifts couldn't be " + what
+                    + ". It is tried again every second; what happens until then is kept only while the server runs.", e);
+        }
+    }
+
+    private void works() {
+        if (told && !unread && !dirty) {
+            told = false;
+            log.get().info("Rosebell Castle: the roses, the garden and the gifts are read and saved again; nothing was lost.");
         }
     }
 
@@ -170,8 +231,9 @@ final class CastleEvening implements CastleRoom {
         try {
             store.save(rules().write());
             dirty = false;
+            works();
         } catch (Exception e) {
-            // in a second again
+            fails("saved", e); // in a second again
         }
     }
 
@@ -182,7 +244,9 @@ final class CastleEvening implements CastleRoom {
     }
 
     String words() {
-        return rules().words();
+        String all = rules().words();
+        return all + (unread ? "; the database can't be read just now, so this is only what has happened since"
+                : dirty ? "; NOT SAVED YET, trying again every second" : "");
     }
 
     // ---- something is finished -----------------------------------------------------------------------------------------------
@@ -234,6 +298,22 @@ final class CastleEvening implements CastleRoom {
         return rules().ready() ? "castle_bell" : gifts.waits() ? "castle_gift" : null;
     }
 
+    /** What Lady Thimble holds up under the tower's arch: what there is up there; the little house when the evening is over. */
+    String last() {
+        String up = upstairs();
+        return up != null ? up : over() ? "castle_house" : null;
+    }
+
+    /** A present of another evening is still shut, and this evening has only begun: first of all that. */
+    boolean leftover() {
+        return gifts.waits() && rules().roses().isEmpty();
+    }
+
+    /** The bell was rung, its show is over and no present waits: there is nothing left but to go home, or to ring once more. */
+    private boolean over() {
+        return rules().rung() && ticks >= again && !gifts.waits() && !gifts.busy();
+    }
+
     /** The bell's time: it hops over the arch, and there is something in it for them. */
     boolean calls() {
         return tolled && rules().ready();
@@ -267,7 +347,13 @@ final class CastleEvening implements CastleRoom {
     private void roses() {
         List<Spot> places = kit.site().roses();
         for (CastleActivity a : CastleActivity.values()) {
-            set.props().put(rose(a), rose(shown.contains(a), places.get(a.ordinal()).plus(0, 0.6, 0)).scale(2.2));
+            Spot at = places.get(a.ordinal()).plus(0, 0.6, 0);
+            set.props().put(rose(a), rose(shown.contains(a), at).scale(2.2));
+            if (shown.contains(a)) {
+                set.props().take("what." + a.id());
+            } else {
+                set.props().put("what." + a.id(), Prop.art(a.art(), at.plus(0, 2.05, 0.1)).scale(1.35).light(15));
+            }
         }
     }
 
@@ -284,11 +370,15 @@ final class CastleEvening implements CastleRoom {
         };
     }
 
-    /** All three in a row at {@code at}, turned to whoever looks: which are lit, and which are still to come. */
+    /** All three in a row at {@code at}, turned to whoever looks: which are lit, and over the others what would light them. */
     private void row(Spot at, double size, int ticks) {
         set.props().takeAll("row.");
         for (CastleActivity a : CastleActivity.values()) {
             set.props().grow("row." + a.id(), inRow(a, at, size, shown.contains(a)));
+            if (!shown.contains(a)) {
+                set.props().grow("row.what." + a.id(), Prop.art(a.art(), at).scale(size * 0.85)
+                        .shift((1 - a.ordinal()) * -size, size * 1.02, 0).upright().light(15));
+            }
         }
         Prop mine = set.props().get("row.tea");
         set.after(ticks, () -> {
@@ -313,6 +403,7 @@ final class CastleEvening implements CastleRoom {
                 shown.add(d.activity());
                 if (set.props().has("row.tea")) {
                     set.props().put("row." + d.activity().id(), inRow(d.activity(), at, 1.1, true));
+                    set.props().take("row.what." + d.activity().id());
                     set.props().bounce("row." + d.activity().id());
                 }
                 roses();
@@ -362,10 +453,15 @@ final class CastleEvening implements CastleRoom {
             finale();
         } else if (show >= 0) {
             kit.stage().sound(at, "block.note_block.bell", 1, 1.5);
-        } else if (rules().rung()) { // it was a fine evening: one more, for a good night
+        } else if (rules().rung() && ticks < again) {
             firework(kit.random().nextInt(COLOURS.length), Burst.STAR);
+        } else if (rules().rung()) { // whoever came too late, and whoever wants it once more
+            play();
         } else {
-            row(at.plus(0, 1.35, 0), 0.62, 60); // these it takes
+            row(at.plus(0, 1.35, 0), 0.62, MISSING); // these it takes
+            for (CastleActivity a : CastleActivity.values()) {
+                set.after(14, () -> set.props().bounce("row.what." + a.id()));
+            }
             kit.stage().sound(at, "block.note_block.chime", 0.8, 1.2);
         }
     }
@@ -380,10 +476,16 @@ final class CastleEvening implements CastleRoom {
             due.poll().players().forEach(garden::give);
         }
         shown.addAll(EnumSet.allOf(CastleActivity.class));
+        gifts.later();
+        play();
+    }
+
+    /** The show: music, fireworks and animals; nothing is kept of it, so it can be had again. */
+    private void play() {
         set.props().takeAll("row.");
         set.props().take("bell.sign");
-        gifts.later();
         show = ticks;
+        again = ticks + ALL;
         for (Melody.Hit h : Melody.JOY.hits()) {
             set.after(4 + h.at(), () -> hear(h));
         }
@@ -495,14 +597,39 @@ final class CastleEvening implements CastleRoom {
             }
             return;
         }
-        double to = SKY[shown.size()];
+        double to = SKY[shown.size()] + (dawn ? DAY : 0);
         boolean moves = sky >= 0 && sky < to;
         sky = moves ? Math.min(to, sky + PACE) : to;
         if (moves && ticks % 2 == 0 || ticks % 20 == 0 || sky == to && moves) {
             for (Player p : kit.visitors()) {
-                kit.stage().sky(p, (long) sky);
+                kit.stage().sky(p, (long) sky % DAY);
             }
         }
+        if (dawn && sky >= to) {
+            dawn = false;
+            sky -= DAY;
+        }
+    }
+
+    /** Whoever came in after the bell has an evening of their own, once this one's show is over and its present is open. */
+    private void begin() {
+        if (!newcomer || !rules().rung()) {
+            newcomer = false;
+            return;
+        }
+        if (!over() || !rules().nextEvening()) {
+            return;
+        }
+        save();
+        newcomer = false;
+        shown.clear();
+        tolled = false;
+        held = 0;
+        dawn = sky >= 0;
+        for (Player p : kit.visitors()) {
+            kit.stage().sound(p, "block.amethyst_block.chime", 0.8, 0.9);
+        }
+        second();
     }
 
     // ---- every tick, every second ---------------------------------------------------------------------------------------------------------
@@ -517,12 +644,15 @@ final class CastleEvening implements CastleRoom {
         if (ticks < next) {
             return;
         }
-        Due d = due.peek();
-        if (d != null) {
-            if (!busy.getAsBoolean() || ticks - d.since() > PATIENCE) {
-                celebrate(due.poll());
+        for (Due d : due) {
+            if (!busy.test(d.activity()) || ticks - d.since() > PATIENCE) {
+                due.remove(d);
+                celebrate(d);
+                return;
             }
-        } else if (!tolled && ticks >= greeted && rules().ready() && shown.size() == SKY.length - 1) {
+        }
+        if (due.isEmpty() && !tolled && ticks >= greeted && rules().ready() && shown.size() == SKY.length - 1
+                && (++held > HUSH || !busy.test(null))) {
             toll();
         }
     }
@@ -536,15 +666,35 @@ final class CastleEvening implements CastleRoom {
         if (dirty) {
             save();
         }
+        begin();
         roses();
-        if (calls()) { // a bell over the bell itself
+        boolean up = !kit.visitors(Area.TOWER_ROOM).isEmpty();
+        boolean calls = calls();
+        if (calls || rules().rung() && ticks >= again) { // a bell over the bell itself: there is something in it
             set.props().put("bell.sign", Prop.art("castle_bell", bellAt().plus(0, 1.5, 0)).scale(0.7).upright().light(15));
-            if (ticks % 40 < 20) {
+            if (calls && ticks % 40 < 20) {
                 set.props().bounce("bell.sign");
                 kit.stage().sparkle(bellAt().plus(0, 1, 0), Particle.WAX_ON, 3, 0.4, 0);
             }
+        } else {
+            set.props().take("bell.sign");
         }
-        if (gifts.waits() && !rules().ready() && !kit.visitors(Area.TOWER_ROOM).isEmpty()) { // it is in there
+        if (up) { // a tap on that picture, or on the roses that are shown there, is a tap on the bell
+            set.props().tap("bell.tap", bellAt(), 1.2, BELL_HIGH, CastleSite.BELL);
+        } else {
+            set.props().take("bell.tap");
+        }
+        if (up && over()) { // the way home, as over every other
+            Spot bed = kit.site().spot("bed");
+            set.props().put("home.sign", Prop.art("castle_house", bed).scale(0.95).upright().light(15));
+            set.props().tap("home.tap", bed, 0.95, 1, CastleSite.BED);
+            if (ticks % 60 < 20) {
+                set.props().bounce("home.sign");
+            }
+        } else {
+            set.props().takeAll("home.");
+        }
+        if (gifts.waits() && !rules().ready() && up) { // it is in there
             set.props().put("door.sign", Prop.art("castle_gift", kit.site().spot("balcony_door")).scale(0.6).upright().light(15));
             if (ticks % 40 < 20) {
                 set.props().bounce("door.sign");
@@ -561,11 +711,14 @@ final class CastleEvening implements CastleRoom {
     @Override
     public void came(Player player) {
         see();
+        newcomer |= rules().rung();
         if (kit.settings().eveningSky()) { // it is what it is, at once
             sky = kit.visitors().size() <= 1 || sky < 0 ? SKY[shown.size()] : sky;
-            kit.stage().sky(player, (long) sky);
+            kit.stage().sky(player, (long) sky % DAY);
         }
+        begin();
         tolled = false;
+        held = 0;
         greeted = ticks + 100;
         garden.came(player);
     }
@@ -574,6 +727,7 @@ final class CastleEvening implements CastleRoom {
     public void left(UUID player) {
         kit.stage().daylight(player);
         garden.left(player);
+        gifts.left(player);
     }
 
     @Override
@@ -595,7 +749,11 @@ final class CastleEvening implements CastleRoom {
         next = 0;
         greeted = 0;
         tolled = false;
+        held = 0;
         show = -1;
+        again = 0;
+        newcomer = false;
         sky = -1;
+        dawn = false;
     }
 }

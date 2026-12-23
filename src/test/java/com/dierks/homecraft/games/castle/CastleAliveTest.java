@@ -78,6 +78,72 @@ class CastleAliveTest {
         assertTrue(stage.standing.isEmpty());
     }
 
+    /** What Lady Thimble holds up: the picture that goes where she goes. */
+    private String picture() {
+        for (FakeStage.Standing s : stage.standing.values()) {
+            if (s.thing instanceof Shown d && d.model() != null && s.at.from(lady()) < 0.01 && s.at.y() > lady().y() + 2) {
+                return d.model().substring("hcm:".length());
+            }
+        }
+        return null;
+    }
+
+    /** She was called to dinner before she had opened it: the next day that comes first, and then the evening. */
+    @Test
+    void aPresentStillShutComesFirstOfAll() {
+        stage.evening = "roses=;rung=0;day=1;boxes=1;gifts=0;gold=0;beds=;owed=";
+        lady(true);
+        Player lilah = stage.join("Lilah", true);
+        stage.run(80);
+        assertEquals("castle_gift", picture());
+        for (int i = 0; i < 30; i++) {
+            stage.where.put(lilah, lady().plus(1, 0, 1));
+            stage.run(20);
+        }
+        assertTrue(off(lady(), 33.5, 32.5) < 0.1, "to the tower's arch: " + lady());
+        stage.where.put(lilah, FakeStage.SITE.spot("tower_room"));
+        stage.run(20 * 90);
+        assertEquals("castle_gift", picture(), "she is up there: Lady Thimble waits");
+        for (int k = 0; k < 3; k++) {
+            stage.tap(lilah, "giftbox");
+        }
+        assertEquals(1, stage.kit.evening().rules().gifts());
+        stage.run(80);
+        assertEquals("castle_teapot", picture(), "and now to tea");
+        stage.leave(lilah);
+
+        stage.evening = "roses=;rung=0;day=1;boxes=1;gifts=1;gold=0;beds=;owed=";
+        stage.kit.evening().wake();
+        lilah = stage.join("Lilah", true);
+        stage.where.put(lilah, FakeStage.SITE.spot("hall"));
+        for (int i = 0; i < 120 && off(lady(), 33.5, 32.5) > 0.1; i++) {
+            stage.run(20);
+        }
+        assertTrue(off(lady(), 33.5, 32.5) < 0.1, lady() + "");
+        stage.run(20 * (LadyThimble.PRESENT + 5));
+        assertEquals("castle_teapot", picture(), "nobody wants it now: she doesn't stand there for ever");
+        stage.leave(lilah);
+        lilah = stage.join("Lilah", true);
+        stage.run(80);
+        assertEquals("castle_gift", picture(), "but the next time she says so again");
+        stage.leave(lilah);
+    }
+
+    @Test
+    void whenNothingIsLeftSheHoldsUpTheLittleHouse() {
+        stage.evening = "roses=tea,ball,tiara;rung=0;day=20000;boxes=0;gifts=0;gold=0;beds=;owed=";
+        lady(true);
+        Player lilah = stage.join("Lilah", true);
+        stage.run(20 * 60);
+        assertEquals("castle_bell", picture());
+        stage.where.put(lilah, FakeStage.SITE.spot("balcony"));
+        stage.tap(lilah, CastleSite.BELL);
+        stage.run(40);
+        assertEquals(null, picture(), "first the fireworks");
+        stage.run(CastleEvening.ALL + 40);
+        assertEquals("castle_house", picture());
+    }
+
     @Test
     void sheGoesAheadWhenNobodyComesAndGreetsAgainLater() {
         lady(true);

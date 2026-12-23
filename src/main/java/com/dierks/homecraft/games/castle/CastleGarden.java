@@ -44,6 +44,10 @@ final class CastleGarden {
     static final double NEXT = 2.9;
     /** A flower comes back into a hand that had something else in it after so long (ticks). */
     static final int BACK = 160;
+    /** After planting one, the next is in the hand this much sooner; that long the hand counts as a gardener's. */
+    static final int SOON = 50;
+    /** Whoever comes in has so long to look round before a full garden blooms (ticks). */
+    static final int GREETING = 160;
     /** The whole bloom (ticks). */
     static final int BLOOM = 270;
     private static final double SIZE = 0.98;
@@ -71,6 +75,8 @@ final class CastleGarden {
     /** Golden bushes that are kept already and still to be seen coming. */
     private int coming;
     private boolean open;
+    /** Somebody has just come: a garden in bloom waits until then. */
+    private int quiet;
     private int unseen;
     private int ticks;
 
@@ -160,6 +166,20 @@ final class CastleGarden {
         return hands.containsKey(p.getUniqueId());
     }
 
+    /**
+     * Whether they have a flower to plant now: in their hand, or, with nothing in it, the next one, which is only on its
+     * way there. Somebody small plants three as fast as she can tap.
+     */
+    private boolean plants(Player p) {
+        UUID id = p.getUniqueId();
+        return carries(p) || rules.get().flower(id) != EveningRules.BARE && !notYet.contains(id) && kit.hands().free(p);
+    }
+
+    /** Whether they are shown where it goes: not between two cakes, but on and on from one flower to the next. */
+    private boolean shown(Player p) {
+        return carries(p) || plants(p) && ticks - free.getOrDefault(p.getUniqueId(), ticks) >= BACK - SOON;
+    }
+
     // ---- taps ----------------------------------------------------------------------------------------------------------------
 
     private void bed(Player p, int n) {
@@ -171,13 +191,13 @@ final class CastleGarden {
             return;
         }
         UUID id = p.getUniqueId();
-        if (carries(p)) {
+        if (plants(p) && (carries(p) || !growing.contains(n))) { // the same bed again so soon is meant for that one
             int to = empty(n) ? n : beside(n);
             if (to >= 0 && rules.get().plant(id, to)) {
                 save.run();
                 hands.remove(id);
                 kit.hands().empty(p, this);
-                free.put(id, ticks - BACK + 50); // another one, if there is one, when this one stands
+                free.put(id, ticks - BACK + SOON); // another one, if there is one, when this one stands
                 grow(to);
                 second();
                 return;
@@ -259,8 +279,8 @@ final class CastleGarden {
         kit.stage().sound(at, "block.rooted_dirt.hit", 0.9, 1);
         kit.stage().crumbs(at.plus(0, 0.15, 0), Material.COARSE_DIRT, 6);
         CastleActivity next = kit.evening().next(List.of(CastleActivity.values()));
-        if (carries(p) || next == null) {
-            return;
+        if (rules.get().flowers(p.getUniqueId()) > 0 || next == null) {
+            return; // they have one: it is only something else in their hand
         }
         String name = "what." + p.getName();
         set.props().takeAll(name + ".");
@@ -401,7 +421,7 @@ final class CastleGarden {
         bushes();
         shapes();
         boxes();
-        if (inBloom == null && growing.isEmpty() && rules.get().full() && !kit.visitors(Area.GARDEN).isEmpty()) {
+        if (inBloom == null && growing.isEmpty() && ticks >= quiet && rules.get().full() && !kit.visitors(Area.GARDEN).isEmpty()) {
             bloom();
         }
     }
@@ -452,7 +472,7 @@ final class CastleGarden {
         Set<String> now = new HashSet<>();
         for (Player p : kit.visitors()) {
             Spot at = kit.stage().where(p);
-            if (!carries(p) || at == null || inBloom != null) {
+            if (!shown(p) || at == null || inBloom != null) {
                 continue;
             }
             List<Integer> near = new ArrayList<>();
@@ -506,8 +526,8 @@ final class CastleGarden {
         for (Player p : kit.visitors()) {
             for (int i = 0; i < places.size(); i++) {
                 String name = "sign." + p.getName() + "." + i;
-                if (carries(p) && inBloom == null) {
-                    set.props().put(name, Prop.art(art(hands.get(p.getUniqueId())), places.get(i)).scale(i == 0 ? 1 : 1.9).upright()
+                if (shown(p) && inBloom == null) {
+                    set.props().put(name, Prop.art(art(rules.get().flower(p.getUniqueId())), places.get(i)).scale(i == 0 ? 1 : 1.9).upright()
                             .light(15).only(v -> v == p));
                     if (ticks % 40 < 20) {
                         set.props().bounce(name);
@@ -558,6 +578,7 @@ final class CastleGarden {
     void came(Player p) {
         names.add(p.getName());
         free.put(p.getUniqueId(), ticks - BACK + 80); // first the castle, then the flower
+        quiet = ticks + GREETING;
     }
 
     void stop() {
@@ -574,6 +595,7 @@ final class CastleGarden {
         inBloom = null;
         coming = 0;
         open = false;
+        quiet = 0;
         unseen = 0;
     }
 }

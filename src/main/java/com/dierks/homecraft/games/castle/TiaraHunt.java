@@ -24,7 +24,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 
 /**
@@ -73,7 +72,6 @@ final class TiaraHunt implements CastleRoom {
 
     private final CastleKit kit;
     private final CastleSet set;
-    private final LongSupplier clock;
     private final PeekPlaces peeks;
     private final LevelStand stand;
     private HuntRules rules;
@@ -116,11 +114,9 @@ final class TiaraHunt implements CastleRoom {
         }
     }
 
-    /** @param clock now (ms): which day's tiara it is */
-    TiaraHunt(CastleKit kit, LongSupplier clock) {
+    TiaraHunt(CastleKit kit) {
         this.kit = kit;
         this.set = kit.set();
-        this.clock = clock;
         this.peeks = new PeekPlaces(kit);
         this.stand = new LevelStand(kit, set, CastleActivity.TIARA);
         CastleTaps taps = kit.taps();
@@ -915,14 +911,14 @@ final class TiaraHunt implements CastleRoom {
         show();
     }
 
-    /** Which tiara lies there: the Rose Tiara until everybody here has it, then a different one each day. */
+    /** Which tiara lies there: the Rose Tiara until everybody here has it, then a different one each day of theirs. */
     private String today() {
         for (Player p : kit.visitors()) {
             if (!kit.stage().owns(p, DressCatalog.ROSE_TIARA)) {
                 return DressCatalog.ROSE_TIARA;
             }
         }
-        return CastleHuntArt.TIARAS.get((int) Math.floorMod(clock.getAsLong() / 86_400_000L, (long) CastleHuntArt.TIARAS.size()));
+        return CastleHuntArt.TIARAS.get((int) Math.floorMod(kit.evening().today(), (long) CastleHuntArt.TIARAS.size()));
     }
 
     // ---- what is to be seen --------------------------------------------------------------------------------------------------------------------------------

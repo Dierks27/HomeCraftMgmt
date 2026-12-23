@@ -30,8 +30,8 @@ import java.util.function.Supplier;
  * written down with the tap, before any of that ({@link EveningRules#open}).
  *
  * <p>In the order they come: a music box whose dancer turns to a tune, a kitten in a basket that purrs, a lamp that fills the
- * ceiling with stars, a rocking horse, and a snow globe that lets it snow indoors. A thing that is tapped while it plays
- * hops and plays on.
+ * ceiling with stars, a rocking horse to ride on, and a snow globe that lets it snow indoors. A thing that is tapped while it
+ * plays hops and plays on.
  *
  * <p>All of it stands only while somebody is in the tower.
  */
@@ -43,6 +43,13 @@ final class TowerGifts {
     static final int[] PLAYS = {Melody.TWINKLE.length() + 20, 80, 320, 130, Melody.SLEIGH.length() + 20};
     /** Turning before her, out of the box, before it goes to its place. */
     static final int SHOWN = 76;
+    /** From the last firework to its place: down before the balcony, a moment there, and in over their heads. */
+    static final int COMES = 94;
+    /** Whoever taps the horse sits on it so long, and as long again with each tap; crouching is getting down. */
+    static final int RIDE = 260;
+    private static final int HORSE = 3;
+    /** The saddle, over the floor. */
+    private static final double SADDLE = 0.92;
     private static final String BOX = "giftbox";
     private static final String GIFT = "gift:";
     private static final double BIG = 1.35;
@@ -69,6 +76,11 @@ final class TowerGifts {
     private int onItsWay = -1;
     /** Something came out and turns before her: no other box yet. */
     private boolean opening;
+    /** The box is on its way in. */
+    private boolean arriving;
+    /** Who sits on the horse, or {@code null}, and until when. */
+    private UUID rider;
+    private int until;
     private final Set<Integer> playing = new HashSet<>();
     private boolean open;
     private int unseen;
@@ -87,7 +99,12 @@ final class TowerGifts {
         this.flowers = flowers;
         this.bush = bush;
         kit.taps().answer(BOX, tap -> box());
-        kit.taps().answer(GIFT, tap -> play(tap.number()));
+        kit.taps().answer(GIFT, tap -> {
+            play(tap.number());
+            if (tap.number() == HORSE) {
+                ride(tap.player());
+            }
+        });
     }
 
     // ---- places --------------------------------------------------------------------------------------------------------------
@@ -104,14 +121,19 @@ final class TowerGifts {
     /** Where gift {@code n} stands, turned to the middle of the room. */
     private Spot place(int n) {
         Spot at = on(kit.site().gifts().get(PLACE[n])).facing(kit.site().spot("tower_room").plus(2, 0, 2));
-        return n == 3 ? at.turned(at.yaw() + 55) : at; // a horse is seen from its side
+        return n == HORSE ? at.turned(at.yaw() + 55) : at; // a horse is seen from its side
     }
 
     // ---- the box -----------------------------------------------------------------------------------------------------------------
 
     /** Whether a box stands there to be opened. */
     boolean waits() {
-        return rules.get().boxes() > 0 && !later;
+        return rules.get().boxes() > 0 && !later && !arriving;
+    }
+
+    /** Whether one is on its way in or going pop just now. */
+    boolean busy() {
+        return later || arriving || opening;
     }
 
     /** The bell was rung: whatever comes waits until {@link #arrive}. */
@@ -119,28 +141,44 @@ final class TowerGifts {
         later = rules.get().boxes() > 0;
     }
 
-    /** The fireworks are over: down it comes, softly. */
+    /**
+     * The fireworks are over: out of the last of them it comes down before the balcony, where everybody up there is looking,
+     * stays a moment, and floats in over their heads. Whoever is elsewhere hears that something has come.
+     */
     void arrive() {
         if (!later) {
             return;
         }
         later = false;
+        for (Player p : kit.visitors()) {
+            kit.stage().sound(p, "block.note_block.bell", 0.9, 1.2);
+            set.after(5, () -> kit.stage().sound(p, "block.note_block.bell", 0.9, 1.6));
+        }
         if (!open || opening) {
             return;
         }
+        arriving = true;
         Spot at = boxAt();
-        Spot high = at.plus(0, 3.6, 0);
-        box(high);
-        set.after(2, () -> {
-            for (String part : List.of("box.body", "box.lid")) {
-                set.props().glide(part, at, 30);
-            }
-        });
+        Spot b = kit.site().spot("balcony").turned(at.yaw());
+        Spot there = b.plus(0, 1.7, 3.9);
+        box(b.plus(0, 7, 7));
+        glide(2, there, 28);
         for (int i = 0; i < 6; i++) {
-            Spot by = high.plus(0, -i * 0.6, 0);
-            set.after(2 + i * 5, () -> kit.stage().sparkle(by, Particle.END_ROD, 6, 0.6, 0.02));
+            Spot by = b.plus(0, 7 - i, 7 - i * 0.6);
+            set.after(3 + i * 5, () -> kit.stage().sparkle(by, Particle.END_ROD, 6, 0.6, 0.02));
         }
         set.after(32, () -> {
+            set.props().bounce("box.lid");
+            kit.stage().sound(b, "block.note_block.bell", 1, 1.5);
+            kit.stage().sparkle(there.plus(0, 0.8, 0), Particle.CHERRY_LEAVES, 30, 0.9, 0);
+        });
+        glide(54, b.plus(0, 2.1, -0.1), 10); // over their heads
+        glide(64, b.plus(0, 1.35, -2), 8); // through the door
+        glide(72, b.plus(0, 1.3, -4), 7);
+        glide(79, at, COMES - 80);
+        set.after(COMES, () -> {
+            arriving = false;
+            down(at);
             kit.stage().sound(at, "block.wool.place", 1, 0.7);
             kit.stage().sound(at, "block.note_block.bell", 1, 1.5);
             set.props().bounce("box.lid");
@@ -148,10 +186,23 @@ final class TowerGifts {
         });
     }
 
+    private void glide(int after, Spot to, int ticks) {
+        set.after(after, () -> {
+            for (String part : List.of("box.body", "box.lid")) {
+                set.props().glide(part, to, ticks);
+            }
+        });
+    }
+
     private void box(Spot at) {
         set.props().put("box.body", Prop.art("castle_giftbox", at).scale(BIG).light(15));
         set.props().put("box.lid", Prop.art("castle_giftlid", at).scale(BIG).shift(0, 11 / 16.0 * BIG, 0).light(15));
-        set.props().tap("box.tap", boxAt(), 1.35, 1.75, BOX);
+    }
+
+    /** It is in its place, to be tapped. */
+    private void down(Spot at) {
+        box(at);
+        set.props().tap("box.tap", at, 1.35, 1.75, BOX);
     }
 
     private void box() {
@@ -287,7 +338,7 @@ final class TowerGifts {
             if (!playing.contains(n)) { // what plays moves by itself
                 set.props().put(name, Prop.art(ART.get(n), at).scale(SIZE[n]).light(14));
             }
-            set.props().tap(name + ".tap", at, 1.2, n == 3 ? 1.7 : 1.35, GIFT + n);
+            set.props().tap(name + ".tap", at, 1.2, n == HORSE ? 1.7 : 1.35, GIFT + n);
             if (n == 0 && !playing.contains(0)) {
                 set.props().put(name + ".dancer", Prop.art("castle_dancer", dancer()).scale(0.7).light(15));
             }
@@ -307,13 +358,20 @@ final class TowerGifts {
     }
 
     private void play(int n) {
+        play(n, true);
+    }
+
+    /** @param tapped somebody tapped it: when it plays already, it hops */
+    private void play(int n, boolean tapped) {
         if (n < 0 || n >= EveningRules.GIFTS || n >= rules.get().gifts() || n == onItsWay) {
             return;
         }
         Spot at = place(n);
         if (!playing.add(n)) { // it plays on
-            set.props().bounce("gift." + n);
-            kit.stage().sound(at, "block.note_block.chime", 0.5, 1.6);
+            if (tapped) {
+                set.props().bounce("gift." + n);
+                kit.stage().sound(at, "block.note_block.chime", 0.5, 1.6);
+            }
             return;
         }
         set.after(PLAYS[n], () -> {
@@ -325,7 +383,7 @@ final class TowerGifts {
             case 0 -> music(at);
             case 1 -> kitten(at);
             case 2 -> stars(at);
-            case 3 -> horse(at);
+            case HORSE -> horse(at);
             default -> snow(at);
         }
     }
@@ -418,6 +476,9 @@ final class TowerGifts {
             int k = i;
             set.after(2 + i * 5, () -> {
                 set.props().glide("gift.3", new Spot(at.x(), at.y(), at.z(), at.yaw(), k == 23 ? 0 : lean), 5);
+                if (rider != null) { // up and down with it, gently
+                    kit.stage().sway(rider, saddle().ahead(k == 23 ? 0 : lean * 0.009, 0).plus(0, k % 2 * 0.05, 0), 5);
+                }
                 kit.stage().sound(at, "entity.horse.gallop", loud, 1.5);
                 if (k % 6 == 0) {
                     kit.stage().sparkle(at.plus(0, 1.7, 0), Particle.HEART, 1, 0.3, 0);
@@ -425,6 +486,40 @@ final class TowerGifts {
             });
         }
         set.after(124, () -> kit.stage().sound(at, "entity.horse.breathe", 0.8, 1.5));
+    }
+
+    private Spot saddle() {
+        return place(HORSE).plus(0, SADDLE, 0);
+    }
+
+    /** Whoever tapped it is up in the saddle, when nobody else is. */
+    private void ride(Player p) {
+        if (rules.get().gifts() <= HORSE || onItsWay == HORSE) {
+            return;
+        }
+        if (rider == null && kit.stage().sit(p, saddle())) {
+            rider = p.getUniqueId();
+            kit.stage().sound(saddle(), "entity.horse.saddle", 0.8, 1.2);
+        }
+        if (p.getUniqueId().equals(rider)) {
+            until = ticks + RIDE;
+        }
+    }
+
+    /** On and on until the ride is over, or she has got down by herself: then she stands beside it. */
+    private void riding() {
+        if (rider == null) {
+            return;
+        }
+        boolean sits = kit.stage().sits(rider);
+        if (sits && (playing.contains(HORSE) || ticks < until)) {
+            play(HORSE, false);
+            return;
+        }
+        Spot at = place(HORSE);
+        Spot middle = kit.site().spot("tower_room").plus(2, 0, 2);
+        kit.stage().rise(rider, at.facing(middle).ahead(1.35, 0).facing(at));
+        rider = null;
     }
 
     /** It is shaken, and it snows in the whole room. */
@@ -451,6 +546,14 @@ final class TowerGifts {
 
     void tick() {
         ticks++;
+        riding();
+    }
+
+    void left(UUID player) {
+        if (player.equals(rider)) {
+            kit.stage().rise(rider, null);
+            rider = null;
+        }
     }
 
     void second() {
@@ -465,13 +568,13 @@ final class TowerGifts {
         }
         open = true;
         stands();
-        if (opening) {
+        if (opening || arriving) {
             return;
         }
         if (waits()) {
             if (!set.props().has("box.body")) {
                 taps = 0;
-                box(boxAt());
+                down(boxAt());
             }
             if (ticks % 60 < 20) { // it wants to be opened
                 set.props().bounce("box.lid");
@@ -492,7 +595,12 @@ final class TowerGifts {
         taps = 0;
         onItsWay = -1;
         opening = false;
+        arriving = false;
         playing.clear();
+        if (rider != null) {
+            kit.stage().rise(rider, null);
+            rider = null;
+        }
         open = false;
         unseen = 0;
     }

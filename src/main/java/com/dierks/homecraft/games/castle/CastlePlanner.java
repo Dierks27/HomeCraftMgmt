@@ -1271,7 +1271,7 @@ public final class CastlePlanner {
             b.put(TX + c[0], ROOM + 6, TZ + c[1], CHAIN);
             b.put(TX + c[0], ROOM + 5, TZ + c[1], HANGING);
         }
-        int[][] gifts = {{15, 28}, {14, 31}, {18, 34}, {26, 32}, {26, 29}};
+        int[][] gifts = {{24, 31}, {14, 31}, {18, 34}, {26, 32}, {26, 29}}; // none beside the bed: a tap there goes home
         for (int[] g : gifts) {
             places.gifts.add(cell(g[0], ROOM, g[1]));
         }
@@ -1811,6 +1811,7 @@ public final class CastlePlanner {
         places.spots.put("tower_room", spot(18.5, ROOM, 26.5, 180, 0));
         places.spots.put("balcony", spot(20.5, ROOM, 38.5, 0, 15));
         places.spots.put("balcony_door", spot(20.5, ROOM + 2.3, 36.9, 0, 0));
+        places.spots.put("bed", spot(BED_X + 1.2, ROOM + 0.9, BED_Z + 1.5, -90, 0)); // over its blanket
         places.spots.put("table", spot(TABLE_X + 0.5, FEET + 1, TABLE_Z + 0.5, 0, 0));
         places.spots.put("mirror", spot(33.02, GALLERY, 50, -90, 0));
         places.spots.put("unicorn", spot(60.5, FEET, 74.5, 0, 0));

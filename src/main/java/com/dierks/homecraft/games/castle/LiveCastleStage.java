@@ -88,6 +88,8 @@ final class LiveCastleStage implements CastleStage {
     private final Set<UUID> helmets = new HashSet<>();
     /** The chests and hat boxes whose lids are up. */
     private final Set<Cell> lids = new HashSet<>();
+    /** What each visitor who sits sits on. */
+    private final Map<UUID, Entity> seats = new HashMap<>();
 
     LiveCastleStage(Castle game) {
         this.game = game;
@@ -454,6 +456,61 @@ final class LiveCastleStage implements CastleStage {
     @Override
     public void reward(Player player, CastleActivity activity) {
         CastleRewards.pay(game.games(), game, game.settings(), player, activity.id());
+    }
+
+    // ---- sitting ------------------------------------------------------------------------------------------------------------------------
+
+    @Override
+    public boolean sit(Player player, Spot at) {
+        World w = world();
+        if (w == null || !game.visiting(player.getUniqueId()) || player.isInsideVehicle()
+                || !w.isChunkLoaded((int) Math.floor(at.x()) >> 4, (int) Math.floor(at.z()) >> 4)) {
+            return false;
+        }
+        rise(player.getUniqueId(), null);
+        Entity seat = w.spawn(location(w, at), ItemDisplay.class, d -> WorldEntities.tag(d, game, null));
+        seats.put(player.getUniqueId(), seat);
+        player.setRotation(at.yaw(), 10);
+        if (!seat.addPassenger(player)) {
+            rise(player.getUniqueId(), null);
+            return false;
+        }
+        return true;
+    }
+
+    /** Whether it is something a visitor sits on. */
+    boolean seat(Entity e) {
+        return seats.containsValue(e);
+    }
+
+    @Override
+    public boolean sits(UUID player) {
+        Entity seat = seats.get(player);
+        return seat != null && seat.isValid() && seat.getPassengers().stream().anyMatch(p -> p.getUniqueId().equals(player));
+    }
+
+    @Override
+    public void sway(UUID player, Spot to, int ticks) {
+        if (seats.get(player) instanceof Display seat && seat.isValid()) {
+            seat.setTeleportDuration(Math.max(0, Math.min(59, ticks)));
+            seat.teleport(location(seat.getWorld(), to), io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS);
+        }
+    }
+
+    @Override
+    public void rise(UUID player, Spot to) {
+        Entity seat = seats.get(player);
+        if (seat == null) {
+            return;
+        }
+        seat.eject(); // while it still counts as a seat: the guard lets them
+        seats.remove(player);
+        seat.remove();
+        Player p = Bukkit.getPlayer(player);
+        World w = world();
+        if (to != null && p != null && w != null && game.visiting(player)) {
+            game.games().sessions().teleport(p, location(w, to));
+        }
     }
 
     // ---- the sky -----------------------------------------------------------------------------------------------------------------------

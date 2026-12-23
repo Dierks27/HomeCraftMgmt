@@ -1,9 +1,12 @@
 package com.dierks.homecraft.games.castle;
 
 import com.dierks.homecraft.games.gen.api.Box;
+import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -56,6 +59,35 @@ class CastleComfortTest {
         assertTrue(d.tap(LILAH, HomeDoor.From.BED, 12, 64, 10), "and another tap begins again");
         d.forget(LILAH);
         assertNull(d.from(LILAH), "gone some other way: nothing is waiting");
+    }
+
+    /** The kitten sits near the bed: whoever taps on at something else is playing, not going to bed. */
+    @Test
+    void aTapOnAnythingElseMeansSheStays() {
+        HomeDoor d = new HomeDoor();
+        assertFalse(d.stay(LILAH));
+        for (HomeDoor.From from : new HomeDoor.From[]{HomeDoor.From.BED, HomeDoor.From.DOOR}) {
+            d.tap(LILAH, from, 10, 64, 10);
+            assertTrue(d.stay(LILAH));
+            assertFalse(d.stay(LILAH), "said once");
+            assertEquals(HomeDoor.Do.NOTHING, d.tick(LILAH, 10, 64, 10));
+        }
+        d.tap(LILAH, HomeDoor.From.ITEM, 10, 64, 10);
+        assertFalse(d.stay(LILAH), "the Home item is meant");
+        assertEquals(HomeDoor.Do.PETALS, d.tick(LILAH, 10, 64, 10));
+
+        FakeStage stage = new FakeStage();
+        List<String> told = new ArrayList<>();
+        stage.taps.other(p -> told.add(p.getName()));
+        stage.taps.answer(CastleSite.BED, tap -> { });
+        stage.taps.answer(CastleSite.HOME, tap -> { });
+        Player lilah = stage.join("Lilah", true);
+        stage.tap(lilah, CastleSite.BED);
+        stage.tap(lilah, CastleSite.HOME);
+        stage.tap(lilah, "nothing");
+        assertTrue(told.isEmpty(), "a way home, and what nobody answers");
+        stage.tap(lilah, "gift:1");
+        assertEquals(List.of("Lilah"), told);
     }
 
     @Test

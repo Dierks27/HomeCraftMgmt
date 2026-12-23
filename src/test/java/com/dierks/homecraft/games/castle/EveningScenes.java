@@ -87,6 +87,7 @@ final class EveningScenes {
             b.stage.kit.evening().finished(List.of(b.lilah), CastleActivity.TIARA);
             b.stage.run(32);
             b.draw(eye(40.5, 16, 42, 180, -4), "a-rose");
+            b.draw(eye(40.5, 16, 48, 180, -6), "the-window");
             b.stage.run(130);
             b.finished(CastleActivity.BALL);
             b.stage.run(160);
@@ -100,8 +101,13 @@ final class EveningScenes {
             b.draw(eye(20.5, 38, 39.3, -4, 4), "fireworks");
             b.draw(eye(20.5, 38, 39.4, 0, 34), "the-animals");
             b.draw(new View(36, 18, 82, 150, -22, 80, ALL), "fireworks-from-the-garden");
-            b.stage.run(CastleEvening.SHOW);
-            b.draw(eye(20.5, 38, 39.2, 176, 6), "a-present-behind-her");
+            b.stage.run(CastleEvening.SHOW - 250 + 40);
+            b.draw(eye(20.5, 38, 38.4, 0, -2), "the-present-comes");
+            b.stage.run(18);
+            b.draw(eye(20.5, 38, 38.4, 0, -50), "over-her-head");
+            b.stage.run(14);
+            b.draw(eye(20.5, 38, 39.2, 180, 4), "through-the-door");
+            b.stage.run(40);
             b.at(19.5, 38, 32.6);
             b.draw(eye(19.6, 38, 33.2, 142, 14), "the-present");
             for (int i = 0; i < 3; i++) {
@@ -111,6 +117,21 @@ final class EveningScenes {
             b.draw(eye(19.6, 38, 33.2, 142, 10), "pop");
             b.stage.run(50);
             b.draw(eye(19.6, 38, 33.2, 142, 10), "what-was-in-it");
+            b.stage.run(CastleEvening.ALL);
+            b.at(20.5, 38, 30.5);
+            b.draw(eye(20.5, 38, 29.5, 114, 12), "nothing-left-but-bed");
+            EveningScenes e = new EveningScenes(half, true, dir, w, h);
+            e.at(20.5, 38, 38.4);
+            e.stage.tap(e.lilah, CastleSite.BELL);
+            e.stage.run(30);
+            e.draw(eye(20.2, 38, 37.6, -48, 10), "the-bell-too-early");
+            EveningScenes f = new EveningScenes(half, false, dir, w, h);
+            f.at(20.5, 38, 38.4);
+            f.stage.tap(f.lilah, CastleSite.BELL);
+            f.stage.run(30);
+            f.draw(eye(20.2, 38, 37.6, -48, 10), "the-bell-too-early-without-pack");
+            f.at(40.5, 16, 44);
+            f.draw(eye(40.5, 16, 46, 180, -6), "the-window-without-pack");
         }
         if (only.isEmpty() || only.equals("tower")) {
             String five = half.replace("gifts=0", "gifts=5");
@@ -118,6 +139,7 @@ final class EveningScenes {
             t.at(20.5, 38, 28.5);
             t.draw(new View(24.6, 40.1, 26.4, 70, 12, 84, ALL), "tower-west");
             t.draw(new View(16, 40.1, 27, -40, 14, 84, ALL), "tower-east");
+            t.draw(eye(25, 38, 27.2, 40, 16), "up-the-stair");
             t.stage.tap(t.lilah, "gift:2");
             t.stage.run(120);
             t.draw(new View(22.6, 39.62, 33.4, 140, -26, 84, ALL), "stars");

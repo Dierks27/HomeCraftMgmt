@@ -38,6 +38,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityDismountEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.hanging.HangingPlaceEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
@@ -72,7 +73,8 @@ import java.util.logging.Logger;
  * her session is handed over in place, as the Floor Is Lava does it.
  *
  * <p><b>Going home</b> ({@link HomeDoor}): one tap on a pink door, on the bed in the tower or on the Home item in the last
- * pocket, three seconds of petals, and she is back where she came from: the Clubhouse, or home. Walking away stops it.
+ * pocket, three seconds of petals, and she is back where she came from: the Clubhouse, or home. Walking away stops it, and
+ * so does a tap on anything else after a door or the bed.
  * {@code /hcm leave} always goes home. An hour without a step or a tap ({@link CastleIdle}), or a restart a minute away,
  * sends a visitor home too.
  *
@@ -119,6 +121,11 @@ public final class Castle implements Game {
         this.taps = new CastleTaps(this);
         taps.answer(CastleSite.HOME, tap -> goHome(tap.player(), HomeDoor.From.DOOR));
         taps.answer(CastleSite.BED, tap -> goHome(tap.player(), HomeDoor.From.BED));
+        taps.other(p -> {
+            if (doors.stay(p.getUniqueId())) {
+                stays(p);
+            }
+        });
         this.kit = new CastleKit(this::site, this::visitors, stage, taps, new CastleLevels(new CastleLevels.Store() {
             @Override
             public Map<String, Long> load(UUID player) throws Exception {
@@ -142,7 +149,7 @@ public final class Castle implements Game {
             public void save(String line) throws Exception {
                 new GenMetaDao(plugin().database()).set(EVENING_KEY, line);
             }
-        }, () -> games().clock().dayKey());
+        }, () -> games().clock().dayKey(), this::log);
         rooms.addAll(rooms(kit, System::currentTimeMillis));
     }
 
@@ -156,9 +163,9 @@ public final class Castle implements Game {
         all.add(new CastleScenery(kit, () -> offered(all)));
         all.add(new TeaParty(kit, clock));
         all.add(new RoyalBall(kit));
-        all.add(new TiaraHunt(kit, clock));
+        all.add(new TiaraHunt(kit));
         all.add(new LadyThimble(kit, () -> offered(all), clock));
-        kit.evening().after(() -> all.stream().anyMatch(CastleRoom::busy));
+        kit.evening().after(a -> all.stream().anyMatch(r -> r.busy() && (a == null || r.activity() == a)));
         return all;
     }
 
@@ -318,6 +325,11 @@ public final class Castle implements Game {
                 e.setCancelled(true);
             }
         });
+        g.on(this, EntityDismountEvent.class, EventPriority.HIGH, false, e -> {
+            if (stage.seat(e.getDismounted())) {
+                e.setCancelled(false); // the games' guard keeps a racer in the boat; from a rocking horse one may get down
+            }
+        });
         taps.start(g);
         g.every(this, 1, 1, this::tick);
         g.every(this, 20, 20, this::second);
@@ -452,14 +464,17 @@ public final class Castle implements Game {
         Location l = p.getLocation();
         switch (doors.tick(id, l.getX(), l.getY(), l.getZ())) {
             case PETALS -> petals(p, l, done, from);
-            case STAYED -> {
-                p.sendActionBar(Text.of(CastleText.STAYING));
-                sound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.4f, 0.8f);
-            }
+            case STAYED -> stays(p);
             case GO -> sendBack(p);
             case NOTHING -> {
             }
         }
+    }
+
+    /** The petals are gone: she is still here. */
+    private static void stays(Player p) {
+        p.sendActionBar(Text.of(CastleText.STAYING));
+        sound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.4f, 0.8f);
     }
 
     /** One tick of the ring: petals that circle up round them, a chime every half second, a lullaby from the bed. */
@@ -513,6 +528,9 @@ public final class Castle implements Game {
             }
         }
         toy.second();
+        if (s.visitors().isEmpty()) {
+            kit.evening().retry(); // nothing, but for an evening the database didn't take
+        }
         alive(s, kit::second, CastleRoom::second);
     }
 

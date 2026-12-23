@@ -20,6 +20,7 @@ import java.util.UUID;
  *   <li>{@code dressup:own:<piece>} = 1: the piece is theirs (a starter needs no row);</li>
  *   <li>{@code dressup:wear:<piece>} = 1: they have it on (at most one of a kind, kept so by {@link #wear});</li>
  *   <li>{@code dressup:goal:<goal>}: how far a picture goal is;</li>
+ *   <li>{@code dressup:page}: the Wardrobe's page they used last ({@link WardrobePage}; no row: the princess's);</li>
  *   <li>{@code unicorn:own} = 1: the unicorn is theirs.</li>
  * </ul>
  * A buy writes the piece's row and takes the tokens in one transaction ({@link #buy}), so a second click finds the row
@@ -30,6 +31,7 @@ public final class DressDao {
     static final String OWN = "dressup:own:";
     static final String WEAR = "dressup:wear:";
     static final String GOAL = "dressup:goal:";
+    static final String PAGE = "dressup:page";
     /** The unicorn's row. */
     public static final String UNICORN = "unicorn:own";
 
@@ -42,7 +44,8 @@ public final class DressDao {
     }
 
     /** One player's rows. */
-    public record Rows(Set<String> owned, Set<String> worn, Map<Goal, Long> goals, boolean unicorn) {
+    public record Rows(Set<String> owned, Set<String> worn, Map<Goal, Long> goals, boolean unicorn,
+                       WardrobePage page) {
     }
 
     /** Everything of {@code player}'s. */
@@ -53,6 +56,7 @@ public final class DressDao {
             Set<String> worn = new TreeSet<>();
             Map<Goal, Long> goals = new LinkedHashMap<>();
             boolean unicorn = false;
+            WardrobePage page = WardrobePage.PRINCESS;
             try (PreparedStatement ps = c.prepareStatement(
                     "SELECT counter, value FROM player_counters WHERE player = ? AND (counter LIKE 'dressup:%'"
                             + " OR counter = ?)")) {
@@ -64,6 +68,8 @@ public final class DressDao {
                         long value = rs.getLong(2);
                         if (key.equals(UNICORN)) {
                             unicorn = value > 0;
+                        } else if (key.equals(PAGE)) {
+                            page = WardrobePage.of(value);
                         } else if (key.startsWith(OWN) && value > 0) {
                             owned.add(key.substring(OWN.length()));
                         } else if (key.startsWith(WEAR) && value > 0) {
@@ -77,7 +83,7 @@ public final class DressDao {
                     }
                 }
             }
-            return new Rows(owned, worn, goals, unicorn);
+            return new Rows(owned, worn, goals, unicorn, page);
         }
     }
 
@@ -156,6 +162,14 @@ public final class DressDao {
             for (String id : outfit.ids()) {
                 set(c, player, WEAR + id, 1);
             }
+            return null;
+        });
+    }
+
+    /** Remember the Wardrobe's page {@code player} turned to. */
+    public void page(UUID player, WardrobePage page) throws SQLException {
+        database.transaction(c -> {
+            set(c, player, PAGE, page.ordinal());
             return null;
         });
     }

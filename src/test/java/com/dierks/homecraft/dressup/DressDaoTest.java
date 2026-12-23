@@ -138,6 +138,18 @@ class DressDaoTest {
     }
 
     @Test
+    void theirPageIsRemembered() throws Exception {
+        assertEquals(WardrobePage.PRINCESS, dao.load(lilah).page(), "no row: the princess's page");
+        dao.page(other, WardrobePage.GENTLEMAN);
+        assertEquals(WardrobePage.GENTLEMAN, dao.load(other).page());
+        assertEquals(WardrobePage.PRINCESS, dao.load(lilah).page(), "his page is not hers");
+        dao.wear(other, Outfit.of(List.of("suit_tuxedo")));
+        assertEquals(WardrobePage.GENTLEMAN, dao.load(other).page(), "a change of clothes keeps it");
+        dao.page(other, WardrobePage.PRINCESS);
+        assertEquals(WardrobePage.PRINCESS, dao.load(other).page());
+    }
+
+    @Test
     void aGoalCountsUp() throws Exception {
         assertEquals(3, dao.addGoal(lilah, Goal.FLOWERS, 3));
         assertEquals(10, dao.addGoal(lilah, Goal.FLOWERS, 7));

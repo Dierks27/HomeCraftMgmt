@@ -27,7 +27,8 @@ class DressupBackfillTest {
         List<String> added = HomeCraftManagement.backfillConfig(old, LayoutFixtures.bundled());
         for (String key : List.of("dressup.enabled", "dressup.worlds", "dressup.show_in", "dressup.mirror",
                 "dressup.prices.tiara_silver", "dressup.prices.wings_butterfly", "dressup.goals.flowers",
-                "dressup.goals.jumps", "unicorn.enabled", "unicorn.price", "unicorn.worlds", "unicorn.speed",
+                "dressup.goals.jumps", "dressup.prices.suit_dinner", "dressup.prices.cape_starlight",
+                "dressup.goals.teas", "dressup.goals.dances", "dressup.goals.fish", "unicorn.enabled", "unicorn.price", "unicorn.worlds", "unicorn.speed",
                 "unicorn.jump", "unicorn.horn", "unicorn.horn_forward", "unicorn.horn_up", "unicorn.trail",
                 "unicorn.flowers", "unicorn.follow", "unicorn.come_distance", "unicorn.soft_landing")) {
             assertTrue(added.contains(key), key + " in " + added);
@@ -53,6 +54,7 @@ class DressupBackfillTest {
         List<String> added = HomeCraftManagement.backfillConfig(mine, LayoutFixtures.bundled());
         assertFalse(added.contains("dressup.enabled"));
         assertFalse(added.contains("unicorn.price"));
+        assertTrue(added.contains("dressup.prices.suit_prince"), "a file with some prices gets the new ones: " + added);
         assertFalse(mine.getBoolean("dressup.enabled"), "switched off stays off");
         assertEquals(5, mine.getInt("dressup.prices.dress_blue"));
         assertEquals(40, mine.getInt("dressup.prices.dress_purple"), "and the rest filled in");

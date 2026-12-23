@@ -33,10 +33,14 @@ final class CastleScenery implements CastleRoom {
     private static final String UNICORN = "unicorn";
     private static final String MIRROR = "mirror";
     /** What the mirror shows while nobody stands before it, one after the other. */
-    private static final List<List<String>> WINDOW = List.of(List.of("crown_gold", "dress_pink"),
-            List.of("tiara_silver", "dress_blue", "shoes_glass"), List.of("hat_princess", "dress_purple", "wings_fairy"),
-            List.of("crown_flower", "dress_green", "wings_butterfly"), List.of("tiara_star", "dress_yellow", "shoes_gold"),
-            List.of("crown_gold", "dress_rainbow", "shoes_ruby", "wings_fairy"));
+    private static final List<Body> WINDOW = List.of(Body.person("alex", "crown_gold", "dress_pink"),
+            Body.person("alex", "tiara_silver", "dress_blue", "shoes_glass"),
+            Body.person("alex", "hat_princess", "dress_purple", "wings_fairy"),
+            Body.person("alex", "crown_flower", "dress_green", "wings_butterfly"),
+            Body.person("alex", "tiara_star", "dress_yellow", "shoes_gold"),
+            Body.person("alex", "crown_gold", "dress_rainbow", "shoes_ruby", "wings_fairy"),
+            Body.gentleman("steve", "hat_top", "suit_tuxedo", "shoes_patent", "cape_opera"),
+            Body.gentleman("kai", "crown_king", "suit_prince", "shoes_riding", "cape_royal"));
 
     private final CastleKit kit;
     private final CastleSet set;
@@ -57,7 +61,7 @@ final class CastleScenery implements CastleRoom {
         kit.taps().answer(UNICORN, tap -> hello());
         kit.taps().answer(MIRROR, tap -> {
             kit.stage().sound(tap.player(), "block.amethyst_block.chime", 0.8, 1.5);
-            kit.screens().wardrobe(tap.player());
+            kit.screens().wardrobe(tap.player(), null);
         });
     }
 
@@ -193,7 +197,7 @@ final class CastleScenery implements CastleRoom {
             List<String> on = kit.stage().outfit(before);
             who.dress(Body.person("alex").like(before.getUniqueId()).wearing(on.isEmpty() ? List.of("crown_gold") : on));
         } else if (seconds % 12 == 1 || who.body().as() != null) {
-            who.dress(Body.person("alex").wearing(WINDOW.get(seconds / 12 % WINDOW.size())));
+            who.dress(WINDOW.get(seconds / 12 % WINDOW.size()));
         }
     }
 

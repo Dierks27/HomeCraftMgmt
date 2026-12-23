@@ -25,7 +25,7 @@ public final class CastleSignArt {
     }
 
     static List<Art> all() {
-        return List.of(note(), tiara(), house(), bell(), gift(), rose(true), rose(false), portcullis(), pennant(), mirror(),
+        return List.of(note(), bowTie(), tiara(), house(), bell(), gift(), rose(true), rose(false), portcullis(), pennant(), mirror(),
                 turtle(), rabbit(), fox(), stand(), toy());
     }
 
@@ -39,6 +39,22 @@ public final class CastleSignArt {
         }
         m.box(-3.4, 11.4, -0.9, 6.2, 14.2, 0.9, 0).box(-3.4, 13.2, -1.1, 6.2, 14.2, 1.1, 1);
         return m.flip().plain(Material.NOTE_BLOCK, 0.8).done();
+    }
+
+    /** A black bow tie on a white shirt front, for a gentleman. */
+    private static Art bowTie() {
+        Model m = new Model("castle_bow_tie", 0x23252F, 0x4A4E60, 0x8A90A8, WHITE, 0xDDE1EC, 0x343848, GOLD);
+        m.box(-6, 0, 0, 6, 12, 1, 3).box(-6, 12, 0, -2, 14, 1, 3).box(2, 12, 0, 6, 14, 1, 3); // the shirt and its collar
+        m.box(-3.4, 0, -0.15, -2.8, 6, 0, 4).box(2.8, 0, -0.15, 3.4, 6, 0, 4);
+        for (int s = -1; s <= 1; s += 2) { // the lapels at its sides, and the tie's two ends
+            m.box(s * 5, 0, -0.6, s * 7.4, 8, 0.2, 5).box(s * 6, 8, -0.6, s * 7.4, 13, 0.2, 5);
+            m.box(s * 1.2, 7.6, -1.6, s * 3, 11.2, -0.2, 0).box(s * 3, 6.8, -1.7, s * 4.8, 12, -0.2, 0)
+                    .box(s * 4.8, 6, -1.8, s * 6.6, 12.8, -0.2, 0).box(s * 2, 9.6, -1.95, s * 5.8, 10.6, -1.5, 1);
+        }
+        m.box(-1.4, 7.6, -2.3, 1.4, 11.2, 0, 1).box(-1, 9.6, -2.5, 0.2, 10.8, -2.2, 2);
+        m.block(0, 1.2, -0.2, 1.1, 1.1, 0.5, 6).block(0, 4, -0.2, 1.1, 1.1, 0.5, 6);
+        return m.plain(Material.WHITE_WOOL, 0, 0, 0.05, 0.7, 0.75, 0.05).plain(Material.BLACK_WOOL, 0, 0.42, 0, 0.8, 0.28, 0.14)
+                .done();
     }
 
     /** A gold tiara with a big pink jewel, for the lost tiara. */

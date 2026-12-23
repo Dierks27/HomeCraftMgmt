@@ -3,6 +3,7 @@ package com.dierks.homecraft.pack;
 import com.dierks.homecraft.dressup.DressCatalog;
 import com.dierks.homecraft.dressup.Piece;
 import com.dierks.homecraft.dressup.Piece.Kind;
+import com.dierks.homecraft.dressup.WardrobePage;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -27,6 +28,7 @@ import java.util.TreeSet;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -44,6 +46,9 @@ class DressArtTest {
     /** The layer types these assets use, with the size of the sheet each one's model reads. */
     private static final Map<String, int[]> LAYERS = Map.of("humanoid", new int[]{64, 32},
             "humanoid_leggings", new int[]{64, 32}, "wings", new int[]{64, 32}, "horse_body", new int[]{64, 64});
+
+    /** What is worn on the face itself, and so over it. */
+    private static final Set<String> FACE = Set.of("monocle_gold", "moustache_curly");
 
     private static JsonObject json(String path) {
         byte[] bytes = FILES.get(path);
@@ -154,8 +159,8 @@ class DressArtTest {
             assertEquals("minecraft:item/generated", model.get("parent").getAsString());
             assertEquals("hcm:item/dressup/" + name, model.getAsJsonObject("textures").get("layer0").getAsString());
         }
-        assertEquals(DressCatalog.ALL.size() + 3, seen.size(), "every piece, the unicorn's horn to call it, the mirror"
-                + " and the hanger");
+        assertEquals(DressCatalog.ALL.size() + 5, seen.size(), "every piece, the unicorn's horn to call it, the mirror,"
+                + " the hanger and the two pages");
     }
 
     @Test
@@ -170,17 +175,40 @@ class DressArtTest {
             JsonObject model = json(ClubModels.itemPath(name)).getAsJsonObject("model");
             assertEquals("minecraft:model", model.get("type").getAsString());
             assertEquals("hcm:item/placeholder/" + name, model.get("model").getAsString());
-            JsonObject tint = model.getAsJsonArray("tints").get(0).getAsJsonObject();
-            assertEquals("minecraft:constant", tint.get("type").getAsString());
-            int value = tint.get("value").getAsInt();
-            assertEquals(DressArt.SHADOW_TINT, value);
-            assertTrue((value >> 16 & 0xFF) < 0x50 && (value >> 8 & 0xFF) < 0x50 && (value & 0xFF) < 0x60, "dark");
-            JsonObject flat = json(ClubModels.placeholderModelPath(name));
-            assertEquals("hcm:item/dressup/" + of, flat.getAsJsonObject("textures").get("layer0").getAsString(),
+            JsonObject pictures = json(ClubModels.placeholderModelPath(name)).getAsJsonObject("textures");
+            if (DressCatalog.GENTLEMAN.stream().anyMatch(p -> p.id().equals(of))) { // black in the dark is only black
+                assertFalse(model.has("tints"), name);
+                assertEquals("hcm:item/dressup/" + DressArt.LOCKED, pictures.get("layer1").getAsString(), name);
+            } else {
+                JsonObject tint = model.getAsJsonArray("tints").get(0).getAsJsonObject();
+                assertEquals("minecraft:constant", tint.get("type").getAsString());
+                int value = tint.get("value").getAsInt();
+                assertEquals(DressArt.SHADOW_TINT, value, name);
+                assertTrue((value >> 16 & 0xFF) < 0x60 && (value >> 8 & 0xFF) < 0x60 && (value & 0xFF) < 0x60, "dark");
+                assertFalse(pictures.has("layer1"), "the princess's page is as it was: " + name);
+            }
+            assertEquals("hcm:item/dressup/" + of, pictures.get("layer0").getAsString(),
                     "the piece's own picture: no second PNG to repaint");
             assertFalse(FILES.containsKey(DressArt.iconPath(name)));
         }
         assertEquals(DressCatalog.ALL.size() + 1, n, "every piece, and the unicorn");
+    }
+
+    @Test
+    void aGentlemansPieceNotOwnedYetIsBehindFrostedGlassWithAPadlock() throws IOException {
+        BufferedImage pane = image(DressArt.iconPath(DressArt.LOCKED));
+        int through = 0;
+        int lock = 0;
+        for (int y = 0; y < 32; y++) {
+            for (int x = 0; x < 32; x++) {
+                int a = pane.getRGB(x, y) >>> 24;
+                assertTrue(a >= 0x80, "nowhere clear");
+                lock += a == 255 ? 1 : 0;
+                through += a < 255 ? 1 : 0;
+                assertTrue(a < 255 || x >= 20 && y >= 12, "the padlock keeps to its corner: " + x + "," + y);
+            }
+        }
+        assertTrue(lock > 80 && through > 800, lock + " " + through);
     }
 
     // ---- what is worn on the head ------------------------------------------------------------------------------------
@@ -199,7 +227,7 @@ class DressArtTest {
             assertEquals("hcm:item/dressup/" + id + "_worn", onHead.getAsJsonObject("model").get("model").getAsString());
             assertEquals("hcm:item/placeholder/" + id, model.getAsJsonObject("fallback").get("model").getAsString(),
                     "in a hand, a menu, on the ground: the picture");
-            boxModel(DressArt.wornModelPath(id + "_worn"), id, true);
+            boxModel(DressArt.wornModelPath(id + "_worn"), id, !FACE.contains(id));
         }
     }
 
@@ -297,8 +325,11 @@ class DressArtTest {
                 String file = "assets/hcm/textures/entity/equipment/" + type + "/" + texture.substring(4) + ".png";
                 assertEquals(DressArt.layerPath(type, texture.substring(4)), file);
                 BufferedImage img = image(file);
-                assertEquals(size[0], img.getWidth(), file);
-                assertEquals(size[1], img.getHeight(), file);
+                // the client reads a sheet by its proportions: a suit's is twice as fine
+                Piece piece = DressCatalog.get(texture.substring(4));
+                int fine = piece != null && DressCatalog.page(piece) == WardrobePage.GENTLEMAN ? 2 : 1;
+                assertEquals(size[0] * fine, img.getWidth(), file);
+                assertEquals(size[1] * fine, img.getHeight(), file);
             }
         }
         int dresses = DressCatalog.of(Kind.DRESS).size();
@@ -310,7 +341,7 @@ class DressArtTest {
 
     @Test
     void aDressIsABodiceWithSleevesAndASkirtAndShoesAreOnlyOnTheFeet() throws IOException {
-        for (Piece p : DressCatalog.of(Kind.DRESS)) {
+        for (Piece p : DressCatalog.of(Kind.DRESS, WardrobePage.PRINCESS)) {
             JsonObject layers = json(DressArt.equipmentPath(p.id())).getAsJsonObject("layers");
             assertEquals(Set.of("humanoid", "humanoid_leggings"), layers.keySet(),
                     "the chest piece draws the humanoid layer, the legs piece the leggings layer");
@@ -337,7 +368,7 @@ class DressArtTest {
                         .getAsString());
             }
         }
-        for (Piece p : DressCatalog.of(Kind.SHOES)) {
+        for (Piece p : DressCatalog.of(Kind.SHOES, WardrobePage.PRINCESS)) {
             assertEquals(Set.of("humanoid"), json(DressArt.equipmentPath(p.id())).getAsJsonObject("layers").keySet());
             BufferedImage img = image(DressArt.layerPath("humanoid", p.id()));
             int feet = solid(img, 0, 16, 16, 32);
@@ -352,7 +383,7 @@ class DressArtTest {
 
     @Test
     void wingsArePaintedWhereTheElytrasModelReadsThem() throws IOException {
-        for (Piece p : DressCatalog.of(Kind.WINGS)) {
+        for (Piece p : DressCatalog.of(Kind.WINGS, WardrobePage.PRINCESS)) {
             assertEquals(Set.of("wings"), json(DressArt.equipmentPath(p.id())).getAsJsonObject("layers").keySet());
             BufferedImage img = image(DressArt.layerPath("wings", p.id()));
             // the wing's outer face: 10 x 20 at (36, 2) on the elytra's 64 x 32 sheet
@@ -362,6 +393,143 @@ class DressArtTest {
         }
         assertFalse(java.util.Arrays.equals(DressArt.wings(DressCatalog.get("wings_fairy")),
                 DressArt.wings(DressCatalog.get("wings_butterfly"))));
+    }
+
+    // ---- the gentleman's page ----------------------------------------------------------------------------------------
+
+    /** Whether a dot of a fine sheet is painted, in skin pixels from the top left of the 64 x 32 layout. */
+    private static boolean painted(BufferedImage img, double u, double v) {
+        return img.getRGB((int) (u * 2), (int) (v * 2)) >>> 24 == 255;
+    }
+
+    private static int bright(BufferedImage img, double u, double v) {
+        int p = img.getRGB((int) (u * 2), (int) (v * 2));
+        return (p >> 16 & 255) + (p >> 8 & 255) + (p & 255);
+    }
+
+    @Test
+    void aSuitIsAJacketAndTrousersAndNeverASkirt() throws IOException {
+        for (Piece p : DressCatalog.of(Kind.DRESS, WardrobePage.GENTLEMAN)) {
+            String id = p.id();
+            assertEquals(Set.of("humanoid", "humanoid_leggings"),
+                    json(DressArt.equipmentPath(id)).getAsJsonObject("layers").keySet());
+            BufferedImage top = image(DressArt.layerPath("humanoid", id));
+            BufferedImage legs = image(DressArt.layerPath("humanoid_leggings", id));
+            assertEquals(0, solid(top, 0, 0, 64, 32), id + ": nothing on the head's part");
+            assertEquals(0, solid(top, 0, 32, 32, 64), id + ": no boots on the chest's layer");
+            for (double x = 1.25; x < 7; x += 0.5) { // the back and the chest are whole down to the waist
+                for (double y = 0.25; y < 7; y += 0.5) {
+                    assertTrue(painted(top, 20 + x, 20 + y) && painted(top, 32 + x, 20 + y), id + " at " + x + "," + y);
+                }
+            }
+            // his own hands show below the cuffs, and his own shoes below the trousers
+            double cuff = id.equals("suit_rainbow") ? 6.5 : SuitArt.WRIST;
+            for (double u = 40.25; u < 56; u += 0.5) {
+                assertTrue(painted(top, u, 20 + cuff - 0.25), id + ": a sleeve down to " + cuff);
+                assertFalse(painted(top, u, 20 + cuff + 0.25), id + ": and no further");
+                assertFalse(painted(top, u, 31.75), id);
+            }
+            for (double u = 0.25; u < 16; u += 0.5) {
+                assertTrue(painted(legs, u, 20.25) && painted(legs, u, 30.25), id + ": trouser legs all round");
+                assertFalse(painted(legs, u, 30.75), id + ": a shoe shows under them");
+            }
+            assertEquals(0, solid(legs, 80, 32, 112, 64), id + ": trousers have no sleeves");
+            assertTrue(solid(legs, 40, 54, 56, 64) > 0, id + ": and hips, under the coat");
+            // a white shirt under a bow tie, on every one but the closed tunic
+            if (!id.equals("suit_prince")) {
+                int most = 0;
+                for (double y = 3.25; y < 7; y += 0.5) {
+                    most = Math.max(most, bright(top, 23.75, 20 + y));
+                    most = Math.max(most, bright(top, 24.25, 20 + y));
+                }
+                assertTrue(most > 700, id + ": a white shirt front");
+            }
+            // with every cape and every pair of wings
+            for (Piece w : DressCatalog.of(Kind.WINGS)) {
+                assertEquals(Set.of("humanoid", "humanoid_leggings", "wings"), json(DressArt.equipmentPath(
+                        DressArt.chestAsset(id, w.id()))).getAsJsonObject("layers").keySet());
+            }
+        }
+        // no two that anybody could mix up from across the ballroom: the large colours differ
+        List<Piece> suits = DressCatalog.of(Kind.DRESS, WardrobePage.GENTLEMAN);
+        for (Piece a : suits) {
+            for (Piece b : suits) {
+                if (a != b) {
+                    double d = Math.sqrt(Math.pow((a.colour() >> 16 & 255) - (b.colour() >> 16 & 255), 2)
+                            + Math.pow((a.colour() >> 8 & 255) - (b.colour() >> 8 & 255), 2)
+                            + Math.pow((a.colour() & 255) - (b.colour() & 255), 2));
+                    assertTrue(d > 45, a.id() + " and " + b.id() + ": " + d);
+                }
+            }
+        }
+    }
+
+    @Test
+    void aBlackSuitIsNotABlob() throws IOException {
+        BufferedImage top = image(DressArt.layerPath("humanoid", "suit_tuxedo"));
+        BufferedImage legs = image(DressArt.layerPath("humanoid_leggings", "suit_tuxedo"));
+        int cloth = bright(top, 21, 27);
+        int edge = 0;
+        for (double x = 0.75; x < 3; x += 0.5) { // the lapel's light edge in the row of its peak
+            edge = Math.max(edge, bright(top, 20 + x, 22.75));
+        }
+        assertTrue(edge > cloth + 150, "a light edge on the lapels: " + edge + " over " + cloth);
+        assertTrue(bright(top, 46, 28.75) > 650, "white cuffs");
+        assertTrue(bright(legs, 1.75, 25) > bright(legs, 0.25, 25) + 80, "a braid down the trousers");
+    }
+
+    @Test
+    void aGentlemansShoesAreOnHisFeet() throws IOException {
+        for (Piece p : DressCatalog.of(Kind.SHOES, WardrobePage.GENTLEMAN)) {
+            BufferedImage img = image(DressArt.layerPath("humanoid", p.id()));
+            int feet = solid(img, 0, 32, 32, 64);
+            assertTrue(feet > 200, p.id());
+            assertEquals(feet, solid(img, 0, 0, 128, 64), p.id() + ": and nowhere else");
+            int above = solid(img, 0, 40, 32, 40 + 16);
+            assertEquals(p.id().equals("shoes_riding"), above > 0, p.id() + ": only riding boots go up to the knee");
+            assertTrue(painted(img, 1, 31.75) && painted(img, 6, 31.75), p.id() + ": a sole");
+        }
+    }
+
+    @Test
+    void aCapesTwoHalvesMeetDownTheMiddleOfTheBack() throws IOException {
+        for (Piece p : DressCatalog.of(Kind.WINGS, WardrobePage.GENTLEMAN)) {
+            assertEquals(Set.of("wings"), json(DressArt.equipmentPath(p.id())).getAsJsonObject("layers").keySet());
+            BufferedImage img = image(DressArt.layerPath("wings", p.id()));
+            int last = 0;
+            for (double r = 0.25; r < 20; r += 0.5) {
+                int wide = 0;
+                while (wide < 20 && img.getRGB(72 + wide, (int) ((r + 2) * 2)) >>> 24 == 255) {
+                    wide++;
+                }
+                // the model: a half hangs from x = 5, grown by one, turned fifteen degrees out about its shoulder
+                double x = 5 + (1 - wide / 2.0 * 1.2) * Math.cos(Math.toRadians(15))
+                        + (-1 + r * 1.1) * Math.cos(Math.toRadians(15)) * Math.sin(Math.toRadians(15));
+                assertTrue(x < 0.45 && x > -0.85, p.id() + ", row " + r + ": the half ends " + x + " from the middle");
+                assertTrue(wide >= last, p.id() + ": it only widens");
+                last = wide;
+                // and the edge is closed: the same cloth goes round to the lining
+                assertTrue(painted(img, 34.25, 2 + r) && painted(img, 35.75, 2 + r) && painted(img, 33.75, 2 + r), p.id());
+            }
+            assertEquals(0, solid(img, 44, 0, 48, 64), p.id() + ": nothing on the spine's own side");
+            assertNotEquals(img.getRGB(84, 24), img.getRGB(56, 24), p.id() + ": a lining of another colour");
+        }
+    }
+
+    @Test
+    void aMonocleLeavesTheEyeOpenAndAHatIsWorn() {
+        for (double[] b : DressArt.boxes("monocle_gold")) { // the eyes are about y 6 to 8.5, his right one near x 5
+            boolean glint = b[6] == 0xFFFFFF;
+            assertTrue(glint || !(b[0] < 4.8 && b[3] > 4.8 && b[1] < 7.2 && b[4] > 7.2), "the ring is open");
+            assertTrue(b[2] < 1.6 || b[3] < 0.8, "before the face, or its chain beside it");
+        }
+        for (double[] b : DressArt.boxes("moustache_curly")) {
+            assertTrue(b[4] < 7.5, "under the eyes: " + b[4]);
+        }
+        double tall = DressArt.boxes("hat_top").stream().mapToDouble(b -> b[4]).max().orElse(0);
+        double low = DressArt.boxes("hat_bowler").stream().mapToDouble(b -> b[4]).max().orElse(0);
+        assertTrue(tall > low + 2, "a top hat is a tall one: " + tall + " and " + low);
+        assertTrue(tall < DressArt.boxes("hat_princess").stream().mapToDouble(b -> b[4]).max().orElse(0));
     }
 
     // ---- the unicorn -------------------------------------------------------------------------------------------------

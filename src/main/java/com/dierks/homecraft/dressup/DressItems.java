@@ -112,7 +112,9 @@ public final class DressItems {
         // the components go on last, after the meta (as the Kitchen's do)
         item.setData(DataComponentTypes.MAX_STACK_SIZE, 1);
         if (standIn.name().startsWith("LEATHER_")) {
-            item.setData(DataComponentTypes.DYED_COLOR, DyedItemColor.dyedItemColor(Color.fromRGB(piece.colour())));
+            // a suit's trousers have a colour of their own
+            int dye = look.slot() == EquipmentSlot.LEGS && DressCatalog.suit(piece) ? piece.accent() : piece.colour();
+            item.setData(DataComponentTypes.DYED_COLOR, DyedItemColor.dyedItemColor(Color.fromRGB(dye)));
         }
         item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().build());
         item.setData(DataComponentTypes.TOOLTIP_DISPLAY, TooltipDisplay.tooltipDisplay().addHiddenComponents(

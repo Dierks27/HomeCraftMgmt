@@ -79,6 +79,15 @@ class DressSettingsTest {
         assertEquals(3, s.target(Goal.FLOWERS));
         assertEquals(Goal.ANIMALS.target(), s.target(Goal.ANIMALS));
         assertEquals(1, s.target(Goal.MIRROR));
+        c.set("dressup.prices.suit_prince", 15);
+        c.set("dressup.prices.suit_tuxedo", 0);
+        c.set("dressup.goals.teas", 2);
+        DressSettings t = DressSettings.parse(c, warns::add);
+        assertEquals(15, t.price(DressCatalog.get("suit_prince")));
+        assertEquals(2, t.target(Goal.TEAS));
+        assertEquals(3, t.target(Goal.DANCES));
+        assertEquals(10, t.target(Goal.FISH));
+        assertEquals(1, warns.size(), "everybody has the tuxedo: " + warns);
     }
 
     @Test

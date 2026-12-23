@@ -831,4 +831,17 @@ class RoyalBallTest {
         assertEquals(3, stage.count(Body.class));
         assertEquals(before, stage.standing.size());
     }
+
+    @Test
+    void otherCouplesComeAtEveryBallAlsoWithOneBallAVisit() {
+        List<String> ladies = new java.util.ArrayList<>();
+        for (int visit = 0; visit < 4; visit++) {
+            Player p = atBall("Guest" + visit, true);
+            stage.tap(p, "frog:0");
+            ladies.add(stage.standing.values().stream().filter(s -> s.body != null)
+                    .anyMatch(s -> s.body.outfit().contains("dress_pink")) ? "pink" : "rainbow");
+            stage.leave(p);
+        }
+        assertEquals(List.of("pink", "rainbow", "pink", "rainbow"), ladies, "her own pink dress first");
+    }
 }

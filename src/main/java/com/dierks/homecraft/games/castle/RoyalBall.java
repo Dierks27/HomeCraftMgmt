@@ -88,11 +88,20 @@ final class RoyalBall implements CastleRoom {
     /** The notes of the nine tiles when nobody dances: five of the scale, over and over, so any two sound well. */
     private static final int[] SCALE = {57, 60, 62, 65, 67, 69, 72, 74, 77};
 
-    /** The couples: a gown and a crown each, and their own faces. */
-    private static final List<Body> DANCERS = List.of(Body.person("noor", "dress_blue", "tiara_silver", "shoes_glass"),
-            Body.person("sunny", "dress_yellow", "crown_flower", "shoes_gold"),
-            Body.person("zuri", "dress_pink", "crown_gold", "shoes_ruby"),
-            Body.person("ari", "dress_green", "tiara_star", "shoes_gold"));
+    /**
+     * The couples, two at a ball, and other two at the next: a lady in a gown (the even ones), a gentleman in the suit that
+     * goes with it. No capes: they waltz too close for that.
+     */
+    static final List<List<Body>> DANCERS = List.of(
+            List.of(Body.person("noor", "dress_blue", "tiara_silver", "shoes_glass"),
+                    Body.gentleman("kai", "suit_midnight", "hat_top", "shoes_spats"),
+                    Body.person("zuri", "dress_pink", "crown_gold", "shoes_ruby"),
+                    Body.gentleman("efe", "suit_rose", "shoes_patent")),
+            List.of(Body.person("sunny", "dress_yellow", "crown_flower", "shoes_gold"),
+                    Body.gentleman("steve", "suit_dinner", "shoes_patent"),
+                    Body.person("ari", "dress_rainbow", "tiara_star", "shoes_ruby"),
+                    Body.gentleman("kai", "suit_rainbow", "hat_straw", "shoes_brogue")));
+    private static final int COUPLED = 4;
 
     private final CastleKit kit;
     private final CastleSet set;
@@ -103,6 +112,8 @@ final class RoyalBall implements CastleRoom {
     /** The frog that plays, or -1; and which ball this is, so nothing meant for the last one touches the next. */
     private int frog = -1;
     private int ball;
+    /** How often couples have come: they take turns from one ball to the next, and from one visit to the next. */
+    private int turns;
     /** Who tapped the frog. */
     private UUID caller;
     /** What is being shown: these steps, the one it is at (or one of the two below), and ticks since that. */
@@ -338,9 +349,10 @@ final class RoyalBall implements CastleRoom {
     // ---- the couples ------------------------------------------------------------------------------------------------------------
 
     private void couples() {
-        for (int i = 0; i < DANCERS.size(); i++) {
+        List<Body> now = DANCERS.get(turns++ % DANCERS.size());
+        for (int i = 0; i < COUPLED; i++) {
             Spot at = waltz(i, 0);
-            set.figures().add("dancer." + i, DANCERS.get(i), at).tap(DANCER + i, 0.8, 1.95);
+            set.figures().add("dancer." + i, now.get(i), at).tap(DANCER + i, 0.8, 1.95);
             kit.stage().sparkle(at.plus(0, 1, 0), Particle.CHERRY_LEAVES, 12, 0.4, 0);
         }
     }
@@ -362,14 +374,16 @@ final class RoyalBall implements CastleRoom {
         Figure f = set.figures().get("dancer." + i);
         if (f != null) {
             f.bow();
-            kit.stage().sound(f.at(), "block.note_block.bell", 0.6, 1.2 + 0.1 * i);
+            boolean lady = i % 2 == 0;
+            kit.stage().sound(f.at(), lady ? "block.note_block.bell" : "block.note_block.harp", lady ? 0.6 : 0.9,
+                    lady ? 1.2 + 0.1 * i : 0.9);
             kit.stage().sparkle(f.at().plus(0, 2.1, 0), Particle.HEART, 1, 0.2, 0);
         }
     }
 
     private void waltzing() {
         double bars = band.bars();
-        for (int i = 0; i < DANCERS.size(); i++) {
+        for (int i = 0; i < COUPLED; i++) {
             Figure f = set.figures().get("dancer." + i);
             if (f != null) {
                 f.place(waltz(i, bars));
@@ -378,7 +392,7 @@ final class RoyalBall implements CastleRoom {
     }
 
     private void goodbye() {
-        for (int i = 0; i < DANCERS.size(); i++) {
+        for (int i = 0; i < COUPLED; i++) {
             Figure f = set.figures().get("dancer." + i);
             if (f != null) {
                 kit.stage().sparkle(f.at().plus(0, 1, 0), Particle.CHERRY_LEAVES, 16, 0.5, 0);
@@ -1018,7 +1032,7 @@ final class RoyalBall implements CastleRoom {
     private void bow(Spot middle) {
         bowed = 0;
         set.props().takeAll("wave.");
-        for (int i = 0; i < DANCERS.size(); i++) {
+        for (int i = 0; i < COUPLED; i++) {
             Figure f = set.figures().get("dancer." + i);
             if (f != null) {
                 Spot at = f.at();

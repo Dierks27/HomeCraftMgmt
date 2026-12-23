@@ -1,5 +1,6 @@
 package com.dierks.homecraft.games.castle;
 
+import com.dierks.homecraft.dressup.WardrobePage;
 import com.dierks.homecraft.games.SkillLevel;
 import org.bukkit.entity.Player;
 
@@ -14,6 +15,6 @@ interface CastleScreens {
     /** The eight foods, for a player who sits down at tea. */
     void askWish(Player player, Consumer<TeaRules.Food> then);
 
-    /** The Wardrobe. */
-    void wardrobe(Player player);
+    /** The Wardrobe, as a tap on a mirror opens it: at {@code page}, whose picture was tapped, or ({@code null}) the last one. */
+    void wardrobe(Player player, WardrobePage page);
 }

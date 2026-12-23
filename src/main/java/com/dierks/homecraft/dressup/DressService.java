@@ -22,6 +22,7 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.Tag;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -41,6 +42,7 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -72,7 +74,8 @@ import java.util.UUID;
 import java.util.logging.Level;
 
 /**
- * The Wardrobe (the owner: "She is going into her princess phase"): crowns, dresses, shoes and wings to own and wear.
+ * The Wardrobe (the owner: "She is going into her princess phase"): crowns, dresses, shoes and wings to own and wear, and
+ * on its other page hats, suits, shoes and capes for a gentleman.
  * What is owned, what is on and how far each picture goal is live in {@link DressDao}; what stands where on the body is
  * {@link DressRules}; this is the part with a server in it.
  *
@@ -103,8 +106,9 @@ import java.util.logging.Level;
  *   are cleaned the same way before anything else reads them.</li>
  *   <li><b>One player's switch</b>: without {@link #USE} a player is treated as if dress-up were off: not dressed,
  *   not shown, no Wardrobe, no goals. What they own is kept.</li>
- *   <li><b>Goals</b>: flowers picked, animals fed, jumps and the first tap on the Clubhouse's mirror, counted at home
- *   and written every few seconds, and lost tiaras found in Rosebell Castle, written at once; a goal reached gives its piece and puts it on.</li>
+ *   <li><b>Goals</b>: flowers picked, animals fed, jumps, fish caught and the first tap on the Clubhouse's mirror, counted
+ *   at home and written every few seconds, and lost tiaras, tea parties and balls in Rosebell Castle, written at
+ *   once; a goal reached gives its piece, and puts it on where it belongs ({@link DressRules#goesOn}).</li>
  * </ul>
  * Main thread only.
  */
@@ -129,6 +133,8 @@ public final class DressService implements Listener {
         /** A head piece lent for a visit ({@link #lend}), or {@code null}: shown over their own, never written. */
         Piece lent;
         boolean unicorn;
+        /** The Wardrobe's page they used last. */
+        WardrobePage page = WardrobePage.PRINCESS;
         /** Whether packets of ours stand in for this player's real equipment for someone. */
         boolean overridden;
         /** At home: the viewers who were sent the other look at the last pass ({@link DressRules#showAtHome}). */
@@ -263,6 +269,26 @@ public final class DressService implements Listener {
         return l != null && l.unicorn;
     }
 
+    /** The Wardrobe's page an online player used last. */
+    public WardrobePage page(UUID id) {
+        Loaded l = loaded(id);
+        return l == null ? WardrobePage.PRINCESS : l.page;
+    }
+
+    /** They turned to {@code page}: it is the one the Wardrobe opens at from now on. */
+    public void turnPage(Player p, WardrobePage page) {
+        Loaded l = loaded(p.getUniqueId());
+        if (l == null || l.page == page) {
+            return;
+        }
+        l.page = page;
+        try {
+            dao.page(p.getUniqueId(), page);
+        } catch (SQLException e) {
+            plugin.getLogger().warning("Wardrobe: couldn't remember " + p.getName() + "'s page: " + e.getMessage());
+        }
+    }
+
     /** Whether dress-up is on for {@code p}: the switch, and their own permission. */
     public boolean on(Player p) {
         return settings.enabled() && p.hasPermission(USE);
@@ -298,6 +324,7 @@ public final class DressService implements Listener {
             l.owned.addAll(rows.owned());
             l.goals.putAll(rows.goals());
             l.unicorn = rows.unicorn();
+            l.page = rows.page();
             Set<String> worn = new TreeSet<>();
             for (String id : rows.worn()) { // only what is still theirs is on
                 if (DressRules.owns(DressCatalog.get(id), l.owned)) {
@@ -715,8 +742,8 @@ public final class DressService implements Listener {
         long now = l.goals.merge(goal, (long) by, Long::sum);
         l.unsaved.merge(goal, (long) by, Long::sum);
         if (!DressRules.reached(now, settings.target(goal))) {
-            if (goal == Goal.TIARA) {
-                flush(p.getUniqueId()); // a whole hunt each: written down at once
+            if (goal.rare()) {
+                flush(p.getUniqueId()); // a whole hunt, party or ball each: written down at once
             }
             return false;
         }
@@ -732,15 +759,22 @@ public final class DressService implements Listener {
         return true;
     }
 
-    /** The moment a goal's piece is earned: a title, a jingle, sparkles, and it goes on. */
+    /** The moment a goal's piece is earned: a title, a jingle, sparkles, and it goes on where it belongs. */
     public void earned(Player p, Piece prize) {
+        earned(p, prize, DressRules.goesOn(prize, outfit(p.getUniqueId())));
+    }
+
+    /** {@link #earned(Player, Piece)}, and whether it goes on by itself is said. */
+    public void earned(Player p, Piece prize, boolean on) {
         p.showTitle(Title.title(Text.of("&d✦ " + prize.name() + " ✦"), Text.of("&fIt's yours!"),
                 Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(700))));
         p.sendMessage(Text.of("&dYou earned the " + prize.name() + "! &7It is in your wardrobe (/hcm wardrobe)."));
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
         p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
         sparkle(p);
-        wear(p, prize);
+        if (on) {
+            wear(p, prize);
+        }
     }
 
     /** A puff of sparkles round a player (a piece put on, a piece earned). */
@@ -1163,6 +1197,15 @@ public final class DressService implements Listener {
     public void onFeed(EntityEnterLoveModeEvent e) {
         if (e.getHumanEntity() instanceof Player p && countsHere(p)) {
             count(p, Goal.ANIMALS, 1);
+        }
+    }
+
+    /** A fish on the line (no treasure and no old boot). */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onFish(PlayerFishEvent e) {
+        if (e.getState() == PlayerFishEvent.State.CAUGHT_FISH && e.getCaught() instanceof Item caught
+                && Tag.ITEMS_FISHES.isTagged(caught.getItemStack().getType()) && countsHere(e.getPlayer())) {
+            count(e.getPlayer(), Goal.FISH, 1);
         }
     }
 

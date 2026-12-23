@@ -48,7 +48,8 @@ interface CastleStage {
     /**
      * An animal, or a person (a {@link EntityType#MANNEQUIN}), who does nothing by itself.
      *
-     * @param face   a person's face: a default skin's name ({@code noor}, {@code alex}...), or {@code null}
+     * @param face   a person's face: a default skin's name ({@code noor}, {@code alex}...), {@code wide/kai} on the
+     *               broad-shouldered model, or {@code null}
      * @param as     whose skin a person has, or {@code null} for the face
      * @param outfit what a person has on from the Wardrobe (piece ids), as each viewer's pack draws it
      * @param touch  anything else about it, once it stands (a coat, a pose), or {@code null}
@@ -56,8 +57,16 @@ interface CastleStage {
     record Body(EntityType type, double scale, boolean baby, String face, UUID as, List<String> outfit,
                 Consumer<Entity> touch) implements Thing {
 
+        /** What a face on the broad-shouldered model begins with. */
+        static final String WIDE = "wide/";
+
         static Body animal(EntityType type, double scale) {
             return new Body(type, scale, false, null, null, List.of(), null);
+        }
+
+        /** A gentleman with a default skin's face, on the broad-shouldered model, in pieces from the Wardrobe. */
+        static Body gentleman(String face, String... outfit) {
+            return person(WIDE + face, outfit);
         }
 
         /** A person with a default skin's face, in pieces from the Wardrobe. */
@@ -148,6 +157,9 @@ interface CastleStage {
     /** What they have on from the Wardrobe (piece ids). */
     List<String> outfit(Player player);
 
+    /** Whether they can dress up here at all: the Wardrobe is on for them, and what they have is known. */
+    boolean dresses(Player player);
+
     /** Whether a piece of the Wardrobe is theirs for good. */
     boolean owns(Player player, String piece);
 
@@ -175,7 +187,8 @@ interface CastleStage {
 
     /**
      * The first {@code activity} somebody finishes on a day is worth a few tokens (the castle's settings say how many, and
-     * the day's limits); nothing, the second time.
+     * the day's limits); nothing, the second time. Every tea party and every ball also counts towards what they earn in the
+     * Wardrobe.
      */
     void reward(Player player, CastleActivity activity);
 
@@ -205,6 +218,9 @@ interface CastleStage {
 
     /** A sound for everybody near ({@code sound} is its id, {@code block.bell.use}). */
     void sound(Spot at, String sound, double volume, double pitch);
+
+    /** A few words for whoever reads, over their hotbar for a moment. */
+    void tell(Player player, String words);
 
     /** A sound only {@code player} hears. */
     void sound(Player player, String sound, double volume, double pitch);

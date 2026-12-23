@@ -53,17 +53,51 @@ class DressCatalogTest {
                 "shoes_ruby", "shoes_glass", "shoes_gold", "wings_fairy", "wings_butterfly")) {
             assertNotNull(DressCatalog.get(id), id);
         }
-        assertEquals(6, DressCatalog.of(Kind.HEAD).size());
-        assertEquals(6, DressCatalog.of(Kind.DRESS).size());
-        assertEquals(3, DressCatalog.of(Kind.SHOES).size());
-        assertEquals(2, DressCatalog.of(Kind.WINGS).size());
-        for (Piece p : DressCatalog.ALL) {
+        for (int[] n : new int[][]{{6, 6, 3, 2}, {6, 8, 4, 3}}) {
+            WardrobePage page = n[1] == 6 ? WardrobePage.PRINCESS : WardrobePage.GENTLEMAN;
+            for (Kind k : Kind.values()) {
+                assertEquals(n[k.ordinal()], DressCatalog.of(k, page).size(), page + " " + k);
+            }
+        }
+        for (Piece p : DressCatalog.PRINCESS) {
             assertTrue(p.id().startsWith(switch (p.kind()) {
                 case HEAD -> "";
                 case DRESS -> "dress_";
                 case SHOES -> "shoes_";
                 case WINGS -> "wings_";
             }), p.id());
+            assertEquals(WardrobePage.PRINCESS, DressCatalog.page(p));
+            assertFalse(DressCatalog.suit(p) || DressCatalog.cape(p), p.id());
+        }
+    }
+
+    @Test
+    void aGentlemanHasSuitsHatsShoesAndCapesAndNoDress() {
+        // "Dad isn't going to wear a dress. So I'm going to need a bunch of handsome tuxedo type of things"
+        for (String id : List.of("suit_tuxedo", "suit_dinner", "suit_midnight", "suit_prince", "suit_velvet", "suit_rose",
+                "suit_rainbow", "suit_starlight", "hat_top", "crown_king", "hat_bowler", "hat_straw", "monocle_gold",
+                "moustache_curly", "shoes_patent", "shoes_spats", "shoes_riding", "shoes_brogue", "cape_opera",
+                "cape_royal", "cape_starlight")) {
+            assertNotNull(DressCatalog.get(id), id);
+            assertEquals(WardrobePage.GENTLEMAN, DressCatalog.page(DressCatalog.get(id)), id);
+        }
+        assertEquals(21, DressCatalog.GENTLEMAN.size());
+        assertEquals(DressCatalog.PRINCESS.size() + DressCatalog.GENTLEMAN.size(), DressCatalog.ALL.size());
+        for (Piece p : DressCatalog.GENTLEMAN) {
+            assertTrue(p.id().startsWith(switch (p.kind()) {
+                case HEAD -> "";
+                case DRESS -> "suit_";
+                case SHOES -> "shoes_";
+                case WINGS -> "cape_";
+            }), p.id());
+            // CraftBridge Client looks for a real skirt on every equipment asset whose name begins with dress_
+            assertFalse(p.id().startsWith("dress_"), p.id());
+            assertEquals(p.kind() == Kind.DRESS, DressCatalog.suit(p), p.id());
+            assertEquals(p.kind() == Kind.WINGS, DressCatalog.cape(p), p.id());
+        }
+        for (String prize : List.of("hat_bunny", "hat_panda", "hat_fox", "hat_penguin", "hat_frog", "hat_cake",
+                "hat_creeper", "hat_dragon")) {
+            assertNull(DressCatalog.get(prize), "the Prize Counter's hats have their own ids");
         }
     }
 
@@ -77,7 +111,11 @@ class DressCatalogTest {
             assertTrue(p.price() >= 0 && p.price() <= 100, p.id() + " is modestly priced: " + p.price());
             starters += p.starter() ? 1 : 0;
         }
-        assertEquals(2, starters, "she starts with one crown and one dress");
+        assertEquals(4, starters, "one crown and one dress for her, a tuxedo and its shoes for him");
+        assertTrue(DressCatalog.get(DressCatalog.STARTER_SUIT).starter());
+        assertTrue(DressCatalog.suit(DressCatalog.get(DressCatalog.STARTER_SUIT)));
+        assertTrue(DressCatalog.get(DressCatalog.STARTER_SHOES).starter());
+        assertEquals(Kind.SHOES, DressCatalog.get(DressCatalog.STARTER_SHOES).kind());
         assertTrue(DressCatalog.get(DressCatalog.STARTER_HEAD).starter());
         assertEquals(Kind.HEAD, DressCatalog.get(DressCatalog.STARTER_HEAD).kind());
         assertTrue(DressCatalog.get(DressCatalog.STARTER_DRESS).starter());
@@ -159,21 +197,28 @@ class DressCatalogTest {
 
     @Test
     void theWardrobesScreenHasAPlaceForEverything() {
-        Map<Piece, Integer> slots = WardrobeLayout.slots();
-        assertEquals(DressCatalog.ALL.size(), slots.size());
-        Set<Integer> used = new HashSet<>(List.of(WardrobeLayout.OFF, WardrobeLayout.UNICORN, WardrobeLayout.TOKENS,
-                WardrobeLayout.EXIT));
-        assertEquals(4, used.size());
-        for (Kind k : Kind.values()) {
-            assertTrue(used.add(WardrobeLayout.row(k)), k + "'s own row");
-            assertEquals(0, WardrobeLayout.row(k) % 9, "a row starts at the left edge");
+        Set<Piece> shown = new HashSet<>();
+        for (WardrobePage page : WardrobePage.values()) {
+            Map<Piece, Integer> slots = WardrobeLayout.slots(page);
+            shown.addAll(slots.keySet());
+            Set<Integer> used = new HashSet<>(List.of(WardrobeLayout.OFF, WardrobeLayout.UNICORN, WardrobeLayout.TOKENS,
+                    WardrobeLayout.EXIT, WardrobeLayout.PAGE));
+            assertEquals(5, used.size());
+            for (Kind k : Kind.values()) {
+                assertTrue(used.add(WardrobeLayout.row(k)), k + "'s own row");
+                assertEquals(0, WardrobeLayout.row(k) % 9, "a row starts at the left edge");
+                assertFalse(page.title(k).isBlank());
+            }
+            for (Map.Entry<Piece, Integer> e : slots.entrySet()) {
+                int slot = e.getValue();
+                assertTrue(slot >= 0 && slot < WardrobeLayout.SIZE, e.getKey().id());
+                assertTrue(used.add(slot), e.getKey().id() + " shares slot " + slot);
+                assertEquals(WardrobeLayout.row(e.getKey().kind()) / 9, slot / 9,
+                        e.getKey().id() + " is in its kind's row");
+            }
         }
-        for (Map.Entry<Piece, Integer> e : slots.entrySet()) {
-            int slot = e.getValue();
-            assertTrue(slot >= 0 && slot < WardrobeLayout.SIZE, e.getKey().id());
-            assertTrue(used.add(slot), e.getKey().id() + " shares slot " + slot);
-            assertEquals(WardrobeLayout.row(e.getKey().kind()) / 9, slot / 9, e.getKey().id() + " is in its kind's row");
-        }
+        assertEquals(new HashSet<>(DressCatalog.ALL), shown, "every piece is on a page");
+        assertEquals(53, WardrobeLayout.PAGE, "the page turns at the bottom right, on both pages");
         assertEquals(com.dierks.homecraft.gui.MenuStyle.exitSlot(WardrobeLayout.SIZE), WardrobeLayout.EXIT,
                 "the way out is where every HCM screen has it");
         Set<Integer> ask = new HashSet<>(List.of(WardrobeLayout.ASK_PIECE, WardrobeLayout.ASK_PRICE,
@@ -181,6 +226,36 @@ class DressCatalogTest {
                 WardrobeLayout.GOAL_PIECE, WardrobeLayout.EXIT));
         assertEquals(8, ask.size(), "nothing on a piece's own page shares a slot");
         assertTrue(WardrobeLayout.ASK_YES % 9 < WardrobeLayout.ASK_NO % 9, "yes on the left, no on the right");
+    }
+
+    @Test
+    void herPageIsExactlyWhereItWas() {
+        Map<String, Integer> was = Map.ofEntries(Map.entry("crown_gold", 1), Map.entry("tiara_silver", 2),
+                Map.entry("crown_flower", 3), Map.entry("tiara_star", 4), Map.entry("hat_princess", 5),
+                Map.entry("tiara_rose", 6), Map.entry("dress_pink", 10), Map.entry("dress_purple", 11),
+                Map.entry("dress_blue", 12), Map.entry("dress_yellow", 13), Map.entry("dress_green", 14),
+                Map.entry("dress_rainbow", 15), Map.entry("shoes_ruby", 19), Map.entry("shoes_glass", 20),
+                Map.entry("shoes_gold", 21), Map.entry("wings_fairy", 28), Map.entry("wings_butterfly", 29));
+        Map<String, Integer> now = new java.util.HashMap<>();
+        WardrobeLayout.slots(WardrobePage.PRINCESS).forEach((p, slot) -> now.put(p.id(), slot));
+        assertEquals(was, now, "she knows where each of her things is, and can't read");
+        assertEquals(List.of(0, 9, 18, 27, 8, 40, 45, 49), List.of(WardrobeLayout.HEAD_ROW, WardrobeLayout.DRESS_ROW,
+                WardrobeLayout.SHOES_ROW, WardrobeLayout.WINGS_ROW, WardrobeLayout.OFF, WardrobeLayout.UNICORN,
+                WardrobeLayout.TOKENS, WardrobeLayout.EXIT));
+        assertEquals(WardrobePage.PRINCESS, WardrobePage.of(0));
+        assertEquals(WardrobePage.GENTLEMAN, WardrobePage.of(1));
+        assertEquals(WardrobePage.PRINCESS, WardrobePage.of(9), "a page nobody knows is hers");
+        assertEquals(WardrobePage.PRINCESS, WardrobePage.PRINCESS.other().other());
+    }
+
+    @Test
+    void aSuitTakesADresssPlaceAndACapeTheWings() {
+        Outfit o = Outfit.of(List.of("dress_pink", "wings_fairy", "crown_gold"));
+        o = o.with(DressCatalog.get("suit_tuxedo")).with(DressCatalog.get("cape_opera"));
+        assertEquals(Set.of("suit_tuxedo", "cape_opera", "crown_gold"), o.ids(), "mixed as they like");
+        DressRules.Look legs = DressRules.looks(o).get(EquipmentSlot.LEGS);
+        assertEquals("suit_tuxedo", legs.asset(), "trousers");
+        assertEquals("suit_tuxedo__cape_opera", DressRules.looks(o).get(EquipmentSlot.CHEST).asset());
     }
 
     @Test

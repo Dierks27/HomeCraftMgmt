@@ -68,6 +68,11 @@ final class FakeStage implements CastleStage, CastleScreens {
     /** The crown each was lent, and how many lost tiaras each has found (three: the Rose Tiara is theirs). */
     final Map<UUID, String> crowns = new HashMap<>();
     final Map<UUID, Integer> tiaras = new HashMap<>();
+    /** What each (by name) has on from the Wardrobe (nobody named here: the Pink Dress), and who can't dress up at all. */
+    final Map<String, List<String>> outfits = new HashMap<>();
+    final Set<String> undressed = new HashSet<>();
+    /** What was said over a hotbar. */
+    final List<String> told = new ArrayList<>();
     /** Who was told that the Rose Tiara is theirs. */
     final List<UUID> kept = new ArrayList<>();
     /** The chests and hat boxes whose lids are up. */
@@ -357,7 +362,17 @@ final class FakeStage implements CastleStage, CastleScreens {
 
     @Override
     public List<String> outfit(Player player) {
-        return List.of("dress_pink");
+        return outfits.getOrDefault(player.getName(), List.of("dress_pink"));
+    }
+
+    @Override
+    public boolean dresses(Player player) {
+        return !undressed.contains(player.getName());
+    }
+
+    @Override
+    public void tell(Player player, String words) {
+        told.add(player.getName() + ": " + words);
     }
 
     @Override
@@ -543,8 +558,8 @@ final class FakeStage implements CastleStage, CastleScreens {
     }
 
     @Override
-    public void wardrobe(Player player) {
-        screens.add("wardrobe");
+    public void wardrobe(Player player, com.dierks.homecraft.dressup.WardrobePage page) {
+        screens.add("wardrobe" + (page == null ? "" : " " + page));
     }
 
     // ---- questions ------------------------------------------------------------------------------------------------------------------

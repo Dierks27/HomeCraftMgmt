@@ -3,6 +3,7 @@ package com.dierks.homecraft.pack;
 import com.dierks.homecraft.dressup.DressCatalog;
 import com.dierks.homecraft.dressup.Piece;
 import com.dierks.homecraft.dressup.Piece.Kind;
+import com.dierks.homecraft.dressup.WardrobePage;
 import com.dierks.homecraft.pack.DressArt.Tex;
 
 import java.util.ArrayList;
@@ -63,7 +64,7 @@ final class SkirtArt {
     /** Every model here: each dress's skirt, standing and seated, and its waistband. */
     static List<String> names() {
         List<String> out = new ArrayList<>();
-        for (Piece p : DressCatalog.of(Kind.DRESS)) {
+        for (Piece p : DressCatalog.of(Kind.DRESS, WardrobePage.PRINCESS)) {
             for (String part : PARTS) {
                 out.add(name(p.id()) + part);
             }

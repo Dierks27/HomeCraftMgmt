@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.70.0-real-skirts`
+- **Version:** `0.71.0-royal-evening`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,25 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.71.0: Rosebell Castle is whole, and Sky Rings shows the way.** The owner, after the first evening at tea: "Oh my gosh this is
+amazing"; and of the flying game: "there is nothing that tells you or shows you or indicates what the next ring is".
+- **The lost tiara:** a parrot steals the tiara from the pedestal in the great hall and its three jewels hide in the castle. A
+  cloud shows the *kind* of thing each is in (a bush, a bookcase, a vase, a hat box, a toy chest), never where: there are no
+  other hints. Thirty places to look into, each with a surprise. Three hunts earn the **Rose Tiara** for the Wardrobe. For two:
+  hide the jewels for each other. `games.castle.clue_pictures: false` takes the pictures away.
+- **The ball:** tap a frog and dance where the shoes are, alone or as a pair; on the rabbit and the fox the steps are shown
+  first (an eye means "look") and danced from memory.
+- **The evening:** the tea party, the ball and the hunt each light a rose in the hall's window, and the sky over the castle moves on
+  from morning to a starry night. Everything finished gives a singing flower to plant. With three roses the tower's bell calls:
+  fireworks from the balcony, and once a day a present for the tower room (five to collect, then golden bushes). Roses, garden and
+  gifts are shared, and kept. Tokens: 2 for the first of each a day, 6 at most (`games.castle.tokens`, `daily_cap`).
+- **Sky Rings:** the next ring glows pink for whoever is flying, the one after it is dashed, an arrow and a trail of sparks point to
+  a ring that is out of sight, and a missed one says so. The same on every flying course.
+- **Smaller things:** Lady Thimble's thought floats over her hat in a cloud; the Wardrobe shows how many tokens there are, and what
+  things cost, past 64 (a stack of items could not say more).
+- **Admins:** `/hcm games castle gifts <0-5>` sets the presents in the tower room. **Back to 0.70.0:** the jar alone; the castle's
+  evening waits in the database.
 
 **0.70.0: the princess dresses have real skirts.** The owner, at the first pictures: "Shut up!!! This is amazing!!!!!!!"
 - Each of the six dresses has a flared skirt of its own, with folds, its own motif, a lace hem, a waistband and a bow at

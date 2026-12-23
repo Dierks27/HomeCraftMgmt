@@ -254,8 +254,8 @@ a launcher in the bag and an unused show are as they were after the upgrade.
 
 **0.74.0: how deep can you get?** The owner: "we both have absolutely fallen in love with the dropper game. Lilah is already doing the
 dropper in hard mode. So the easy mode essentially can just be thrown away ... if we could slightly change the color of each level".
-- **The Dropper** has eight levels (mix `MHPSGHTX`) in wider shafts, with new kinds of drop: the Picture, the Swirl, Giant Steps, the
-  Tube, and the Long Drop at the end. **The Deep Dropper** (`fresh_dropper_deep`) has ten, with the Zigzag, the Needle and the Well,
+- **The Dropper** has eight levels (mix `MPHTSGPX`) in wider shafts, with new kinds of drop: the Picture, the Swirl, Giant Steps, the
+  Tube, and the Long Drop at the end. **The Deep Dropper** (`fresh_dropper_deep`) has ten (`SGTZXLGZNL`), with the Zigzag, the Needle and the Well,
   160 blocks down.
 - **The Endless Dropper:** three hearts, a flag every five levels to start again from, the same levels for everybody all week, and a
   best depth to beat, alone or as a team with three hearts. The leader of a team picks where it starts.

@@ -1483,6 +1483,7 @@ public final class ClubhouseRoom {
                 out.removeIf(p -> TrophyHall.ofTheDome(p.key())); // saved under its low ceiling, before the dome's rows
             }
         }
+        HidePlaces.keepStanding(out, hand ? null : site);
         if (hand || mine(handFeast)) {
             // the owner's own feast table: the Feast Pot (the real one, 0.42.0) just past the end of the plates' first
             // row; the generated table's pot, bread and pie don't stand on the old cloth

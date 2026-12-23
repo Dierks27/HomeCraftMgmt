@@ -34,6 +34,11 @@ class KidsWingTest {
         return s == null || s.contains("_carpet") || s.startsWith("minecraft:light[");
     }
 
+    /** Whether a hiding place is dug there: its picture shows the wall that was. */
+    private static boolean dug(int i, int j, int k) {
+        return HideFurniture.ALL.stream().flatMap(p -> p.edits.stream()).anyMatch(e -> e.i() == i && e.j() == j && e.k() == k);
+    }
+
     /** "The pink one": each cabinet's wall has a colour, never its neighbour's, and a lamp over the machine. */
     @Test
     void everyCabinetHasABoothOfItsOwnColour() {
@@ -48,7 +53,7 @@ class KidsWingTest {
                 for (int j = 1; j <= 3; j++) {
                     if (d == 0 && j == 3) {
                         assertEquals(15, ClubhousePlanner.lightOf(at(i, j, k)), "a lamp over the machine");
-                    } else {
+                    } else if (!dug(i, j, k + d)) {
                         assertEquals(mine, at(i, j, k + d));
                     }
                 }
@@ -68,9 +73,10 @@ class KidsWingTest {
         for (int j = 1; j <= GrandHall.DECK; j++) {
             for (int i = 1; i <= 6; i++) {
                 String s = at(i, j, 31);
-                assertTrue(HouseCheck.stopsSight(s) && (s.contains("concrete") || s.contains("froglight")), "the Arcade Room's: "
+                assertTrue(dug(i, j, 31) || HouseCheck.stopsSight(s) && (s.contains("concrete") || s.contains("froglight")), "the Arcade Room's: "
                         + i + "," + j + " " + s);
-                assertTrue(HouseCheck.stopsSight(at(i, j, GrandHall.CORNER_Z)), "the green's, on its own side");
+                assertTrue(!dug(i, j, 31) || !dug(i, j, GrandHall.CORNER_Z), "one whole wall is left at " + i + "," + j);
+                assertTrue(dug(i, j, GrandHall.CORNER_Z) || HouseCheck.stopsSight(at(i, j, GrandHall.CORNER_Z)), "the green's, on its own side");
                 String party = at(31 - i, j, 31);
                 assertTrue(party.contains("lime") || party.equals(KidsWing.SKY) || party.equals(KidsWing.CLOUD),
                         "hills and sky behind the trampoline: " + (31 - i) + "," + j + " " + party);
@@ -124,6 +130,9 @@ class KidsWingTest {
             }
             String under = at(t.x(), (int) Math.ceil(t.h() - 1e-9) - 1, t.z());
             String id = under == null ? "" : ClubhousePlanner.id(under);
+            if (t.x() <= 18 && t.x() >= 17 && t.z() >= 55 && t.z() <= 61 && t.h() == 1) {
+                continue; // the secret garden's own floor
+            }
             boolean flower = id.endsWith("bamboo_block") || t.h() > 3 && t.x() <= 24 && t.x() >= 19 && t.z() > 42;
             if (id.endsWith("azalea") || id.endsWith("moss_block") || id.endsWith("mushroom_block") || id.endsWith("_fence")
                     || flower || t.h() > 7.2) {

@@ -98,8 +98,7 @@ public final class HideSeekMenu extends GameMenu {
         UUID me = viewer.getUniqueId();
         boolean in = lobby != null && lobby.in(me);
         boolean welcome = hide.npcsWelcome();
-        // 0.68.0, the top row: how clever the helpers are (always shown: the level sets the giggles and the
-        // warmer-and-colder note too, helpers or not), and what someone found does
+        // 0.68.0, the top row: how clever the helpers are (always shown), and what someone found does
         SkillLevel skill = hide.skill();
         for (SkillLevel level : SkillLevel.values()) {
             set(HideSeekLayout.skillSlot(level), SkillTiles.tile(level, level == skill,
@@ -220,6 +219,17 @@ public final class HideSeekMenu extends GameMenu {
         int secs = (int) Math.max(1, Math.min(64, (left + 999) / 1000 / 10 + 1));
         set(HideSeekLayout.CLOCK, Menus.count(Menus.icon(Material.CLOCK, "&e" + clock(left) + " &7left"), secs), null);
         HideLobby lobby = hide.lobby();
+        if (hide.mayCallOut(viewer)) { // plan 20: nobody has to look for ever
+            ItemStack call = Menus.glint(Menus.icon(Material.GOAT_HORN, HideSeekLayout.CALL_OUT,
+                    "&7Everybody still hiding comes out."), true);
+            for (int slot = HideSeekLayout.BIG_FROM; slot <= HideSeekLayout.BIG_TO; slot++) {
+                set(slot, call, e -> {
+                    hold(ClickHold.SETTLE_MS);
+                    hide.callOut(viewer);
+                });
+            }
+            return;
+        }
         if (r.in(me)) {
             return;
         }

@@ -365,6 +365,36 @@ public final class HideRound {
         return out;
     }
 
+    /**
+     * Plan 20, "Come out, come out!": {@code finder} gives up looking {@value HideRules#CALL_AFTER_MS} ms or more into the
+     * seeking. The round ends as if the time were up: only then does anybody still hidden show where.
+     */
+    public List<Event> callOut(UUID finder, long now) {
+        List<Event> out = new ArrayList<>();
+        if (mayCallOut(finder, now)) {
+            end(Outcome.TIME_UP, now, out);
+        }
+        return out;
+    }
+
+    /** Whether {@code id} may call everybody out now. */
+    public boolean mayCallOut(UUID id, long now) {
+        return canFind(id) && !hidden().isEmpty() && seeking(now) >= HideRules.CALL_AFTER_MS;
+    }
+
+    /** How many came to hide and how many of them were found. */
+    public int[] faces() {
+        int all = 0;
+        int found = 0;
+        for (Member m : members.values()) {
+            if (m.foundAt >= 0 || m.role == Role.HIDER) {
+                all++;
+                found += m.foundAt >= 0 ? 1 : 0;
+            }
+        }
+        return new int[]{found, all};
+    }
+
     /** {@code id} left (the Clubhouse, the server, or an NPC went home): out of the round, which goes on if it can. */
     public List<Event> leave(UUID id, long now) {
         List<Event> out = new ArrayList<>();

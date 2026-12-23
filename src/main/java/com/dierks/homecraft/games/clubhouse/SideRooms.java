@@ -796,6 +796,9 @@ final class SideRooms {
                 if (!allOf(PARLOR_WAY_IN, p::hasPermission)) {
                     return; // nothing at all: no message, no sound
                 }
+                if (HideAndSeek.roundOn(club.games())) {
+                    return; // plan 20: whoever hides crouches, and may tap a book: in a round it is one like any other
+                }
                 if (!p.isSneaking()) {
                     return; // 0.52.1: only a crouched tap opens it; a plain tap on the book does nothing at all
                 }

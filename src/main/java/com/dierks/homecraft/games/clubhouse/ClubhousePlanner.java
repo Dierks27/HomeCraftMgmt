@@ -579,6 +579,7 @@ public final class ClubhousePlanner {
         if (b.high) { // plan 20
             GrandHall.build(b, r);
             KidsWing.build(b, r);
+            HideFurniture.build(b, r);
             podium = GrandHall.podium(box); // for a house without its trophy hall
         } else {
             podium = lowRooms(b, r);
@@ -627,6 +628,7 @@ public final class ClubhousePlanner {
         }
         if (b.high) {
             more.addAll(GrandHall.upperWays(box, r));
+            more.addAll(HidePlaces.dugOut(box, r)); // the hiding places in the walls are rooms too
         }
         if (r.secret()) {
             more.add(secretInside(box));
@@ -3452,6 +3454,9 @@ public final class ClubhousePlanner {
         }
         if (rooms != null && rooms.secret() && grown(box)) {
             out.addAll(TrophyHall.decor(box)); // plan 19
+        }
+        if (rooms != null) {
+            out.addAll(HidePlaces.decor(box, rooms)); // plan 20: the hiding places
         }
         return out;
     }

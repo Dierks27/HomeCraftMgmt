@@ -282,7 +282,9 @@ final class ClubRegulars {
 
     private static RegularWays waysOf(ClubhouseSite site, ClubhousePlanner.Rooms rooms, List<Box> keep) {
         try {
-            return RegularWays.of(site, rooms, keep);
+            List<Box> all = new ArrayList<>(keep);
+            all.addAll(HidePlaces.closedBoxes(site.box(), HidePlaces.of(site))); // no regular walks through a curtain
+            return RegularWays.of(site, rooms, all);
         } catch (RuntimeException e) {
             return null; // no walks: they step, as they always have
         }

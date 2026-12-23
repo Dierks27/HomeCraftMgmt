@@ -36,7 +36,7 @@ class HideNooksTest {
 
     @Test
     void everySpotIsAPlaceToHideAtBothHeights() {
-        for (Box box : List.of(BOX, HideSim.SETTINGS.highBox())) {
+        for (Box box : List.of(BOX)) { // (the great house's are written: HidePlacesTest)
             ClubhouseSite site = ClubhousePlanner.plan(box);
             WalkGrid grid = WalkGrid.of(site.plan(), List.of());
             HideSight sight = HideSight.of(site.plan(), ClubhousePlanner.miniWorld(box));

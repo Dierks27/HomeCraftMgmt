@@ -16,7 +16,7 @@ import java.util.List;
  *  row 0   4 the game's own picture (the big eye); 0.68.0: 0-2 how clever the helpers are (a turtle, two rabbits,
  *          three foxes), 6-7 what someone found does (a spyglass: help look; a chair: sit out and watch)
  *  row 1   who looks:   10 the spyglass, 12 me (your head), 14 someone else, 16 a helper (an NPC)
- *  row 2   who plays:   18 heads, 19-23 everyone in (tap your own to leave), 24-26 the helpers (tap + for one more)
+ *  row 2   who plays:   18 heads, 19-22 everyone in (tap your own to leave), 23-26 the helpers (tap + for one more)
  *  row 3   where:       27 the map, 29 the Party Room (a cake), 31 and the Arcade (a jukebox), 33 everywhere (a door)
  *  row 4   36-44 one big button: Join (your head in its middle), or Go (green), or waiting (yellow)
  *  row 5   48 How to play, 49 All done
@@ -39,10 +39,10 @@ public final class HideSeekLayout {
     public static final int SOMEONE = 14;
     public static final int HELPER = 16;
     public static final int PLAYERS_LABEL = 18;
-    /** The players' heads: the first five in. */
-    public static final int[] PLAYERS = {19, 20, 21, 22, 23};
+    /** The players' heads: the first four in. */
+    public static final int[] PLAYERS = {19, 20, 21, 22};
     /** The helpers' places. */
-    public static final int[] HELPERS = {24, 25, 26};
+    public static final int[] HELPERS = {23, 24, 25, 26};
     public static final int AREA_LABEL = 27;
     public static final int[] AREAS = {29, 31, 33};
     /** The big button's row. */
@@ -52,6 +52,9 @@ public final class HideSeekLayout {
     /** While a round is on: the looker's head, the hiders' heads and the clock. */
     public static final int LOOKER = 13;
     public static final int CLOCK = 31;
+
+    /** Plan 20: the looker's big button once they have looked a good while. */
+    public static final String CALL_OUT = "&d&lCome out, come out!";
 
     private HideSeekLayout() {
     }
@@ -88,10 +91,10 @@ public final class HideSeekLayout {
     /** What a level does in Hide and Seek, for the grown-up who hovers (short lines). */
     public static java.util.List<String> skillLore(SkillLevel s) {
         return switch (s) {
-            case EASY -> java.util.List.of("&7Helpers wander and stay put.", "&7Giggles and warmer-colder help.");
+            case EASY -> java.util.List.of("&7Helpers wander and stay put.", "&7They hide in easy places.");
             case NORMAL -> java.util.List.of("&7Helpers search room by room", "&7and may sneak off once.",
-                    "&7A giggle only near the end.");
-            case HARD -> java.util.List.of("&7Fast helpers who listen,", "&7hiders who sneak away.", "&7No hints.");
+                    "&7Better hiding places.");
+            case HARD -> java.util.List.of("&7Fast helpers who listen,", "&7hiders who sneak away,", "&7the hardest places.");
         };
     }
 

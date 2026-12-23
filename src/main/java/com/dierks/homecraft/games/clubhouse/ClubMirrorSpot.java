@@ -76,7 +76,8 @@ public final class ClubMirrorSpot {
     /** The same in the tall house (plan 20): what stands near its south wall. */
     static final List<Other> TALL_FIGURES = List.of(
             new Other("the Elf's place in the corner behind the putting green", 1.5, 29.5, 0.8),
-            new Other("a reindeer's place in the Rose Corner", 30.3, 29.4, 0.9));
+            new Other("a reindeer's place in the Rose Corner", 24.5, 26.2, 0.9),
+            new Other("the Elf's place in the Rose Corner", 24.1, 28.9, 0.8));
 
     static List<Other> figures(Box box) {
         return ClubhousePlanner.high(box) ? TALL_FIGURES : FIGURES;

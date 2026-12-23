@@ -29,6 +29,8 @@ final class HideSight {
     static final double EYE = 1.62;
     static final double MIDDLE = 0.75;
     static final double TOP = 1.35;
+    /** Shoes under a curtain that doesn't reach the floor (looked for where there are curtains). */
+    static final double SHOES = 0.15;
     /** How far apart two points may be and still be "seen" (blocks): further is never looked at. */
     static final double FAR = 48.0;
 
@@ -42,10 +44,26 @@ final class HideSight {
 
     private final Set<Long> solid;
     private final Box mini;
+    /** Plan 20: what the hiding places' curtains and doors hide. */
+    private final HideCovers covers;
 
     HideSight(Set<Long> solid, Box mini) {
+        this(solid, mini, HideCovers.NONE);
+    }
+
+    private HideSight(Set<Long> solid, Box mini, HideCovers covers) {
         this.solid = solid;
         this.mini = mini;
+        this.covers = covers;
+    }
+
+    /** The same blocks with these covers over them. */
+    HideSight with(HideCovers over) {
+        return over == null || over == covers ? this : new HideSight(solid, mini, over);
+    }
+
+    HideCovers covers() {
+        return covers;
     }
 
     /** The sight of {@code plan} (built once per plan), bodies small inside {@code mini} ({@code null}: nowhere). */
@@ -146,8 +164,12 @@ final class HideSight {
     boolean sees(WalkGrid.Point from, WalkGrid.Point to) {
         double ey = from.y() + EYE * scale(from);
         double s = scale(to);
-        return clear(from.x(), ey, from.z(), to.x(), to.y() + MIDDLE * s, to.z())
-                || clear(from.x(), ey, from.z(), to.x(), to.y() + TOP * s, to.z());
+        return line(from, ey, to, MIDDLE * s) || line(from, ey, to, TOP * s) || covers.any() && line(from, ey, to, SHOES * s);
+    }
+
+    private boolean line(WalkGrid.Point from, double ey, WalkGrid.Point to, double up) {
+        return clear(from.x(), ey, from.z(), to.x(), to.y() + up, to.z())
+                && !covers.stops(from.x(), ey, from.z(), to.x(), to.y() + up, to.z());
     }
 
     /** Whether {@code to} is within {@code half} degrees of the way a body at {@code from} facing {@code yaw} looks. */

@@ -273,7 +273,7 @@ class ClubMirrorSpotTest {
             props.addAll(ChristmasDecor.props(box, true, everyone, everyone, ids));
             List<ClubMirrorSpot.Other> taps = new ArrayList<>();
             for (ClubhousePlanner.Prop p : props) {
-                if ("tap".equals(p.look()) || p.key().equals("feast.pot")) {
+                if (("tap".equals(p.look()) || p.key().equals("feast.pot")) && p.y() < spot.y() + 3) { // (not upstairs)
                     taps.add(new ClubMirrorSpot.Other(p.key(), p.x() - box.minX(), p.z() - box.minZ(),
                             Math.max(0.9, p.sx() + 0.2)));
                 }

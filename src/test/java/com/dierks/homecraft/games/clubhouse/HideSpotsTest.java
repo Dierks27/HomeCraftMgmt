@@ -109,11 +109,11 @@ class HideSpotsTest {
     }
 
     /**
-     * The tall house (plan 20) has its own rooms, so its own areas and its own spots: none of them reaches the high Parlor,
-     * the attic, the galleries or the skywalk; every NPC hiding spot of it is a place to stand, reached on foot from the party floor, in its area.
+     * The tall house (plan 20) has its own rooms, so its own areas and its own spots: none of them reaches the high Parlor
+     * or the attic, and only the whole Clubhouse has the galleries and the skywalk; every NPC hiding spot of it is a place to stand, reached on foot from the party floor, in its area.
      */
     @Test
-    void inTheTallBoxTheAreasAndSpotsAreItsOwnAndNeverUpstairs() {
+    void inTheTallBoxTheAreasAndSpotsAreItsOwnAndNeverReachTheRoomsOverThem() {
         Box high = SETTINGS.highBox();
         ClubhouseSite site = ClubhousePlanner.plan(high);
         WalkGrid grid = WalkGrid.of(site.plan(), List.of());
@@ -123,10 +123,11 @@ class HideSpotsTest {
             for (Box b : a.boxes(high)) {
                 assertFalse(b.intersects(parlor), a + " never reaches the high Parlor: " + b);
                 assertFalse(b.intersects(attic), a + " never reaches the attic: " + b);
-                assertFalse(b.intersects(KidsWing.walk(high)), a + " never reaches the skywalk: " + b);
-                assertFalse(b.contains(high.minX() + 4.5, high.minY() + GrandHall.DECK + 1.1, high.minZ() + 10.5), a
-                        + " never reaches the galleries: " + b);
             }
+            assertEquals(a == HideArea.CLUBHOUSE, HideArea.contains(a.boxes(high), high.minX() + 16.0, high.minY() + 6.1,
+                    high.minZ() + 45.5), a + ": the skywalk");
+            assertEquals(a == HideArea.CLUBHOUSE, HideArea.contains(a.boxes(high), high.minX() + 4.5, high.minY()
+                    + GrandHall.DECK + 1.1, high.minZ() + 10.5), a + ": the galleries");
         }
         ClubhouseSite.Spot count = HideSpots.count(high);
         WalkGrid.Cell start = grid.at(count.x(), count.y(), count.z());

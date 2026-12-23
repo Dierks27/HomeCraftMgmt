@@ -1,14 +1,13 @@
 package com.dierks.homecraft.games.clubhouse;
 
-import com.dierks.homecraft.games.SkillLevel;
-
 /**
- * Hide and Seek's small rules (0.61.0; pure): when a seeker is near enough to find a hider, when a hider still hidden
- * giggles, how high the warmer-and-colder note is, what the count shows, and how fast an NPC seeker walks.
+ * Hide and Seek's small rules (0.61.0; pure): when a seeker is near enough to find a hider, what the count shows, and how
+ * fast an NPC seeker walks. Nothing says where somebody hides, at any level (the owner: it "makes the hide and seek too
+ * easy"): no giggle, no note.
  *
  * <p>Made for a four-year-old seeker with a controller: a tap on a hider always finds them, and so does getting near
  * one you can see ({@link #near}), along the floor, whatever your size (a hider made small in the Mini World is found
- * as easily as a big one). Nothing here needs reading: a giggle and a puff of notes say where someone is.
+ * as easily as a big one).
  */
 final class HideRules {
 
@@ -16,13 +15,8 @@ final class HideRules {
     static final double UP = 2.2;
     /** An NPC seeker may find someone a little higher (on the doll's house's upper floor, seen from its porch). */
     static final double NPC_UP = 4.6;
-    /** Warmer and colder: the note is at its highest this near (blocks), its lowest this far or further. */
-    static final double WARM_NEAR = 2.0;
-    static final double WARM_FAR = 24.0;
-    static final float PITCH_LOW = 0.5f;
-    static final float PITCH_HIGH = 2.0f;
-    /** Warmer and colder: a note this often (ms). */
-    static final long WARM_EVERY_MS = 2_000;
+    /** How long after the seeking began a looker may call everybody out (ms): "Come out, come out!". */
+    static final long CALL_AFTER_MS = 45_000;
     /** A person's walk (blocks a second), for the NPC seeker's pace next to it. */
     static final double PERSON = 4.3;
 
@@ -38,31 +32,6 @@ final class HideRules {
         double dx = tx - fx;
         double dz = tz - fz;
         return dx * dx + dz * dz <= reach * reach && Math.abs(ty - fy) <= up;
-    }
-
-    /**
-     * Whether a hider who last giggled {@code lastHint} ms into the seeking (negative: never yet) giggles now,
-     * {@code seeking} ms in (pure): never before {@code afterMs}; then every {@code everyMs}, and twice as often in the
-     * last third of the seeking ({@code totalMs}), so a little one who is stuck gets more help as the time runs out.
-     */
-    static boolean hintNow(long seeking, long lastHint, long afterMs, long everyMs, long totalMs) {
-        if (seeking < afterMs) {
-            return false;
-        }
-        long every = seeking * 3 >= totalMs * 2 ? Math.max(1, everyMs / 2) : everyMs;
-        return lastHint < 0 || seeking - lastHint >= every;
-    }
-
-    /** Warmer and colder (pure): the note's pitch for a seeker {@code dist} blocks from the nearest hider still hidden. */
-    static float pitch(double dist) {
-        if (!(dist >= WARM_NEAR)) {
-            return PITCH_HIGH;
-        }
-        if (dist >= WARM_FAR) {
-            return PITCH_LOW;
-        }
-        double t = (WARM_FAR - dist) / (WARM_FAR - WARM_NEAR);
-        return (float) (PITCH_LOW + (PITCH_HIGH - PITCH_LOW) * t);
     }
 
     /** The count's number with {@code msLeft} to go (pure): whole seconds, rounded up, never under 1 while counting. */
@@ -96,25 +65,6 @@ final class HideRules {
     /** A looker's pace (pure): blocks a tick for {@code blocksPerSecond}, never over {@code max} a second. */
     static double perTick(double blocksPerSecond, double max) {
         return Math.max(0.1, Math.min(blocksPerSecond, max)) / 20.0;
-    }
-
-    /**
-     * Whether a hider still hidden giggles now at this level (pure). Easy: {@link #hintNow(long, long, long, long,
-     * long)}, as it always was. Normal: only in the last third of the seeking and half as often as Easy's first giggles
-     * (every two {@code everyMs}), so a round can still finish but the sound doesn't lead the looker to anyone. Hard:
-     * never. (The owner, of the sounds that say where someone is: it "makes the hide and seek too easy".)
-     */
-    static boolean hintNow(SkillLevel level, long seeking, long lastHint, long afterMs, long everyMs, long totalMs) {
-        return switch (level == null ? SkillLevel.EASY : level) {
-            case EASY -> hintNow(seeking, lastHint, afterMs, everyMs, totalMs);
-            case NORMAL -> seeking * 3 >= totalMs * 2 && (lastHint < 0 || seeking - lastHint >= everyMs * 2);
-            case HARD -> false;
-        };
-    }
-
-    /** Whether the warmer-and-colder note plays at this level (pure): only on Easy, and only with the setting on. */
-    static boolean warmer(SkillLevel level, boolean setting) {
-        return setting && (level == null || level == SkillLevel.EASY);
     }
 
     /**

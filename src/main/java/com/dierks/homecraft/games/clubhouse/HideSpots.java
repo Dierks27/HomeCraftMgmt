@@ -68,6 +68,27 @@ final class HideSpots {
             new Spot("putting green corner", 1, 28, HideArea.KIDS),
             new Spot("behind the card table", 14, 30, HideArea.KIDS)); // the den under the tree
 
+    /** The tall house's Mini World spots: nine corners of its maze, its doll's house, its lane and its meadow. */
+    static final List<Spot> TALL_MINI = miniSpots();
+
+    private static List<Spot> miniSpots() {
+        List<Spot> out = new ArrayList<>(ALL.stream().filter(s -> s.room() == HideArea.PARTY).toList());
+        for (Spot t : TALL) {
+            out.replaceAll(s -> s.name().equals(t.name()) ? t : s);
+        }
+        return List.copyOf(out);
+    }
+
+    /** How hard a Mini World spot is to find. */
+    static com.dierks.homecraft.games.SkillLevel miniLevel(String name) {
+        return switch (name) {
+            case "in the cave", "maze corner" -> com.dierks.homecraft.games.SkillLevel.HARD;
+            case "maze dead end", "lane end", "under the toadstool", "doll's kitchen" ->
+                    com.dierks.homecraft.games.SkillLevel.EASY;
+            default -> com.dierks.homecraft.games.SkillLevel.NORMAL;
+        };
+    }
+
     private HideSpots() {
     }
 

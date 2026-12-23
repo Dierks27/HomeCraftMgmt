@@ -13,11 +13,8 @@ import java.util.List;
  * @param countSeconds     how long the seeker counts with their eyes covered (kept still) while everyone hides
  * @param seekSeconds      how long the seeker has to find everyone before the hiders win
  * @param endSeconds       how long the celebration lasts before the setup screen comes back
- * @param hintAfterSeconds seconds into the seeking before a hider still hidden giggles now and then (a sound and a
- *                         puff of notes where they are)
- * @param hintEverySeconds seconds between two giggles of one hider (half that in the last third of the seeking)
- * @param warmerColder     a seeker hears a soft note every two seconds once the giggles start: higher the nearer
- *                         they are to someone still hidden
+ * @param houseCountSeconds how long the seeker counts in the whole great house, with its galleries (plan 20)
+ * @param houseSeekSeconds how long they have there
  * @param findReach        how near (blocks, along the floor) a seeker who can see a hider must get to find them
  *                         without a tap; a tap always finds
  * @param foundHelps       what a new setup screen starts on: a hider who is found helps look for the others (else
@@ -35,7 +32,7 @@ import java.util.List;
  * @param hardMoves        Hard: the most times
  */
 public record HideSeekSettings(boolean enabled, int countSeconds, int seekSeconds, int endSeconds,
-                               int hintAfterSeconds, int hintEverySeconds, boolean warmerColder, double findReach,
+                               int houseCountSeconds, int houseSeekSeconds, double findReach,
                                boolean foundHelps, SkillLevel skill, double npcSpeed, double npcReach,
                                int maxHelpers, double normalSpeed, double hardSpeed, double normalView,
                                double hardView, double hardHearing, int normalMoves, int hardMoves) {
@@ -43,7 +40,7 @@ public record HideSeekSettings(boolean enabled, int countSeconds, int seekSecond
     public static final String ID = "hide_seek";
     /** The leaves under {@code games.hide_seek}, in config order. */
     public static final List<String> KEYS = List.of("enabled", "count_seconds", "seek_seconds", "end_seconds",
-            "hint_after_seconds", "hint_every_seconds", "warmer_colder", "find_reach", "found_helps", "skill",
+            "house_count_seconds", "house_seek_seconds", "find_reach", "found_helps", "skill",
             "npc_speed", "npc_reach", "max_helpers", "normal_speed", "hard_speed", "normal_view", "hard_view",
             "hard_hearing", "normal_moves", "hard_moves");
 
@@ -53,14 +50,12 @@ public record HideSeekSettings(boolean enabled, int countSeconds, int seekSecond
     public static final int SEEK_MAX = 600;
     public static final int END_MIN = 3;
     public static final int END_MAX = 30;
-    public static final int HINT_EVERY_MIN = 5;
-    public static final int HINT_EVERY_MAX = 120;
     public static final double REACH_MIN = 1.0;
     public static final double REACH_MAX = 5.0;
     public static final double SPEED_MIN = 0.8;
     public static final double SPEED_MAX = 2.0;
-    /** The most NPC helpers hiding in one round, whatever config says (the NPC players' own limit). */
-    public static final int HELPERS_MAX = 3;
+    /** The most NPC helpers hiding in one round, whatever config says (the screen's places for them). */
+    public static final int HELPERS_MAX = 4;
     /** 0.68.0: a Normal or Hard looker's pace (blocks a second; a person walks 4.3), view and hearing, and the sneaks. */
     public static final double SWEEP_SPEED_MIN = 1.0;
     public static final double SWEEP_SPEED_MAX = HideRules.SWEEP_MAX;
@@ -84,14 +79,14 @@ public record HideSeekSettings(boolean enabled, int countSeconds, int seekSecond
     }
 
     /**
-     * The shipped settings: on; 30 seconds to hide, three minutes to seek, eight to celebrate; on Easy a giggle from
-     * 45 seconds into the seeking, every 15, and warmer and colder; found within 2.5 blocks when seen; the found help;
+     * The shipped settings: on; 30 seconds to hide, three minutes to seek, eight to celebrate; in the whole great
+     * house 40 and four minutes; found within 2.5 blocks when seen; the found help;
      * a new screen on Normal; an Easy seeker at 1.6 blocks a second (well under half a person's walk) that finds within
-     * 2 blocks; up to three helpers; a Normal seeker at 3.0 that sees 3.5 blocks ahead, a Hard one at 3.6 that sees 5.5
+     * 2 blocks; up to four helpers; a Normal seeker at 3.0 that sees 3.5 blocks ahead, a Hard one at 3.6 that sees 5.5
      * and hears a walker 8 blocks off; a Normal helper sneaks off once a round, a Hard one twice.
      */
     public static HideSeekSettings defaults() {
-        return new HideSeekSettings(true, 30, 180, 8, 45, 15, true, 2.5, true, SkillLevel.DEFAULT, 1.6, 2.0,
+        return new HideSeekSettings(true, 30, 180, 8, 40, 240, 2.5, true, SkillLevel.DEFAULT, 1.6, 2.0,
                 HELPERS_MAX, 3.0, 3.6, 3.5, 5.5, 8.0, 1, 2);
     }
 
@@ -101,9 +96,8 @@ public record HideSeekSettings(boolean enabled, int countSeconds, int seekSecond
         int count = n.whole("count_seconds", d.countSeconds(), COUNT_MIN, COUNT_MAX);
         int seek = n.whole("seek_seconds", d.seekSeconds(), SEEK_MIN, SEEK_MAX);
         int end = n.whole("end_seconds", d.endSeconds(), END_MIN, END_MAX);
-        int hintAfter = n.whole("hint_after_seconds", d.hintAfterSeconds(), 0, SEEK_MAX);
-        int hintEvery = n.whole("hint_every_seconds", d.hintEverySeconds(), HINT_EVERY_MIN, HINT_EVERY_MAX);
-        boolean warmer = n.bool("warmer_colder", d.warmerColder());
+        int houseCount = n.whole("house_count_seconds", d.houseCountSeconds(), COUNT_MIN, COUNT_MAX);
+        int houseSeek = n.whole("house_seek_seconds", d.houseSeekSeconds(), SEEK_MIN, SEEK_MAX);
         double reach = n.num("find_reach", d.findReach(), REACH_MIN, REACH_MAX);
         boolean helps = n.bool("found_helps", d.foundHelps());
         SkillLevel skill = SkillLevel.read(n, "skill", d.skill());
@@ -117,7 +111,7 @@ public record HideSeekSettings(boolean enabled, int countSeconds, int seekSecond
         double hearing = n.num("hard_hearing", d.hardHearing(), 0, HEARING_MAX);
         int normalMoves = n.whole("normal_moves", d.normalMoves(), 0, MOVES_MAX);
         int hardMoves = n.whole("hard_moves", d.hardMoves(), 0, MOVES_MAX);
-        return new HideSeekSettings(enabled, count, seek, end, hintAfter, hintEvery, warmer, reach, helps, skill,
+        return new HideSeekSettings(enabled, count, seek, end, houseCount, houseSeek, reach, helps, skill,
                 speed, npcReach, helpers, normalSpeed, hardSpeed, normalView, hardView, hearing, normalMoves,
                 hardMoves);
     }
@@ -143,11 +137,13 @@ public record HideSeekSettings(boolean enabled, int countSeconds, int seekSecond
         return endSeconds * 1000L;
     }
 
-    public long hintAfterMs() {
-        return hintAfterSeconds * 1000L;
+    /** How long the count is in {@code area} of a house that is {@code great} (plan 20) or not: never shorter there. */
+    public long countMs(HideArea area, boolean great) {
+        return great && area == HideArea.CLUBHOUSE ? Math.max(countSeconds, houseCountSeconds) * 1000L : countMs();
     }
 
-    public long hintEveryMs() {
-        return hintEverySeconds * 1000L;
+    /** How long the seeking is there. */
+    public long seekMs(HideArea area, boolean great) {
+        return great && area == HideArea.CLUBHOUSE ? Math.max(seekSeconds, houseSeekSeconds) * 1000L : seekMs();
     }
 }

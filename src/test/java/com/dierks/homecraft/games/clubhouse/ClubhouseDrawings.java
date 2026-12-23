@@ -293,6 +293,7 @@ final class ClubhouseDrawings {
         } else if (p.block()) {
             switch (ClubDecor.shape(p.look())) {
                 case "diamond" -> v.diamond(id, x, y, z, p.sx(), p.sy(), p.sz(), p.yaw(), own);
+                case "sail" -> v.sail(id, x, y, z, p.sx(), p.sy(), p.sz(), p.yaw(), own);
                 case "turn" -> v.turned(id, x, y, z, p.sx(), p.sy(), p.sz(), p.yaw(), own);
                 default -> v.block(id, x, y, z, p.sx(), p.sy(), p.sz(), own);
             }
@@ -300,6 +301,8 @@ final class ClubhouseDrawings {
             String mob = id.substring(0, id.lastIndexOf('_'));
             v.head(mob.equals("player") ? SKINS[0] : mob.equals("dragon") ? "enderdragon/dragon" : mob + "/" + mob, x,
                     y - p.sx() / 2, z, face, p.sx(), own);
+        } else if (p.look().equals("panel")) {
+            v.panel((int) Long.parseLong(p.what().substring(1), 16), x, y, z, p.sx(), p.sy(), p.yaw(), own);
         } else if (!p.look().equals("label") && !p.look().equals("tap")) {
             boolean turns = p.look().equals("face") || p.look().equals("ball");
             v.item(id, x, y, z, turns ? face : p.yaw(), p.sx(), p.look().equals("flat"), own);

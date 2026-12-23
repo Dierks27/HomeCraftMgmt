@@ -43,7 +43,7 @@ class HideLevelsTest {
         assertEquals(SkillLevel.NORMAL, d.skill());
         assertTrue(d.foundHelps(), "the found help look, as it was, unless the screen says otherwise");
         HideSeekSettings.Level easy = d.level(SkillLevel.EASY);
-        assertFalse(easy.sweep(), "Easy's looker wanders, as before");
+        assertFalse(easy.sweep(), "Easy's looker wanders");
         assertEquals(1.6, easy.speed(), "at 1.6 blocks a second, as before");
         assertEquals(2.0, easy.reach());
         assertEquals(easy.reach(), easy.view(), "no wider view");
@@ -70,46 +70,41 @@ class HideLevelsTest {
         assertNull(SkillLevel.of("expert"));
     }
 
+    /** The owner: it "makes the hide and seek too easy". No level says where anybody is, and no setting can bring it back. */
     @Test
-    void theHintsAreEasysOnlyALateGiggleOnNormalAndNoneOnHard() {
-        long after = 45_000;
-        long every = 15_000;
-        long total = 180_000;
-        // Easy: exactly the old rule
-        for (long seeking : new long[]{0, 44_999, 45_000, 60_000, 119_999, 120_000, 127_500, 179_000}) {
-            for (long last : new long[]{-1, 45_000, 105_000, 120_000}) {
-                assertEquals(HideRules.hintNow(seeking, last, after, every, total),
-                        HideRules.hintNow(SkillLevel.EASY, seeking, last, after, every, total), "Easy as it was");
-            }
+    void noLevelAndNoSettingGivesAHint() {
+        for (String key : HideSeekSettings.KEYS) {
+            assertFalse(key.contains("hint") || key.contains("warm") || key.contains("giggle"), key);
         }
-        assertTrue(HideRules.warmer(SkillLevel.EASY, true), "Easy plays warmer-and-colder");
-        assertFalse(HideRules.warmer(SkillLevel.EASY, false), "unless config turned it off");
-        // Normal: no note; a giggle only in the last third, half as often as Easy's first ones
-        assertFalse(HideRules.warmer(SkillLevel.NORMAL, true), "no warmer-and-colder on Normal");
-        assertFalse(HideRules.hintNow(SkillLevel.NORMAL, 60_000, -1, after, every, total), "nothing at one minute");
-        assertFalse(HideRules.hintNow(SkillLevel.NORMAL, 119_999, -1, after, every, total), "nothing before the last third");
-        assertTrue(HideRules.hintNow(SkillLevel.NORMAL, 120_000, -1, after, every, total), "a giggle in the last third");
-        assertFalse(HideRules.hintNow(SkillLevel.NORMAL, 149_999, 120_000, after, every, total));
-        assertTrue(HideRules.hintNow(SkillLevel.NORMAL, 150_000, 120_000, after, every, total), "then every 30 seconds");
-        int easy = 0;
-        int normal = 0;
-        long lastEasy = -1;
-        long lastNormal = -1;
-        for (long t = 0; t < total; t += 50) {
-            if (HideRules.hintNow(SkillLevel.EASY, t, lastEasy, after, every, total)) {
-                easy++;
-                lastEasy = t;
-            }
-            if (HideRules.hintNow(SkillLevel.NORMAL, t, lastNormal, after, every, total)) {
-                normal++;
-                lastNormal = t;
-            }
-            assertFalse(HideRules.hintNow(SkillLevel.HARD, t, -1, after, every, total), "Hard never hints");
+        for (java.lang.reflect.Method m : HideRules.class.getDeclaredMethods()) {
+            assertFalse(m.getName().toLowerCase().contains("hint") || m.getName().contains("warm") || m.getName().equals("pitch"),
+                    m.getName());
         }
-        assertEquals(2, normal, "two giggles in a three-minute round on Normal");
-        assertTrue(easy >= 4 * normal, "Easy giggles far more: " + easy);
-        assertFalse(HideRules.warmer(SkillLevel.HARD, true), "no warmer-and-colder on Hard");
-        assertEquals(HideRules.hintNow(1, -1, 0, every, total), HideRules.hintNow(null, 1, -1, 0, every, total));
+        for (SkillLevel level : SkillLevel.values()) {
+            String lore = String.join(" ", HideSeekLayout.skillLore(level)).toLowerCase();
+            assertFalse(lore.contains("giggle") || lore.contains("warmer") || lore.contains("hint"), lore);
+        }
+    }
+
+    /** "Come out, come out!": only somebody who looks, only after a good while, and it ends the round as the time would. */
+    @Test
+    void aLookerMayCallEverybodyOutAfterAGoodWhile() {
+        HideRound r = new HideRound(HideArea.PARTY, new HideRound.Cast(LILAH, "Lilah", false),
+                List.of(new HideRound.Cast(DAD, "Dad", false), new HideRound.Cast(PIP, "Pip", true)), 0, 1_000, 180_000, 5_000,
+                true, SkillLevel.EASY);
+        assertFalse(r.mayCallOut(LILAH, 500), "not while counting");
+        r.tick(1_000);
+        assertFalse(r.mayCallOut(LILAH, 1_000 + HideRules.CALL_AFTER_MS - 1), "she looks first");
+        assertTrue(r.callOut(LILAH, 1_000 + HideRules.CALL_AFTER_MS - 1).isEmpty());
+        long late = 1_000 + HideRules.CALL_AFTER_MS;
+        assertTrue(r.mayCallOut(LILAH, late));
+        assertFalse(r.mayCallOut(DAD, late), "nobody who hides may");
+        r.find(DAD, LILAH, late);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new int[]{1, 2}, r.faces(), "one little face lit, of two");
+        assertTrue(r.mayCallOut(DAD, late), "found, and he helps look: he may too");
+        assertFalse(r.callOut(LILAH, late + 10).isEmpty());
+        assertEquals(HideRound.Outcome.TIME_UP, r.outcome(), "whoever was still hidden wins, and shows where");
+        assertFalse(r.mayCallOut(LILAH, late + 20), "once");
     }
 
     @Test
@@ -347,13 +342,13 @@ class HideLevelsTest {
         assertTrue(warns.get(0).startsWith("games.hide_seek.skill"), warns.get(0));
         // an old config's values still mean what they meant: they are Easy's
         HideSeekSettings old = HideSeekSettings.parse(new GamesConfig.Node("games.hide_seek", Map.of("npc_speed", 1.2,
-                "npc_reach", 3.0, "found_helps", false, "warmer_colder", false), w -> { }), d);
+                "npc_reach", 3.0, "found_helps", false, "warmer_colder", true, "hint_after_seconds", 5), w -> { }), d);
         assertEquals(1.2, old.level(SkillLevel.EASY).speed(), "npc_speed is Easy's pace");
         assertEquals(3.0, old.level(SkillLevel.EASY).reach());
         assertEquals(3.0, old.level(SkillLevel.HARD).reach(), "npc_reach is every level's");
         assertEquals(3.5, old.level(SkillLevel.NORMAL).view(), "a view is never less than the reach");
         assertFalse(old.foundHelps(), "found_helps: what a new screen starts on");
-        assertFalse(HideRules.warmer(SkillLevel.EASY, old.warmerColder()));
+        assertEquals(d.houseSeekSeconds(), old.houseSeekSeconds(), "the old hints' keys are read by nobody");
     }
 
     /** An owner's config from 0.65 (no skill keys) gets them through the backfill, each with its comment. */

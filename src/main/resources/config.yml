@@ -3226,14 +3226,10 @@ games:
     seek_seconds: 180
     # Seconds of cheering before the setup screen comes back (3-30).
     end_seconds: 8
-    # Seconds into the looking before a hider still hidden giggles now and then (0-600).
-    hint_after_seconds: 45
-    # Seconds between two giggles of one hider (5-120); twice as often near the end.
-    hint_every_seconds: 15
-    # The looker hears a note every two seconds once the giggles start: higher when nearer someone.
-    # (The giggles and this note are Easy's. On Normal a hider only giggles now and then in the last
-    # third of the looking, with no note; on Hard there is no hint at all.)
-    warmer_colder: true
+    # The same two for "the whole Clubhouse" in the great house, with its stairs, galleries and skywalk:
+    # there is more to walk and more to look into (never shorter than the two above).
+    house_count_seconds: 40
+    house_seek_seconds: 240
     # How near (blocks) the looker must get to a hider they can see to find them without a tap (1-5).
     find_reach: 2.5
     # What a new setup screen starts on (the screen's two pictures choose for a round, and the choice
@@ -3248,8 +3244,8 @@ games:
     # How near (blocks) an NPC looker must get to a hider it can see to find them, whichever way it
     # faces (1-5). Every level.
     npc_reach: 2.0
-    # The most NPC helpers that may hide in one round (0-3).
-    max_helpers: 3
+    # The most NPC helpers that may hide in one round (0-4).
+    max_helpers: 4
     # Normal: the NPC looker searches room by room, the hiding spots first. How fast it walks (blocks
     # a second, 1-4: never as fast as a person, who walks about 4.3).
     normal_speed: 3.0

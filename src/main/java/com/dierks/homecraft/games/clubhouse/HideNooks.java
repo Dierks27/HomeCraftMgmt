@@ -68,9 +68,15 @@ final class HideNooks {
      * @param furniture whether any of that is furniture (low, or with floor behind it), not just a wall
      * @param seenFrom  how many places within {@value #SEEN_RADIUS} blocks see into it
      * @param named     a hand-written spot
+     * @param place     plan 20: the great house's hiding place it is, or {@code null}
      */
     record Nook(String name, WalkGrid.Cell cell, HideArea room, int cover, boolean furniture, int seenFrom,
-                double score, boolean named) {
+                double score, boolean named, HidePlace place) {
+
+        Nook(String name, WalkGrid.Cell cell, HideArea room, int cover, boolean furniture, int seenFrom, double score,
+             boolean named) {
+            this(name, cell, room, cover, furniture, seenFrom, score, named, null);
+        }
 
         WalkGrid.Point point() {
             return RegularWays.centre(cell);
@@ -98,12 +104,31 @@ final class HideNooks {
         List<Nook> out = CACHE.get(key);
         if (out == null) {
             Box box = site.box();
-            out = find(WalkGrid.of(site.plan(), List.of()), HideSight.of(site.plan(), ClubhousePlanner.grown(box)
+            out = ClubhousePlanner.high(box) ? written(site, area) : find(WalkGrid.of(site.plan(), List.of()), HideSight.of(site.plan(), ClubhousePlanner.grown(box)
                     ? ClubhousePlanner.miniWorld(box) : null), box, area);
             CACHE.put(key, out);
         }
         return out;
     }
+
+    /**
+     * Plan 20: the great house's own hiding places in {@code area}, each a nook at its best block. They are all as good to
+     * a looker ({@value #WRITTEN}): which ones helpers take is their level's deck's business ({@link HideDeck}).
+     */
+    static List<Nook> written(ClubhouseSite site, HideArea area) {
+        WalkGrid grid = WalkGrid.of(site.plan(), List.of());
+        List<Nook> out = new ArrayList<>();
+        for (HidePlace p : HidePlaces.of(site)) {
+            WalkGrid.Cell cell = grid.at(p.at(site.box(), 0));
+            if (p.room().area.ordinal() <= area.ordinal() && cell != null) {
+                out.add(new Nook(p.name(), cell, p.room().area, 0, true, 0, WRITTEN, true, p));
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    /** Every written place's score. */
+    static final double WRITTEN = 8;
 
     /** {@link #of} from the grid and the sight themselves. */
     static List<Nook> find(WalkGrid grid, HideSight sight, Box box, HideArea area) {
@@ -253,7 +278,7 @@ final class HideNooks {
         return Math.hypot(c.cx() - p.x(), c.cz() - p.z());
     }
 
-    private static double dist(WalkGrid.Cell a, WalkGrid.Cell b) {
+    static double dist(WalkGrid.Cell a, WalkGrid.Cell b) {
         return Math.hypot(a.cx() - b.cx(), a.cz() - b.cz()) + Math.abs(a.h() - b.h());
     }
 

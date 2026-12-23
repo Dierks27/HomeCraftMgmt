@@ -12,8 +12,9 @@ final class HideText {
     static final String NAME = "Hide and Seek";
 
     static final List<String> RULES = List.of("One looks, everyone else hides.",
-            "The looker counts with eyes covered.", "Tap someone (or get close) to find them.",
-            "Found? Help look, or sit and watch.", "Free, just for fun.");
+            "The looker counts with eyes covered.", "Tap a curtain or a door: it opens.",
+            "Tap someone (or get close) to find them.",
+            "Found? Help look, or sit and watch.");
 
     // ---- the count ----
     static final String COVER = "&eCover your eyes!";
@@ -69,10 +70,12 @@ final class HideText {
         return "&aHide! &f" + seconds;
     }
 
-    /** The action bar while looking: "Looking: 2 hiding - 1:40". */
-    static String seekBar(int hidden, String left) {
-        return "&e" + hidden + " still hiding &7- " + left;
+    /** The action bar while looking: a little face for everybody who hid, green once found, and the time left. */
+    static String seekBar(int found, int all, String left) {
+        return "&a" + "\u263a ".repeat(found) + "&8" + "\u263a ".repeat(Math.max(0, all - found)) + "&7" + left;
     }
+
+    static final String CALLED = "&dCome out, come out!";
 
     /** "Pip is looking!" for an NPC seeker. */
     static String npcLooks(String npc) {

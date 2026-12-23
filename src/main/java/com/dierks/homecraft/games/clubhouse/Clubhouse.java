@@ -174,6 +174,8 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     private SportsBar sportsBar;
     /** 0.42.0: the decoration that isn't blocks (the Feast Pot, the bar, the jukebox's records, the green, prizes). */
     private ClubDecor decor;
+    /** Plan 20: the hiding places' curtains and doors. */
+    private ClubHides hides;
     /** Mob Races in the Game Parlor: the model racetrack on its table and the tiny mobs that run on it. */
     private RaceShow raceShow;
     /** Plan 11: the Arcade Room's track, for the free kid race. */
@@ -476,6 +478,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         }
         sportsBar = new SportsBar(this);
         decor = new ClubDecor(this);
+        hides = new ClubHides(this, decor);
         christmas = new ClubChristmas(this, decor); // 0.62.0
         decor.extra(christmas::props);
         drinks = new BarDrinks(this);
@@ -566,6 +569,11 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
                 e.setCancelled(true);
                 return;
             }
+            if (hides != null && hides.tapped(e.getPlayer(), e.getRightClicked(),
+                    e.getHand() == org.bukkit.inventory.EquipmentSlot.HAND, now())) { // plan 20: a curtain, a door
+                e.setCancelled(true);
+                return;
+            }
             if (decor != null && decor.isPot(e.getRightClicked())) { // 0.42.0: the real Feast Pot
                 e.setCancelled(true);
                 if (e.getHand() == org.bukkit.inventory.EquipmentSlot.HAND) {
@@ -590,6 +598,10 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
                 e.setCancelled(true);
                 return;
             }
+            if (hides != null && hides.tapped(e.getPlayer(), e.getAttacked(), true, now())) {
+                e.setCancelled(true);
+                return;
+            }
             if (decor != null && decor.isPot(e.getAttacked())) {
                 e.setCancelled(true);
                 feastPot(e.getPlayer());
@@ -606,6 +618,11 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         g.on(this, EntityDamageByEntityEvent.class, EventPriority.HIGH, false, e -> {
             if (christmas != null && e.getDamager() instanceof Player tapper
                     && christmas.tapped(tapper, e.getEntity(), true, now())) {
+                e.setCancelled(true);
+                return;
+            }
+            if (hides != null && e.getDamager() instanceof Player tapper
+                    && hides.tapped(tapper, e.getEntity(), true, now())) {
                 e.setCancelled(true);
                 return;
             }
@@ -669,6 +686,11 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         new com.dierks.homecraft.gui.games.clubhouse.FeastPotMenu(plugin(), this, p, f).open(p);
     }
 
+    /** Plan 20: the hiding places' curtains and doors, or {@code null} before the start. */
+    ClubHides hides() {
+        return hides;
+    }
+
     private ClubhouseRoom newRoom() {
         ClubhouseRoom r = new ClubhouseRoom(host, settings());
         r.visitors(visits::in);
@@ -705,6 +727,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             sportsBar.remove(); // 0.60.0
         }
         if (decor != null) {
+            hides.remove();
             decor.remove();
         }
         if (raceShow != null) {
@@ -1139,6 +1162,9 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     // ---- the tick and the second ----------------------------------------------------------------
 
     private void tick() {
+        if (hides != null) {
+            hides.tick();
+        }
         ClubhouseRoom r = room;
         if (r != null) {
             r.tick();
@@ -1236,6 +1262,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
                 sportsBar.remove(); // 0.60.0
             }
             if (decor != null) {
+                hides.remove();
                 decor.remove();
             }
             if (raceShow != null) {
@@ -1317,6 +1344,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         }
         if (decor != null) {
             decor.second(r, visits.size() > 0); // 0.42.0
+            hides.second(r);
         }
         if (raceShow != null) {
             raceShow.second(r);
@@ -1447,6 +1475,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             sportsBar.remove(); // 0.60.0
         }
         if (decor != null) {
+            hides.remove();
             decor.remove();
         }
         if (christmas != null) {

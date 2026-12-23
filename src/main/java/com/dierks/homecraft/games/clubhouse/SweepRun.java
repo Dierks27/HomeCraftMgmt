@@ -22,23 +22,26 @@ final class SweepRun {
      * ({@link SweepSeeker#heard}), but someone pacing behind a wall can't keep it standing.
      */
     static final int CALM_TICKS = 100;
-    /** A hider still hidden has moved when it is this far from where it last was still (blocks). */
-    static final double MOVED = 2.0;
+
+    /** How long it looks in once it has lifted a curtain (ticks). */
+    static final int PEEP = 12;
+    private boolean peeping;
 
     /** What a tick did, for the live game's sounds. */
     enum Did {
-        NOTHING, ARRIVED, HEARD
+        NOTHING, ARRIVED, HEARD,
+        /** Plan 20: it lifts the curtain it stands before ({@link SweepRun#lifted}). */
+        LIFTED
     }
 
     /** A hider still hidden, as the looker's ears have it: where, and whether they creep. */
     record Hider(WalkGrid.Point at, boolean sneaking) {
     }
 
-    private final SweepSeeker brain;
+    private final LookerBrain brain;
     private final RegularWays ways;
     private final double perTick;
     private final double hearing;
-    private final Map<UUID, WalkGrid.Point> anchors = new HashMap<>();
     private final Map<UUID, WalkGrid.Point> last = new HashMap<>();
     private WalkGrid.Point at;
     private float yaw;
@@ -50,13 +53,24 @@ final class SweepRun {
     private int calm;
     private WalkGrid.Point heardAt;
     private int heardTimes;
+    private final HideCovers covers;
+    /** The place whose curtain it stands before, thinking; then lifts; the last one it lifted, while it goes in there. */
+    private HidePlace before;
+    private HidePlace lifted;
+    private int think;
+
+    /** The place whose curtain it lifted last ({@link Did#LIFTED}). */
+    HidePlace lifted() {
+        return lifted;
+    }
 
     /**
      * @param speed   its pace, blocks a second (never over {@link HideRules#SWEEP_MAX})
      * @param hearing how near it hears a hider who walks (0: never)
      */
-    SweepRun(SweepSeeker brain, RegularWays ways, WalkGrid.Point at, float yaw, double speed, double hearing) {
+    SweepRun(LookerBrain brain, HideCovers covers, RegularWays ways, WalkGrid.Point at, float yaw, double speed, double hearing) {
         this.brain = brain;
+        this.covers = covers;
         this.ways = ways;
         this.at = at;
         this.yaw = yaw;
@@ -72,7 +86,7 @@ final class SweepRun {
         return yaw;
     }
 
-    SweepSeeker brain() {
+    LookerBrain brain() {
         return brain;
     }
 
@@ -110,7 +124,39 @@ final class SweepRun {
             }
             return Did.NOTHING;
         }
+        if (think > 0) { // before a curtain: a moment, then up it goes
+            if (--think > 0) {
+                return Did.NOTHING;
+            }
+            lifted = before;
+            before = null;
+            look = PEEP;
+            lookFrom = yaw;
+            peeping = true;
+            return Did.LIFTED;
+        }
+        if (peeping) { // it looks in from where it stands; what it can't see into from there it goes into
+            if (--look > 0) {
+                return Did.NOTHING;
+            }
+            peeping = false;
+            brain.seen(at, yaw, true);
+            if (target != null && brain.cleared(target)) {
+                walk = null;
+                target = null;
+                look = SweepSeeker.GLANCE;
+            }
+        }
         if (walk != null) {
+            HidePlace next = covers.any() ? covers.behind(walk.peek()) : null;
+            if (next != null && !next.equals(lifted) && !next.equals(covers.behind(at))) {
+                before = next;
+                think = Math.max(1, brain.liftTicks());
+                return Did.NOTHING;
+            }
+            if (next == null && lifted != null && covers.behind(at) == null && walk.peek() != null) {
+                lifted = null; // it has left it, or gone by
+            }
             walk.step();
             at = new WalkGrid.Point(walk.x(), walk.y(), walk.z());
             yaw = walk.yaw();
@@ -155,26 +201,22 @@ final class SweepRun {
     }
 
     /**
-     * Once a second, it takes note of the hiders still hidden ({@code hidden}: each one's feet now): one who has moved
-     * to a new place opens the places round it again ({@link SweepSeeker#moved}); one it hears ({@link HideRules#heard})
-     * makes it go and look there, stopping and turning to it first unless it did so a moment ago ({@link Did#HEARD}
-     * when it stops).
+     * Once a second, it listens to the hiders still hidden ({@code hidden}: each one's feet now): one it hears ({@link
+     * HideRules#heard}) makes it go and look there, stopping and turning to it first unless it did so a moment ago ({@link
+     * Did#HEARD} when it stops). One it doesn't hear it knows nothing of.
      */
     Did listen(Map<UUID, Hider> hidden) {
         Did did = Did.NOTHING;
         for (Map.Entry<UUID, Hider> e : hidden.entrySet()) {
             WalkGrid.Point p = e.getValue().at();
             WalkGrid.Point was = last.put(e.getKey(), p);
-            WalkGrid.Point anchor = anchors.get(e.getKey());
-            if (was == null || anchor == null) {
-                anchors.put(e.getKey(), p);
+            if (was == null) {
                 continue;
             }
             double speed = Math.hypot(p.x() - was.x(), p.z() - was.z()); // blocks in the last second
             double dist = Math.hypot(p.x() - at.x(), p.z() - at.z());
             if (HideRules.heard(dist, speed, e.getValue().sneaking(), hearing)) {
                 brain.heard(p);
-                anchors.put(e.getKey(), p);
                 heardAt = p;
                 if (calm == 0) {
                     listen = LISTEN_TICKS;
@@ -182,12 +224,8 @@ final class SweepRun {
                     heardTimes++;
                     did = Did.HEARD;
                 }
-            } else if (Math.hypot(p.x() - anchor.x(), p.z() - anchor.z()) > MOVED) {
-                brain.moved(p);
-                anchors.put(e.getKey(), p);
             }
         }
-        anchors.keySet().retainAll(hidden.keySet());
         last.keySet().retainAll(hidden.keySet());
         return did;
     }

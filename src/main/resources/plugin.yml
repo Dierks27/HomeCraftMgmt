@@ -280,8 +280,11 @@ permissions:
     default: true
   hcm.clubhouse.parlor:
     description: >-
-      The Clubhouse's Game Parlor (0.45.0): a crouched tap on a secret book in the 19th Hole takes you
-      up to the games of chance (which still need hcm.games.chance). Everyone has it; lock the room down
+      The Clubhouse's Game Parlor (0.45.0): a crouched tap on a secret book takes you to the games of
+      chance. It is in the library up the stairs by the fireplace, in the last bookcase by the tall
+      windows - top row, second book from the left. It needs hcm.games.chance too, and whoever is in there
+      without both is put out. Everyone has it; lock one player out with
+      /lp user <player> permission set hcm.clubhouse.parlor false, or lock the room down
       with /lp group default permission set hcm.clubhouse.parlor false and give it back to the adults:
       /lp user <player> permission set hcm.clubhouse.parlor true
     default: true

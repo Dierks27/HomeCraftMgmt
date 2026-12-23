@@ -28,6 +28,8 @@ public final class ClubhouseRegions {
 
     /** What an admin reads the box as. */
     public static final String NAME = "clubhouse";
+    /** And Mouse Town's box under it ({@link Clubhouse#townExtra}). */
+    public static final String TOWN = "mouse_town";
 
     private ClubhouseRegions() {
     }

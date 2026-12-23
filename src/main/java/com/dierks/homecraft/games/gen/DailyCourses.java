@@ -610,9 +610,12 @@ public final class DailyCourses implements Game {
 
         @Override
         public List<Regions.Extra> extras() {
-            return extraBoxes(DailyCourses.this.settings(), games().settings(FallingFloors.SPEC),
-                    games().settings(Clubhouse.SPEC), games().settings(com.dierks.homecraft.games.lava.FloorIsLava.SPEC),
-                    games().settings(com.dierks.homecraft.games.castle.Castle.SPEC));
+            List<Regions.Extra> out = new ArrayList<>(extraBoxes(DailyCourses.this.settings(),
+                    games().settings(FallingFloors.SPEC), games().settings(Clubhouse.SPEC),
+                    games().settings(com.dierks.homecraft.games.lava.FloorIsLava.SPEC),
+                    games().settings(com.dierks.homecraft.games.castle.Castle.SPEC)));
+            out.addAll(Clubhouse.townExtra(games())); // Mouse Town under the Clubhouse, once it stands
+            return out;
         }
 
         @Override

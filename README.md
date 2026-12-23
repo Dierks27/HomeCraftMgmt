@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.74.0-how-deep`
+- **Version:** `0.75.0-mouse-town`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,23 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.75.0: a new Clubhouse, and a town under its floor.** The owner: "Kind of clean up the whole place ... able to rearrange however they
+would like"; "some great places and A LOT of them to hide in"; "SHE LOVES being tiny ... I wish it was a larger small world".
+- **The great house:** the Clubhouse is built anew as one high, light hall with galleries, a library, a skywalk over the children's
+  rooms and a room of its own for everything there was. Pictures show the way: a joystick to the Arcade, a toadstool to the
+  Party Room, a pink bottle to the silly drinks, a dress to the mirror, gold cups to the trophy hall. Seats have cushions on 26.3.
+- **Hide and Seek** has 91 places to hide for people and 75 for mice, dealt anew each round; helpers hide upstairs too, look
+  behind curtains, never know where anybody is, and don't look for ever. No hints at any level. Whoever has had enough gets a
+  horn ("Come out, come out!") or a bell ("Here I am!"). New: `house_count_seconds`, `house_seek_seconds`; `max_helpers` may be 4.
+- **Mouse Town**, 32 x 64 blocks under the house, for whoever drinks from a pink bottle: as small as a mouse anywhere in the
+  Clubhouse for four minutes, a bite of cake makes big again. Mouse holes lead down, a gold tile lifts home. Hide and Seek can be
+  played there. It is only built where the 24 blocks under the house are empty.
+- **The Game Parlor is shut off for good:** no window, sound, name tag or dot on the locator bar shows it, and its way in has moved
+  (see [The Game Parlor](#the-clubhouse) or `/hcm games clubhouse status`).
+- **Upgrade:** the new house is built over the old one at the first start. A Clubhouse the owner saved himself stays on disk; the
+  new one is built over it, the trophy hall is kept. During December one of the Elf's and a few reindeer's places move; what was
+  found stays found. **Back to 0.74.0:** the jar alone builds the old house again.
 
 **0.74.0: how deep can you get?** The owner: "we both have absolutely fallen in love with the dropper game. Lilah is already doing the
 dropper in hard mode. So the easy mode essentially can just be thrown away ... if we could slightly change the color of each level".
@@ -5162,8 +5179,8 @@ every race and round works exactly as before**.
   is no trophy case (nothing fails). **A room set up before 0.38.7:** the same spot now reaches 15
   blocks, and nothing checks the wall, so walk it: if the row would run past a corner, into a side
   wall or across a doorway, stand further left and run `trophies` again.
-- **The jukebox (0.38.4; in the 19th Hole's reading nook since 0.40.0, in the middle of the wall of
-  books).** A real jukebox. Tap the jukebox, Java or Bedrock, or tap
+- **The jukebox (0.38.4; since 0.75.0 in the Rose Corner, the pink corner by the yellow road; in a lower Clubhouse in the
+  19th Hole's wall of books).** A real jukebox. Tap the jukebox, Java or Bedrock, or tap
   **Songs** on the Games screen's Together tab while you are inside, and a Songs screen lists every
   record the server knows (22 in this build), its title in the name. Tap one: "Sam picked Pigstep"
   and it plays for the room; tap another while one plays and it goes next ("Next: Cat"); **Quiet**
@@ -5330,7 +5347,11 @@ room) that shows all her high scores."
 Wheel, Coin Flip, Twenty-One and Higher or Lower. They run through **the same gate as anywhere else**:
 `hcm.games.chance`, the day's `chance_daily_tokens`, Take a break and the cooldowns.
 
-- **The way in** is a secret book (0.52.1; the owner's four-year-old walked straight up to 0.50.0's lever and into the
+- **The way in (0.75.0)** is a secret book in the library upstairs; where exactly stands in `config.yml` above
+  `games.clubhouse.parlor`, and `/hcm games clubhouse status` tells an admin. **Crouch and tap it.** The door inside leads
+  back to the same bookcase. (In a lower Clubhouse it is a plank of the north wall.) The first time somebody who is no admin and
+  can open it is online with an admin, the admins read so once, with the command that locks them out.
+- **Until 0.74.0** it was a secret book (0.52.1; the owner's four-year-old walked straight up to 0.50.0's lever and into the
   Parlor): in the 19th Hole's reading nook, the wall of books, **the top row, second book from the south end** (the
   end nearest the fireplace). **Crouch and tap it**: a plain tap does nothing at all, and nothing is drawn on it.
   (0.50.0-0.52.0: a small lever beside the books; 0.45.0-0.49.0: a glowing gold star; before that, a door.) Nothing marks it. It needs **`hcm.clubhouse.parlor`** (new in 0.45.0, everyone's by default) **and**
@@ -5376,7 +5397,7 @@ and how much.
 - **The pot machines.** One set price, no chips. A share of every spin (`feed_percent`, shipped 5) goes into that
   machine's pot, which everyone can read on the machine in the Parlor ("The Motherlode · $212") and on its screen.
   Three Wilds takes the whole pot: the starting amount is the three-Wilds line's own pay, and what the spins added
-  is paid on top, once. The whole server is told a moment later (after the reels have stopped), and the console
+  is paid on top, once. Whoever is in the Parlor is told a moment later (0.75.0: nobody outside it) (after the reels have stopped), and the console
   logs it. The pot then starts again. The lines pay a little less than on Ore Slots because of the share that goes
   to the pot; lines and pot together give back what the screen says.
 - **Money only means money only.** A pot machine never takes tokens. It needs `hcm.games.money` and the Parlor like
@@ -5907,7 +5928,7 @@ archways.
 | `hcm:cabinet_snake` | Snake's cabinet (only if Snake is listed) | as above |
 | `hcm:cabinet` | any other cabinet game someone lists | as above |
 | `hcm:trophy_gold`, `hcm:trophy_silver`, `hcm:trophy_bronze` | the cups | 1 x 1 x 1 (16 units, y 0 to 16), front on the north side |
-| `hcm:door_arcade`, `hcm:door_trophy` | the pictures over the archways (a joystick, a trophy) | 1 x 1 x 1, drawn 1.5 times as big, front on the north side |
+| `hcm:door_arcade`, `hcm:door_party`, `hcm:door_bar`, `hcm:door_dress`, `hcm:door_trophy` | the pictures that show the way (a joystick, a toadstool, a pink bottle, a dress, a trophy) | 1 x 1 x 1, drawn 1.5 times as big, front on the north side |
 
 Each is an item display with transform `NONE`: the model is drawn exactly as built, 16 units to a block,
 its point (8, 8, 8) on the display, and its **north side** (Blockbench's "North", -Z) facing into the room.

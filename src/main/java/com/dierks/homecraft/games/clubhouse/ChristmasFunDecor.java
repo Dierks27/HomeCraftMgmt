@@ -80,6 +80,30 @@ final class ChristmasFunDecor {
             new Place("in the Party Room, by the wall", 17.5, 1, 37.5, -90));
 
     /**
+     * The same in the tall house (plan 20), number for number: a day's Elf is in the same room as before, and nearly
+     * always at the same thing.
+     */
+    static final List<Place> TALL_ELF_SPOTS = List.of(
+            new Place("behind the bar", 2.5, 1 + CARPET, 6.5, -90),
+            new Place("on the bar", 4.5, 2, 8.0, -90),
+            new Place("beside the wood basket by the fireplace", 1.6, 1, 19.6, -60),
+            new Place("round the back of the tree", 17.0, 6 + CARPET, 29.3, -20),
+            new Place("on the little tea table upstairs", 27.5, 7 + CARPET, 4.5, 90),
+            new Place("at the end of the trophy shelf", 30.5, 7, 8.5, 90),
+            new Place("in the corner behind the putting green", 1.5, 1 + CARPET, 29.5, -150),
+            new Place("on the putting green", 4.9, 1 + CARPET, 25.0, -60),
+            new Place("in the Rose Corner, by the cherry pot", 24.1, 1, 28.9, -60),
+            new Place("in the corner past the bar", 3.3, 1, 1.4, -45),
+            new Place("in the Arcade Room, just inside the door", 14.5, 1, 34.2, 90),
+            new Place("in the Arcade Room, between two cabinets", 1.5, 1, 35.0, -90),
+            new Place("on the ball pit's wall", 8.5, 2 + CARPET, 56.5, 135),
+            new Place("in the Arcade Room, by the bean bags", 1.5, 1 + CARPET, 58.5, -90),
+            new Place("in the Arcade Room, by the plush shelf", 13.5, 1, 57.4, 90),
+            new Place("on the trampoline's wall", 25.5, 2 + CARPET, 34.4, 90),
+            new Place("in the Party Room, before the puppet theatre", 26.85, 1, 41.6, 90),
+            new Place("in the Party Room, by the garden path", 17.4, 1, 42.1, -110));
+
+    /**
      * Rudolph's place (turned round in 0.68.1; he used to face the hedge). He is the star of the hunt: nobody sees him
      * from where they arrive, for the tree is in front of him, but he looks out past its west side, so whoever walks up
      * that side of the hall, or goes to look behind the tree, meets his face and his red nose.
@@ -109,9 +133,49 @@ final class ChristmasFunDecor {
             new Place("by the jukebox", 2.5, 1 + CARPET, 13.5, -90),
             new Place("behind a pillar", 7.5, 1, 15.5, -90));
 
+    /** The tall house's (plan 20): the same reindeer by number, each at what stands in for its old place. */
+    static final Place BEHIND_THE_TALL_TREE = new Place("round the back of the tree", 14.4, 6 + CARPET, 29.0, 120);
+    static final List<Place> TALL_DEER_PLACES = List.of(
+            BEHIND_THE_TALL_TREE,
+            new Place("beside the fireplace", 3.2, 1, 20.6, -140),
+            new Place("on the bar", 4.5, 2, 5.0, -90),
+            new Place("in the Rose Corner, by the way in", 24.5, 1, 26.2, -70),
+            new Place("in the Arcade Room, on the ball pit's wall", 5.2, 2 + CARPET, 56.5, -170),
+            new Place("in the Arcade Room, by the bean bags", 3.5, 1 + CARPET, 58.5, 0),
+            new Place("in the Party Room, by the dance floor", 23.3, 1, 34.9, 60),
+            new Place("in the Party Room, by the toadstool door", 23.2, 1, 42.2, 150));
+    static final List<Place> TALL_DEER_SPARE = List.of(
+            BEHIND_THE_TALL_TREE,
+            new Place("beside the fireplace", 3.2, 1, 20.6, -140),
+            new Place("on the bar", 4.5, 2, 5.0, -90),
+            new Place("in the Rose Corner, by the way in", 24.5, 1, 26.2, -70),
+            new Place("on the putting green", 4.9, 1 + CARPET, 28.4, 135),
+            new Place("at the end of the trophy shelf", 30.5, 7, 24.5, 90),
+            new Place("behind the putting green's flag", 1.5, 1 + CARPET, 27.3, -90),
+            new Place("behind a pillar", 9.5, 1, 5.5, -90));
+
     /** Santa's plate: on the low table in front of the fire, between the armchairs; the glass stands beside it. */
     static final Place PLATE_AT = new Place("on the table by the fireplace", 4.5, 1.5, 26.42, -90);
+    static final Place TALL_PLATE_AT = new Place("on the table by the fireplace", 4.5, 1.5, 14.42, -90);
     static final double GLASS_Z = 0.42;
+
+    // ---- the places of a box's house --------------------------------------------------------------------------------
+
+    static List<Place> elves(Box box) {
+        return ClubhousePlanner.high(box) ? TALL_ELF_SPOTS : ELF_SPOTS;
+    }
+
+    static List<Place> deerOwn(Box box) {
+        return ClubhousePlanner.high(box) ? TALL_DEER_PLACES : DEER_PLACES;
+    }
+
+    static List<Place> deerSpare(Box box) {
+        return ClubhousePlanner.high(box) ? TALL_DEER_SPARE : DEER_SPARE;
+    }
+
+    static Place plateAt(Box box) {
+        return ClubhousePlanner.high(box) ? TALL_PLATE_AT : PLATE_AT;
+    }
 
     // ---- which places a room has ----------------------------------------------------------------------------------
 
@@ -157,7 +221,7 @@ final class ChristmasFunDecor {
     /** The Elf's places this room has, in the list's order. */
     static List<Place> elfSpots(Map<Long, String> blocks, Box box) {
         List<Place> out = new ArrayList<>();
-        for (Place p : ELF_SPOTS) {
+        for (Place p : elves(box)) {
             if (usable(blocks, box, p, ELF_HEIGHT)) {
                 out.add(p);
             }
@@ -181,9 +245,9 @@ final class ChristmasFunDecor {
     static List<Place> deerPlaces(Map<Long, String> blocks, Box box) {
         List<Place> out = new ArrayList<>();
         for (int n = 0; n < ChristmasFun.REINDEER; n++) {
-            Place p = DEER_PLACES.get(n);
+            Place p = deerOwn(box).get(n);
             if (!usable(blocks, box, p, DEER_HEIGHT)) {
-                p = DEER_SPARE.get(n);
+                p = deerSpare(box).get(n);
                 if (!usable(blocks, box, p, DEER_HEIGHT)) {
                     p = null;
                 }
@@ -194,7 +258,7 @@ final class ChristmasFunDecor {
             if (out.get(n) != null) {
                 continue;
             }
-            for (Place spare : DEER_SPARE) {
+            for (Place spare : deerSpare(box)) {
                 if (!out.contains(spare) && usable(blocks, box, spare, DEER_HEIGHT)) {
                     out.set(n, spare);
                     break;
@@ -206,7 +270,7 @@ final class ChristmasFunDecor {
 
     /** Santa's plate's place in this room, or {@code null} where the little table isn't. */
     static Place plate(Map<Long, String> blocks, Box box) {
-        return usable(blocks, box, PLATE_AT, 0.6) ? PLATE_AT : null;
+        return usable(blocks, box, plateAt(box), 0.6) ? plateAt(box) : null;
     }
 
     // ---- the reindeer ---------------------------------------------------------------------------------------------

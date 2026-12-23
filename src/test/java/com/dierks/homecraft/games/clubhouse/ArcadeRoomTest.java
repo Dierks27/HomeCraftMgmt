@@ -154,7 +154,7 @@ class ArcadeRoomTest {
             }
         }
         assertNotEquals(ClubhousePlanner.raceTable(BOX), f, "a second track: not the Parlor's");
-        assertEquals(19, ClubhousePlanner.ALGO, "a block change: every server builds the room once more (18 and 19: the trophy hall, this table as it was; 14: the Parlor's"
+        assertEquals(20, ClubhousePlanner.ALGO, "a block change: every server builds the room once more (20: a tall box's great house; 18 and 19: the trophy hall, this table as it was; 14: the Parlor's"
                 + " Hold'em table; 15: the Party Room and the Parlor laid out again, this table as it was; 17: the high"
                 + " Parlor and the bigger Mini World, this table as it was)");
         assertEquals("kidrace", RaceShow.KID_TAP, "its tap opens the kid race, never a machine of chance");
@@ -378,7 +378,7 @@ class ArcadeRoomTest {
         assertNotNull(spot);
         assertEquals(ClubhousePlanner.arcadeTable(BOX), spot.frame());
         assertTrue(spot.built() && !spot.own(), "the generated room's own table, built and checked");
-        assertEquals(ClubhousePlanner.TRACK_TABLE, host.world.at(X0, FEET, Z0), "written");
+        assertEquals(KidsWing.trackTable(ClubhousePlanner.KID_TRACK_Z0), host.world.at(X0, FEET, Z0), "written");
         assertEquals(ClubhousePlanner.BARRIER, host.world.at(X1, FEET + 2, Z1));
         assertTrue(r.inArcadeRoom("games", X0 - 1.5, FEET, Z0 + 2.5), "the way round is in the Arcade Room");
         assertEquals(ClubhousePlanner.CABINETS, r.generatedCabinetPlaces().size());

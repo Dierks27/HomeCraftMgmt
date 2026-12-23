@@ -75,24 +75,24 @@ class ChristmasFunDecorTest {
         // nobody's place
         List<double[]> taken = new ArrayList<>();
         for (ClubhouseSite.Spot s : r.site().spawns()) {
-            taken.add(new double[]{s.x(), s.z()});
+            taken.add(new double[]{s.x(), s.z(), s.y()});
         }
         for (ClubhouseSite.Spot s : r.site().podium()) {
-            taken.add(new double[]{s.x(), s.z()});
+            taken.add(new double[]{s.x(), s.z(), s.y()});
         }
         for (ClubhousePlanner.Seat s : ClubhousePlanner.seats(box)) {
-            taken.add(new double[]{s.x(), s.z()});
+            taken.add(new double[]{s.x(), s.z(), s.y()});
         }
         for (RegularSpots.Spot s : RegularSpots.of(r.site(), r.rooms())) {
-            taken.add(new double[]{s.x(), s.z()});
+            taken.add(new double[]{s.x(), s.z(), s.y()});
         }
         if (r.rooms().arcade()) {
             for (ClubhousePlanner.Place3 c : ClubhousePlanner.cabinets(box)) {
-                taken.add(new double[]{c.x(), c.z()});
+                taken.add(new double[]{c.x(), c.z(), c.y()});
             }
         }
         for (double[] t : taken) {
-            assertTrue(Math.hypot(t[0] - x, t[1] - z) >= 0.95, where + " is on a seat, an arrival spot, a cabinet or a"
+            assertTrue(Math.hypot(t[0] - x, t[1] - z) >= 0.95 || Math.abs(t[2] - y) > 3, where + " is on a seat, an arrival spot, a cabinet or a"
                     + " regular's place at " + (t[0] - box.minX()) + ", " + (t[1] - box.minZ()));
         }
         // on no colour path, in no archway
@@ -102,8 +102,8 @@ class ChristmasFunDecorTest {
             assertFalse(ClubhousePlanner.PATH_ARCADE.equals(b) || ClubhousePlanner.PATH_TROPHY.equals(b)
                     || ClubhousePlanner.RUNNER.equals(b), where + " is on a walkway: " + b);
         }
-        assertFalse(ClubhousePlanner.arch(box, ClubhousePlanner.ARCH_ARCADE_X0).contains(x, y + 0.3, z)
-                || ClubhousePlanner.arch(box, ClubhousePlanner.ARCH_TROPHY_X0).contains(x, y + 0.3, z),
+        assertFalse(ClubhousePlanner.arch(box, true).contains(x, y + 0.3, z)
+                || ClubhousePlanner.arch(box, false).contains(x, y + 0.3, z),
                 where + " is in an archway");
         // clear of the room's own decoration and of Christmas's (the tree, the presents, the stockings, the garland)
         List<ClubhousePlanner.Prop> decor = new ArrayList<>(ClubhousePlanner.decor(box, r.rooms()));
@@ -123,14 +123,17 @@ class ChristmasFunDecorTest {
             assertFalse(level && Math.hypot(mx - x, mz - z) < 0.55 + Math.max(d.sx(), d.sz()) / 2,
                     where + " is in the way of " + d.key());
         }
-        double tree = Math.hypot(p.x() - ChristmasDecor.TREE_X, p.z() - ChristmasDecor.TREE_Z);
-        assertTrue(tree > ChristmasDecor.TIERS[0][0] * Math.sqrt(2) / 2 + 0.3 || p.y() > 6, where + " is in the tree");
+        ChristmasDecor.Where at = ChristmasDecor.Where.of(box);
+        double tree = Math.hypot(p.x() - at.treeX(), p.z() - at.treeZ());
+        assertTrue(tree > ChristmasDecor.TIERS[0][0] * Math.sqrt(2) / 2 + 0.3 || p.y() < at.treeY() - 1, where
+                + " is in the tree");
         // within reach of somewhere a player stands
         WalkGrid grid = WalkGrid.of(r.site().plan());
         RegularWays ways = RegularWays.of(r.site(), r.rooms());
-        int ground = grid.floor(ways.door());
+        List<WalkGrid.Cell> walked = new ArrayList<>(grid.cellsOf(grid.floor(ways.door())));
+        walked.addAll(galleries(r, grid));
         boolean reach = false;
-        for (WalkGrid.Cell c : grid.cellsOf(ground)) {
+        for (WalkGrid.Cell c : walked) {
             if (c.seat()) {
                 continue;
             }
@@ -141,6 +144,17 @@ class ChristmasFunDecorTest {
             }
         }
         assertTrue(reach, where + " is within a small player's reach of the floor");
+    }
+
+    /** The tall house's galleries, up the stairs a visitor walks (no regular does: his grid is the floor's alone). */
+    private static List<WalkGrid.Cell> galleries(Room r, WalkGrid grid) {
+        if (!ClubhousePlanner.high(r.box())) {
+            return List.of();
+        }
+        ClubhouseSite.Spot up = ClubhousePlanner.parlorReturn(r.box());
+        WalkGrid.Cell c = grid.at(up.x(), up.y(), up.z());
+        assertNotNull(c, "the library's floor");
+        return grid.cellsOf(grid.floor(c));
     }
 
     // ---- what else answers a tap ------------------------------------------------------------------------------------
@@ -186,6 +200,8 @@ class ChristmasFunDecorTest {
      *   <li>the Feast Pot ({@code ClubDecor.potTap});</li>
      *   <li>Santa, at each place he stops (a mannequin a player's size);</li>
      *   <li>the presents under the tree (with every stocking's player: sixteen);</li>
+     *   <li>in the great house, the pink bottles and the cakes on the toadstool tables and the mice's ways down
+     *   ({@code MouseHoles}; 0.75.0 nearly shipped a reindeer in front of the bottle by the fire);</li>
      *   <li>the secret room's door ({@code SideRooms.door}, {@code tinyDoor}) and the Parlor's secret book
      *   ({@code SideRooms.secretBook}).</li>
      * </ul>
@@ -212,13 +228,25 @@ class ChristmasFunDecorTest {
         }
         for (ClubhousePlanner.Prop d : ClubhousePlanner.decor(box, r.rooms())) {
             if (d.key().equals("feast.pot")) {
-                out.add(new Tap("the Feast Pot", d.x(), d.y() - d.sy() / 2 - 0.05, d.z(), Math.max(0.9f, d.sx() + 0.2f),
+                out.add(new Tap("the Feast Pot", d.x(), d.y() - 0.05, d.z(), Math.max(0.9f, d.sx() + 0.2f),
                         Math.max(0.9f, d.sy() + 0.3f)));
             } else if ("tap".equals(d.look())) {
                 out.add(tapOf(d));
             }
         }
-        for (int[] s : ClubSanta.STOPS) {
+        if (r.rooms().trophy() && ClubhousePlanner.high(box)) { // 0.75.0: the small ones' bottle and cake, and their ways down
+            for (ClubhousePlanner.Prop d : MouseHoles.tables(box, MouseHoles.TABLES)) {
+                if ("tap".equals(d.look())) {
+                    out.add(tapOf(d));
+                }
+            }
+            for (MouseHoles.Gate g : MouseHoles.GATES) {
+                for (int[] c : List.of(g.at(), g.back())) {
+                    out.add(new Tap("a mouse's way down", box.minX() + c[0] + 0.5, box.minY() + c[1], box.minZ() + c[2] + 0.5, 0.9, 0.9));
+                }
+            }
+        }
+        for (int[] s : ClubSanta.stops(box)) {
             out.add(new Tap("Santa", box.minX() + s[0] + 0.5, box.minY() + 1, box.minZ() + s[1] + 0.5, 0.6, 1.8));
         }
         List<ChristmasDecor.Named> all = players(16);
@@ -301,10 +329,10 @@ class ChristmasFunDecorTest {
 
     @Test
     void everyPlaceOnTheListsKeepsClearOfEverythingElseThatAnswersATap() {
-        List<Place> deer = distinct(ChristmasFunDecor.DEER_PLACES, ChristmasFunDecor.DEER_SPARE);
-        assertEquals(12, deer.size(), "eight places and the four spares that are another place");
         for (Room r : ROOMS) {
             Box box = r.box();
+            List<Place> deer = distinct(ChristmasFunDecor.deerOwn(box), ChristmasFunDecor.deerSpare(box));
+            assertEquals(12, deer.size(), "eight places and the four spares that are another place");
             List<Tap> figures = new ArrayList<>();
             List<Tap> elves = new ArrayList<>();
             List<Tap> reindeer = new ArrayList<>();
@@ -344,13 +372,13 @@ class ChristmasFunDecorTest {
             }
         }
         // the Clubhouse as it ships has every place on the lists, so every one was looked at above
-        for (Place p : deer) {
+        for (Place p : distinct(ChristmasFunDecor.deerOwn(HIGH.box()), ChristmasFunDecor.deerSpare(HIGH.box()))) {
             assertTrue(ChristmasFunDecor.usable(HIGH.blocks(), HIGH.box(), p, ChristmasFunDecor.DEER_HEIGHT), p.name());
         }
         // and the list of what else answers a tap is the whole one there
         List<Tap> shipped = others(HIGH);
         for (String kind : List.of("the Hide and Seek start post", "a cabinet", "the race table", "the Feast Pot",
-                "Santa", "the secret room's door", "the Parlor's secret book")) {
+                "Santa", "the secret room's door", "the Parlor's secret book", "tiny.0.bottle", "tiny.2.cake", "a mouse's way down")) {
             assertTrue(shipped.stream().anyMatch(t -> t.name().equals(kind)), "looked at: " + kind);
         }
         assertEquals(ClubhousePlanner.cabinets(HIGH.box()).size(),
@@ -367,12 +395,12 @@ class ChristmasFunDecorTest {
         Tap post = others(HIGH).stream().filter(t -> t.name().equals("the Hide and Seek start post")).findFirst()
                 .orElseThrow();
         assertTrue(deerTap(HIGH.box(), first).gap(post) < 0, "wholly inside the post's box: never tapped");
-        Place now = ChristmasFunDecor.DEER_PLACES.get(6);
+        Place now = ChristmasFunDecor.deerOwn(HIGH.box()).get(6);
         assertEquals("Cupid", ChristmasFun.NAMES.get(6));
         assertTrue(deerTap(HIGH.box(), now).gap(post) >= 2, "Cupid stands well clear of it now");
         for (Room r : ROOMS) {
             if (r.rooms().trophy() && ClubhousePlanner.grown(r.box())) {
-                assertEquals(now, ChristmasFunDecor.deerPlaces(r.blocks(), r.box()).get(6), r.name());
+                assertEquals(ChristmasFunDecor.deerOwn(r.box()).get(6), ChristmasFunDecor.deerPlaces(r.blocks(), r.box()).get(6), r.name());
             }
         }
     }
@@ -380,9 +408,14 @@ class ChristmasFunDecorTest {
     @Test
     void everyPlaceIsDownstairs() {
         // the Parlor's machines, boards, ticket booth and way out, and the secret room's, are on the floor above
-        for (Place p : distinct(distinct(ChristmasFunDecor.ELF_SPOTS, ChristmasFunDecor.DEER_PLACES),
-                ChristmasFunDecor.DEER_SPARE)) {
-            assertTrue(p.y() + 1.2 < ClubhousePlanner.UP_FLOOR - 1, p.name() + " is under the side rooms' roof");
+        for (Room r : ROOMS) {
+            Box box = r.box();
+            for (Place p : distinct(distinct(ChristmasFunDecor.elves(box), ChristmasFunDecor.deerOwn(box)),
+                    ChristmasFunDecor.deerSpare(box))) {
+                assertTrue(p.y() + 1.2 < ClubhousePlanner.upFloor(box) - 1, p.name() + " is under the upstairs' floor");
+                assertFalse(r.rooms().parlor() && ClubhousePlanner.parlorInside(box).contains(box.minX() + p.x(),
+                        box.minY() + p.y(), box.minZ() + p.z()), p.name() + " is not in the Parlor");
+            }
         }
     }
 
@@ -390,19 +423,29 @@ class ChristmasFunDecorTest {
 
     @Test
     void thePlanIsUntouched() {
-        assertEquals(19, ClubhousePlanner.ALGO, "plan 19 (the trophy hall made over), and no more: the little events are displays, never blocks");
+        assertEquals(20, ClubhousePlanner.ALGO, "plan 20 (the great house), and no more: the little events are displays, never blocks");
     }
 
     // ---- the Elf -----------------------------------------------------------------------------------------------------
 
     @Test
     void theWholeRoomHasEveryHidingPlaceAndSmallerRoomsTheirShare() {
-        assertEquals(ChristmasFunDecor.ELF_SPOTS, ChristmasFunDecor.elfSpots(HIGH.blocks(), HIGH.box()),
+        assertEquals(ChristmasFunDecor.TALL_ELF_SPOTS, ChristmasFunDecor.elfSpots(HIGH.blocks(), HIGH.box()),
                 "the Clubhouse as it ships has them all");
         assertTrue(ChristmasFunDecor.ELF_SPOTS.size() >= 16, "a good list");
-        Set<String> names = new HashSet<>();
-        for (Place p : ChristmasFunDecor.ELF_SPOTS) {
-            assertTrue(names.add(p.name()), "each place its own name: " + p.name());
+        assertEquals(ChristmasFunDecor.ELF_SPOTS.size(), ChristmasFunDecor.TALL_ELF_SPOTS.size(), "as many in either house");
+        for (List<Place> list : List.of(ChristmasFunDecor.ELF_SPOTS, ChristmasFunDecor.TALL_ELF_SPOTS)) {
+            Set<String> names = new HashSet<>();
+            for (Place p : list) {
+                assertTrue(names.add(p.name()), "each place its own name: " + p.name());
+            }
+        }
+        for (int n = 0; n < ChristmasFunDecor.ELF_SPOTS.size(); n++) { // the day picks by number: the same room either way
+            Place low = ChristmasFunDecor.ELF_SPOTS.get(n);
+            Place tall = ChristmasFunDecor.TALL_ELF_SPOTS.get(n);
+            assertEquals(low.z() < ClubhousePlanner.MAIN_Z, tall.z() < ClubhousePlanner.MAIN_Z, "number " + n);
+            assertEquals(low.x() < 16 || low.z() < ClubhousePlanner.MAIN_Z, tall.x() < 16
+                    || tall.z() < ClubhousePlanner.MAIN_Z, "number " + n);
         }
         for (Room r : ROOMS) {
             List<Place> spots = ChristmasFunDecor.elfSpots(r.blocks(), r.box());
@@ -480,7 +523,7 @@ class ChristmasFunDecorTest {
             }
         }
         List<Place> whole = ChristmasFunDecor.deerPlaces(HIGH.blocks(), HIGH.box());
-        assertEquals(ChristmasFunDecor.DEER_PLACES, whole, "the Clubhouse as it ships: each in its own place");
+        assertEquals(ChristmasFunDecor.TALL_DEER_PLACES, whole, "the Clubhouse as it ships: each in its own place");
         assertEquals(4, whole.stream().filter(p -> p.z() < ClubhousePlanner.MAIN_Z).count(), "four in the main room");
         assertEquals(2, whole.stream().filter(p -> p.z() >= ClubhousePlanner.MAIN_Z && p.x() < 16).count(),
                 "two in the Arcade Room");
@@ -517,7 +560,7 @@ class ChristmasFunDecorTest {
             } else {
                 assertTrue(p.block(), "a block display: " + p.key());
                 assertNotNull(org.bukkit.Material.matchMaterial(p.what()), "a real block: " + p.what());
-                Place at = ChristmasFunDecor.DEER_PLACES.get(n);
+                Place at = ChristmasFunDecor.TALL_DEER_PLACES.get(n);
                 double dx = p.x() - HIGH.box().minX() - at.x();
                 double dz = p.z() - HIGH.box().minZ() - at.z();
                 assertTrue(Math.hypot(dx, dz) < 0.6, "a small figure, all of it by its place: " + p.key());
@@ -543,9 +586,10 @@ class ChristmasFunDecorTest {
 
     /** Whether a tree tier's leaves are at (x, y, z), offsets from the box's corner. */
     private static boolean leaves(double x, double y, double z) {
-        double base = 1 + RegularSpots.CARPET;
-        double dx = x - ChristmasDecor.TREE_X;
-        double dz = z - ChristmasDecor.TREE_Z;
+        ChristmasDecor.Where at = ChristmasDecor.Where.of(HIGH.box());
+        double base = at.treeY() + RegularSpots.CARPET;
+        double dx = x - at.treeX();
+        double dz = z - at.treeZ();
         double r = Math.hypot(dx, dz);
         for (double[] t : ChristmasDecor.TIERS) {
             if (y >= base + t[1] && y <= base + t[1] + t[2] && r <= ChristmasDecor.surface(Math.atan2(dx, dz), t[0] / 2)) {
@@ -586,7 +630,7 @@ class ChristmasFunDecorTest {
         ClubhousePlanner.Prop nose = ChristmasFunDecor.deer(HIGH.blocks(), box).stream()
                 .filter(p -> p.key().equals(ChristmasFunDecor.DEER + ChristmasFun.RUDOLPH + ".nose")).findFirst()
                 .orElseThrow();
-        Place at = ChristmasFunDecor.DEER_PLACES.get(ChristmasFun.RUDOLPH);
+        Place at = ChristmasFunDecor.TALL_DEER_PLACES.get(ChristmasFun.RUDOLPH);
         double[] n = {nose.x() - box.minX(), nose.y() - box.minY() + nose.sy() / 2, nose.z() - box.minZ()};
         for (ClubhouseSite.Spot s : HIGH.site().spawns()) {
             assertFalse(seesFace(HIGH, s.x() - box.minX(), 2.62, s.z() - box.minZ(), n, at.yaw()),
@@ -595,7 +639,10 @@ class ChristmasFunDecorTest {
         WalkGrid grid = WalkGrid.of(HIGH.site().plan());
         int near = 0;
         int hall = 0;
-        for (WalkGrid.Cell c : grid.cellsOf(grid.floor(RegularWays.of(HIGH.site(), HIGH.rooms()).door()))) {
+        List<WalkGrid.Cell> walked = new ArrayList<>(grid.cellsOf(grid.floor(RegularWays.of(HIGH.site(), HIGH.rooms())
+                .door())));
+        walked.addAll(galleries(HIGH, grid));
+        for (WalkGrid.Cell c : walked) {
             double x = c.cx() - box.minX();
             double z = c.cz() - box.minZ();
             double y = c.h() - box.minY() + 1.62;
@@ -631,7 +678,7 @@ class ChristmasFunDecorTest {
             Place at = ChristmasFunDecor.plate(r.blocks(), r.box());
             assertNotNull(at, r.name() + ": the table in front of the fire");
             fair(r, at, 0.6, "the plate");
-            assertTrue(Math.abs(at.z() - ChristmasDecor.MANTEL_Z) < 1 && at.x() - ChristmasDecor.MANTEL_X < 2.5,
+            assertTrue(Math.abs(at.z() - ChristmasDecor.Where.of(r.box()).mantelZ()) < 1 && at.x() - ChristmasDecor.MANTEL_X < 2.5,
                     "by the fireplace, under the stockings' mantel");
             for (Place e : ChristmasFunDecor.elfSpots(r.blocks(), r.box())) {
                 assertTrue(Math.hypot(at.x() - e.x(), at.z() - e.z()) >= 2, "the Elf never hides on the plate");
@@ -668,7 +715,7 @@ class ChristmasFunDecorTest {
         assertEquals("MILK_BUCKET", his.what());
         assertFalse(hers.block(), "the treat itself, lying on the plate");
         assertEquals("flat", hers.look());
-        Place at = ChristmasFunDecor.PLATE_AT;
+        Place at = ChristmasFunDecor.TALL_PLATE_AT;
         for (ClubhousePlanner.Prop t : List.of(hers, his)) {
             assertTrue(Math.hypot(t.x() - box.minX() - at.x(), t.z() - box.minZ() - at.z()) <= 0.25, "on the plate");
         }
@@ -723,12 +770,12 @@ class ChristmasFunDecorTest {
         List<Place> whole = ChristmasFunDecor.deerPlaces(HIGH.blocks(), box);
         // the first four have no spare of their own (it is the same spot): an owner's saved room with a block there
         for (int n = 0; n < 4; n++) {
-            Place own = ChristmasFunDecor.DEER_PLACES.get(n);
-            assertEquals(own, ChristmasFunDecor.DEER_SPARE.get(n), "no other spare: " + ChristmasFun.NAMES.get(n));
+            Place own = ChristmasFunDecor.TALL_DEER_PLACES.get(n);
+            assertEquals(own, ChristmasFunDecor.TALL_DEER_SPARE.get(n), "no other spare: " + ChristmasFun.NAMES.get(n));
             Map<Long, String> saved = blocked(HIGH.blocks(), box, own);
             assertFalse(ChristmasFunDecor.usable(saved, box, own, ChristmasFunDecor.DEER_HEIGHT));
             List<Place> places = ChristmasFunDecor.deerPlaces(saved, box);
-            assertEquals(ChristmasFunDecor.DEER_SPARE.get(4), places.get(n),
+            assertEquals(ChristmasFunDecor.TALL_DEER_SPARE.get(4), places.get(n),
                     ChristmasFun.NAMES.get(n) + " takes the first spare no other reindeer uses");
             for (int m = 0; m < places.size(); m++) {
                 assertNotNull(places.get(m), "all eight stand: " + ChristmasFun.NAMES.get(m));
@@ -741,11 +788,11 @@ class ChristmasFunDecorTest {
                     "eight to tap: the hunt can be finished");
         }
         // two at once: each a spare of its own
-        Map<Long, String> two = blocked(HIGH.blocks(), box, ChristmasFunDecor.DEER_PLACES.get(0),
-                ChristmasFunDecor.DEER_PLACES.get(2));
+        Map<Long, String> two = blocked(HIGH.blocks(), box, ChristmasFunDecor.TALL_DEER_PLACES.get(0),
+                ChristmasFunDecor.TALL_DEER_PLACES.get(2));
         List<Place> places = ChristmasFunDecor.deerPlaces(two, box);
-        assertEquals(ChristmasFunDecor.DEER_SPARE.get(4), places.get(0));
-        assertEquals(ChristmasFunDecor.DEER_SPARE.get(5), places.get(2));
+        assertEquals(ChristmasFunDecor.TALL_DEER_SPARE.get(4), places.get(0));
+        assertEquals(ChristmasFunDecor.TALL_DEER_SPARE.get(5), places.get(2));
         assertEquals(8, new HashSet<>(places).size());
         // a spare another reindeer already stands in is never shared: with the side rooms gone, Vixen to Blitzen are
         // in the four spares, and a blocked Rudolph has nowhere
@@ -764,11 +811,11 @@ class ChristmasFunDecorTest {
     void aPlaceInABlockOrInTheAirIsNoPlace() {
         Box box = HIGH.box();
         assertFalse(ChristmasFunDecor.usable(HIGH.blocks(), box, new Place("in the wall", 0.5, 1, 5.5, 0), 1));
-        assertFalse(ChristmasFunDecor.usable(HIGH.blocks(), box, new Place("in a pillar", 8.5, 1, 5.5, 0), 1));
+        assertFalse(ChristmasFunDecor.usable(HIGH.blocks(), box, new Place("in a pillar", 8.5, 1, 3.5, 0), 1));
         assertFalse(ChristmasFunDecor.usable(HIGH.blocks(), box, new Place("in the air", 16.5, 5, 16.5, 0), 1));
         assertFalse(ChristmasFunDecor.usable(HIGH.blocks(), box, new Place("in the bar", 4.5, 1, 6.5, 0), 1));
         assertFalse(ChristmasFunDecor.usable(HIGH.blocks(), box, new Place("outside", 40.5, 1, 6.5, 0), 1));
-        assertTrue(ChristmasFunDecor.usable(HIGH.blocks(), box, new Place("the floor", 9.5, 1, 12.5, 0), 1));
+        assertTrue(ChristmasFunDecor.usable(HIGH.blocks(), box, new Place("the floor", 13.5, 1, 9.5, 0), 1));
         assertEquals(List.of(), ChristmasFunDecor.elfSpots(Map.of(), box), "no room: nowhere");
         assertNull(ChristmasFunDecor.elfSpot(Map.of(), box, 20810, 0));
     }

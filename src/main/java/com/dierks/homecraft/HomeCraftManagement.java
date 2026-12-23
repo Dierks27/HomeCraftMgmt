@@ -1641,6 +1641,20 @@ public final class HomeCraftManagement extends JavaPlugin {
             }
         }
 
+        // Not revision-gated: Hide and Seek has no hints since 0.75.0 (the owner: "This makes the hide and seek too easy"). Left in
+        // the file, each of its three settings would be told as a typo nobody made.
+        java.util.List<String> hints = new java.util.ArrayList<>();
+        for (String gone : java.util.List.of("hint_after_seconds", "hint_every_seconds", "warmer_colder")) {
+            if (c.get("games.hide_seek." + gone, null) != null) {
+                c.set("games.hide_seek." + gone, null);
+                hints.add(gone);
+            }
+        }
+        if (!hints.isEmpty()) {
+            log.add("Config migration: Hide and Seek gives no hints any more, so " + String.join(", ", hints)
+                    + " went from games.hide_seek.");
+        }
+
         // Not revision-gated: an owner can write a bare `market.sim: false` at any time.
         liveMarketSwitch(c, log);
         // Nor this: a bare `games: false` or `games.ore_slots: false`.

@@ -32,6 +32,7 @@ class ChristmasDecorTest {
     private static final ClubhouseSite SITE = ClubhousePlanner.plan(BOX);
     private static final Map<Long, String> BLOCKS = RegularSpots.blocks(SITE.plan());
     private static final Box KEEP = ChristmasDecor.keepOut(BOX);
+    private static final ChristmasDecor.Where AT = ChristmasDecor.Where.of(BOX);
 
     private static List<ChristmasDecor.Named> players(int n) {
         List<ChristmasDecor.Named> out = new ArrayList<>();
@@ -88,7 +89,7 @@ class ChristmasDecorTest {
 
     @Test
     void thePlanIsUntouched() {
-        assertEquals(19, ClubhousePlanner.ALGO, "plan 19 (the trophy hall) still: Christmas is displays, never blocks");
+        assertEquals(20, ClubhousePlanner.ALGO, "plan 20 (the great house): Christmas is displays, never blocks");
     }
 
     // ---- the tree ----------------------------------------------------------------------------------------------------
@@ -100,7 +101,7 @@ class ChristmasDecorTest {
                 boolean tree = p.key().startsWith("xmas.tree.") || p.key().startsWith(ChristmasDecor.LIGHT + "tree.")
                         || p.key().startsWith(ChristmasDecor.PRESENT);
                 if (tree) {
-                    assertTrue(KEEP.contains(p.x(), BOX.minY() + 1.0, p.z()), "inside the kept-out ground: " + p.key()
+                    assertTrue(KEEP.contains(p.x(), BOX.minY() + AT.treeY(), p.z()), "inside the kept-out ground: " + p.key()
                             + " at " + (p.x() - BOX.minX()) + ", " + (p.z() - BOX.minZ()));
                 }
             }
@@ -108,8 +109,8 @@ class ChristmasDecorTest {
     }
 
     @Test
-    void theTreeStandsInNoBlockAndUnderTheResultsBoard() {
-        double base = BOX.minY() + 1 + RegularSpots.CARPET;
+    void theTreeStandsInNoBlockAndUnderTheRoof() {
+        double base = BOX.minY() + AT.treeY() + RegularSpots.CARPET;
         for (int t = 0; t < ChristmasDecor.TIERS.length; t++) {
             double half = ChristmasDecor.TIERS[t][0] / 2;
             double y0 = base + ChristmasDecor.TIERS[t][1];
@@ -117,8 +118,8 @@ class ChristmasDecorTest {
             for (double a = 0; a < 2 * Math.PI; a += 0.05) {
                 for (double f = 0; f <= 1.0; f += 0.25) {
                     double r = ChristmasDecor.surface(a, half) * f - 0.01;
-                    double x = BOX.minX() + ChristmasDecor.TREE_X + r * Math.sin(a);
-                    double z = BOX.minZ() + ChristmasDecor.TREE_Z + r * Math.cos(a);
+                    double x = BOX.minX() + AT.treeX() + r * Math.sin(a);
+                    double z = BOX.minZ() + AT.treeZ() + r * Math.cos(a);
                     for (double y = y0; y < y1; y += 0.3) {
                         String b = at((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
                         assertTrue(clear(b), "tier " + t + " in " + b + " at " + (x - BOX.minX()) + ","
@@ -128,7 +129,8 @@ class ChristmasDecorTest {
             }
         }
         double top = ChristmasDecor.starY() + ChristmasDecor.STAR_SIZE;
-        assertTrue(1 + top < ClubhousePlanner.PANEL_Y0, "the star stays under the results board's panel: " + top);
+        assertTrue(AT.treeY() + top < GrandHall.RESULTS_Y, "the star stays under the results board's panel, which hangs behind"
+                + " it: " + top);
         assertTrue(top > 5, "a big tree, taller than a grown-up: " + top);
     }
 
@@ -152,7 +154,7 @@ class ChristmasDecorTest {
         }
         for (double[] p : places) {
             assertFalse(KEEP.contains((int) Math.floor(p[0]), (int) Math.floor(p[1]), (int) Math.floor(p[2]))
-                    || KEEP.contains(p[0], BOX.minY() + 1.0, p[2]), "the tree is in the way of "
+                    || KEEP.contains(p[0], p[1], p[2]), "the tree is in the way of "
                     + (p[0] - BOX.minX()) + "," + (p[2] - BOX.minZ()));
         }
     }
@@ -184,7 +186,7 @@ class ChristmasDecorTest {
         RegularWays ways = RegularWays.of(SITE, ClubhousePlanner.Rooms.BOTH, List.of(KEEP));
         int ground = ways.grid().floor(ways.door());
         Set<Long> seen = new HashSet<>();
-        for (int n = 0; n < ClubSanta.STOPS.length; n++) {
+        for (int n = 0; n < ClubSanta.stops(BOX).length; n++) {
             WalkGrid.Point p = ClubSanta.stopPoint(BOX, ways.grid(), n);
             assertNotNull(p, "stop " + n + " is on the grid");
             WalkGrid.Cell c = ways.grid().at(p);
@@ -250,17 +252,47 @@ class ChristmasDecorTest {
     void thePresentsFanOutRoundTheTreesFront() {
         for (int n = 1; n <= 16; n++) {
             for (int i = 0; i < n; i++) {
-                double[] a = ChristmasDecor.presentAt(i, n);
-                double dist = Math.hypot(a[0] - ChristmasDecor.TREE_X, a[1] - ChristmasDecor.TREE_Z);
+                double[] a = ChristmasDecor.presentAt(BOX, i, n);
+                double dist = Math.hypot(a[0] - AT.treeX(), a[1] - AT.treeZ());
                 assertEquals(ChristmasDecor.PRESENT_R, dist, 1e-9);
-                double tier = ChristmasDecor.surface(Math.atan2(a[0] - ChristmasDecor.TREE_X,
-                        a[1] - ChristmasDecor.TREE_Z), ChristmasDecor.TIERS[0][0] / 2);
+                double tier = ChristmasDecor.surface(Math.atan2(a[0] - AT.treeX(),
+                        a[1] - AT.treeZ()), ChristmasDecor.TIERS[0][0] / 2);
                 assertTrue(dist - ChristmasDecor.BOX_W / Math.sqrt(2) > tier - 0.05,
                         "outside the bottom tier: " + i + " of " + n);
                 if (i > 0) {
-                    double[] b = ChristmasDecor.presentAt(i - 1, n);
+                    double[] b = ChristmasDecor.presentAt(BOX, i - 1, n);
                     assertTrue(Math.hypot(a[0] - b[0], a[1] - b[1]) > ChristmasDecor.BOX_W + 0.05,
                             "boxes apart: " + i + " of " + n);
+                }
+            }
+        }
+    }
+
+    /** No corner of a box is in a rail or a wall, and each lies on the green or the bridge's carpet. */
+    @Test
+    void thePresentsStandInNoRail() {
+        double half = ChristmasDecor.BOX_W / 2;
+        int y = BOX.minY() + AT.treeY();
+        for (int n = 1; n <= 16; n++) {
+            for (ClubhousePlanner.Prop p : all(n)) {
+                if (!p.key().startsWith(ChristmasDecor.PRESENT) || !p.key().endsWith(".box")) {
+                    continue;
+                }
+                double yaw = Math.toRadians(p.yaw());
+                for (double u = -half; u <= half; u += half / 4) {
+                    for (double v = -half; v <= half; v += half / 4) {
+                        double x = p.x() + u * Math.cos(yaw) - v * Math.sin(yaw);
+                        double z = p.z() + u * Math.sin(yaw) + v * Math.cos(yaw);
+                        String b = at((int) Math.floor(x), y, (int) Math.floor(z));
+                        double fx = x - Math.floor(x);
+                        double fz = z - Math.floor(z);
+                        boolean inX = fx > 0.37 && fx < 0.63;
+                        boolean inZ = fz > 0.37 && fz < 0.63;
+                        boolean rail = b != null && b.contains("_fence") && (inX && (inZ || b.contains(fz < 0.5 ? "north=true"
+                                : "south=true")) || inZ && b.contains(fx < 0.5 ? "west=true" : "east=true"));
+                        assertTrue(!rail && b != null && (b.contains("_carpet") || b.contains("_fence")), p.key() + " of "
+                                + n + " in " + b + " at " + (x - BOX.minX()) + ", " + (z - BOX.minZ()));
+                    }
                 }
             }
         }
@@ -277,7 +309,7 @@ class ChristmasDecorTest {
                 continue;
             }
             double z = p.z() - BOX.minZ();
-            assertTrue(z >= ClubhousePlanner.CHIMNEY_Z0 - 0.2 && z <= ClubhousePlanner.CHIMNEY_Z1 + 1.2,
+            assertTrue(z >= GrandHall.CHIMNEY_Z0 - 0.2 && z <= GrandHall.CHIMNEY_Z1 + 1.2,
                     "along the chimney breast: " + p.key() + " at z " + z);
             if (p.key().endsWith(".leg")) {
                 stockings++;
@@ -303,13 +335,17 @@ class ChristmasDecorTest {
             if (p.key().startsWith("xmas.garland.")) {
                 int k = (int) Math.floor(p.z() - BOX.minZ() + 0.5);
                 assertTrue(at(BOX.minX() + 1, BOX.minY() + 3, BOX.minZ() + k).contains("shelf"), "on the shelves");
-                assertTrue(clear(at(BOX.minX() + 1, BOX.minY() + 4, BOX.minZ() + k)), "nothing over them");
+                assertTrue(clear(at(BOX.minX() + 2, BOX.minY() + 4, BOX.minZ() + k)), "along the front of the lamps over"
+                        + " them, over the way behind the bar");
+                assertTrue(p.x() >= BOX.minX() + 2 && p.y() >= BOX.minY() + 4, "in no block, and over every head but one"
+                        + " who jumps");
             }
             if (p.key().startsWith("xmas.wreath.")) {
                 int x = (int) Math.floor(p.x());
                 int y = (int) Math.floor(p.y());
-                assertFalse(clear(at(x, y, BOX.minZ() + ClubhousePlanner.MAIN_Z - 1)), "a wall behind it");
-                assertTrue(clear(at(x, y, BOX.minZ() + ClubhousePlanner.MAIN_Z - 2)), "the room in front");
+                int wall = BOX.minZ() + (int) AT.wreathZ();
+                assertFalse(clear(at(x, y, wall)), "a wall behind it, at the bay's front");
+                assertTrue(clear(at(x, y, wall - 1)), "the room in front");
             }
         }
     }

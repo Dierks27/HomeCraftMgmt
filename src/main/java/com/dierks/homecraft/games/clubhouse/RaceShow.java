@@ -652,21 +652,39 @@ final class RaceShow {
         if (phase == MobRaces.Phase.RUNNING) {
             if (lastPhase != MobRaces.Phase.RUNNING) {
                 Location line = new Location(w, f.x(RaceTrack.LINE_U, 0.5), f.top() + 0.4, f.z(RaceTrack.LINE_U, 0.5));
-                w.playSound(line, Sound.BLOCK_BELL_USE, 0.6f, 1.3f);
+                sound(w, line, Sound.BLOCK_BELL_USE, 0.6f, 1.3f);
             } else if (ticks % 4 == 0 && lead != null) {
-                w.playSound(lead, Sound.ENTITY_CHICKEN_STEP, 0.18f, 1.5f); // a light patter where the leader is
+                sound(w, lead, Sound.ENTITY_CHICKEN_STEP, 0.18f, 1.5f); // a light patter where the leader is
             }
         } else if (phase == MobRaces.Phase.RESULT && winner != null) {
             Location over = winner.clone().add(0, 0.35, 0);
             if (lastPhase != MobRaces.Phase.RESULT) {
-                w.playSound(over, Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.2f);
-                w.playSound(over, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 0.35f, 1.2f);
-                w.spawnParticle(Particle.FIREWORK, over, 30, 0.2, 0.25, 0.2, 0.05);
+                sound(w, over, Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.2f);
+                sound(w, over, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 0.35f, 1.2f);
+                sparkle(w, Particle.FIREWORK, over, 30, 0.2, 0.25, 0.2, 0.05);
             } else if (ticks % 10 == 0) {
-                w.spawnParticle(Particle.HAPPY_VILLAGER, over, 3, 0.15, 0.1, 0.15, 0.0);
+                sparkle(w, Particle.HAPPY_VILLAGER, over, 3, 0.15, 0.1, 0.15, 0.0);
             }
         }
         lastPhase = phase;
+    }
+
+    /** A sound at the track: the Parlor's goes to those in the Parlor alone (plan 20: the children's rooms are under it). */
+    private void sound(World w, Location at, Sound sound, float volume, float pitch) {
+        if (where == PARLOR) {
+            club.games().parlorSound(at, sound, volume, pitch);
+        } else {
+            w.playSound(at, sound, volume, pitch);
+        }
+    }
+
+    /** Particles at the track, for the same players. */
+    private void sparkle(World w, Particle what, Location at, int count, double dx, double dy, double dz, double speed) {
+        if (where == PARLOR) {
+            club.games().parlorParticles(what, at, count, dx, dy, dz, speed);
+        } else {
+            w.spawnParticle(what, at, count, dx, dy, dz, speed);
+        }
     }
 
     /** Put {@code r}'s mob at {@code loc} (made there if it isn't up), its flag with it. */

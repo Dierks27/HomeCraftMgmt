@@ -53,13 +53,13 @@ public final class CastleToySpot {
     record Figure(String name, double x, double y, double z, double wide, double high) {
     }
 
-    /** Everywhere along the main room's walls, nearest to {@code from} first (then west to east, north to south). */
+    /** (A tall box: first its own niche in the bay.) Everywhere along the main room's walls, nearest to {@code from} first (then west to east, north to south). */
     static List<ClubMirrorSpot.Spot> candidates(Box box, ClubhouseSite.Spot from) {
         double floor = box.minY() + 1.0;
         int south = ClubhousePlanner.MAIN_Z - 1;
         List<ClubMirrorSpot.Spot> out = new ArrayList<>();
         for (int i = 2; i <= 30; i++) {
-            if (!archway(i, ClubhousePlanner.ARCH_ARCADE_X0) && !archway(i, ClubhousePlanner.ARCH_TROPHY_X0)) {
+            if (!archway(box, i, true) && !archway(box, i, false)) {
                 out.add(new ClubMirrorSpot.Spot(box.minX() + i, floor, box.minZ() + south, 0, -1));
             }
             out.add(new ClubMirrorSpot.Spot(box.minX() + i, floor, box.minZ() + 1.0, 0, 1));
@@ -68,12 +68,16 @@ public final class CastleToySpot {
         }
         out.sort(Comparator.comparingDouble((ClubMirrorSpot.Spot s) -> Math.hypot(s.x() - from.x(), s.z() - from.z()))
                 .thenComparingDouble(ClubMirrorSpot.Spot::x).thenComparingDouble(ClubMirrorSpot.Spot::z));
+        if (ClubhousePlanner.high(box)) {
+            out.add(0, GrandHall.toyWall(box)); // plan 20: the niche made for it, straight before whoever arrives
+        }
         return out;
     }
 
     /** Whether a thing at {@code x} on the south wall would stand before a side room's archway (built or still to come). */
-    private static boolean archway(int x, int x0) {
-        return x > x0 - 2 && x < x0 + ClubhousePlanner.ARCH_W + 2;
+    private static boolean archway(Box box, int x, boolean arcade) {
+        int x0 = ClubhousePlanner.archX0(box, arcade);
+        return x > x0 - 2 && x < x0 + ClubhousePlanner.archW(box) + 2;
     }
 
     /**
@@ -83,16 +87,16 @@ public final class CastleToySpot {
     static List<Figure> others(ClubhouseSite site, ClubMirrorSpot.Spot mirror) {
         Box box = site.box();
         List<Figure> out = new ArrayList<>();
-        for (ChristmasFunDecor.Place p : ChristmasFunDecor.ELF_SPOTS) {
+        for (ChristmasFunDecor.Place p : ChristmasFunDecor.elves(box)) {
             out.add(new Figure("the Elf " + p.name(), p.x(), p.y(), p.z(), ClubElf.TAP_W, ClubElf.TAP_H));
         }
-        Set<ChristmasFunDecor.Place> deer = new LinkedHashSet<>(ChristmasFunDecor.DEER_PLACES);
-        deer.addAll(ChristmasFunDecor.DEER_SPARE);
+        Set<ChristmasFunDecor.Place> deer = new LinkedHashSet<>(ChristmasFunDecor.deerOwn(box));
+        deer.addAll(ChristmasFunDecor.deerSpare(box));
         for (ChristmasFunDecor.Place p : deer) {
             out.add(new Figure("a reindeer " + p.name(), p.x(), p.y(), p.z(), ChristmasFunDecor.DEER_TAP_W,
                     ChristmasFunDecor.DEER_TAP_H));
         }
-        ChristmasFunDecor.Place plate = ChristmasFunDecor.PLATE_AT;
+        ChristmasFunDecor.Place plate = ChristmasFunDecor.plateAt(box);
         out.add(new Figure("Santa's plate", plate.x(), plate.y(), plate.z(), ChristmasFunDecor.PLATE_TAP_W,
                 ChristmasFunDecor.PLATE_TAP_H));
         if (mirror != null) {
@@ -112,7 +116,7 @@ public final class CastleToySpot {
                         0.6, 1.8));
             }
         }
-        out.removeIf(f -> f.z() >= ClubhousePlanner.MAIN_Z);
+        out.removeIf(f -> f.z() >= ClubhousePlanner.MAIN_Z || f.y() > 5); // the toy is on the hall's own floor
         return out;
     }
 

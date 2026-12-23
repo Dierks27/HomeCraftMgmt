@@ -48,7 +48,7 @@ class HideSpotsTest {
         double[] trampoline = {BOX.minX() + 28.5, BOX.minY() + 4.0, BOX.minZ() + 34.5};
         double[] pit = {BOX.minX() + 7.5, BOX.minY() + 1, BOX.minZ() + 53.5};
         double[] bar = {BOX.minX() + 2.5, BOX.minY() + 1, BOX.minZ() + 5.5};
-        for (HideArea a : HideArea.values()) {
+        for (HideArea a : HideArea.HOUSE) {
             List<Box> boxes = a.boxes(BOX);
             assertTrue(HideArea.contains(boxes, party.minX() + 5.5, party.minY(), party.minZ() + 3.5),
                     a + " has the party floor");
@@ -102,30 +102,32 @@ class HideSpotsTest {
                     RegularWays.centre(c), null);
             assertNotNull(way, s.name() + ": an NPC walks there from the post");
         }
-        assertTrue(HideSpots.of(HideArea.PARTY).size() >= 5, "five or more spots in the Party Room alone");
-        assertTrue(HideSpots.of(HideArea.KIDS).size() > HideSpots.of(HideArea.PARTY).size());
-        assertEquals(HideSpots.ALL.size(), HideSpots.of(HideArea.CLUBHOUSE).size());
-        assertTrue(HideSpots.of(HideArea.PARTY).size() >= HideSeekSettings.HELPERS_MAX, "a spot for every helper");
+        assertTrue(HideSpots.of(BOX, HideArea.PARTY).size() >= 5, "five or more spots in the Party Room alone");
+        assertTrue(HideSpots.of(BOX, HideArea.KIDS).size() > HideSpots.of(BOX, HideArea.PARTY).size());
+        assertEquals(HideSpots.ALL.size(), HideSpots.of(BOX, HideArea.CLUBHOUSE).size());
+        assertTrue(HideSpots.of(BOX, HideArea.PARTY).size() >= HideSeekSettings.HELPERS_MAX, "a spot for every helper");
     }
 
     /**
-     * Merged plan 17: the tall box (the High Parlor's: the high Parlor over the whole wing, the attic over it) changes
-     * nothing downstairs, so Hide and Seek's areas are the same boxes there, and none of them reaches the high Parlor
-     * or the attic; every NPC hiding spot is still a place to stand, reached on foot from the party floor, in its area.
+     * The tall house (plan 20) has its own rooms, so its own areas and its own spots: none of them reaches the high Parlor
+     * or the attic, and only the whole Clubhouse has the galleries and the skywalk; every NPC hiding spot of it is a place to stand, reached on foot from the party floor, in its area.
      */
     @Test
-    void inTheTallBoxTheAreasAndSpotsAreTheSameAndNeverUpstairs() {
+    void inTheTallBoxTheAreasAndSpotsAreItsOwnAndNeverReachTheRoomsOverThem() {
         Box high = SETTINGS.highBox();
         ClubhouseSite site = ClubhousePlanner.plan(high);
         WalkGrid grid = WalkGrid.of(site.plan(), List.of());
         Box parlor = ClubhousePlanner.parlorInside(high);
         Box attic = ClubhousePlanner.secretInside(high);
-        for (HideArea a : HideArea.values()) {
-            assertEquals(a.boxes(BOX), a.boxes(high), a + ": the same air downstairs at either height");
+        for (HideArea a : HideArea.HOUSE) {
             for (Box b : a.boxes(high)) {
                 assertFalse(b.intersects(parlor), a + " never reaches the high Parlor: " + b);
                 assertFalse(b.intersects(attic), a + " never reaches the attic: " + b);
             }
+            assertEquals(a == HideArea.CLUBHOUSE, HideArea.contains(a.boxes(high), high.minX() + 16.0, high.minY() + 6.1,
+                    high.minZ() + 45.5), a + ": the skywalk");
+            assertEquals(a == HideArea.CLUBHOUSE, HideArea.contains(a.boxes(high), high.minX() + 4.5, high.minY()
+                    + GrandHall.DECK + 1.1, high.minZ() + 10.5), a + ": the galleries");
         }
         ClubhouseSite.Spot count = HideSpots.count(high);
         WalkGrid.Cell start = grid.at(count.x(), count.y(), count.z());
@@ -133,7 +135,9 @@ class HideSpotsTest {
         int floor = grid.floor(start);
         ClubhousePlanner.Place3 post = HideSpots.post(high);
         WalkGrid.Point from = new WalkGrid.Point(post.x(), post.y(), post.z());
-        for (HideSpots.Spot s : HideSpots.ALL) {
+        assertEquals(HideSpots.ALL.stream().map(HideSpots.Spot::name).toList(), HideSpots.all(high).stream()
+                .map(HideSpots.Spot::name).toList(), "the same eighteen, some of them elsewhere");
+        for (HideSpots.Spot s : HideSpots.all(high)) {
             WalkGrid.Cell c = grid.at(HideSpots.point(high, s));
             assertNotNull(c, s.name() + " is a place a body stands in the tall box");
             assertFalse(c.seat(), s.name() + " is not a seat");
@@ -142,7 +146,7 @@ class HideSpotsTest {
             assertNotNull(new RegularWays(grid, null, null, null).route(from, RegularWays.centre(c), null),
                     s.name() + ": an NPC walks there from the post");
         }
-        for (HideArea a : HideArea.values()) {
+        for (HideArea a : HideArea.HOUSE) {
             for (WalkGrid.Cell c : HideNpcs.areaCells(grid, high, a.boxes(high))) {
                 assertFalse(parlor.contains(c.cx(), c.h(), c.cz()) || attic.contains(c.cx(), c.h(), c.cz()),
                         a + ": an NPC looker never looks upstairs");
@@ -212,14 +216,14 @@ class HideSpotsTest {
         WalkGrid.Cell sc = GRID.at(start.x(), start.y(), start.z());
         assertNotNull(sc);
         assertEquals(floor, GRID.floor(sc));
-        for (HideArea a : HideArea.values()) {
+        for (HideArea a : HideArea.HOUSE) {
             assertTrue(HideArea.contains(a.boxes(BOX), start.x(), start.y(), start.z()), "a stray goes back inside " + a);
         }
     }
 
     @Test
     void anNpcLookerHasThePartyRoomToLookIn() {
-        for (HideArea a : HideArea.values()) {
+        for (HideArea a : HideArea.HOUSE) {
             List<WalkGrid.Cell> cells = HideNpcs.areaCells(GRID, BOX, a.boxes(BOX));
             assertTrue(cells.size() > 150, a + ": somewhere to look, " + cells.size());
             for (WalkGrid.Cell c : cells) {

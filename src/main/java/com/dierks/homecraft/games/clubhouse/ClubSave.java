@@ -52,39 +52,37 @@ public final class ClubSave {
      * the planner's regions now, by name.
      */
     public static Plan merged(Saved saved, Plan generated, java.util.Map<String, Box> regions) {
-        List<Box> fresh = new ArrayList<>();
-        for (java.util.Map.Entry<String, Box> r : regions.entrySet()) {
-            if (!saved.regions().contains(r.getKey())) {
-                fresh.add(r.getValue());
-            }
-        }
-        if (fresh.isEmpty()) {
+        if (saved.regions().containsAll(regions.keySet())) {
             return saved.plan();
         }
+        // the smallest region a block is in says whose it is: a room inside another's region (the attic over the Parlor)
+        // stays the owner's though the one round it is new
+        List<java.util.Map.Entry<String, Box>> bySize = new ArrayList<>(regions.entrySet());
+        bySize.sort(java.util.Comparator.comparingLong(r -> (long) r.getValue().sizeX() * r.getValue().sizeY()
+                * r.getValue().sizeZ()));
+        java.util.function.Predicate<BlockOp> fresh = op -> {
+            for (java.util.Map.Entry<String, Box> r : bySize) {
+                if (r.getValue().contains(op.x(), op.y(), op.z())) {
+                    return !saved.regions().contains(r.getKey());
+                }
+            }
+            return false;
+        };
         List<String> palette = new ArrayList<>();
         Map<String, Integer> index = new HashMap<>();
         List<BlockOp> ops = new ArrayList<>();
         Plan p = saved.plan();
         for (BlockOp op : p.ops()) {
-            if (!inAny(fresh, op)) {
+            if (!fresh.test(op)) {
                 ops.add(reindex(op, p.blockOf(op), palette, index));
             }
         }
         for (BlockOp op : generated.ops()) {
-            if (inAny(fresh, op)) {
+            if (fresh.test(op)) {
                 ops.add(reindex(op, generated.blockOf(op), palette, index));
             }
         }
         return Plan.of(p.slot(), p.algo(), 0L, p.half(), palette, ops, List.of(), List.of(), null, p.summary(), 0);
-    }
-
-    private static boolean inAny(List<Box> boxes, BlockOp op) {
-        for (Box b : boxes) {
-            if (b.contains(op.x(), op.y(), op.z())) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static BlockOp reindex(BlockOp op, String block, List<String> palette, Map<String, Integer> index) {

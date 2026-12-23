@@ -131,9 +131,13 @@ class PodiumHeadroomTest {
             assertEquals(3, green.size());
             for (int n = 0; n < 3; n++) {
                 ClubhouseSite.Spot s = green.get(n);
-                assertEquals(e.getValue().minX() + ClubhousePlanner.PODIUM_X[n] + 1.0, s.x(), 1e-9,
-                        "the main room's place " + (n + 1));
-                assertEquals(e.getValue().minZ() + ClubhousePlanner.PODIUM_Z + 1.0, s.z(), 1e-9);
+                if (ClubhousePlanner.high(e.getValue())) { // plan 20: on the star in the middle of the great hall
+                    assertEquals(GrandHall.podium(e.getValue()).get(n), s);
+                } else {
+                    assertEquals(e.getValue().minX() + ClubhousePlanner.PODIUM_X[n] + 1.0, s.x(), 1e-9,
+                            "the main room's place " + (n + 1));
+                    assertEquals(e.getValue().minZ() + ClubhousePlanner.PODIUM_Z + 1.0, s.z(), 1e-9);
+                }
                 assertEquals(List.of(), wrong(site, s), e.getKey() + ", the green's place " + (n + 1));
             }
         }

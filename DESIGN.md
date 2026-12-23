@@ -1,7 +1,9 @@
-# HomeCraft Management — Plugin Design Specification (v17.85)
+# HomeCraft Management — Plugin Design Specification (v17.86)
 > **Purpose of this document:** the build spec for a custom Paper plugin. It is written to be handed to Claude Code (or any implementer) as the source of truth. Design decisions still open are marked **[DECISION]** with a recommended default.
 >
 > **v11 changelog:** Rebranded the online store from "Amazon" to **Crate** (`[www.Crate.craft](https://www.Crate.craft)`), with **Rush** (fast shipping), the **Pallet** (player seller box) and the **Locker** (delivery holding). Added the **Crate Marketplace** (universal player-to-player selling — *everything* is sellable, incl. Minis), **auto-categorization into departments** using the game's own item categories, an **admin ban list**, and the **PC-as-a-browser / "Sites"** architecture. Added **in-game economy displays** (TVs/tickers/boards) and a consolidated **Economy Risks & Safeguards** section. Recorded the **Phase 2.5.1 pricing fix** (proportional elasticity + integrated bulk pricing). Marked Phases 2.5 and 3 done.
+>
+> **v17.86 changelog (0.75.0-mouse-town):** Clubhouse plan 20 (`GrandHall`, `KidsWing`, `PartyRoom`, `SecretParlor`, `ParlorGuard`); hiding places are data with rules that hold for every one of them, covers are displays without blocks; `games/clubhouse` Mouse Town has its own box under the house, claimed, built and checked by itself, and one owner of everybody's size.
 >
 > **v17.85 changelog (0.74.0-how-deep):** `games/gen/dropper` planner version 2: 15 x 15 shafts in rows, seven new kinds proven by a line pilot, `DropBlocks.shade(level, plate, plates)`. The Endless Dropper is a live game over standing shafts. Slots: `fresh_dropper_deep` new, `fresh_dropper_easy` retired. Config revision 31 (`DroppersMigration`).
 >

@@ -261,6 +261,11 @@ public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMi
         return Box.sized(origin.get(0), origin.get(1) + HIGH_Y, origin.get(2), SIZE_X, DOME_Y - HIGH_Y, SIZE_Z);
     }
 
+    /** Mouse Town's box ({@link MouseTown}): right under the house, as wide and as long, claimed on its own. */
+    public Box miceBox() {
+        return MouseTown.under(mainBox());
+    }
+
     /** Plan 13: the box at its old size, 32 x 16 x 48 (the wing's first 16 rows): a room that can't take its new rows. */
     public Box oldBox() {
         return Box.sized(origin.get(0), origin.get(1), origin.get(2), SIZE_X, SIZE_Y, OLD_SIZE_Z);

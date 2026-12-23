@@ -50,7 +50,15 @@ final class FloorPlans {
         out.add(new Floor("downstairs: Arcade Room (west) and the east side room", 0, 0, 31, ClubhousePlanner.MAIN_Z - 1,
                 box.sizeZ() - 1, downstairs(box)));
         if (ClubhousePlanner.high(box)) { // plan 17: the high Parlor upstairs, the secret room in the attic over it
-            out.add(new Floor("upstairs: the high Game Parlor (12 blocks of air to its beams)", ClubhousePlanner.UP_FLOOR,
+            out.add(new Floor("the great hall downstairs, and the children's rooms", 0, 0, 31, 0, box.sizeZ() - 1,
+                    downstairs(box)));
+            List<Marker> up = new ArrayList<>();
+            for (int[] f : ClubhousePlanner.trophyFrames(box)) {
+                up.add(new Marker(f[0] - box.minX() + 0.5, f[2] - box.minZ() + 0.5, "R", new Color(0xFFD600),
+                        "an all-time record's frame", 90f));
+            }
+            out.add(new Floor("the galleries, the bridge and the skywalk", GrandHall.DECK, 0, 31, 0, box.sizeZ() - 1, up));
+            out.add(new Floor("the Game Parlor (nine blocks of air to its beams)", SecretParlor.FLOOR,
                     0, 31, ClubhousePlanner.MAIN_Z, box.sizeZ() - 1, upstairs(box)));
             out.add(new Floor("the attic: the secret trophy room, over the Parlor's back half", ClubhousePlanner.ATTIC_FLOOR,
                     0, 31, ClubhousePlanner.MAIN_Z, box.sizeZ() - 1, attic(box)));
@@ -180,10 +188,10 @@ final class FloorPlans {
                 new Color(0xFF1744), "toadstool (stand under its cap)", 0f));
         m.add(new Marker(ClubhousePlanner.CAVE_X1 + 0.5, ClubhousePlanner.CAVE_Z + 0.5, "CV", new Color(0x8D6E63),
                 "cave (the secret room's tiny door at its back)", 0f));
-        int[] st = ClubhousePlanner.STAND;
+        int[] st = ClubhousePlanner.standAt(box);
         m.add(new Marker(st[0] + 0.5, st[1] + 0.5, "SB", new Color(0xF48FB1), "shrink-bottle stand (tiny you)", 0f));
         m.add(marker(box, HideSpots.post(box), "HS", new Color(0x7C4DFF), "Hide and Seek's post"));
-        for (HideSpots.Spot sp : HideSpots.of(HideArea.KIDS)) {
+        for (HideSpots.Spot sp : HideSpots.of(box, HideArea.KIDS)) {
             WalkGrid.Point pt = HideSpots.point(box, sp);
             m.add(new Marker(pt.x() - box.minX(), pt.z() - box.minZ(), "h", new Color(0x7C4DFF),
                     "an NPC helper's hiding spot", 0f));

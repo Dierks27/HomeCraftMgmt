@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>Where a body can be is worked out here from the blocks' own shapes ({@link #surfaces}): every top a body could stand
  * on and how much room is over it. A body of full size needs 1.8 blocks, a small one ({@link PartyRoom#MINI}) 0.54,
- * and (0.61.0) one small and tiny from the bar's drink at once ({@link BarDrinks#TINY}) 0.27;
+ * and (0.61.0) one small and tiny from the bar's drink at once ({@link ClubSizes#CRUMB}) 0.27;
  * walking climbs a step of 0.6 at most and a hop a block and a quarter. Jumping and stepping are the same at any size
  * (26.2 reads both attributes as they are).
  */
@@ -49,7 +49,7 @@ class PartyRoomTest {
     private static final double TALL = 1.8;
     private static final double SMALL = TALL * PartyRoom.MINI;
     /** 0.61.0: the bar's tiny drink in the Mini World: both shrinks at once (about 0.15, a quarter of a block). */
-    private static final double TINY = TALL * PartyRoom.MINI * BarDrinks.TINY;
+    private static final double TINY = TALL * ClubSizes.CRUMB;
     private static final double STEP = 0.6;
     private static final double HOP = 1.25;
     private static final Box ROOM = ClubhousePlanner.trophyInside(BOX);
@@ -860,13 +860,12 @@ class PartyRoomTest {
     @Test
     void aVisitorIsSmallOnlyInTheMiniWorld() {
         ClubhousePlanner.Place3 door = ClubhousePlanner.miniDoors(BOX).get(0);
-        assertTrue(PartyRoom.smallAt(MINI, true, false, door.x(), door.y(), door.z()), "in its doorway");
-        assertFalse(PartyRoom.smallAt(MINI, true, false, door.x(), door.y(), door.z() - 1), "a step out");
-        assertFalse(PartyRoom.smallAt(MINI, false, false, door.x(), door.y(), door.z() + 1), "not a visitor");
-        assertFalse(PartyRoom.smallAt(MINI, true, true, door.x(), door.y(), door.z() + 1), "a spectator watching");
-        assertFalse(PartyRoom.smallAt(null, true, false, door.x(), door.y(), door.z() + 1), "no Mini World");
+        assertTrue(MINI.contains(door.x(), door.y(), door.z()), "in its doorway");
+        assertFalse(MINI.contains(door.x(), door.y(), door.z() - 1), "a step out");
+        assertEquals(PartyRoom.MINI, ClubSizes.size(true, false, false));
+        assertEquals(1.0, ClubSizes.size(true, true, true), "a spectator watching");
         ClubhousePlanner.Place3 goal = ClubhousePlanner.mazeGoal(BOX);
-        assertTrue(PartyRoom.smallAt(MINI, true, false, goal.x(), goal.y(), goal.z()));
+        assertTrue(MINI.contains(goal.x(), goal.y(), goal.z()));
         assertTrue(PartyRoom.MINI >= 0.25 && PartyRoom.MINI <= 0.35);
         // small enough to feel tiny, too big to fit where only an azalea's stem is (half a block under its top)
         assertTrue(SMALL > 0.5, "a small visitor is still taller than half a block: " + SMALL);

@@ -25,33 +25,6 @@ class HideRulesTest {
     }
 
     @Test
-    void theGigglesStartLateAndComeFasterNearTheEnd() {
-        long after = 45_000;
-        long every = 15_000;
-        long total = 180_000;
-        assertFalse(HideRules.hintNow(44_999, -1, after, every, total), "not before 45 seconds");
-        assertTrue(HideRules.hintNow(45_000, -1, after, every, total));
-        assertFalse(HideRules.hintNow(59_999, 45_000, after, every, total));
-        assertTrue(HideRules.hintNow(60_000, 45_000, after, every, total), "then every 15");
-        assertTrue(HideRules.hintNow(127_500, 120_000, after, every, total), "the last third: every 7.5");
-        assertFalse(HideRules.hintNow(127_499, 120_000, after, every, total));
-        assertTrue(HideRules.hintNow(0, -1, 0, every, total), "hint_after 0: from the start");
-    }
-
-    @Test
-    void warmerIsHigherAndColderLower() {
-        assertEquals(HideRules.PITCH_HIGH, HideRules.pitch(1.0));
-        assertEquals(HideRules.PITCH_HIGH, HideRules.pitch(Double.NaN), "nothing measured: no fuss");
-        assertEquals(HideRules.PITCH_LOW, HideRules.pitch(40));
-        float last = HideRules.pitch(HideRules.WARM_FAR);
-        for (double d = HideRules.WARM_FAR - 1; d >= HideRules.WARM_NEAR; d -= 1) {
-            float p = HideRules.pitch(d);
-            assertTrue(p > last, "nearer is higher at " + d);
-            last = p;
-        }
-    }
-
-    @Test
     void theCountShowsWholeSecondsDownToOne() {
         assertEquals(30, HideRules.shown(30_000));
         assertEquals(10, HideRules.shown(9_001));
@@ -76,6 +49,12 @@ class HideRulesTest {
         assertTrue(d.enabled());
         assertEquals(30, d.countSeconds(), "about 30 seconds to hide");
         assertTrue(d.seekSeconds() >= 180 && d.seekSeconds() <= 240, "three to four minutes to look");
+        assertTrue(d.countMs(HideArea.CLUBHOUSE, true) > d.countMs() && d.seekMs(HideArea.CLUBHOUSE, true) > d.seekMs(),
+                "longer in the whole great house");
+        for (HideArea a : HideArea.values()) {
+            assertEquals(d.countMs(), d.countMs(a, false), "an older house as before");
+            assertTrue(a == HideArea.CLUBHOUSE || a == HideArea.TOWN || d.seekMs(a, true) == d.seekMs(), "and its rooms alone");
+        }
         List<String> warns = new ArrayList<>();
         HideSeekSettings read = HideSeekSettings.parse(new GamesConfig.Node("games.hide_seek", Map.of(
                 "count_seconds", 1, "seek_seconds", 5000, "npc_speed", 9.0, "max_helpers", 7, "find_reach", 0.1),

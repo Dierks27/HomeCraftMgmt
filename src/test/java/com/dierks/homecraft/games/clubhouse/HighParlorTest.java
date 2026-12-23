@@ -45,9 +45,9 @@ class HighParlorTest {
      * the castle, the Mouse House, the toadstool, the shrink-bottle stand), its upstairs from the High Parlor (the high
      * Parlor, the attic and its trophy hall). The High Parlor's branch alone was 70833e01c7c3.
      */
-    static final String HIGH_HASH = "05fd1646bdd2"; // plan 19: plan 18's (acdcc4603096) with the trophy hall made over (TrophyHallTest)
+    static final String HIGH_HASH = "531cc278d55b"; // plan 20: the great house
 
-    private static final int F = ClubhousePlanner.UP_FLOOR;
+    private static final int F = SecretParlor.FLOOR;
     private static final int FEET = F + 1;
 
     private static String rel(Map<Long, String> b, Box box, int i, int j, int k) {
@@ -69,8 +69,8 @@ class HighParlorTest {
 
     @Test
     void theHighRoomIsPinnedAndTheOtherSizesAreKept() {
-        assertEquals(HIGH_HASH, SITE.plan().hash(), "plan 17's high room is pinned: a change is a decision");
-        assertEquals(19, ClubhousePlanner.ALGO);
+        assertEquals(HIGH_HASH, SITE.plan().hash(), "the tall room is pinned: a change is a decision");
+        assertEquals(20, ClubhousePlanner.ALGO);
         assertEquals(SITE.plan().hash(), ClubhousePlanner.plan(HIGH).plan().hash(), "the same box, the same room");
         assertEquals(ClubhousePlannerTest.OLD_HASH, ClubhousePlanner.plan(Box.sized(MAIN.minX(), MAIN.minY(),
                 MAIN.minZ(), 32, 16, ClubhouseSettings.OLD_SIZE_Z)).plan().hash(), "a wing kept at its old size is plan"
@@ -81,41 +81,21 @@ class HighParlorTest {
             String name = id(state).substring("minecraft:".length()).toUpperCase(Locale.ROOT);
             assertNotNull(Material.getMaterial(name), "a block of the 26.2 API: " + state);
         }
-        assertTrue(String.join(" ", SITE.plan().summary()).contains("the high Game Parlor"), SITE.plan().summary().toString());
+        assertTrue(String.join(" ", SITE.plan().summary()).contains("the Game Parlor, shut from every side"), SITE.plan().summary().toString());
     }
 
-    /**
-     * The rooms below the upstairs are the same blocks at either height (the main room, the Arcade Room, the Party
-     * Room); everything new is from the upstairs' floor up, over the wing; over the main room the rows stay air.
-     */
+    /** Every block is in the claimed box, once; the Parlor is closed over, under and all round. */
     @Test
-    void nothingPokesOutAndTheRoomsBelowAreTheSame() {
-        Map<Long, String> low = RegularSpots.blocks(LOW_SITE.plan());
+    void nothingPokesOutAndTheParlorIsClosed() {
         Set<Long> seen = new HashSet<>();
         for (BlockOp op : SITE.plan().ops()) {
             assertTrue(HIGH.contains(op.x(), op.y(), op.z()), "inside the claimed box: " + op);
             assertTrue(seen.add(RegularSpots.key(op.x(), op.y(), op.z())), "one op per block: " + op);
-            int j = op.y() - HIGH.minY();
-            int k = op.z() - HIGH.minZ();
-            if (j > ClubhousePlanner.ROOF) {
-                assertTrue(k >= ClubhousePlanner.MAIN_Z, "over the main room's roof the rows stay air: " + op);
-            }
-        }
-        for (int x = HIGH.minX(); x <= HIGH.maxX(); x++) {
-            for (int z = HIGH.minZ(); z <= HIGH.maxZ(); z++) {
-                boolean wing = z - HIGH.minZ() >= ClubhousePlanner.MAIN_Z;
-                int top = wing ? F - 1 : ClubhousePlanner.ROOF;
-                for (int y = HIGH.minY(); y <= HIGH.minY() + top; y++) {
-                    long key = RegularSpots.key(x, y, z);
-                    assertEquals(low.get(key), B.get(key), "the same block below the upstairs at " + (x - HIGH.minX())
-                            + "," + (y - HIGH.minY()) + "," + (z - HIGH.minZ()));
-                }
-            }
         }
         // the roofs: the Parlor's glass (or the attic's floor), the attic's glass; the walls closed all round
         for (int i = 0; i <= 31; i++) {
             for (int k = ClubhousePlanner.MAIN_Z; k < HIGH.sizeZ(); k++) {
-                String roof = at(i, ClubhousePlanner.HIGH_ROOF, k);
+                String roof = at(i, SecretParlor.ROOF, k);
                 assertNotNull(roof, "the Parlor is closed over " + i + "," + k);
                 boolean attic = i >= ClubhousePlanner.ATTIC_X0 && i <= ClubhousePlanner.ATTIC_X0 + 15;
                 assertEquals(attic, !ClubhousePlanner.ROOF_GLASS.equals(roof), "glass, or the attic's floor: " + i + ","
@@ -126,9 +106,11 @@ class HighParlorTest {
                             + " attic's roof: " + over);
                 }
                 assertNotNull(at(i, F, k), "the Parlor's floor is whole");
+                assertTrue(HouseCheck.stopsSight(at(i, SecretParlor.CEILING, k)), "its ceiling: nothing sees through it "
+                        + i + "," + k);
             }
         }
-        for (int j = F; j <= ClubhousePlanner.HIGH_TOP; j++) {
+        for (int j = F; j <= SecretParlor.TOP; j++) {
             for (int a = 0; a <= 31; a++) {
                 assertNotNull(at(a, j, ClubhousePlanner.MAIN_Z), "north wall");
                 assertNotNull(at(a, j, HIGH.sizeZ() - 1), "south wall");
@@ -139,19 +121,20 @@ class HighParlorTest {
     }
 
     /**
-     * The ceiling: from the carpet up, every place a body stands has six blocks of air at the least (only a hung
+     * The ceiling: from the carpet up, every place a body stands has five blocks of air at the least (only a hung
      * lantern, a chandelier or the hanging TV comes lower than the beams, and none lower than {@link
-     * ClubhousePlanner#HIGH_HANG}); nearly all of the floor has the whole twelve.
+     * SecretParlor#HANG}); nearly all of the floor has the whole height.
      */
     @Test
     void theParlorsClearHeightEverywhere() {
         Box in = ClubhousePlanner.parlorInside(HIGH);
-        assertEquals(HIGH.minY() + ClubhousePlanner.HIGH_TOP, in.maxY(), "its air goes up to its beams");
-        assertEquals(12, ClubhousePlanner.HIGH_TOP - FEET, "twelve blocks of air from the carpet to the beams");
+        assertEquals(HIGH.minY() + SecretParlor.TOP, in.maxY(), "its air goes up to its beams");
+        assertEquals(9, SecretParlor.TOP - FEET, "nine blocks of air from the carpet to the beams (twelve before plan 20:"
+                + " the children's rooms under it grew)");
         int places = 0;
         int whole = 0;
         Set<String> hung = Set.of("minecraft:iron_chain", "minecraft:lantern", "minecraft:white_candle",
-                "minecraft:dark_oak_fence", ClubhousePlanner.PLANKS, ClubhousePlanner.TV_FRAME, ClubhousePlanner.TV_SCREEN);
+                ClubhousePlanner.GOLD, "minecraft:ochre_froglight", ClubhousePlanner.TV_FRAME, ClubhousePlanner.TV_SCREEN);
         for (int i = 1; i <= 30; i++) {
             for (int k = ClubhousePlanner.MAIN_Z + 1; k <= HIGH.sizeZ() - 2; k++) {
                 if (!stands(i, k)) {
@@ -159,10 +142,13 @@ class HighParlorTest {
                 }
                 places++;
                 boolean clear = true;
-                for (int j = FEET + 1; j < ClubhousePlanner.HIGH_TOP; j++) {
+                for (int j = FEET + 1; j < SecretParlor.TOP; j++) {
                     String s = at(i, j, k);
-                    if (j < ClubhousePlanner.HIGH_HANG) {
-                        assertNull(s, "air to " + ClubhousePlanner.HIGH_HANG + " over " + i + "," + k + ": " + j + " " + s);
+                    boolean edge = i == 1 || i == 30 || k == ClubhousePlanner.MAIN_Z + 1 || k == HIGH.sizeZ() - 2;
+                    if (edge && j >= FEET + 4) { // the lining stands a block in from the walls, over the machines' heads
+                        clear = false;
+                    } else if (j < SecretParlor.HANG) {
+                        assertNull(s, "air to " + SecretParlor.HANG + " over " + i + "," + k + ": " + j + " " + s);
                     } else if (s != null) {
                         clear = false;
                         assertTrue(hung.contains(id(s)), "only hung things up high: " + i + "," + j + "," + k + " " + s);
@@ -174,7 +160,8 @@ class HighParlorTest {
             }
         }
         assertTrue(places > 600, "the whole floor: " + places);
-        assertTrue(whole * 100 >= places * 90, "nine in ten places have the whole height: " + whole + " of " + places);
+        assertTrue(whole * 100 >= places * 78, "nearly eight in ten places have the whole height (all but the row along"
+                + " the walls, under the lining, and what hangs): " + whole + " of " + places);
     }
 
     /**
@@ -228,7 +215,7 @@ class HighParlorTest {
             boolean board = m.equals(ClubhousePlanner.parlorBoards(HIGH).get(0).at());
             if (board) { // the board is on the media wall: its place is the aisle behind the counter, the stools face it
                 assertTrue(stands(i, k), "the aisle in front of the board");
-                assertEquals(floor, g.floor(g.at(m.x(), m.y(), m.z())), "reachable: the board's aisle");
+                assertEquals(floor, g.floor(g.at(m.x(), HIGH.minY() + FEET, m.z())), "reachable: the board's aisle");
                 continue;
             }
             assertTrue(stands(i + dx, k + dz) && stands(i + 2 * dx, k + 2 * dz), "room in front of " + m);
@@ -262,16 +249,17 @@ class HighParlorTest {
         int w = v[5] - v[2] + 1;
         int h = v[4] - v[1] + 1;
         assertTrue(w >= 7 && h >= 4, w + " x " + h);
-        assertEquals(ClubhousePlanner.HIGH_VIDEO_W, w);
-        assertEquals(ClubhousePlanner.HIGH_VIDEO_H, h);
+        assertEquals(SecretParlor.VIDEO_W, w);
+        assertEquals(SecretParlor.VIDEO_H, h);
         assertTrue(w / (double) h > 1.6 && w / (double) h < 2.0, "about 16:9: " + w + " x " + h);
         int y0 = v[1] - HIGH.minY();
         int z0 = v[2] - HIGH.minZ();
         for (int k = z0 - 1; k <= z0 + w; k++) {
             for (int j = y0 - 1; j <= y0 + h; j++) {
                 boolean screen = k >= z0 && k < z0 + w && j >= y0 && j < y0 + h;
-                assertEquals(screen ? ClubhousePlanner.TV_SCREEN : ClubhousePlanner.TV_FRAME, at(x, j, k),
-                        "the screen in its frame at " + x + "," + j + "," + k);
+                assertEquals(screen ? ClubhousePlanner.TV_SCREEN : j == SecretParlor.CEILING ? SecretParlor.TILE
+                        : ClubhousePlanner.TV_FRAME, at(x, j, k), "the screen in its frame, under the ceiling, at " + x
+                        + "," + j + "," + k);
                 if (screen) {
                     assertNotNull(at(x + 1, j, k), "the wall behind it");
                     for (int d = 1; d <= 6; d++) {
@@ -291,8 +279,9 @@ class HighParlorTest {
         assertTrue(tk.length() >= w, "the screen's whole width");
         ClubhousePlanner.Board board = ClubhousePlanner.parlorBoards(HIGH).get(0);
         assertTrue(board.at().y() + board.height() <= v[1], "the Sports Board under it, not over it");
-        // as drawn (SideRooms): the board's face, then its name over it, all under the ticker, which is under the screen
-        double drawnTop = board.at().y() + SideRooms.BOARD_UP + Math.min(board.height(), SideRooms.BOARD_TOP) + 0.15 + 0.5;
+        // as drawn (SideRooms): the board's face, then its name over it if it has one, all under the ticker, which is under the screen
+        double drawnTop = board.at().y() + SideRooms.BOARD_UP + Math.min(board.height(), SideRooms.BOARD_TOP)
+                + (board.named() ? 0.15 + 0.5 : 0);
         assertTrue(drawnTop <= tk.at().y(), "the board and its name are drawn under the ticker: " + drawnTop + " "
                 + tk.at().y());
         assertTrue(Math.abs(board.at().z() - (v[2] + v[5] + 1) / 2.0) < 1e-9, "under its middle");
@@ -302,9 +291,9 @@ class HighParlorTest {
         double cz = (v[2] + v[5] + 1) / 2.0;
         int watchers = 0;
         for (ClubhousePlanner.Seat s : ClubhousePlanner.parlorSeats(HIGH)) {
-            boolean lounge = s.z() > HIGH.minZ() + ClubhousePlanner.HIGH_BAR_Z0
-                    && s.z() < HIGH.minZ() + ClubhousePlanner.HIGH_BAR_Z1 + 1
-                    && s.x() > HIGH.minX() + ClubhousePlanner.HIGH_LOUNGE_X0
+            boolean lounge = s.z() > HIGH.minZ() + SecretParlor.BAR_Z0
+                    && s.z() < HIGH.minZ() + SecretParlor.BAR_Z1 + 1
+                    && s.x() > HIGH.minX() + SecretParlor.LOUNGE_X0
                     && "RED".equals(s.color());
             if (!lounge) {
                 continue;
@@ -345,14 +334,15 @@ class HighParlorTest {
     void mobRacesTableIsUnchangedBlockForBlock() {
         Map<Long, String> low = RegularSpots.blocks(LOW_SITE.plan());
         int lx = ClubhousePlanner.TRACK_X0;
-        int hx = ClubhousePlanner.HIGH_TRACK_X0;
+        int hx = SecretParlor.TRACK_X0;
         for (int di = -1; di <= RaceTrack.LENGTH; di++) {
             for (int dk = -1; dk <= RaceTrack.DEPTH; dk++) {
                 boolean table = di >= 0 && di < RaceTrack.LENGTH && dk >= 0 && dk < RaceTrack.DEPTH;
                 for (int j = FEET; j <= FEET + 2; j++) {
                     int k = ClubhousePlanner.TRACK_Z0 + dk;
                     if (table) {
-                        assertEquals(rel(low, LOW, lx + di, j, k), at(hx + di, j, k), "the table's blocks, as plan 16's");
+                        assertEquals(rel(low, LOW, lx + di, j - F + ClubhousePlanner.UP_FLOOR, k), at(hx + di, j, k),
+                                "the table's blocks, as plan 16's");
                     }
                 }
                 if (!table) {
@@ -362,7 +352,7 @@ class HighParlorTest {
         }
         RaceTable.Frame lf = ClubhousePlanner.raceTable(LOW);
         RaceTable.Frame hf = ClubhousePlanner.raceTable(HIGH);
-        assertEquals(new RaceTable.Frame(lf.ox() + hx - lx, lf.top(), lf.oz(), lf.ux(), lf.uz(), lf.wx(), lf.wz()), hf,
+        assertEquals(new RaceTable.Frame(lf.ox() + hx - lx, lf.top() + F - ClubhousePlanner.UP_FLOOR, lf.oz(), lf.ux(), lf.uz(), lf.wx(), lf.wz()), hf,
                 "the same frame, moved");
         assertEquals(HIGH.minX() + 16.0, hf.ox() + RaceTrack.LENGTH / 2.0, 1e-9, "on the room's middle line");
         ClubhouseSite.Spot a = ClubhousePlanner.parlorArrival(HIGH);
@@ -412,7 +402,7 @@ class HighParlorTest {
         assertEquals(ClubhousePlanner.secretReturn(LOW), back, "and the same way back, at either height");
         assertTrue(ClubhousePlanner.miniWorld(HIGH).contains(back.x(), back.y(), back.z()), "back into the cave, in the"
                 + " Mini World: " + back);
-        assertTrue(arrive.y() > HIGH.minY() + ClubhousePlanner.HIGH_TOP, "the arrival is the attic's, over the high"
+        assertTrue(arrive.y() > HIGH.minY() + SecretParlor.TOP, "the arrival is the attic's, over the high"
                 + " Parlor: " + arrive);
         for (int i = ClubhousePlanner.ATTIC_X0; i <= ClubhousePlanner.ATTIC_X0 + 15; i++) {
             for (int k = ClubhousePlanner.ATTIC_Z0; k < HIGH.sizeZ(); k++) {
@@ -422,9 +412,10 @@ class HighParlorTest {
         }
         assertTrue(ClubhousePlanner.parlorInside(HIGH).maxY() < in.minY(), "the Parlor's air and the attic's never meet");
         Map<String, Box> regions = ClubhousePlanner.regions(HIGH, ClubhousePlanner.Rooms.BOTH);
-        assertTrue(regions.containsKey("parlor.high") && regions.containsKey("secret.attic"), regions.keySet().toString());
-        assertTrue(!regions.containsKey("parlor") && !regions.containsKey("secret"), "new names: a save before takes"
-                + " these from the plan");
+        assertTrue(regions.containsKey("parlor.v20") && regions.containsKey("secret.attic"), regions.keySet().toString());
+        for (String before : List.of("main", "arcade", "trophy", "parlor", "secret", "parlor.high")) {
+            assertTrue(!regions.containsKey(before), "new names: a save before takes these from the plan: " + before);
+        }
     }
 
     /**
@@ -574,30 +565,16 @@ class HighParlorTest {
     }
 
     /**
-     * A save taken of the room before (plan 16, the old height) read into the high box: the rooms below are the
-     * owner's, the high Parlor and the attic come from HCM's plan (their regions have new names).
+     * A save taken of the rooms before (plan 16, the old height) read into the high box: nothing of it is left, the whole
+     * house is HCM's (its regions have new names, and together they cover every block of the box).
      */
     @Test
-    void aSaveFromBeforeGainsTheHighParlor() {
+    void aSaveFromBeforeIsTheNewHouse() {
         Map<String, Box> lowRegions = ClubhousePlanner.regions(LOW, ClubhousePlanner.Rooms.BOTH);
         String text = ClubSave.text(LOW_SITE.plan(), LOW_SITE.plan().hash(), lowRegions.keySet());
         ClubSave.Saved saved = ClubSave.read(text, HIGH);
         Plan merged = ClubSave.merged(saved, SITE.plan(), ClubhousePlanner.regions(HIGH, ClubhousePlanner.Rooms.BOTH));
-        Map<Long, String> m = RegularSpots.blocks(merged);
-        Box up = new Box(HIGH.minX(), HIGH.minY() + F, HIGH.minZ() + ClubhousePlanner.MAIN_Z, HIGH.maxX(), HIGH.maxY(),
-                HIGH.maxZ());
-        for (BlockOp op : SITE.plan().ops()) {
-            if (up.contains(op.x(), op.y(), op.z())) {
-                assertEquals(SITE.plan().blockOf(op), m.get(RegularSpots.key(op.x(), op.y(), op.z())), "upstairs is"
-                        + " the high Parlor's: " + op);
-            }
-        }
-        for (BlockOp op : merged.ops()) {
-            if (up.contains(op.x(), op.y(), op.z())) {
-                assertEquals(B.get(RegularSpots.key(op.x(), op.y(), op.z())), merged.blockOf(op), "nothing of the old"
-                        + " upstairs is left: " + op);
-            }
-        }
+        assertEquals(B, RegularSpots.blocks(merged));
         // a save of the high room read back at the old height: its upstairs left out, the old one from the plan
         String high = ClubSave.text(SITE.plan(), SITE.plan().hash(), ClubhousePlanner.regions(HIGH,
                 ClubhousePlanner.Rooms.BOTH).keySet());

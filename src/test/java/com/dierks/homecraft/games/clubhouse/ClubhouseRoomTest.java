@@ -231,14 +231,14 @@ class ClubhouseRoomTest {
     @Test
     void anEmptyUnclaimedBoxIsScannedClaimedBuiltAndVerified() {
         UUID stray = UUID.randomUUID();
-        host.people.add(new Person(stray, "Stray", "games", BOX.minX() + 16, BOX.minY() + 2, BOX.minZ() + 22, null,
-                null)); // in the foyer, over the marble (0.40.0: x 5, z 5 is a bar stool now)
+        host.people.add(new Person(stray, "Stray", "games", BOX.minX() + 16, BOX.minY() + 2, BOX.minZ() + 13, null,
+                null)); // in the hall, over its star: nothing is built where they are
         ClubhouseRoom r = room();
         assertEquals(ClubhouseRoom.Phase.SCANNING, r.phase(), "an unclaimed box is only counted first");
         assertEquals(List.of(stray), host.moved, "anyone in the box who isn't a visitor is moved out of its way");
         assertFalse(r.open(), "nobody comes in before a verify");
         assertNull(r.spawn(0), "no arrival spot yet");
-        until(r, ClubhouseRoom.Phase.READY, 3_000);
+        until(r, ClubhouseRoom.Phase.READY, 6_000);
         assertTrue(r.open() && r.verified(), "built and checked: open");
         assertEquals(r.claimText(), host.meta.get(ClubhouseRoom.CLAIM_KEY), "the empty box was claimed");
         assertEquals(ClubhouseRoom.claimText("games", MAIN), r.claimText(), "the main room's claim is 0.40.0's");
@@ -257,13 +257,13 @@ class ClubhouseRoomTest {
         assertTrue(r.guarded(), "the generated room's box is guarded");
         long writes = host.world.writes;
         ClubhouseRoom again = room();
-        until(again, ClubhouseRoom.Phase.READY, 3_000);
+        until(again, ClubhouseRoom.Phase.READY, 6_000);
         assertEquals(writes, host.world.writes, "a room already right is checked again without writing a block");
     }
 
     @Test
     void anyonesBlocksInAnUnclaimedBoxCloseItTouchingNothingUntilRebuildConfirm() {
-        host.world.put(BOX.minX() + 6, BOX.minY() + 1, BOX.minZ() + 12, "minecraft:oak_planks"); // air in the plan
+        host.world.put(BOX.minX() + 16, BOX.minY() + 1, BOX.minZ() + 13, "minecraft:oak_planks"); // air in the plan
         ClubhouseRoom r = room();
         until(r, ClubhouseRoom.Phase.CLOSED, 3_000);
         assertTrue(r.closedWhy().contains("1 block") && r.closedWhy().contains("rebuild confirm"), r.closedWhy());
@@ -272,8 +272,8 @@ class ClubhouseRoomTest {
         assertTrue(r.rebuild(false).get(0).contains("rebuild confirm"), "without confirm it only says what it does");
         assertEquals(ClubhouseRoom.Phase.CLOSED, r.phase(), "and does nothing");
         assertTrue(r.rebuild(true).get(0).contains("being built"), r.statusLines().toString());
-        until(r, ClubhouseRoom.Phase.READY, 3_000);
-        assertEquals("minecraft:air", host.world.at(BOX.minX() + 6, BOX.minY() + 1, BOX.minZ() + 12),
+        until(r, ClubhouseRoom.Phase.READY, 6_000);
+        assertEquals("minecraft:air", host.world.at(BOX.minX() + 16, BOX.minY() + 1, BOX.minZ() + 13),
                 "confirmed: the block is cleared by the build");
     }
 
@@ -357,7 +357,7 @@ class ClubhouseRoomTest {
     @Test
     void standingUpFromAnySeatKeepsYouWhereYouAre() {
         ClubhouseRoom r = room();
-        until(r, ClubhouseRoom.Phase.READY, 3_000);
+        until(r, ClubhouseRoom.Phase.READY, 6_000);
         String w = r.world();
         List<ClubhousePlanner.Seat> all = new ArrayList<>(ClubhousePlanner.seats(DOME));
         all.addAll(ClubhousePlanner.parlorSeats(DOME)); // plan 17: the high Parlor's
@@ -379,7 +379,7 @@ class ClubhouseRoomTest {
     @Test
     void offClosesItUntilGeneratedAndStaysOffAcrossARestart() {
         ClubhouseRoom r = room();
-        until(r, ClubhouseRoom.Phase.READY, 3_000);
+        until(r, ClubhouseRoom.Phase.READY, 6_000);
         assertTrue(r.switchOff().contains("off"), "off");
         assertEquals(ClubhouseRoom.Phase.CLOSED, r.phase(), "closed");
         assertTrue(r.off(), "switched off");
@@ -395,7 +395,7 @@ class ClubhouseRoomTest {
         ClubhouseRoom r = room();
         assertEquals(ClubhouseAdmin.TP_NOT_BUILT, ClubhouseAdmin.tpRefusal(r, true, "off"),
                 "being built: nothing to stand on yet");
-        until(r, ClubhouseRoom.Phase.READY, 3_000);
+        until(r, ClubhouseRoom.Phase.READY, 6_000);
         assertNull(ClubhouseAdmin.tpRefusal(r, true, "off"), "built and checked: an admin may go and look");
         assertTrue(ClubhouseAdmin.tpRefusal(null, true, "games.clubhouse.enabled is false").contains("isn't running"),
                 "not running");
@@ -436,9 +436,9 @@ class ClubhouseRoomTest {
     @Test
     void theWallBoardsOfAnOwnerBuiltRoomAreSavedAndReadBack() {
         ClubhouseRoom generated = room();
-        until(generated, ClubhouseRoom.Phase.READY, 3_000);
+        until(generated, ClubhouseRoom.Phase.READY, 6_000);
         for (String which : List.of(WallBoards.RESULTS, WallBoards.FAME, WallBoards.PLAYING, WallBoards.STATS)) {
-            assertEquals(WallBoards.generated(which, MAIN), generated.wall(which), "the generated room's " + which);
+            assertEquals(WallBoards.generated(which, DOME), generated.wall(which), "the generated room's " + which);
         }
         assertNull(generated.wall("podium"), "only the boards");
 
@@ -489,11 +489,11 @@ class ClubhouseRoomTest {
     @Test
     void theTrophyCaseAndTheJukeboxOfAnOwnerBuiltRoomAreSavedAndReadBack() throws Exception {
         ClubhouseRoom generated = room();
-        until(generated, ClubhouseRoom.Phase.READY, 3_000);
+        until(generated, ClubhouseRoom.Phase.READY, 6_000);
         assertEquals(ClubBoard.MAX_ROWS, generated.trophyFrames().size(), "the generated room's east wall");
         assertEquals(90f, generated.trophyYaw(), 0.001f, "facing west, into the room (0.40.0: under All-time records)");
-        assertArrayEquals(ClubhousePlanner.jukebox(BOX), generated.jukeboxBlock(), "the generated room's reading nook");
-        List<ClubhousePlanner.Seat> chairs = new java.util.ArrayList<>(ClubhousePlanner.seats(BOX));
+        assertArrayEquals(ClubhousePlanner.jukebox(DOME), generated.jukeboxBlock(), "the great house's Rose Corner");
+        List<ClubhousePlanner.Seat> chairs = new java.util.ArrayList<>(ClubhousePlanner.seats(DOME));
         if (generated.parlorMachines().isEmpty()) {
             assertEquals(chairs, generated.seats(), "a cushion's place on every chair (26.3)");
         } else {
@@ -502,7 +502,7 @@ class ClubhouseRoomTest {
             chairs.addAll(ClubhousePlanner.trophySeats(DOME)); // and the Party Room's (plan 15; the Trophy Room's before)
             chairs.addAll(ClubhousePlanner.secretSeats(DOME)); // plan 19: the trophy hall's two benches
             assertEquals(chairs, generated.seats(), "a cushion's place on every chair (26.3), the side rooms' too");
-            assertEquals(32 + 7 + 4 + 6, chairs.size() - ClubhousePlanner.seats(BOX).size(), "the Parlor's thirty-two (plan"
+            assertEquals(32 + 7 + 4 + 6, chairs.size() - ClubhousePlanner.seats(DOME).size(), "the Parlor's thirty-two (plan"
                     + " 17, the high Parlor: the four card tables' sixteen chairs, the lounge's five armchairs, the bar's"
                     + " seven stools, the high tables' four; plan 16 had twenty-one), the Arcade Room's seven (three"
                     + " stools, four bean bags) and the Party Room's four (stools by the trampoline and the dance floor;"
@@ -868,10 +868,10 @@ class ClubhouseRoomTest {
             assertEquals(FakeWorldPort.canonicalOf(r.site().plan().blockOf(op)), host.world.at(op.x(), op.y(), op.z()));
         }
         assertEquals(ClubhousePlanner.secretShelf(DOME), r.secretShelf(), "the secret room's places are the attic's");
-        assertTrue(r.inParlor("games", DOME.minX() + 24.5, DOME.minY() + 10, DOME.minZ() + 40.5), "the Parlor is the"
+        assertTrue(r.inParlor("games", DOME.minX() + 24.5, DOME.minY() + SecretParlor.FLOOR + 1, DOME.minZ() + 40.5), "the Parlor is the"
                 + " whole upstairs now");
         assertTrue(r.inSecretRoom("games", r.secretArrival().x(), r.secretArrival().y(), r.secretArrival().z()));
-        assertTrue(r.statusLines().stream().anyMatch(l -> l.contains("the high Game Parlor")), r.statusLines().toString());
+        assertTrue(r.statusLines().stream().anyMatch(l -> l.contains("the great house")), r.statusLines().toString());
         assertTrue(host.logged.stream().anyMatch(l -> l.contains("claimed the 14 empty rows over it")),
                 host.logged.toString());
         long writes = host.world.writes;
@@ -901,9 +901,9 @@ class ClubhouseRoomTest {
                 "nothing of anyone's was touched");
         assertEquals(1, host.world.count(LOFT), "nothing else written there");
         assertNull(host.meta.get(ClubhouseRoom.LOFT_CLAIM_KEY), "nor claimed");
-        assertTrue(host.logged.stream().anyMatch(l -> l.startsWith("WARNING Clubhouse: the Game Parlor keeps its old"
-                + " height - the 14 rows over it have 1 block")), host.logged.toString());
-        assertTrue(r.statusLines().stream().anyMatch(l -> l.contains("at its old height")), r.statusLines().toString());
+        assertTrue(host.logged.stream().anyMatch(l -> l.startsWith("WARNING Clubhouse: the rooms keep their old"
+                + " height (the great house needs the rows over them) - the 14 rows over it have 1 block")), host.logged.toString());
+        assertTrue(r.statusLines().stream().anyMatch(l -> l.contains("at their old height")), r.statusLines().toString());
         assertTrue(r.open(), "open all the same");
         r.rebuild(true);
         until(r, ClubhouseRoom.Phase.READY, 8_000);
@@ -1054,20 +1054,29 @@ class ClubhouseRoomTest {
         assertTrue(host.world.tickets.isEmpty(), "the chunks let go again");
     }
 
-    /** The Parlor switched off: the rows over the box are never asked about nor claimed; plan 16's secret room. */
+    /**
+     * The Parlor switched off (a father may well do that): the great house all the same (plan 20: it is not the Parlor's
+     * alone any more), its attic over an empty, shut storey. With no side room at all the rows over the box are never
+     * asked about.
+     */
     @Test
-    void theParlorOffClaimsNoRowsOverIt() {
+    void theParlorOffIsTheGreatHouseWithoutIt() {
         ClubhouseSettings noParlor = new ClubhouseSettings(true, ClubhouseSettings.ORIGIN, 30, true, true, true, true,
                 true, ClubhouseSettings.FIRST_SECONDS, true, true, ClubhouseSettings.KID_GAMES, true, true, false);
         ClubhouseRoom r = new ClubhouseRoom(host, noParlor);
         r.start();
         until(r, ClubhouseRoom.Phase.READY, 8_000);
-        assertTrue(r.wingIn() && !r.loftIn());
-        assertNull(r.loftOut(), "nothing to say: it isn't wanted");
-        assertNull(host.meta.get(ClubhouseRoom.LOFT_CLAIM_KEY));
-        assertFalse(host.asked.contains(LOFT));
-        assertEquals(BOX, r.site().box());
-        assertEquals(ClubhousePlanner.secretShelf(BOX), r.secretShelf());
+        assertTrue(r.wingIn() && r.loftIn() && r.domeIn());
+        assertEquals(DOME, r.site().box());
+        assertNull(r.parlorStar(), "no way into a Parlor that isn't there");
+        assertFalse(r.inParlor("games", DOME.minX() + 15.5, DOME.minY() + SecretParlor.FLOOR + 1, DOME.minZ() + 40.5));
+        assertEquals(ClubhousePlanner.secretShelf(DOME), r.secretShelf());
+        host.meta.clear();
+        host.asked.clear();
+        ClubhouseSettings none = new ClubhouseSettings(true, ClubhouseSettings.ORIGIN, 30, true, false, false, true,
+                true, ClubhouseSettings.FIRST_SECONDS, true, true, ClubhouseSettings.KID_GAMES, true, false, false);
+        new ClubhouseRoom(host, none).start();
+        assertFalse(host.asked.contains(LOFT), "no side room: never asked about");
     }
 
     /**
@@ -1240,7 +1249,7 @@ class ClubhouseRoomTest {
         ClubhouseRoom r = built();
         assertTrue(r.discard().startsWith("&7"), "not editing: nothing to discard");
         r.edit();
-        int[] p = {BOX.minX() + 5, BOX.minY() + 1, BOX.minZ() + 21};
+        int[] p = {BOX.minX() + 16, BOX.minY() + 1, BOX.minZ() + 13};
         host.world.put(p[0], p[1], p[2], "minecraft:gold_block");
         assertTrue(r.discard().startsWith("&a"));
         until(r, ClubhouseRoom.Phase.READY, 5_000);

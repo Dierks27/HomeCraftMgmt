@@ -148,11 +148,12 @@ final class ClubDecor {
         }
         bob(room, w);
         twinkle(anyoneIn); // 0.62.0: the Christmas lights
+        sails(anyoneIn);
         // a little steam off the Feast Pot while anyone is in, every other second
         Shown pot = shown.get("feast.pot");
         potTap(w, pot == null ? null : pot.prop());
         if (anyoneIn && pot != null && (beat & 1) == 0) {
-            w.spawnParticle(Particle.WHITE_SMOKE, pot.prop().x(), pot.prop().y() + 0.4, pot.prop().z(), 2, 0.08, 0.05,
+            w.spawnParticle(Particle.WHITE_SMOKE, pot.prop().x(), pot.prop().y() + pot.prop().sy(), pot.prop().z(), 2, 0.08, 0.05,
                     0.08, 0.005);
         }
     }
@@ -174,6 +175,12 @@ final class ClubDecor {
         }
         if (!p.block() && "tap".equals(p.look())) {
             return tap(w, p); // 0.62.0: a present's tap target
+        }
+        if (!p.block() && "panel".equals(p.look())) {
+            return panel(w, p); // plan 20: a hiding place's patch of colour
+        }
+        if (p.block() && p.what().startsWith("minecraft:")) {
+            return state(w, p); // plan 20: a block written whole
         }
         Material m = Material.matchMaterial(p.what());
         if (m == null) {
@@ -240,6 +247,77 @@ final class ClubDecor {
             e.setTransformation(new Transformation(new Vector3f(), left, new Vector3f(p.sx(), p.sy(), p.sz()),
                     new Quaternionf()));
         });
+    }
+
+    /** Plan 20: a block display of a state written whole ("minecraft:oak_log[axis=y]"), any of the block looks. */
+    private Entity state(World w, ClubhousePlanner.Prop p) {
+        org.bukkit.block.data.BlockData data = Bukkit.createBlockData(p.what());
+        boolean lit = lit(p.look());
+        String look = shape(p.look());
+        boolean turns = "diamond".equals(look) || "sail".equals(look);
+        return w.spawn(new Location(w, p.x(), p.y(), p.z(), turns ? p.yaw() : 0f, 0f), BlockDisplay.class, e -> {
+            WorldEntities.tag(e, club, null);
+            e.setBlock(data);
+            e.setTransformation(switch (look) {
+                case "diamond" -> diamond(p.sx(), p.sy(), p.sz());
+                case "sail" -> sail(p.sx(), p.sy(), p.sz(), 0);
+                case "turn" -> turned(p.yaw(), p.sx(), p.sy(), p.sz());
+                default -> new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(p.sx(), p.sy(), p.sz()),
+                        new Quaternionf());
+            });
+            bright(e, lit);
+        });
+    }
+
+    /**
+     * Plan 20: a flat patch of colour ({@code what}: {@code #AARRGGBB}), {@code sx} x {@code sy}, its bottom's middle on
+     * the place, facing {@code yaw}: a text display with nothing but its background, which the game draws from the front
+     * alone.
+     */
+    private org.bukkit.entity.TextDisplay panel(World w, ClubhousePlanner.Prop p) {
+        return w.spawn(new Location(w, p.x(), p.y(), p.z(), p.yaw(), 0f), org.bukkit.entity.TextDisplay.class, e -> {
+            WorldEntities.tag(e, club, null);
+            e.text(net.kyori.adventure.text.Component.text(" "));
+            e.setDefaultBackground(false);
+            e.setBackgroundColor(Color.fromARGB((int) Long.parseLong(p.what().substring(1), 16)));
+            e.setTransformation(patch(p.sx(), p.sy()));
+            e.setViewRange(PATCH_SEEN); // from across the house nobody misses a button
+        });
+    }
+
+    /** How far a patch of colour is drawn: this much of a display's usual 64 blocks. */
+    static final float PATCH_SEEN = 0.45f;
+
+    /** One space's background is an eighth of a block wide, a quarter high and a tenth of its width off its middle (pure). */
+    static Transformation patch(float wide, float high) {
+        return new Transformation(new Vector3f(-0.1f * wide, 0, 0), new Quaternionf(), new Vector3f(8 * wide, 4 * high, 1),
+                new Quaternionf());
+    }
+
+    /** Plan 20: a bar about its middle, turned {@code degrees} on its face (a windmill's sails; pure). */
+    static Transformation sail(float sx, float sy, float sz, double degrees) {
+        Quaternionf turn = new Quaternionf().rotateZ((float) Math.toRadians(degrees));
+        Vector3f middle = turn.transform(new Vector3f(sx / 2, sy / 2, sz / 2));
+        return new Transformation(middle.negate(), turn, new Vector3f(sx, sy, sz), new Quaternionf());
+    }
+
+    /** How long a windmill's sails take for {@value #SAIL_STEP} degrees (seconds). */
+    static final int SAIL_EVERY = 2;
+    static final int SAIL_STEP = 30;
+
+    /** Plan 20: the windmill's sails go round, slowly, while anyone is in (whoever stands in the mill or not). */
+    private void sails(boolean anyoneIn) {
+        if (!anyoneIn || beat % SAIL_EVERY != 0) {
+            return;
+        }
+        for (Shown s : shown.values()) {
+            ClubhousePlanner.Prop p = s.prop();
+            if ("sail".equals(p.look()) && Bukkit.getEntity(s.id()) instanceof BlockDisplay d) {
+                d.setInterpolationDelay(0);
+                d.setInterpolationDuration(SAIL_EVERY * 20);
+                d.setTransformation(sail(p.sx(), p.sy(), p.sz(), (beat / SAIL_EVERY) * SAIL_STEP % 360));
+            }
+        }
     }
 
     /** 0.62.0: whether a block decoration's look is lit ({@code "turn+lit"}): drawn at full brightness, day or night. */
@@ -467,7 +545,7 @@ final class ClubDecor {
             potAt = null;
             return;
         }
-        Location at = new Location(w, pot.x(), pot.y() - pot.sy() / 2 - 0.05, pot.z());
+        Location at = new Location(w, pot.x(), pot.y() - 0.05, pot.z());
         if (e != null && e.isValid() && at.equals(potAt)) {
             return;
         }
@@ -538,10 +616,9 @@ final class ClubDecor {
         if ((beat & 1) != 0 || room.miniWorld() == null) {
             return;
         }
-        com.dierks.homecraft.games.gen.api.Box party = ClubhousePlanner.trophyInside(room.box());
         boolean anyone = false;
         for (org.bukkit.entity.Player p : w.getPlayers()) {
-            if (party.contains(p.getX(), p.getY(), p.getZ())) {
+            if (ClubhousePlanner.inTrophy(room.box(), p.getX(), p.getY(), p.getZ())) {
                 anyone = true;
                 break;
             }

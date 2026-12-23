@@ -200,6 +200,8 @@ class ChristmasFunDecorTest {
      *   <li>the Feast Pot ({@code ClubDecor.potTap});</li>
      *   <li>Santa, at each place he stops (a mannequin a player's size);</li>
      *   <li>the presents under the tree (with every stocking's player: sixteen);</li>
+     *   <li>in the great house, the pink bottles and the cakes on the toadstool tables and the mice's ways down
+     *   ({@code MouseHoles}; 0.75.0 nearly shipped a reindeer in front of the bottle by the fire);</li>
      *   <li>the secret room's door ({@code SideRooms.door}, {@code tinyDoor}) and the Parlor's secret book
      *   ({@code SideRooms.secretBook}).</li>
      * </ul>
@@ -230,6 +232,18 @@ class ChristmasFunDecorTest {
                         Math.max(0.9f, d.sy() + 0.3f)));
             } else if ("tap".equals(d.look())) {
                 out.add(tapOf(d));
+            }
+        }
+        if (r.rooms().trophy() && ClubhousePlanner.high(box)) { // 0.75.0: the small ones' bottle and cake, and their ways down
+            for (ClubhousePlanner.Prop d : MouseHoles.tables(box, MouseHoles.TABLES)) {
+                if ("tap".equals(d.look())) {
+                    out.add(tapOf(d));
+                }
+            }
+            for (MouseHoles.Gate g : MouseHoles.GATES) {
+                for (int[] c : List.of(g.at(), g.back())) {
+                    out.add(new Tap("a mouse's way down", box.minX() + c[0] + 0.5, box.minY() + c[1], box.minZ() + c[2] + 0.5, 0.9, 0.9));
+                }
             }
         }
         for (int[] s : ClubSanta.stops(box)) {
@@ -364,7 +378,7 @@ class ChristmasFunDecorTest {
         // and the list of what else answers a tap is the whole one there
         List<Tap> shipped = others(HIGH);
         for (String kind : List.of("the Hide and Seek start post", "a cabinet", "the race table", "the Feast Pot",
-                "Santa", "the secret room's door", "the Parlor's secret book")) {
+                "Santa", "the secret room's door", "the Parlor's secret book", "tiny.0.bottle", "tiny.2.cake", "a mouse's way down")) {
             assertTrue(shipped.stream().anyMatch(t -> t.name().equals(kind)), "looked at: " + kind);
         }
         assertEquals(ClubhousePlanner.cabinets(HIGH.box()).size(),

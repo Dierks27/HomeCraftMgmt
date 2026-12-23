@@ -100,7 +100,7 @@ final class ChristmasFunDecor {
             new Place("in the Arcade Room, by the bean bags", 1.5, 1 + CARPET, 58.5, -90),
             new Place("in the Arcade Room, by the plush shelf", 13.5, 1, 57.4, 90),
             new Place("on the trampoline's wall", 25.5, 2 + CARPET, 34.4, 90),
-            new Place("in the Party Room, before the puppet theatre", 26.7, 1, 41.6, 90),
+            new Place("in the Party Room, before the puppet theatre", 26.85, 1, 41.6, 90),
             new Place("in the Party Room, by the garden path", 17.4, 1, 42.1, -110));
 
     /**
@@ -137,7 +137,7 @@ final class ChristmasFunDecor {
     static final Place BEHIND_THE_TALL_TREE = new Place("round the back of the tree", 14.4, 6 + CARPET, 29.0, 120);
     static final List<Place> TALL_DEER_PLACES = List.of(
             BEHIND_THE_TALL_TREE,
-            new Place("beside the fireplace", 3.2, 1, 18.5, -140),
+            new Place("beside the fireplace", 3.2, 1, 20.6, -140),
             new Place("on the bar", 4.5, 2, 5.0, -90),
             new Place("in the Rose Corner, by the way in", 24.5, 1, 26.2, -70),
             new Place("in the Arcade Room, on the ball pit's wall", 5.2, 2 + CARPET, 56.5, -170),
@@ -146,7 +146,7 @@ final class ChristmasFunDecor {
             new Place("in the Party Room, by the toadstool door", 23.2, 1, 42.2, 150));
     static final List<Place> TALL_DEER_SPARE = List.of(
             BEHIND_THE_TALL_TREE,
-            new Place("beside the fireplace", 3.2, 1, 18.5, -140),
+            new Place("beside the fireplace", 3.2, 1, 20.6, -140),
             new Place("on the bar", 4.5, 2, 5.0, -90),
             new Place("in the Rose Corner, by the way in", 24.5, 1, 26.2, -70),
             new Place("on the putting green", 4.9, 1 + CARPET, 28.4, 135),

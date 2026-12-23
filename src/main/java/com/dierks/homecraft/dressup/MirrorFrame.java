@@ -78,12 +78,15 @@ final class MirrorFrame {
         out.add(new Bar(Material.PINK_WOOL, -half, half, 2.2, INNER_H, 0.95, 1));
         out.add(new Bar(Material.PINK_WOOL, -half, -half + 0.2, 1.95, 2.2, 0.95, 1));
         out.add(new Bar(Material.PINK_WOOL, half - 0.2, half, 1.95, 2.2, 0.95, 1));
-        // the back's own trim, for a mirror that stands in the middle of a room: a gold rim and a pink heart of a square
+        // the back's own trim, for a mirror that stands in the middle of a room: a gold rim and a pink heart
         out.add(new Bar(Material.GOLD_BLOCK, -0.62, 0.62, 2.36, 2.42, 0.004, 0.015));
         out.add(new Bar(Material.GOLD_BLOCK, -0.62, 0.62, 0.22, 0.28, 0.004, 0.015));
         out.add(new Bar(Material.GOLD_BLOCK, -0.68, -0.62, 0.22, 2.42, 0.004, 0.015));
         out.add(new Bar(Material.GOLD_BLOCK, 0.62, 0.68, 0.22, 2.42, 0.004, 0.015));
-        out.add(new Bar(Material.PINK_CONCRETE, -0.16, 0.16, 1.2, 1.52, 0.004, 0.015));
+        for (double[] r : new double[][]{{-0.21, -0.03, 1.48, 1.58}, {0.03, 0.21, 1.48, 1.58}, {-0.25, 0.25, 1.34, 1.48},
+                {-0.17, 0.17, 1.22, 1.34}, {-0.08, 0.08, 1.12, 1.22}}) {
+            out.add(new Bar(Material.PINK_CONCRETE, r[0], r[1], r[2], r[3], 0.004, 0.015));
+        }
         return out;
     }
 

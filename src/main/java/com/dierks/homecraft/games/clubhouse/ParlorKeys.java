@@ -21,7 +21,7 @@ final class ParlorKeys {
     /** How often it is looked at, in seconds. */
     static final int EVERY = 10;
     /** Where it is kept that the admins have read about a player ({@code <key><uuid>}). */
-    static final String TOLD = "parlor.told.";
+    static final String TOLD = ClubhouseRoom.META_PREFIX + "parlor.told.";
 
     private ParlorKeys() {
     }

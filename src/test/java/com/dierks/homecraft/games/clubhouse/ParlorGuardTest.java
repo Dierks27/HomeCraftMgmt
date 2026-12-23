@@ -279,6 +279,7 @@ class ParlorGuardTest {
         List<String> read = new ArrayList<>();
         java.util.function.Supplier<List<String>> look = () -> ParlorKeys.tell(List.of(dad.player, child.player),
                 told::contains, told::add, (a, line) -> read.add(a.getName() + ": " + line));
+        assertTrue(ParlorKeys.TOLD.startsWith(com.dierks.homecraft.storage.GenMetaDao.PREFIX), "a key the store takes");
         assertEquals(List.of(), look.get(), "no admin is on: it waits");
         assertEquals(Set.of(), told);
         dad.has.add(ParlorKeys.ADMIN);

@@ -30,6 +30,10 @@ import java.util.function.Predicate;
  * is in them; the potion in one of those two makes a crumb ({@value #CRUMB}), as it always has. Never smaller, and a
  * crumb nowhere else: the smaller an eye the nearer it gets to a wall, and at that size a wide view looks into walls.
  *
+ * <p><b>Out of a small place one is oneself again</b> (0.75.2; the owner: "you stay shrunk in the main clubhouse unless you eat
+ * the cake"): whoever walks out of the Mini World or comes home from Mouse Town has no potion in them any more. Drunk out in
+ * the Clubhouse it lasts its time, for the mouse holes there.
+ *
  * <p><b>Nobody grows in a wall.</b> Shrinking is at once. Growing waits until there is room: where they stand, or in the
  * middle of their own block, off the wall they lean on; in a hole one block high they stay small, however long the potion
  * has been over (nobody is pushed out of a hiding place), and grow as they come out. Whoever leaves the Clubhouse is taken out of the hole first
@@ -59,6 +63,8 @@ final class ClubSizes {
     private final Mover mover;
     private final Set<UUID> potion = new HashSet<>();
     private final Map<UUID, Double> sizes = new HashMap<>();
+    /** Who is in one of the small places. */
+    private final Set<UUID> inSmall = new HashSet<>();
     private long ticks;
 
     ClubSizes(NamespacedKey key, Mover mover) {
@@ -109,8 +115,16 @@ final class ClubSizes {
         return sizes.getOrDefault(id, 1.0);
     }
 
-    /** Every tick: everybody in the Clubhouse the size they should be; {@code small}: the places that make one small. */
-    void tick(World w, List<Box> small, Predicate<UUID> visitor) {
+    /** Whether somebody's potion is over with this step (pure): out of the small places, unless they play a round. */
+    static boolean out(boolean wasSmallPlace, boolean smallPlace, boolean plays) {
+        return wasSmallPlace && !smallPlace && !plays;
+    }
+
+    /**
+     * Every tick: everybody in the Clubhouse the size they should be; {@code small}: the places that make one small;
+     * {@code plays}: who is in a round of Hide and Seek (a mouse there stays one); {@code out}: ends somebody's potion.
+     */
+    void tick(World w, List<Box> small, Predicate<UUID> visitor, Predicate<UUID> plays, java.util.function.Consumer<Player> out) {
         ticks++;
         for (UUID id : new ArrayList<>(sizes.keySet())) {
             Player p = Bukkit.getPlayer(id);
@@ -121,14 +135,25 @@ final class ClubSizes {
             }
         }
         if (w == null) {
+            inSmall.clear();
             return;
         }
         for (Player p : w.getPlayers()) {
             UUID id = p.getUniqueId();
             if (!visitor.test(id)) {
+                inSmall.remove(id);
                 continue;
             }
-            double want = size(HideArea.contains(small, p.getX(), p.getY(), p.getZ()), potion.contains(id),
+            boolean here = HideArea.contains(small, p.getX(), p.getY(), p.getZ());
+            if (out(inSmall.contains(id), here, plays.test(id))) {
+                out.accept(p);
+            }
+            if (here) {
+                inSmall.add(id);
+            } else {
+                inSmall.remove(id);
+            }
+            double want = size(here, potion.contains(id),
                     p.getGameMode() == GameMode.SPECTATOR);
             double have = of(id);
             if (want < have) {
@@ -189,6 +214,7 @@ final class ClubSizes {
     /** {@code id} left the Clubhouse: their own size, no potion in them. */
     void gone(UUID id, Player p) {
         potion.remove(id);
+        inSmall.remove(id);
         if (p != null) {
             set(p, 1, false);
         }
@@ -203,6 +229,7 @@ final class ClubSizes {
             }
         }
         sizes.clear();
+        inSmall.clear();
         potion.clear();
     }
 }

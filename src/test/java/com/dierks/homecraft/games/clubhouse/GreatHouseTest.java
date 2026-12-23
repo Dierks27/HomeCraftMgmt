@@ -410,7 +410,8 @@ class GreatHouseTest {
         assertNull(B.get(RegularSpots.key(p[0], p[1], p[2])));
         Set<List<Integer>> plates = new HashSet<>();
         for (int[] c : ClubhousePlanner.feastCells(DOME)) {
-            assertEquals(ClubhousePlanner.CLOTH, B.get(RegularSpots.key(c[0], c[1] - 1, c[2])), "a plate on a table");
+            String table = B.get(RegularSpots.key(c[0], c[1] - 1, c[2])); // (or on the board over the tent between the chairs)
+            assertTrue(ClubhousePlanner.CLOTH.equals(table) || MouseHoles.TABLE_TOP.equals(table), "a plate on a table: " + table);
             assertNull(B.get(RegularSpots.key(c[0], c[1], c[2])), "in the air over it");
             assertTrue(plates.add(List.of(c[0], c[1], c[2])));
         }

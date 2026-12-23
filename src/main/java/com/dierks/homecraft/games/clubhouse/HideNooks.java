@@ -92,6 +92,14 @@ final class HideNooks {
         }
     }
 
+    /**
+     * What a helper may be dealt of {@code pool} in a round at {@code level} (pure): on Easy never a mouse hole, and on the
+     * other levels one helper at most in one, whoever deals and however often.
+     */
+    static List<Nook> dealt(List<Nook> pool, Collection<Nook> taken, SkillLevel level) {
+        return level == SkillLevel.EASY || taken.stream().anyMatch(Nook::potion) ? big(pool) : pool;
+    }
+
     /** {@code pool} without the great house's mouse holes. */
     static List<Nook> big(List<Nook> pool) {
         return pool.stream().filter(n -> !n.potion()).toList();

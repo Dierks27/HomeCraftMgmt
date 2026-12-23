@@ -366,20 +366,30 @@ public final class HideRound {
     }
 
     /**
-     * Plan 20, "Come out, come out!": {@code finder} gives up looking {@value HideRules#CALL_AFTER_MS} ms or more into the
-     * seeking. The round ends as if the time were up: only then does anybody still hidden show where.
+     * Plan 20, "Come out, come out!": {@code who} gives up looking {@value HideRules#CALL_AFTER_MS} ms or more into the
+     * seeking; or "Here I am!": a child has hidden from a helper long enough. The round ends as if the time were up: the
+     * hiders win, and only then does anybody still hidden show where.
      */
-    public List<Event> callOut(UUID finder, long now) {
+    public List<Event> callOut(UUID who, long now) {
         List<Event> out = new ArrayList<>();
-        if (mayCallOut(finder, now)) {
+        if (mayCallOut(who, now)) {
             end(Outcome.TIME_UP, now, out);
         }
         return out;
     }
 
-    /** Whether {@code id} may call everybody out now. */
+    /**
+     * Whether {@code id} may end the looking now: whoever looks, and, while a helper looks, a player still hidden (nobody
+     * real is robbed of the finding, and no child has to stand in a cupboard till the clock runs out).
+     */
     public boolean mayCallOut(UUID id, long now) {
-        return canFind(id) && !hidden().isEmpty() && seeking(now) >= HideRules.CALL_AFTER_MS;
+        return (canFind(id) || hidesFromNpc(id)) && !hidden().isEmpty() && seeking(now) >= HideRules.CALL_AFTER_MS;
+    }
+
+    /** Whether {@code id} is a player still hidden while a helper looks. */
+    public boolean hidesFromNpc(UUID id) {
+        Member m = member(id);
+        return phase == Phase.SEEK && npcSeeker() && m != null && !m.npc && m.role == Role.HIDER;
     }
 
     /** How many came to hide and how many of them were found. */

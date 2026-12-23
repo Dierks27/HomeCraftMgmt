@@ -386,7 +386,7 @@ class ChristmasFunDecorTest {
         assertTrue(deerTap(HIGH.box(), now).gap(post) >= 2, "Cupid stands well clear of it now");
         for (Room r : ROOMS) {
             if (r.rooms().trophy() && ClubhousePlanner.grown(r.box())) {
-                assertEquals(now, ChristmasFunDecor.deerPlaces(r.blocks(), r.box()).get(6), r.name());
+                assertEquals(ChristmasFunDecor.deerOwn(r.box()).get(6), ChristmasFunDecor.deerPlaces(r.blocks(), r.box()).get(6), r.name());
             }
         }
     }
@@ -797,7 +797,7 @@ class ChristmasFunDecorTest {
     void aPlaceInABlockOrInTheAirIsNoPlace() {
         Box box = HIGH.box();
         assertFalse(ChristmasFunDecor.usable(HIGH.blocks(), box, new Place("in the wall", 0.5, 1, 5.5, 0), 1));
-        assertFalse(ChristmasFunDecor.usable(HIGH.blocks(), box, new Place("in a pillar", 8.5, 1, 7.5, 0), 1));
+        assertFalse(ChristmasFunDecor.usable(HIGH.blocks(), box, new Place("in a pillar", 8.5, 1, 3.5, 0), 1));
         assertFalse(ChristmasFunDecor.usable(HIGH.blocks(), box, new Place("in the air", 16.5, 5, 16.5, 0), 1));
         assertFalse(ChristmasFunDecor.usable(HIGH.blocks(), box, new Place("in the bar", 4.5, 1, 6.5, 0), 1));
         assertFalse(ChristmasFunDecor.usable(HIGH.blocks(), box, new Place("outside", 40.5, 1, 6.5, 0), 1));

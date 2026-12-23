@@ -3233,7 +3233,8 @@ games:
     # Seconds of cheering before the setup screen comes back (3-30).
     end_seconds: 8
     # The same two for "the whole Clubhouse" in the great house, with its stairs, galleries and skywalk:
-    # there is more to walk and more to look into (never shorter than the two above).
+    # there is more to walk and more to look into (never shorter than the two above). When a helper looks, the
+    # looking lasts 2 minutes at most on Easy, 3 on Normal and 4 on Hard, so no child waits in a cupboard for long.
     house_count_seconds: 40
     house_seek_seconds: 240
     # How near (blocks) the looker must get to a hider they can see to find them without a tap (1-5).

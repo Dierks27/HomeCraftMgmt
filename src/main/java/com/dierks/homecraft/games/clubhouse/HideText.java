@@ -76,6 +76,10 @@ final class HideText {
     }
 
     static final String CALLED = "&dCome out, come out!";
+    static final String HERE_I_AM = "&dHere I am!";
+    /** The Clubhouse kit's horn (for whoever looks) and bell (for whoever hides from a helper), once the looking may end. */
+    static final String KIT_CALL = "&dCome out, come out!";
+    static final String KIT_HERE = "&dHere I am!";
 
     /** "Pip is looking!" for an NPC seeker. */
     static String npcLooks(String npc) {

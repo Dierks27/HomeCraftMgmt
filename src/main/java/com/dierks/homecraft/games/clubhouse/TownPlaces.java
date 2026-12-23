@@ -312,7 +312,7 @@ final class TownPlaces extends RoomWords {
         }
         set(10.6, 1, 50.9, "pink", "CAKE", 2.4); // the cupcake
         set(12.4, 1, 50.9, "light_blue", "SWEET_BERRIES", 2.4);
-        chair(11.0, 1, 51.4, 170, "yellow");
+        chair(10.5, 1, 50.4, 200, "yellow");
         set(26.6, 1, 17.5 + 0.9, "red", "MILK_BUCKET", 0); // the milk carton
         set(27.6, 1, 22.6, "yellow", "BREAD", 1.6); // the boot
         String[][] pictures = {HEART, STAR, MOON};
@@ -325,6 +325,8 @@ final class TownPlaces extends RoomWords {
     /** Small things lying about, as big as a mouse or bigger. */
     private void sprinkles() {
         about.art0(S, 1, 15.5, 2.05, 0.18, HOME, java.util.Map.of('r', RED, 'w', 0xFFFFF7E4, 'y', 0xFFFFE08A, 'b', 0xFF9A5B3A));
+        about.art0(N, 52, 11.5, 2.3, 0.15, HOME, java.util.Map.of('r', RED, 'w', 0xFFFFF7E4, 'y', 0xFFFFE08A, 'b', 0xFF9A5B3A)); // over
+        // the other bubble, in the cupcake
         String[] dye = {"red", "yellow", "light_blue", "lime", "orange", "magenta"};
         int[][] at = {{8, 12}, {4, 11}, {18, 13}, {24, 47}, {23, 59}, {20, 36}, {11, 18}, {19, 14}, {9, 10}, {14, 2}};
         for (int n = 0; n < at.length; n++) { // buttons

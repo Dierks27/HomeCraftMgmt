@@ -99,9 +99,9 @@ final class ChristmasFunDecor {
             new Place("on the ball pit's wall", 8.5, 2 + CARPET, 56.5, 135),
             new Place("in the Arcade Room, by the bean bags", 1.5, 1 + CARPET, 58.5, -90),
             new Place("in the Arcade Room, by the plush shelf", 13.5, 1, 57.4, 90),
-            new Place("on the trampoline's wall", 26.6, 2 + CARPET, 38.5, 0),
+            new Place("on the trampoline's wall", 25.5, 2 + CARPET, 34.4, 90),
             new Place("in the Party Room, before the puppet theatre", 26.7, 1, 41.6, 90),
-            new Place("in the Party Room, by the garden path", 17.5, 1, 40.6, -90));
+            new Place("in the Party Room, by the garden path", 17.4, 1, 42.1, -110));
 
     /**
      * Rudolph's place (turned round in 0.68.1; he used to face the hedge). He is the star of the hunt: nobody sees him
@@ -142,8 +142,8 @@ final class ChristmasFunDecor {
             new Place("in the Rose Corner, by the way in", 24.5, 1, 26.2, -70),
             new Place("in the Arcade Room, on the ball pit's wall", 5.2, 2 + CARPET, 56.5, -170),
             new Place("in the Arcade Room, by the bean bags", 3.5, 1 + CARPET, 58.5, 0),
-            new Place("in the Party Room, by the trampoline", 28.0, 1, 39.5, 90),
-            new Place("in the Party Room, by the door", 24.5, 1, 32.6, 20));
+            new Place("in the Party Room, by the dance floor", 23.3, 1, 34.9, 60),
+            new Place("in the Party Room, by the toadstool door", 23.2, 1, 42.2, 150));
     static final List<Place> TALL_DEER_SPARE = List.of(
             BEHIND_THE_TALL_TREE,
             new Place("beside the fireplace", 3.2, 1, 18.5, -140),

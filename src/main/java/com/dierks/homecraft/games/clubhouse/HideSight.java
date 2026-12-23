@@ -20,6 +20,9 @@ import java.util.Set;
  * looker standing there really sees, and a line it calls hidden may still be seen past a slab's edge by the live ray,
  * which is the one that finds anybody.
  *
+ * <p>A table top over a hollow ({@link MouseHoles#TABLE_TOP}) is a lid: one looks in under it from the side, never down
+ * through it.
+ *
  * <p>In the Mini World a body is small ({@link PartyRoom#MINI}): its eyes are low and so is its middle, so a hedge one
  * block high hides it.
  */
@@ -43,23 +46,28 @@ final class HideSight {
             });
 
     private final Set<Long> solid;
+    /** The table tops, each in the top of its block. */
+    private final Set<Long> lids;
+    /** How high in its block a lid begins. */
+    static final double LID = 13 / 16.0;
     private final Box mini;
     /** Plan 20: what the hiding places' curtains and doors hide. */
     private final HideCovers covers;
 
     HideSight(Set<Long> solid, Box mini) {
-        this(solid, mini, HideCovers.NONE);
+        this(solid, Set.of(), mini, HideCovers.NONE);
     }
 
-    private HideSight(Set<Long> solid, Box mini, HideCovers covers) {
+    private HideSight(Set<Long> solid, Set<Long> lids, Box mini, HideCovers covers) {
         this.solid = solid;
+        this.lids = lids;
         this.mini = mini;
         this.covers = covers;
     }
 
     /** The same blocks with these covers over them. */
     HideSight with(HideCovers over) {
-        return over == null || over == covers ? this : new HideSight(solid, mini, over);
+        return over == null || over == covers ? this : new HideSight(solid, lids, mini, over);
     }
 
     HideCovers covers() {
@@ -80,17 +88,25 @@ final class HideSight {
     /** The sight of {@code blocks} (by {@link RegularSpots#key}; missing: air). */
     static HideSight of(Map<Long, String> blocks, Box mini) {
         Set<Long> solid = new HashSet<>();
+        Set<Long> lids = new HashSet<>();
         for (Map.Entry<Long, String> e : blocks.entrySet()) {
-            if (inTheWay(e.getValue())) {
+            if (MouseHoles.TABLE_TOP.equals(e.getValue())) {
+                lids.add(e.getKey());
+            } else if (inTheWay(e.getValue())) {
                 solid.add(e.getKey());
             }
         }
-        return new HideSight(solid, mini);
+        return new HideSight(solid, lids, mini, HideCovers.NONE);
     }
 
-    /** Whether {@code block} stops a line of sight: anything a body bumps into, but a carpet. */
+    /** Whether {@code block} stops a line of sight: anything a body bumps into, but a carpet. (A table top does from above.) */
     static boolean inTheWay(String block) {
         return block != null && !MouseHoles.TABLE_TOP.equals(block) && !WalkGrid.free(block) && !WalkGrid.carpet(block);
+    }
+
+    /** Whether a table top is the upper part of the block at (x, y, z). */
+    boolean lid(int x, int y, int z) {
+        return !lids.isEmpty() && lids.contains(RegularSpots.key(x, y, z));
     }
 
     /** Whether the block at (x, y, z) stops a line of sight. */
@@ -100,11 +116,13 @@ final class HideSight {
 
     /**
      * How big a body with feet at {@code p} is: {@link PartyRoom#MINI} in the Mini World (or Mouse Town), and wherever
-     * something is right over its feet's block, for nobody else gets in there; else 1.
+     * something is right over its feet's block or a table top is in it, for nobody else gets in there; else 1.
      */
     double scale(WalkGrid.Point p) {
-        return mini != null && mini.contains(p.x(), p.y() + 0.1, p.z())
-                || solid((int) Math.floor(p.x()), (int) Math.floor(p.y() + 0.1) + 1, (int) Math.floor(p.z())) ? PartyRoom.MINI : 1.0;
+        int x = (int) Math.floor(p.x());
+        int y = (int) Math.floor(p.y() + 0.1);
+        int z = (int) Math.floor(p.z());
+        return mini != null && mini.contains(p.x(), p.y() + 0.1, p.z()) || solid(x, y + 1, z) || lid(x, y, z) ? PartyRoom.MINI : 1.0;
     }
 
     /** Whether the straight line between two points passes no block that is in the way. */
@@ -131,10 +149,16 @@ final class HideSight {
         double stepX = dx == 0 ? Double.MAX_VALUE : 1 / Math.abs(dx);
         double stepY = dy == 0 ? Double.MAX_VALUE : 1 / Math.abs(dy);
         double stepZ = dz == 0 ? Double.MAX_VALUE : 1 / Math.abs(dz);
+        double in = 0;
         for (int n = 0; n < 200; n++) {
             if (solid(x, y, z)) {
                 return false;
             }
+            double leaves = Math.min(1, Math.min(tx, Math.min(ty, tz)));
+            if (lid(x, y, z) && Math.max(y0 + in * dy, y0 + leaves * dy) - y > LID) {
+                return false; // through the table's top, or against its edge
+            }
+            in = leaves;
             if (x == ex && y == ey && z == ez) {
                 return true;
             }

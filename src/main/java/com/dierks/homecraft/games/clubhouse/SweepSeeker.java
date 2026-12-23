@@ -67,6 +67,8 @@ final class SweepSeeker implements LookerBrain {
     /** Plan 20: the great house's hiding places, by each of their blocks, and how well it remembers the hard ones. */
     private final Map<HidePlace, List<Long>> places = new java.util.LinkedHashMap<>();
     private final boolean thorough;
+    /** In the great house and Mouse Town, whose hiding places are written down: far too much floor to look over first. */
+    private boolean great;
     /** Of a hundred hard places, a Normal looker forgets this many each time round. */
     static final int FORGETS_PCT = 45;
     static final int LIFT_TICKS = 22;
@@ -104,6 +106,7 @@ final class SweepSeeker implements LookerBrain {
         this.ox = cells.isEmpty() ? 0 : Math.floorDiv(minX, SECTOR) * SECTOR;
         this.oz = cells.isEmpty() ? 0 : Math.floorDiv(minZ, SECTOR) * SECTOR;
         for (HideNooks.Nook n : nooks) {
+            great |= n.place() != null;
             if (byKey.containsKey(n.key())) {
                 // how many blocks nearer this spot counts as, this round
                 spots.put(n.key(), SPOT_PULL * n.score() - rng.nextDouble() * SPOT_TASTE);
@@ -252,12 +255,15 @@ final class SweepSeeker implements LookerBrain {
         if (spot != null) {
             return spot; // a hiding spot in this square
         }
+        WalkGrid.Cell near = best(from, null, true);
+        if (great && near != null) {
+            return near; // so many places to look into: the open floor between them it sees as it goes by, and at the end
+        }
         WalkGrid.Cell rest = best(from, here, false);
         if (rest != null) {
             return rest; // what is left of this square
         }
         // the nearest square with anything open: its hiding spots first
-        WalkGrid.Cell near = best(from, null, true);
         WalkGrid.Cell any = best(from, null, false);
         if (near == null) {
             return any;

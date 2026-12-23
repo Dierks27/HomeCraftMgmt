@@ -17,6 +17,11 @@ final class HideRules {
     static final double NPC_UP = 4.6;
     /** How long after the seeking began a looker may call everybody out (ms): "Come out, come out!". */
     static final long CALL_AFTER_MS = 45_000;
+    /** The longest a helper looks for whoever hides (ms): two minutes on Easy, three on Normal, four on Hard. */
+    static long npcLooks(com.dierks.homecraft.games.SkillLevel skill) {
+        return 60_000L * (skill == null ? 2 : skill.ordinal() + 2);
+    }
+
     /** A person's walk (blocks a second), for the NPC seeker's pace next to it. */
     static final double PERSON = 4.3;
 

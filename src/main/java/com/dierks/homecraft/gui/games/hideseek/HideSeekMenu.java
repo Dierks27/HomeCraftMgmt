@@ -224,7 +224,8 @@ public final class HideSeekMenu extends GameMenu {
         set(HideSeekLayout.CLOCK, Menus.count(Menus.icon(Material.CLOCK, "&e" + clock(left) + " &7left"), secs), null);
         HideLobby lobby = hide.lobby();
         if (hide.mayCallOut(viewer)) { // plan 20: nobody has to look for ever
-            ItemStack call = Menus.glint(Menus.icon(Material.GOAT_HORN, HideSeekLayout.CALL_OUT,
+            ItemStack call = Menus.glint(r.hidesFromNpc(me) ? Menus.icon(Material.BELL, HideSeekLayout.HERE_I_AM,
+                    "&7You hid so well: the hiders win!") : Menus.icon(Material.GOAT_HORN, HideSeekLayout.CALL_OUT,
                     "&7Everybody still hiding comes out."), true);
             for (int slot = HideSeekLayout.BIG_FROM; slot <= HideSeekLayout.BIG_TO; slot++) {
                 set(slot, call, e -> {

@@ -44,6 +44,8 @@ final class MouseTown extends RoomWords {
     static final double PIPE_Y = 19.4;
     /** The bubble that takes one home: a gold tile by the clock. */
     static final int[] LIFT = {15, 3};
+    /** The other one, for whoever has found the middle of the great maze: at the back of the cupcake's room. */
+    static final int[] CAKE_LIFT = {11, 51};
     /** The start post of Hide and Seek down here, where its looker counts (facing the clock). */
     static final int[] POST = {20, 6};
     static final int[] COUNT = {18, 1};
@@ -973,7 +975,9 @@ final class MouseTown extends RoomWords {
                 set(i, 0, k, wool((i + k) % 2 == 0 ? "pink" : "white"));
             }
         }
-        set(CAKE_X, 0, CAKE_Z, GOLD);
+        for (int di = -1; di <= 1; di++) { // the second bubble's tile, a light on either side of it
+            set(CAKE_LIFT[0] + di, 0, CAKE_LIFT[1], di == 0 ? GOLD : "minecraft:verdant_froglight[axis=y]");
+        }
         for (int j = 1; j <= 2; j++) {
             set(CAKE_X, j, CAKE_Z - 2, ClubhousePlanner.AIR);
         }
@@ -1199,9 +1203,28 @@ final class MouseTown extends RoomWords {
         return spot(box, LANDING[0], 1, LANDING[1], 0f);
     }
 
-    /** The bubble's way up: its tile and the air over it. */
-    static Box lift(Box box) {
-        return new Box(box.minX() + LIFT[0], box.minY() + 1, box.minZ() + LIFT[1], box.minX() + LIFT[0], box.minY() + SKY - 1,
-                box.minZ() + LIFT[1]);
+    /**
+     * A bubble that takes one home: its tile (x, z offsets), the row it bursts in, and how long one stands on the tile
+     * before it rises (ticks).
+     */
+    record Lift(int x, int z, int top, int stand) {
+
+        /** Its tile's air, up to where it bursts and over. */
+        Box way(Box box) {
+            return new Box(box.minX() + x, box.minY() + 1, box.minZ() + z, box.minX() + x, box.minY() + top + 1, box.minZ() + z);
+        }
+    }
+
+    /** By the clock, up through the pipe in the sky; and in the cupcake (a longer moment: one looks about in there first). */
+    static final List<Lift> LIFTS = List.of(new Lift(LIFT[0], LIFT[1], SKY - 3, 12), new Lift(CAKE_LIFT[0], CAKE_LIFT[1], 3, 30));
+
+    /** The bubble whose tile feet at (x, y, z) are over, or {@code null}. */
+    static Lift lift(Box box, double x, double y, double z) {
+        for (Lift l : LIFTS) {
+            if (l.way(box).contains(x, y, z)) {
+                return l;
+            }
+        }
+        return null;
     }
 }

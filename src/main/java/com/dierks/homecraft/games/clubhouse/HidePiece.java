@@ -125,6 +125,11 @@ final class HidePiece {
      * follow on it are seen from the room alone, and whoever is in the hole looks out.
      */
     HidePiece skin(Side open, double x0, double y0, double z0, double x1, double y1, double z1) {
+        return skin(x1 - x0 < z1 - z0 ? Side.EAST : Side.SOUTH, open, x0, y0, z0, x1, y1, z1);
+    }
+
+    /** The same on a wall that looks {@code face} into the room: what a tap finds reaches into the hole, never out of the wall. */
+    HidePiece skin(Side face, Side open, double x0, double y0, double z0, double x1, double y1, double z1) {
         covers.add(new ArrayList<>());
         opens.add(open);
         double[] b = {x0, y0, z0, x1, y1, z1};
@@ -134,8 +139,8 @@ final class HidePiece {
         boolean wall = x1 - x0 < z1 - z0;
         for (double a = wall ? z0 : x0; a < (wall ? z1 : x1) - 0.3; a++) {
             props.add(new ClubhousePlanner.Prop(HidePlace.PREFIX + key + ".tap" + (covers.size() - 1) + "." + n++, "INTERACTION",
-                    false, wall ? (x0 + x1) / 2 - 0.3 : a + 0.5, y0, wall ? a + 0.5 : (z0 + z1) / 2 - 0.3, 0f, 0.9f, (float) (y1 - y0),
-                    0.9f, "tap"));
+                    false, wall ? (x0 + x1) / 2 - 0.3 * face.dx : a + 0.5, y0, wall ? a + 0.5 : (z0 + z1) / 2 - 0.3 * face.dz, 0f, 0.9f,
+                    (float) (y1 - y0), 0.9f, "tap"));
         }
         return this;
     }
@@ -401,7 +406,13 @@ final class HidePiece {
     }
 
     private void ball(String what, double x, double y, double z) {
-        props.add(ClubhousePlanner.Prop.item(cover(), what, x, y, z, 0f, 0.5f, "ball"));
+        ball(what, x, y, z, 0.5);
+    }
+
+    /** One of the ball pit's balls on the cover, with its middle at (x, y, z). */
+    HidePiece ball(String what, double x, double y, double z, double size) {
+        props.add(ClubhousePlanner.Prop.item(cover(), what, x, y, z, 0f, (float) size, "ball"));
+        return this;
     }
 
     private static List<Side> sides(String s) {

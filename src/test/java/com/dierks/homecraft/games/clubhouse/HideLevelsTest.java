@@ -107,6 +107,46 @@ class HideLevelsTest {
         assertFalse(r.mayCallOut(LILAH, late + 20), "once");
     }
 
+    /** "Here I am!": a child who hides from a helper isn't kept in a cupboard till the clock runs out. */
+    @Test
+    void aChildWhoHidesFromAHelperMayEndItToo() {
+        HideRound r = new HideRound(HideArea.CLUBHOUSE, new HideRound.Cast(PIP, "Pip", true),
+                List.of(new HideRound.Cast(LILAH, "Lilah", false), new HideRound.Cast(DAD, "Dad", false)), 0, 1_000, 240_000, 5_000,
+                false, SkillLevel.EASY);
+        long late = 1_000 + HideRules.CALL_AFTER_MS;
+        r.tick(1_000);
+        assertFalse(r.mayCallOut(LILAH, late - 1), "a good while first, as for a looker");
+        assertTrue(r.mayCallOut(LILAH, late) && r.hidesFromNpc(LILAH));
+        r.find(DAD, PIP, late);
+        assertFalse(r.mayCallOut(DAD, late), "found, he sits out: it is hers to say");
+        assertFalse(r.callOut(LILAH, late).isEmpty());
+        assertEquals(HideRound.Outcome.TIME_UP, r.outcome(), "she wins");
+    }
+
+    /** With a helper looking a round is over sooner, the easier the sooner; a player who looks has all the time there is. */
+    @Test
+    void aHelperNeverLooksForAsLongAsAPlayerMay() {
+        HideSeekSettings s = HideSeekSettings.defaults();
+        assertEquals(120_000, s.npcSeekMs(HideArea.CLUBHOUSE, true, SkillLevel.EASY));
+        assertEquals(180_000, s.npcSeekMs(HideArea.TOWN, true, SkillLevel.NORMAL));
+        assertEquals(240_000, s.npcSeekMs(HideArea.CLUBHOUSE, true, SkillLevel.HARD));
+        assertEquals(180_000, s.npcSeekMs(HideArea.PARTY, true, SkillLevel.HARD), "never longer than config says");
+        assertEquals(240_000, s.seekMs(HideArea.CLUBHOUSE, true));
+        for (HideArea a : HideArea.values()) {
+            assertTrue(s.npcSeekMs(a, true, SkillLevel.EASY) > HideRules.CALL_AFTER_MS, "and there is time to end it oneself");
+        }
+    }
+
+    /** Go never takes anybody away by surprise: the post in Mouse Town plays down there, the house's in the house. */
+    @Test
+    void thePostSaysWhereUnlessSomebodyChose() {
+        assertEquals(HideArea.TOWN, HideAndSeek.postArea(HideArea.PARTY, true, false, HideArea.PARTY), "down there, down there");
+        assertEquals(HideArea.KIDS, HideAndSeek.postArea(HideArea.TOWN, false, false, HideArea.KIDS), "upstairs, where they played last");
+        assertEquals(HideArea.CLUBHOUSE, HideAndSeek.postArea(HideArea.CLUBHOUSE, false, false, HideArea.PARTY), "already right");
+        assertEquals(HideArea.TOWN, HideAndSeek.postArea(HideArea.TOWN, false, true, HideArea.PARTY), "Dad has just picked it on the screen");
+        assertEquals(HideArea.CLUBHOUSE, HideAndSeek.postArea(HideArea.CLUBHOUSE, true, true, HideArea.PARTY));
+    }
+
     @Test
     void aLookerSeesFurtherAheadThanBehindAndHearsOnlyAWalker() {
         assertTrue(HideRules.inView(2.0, false, 2.0, 5.5), "within its reach, whichever way it faces");

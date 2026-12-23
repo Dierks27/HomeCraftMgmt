@@ -47,6 +47,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.BoundingBox;
+import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -148,6 +149,8 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     /** 0.68.0: when each player found in a round where the found sit out is taken home (ms), and who has been. */
     private final Map<UUID, Long> homeAt = new HashMap<>();
     private final Set<UUID> atHome = new HashSet<>();
+    /** Who has been shown that the looking may end ({@link #mayEndNow}), this round. */
+    private final Set<UUID> shown = new HashSet<>();
     /** The spots each NPC helper hid in lately (by its key, newest last), and the ones anybody used last round. */
     private final Map<String, java.util.ArrayDeque<Long>> hidIn = new HashMap<>();
     private Set<Long> lastSpots = new HashSet<>();
@@ -346,6 +349,8 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         endNow(tell);
         removePosts();
         lobby = null;
+        areaPicked = false;
+        lastHouse = HideArea.PARTY;
         lastSkill = null; // a reload starts on config's again
         lastFound = null;
         removePictures();
@@ -591,6 +596,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     public void area(Player p, HideArea a) {
         if (lobby != null && lobby.in(p.getUniqueId()) && offered(a)) {
             lobby.area(a);
+            areaPicked = true;
             chime(p, 1.0f);
             changed();
         }
@@ -614,6 +620,34 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
             chime(p, helps ? 1.5f : 1.1f);
             changed();
         }
+    }
+
+    /** Whether somebody chose where on the screen since the last round: a post doesn't change that. */
+    private boolean areaPicked;
+    /** Where in the house the last round upstairs was. */
+    private HideArea lastHouse = HideArea.PARTY;
+
+    /**
+     * Whoever taps the post down in Mouse Town plays down there, and whoever taps the house's plays in the house, where they
+     * last did: the big green Go never takes anybody somewhere else by surprise. A choice made on the screen since stands.
+     */
+    private void postSays(Player p, boolean town) {
+        if (round != null && round.phase() != HideRound.Phase.DONE) {
+            return;
+        }
+        if (lobby == null) {
+            lobby = newLobby(p.getUniqueId());
+        }
+        HideArea now = postArea(lobby.area(), town, areaPicked, lastHouse);
+        if (now != lobby.area() && offered(now)) {
+            lobby.area(now);
+            changed();
+        }
+    }
+
+    /** Where the setup is after a tap on a post (pure): {@code town}'s or the house's. */
+    static HideArea postArea(HideArea area, boolean town, boolean picked, HideArea lastHouse) {
+        return picked || town == (area == HideArea.TOWN) ? area : town ? HideArea.TOWN : lastHouse;
     }
 
     /** {@code p}'s screen repaints when the setup or the round changes, until {@link #unwatch}. */
@@ -697,23 +731,23 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         }
         CpuPlayer npcSeeker = cast.npcSeeker() ? picked.remove(0) : null;
         HideArea area = lobby.area();
+        lastHouse = area == HideArea.TOWN ? lastHouse : area;
         SkillLevel skill = lobby.skill();
         // 0.68.0: the hiding spots are worked out from the room; no two helpers share one, and none hides where it
         // did lately while there is somewhere else
         List<HideNooks.Nook> pool = HideNooks.of(site, area);
         boolean town = area == HideArea.TOWN;
         boolean great = ClubhousePlanner.high(box) || town;
-        boolean mouse = false;
         Map<CpuPlayer, HideNooks.Nook> npcHiders = new LinkedHashMap<>();
         for (CpuPlayer n : picked) {
-            HideNooks.Nook nook = great ? deck.next(mouse || skill == SkillLevel.EASY ? HideNooks.big(pool) : pool, npcHiders.values(), skill, new java.util.Random(rng.nextLong()))
+            HideNooks.Nook nook = great ? deck.next(HideNooks.dealt(pool, npcHiders.values(), skill), npcHiders.values(), skill,
+                    new java.util.Random(rng.nextLong()))
                     : HideNooks.pick(pool, npcHiders.values(), hidIn.get(n.key()), lastSpots, skill,
                     new java.util.Random(rng.nextLong()));
             if (nook == null) {
                 cpu.release(n, HideNpcs.WHERE);
                 continue;
             }
-            mouse |= nook.potion(); // one of them at most drinks and hides in a mouse hole
             npcHiders.put(n, nook);
         }
         List<HideRound.Cast> hiders = new ArrayList<>();
@@ -734,12 +768,15 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
                 ? new HideRound.Cast(npcSeeker.id(), CpuRoster.tagged(cpu.name(npcSeeker)), true)
                 : new HideRound.Cast(cast.seeker(), lobby.name(cast.seeker()), false);
         long now = now();
-        HideRound r = new HideRound(area, seeker, hiders, now, s.countMs(area, great), s.seekMs(area, great), s.endMs(),
+        HideRound r = new HideRound(area, seeker, hiders, now, s.countMs(area, great),
+                npcSeeker != null ? s.npcSeekMs(area, great, skill) : s.seekMs(area, great), s.endMs(),
                 lobby.foundHelps(),
                 skill);
         round = r;
         homeAt.clear();
         atHome.clear();
+        shown.clear();
+        areaPicked = false;
         npcKeys.clear();
         if (!npcHiders.isEmpty()) {
             lastSpots = new HashSet<>();
@@ -754,7 +791,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         }
         lastGood.clear();
         if (npcSeeker != null || !npcHiders.isEmpty()) {
-            npcs.begin(r, cpu, npcSeeker, npcHiders, site, area.boxes(box), town ? s.level(skill).mice() : s.level(skill), pool);
+            npcs.begin(r, cpu, npcSeeker, npcHiders, site, area.boxes(box), town ? s.level(skill).great().mice() : great ? s.level(skill).great() : s.level(skill), pool);
         }
         String looker = seeker.name();
         for (HideRound.Member m : r.members()) {
@@ -961,6 +998,13 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
                 && h.round.phase() != HideRound.Phase.DONE;
     }
 
+    /** {@code p} opened {@code place} in the middle of a round ({@link #lookedInto}). */
+    static void lifted(GamesService games, Player p, HidePlace place, Box box) {
+        if (games != null && games.game(SPEC.id()) instanceof HideAndSeek h) {
+            games.guard(h, () -> h.lookedInto(p, place, box));
+        }
+    }
+
     private ClubHides hides() {
         Clubhouse c = club();
         return c == null ? null : inTown() ? c.townHides() : c.hides();
@@ -980,14 +1024,73 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         }
     }
 
+    /**
+     * {@code p} tapped {@code place}'s cloth or board and it is up now. A big person's eyes don't get under a table or into a
+     * hole one block high, so whoever lifts it has bent down and looked: somebody hiding in there is found.
+     */
+    void lookedInto(Player p, HidePlace place, Box in) {
+        HideRound r = round;
+        if (r == null || !r.canFind(p.getUniqueId())) {
+            return;
+        }
+        HideRound.Member there = inside(r, place, in, this::feet);
+        if (there != null) {
+            handle(r.find(there.id(), p.getUniqueId(), now()));
+        }
+    }
+
+    /** Who hides in {@code place}, a hole one block high ({@code null}: nobody, or it is a place one sees into) (pure). */
+    static HideRound.Member inside(HideRound r, HidePlace place, Box box, java.util.function.Function<HideRound.Member, WalkGrid.Point> feet) {
+        for (HideRound.Member h : place.low() ? r.hidden() : List.<HideRound.Member>of()) {
+            WalkGrid.Point at = feet.apply(h);
+            if (at != null && place.holds(box, at.x(), at.y(), at.z())) {
+                return h;
+            }
+        }
+        return null;
+    }
+
     /** Another place for a helper whose own a child has taken, dealt like the first. */
     HideNooks.Nook another(List<HideNooks.Nook> pool, java.util.Collection<HideNooks.Nook> taken) {
-        return deck.next(pool, taken, round == null ? skill() : round.skill(), new java.util.Random(rng.nextLong()));
+        SkillLevel level = round == null ? skill() : round.skill();
+        return deck.next(HideNooks.dealt(pool, taken, level), taken, level, new java.util.Random(rng.nextLong()));
     }
 
     /** Whether {@code p}'s screen has the button that ends the looking. */
     public boolean mayCallOut(Player p) {
         return round != null && round.mayCallOut(p.getUniqueId(), now());
+    }
+
+    /**
+     * What {@code id}'s hotbar has while the looking may be ended ({@link Clubhouse}'s kit): the horn for whoever looks, the
+     * bell for whoever hides from a helper, {@code null} for nobody else. Either opens this game's screen with its one big button.
+     */
+    static Material callItem(GamesService games, UUID id) {
+        if (!plays(games, id) || !(games.game(SPEC.id()) instanceof HideAndSeek h) || !h.round.mayCallOut(id, h.now())) {
+            return null;
+        }
+        return h.round.hidesFromNpc(id) ? Material.BELL : Material.GOAT_HORN;
+    }
+
+    /**
+     * The moment the looking may be ended: whoever may end it sees the horn (or the bell) float before them and hears it,
+     * alone, once a round. It says nothing about where anybody is.
+     */
+    private void mayEndNow(HideRound r, long now) {
+        for (HideRound.Member m : r.members()) {
+            Player p = m.npc() || shown.contains(m.id()) || !r.mayCallOut(m.id(), now) ? null : Bukkit.getPlayer(m.id());
+            if (p == null) {
+                continue;
+            }
+            shown.add(m.id());
+            boolean hides = r.hidesFromNpc(m.id());
+            picture(p, hides ? Material.BELL : Material.GOAT_HORN, hides ? Sound.BLOCK_NOTE_BLOCK_CHIME : Sound.ITEM_GOAT_HORN_SOUND_0,
+                    1.5f, true);
+            Clubhouse c = club();
+            if (c != null) {
+                c.kitAgain(p);
+            }
+        }
     }
 
     /** {@code p} taps "Come out, come out!": nobody is looked for any more, and everybody still hidden comes out. */
@@ -996,11 +1099,12 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         if (r == null || !r.mayCallOut(p.getUniqueId(), now())) {
             return;
         }
+        boolean here = r.hidesFromNpc(p.getUniqueId());
         for (HideRound.Member m : r.members()) {
             Player to = m.npc() || m.role() == HideRound.Role.OUT ? null : Bukkit.getPlayer(m.id());
             if (to != null) {
                 to.closeInventory();
-                to.sendMessage(Text.of(HideText.CALLED));
+                to.sendMessage(Text.of(here ? HideText.HERE_I_AM : HideText.CALLED));
                 to.playSound(to.getLocation(), Sound.ITEM_GOAT_HORN_SOUND_0, 0.7f, 1.4f);
             }
         }
@@ -1073,6 +1177,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
                     && !r.mayCallOut(p.getUniqueId(), now)) {
                 return true; // in a round: the post just chimes, until its looker may call everybody out
             }
+            postSays(p, townPost.tap != null && e.getUniqueId().equals(townPost.tap.getUniqueId()));
             games().open(p, id(), null);
             return true;
         }
@@ -1349,15 +1454,20 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
      * spyglass with the looking's horn (you look too), or the chair with a soft note (you sit and watch).
      */
     private void picture(Player p, boolean looks) {
+        Material m = Material.matchMaterial(com.dierks.homecraft.gui.games.hideseek.HideSeekLayout.foundPicture(looks));
+        picture(p, m == null ? Material.SPYGLASS : m, looks ? Sound.ITEM_GOAT_HORN_SOUND_0 : Sound.BLOCK_NOTE_BLOCK_CHIME,
+                looks ? 1.2f : 0.8f, false);
+    }
+
+    /** A picture of {@code m} with a sound, for {@code p}; {@code alone}: nobody else sees it (they are hiding). */
+    private void picture(Player p, Material m, Sound sound, float pitch, boolean alone) {
         removePicture(p.getUniqueId());
         try {
-            p.playSound(p.getLocation(), looks ? Sound.ITEM_GOAT_HORN_SOUND_0 : Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f,
-                    looks ? 1.2f : 0.8f);
-            Material m = Material.matchMaterial(
-                    com.dierks.homecraft.gui.games.hideseek.HideSeekLayout.foundPicture(looks));
+            p.playSound(p.getLocation(), sound, 0.7f, pitch);
             ItemDisplay d = p.getWorld().spawn(inFront(p), ItemDisplay.class, e -> {
                 WorldEntities.tag(e, this, null);
-                e.setItemStack(new ItemStack(m == null ? Material.SPYGLASS : m));
+                e.setVisibleByDefault(!alone);
+                e.setItemStack(new ItemStack(m));
                 e.setBillboard(Display.Billboard.CENTER);
                 e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GUI);
                 e.setTeleportDuration(1);
@@ -1365,17 +1475,22 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
                         new Vector3f(PICTURE_SIZE, PICTURE_SIZE, PICTURE_SIZE), new Quaternionf()));
                 e.setBrightness(new Display.Brightness(15, 15));
             });
+            if (alone && games().plugin() != null) {
+                p.showEntity(games().plugin(), d);
+            }
             pictures.put(p.getUniqueId(), new Picture(d.getUniqueId(), ticks + PICTURE_TICKS));
         } catch (RuntimeException | LinkageError ignored) {
             // the title says it too
         }
     }
 
-    /** Where a player's picture floats: a little ahead of their eyes and under the title. */
+    /** Where a player's picture floats: a little ahead of their eyes and under the title (nearer in a cupboard, or a mouse's). */
     private static Location inFront(Player p) {
         Location eye = p.getEyeLocation();
-        Location at = eye.clone().add(eye.getDirection().multiply(PICTURE_AHEAD));
-        at.setY(at.getY() - 0.3);
+        RayTraceResult wall = p.getWorld().rayTraceBlocks(eye, eye.getDirection(), PICTURE_AHEAD, org.bukkit.FluidCollisionMode.NEVER, true);
+        double far = wall == null ? PICTURE_AHEAD : Math.max(0.2, wall.getHitPosition().distance(eye.toVector()) - 0.15);
+        Location at = eye.clone().add(eye.getDirection().multiply(far));
+        at.setY(at.getY() - 0.3 * far / PICTURE_AHEAD);
         return at;
     }
 
@@ -1465,7 +1580,10 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         }
         switch (r.phase()) {
             case COUNT -> counting(r, now);
-            case SEEK -> seekingBar(r, now);
+            case SEEK -> {
+                seekingBar(r, now);
+                mayEndNow(r, now);
+            }
             case END -> sparkles(r);
             default -> {
             }

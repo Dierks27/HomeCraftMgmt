@@ -39,6 +39,12 @@ final class NpcSeeker implements LookerBrain {
     /** In the great house and in Mouse Town there is more to look into, so it wanders less and forgets later. */
     static final int SPOT_PCT_GREAT = 85;
     static final int REMEMBERS_GREAT = 16;
+    /** Nor does it dawdle there: it looks about for less than half as long, so a hider hears somebody come by now and then. */
+    static final int LOOK_GREAT = 12;
+    static final int LOOK_MORE_GREAT = 8;
+    static final int LIFT_GREAT = 14;
+    /** And of more places it takes the nearest: less of its time goes in walking from one end to the other. */
+    static final int THINKS_OF_GREAT = 12;
     private boolean great;
 
     /**
@@ -72,7 +78,8 @@ final class NpcSeeker implements LookerBrain {
         List<WalkGrid.Cell> among = !spots.isEmpty() && rng.nextInt(100) < (great ? SPOT_PCT_GREAT : SPOT_PCT) ? spots : cells;
         WalkGrid.Cell best = null;
         int thought = 0;
-        for (int tries = 0; tries < 16 && thought < (from == null ? 1 : THINKS_OF); tries++) {
+        int thinks = from == null ? 1 : great ? THINKS_OF_GREAT : THINKS_OF;
+        for (int tries = 0; tries < 4 * thinks && thought < thinks; tries++) {
             WalkGrid.Cell c = among.get(rng.nextInt(among.size()));
             if (!lately.contains(c.key()) && (from == null || flat(c, from) >= WANDER_MIN)) {
                 thought++;
@@ -110,12 +117,12 @@ final class NpcSeeker implements LookerBrain {
 
     @Override
     public int lookTicks() {
-        return LOOK_TICKS + rng.nextInt(LOOK_MORE + 1);
+        return great ? LOOK_GREAT + rng.nextInt(LOOK_MORE_GREAT + 1) : LOOK_TICKS + rng.nextInt(LOOK_MORE + 1);
     }
 
     @Override
     public int liftTicks() {
-        return LIFT_TICKS;
+        return great ? LIFT_GREAT : LIFT_TICKS;
     }
 
     private static double flat(WalkGrid.Cell c, WalkGrid.Point p) {

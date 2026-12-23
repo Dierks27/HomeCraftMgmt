@@ -17,6 +17,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -65,7 +66,7 @@ class MouseTownTest {
         assertEquals(HOUSE.minX(), BOX.minX());
         assertEquals(HOUSE.sizeZ(), BOX.sizeZ(), "as long as the house");
         assertFalse(BOX.intersects(HOUSE), "and none of it is the house's");
-        assertEquals("22b662b574ab", SITE.plan().hash(), "a change of the town is a decision");
+        assertEquals("8638c38f46d8", SITE.plan().hash(), "a change of the town is a decision");
         Box far = BOX.translate(320, -8, 640);
         assertEquals(SITE.plan().ops().size(), MouseTown.plan(far).plan().ops().size(), "the same anywhere");
     }
@@ -231,7 +232,52 @@ class MouseTownTest {
         }
         ClubhouseSite.Spot pipe = MouseTown.pipe(BOX);
         assertTrue(MouseTown.inside(BOX).contains(pipe.x(), pipe.y(), pipe.z()) && SITE.in(pipe.x(), pipe.y(), pipe.z()));
-        assertFalse(MouseTown.lift(BOX).contains(pipe.x(), BOX.minY() + 1, pipe.z()), "nobody lands on the way up");
+        assertNull(MouseTown.lift(BOX, pipe.x(), BOX.minY() + 1, pipe.z()), "nobody lands on the way up");
+    }
+
+    /** The middle of the great maze has a way home of its own, on the same gold tile with the same little house over it. */
+    @Test
+    void theCupcakeLiftsOneHomeToo() {
+        assertEquals(2, MouseTown.LIFTS.size());
+        for (MouseTown.Lift l : MouseTown.LIFTS) {
+            assertEquals("minecraft:gold_block", at(l.x(), 0, l.z()));
+            for (int j = 1; j <= l.top() + 1; j++) {
+                assertTrue(WalkGrid.free(at(l.x(), j, l.z())), "free up to where it bursts: " + l + " at " + j);
+            }
+            WalkGrid.Cell tile = GRID.at(BOX.minX() + l.x() + 0.5, BOX.minY() + 1, BOX.minZ() + l.z() + 0.5);
+            assertTrue(FLOOR.contains(tile), "one walks there");
+            assertEquals(l, MouseTown.lift(BOX, tile.cx(), BOX.minY() + 1.2, tile.cz()));
+            assertNull(MouseTown.lift(BOX, tile.cx() + 1, BOX.minY() + 1.2, tile.cz()), "beside it one stays");
+            for (HidePlace p : PLACES) {
+                assertFalse(p.holds(BOX, tile.cx(), BOX.minY() + 1, tile.cz()), p.key() + " is no way out of a round");
+            }
+        }
+        for (int i = 1; i < 31; i++) { // and no other tile of gold on the floor to stand on and wait
+            for (int k = 1; k < 63; k++) {
+                int x = i;
+                int z = k;
+                assertTrue(!"minecraft:gold_block".equals(at(i, 0, k)) || !WalkGrid.free(at(i, 1, k))
+                        || MouseTown.LIFTS.stream().anyMatch(l -> l.x() == x && l.z() == z), "a gold tile that does nothing at " + i + "," + k);
+            }
+        }
+        WalkGrid.Point inside = new WalkGrid.Point(BOX.minX() + 11.5, BOX.minY() + 1, BOX.minZ() + 49.5);
+        double far = WAYS.route(inside, new WalkGrid.Point(BOX.minX() + MouseTown.CAKE_LIFT[0] + 0.5, BOX.minY() + 1, BOX.minZ()
+                + MouseTown.CAKE_LIFT[1] + 0.5), null).stream().mapToDouble(RegularWalk.Leg::length).sum();
+        assertTrue(far < 4, "a step or two from the cupcake's door: " + far);
+    }
+
+    /** Whoever looks, as small as everybody down there, sees into every place from as near as finding takes. */
+    @Test
+    void aFinderSeesIntoEveryPlaceOnceItIsOpen() {
+        double reach = HideSeekSettings.defaults().findReach() * HideAndSeek.MOUSE_REACH;
+        for (HidePlace p : PLACES) {
+            HideCovers mine = HideCovers.of(SITE);
+            mine.open(p.key(), true);
+            HideSight sight = PLAIN.with(mine);
+            WalkGrid.Point in = feet(p, 0);
+            assertTrue(FLOOR.stream().map(RegularWays::centre).anyMatch(c -> HideRules.near(c.x(), c.y(), c.z(), in.x(), in.y(), in.z(),
+                    reach, HideRules.UP) && Math.hypot(c.x() - in.x(), c.z() - in.z()) > 0.5 && sight.sees(c, in)), p.key());
+        }
     }
 
     // ---- the great maze -------------------------------------------------------------------------------------------------
@@ -357,7 +403,7 @@ class MouseTownTest {
             assertTrue(MouseTown.inside(BOX).contains(p.x(), p.y(), p.z()), p.key() + " is in the town");
             assertFalse(p.what().toLowerCase().contains("parlor"), p.key());
         }
-        assertTrue(all.size() <= 450, "not more than a home computer draws easily: " + all.size());
+        assertTrue(all.size() <= 460, "not more than a home computer draws easily: " + all.size());
         for (double[] t : MouseHoles.TOWN_TABLES) {
             WalkGrid.Cell c = GRID.at(BOX.minX() + t[0], BOX.minY() + 1, BOX.minZ() + t[1]);
             assertNotNull(c, "a table stands on the floor: " + t[0] + "," + t[1]);
@@ -402,10 +448,10 @@ class MouseTownTest {
     @Test
     void lookersFindWhoeverHidesThereFairly() {
         HideSim.House town = new HideSim.House(BOX, SITE, WAYS, PLAIN);
-        int seek = (int) (HideSeekSettings.defaults().seekMs(HideArea.TOWN, true) / 50);
-        double[] rate = new double[3];
+                double[] rate = new double[3];
         StringBuilder report = new StringBuilder("Lookers in Mouse Town:");
         for (SkillLevel skill : SkillLevel.values()) {
+            int seek = (int) (HideSeekSettings.defaults().npcSeekMs(HideArea.TOWN, true, skill) / 50);
             int found = 0;
             int rounds = 0;
             for (HideNooks.Nook n : HideNooks.of(SITE, HideArea.TOWN)) {
@@ -419,7 +465,7 @@ class MouseTownTest {
         }
         System.out.println(report);
         assertTrue(rate[0] < rate[1] && rate[1] <= rate[2], "each level finds more: " + report);
-        assertTrue(rate[0] > 0.12 && rate[2] > 0.5, "Easy now and then, Hard most: " + report);
+        assertTrue(rate[0] > 0.1 && rate[2] > 0.5 && rate[1] < 0.85, "Easy now and then, Hard most: " + report);
     }
 
     @Test

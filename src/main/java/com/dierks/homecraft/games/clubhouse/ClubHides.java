@@ -239,6 +239,9 @@ final class ClubHides {
             return true; // whoever hides in it doesn't give themselves away with a tap
         }
         open(key, OPEN_TICKS);
+        if (round) {
+            HideAndSeek.lifted(club.games(), p, place, covers.box());
+        }
         World w = p.getWorld();
         Location at = middle(w, place);
         w.playSound(at, Sound.BLOCK_WOOL_STEP, 0.9f, 1.3f);

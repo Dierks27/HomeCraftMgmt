@@ -78,7 +78,7 @@ class KidsWingTest {
                 assertTrue(!dug(i, j, 31) || !dug(i, j, GrandHall.CORNER_Z), "one whole wall is left at " + i + "," + j);
                 assertTrue(dug(i, j, GrandHall.CORNER_Z) || HouseCheck.stopsSight(at(i, j, GrandHall.CORNER_Z)), "the green's, on its own side");
                 String party = at(31 - i, j, 31);
-                assertTrue(party.contains("lime") || party.equals(KidsWing.SKY) || party.equals(KidsWing.CLOUD),
+                assertTrue(dug(31 - i, j, 31) || party.contains("lime") || party.equals(KidsWing.SKY) || party.equals(KidsWing.CLOUD),
                         "hills and sky behind the trampoline: " + (31 - i) + "," + j + " " + party);
                 assertTrue(HouseCheck.stopsSight(at(31 - i, j, GrandHall.CORNER_Z)), "the roses', on its own side");
             }

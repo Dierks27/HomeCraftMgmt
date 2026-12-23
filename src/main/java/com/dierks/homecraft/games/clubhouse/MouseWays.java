@@ -34,9 +34,8 @@ import java.util.function.Predicate;
  */
 final class MouseWays {
 
-    /** How fast the bubble rises (blocks a tick), and how long one stands on its tile before it does (ticks). */
+    /** How fast a bubble rises (blocks a tick). */
     static final double RISE = 0.42;
-    static final int STAND_TICKS = 12;
     /** How long the feather's fall lasts (ticks): longer than the way down. */
     static final int FEATHER_TICKS = 20 * 9;
     /** After a trip no way takes the same person for this long (ticks). */
@@ -54,6 +53,8 @@ final class MouseWays {
     private final Map<UUID, Long> tapAt = new HashMap<>();
     private long ticks;
     private long townUntil = -1;
+    private List<MouseHoles.Gate> gates = List.of();
+    private String gatesOf;
 
     MouseWays(Clubhouse club) {
         this.club = club;
@@ -79,6 +80,16 @@ final class MouseWays {
         return MouseHoles.GATES.getFirst();
     }
 
+    /** The ways down {@code room} has, worked out once a plan ({@link MouseHoles#open}). */
+    private List<MouseHoles.Gate> gates(ClubhouseRoom room) {
+        String now = room.site().plan().hash() + "@" + room.site().box();
+        if (!now.equals(gatesOf)) {
+            gatesOf = now;
+            gates = MouseHoles.open(room.site());
+        }
+        return gates;
+    }
+
     /** Where the bubble lets go of somebody who came down {@code gate}. */
     static ClubhouseSite.Spot back(Box box, MouseHoles.Gate gate) {
         return new ClubhouseSite.Spot(box.minX() + gate.back()[0] + 0.5, box.minY() + gate.back()[1] + 0.1,
@@ -93,7 +104,7 @@ final class MouseWays {
         List<ClubhousePlanner.Prop> out = new ArrayList<>(MouseHoles.tables(room.site().box(), MouseHoles.TABLES));
         ClubhouseSite town = club.town();
         if (town != null) {
-            out.addAll(MouseHoles.drains(room.site().box()));
+            out.addAll(MouseHoles.drains(room.site().box(), gates(room)));
             if (townUntil >= ticks) {
                 out.addAll(TownPlaces.decor(town.box()));
                 for (ClubhousePlanner.Prop p : MouseHoles.tables(town.box(), MouseHoles.TOWN_TABLES)) {
@@ -125,12 +136,13 @@ final class MouseWays {
         Box house = room.site().box();
         Box box = town.box();
         Box in = MouseTown.inside(box);
-        if (townUntil >= ticks && ticks % 4 == 0) { // the bubble's way glimmers, all the way up
-            double h = box.minY() + 1 + ticks / 4 % 18;
-            w.spawnParticle(Particle.END_ROD, box.minX() + MouseTown.LIFT[0] + 0.5, h, box.minZ() + MouseTown.LIFT[1] + 0.5, 1, 0.3,
-                    0.2, 0.3, 0.01);
-            w.spawnParticle(Particle.BUBBLE_POP, box.minX() + MouseTown.LIFT[0] + 0.5, box.minY() + 1.4, box.minZ() + MouseTown.LIFT[1]
-                    + 0.5, 1, 0.3, 0.4, 0.3, 0.01);
+        if (townUntil >= ticks && ticks % 4 == 0) { // the bubbles' ways glimmer, all the way up
+            for (MouseTown.Lift l : MouseTown.LIFTS) {
+                double h = box.minY() + 1 + ticks / 4 % (l.top() - 1);
+                w.spawnParticle(Particle.END_ROD, box.minX() + l.x() + 0.5, h, box.minZ() + l.z() + 0.5, 1, 0.3, 0.2, 0.3, 0.01);
+                w.spawnParticle(Particle.BUBBLE_POP, box.minX() + l.x() + 0.5, box.minY() + 1.4, box.minZ() + l.z() + 0.5, 1, 0.3,
+                        0.4, 0.3, 0.01);
+            }
         }
         for (Player p : w.getPlayers()) {
             UUID id = p.getUniqueId();
@@ -144,17 +156,17 @@ final class MouseWays {
             if (in.contains(x, y, z)) {
                 awake();
                 if (!plays) {
-                    bubble(p, w, house, box, y);
+                    bubble(p, w, room, box, y);
                     rings(p, w, box, x, y, z, now);
                 }
                 continue;
             }
             stood.remove(id);
             MouseHoles.Gate g = club.sizes().small(id) ? gate(house, x, y, z) : null;
-            if (g != null && !plays && ticks >= restUntil.getOrDefault(id, 0L)) {
+            if (g != null && gates(room).contains(g) && !plays && ticks >= restUntil.getOrDefault(id, 0L)) {
                 down(p, w, box, g);
             } else if (ticks % 10 == 0) {
-                for (MouseHoles.Gate s : MouseHoles.GATES) { // a glimmer that says: here is a way
+                for (MouseHoles.Gate s : gates(room)) { // a glimmer that says: here is a way
                     double gx = house.minX() + s.at()[0] + 0.5;
                     double gz = house.minZ() + s.at()[2] + 0.5;
                     if (Math.hypot(gx - x, gz - z) < 7 && Math.abs(house.minY() + 1 - y) < 3) {
@@ -180,26 +192,26 @@ final class MouseWays {
     }
 
     /** The bubble: a moment on its tile, and up it goes. A crouch is how to stop. */
-    private void bubble(Player p, World w, Box house, Box box, double y) {
+    private void bubble(Player p, World w, ClubhouseRoom room, Box box, double y) {
         UUID id = p.getUniqueId();
-        Box lift = MouseTown.lift(box);
-        if (!lift.contains(p.getX(), y, p.getZ()) || p.isSneaking() || ticks < restUntil.getOrDefault(id, 0L)) {
+        MouseTown.Lift lift = MouseTown.lift(box, p.getX(), y, p.getZ());
+        if (lift == null || p.isSneaking() || ticks < restUntil.getOrDefault(id, 0L)) {
             stood.remove(id);
             return;
         }
         int n = stood.merge(id, 1, Integer::sum);
-        if (n < STAND_TICKS) {
+        if (n < lift.stand()) {
             return;
         }
-        if (y >= box.minY() + MouseTown.SKY - 3) {
-            up(p, w, house);
+        if (y >= box.minY() + lift.top()) {
+            up(p, w, room);
             return;
         }
-        Vector v = new Vector((box.minX() + MouseTown.LIFT[0] + 0.5 - p.getX()) * 0.2, RISE, (box.minZ() + MouseTown.LIFT[1] + 0.5
+        Vector v = new Vector((box.minX() + lift.x() + 0.5 - p.getX()) * 0.2, RISE, (box.minZ() + lift.z() + 0.5
                 - p.getZ()) * 0.2); // kept in the middle of it
         p.setVelocity(v);
         p.setFallDistance(0f);
-        if (n == STAND_TICKS) {
+        if (n == lift.stand()) {
             w.playSound(p.getLocation(), Sound.BLOCK_BUBBLE_COLUMN_UPWARDS_INSIDE, 0.8f, 1.3f);
         }
         if (n % 3 == 0) {
@@ -207,13 +219,16 @@ final class MouseWays {
         }
     }
 
-    private void up(Player p, World w, Box house) {
+    /** Home again: where they came down, else by another way down, else at an arrival spot (all of them walled up). */
+    private void up(Player p, World w, ClubhouseRoom room) {
         UUID id = p.getUniqueId();
         stood.remove(id);
         restUntil.put(id, ticks + REST_TICKS);
         p.removePotionEffect(PotionEffectType.SLOW_FALLING);
         p.setVelocity(new Vector());
-        ClubhouseSite.Spot to = back(house, named(cameBy.get(id)));
+        MouseHoles.Gate by = named(cameBy.get(id));
+        List<MouseHoles.Gate> open = gates(room);
+        ClubhouseSite.Spot to = open.isEmpty() ? room.spawn(0) : back(room.site().box(), open.contains(by) ? by : open.getFirst());
         club.moveTo(p, to);
         w.playSound(new Location(w, to.x(), to.y(), to.z()), Sound.BLOCK_BUBBLE_COLUMN_BUBBLE_POP, 1f, 1.2f);
         w.spawnParticle(Particle.END_ROD, to.x(), to.y() + 0.4, to.z(), 12, 0.3, 0.3, 0.3, 0.03);

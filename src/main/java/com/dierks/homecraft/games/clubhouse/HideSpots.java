@@ -83,7 +83,7 @@ final class HideSpots {
     static com.dierks.homecraft.games.SkillLevel miniLevel(String name) {
         return switch (name) {
             case "in the cave", "maze corner" -> com.dierks.homecraft.games.SkillLevel.HARD;
-            case "maze dead end", "lane end", "under the toadstool", "doll's kitchen" ->
+            case "maze dead end", "lane end", "under the toadstool", "doll's kitchen", "by the slide" ->
                     com.dierks.homecraft.games.SkillLevel.EASY;
             default -> com.dierks.homecraft.games.SkillLevel.NORMAL;
         };

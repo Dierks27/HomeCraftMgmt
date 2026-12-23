@@ -72,6 +72,7 @@ final class HideFurniture extends RoomWords {
         party();
         garden();
         mini();
+        all.addAll(HideMore.pieces()); // the party floor's own, and the hall's hard ones
         all.addAll(MouseHoles.pieces()); // and those for whoever is small
     }
 

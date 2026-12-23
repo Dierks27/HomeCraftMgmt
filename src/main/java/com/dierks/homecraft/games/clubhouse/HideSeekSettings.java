@@ -77,6 +77,14 @@ public record HideSeekSettings(boolean enabled, int countSeconds, int seekSecond
      */
     public record Level(boolean sweep, double speed, double reach, double view, double hearing, int moves) {
 
+        /**
+         * The same in the great house or Mouse Town: there is much more to walk, so an Easy looker steps out a little there
+         * (still under half a person's walk).
+         */
+        Level great() {
+            return sweep ? this : new Level(false, Math.min(HideRules.PERSON / 2, speed * 1.3), reach, view, hearing, moves);
+        }
+
         /** The same among mice, in Mouse Town: they find each other from nearer by. */
         Level mice() {
             return new Level(sweep, speed, reach * HideAndSeek.MOUSE_REACH, Math.max(reach * HideAndSeek.MOUSE_REACH, view * 0.85),
@@ -151,5 +159,13 @@ public record HideSeekSettings(boolean enabled, int countSeconds, int seekSecond
     /** How long the seeking is there. */
     public long seekMs(HideArea area, boolean great) {
         return great && area.ordinal() >= HideArea.CLUBHOUSE.ordinal() ? Math.max(seekSeconds, houseSeekSeconds) * 1000L : seekMs();
+    }
+
+    /**
+     * How long a helper looks there: never longer than its level's own time ({@link HideRules#npcLooks}), for then
+     * the ones who wait are children in cupboards.
+     */
+    public long npcSeekMs(HideArea area, boolean great, SkillLevel skill) {
+        return Math.min(seekMs(area, great), HideRules.npcLooks(skill));
     }
 }

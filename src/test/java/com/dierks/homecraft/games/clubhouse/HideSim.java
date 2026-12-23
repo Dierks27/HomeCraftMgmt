@@ -75,6 +75,7 @@ final class HideSim {
     /** The same in {@code house}: a curtain is lifted when its looker comes to it, and falls shut again. */
     static int round(House house, SkillLevel skill, HideArea area, WalkGrid.Point hider, long seed, int seekTicks) {
         HideSeekSettings.Level level = HideSeekSettings.defaults().level(skill);
+        level = MouseTown.is(house.box()) ? level.great().mice() : ClubhousePlanner.high(house.box()) ? level.great() : level;
         HideCovers covers = HideCovers.of(house.site());
         HideSight sight = house.sight().with(covers);
         List<WalkGrid.Cell> cells = HideNpcs.areaCells(house.ways(), house.box(), area.boxes(house.box()));

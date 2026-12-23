@@ -40,7 +40,7 @@ class NpcSeekerTest {
         assertTrue(went[0] > 1.5 * went[1] && went[1] > 100, "easy places most, normal ones now and then: "
                 + java.util.Arrays.toString(went));
         assertTrue(went[2] < 40, "a hard one only by wandering into it: " + went[2]);
-        assertTrue(s.lookTicks() >= NpcSeeker.LOOK_TICKS && s.lookTicks() <= NpcSeeker.LOOK_TICKS + NpcSeeker.LOOK_MORE);
+        assertTrue(s.lookTicks() >= NpcSeeker.LOOK_GREAT && s.lookTicks() <= NpcSeeker.LOOK_GREAT + NpcSeeker.LOOK_MORE_GREAT);
     }
 
     @Test

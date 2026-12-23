@@ -138,14 +138,33 @@ final class MouseHoles extends RoomWords {
         for (int n = 0; n < 2; n++) {
             int z0 = n == 0 ? 3 : 10;
             HidePiece t = piece(n == 0 ? "tent_north" : "tent_south", "the tent under the dining table" + (n == 0 ? "" : " by the pot"),
-                    HideRoom.DINING, n == 0 ? NORMAL : EASY).low().in(27, 1, z0 + 2, 27, 1, z0 + 1, 27, 1, z0 + 3, 27, 1, z0, 27, 1, z0 + 4)
+                    HideRoom.DINING, NORMAL).low().in(27, 1, z0 + 2, 27, 1, z0 + 1, 27, 1, z0 + 3, 27, 1, z0, 27, 1, z0 + 4,
+                            26, 1, z0 + 1, 28, 1, z0 + 1, 26, 1, z0 + 3, 28, 1, z0 + 3)
                     .out(27, 1, n == 0 ? 8 : 9).plays(Fun.SQUEAK);
             for (int k = z0; k < z0 + 5; k++) {
                 t.set(27, 1, k, TABLE_TOP).set(27, 0, k, k == z0 + 2 ? WARM : wool("red"));
             }
+            for (int k = z0 + 1; k <= z0 + 3; k += 2) { // between the chairs the cloth hangs down to the floor, nothing behind it
+                for (int i = 26; i <= 28; i += 2) {
+                    t.set(i, 1, k, TABLE_TOP).set(i, 0, k, wool("red"));
+                }
+                hem(t.skin(W, UP, 26, 1, k, 26.08, 1.8, k + 1), W, k);
+                hem(t.skin(E, UP, 28.92, 1, k, 29, 1.8, k + 1), E, k);
+            }
+            hem(t.skin(N, UP, 27, 1, z0, 28, 1.8, z0 + 0.08), N, 27).over().art(N, 27.5, 1.42, 0.075, MOUSE, INK);
+            hem(t.skin(S, UP, 27, 1, z0 + 4.92, 28, 1.8, z0 + 5), S, 27).over().art(S, 27.5, 1.42, 0.075, MOUSE, INK);
             t.turned(wool("yellow"), 27.2, 1, z0 + 2.2, 0.3, 0.08, 0.3, 20)
                     .item("COOKIE", 27.75, 1.03, z0 + 3.4, 30, 0.4, "flat");
         }
+    }
+
+    /** A block's width of white table cloth hanging on side {@code s}: a red thread along its hem, a fold or two. */
+    private static HidePiece hem(HidePiece t, Side s, double from) {
+        t.panel(s, from, from + 1, 1.0, 1.8, 0xFFF6F6F6).over().panel(s, from, from + 1, 1.06, 1.1, 0xFFD6303A);
+        for (int f = 0; f < 3; f++) {
+            t.panel(s, from + 0.16 + 0.3 * f, from + 0.21 + 0.3 * f, 1.12, 1.8, 0x1E000000);
+        }
+        return t;
     }
 
     // ---- the Mini World's cupboards, cellars and holes ----------------------------------------------------------------------
@@ -235,24 +254,53 @@ final class MouseHoles extends RoomWords {
     static final String DRAIN = "drain.";
     static final String TABLE = "tiny.";
 
+    /**
+     * The ways down that are really open in {@code site}: in a room its owner saved a wall or a pillar may be whole again, or
+     * something may stand where the bubble lets one out.
+     */
+    static List<Gate> open(ClubhouseSite site) {
+        Box box = site.box();
+        WalkGrid grid = HidePlaces.grid(site);
+        List<Gate> out = new ArrayList<>();
+        for (Gate g : GATES) {
+            WalkGrid.Cell in = grid.at(HidePlace.point(box, g.at()));
+            WalkGrid.Cell back = grid.at(HidePlace.point(box, g.back()));
+            if (in != null && !in.seat() && back != null && !back.seat() && back.y() == box.minY() + g.back()[1]) {
+                out.add(g);
+            }
+        }
+        return List.copyOf(out);
+    }
+
     /** The drains' looks in the house of {@code box}, while there is a town to go down to. */
     static List<ClubhousePlanner.Prop> drains(Box box) {
+        return drains(box, GATES);
+    }
+
+    /** Those of {@code gates} alone. */
+    static List<ClubhousePlanner.Prop> drains(Box box, List<Gate> gates) {
         HidePiece p = new HidePiece("x", "", HideRoom.MICE, EASY);
         String copper = "minecraft:waxed_cut_copper";
-        // in the meadow: a ring of copper round a dark hole in the grass, flowers round it
-        double x = 30.5;
-        double z = 56.5;
-        for (int n = 0; n < 8; n++) {
-            double r = Math.toRadians(45 * n);
-            p.turned(copper, x + 0.4 * Math.cos(r), 1.05, z + 0.4 * Math.sin(r), 0.14, 0.12, 0.34, 45 * n);
+        for (Gate g : gates) {
+            switch (g.key()) {
+                case "meadow" -> { // a ring of copper round a dark hole in the grass, flowers round it
+                    double x = 30.5;
+                    double z = 56.5;
+                    for (int n = 0; n < 8; n++) {
+                        double r = Math.toRadians(45 * n);
+                        p.turned(copper, x + 0.4 * Math.cos(r), 1.05, z + 0.4 * Math.sin(r), 0.14, 0.12, 0.34, 45 * n);
+                    }
+                    p.turned(concrete("black"), x, 1.05, z, 0.7, 0.03, 0.7, 0).turned(concrete("black"), x, 1.05, z, 0.7, 0.03, 0.7, 45);
+                    p.item("PINK_TULIP", 30.85, 1.3, 55.7, 0, 0.5, "face").item("OXEYE_DAISY", 30.8, 1.3, 57.3, 0, 0.5, "face")
+                            .item("CORNFLOWER", 29.8, 1.28, 57.2, 0, 0.45, "face");
+                }
+                case "path" -> pipe(p, E, 17, 44); // a copper pipe's mouth in the wall, a mouse over it
+                default -> { // and one on each side of the hearth's pillar
+                    pipe(p, E, 3, 16);
+                    pipe(p, S, 17, 2);
+                }
+            }
         }
-        p.turned(concrete("black"), x, 1.05, z, 0.7, 0.03, 0.7, 0).turned(concrete("black"), x, 1.05, z, 0.7, 0.03, 0.7, 45);
-        p.item("PINK_TULIP", 30.85, 1.3, 55.7, 0, 0.5, "face").item("OXEYE_DAISY", 30.8, 1.3, 57.3, 0, 0.5, "face")
-                .item("CORNFLOWER", 29.8, 1.28, 57.2, 0, 0.45, "face");
-        // in the wall by the garden path, and in the hearth's pillar: a copper pipe's mouth, a mouse over it
-        pipe(p, E, 17, 44);
-        pipe(p, E, 3, 16);
-        pipe(p, S, 17, 2);
         return at(box, p, DRAIN);
     }
 

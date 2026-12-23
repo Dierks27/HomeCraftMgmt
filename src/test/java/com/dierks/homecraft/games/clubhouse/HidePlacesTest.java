@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -187,7 +188,7 @@ class HidePlacesTest {
                 assertFalse(sight.sees(out, in), p.key() + ": closed, it hides from right before it");
             }
             mine.open(p.key(), true);
-            boolean any = false;
+            boolean any = p.low(); // (nobody big sees into a mouse hole: whoever lifts its cloth has looked, below)
             for (int n = 0; n < p.cells().size(); n++) {
                 any |= sight.sees(out, feet(p, n));
             }
@@ -195,6 +196,75 @@ class HidePlacesTest {
             mine.open(p.key(), false);
             mine.missing(p.key(), true);
             assertFalse(mine.closed(p), p.key() + ": a picture that isn't there hides nobody");
+        }
+    }
+
+    /**
+     * Whoever looks finds whoever is in it, for every place: a big person sees into it from as near as finding takes, once
+     * it is open; and in a mouse hole, where no big eye gets, there is a cloth or a board within an arm's reach, and whoever
+     * lifts that has looked. (In the Mini World whoever looks is small.)
+     */
+    @Test
+    void aFinderFindsWhoeverIsInAnyOfThem() {
+        double reach = HideSeekSettings.defaults().findReach();
+        for (HidePlace p : PLACES) {
+            HideCovers mine = HideCovers.of(HOUSE.site());
+            mine.open(p.key(), true);
+            HideSight sight = HOUSE.sight().with(mine);
+            WalkGrid.Point in = feet(p, 0);
+            boolean seen = FLOOR.stream().map(RegularWays::centre).anyMatch(c -> Math.hypot(c.x() - in.x(), c.z() - in.z()) > 0.5
+                    && (p.room() == HideRoom.MINI || sight.scale(c) == 1) && HideRules.near(c.x(), c.y(), c.z(), in.x(), in.y(), in.z(),
+                    reach, HideRules.UP) && sight.sees(c, in));
+            if (!p.low() || p.room() == HideRoom.MINI) {
+                assertTrue(seen, p.key() + ": seen from within " + reach);
+                continue;
+            }
+            assertTrue(p.closed(), p.key() + " has something to lift");
+            List<ClubhousePlanner.Prop> taps = ClubhousePlanner.decor(BOX, ClubhousePlanner.Rooms.BOTH).stream()
+                    .filter(r -> r.key().startsWith(p.prefix() + "tap")).toList();
+            for (int n = 0; n < p.covers().size(); n++) { // every side of it, for somebody standing before it
+                String key = p.prefix() + "tap" + n + ".";
+                assertTrue(taps.stream().filter(t -> t.key().startsWith(key)).anyMatch(t -> FLOOR.stream().map(RegularWays::centre)
+                        .anyMatch(c -> sight.scale(c) == 1 && !p.holds(BOX, c.x(), c.y(), c.z()) && Math.abs(c.y() - t.y()) < 0.2
+                                && Math.hypot(c.x() - t.x(), c.z() - t.z()) < 1.6)), key + " is before somebody's feet");
+            }
+            UUID her = UUID.nameUUIDFromBytes("her".getBytes());
+            UUID helper = UUID.nameUUIDFromBytes("helper".getBytes());
+            HideRound r = new HideRound(HideArea.CLUBHOUSE, new HideRound.Cast(her, "she", false),
+                    List.of(new HideRound.Cast(helper, "a helper", true)), 0, 1, 1000, 1, true);
+            r.tick(2);
+            for (int n = 0; n < p.cells().size(); n++) {
+                WalkGrid.Point at = feet(p, n);
+                assertEquals(helper, HideAndSeek.inside(r, p, BOX, h -> at).id(), p.key() + ": lifted, and there it is");
+            }
+            assertNull(HideAndSeek.inside(r, p, BOX, h -> post()), "nobody in it, nobody found");
+        }
+        HidePlace clock = PLACES.stream().filter(p -> p.key().equals("clock")).findFirst().orElseThrow();
+        HideRound r = new HideRound(HideArea.CLUBHOUSE, new HideRound.Cast(UUID.randomUUID(), "she", false),
+                List.of(new HideRound.Cast(UUID.randomUUID(), "a helper", true)), 0, 1, 1000, 1, true);
+        assertNull(HideAndSeek.inside(r, clock, BOX, h -> feet(clock, 0)), "into a clock one looks oneself");
+    }
+
+    /** A table top is no window: nobody looks down through it at whoever sits under the table; from the side they do. */
+    @Test
+    void nobodySeesThroughATableTop() {
+        HideSight bare = HOUSE.sight();
+        for (HidePlace p : PLACES) {
+            if (!p.key().startsWith("tent")) {
+                continue;
+            }
+            for (int[] c : p.cells()) {
+                assertTrue(bare.lid(BOX.minX() + c[0], BOX.minY() + 1, BOX.minZ() + c[2]));
+                double x = BOX.minX() + c[0] + 0.5;
+                double y = BOX.minY() + 1;
+                double z = BOX.minZ() + c[2] + 0.5;
+                assertFalse(bare.clear(x, y + 2, z, x, y + 0.3, z), "straight down");
+                assertFalse(bare.clear(x, y + 0.3, z, x, y + 2, z), "nor up");
+                assertEquals(PartyRoom.MINI, bare.scale(new WalkGrid.Point(x, y, z)), "and whoever is there is small, whatever stands on it");
+            }
+            WalkGrid.Point in = feet(p, 0);
+            assertTrue(bare.clear(in.x(), in.y() + 0.4, in.z() + 3, in.x(), in.y() + 0.2, in.z()), "in under it, low down");
+            assertFalse(bare.clear(in.x(), in.y() + 0.9, in.z() + 3, in.x(), in.y() + 0.9, in.z()), "not along the board itself");
         }
     }
 
@@ -290,7 +360,8 @@ class HidePlacesTest {
                 assertTrue(d >= (c[1] >= GrandHall.DECK ? 9 : 4.5), p.key() + " is " + d + " blocks from it");
             }
             for (HidePiece.Edit e : piece.edits) {
-                assertTrue(e.j() < GrandHall.DECK || p.room() == HideRoom.MINI || p.key().equals("lookout_bench"), p.key() + " changes nothing upstairs");
+                assertTrue(e.j() < GrandHall.DECK || p.room() == HideRoom.MINI || p.room() == HideRoom.SKYWALK || e.i() >= 24,
+                        p.key() + " changes nothing upstairs but on the side that has neither the books nor the way up");
                 assertFalse(e.block().contains("bookshelf"), p.key());
             }
             for (ClubhousePlanner.Prop r : piece.props) {
@@ -366,7 +437,7 @@ class HidePlacesTest {
             HidePlace p = piece.place();
             for (int n = 0; n < p.covers().size(); n++) {
                 int c = n;
-                assertTrue(piece.props.stream().anyMatch(r -> r.key().startsWith(p.prefix(c)) && (r.block() || p.room() == HideRoom.MICE)), p.key());
+                assertTrue(piece.props.stream().anyMatch(r -> r.key().startsWith(p.prefix(c)) && (r.block() || p.low())), p.key());
                 assertTrue(piece.props.stream().anyMatch(r -> r.key().startsWith(p.prefix() + "tap" + c + ".")),
                         p.key() + " answers a tap");
             }
@@ -379,7 +450,7 @@ class HidePlacesTest {
             }
         }
         long drawn = HideFurniture.ALL.stream().mapToLong(h -> h.props.size()).sum();
-        assertTrue(drawn <= 1450, "not more than a home computer draws easily: " + drawn);
+        assertTrue(drawn <= 1750, "not more than a home computer draws easily: " + drawn);
     }
 
     /** Two patches in one plane, one over the other, would flicker: each layer of colour has its own. */
@@ -485,6 +556,7 @@ class HidePlacesTest {
             Map<String, Integer> lastRound = new HashMap<>();
             Map<SkillLevel, Integer> took = new TreeMap<>();
             int soon = 0;
+            int even = 0;
             for (int round = 0; round < 40; round++) {
                 List<HideNooks.Nook> taken = new ArrayList<>();
                 Set<HideRoom> rooms = new HashSet<>();
@@ -499,8 +571,10 @@ class HidePlacesTest {
                     soon += was != null && round - was < 2 ? 1 : 0;
                 }
                 assertTrue(rooms.size() >= HideSeekSettings.HELPERS_MAX - 1, "all over the house: " + rooms);
+                even += taken.stream().filter(HideDeck::hallSide).count() == 2 ? 1 : 0;
             }
             assertEquals(0, soon, level + ": nobody hides where somebody hid the round before");
+            assertEquals(40, even, level + ": two in the hall and upstairs, two on the children's side, every round");
             int hard = took.getOrDefault(SkillLevel.HARD, 0);
             switch (level) {
                 case EASY -> assertEquals(160, took.get(SkillLevel.EASY), "easy places only: " + took);
@@ -510,15 +584,68 @@ class HidePlacesTest {
             assertTrue(lastRound.size() >= HideDeck.deck(pool, level).size() * 0.9, level + " uses its whole deck: "
                     + lastRound.size());
         }
+    }
+
+    /**
+     * The Party Room alone is what a new screen starts on: there too the helpers are somewhere else each round. Easy has few
+     * places of its own there, so normal ones are dealt in; but most of them stay easy.
+     */
+    @Test
+    void thePartyRoomAloneIsNotKnownByHeartAfterTwoRounds() {
         List<HideNooks.Nook> party = HideNooks.of(HOUSE.site(), HideArea.PARTY);
-        HideDeck deck = new HideDeck();
+        long floor = PLACES.stream().filter(p -> p.room() == HideRoom.PARTY).count();
+        assertTrue(floor >= 10, "furniture on the party floor itself to hide in: " + floor);
+        assertTrue(HideDeck.deck(party, SkillLevel.EASY).size() >= 8, "easy ones: " + HideDeck.deck(party, SkillLevel.EASY).size());
         for (SkillLevel level : SkillLevel.values()) {
-            List<HideNooks.Nook> taken = new ArrayList<>();
-            for (int n = 0; n < HideSeekSettings.HELPERS_MAX; n++) {
-                HideNooks.Nook nook = deck.next(party, taken, level, new Random(n));
-                assertNotNull(nook, "the Party Room alone has enough for " + level);
-                taken.add(nook);
+            HideDeck deck = new HideDeck();
+            Random rng = new Random(5);
+            Set<String> before = Set.of();
+            Set<String> ever = new HashSet<>();
+            int again = 0;
+            int own = 0;
+            for (int round = 0; round < 30; round++) {
+                List<HideNooks.Nook> taken = new ArrayList<>();
+                Set<String> now = new HashSet<>();
+                for (int n = 0; n < HideSeekSettings.HELPERS_MAX; n++) {
+                    List<HideNooks.Nook> may = HideNooks.dealt(party, taken, level);
+                    HideNooks.Nook nook = deck.next(may, taken, level, rng);
+                    assertNotNull(nook, "the Party Room alone has enough for " + level);
+                    taken.add(nook);
+                    now.add(nook.place().key());
+                    again += before.contains(nook.place().key()) ? 1 : 0;
+                    own += nook.place().level() == level ? 1 : 0;
+                }
+                assertTrue(taken.stream().filter(HideNooks.Nook::potion).count() <= (level == SkillLevel.EASY ? 0 : 1), "one mouse at most");
+                if (round < 10) {
+                    ever.addAll(now);
+                }
+                before = now;
             }
+            assertTrue(again <= 6, level + ": of 120, where one was the round before: " + again);
+            assertTrue(ever.size() >= 14, level + ": different places in ten rounds: " + ever.size());
+            assertTrue(own >= 50, level + ": most of them of that level: " + own);
+        }
+    }
+
+    /** A helper pushed out of its place by a child gets another by the same rules as its first. */
+    @Test
+    void aSecondPlaceIsDealtLikeTheFirst() {
+        List<HideNooks.Nook> pool = HideNooks.of(HOUSE.site(), HideArea.CLUBHOUSE);
+        HideNooks.Nook hole = pool.stream().filter(HideNooks.Nook::potion).findFirst().orElseThrow();
+        HideNooks.Nook clock = pool.stream().filter(n -> n.place().key().equals("clock")).findFirst().orElseThrow();
+        assertTrue(HideNooks.dealt(pool, List.of(clock), SkillLevel.EASY).stream().noneMatch(HideNooks.Nook::potion), "Easy: never a mouse hole");
+        assertTrue(HideNooks.dealt(pool, List.of(clock, hole), SkillLevel.HARD).stream().noneMatch(HideNooks.Nook::potion), "one mouse a round");
+        assertEquals(pool, HideNooks.dealt(pool, List.of(clock), SkillLevel.NORMAL));
+    }
+
+    /** The hard places are where a grown-up has to climb the stairs for them too, and never by the books. */
+    @Test
+    void thereAreHardOnesOnBothSidesOfTheHouse() {
+        List<HidePlace> hall = PLACES.stream().filter(p -> p.level() == SkillLevel.HARD && p.room().area == HideArea.CLUBHOUSE).toList();
+        assertTrue(hall.size() >= 6, "in the hall and upstairs: " + hall.size());
+        assertTrue(hall.stream().filter(p -> p.cells().getFirst()[1] >= GrandHall.DECK).count() >= 2, "some of them upstairs");
+        for (HidePlace p : hall) {
+            assertTrue(p.room() != HideRoom.LIBRARY && (p.cells().getFirst()[1] < GrandHall.DECK || p.room() == HideRoom.SKYWALK || p.cells().getFirst()[0] >= 24), p.key());
         }
     }
 
@@ -527,10 +654,10 @@ class HidePlacesTest {
     void lookersFindWhoeverHidesInThemFairly() {
         HideSeekSettings d = HideSeekSettings.defaults();
         for (HideArea area : HideArea.HOUSE) {
-            int seek = (int) (d.seekMs(area, true) / 50);
             double[] rate = new double[3];
             StringBuilder report = new StringBuilder("Lookers in the great house, " + area + ":");
             for (SkillLevel skill : SkillLevel.values()) {
+                int seek = (int) (d.npcSeekMs(area, true, skill) / 50);
                 int rounds = 0;
                 List<Integer> times = new ArrayList<>();
                 for (HideNooks.Nook n : HideNooks.of(HOUSE.site(), area)) {
@@ -549,7 +676,7 @@ class HidePlacesTest {
             }
             System.out.println(report);
             assertTrue(rate[0] < rate[1] && rate[1] < rate[2] + 1e-9, "each level finds more: " + report);
-            assertTrue(rate[0] > 0.1, "Easy finds somebody now and then, wherever they hide: " + report);
+            assertTrue(rate[0] > 0.06, "Easy finds somebody now and then, wherever they hide: " + report);
             assertTrue(rate[2] > 0.55, "Hard finds most: " + report);
         }
     }

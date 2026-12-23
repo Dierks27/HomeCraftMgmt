@@ -127,6 +127,8 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     static final String GO_NOW = "go_now";
     static final String STAY = "stay";
     static final String GAMES = "games";
+    /** Plan 20: Hide and Seek's horn or bell ({@link HideAndSeek#callItem}). */
+    static final String CALL = "hide_call";
     /** 0.68.0: "Play together" (slot 1; the action keeps 0.38.4's name, when it was "Challenge"). */
     static final String CHALLENGE = "challenge";
     static final String LEAVE = "leave";
@@ -987,6 +989,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             case GO_NOW -> goNext(player);
             case STAY -> stay(player);
             case GAMES -> games().openGamesScreen(player, null);
+            case CALL -> games().open(player, HideSeekSettings.ID, null); // the screen with the one big button
             case CHALLENGE -> openTogether(player); // 0.68.0: Play together (it was "Challenge")
             default -> {
                 // "leave" is the kit guard's
@@ -1705,7 +1708,8 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     /**
      * The kit, key facts in the NAMES: 0 Go! (their race's screen, for its leader only: nobody else's tap there
      * does anything), 1 Play together, 2 Results, 3 Go now (0.38.3,
-     * while on the way to a course or a round), 4 Watch live (while a race is going), 5 Stay here (with Go
+     * while on the way to a course or a round), 4 Watch live (while a race is going) or, in Hide and Seek, the horn or the
+     * bell that ends the looking once it may be ended (plan 20), 5 Stay here (with Go
      * now), 6 Games (0.38.3: pick a game), 7 My stats (0.38.3, the boards'), 8 Leave game (two clicks, the
      * kit guard's). Given again only when it changes.
      */
@@ -1720,9 +1724,10 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         LiveRace live = followed();
         ClubNext next = lobby.next(id);
         boolean own = ownNewer(id);
+        Material call = HideAndSeek.callItem(games(), id); // plan 20: the looking may be ended, from wherever they are
         String sig = (party ? "P" : "C") + (together ? "T" : "") + (own ? "M" : "R") + (live != null ? "W" + live.key() : "")
                 + (next != null ? "N" + next.gameId() + ":" + next.ref() : "") + "G"
-                + (settings().boards() ? "S" : "");
+                + (settings().boards() ? "S" : "") + (call == null ? "" : "H" + call);
         if (sig.equals(kits.get(id)) || !inOurSession(p)) {
             return;
         }
@@ -1743,7 +1748,10 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (settings().boards()) {
             KitItems.put(inv, 7, ClubBoards.kitItem(this)); // My stats (0.38.3)
         }
-        if (live != null) {
+        if (call != null) {
+            KitItems.put(inv, 4, KitItems.item(this, CALL, call, call == Material.BELL ? HideText.KIT_HERE : HideText.KIT_CALL,
+                    "&7Hide and Seek: enough", "&7looking or hiding?"));
+        } else if (live != null) {
             KitItems.put(inv, 4, KitItems.item(this, WATCH, Material.SPYGLASS, ClubhouseText.KIT_WATCH,
                     "&7" + Text.plain(live.title()), "&7Fly round and see who leads.",
                     "&7/hcm play clubhouse brings you back."));

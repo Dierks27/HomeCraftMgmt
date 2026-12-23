@@ -56,6 +56,8 @@ public final class HideSeekLayout {
 
     /** Plan 20: the looker's big button once they have looked a good while. */
     public static final String CALL_OUT = "&d&lCome out, come out!";
+    /** And the button of whoever has hidden from a helper a good while. */
+    public static final String HERE_I_AM = "&d&lHere I am!";
 
     private HideSeekLayout() {
     }

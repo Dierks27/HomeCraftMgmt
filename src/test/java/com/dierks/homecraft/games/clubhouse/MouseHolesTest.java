@@ -86,6 +86,53 @@ class MouseHolesTest {
         assertNull(ClubSizes.roomFor(0.5, 5, 0.5, 1, b -> b.getHeight() < 1), "in a tunnel: not yet");
     }
 
+    /** Somebody who can't be put a step off the wall (another plugin says no) doesn't grow into it. */
+    @Test
+    void whoeverIsNotMovedDoesNotGrow() {
+        double[] there = {5.5, 60, 7.5};
+        assertTrue(ClubSizes.ready(there, 5.5, 7.5, () -> {
+            throw new AssertionError("room where she stands: nobody is moved");
+        }));
+        assertTrue(ClubSizes.ready(there, 5.1, 7.5, () -> true), "a step off the wall, and big");
+        assertFalse(ClubSizes.ready(there, 5.1, 7.5, () -> false), "not moved: small still, and it is tried again");
+    }
+
+    /** A room its owner saved: where the wall is whole again, or something stands on the way back, there is no way down. */
+    @Test
+    void aWayDownThatIsWalledUpIsNoneAndHasNoPicture() {
+        assertEquals(MouseHoles.GATES, MouseHoles.open(SITE), "as it is built, all of them");
+        for (MouseHoles.Gate g : MouseHoles.GATES) {
+            for (int[] c : List.of(g.at(), g.back())) {
+                ClubhouseSite saved = with(c, "minecraft:diamond_block", c == g.at() ? 1 : 2);
+                List<MouseHoles.Gate> open = MouseHoles.open(saved);
+                assertFalse(open.contains(g), g.key());
+                assertEquals(MouseHoles.GATES.size() - 1, open.size(), "and the others are as they were: " + g.key());
+                List<ClubhousePlanner.Prop> drawn = MouseHoles.drains(BOX, open);
+                assertTrue(drawn.size() < MouseHoles.drains(BOX).size());
+                for (ClubhousePlanner.Prop p : drawn) {
+                    assertTrue(Math.hypot(p.x() - BOX.minX() - g.at()[0] - 0.5, p.z() - BOX.minZ() - g.at()[2] - 0.5) > 2,
+                            "nothing hangs on the wall where " + g.key() + " was: " + p.key());
+                }
+            }
+        }
+        assertEquals(List.of(), MouseHoles.drains(BOX, List.of()));
+    }
+
+    /** The house with {@code block} at offset {@code c}, that many high. */
+    private static ClubhouseSite with(int[] c, String block, int high) {
+        var ops = new ArrayList<>(SITE.plan().ops());
+        var palette = new ArrayList<>(SITE.plan().palette());
+        palette.add(block);
+        for (int up = 0; up < high; up++) {
+            int y = BOX.minY() + c[1] + up;
+            ops.removeIf(o -> o.x() == BOX.minX() + c[0] && o.y() == y && o.z() == BOX.minZ() + c[2]);
+            ops.add(new com.dierks.homecraft.games.gen.api.BlockOp(BOX.minX() + c[0], y, BOX.minZ() + c[2], (short) (palette.size() - 1)));
+        }
+        var plan = com.dierks.homecraft.games.gen.api.Plan.of(SITE.plan().slot(), SITE.plan().algo(), 0L, BOX, palette, ops, List.of(),
+                List.of(), null, List.of(), 0);
+        return new ClubhouseSite(plan, SITE.spawns(), SITE.podium(), SITE.board(), SITE.inside(), SITE.more());
+    }
+
     @Test
     void theWaysDownAreHolesAndOneComesBackBesideThem() {
         Set<String> keys = new HashSet<>();

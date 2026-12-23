@@ -362,7 +362,7 @@ final class CastleEvening implements CastleRoom {
         CastleSite site = kit.site();
         return switch (a) {
             case TEA -> site.spot("table").plus(0, 1.9, 0);
-            case BALL -> site.spot("waltz").plus(0, 2.6, 0);
+            case BALL -> site.spot("waltz").plus(0, 2.6, -5); // before the frogs: a ball ends right on the middle of the floor
             case TIARA -> {
                 Cell c = site.cell("pedestal");
                 yield new Spot(c.x() + 0.5, c.y() + 2.3, c.z() + 0.5, 0, 0);

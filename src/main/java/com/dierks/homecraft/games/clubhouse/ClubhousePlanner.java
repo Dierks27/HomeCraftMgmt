@@ -3376,7 +3376,7 @@ public final class ClubhousePlanner {
         out.add(Prop.item("feast.pie", "PUMPKIN_PIE", pot[0] + 1.1, y0 + 2.02, pot[2] - 0.2, 0f, 0.4f, "flat"));
         // the back bar's bottles stand ON its shelves (0.44.2: the shelves' own items, ClubDecor.stockBar); glasses
         // on the counter
-        for (int k : new int[]{3, 6, 9}) {
+        for (int k : high(box) ? new int[]{3, 6} : new int[]{3, 6, 9}) { // (the tall house's brewing stand is at 9)
             out.add(Prop.item("bar.glass." + k, "GLASS_BOTTLE", x0 + 4.5, y0 + 2.2, z0 + k + 0.5, -90f, 0.4f, "face"));
         }
         // the jukebox: a big record over its alcove, a record on each shelf beside it

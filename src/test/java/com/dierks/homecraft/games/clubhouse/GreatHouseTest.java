@@ -248,6 +248,17 @@ class GreatHouseTest {
 
     // ---- everything the Clubhouse does ----------------------------------------------------------------------------------
 
+    /** The way behind the bar is open at both its ends, so nobody small is shut in there or has to go all the way round. */
+    @Test
+    void theBarIsOpenAtBothEnds() {
+        WalkGrid grid = WalkGrid.of(SITE.plan());
+        for (int k : new int[]{GrandHall.BAR_Z0 - 1, GrandHall.BAR_Z1 + 1}) {
+            for (int i = 2; i <= 5; i++) {
+                assertNotNull(grid.at(DOME.minX() + i + 0.5, DOME.minY() + 1, DOME.minZ() + k + 0.5), i + "," + k);
+            }
+        }
+    }
+
     /** Whether nothing whole stands between two points (offsets). */
     private static boolean clear(double[] a, double[] c) {
         int steps = (int) (Math.hypot(Math.hypot(c[0] - a[0], c[1] - a[1]), c[2] - a[2]) / 0.05);

@@ -58,13 +58,16 @@ final class GrandHall extends RoomWords {
     static final int SOUTH_END_Z0 = 23;
     /** The arrival spots' rows, inside the north door, facing south. */
     static final int[] SPAWN_Z = {4, 6, 8, 10};
-    /** The jukebox, in the Rose Corner's lit wall; the Feast Pot's table; the putting green's cup; the chimney's rows. */
+    /** The jukebox, in the Rose Corner's lit wall; the Feast Pot's table; the putting green's cup; the bar
+     * counter's rows, the chimney's. */
     static final int JUKEBOX_X = 30;
     static final int JUKEBOX_Z = 26;
     static final int POT_X = 28;
     static final int POT_Z = 18;
     static final int GREEN_CUP_X = 3;
     static final int GREEN_CUP_Z = 27;
+    static final int BAR_Z0 = 3;
+    static final int BAR_Z1 = 9;
     static final int CHIMNEY_Z0 = 12;
     static final int CHIMNEY_Z1 = 16;
     /** The record frames' height, in the case along the east gallery. */
@@ -345,6 +348,7 @@ final class GrandHall extends RoomWords {
             }
             if (n < 4) {
                 both(8, n + 2, k, FENCE);
+                both(8, n + 3, k, FENCE); // (two high: each step's rail joins the next one's)
             }
             both(4, DECK + 1, k, FENCE);
             both(4, DECK, k, WHITE);
@@ -575,13 +579,13 @@ final class GrandHall extends RoomWords {
             set(1, 3, k, ClubhousePlanner.shelf("east"));
             set(1, 4, k, k % 2 == 0 ? WARM : GOLD);
         }
-        for (int k = 3; k <= 10; k++) {
-            set(4, 1, k, k == 3 || k == 10 ? GOLD : WHITE);
+        for (int k = BAR_Z0; k <= BAR_Z1; k++) { // open at both ends: a child walks round behind it to the bottles
+            set(4, 1, k, k == BAR_Z0 || k == BAR_Z1 ? GOLD : WHITE);
         }
         for (int[] stool : ClubhousePlanner.BAR_STOOLS) {
             b.seat(stool[0], 1, stool[1], ClubhousePlanner.STOOL, "RED");
         }
-        set(4, 2, 10, ClubhousePlanner.BREWING);
+        set(4, 2, BAR_Z1, ClubhousePlanner.BREWING);
         set(4, 4, 4, HANGING);
         set(4, 4, 7, HANGING);
         for (int k = 2; k <= 10; k++) {

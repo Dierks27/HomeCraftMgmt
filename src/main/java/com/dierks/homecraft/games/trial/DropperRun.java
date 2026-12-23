@@ -187,6 +187,9 @@ final class DropperRun {
     /** Endless: the player has been told this go is over; and the tick it was. */
     private boolean overTold;
     private long overAt;
+    /** The tick of the last use of the practice drop's items, and how long a held button has to be let go. */
+    private long pickedAt = Long.MIN_VALUE / 2;
+    static final int LET_GO = 10;
     /** Endless in a group: which of the group's goes this run is on, and the kit it holds. */
     private int goSeen;
     private Kit kit;
@@ -388,6 +391,7 @@ final class DropperRun {
         }
         if (practice && run.beginWarmup(0)) {
             stage = Stage.PRACTICE;
+            pickedAt = port.tick();
             practiceLast = null;
             landing.reset();
             port.kit(Kit.PRACTICE);
@@ -482,9 +486,17 @@ final class DropperRun {
         aimed = pr;
     }
 
-    /** "Start timed run" in the practice drop, or anything else that ends it early. */
+    /**
+     * "Start timed run" in the practice drop. It lies in the slot "Practice drop" was in, and a button held down uses
+     * what is in the hand every few ticks: until it has been let go for {@link #LET_GO} ticks it is still the same tap.
+     */
     void skipPractice(Port port) {
-        endPractice(port, PracticeEnd.SKIPPED);
+        long now = port.tick();
+        boolean held = now - pickedAt < LET_GO;
+        pickedAt = now;
+        if (!held) {
+            endPractice(port, PracticeEnd.SKIPPED);
+        }
     }
 
     /**

@@ -430,6 +430,12 @@ class DropperRunTest {
         DropperRun d = DropperRun.start(run, port, true);
         run.drop = d;
         d.choose(port, true);
+        for (int held = 0; held < 60; held += 4) { // 0.75.0: the finger that picked it is still down, as a four-year-old's is
+            port.tick += 4;
+            d.skipPractice(port);
+            assertEquals(DropperRun.Stage.PRACTICE, d.stage(), "a held button doesn't throw the practice drop away");
+        }
+        port.tick += 30;
         port.nanos += 30 * TICK;
         d.skipPractice(port); // "Start timed run"
         assertEquals(DropperRun.Stage.TIMED, d.stage(), "Start timed run ends it early");
@@ -478,6 +484,7 @@ class DropperRunTest {
         d.choose(port, true);
         d.choose(port, true);
         assertEquals(1, port.kits.stream().filter(k -> k == DropperRun.Kit.PRACTICE).count(), "chosen once");
+        port.tick += 30;
         d.skipPractice(port);
         d.choose(port, true);
         assertEquals(DropperRun.Stage.TIMED, d.stage(), "after it, no second practice drop");

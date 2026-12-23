@@ -160,6 +160,7 @@ public final class Castle implements Game {
     static List<CastleRoom> rooms(CastleKit kit, LongSupplier clock) {
         List<CastleRoom> all = new ArrayList<>();
         all.add(kit.evening());
+        all.add(kit.seats());
         all.add(new CastleScenery(kit, () -> offered(all)));
         all.add(new TeaParty(kit, clock));
         all.add(new RoyalBall(kit));
@@ -211,7 +212,7 @@ public final class Castle implements Game {
         return kit.evening();
     }
 
-    /** How hard each player has each activity, for the admin's command. */
+    /** How hard each activity is, for the admin's command. */
     CastleLevels levels() {
         return kit.levels();
     }
@@ -355,6 +356,7 @@ public final class Castle implements Game {
                 Player p = Bukkit.getPlayer(id);
                 if (p != null) {
                     calm(p);
+                    stage.reach(p, false);
                 }
             }
             s.stop();
@@ -447,6 +449,7 @@ public final class Castle implements Game {
         }
         doors.forget(p.getUniqueId());
         falls.forget(p.getUniqueId());
+        kit.seats().up(p.getUniqueId());
         calm(p);
         if (games().sessions().teleport(p, new Location(w, at.x(), at.y(), at.z(), at.yaw(), at.pitch()))) {
             p.setFallDistance(0f);
@@ -514,6 +517,7 @@ public final class Castle implements Game {
         long now = games().clock().nowMillis();
         RestartHold hold = games().restartHold();
         for (Player p : visits.second(ClubVisits.closedForRestart(now, hold.holding(now), hold.next(now)))) {
+            stage.reach(p, true); // should anything have taken it from them
             Location l = p.getLocation();
             switch (idle.second(p.getUniqueId(), l.getX(), l.getY(), l.getZ(), now, settings().idleMinutes())) {
                 case WARN -> {
@@ -581,6 +585,7 @@ public final class Castle implements Game {
     /** On the plaza and counted in: the kit, a bell and a few petals. */
     private void welcome(Player p, boolean fromClub) {
         p.setFallDistance(0f);
+        stage.reach(p, true);
         idle.stirred(p.getUniqueId(), games().clock().nowMillis());
         giveKit(p, fromClub);
         p.sendMessage(Text.of(CastleText.WELCOME));
@@ -615,6 +620,7 @@ public final class Castle implements Game {
 
     /** One tap: the petals begin. */
     private void goHome(Player p, HomeDoor.From from) {
+        kit.seats().up(p.getUniqueId()); // the petals go round somebody who stands
         Location l = p.getLocation();
         if (doors.tap(p.getUniqueId(), from, l.getX(), l.getY(), l.getZ())) {
             p.sendActionBar(Text.of(CastleText.GOING));
@@ -648,6 +654,10 @@ public final class Castle implements Game {
         falls.forget(id);
         idle.forget(id);
         kit.levels().forget(id);
+        Player p = Bukkit.getPlayer(id);
+        if (p != null) {
+            stage.reach(p, false);
+        }
     }
 
     /** What the castle put on them comes off, while they are still in its session. */
@@ -826,6 +836,11 @@ public final class Castle implements Game {
         @Override
         public void welcome(Player p, boolean fromClub) {
             Castle.this.welcome(p, fromClub);
+        }
+
+        @Override
+        public void rise(Player p) {
+            kit.seats().up(p.getUniqueId());
         }
 
         @Override

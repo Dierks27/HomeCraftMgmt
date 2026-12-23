@@ -108,9 +108,8 @@ class BallRulesTest {
         for (int s = 0; s < 12; s += 3) {
             assertEquals(3, BallRules.size(SkillLevel.NORMAL, s));
         }
-        assertEquals(3, BallRules.size(SkillLevel.HARD, 0));
-        assertEquals(4, BallRules.size(SkillLevel.HARD, 3));
-        assertEquals(5, BallRules.size(SkillLevel.HARD, 7));
+        assertEquals(5, BallRules.size(SkillLevel.HARD, 0));
+        assertEquals(7, BallRules.size(SkillLevel.HARD, 5));
         assertEquals(2, BallRules.size(SkillLevel.NORMAL, 10), "after a gentler start there may be fewer left");
     }
 
@@ -211,7 +210,7 @@ class BallRulesTest {
     @Test
     void threeMistakesInARowMakeTheRestOfTheGroupGlow() {
         Floor f = new Floor(4);
-        f.begin(SkillLevel.HARD, LILAH);
+        f.begin(SkillLevel.NORMAL, LILAH);
         f.step();
         for (int i = 0; i < 3; i++) {
             assertFalse(f.rules.glows(), "" + i);
@@ -225,7 +224,99 @@ class BallRulesTest {
         assertTrue(f.rules.glows(), "to the end of the group");
         f.step();
         assertFalse(f.rules.glows(), "the next one is to be remembered again");
-        assertEquals(4, f.rules.todo().size());
+        assertEquals(3, f.rules.todo().size());
+    }
+
+    /** Every mistake and every look costs a bell; when they are gone the next mistake makes it the rabbit's, and it ends in gold. */
+    @Test
+    void theFoxsThreeBells() {
+        Floor f = new Floor(4);
+        f.begin(SkillLevel.HARD, LILAH);
+        assertEquals(5, f.rules.todo().size());
+        f.step();
+        assertEquals(What.SHOW, f.rules.again());
+        f.rules.shown();
+        assertEquals(2, f.rules.bells());
+        for (int i = 1; i >= 0; i--) {
+            f.room.put(LILAH, wrongFor(f, LILAH));
+            f.run(BallRules.SETTLE + 2);
+            assertEquals(Phase.SHOW, f.rules.phase(), "it is shown again");
+            assertEquals(i, f.rules.bells());
+            f.rules.shown();
+        }
+        assertNull(f.rules.again(), "there is nothing left to ask for");
+        assertEquals(SkillLevel.HARD, f.rules.level());
+        f.step(); // but whoever knows it goes on: it is still the fox's
+        f.step();
+        assertEquals(SkillLevel.HARD, f.rules.level());
+        assertFalse(f.rules.glows());
+        f.room.put(LILAH, wrongFor(f, LILAH));
+        f.run(BallRules.SETTLE + 2);
+        assertEquals(SkillLevel.NORMAL, f.rules.level());
+        assertTrue(f.saw(What.HELP) && f.rules.glows());
+        f.step();
+        f.step();
+        assertEquals(3, f.rules.todo().size(), "and on in threes");
+        while (f.rules.phase() != Phase.FINALE) {
+            f.step();
+        }
+        assertEquals(Set.of(LILAH), Set.copyOf(f.rules.danced()));
+        // all by heart: the bells are still there at the end, and following the lights costs none
+        Floor good = new Floor(5);
+        good.begin(SkillLevel.HARD, DAD);
+        for (int i = 0; i < 5; i++) {
+            good.step();
+        }
+        assertEquals(7, good.rules.todo().size());
+        while (good.rules.phase() != Phase.GOLD) {
+            good.step();
+        }
+        good.rules.gentler(SkillLevel.EASY);
+        assertEquals(SkillLevel.HARD, good.rules.level(), "danced is danced");
+        assertEquals(3, good.rules.bells());
+    }
+
+    /** She dances the fox with him and never asked for it: hers glows when he has found his, and nothing of hers costs a bell. */
+    @Test
+    void aSmallPartnerOnTheFox() {
+        Floor f = new Floor(7);
+        f.rules.helpers(Set.of(LILAH));
+        f.begin(SkillLevel.HARD, LILAH, DAD);
+        f.rules.todo().forEach(s -> assertTrue(f.rules.shownTo(s, DAD), "he has to know all of it"));
+        for (int s = 0; s < BallRules.STEPS; s++) {
+            assertFalse(f.rules.glows(Colour.PINK) || f.rules.glows(Colour.BLUE), "nobody has found anything");
+            int wrong = wrongFor(f, LILAH);
+            f.room.put(LILAH, wrong);
+            f.run(BallRules.LINGER + 10); // she stands about
+            assertEquals(Phase.DANCE, f.rules.phase());
+            f.room.put(DAD, f.rules.target(Colour.BLUE));
+            f.run(1);
+            assertTrue(f.rules.glows(Colour.PINK), "there she goes");
+            assertFalse(f.rules.glows(Colour.BLUE));
+            f.run(BallRules.AGAIN_HARD / 2);
+            f.room.put(LILAH, f.rules.target(Colour.PINK));
+            f.run(1);
+            assertEquals(s + 1, f.rules.step());
+            if (f.rules.phase() == Phase.SHOW) {
+                f.rules.shown();
+            }
+        }
+        assertEquals(3, f.rules.bells());
+        assertEquals(0, f.count(What.WRONG));
+        // his own mistakes do; and when he is gone she is a dancer like any other
+        Floor g = new Floor(7);
+        g.rules.helpers(Set.of(LILAH));
+        g.begin(SkillLevel.HARD, LILAH, DAD);
+        g.room.put(DAD, wrongFor(g, DAD));
+        g.run(BallRules.SETTLE + 2);
+        assertEquals(2, g.rules.bells());
+        g.rules.shown();
+        g.room.remove(DAD);
+        g.rules.left(DAD);
+        g.rules.helpers(Set.of());
+        g.room.put(LILAH, wrongFor(g, LILAH));
+        g.run(BallRules.SETTLE + 2);
+        assertEquals(1, g.rules.bells());
     }
 
     @Test
@@ -251,13 +342,13 @@ class BallRulesTest {
             Floor f = new Floor(6);
             f.begin(level, LILAH);
             f.room.put(LILAH, -1);
-            for (int i = 0; i < 2; i++) {
+            for (int i = 0; i < (level == SkillLevel.HARD ? BallRules.BELLS : 2); i++) {
                 f.run(again);
                 assertEquals(Phase.SHOW, f.rules.phase());
                 f.rules.shown();
             }
             f.run(again);
-            assertTrue(f.rules.glows(), "the third time it waits for her");
+            assertTrue(f.rules.glows(), "then it waits for her");
             assertEquals(1, f.count(What.HELP));
             f.run(20_000);
             assertEquals(Phase.DANCE, f.rules.phase());
@@ -325,7 +416,7 @@ class BallRulesTest {
                     }
                     f.run(1);
                     ticks++;
-                    assertTrue(ticks < 20 * 180, "seed " + seed + " " + level + " at " + f.rules.step());
+                    assertTrue(ticks < 20 * (level == SkillLevel.HARD ? 300 : 180), "seed " + seed + " " + level + " at " + f.rules.step());
                 }
                 assertEquals(0, f.count(What.WRONG));
             }
@@ -751,9 +842,9 @@ class BallRulesTest {
         f.rules.gentler(SkillLevel.NORMAL);
         f.rules.gentler(SkillLevel.HARD);
         assertEquals(SkillLevel.NORMAL, f.rules.level());
-        f.step();
-        f.step();
-        f.step();
+        for (int i = 0; i < 5; i++) {
+            f.step();
+        }
         assertEquals(3, f.rules.todo().size());
         f.rules.gentler(SkillLevel.EASY);
         f.step();

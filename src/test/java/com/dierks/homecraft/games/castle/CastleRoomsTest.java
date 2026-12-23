@@ -52,8 +52,18 @@ class CastleRoomsTest {
         }
         keys.add(RoyalBall.FLOOR);
         for (CastleActivity a : CastleActivity.values()) {
-            keys.add("level." + a.id());
+            for (int i = 0; i < 3; i++) {
+                keys.add("level." + a.id() + ":" + i);
+            }
+            keys.add(CastleEvening.ROSE + a.ordinal());
         }
+        for (int i = 0; i < TeaRules.BELLS; i++) {
+            keys.add(TeaParty.TEABELL + i);
+        }
+        for (int i = 0; i < TeaRules.SEATS; i++) {
+            keys.add(TeaParty.PLACE + i);
+        }
+        keys.add(TeaParty.TEACAKE);
         keys.addAll(List.of("mirror", "unicorn", "hostess", "jewelbox", "parrot", "giftbox", "giftbox", "goldbush:0", "goldbush:7"));
         for (int i = 0; i < EveningRules.GIFTS; i++) {
             keys.add("gift:" + i);
@@ -61,17 +71,17 @@ class CastleRoomsTest {
         // the places worth standing in: every room's middle, and the tea room and the dance floor more often
         List<String> spots = List.of("hall", "tea_room", "tea_room", "ballroom", "ballroom", "gallery", "tower_room",
                 "balcony");
-        int[] most = new int[2];
+        int[] most = new int[4];
         for (long seed = 0; seed < 60; seed++) {
             FakeStage stage = castle(seed);
+            stage.cushions = seed % 2 == 0;
             Random r = new Random(seed);
             if (seed % 3 == 0) { // a castle they have come to for months: everything there can be
                 stage.evening = "roses=tea,ball;rung=0;day=;boxes=2;gifts=5;gold=8;beds=" + "abcdefg".repeat(4) + "a.;owed=";
             }
             List<String> names = new ArrayList<>(List.of("Lilah", "Dad", "Gran"));
             for (int i = 0; i < 250; i++) {
-                stage.levelTapped = SkillLevel.values()[r.nextInt(3)];
-                stage.wishTapped = TeaRules.Food.values()[r.nextInt(8)];
+                stage.wishTapped = r.nextInt(8);
                 if (stage.players.isEmpty() || !names.isEmpty() && r.nextInt(25) == 0) {
                     stage.join(names.remove(0), r.nextBoolean());
                 }
@@ -79,6 +89,9 @@ class CastleRoomsTest {
                 if (r.nextInt(40) == 0) { // as if it had been played
                     stage.kit.evening().finished(List.of(p), CastleActivity.values()[r.nextInt(3)]);
                     stage.day += r.nextInt(2);
+                }
+                if (r.nextInt(12) == 0 && !stage.walking.remove(p.getUniqueId())) { // a key down, and up again
+                    stage.walking.add(p.getUniqueId());
                 }
                 switch (r.nextInt(12)) {
                     case 0, 1 -> {
@@ -109,8 +122,9 @@ class CastleRoomsTest {
                 }
             }
             // three activities in use at once, the whole garden, all the gifts, and one with the pack and one without it
-            assertTrue(stage.most <= (seed % 3 == 0 ? 440 : 330), "never too much at once: " + stage.most);
-            most[seed % 3 == 0 ? 1 : 0] = Math.max(most[seed % 3 == 0 ? 1 : 0], stage.most);
+            int kind = (seed % 3 == 0 ? 1 : 0) + (stage.cushions ? 2 : 0);
+            most[kind] = Math.max(most[kind], stage.most);
+            assertTrue(stage.most <= (seed % 3 == 0 ? 620 : 540), "never too much at once: " + stage.most);
             if (seed % 2 == 0) {
                 stage.castleStops();
             } else {
@@ -120,6 +134,7 @@ class CastleRoomsTest {
             assertTrue(stage.lids.isEmpty() && stage.hands.isEmpty() && stage.hats.isEmpty() && stage.crowns.isEmpty()
                     && stage.skies.isEmpty());
         }
-        System.out.println("most at once: " + most[0] + ", in a castle full of everything " + most[1]);
+        System.out.println("most at once: " + most[0] + ", in a castle full of everything " + most[1]
+                + "; with cushions of the server's own " + most[2] + " and " + most[3]);
     }
 }

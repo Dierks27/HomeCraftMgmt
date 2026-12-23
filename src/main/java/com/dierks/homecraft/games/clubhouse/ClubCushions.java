@@ -1,23 +1,19 @@
 package com.dierks.homecraft.games.clubhouse;
 
+import com.dierks.homecraft.games.world.Cushions;
 import com.dierks.homecraft.games.world.WorldEntities;
 import com.dierks.homecraft.util.Keys;
 import org.bukkit.Bukkit;
-import org.bukkit.DyeColor;
 import org.bukkit.Location;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
-import org.bukkit.material.Colorable;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Consumer;
 import java.util.logging.Logger;
 
 /**
@@ -49,26 +45,12 @@ final class ClubCushions {
 
     /** The cushion's entity type on this server, or {@code null} (26.2: no cushions). */
     static EntityType type() {
-        try {
-            EntityType t = Registry.ENTITY_TYPE.get(NamespacedKey.minecraft("cushion"));
-            return t != null && t.isSpawnable() && t.getEntityClass() != null ? t : null;
-        } catch (RuntimeException | LinkageError e) {
-            return null;
-        }
+        return Cushions.type();
     }
 
     /** Whether {@code e} is one of the Clubhouse's cushions. */
     static boolean ours(Entity e) {
         return WorldEntities.seat(e);
-    }
-
-    /** The dye of a seat's colour name, white for one this server doesn't know. */
-    static DyeColor dye(String name) {
-        try {
-            return DyeColor.valueOf(name);
-        } catch (IllegalArgumentException | NullPointerException e) {
-            return DyeColor.WHITE;
-        }
     }
 
     /** Once a second: a cushion on every seat of {@code room} while it is open; none when it isn't. */
@@ -105,14 +87,8 @@ final class ClubCushions {
             }
             try {
                 int n = i;
-                Entity made = spawn(w, new Location(w, s.x(), s.y(), s.z(), s.yaw(), 0f), type, c -> {
-                    c.setPersistent(false);
-                    c.setInvulnerable(true);
-                    c.getPersistentDataContainer().set(Keys.CLUB_SEAT, PersistentDataType.INTEGER, n);
-                    if (c instanceof Colorable col) {
-                        col.setColor(dye(s.color()));
-                    }
-                });
+                Entity made = Cushions.spawn(w, new Location(w, s.x(), s.y(), s.z(), s.yaw(), 0f), type, Cushions.dye(s.color()),
+                        c -> c.getPersistentDataContainer().set(Keys.CLUB_SEAT, PersistentDataType.INTEGER, n));
                 shown.put(i, made.getUniqueId());
             } catch (RuntimeException | LinkageError ex) {
                 if (!warned) {
@@ -122,12 +98,6 @@ final class ClubCushions {
                 return;
             }
         }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <T extends Entity> Entity spawn(World w, Location at, EntityType type, Consumer<Entity> setUp) {
-        Class<T> cls = (Class<T>) type.getEntityClass();
-        return w.spawn(at, cls, setUp::accept);
     }
 
     /** Every cushion comes down (the room closed or moved, or the Clubhouse stopped). */

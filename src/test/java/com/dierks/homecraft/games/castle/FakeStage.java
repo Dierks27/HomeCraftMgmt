@@ -1,6 +1,5 @@
 package com.dierks.homecraft.games.castle;
 
-import com.dierks.homecraft.games.SkillLevel;
 import com.dierks.homecraft.games.castle.CastleSite.Cell;
 import com.dierks.homecraft.games.castle.CastleSite.Spot;
 import org.bukkit.Material;
@@ -78,9 +77,8 @@ final class FakeStage implements CastleStage, CastleScreens {
     /** The chests and hat boxes whose lids are up. */
     final Set<Cell> lids = new HashSet<>();
     final Map<UUID, Map<String, Long>> counters = new HashMap<>();
-    /** What the next screen is answered with. */
-    SkillLevel levelTapped;
-    TeaRules.Food wishTapped;
+    /** Which picture of the next screen is tapped, or -1: none. */
+    int wishTapped = -1;
     final List<String> screens = new ArrayList<>();
     /** Whether anything can be put there (a chunk that isn't loaded). */
     boolean loaded = true;
@@ -93,6 +91,12 @@ final class FakeStage implements CastleStage, CastleScreens {
     /** What the evening said in the server's log. */
     final List<String> logged = new ArrayList<>();
     private final java.util.logging.Logger log = java.util.logging.Logger.getAnonymousLogger();
+    /** Whether the seats have their cushions here, for whoever looks at them. */
+    boolean cushioned;
+    /** Whether this server has cushions of its own; who presses a key to walk; who reaches as far as a block. */
+    boolean cushions;
+    final Set<UUID> walking = new HashSet<>();
+    final Set<UUID> reaching = new HashSet<>();
     /** Where whoever sits sits. */
     final Map<UUID, Spot> seats = new HashMap<>();
     /** What each sees for a sky ({@code null}: the world's own), and the tokens each was given. */
@@ -131,6 +135,30 @@ final class FakeStage implements CastleStage, CastleScreens {
     FakeStage(long seed) {
         kit.random().setSeed(seed);
         rooms.add(kit.evening());
+        CastleSeats seats = kit.seats();
+        rooms.add(new CastleRoom() { // one sits as in the castle; the cushions themselves only where a test asks for them
+            @Override
+            public void tick() {
+                seats.tick();
+            }
+
+            @Override
+            public void second() {
+                if (cushioned) {
+                    seats.second();
+                }
+            }
+
+            @Override
+            public void left(UUID player) {
+                seats.left(player);
+            }
+
+            @Override
+            public void stop() {
+                seats.stop();
+            }
+        });
         kit.evening().after(a -> rooms.stream().anyMatch(r -> r.busy() && (a == null || r.activity() == a)));
         log.setUseParentHandlers(false);
         log.addHandler(new java.util.logging.Handler() {
@@ -205,6 +233,7 @@ final class FakeStage implements CastleStage, CastleScreens {
         where.remove(p);
         hands.remove(p.getUniqueId());
         hats.remove(p.getUniqueId());
+        kit.levels().forget(p.getUniqueId());
         rooms.forEach(r -> r.left(p.getUniqueId()));
         if (players.isEmpty()) {
             rooms.forEach(CastleRoom::stop);
@@ -273,6 +302,9 @@ final class FakeStage implements CastleStage, CastleScreens {
         if (!loaded) {
             return null;
         }
+        if (thing instanceof Cushion && !cushions) {
+            throw new AssertionError("this server has no cushions");
+        }
         Standing s = new Standing();
         s.thing = thing;
         s.at = at;
@@ -319,6 +351,11 @@ final class FakeStage implements CastleStage, CastleScreens {
     }
 
     @Override
+    public boolean cushions() {
+        return cushions;
+    }
+
+    @Override
     public List<Player> viewers() {
         return List.copyOf(players);
     }
@@ -340,6 +377,20 @@ final class FakeStage implements CastleStage, CastleScreens {
     @Override
     public Spot where(Player player) {
         return where.get(player);
+    }
+
+    @Override
+    public boolean moves(Player player) {
+        return walking.contains(player.getUniqueId());
+    }
+
+    @Override
+    public void reach(Player player, boolean far) {
+        if (far) {
+            reaching.add(player.getUniqueId());
+        } else {
+            reaching.remove(player.getUniqueId());
+        }
     }
 
     @Override
@@ -542,18 +593,10 @@ final class FakeStage implements CastleStage, CastleScreens {
     // ---- the screens --------------------------------------------------------------------------------------------------------------
 
     @Override
-    public void askLevel(Player player, SkillLevel now, Consumer<SkillLevel> then) {
-        screens.add("level");
-        if (levelTapped != null) {
-            then.accept(levelTapped);
-        }
-    }
-
-    @Override
-    public void askWish(Player player, Consumer<TeaRules.Food> then) {
+    public void askWish(Player player, List<TeaRules.Food> choices, Consumer<TeaRules.Food> then) {
         screens.add("wish");
-        if (wishTapped != null) {
-            then.accept(wishTapped);
+        if (wishTapped >= 0) {
+            then.accept(choices.get(wishTapped % choices.size()));
         }
     }
 

@@ -7,9 +7,7 @@ import com.dierks.homecraft.dressup.Goal;
 import com.dierks.homecraft.dressup.Outfit;
 import com.dierks.homecraft.dressup.Piece;
 import com.dierks.homecraft.dressup.WardrobePage;
-import com.dierks.homecraft.games.SkillLevel;
 import com.dierks.homecraft.gui.dressup.WardrobeMenu;
-import com.dierks.homecraft.gui.games.castle.CastleLevelMenu;
 import com.dierks.homecraft.gui.games.castle.CastleWishMenu;
 import org.bukkit.entity.Player;
 
@@ -29,23 +27,14 @@ final class LiveCastleScreens implements CastleScreens {
     }
 
     @Override
-    public void askLevel(Player player, SkillLevel now, Consumer<SkillLevel> then) {
-        new CastleLevelMenu(game.plugin(), game, player, now, chosen -> {
-            if (game.visiting(player.getUniqueId())) {
-                then.accept(chosen);
-            }
-        }).open(player);
-    }
-
-    @Override
-    public void askWish(Player player, Consumer<TeaRules.Food> then) {
+    public void askWish(Player player, List<TeaRules.Food> choices, Consumer<TeaRules.Food> then) {
         List<CastleWishMenu.Choice> foods = new ArrayList<>();
-        for (TeaRules.Food f : TeaRules.Food.values()) {
+        for (TeaRules.Food f : choices) {
             foods.add(new CastleWishMenu.Choice(f.art(), f.label()));
         }
         new CastleWishMenu(game.plugin(), game, player, foods, stage.draws(player), n -> {
             if (game.visiting(player.getUniqueId())) {
-                then.accept(TeaRules.Food.values()[n]);
+                then.accept(choices.get(n));
             }
         }).open(player);
     }

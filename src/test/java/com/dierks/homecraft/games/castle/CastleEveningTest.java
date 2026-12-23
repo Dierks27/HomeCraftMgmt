@@ -516,6 +516,9 @@ class CastleEveningTest {
                 if (s.thing instanceof Shown d && "hcm:castle_giftbox".equals(d.model())) {
                     before |= s.at.z() > b.z() + 2 && Math.abs(s.at.x() - b.x()) < 1 && s.at.y() - b.y() < 3;
                     over |= Math.abs(s.at.z() - b.z()) < 0.5 && s.at.y() - b.y() >= 2;
+                    if (Math.abs(s.at.z() - b.z()) < 3 && s.at.z() < b.z() + 1) { // on the balcony and in the door
+                        assertTrue(s.at.y() - b.y() > 1.95 && d.sx() < 0.7, "in nobody's face: " + s.at + " " + d.sx());
+                    }
                 }
             }
             if (t == 20) {
@@ -527,6 +530,12 @@ class CastleEveningTest {
         Cell c = FakeStage.SITE.cell("gift_box");
         assertTrue(stage.standing.values().stream().anyMatch(s -> s.thing instanceof Shown d && "hcm:castle_giftbox".equals(d.model())
                 && s.at.x() == c.x() + 0.5 && s.at.y() == c.y() && s.at.z() == c.z() + 0.5), "it stands where it is opened");
+        stage.run(20 - (int) (stage.now / 50) % 20 + 12); // between two hops of its lid
+        List<Shown> parts = stage.standing.values().stream().filter(s -> s.thing instanceof Shown d && d.model() != null
+                && d.model().startsWith("hcm:castle_gift") && s.at.z() == c.z() + 0.5).map(s -> (Shown) s.thing).toList();
+        assertEquals(2, parts.size());
+        assertEquals(parts.get(0).sx(), parts.get(1).sx(), 1e-9);
+        assertTrue(parts.get(0).sx() > 1.3 && Math.max(parts.get(0).up(), parts.get(1).up()) > 0.9, "as big as she is, with its lid on");
         stage.tap(lilah, "giftbox");
         stage.tap(lilah, "giftbox");
         assertEquals(0, rules().gifts(), "a tap while it was in the air was none");

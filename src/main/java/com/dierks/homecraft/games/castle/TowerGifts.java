@@ -53,6 +53,9 @@ final class TowerGifts {
     private static final String BOX = "giftbox";
     private static final String GIFT = "gift:";
     private static final double BIG = 1.35;
+    /** As it floats in, and how high on the box its lid lies. */
+    private static final double SMALL = 0.62;
+    private static final double LID = 11 / 16.0;
     /** Which of the planner's five places each gift has. */
     private static final int[] PLACE = {2, 0, 4, 1, 3};
     private static final List<String> ART = List.of("castle_music_box", "castle_basket", "castle_star_lamp", "castle_rocking_horse",
@@ -172,10 +175,12 @@ final class TowerGifts {
             kit.stage().sound(b, "block.note_block.bell", 1, 1.5);
             kit.stage().sparkle(there.plus(0, 0.8, 0), Particle.CHERRY_LEAVES, 30, 0.9, 0);
         });
-        glide(54, b.plus(0, 2.1, -0.1), 10); // over their heads
-        glide(64, b.plus(0, 1.35, -2), 8); // through the door
-        glide(72, b.plus(0, 1.3, -4), 7);
+        set.after(46, () -> size(SMALL, 8)); // so that it fits through the door over their heads, and is in nobody's face
+        glide(54, b.plus(0, 2.35, -0.1), 10);
+        glide(64, b.plus(0, 2.3, -2), 8);
+        glide(72, b.plus(0, 2.1, -4), 7);
         glide(79, at, COMES - 80);
+        set.after(80, () -> size(BIG, COMES - 82));
         set.after(COMES, () -> {
             arriving = false;
             down(at);
@@ -194,9 +199,14 @@ final class TowerGifts {
         });
     }
 
+    private void size(double big, int ticks) {
+        set.props().size("box.body", big, ticks);
+        set.props().size("box.lid", big, LID * big, ticks);
+    }
+
     private void box(Spot at) {
         set.props().put("box.body", Prop.art("castle_giftbox", at).scale(BIG).light(15));
-        set.props().put("box.lid", Prop.art("castle_giftlid", at).scale(BIG).shift(0, 11 / 16.0 * BIG, 0).light(15));
+        set.props().put("box.lid", Prop.art("castle_giftlid", at).scale(BIG).shift(0, LID * BIG, 0).light(15));
     }
 
     /** It is in its place, to be tapped. */

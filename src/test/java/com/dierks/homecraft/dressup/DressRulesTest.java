@@ -2,9 +2,12 @@ package com.dierks.homecraft.dressup;
 
 import com.dierks.homecraft.dressup.DressRules.Act;
 import com.dierks.homecraft.dressup.DressRules.Buy;
+import com.dierks.homecraft.dressup.DressRules.Click;
+import com.dierks.homecraft.dressup.DressRules.Report;
 import com.dierks.homecraft.dressup.DressRules.Facts;
 import com.dierks.homecraft.dressup.DressRules.Look;
 import com.dierks.homecraft.dressup.DressRules.Mode;
+import com.dierks.homecraft.dressup.DressRules.State;
 import com.dierks.homecraft.dressup.Piece.Kind;
 import org.bukkit.inventory.EquipmentSlot;
 import org.junit.jupiter.api.Test;
@@ -106,6 +109,96 @@ class DressRulesTest {
         assertEquals(8.0, DressRules.asBareHeaded(6, 0), 1e-9);
         assertEquals(6.0, DressRules.asBareHeaded(6, 6), 1e-9, "nothing new: nothing added");
         assertEquals(8.0, DressRules.asBareHeaded(6, -1), 1e-9);
+    }
+
+    // ---- off with a click ------------------------------------------------------------------------------------------
+
+    @Test
+    void aClickOnAPieceTakesItOffAndArmourMakesItMakeWay() {
+        for (State there : new State[]{State.PLACEHOLDER, State.SKINNED}) {
+            assertEquals(Click.TAKE_OFF, DressRules.click(there, false, false), "an empty hand, a shift-click, the drop key");
+            assertEquals(Click.MAKE_WAY, DressRules.click(there, true, true), "a real helmet on its way in");
+            assertEquals(Click.REFUSE, DressRules.click(there, true, false), "a flower on the cursor goes on no head");
+        }
+        for (State there : new State[]{State.EMPTY, State.ARMOUR, State.OTHER}) {
+            for (boolean coming : new boolean[]{true, false}) {
+                assertEquals(Click.LEAVE, DressRules.click(there, coming, coming), "nothing of dress-up's: vanilla's own click");
+            }
+        }
+    }
+
+    @Test
+    void aDressComesOffWholeAndTheWingsWithTheNextClick() {
+        Outfit all = Outfit.NONE.with(GOLD).with(PINK).with(RUBY).with(FAIRY);
+        assertEquals(Kind.HEAD, DressRules.offAt(EquipmentSlot.HEAD, all));
+        assertEquals(Kind.SHOES, DressRules.offAt(EquipmentSlot.FEET, all));
+        assertEquals(Kind.DRESS, DressRules.offAt(EquipmentSlot.LEGS, all));
+        assertEquals(Kind.DRESS, DressRules.offAt(EquipmentSlot.CHEST, all));
+        Outfit bare = all.without(Kind.DRESS);
+        assertNull(DressRules.looks(bare).get(EquipmentSlot.LEGS), "off the legs too");
+        assertEquals("wings_fairy", DressRules.looks(bare).get(EquipmentSlot.CHEST).key(), "the wings stay");
+        assertEquals(Kind.WINGS, DressRules.offAt(EquipmentSlot.CHEST, bare));
+        assertNull(DressRules.offAt(EquipmentSlot.LEGS, bare));
+        assertNull(DressRules.offAt(EquipmentSlot.CHEST, bare.without(Kind.WINGS)));
+        assertNull(DressRules.offAt(EquipmentSlot.HAND, all));
+        assertNull(DressRules.offAt(EquipmentSlot.HEAD, null));
+        // whatever is on and whichever slot is clicked, clicking it empties it in the end, and only what shows there goes
+        for (Outfit o : new Outfit[]{all, bare, Outfit.NONE.with(PINK), Outfit.NONE.with(GOLD).with(FAIRY)}) {
+            for (EquipmentSlot slot : DressRules.SLOTS) {
+                Outfit now = o;
+                int clicks = 0;
+                for (Kind off = DressRules.offAt(slot, now); off != null; off = DressRules.offAt(slot, now)) {
+                    assertNotNull(DressRules.looks(now).get(slot), "a piece that comes off here shows here");
+                    now = now.without(off);
+                    assertTrue(++clicks <= 2);
+                }
+                assertNull(DressRules.looks(now).get(slot), slot + " of " + o);
+            }
+        }
+    }
+
+    /**
+     * What is put on last is what shows: once the pieces that hide a slot are off, armour there is drawn as armour. And a
+     * piece that came off stays off: the look-over puts back only what the outfit has.
+     */
+    @Test
+    void armourPutOnByHandLooksLikeArmourAndNothingComesBackByItself() {
+        Outfit all = Outfit.NONE.with(GOLD).with(PINK).with(RUBY).with(FAIRY);
+        for (EquipmentSlot slot : DressRules.SLOTS) {
+            Outfit now = all;
+            for (Kind kind : DressRules.hiding(slot)) {
+                now = now.without(kind);
+            }
+            Look left = DressRules.looks(now).get(slot);
+            assertNull(left, "nothing hides " + slot);
+            for (boolean draws : new boolean[]{true, false}) {
+                assertEquals(Act.KEEP, DressRules.plan(left, draws, Facts.armour(false)));
+                assertEquals(Act.UNSKIN, DressRules.plan(left, draws, Facts.skinned("dress_pink", false)));
+                assertEquals(Act.KEEP, DressRules.plan(left, draws, Facts.EMPTY), "an empty slot stays empty");
+                assertEquals(Act.REMOVE, DressRules.plan(left, draws, Facts.placeholder("crown_gold", draws, true)));
+            }
+        }
+        assertEquals(Set.of("crown_gold", "shoes_ruby"), all.without(Kind.DRESS).without(Kind.WINGS).ids(),
+                "a chestplate sends the dress and the wings away, not the crown and the shoes");
+        assertEquals(List.of(), DressRules.hiding(EquipmentSlot.HAND));
+    }
+
+    /** In creative the client reports by itself where things went: what came off a slot turns up a second time. */
+    @Test
+    void creativeMakesNoSecondChestplate() {
+        for (boolean from : new boolean[]{true, false}) {
+            assertEquals(Report.REFUSE, DressRules.report(State.SKINNED, from, false),
+                    "a shift-click or the drop key took the dress off: the chestplate under it stayed on");
+            assertEquals(Report.LEAVE, DressRules.report(State.SKINNED, from, true), "really swapped out by another");
+            for (boolean out : new boolean[]{true, false}) {
+                for (State real : new State[]{State.EMPTY, State.ARMOUR, State.OTHER}) {
+                    assertEquals(Report.LEAVE, DressRules.report(real, from, out));
+                }
+                assertEquals(Report.EMPTY, DressRules.report(State.PLACEHOLDER, true, out),
+                        "the helmet went from here onto the head: it isn't here any more");
+                assertEquals(Report.REFUSE, DressRules.report(State.PLACEHOLDER, false, out), "a crown is no item");
+            }
+        }
     }
 
     // ---- making way, and showing by packets ------------------------------------------------------------------------
@@ -530,5 +623,36 @@ class DressRulesTest {
             }
         }
         assertEquals(List.of(Goal.values()), withPieces);
+    }
+
+    @Test
+    void anEarnedPieceNeverLandsOnWhatTheOtherIsWearing() {
+        Piece top = DressCatalog.get("hat_top");
+        Piece star = DressCatalog.get("tiara_star");
+        Piece rose = DressCatalog.get(DressCatalog.ROSE_TIARA);
+        Outfit hers = Outfit.of(List.of("crown_gold", "dress_pink"));
+        Outfit his = Outfit.of(List.of("suit_tuxedo", "shoes_patent"));
+        assertFalse(DressRules.goesOn(top, hers), "her first tea party doesn't put a top hat over her crown");
+        assertTrue(DressRules.goesOn(top, his));
+        assertTrue(DressRules.goesOn(top, Outfit.NONE));
+        assertTrue(DressRules.goesOn(top, Outfit.of(List.of("shoes_brogue"))), "nothing of the princess's on");
+        assertTrue(DressRules.goesOn(top, his.with(DressCatalog.get("crown_gold"))), "a suit says whose it is");
+        assertFalse(DressRules.goesOn(top, Outfit.of(List.of("shoes_ruby"))));
+        assertTrue(DressRules.goesOn(star, hers));
+        assertTrue(DressRules.goesOn(star, Outfit.NONE));
+        assertFalse(DressRules.goesOn(star, his), "nor a tiara on a gentleman's top hat");
+        assertTrue(DressRules.goesOn(rose, his), "the crowning promises the Rose Tiara to whoever found it");
+        assertTrue(DressRules.goesOn(rose, hers));
+        assertFalse(DressRules.goesOn(null, hers));
+    }
+
+    @Test
+    void aTiaraEarnedAtTheCastlesMirrorIsNotPutOnWhoeverCameForATuxedo() {
+        Piece star = DressCatalog.get("tiara_star");
+        assertFalse(DressRules.goesOnAtMirror(star, Outfit.NONE, WardrobePage.GENTLEMAN), "he tapped the tuxedo");
+        assertFalse(DressRules.goesOnAtMirror(star, Outfit.NONE, null), "or Lady Thimble");
+        assertTrue(DressRules.goesOnAtMirror(star, Outfit.NONE, WardrobePage.PRINCESS), "she tapped the dress");
+        assertTrue(DressRules.goesOnAtMirror(star, Outfit.of(List.of("dress_pink")), null), "the mirror upstairs");
+        assertFalse(DressRules.goesOnAtMirror(star, Outfit.of(List.of("suit_tuxedo")), null));
     }
 }

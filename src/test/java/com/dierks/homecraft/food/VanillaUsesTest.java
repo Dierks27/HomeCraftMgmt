@@ -327,7 +327,9 @@ class VanillaUsesTest {
     void anItemOnAnOldBaseIsSettledWhereTheLookOverReachesIt() throws IOException {
         String items = source("KitchenItems.java");
         // settled() hands back the item of the day itself, as many as there were: never the old stack with a new model
-        assertTrue(items.contains("ItemStack want = kept(id, on && FoodArt.draws(id));"));
+        assertTrue(items.contains("ItemStack want = kept(id, on && packModel(id) != null);"));
+        assertTrue(items.contains("MirrorItem.MODEL : FoodArt.draws(id) ? FoodArt.modelId(id) : null;"),
+                "a food's own picture (and the house mirror's, which is looked after with them)");
         assertTrue(items.contains("if (item.isSimilar(want)) {"), "an item of another material is not similar");
         assertTrue(items.contains("ItemStack out = want.clone();\n        out.setAmount(item.getAmount());"),
                 "the item of the day, as many as went in");

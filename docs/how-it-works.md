@@ -58,6 +58,22 @@ A hat or trophy you place stays put: pistons, water, lava, TNT and withers can't
 you (or an admin) can break it. It goes back in your bag (or your Mailbox, if your bag is full).
 **Tap a placed Arcade Trophy and the Arcade opens** (crouch to build next to it instead).
 
+## Dress-up
+
+Type `/hcm wardrobe`, or tap a mirror. Tap a crown, a dress, shoes or wings to put them on, tap again to take them off.
+
+- **Off with a click.** At home, open your bag and click the crown (or the dress, the shoes, the wings) where your
+  armor goes: it is back in the Wardrobe, and it stays there until you put it on again.
+- **Armor.** Put on a helmet and you see the helmet: the crown goes back to the Wardrobe by itself. Put the crown on in
+  the Wardrobe while you wear the helmet and you see the crown, and the helmet still protects you.
+- **A mirror for your house.** At a crafting table: a small flower in the top middle, two blocks of glass under it, and
+  a gold ingot in each of the other six squares. (`/hcm wardrobe mirror` shows it.) Put it against a wall or in the
+  middle of a room; it is three blocks tall and needs a little room on both sides. It is a closed case with a painted back, pretty
+  from every side; only through the glass you see yourself: your crown, your dress, your wings, your armor, the flower in
+  your hand (a sword or a tool is too long for it). Crouch in a dress and you curtsy. Tap it and the Wardrobe opens.
+  Dressed up, turn all the way round in front of it and see what happens!
+- **Taking it down.** Crouch and hit it. You get it back and can put it up somewhere else.
+
 ## Looks that run out, and buying again
 
 Hats, caps and trails you wear are **yours for a while**: hats and caps for 90 days, trails for 30.

@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.71.0-royal-evening`
+- **Version:** `0.72.0-suit-up`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,20 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.72.0: suits for Dad, and a mirror for her house.** Lilah's rule: nobody comes into the castle without dressing up. The owner:
+"Well, Dad isn't going to wear a dress. So I'm going to need a bunch of handsome tuxedo type of things".
+- **The gentleman's page** of the Wardrobe (the top hat at the bottom right): eight suits, six hats and funny faces, four pairs of
+  shoes and three capes. The Black Tuxedo and the Patent Shoes are everybody's; most others cost 10 to 80 tokens; the Top Hat is
+  for a finished tea party, the Starlight Suit for three balls, the Straw Hat for ten fish. Suits match her dresses.
+- **The castle notices:** a sparkle for whoever dressed up, a bow for a gentleman, and a mirror on the plaza for whoever is in
+  plain clothes (the tuxedo opens the suits, the dress the dresses). At the ball the ladies dance with gentlemen in matching suits.
+- **A Wardrobe Mirror to craft:** a small flower in the top middle, two glass blocks under it, gold ingots in the other six squares
+  (`recipes.mirror`). Against a wall or free in a room; it shows you in what you are wearing. A tap opens the Wardrobe; crouch and
+  hit takes it down. It has a closed case, as the Clubhouse's mirror has now: nobody is seen standing behind it. `/hcm give mirror`.
+- **Off with a click:** at home a crown, dress, shoes, suit or wings come off in the armour slots like armour, back into the
+  Wardrobe. Armour put on by hand looks like armour.
+- **Back to 0.71.0:** the jar alone (take crafted mirrors down first: the older version leaves their invisible blocks standing).
 
 **0.71.0: Rosebell Castle is whole, and Sky Rings shows the way.** The owner, after the first evening at tea: "Oh my gosh this is
 amazing"; and of the flying game: "there is nothing that tells you or shows you or indicates what the next ring is".

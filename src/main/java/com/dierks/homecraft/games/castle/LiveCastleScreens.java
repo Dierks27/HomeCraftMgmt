@@ -1,7 +1,12 @@
 package com.dierks.homecraft.games.castle;
 
+import com.dierks.homecraft.dressup.DressCatalog;
+import com.dierks.homecraft.dressup.DressRules;
 import com.dierks.homecraft.dressup.DressService;
 import com.dierks.homecraft.dressup.Goal;
+import com.dierks.homecraft.dressup.Outfit;
+import com.dierks.homecraft.dressup.Piece;
+import com.dierks.homecraft.dressup.WardrobePage;
 import com.dierks.homecraft.games.SkillLevel;
 import com.dierks.homecraft.gui.dressup.WardrobeMenu;
 import com.dierks.homecraft.gui.games.castle.CastleLevelMenu;
@@ -46,10 +51,17 @@ final class LiveCastleScreens implements CastleScreens {
     }
 
     @Override
-    public void wardrobe(Player player) {
+    public void wardrobe(Player player, WardrobePage page) {
         DressService wardrobe = game.plugin().wardrobe();
         if (wardrobe != null && wardrobe.on(player)) {
-            wardrobe.count(player, Goal.MIRROR, 1); // as the Clubhouse's mirror does
+            if (page != null) {
+                wardrobe.turnPage(player, page);
+            }
+            if (wardrobe.tally(player, Goal.MIRROR, 1)) { // as the Clubhouse's mirror does
+                Piece prize = DressCatalog.earnedBy(Goal.MIRROR);
+                Outfit on = wardrobe.outfit(player.getUniqueId());
+                wardrobe.earned(player, prize, DressRules.goesOnAtMirror(prize, on, page));
+            }
         }
         WardrobeMenu.open(game.plugin(), player, null);
     }

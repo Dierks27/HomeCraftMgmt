@@ -7,6 +7,7 @@ import com.dierks.homecraft.dressup.DressDao;
 import com.dierks.homecraft.dressup.DressService;
 import com.dierks.homecraft.dressup.Goal;
 import com.dierks.homecraft.dressup.Piece;
+import com.dierks.homecraft.gui.dressup.MirrorRecipeMenu;
 import com.dierks.homecraft.gui.dressup.WardrobeMenu;
 import com.dierks.homecraft.util.Text;
 import org.bukkit.Bukkit;
@@ -22,13 +23,14 @@ import java.util.UUID;
 import java.util.logging.Level;
 
 /**
- * {@code /hcm wardrobe}: the dress-up Wardrobe's picture screen, for everyone ({@link DressService#USE}); and for admins
+ * {@code /hcm wardrobe}: the dress-up Wardrobe's picture screen, for everyone ({@link DressService#USE}), and
+ * {@code mirror}, how to make a mirror for a house; and for admins
  * (hcm.admin) {@code give <player> <piece|all>}, {@code take <player> <piece|all>}, {@code list} and
  * {@code status [player]}. The words are checked before the plugin is touched ({@link #argsError}).
  */
 public final class WardrobeCommand {
 
-    static final String USAGE = "Usage: /hcm wardrobe | /hcm wardrobe give|take <player> <piece|all> | /hcm wardrobe"
+    static final String USAGE = "Usage: /hcm wardrobe | /hcm wardrobe mirror | /hcm wardrobe give|take <player> <piece|all> | /hcm wardrobe"
             + " list | /hcm wardrobe status [player]";
 
     private WardrobeCommand() {
@@ -50,7 +52,7 @@ public final class WardrobeCommand {
                 }
                 return null;
             }
-            case "list" -> {
+            case "list", "mirror" -> {
                 return args.length == 2 ? null : USAGE;
             }
             case "status" -> {
@@ -64,7 +66,8 @@ public final class WardrobeCommand {
 
     /** {@code /hcm wardrobe ...}: {@code args[0]} is "wardrobe". */
     public static void handle(HomeCraftManagement plugin, CommandSender sender, String[] args) {
-        boolean admin = args.length >= 2;
+        boolean recipe = args.length == 2 && args[1].equalsIgnoreCase("mirror");
+        boolean admin = args.length >= 2 && !recipe;
         if (admin && !sender.hasPermission("hcm.admin")) {
             sender.sendMessage(Text.of("&cYou don't have permission."));
             return;
@@ -88,7 +91,11 @@ public final class WardrobeCommand {
                 sender.sendMessage(Text.of("&cYou don't have permission."));
                 return;
             }
-            WardrobeMenu.open(plugin, player, null);
+            if (recipe) {
+                MirrorRecipeMenu.open(plugin, player, null);
+            } else {
+                WardrobeMenu.open(plugin, player, null);
+            }
             return;
         }
         switch (args[1].toLowerCase(Locale.ROOT)) {
@@ -158,6 +165,9 @@ public final class WardrobeCommand {
                     + String.join(", ", service.settings().showIn())));
             ClubMirror mirror = service.mirror();
             sender.sendMessage(Text.of("&7  Mirror: " + (mirror == null ? "off" : mirror.statusLine())));
+            if (service.houseMirrors() != null) {
+                sender.sendMessage(Text.of("&7  " + service.houseMirrors().statusLine()));
+            }
             for (Player p : Bukkit.getOnlinePlayers()) {
                 sender.sendMessage(Text.of("&7  " + service.statusLine(p)));
             }
@@ -199,10 +209,13 @@ public final class WardrobeCommand {
     /** The tab list for {@code /hcm wardrobe ...}. */
     static List<String> complete(CommandSender sender, String[] args) {
         List<String> out = new ArrayList<>();
+        String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
+        if (args.length == 2 && "mirror".startsWith(typed)) {
+            out.add("mirror");
+        }
         if (!sender.hasPermission("hcm.admin")) {
             return out;
         }
-        String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
         if (args.length == 2) {
             for (String s : List.of("give", "take", "list", "status")) {
                 if (s.startsWith(typed)) {

@@ -30,7 +30,13 @@ import java.util.Set;
  *   <li><b>The slot holds anything else</b> (an elytra, a pumpkin, a Prize Counter hat): nothing. The piece stays chosen
  *   and shows again when the slot is free.</li>
  * </ul>
- * So the real items in an inventory are the same before and after any number of changes of outfit ({@link #reconcile}
+ * <b>Taking it off by hand.</b> At home a piece comes off the way armour does: a click, a shift-click, a number key or
+ * the drop key on it puts it back in the Wardrobe ({@link #click}, {@link #offAt}), one layer at a time: the dress, then
+ * the wings, then the real armour that was under them. And what is put on last is what shows: armour put on by hand sends
+ * the pieces it would be hidden by back to the Wardrobe ({@link #hiding}), while a piece put on in the Wardrobe is drawn
+ * over the armour that is on.
+ *
+ * <p>So the real items in an inventory are the same before and after any number of changes of outfit ({@link #reconcile}
  * only edits how one looks, and makes or deletes placeholders), and there is no second, hidden set of armour to exploit.
  */
 public final class DressRules {
@@ -251,6 +257,86 @@ public final class DressRules {
         };
     }
 
+    // ---- by hand ---------------------------------------------------------------------------------------------------
+
+    /** What becomes of a click on an armour slot at home. */
+    public enum Click {
+        /** Nothing of dress-up's is in the slot: the game's own business. */
+        LEAVE,
+        /** Real armour is on its way into the slot: the piece makes way and the game does the rest. */
+        MAKE_WAY,
+        /** The piece comes off, back to the Wardrobe; the click moves nothing. */
+        TAKE_OFF,
+        /** Something that doesn't go there: the click does nothing, as on any armour slot. */
+        REFUSE
+    }
+
+    /**
+     * What a click on an armour slot does.
+     *
+     * @param have   what is in the slot
+     * @param coming whether the click brings a real item with it (on the cursor, from a hot bar slot, from the off hand)
+     * @param fits   whether that item is worn in this slot
+     */
+    public static Click click(State have, boolean coming, boolean fits) {
+        if (have != State.PLACEHOLDER && have != State.SKINNED) {
+            return Click.LEAVE;
+        }
+        return !coming ? Click.TAKE_OFF : fits ? Click.MAKE_WAY : Click.REFUSE;
+    }
+
+    /** What becomes of a creative client's report that one of dress-up's things is now in the bag, or was dropped. */
+    public enum Report {
+        /** The game's own business. */
+        LEAVE,
+        /** It never left the armour slot: refused, and the client is told what is really there. */
+        REFUSE,
+        /** The other half of a swap that put real armour on: refused, and the place it came from is empty now. */
+        EMPTY
+    }
+
+    /**
+     * A creative client moves things by itself and reports each place that changed, so what came off an armour slot turns
+     * up a second time, in the bag or on the ground. A placeholder never belongs there. Real armour drawn as a piece
+     * stayed on when its piece came off, and a copy of it would be a second one; only what was really swapped out of the
+     * slot by other armour may land.
+     *
+     * @param what        what is reported there
+     * @param cameFrom    whether the place still holds the armour that has just gone on from it
+     * @param swappedOut  whether this very armour was swapped out of its slot a moment ago
+     */
+    public static Report report(State what, boolean cameFrom, boolean swappedOut) {
+        return switch (what) {
+            case PLACEHOLDER -> cameFrom ? Report.EMPTY : Report.REFUSE;
+            case SKINNED -> swappedOut ? Report.LEAVE : Report.REFUSE;
+            default -> Report.LEAVE;
+        };
+    }
+
+    /**
+     * The piece that comes off when {@code slot} is clicked, or null when nothing of the outfit shows there. A dress fills
+     * the chest and the legs and comes off whole from either; wings worn with it stay, and come off with the next click.
+     */
+    public static Kind offAt(EquipmentSlot slot, Outfit on) {
+        for (Kind kind : hiding(slot)) {
+            if (on != null && on.get(kind) != null) {
+                return kind;
+            }
+        }
+        return null;
+    }
+
+    /** The kinds of piece drawn over an armour slot, the outermost first: what armour put on there by hand sends away. */
+    public static List<Kind> hiding(EquipmentSlot slot) {
+        return switch (slot) {
+            case HEAD -> List.of(Kind.HEAD);
+            case CHEST -> List.of(Kind.DRESS, Kind.WINGS);
+            case LEGS -> List.of(Kind.DRESS);
+            case FEET -> List.of(Kind.SHOES);
+            default -> List.of();
+        };
+    }
+
     // ---- a whole inventory -----------------------------------------------------------------------------------------
 
     /**
@@ -410,6 +496,42 @@ public final class DressRules {
             return "No such piece.";
         }
         return owns(piece, rows) ? null : "That isn't yours yet.";
+    }
+
+    /**
+     * Whether a piece just earned by a goal goes on by itself: a gentleman's only on somebody in a suit or with nothing of
+     * the princess's on, a princess's on anybody who isn't in a suit (a top hat never lands on a crown in the middle of her
+     * tea party, nor a crown on his top hat). The Rose Tiara always does: the crowning is what it is for. Whatever doesn't go
+     * on waits in the Wardrobe.
+     */
+    public static boolean goesOn(Piece prize, Outfit outfit) {
+        if (prize == null) {
+            return false;
+        }
+        if (prize.id().equals(DressCatalog.ROSE_TIARA) || outfit == null) {
+            return true;
+        }
+        boolean suit = DressCatalog.suit(outfit.get(Kind.DRESS));
+        if (DressCatalog.page(prize) == WardrobePage.PRINCESS) {
+            return !suit;
+        }
+        for (Kind kind : Kind.values()) {
+            Piece on = outfit.get(kind);
+            if (!suit && on != null && DressCatalog.page(on) == WardrobePage.PRINCESS) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The same for what the first tap on one of the castle's mirrors earns (the Star Tiara), {@code page} being the picture
+     * that was tapped, or null: those mirrors are where somebody in plain clothes comes to dress up, so on somebody with no
+     * dress and no suit it goes only when they tapped the dress. A tiara is nothing for whoever came for a tuxedo.
+     */
+    public static boolean goesOnAtMirror(Piece prize, Outfit outfit, WardrobePage page) {
+        boolean plain = outfit == null || outfit.get(Kind.DRESS) == null;
+        return goesOn(prize, outfit) && (page == WardrobePage.PRINCESS || page == null && !plain);
     }
 
     /** How a buy ends. */

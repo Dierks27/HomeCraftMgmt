@@ -1249,6 +1249,10 @@ recipes:
   sound_muffler:
     shape: ["WWW", "WNW", "WWW"]
     ingredients: { W: "#wool", N: NOTE_BLOCK }
+  # The Wardrobe Mirror for a house (dressup.house_mirror): glass between two gold posts, any small flower on top.
+  mirror:
+    shape: ["GFG", "GPG", "GPG"]
+    ingredients: { G: GOLD_INGOT, F: "#small_flowers", P: GLASS }
 
 # ---------------------------------------------------------------------
 #  The Sound Muffler — a block that hushes noisy things near it.
@@ -3520,12 +3524,16 @@ wand:
 # ---------------------------------------------------------------------
 #  Dress-up: the Wardrobe
 #  Crowns and tiaras, dresses, sparkly shoes and fairy wings to put on, as
-#  pictures: /hcm wardrobe, or tap the mirror in the Clubhouse. They are for
+#  pictures: /hcm wardrobe, or tap the mirror in the Clubhouse or one of your
+#  own (house_mirror). At home a piece comes off with a click on it in the
+#  armour slot, and armour put on by hand sends it back too. They are for
 #  looks only (no protection), are never dropped or lost on death, and sit
 #  with real armour: an empty armour slot shows the piece, plain armour in
 #  the slot is drawn as the piece and keeps working, and nothing of dress-up
 #  can be taken out, traded or kept. Everyone starts with the Gold Crown and
 #  the Pink Dress; the rest is bought with tokens or earned by a small goal.
+#  A second page (tap the top hat at the bottom right) has hats, suits, shoes
+#  and capes for a gentleman; the Black Tuxedo and its shoes are everyone's.
 #  A player without the hcm.wardrobe.use permission is not dressed at all.
 #  Players without the server's pack see gold, chain and dyed leather instead.
 #  Admins: /hcm wardrobe give|take <player> <piece|all> | list | status [player].
@@ -3538,6 +3546,9 @@ dressup:
   # Only the Clubhouse, the Hub and Rosebell Castle are sensible here; in every other game nobody is dressed.
   show_in: [clubhouse, hub, castle]
   mirror: true                  # the mirror in the Clubhouse's Foyer (tap it for the Wardrobe)
+  # The Wardrobe Mirror for a house: a tall gold mirror that shows whoever stands before it what they have on;
+  # tap it for the Wardrobe, crouch and hit it to take it down. Its recipe is recipes.mirror, further up.
+  house_mirror: true            # false: none can be crafted or put up (the ones that stand stay)
   # What each piece costs in tokens (0-10000; 0 = not for sale, an admin gives it).
   prices:
     tiara_silver: 30
@@ -3550,15 +3561,36 @@ dressup:
     shoes_gold: 20
     wings_fairy: 60
     wings_butterfly: 60
+    crown_king: 50
+    hat_bowler: 30
+    monocle_gold: 20
+    moustache_curly: 10
+    suit_dinner: 40
+    suit_midnight: 40
+    suit_prince: 80
+    suit_velvet: 40
+    suit_rose: 40
+    suit_rainbow: 60
+    shoes_spats: 20
+    shoes_riding: 20
+    shoes_brogue: 20
+    cape_opera: 60
+    cape_royal: 60
+    cape_starlight: 60
   # The small goals (1-10000): pick this many flowers for the Flower Crown, feed this many
   # animals for the Meadow Dress, jump this many times for the Glass Slippers, find the lost
   # tiara in Rosebell Castle this many times for the Rose Tiara. (The Star Tiara is for the
-  # first look in the mirror.)
+  # first look in the mirror.) And for the gentleman: finish this many tea parties there for the
+  # Top Hat, dance this many balls to the end for the Starlight Suit, catch this many fish for
+  # the Straw Hat.
   goals:
     flowers: 10
     animals: 6
     jumps: 100
     tiara: 3
+    teas: 1
+    dances: 3
+    fish: 10
 
 # ---------------------------------------------------------------------
 #  The unicorn

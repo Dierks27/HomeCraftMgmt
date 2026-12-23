@@ -99,7 +99,7 @@ class KitchenPicturesTest {
         assertTrue(service.contains("ItemStack fixed = KitchenItems.settled(it, on);"),
                 "the look-over settles a held food on it");
         String settled = between(items, "public static ItemStack settled(ItemStack item, boolean on) {", "\n    }\n");
-        assertTrue(settled.contains("kept(id, on && FoodArt.draws(id))") && settled.contains("item.isSimilar(want)"),
+        assertTrue(settled.contains("kept(id, on && packModel(id) != null)") && settled.contains("item.isSimilar(want)"),
                 "compared with the look itself: " + settled);
         // withModel (a crafted result, /hcm food give, a pickup) sets the same key on a make()
         assertTrue(items.contains("String model = FoodArt.modelId(id);"));

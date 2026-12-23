@@ -59,6 +59,7 @@ class DressSettingsTest {
         YamlConfiguration c = new YamlConfiguration();
         c.set("dressup.enabled", false);
         c.set("dressup.mirror", false);
+        c.set("dressup.house_mirror", false);
         c.set("dressup.worlds", List.of("World", " lobby "));
         c.set("dressup.show_in", List.of("clubhouse"));
         c.set("dressup.prices.dress_blue", 5);
@@ -69,6 +70,12 @@ class DressSettingsTest {
         assertEquals(List.of(), warns);
         assertFalse(s.enabled());
         assertFalse(s.mirror());
+        assertFalse(s.houseMirror());
+        assertFalse(s.makesMirrors());
+        assertTrue(DressSettings.DEFAULTS.makesMirrors(), "as shipped a mirror can be made for a house");
+        assertFalse(DressSettings.OFF.makesMirrors());
+        c.set("dressup.house_mirror", true);
+        assertFalse(DressSettings.parse(c, warns::add).makesMirrors(), "with dress-up off there is nothing to open");
         assertEquals(Set.of("world", "lobby"), s.worlds());
         assertEquals(Set.of("clubhouse"), s.showIn());
         assertEquals(5, s.price(DressCatalog.get("dress_blue")));
@@ -79,6 +86,15 @@ class DressSettingsTest {
         assertEquals(3, s.target(Goal.FLOWERS));
         assertEquals(Goal.ANIMALS.target(), s.target(Goal.ANIMALS));
         assertEquals(1, s.target(Goal.MIRROR));
+        c.set("dressup.prices.suit_prince", 15);
+        c.set("dressup.prices.suit_tuxedo", 0);
+        c.set("dressup.goals.teas", 2);
+        DressSettings t = DressSettings.parse(c, warns::add);
+        assertEquals(15, t.price(DressCatalog.get("suit_prince")));
+        assertEquals(2, t.target(Goal.TEAS));
+        assertEquals(3, t.target(Goal.DANCES));
+        assertEquals(10, t.target(Goal.FISH));
+        assertEquals(1, warns.size(), "everybody has the tuxedo: " + warns);
     }
 
     @Test

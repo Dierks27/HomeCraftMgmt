@@ -16,7 +16,13 @@ public enum Goal {
     /** Find the mirror in the Clubhouse and tap it. */
     MIRROR("mirror", "Find the mirror in the Clubhouse", Material.GLASS_PANE, 1),
     /** Find the lost tiara in Rosebell Castle: once for each hunt that is finished. */
-    TIARA("tiara", "Find the lost tiara in the castle", Material.GOLDEN_HELMET, 3);
+    TIARA("tiara", "Find the lost tiara in the castle", Material.GOLDEN_HELMET, 3),
+    /** Finish a tea party in Rosebell Castle. */
+    TEAS("teas", "Come to a tea party", Material.CAKE, 1),
+    /** Dance to the end of a ball in Rosebell Castle. */
+    DANCES("dances", "Dance at the ball", Material.JUKEBOX, 3),
+    /** Catch fish (a fish on the line, not treasure or junk). */
+    FISH("fish", "Catch fish", Material.COD, 10);
 
     private final String id;
     private final String words;
@@ -43,6 +49,11 @@ public enum Goal {
     /** The vanilla thing that pictures it. */
     public Material picture() {
         return picture;
+    }
+
+    /** Whether each count of it is a whole game in the castle: written down at once, never lost with the server. */
+    public boolean rare() {
+        return this == TIARA || this == TEAS || this == DANCES;
     }
 
     /** How many it takes, as shipped. */

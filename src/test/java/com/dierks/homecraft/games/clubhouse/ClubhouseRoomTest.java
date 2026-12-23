@@ -1043,6 +1043,14 @@ class ClubhouseRoomTest {
         assertEquals(seats + 6, r.seats().size(), "and its two benches");
         assertTrue(r.decor().stream().anyMatch(p -> p.key().startsWith(TrophyHall.DECOR)));
         r.edit();
+        Box attic = ClubhousePlanner.regions(DOME, ClubhousePlanner.Rooms.BOTH).get("secret.attic");
+        for (int x = attic.minX(); x <= attic.maxX(); x++) { // his hall stands there, not a mix with the new podium
+            for (int y = attic.minY() + 1; y <= attic.maxY(); y++) {
+                for (int z = attic.minZ(); z <= attic.maxZ(); z++) {
+                    host.world.put(x, y, z, "minecraft:air");
+                }
+            }
+        }
         for (Map.Entry<Long, String> e : OldTrophyHall.blocks(ClubhousePlanner.plan(DOME).plan(), DOME).entrySet()) {
             long k = e.getKey();
             host.world.put((int) (k >> 38), (int) (k << 52 >>> 52), (int) (k << 26 >> 38), e.getValue());
@@ -1052,6 +1060,42 @@ class ClubhouseRoomTest {
         assertTrue(editing.editing());
         assertEquals(ClubhousePlanner.secretCentre(DOME, old), editing.secretCentre(), "editing: read from the world");
         assertTrue(host.world.tickets.isEmpty(), "the chunks let go again");
+    }
+
+    /**
+     * A room the owner saved under plan 19 (its podium across the middle, its door in the north wall) stays his: the
+     * winners, the door, the records, the ledges, the cushions and the gold edges where his hall has them; read from the
+     * world too when he is editing.
+     */
+    @Test
+    void aRoomSavedUnderPlan19KeepsItsOwnHall() {
+        ClubhouseRoom first = room();
+        until(first, ClubhouseRoom.Phase.READY, 8_000);
+        ClubhouseSite now = ClubhousePlanner.plan(DOME, SETTINGS.rooms());
+        Map<Long, String> hall = Plan19Hall.blocks(now.plan(), DOME);
+        com.dierks.homecraft.games.gen.api.Plan was = OldTrophyHall.plan(now, hall);
+        host.saves.put("20261222-120000", ClubSave.text(was, now.plan().hash(), ClubhousePlanner.regions(DOME,
+                ClubhousePlanner.Rooms.BOTH).keySet()));
+        host.meta.put(ClubhouseRoom.SAVED_KEY, "20261222-120000");
+        ClubhouseRoom r = room();
+        until(r, ClubhouseRoom.Phase.READY, 8_000);
+        assertEquals("20261222-120000", r.savedId());
+        ClubhousePlanner.Hall old = ClubhousePlanner.Hall.PLAN_19;
+        r.edit();
+        ClubhouseRoom editing = room();
+        editing.second();
+        assertTrue(editing.editing());
+        for (ClubhouseRoom one : List.of(r, editing)) {
+            assertEquals(ClubhousePlanner.secretArrival(DOME, old), one.secretArrival());
+            assertEquals(ClubhousePlanner.secretExit(DOME, old), one.secretExit());
+            assertEquals(ClubhousePlanner.secretShelf(DOME, old), one.secretShelf());
+            assertEquals(ClubhousePlanner.pedestals(DOME, old), one.pedestals());
+            assertEquals(ClubhousePlanner.roomPodium(DOME, old).get(1), one.podium(2));
+            assertTrue(one.seats().containsAll(ClubhousePlanner.secretSeats(DOME, old)));
+            assertEquals(TrophyHall.decor(DOME, old), one.decor().stream().filter(p -> p.key().startsWith(
+                    TrophyHall.DECOR)).toList());
+            standOnTheirSteps(one, "his hall");
+        }
     }
 
     /**
@@ -1293,15 +1337,22 @@ class ClubhouseRoomTest {
         assertEquals(id, later.savedId(), "the save is kept");
     }
 
-    /** The trophy hall's podium as plan 17 built it (three, two and one high, three rows nearer the door), in the world. */
+    /**
+     * The trophy hall's podium as plan 17 built it (three, two and one high, three rows nearer the door), in the world;
+     * the one of now by the north wall is gone with it (a hall has one podium, and that one says which hall it is).
+     */
     private void plan17Podium(Box b) {
         int[] h = ClubhousePlanner.hallAt(b);
+        for (int u = 7; u <= 8; u++) {
+            host.world.put(b.minX() + h[0] + u, b.minY() + h[1] + 2, b.minZ() + ClubhousePlanner.HALL_PODIUM_Z,
+                    "minecraft:air");
+        }
         String[] top = {"minecraft:gold_block", "minecraft:iron_block", "minecraft:waxed_copper_block"};
         for (int n = 0; n < 3; n++) {
             for (int dx = 0; dx < 2; dx++) {
-                int x = b.minX() + h[0] + ClubhousePlanner.HALL_PODIUM_X[n] + dx;
+                int x = b.minX() + h[0] + ClubhousePlanner.OLD_HALL_PODIUM_X[n] + dx;
                 for (int j = 1; j <= 3; j++) {
-                    host.world.put(x, b.minY() + h[1] + j, b.minZ() + ClubhousePlanner.HALL_PODIUM_Z, "minecraft:air");
+                    host.world.put(x, b.minY() + h[1] + j, b.minZ() + ClubhousePlanner.MID_HALL_PODIUM_Z, "minecraft:air");
                     int high = ClubhousePlanner.ROOM_PODIUM_HEIGHT[n];
                     host.world.put(x, b.minY() + h[1] + j, b.minZ() + ClubhousePlanner.OLD_HALL_PODIUM_Z, j > high
                             ? "minecraft:air" : j == high ? top[n] : "minecraft:oak_planks");

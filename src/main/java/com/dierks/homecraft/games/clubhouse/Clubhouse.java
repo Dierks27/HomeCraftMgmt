@@ -782,7 +782,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         }
     }
 
-    /** 0.75.1: {@code p} goes where everything is made for people: whatever is left of the tiny potion is over. */
+    /** {@code p} is where everything is made for people (the trophy hall, or out of a small place): the tiny potion is over. */
     void ownSize(Player p) {
         if (drinks != null) {
             drinks.notTiny(p);
@@ -1327,7 +1327,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             if (town() != null) {
                 small.add(MouseTown.inside(town().box()));
             }
-            sizes.tick(Bukkit.getWorld(r.world()), small, visits::in);
+            sizes.tick(Bukkit.getWorld(r.world()), small, visits::in, id -> HideAndSeek.plays(games(), id), this::ownSize);
             mice.tick(r, visits::in, now());
         }
         if (ballPit != null) {

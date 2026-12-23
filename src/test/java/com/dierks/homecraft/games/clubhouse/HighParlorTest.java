@@ -45,7 +45,7 @@ class HighParlorTest {
      * the castle, the Mouse House, the toadstool, the shrink-bottle stand), its upstairs from the High Parlor (the high
      * Parlor, the attic and its trophy hall). The High Parlor's branch alone was 70833e01c7c3.
      */
-    static final String HIGH_HASH = "531cc278d55b"; // plan 20: the great house
+    static final String HIGH_HASH = "19f526527b91"; // plan 20: the great house; 21: its trophy hall opened up
 
     private static final int F = SecretParlor.FLOOR;
     private static final int FEET = F + 1;
@@ -70,7 +70,7 @@ class HighParlorTest {
     @Test
     void theHighRoomIsPinnedAndTheOtherSizesAreKept() {
         assertEquals(HIGH_HASH, SITE.plan().hash(), "the tall room is pinned: a change is a decision");
-        assertEquals(20, ClubhousePlanner.ALGO);
+        assertEquals(21, ClubhousePlanner.ALGO);
         assertEquals(SITE.plan().hash(), ClubhousePlanner.plan(HIGH).plan().hash(), "the same box, the same room");
         assertEquals(ClubhousePlannerTest.OLD_HASH, ClubhousePlanner.plan(Box.sized(MAIN.minX(), MAIN.minY(),
                 MAIN.minZ(), 32, 16, ClubhouseSettings.OLD_SIZE_Z)).plan().hash(), "a wing kept at its old size is plan"
@@ -448,7 +448,7 @@ class HighParlorTest {
                     assertNull(b.get(RegularSpots.key(x, over + 1, z)), "and at the head");
                     assertNull(b.get(RegularSpots.key(x, over + 2, z)), "and a block to spare (plan 18)");
                 }
-                assertEquals(180f, s.yaw(), "facing the door");
+                assertEquals(0f, s.yaw(), "facing the hall, its back to the north wall");
             }
             List<ClubhousePlanner.Pedestal> peds = ClubhousePlanner.pedestals(box);
             assertEquals(3 + ClubhousePlanner.RECORD_PEDESTALS, peds.size(), "the podium's three and eight records");

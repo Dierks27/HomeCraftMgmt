@@ -183,8 +183,8 @@ class SportsBarPlanTest {
         int x0 = ClubhousePlanner.TROPHY_X0;
         for (int n = 0; n < 3; n++) {
             for (int dx = 0; dx < 2; dx++) {
-                int i = x0 + ClubhousePlanner.HALL_PODIUM_X[n] + dx;
-                int k = ClubhousePlanner.HALL_PODIUM_Z;
+                int i = x0 + ClubhousePlanner.OLD_HALL_PODIUM_X[n] + dx;
+                int k = ClubhousePlanner.MID_HALL_PODIUM_Z;
                 for (int j = 1; j <= ClubhousePlanner.ROOM_PODIUM_HEIGHT[n]; j++) {
                     all.remove(key(i, F + j, k));
                 }

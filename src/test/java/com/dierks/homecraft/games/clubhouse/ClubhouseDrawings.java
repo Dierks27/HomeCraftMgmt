@@ -121,18 +121,19 @@ final class ClubhouseDrawings {
         VIEWS.put("parlor-6", new View(27.5, UP, 43.5, 120, -6, 80)); // the high tables and the races
         VIEWS.put("parlor-7", new View(16, UP, 53, 180, -20, 85)); // back to the door
         VIEWS.put("secret-book", new View(5.4, 6, 4.9, 90, -4, 80)); // what the father looks for, upstairs
-        VIEWS.put("trophy-hall-1", new View(15.5, ATTIC, 34.5, 0, -2, 75)); // the way in
-        VIEWS.put("trophy-hall-2", new View(20.8, ATTIC, 46.2, 82, -14, 70)); // where the owner took a picture
-        VIEWS.put("trophy-hall-3", new View(15.5, ATTIC, 51.5, 0, -2, 80)); // the ledges and the big cup
-        VIEWS.put("trophy-hall-4", new View(21.5, ATTIC, 60.5, 145, -4, 80)); // back to the way in
-        VIEWS.put("trophy-hall-5", new View(14, ATTIC, 44, -10, 0, 60)); // the podium
+        VIEWS.put("trophy-hall-1", new View(21.5, ATTIC, 48.5, 90, -2, 80)); // the way in: out under the dome
+        VIEWS.put("trophy-hall-2", new View(21.5, ATTIC, 48.5, 140, -4, 80)); // to its right, the podium
+        VIEWS.put("trophy-hall-3", new View(21.5, ATTIC, 48.5, 40, -4, 80)); // to its left, the visitor's own half
+        VIEWS.put("trophy-hall-4", new View(16, ATTIC, 48.5, 180, -4, 78)); // on the star, to the podium
+        VIEWS.put("trophy-hall-5", new View(16, ATTIC, 48.5, 0, -4, 80)); // and to the big cup
         VIEWS.put("trophy-hall-6", new View(16, ATTIC, 42.6, 0, -20, 88)); // up into the dome
-        VIEWS.put("trophy-hall-7", new View(16, ATTIC + 2, 48.5, 180, -2, 84)); // what 1st place sees
-        VIEWS.put("trophy-hall-8", new View(16, ATTIC, 52.6, 0, -6, 84)); // the visitor's own half
-        VIEWS.put("trophy-hall-9", new View(19.6, ATTIC, 42.5, 40, 0, 78)); // a bench, and the records beside it
-        VIEWS.put("trophy-hall-10", new View(18.5, ATTIC, 40.5, 65, 2, 78)); // the records
+        VIEWS.put("trophy-hall-7", new View(16, ATTIC + 2, 34.5, 0, 4, 84)); // what 1st place sees
+        VIEWS.put("trophy-hall-8", new View(14.5, ATTIC, 39.5, 170, 0, 74)); // the podium, near
+        VIEWS.put("trophy-hall-9", new View(10.8, ATTIC, 48.5, -90, -4, 84)); // back to the door
+        VIEWS.put("trophy-hall-10", new View(18.5, ATTIC, 44.5, 125, 0, 84)); // the records of the west wall
         VIEWS.put("trophy-hall-11", new View(16, ATTIC, 46, 0, -80, 95)); // straight up
-        VIEWS.put("trophy-hall-12", new View(16, ATTIC, 60.4, 180, -6, 84)); // the back of the podium, turning to leave
+        VIEWS.put("trophy-hall-12", new View(16, ATTIC, 60.4, 180, -4, 80)); // the whole hall, from its far end
+        VIEWS.put("trophy-hall-13", new View(12.6, ATTIC, 37.5, 145, 0, 80)); // the corner record beside the podium
         VIEWS.put("outside-2", new View(46, 30, 84, 140, 22, 60));
         VIEWS.put("roof-1", new View(10.5, 24, 45.5, 90, 30, 85)); // out of the trophy hall's side window, down
         VIEWS.put("outside-1", new View(-14, 40, 22, -52, 24, 60)); // what somebody flying by sees

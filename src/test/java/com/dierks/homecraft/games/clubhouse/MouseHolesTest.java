@@ -52,6 +52,14 @@ class MouseHolesTest {
         assertEquals(0.3, ClubSizes.size(true, false, false), "the Mini World and Mouse Town: a mouse without it");
         assertEquals(0.15, ClubSizes.size(true, true, false), "and with it a crumb, as it always was");
         assertEquals(1, ClubSizes.size(true, true, true), "who watches is as they are");
+        double carpet = 24 + 1.0 / 16; // 0.75.2: the trophy hall's floor, with whoever has just come in a hair in its carpet
+        assertArrayEquals(new double[]{21.5, 24, 48.5}, ClubSizes.roomFor(21.5, 24, 48.5, 1, b -> b.getMinY() >= carpet),
+                "a carpet under one's feet is no wall");
+        org.junit.jupiter.api.Assertions.assertNull(ClubSizes.roomFor(21.5, 24, 48.5, 1, b -> b.getMinY() >= 24.5), "a slab is");
+        assertTrue(ClubSizes.out(true, false, false), "0.75.2: out of the Mini World or home from Mouse Town: oneself again");
+        assertFalse(ClubSizes.out(false, false, false), "drunk out in the Clubhouse it lasts its time");
+        assertFalse(ClubSizes.out(true, true, false), "and so it does inside");
+        assertFalse(ClubSizes.out(true, false, true), "nobody grows out of a round of Hide and Seek");
         assertTrue(ClubSizes.HIGH * ClubSizes.MOUSE < 1 && 1.5 > 1, "a mouse walks into a hole one block high; big, even crouched"
                 + " (a block and a half), nobody does");
     }

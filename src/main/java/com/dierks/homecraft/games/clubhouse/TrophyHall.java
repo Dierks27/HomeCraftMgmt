@@ -10,22 +10,25 @@ import java.util.Map;
 
 /**
  * Plan 19 (0.69.0), the trophy hall made over (the owner: "that trophy room looks really rough still"): a white hall
- * with one great line down its middle. Out of the tiny door, a red runner leads between the eight records, each under
- * an arch of its own with its own colour, to the podium: one white stage, a velvet wall behind it, a big number at each
- * place, a champion's arch over 1st. Three window seats either side look at it. Behind it are the visitor's own
- * trophies on their lit ledges, and their big gold cup on a stepped plinth, a sun rising over it at the end of the hall.
+ * with one great line down its middle. Plan 21 opened it up (the owner: "make the door into the trophy room in the
+ * center of the room and take the podium and move that to the other side. So it's not just sitting right in the
+ * middle"): the tiny door is in the middle of the east wall, so one steps out under the dome, onto a round rug with a big
+ * gold star and nothing else. To the right a red runner leads between the records, each under an arch of its own with
+ * its own colour, to the podium against the north wall: one white stage, a velvet wall behind it, a big number at each
+ * place, a champion's arch over 1st, a record in the corner on either side. To the left are the visitor's own trophies on
+ * their lit ledges round their big gold cup on its plinth, a sun rising over it at the end of the hall.
  *
- * <p><b>One hall, two ceilings.</b> {@link Form#dome}: the podium stands in a rotunda, eight-sided, open {@value
- * #DOME_TOP} blocks up to a glass dome that goes from blue to white to gold, a chandelier high over the winner, and
+ * <p><b>One hall, two ceilings.</b> {@link Form#dome}: the middle is a rotunda, eight-sided, open {@value
+ * #DOME_TOP} blocks up to a glass dome that goes from blue to white to gold, a chandelier high over the star, and
  * either half has a glass vault. It needs {@value #DOME_ROWS} rows over the hall. Without them (they are another's, or
  * the room keeps its old height) the same hall has a low ceiling of coloured glass in the row its glass roof always had,
  * hung with lanterns on short beams.
  *
  * <p><b>The places.</b> All numbers here are the hall's own: {@code u} 0 to 15 across from its west wall, {@code h} over
- * its floor (1 is the first row of air), {@code z} the box's row. Everything mirrors about u 8.0. The podium, the
- * ledges and the way in and out are where plan 18 had them; the records' pairs stand one row apart so a pillar fits
- * between; the door, the arrival, the back wall's cups and the big cup moved half a block to the middle line. A room
- * the owner saved keeps its own hall, so it keeps those places too ({@link ClubhousePlanner.Hall}).
+ * its floor (1 is the first row of air), {@code z} the box's row. Everything mirrors about u 8.0 but what the door
+ * takes: the west wall has a bench of four and a ledge of seven places across from it, the east wall a bench of two, the
+ * door and a ledge of six. A room the owner saved keeps its own hall, so it keeps that hall's places too
+ * ({@link ClubhousePlanner.Hall}).
  *
  * <p>Pure, as the planner is. What is drawn by displays ({@link #decor}: thin gold edges, stars) only adds to it: the
  * hall is whole without them.
@@ -51,16 +54,25 @@ final class TrophyHall {
     /** The dome's top row over the hall's floor, and how many rows more than the low hall it takes. */
     static final int DOME_TOP = 15;
     static final int DOME_ROWS = DOME_TOP - CEILING;
-    /** The records' first rows (the cup's; its head the row after), and the pillars' rows between the pairs. */
-    static final int[] RECORD_Z = {Z0 + 1, Z0 + 4, Z0 + 7, Z0 + 10};
+    /** The dome's middle row, the podium's (its back to the north wall), and the door's, in the east wall. */
+    static final int DOME_Z = Z0 + 16;
+    static final int STAGE_Z = ClubhousePlanner.HALL_PODIUM_Z;
+    static final int DOOR_Z = DOME_Z;
+    /**
+     * The records: one in either corner beside the podium (its row, facing the hall), three along either wall (each its
+     * first row, the cup's; its head the row after), and the pillars' rows round those.
+     */
+    static final int CORNER_Z = Z0 + 1;
+    static final int[] RECORD_Z = {Z0 + 4, Z0 + 7, Z0 + 10};
     static final int[] RECORD_PILLAR_Z = {Z0 + 3, Z0 + 6, Z0 + 9, Z0 + 12};
-    /** Each record's own colour, west wall then east, from the door (so a child can say "mine is the pink one"). */
+    /** Each record's own colour, west wall then east, from the podium (so a child can say "mine is the pink one"). */
     static final String[] RECORD_COLOURS = {"red", "orange", "white", "lime", "pink", "magenta", "purple",
             "light_blue"};
-    /** The window seats' rows, and the podium's. */
-    static final int[] SEAT_Z = {Z0 + 13, Z0 + 14, Z0 + 15};
-    static final int STAGE_Z = ClubhousePlanner.HALL_PODIUM_Z;
-    /** The ledges' pilasters. */
+    /** The window seats' rows: four across from the door, two beside it. */
+    static final int[] SEAT_WEST_Z = {Z0 + 13, Z0 + 14, Z0 + 15, Z0 + 16};
+    static final int[] SEAT_EAST_Z = {Z0 + 13, Z0 + 14};
+    /** The ledges' first rows (west, east), and their pilasters. */
+    static final int[] LEDGE_Z = {Z0 + 17, Z0 + 18};
     static final int[] LEDGE_PILLAR_Z = {Z0 + 20, Z0 + 24, Z0 + 28};
     /** The big cup's plinth: its four pillars' first row. */
     static final int CUP_Z = Z0 + 23;
@@ -68,6 +80,8 @@ final class TrophyHall {
     static final double SUN_H = 5.3;
     /** The low ceiling's short beams. */
     static final int[] BEAM_Z = {Z0 + 6, Z0 + 12, Z0 + 20, Z0 + 28};
+    /** The dome's round rug: as far as this from its middle. */
+    static final double RUG_R = 4.9;
 
     static final String QUARTZ = ClubhousePlanner.MARBLE_WHITE;
     static final String PILLAR = ClubhousePlanner.PEDESTAL;
@@ -106,20 +120,21 @@ final class TrophyHall {
                 }
             }
         }
-        for (int z : SEAT_Z) {
-            for (int u : new int[]{1, LAST - 1}) {
-                out.seat(f.x0() + u, f.floor() + 1, z, hall.get(u, 1, z), "RED");
-            }
+        for (int z : SEAT_WEST_Z) {
+            out.seat(f.x0() + 1, f.floor() + 1, z, hall.get(1, 1, z), "RED");
+        }
+        for (int z : SEAT_EAST_Z) {
+            out.seat(f.x0() + LAST - 1, f.floor() + 1, z, hall.get(LAST - 1, 1, z), "RED");
         }
     }
 
     private void make() {
         shell();
         carpet();
-        entrance();
         records();
         seats();
         ledges();
+        entrance();
         stage();
         bigCup();
         if (form.dome()) {
@@ -214,21 +229,28 @@ final class TrophyHall {
     }
 
     /**
-     * The carpet: soft white and grey squares; the red runner between gold edges from the door to the podium's rug, an
-     * eight-sided red one in a gold ring that ends at the stage; a row of plain floor; and the big cup's own, two blocks
-     * of red round its plinth in a gold ring.
+     * The carpet: soft white and grey squares; under the dome a round rug, blue in a gold ring, its big star laid on it
+     * ({@link #decor}); the red runner between gold edges comes to it from the podium's own rug, from the door and
+     * from the big cup's, red round its plinth in a gold ring.
      */
     private void carpet() {
         for (int u = 1; u < LAST; u++) {
             for (int z = Z0 + 1; z < Z1; z++) {
                 String c = (u + z) % 2 == 0 ? "white" : "light_gray";
-                if (z < STAGE_Z - 4 && off(u) < 3) {
+                if (z < DOME_Z && off(u) < 3) {
                     c = off(u) < 2 ? "red" : "yellow";
                 }
-                int rug = z <= STAGE_Z + 1 ? rug(off(u), STAGE_Z - z, 6, 4, 8) : rug(off(u), Math.abs(z - (CUP_Z + 0.5)),
-                        4.5, 4.5, 8);
+                if (u > 8 && Math.abs(z - DOOR_Z) <= 1) {
+                    c = z == DOOR_Z ? "red" : "yellow";
+                }
+                int rug = z < DOME_Z ? rug(off(u), z - STAGE_Z, 6, 4, 8) : rug(off(u), Math.abs(z - (CUP_Z + 0.5)),
+                        4.5, 3.5, 8);
                 if (rug > 0) {
-                    c = rug == 2 && z != STAGE_Z + 1 ? "red" : "yellow";
+                    c = rug == 2 || off(u) < 2 && z < CUP_Z ? "red" : "yellow"; // the runner goes right on, both ways
+                }
+                double r = Math.hypot(off(u), z - DOME_Z);
+                if (r < RUG_R) {
+                    c = r < RUG_R - 1 ? "blue" : off(u) < 2 || z == DOOR_Z && u > 8 ? "red" : "yellow";
                 }
                 set(u, 1, z, carpet(c));
             }
@@ -243,24 +265,28 @@ final class TrophyHall {
         return dx > w - 1 || dz > d - 1 || dx + dz > cut - 1.4 ? 1 : 2;
     }
 
-    /** The north wall: the little door in a white portal with gold caps, a window (or the club's books) either side. */
+    /** The middle of the east wall: the little door in a white portal with gold caps, under the dome's tall window. */
     private void entrance() {
-        both(6, 1, Z0 + 1, CHISELED);
-        both(6, 2, Z0 + 1, PILLAR);
-        both(6, 3, Z0 + 1, PILLAR);
-        both(6, 4, Z0 + 1, GOLD);
-        both(7, 4, Z0 + 1, shoulder("west"));
-        both(7, 1, Z0, OAK);
-        both(7, 2, Z0, OAK);
-        both(7, 3, Z0, bay());
-        for (int u = 2; u <= 4; u++) {
+        int w = LAST - 1;
+        for (int z = DOOR_Z - 1; z <= DOOR_Z + 1; z += 2) {
+            set(w, 1, z, CHISELED);
+            set(w, 2, z, PILLAR);
+            set(w, 3, z, PILLAR);
+            set(w, 4, z, GOLD);
             for (int h = 2; h <= 4; h++) {
-                both(u, h, Z0, form.sky() ? CLEAR : h == 3 ? QUARTZ : ClubhousePlanner.BOOKS);
+                set(LAST, h, z, PILLAR);
             }
         }
+        set(w, 4, DOOR_Z, QUARTZ);
+        set(LAST, 1, DOOR_Z, OAK);
+        set(LAST, 2, DOOR_Z, OAK);
+        set(LAST, 3, DOOR_Z, bay());
     }
 
-    /** Eight records, four a side: each pair under its own arch on deep blue, a pillar with a gold cap between. */
+    /**
+     * Eight records, four a side: each pair under its own arch on deep blue, a pillar with a gold cap between; the first
+     * of either side in the corner by the podium, facing the hall.
+     */
     private void records() {
         for (int z : RECORD_PILLAR_Z) {
             both(1, 1, z, CHISELED);
@@ -280,44 +306,64 @@ final class TrophyHall {
                     both(0, h, k, bay());
                 }
                 both(1, 5, k, shoulder(k == z ? "north" : "south"));
-                set(1, 4, k, banner(RECORD_COLOURS[n], "east"));
-                set(LAST - 1, 4, k, banner(RECORD_COLOURS[n + 4], "west"));
+                set(1, 4, k, banner(RECORD_COLOURS[n + 1], "east"));
+                set(LAST - 1, 4, k, banner(RECORD_COLOURS[n + 5], "west"));
             }
             both(2, 4, z, light(15)); // no lamp to see: the record is lit from the front
         }
+        for (int u = 1; u <= 2; u++) {
+            both(u, 1, CORNER_Z, PILLAR);
+            for (int h = 2; h <= 4; h++) {
+                both(u, h, Z0, bay());
+            }
+            both(u, 5, CORNER_Z, shoulder(u == 1 ? "west" : "east"));
+            set(u, 4, CORNER_Z, banner(RECORD_COLOURS[0], "south"));
+            set(LAST - u, 4, CORNER_Z, banner(RECORD_COLOURS[4], "south"));
+        }
+        both(2, 4, CORNER_Z + 1, light(15));
     }
 
-    /** A bench of three either side of the stage, looking at it, a window (or books) behind. */
+    /** The benches, a window (or books) behind each seat: they look across the star, with the podium to one side. */
     private void seats() {
-        for (int z : SEAT_Z) {
-            both(1, 1, z, ClubhousePlanner.chair("west"));
-            for (int h = 2; h <= 4; h++) {
-                both(0, h, z, form.sky() ? CLEAR : ClubhousePlanner.BOOKS);
-            }
+        for (int z : SEAT_WEST_Z) {
+            seat(1, 0, z, "west");
+        }
+        for (int z : SEAT_EAST_Z) {
+            seat(LAST - 1, LAST, z, "east");
+        }
+    }
+
+    private void seat(int u, int wall, int z, String back) {
+        set(u, 1, z, ClubhousePlanner.chair(back));
+        for (int h = 2; h <= 4; h++) {
+            set(wall, h, z, form.sky() ? CLEAR : ClubhousePlanner.BOOKS);
         }
     }
 
     /** The visitor's own trophies: two rows of ledges round three walls, lit, on deep blue, over a white foot. */
     private void ledges() {
-        for (int h : new int[]{2, 4}) {
-            for (int z = STAGE_Z; z < Z1 - 1; z++) {
-                both(1, h, z, LEDGE);
-                if (z % 2 == 0) {
-                    both(1, h + 1, z, light(13)); // between the cups
+        for (int side = 0; side < 2; side++) {
+            int u = side == 0 ? 1 : LAST - 1;
+            for (int z = LEDGE_Z[side]; z < Z1 - 1; z++) {
+                // the west one begins with a pilaster, the east one at the portal
+                boolean pillar = side == 0 && z == LEDGE_Z[side] || in(LEDGE_PILLAR_Z, z);
+                for (int h = 2; h <= 4; h++) {
+                    set(side == 0 ? 0 : LAST, h, z, pillar ? PILLAR : bay());
+                }
+                set(u, 1, z, pillar ? CHISELED : QUARTZ);
+                for (int h : new int[]{2, 4}) {
+                    set(u, h, z, LEDGE);
+                    if (z % 2 == 0) {
+                        set(u, h + 1, z, light(13)); // between the cups
+                    }
                 }
             }
+        }
+        for (int h : new int[]{2, 4}) {
             for (int u = 2; u <= LAST - 2; u++) {
                 set(u, h, Z1 - 1, LEDGE);
             }
-            both(2, h + 1, Z1 - 1, light(13));
             both(1, h + 1, Z1 - 1, light(13));
-        }
-        for (int z = STAGE_Z; z < Z1 - 1; z++) {
-            boolean pillar = z == STAGE_Z || in(LEDGE_PILLAR_Z, z);
-            for (int h = 2; h <= 4; h++) {
-                both(0, h, z, pillar ? PILLAR : bay());
-            }
-            both(1, 1, z, pillar ? CHISELED : QUARTZ);
         }
         for (int u = 1; u < 8; u++) { // two pairs of jewels in the foot, by the big cup
             both(u, 1, Z1 - 1, u == 3 ? "minecraft:lapis_block" : u == 5 ? "minecraft:amethyst_block" : u % 2 == 0
@@ -351,66 +397,63 @@ final class TrophyHall {
     }
 
     /**
-     * The stage: one step across its whole front (each place's own metal before it), stairs up to the gold either side of
-     * it, a lamp at each end. Behind it a wall of deep blue velvet between white pillars, four high behind 2nd and 3rd
-     * (a silver cup is white: it needs the blue), the champion's arch in its middle. Its back, which the visitor's own
-     * half looks at, is as finished as its front. The gold is two blocks deep, so nobody steps back off it into a hole.
+     * The stage, its back to the north wall: one step across its whole front (each place's own metal before it), stairs up
+     * to the gold either side of it, a lamp at each end. Behind it a wall of deep blue velvet between white pillars, four
+     * high behind 2nd and 3rd (a silver cup is white: it needs the blue), the champion's arch in its middle. The gold is
+     * two blocks deep, so nobody steps back off it into a hole; behind that is the hall's own wall, velvet too there.
      */
     private void stage() {
         int z = STAGE_Z;
         for (int u = 3; u <= LAST - 3; u++) {
-            set(u, 1, z - 1, STEP);
+            set(u, 1, z + 1, STEP);
         }
-        both(6, 1, z - 1, step("south")); // up to 1st with no jump: half a block at a time, from the front
+        both(6, 1, z + 1, step("north")); // up to 1st with no jump: half a block at a time, from the front
         both(3, 1, z, CHISELED);
         both(3, 2, z, ClubhousePlanner.STANDING);
         both(6, 1, z, QUARTZ);
-        both(6, 2, z, step("south"));
-        for (int k = z; k <= z + 1; k++) {
+        both(6, 2, z, step("north"));
+        for (int k = z - 1; k <= z; k++) {
             both(7, 1, k, CHISELED);
             both(7, 2, k, GOLD);
         }
-        for (int u = 4; u <= 5; u++) {
-            set(u, 1, z, ClubhousePlanner.COPPER_STEP);
-            set(u, 1, z - 1, ClubhousePlanner.COPPER_STEP);
-            set(LAST - u, 1, z, ClubhousePlanner.IRON);
-            set(LAST - u, 1, z - 1, SILVER_STEP);
-            both(u, 1, z + 1, QUARTZ);
+        for (int u = 4; u <= 5; u++) { // the champion's right hand is 2nd's side
+            set(u, 1, z, ClubhousePlanner.IRON);
+            set(u, 1, z + 1, SILVER_STEP);
+            set(LAST - u, 1, z, ClubhousePlanner.COPPER_STEP);
+            set(LAST - u, 1, z + 1, ClubhousePlanner.COPPER_STEP);
+            both(u, 1, z - 1, QUARTZ);
             for (int h = 2; h <= 4; h++) {
-                both(u, h, z + 1, VELVET);
+                both(u, h, z - 1, VELVET);
             }
-            both(u, 5, z + 1, STEP);
+            both(u, 5, z - 1, STEP);
         }
         for (int h = 1; h <= 5; h++) {
-            both(3, h, z + 1, h == 1 ? CHISELED : h == 5 ? GOLD : PILLAR);
+            both(3, h, z - 1, h == 1 ? CHISELED : h == 5 ? GOLD : PILLAR);
         }
         int top = form.dome() ? 6 : WALLS; // the row of the arch's gold caps
         for (int h = 1; h <= top; h++) {
-            both(6, h, z + 1, h == 1 ? CHISELED : h == top ? GOLD : PILLAR);
-            both(6, h, z + 2, h == 1 ? CHISELED : h == top ? GOLD : PILLAR);
-            both(7, h, z + 2, h == 1 ? QUARTZ : VELVET);
+            both(6, h, z - 1, h == 1 ? CHISELED : h == top ? GOLD : PILLAR);
+            if (h > 1 && h <= WALLS) {
+                both(7, h, z - 2, VELVET);
+            }
             if (h > 2) {
-                both(7, h, z + 1, light(15));
+                both(7, h, z - 1, light(15));
             }
         }
-        both(6, 4, z, banner("red", "north"));
+        both(6, 4, z, banner("red", "south"));
         if (form.dome()) { // the low ceiling is the arch's own top there
-            both(7, top, z + 1, shoulder("west"));
-            for (int k = z + 1; k <= z + 2; k++) {
-                both(6, top + 1, k, step("east"));
-                both(7, top + 1, k, GOLD);
-            }
+            both(7, top, z - 1, shoulder("west"));
+            both(6, top + 1, z - 1, step("east"));
+            both(7, top + 1, z - 1, GOLD);
         }
     }
 
-    /** The big gold cup's plinth: four pillars and a step all round. */
+    /**
+     * The big gold cup's plinth: four pillars, gold round their top and foot ({@link #decor}). It had steps all round, and
+     * a column stood either side of it: without them there are five blocks to walk on every side of it.
+     */
     private void bigCup() {
-        for (int u = 6; u <= 9; u++) {
-            set(u, 1, CUP_Z - 1, step("south"));
-            set(u, 1, CUP_Z + 2, step("north"));
-        }
         for (int z = CUP_Z; z <= CUP_Z + 1; z++) {
-            both(6, 1, z, step("east"));
             both(7, 1, z, PILLAR);
         }
     }
@@ -419,7 +462,8 @@ final class TrophyHall {
 
     /**
      * The low ceiling, in the row the glass roof had: glass from deep blue by the walls to white over the middle (glass
-     * all of it, so nothing can stand on the roof), and short beams out from the walls with a lantern under each gold end. Nothing is over the middle.
+     * all of it, so nothing can stand on the roof), and short beams out from the walls with a lantern under each gold
+     * end. Nothing is over the middle.
      */
     private void lowCeiling() {
         for (int u = 0; u <= LAST; u++) {
@@ -431,7 +475,7 @@ final class TrophyHall {
             }
         }
         for (int z : BEAM_Z) {
-            both(1, WALLS, z, z < STAGE_Z ? QUARTZ : LEDGE); // over the ledges a slab: a cup's icon hangs under it
+            both(1, WALLS, z, z < DOME_Z ? QUARTZ : LEDGE); // over the ledges a slab: a cup's icon hangs under it
             both(2, WALLS, z, ClubhousePlanner.log("x"));
             both(3, WALLS, z, GOLD);
             both(3, WALLS - 1, z, HANGING);
@@ -442,7 +486,7 @@ final class TrophyHall {
 
     /** Whether a column is inside the rotunda's eight sides (14 x 13). */
     static boolean inside(int u, int z) {
-        double dz = Math.abs(z - STAGE_Z);
+        double dz = Math.abs(z - DOME_Z);
         return off(u) <= 6.5 && dz <= 6 && off(u) + dz <= 9.5;
     }
 
@@ -472,7 +516,7 @@ final class TrophyHall {
     private void vaults() {
         for (int u = 0; u <= LAST; u++) {
             for (int z = Z0; z <= Z1; z++) {
-                if (Math.abs(z - STAGE_Z) <= 7) {
+                if (Math.abs(z - DOME_Z) <= 7) {
                     continue;
                 }
                 int h = vault(u);
@@ -484,40 +528,39 @@ final class TrophyHall {
                 }
             }
         }
-        for (int h = 1; h <= 5; h++) { // two columns carry either great arch
-            both(3, h, STAGE_Z - 7, h == 5 ? QUARTZ : h == 4 ? GOLD : h == 1 ? CHISELED : PILLAR);
-            both(3, h, STAGE_Z + 7, h == 5 ? GOLD : h == 1 ? CHISELED : PILLAR);
-        }
-        for (int z : new int[]{Z0 + 2, Z0 + 6, STAGE_Z + 9, Z1 - 2}) { // lamps nobody sees: the vaults by night
+        // the great arches' feet hang free: a column under each stood in the way round the big cup, left one block to the
+        // records, and hid 3rd's step from whoever stands at the door
+        both(3, 5, DOME_Z + 7, GOLD); // (the one toward the podium has its gold in the corner's ceiling)
+        for (int z : new int[]{Z0 + 2, Z0 + 6, DOME_Z + 9, Z1 - 2}) { // lamps nobody sees: the vaults by night
             both(7, 8, z, light(15));
         }
-        both(4, 4, Z0 + 4, HANGING); // none in the back half: they would hang before the sunrise
+        both(4, 4, Z0 + 6, HANGING); // none in the south half: they would hang before the sunrise
         for (int h = 5; h <= 7; h++) {
-            both(4, h, Z0 + 4, CHAIN);
+            both(4, h, Z0 + 6, CHAIN);
         }
     }
 
     private static boolean rib(int z) {
-        return z == Z0 + 4 || z == Z0 + 28;
+        return z == Z0 + 6 || z == Z0 + 28;
     }
 
     /**
-     * The rotunda over the stage: its drum (a tall window to either side, gold-capped piers, a pillar in each white
+     * The rotunda over the star: its drum (a tall window to either side, gold-capped piers, a pillar in each white
      * corner), the two great arches, and the dome.
      */
     private void rotunda() {
         for (int u = 0; u <= LAST; u++) {
-            for (int z = STAGE_Z - 7; z <= STAGE_Z + 7; z++) {
+            for (int z = DOME_Z - 7; z <= DOME_Z + 7; z++) {
                 double dx = off(u);
-                double dz = Math.abs(z - STAGE_Z);
+                double dz = Math.abs(z - DOME_Z);
                 boolean arch = dz == 7 && dx < 4;
                 boolean wall = u == 0 || u == LAST;
-                boolean back = z > STAGE_Z; // there the ledges' upper cups stand in the walls' top row: it stays open
+                boolean back = z > DOME_Z; // there the ledges' upper cups stand in the walls' top row: it stays open
                 if (!inside(u, z) && !wall && !arch) {
                     if (!back) {
-                        set(u, WALLS, z, QUARTZ); // the corners' own low ceiling
+                        set(u, WALLS, z, dz == 7 && dx == 4.5 ? GOLD : QUARTZ); // the corners' own low ceiling
                     } else if (dz == 7 && dx == 3.5) {
-                        set(u, WALLS, z, shoulder(u < 8 ? "west" : "east")); // out from the back column's head
+                        set(u, WALLS, z, shoulder(u < 8 ? "west" : "east")); // out from the arch's foot
                     }
                     if (back) {
                         set(u, CEILING, z, QUARTZ);
@@ -552,8 +595,8 @@ final class TrophyHall {
         String[] ring = {glass("blue"), glass("light_blue"), glass("white"), glass("white"), GOLD};
         for (int n = 0; n < ring.length; n++) {
             for (int u = 0; u <= LAST; u++) {
-                for (int z = STAGE_Z - 7; z <= STAGE_Z + 7; z++) {
-                    double d = Math.hypot(off(u), z - STAGE_Z);
+                for (int z = DOME_Z - 7; z <= DOME_Z + 7; z++) {
+                    double d = Math.hypot(off(u), z - DOME_Z);
                     if (d < r[n] && d >= r[n + 1]) {
                         set(u, DOME_TOP - 4 + n, z, n == 4 && d < 1 ? WARM : ring[n]);
                     }
@@ -561,21 +604,21 @@ final class TrophyHall {
             }
         }
         for (int d : new int[]{-3, 3}) {
-            both(3, CEILING + 3, STAGE_Z + d, light(15)); // and the rotunda
+            both(3, CEILING + 3, DOME_Z + d, light(15)); // and the rotunda
         }
-        // the chandelier, high over the winner: a gold heart on two chains, six arms, six lanterns
+        // the chandelier, high over the star: a gold heart on two chains, six arms, six lanterns
         int h = DOME_TOP - 3;
         for (int j = h + 1; j < DOME_TOP; j++) {
-            both(7, j, STAGE_Z, CHAIN);
+            both(7, j, DOME_Z, CHAIN);
         }
-        both(7, h, STAGE_Z, GOLD);
-        both(6, h, STAGE_Z, ClubhousePlanner.FENCE);
-        both(5, h, STAGE_Z, ClubhousePlanner.FENCE);
-        both(5, h - 1, STAGE_Z, HANGING);
+        both(7, h, DOME_Z, GOLD);
+        both(6, h, DOME_Z, ClubhousePlanner.FENCE);
+        both(5, h, DOME_Z, ClubhousePlanner.FENCE);
+        both(5, h - 1, DOME_Z, HANGING);
         for (int d : new int[]{-1, 1}) {
-            both(7, h, STAGE_Z + d, ClubhousePlanner.FENCE);
-            both(7, h, STAGE_Z + 2 * d, ClubhousePlanner.FENCE);
-            both(7, h - 1, STAGE_Z + 2 * d, HANGING);
+            both(7, h, DOME_Z + d, ClubhousePlanner.FENCE);
+            both(7, h, DOME_Z + 2 * d, ClubhousePlanner.FENCE);
+            both(7, h - 1, DOME_Z + 2 * d, HANGING);
         }
     }
 
@@ -641,22 +684,25 @@ final class TrophyHall {
     /**
      * The visitor's places on the ledges, in the order their trophies fill them: the back wall first, from its middle
      * outward, so the first few stand together round the big cup; then the side walls, from the back wall toward the
-     * podium, a side at a time; of each, the lower row before the upper.
+     * star, a side at a time while both have one; of each, the lower row before the upper.
      */
-    static List<ClubhousePlanner.Place3> shelf(Box box) {
+    static List<ClubhousePlanner.Place3> shelf(Box box, ClubhousePlanner.Hall hall) {
+        boolean now = hall == ClubhousePlanner.Hall.NOW;
         Form f = Form.of(box);
         double x0 = box.minX() + f.x0();
         double y0 = box.minY() + f.floor() + 1;
         List<ClubhousePlanner.Place3> out = new ArrayList<>();
-        for (int h : new int[]{2, 4}) {
-            for (int u : new int[]{8, 6, 10, 4, 12}) {
+        for (int h : new int[]{2, 4}) { // plan 19 had five a row here and seven along either wall
+            for (int u : now ? new int[]{7, 9, 5, 11, 3, 13} : new int[]{8, 6, 10, 4, 12}) {
                 out.add(new ClubhousePlanner.Place3(x0 + u, y0 + h, box.minZ() + Z1 - 0.5, 180f));
             }
         }
         for (int h : new int[]{2, 4}) {
-            for (int z = Z1 - 2; z > STAGE_Z; z -= 2) {
+            for (int z = Z1 - 2; z > DOME_Z; z -= 2) {
                 out.add(new ClubhousePlanner.Place3(x0 + 1.5, y0 + h, box.minZ() + z + 0.5, -90f));
-                out.add(new ClubhousePlanner.Place3(x0 + LAST - 0.5, y0 + h, box.minZ() + z + 0.5, 90f));
+                if (!now || z > LEDGE_Z[1]) {
+                    out.add(new ClubhousePlanner.Place3(x0 + LAST - 0.5, y0 + h, box.minZ() + z + 0.5, 90f));
+                }
             }
         }
         return out;
@@ -669,7 +715,7 @@ final class TrophyHall {
 
     /**
      * Whether the hall in {@code box} has its dome, going by the blocks that are there ({@code at}: the block at {x, y,
-     * z}, or {@code null} for air): the two over the middle of the podium.
+     * z}, or {@code null} for air): the two in the dome's middle.
      */
     static boolean domeStands(Box box, java.util.function.Function<int[], String> at) {
         Form f = Form.of(box);
@@ -678,7 +724,7 @@ final class TrophyHall {
         }
         for (int u = 7; u <= 8; u++) {
             if (WalkGrid.free(at.apply(new int[]{box.minX() + f.x0() + u, box.minY() + f.floor() + DOME_TOP,
-                    box.minZ() + STAGE_Z}))) {
+                    box.minZ() + DOME_Z}))) {
                 return false;
             }
         }
@@ -719,9 +765,13 @@ final class TrophyHall {
             {{0, 0, 5, 2}, {3, 2, 2, 5}, {1, 4, 2, 1}, {0, 7, 5, 2}}};
     /** What 1, 2 and 3 are made of: blue on 1st's gold step; silver and copper on the velvet over 2nd and 3rd. */
     static final String[] NUMBERS = {"BLUE_CONCRETE", "IRON_BLOCK", "COPPER_BLOCK"};
-    /** How high they start over the floor, how far south of the podium's row, and the size of a digit's ninth. */
+    /**
+     * How high they start over the floor, how far south of the podium's row (on the gold's front and on the velvet;
+     * plan 19's looked north), and the size of a digit's ninth.
+     */
     static final double[] NUMBER_UP = {2.07, 4.08, 4.08};
-    static final double[] NUMBER_Z = {-0.03, 0.94, 0.94};
+    static final double[] NUMBER_Z = {0.97, 0.0, 0.0};
+    private static final double[] NUMBER_Z_19 = {-0.03, 0.94, 0.94};
     static final double NINTH = 0.095;
 
     /**
@@ -729,53 +779,76 @@ final class TrophyHall {
      * place of the podium (they read with nobody there), and gold stars.
      */
     static List<ClubhousePlanner.Prop> decor(Box box) {
+        return decor(box, ClubhousePlanner.Hall.NOW);
+    }
+
+    /** {@link #decor(Box)} of the hall that stands: this one's, or plan 19's in a room the owner saved. */
+    static List<ClubhousePlanner.Prop> decor(Box box, ClubhousePlanner.Hall hall) {
+        boolean now = hall == ClubhousePlanner.Hall.NOW;
+        int stage = now ? STAGE_Z : ClubhousePlanner.MID_HALL_PODIUM_Z;
         List<ClubhousePlanner.Prop> out = new ArrayList<>();
         Form f = Form.of(box);
         double x0 = box.minX() + f.x0();
         double y0 = box.minY() + f.floor();
         double z0 = box.minZ();
         String gold = "GOLD_BLOCK";
-        out.add(new ClubhousePlanner.Prop("hall.stage", gold, true, x0 + 3, y0 + 1.4, z0 + STAGE_Z - 1.015, 0, 10f, 0.1f,
-                0.015f, "block"));
-        float length = Z1 - 1 - STAGE_Z;
+        out.add(new ClubhousePlanner.Prop("hall.stage", gold, true, x0 + 3, y0 + 1.4, z0 + stage + (now ? 2.0 : -1.015), 0,
+                10f, 0.1f, 0.015f, "block"));
         for (int h : new int[]{1, 2, 4}) { // the ledges' front edges, and a line along their foot
             double y = y0 + h + (h == 1 ? 0.88 : 0.94);
             for (int side = 0; side < 2; side++) {
+                int from = now ? LEDGE_Z[side] : stage;
                 out.add(new ClubhousePlanner.Prop("hall.ledge." + h + "." + side, gold, true, x0 + (side == 0 ? 2.0
-                        : LAST - 1.015), y, z0 + STAGE_Z, 0, 0.015f, 0.06f, length, "block"));
+                        : LAST - 1.015), y, z0 + from, 0, 0.015f, 0.06f, Z1 - 1 - from, "block"));
             }
             out.add(new ClubhousePlanner.Prop("hall.ledge." + h + ".back", gold, true, x0 + 2, y, z0 + Z1 - 1.015, 0, 12f,
                     0.06f, 0.015f, "block"));
         }
-        out.add(new ClubhousePlanner.Prop("hall.plinth.top", gold, true, x0 + 6.485, y0 + 1.86, z0 + CUP_Z - 0.515, 0,
-                3.03f, 0.13f, 3.03f, "block"));
-        out.add(new ClubhousePlanner.Prop("hall.plinth.foot", gold, true, x0 + 5.985, y0 + 1.38, z0 + CUP_Z - 1.015, 0,
-                4.03f, 0.11f, 4.03f, "block"));
-        double[] middle = {8, 11, 5}; // 1st, 2nd, 3rd
+        // how far the gold round its top and its foot is out, and how high the foot's is
+        double[] plinth = now ? new double[]{0.02, 0.06, 1.0} : new double[]{0.515, 1.015, 1.38};
+        out.add(new ClubhousePlanner.Prop("hall.plinth.top", gold, true, x0 + 7 - plinth[0], y0 + 1.86,
+                z0 + CUP_Z - plinth[0], 0, (float) (2 + 2 * plinth[0]), 0.13f, (float) (2 + 2 * plinth[0]), "block"));
+        out.add(new ClubhousePlanner.Prop("hall.plinth.foot", gold, true, x0 + 7 - plinth[1], y0 + plinth[2],
+                z0 + CUP_Z - plinth[1], 0, (float) (2 + 2 * plinth[1]), now ? 0.18f : 0.11f, (float) (2 + 2 * plinth[1]),
+                "block"));
         for (int n = 0; n < DIGITS.length; n++) {
+            double middle = ClubhousePlanner.podiumX(n, hall) + 1;
             for (int k = 0; k < DIGITS[n].length; k++) {
-                int[] d = DIGITS[n][k]; // who reads it looks south: their left is east
-                out.add(new ClubhousePlanner.Prop("hall.number." + (n + 1) + "." + k, NUMBERS[n], true, x0 + middle[n]
-                        + (2.5 - d[0] - d[2]) * NINTH, y0 + NUMBER_UP[n] + d[1] * NINTH, z0 + STAGE_Z
-                        + NUMBER_Z[n], 0, (float) (d[2]
+                int[] d = DIGITS[n][k]; // who reads it looks north: their left is west (plan 19's looked south)
+                out.add(new ClubhousePlanner.Prop("hall.number." + (n + 1) + "." + k, NUMBERS[n], true, x0 + middle
+                        + (now ? d[0] - 2.5 : 2.5 - d[0] - d[2]) * NINTH, y0 + NUMBER_UP[n] + d[1] * NINTH, z0 + stage
+                        + (now ? NUMBER_Z : NUMBER_Z_19)[n], 0, (float) (d[2]
                         * NINTH), (float) (d[3] * NINTH), 0.06f, "block+lit"));
             }
         }
-        for (int side = 0; side < 2; side++) { // on the drapes, on the back of the podium's wall, on every record's flags
-            starOn(out, "hall.badge.drape." + side, gold, x0 + (side == 0 ? 6.5 : 9.5), y0 + 4.1, z0 + STAGE_Z + 0.86,
-                    0.3f, false);
-            starOn(out, "hall.badge.wing." + side, gold, x0 + (side == 0 ? 5 : 11), y0 + 3.6, z0 + STAGE_Z + 2.02, 0.55f,
-                    false);
-            for (int n = 0; n < RECORD_Z.length; n++) {
+        for (int side = 0; side < 2; side++) { // on the drapes, on every record's flags
+            starOn(out, "hall.badge.drape." + side, gold, x0 + (side == 0 ? 6.5 : 9.5), y0 + 4.1, z0 + stage + (now ? 0.14
+                    : 0.86), 0.3f, false);
+            int[] rows = now ? RECORD_Z : RECORD_Z_19;
+            for (int n = 0; n < rows.length; n++) {
                 starOn(out, "hall.badge.record." + side + "." + n, gold, x0 + (side == 0 ? 1.14 : LAST - 0.14), y0 + 4.2,
-                        z0 + RECORD_Z[n] + 1, 0.42f, true);
+                        z0 + rows[n] + 1, 0.42f, true);
+            }
+            if (now) {
+                starOn(out, "hall.badge.corner." + side, gold, x0 + (side == 0 ? 2 : LAST - 1), y0 + 4.2,
+                        z0 + CORNER_Z + 0.14, 0.42f, false);
+            } else { // its podium was seen from behind too
+                starOn(out, "hall.badge.wing." + side, gold, x0 + (side == 0 ? 5 : 11), y0 + 3.6, z0 + stage + 2.02,
+                        0.55f, false);
             }
         }
-        starOn(out, "hall.badge.back", gold, x0 + 8, y0 + 4.2, z0 + STAGE_Z + 3.02, 1.0f, false);
-        starOn(out, "hall.badge.heart", "OCHRE_FROGLIGHT", x0 + 8, y0 + 4.2, z0 + STAGE_Z + 3.05, 0.55f, false);
+        if (now) { // the star in the rug: gold round blue round gold, flat enough to walk on
+            double z = z0 + DOME_Z + 0.5;
+            starUnder(out, "hall.rug", gold, x0 + 8, y0 + RUG_UP, z, 4.8f);
+            starUnder(out, "hall.rug.blue", "BLUE_CONCRETE", x0 + 8, y0 + RUG_UP + 0.02, z, 3.5f);
+            starUnder(out, "hall.rug.heart", gold, x0 + 8, y0 + RUG_UP + 0.04, z, 1.7f);
+        } else {
+            starOn(out, "hall.badge.back", gold, x0 + 8, y0 + 4.2, z0 + stage + 3.02, 1.0f, false);
+            starOn(out, "hall.badge.heart", "OCHRE_FROGLIGHT", x0 + 8, y0 + 4.2, z0 + stage + 3.05, 0.55f, false);
+        }
         if (f.dome()) {
             double cx = x0 + 8;
-            double cz = z0 + STAGE_Z + 0.5;
+            double cz = z0 + DOME_Z + 0.5;
             starUnder(out, "hall.sun", gold, cx, y0 + DOME_TOP - 3, cz, 2.0f);
             starUnder(out, "hall.sun.heart", "OCHRE_FROGLIGHT", cx, y0 + DOME_TOP - 3.05, cz, 1.2f);
             for (int n = 0; n < 12; n++) { // little stars in the dome's blue, close under its glass
@@ -799,6 +872,11 @@ final class TrophyHall {
         }
         return out;
     }
+
+    /** How high over the floor the rug's star has its top: just over the carpet. */
+    private static final double RUG_UP = 1.12;
+    /** Plan 19's records, four pairs along either wall. */
+    static final int[] RECORD_Z_19 = {Z0 + 1, Z0 + 4, Z0 + 7, Z0 + 10};
 
     /** How far from the dome's middle its little stars hang: under its light-blue ring, not past it. */
     static final double STAR_R = 6.4;

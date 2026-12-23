@@ -164,6 +164,7 @@ public final class Castle implements Game {
         all.add(new TeaParty(kit, clock));
         all.add(new RoyalBall(kit));
         all.add(new TiaraHunt(kit));
+        all.add(new CastleWelcome(kit));
         all.add(new LadyThimble(kit, () -> offered(all), clock));
         kit.evening().after(a -> all.stream().anyMatch(r -> r.busy() && (a == null || r.activity() == a)));
         return all;

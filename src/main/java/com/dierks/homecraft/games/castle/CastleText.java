@@ -31,6 +31,9 @@ public final class CastleText {
     public static final String RESTART_HOME = "&7The server restarts in a minute, so the castle sent you home.";
     public static final String BACK_IN_CLUB = "&7Back in the Clubhouse!";
 
+    /** Beside the mirror that is there for whoever came in plain clothes. */
+    public static final String DRESS_UP = "&d❀ &7Tap the mirror to dress up!";
+
     private CastleText() {
     }
 

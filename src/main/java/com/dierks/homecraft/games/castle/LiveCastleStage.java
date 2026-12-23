@@ -77,6 +77,8 @@ final class LiveCastleStage implements CastleStage {
     /** The helmet's slot, and the action of a hat in it (nothing either). */
     static final int HEAD = 39;
     static final String HAT = "hat";
+    /** Ticks from the end of a tea party or a ball until somebody is told what they earned with it. */
+    static final long EARNED = 60;
 
     private final Castle game;
     private final Map<UUID, Entity> standing = new HashMap<>();
@@ -292,8 +294,10 @@ final class LiveCastleStage implements CastleStage {
         if (face == null) {
             return Mannequin.defaultProfile();
         }
+        boolean wide = face.startsWith(Body.WIDE);
         return ResolvableProfile.resolvableProfile().skinPatch(p -> p.body(Key.key("minecraft",
-                "entity/player/slim/" + face)).model(PlayerTextures.SkinModel.SLIM)).build();
+                "entity/player/" + (wide ? "" : "slim/") + face)).model(wide ? PlayerTextures.SkinModel.CLASSIC
+                : PlayerTextures.SkinModel.SLIM)).build();
     }
 
     /**
@@ -411,6 +415,13 @@ final class LiveCastleStage implements CastleStage {
         return wardrobe == null ? List.of() : List.copyOf(wardrobe.shown(player.getUniqueId()).ids());
     }
 
+    @Override
+    public boolean dresses(Player player) {
+        DressService wardrobe = wardrobe();
+        return wardrobe != null && wardrobe.on(player) && wardrobe.ready(player.getUniqueId())
+                && wardrobe.settings().showIn().contains(game.id());
+    }
+
     private DressService wardrobe() {
         return game.plugin() == null ? null : game.plugin().wardrobe();
     }
@@ -456,6 +467,18 @@ final class LiveCastleStage implements CastleStage {
     @Override
     public void reward(Player player, CastleActivity activity) {
         CastleRewards.pay(game.games(), game, game.settings(), player, activity.id());
+        Goal goal = activity == CastleActivity.TEA ? Goal.TEAS : activity == CastleActivity.BALL ? Goal.DANCES : null;
+        DressService wardrobe = wardrobe();
+        if (goal == null || wardrobe == null || !wardrobe.tally(player, goal, 1)) {
+            return;
+        }
+        UUID id = player.getUniqueId();
+        Bukkit.getScheduler().runTaskLater(game.plugin(), () -> { // theirs already; told once the finale is over
+            Player now = Bukkit.getPlayer(id);
+            if (now != null && wardrobe.on(now)) {
+                wardrobe.earned(now, DressCatalog.earnedBy(goal));
+            }
+        }, EARNED);
     }
 
     // ---- sitting ------------------------------------------------------------------------------------------------------------------------
@@ -551,6 +574,11 @@ final class LiveCastleStage implements CastleStage {
         } catch (RuntimeException | LinkageError ignored) {
             // a sound is decoration
         }
+    }
+
+    @Override
+    public void tell(Player player, String words) {
+        player.sendActionBar(com.dierks.homecraft.util.Text.of(words));
     }
 
     @Override

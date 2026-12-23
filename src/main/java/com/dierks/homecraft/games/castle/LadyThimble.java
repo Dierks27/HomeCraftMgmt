@@ -19,6 +19,10 @@ import java.util.function.Supplier;
  * with everything done to the tower's arch, with a bell until it is rung, a present until it is open, and the little house
  * when there is nothing left but to go home. A present still shut from another evening comes before everything else.
  *
+ * <p>A gentleman in a suit gets a bow of his own: twice, with three low notes of a harp and a bow tie in her cloud. Somebody
+ * in plain clothes she shows the Wardrobe: she thinks of its mirror and turns to the one that stands beside her for them
+ * ({@link CastleWelcome}); then she leads on as always.
+ *
  * <p>She only ever leads to an activity, never to a place in it, and says nothing. She walks the planner's own straight
  * lines ({@link CastleSite#ways}), which the tests keep clear.
  */
@@ -46,10 +50,19 @@ final class LadyThimble implements CastleRoom {
     /** The top of a princess hat on somebody's head, in blocks over their feet. */
     static final double HAT_TOP = 2.48;
 
+    /** What she thinks of for a gentleman, and for somebody in plain clothes. */
+    static final String BOW_TIE = "castle_bow_tie";
+    static final String DRESSING = "hcm:wardrobe_mirror";
+    /** Somebody this near is seen to have dressed up. */
+    static final double SEES = 14;
+
     private final CastleKit kit;
     private final CastleSet set;
     private final Supplier<List<CastleActivity>> offered;
     private final java.util.function.LongSupplier clock;
+
+    /** From somebody's coming until her bow to them, when she may be bowing to another. */
+    private static final int BOW_LATER = 18;
 
     private long greeted = Long.MIN_VALUE / 2;
     private UUID guest;
@@ -89,7 +102,11 @@ final class LadyThimble implements CastleRoom {
     @Override
     public void came(Player player) {
         long now = clock.getAsLong();
+        Dressed look = CastleWelcome.look(kit, player);
         if (now - greeted < AGAIN_MS && set.figures().get(NAME) != null) {
+            if (look == Dressed.SUIT) { // a gentleman who comes with somebody is not passed over
+                admire(player, look);
+            }
             return;
         }
         greeted = now;
@@ -110,15 +127,81 @@ final class LadyThimble implements CastleRoom {
         passed = false;
         set.after(15, () -> {
             if (still(lady)) {
-                lady.bow();
-                kit.stage().sound(at, "block.note_block.chime", 0.8, 1.2);
-                kit.stage().sound(at, "block.note_block.chime", 0.8, 1.5);
+                bow(lady, look);
+                if (look == Dressed.PLAIN) {
+                    show(lady, DRESSING);
+                }
             }
         });
-        set.after(50, () -> {
+        if (look == Dressed.SUIT) {
+            set.after(45, () -> {
+                if (still(lady)) {
+                    lady.bow(); // twice, for a gentleman
+                }
+            });
+        } else if (look == Dressed.PLAIN) {
+            set.after(45, () -> {
+                if (still(lady) && !walking) {
+                    lady.face(CastleWelcome.mirror(kit.site()));
+                    lady.wave();
+                }
+            });
+        }
+        set.after(look == Dressed.GOWN ? 50 : look == Dressed.SUIT ? 80 : 95, () -> {
             if (still(lady)) {
                 lady.wave();
                 lead();
+            }
+        });
+    }
+
+    /** Her bow, with two chimes; for a gentleman three low notes of a harp, and a bow tie in her cloud. */
+    private void bow(Figure lady, Dressed look) {
+        lady.bow();
+        if (look != Dressed.SUIT) {
+            kit.stage().sound(lady.at(), "block.note_block.chime", 0.8, 1.2);
+            kit.stage().sound(lady.at(), "block.note_block.chime", 0.8, 1.5);
+            return;
+        }
+        show(lady, BOW_TIE);
+        harp(lady.at());
+    }
+
+    private void harp(Spot at) {
+        double[] notes = {0.8, 1.0, 1.2};
+        for (int i = 0; i < notes.length; i++) {
+            double pitch = notes[i];
+            set.after(1 + 4 * i, () -> kit.stage().sound(at, "block.note_block.harp", 0.9, pitch));
+        }
+    }
+
+    /**
+     * Somebody has just dressed up, or a gentleman came while she was greeting others: she turns to them and bows, when she
+     * is near and not on her way; a gentleman hears the harp in any case.
+     */
+    void admire(Player player, Dressed look) {
+        Figure lady = set.figures().get(NAME);
+        Spot them = kit.stage().where(player);
+        if (lady == null || them == null) {
+            return;
+        }
+        if (walking || busy > 0 || them.from(lady.at()) > SEES) {
+            if (look == Dressed.SUIT) {
+                harp(them);
+            }
+            return;
+        }
+        busy = 3; // she leads nobody on meanwhile
+        set.after(BOW_LATER, () -> {
+            Spot now = kit.stage().where(player);
+            if (still(lady) && now != null && !walking) {
+                lady.face(now);
+                bow(lady, look);
+            }
+        });
+        set.after(BOW_LATER + 60, () -> {
+            if (still(lady) && led && BOW_TIE.equals(picture)) {
+                show(lady, target == null ? kit.evening().last() : target.art());
             }
         });
     }
@@ -171,7 +254,9 @@ final class LadyThimble implements CastleRoom {
             lady.takeOff(CLOUD);
         } else {
             lady.wear(CLOUD, Prop.art("castle_wish", lady.at()).scale(WIDE).upright().light(15), OVER_HAT, 0);
-            lady.wear(PICTURE, Prop.art(art, lady.at()).scale(0.62).shift(0, 0.62 * WIDE - 0.22, 0.2 * WIDE).upright()
+            Prop it = art.startsWith("hcm:") ? Prop.model(art, org.bukkit.Material.PINK_DYE, lady.at())
+                    : Prop.art(art, lady.at());
+            lady.wear(PICTURE, it.scale(0.62).shift(0, 0.62 * WIDE - 0.22, 0.2 * WIDE).upright()
                     .light(15), OVER_HAT, 0);
         }
     }
@@ -313,7 +398,8 @@ final class LadyThimble implements CastleRoom {
             }
             led = false;
             set.after(CastleFigures.BOW + 10, this::lead);
-        } else if (target == null && !java.util.Objects.equals(picture, kit.evening().last())) {
+        } else if (target == null && !BOW_TIE.equals(picture)
+                && !java.util.Objects.equals(picture, kit.evening().last())) {
             show(lady, kit.evening().last()); // the bell was rung: a present; and when that is open, home
             greet(lady);
         } else if (seconds % 6 == 0) {
@@ -330,6 +416,9 @@ final class LadyThimble implements CastleRoom {
             }
             kit.stage().sound(lady.at(), "block.note_block.bell", 0.6, 1.4);
             kit.stage().sparkle(lady.at().plus(0, 2.1, 0), Particle.HEART, 1, 0.2, 0);
+            if (CastleWelcome.wants(kit, tap.player())) { // the mirror beside her is meant for them
+                CastleWelcome.open(kit, tap.player());
+            }
         }
     }
 

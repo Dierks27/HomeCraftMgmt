@@ -146,6 +146,8 @@ final class TeaParty implements CastleRoom {
     static final double GUEST_BOX = 1.3;
     private static final double STAND = 0.72;
     private static final double LID = 0.95;
+    /** The animal in the middle while there is something to be told: on the cloth, and no higher than whoever sits there looks. */
+    private static final double MEDAL_LOW = 0.6;
     private static final double FOOD_ON_PLATE = 0.62;
     /** How big a plate, a bowl or a doily is drawn. */
     private static final double SETTING = 1.15;
@@ -1332,14 +1334,16 @@ final class TeaParty implements CastleRoom {
             props.take("lid");
             props.take("lid.tap");
         }
-        if (laid >= 4 && !lid) {
+        boolean told = phase == Phase.TELLING || phase == Phase.SWAP || phase == Phase.SERVING || phase == Phase.CLEARING;
+        if (laid >= 4 && !lid && !told) { // or whoever sits opposite a guest couldn't see its wish
             props.grow("stand", Prop.art("castle_cake_stand", centre).scale(STAND));
         } else {
             props.take("stand");
         }
         if (laid >= 1) { // how hard it is, for everybody to see: on top of whatever is in the middle
             props.put("medal", Prop.art(LevelStand.art(level), lid ? centre.plus(0, CastleTeaArt.LID_HIGH * LID, 0)
-                    : laid >= 4 ? centre.plus(0, CastleTeaArt.STAND_HIGH * STAND, 0) : m.plus(BESIDE, TOP, 0)).scale(0.45)
+                    : told ? centre : laid >= 4 ? centre.plus(0, CastleTeaArt.STAND_HIGH * STAND, 0) : m.plus(BESIDE, TOP, 0))
+                    .scale(told ? MEDAL_LOW : 0.45)
                     .upright().light(15));
         } else {
             props.take("medal");

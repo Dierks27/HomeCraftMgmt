@@ -177,7 +177,9 @@ class TeaPartyTest {
         lift(lilah);
         assertEquals(2, clouds(lilah, "castle_wish"));
         assertEquals(0, clouds(lilah, "castle_lid"));
-        assertTrue(stage.sees(lilah).contains("castle_cake_stand"));
+        assertFalse(stage.sees(lilah).contains("castle_cake_stand"), "nothing tall in the middle while there is something to see");
+        CastleProps.Prop medal = party.props().get("medal");
+        assertTrue(medal.at().y() - FakeStage.SITE.spot("table").y() + 0.735 * medal.scale() < 1.62 - 0.85, "whoever sits opposite a guest looks over it");
         for (int g : guests()) {
             String want = party.rules().wants(g).get(0).art();
             assertTrue(clouds(lilah, want) >= 2, "in the cloud and on the sideboard: " + want);

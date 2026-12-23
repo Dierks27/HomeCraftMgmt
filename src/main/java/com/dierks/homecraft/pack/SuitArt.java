@@ -650,11 +650,12 @@ final class SuitArt {
                     s.box(0, 8.5, 4, 10.5, rgb);
                     s.box(0, 8.5, 4, 9, 0xD5D0C4);
                 }
-                leg[1].box(1, 10.5, 3, 11, rgb); // down over the instep
-                leg[1].box(0.5, 11, 1.5, 11.5, 0xC8CCDC).tint(rect(0, 8.5, 0.5, 10.5).or(rect(3.5, 8.5, 4, 10.5)), 0.9);
-                leg[0].dot(2.5, 9, black).dot(2.5, 9.5, 0xD5D0C4).dot(2.5, 10, black);
-                leg[0].box(1, 10.5, 1.5, 11.5, 0xB9B3A4); // the strap
-                leg[3].tint(rect(0, 8.5, 4, 10.5), 0.9);
+                leg[1].box(0.5, 10.5, 3.5, 11, rgb); // down over the instep
+                leg[1].box(1, 11, 2, 11.5, 0xA9AEC2).tint(rect(0, 8.5, 0.5, 10.5).or(rect(3.5, 8.5, 4, 10.5)), 0.9);
+                leg[0].box(0, 10.5, 4, 11, rgb).dot(2.5, 9.5, 0x3E4254).dot(2.5, 10.5, 0x3E4254); // two buttons
+                leg[2].box(0, 10.5, 4, 11, rgb);
+                leg[3].box(0, 10.5, 4, 11, rgb);
+                leg[3].tint(rect(0, 8.5, 4, 11), 0.9);
             }
             case "shoes_riding" -> {
                 for (Side s : leg) {
@@ -873,10 +874,11 @@ final class SuitArt {
                 add(b, 0, -1.2, 13.8, -1.6, 17.2, 14.6, 17.6);
                 add(b, 1, -1.6, 14.2, 1, -0.6, 15.3, 15);
                 add(b, 1, 16.6, 14.2, 1, 17.6, 15.3, 15);
-                double[][] dome = {{0.6, 14.6, 17.6}, {1, 17.6, 18.8}, {1.8, 18.8, 19.9}, {3, 19.9, 20.7}, {4.8, 20.7, 21.2}};
+                double[][] dome = {{0.7, 14.6, 18}, {1.1, 18, 19.6}, {1.8, 19.6, 20.9}, {3, 20.9, 21.9},
+                        {4.8, 21.9, 22.5}};
                 for (int i = 0; i < dome.length; i++) {
                     double[] s = dome[i];
-                    add(b, i < 3 ? 0 : 1, s[0], s[1], s[0], 16 - s[0], s[2], 16 - s[0]);
+                    add(b, i < 4 ? 0 : 1, s[0], s[1], s[0], 16 - s[0], s[2], 16 - s[0]);
                 }
                 add(b, 2, 0.4, 14.6, 0.4, 15.6, 15.9, 15.6);
                 add(b, 3, 15.6, 14.9, 6.5, 16.1, 19, 8.2); // the feather

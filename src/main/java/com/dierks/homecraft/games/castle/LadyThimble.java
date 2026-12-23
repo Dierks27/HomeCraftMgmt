@@ -20,8 +20,8 @@ import java.util.function.Supplier;
  * when there is nothing left but to go home. A present still shut from another evening comes before everything else.
  *
  * <p>A gentleman in a suit gets a bow of his own: twice, with three low notes of a harp and a bow tie in her cloud. Somebody
- * in plain clothes she shows the Wardrobe: she thinks of its mirror and turns to the one that stands beside her for them
- * ({@link CastleWelcome}); then she leads on as always.
+ * in plain clothes she shows the Wardrobe: she thinks of its mirror while one hops beside her for them ({@link CastleWelcome});
+ * then she leads on as always.
  *
  * <p>She only ever leads to an activity, never to a place in it, and says nothing. She walks the planner's own straight
  * lines ({@link CastleSite#ways}), which the tests keep clear.
@@ -142,8 +142,7 @@ final class LadyThimble implements CastleRoom {
         } else if (look == Dressed.PLAIN) {
             set.after(45, () -> {
                 if (still(lady) && !walking) {
-                    lady.face(CastleWelcome.mirror(kit.site()));
-                    lady.wave();
+                    lady.wave(); // she never turns her back: the mirror hops beside her
                 }
             });
         }

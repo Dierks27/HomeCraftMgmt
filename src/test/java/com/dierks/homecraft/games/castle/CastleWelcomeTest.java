@@ -62,7 +62,7 @@ class CastleWelcomeTest {
             assertEquals(0, heard("END_ROD"));
             stage.run(CastleWelcome.SPARKLE + 8);
             assertEquals(1, heard("END_ROD"), outfit + ": round them");
-            assertEquals(1, heard("WAX_ON"), "and before their eyes");
+            assertEquals(1, heard("WAX_OFF"), "and before their eyes");
             assertEquals(2, heard("block.amethyst_block.chime"));
             assertFalse(stage.sees(p).contains("castle_mirror"), "nobody dressed up is shown the mirror");
             stage.leave(p);
@@ -192,8 +192,10 @@ class CastleWelcomeTest {
         Spot at = CastleWelcome.mirror(site);
         double x = at.x() - site.box().minX();
         double z = at.z() - site.box().minZ();
-        assertTrue(x - 0.9 > 42, "clear of the straight way to the gate (x 38 to 42): " + x);
-        assertEquals(0, at.yaw(), "its face to whoever arrives");
+        assertTrue(x + 0.75 < 38.2, "clear of the straight way to the gate (x 38 to 42): " + x);
+        assertEquals(at.facing(site.arrival(0)).yaw(), at.yaw(), "its face to whoever arrives");
+        double off = Math.toDegrees(Math.atan2(site.arrival(0).x() - at.x(), site.arrival(0).z() - at.z()));
+        assertTrue(off > 15 && off < 38, "in sight on arriving, and on the left, clear of their own hand: " + off);
         for (int i = 0; i < 6; i++) {
             Spot in = site.arrival(i);
             assertTrue(in.from(at) > 2.5 && in.z() > at.z() + 1.5, "nobody arrives in it, and all before it");

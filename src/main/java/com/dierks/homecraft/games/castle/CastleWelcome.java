@@ -27,9 +27,12 @@ import java.util.UUID;
 final class CastleWelcome implements CastleRoom {
 
     static final String KEY = "dressup";
-    /** From Lady Thimble's place on the plaza to the mirror: beside her, clear of the straight way to the gate. */
-    static final double SIDE = 2.8;
-    static final double BACK = -1.3;
+    /**
+     * From Lady Thimble's place on the plaza to the mirror: beside the straight way to the gate, on the left, where nobody's
+     * own hand is before it, and in sight of whoever arrives.
+     */
+    static final double SIDE = -3.2;
+    static final double BACK = -2.8;
     private static final double SCALE = 1.3;
     /** Ticks from arriving until the sparkle. */
     static final int SPARKLE = 12;
@@ -72,9 +75,9 @@ final class CastleWelcome implements CastleRoom {
         kit.screens().wardrobe(player);
     }
 
-    /** Where the mirror stands: its back to the castle. */
+    /** Where the mirror stands: beside the way, turned to where people arrive. */
     static Spot mirror(CastleSite site) {
-        return site.ways().get(0).get(0).plus(SIDE, 0, BACK).turned(0);
+        return site.ways().get(0).get(0).plus(SIDE, 0, BACK).facing(site.arrival(0));
     }
 
     @Override
@@ -103,7 +106,7 @@ final class CastleWelcome implements CastleRoom {
             return; // gone again
         }
         kit.stage().sparkle(at.plus(0, 1.1, 0), Particle.END_ROD, 14, 0.4, 0.02);
-        kit.stage().sparkle(at.ahead(1, 0).plus(0, 1.5, 0), Particle.WAX_ON, 10, 0.3, 0);
+        kit.stage().sparkle(at.ahead(1.9, 0).plus(0, 1.5, 0), Particle.WAX_OFF, 12, 0.5, 0);
         kit.stage().sound(player, "block.amethyst_block.chime", 1, 1.2);
         set.after(6, () -> {
             if (looks.containsKey(player.getUniqueId())) {
@@ -140,12 +143,12 @@ final class CastleWelcome implements CastleRoom {
     private void stand() {
         Spot at = mirror(kit.site());
         put("frame", Prop.art("castle_mirror", at.ahead(0.59, 0)).scale(SCALE).light(15));
-        put("glass", Prop.item(Material.PACKED_ICE, at.ahead(0.03, 0)).stretch(1.5, 1.92, 0.05).light(15));
-        put("gown", Prop.model("hcm:dress_pink", Material.PINK_DYE, at.ahead(0.3, 0)).scale(0.72).shift(0.36, 0.55, 0)
+        put("glass", Prop.item(Material.PACKED_ICE, at.ahead(0.5, 0)).stretch(1.5, 1.98, 0.05).light(15));
+        put("gown", Prop.model("hcm:dress_pink", Material.PINK_DYE, at.ahead(0.58, 0)).scale(0.72).shift(0.36, 0.55, 0)
                 .light(15));
-        put("suit", Prop.model("hcm:suit_tuxedo", Material.BLACK_DYE, at.ahead(0.3, 0)).scale(0.72).shift(-0.36, 0.55, 0)
+        put("suit", Prop.model("hcm:suit_tuxedo", Material.BLACK_DYE, at.ahead(0.58, 0)).scale(0.72).shift(-0.36, 0.55, 0)
                 .light(15));
-        set.props().tap(PROP + "tap", at.ahead(0.3, 0), 1.8, 2.6, KEY);
+        set.props().tap(PROP + "tap", at.ahead(0.5, 0), 1.8, 2.6, KEY);
         if (!up) {
             up = true;
             petals(at);

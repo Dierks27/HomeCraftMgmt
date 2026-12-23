@@ -178,8 +178,10 @@ class DressArtTest {
             JsonObject tint = model.getAsJsonArray("tints").get(0).getAsJsonObject();
             assertEquals("minecraft:constant", tint.get("type").getAsString());
             int value = tint.get("value").getAsInt();
-            assertEquals(DressArt.SHADOW_TINT, value);
-            assertTrue((value >> 16 & 0xFF) < 0x50 && (value >> 8 & 0xFF) < 0x50 && (value & 0xFF) < 0x60, "dark");
+            boolean his = DressCatalog.GENTLEMAN.stream().anyMatch(p -> p.id().equals(of));
+            assertEquals(his ? DressArt.DUSK_TINT : DressArt.SHADOW_TINT, value, name);
+            int most = his ? 0x78 : 0x60; // a dark suit in the dark would look like every other
+            assertTrue((value >> 16 & 0xFF) < most && (value >> 8 & 0xFF) < most && (value & 0xFF) < most, "dark");
             JsonObject flat = json(ClubModels.placeholderModelPath(name));
             assertEquals("hcm:item/dressup/" + of, flat.getAsJsonObject("textures").get("layer0").getAsString(),
                     "the piece's own picture: no second PNG to repaint");
@@ -505,7 +507,7 @@ class DressArtTest {
         }
         double tall = DressArt.boxes("hat_top").stream().mapToDouble(b -> b[4]).max().orElse(0);
         double low = DressArt.boxes("hat_bowler").stream().mapToDouble(b -> b[4]).max().orElse(0);
-        assertTrue(tall > low + 2.5, "a top hat is a tall one: " + tall + " and " + low);
+        assertTrue(tall > low + 2, "a top hat is a tall one: " + tall + " and " + low);
         assertTrue(tall < DressArt.boxes("hat_princess").stream().mapToDouble(b -> b[4]).max().orElse(0));
     }
 

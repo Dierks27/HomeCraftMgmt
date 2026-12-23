@@ -423,7 +423,7 @@ class ChristmasFunDecorTest {
 
     @Test
     void thePlanIsUntouched() {
-        assertEquals(20, ClubhousePlanner.ALGO, "plan 20 (the great house), and no more: the little events are displays, never blocks");
+        assertEquals(21, ClubhousePlanner.ALGO, "plan 21: the trophy hall opened up, no other room; before it: plan 20 (the great house), and no more: the little events are displays, never blocks");
     }
 
     // ---- the Elf -----------------------------------------------------------------------------------------------------

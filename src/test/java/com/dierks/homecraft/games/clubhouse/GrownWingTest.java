@@ -161,9 +161,8 @@ class GrownWingTest {
                     ClubhousePlanner.parlorMachines(OLD).get(n).z(), 1e-9);
         }
         assertEquals(ClubhousePlanner.parlorArrival(OLD), ClubhousePlanner.parlorArrival(BOX));
-        ClubhouseSite.Spot upOld = ClubhousePlanner.secretArrival(OLD);
-        assertEquals(new ClubhouseSite.Spot(upOld.x() + 0.5, upOld.y(), upOld.z(), upOld.yaw()),
-                ClubhousePlanner.secretArrival(BOX), "plan 19: the same row, on the trophy hall's middle line");
+        assertEquals(new ClubhouseSite.Spot(BOX.minX() + 29.5, ClubhousePlanner.secretArrival(OLD).y(), BOX.minZ() + 48.5,
+                90f), ClubhousePlanner.secretArrival(BOX), "the trophy hall's door is in the middle of its east wall");
         assertEquals(ClubhousePlanner.door(OLD, true), ClubhousePlanner.door(BOX, true), "the archways' signs");
         List<ClubhousePlanner.Place3> row = ClubhousePlanner.parlorRow(BOX);
         List<ClubhousePlanner.Place3> oldRow = ClubhousePlanner.parlorRow(OLD);
@@ -179,8 +178,10 @@ class GrownWingTest {
             // plan 13 moved the podium back with the wall; plan 15 moved the records to the Party Room's trophy end;
             // plan 17 moved them all up to the trophy hall, the secret room's front half (the Mini World took the end),
             // over the same walls
-            double z = BOX.minZ() + (n < 3 ? ClubhousePlanner.HALL_PODIUM_Z : TrophyHall.RECORD_Z[(n - 3) % 4])
-                    + 0.5;
+            // and now the podium is against the hall's north wall, a record in the corner either side of it
+            boolean corner = n == 3 || n == 7;
+            double z = BOX.minZ() + (n < 3 ? ClubhousePlanner.HALL_PODIUM_Z : corner ? TrophyHall.CORNER_Z
+                    : TrophyHall.RECORD_Z[(n - 3) % 4 - 1]) + 0.5;
             assertEquals(z, ps.get(n).trophy().z(), 1e-9, "the podium across the trophy hall, the records on its side"
                     + " walls: " + n);
             // plan 18: the hall's podium is lower than the Trophy Room's (two blocks, one, and a half: the hall is five
@@ -188,10 +189,14 @@ class GrownWingTest {
             double y = n < 3 ? BOX.minY() + ClubhousePlanner.UP_FLOOR + 1 + ClubhousePlanner.HALL_PODIUM_TOP[n]
                     : oldPs.get(n).trophy().y() + ClubhousePlanner.UP_FLOOR;
             assertEquals(y, ps.get(n).trophy().y(), 1e-9, "upstairs: " + n);
-            // plan 19: 3rd's cup and head changed places (its head on the outside, as 2nd's is)
-            assertEquals((n == 2 ? oldPs.get(n).head() : oldPs.get(n).trophy()).x(), ps.get(n).trophy().x(), 1e-9,
-                    "the same wall: " + n);
-            assertEquals(oldPs.get(n).trophy().yaw(), ps.get(n).trophy().yaw(), "facing the same way: " + n);
+            if (n < 3 || corner) {
+                assertEquals(0f, ps.get(n).trophy().yaw(), "facing the hall, south: " + n);
+                assertEquals(BOX.minX() + new double[]{23.5, 21.5, 26.5, 18.5, 0, 0, 0, 29.5}[n], ps.get(n).trophy().x(),
+                        1e-9, "2nd still at the champion's right hand: " + n);
+            } else {
+                assertEquals(oldPs.get(n).trophy().x(), ps.get(n).trophy().x(), 1e-9, "the same wall: " + n);
+                assertEquals(oldPs.get(n).trophy().yaw(), ps.get(n).trophy().yaw(), "facing the same way: " + n);
+            }
         }
         // the main room, and the Arcade Room's old north part (its cabinets, table and rug), block for block
         Map<Long, String> old = RegularSpots.blocks(OLD_SITE.plan());

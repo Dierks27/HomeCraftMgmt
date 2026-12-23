@@ -26,7 +26,11 @@ final class OldTrophyHall {
 
     /** {@code site}'s plan with plan 18's hall in it (in a box with the dome's rows, those are empty). */
     static Plan plan(ClubhouseSite site) {
-        Map<Long, String> b = blocks(site.plan(), site.box());
+        return plan(site, blocks(site.plan(), site.box()));
+    }
+
+    /** {@code b}'s blocks as a plan of {@code site}'s box. */
+    static Plan plan(ClubhouseSite site, Map<Long, String> b) {
         List<String> palette = new ArrayList<>();
         Map<String, Integer> index = new HashMap<>();
         List<BlockOp> ops = new ArrayList<>();

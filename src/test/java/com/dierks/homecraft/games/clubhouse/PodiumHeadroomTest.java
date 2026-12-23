@@ -163,7 +163,7 @@ class PodiumHeadroomTest {
         assertTrue(top > ClubhousePlanner.HALL_PODIUM_TOP[1] && ClubhousePlanner.HALL_PODIUM_TOP[1]
                 > ClubhousePlanner.HALL_PODIUM_TOP[2] && ClubhousePlanner.HALL_PODIUM_TOP[2] > 0,
                 "still a podium: 1st highest, then 2nd, then 3rd, each a step up from the floor");
-        int row = ClubhousePlanner.HALL_PODIUM_Z;
+        int row = ClubhousePlanner.MID_HALL_PODIUM_Z; // plan 18's (and plan 19's), which an old room still has
         int before = Integer.MIN_VALUE;
         int after = Integer.MAX_VALUE;
         for (int beam : ClubhousePlanner.GROWN_UP_BEAM_Z) {
@@ -175,6 +175,7 @@ class PodiumHeadroomTest {
             }
         }
         assertEquals(row - before, after - row, "midway between the two beams either side of it");
+        row = ClubhousePlanner.HALL_PODIUM_Z; // now against the north wall, in a hall without those beams
         for (int beam : TrophyHall.BEAM_Z) { // plan 19: the low ceiling's short beams, out from the walls
             assertTrue(Math.abs(beam - row) >= 3, "nor one of the low ceiling's: " + beam);
         }
@@ -188,7 +189,7 @@ class PodiumHeadroomTest {
                 assertEquals(box.minY() + h[1] + 1 + ClubhousePlanner.HALL_PODIUM_TOP[n], s.y(), 1e-9,
                         "the winner's feet are on the step's top");
                 assertEquals(box.minZ() + row + 0.5, s.z(), 1e-9);
-                assertEquals(180f, s.yaw(), "facing the door");
+                assertEquals(0f, s.yaw(), "facing the hall");
                 for (int dx = 0; dx < 2; dx++) {
                     int x = box.minX() + h[0] + ClubhousePlanner.HALL_PODIUM_X[n] + dx;
                     int topY = box.minY() + h[1] + (int) Math.ceil(ClubhousePlanner.HALL_PODIUM_TOP[n]);
@@ -203,7 +204,7 @@ class PodiumHeadroomTest {
             assertEquals(mid - site.podium().get(2).x(), site.podium().get(1).x() - mid, 1e-9, "2nd and 3rd mirror");
             int cx = box.minX() + h[0] + (ClubhousePlanner.SECRET_CX - ClubhousePlanner.TROPHY_X0);
             assertEquals(ClubhousePlanner.TROPHY_RUG, b.get(RegularSpots.key(cx, box.minY() + h[1] + 1,
-                    box.minZ() + row - 2)), "the red runs up to the stage");
+                    box.minZ() + row + 2)), "the red runs up to the stage");
             // every lantern hangs from something (never loose in the air), and none within five of a winner's head
             int lanterns = 0;
             ClubhouseSite.Spot first = site.podium().get(0);

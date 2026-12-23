@@ -215,8 +215,9 @@ public final class ClubhouseRoom {
     private String savedId;
     private ClubhouseSite savedSite;
     /**
-     * 0.68.0: which trophy hall stands ({@link ClubhousePlanner.Hall}; plan 17's, plan 18's or, 0.69.0, plan 19's): in a
-     * save, by its blocks; in edit mode, by the world's, read once its chunks are in ({@code hallUnread} until then).
+     * 0.68.0: which trophy hall stands ({@link ClubhousePlanner.Hall}; plan 17's, 18's, 19's or, plan 21, the one of
+     * now): in a save, by its blocks; in edit mode, by the world's, read once its chunks are in ({@code hallUnread}
+     * until then).
      */
     private ClubhousePlanner.Hall hall = ClubhousePlanner.Hall.NOW;
     /** 0.69.0: whether that hall has its dome (a hall saved under its low ceiling has none, whatever its box is now). */
@@ -497,8 +498,8 @@ public final class ClubhouseRoom {
     /** {@code s}'s podium places: the trophy hall's on the podium that stands in it ({@link #hall}). */
     private List<ClubhouseSite.Spot> podiumOf(ClubhouseSite s) {
         Box b = s.box();
-        boolean upstairs = ClubhousePlanner.grown(b) && (s.podium().equals(ClubhousePlanner.roomPodium(b))
-                || s.podium().equals(ClubhousePlanner.roomPodium(b, ClubhousePlanner.Hall.PLAN_17)));
+        boolean upstairs = ClubhousePlanner.grown(b) && java.util.Arrays.stream(ClubhousePlanner.Hall.values())
+                .anyMatch(h -> s.podium().equals(ClubhousePlanner.roomPodium(b, h)));
         return upstairs ? ClubhousePlanner.roomPodium(b, hall) : s.podium();
     }
 
@@ -514,7 +515,7 @@ public final class ClubhouseRoom {
         ClubhouseSite now = site;
         Box b = now.box();
         ClubhouseSite.Spot was = ClubhousePlanner.roomPodium(b, ClubhousePlanner.Hall.PLAN_17).get(0);
-        ClubhouseSite.Spot is = ClubhousePlanner.roomPodium(b).get(0);
+        ClubhouseSite.Spot is = ClubhousePlanner.roomPodium(b, ClubhousePlanner.Hall.PLAN_19).get(0); // the hall's middle
         ClubhousePlanner.Place3 cup = ClubhousePlanner.secretCentre(b);
         java.util.Set<List<Integer>> chunks = new java.util.LinkedHashSet<>();
         for (double[] s : new double[][]{{was.x(), was.z()}, {is.x(), is.z()}, {cup.x(), cup.z()}, {cup.x(),
@@ -1486,9 +1487,11 @@ public final class ClubhouseRoom {
         List<ClubhousePlanner.Prop> out = new ArrayList<>();
         if (!hand) {
             out.addAll(ClubhousePlanner.decor(site.box(), annexIn ? rooms : ClubhousePlanner.Rooms.NONE));
-            if (hall != ClubhousePlanner.Hall.NOW) {
-                out.removeIf(p -> p.key().startsWith(TrophyHall.DECOR)); // 0.69.0: they edge the new hall's own steps
-            } else if (!hallDomed) {
+            if (hall != ClubhousePlanner.Hall.NOW && out.removeIf(p -> p.key().startsWith(TrophyHall.DECOR))
+                    && hall == ClubhousePlanner.Hall.PLAN_19) { // 0.69.0: they edge the hall's own steps
+                out.addAll(TrophyHall.decor(site.box(), hall));
+            }
+            if (!hallDomed) {
                 out.removeIf(p -> TrophyHall.ofTheDome(p.key())); // saved under its low ceiling, before the dome's rows
             }
         }
@@ -2776,8 +2779,8 @@ public final class ClubhouseRoom {
         if (trophyBuilt()) {
             all.addAll(ClubhousePlanner.trophySeats(site.box())); // plan 13: the armchairs facing the podium
         }
-        if (secretBuilt() && hall == ClubhousePlanner.Hall.NOW) {
-            all.addAll(ClubhousePlanner.secretSeats(site.box())); // plan 19: the trophy hall's two benches
+        if (secretBuilt()) {
+            all.addAll(ClubhousePlanner.secretSeats(site.box(), hall)); // plan 19: the trophy hall's two benches
         }
         return all;
     }

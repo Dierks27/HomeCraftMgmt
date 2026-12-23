@@ -162,7 +162,7 @@ final class MouseHoles extends RoomWords {
     private static HidePiece hem(HidePiece t, Side s, double from) {
         t.panel(s, from, from + 1, 1.0, 1.8, 0xFFF6F6F6).over().panel(s, from, from + 1, 1.06, 1.1, 0xFFD6303A);
         for (int f = 0; f < 3; f++) {
-            t.panel(s, from + 0.16 + 0.3 * f, from + 0.21 + 0.3 * f, 1.12, 1.8, 0x1E000000);
+            t.panel(s, from + 0.16 + 0.3 * f, from + 0.21 + 0.3 * f, 1.12, 1.8, 0xFFDFDFDC); // (never see-through: nothing whole is behind it)
         }
         return t;
     }

@@ -450,7 +450,7 @@ class HidePlacesTest {
             }
         }
         long drawn = HideFurniture.ALL.stream().mapToLong(h -> h.props.size()).sum();
-        assertTrue(drawn <= 1750, "not more than a home computer draws easily: " + drawn);
+        assertTrue(drawn <= 1780, "not more than a home computer draws easily: " + drawn);
     }
 
     /** Two patches in one plane, one over the other, would flicker: each layer of colour has its own. */

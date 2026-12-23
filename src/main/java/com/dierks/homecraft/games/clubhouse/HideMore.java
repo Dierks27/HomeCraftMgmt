@@ -85,15 +85,14 @@ final class HideMore extends RoomWords {
         gum.on(20.17, 1, 32.04, 20.83, 1.75, 32.96).panel(S, 20.36, 20.64, 1.2, 1.55, GILT).over()
                 .panel(S, 20.47, 20.53, 1.28, 1.47, 0xFF7A4E2B)
                 .more(concrete("white"), 20.06, 1.75, 32.06, 20.94, 2.75, 32.94);
-        String[] balls = ClubhousePlanner.BALLS;
-        for (int r = 0; r < 3; r++) { // full to the top, seen from the room
-            for (int c = 0; c < 3; c++) {
-                double up = 1.98 + 0.3 * r;
-                double along = 0.22 + 0.28 * c;
-                gum.ball(balls[(r * 3 + c) % balls.length], 20 + along, up, 33.0, 0.42);
-                if (c > 0) {
-                    gum.ball(balls[(r * 2 + c + 4) % balls.length], 20.0, up, 32 + along, 0.42)
-                            .ball(balls[(r * 2 + c + 6) % balls.length], 21.0, up, 32 + along, 0.42);
+        int[] sweet = {RED, YELLOW, SKY, LIME, ROSE, ORANGE, PURPLE};
+        for (int r = 0; r < 3; r++) { // full to the top; painted on, so whoever is in it looks out through them
+            for (Side side : new Side[]{S, W, E}) {
+                for (int c = 0; c < 3; c++) {
+                    double a = (side == S ? 20.21 : 32.21) + 0.29 * c;
+                    double up = 1.93 + 0.31 * r;
+                    int ink = sweet[(r * 3 + c * 2 + side.ordinal()) % sweet.length];
+                    gum.panel(side, a - 0.13, a + 0.13, up - 0.07, up + 0.07, ink).panel(side, a - 0.08, a + 0.08, up - 0.13, up + 0.13, ink);
                 }
             }
         }

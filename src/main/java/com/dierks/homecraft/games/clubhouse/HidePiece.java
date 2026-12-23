@@ -406,13 +406,7 @@ final class HidePiece {
     }
 
     private void ball(String what, double x, double y, double z) {
-        ball(what, x, y, z, 0.5);
-    }
-
-    /** One of the ball pit's balls on the cover, with its middle at (x, y, z). */
-    HidePiece ball(String what, double x, double y, double z, double size) {
-        props.add(ClubhousePlanner.Prop.item(cover(), what, x, y, z, 0f, (float) size, "ball"));
-        return this;
+        props.add(ClubhousePlanner.Prop.item(cover(), what, x, y, z, 0f, 0.5f, "ball"));
     }
 
     private static List<Side> sides(String s) {

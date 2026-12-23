@@ -115,6 +115,11 @@ final class CastleTaps {
         marked.remove(entity);
     }
 
+    /** For the tests: what a tap on each entity means now. */
+    Map<UUID, String> marks() {
+        return Map.copyOf(marked);
+    }
+
     /** Listen, before the kit guard hears the same click. */
     void start(GamesService games) {
         KitGuardListener.tapBlocks(isTap);

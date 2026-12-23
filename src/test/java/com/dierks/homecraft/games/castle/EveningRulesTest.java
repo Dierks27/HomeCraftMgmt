@@ -1,6 +1,7 @@
 package com.dierks.homecraft.games.castle;
 
 import com.dierks.homecraft.games.castle.EveningRules.Inside;
+import com.dierks.homecraft.games.SkillLevel;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -247,5 +248,36 @@ class EveningRulesTest {
                 assertTrue(finales >= days);
             }
         }
+    }
+
+    /** Lines written before anybody counted levels read as they always did; the masks survive whatever happens to a line. */
+    @Test
+    void theFinishedLevelsAreKept() {
+        EveningRules old = EveningRules.read("roses=tea,ball;rung=0;day=20000;boxes=1;gifts=2;gold=3;beds=" + "a".repeat(30) + ";owed=");
+        assertTrue(old.lit(CastleActivity.TEA) && old.lit(CastleActivity.BALL));
+        assertEquals(2, old.gifts());
+        for (CastleActivity a : CastleActivity.values()) {
+            assertTrue(old.beaten(a).isEmpty());
+        }
+        assertTrue(old.beat(CastleActivity.TEA, SkillLevel.EASY));
+        assertFalse(old.beat(CastleActivity.TEA, SkillLevel.EASY), "only once new");
+        assertTrue(old.beat(CastleActivity.TEA, SkillLevel.HARD));
+        assertTrue(old.write().endsWith(";beaten=tea:5,ball:0,tiara:0"), old.write());
+        EveningRules again = EveningRules.read(old.write());
+        assertEquals(java.util.Set.of(SkillLevel.EASY, SkillLevel.HARD), again.beaten(CastleActivity.TEA));
+        assertEquals(old.write(), again.write());
+        EveningRules since = new EveningRules();
+        since.beat(CastleActivity.TEA, SkillLevel.NORMAL);
+        since.beat(CastleActivity.TIARA, SkillLevel.EASY);
+        again.add(since);
+        assertEquals(3, again.beaten(CastleActivity.TEA).size());
+        assertEquals(java.util.Set.of(SkillLevel.EASY), again.beaten(CastleActivity.TIARA));
+        assertTrue(again.words().contains("tea:7"));
+        EveningRules bad = EveningRules.read("beaten=tea:x,ball:9,tiara:-1,cake:3,:2,tea");
+        for (CastleActivity a : CastleActivity.values()) {
+            assertTrue(bad.beaten(a).isEmpty());
+        }
+        again.nextEvening();
+        assertEquals(3, again.beaten(CastleActivity.TEA).size(), "for ever");
     }
 }

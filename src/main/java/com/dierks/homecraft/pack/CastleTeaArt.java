@@ -8,16 +8,21 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The tea party's models: the eight foods, the tea set, the table cloths, the wish clouds and the guests' crowns. Every
- * food is as wide as it is high and shows its best side to the front, since it is looked at on the sideboard, in a
- * wish cloud and in a hand. Two foods never share a colour and a shape: somebody who can't read tells them apart from
- * across the room, in the pack's look and in the plain one.
+ * The tea party's models: the four and twenty dishes, the tea set, the table cloths, the wish clouds and the guests' crowns.
+ * Every dish is about as wide as it is high and shows its best side to the front, since it is looked at on the sideboard, in
+ * a wish cloud and in a hand. Two dishes of one course share neither a colour nor a shape: somebody who can't read tells
+ * them apart from across the room, in the pack's look and in the plain one.
  */
 public final class CastleTeaArt {
 
-    /** The cloths, a new one each party. */
-    public static final List<String> CLOTHS = List.of("pink", "lilac", "mint", "sky", "lemon");
-    /** Whose plate and cup it is: a guest's, the first player's, the second's. */
+    /** The cloths: the turtle's, the rabbit's, the fox's. */
+    public static final List<String> CLOTHS = List.of("mint", "pink", "peach");
+    /** How high the lid and the cake stand are, drawn their own size (blocks): something may stand on top. */
+    public static final double LID_HIGH = 10.6 / 16;
+    public static final double STAND_HIGH = 20.3 / 16;
+    /** How high a cloud with a wish in it is, drawn its own size (blocks). */
+    public static final double CLOUD_HIGH = 17.2 / 16;
+    /** Whose plate, cup and cushion it is: a guest's, the first player's, the second's. */
     public static final List<String> WHOSE = List.of("white", "pink", "blue");
 
     private static final int GOLD = 0xF6C645;
@@ -36,20 +41,289 @@ public final class CastleTeaArt {
     }
 
     static List<Art> all() {
-        List<Art> out = new ArrayList<>(List.of(donut(), cupcake(), shortcake(), iceCream(), toast(), waffles(),
-                hotChocolate(), lemonade(), teapot(), cakeStand(), candle(false), candle(true), cake(3), cake(2),
-                cake(1), wish(), wishShut(), crown(), chair(), cushion()));
+        List<Art> out = new ArrayList<>(List.of(tomatoSoup(), cheese(), egg(), melon(), carrots(), salad(), pizza(),
+                burger(), spaghetti(), fish(), drumstick(), pancakes(), hotChocolate(), lemonade(), milk(), orangeJuice(),
+                blueberryShake(), mintTea(), donut(), cupcake(), shortcake(), iceCream(), toast(), waffles(), teapot(),
+                cakeStand(), candle(false), candle(true), cake(3), cake(2), cake(1), lid(), menuStar(), wish(), wishLids(1),
+                wishLids(2), wishLids(3), crown(), cushion()));
         for (String c : CLOTHS) {
             out.add(cloth(c));
         }
         for (String w : WHOSE) {
             out.add(plate(w));
+            out.add(bowl(w));
+            out.add(doily(w));
+            out.add(dessert(w));
+            out.add(feast(w));
+            out.add(seat(w));
             out.add(cup(w));
         }
         return out;
     }
 
-    // ---- the foods ---------------------------------------------------------------------------------------------------------
+    // ---- starters ------------------------------------------------------------------------------------------------------------
+
+    /** A red bowl with a white heart, full of red soup, with a spoon standing in it. */
+    private static Art tomatoSoup() {
+        Model m = new Model("castle_food_tomato_soup", 0xE23B2E, 0xB3241E, 0xFF7A3C, WHITE, 0xC9D3DE, 0xEEF3F8, LEAF);
+        m.disc(0, 0, 3, 0, 1, 1).disc(0, 0, 4.4, 1, 2.6, 0).disc(0, 0, 5.6, 2.6, 5, 0).ring(0, 0, 6.2, 5, 5, 7, 0)
+                .ring(0, 0, 6.4, 5.2, 7, 7.7, 3).disc(0, 0, 5.1, 5, 6.8, 2);
+        m.block(-1, 4.6, -6.3, 1.7, 1.5, 0.6, 3).block(1, 4.6, -6.3, 1.7, 1.5, 0.6, 3).block(0, 3.4, -6.1, 3.4, 1.3, 0.6, 3)
+                .block(0, 2.5, -5.8, 1.7, 1, 0.9, 3);
+        m.block(1.4, 6.8, -1, 2.6, 0.3, 1, 3).block(2.2, 6.8, 0.2, 1, 0.3, 1.8, 3).block(-1.2, 6.8, -2.4, 1.6, 0.5, 1, 6);
+        m.box(-3.4, 6.4, 0.6, -2.4, 13, 1.4, 4).box(-3.9, 12, 0.5, -1.9, 15, 1.5, 5);
+        return m.plain(Material.RABBIT_STEW, 0.75).done();
+    }
+
+    /** A yellow wedge, high on one side, with holes. */
+    private static Art cheese() {
+        Model m = new Model("castle_food_cheese", 0xFFD23C, 0xE9A91E, 0xFFE98A, 0xC98412);
+        for (int i = 0; i < 11; i++) { // from its tip at the right up to its rind
+            double x = -6 + i * 1.1;
+            double y = 1.6 + i * 0.86;
+            m.box(x, 0, -2.6, x + 1.1, y, 2.6, 0).box(x, y, -2.6, x + 1.1, y + 0.7, 2.6, 2);
+        }
+        m.box(6.1, 0, -2.8, 7, 11.2, 2.8, 1);
+        for (double[] h : new double[][]{{4, 6.6, 1.5}, {1.6, 3.2, 1.4}, {4.6, 2.6, 1.1}, {-1.6, 2.2, 0.9}}) {
+            m.wheel(h[0], h[1], h[2], -2.9, -2.6, 3).wheel(h[0] - 0.2, h[1] - 0.2, h[2] * 0.62, -3, -2.9, 1);
+        }
+        return m.plain(Material.SPONGE, 0.6).done();
+    }
+
+    /** A white egg in a blue cup, its top off, the yolk to be seen. */
+    private static Art egg() {
+        Model m = new Model("castle_food_egg", 0x3F7FE0, 0x2C5FB4, 0xFFFDF6, 0xECE3D2, 0xFFB01F, 0xFFD76A, WHITE);
+        m.disc(0, 0, 3.4, 0, 0.9, 1).disc(0, 0, 1.6, 0.9, 2.4, 0).disc(0, 0, 3.2, 2.4, 3.6, 0).ring(0, 0, 4.2, 3, 3.6, 6.4, 0)
+                .ring(0, 0, 4.4, 3.2, 6.4, 7, 6);
+        for (double x : new double[]{-2.4, 0, 2.4}) {
+            m.block(x, 4.5, Math.abs(x) > 1 ? -3.6 : -4.3, 1, 1, 0.4, 6);
+        }
+        m.disc(0, 0, 3.3, 5, 7.6, 2).disc(0, 0, 3.4, 7.6, 10.2, 2).disc(0, 0, 3, 10.2, 11.4, 2);
+        m.wheel(0, 9.6, 1.7, -3.9, -3.3, 4).block(-0.5, 10, -4.1, 0.8, 0.8, 0.3, 5); // a window onto the yolk
+        m.block(-1.8, 11.4, 0, 1.4, 1, 3, 2).block(0, 11.4, 1.6, 2, 1.2, 1.6, 2).block(1.8, 11.4, 0, 1.4, 0.8, 3, 3)
+                .disc(0, 0, 1.6, 11.4, 12, 4);
+        return m.plain(Material.EGG, 0.65).done();
+    }
+
+    /** A big half round slice standing on its rind: pink, with black seeds, and a broad green edge. */
+    private static Art melon() {
+        Model m = new Model("castle_food_melon", 0xFF6B86, 0x3FA34D, 0xC8F0A8, 0x2B1B22, 0xFF97A8, 0x2B7D39);
+        double[] rows = {0, 1.6, 3.2, 4.8, 6.4, 8, 9.6};
+        for (int i = 0; i < rows.length - 1; i++) {
+            double y0 = rows[i];
+            double y1 = rows[i + 1];
+            double top = i == rows.length - 2 ? 0.12 : 0;
+            double down = 9.6 - (y0 + y1) / 2; // it hangs down in a half round from its flat top
+            double out = Math.sqrt(Math.max(10, 8.6 * 8.6 - down * down));
+            double pale = Math.sqrt(Math.max(0, 7.2 * 7.2 - down * down));
+            double red = Math.sqrt(Math.max(0, 6.4 * 6.4 - down * down));
+            m.box(-out, y0, -1.4, out, y1, 1.4, i % 2 == 0 ? 1 : 5);
+            if (pale > 0) {
+                m.box(-pale, y0, -1.7, pale, y1 + top, 1.7, 2);
+            }
+            if (red > 0) {
+                m.box(-red, y0, -1.9, red, y1 + top * 2, 1.9, 0);
+            }
+        }
+        for (double[] s : new double[][]{{-3.6, 7.6}, {-1.2, 7.2}, {1.4, 7.6}, {3.8, 7.2}, {-2.2, 5.4}, {0.2, 5}, {2.6, 5.4}}) {
+            m.block(s[0], s[1], -2.05, 0.7, 1.1, 0.3, 3);
+        }
+        return m.plain(Material.MELON_SLICE, 0.75).done();
+    }
+
+    /** Orange sticks with their green in a glass. */
+    private static Art carrots() {
+        Model m = new Model("castle_food_carrots", 0xFF8A1E, 0xE56A0A, 0xDDF2FF, 0xB9DDF2, LEAF, 0x3F8F35);
+        m.disc(0, 0, 3.6, 0, 1, 3);
+        double[][] sticks = {{-2.4, 0.6, 12.4}, {-0.8, -1.4, 13.6}, {0.9, -1.2, 11.8}, {2.4, 0.4, 13.2}, {0, 1.4, 14.4}};
+        boolean dark = false;
+        for (double[] c : sticks) {
+            m.box(c[0] - 0.8, 1, c[1] - 0.8, c[0] + 0.8, c[2] - 1.6, c[1] + 0.8, dark ? 1 : 0)
+                    .box(c[0] - 0.6, c[2] - 1.6, c[1] - 0.6, c[0] + 0.6, c[2], c[1] + 0.6, dark ? 5 : 4);
+            dark = !dark;
+        }
+        for (double[] w : new double[][]{{-3.6, -1.4, -3.2, 1.4}, {3.2, -1.4, 3.6, 1.4}, {-1.4, 3.2, 1.4, 3.6}}) {
+            m.box(w[0], 1, w[1], w[2], 7, w[3], 2); // the glass's sides; its front is a rim and two bright lines
+        }
+        m.ring(0, 0, 3.8, 2.9, 6.6, 7.4, 2).box(-3, 1, -2.9, -2.4, 6.6, -2.5, 2).box(2.4, 1, -2.9, 3, 6.6, -2.5, 2);
+        return m.plain(Material.CARROT, 0.75).done();
+    }
+
+    /** A wooden bowl heaped with green leaves, two small tomatoes and a ring of onion. */
+    private static Art salad() {
+        Model m = new Model("castle_food_salad", 0xA9713A, 0x7F4F24, 0x63C24B, 0x3F9A36, 0xA4E36C, RED, 0xE9C9F5);
+        m.disc(0, 0, 3.4, 0, 0.9, 1).disc(0, 0, 5, 0.9, 2.6, 0).disc(0, 0, 6, 2.6, 5, 0).ring(0, 0, 6.5, 5.4, 5, 6, 1);
+        m.disc(0, 0, 5.3, 5, 6.8, 3);
+        double[][] leaves = {{-4, -2.6, 6, 3.4, 2, 2}, {-0.6, -4, 6, 3.6, 2.6, 4}, {3.4, -2.8, 6, 3.4, 2.2, 2}, {-3.4, 2, 6.6, 3.2, 2.6, 4},
+                {0, 0.4, 6.8, 4.2, 4, 2}, {3.4, 1.8, 6.6, 3.4, 2.8, 3}, {-1.6, -1.4, 9, 2.6, 2.6, 3}, {1.4, 0.6, 10, 2.8, 2.2, 4}};
+        for (double[] l : leaves) {
+            m.block(l[0], l[2], l[1], l[3], l[4], l[3], (int) l[5]);
+        }
+        m.block(-2.6, 8, -3.4, 2, 2, 2, 5).block(2.6, 8.4, -3, 1.9, 1.9, 1.9, 5);
+        m.hoop(0.4, 9.2, 1.7, 1, -4.7, -4.2, 6);
+        return m.plain(Material.AZALEA, 0.6).done();
+    }
+
+    // ---- mains -----------------------------------------------------------------------------------------------------------------
+
+    /** A slice pointing down, its crust on top, with three red rounds and cheese running off its tip. */
+    private static Art pizza() {
+        Model m = new Model("castle_food_pizza", 0xFFD257, 0xD98E3C, 0xB56A22, 0xD93A2B, 0xF36A52, LEAF, 0xFFE89A);
+        for (int i = 0; i < 9; i++) {
+            double half = 0.8 + i * 0.66;
+            m.box(-half, 1 + i * 1.15, -0.8, half, 2.15 + i * 1.15, 0.6, 0).box(-half, 1 + i * 1.15, 0.6, half, 2.15 + i * 1.15, 1.3,
+                    1);
+        }
+        m.box(-6.8, 11.35, -1.7, 6.8, 13, 1.7, 1).box(-6.2, 13, -1.3, 6.2, 13.8, 1.3, 2).box(-7.4, 11.7, -1.2, -6.8, 13, 1.2, 2)
+                .box(6.8, 11.7, -1.2, 7.4, 13, 1.2, 2);
+        for (double[] r : new double[][]{{-2.7, 8.6, 1.8}, {2.6, 8.9, 1.8}, {0, 5, 1.7}}) {
+            m.wheel(r[0], r[1], r[2], -1.4, -0.8, 3).block(r[0] + 0.4, r[1] + 0.2, -1.6, 0.8, 0.7, 0.3, 4);
+        }
+        m.block(0, 9.6, -1.2, 1.5, 0.8, 0.6, 5).block(-1.4, 6.4, -1.2, 1, 0.8, 0.5, 5).block(0.2, 0, -0.7, 0.9, 1.6, 0.8, 6);
+        return m.plain(Material.HONEYCOMB, 0.7).done();
+    }
+
+    /** A bun with seeds, and between its halves lettuce, tomato, cheese and meat, each a stripe of its own. */
+    private static Art burger() {
+        Model m = new Model("castle_food_burger", 0xD9883A, 0xEBA653, 0x6B3A20, 0x67C746, 0xE23B2E, 0xFFC928, 0xFFF1C9);
+        m.disc(0, 0, 5.6, 0, 2.4, 0).disc(0, 0, 6, 2.4, 4.6, 2).box(-5.6, 4.6, -5.6, 5.6, 5.2, 5.6, 5);
+        for (double x : new double[]{-4, 0.4, 4}) {
+            m.block(x, 3.6, -5.8, 1.6, 1.2, 0.5, 5);
+        }
+        m.disc(0, 0, 5.6, 5.2, 6.2, 4).disc(0, 0, 6.6, 6.2, 7.2, 3);
+        for (double x : new double[]{-5, -2, 1.4, 4.4}) {
+            m.block(x, 5.6, -6, 1.8, 0.9, 1.1, 3);
+        }
+        m.disc(0, 0, 5.8, 7.2, 9, 1).disc(0, 0, 5.2, 9, 10.6, 1).disc(0, 0, 3.8, 10.6, 11.6, 1);
+        for (double[] s : new double[][]{{-3, 9.4, -4.3}, {0.2, 9.8, -5.2}, {3, 9.4, -4.4}, {-1.6, 11, -3.6}, {1.8, 11, -3.4}}) {
+            m.block(s[0], s[1], s[2], 0.9, 0.6, 0.6, 6);
+        }
+        return m.plain(Material.COOKED_BEEF, 0.75).done();
+    }
+
+    /** A heap of yellow noodles in a blue bowl, red sauce and two meatballs on top, a fork in it. */
+    private static Art spaghetti() {
+        Model m = new Model("castle_food_spaghetti", 0x4B8DE6, 0x2F66B5, 0xFFE38A, 0xEDC255, 0xD9301F, 0x6E3A22, 0xD5DEE8, LEAF);
+        m.disc(0, 0, 3.4, 0, 0.9, 1).disc(0, 0, 5.2, 0.9, 2.4, 0).disc(0, 0, 6.6, 2.4, 4.2, 0).ring(0, 0, 7, 5.6, 4.2, 5, 1);
+        m.disc(0, 0, 5.8, 4.2, 6, 3).disc(0, 0, 4.9, 6, 7.8, 2).disc(0, 0, 3.6, 7.8, 9.4, 3);
+        for (int i = 0; i < 6; i++) { // loose ends over the edge, and strands across
+            double x = -5 + i * 2;
+            double w = Math.sqrt(36 - x * x);
+            m.block(x, i % 2 == 0 ? 2.6 : 3.4, -w - 0.7, 0.8, i % 2 == 0 ? 3.6 : 2.6, 0.7, i % 2 == 0 ? 2 : 3);
+        }
+        m.box(-4, 6.6, -4.7, 1, 7.3, -4.2, 3).box(0, 5.4, -5.6, 4.4, 6.1, -5, 2);
+        m.disc(0, 0, 3.2, 9.4, 10.4, 4).block(-2.6, 7.6, -3.4, 1.8, 2.2, 1, 4).block(1.8, 8, -3.6, 1.6, 1.8, 1, 4);
+        m.block(-1.4, 10.4, -0.8, 2.6, 2.3, 2.6, 5).block(1.7, 10.4, 0, 2.4, 2.1, 2.4, 5).block(0.2, 12.2, -0.6, 1, 0.6, 1, 7);
+        m.box(3.4, 6, 1.4, 4.2, 15.4, 2.2, 6).box(2.8, 13, 1.3, 4.8, 13.8, 2.3, 6);
+        return m.plain(Material.WHEAT, 0.75).done();
+    }
+
+    /** A teal fish swimming to the left, with half a lemon before its tail. */
+    private static Art fish() {
+        Model m = new Model("castle_food_fish", 0x3FB4C4, 0x2A8697, 0xD8F6F4, 0x7FD8DE, 0x1D1D26, WHITE, 0xFFE14D, 0xFFF9C2,
+                0xF2C21E);
+        m.disc(0, 0, 7.6, 0, 0.7, 5).ring(0, 0, 7.9, 7, 0.7, 1.1, 8);
+        double[][] body = {{6.4, 3.4, 6}, {5, 2.2, 7.4}, {3.4, 1.4, 8.4}, {1.6, 1, 8.8}, {-0.4, 1.4, 8.4}, {-2.2, 2.2, 7.6},
+                {-3.8, 3.2, 6.4}};
+        for (double[] b : body) {
+            m.box(b[0] - 1.9, b[1], -1.5, b[0], b[2], 1.5, 0).box(b[0] - 1.9, b[1] - 0.1, -1.7, b[0], b[1] + (b[2] - b[1]) * 0.36,
+                    1.7, 2);
+        }
+        m.box(-8, 1.4, -0.8, -6.4, 8.6, 0.8, 1).box(-6.6, 2.6, -1, -5.6, 7.2, 1, 1); // its tail
+        m.box(-1, 8.4, -0.7, 3.2, 9.8, 0.7, 1).box(0, 9.8, -0.6, 2.4, 10.6, 0.6, 1).box(0.6, 3.4, -2.2, 2.4, 5, -1.5, 1);
+        m.wheel(4.4, 5.8, 0.9, -2, -1.5, 5).block(4.5, 5.5, -2.2, 0.8, 0.9, 0.3, 4);
+        for (double[] c : new double[][]{{1.4, 6.4}, {-0.6, 6.8}, {-0.6, 5.2}, {-2.6, 5.8}}) {
+            m.block(c[0], c[1], -1.75, 0.9, 0.6, 0.4, 3);
+        }
+        m.wheel(-3.4, 3.3, 2.6, -4.4, -3.4, 8).wheel(-3.4, 3.3, 2.1, -4.7, -4.4, 7).block(-3.4, 1.5, -4.9, 0.5, 3.6, 0.3, 6)
+                .block(-3.4, 3.05, -4.9, 3.6, 0.5, 0.3, 6);
+        return m.plain(Material.SALMON, 0.8).done();
+    }
+
+    /** A roast leg, fat and brown, on its white bone. */
+    private static Art drumstick() {
+        Model m = new Model("castle_food_drumstick", 0xB5601F, 0x8E4513, 0xE08E3C, 0xFFF8EA, 0xE8DBC2);
+        for (int i = 0; i < 8; i++) { // leaning: the meat at the top left, the bone at the bottom right
+            double r = new double[]{2.4, 3.6, 4.4, 4.8, 4.8, 4.4, 3.5, 2.2}[i];
+            double x = -1 + i * 0.62;
+            m.disc(x, 0, r, 4.4 + i * 1.25, 5.65 + i * 1.25, i < 3 ? 1 : 0);
+        }
+        m.block(3.4, 10, -4.4, 2.4, 2.2, 0.8, 2).block(1, 11.6, -4.2, 1.6, 1, 0.8, 2).block(0.6, 7.4, -4.6, 1.8, 0.9, 0.6, 1);
+        m.block(-2.6, 3, 0, 2.4, 2.6, 2.4, 3).block(-3.8, 1.8, 0, 2.4, 2.4, 2.4, 4);
+        m.ball(-6.2, 1.4, 0, 1.8, 3, 3, 3).ball(-4, 0, 0, 1.8, 2.8, 3, 3);
+        return m.plain(Material.COOKED_CHICKEN, 0.75).done();
+    }
+
+    /** Five high on a white plate, syrup down the front, butter and a strawberry on top. */
+    private static Art pancakes() {
+        Model m = new Model("castle_food_pancakes", 0xF2C26B, 0xD6943A, 0x7A3E14, 0xFFF3A0, RED, WHITE, LEAF, 0x9A541C);
+        m.disc(0, 0, 7, 0, 0.7, 5);
+        double[] off = {0, 0.4, -0.4, 0.3, -0.2};
+        for (int i = 0; i < 5; i++) {
+            m.disc(off[i], 0, 5.4, 0.7 + i * 1.9, 1.9 + i * 1.9, 0).disc(off[i], 0, 5.1, 1.9 + i * 1.9, 2.6 + i * 1.9, 1);
+        }
+        m.disc(0, 0, 4.4, 10.2, 10.7, 2);
+        for (double[] d : new double[][]{{-3, 5, 5.7, 4.6}, {-0.2, 3.2, 7.5, 5.7}, {2.6, 6.2, 4.5, 5}}) { // the syrup
+            m.block(d[0], d[1], -d[3] - 0.3, 1.7, d[2], 0.8, d[0] == -0.2 ? 7 : 2);
+        }
+        m.block(-0.8, 10.7, -0.6, 3.4, 1.4, 3, 3).block(1.4, 12, 0, 2.4, 2, 2.4, 4).block(1.4, 14, 0, 1.6, 1, 1.6, 4)
+                .block(1.4, 15, 0, 1.8, 0.5, 1.8, 6);
+        return m.plain(Material.HAY_BLOCK, 0.6).done();
+    }
+
+    // ---- drinks -----------------------------------------------------------------------------------------------------------------
+
+    /** A milk bottle with a cow's black patches, and a striped straw. */
+    private static Art milk() {
+        Model m = new Model("castle_food_milk", WHITE, 0xE3ECF6, 0x2E2A33, 0xFF6FA8, 0xFFB3D1);
+        m.disc(0, 0, 3.7, 0, 0.8, 1).disc(0, 0, 4, 0.8, 8.4, 0).disc(0, 0, 3.2, 8.4, 9.6, 0).disc(0, 0, 2.3, 9.6, 11.2, 0)
+                .ring(0, 0, 2.8, 1.7, 11.2, 12.4, 1);
+        m.block(-1.7, 4.4, -4, 2.6, 2.6, 0.6, 2).block(-0.6, 5.4, -4.15, 1.6, 2.2, 0.6, 2).block(2.5, 1.6, -3.3, 2.1, 2.2, 1.2, 2)
+                .block(1.9, 6.6, -3.8, 1.4, 1.2, 0.8, 2).block(-3.9, 1.6, -0.6, 1, 2, 2.2, 2);
+        for (int i = 0; i < 5; i++) {
+            m.block(0.6 + i * 0.25, 11 + i * 1.2, 0, 1, 1.2, 1, i % 2 == 0 ? 3 : 0);
+        }
+        m.block(2.8, 16.2, 0, 2.6, 1, 1, 3);
+        return m.plain(Material.MILK_BUCKET, 0.7).done();
+    }
+
+    /** A wide low glass, orange all through, with a big slice of orange on its rim. */
+    private static Art orangeJuice() {
+        Model m = new Model("castle_food_orange_juice", 0xFF9A1F, 0xFFB648, 0xE4F6FF, 0xF07A0A, 0xFFD48A, WHITE, LEAF);
+        m.disc(0, 0, 4.6, 0, 0.9, 2).disc(0, 0, 4.8, 0.9, 5.6, 0).disc(0, 0, 4.9, 5.6, 7.4, 1).ring(0, 0, 5.3, 4.4, 7.4, 8.6, 2);
+        m.block(-1.8, 7.2, -1.4, 2.4, 1.6, 2.4, 5).block(-3.4, 2, -3.7, 0.7, 4.4, 0.5, 5);
+        m.wheel(2.4, 10.6, 4.2, -2, -0.8, 3).wheel(2.4, 10.6, 3.6, -2.4, -2, 5).wheel(2.4, 10.6, 3.2, -2.7, -2.4, 0);
+        for (double[] l : new double[][]{{0, 0, 0.5, 6}, {0, 0, 6, 0.5}}) {
+            m.block(2.4, 10.6 - l[3] / 2, -2.95, l[2], l[3], 0.3, 4);
+        }
+        m.block(2.4, 14.6, -1.4, 2, 0.8, 1, 6);
+        return m.plain(Material.PUMPKIN, 0.55).done();
+    }
+
+    /** A tall purple glass on a foot, a cloud of cream with blueberries and a cherry. */
+    private static Art blueberryShake() {
+        Model m = new Model("castle_food_blueberry_shake", 0x8A5BD6, 0xA880EA, 0xE4F6FF, WHITE, 0x3D3AA8, RED, 0x6B3FB8, 0xFFE07A);
+        m.disc(0, 0, 3, 0, 0.7, 2).disc(0, 0, 0.9, 0.7, 2, 2).disc(0, 0, 2.2, 2, 4, 6).disc(0, 0, 2.7, 4, 7.2, 0)
+                .disc(0, 0, 3.2, 7.2, 10.2, 1).ring(0, 0, 3.7, 2.9, 10.2, 11.2, 2);
+        m.disc(0, 0, 3.4, 11.2, 12.8, 3).disc(0, 0, 2.5, 12.8, 14.2, 3).disc(0, 0, 1.4, 14.2, 15.2, 3);
+        m.block(-2, 11.8, -2.6, 1.6, 1.6, 1.6, 4).block(1.7, 12, -2.6, 1.6, 1.6, 1.6, 4).block(-0.2, 13.4, -2.3, 1.4, 1.4, 1.2, 4);
+        m.block(0, 15.2, 0, 2, 1.8, 2, 5).block(-1, 5, -2.8, 1.3, 1.3, 0.6, 4).block(1.2, 8, -3.3, 1.3, 1.3, 0.6, 4);
+        m.box(2.2, 10.6, 0.8, 3, 18, 1.6, 7);
+        return m.plain(Material.CHORUS_FRUIT, 0.7).done();
+    }
+
+    /** A wide clear cup of green tea on a saucer, with a handle and big leaves of mint. */
+    private static Art mintTea() {
+        Model m = new Model("castle_food_mint_tea", 0x86D66A, 0xB6EE9A, 0xE4F6FF, 0x2F9A4A, 0x57C268, WHITE, GOLD);
+        m.disc(0, 0, 6.6, 0, 0.8, 5).ring(0, 0, 6.8, 6, 0.8, 1.3, 6);
+        m.disc(0, 0, 3, 1, 2, 2).disc(0, 0, 4.4, 2, 4, 0).disc(0, 0, 5, 4, 6.8, 0).disc(0, 0, 5, 6.8, 7.6, 1)
+                .ring(0, 0, 5.4, 4.5, 7.6, 8.6, 2);
+        m.box(-7.8, 6.6, -0.6, -5, 7.6, 0.6, 2).box(-7.8, 3.4, -0.6, -6.9, 6.6, 0.6, 2).box(-7.4, 2.8, -0.6, -4.6, 3.6, 0.6, 2);
+        m.block(-1.8, 7.8, -1.6, 3.4, 1, 2, 3).block(1.7, 8, -1.2, 3.2, 1, 2, 4).block(0, 8.8, 0, 2.2, 2.6, 0.8, 3)
+                .block(-1.5, 9.8, 0, 2.4, 2, 0.7, 4).block(1.6, 10.2, 0, 2.4, 2, 0.7, 3).block(0, 11.4, 0, 1.6, 1.8, 0.7, 4);
+        m.block(-2.8, 3.4, -4.4, 0.7, 3, 0.6, 5);
+        return m.plain(Material.EXPERIENCE_BOTTLE, 0.7).done();
+    }
 
     /** A pink ring standing up like a wheel, with icing, a wavy edge and sprinkles. */
     private static Art donut() {
@@ -185,6 +459,29 @@ public final class CastleTeaArt {
         return m.plain(Material.HONEY_BOTTLE, 0.7).done();
     }
 
+    /** What a course waits under: a shining silver dome with a gold knob, on its own rim. */
+    private static Art lid() {
+        Model m = new Model("castle_lid", 0xC3CEDB, 0xE6EDF5, 0xA3B0C0, WHITE, GOLD, GOLD_LIGHT);
+        m.disc(0, 0, 6.6, 0, 0.8, 2).disc(0, 0, 6.2, 0.8, 2.6, 0).disc(0, 0, 5.9, 2.6, 4.4, 1).disc(0, 0, 5.1, 4.4, 6, 0)
+                .disc(0, 0, 3.9, 6, 7.2, 1).disc(0, 0, 2.3, 7.2, 8, 0);
+        m.block(0, 8, 0, 1.2, 0.8, 1.2, 4).block(0, 8.8, 0, 2.2, 1.6, 2.2, 4).block(0, 10.4, 0, 1.2, 0.2, 1.2, 5);
+        m.block(2.4, 2.2, -5.9, 1.2, 2, 0.6, 3).block(2.2, 4.6, -5, 1, 1, 0.6, 3); // it shines
+        return m.plain(Material.IRON_BLOCK, 0, 0, 0, 0.76, 0.3, 0.76).plain(Material.IRON_BLOCK, 0, 0.3, 0, 0.5, 0.18, 0.5)
+                .plain(Material.GOLD_BLOCK, 0, 0.48, 0, 0.14, 0.14, 0.14).done();
+    }
+
+    /** A feast in the menu: a gold star that is dark when its light is out (the lamp's star shines by itself). */
+    private static Art menuStar() {
+        Model m = new Model("castle_menu_star", 0xFFE14D, 0xFFC928, 0xFFF9D0);
+        double[][] rows = {{0, 1.8, 1.4, 4.2}, {1.8, 3.8, 0, 3.8}, {3.8, 6, 0, 3}, {6, 8.2, 0, 6.6}, {8.2, 9.4, 0, 2.6}, {9.4, 11, 0, 1.6},
+                {11, 12.6, 0, 0.7}};
+        for (double[] r : rows) {
+            m.box(r[2], r[0], -0.9, r[3], r[1], 0.9, 0).box(-r[3], r[0], -0.9, r[2] == 0 ? 0 : -r[2], r[1], 0.9, 0);
+        }
+        m.wheel(0, 6, 2.1, -1.3, -0.9, 2);
+        return m.plain(Material.GOLD_BLOCK, 0, 0, 0, 0.32, 0.32, 0.06).done();
+    }
+
     // ---- the tea set --------------------------------------------------------------------------------------------------------
 
     /** The round white teapot with a pink rose on its front, a gold rim and a gold knob. Also the tea party's sign. */
@@ -223,6 +520,79 @@ public final class CastleTeaArt {
                 1);
         return m.plain(who.equals("pink") ? Material.PINK_CARPET : who.equals("blue") ? Material.LIGHT_BLUE_CARPET
                 : Material.WHITE_CARPET, 0.6).done();
+    }
+
+    /** How high a dish stands on what lies at a place ({@code plate}, {@code bowl}...), drawn its own size (blocks). */
+    public static double surface(String lies) {
+        return switch (lies) {
+            case "bowl" -> 1.2 / 16;
+            case "doily" -> 0.6 / 16;
+            case "dessert" -> 2.8 / 16;
+            default -> 1.0 / 16;
+        };
+    }
+
+    /** For the starters: a wide low bowl with a high rim. */
+    private static Art bowl(String who) {
+        Model m = new Model("castle_bowl_" + who, whose(who, false), whose(who, true), GOLD, WHITE);
+        m.disc(0, 0, 2.8, 0, 0.5, 1).disc(0, 0, 4.4, 0.5, 1.2, 0).ring(0, 0, 5.3, 4.3, 1, 2.6, 0).ring(0, 0, 5.6, 4.5, 2.6, 3, 2);
+        for (int i = 0; i < 8; i++) { // dots round it
+            double a = Math.PI / 4 * i + Math.PI / 8;
+            m.block(Math.sin(a) * 5.25, 1.5, Math.cos(a) * 5.25, 0.8, 0.7, 0.8, 1);
+        }
+        return m.plain(who.equals("pink") ? Material.PINK_CARPET : who.equals("blue") ? Material.LIGHT_BLUE_CARPET
+                : Material.WHITE_CARPET, 0.66).done();
+    }
+
+    /** For the drinks: a lace doily with a little coaster on it. */
+    private static Art doily(String who) {
+        Model m = new Model("castle_doily_" + who, whose(who, false), whose(who, true), GOLD, WHITE);
+        m.disc(0, 0, 4.6, 0, 0.25, 3).disc(0, 0, 3.1, 0.25, 0.6, who.equals("white") ? 1 : 0).ring(0, 0, 3.4, 2.9, 0.25, 0.75, 2);
+        for (int i = 0; i < 16; i++) { // scallops, every other in its colour
+            double a = Math.PI / 8 * i;
+            m.block(Math.sin(a) * 4.9, 0, Math.cos(a) * 4.9, 1.5, 0.3, 1.5, i % 2 == 0 ? 1 : 3);
+        }
+        return m.plain(who.equals("pink") ? Material.PINK_CARPET : who.equals("blue") ? Material.LIGHT_BLUE_CARPET
+                : Material.WHITE_CARPET, 0.5).done();
+    }
+
+    /** For the sweets: a dish on a foot, with a wavy edge. */
+    private static Art dessert(String who) {
+        Model m = new Model("castle_dessert_" + who, whose(who, false), whose(who, true), GOLD, WHITE);
+        m.disc(0, 0, 3, 0, 0.6, 2).disc(0, 0, 1.3, 0.6, 2, 1).disc(0, 0, 4.7, 2, 2.8, 0);
+        for (int i = 0; i < 12; i++) {
+            double a = Math.PI / 6 * i;
+            m.block(Math.sin(a) * 4.9, 2.3, Math.cos(a) * 4.9, 1.7, i % 2 == 0 ? 1.3 : 0.9, 1.7, i % 2 == 0 ? 1 : 0);
+        }
+        return m.plain(Material.QUARTZ_BLOCK, 0, 0, 0, 0.2, 0.12, 0.2).plain(who.equals("pink") ? Material.PINK_CARPET
+                : who.equals("blue") ? Material.LIGHT_BLUE_CARPET : Material.WHITE_CARPET, 0, 0.1, 0, 0.6, 0.6, 0.6).done();
+    }
+
+    /** For the feast: a golden plate under a small one, with gems round its rim. */
+    private static Art feast(String who) {
+        Model m = new Model("castle_feast_" + who, whose(who, false), whose(who, true), GOLD, GOLD_LIGHT, ROSE, 0x5AA9FF);
+        m.disc(0, 0, 5.4, 0, 0.5, 2).ring(0, 0, 5.8, 4.9, 0.4, 1, 3).disc(0, 0, 4.1, 0.5, 1, 0).ring(0, 0, 4.4, 3.7, 0.9, 1.2, 1);
+        for (int i = 0; i < 8; i++) {
+            double a = Math.PI / 4 * i;
+            m.block(Math.sin(a) * 5.3, 1, Math.cos(a) * 5.3, 0.9, 0.5, 0.9, i % 2 == 0 ? 4 : 5);
+        }
+        return m.plain(Material.YELLOW_CARPET, 0, 0, 0, 0.72, 0.7, 0.72).plain(who.equals("pink") ? Material.PINK_CARPET
+                : who.equals("blue") ? Material.LIGHT_BLUE_CARPET : Material.WHITE_CARPET, 0, 0.03, 0, 0.5, 0.6, 0.5).done();
+    }
+
+    /** What one sits on where the game has no cushions of its own: as wide and as high as those are. */
+    private static Art seat(String who) {
+        Model m = new Model("castle_cushion_" + who, whose(who, false), whose(who, true), GOLD, who.equals("white") ? 0xFFC9DE : WHITE);
+        m.box(-7, 0, -7, 7, 0.4, 7, 1).box(-7.7, 0.4, -7.7, 7.7, 1.7, 7.7, 0).box(-7.9, 1.7, -7.9, 7.9, 2.2, 7.9, 3)
+                .box(-7.6, 2.2, -7.6, 7.6, 3.3, 7.6, 0).box(-6.6, 3.3, -6.6, 6.6, 4, 6.6, 0);
+        for (double x : new double[]{-7.4, 7.4}) {
+            for (double z : new double[]{-7.4, 7.4}) {
+                m.block(x, 1.2, z, 1.1, 1.5, 1.1, 2);
+            }
+        }
+        m.block(0, 3.9, 0, 1.6, 0.2, 1.6, 2);
+        return m.plain(who.equals("pink") ? Material.PINK_WOOL : who.equals("blue") ? Material.LIGHT_BLUE_WOOL : Material.WHITE_WOOL,
+                0, 0, 0, 0.96, 0.25, 0.96).done();
     }
 
     /** A cup of tea on a saucer. */
@@ -318,10 +688,8 @@ public final class CastleTeaArt {
     /** A round cloth over the whole table, with a white lace edge and hearts, drawn a third of its size. */
     private static Art cloth(String colour) {
         int c = switch (colour) {
-            case "lilac" -> 0xCDB0FF;
             case "mint" -> 0xA9ECCB;
-            case "sky" -> 0xAEDCFF;
-            case "lemon" -> 0xFFEFA0;
+            case "peach" -> 0xFFC08A;
             default -> 0xFFB6D6;
         };
         Model m = new Model("castle_cloth_" + colour, c, CastleArt.shade(c, 0.86), WHITE, ROSE);
@@ -339,10 +707,8 @@ public final class CastleTeaArt {
                     .block(x, 0.3, z + 0.3, 1, 0.12, 0.7, 3);
         }
         Material carpet = switch (colour) {
-            case "lilac" -> Material.MAGENTA_CARPET;
             case "mint" -> Material.LIME_CARPET;
-            case "sky" -> Material.LIGHT_BLUE_CARPET;
-            case "lemon" -> Material.YELLOW_CARPET;
+            case "peach" -> Material.ORANGE_CARPET;
             default -> Material.PINK_CARPET;
         };
         double third = 1 / CLOTH_SCALE;
@@ -356,7 +722,7 @@ public final class CastleTeaArt {
     // ---- the guests' things ---------------------------------------------------------------------------------------------------
 
     private static Model cloud(String name) {
-        Model m = new Model(name, WHITE, 0xEAF1FF, 0xD9E4FA, 0xFFC9DF, ROSE);
+        Model m = new Model(name, WHITE, 0xEAF1FF, 0xD9E4FA, 0x9AA8BA, 0xC9D4E0, GOLD);
         m.box(-9, 6, -0.6, 9, 13, 1.4, 0).box(-7.5, 4.6, -0.6, 7.5, 6, 1.4, 1).box(-11, 7.4, -0.5, -9, 11.6, 1.3, 0)
                 .box(9, 7.4, -0.5, 11, 11.6, 1.3, 0);
         m.box(-7.8, 13, -0.6, -1.6, 15.4, 1.4, 0).box(-6.4, 15.4, -0.5, -2.6, 16.8, 1.3, 0).box(-1.6, 13, -0.5, 1.4, 14.4,
@@ -372,15 +738,23 @@ public final class CastleTeaArt {
                 0.05, 0.03, 0.15, 0.15, 0.1).done();
     }
 
-    /** The cloud when the wish has closed: three pink dots, tap to see it again. */
-    private static Art wishShut() {
-        Model m = cloud("castle_wish_shut");
-        for (double x : new double[]{-5, 0, 5}) {
-            m.wheel(x, 9.6, 1.6, -1.4, -0.6, 4).block(x - 0.4, 9.9, -1.6, 0.8, 0.8, 0.3, 3);
+    /** The cloud when the wish is shut: a little lid for each of {@code n} dishes. */
+    private static Art wishLids(int n) {
+        Model m = cloud("castle_wish_lids_" + n);
+        for (int i = 0; i < n; i++) {
+            double k = n == 1 ? 1.5 : n == 2 ? 1.25 : 1;
+            double x = (i - (n - 1) / 2.0) * 5.6 * k;
+            double[][] parts = {{-2.6, 0, 2.6, 0.8, 1.5, 3}, {-2.3, 0.8, 2.3, 2.4, 1.3, 4}, {-1.7, 2.4, 1.7, 3.4, 1.3, 4},
+                    {-0.9, 3.4, 0.9, 4, 1.3, 4}, {-0.6, 4, 0.6, 5, 1.4, 5}, {0.7, 1.1, 1.4, 2.2, 1.45, 0}};
+            for (double[] q : parts) {
+                m.box(x + q[0] * k, 7 + q[1] * k, -q[4], x + q[2] * k, 7 + q[3] * k, -0.6, (int) q[5]);
+            }
         }
-        return m.plain(Material.WHITE_WOOL, 0, 0.3, 0.03, 1.1, 0.8, 0.12).plain(Material.PINK_WOOL, -0.3, 0.6, -0.08, 0.15,
-                0.15, 0.1).plain(Material.PINK_WOOL, 0, 0.6, -0.08, 0.15, 0.15, 0.1).plain(Material.PINK_WOOL, 0.3, 0.6, -0.08,
-                0.15, 0.15, 0.1).done();
+        m.plain(Material.WHITE_WOOL, 0, 0.3, 0.03, 1.1, 0.8, 0.12);
+        for (int i = 0; i < n; i++) {
+            m.plain(Material.IRON_BLOCK, (i - (n - 1) / 2.0) * 0.32, 0.5, -0.08, 0.26, 0.2, 0.1);
+        }
+        return m.done();
     }
 
     /** A guest's tiny crown. */
@@ -395,7 +769,7 @@ public final class CastleTeaArt {
         return m.plain(Material.GOLD_NUGGET, 0.5).done();
     }
 
-    /** What a small guest sits on, to look over the table. */
+    /** What a small guest has on its stool besides, to look over the table. */
     private static Art cushion() {
         Model m = new Model("castle_cushion", 0xFF8FBE, 0xFFB3D1, GOLD, 0xE86FA4);
         m.box(-5.4, 0.4, -5.4, 5.4, 4, 5.4, 0).box(-4.6, 4, -4.6, 4.6, 4.8, 4.6, 1).box(-4.6, 0, -4.6, 4.6, 0.4, 4.6, 3)
@@ -406,18 +780,5 @@ public final class CastleTeaArt {
             }
         }
         return m.plain(Material.PINK_WOOL, 0, 0, 0, 0.7, 0.3, 0.7).done();
-    }
-
-    /** "Sit here": a little pink chair with a gold heart, over a stool nobody has. */
-    private static Art chair() {
-        Model m = new Model("castle_chair", 0xFF9CC8, 0xD9A066, 0xB47A42, GOLD, 0xFFC5DF);
-        for (double[] l : new double[][]{{-3.6, -3}, {3.6, -3}, {-3.6, 3}, {3.6, 3}}) {
-            m.block(l[0], 0, l[1], 1.2, 4, 1.2, 2);
-        }
-        m.box(-4.4, 4, -3.8, 4.4, 5, 3.8, 1).box(-3.8, 5, -3.2, 3.8, 6.2, 3, 0).box(-4.4, 5, 2.8, 4.4, 13, 3.9, 1)
-                .box(-3.2, 6.6, 2.3, 3.2, 12, 2.9, 4).box(-2.6, 13, 2.8, 2.6, 14.2, 3.9, 1);
-        m.block(-0.9, 9.6, 2, 1.4, 1.4, 0.6, 3).block(0.9, 9.6, 2, 1.4, 1.4, 0.6, 3).block(0, 8.7, 2, 2.6, 1, 0.6, 3)
-                .block(0, 7.9, 2, 1.1, 0.9, 0.6, 3);
-        return m.plain(Material.CHERRY_STAIRS, 0.7).done();
     }
 }

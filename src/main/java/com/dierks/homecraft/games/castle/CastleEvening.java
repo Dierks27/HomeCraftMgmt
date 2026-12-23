@@ -1,5 +1,6 @@
 package com.dierks.homecraft.games.castle;
 
+import com.dierks.homecraft.games.SkillLevel;
 import com.dierks.homecraft.games.castle.CastleFigures.Figure;
 import com.dierks.homecraft.games.castle.CastleProps.Prop;
 import com.dierks.homecraft.games.castle.CastleSite.Area;
@@ -20,8 +21,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.LongSupplier;
@@ -85,6 +88,9 @@ final class CastleEvening implements CastleRoom {
     /** Colours of the fireworks and of the garden's. */
     static final int[] COLOURS = {0xFF6FA8, 0xFFD94F, 0xB48CFF, 0x5AA9FF, 0xFFB3D1, 0x7DE08A, 0xFF8A3C};
 
+    /** A rose in the hall, with all that belongs to it. */
+    static final String ROSE = "rose:";
+
     private final CastleKit kit;
     private final CastleSet set;
     private final CastleGarden garden;
@@ -109,6 +115,8 @@ final class CastleEvening implements CastleRoom {
     /** The roses as they are seen, which is a moment later than they are lit. */
     private final Set<CastleActivity> shown = EnumSet.noneOf(CastleActivity.class);
     private boolean known;
+    /** Levels finished for the first time, until that was shown. */
+    private final Map<CastleActivity, SkillLevel> fresh = new EnumMap<>(CastleActivity.class);
     /** The next thing waits for the last one until this tick. */
     private int next;
     private boolean tolled;
@@ -133,6 +141,7 @@ final class CastleEvening implements CastleRoom {
         this.garden = new CastleGarden(kit, this::rules, this::save);
         this.gifts = new TowerGifts(kit, this::rules, this::save, garden::give, garden::bushComes);
         kit.taps().answer(CastleSite.BELL, tap -> bell());
+        kit.taps().answer(ROSE, tap -> tapped(tap.number()));
     }
 
     // ---- what is kept ------------------------------------------------------------------------------------------------------
@@ -254,12 +263,17 @@ final class CastleEvening implements CastleRoom {
     /**
      * {@code players} finished {@code activity} together: once each, whoever is still visiting. Call it at the moment it
      * is done, before any show, so a restart in the middle of the show loses nothing.
+     *
+     * @param beaten the level it was finished at; {@code null}: none that counts
      */
-    void finished(Collection<Player> players, CastleActivity activity) {
+    void finished(Collection<Player> players, CastleActivity activity, SkillLevel beaten) {
         if (players.isEmpty()) {
             return;
         }
         see();
+        if (beaten != null && rules().beat(activity, beaten)) { // written with the rose
+            fresh.put(activity, beaten);
+        }
         List<UUID> ids = new ArrayList<>();
         players.forEach(p -> ids.add(p.getUniqueId()));
         boolean first = rules().finished(ids, activity, kit.random());
@@ -276,6 +290,29 @@ final class CastleEvening implements CastleRoom {
             kit.stage().reward(p, activity);
         }
         due.add(new Due(activity, ids, first, ticks));
+    }
+
+    /** {@link #finished(Collection, CastleActivity, SkillLevel)}, with no level to it. */
+    void finished(Collection<Player> players, CastleActivity activity) {
+        finished(players, activity, null);
+    }
+
+    /** {@code activity} is as good as finished at {@code level}, whatever comes now: written down at once. */
+    void beat(CastleActivity activity, SkillLevel level) {
+        if (rules().beat(activity, level)) {
+            fresh.put(activity, level);
+            save();
+        }
+    }
+
+    /** The levels {@code activity} was ever finished at, by anybody. */
+    Set<SkillLevel> beaten(CastleActivity activity) {
+        return rules().beaten(activity);
+    }
+
+    /** Whether the medal for this level hangs under the activity's rose: one that is new does once that was shown. */
+    boolean medal(CastleActivity activity, SkillLevel level) {
+        return beaten(activity).contains(level) && fresh.get(activity) != level;
     }
 
     /** Whether this activity's rose is lit. */
@@ -343,18 +380,56 @@ final class CastleEvening implements CastleRoom {
         }
     }
 
-    /** The three roses before the hall's round window. */
+    /**
+     * The three roses before the hall's round window. Over each is what it stands for, and under it a small turtle, rabbit and
+     * fox: of stone until somebody has finished that level there, and then for ever as they are.
+     */
     private void roses() {
-        List<Spot> places = kit.site().roses();
+        boolean near = !kit.visitors(Area.HALL).isEmpty();
         for (CastleActivity a : CastleActivity.values()) {
-            Spot at = places.get(a.ordinal()).plus(0, 0.6, 0);
-            set.props().put(rose(a), rose(shown.contains(a), at).scale(2.2));
-            if (shown.contains(a)) {
-                set.props().take("what." + a.id());
+            Spot place = kit.site().roses().get(a.ordinal());
+            Spot at = place.plus(0, 0.6, 0);
+            boolean lit = shown.contains(a);
+            set.props().put(rose(a), rose(lit, at).scale(2.2));
+            set.props().put("what." + a.id(), Prop.art(a.art(), at.plus(0, 2.05, 0.1)).scale(1.35).light(lit ? 15 : 9));
+            for (SkillLevel l : SkillLevel.values()) {
+                set.props().put(medal(a) + l.id(), medal(l, medal(a, l), place.plus((l.ordinal() - 1) * 0.75, -0.35, 0.15)).scale(0.72));
+            }
+            if (near) {
+                set.props().tap("rose.tap." + a.id(), place.plus(0, -0.45, -0.7), 2.25, 4.3, ROSE + a.ordinal());
             } else {
-                set.props().put("what." + a.id(), Prop.art(a.art(), at.plus(0, 2.05, 0.1)).scale(1.35).light(15));
+                set.props().take("rose.tap." + a.id());
             }
         }
+    }
+
+    private static String medal(CastleActivity a) {
+        return "medal." + a.id() + ".";
+    }
+
+    private static Prop medal(SkillLevel level, boolean done, Spot at) {
+        return Prop.art(LevelStand.art(level) + (done ? "" : "_grey"), at).light(done ? 15 : 12);
+    }
+
+    /** A tap on a rose: it hops, and what it stands for, and its three animals, one after the other. */
+    private void tapped(int n) {
+        if (n < 0 || n >= CastleActivity.values().length) {
+            return;
+        }
+        CastleActivity a = CastleActivity.values()[n];
+        Spot at = kit.site().roses().get(n);
+        List<String> all = new ArrayList<>(List.of(rose(a), "what." + a.id()));
+        for (SkillLevel l : SkillLevel.values()) {
+            all.add(medal(a) + l.id());
+        }
+        for (int i = 0; i < all.size(); i++) {
+            int k = i;
+            set.after(1 + i * 4, () -> {
+                set.props().bounce(all.get(k));
+                kit.stage().sound(at, "block.note_block.chime", 0.7, 0.9 + k * 0.2);
+            });
+        }
+        kit.stage().sound(at, "block.amethyst_block.chime", 0.8, 1.2);
     }
 
     /** Over the place where it was done. */
@@ -393,12 +468,24 @@ final class CastleEvening implements CastleRoom {
         return rose(lit, at).scale(size).shift((1 - a.ordinal()) * -size, 0, 0).upright().light(lit ? 15 : 11);
     }
 
-    /** Now it is seen: the rose lights up where they are, the evening moves on, and here is a flower. */
+    /**
+     * Now it is seen: the rose lights up where they are, the evening moves on, and here is a flower. And when the level is one
+     * nobody ever finished there, its animal hops into place under the rose, whether that was lit already or not.
+     */
     private void celebrate(Due d) {
         Spot at = over(d.activity());
+        SkillLevel medal = fresh.get(d.activity());
+        boolean shows = d.first() || medal != null;
         next = ticks + ROSES;
-        if (d.first()) {
+        if (shows) {
             row(at, 1.1, ROSES);
+        }
+        if (medal != null) {
+            for (SkillLevel l : SkillLevel.values()) {
+                set.props().grow("row.medal." + l.id(), inRow(d.activity(), l, at, medal(d.activity(), l)));
+            }
+        }
+        if (d.first()) {
             set.after(18, () -> {
                 shown.add(d.activity());
                 if (set.props().has("row.tea")) {
@@ -415,7 +502,30 @@ final class CastleEvening implements CastleRoom {
                 kit.stage().sparkle(at.plus(0, 0.6, 0), Particle.END_ROD, 16, 0.6, 0.04);
             });
         }
-        set.after(d.first() ? 44 : 4, () -> d.players().forEach(garden::give));
+        if (medal != null) {
+            set.after(d.first() ? 38 : 20, () -> {
+                fresh.remove(d.activity(), medal);
+                String here = "row.medal." + medal.id();
+                if (set.props().has(here)) {
+                    set.props().take(here);
+                    set.props().grow(here, inRow(d.activity(), medal, at, true));
+                    set.after(9, () -> set.props().bounce(here));
+                }
+                roses();
+                set.after(9, () -> set.props().bounce(medal(d.activity()) + medal.id()));
+                for (Player p : kit.visitors()) {
+                    kit.stage().sound(p, "block.note_block.chime", 0.9, 1.3);
+                    kit.stage().sound(p, "block.note_block.bell", 0.9, 1.7);
+                }
+                kit.stage().sparkle(at, Particle.WAX_ON, 10, 0.5, 0);
+            });
+        }
+        set.after(shows ? 44 : 4, () -> d.players().forEach(garden::give));
+    }
+
+    /** One of the three animals under its activity's rose in a row. */
+    private static Prop inRow(CastleActivity a, SkillLevel l, Spot at, boolean done) {
+        return medal(l, done, at).scale(0.42).shift((1 - a.ordinal()) * -1.1 + (l.ordinal() - 1) * 0.42, -0.46, 0.1).upright();
     }
 
     // ---- the bell ------------------------------------------------------------------------------------------------------------------
@@ -712,6 +822,7 @@ final class CastleEvening implements CastleRoom {
     public void came(Player player) {
         see();
         newcomer |= rules().rung();
+        before(player);
         if (kit.settings().eveningSky()) { // it is what it is, at once
             sky = kit.visitors().size() <= 1 || sky < 0 ? SKY[shown.size()] : sky;
             kit.stage().sky(player, (long) sky % DAY);
@@ -721,6 +832,19 @@ final class CastleEvening implements CastleRoom {
         held = 0;
         greeted = ticks + 100;
         garden.came(player);
+    }
+
+    /** What they finished before anybody wrote down at which level: the turtle's, at least. */
+    private void before(Player player) {
+        boolean any = false;
+        for (CastleActivity a : CastleActivity.values()) {
+            if (rules().beaten(a).isEmpty() && kit.levels().times(player.getUniqueId(), a) > 0) {
+                any |= rules().beat(a, SkillLevel.EASY);
+            }
+        }
+        if (any) {
+            save();
+        }
     }
 
     @Override
@@ -745,6 +869,7 @@ final class CastleEvening implements CastleRoom {
         }
         due.clear();
         shown.clear();
+        fresh.clear();
         known = false;
         next = 0;
         greeted = 0;

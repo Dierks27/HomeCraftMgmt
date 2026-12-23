@@ -8,6 +8,7 @@ import com.dierks.homecraft.dressup.Goal;
 import com.dierks.homecraft.dressup.Outfit;
 import com.dierks.homecraft.games.castle.CastleSite.Cell;
 import com.dierks.homecraft.games.castle.CastleSite.Spot;
+import com.dierks.homecraft.games.world.Cushions;
 import com.dierks.homecraft.games.world.KitItems;
 import com.dierks.homecraft.games.world.WorldEntities;
 import com.dierks.homecraft.pack.CastleArt;
@@ -18,6 +19,7 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.FireworkEffect;
+import org.bukkit.Input;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -27,6 +29,7 @@ import org.bukkit.WeatherType;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.block.Bell;
 import org.bukkit.block.DecoratedPot;
 import org.bukkit.block.Lidded;
@@ -79,6 +82,9 @@ final class LiveCastleStage implements CastleStage {
     static final String HAT = "hat";
     /** Ticks from the end of a tea party or a ball until somebody is told what they earned with it. */
     static final long EARNED = 60;
+
+    /** What lets a visitor reach the castle's things as far as its blocks. */
+    private static final NamespacedKey REACH = NamespacedKey.fromString("hcm:castle_reach");
 
     private final Castle game;
     private final Map<UUID, Entity> standing = new HashMap<>();
@@ -136,6 +142,10 @@ final class LiveCastleStage implements CastleStage {
                 i.setResponsive(true);
             });
             case Body b -> body(w, to, b);
+            case Cushion c -> {
+                EntityType type = Cushions.type();
+                yield type == null ? null : Cushions.spawn(w, to, type, c.colour(), it -> WorldEntities.tag(it, game, null));
+            }
         };
         if (e == null || !e.isValid()) {
             return null;
@@ -339,6 +349,11 @@ final class LiveCastleStage implements CastleStage {
         }
     }
 
+    @Override
+    public boolean cushions() {
+        return Cushions.type() != null;
+    }
+
     // ---- who sees it ------------------------------------------------------------------------------------------------------------
 
     @Override
@@ -372,6 +387,30 @@ final class LiveCastleStage implements CastleStage {
     public Spot where(Player player) {
         Location l = player.getLocation();
         return new Spot(l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch());
+    }
+
+    @Override
+    public boolean moves(Player player) {
+        Input keys = player.getCurrentInput();
+        return keys.isForward() || keys.isBackward() || keys.isLeft() || keys.isRight() || keys.isJump();
+    }
+
+    @Override
+    public void reach(Player player, boolean far) {
+        try {
+            AttributeInstance near = player.getAttribute(Attribute.ENTITY_INTERACTION_RANGE);
+            AttributeInstance blocks = player.getAttribute(Attribute.BLOCK_INTERACTION_RANGE);
+            if (near == null || blocks == null || far == (near.getModifier(REACH) != null)) {
+                return;
+            }
+            near.removeModifier(REACH);
+            double more = blocks.getValue() - near.getValue();
+            if (far && more > 0) {
+                near.addTransientModifier(new AttributeModifier(REACH, more, AttributeModifier.Operation.ADD_NUMBER));
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // they reach as far as anywhere
+        }
     }
 
     @Override

@@ -69,7 +69,7 @@ class CastleArtTest {
     @Test
     void noTwoFoodsLookAlikeWithoutThePackEither() {
         List<String> foods = CastleArt.names().stream().filter(n -> n.startsWith("castle_food_")).toList();
-        assertEquals(8, foods.size());
+        assertEquals(24, foods.size());
         Set<Material> plain = new HashSet<>();
         foods.forEach(f -> assertTrue(plain.add(CastleArt.get(f).material()), f));
         for (CastleArt.Art a : CastleArt.all().values()) {

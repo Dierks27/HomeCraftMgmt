@@ -110,7 +110,30 @@ final class PeekPlaces {
             case HAT_BOX -> hatBox(n, place, top, p);
             case CHEST -> chest(n, place, top, Toy.values()[(n + nth) % Toy.values().length]);
         };
-        set.after(ticks, () -> busy.remove(n));
+        boxes(n, place, top);
+        set.after(ticks, () -> {
+            busy.remove(n);
+            set.props().take(name(n) + "tap");
+            set.props().take(name(n) + "tap.floor");
+        });
+    }
+
+    /**
+     * What is out of a place is that place, to a tap, for as long as it is out: a box over it, and one where a toy hops about
+     * on the floor. The same at every place of a kind, and none anywhere before somebody taps.
+     */
+    private void boxes(int n, PeekPlace place, Spot top) {
+        String key = CastleSite.PEEK + n;
+        double wide = place.kind() == Peek.BUSH ? 1.3 : 0.95;
+        set.props().tap(name(n) + "tap", top, wide, place.kind() == Peek.BUSH || place.kind() == Peek.HAT_BOX ? 1.8 : 1.35, key);
+        if (place.kind() == Peek.CHEST) {
+            set.props().tap(name(n) + "tap.floor", floor(place, top), 0.8, 1, key);
+        }
+    }
+
+    /** Where a toy hops before its chest. */
+    private static Spot floor(PeekPlace place, Spot top) {
+        return top.ahead(1.05, 0).plus(0, place.at().y() - top.y(), 0);
     }
 
     /** Tapped in the middle of it: that goes on, and what is out of it hops. */
@@ -395,7 +418,7 @@ final class PeekPlaces {
         String name = name(n) + "toy";
         Spot in = top.plus(0, -0.55, 0);
         Spot over = top.ahead(0.35, 0).plus(0, 0.45, 0);
-        Spot floor = top.ahead(1.05, 0).plus(0, place.at().y() - top.y(), 0);
+        Spot floor = floor(place, top);
         after(n, 5, () -> {
             set.props().grow(name, Prop.art(toy.art, in).scale(0.8));
             sound(top, toy.voice, toy.pitch);

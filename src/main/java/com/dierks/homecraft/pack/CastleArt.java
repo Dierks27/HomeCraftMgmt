@@ -234,6 +234,11 @@ public final class CastleArt {
         return a;
     }
 
+    /** How high a model is, drawn its own size (blocks). */
+    public static double high(String name) {
+        return get(name).cubes().stream().mapToDouble(Cube::y1).max().orElse(0) / 16;
+    }
+
     /** Every model's name. */
     public static Set<String> names() {
         return all().keySet();

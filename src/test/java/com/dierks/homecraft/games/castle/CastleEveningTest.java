@@ -1,5 +1,6 @@
 package com.dierks.homecraft.games.castle;
 
+import com.dierks.homecraft.games.SkillLevel;
 import com.dierks.homecraft.games.castle.CastleSite.Area;
 import com.dierks.homecraft.games.castle.CastleSite.Cell;
 import com.dierks.homecraft.games.castle.CastleSite.Spot;
@@ -88,6 +89,74 @@ class CastleEveningTest {
 
     private long fireworks() {
         return stage.heard.stream().filter(h -> h.what().equals("firework")).count();
+    }
+
+    // ---- the roses' pictures and medals ----------------------------------------------------------------------------------------
+
+    private Shown medal(CastleActivity a, SkillLevel l) {
+        Spot at = FakeStage.SITE.roses().get(a.ordinal()).plus((l.ordinal() - 1) * 0.75, -0.35, 0.15);
+        return stage.standing.values().stream().filter(s -> s.at.from(at) < 0.01 && Math.abs(s.at.y() - at.y()) < 0.01
+                && s.thing instanceof Shown d && d.model() != null).map(s -> (Shown) s.thing).findFirst().orElseThrow();
+    }
+
+    private boolean bright(CastleActivity a, SkillLevel l) {
+        Shown m = medal(a, l);
+        assertEquals("hcm:" + LevelStand.art(l) + (m.light() == 15 ? "" : "_grey"), m.model());
+        return m.light() == 15;
+    }
+
+    /**
+     * What the father asked: are the three roses the three levels? They are the three things to do, each with its picture over
+     * it, lit or not; and under each hang the three levels, which light up as they are finished, for ever and for everybody.
+     */
+    @Test
+    void eachRoseShowsWhatItIsAndWhichLevelsAreDone() {
+        Player lilah = join("Lilah");
+        to(lilah, "hall");
+        assertEquals(List.of(1L, 1L, 1L), List.of(see(lilah, "castle_teapot"), see(lilah, "castle_note"), see(lilah, "castle_tiara")));
+        for (CastleActivity a : CastleActivity.values()) {
+            for (SkillLevel l : SkillLevel.values()) {
+                assertFalse(bright(a, l));
+            }
+        }
+        evening().finished(List.of(lilah), CastleActivity.TEA, SkillLevel.NORMAL);
+        stage.run(24); // the rose is lit, the rabbit not yet
+        assertEquals(2, see(lilah, "castle_rose_lit"));
+        assertFalse(bright(CastleActivity.TEA, SkillLevel.NORMAL), "it waits for its moment, though it is written down");
+        assertTrue(stage.evening.contains("beaten"));
+        assertEquals(12, see(lilah, "castle_level_easy_grey") + see(lilah, "castle_level_normal_grey") + see(lilah, "castle_level_hard_grey"),
+                "nine on the wall, and three where it was done");
+        stage.run(20);
+        assertTrue(bright(CastleActivity.TEA, SkillLevel.NORMAL));
+        assertFalse(bright(CastleActivity.TEA, SkillLevel.EASY) || bright(CastleActivity.BALL, SkillLevel.NORMAL), "only that one");
+        stage.run(100);
+        assertEquals(1, see(lilah, "castle_teapot"), "its picture stays, now that it is lit");
+        // the fox another time the same evening: the rose is lit already, and its medal has its moment all the same
+        stage.heard.clear();
+        evening().finished(List.of(lilah), CastleActivity.TEA, SkillLevel.HARD);
+        stage.run(12);
+        assertEquals(2, see(lilah, "castle_rose_lit"), "the row stands there again");
+        assertFalse(bright(CastleActivity.TEA, SkillLevel.HARD));
+        stage.run(20);
+        assertTrue(bright(CastleActivity.TEA, SkillLevel.HARD));
+        stage.run(100);
+        evening().finished(List.of(lilah), CastleActivity.TEA, SkillLevel.HARD);
+        stage.run(12);
+        assertEquals(1, see(lilah, "castle_rose_lit"), "nothing new: only a flower");
+        // tomorrow, after a restart, for whoever comes
+        crash();
+        Player dad = join("Dad");
+        assertTrue(bright(CastleActivity.TEA, SkillLevel.NORMAL) && bright(CastleActivity.TEA, SkillLevel.HARD));
+        stage.heard.clear();
+        for (int i = 0; i < 3; i++) {
+            stage.heard.clear();
+            stage.tap(dad, CastleEvening.ROSE + i);
+            stage.run(30);
+            assertEquals(5, stage.heard.stream().filter(h -> h.what().equals("block.note_block.chime")).count(),
+                    "the rose, its picture and its three animals hop, one after the other");
+        }
+        stage.leave(dad);
+        assertTrue(stage.standing.isEmpty());
     }
 
     // ---- a rose, the sky, a flower --------------------------------------------------------------------------------------------
@@ -447,7 +516,7 @@ class CastleEveningTest {
         assertEquals(2, see(lilah, "castle_rose_lit"), "one of three");
         assertEquals(4, see(lilah, "castle_rose"));
         assertEquals(0, fireworks());
-        assertEquals(List.of(0L, 2L, 2L), List.of(see(lilah, "castle_teapot"), see(lilah, "castle_note"), see(lilah, "castle_tiara")),
+        assertEquals(List.of(1L, 2L, 2L), List.of(see(lilah, "castle_teapot"), see(lilah, "castle_note"), see(lilah, "castle_tiara")),
                 "a ball and a tiara it still takes: in the row, and in the hall's window");
         stage.run(80);
         assertEquals(2, see(lilah, "castle_note"), "long enough to be looked at");

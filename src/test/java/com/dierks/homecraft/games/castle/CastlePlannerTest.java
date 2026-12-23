@@ -48,9 +48,9 @@ class CastlePlannerTest {
 
     @Test
     void theGoldenHashPinsTheCastle() {
-        assertEquals("993486f99cc7", SITE.plan().hash(), "the castle is pinned: a change is a decision (and, once it has"
+        assertEquals("4f7c98b4df5a", SITE.plan().hash(), "the castle is pinned: a change is a decision (and, once it has"
                 + " shipped, a new CastlePlanner.ALGO)");
-        assertEquals(3, CastlePlanner.ALGO, "0.70.0 shipped 1 (9b1a2e566ab4)");
+        assertEquals(4, CastlePlanner.ALGO, "0.70.0 shipped 1 (9b1a2e566ab4)");
         assertEquals(SITE.plan().hash(), CastlePlanner.plan(BOX).plan().hash(), "the same box, the same castle");
         assertEquals(CastlePlanner.SLOT, SITE.plan().slot());
         assertEquals(List.of(80, 64, 96), List.of(BOX.sizeX(), BOX.sizeY(), BOX.sizeZ()));
@@ -203,6 +203,8 @@ class CastlePlannerTest {
         for (String key : SITE.taps().values()) {
             n.merge(key.contains(":") ? key.substring(0, key.indexOf(':') + 1) : key, 1, Integer::sum);
         }
+        assertEquals(42, n.remove(CastleSite.BENCH), "somewhere to sit in every room but the stair");
+        assertEquals(42, SITE.benches().size());
         assertEquals(Map.of(CastleSite.HOME, 8, CastleSite.BED, 6, CastleSite.BELL, 1, CastleSite.PEDESTAL, 2,
                 CastleSite.TABLE, 21, CastleSite.FOOD, 8, CastleSite.SEAT, 6, CastleSite.PEEK, 30, CastleSite.FLOWER, 30,
                 CastleSite.GARDEN, 2 * (7 * 11 - 15 + 4)), n);

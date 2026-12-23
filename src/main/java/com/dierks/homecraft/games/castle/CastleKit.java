@@ -29,7 +29,7 @@ import java.util.function.Supplier;
  *                                                                       // visitors may still be in, and it can come twice
  * }
  * }</pre>
- * and when a round is won, {@code kit.evening().finished(players, activity())}: the flower, the rose, the count, the
+ * and when a round is won, {@code kit.evening().finished(players, activity(), level)}: the flower, the rose, the count, the
  * tokens are all behind that one call.
  */
 final class CastleKit {
@@ -44,6 +44,7 @@ final class CastleKit {
     private final Random random;
     private final List<CastleSet> sets = new ArrayList<>();
     private CastleEvening evening;
+    private final CastleSeats seats;
     private Supplier<CastleSettings> settings = CastleSettings::defaults;
     private LadyThimble hostess;
 
@@ -55,9 +56,11 @@ final class CastleKit {
         this.hands = new CastleHands(stage);
         this.taps = taps;
         this.levels = levels;
+        levels.visitors(() -> visitors.get().stream().map(Player::getUniqueId).toList());
         this.screens = screens;
         this.random = random;
         this.evening = new CastleEvening(this);
+        this.seats = new CastleSeats(this);
     }
 
     /** Every named place, in the world. Never null while anybody visits. */
@@ -79,7 +82,7 @@ final class CastleKit {
         return taps;
     }
 
-    /** How hard each player has each activity. */
+    /** How hard each activity is. */
     CastleLevels levels() {
         return levels;
     }
@@ -87,6 +90,11 @@ final class CastleKit {
     /** The one call an activity makes when it is done. */
     CastleEvening evening() {
         return evening;
+    }
+
+    /** Every cushion one can sit on, and who sits where. */
+    CastleSeats seats() {
+        return seats;
     }
 
     /** The screens with pictures to choose from. */
@@ -164,10 +172,11 @@ final class CastleKit {
         List.copyOf(sets).forEach(CastleSet::second);
     }
 
-    /** Whatever anybody left standing goes, and every lid is down. */
+    /** Whatever anybody left standing goes, what anybody chose too, and every lid is down. */
     void clear() {
         sets.forEach(CastleSet::clear);
         hands.clear();
+        levels.clear();
         stage.lidsDown();
     }
 }

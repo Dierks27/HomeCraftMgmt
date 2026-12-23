@@ -4,6 +4,7 @@ import com.dierks.homecraft.games.castle.CastleFigures.Figure;
 import com.dierks.homecraft.games.castle.CastleProps.Prop;
 import com.dierks.homecraft.games.castle.CastleSite.Spot;
 import com.dierks.homecraft.games.castle.CastleStage.Body;
+import com.dierks.homecraft.pack.CastleTeaArt;
 import org.bukkit.Particle;
 import org.bukkit.entity.Player;
 
@@ -51,6 +52,8 @@ final class LadyThimble implements CastleRoom {
     static final double OVER_HAT = 2.62;
     /** The top of a princess hat on somebody's head, in blocks over their feet. */
     static final double HAT_TOP = 2.48;
+    /** A tap on her thought is a tap on her. */
+    static final double TAP_HIGH = OVER_HAT + CastleTeaArt.CLOUD_HIGH * WIDE;
 
     /** What she thinks of for a gentleman, and for somebody in plain clothes. */
     static final String BOW_TIE = "castle_bow_tie";
@@ -125,7 +128,7 @@ final class LadyThimble implements CastleRoom {
         if (old != null) {
             puff(old.at());
         }
-        Figure lady = set.figures().add(NAME, body(), them == null ? at : at.facing(them)).tap(KEY, 1.0, 2.0);
+        Figure lady = set.figures().add(NAME, body(), them == null ? at : at.facing(them)).tap(KEY, 1.1, TAP_HIGH);
         puff(at);
         List<Spot> in = new ArrayList<>(kit.site().ways().get(0));
         in.set(0, at);

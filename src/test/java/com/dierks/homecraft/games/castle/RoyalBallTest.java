@@ -125,12 +125,15 @@ class RoyalBallTest {
         stage.where.put(lilah, FakeStage.SITE.spot("ballroom").plus(-6.5, 0, 3));
         stage.run(30);
         stage.run(CastleEvening.ROSES);
-        assertEquals(before + FakeStage.FLOWER - 1, stage.standing.size(), "the room as it was, but for its picture over a grey rose: " + stage.sees(lilah));
+        assertEquals(before + FakeStage.FLOWER, stage.standing.size(), "the room as it was: " + stage.sees(lilah));
 
         stage.tap(lilah, "frog:1");
         on(lilah, BallRules.START);
         stage.run(3);
-        assertEquals(3, ball.rules().todo().size(), "from the second on it is the rabbit's");
+        assertEquals(SkillLevel.EASY, ball.rules().level(), "nobody is moved up behind their back");
+        assertEquals(1, stage.sees(lilah).stream().filter("castle_level_normal"::equals).count(), "only on its stand");
+        assertEquals(3, stage.sees(lilah).stream().filter("castle_level_easy"::equals).count(),
+                "and beside the frog, and under its rose in the hall");
     }
 
     @Test
@@ -244,9 +247,9 @@ class RoyalBallTest {
                         }
                         t.stage.run(1);
                         first = first < 0 && t.ball.rules().step() > 0 ? ticks : first;
-                        assertTrue(++ticks < 20 * 240, "frog " + frog + " " + level + ": " + t.ball.rules().step());
+                        assertTrue(++ticks < 20 * (level == SkillLevel.HARD ? 420 : 240), "frog " + frog + " " + level + ": " + t.ball.rules().step());
                     }
-                    assertTrue(first < 20 * 40, "the first lamp comes after " + first / 20 + " s");
+                    assertTrue(level == SkillLevel.HARD || first < 20 * 40, "the first lamp comes after " + first / 20 + " s");
                 }
             }
         }
@@ -453,11 +456,11 @@ class RoyalBallTest {
                 t.watch(lilah, seen);
                 turn = t.ball.rules().phase() == Phase.SHOW ? 0 : turn + 1;
             }
-            for (int tile : seen.subList(seen.size() - 3, seen.size())) {
+            for (int tile : seen.subList(seen.size() - 5, seen.size())) {
                 t.on(lilah, tile);
                 t.stage.run(1);
             }
-            assertEquals(3, t.ball.rules().step(), "seed " + seed + ": by what she saw, " + seen);
+            assertEquals(5, t.ball.rules().step(), "seed " + seed + ": by what she saw, " + seen);
         }
     }
 
@@ -527,7 +530,7 @@ class RoyalBallTest {
             t.stage.kit.levels().choose(lilah.getUniqueId(), CastleActivity.BALL, SkillLevel.values()[seed % 3]);
             for (int i = 0; i < 900; i++) {
                 Phase phase = t.ball.rules().phase();
-                List<String> keys = new ArrayList<>(List.of("frog:0", "frog:1", "frog:2", "level.ball"));
+                List<String> keys = new ArrayList<>(List.of("frog:0", "frog:1", "frog:2", "level.ball:1"));
                 if (phase != Phase.REST) {
                     assertEquals(4, t.stage.standing.values().stream().filter(s -> s.body != null
                             && s.body.type() == EntityType.MANNEQUIN).count());
@@ -563,14 +566,14 @@ class RoyalBallTest {
     @Test
     void thereIsSomethingToTapOverAllThatLooksLikeIt() {
         Player lilah = atBall("Lilah", true);
-        assertEquals(7, stage.count(CastleStage.TapBox.class), "three frogs, three instruments, the level");
+        assertEquals(9, stage.count(CastleStage.TapBox.class), "three frogs, three instruments, three levels");
         for (String art : List.of("castle_pipes", "castle_harp", "castle_xylophone")) {
             Spot at = thing(art);
             assertTrue(stage.standing.values().stream().anyMatch(s -> s.thing instanceof CastleStage.TapBox b
                     && s.at.from(at) < b.width() / 2 && b.width() < 1.2), art);
         }
         stage.tap(lilah, "frog:0");
-        assertEquals(12, stage.count(CastleStage.TapBox.class), "and four dancers and the floor");
+        assertEquals(14, stage.count(CastleStage.TapBox.class), "and four dancers and the floor");
         for (Standing s : stage.standing.values()) {
             if (s.thing instanceof CastleStage.TapBox b && b.width() == 9) {
                 assertEquals(0, s.at.from(ball.tile(4)), 1e-6);
@@ -664,9 +667,10 @@ class RoyalBallTest {
     void forTwoSheIsPinkAndHeIsBlueAndTheyBow() {
         Player lilah = atBall("Lilah", true);
         Player dad = atBall("Dad", false);
-        stage.kit.levels().choose(dad.getUniqueId(), CastleActivity.BALL, SkillLevel.HARD);
+        stage.kit.levels().usual(dad.getUniqueId(), CastleActivity.BALL, SkillLevel.HARD);
         begin(1, lilah, dad);
         assertEquals(SkillLevel.EASY, ball.rules().level(), "her first ball, whoever comes with her");
+        assertTrue(stage.sees(lilah).contains("castle_level_easy"));
         assertEquals(Colour.BLUE, ball.rules().colour(dad.getUniqueId()));
         List<String> hers = stage.sees(lilah);
         assertTrue(hers.containsAll(List.of("castle_tile_pink", "castle_tile_blue", "castle_shoes_pink", "castle_shoes_blue")),
@@ -685,6 +689,96 @@ class RoyalBallTest {
         assertEquals(Phase.FINALE, ball.rules().phase());
         assertEquals(1, stage.kit.levels().times(lilah.getUniqueId(), CastleActivity.BALL));
         assertEquals(1, stage.kit.levels().times(dad.getUniqueId(), CastleActivity.BALL));
+    }
+
+    /** What somebody taps is what is danced, whoever else is there; and gentler at once when it was theirs. */
+    @Test
+    void theChosenLevelIsDanced() {
+        Player lilah = atBall("Lilah", true);
+        Player dad = atBall("Dad", true);
+        stage.tap(dad, "level.ball:2");
+        stage.tap(lilah, "frog:0");
+        assertEquals(SkillLevel.HARD, ball.rules().level(), "though she has never danced");
+        stage.run(20);
+        assertEquals(2, stage.sees(lilah).stream().filter("castle_level_hard"::equals).count(), "she sees it as well");
+        stage.tap(dad, "level.ball:1");
+        stage.tap(dad, "frog:0"); // nobody has begun: once more, as it is chosen now
+        assertEquals(SkillLevel.NORMAL, ball.rules().level());
+        on(lilah, BallRules.START);
+        stage.run(3);
+        stage.tap(lilah, "level.ball:0");
+        stage.run(20);
+        assertEquals(SkillLevel.NORMAL, ball.rules().level(), "it is his ball: hers is the next");
+        stage.tap(dad, "level.ball:0");
+        stage.run(20);
+        assertEquals(SkillLevel.EASY, ball.rules().level());
+    }
+
+    /** The fox's three bells hang over the frog that plays; a tap on it costs one, a small hand's none. */
+    @Test
+    void theBellsOverTheFrog() {
+        Player lilah = atBall("Lilah", true);
+        Player dad = atBall("Dad", true);
+        stage.tap(dad, "level.ball:2");
+        stage.tap(dad, "frog:0");
+        stage.run(20);
+        assertEquals(3, bright("castle_bell"));
+        on(lilah, 7);
+        on(dad, 1);
+        stage.run(3);
+        look();
+        assertEquals(Phase.DANCE, ball.rules().phase());
+        stage.tap(lilah, "frog:0");
+        assertEquals(3, ball.rules().bells(), "she only likes the frog");
+        assertEquals(Phase.DANCE, ball.rules().phase());
+        for (int i = 2; i >= 0; i--) {
+            stage.tap(dad, "frog:0");
+            assertEquals(i, bright("castle_bell"));
+            look();
+            stage.run(12);
+        }
+        stage.heard.clear();
+        stage.tap(dad, "frog:0");
+        assertEquals(Phase.DANCE, ball.rules().phase());
+        assertTrue(stage.sounds().contains("block.note_block.basedrum"), "a dull tock");
+        // the next mistake makes it the rabbit's, for everybody to see; and that is what is finished
+        int wrong = 0;
+        while (wrong == ball.rules().target(Colour.BLUE) || wrong == 1) {
+            wrong++;
+        }
+        on(dad, wrong);
+        stage.run(BallRules.SETTLE + 3);
+        assertEquals(SkillLevel.NORMAL, ball.rules().level());
+        assertTrue(stage.sees(lilah).contains("castle_level_normal"));
+        assertEquals(0, stage.sees(lilah).stream().filter("castle_bell"::equals).count());
+        for (int i = 0; i < 13 && ball.rules().phase() != Phase.FINALE; i++) {
+            step(lilah, dad);
+        }
+        assertEquals(java.util.Set.of(SkillLevel.NORMAL), stage.kit.evening().beaten(CastleActivity.BALL));
+        assertEquals(null, stage.kit.levels().usual(dad.getUniqueId(), CastleActivity.BALL), "the fox isn't his yet, nor is the rabbit");
+    }
+
+    /** What somebody taps when all twelve lamps are lit is for the next ball. */
+    @Test
+    void danced() {
+        Player lilah = atBall("Lilah", true);
+        stage.tap(lilah, "level.ball:1");
+        begin(0, lilah);
+        for (int i = 0; i < 12; i++) {
+            step(lilah);
+        }
+        assertEquals(Phase.GOLD, ball.rules().phase());
+        stage.tap(lilah, "level.ball:0");
+        stage.run(30);
+        step(lilah);
+        assertEquals(Phase.FINALE, ball.rules().phase());
+        assertEquals(java.util.Set.of(SkillLevel.NORMAL), stage.kit.evening().beaten(CastleActivity.BALL));
+        assertEquals(SkillLevel.NORMAL, stage.kit.levels().usual(lilah.getUniqueId(), CastleActivity.BALL));
+    }
+
+    private long bright(String art) {
+        return stage.standing.values().stream().filter(s -> s.thing instanceof CastleStage.Shown d
+                && ("hcm:" + art).equals(d.model()) && d.light() == 15).count();
     }
 
     @Test

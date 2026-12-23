@@ -59,6 +59,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDismountEvent;
 import org.bukkit.event.entity.EntityToggleGlideEvent;
 import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.vehicle.VehicleExitEvent;
@@ -174,6 +175,11 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
     static final String LEG_LEVEL = "level: fast or rocket";
     /** Where the elytra kit's rockets go. */
     static final int ROCKET_SLOT = 1;
+    /**
+     * Ticks the ring guide's arrow stays off a flyer after a command: a player who carries anything can't be moved to
+     * another world, and the command may be such a move.
+     */
+    static final int QUIET_COMMAND = 40;
     /** The result screen waits up to this many checks, this far apart, for the player to be home. */
     static final int RESULT_TRIES = 30;
     static final long RESULT_EVERY = 10;
@@ -227,6 +233,8 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
     private final PartyNpcs partyNpcs = new PartyNpcs(this);
     /** Sky Rings: the rings' chunks held while someone flies them. */
     private final RingChunks ringChunks = new RingChunks(RingChunks.server(() -> games().plugin()));
+    /** An elytra course's flyer is shown the next ring: its light, and the arrow to it. */
+    final RingGuide ringGuide;
     /** MOUNTAIN-V21-SPEC D17: how far Ice Boats really fly off a Mountain Run's drops (it measures, nothing more). */
     private final FlightRecorder flights;
     /** D18: the snow block's data for the landing's puff, made on first use (no server in a test). */
@@ -235,7 +243,13 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
     private boolean snowFailed;
 
     public TimeTrials(GameContext ctx) {
+        this(ctx, null);
+    }
+
+    /** @param rings what the next ring's lights are put into, or {@code null} for the server (a test has its own) */
+    TimeTrials(GameContext ctx, RingGuide.Stage rings) {
         this.ctx = ctx;
+        this.ringGuide = new RingGuide(rings == null ? new LiveRingStage(this) : rings);
         this.store = new CourseStore(() -> ctx.games().dao(), line -> log().warning(line));
         this.admin = new CourseAdmin(this);
         this.flights = new FlightRecorder(new FlightStore());
@@ -494,6 +508,8 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
                 e -> triedToLeave(e.isCancelled(), e.getExited(), e.getVehicle()));
         g.on(this, EntityDismountEvent.class, EventPriority.MONITOR, false,
                 e -> triedToLeave(e.isCancelled(), e.getEntity(), e.getDismounted()));
+        g.on(this, PlayerCommandPreprocessEvent.class, EventPriority.LOWEST, true,
+                e -> ringGuide.quiet(e.getPlayer().getUniqueId(), QUIET_COMMAND));
         g.on(this, EntityDamageEvent.class, EventPriority.MONITOR, false, drops::hurt); // a dropper's bonk
         g.on(this, BlockFromToEvent.class, EventPriority.LOW, true, drops::flow); // a dropper's pools never flow out
         g.every(this, 1, 1, this::tick);
@@ -516,6 +532,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
         }
         runs.clear();
         ringChunks.releaseAll();
+        ringGuide.stop();
         boats.clear();
         cache = null;
         lastTick = 0;
@@ -1410,6 +1427,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
         if (runs.isEmpty()) {
             return;
         }
+        ringGuide.tick();
         long now = Bukkit.getCurrentTick();
         for (TrialRun run : new ArrayList<>(runs.values())) {
             Player p = Bukkit.getPlayer(run.player);
@@ -1421,6 +1439,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
                 removeBoat(run, p);
                 drops.end(run, p);
                 ringChunks.release(run.player);
+                ringGuide.end(run.player);
                 trails.drop(run.player); // stage 2
                 continue;
             }
@@ -1428,9 +1447,11 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
                 run.stalls.add(stall); // the moves handled in its wake were timed late: no leg check across it
             }
             if (s.phase() != Session.Phase.ACTIVE) {
+                ringGuide.end(run.player);
                 continue;
             }
             run.ticks++;
+            ringGuide.tick(p, run);
             if (run.race != null && race.tick(p, run, now)) { // WP-R1: the grid, the stand, called off
                 continue;
             }
@@ -1540,10 +1561,12 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
         } else if (run.course.kind() == TrialKind.BOAT && now >= run.reseatUntil && !seated(p, run)) {
             sendBack(p, run, RESET_GAP);
         }
-        if (run.phase == TrialRun.Phase.RUNNING && run.ticks % CLOCK_EVERY == 0 && run.ticks >= run.barHold) {
-            p.sendActionBar(Text.of(run.warmup ? warmups.bar(run, now) // WP-R1 (D3)
+        String way = ringGuide.word(p); // an arrow there waits for no line
+        if (run.phase == TrialRun.Phase.RUNNING && run.ticks % CLOCK_EVERY == 0
+                && (run.ticks >= run.barHold || !way.isEmpty())) {
+            p.sendActionBar(Text.of(way + (run.warmup ? warmups.bar(run, now) // WP-R1 (D3)
                     : run.drop != null ? run.drop.clockLine(System.nanoTime())
-                    : clockLine(run, run.course.elytra() != null ? rocketsLeft(p) : -1)));
+                    : clockLine(run, run.course.elytra() != null ? rocketsLeft(p) : -1))));
         }
     }
 
@@ -1973,6 +1996,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
 
     private void reached(Player p, TrialRun run, int index) {
         announce(p, run, index);
+        ringGuide.through(p);
         if (refillsAtRings(run.course)) { // Sky Rings hands out the whole run's rockets at the start, none here
             refillRockets(p, run.course);
         }
@@ -1982,27 +2006,42 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
      * What a racer sees and hears reaching checkpoint {@code index} (0-based): the title "Checkpoint 3 of 10 -
      * 0:21.4" (with its big word, {@link #checkpointBig}) and a ping; on a Mountain Run v2's quiet checkpoints
      * (MOUNTAIN-V2-SPEC §12, {@link BoatHype#loud}) the action-bar line "Checkpoint 37/74 · 1:12.4" instead,
-     * held {@value #QUIET_HOLD} ticks before the clock line comes back, and a soft ping.
+     * held {@value #QUIET_HOLD} ticks before the clock line comes back, and a soft ping. A flying course is always
+     * told on the action bar ({@link #ringBar}): the next ring lights up ahead just then, and a title would stand
+     * across it.
      */
     static void announce(Player p, TrialRun run, int index) {
         int of = run.course.checkpoints().size();
         String time = TrialText.time(run.elapsedMs(run.progress.times()[index]))
                 + Splits.deltaText(run.bestSplits, Splits.soFar(run), index, run.race != null, run.warmup); // 0.38.4
         float pitch = 1.4f + 0.4f * (index + 1) / Math.max(1, of);
-        if (BoatHype.loud(run.course, index)) {
-            String next = nextLeg(run.course, index);
-            title(p, checkpointBig(run.course, index), "&aCheckpoint " + (index + 1) + " of " + of + " &7- " + time
-                    + (next.isEmpty() ? "" : " &7- &f" + next), 25);
+        boolean flying = run.course.kind() == TrialKind.ELYTRA;
+        if (!flying && BoatHype.loud(run.course, index)) {
+            title(p, checkpointBig(run.course, index), "&aCheckpoint " + (index + 1) + " of " + of + " &7- " + time, 25);
             ping(p, pitch);
             return;
         }
         try {
-            p.sendActionBar(Text.of(BoatHype.quietBar(index, of, time)));
+            p.sendActionBar(Text.of(flying ? ringBar(run.course, index, time) : BoatHype.quietBar(index, of, time)));
         } catch (RuntimeException | LinkageError ignored) {
             // a line is decoration
         }
         run.barHold = run.ticks + QUIET_HOLD;
-        ping(p, pitch, SOFT_PING);
+        if (flying) {
+            ping(p, pitch);
+        } else {
+            ping(p, pitch, SOFT_PING);
+        }
+    }
+
+    /**
+     * The action-bar line through ring {@code index} (0-based) of flying course {@code c}: "Ring 10/19 · 1:07.3 ·
+     * glide" on Sky Rings, "Checkpoint 2/3 · 0:21.4" on a hand-built one.
+     */
+    static String ringBar(Course c, int index, String time) {
+        String next = nextLeg(c, index);
+        return "&a" + (c.elytra() == null ? "Checkpoint " : "Ring ") + (index + 1) + "/" + c.checkpoints().size()
+                + " &7· " + time + (next.isEmpty() ? "" : " &7· &f" + next);
     }
 
     /**
@@ -2017,7 +2056,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
     }
 
     /**
-     * Sky Rings: what the leg after checkpoint {@code index} (0-based) is, for that ring's title, from the course's
+     * Sky Rings: what the leg after checkpoint {@code index} (0-based) is, for that ring's line, from the course's
      * {@code legs} ({@link #LEG_GLIDE}, {@link #LEG_CLIMB}, {@link #LEG_LEVEL}); {@code ""} on any other course.
      */
     static String nextLeg(Course c, int index) {
@@ -2033,11 +2072,11 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
     }
 
     /**
-     * Sky Rings' line as a run is armed: "Fly 19 rings in order, then the gold ring. 8 rockets for the whole run,
+     * Sky Rings' line as a run is armed: "Fly 19 rings, the pink one next, then the gold ring. 8 rockets for the whole run,
      * none at the rings."
      */
     static String ringsReady(Course c) {
-        return "&7Fly " + c.checkpoints().size() + " rings in order, then the gold ring. " + kitRockets(c)
+        return "&7Fly " + c.checkpoints().size() + " rings, the pink one next, then the gold ring. " + kitRockets(c)
                 + " rockets for the whole run, none at the rings.";
     }
 
@@ -2056,7 +2095,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
     }
 
     /** The run's own teleport arrived (moves count again from there); anyone else's suspends it. */
-    private void teleported(PlayerTeleportEvent e) {
+    void teleported(PlayerTeleportEvent e) {
         if (runs.isEmpty()) {
             return;
         }
@@ -2064,6 +2103,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
         if (run == null) {
             return;
         }
+        ringGuide.moved(run.player);
         Location to = e.getTo();
         if (run.expect != null && to.getWorld() != null && to.getWorld().equals(run.expect.getWorld())
                 && to.distance(run.expect) <= MATCH) {
@@ -2652,6 +2692,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
             drops.end(run, player);
         }
         ringChunks.release(player.getUniqueId());
+        ringGuide.end(player.getUniqueId());
         trails.drop(player.getUniqueId()); // stage 2: a run that ended unfinished is never a ghost
     }
 

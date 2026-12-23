@@ -288,6 +288,7 @@ final class BukkitPort implements SessionCore.Port<Player, ItemStack> {
             return;
         }
         try {
+            WorldEntities.unburden(p);
             p.teleportAsync(loc, TeleportCause.PLUGIN).whenComplete((ok, err) -> {
                 if (err != null) {
                     plugin.getLogger().log(Level.WARNING, "Games: a teleport of " + p.getName() + " failed", err);
@@ -310,6 +311,7 @@ final class BukkitPort implements SessionCore.Port<Player, ItemStack> {
     public boolean teleportNow(Player p, Place to) {
         Location loc = location(to);
         try {
+            WorldEntities.unburden(p);
             return loc != null && p.teleport(loc, TeleportCause.PLUGIN);
         } catch (RuntimeException e) {
             plugin.getLogger().log(Level.WARNING, "Games: a teleport of " + p.getName() + " failed", e);

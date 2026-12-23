@@ -16,7 +16,8 @@ import java.util.function.Supplier;
  * Lady Thimble, the hostess. She stands on the path when somebody arrives, curtseys, holds up the picture of something
  * not done yet this evening, and walks there with them: in front, never too far (she stops, turns and waves when they
  * dawdle), and waits beside it with the picture still over her head. When that is done she walks to the next one, and
- * with everything done to the tower's arch with a bell.
+ * with everything done to the tower's arch, with a bell until it is rung, a present until it is open, and the little house
+ * when there is nothing left but to go home. A present still shut from another evening comes before everything else.
  *
  * <p>She only ever leads to an activity, never to a place in it, and says nothing. She walks the planner's own straight
  * lines ({@link CastleSite#ways}), which the tests keep clear.
@@ -32,9 +33,18 @@ final class LadyThimble implements CastleRoom {
     static final double GO = 5;
     /** Nobody comes for so many seconds: she goes on alone and waits there. */
     static final int PATIENCE = 25;
+    /** Nobody goes up to another evening's present for so many seconds: then it is this evening's turn. */
+    static final int PRESENT = 60;
     private static final String NAME = "lady";
     private static final String KEY = "hostess";
     private static final String PICTURE = "picture";
+    /** The cloud her picture is in, the tea guests' own: she is thinking of it. */
+    private static final String CLOUD = "cloud";
+    private static final double WIDE = 1.15;
+    /** Where the cloud begins, over her feet: clear of the tip of the princess hat ({@link #HAT_TOP}). */
+    static final double OVER_HAT = 2.62;
+    /** The top of a princess hat on somebody's head, in blocks over their feet. */
+    static final double HAT_TOP = 2.48;
 
     private final CastleKit kit;
     private final CastleSet set;
@@ -48,8 +58,15 @@ final class LadyThimble implements CastleRoom {
     private boolean walking;
     private boolean led;
     private CastleActivity target;
+    /** What she holds up, or {@code null}. */
+    private String picture;
     private int alone;
     private int seconds;
+    /** She is wanted where she stands for so many seconds more. */
+    private int busy;
+    /** How long she has stood below another evening's present, and whether that was enough for this visit. */
+    private int waited;
+    private boolean passed;
 
     /**
      * @param offered what there is to do now, in the order she would lead to it
@@ -61,6 +78,7 @@ final class LadyThimble implements CastleRoom {
         this.offered = offered;
         this.clock = clock;
         kit.taps().answer(KEY, this::tapped);
+        kit.hostess(this);
     }
 
     /** What she wears: a purple gown and a princess's hat, as each player's pack draws them. */
@@ -89,6 +107,7 @@ final class LadyThimble implements CastleRoom {
         trail = in;
         walking = false;
         led = false;
+        passed = false;
         set.after(15, () -> {
             if (still(lady)) {
                 lady.bow();
@@ -114,10 +133,17 @@ final class LadyThimble implements CastleRoom {
         if (lady == null) {
             return;
         }
-        target = kit.evening().next(offered.get());
+        if (walking) {
+            return; // asked twice (she was wanted elsewhere in between)
+        }
+        if (busy > 0) {
+            set.after(20, this::lead);
+            return;
+        }
+        target = wanted();
         led = true;
-        lady.wear(PICTURE, Prop.art(target == null ? "castle_bell" : target.art(), lady.at()).scale(0.75).upright()
-                .light(15), 2.35, 0);
+        waited = 0;
+        show(lady, target == null ? kit.evening().last() : target.art());
         List<Spot> out = line(target);
         List<Spot> route = new ArrayList<>(trail);
         java.util.Collections.reverse(route); // back to the hall's middle
@@ -130,6 +156,71 @@ final class LadyThimble implements CastleRoom {
             walking = false;
             greet(lady);
         });
+    }
+
+    /** What she leads to: {@code null} is up into the tower. */
+    private CastleActivity wanted() {
+        return !passed && kit.evening().leftover() ? null : kit.evening().next(offered.get());
+    }
+
+    /** She thinks of this: its picture in a little cloud over her tall hat (the owner: it looked like part of the hat). */
+    private void show(Figure lady, String art) {
+        picture = art;
+        if (art == null) {
+            lady.takeOff(PICTURE);
+            lady.takeOff(CLOUD);
+        } else {
+            lady.wear(CLOUD, Prop.art("castle_wish", lady.at()).scale(WIDE).upright().light(15), OVER_HAT, 0);
+            lady.wear(PICTURE, Prop.art(art, lady.at()).scale(0.62).shift(0, 0.62 * WIDE - 0.22, 0.2 * WIDE).upright()
+                    .light(15), OVER_HAT, 0);
+        }
+    }
+
+    /**
+     * She is wanted beside the pedestal (to crown somebody): she is there at once, in a puff of petals when she was
+     * somewhere else, bows to whoever stands at {@code them}, and leads nobody on for so many seconds.
+     *
+     * @return where she stands, or {@code null} when she isn't here
+     */
+    Spot attend(Spot them, int seconds) {
+        Figure lady = set.figures().get(NAME);
+        if (lady == null) {
+            return null;
+        }
+        List<Spot> way = line(CastleActivity.TIARA);
+        Spot post = way.get(way.size() - 1);
+        if (lady.at().from(post) > 0.5) {
+            puff(lady.at());
+            puff(post);
+        }
+        lady.place(them == null ? post : post.facing(them));
+        show(lady, CastleActivity.TIARA.art());
+        lady.bow();
+        trail = way;
+        target = CastleActivity.TIARA;
+        walking = false;
+        led = true;
+        alone = 0;
+        busy = seconds;
+        return post;
+    }
+
+    /**
+     * Something of {@code at} is still to come, though its rose is lit already (a crowning): said once a second, she waits
+     * where she is beside it and leads nobody on. Nothing, when she is elsewhere.
+     */
+    void stay(CastleActivity at) {
+        if (target == at && !walking) {
+            busy = Math.max(busy, 2);
+        }
+    }
+
+    /** She claps, or waves: a gesture of somebody else's moment. */
+    void wave() {
+        Figure lady = set.figures().get(NAME);
+        if (lady != null) {
+            lady.wave();
+        }
     }
 
     /** Her line from the hall's middle to an activity, or to the tower's arch. */
@@ -182,6 +273,10 @@ final class LadyThimble implements CastleRoom {
     public void second() {
         seconds++;
         Figure lady = set.figures().get(NAME);
+        if (busy > 0) {
+            busy--;
+            return;
+        }
         if (lady == null || !led) {
             return;
         }
@@ -206,13 +301,21 @@ final class LadyThimble implements CastleRoom {
             }
             return;
         }
-        CastleActivity next = kit.evening().next(offered.get());
+        if (target == null && kit.evening().leftover()) {
+            boolean up = !kit.visitors(CastleSite.Area.STAIR).isEmpty() || !kit.visitors(CastleSite.Area.TOWER_ROOM).isEmpty();
+            waited = up ? 0 : waited + 1;
+            passed = waited >= PRESENT;
+        }
+        CastleActivity next = wanted();
         if (next != target) {
             if (them != null && them.from(lady.at()) < 14) {
                 lady.bow();
             }
             led = false;
             set.after(CastleFigures.BOW + 10, this::lead);
+        } else if (target == null && !java.util.Objects.equals(picture, kit.evening().last())) {
+            show(lady, kit.evening().last()); // the bell was rung: a present; and when that is open, home
+            greet(lady);
         } else if (seconds % 6 == 0) {
             greet(lady);
         }
@@ -249,6 +352,10 @@ final class LadyThimble implements CastleRoom {
         walking = false;
         led = false;
         target = null;
+        picture = null;
         alone = 0;
+        busy = 0;
+        waited = 0;
+        passed = false;
     }
 }

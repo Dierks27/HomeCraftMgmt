@@ -184,6 +184,20 @@ public final class Menus {
         return item;
     }
 
+    /**
+     * Put an exact number on the icon, up to 99 (the most a stack can say). A greater one is not put there at all: a stack
+     * that says 64 for 512 tokens is wrong (the owner: "we both had 65 tokens or something like that"), so the screen says
+     * it in words that can be seen without a hover, such as its title.
+     */
+    public static ItemStack exact(ItemStack item, int amount) {
+        int shown = MenuStyle.shownExactly(amount);
+        if (shown > 64) {
+            item.editMeta(m -> m.setMaxStackSize(99));
+        }
+        item.setAmount(shown);
+        return item;
+    }
+
     /** Format a real-time remaining duration (ms) as e.g. "1d 3h", "2h 5m", "45s". */
     public static String duration(long millis) {
         if (millis <= 0) {

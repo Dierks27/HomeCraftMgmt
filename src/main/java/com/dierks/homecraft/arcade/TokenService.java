@@ -119,7 +119,9 @@ public final class TokenService {
         EVENT_CHRISTMAS("Christmas"),
         // 0.62.0, the Hub's Snowball Fight at Christmas: a few tokens for playing a round and a few more for winning
         // it, under its daily cap. A skill game's reward: nothing is ever put in.
-        GAMES_SNOWBALL("Snowball Fight");
+        GAMES_SNOWBALL("Snowball Fight"),
+        // Rosebell Castle: a few tokens for the first tea party, ball and lost tiara of a day, under its daily cap.
+        GAMES_CASTLE("Rosebell Castle");
 
         private final String label;
 

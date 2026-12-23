@@ -45,8 +45,17 @@ final class FakeStage implements CastleStage, CastleScreens {
     record Heard(String what, Spot at) {
     }
 
+    /** A firework, and when. */
+    record Rocket(long at, Spot where, Burst how, int[] colours) {
+    }
+
+    final List<Rocket> rockets = new ArrayList<>();
+
     static final CastleSite SITE = CastlePlanner.plan(CastleSettings.defaults().box());
     private static final Map<Cell, String> BLOCKS = SITE.blocks();
+
+    /** What shows somebody with a flower in their hand where to go: one over the gate, two over the garden. */
+    static final int FLOWER = 3;
 
     final Map<UUID, Standing> standing = new LinkedHashMap<>();
     final List<Heard> heard = new ArrayList<>();
@@ -56,6 +65,11 @@ final class FakeStage implements CastleStage, CastleScreens {
     final Map<UUID, String> hands = new HashMap<>();
     /** What is on each head from {@link #hat}. */
     final Map<UUID, Material> hats = new HashMap<>();
+    /** The crown each was lent, and how many lost tiaras each has found (three: the Rose Tiara is theirs). */
+    final Map<UUID, String> crowns = new HashMap<>();
+    final Map<UUID, Integer> tiaras = new HashMap<>();
+    /** Who was told that the Rose Tiara is theirs. */
+    final List<UUID> kept = new ArrayList<>();
     /** The chests and hat boxes whose lids are up. */
     final Set<Cell> lids = new HashSet<>();
     final Map<UUID, Map<String, Long>> counters = new HashMap<>();
@@ -66,6 +80,19 @@ final class FakeStage implements CastleStage, CastleScreens {
     /** Whether anything can be put there (a chunk that isn't loaded). */
     boolean loaded = true;
     boolean storeBroken;
+    /** The evening as it is kept: what a castle that starts again finds. */
+    String evening;
+    /** How often it was written. */
+    int written;
+    long day = 20_000;
+    /** What the evening said in the server's log. */
+    final List<String> logged = new ArrayList<>();
+    private final java.util.logging.Logger log = java.util.logging.Logger.getAnonymousLogger();
+    /** Where whoever sits sits. */
+    final Map<UUID, Spot> seats = new HashMap<>();
+    /** What each sees for a sky ({@code null}: the world's own), and the tokens each was given. */
+    final Map<UUID, Long> skies = new HashMap<>();
+    final Map<UUID, List<CastleActivity>> rewards = new HashMap<>();
     /** The most that ever stood at once. */
     int most;
     long now = 1_000_000;
@@ -99,6 +126,40 @@ final class FakeStage implements CastleStage, CastleScreens {
     FakeStage(long seed) {
         kit.random().setSeed(seed);
         rooms.add(kit.evening());
+        kit.evening().after(a -> rooms.stream().anyMatch(r -> r.busy() && (a == null || r.activity() == a)));
+        log.setUseParentHandlers(false);
+        log.addHandler(new java.util.logging.Handler() {
+            @Override
+            public void publish(java.util.logging.LogRecord r) {
+                logged.add(r.getLevel() + " " + r.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        });
+        kit.evening().keep(new CastleEvening.Store() {
+            @Override
+            public String load() throws Exception {
+                if (storeBroken) {
+                    throw new Exception("no database");
+                }
+                return evening;
+            }
+
+            @Override
+            public void save(String line) throws Exception {
+                if (storeBroken) {
+                    throw new Exception("no database");
+                }
+                evening = line;
+                written++;
+            }
+        }, () -> day, () -> log);
     }
 
     // ---- the castle's part --------------------------------------------------------------------------------------------------
@@ -144,6 +205,9 @@ final class FakeStage implements CastleStage, CastleScreens {
             rooms.forEach(CastleRoom::stop);
             kit.clear();
         }
+        if (seats.containsKey(p.getUniqueId())) {
+            throw new AssertionError(p + " is gone and still sits there");
+        }
     }
 
     /**
@@ -153,6 +217,9 @@ final class FakeStage implements CastleStage, CastleScreens {
     void castleStops() {
         rooms.forEach(CastleRoom::stop);
         kit.clear();
+        if (!seats.isEmpty()) {
+            throw new AssertionError("somebody still sits there");
+        }
         players.clear();
         where.clear();
         hands.clear();
@@ -169,6 +236,9 @@ final class FakeStage implements CastleStage, CastleScreens {
             ticks++;
             now += 50;
             if (players.isEmpty()) {
+                if (ticks % 20 == 0) {
+                    kit.evening().retry();
+                }
                 continue;
             }
             kit.tick();
@@ -288,6 +358,99 @@ final class FakeStage implements CastleStage, CastleScreens {
     @Override
     public List<String> outfit(Player player) {
         return List.of("dress_pink");
+    }
+
+    @Override
+    public boolean owns(Player player, String piece) {
+        return "tiara_rose".equals(piece) && tiaras.getOrDefault(player.getUniqueId(), 0) >= 3;
+    }
+
+    @Override
+    public Prize hunted(Player player) {
+        if (owns(player, "tiara_rose")) {
+            return null;
+        }
+        int n = tiaras.merge(player.getUniqueId(), 1, Integer::sum);
+        return new Prize(n, 3, n == 3);
+    }
+
+    @Override
+    public void crown(Player player, String piece, boolean keep) {
+        if (hats.containsKey(player.getUniqueId())) {
+            throw new AssertionError("a crown under a " + hats.get(player.getUniqueId()));
+        }
+        crowns.put(player.getUniqueId(), piece);
+        if (keep) {
+            if (!"tiara_rose".equals(piece)) {
+                throw new AssertionError("only the Rose Tiara is kept, not " + piece);
+            }
+            kept.add(player.getUniqueId());
+        }
+    }
+
+    @Override
+    public void uncrown(UUID player) {
+        crowns.remove(player);
+    }
+
+    @Override
+    public void reward(Player player, CastleActivity activity) {
+        rewards.computeIfAbsent(player.getUniqueId(), k -> new ArrayList<>()).add(activity);
+    }
+
+    @Override
+    public boolean sit(Player player, Spot at) {
+        if (seats.containsKey(player.getUniqueId())) {
+            return false;
+        }
+        seats.put(player.getUniqueId(), at);
+        where.put(player, at.plus(0, -0.6, 0));
+        return true;
+    }
+
+    @Override
+    public boolean sits(UUID player) {
+        return seats.containsKey(player);
+    }
+
+    @Override
+    public void sway(UUID player, Spot to, int ticks) {
+        seats.computeIfPresent(player, (id, was) -> to);
+    }
+
+    @Override
+    public void rise(UUID player, Spot to) {
+        seats.remove(player);
+        for (Player p : players) {
+            if (to != null && p.getUniqueId().equals(player)) {
+                where.put(p, to);
+            }
+        }
+    }
+
+    @Override
+    public void sky(Player player, long time) {
+        if (!players.contains(player)) {
+            throw new AssertionError("a sky for somebody who isn't here");
+        }
+        if (time < 0 || time >= 24_000) {
+            throw new AssertionError("no such time of day: " + time);
+        }
+        skies.put(player.getUniqueId(), time);
+    }
+
+    @Override
+    public void daylight(UUID player) {
+        skies.remove(player);
+    }
+
+    @Override
+    public void firework(Spot at, Burst how, int... colours) {
+        if (!SITE.box().contains(at.x(), at.y(), at.z()) || colours.length == 0) {
+            throw new AssertionError("a firework outside the castle: " + at);
+        }
+        heard.add(new Heard("firework", at));
+        rockets.add(new Rocket(now, at, how, colours));
     }
 
     @Override

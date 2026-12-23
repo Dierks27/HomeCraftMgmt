@@ -92,7 +92,19 @@ final class CastleScenery implements CastleRoom {
         sign("home.hall", "castle_house", site.spot("home_hall"), 1.0);
         sign("home.garden", "castle_house", site.spot("home_garden"), 1.6);
         if (now.containsAll(List.of(CastleActivity.values()))) { // the bell is rung once all three are done
-            sign("tower", "castle_bell", site.spot("tower_arch"), 1.0);
+            boolean calls = kit.evening().calls();
+            String gift = kit.evening().upstairs();
+            sign("tower", "castle_bell", site.spot("tower_arch"), calls ? 1.25 : 1.0);
+            if (calls && kit.evening().brings() || "castle_gift".equals(gift)) { // and what there is up there
+                sign("tower.gift", "castle_gift", site.spot("tower_arch").plus(0, -1.15, 0), 0.85);
+            } else {
+                set.props().take("sign.tower.gift");
+            }
+            if ((calls || "castle_gift".equals(gift)) && seconds % 2 == 0) {
+                set.props().bounce("sign.tower");
+                set.props().bounce("sign.tower.gift");
+                kit.stage().sparkle(site.spot("tower_arch").plus(0, 0.4, 0), Particle.WAX_ON, 4, 0.5, 0);
+            }
         }
     }
 

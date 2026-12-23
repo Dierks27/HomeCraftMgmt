@@ -6,8 +6,9 @@ import java.util.UUID;
 
 /**
  * Going home: one tap on a pink door, the bed or the Home item starts a ring of petals round the visitor; after
- * {@value #TICKS} ticks they go. Walking more than {@value #STAY} blocks away stops it, so a tap by mistake costs nothing,
- * and there is nothing to read and no second tap to know about.
+ * {@value #TICKS} ticks they go. Walking more than {@value #STAY} blocks away stops it, and so does tapping anything else
+ * after a door or the bed ({@link #stay}), so a tap by mistake costs nothing, and there is nothing to read and no second tap
+ * to know about.
  *
  * <p>Pure: told of the tap and of where they are, it answers what to show and when to go.
  */
@@ -79,6 +80,17 @@ final class HomeDoor {
     From from(UUID player) {
         Going g = all.get(player);
         return g == null ? null : g.from();
+    }
+
+    /**
+     * They tapped something else: somebody who plays on didn't mean the door or the bed. The Home item is meant; it isn't
+     * hit beside anything.
+     *
+     * @return whether that stopped it
+     */
+    boolean stay(UUID player) {
+        Going g = all.get(player);
+        return g != null && g.from() != From.ITEM && all.remove(player, g);
     }
 
     void forget(UUID player) {

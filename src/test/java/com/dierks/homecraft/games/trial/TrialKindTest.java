@@ -21,7 +21,7 @@ class TrialKindTest {
 
     @Test
     void aHandBuiltElytraCourseSaysItsRocketsComeBackToThree() {
-        assertEquals(List.of("Glide through every ring in order.", "Rockets give a boost: back to 3 at every ring.",
+        assertEquals(List.of("Glide through the rings: the next one glows pink.", "Rockets give a boost: back to 3 at every ring.",
                 "Landing or water sends you back to your last ring."), TrialKind.ELYTRA.rules(), "the kind's lines");
         assertEquals(TrialKind.ELYTRA.rules(), TimeTrials.rulesFor(elytra(null)), "a course without a budget");
     }

@@ -19,7 +19,7 @@ import java.util.function.Consumer;
  * left standing" or "did that place give itself away" is a question with an answer.
  *
  * <p>A room of the castle seldom needs this itself: it shows things with {@link CastleProps}, moves figures with
- * {@link CastleFigures}, and uses the stage for {@link #sound}, {@link #sparkle}, {@link #hold} and {@link #hat}, and for
+ * {@link CastleFigures}, and uses the stage for {@link #sound}, {@link #sparkle} and {@link #hat}, and for
  * what a block of the castle can do ({@link #lid}, {@link #wobble}, {@link #ring}). Whatever stands is
  * tagged as the castle's, never saved, and swept when the castle starts. Main thread only.
  */
@@ -133,7 +133,10 @@ interface CastleStage {
     /** Where a player stands and which way they look. */
     Spot where(Player player);
 
-    /** A picture in their hand until {@link #hold} says otherwise: a model of {@code CastleArt}; {@code null}: nothing. */
+    /**
+     * A picture in their hand until {@link #hold} says otherwise: a model of {@code CastleArt}; {@code null}: nothing.
+     * Rooms ask {@link CastleHands}, which knows whose it is.
+     */
     void hold(Player player, String art, String name);
 
     /**
@@ -145,6 +148,59 @@ interface CastleStage {
     /** What they have on from the Wardrobe (piece ids). */
     List<String> outfit(Player player);
 
+    /** Whether a piece of the Wardrobe is theirs for good. */
+    boolean owns(Player player, String piece);
+
+    /**
+     * One more lost tiara found counts towards the Rose Tiara, written down at once.
+     *
+     * @param have so many now, of {@code need}
+     * @param now  it became theirs with this one: {@link #crown} says so to them, and puts it on for good
+     */
+    record Prize(int have, int need, boolean now) {
+    }
+
+    /** One more for them, or {@code null} when it is theirs already, or can't be. */
+    Prize hunted(Player player);
+
+    /**
+     * A crown of the Wardrobe on their head until {@link #uncrown}, whatever they have on, for everybody to see.
+     *
+     * @param keep it is the Rose Tiara and has just become theirs ({@link Prize#now})
+     */
+    void crown(Player player, String piece, boolean keep);
+
+    /** The crown they were lent goes back; nothing, when they had none. */
+    void uncrown(UUID player);
+
+    /**
+     * The first {@code activity} somebody finishes on a day is worth a few tokens (the castle's settings say how many, and
+     * the day's limits); nothing, the second time.
+     */
+    void reward(Player player, CastleActivity activity);
+
+    // ---- sitting --------------------------------------------------------------------------------------------------------------------
+
+    /** They sit down with {@code at} under them, looking its way, until they crouch or {@link #rise}. @return whether they do */
+    boolean sit(Player player, Spot at);
+
+    /** Whether they still sit where {@link #sit} put them. */
+    boolean sits(UUID player);
+
+    /** What they sit on moves there, with them, in so many ticks; nothing, when they don't sit. */
+    void sway(UUID player, Spot to, int ticks);
+
+    /** They get up, if they still sit, and stand at {@code to} ({@code null}: right where they are). */
+    void rise(UUID player, Spot to);
+
+    // ---- the sky ------------------------------------------------------------------------------------------------------------------
+
+    /** The time of day {@code player} sees, with no clouds before it, until {@link #daylight}: 6000 is noon, 18000 midnight. */
+    void sky(Player player, long time);
+
+    /** They see the world's own sky again; nothing, when they do already. */
+    void daylight(UUID player);
+
     // ---- sounds and sparkles --------------------------------------------------------------------------------------------------
 
     /** A sound for everybody near ({@code sound} is its id, {@code block.bell.use}). */
@@ -155,6 +211,14 @@ interface CastleStage {
 
     /** {@code count} of a particle, spread so far each way; one with colours or an item of its own can't be used. */
     void sparkle(Spot at, Particle what, int count, double spread, double speed);
+
+    /** How a firework opens. */
+    enum Burst {
+        BALL, BIG, STAR, SPARKS
+    }
+
+    /** A firework that opens there now, in these colours; it hurts nobody. */
+    void firework(Spot at, Burst how, int... colours);
 
     /** Crumbs of {@code material}. */
     void crumbs(Spot at, Material material, int count);

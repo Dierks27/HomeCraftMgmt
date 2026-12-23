@@ -1,8 +1,10 @@
 package com.dierks.homecraft.games.castle;
 
+import com.dierks.homecraft.dressup.DressCatalog;
 import com.dierks.homecraft.dressup.DressItems;
 import com.dierks.homecraft.dressup.DressRules;
 import com.dierks.homecraft.dressup.DressService;
+import com.dierks.homecraft.dressup.Goal;
 import com.dierks.homecraft.dressup.Outfit;
 import com.dierks.homecraft.games.castle.CastleSite.Cell;
 import com.dierks.homecraft.games.castle.CastleSite.Spot;
@@ -14,11 +16,14 @@ import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.FireworkEffect;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.SoundCategory;
+import org.bukkit.WeatherType;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -32,6 +37,7 @@ import org.bukkit.entity.Chicken;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Firework;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
@@ -40,6 +46,7 @@ import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.FireworkMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.profile.PlayerTextures;
 import org.bukkit.util.Transformation;
@@ -77,8 +84,12 @@ final class LiveCastleStage implements CastleStage {
     private final Map<UUID, Map<Player, List<String>>> sent = new HashMap<>();
     /** Who has just changed: the server's own news of it goes out first, or it would undo the pack's look again. */
     private final Set<UUID> changed = new HashSet<>();
+    /** Who wears a gold helmet for a crown, since nobody is dressed up here: a silly hat goes over it and off again. */
+    private final Set<UUID> helmets = new HashSet<>();
     /** The chests and hat boxes whose lids are up. */
     private final Set<Cell> lids = new HashSet<>();
+    /** What each visitor who sits sits on. */
+    private final Map<UUID, Entity> seats = new HashMap<>();
 
     LiveCastleStage(Castle game) {
         this.game = game;
@@ -291,7 +302,7 @@ final class LiveCastleStage implements CastleStage {
      * the last time waits for the next.
      */
     void dressed() {
-        DressService wardrobe = game.plugin() == null ? null : game.plugin().wardrobe();
+        DressService wardrobe = wardrobe();
         for (Map.Entry<UUID, Body> e : people.entrySet()) {
             if (changed.remove(e.getKey()) || wardrobe == null || e.getValue().outfit().isEmpty()
                     || !(standing.get(e.getKey()) instanceof Mannequin m) || !m.isValid()) {
@@ -388,13 +399,144 @@ final class LiveCastleStage implements CastleStage {
             KitItems.put(inv, HEAD, KitItems.tag(game, HAT, new ItemStack(hat), "&f" + name));
         } else if (HAT.equals(KitItems.action(inv.getItem(HEAD)))) {
             KitItems.clear(inv, HEAD);
+            if (helmets.contains(player.getUniqueId())) {
+                hat(player, Material.GOLDEN_HELMET, "Tiara");
+            }
         }
     }
 
     @Override
     public List<String> outfit(Player player) {
-        DressService wardrobe = game.plugin() == null ? null : game.plugin().wardrobe();
-        return wardrobe == null ? List.of() : List.copyOf(wardrobe.outfit(player.getUniqueId()).ids());
+        DressService wardrobe = wardrobe();
+        return wardrobe == null ? List.of() : List.copyOf(wardrobe.shown(player.getUniqueId()).ids());
+    }
+
+    private DressService wardrobe() {
+        return game.plugin() == null ? null : game.plugin().wardrobe();
+    }
+
+    @Override
+    public boolean owns(Player player, String piece) {
+        DressService wardrobe = wardrobe();
+        return wardrobe != null && wardrobe.owns(player.getUniqueId(), DressCatalog.get(piece));
+    }
+
+    @Override
+    public Prize hunted(Player player) {
+        DressService wardrobe = wardrobe();
+        if (wardrobe == null || !wardrobe.on(player) || !wardrobe.ready(player.getUniqueId())
+                || owns(player, DressCatalog.ROSE_TIARA)) {
+            return null;
+        }
+        boolean now = wardrobe.tally(player, Goal.TIARA, 1);
+        int need = wardrobe.settings().target(Goal.TIARA);
+        return new Prize(now ? need : (int) Math.min(need, wardrobe.goal(player.getUniqueId(), Goal.TIARA)), need, now);
+    }
+
+    @Override
+    public void crown(Player player, String piece, boolean keep) {
+        DressService wardrobe = wardrobe();
+        if (wardrobe != null && keep) {
+            wardrobe.earned(player, DressCatalog.get(piece));
+        } else if (wardrobe == null || !wardrobe.lend(player, DressCatalog.get(piece))) {
+            helmets.add(player.getUniqueId());
+            hat(player, Material.GOLDEN_HELMET, "Tiara"); // nobody is dressed here: a gold helmet will do
+        }
+    }
+
+    @Override
+    public void uncrown(UUID player) {
+        helmets.remove(player);
+        DressService wardrobe = wardrobe();
+        if (wardrobe != null) {
+            wardrobe.unlend(player);
+        }
+    }
+
+    @Override
+    public void reward(Player player, CastleActivity activity) {
+        CastleRewards.pay(game.games(), game, game.settings(), player, activity.id());
+    }
+
+    // ---- sitting ------------------------------------------------------------------------------------------------------------------------
+
+    @Override
+    public boolean sit(Player player, Spot at) {
+        World w = world();
+        if (w == null || !game.visiting(player.getUniqueId()) || player.isInsideVehicle()
+                || !w.isChunkLoaded((int) Math.floor(at.x()) >> 4, (int) Math.floor(at.z()) >> 4)) {
+            return false;
+        }
+        rise(player.getUniqueId(), null);
+        Entity seat = w.spawn(location(w, at), ItemDisplay.class, d -> WorldEntities.tag(d, game, null));
+        seats.put(player.getUniqueId(), seat);
+        player.setRotation(at.yaw(), 10);
+        if (!seat.addPassenger(player)) {
+            rise(player.getUniqueId(), null);
+            return false;
+        }
+        return true;
+    }
+
+    /** Whether it is something a visitor sits on. */
+    boolean seat(Entity e) {
+        return seats.containsValue(e);
+    }
+
+    @Override
+    public boolean sits(UUID player) {
+        Entity seat = seats.get(player);
+        return seat != null && seat.isValid() && seat.getPassengers().stream().anyMatch(p -> p.getUniqueId().equals(player));
+    }
+
+    @Override
+    public void sway(UUID player, Spot to, int ticks) {
+        if (seats.get(player) instanceof Display seat && seat.isValid()) {
+            seat.setTeleportDuration(Math.max(0, Math.min(59, ticks)));
+            seat.teleport(location(seat.getWorld(), to)); // whoever sits on it stays on it
+        }
+    }
+
+    @Override
+    public void rise(UUID player, Spot to) {
+        Entity seat = seats.get(player);
+        if (seat == null) {
+            return;
+        }
+        seat.eject(); // while it still counts as a seat: the guard lets them
+        seats.remove(player);
+        seat.remove();
+        Player p = Bukkit.getPlayer(player);
+        World w = world();
+        if (to != null && p != null && w != null && game.visiting(player)) {
+            game.games().sessions().teleport(p, location(w, to));
+        }
+    }
+
+    // ---- the sky -----------------------------------------------------------------------------------------------------------------------
+
+    @Override
+    public void sky(Player player, long time) {
+        if (player.isPlayerTimeRelative() || player.getPlayerTimeOffset() != time) {
+            player.setPlayerTime(time, false);
+        }
+        if (player.getPlayerWeather() != WeatherType.CLEAR) {
+            player.setPlayerWeather(WeatherType.CLEAR); // no stars behind clouds
+        }
+    }
+
+    @Override
+    public void daylight(UUID player) {
+        Player p = Bukkit.getPlayer(player);
+        if (p == null) {
+            return; // gone from the server, and the sky with them
+        }
+        if (!p.isPlayerTimeRelative() || p.getPlayerTimeOffset() != 0) {
+            p.resetPlayerTime();
+        }
+        if (p.getPlayerWeather() != null) {
+            p.resetPlayerWeather();
+        }
     }
 
     // ---- sounds and sparkles -------------------------------------------------------------------------------------------------------------
@@ -427,6 +569,33 @@ final class LiveCastleStage implements CastleStage {
             if (w != null) {
                 w.spawnParticle(what, at.x(), at.y(), at.z(), count, spread, spread, spread, speed);
             }
+        } catch (RuntimeException | LinkageError ignored) {
+            // decoration
+        }
+    }
+
+    @Override
+    public void firework(Spot at, Burst how, int... colours) {
+        World w = world();
+        if (w == null || !w.isChunkLoaded((int) Math.floor(at.x()) >> 4, (int) Math.floor(at.z()) >> 4)) {
+            return;
+        }
+        try {
+            List<Color> all = java.util.Arrays.stream(colours).mapToObj(Color::fromRGB).toList();
+            FireworkEffect effect = FireworkEffect.builder().with(switch (how) {
+                case BALL -> FireworkEffect.Type.BALL;
+                case BIG -> FireworkEffect.Type.BALL_LARGE;
+                case STAR -> FireworkEffect.Type.STAR;
+                case SPARKS -> FireworkEffect.Type.BURST;
+            }).withColor(all.get(0)).withFade(all.get(all.size() - 1)).trail(how == Burst.BIG).flicker(how != Burst.STAR).build();
+            w.spawn(location(w, at), Firework.class, f -> {
+                WorldEntities.tag(f, game, null);
+                f.setPersistent(false);
+                FireworkMeta meta = f.getFireworkMeta();
+                meta.addEffect(effect);
+                meta.setPower(0);
+                f.setFireworkMeta(meta);
+            }).detonate();
         } catch (RuntimeException | LinkageError ignored) {
             // decoration
         }

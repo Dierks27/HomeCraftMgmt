@@ -34,6 +34,15 @@ public final class CastleText {
     private CastleText() {
     }
 
+    /** What a token line says it was for. */
+    static String reward(CastleActivity a) {
+        return NAME + ": " + switch (a) {
+            case TEA -> "tea party";
+            case BALL -> "ball";
+            case TIARA -> "lost tiara";
+        };
+    }
+
     public static String full(int most) {
         return "&7The castle is full (" + most + " visitors). Try again soon!";
     }

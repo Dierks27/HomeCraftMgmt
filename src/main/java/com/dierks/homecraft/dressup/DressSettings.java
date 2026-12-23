@@ -122,7 +122,7 @@ public record DressSettings(boolean enabled, Set<String> worlds, Set<String> sho
             for (String key : gs.getKeys(false)) {
                 Goal goal = Goal.of(key.trim());
                 if (goal == null || goal == Goal.MIRROR) {
-                    w.accept(PATH + ".goals names no such goal: " + key + " (flowers, animals, jumps).");
+                    w.accept(PATH + ".goals names no such goal: " + key + " (flowers, animals, jumps, tiara).");
                     continue;
                 }
                 goals.put(goal, number(root, PATH + ".goals." + key, goal.target(), 1, MAX_GOAL, w));

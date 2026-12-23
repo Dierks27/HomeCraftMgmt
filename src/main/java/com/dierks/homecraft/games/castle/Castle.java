@@ -21,6 +21,7 @@ import com.dierks.homecraft.games.world.Session;
 import com.dierks.homecraft.games.world.WorldEntities;
 import com.dierks.homecraft.gui.Menus;
 import com.dierks.homecraft.pack.CastleArt;
+import com.dierks.homecraft.storage.GenMetaDao;
 import com.dierks.homecraft.util.Sounds;
 import com.dierks.homecraft.util.Text;
 import net.kyori.adventure.title.Title;
@@ -37,6 +38,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityDismountEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.hanging.HangingPlaceEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
@@ -62,16 +64,17 @@ import java.util.logging.Logger;
  * Rosebell Castle: a real castle on an island of its own in the Games world, for a four-year-old who can't read and plays
  * by pictures and single taps, and for whoever comes with her. She arrives in the garden, looking up at it.
  *
- * <p>Id {@code castle}; kind {@link GameKind#TRIAL} (a free place, as the Floor Is Lava is). <b>Ships off</b>
- * ({@link CastleSettings}) until everything to do in it is there: this class is the place itself, and each thing to do is
- * a {@link CastleRoom} in {@link #rooms}, made with the {@link CastleKit}.
+ * <p>Id {@code castle}; kind {@link GameKind#TRIAL} (a free place, as the Floor Is Lava is). This class is the place
+ * itself, and each thing to do is a {@link CastleRoom} in {@link #rooms}, made with the {@link CastleKit}: a tea party, a
+ * ball, a hunt for the lost tiara, and the evening that comes of them ({@link CastleEvening}).
  *
  * <p><b>Coming in.</b> The toy castle in the Clubhouse ({@link CastleToy}), the Games screen's Little ones tab, the Arcade's button, {@code /hcm play castle}, or a group's
  * Play together. From home that is a world session of its own (her things are kept safe and come back); from the Clubhouse
  * her session is handed over in place, as the Floor Is Lava does it.
  *
  * <p><b>Going home</b> ({@link HomeDoor}): one tap on a pink door, on the bed in the tower or on the Home item in the last
- * pocket, three seconds of petals, and she is back where she came from: the Clubhouse, or home. Walking away stops it.
+ * pocket, three seconds of petals, and she is back where she came from: the Clubhouse, or home. Walking away stops it, and
+ * so does a tap on anything else after a door or the bed.
  * {@code /hcm leave} always goes home. An hour without a step or a tap ({@link CastleIdle}), or a restart a minute away,
  * sends a visitor home too.
  *
@@ -85,6 +88,8 @@ public final class Castle implements Game {
     public static final GameSpec<CastleSettings> SPEC = new GameSpec<>("castle", GameKind.TRIAL, CastleSettings.KEYS,
             CastleSettings.defaults(), CastleSettings::parse, Castle::new, null);
 
+    /** Where the roses, the garden and the gifts are kept in {@code hcm_meta}: nothing of them is in the castle's blocks. */
+    static final String EVENING_KEY = "gen.castle.evening";
     /** The kit's one action: its own, with one tap (the shared {@code leave} needs two). */
     static final String HOME = "home";
     /** The pocket the Home item is in: the last. */
@@ -116,6 +121,11 @@ public final class Castle implements Game {
         this.taps = new CastleTaps(this);
         taps.answer(CastleSite.HOME, tap -> goHome(tap.player(), HomeDoor.From.DOOR));
         taps.answer(CastleSite.BED, tap -> goHome(tap.player(), HomeDoor.From.BED));
+        taps.other(p -> {
+            if (doors.stay(p.getUniqueId())) {
+                stays(p);
+            }
+        });
         this.kit = new CastleKit(this::site, this::visitors, stage, taps, new CastleLevels(new CastleLevels.Store() {
             @Override
             public Map<String, Long> load(UUID player) throws Exception {
@@ -128,6 +138,18 @@ public final class Castle implements Game {
             }
         }), new LiveCastleScreens(this, stage), new Random());
         this.toy = new CastleToy(stage, taps, () -> ready() ? CastleToySpot.place(games()) : null, this::fromToy);
+        kit.settings(this::settings);
+        kit.evening().keep(new CastleEvening.Store() {
+            @Override
+            public String load() throws Exception {
+                return new GenMetaDao(plugin().database()).get(EVENING_KEY);
+            }
+
+            @Override
+            public void save(String line) throws Exception {
+                new GenMetaDao(plugin().database()).set(EVENING_KEY, line);
+            }
+        }, () -> games().clock().dayKey(), this::log);
         rooms.addAll(rooms(kit, System::currentTimeMillis));
     }
 
@@ -143,6 +165,7 @@ public final class Castle implements Game {
         all.add(new RoyalBall(kit));
         all.add(new TiaraHunt(kit));
         all.add(new LadyThimble(kit, () -> offered(all), clock));
+        kit.evening().after(a -> all.stream().anyMatch(r -> r.busy() && (a == null || r.activity() == a)));
         return all;
     }
 
@@ -182,6 +205,11 @@ public final class Castle implements Game {
         }
     }
 
+    /** The roses, the garden and the gifts, for the admin's command. */
+    CastleEvening evening() {
+        return kit.evening();
+    }
+
     /** How hard each player has each activity, for the admin's command. */
     CastleLevels levels() {
         return kit.levels();
@@ -204,10 +232,9 @@ public final class Castle implements Game {
         return CastleText.NAME;
     }
 
-    /** Never used: the castle moves no tokens yet. */
     @Override
     public TokenService.Source source() {
-        return TokenService.Source.GAMES_RACE_NIGHT;
+        return TokenService.Source.GAMES_CASTLE;
     }
 
     @Override
@@ -281,6 +308,7 @@ public final class Castle implements Game {
     @Override
     public void start() {
         stopCastle();
+        kit.evening().wake();
         if (ctx.plugin() == null) {
             return; // the framework's own tests: no server
         }
@@ -295,6 +323,11 @@ public final class Castle implements Game {
             if (stray(e.getSpawnReason()) && l.getWorld() != null
                     && inBox(l.getWorld().getName(), l.getBlockX(), l.getBlockY(), l.getBlockZ())) {
                 e.setCancelled(true);
+            }
+        });
+        g.on(this, EntityDismountEvent.class, EventPriority.HIGH, false, e -> {
+            if (stage.seat(e.getDismounted())) {
+                e.setCancelled(false); // the games' guard keeps a racer in the boat; from a rocking horse one may get down
             }
         });
         taps.start(g);
@@ -431,14 +464,17 @@ public final class Castle implements Game {
         Location l = p.getLocation();
         switch (doors.tick(id, l.getX(), l.getY(), l.getZ())) {
             case PETALS -> petals(p, l, done, from);
-            case STAYED -> {
-                p.sendActionBar(Text.of(CastleText.STAYING));
-                sound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.4f, 0.8f);
-            }
+            case STAYED -> stays(p);
             case GO -> sendBack(p);
             case NOTHING -> {
             }
         }
+    }
+
+    /** The petals are gone: she is still here. */
+    private static void stays(Player p) {
+        p.sendActionBar(Text.of(CastleText.STAYING));
+        sound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.4f, 0.8f);
     }
 
     /** One tick of the ring: petals that circle up round them, a chime every half second, a lullaby from the bed. */
@@ -462,9 +498,9 @@ public final class Castle implements Game {
         }
     }
 
-    /** The going-home tune's {@code n}th note: up the scale by the doors, down a lullaby's by the bed. */
+    /** The going-home tune's {@code n}th note: up the scale by the doors, how Brahms's lullaby begins by the bed. */
     static float note(HomeDoor.From from, int n) {
-        int[] steps = from == HomeDoor.From.BED ? new int[]{7, 4, 7, 4, 2, 0} : new int[]{0, 4, 7, 12, 7, 12};
+        int[] steps = from == HomeDoor.From.BED ? new int[]{4, 4, 7, 4, 4, 7} : new int[]{0, 4, 7, 12, 7, 12};
         return (float) Math.pow(2, (steps[Math.floorMod(n, steps.length)] - 6) / 12.0);
     }
 
@@ -492,6 +528,9 @@ public final class Castle implements Game {
             }
         }
         toy.second();
+        if (s.visitors().isEmpty()) {
+            kit.evening().retry(); // nothing, but for an evening the database didn't take
+        }
         alive(s, kit::second, CastleRoom::second);
     }
 

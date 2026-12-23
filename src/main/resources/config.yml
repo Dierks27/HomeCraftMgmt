@@ -3365,7 +3365,10 @@ games:
   # hall, a tea room, a ballroom, a library and a tower to climb. Your things stay safe at home and come
   # back with you; one tap on a pink door, the bed in the tower or the Home item takes you back. Nobody
   # can be hurt, and falls turn into a slow float.
-  # The tea party is in; the ball and the lost tiara are still to come.
+  # A tea party, a ball and a hunt for the lost tiara, each at the player's own level (turtle, rabbit, fox).
+  # Each lights a rose and gives a flower for the garden; with three roses she rings the tower's bell for
+  # fireworks, and the first time each day a present waits in her tower room. All of that is shared by everybody
+  # and kept in the database: restarts, rebuilds and updates of the castle never touch it.
   castle:
     # true = the castle builds itself; nothing happens while games.enabled is false.
     enabled: true
@@ -3377,6 +3380,17 @@ games:
     max_players: 6
     # A visitor who neither steps nor taps for this many minutes goes home (5-240), warned a minute before.
     idle_minutes: 60
+    # The sky over the castle moves on as the three roses light: morning, afternoon, sunset and a night full of
+    # stars, only for the people in the castle. false = the world's own sky.
+    evening_sky: true
+    # The lost tiara: a picture of the KIND of thing each jewel is in (a vase, a bookcase...), over the
+    # cushion in the hall. Nothing ever shows the place itself. false = no picture at all.
+    clue_pictures: true
+    # Tokens for a player's first tea party, ball and lost tiara of a day, each (0-10; 0 = none). The flowers
+    # and the gifts come anyway.
+    tokens: 2
+    # The most tokens the castle gives a player a day (it counts toward games.skill_daily_cap too).
+    daily_cap: 6
 
 # ---------------------------------------------------------------------
 #  The Kitchen (0.63)
@@ -3537,12 +3551,14 @@ dressup:
     wings_fairy: 60
     wings_butterfly: 60
   # The small goals (1-10000): pick this many flowers for the Flower Crown, feed this many
-  # animals for the Meadow Dress, jump this many times for the Glass Slippers. (The Star Tiara
-  # is for the first look in the mirror.)
+  # animals for the Meadow Dress, jump this many times for the Glass Slippers, find the lost
+  # tiara in Rosebell Castle this many times for the Rose Tiara. (The Star Tiara is for the
+  # first look in the mirror.)
   goals:
     flowers: 10
     animals: 6
     jumps: 100
+    tiara: 3
 
 # ---------------------------------------------------------------------
 #  The unicorn

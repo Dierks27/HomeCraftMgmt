@@ -9,23 +9,27 @@ import java.util.List;
 /**
  * Rosebell Castle's settings: {@code games.castle}.
  *
- * <p><b>Ships OFF</b> until everything to do in the castle is there: the tea party is, the ball and the lost tiara are
- * still to come, and nothing half-made reaches a player. Switched on, it builds itself in an empty box of the Games
- * world, like the Floor Is Lava's playroom.
+ * <p><b>Ships ON</b>: the castle builds itself in an empty box of the Games world, like the Floor Is Lava's playroom.
  *
  * <p>{@link #defaults()} is the single source of the shipped values: the bundled config.yml block parses to exactly it
  * without a WARN ({@code GamesConfigTest}). {@link #parse} never throws: an out-of-range number is clamped with one WARN
- * naming its key. The activities add their own keys after these when they come.
+ * naming its key.
  *
  * @param enabled     the castle's own switch (it also needs {@code games.enabled})
  * @param origin      the box's min corner {x, y, z}; x and z on the 16-block grid
  * @param maxPlayers  the most visitors at once
  * @param idleMinutes a visitor who neither moves nor taps for this long goes home
+ * @param eveningSky  whether the sky moves on to a starry night as the roses light, for whoever is in the castle
+ * @param cluePictures whether the lost tiara's hunt shows what kind of thing each jewel is in
+ * @param tokens      for a player's first tea party, ball and hunt of the day, each
+ * @param dailyCap    the most tokens a player gets from the castle a day
  */
-public record CastleSettings(boolean enabled, List<Integer> origin, int maxPlayers, int idleMinutes) {
+public record CastleSettings(boolean enabled, List<Integer> origin, int maxPlayers, int idleMinutes, boolean eveningSky,
+                             boolean cluePictures, int tokens, int dailyCap) {
 
     /** The leaves under {@code games.castle}, in config order. */
-    public static final List<String> KEYS = List.of("enabled", "origin", "max_players", "idle_minutes");
+    public static final List<String> KEYS = List.of("enabled", "origin", "max_players", "idle_minutes",
+            "evening_sky", "clue_pictures", "tokens", "daily_cap");
 
     /**
      * The shipped corner: east of the Floor Is Lava on the Clubhouse's row, 576 blocks from it and more from everything
@@ -37,14 +41,18 @@ public record CastleSettings(boolean enabled, List<Integer> origin, int maxPlaye
     public static final int MAX_PLAYERS = 12;
     public static final int MIN_IDLE = 5;
     public static final int MAX_IDLE = 240;
+    public static final int MAX_TOKENS = 10;
 
     public CastleSettings {
         origin = List.copyOf(origin == null ? ORIGIN : origin);
     }
 
-    /** The shipped settings: on, at {@link #ORIGIN}, 6 visitors, home after an hour of standing still. */
+    /**
+     * The shipped settings: on, at {@link #ORIGIN}, 6 visitors, home after an hour of standing still, 2 tokens for the first
+     * of each a day.
+     */
     public static CastleSettings defaults() {
-        return new CastleSettings(true, ORIGIN, 6, 60);
+        return new CastleSettings(true, ORIGIN, 6, 60, true, true, 2, 6);
     }
 
     /** Read {@code games.castle} over {@code d}; never throws. */
@@ -62,7 +70,9 @@ public record CastleSettings(boolean enabled, List<Integer> origin, int maxPlaye
             origin = List.of(x, y, z);
         }
         return new CastleSettings(enabled, origin, n.whole("max_players", d.maxPlayers(), 1, MAX_PLAYERS),
-                n.whole("idle_minutes", d.idleMinutes(), MIN_IDLE, MAX_IDLE));
+                n.whole("idle_minutes", d.idleMinutes(), MIN_IDLE, MAX_IDLE), n.bool("evening_sky", d.eveningSky()),
+                n.bool("clue_pictures", d.cluePictures()), n.whole("tokens", d.tokens(), 0, MAX_TOKENS),
+                n.whole("daily_cap", d.dailyCap(), 0, 1000));
     }
 
     /** The castle's box, {@value CastlePlanner#SIZE_X} x {@value CastlePlanner#SIZE_Y} x {@value CastlePlanner#SIZE_Z}. */

@@ -21,9 +21,9 @@ import java.util.function.Supplier;
  *
  * <p><b>Adding art.</b> Each part of the castle has its own page, a class with {@code static List<Art> all()}:
  * {@link CastleTeaArt} (the tea party), {@link CastleSignArt} (signs, doors, the hostess's pictures),
- * {@link CastleHuntArt} (the lost tiara) and {@link CastleBallArt} (the ball). Add a model to its page with a
- * {@link Model} and it is in the pack, in the previews and under the tests; nothing else needs to know of it. Every name
- * starts with {@value #PREFIX}.
+ * {@link CastleHuntArt} (the lost tiara), {@link CastleBallArt} (the ball) and {@link CastleEveningArt} (the garden and the
+ * tower room). Add a model to its page with a {@link Model} and it is in the pack, in the previews and under the tests;
+ * nothing else needs to know of it. Every name starts with {@value #PREFIX}.
  *
  * <p>An owner's drop-in wins, as everywhere in the pack: its {@code items/<name>.json} replaces a model whole, its file
  * at the same path a model's boxes or its colours.
@@ -40,7 +40,7 @@ public final class CastleArt {
 
     /** The pages, in order. */
     private static final List<Supplier<List<Art>>> PAGES = List.of(CastleTeaArt::all, CastleSignArt::all,
-            CastleHuntArt::all, CastleBallArt::all);
+            CastleHuntArt::all, CastleBallArt::all, CastleEveningArt::all);
 
     /** One box, in model units (16 to a block; the model's floor is y 0, its middle x 8, z 8), in one colour. */
     public record Cube(double x0, double y0, double z0, double x1, double y1, double z1, int swatch, boolean glow) {

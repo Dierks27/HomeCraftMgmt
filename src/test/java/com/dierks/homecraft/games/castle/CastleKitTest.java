@@ -9,6 +9,7 @@ import com.dierks.homecraft.games.castle.CastleSite.Spot;
 import com.dierks.homecraft.games.castle.CastleStage.Body;
 import com.dierks.homecraft.games.castle.CastleStage.Shown;
 import com.dierks.homecraft.games.castle.CastleStage.TapBox;
+import com.dierks.homecraft.pack.CastleArt;
 import org.bukkit.Material;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
@@ -43,21 +44,22 @@ class CastleKitTest {
 
     @Test
     void whoeverHasThePackSeesTheModelAndEverybodyElseThePlainLook() {
+        String plain = CastleArt.get("castle_giftbox").plain().get(0).material().name();
         Player lilah = stage.join("Lilah", true);
         Player dad = stage.join("Dad", false);
         stage.run(1);
         List<String> before = stage.sees(dad);
-        set.props().put("pot", Prop.art("castle_teapot", at));
-        assertTrue(stage.sees(lilah).contains("castle_teapot") && !stage.sees(lilah).contains("FLOWER_POT"));
-        assertTrue(stage.sees(dad).contains("FLOWER_POT") && !stage.sees(dad).contains("castle_teapot"));
+        set.props().put("pot", Prop.art("castle_giftbox", at));
+        assertTrue(stage.sees(lilah).contains("castle_giftbox") && !stage.sees(lilah).contains(plain));
+        assertTrue(stage.sees(dad).contains(plain) && !stage.sees(dad).contains("castle_giftbox"));
         Player gran = stage.join("Gran", true);
         stage.run(20);
-        assertTrue(stage.sees(gran).contains("castle_teapot"), "somebody new sees it within a second");
+        assertTrue(stage.sees(gran).contains("castle_giftbox"), "somebody new sees it within a second");
         stage.pack.remove(lilah);
         stage.run(20);
-        assertTrue(stage.sees(lilah).contains("FLOWER_POT") && !stage.sees(lilah).contains("castle_teapot"), "her pack is off");
+        assertTrue(stage.sees(lilah).contains(plain) && !stage.sees(lilah).contains("castle_giftbox"), "her pack is off");
         set.props().take("pot");
-        assertFalse(stage.sees(dad).contains("FLOWER_POT"));
+        assertFalse(stage.sees(dad).contains(plain));
         assertTrue(stage.sees(dad).containsAll(before));
     }
 
@@ -459,7 +461,12 @@ class CastleKitTest {
         assertEquals(3, stage.sees(lilah).stream().filter("castle_rose"::equals).count(), "three roses asleep");
         List<CastleActivity> all = List.of(CastleActivity.TEA, CastleActivity.BALL, CastleActivity.TIARA);
         assertEquals(CastleActivity.TEA, evening.next(all));
+        stage.run(100);
         evening.finished(List.of(lilah), CastleActivity.TEA);
+        assertTrue(evening.lit(CastleActivity.TEA), "counted at once");
+        stage.run(20);
+        assertEquals(2, stage.sees(dad).stream().filter("castle_rose_lit"::equals).count(), "in the window and over the table");
+        stage.run(CastleEvening.ROSES + 20);
         assertEquals(1, stage.sees(dad).stream().filter("castle_rose_lit"::equals).count(), "everybody sees it lit");
         assertEquals(1, stage.kit.levels().times(lilah.getUniqueId(), CastleActivity.TEA));
         assertEquals(0, stage.kit.levels().times(dad.getUniqueId(), CastleActivity.TEA));
@@ -474,6 +481,10 @@ class CastleKitTest {
         all.forEach(a -> evening.finished(List.of(again), a));
         assertNull(evening.next(all));
         stage.leave(again);
+        assertNull(evening.next(all), "nobody has rung the bell: it waits for them");
+        Player last = stage.join("Lilah", true);
+        stage.tap(last, CastleSite.BELL);
+        stage.leave(last);
         assertEquals(CastleActivity.TEA, evening.next(all), "a new evening");
         assertTrue(stage.standing.isEmpty());
     }
@@ -499,5 +510,43 @@ class CastleKitTest {
         assertEquals(-2, west.x(), 1e-6);
         assertEquals(1, west.z(), 1e-6, "left of west is south");
         assertSame(s, s.facing(s));
+    }
+
+    @Test
+    void oneHandHoldsOneThingAndItIsKnownWhose() {
+        FakeStage stage = new FakeStage();
+        Player p = stage.join("Lilah", true);
+        UUID id = p.getUniqueId();
+        CastleHands hands = stage.kit.hands();
+        Object tea = new Object();
+        Object hunt = new Object();
+        List<String> gone = new ArrayList<>();
+        assertTrue(hands.give(p, tea, "castle_food_donut", "Donut", false, () -> gone.add("donut")));
+        assertTrue(hands.give(p, tea, "castle_food_toast", "Toast", false, () -> gone.add("toast")));
+        assertEquals(List.of(), gone, "its own room knows what it does");
+        hands.empty(p, hunt);
+        assertEquals("castle_food_toast", stage.hands.get(id), "not the hunt's to take away");
+        assertTrue(hands.give(p, hunt, "castle_jewel_red", "Hide it!", true, () -> gone.add("jewel")));
+        assertEquals(List.of("toast"), gone);
+        assertFalse(hands.give(p, tea, "castle_food_donut", "Donut", false, () -> gone.add("donut")), "that one stays");
+        hands.empty(p, tea);
+        assertEquals("castle_jewel_red", stage.hands.get(id));
+        hands.empty(p, hunt);
+        assertTrue(stage.hands.isEmpty());
+        assertTrue(hands.give(p, hunt, "castle_jewel_red", "Hide it!", true, () -> gone.add("jewel")));
+        hands.left(id);
+        assertTrue(hands.give(p, tea, "castle_food_donut", "Donut", false, () -> gone.add("donut")), "a new visit, an empty hand");
+        assertEquals(List.of("toast"), gone);
+    }
+
+    @Test
+    void aNoteIsStillThereAnotherDay() {
+        FakeStage stage = new FakeStage();
+        UUID id = FakeStage.player("Lilah").getUniqueId();
+        assertEquals(0, stage.kit.levels().noted(id, "thing"));
+        stage.kit.levels().note(id, "thing", 3);
+        stage.kit.levels().forget(id);
+        assertEquals(3, stage.kit.levels().noted(id, "thing"));
+        assertEquals(Map.of("castle.note.thing", 3L), stage.counters.get(id));
     }
 }

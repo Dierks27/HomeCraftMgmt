@@ -34,7 +34,8 @@ class TokenSourceTest {
                         "ARCADE_NETHER_SLOTS", "ARCADE_MOTHERLODE", "ARCADE_FARM_SLOTS",
                         "ARCADE_DEEP_MINE", "ARCADE_MOB_SLOTS", "ARCADE_MOB_RACES", "GAMES_KID_RACES",
                         "ARCADE_SPORTSBOOK", "ARCADE_HOLDEM", "ARCADE_BINGO", "GAMES_KID_BINGO",
-                        "ARCADE_VIDEO_POKER", "ARCADE_CREEPER_FUSE", "EVENT_CHRISTMAS", "GAMES_SNOWBALL"),
+                        "ARCADE_VIDEO_POKER", "ARCADE_CREEPER_FUSE", "EVENT_CHRISTMAS", "GAMES_SNOWBALL",
+                        "GAMES_CASTLE"),
                 Arrays.stream(TokenService.Source.values()).map(Enum::name).toList(),
                 "a new source goes at the end; an old one is never renamed or moved");
     }
@@ -91,6 +92,13 @@ class TokenSourceTest {
         assertFalse(GamesDao.CHANCE_SOURCES.contains("GAMES_SNOWBALL"), "nothing is put in: not a game of chance");
         assertEquals(TokenService.Source.EVENT_CHRISTMAS.ordinal() + 1, TokenService.Source.GAMES_SNOWBALL.ordinal(),
                 "appended after Christmas's");
+    }
+
+    @Test
+    void theCastlesSourceIsAPlainSkillGamesLine() {
+        assertSame(TokenService.Source.GAMES_CASTLE, TokenService.Source.of("GAMES_CASTLE"), "stored by name");
+        assertEquals("Rosebell Castle", TokenService.Source.GAMES_CASTLE.label());
+        assertFalse(GamesDao.CHANCE_SOURCES.contains("GAMES_CASTLE"), "nothing is put in: not a game of chance");
     }
 
     @Test

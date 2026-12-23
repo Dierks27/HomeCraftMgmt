@@ -226,8 +226,14 @@ final class CastleProps {
     /** It grows or shrinks to {@code scale} in so many ticks. */
     void size(String name, double scale, int ticks) {
         Standing s = props.get(name);
+        size(name, scale, s == null ? 0 : s.prop.up(), ticks);
+    }
+
+    /** {@link #size}, and it is lifted to {@code up} meanwhile: a lid stays on its box. */
+    void size(String name, double scale, double up, int ticks) {
+        Standing s = props.get(name);
         if (s != null) {
-            s.prop = s.prop.scale(scale);
+            s.prop = s.prop.scale(scale).shift(s.prop.side(), up, s.prop.ahead());
             draw(name, s, 1, ticks);
         }
     }

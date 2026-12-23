@@ -99,6 +99,8 @@ final class CastleView {
     private final Map<String, JsonObject> models = new HashMap<>();
     private final byte[] sky;
     private final byte[] block;
+    /** How far into the night it is: 0 by day, 1 with stars. */
+    private double night;
 
     /** The plan's blocks; {@code assets} is the client's {@code assets/minecraft} folder. */
     CastleView(Plan plan, Path assets) throws IOException {
@@ -120,6 +122,33 @@ final class CastleView {
         this.sky = new byte[cells.length];
         this.block = new byte[cells.length];
         light();
+    }
+
+    /** The sky at a time of day (18000: midnight). */
+    void time(long time) {
+        night = time >= 13500 ? 1 : time <= 11000 ? 0 : (time - 11000) / 2500.0;
+    }
+
+    /** A firework at {@code p}, wide open: sparks on a ball, a star's five beams, or a cloud of them. */
+    void sparks(double[] p, CastleStage.Burst how, int[] colours) {
+        java.util.Random r = new java.util.Random((long) (p[0] * 97 + p[1] * 13 + p[2]));
+        Tex white = new Tex(1, 1, new int[]{0xFFFFFFFF});
+        double far = how == CastleStage.Burst.BIG ? 5.5 : 3.4;
+        for (int i = 0; i < (how == CastleStage.Burst.BIG ? 260 : 130); i++) {
+            double[] d = {r.nextGaussian(), r.nextGaussian(), r.nextGaussian()};
+            double l = Math.sqrt(dot(d, d));
+            double f = far * (how == CastleStage.Burst.SPARKS ? r.nextDouble() : 0.55 + 0.45 * (i % 4) / 3.0);
+            if (how == CastleStage.Burst.STAR) {
+                double a = Math.PI * 2 * (i % 10) / 10;
+                double out = i % 2 == 0 ? 1 : 0.45;
+                d = new double[]{Math.sin(a) * out, Math.cos(a) * out, 0};
+                l = 1;
+                f = far * (0.3 + 0.7 * r.nextDouble());
+            }
+            double[] c = {p[0] + d[0] / l * f, p[1] + d[1] / l * f - 0.3, p[2] + d[2] / l * f};
+            double h = 0.09;
+            box(c, 0, new double[]{-h, -h, -h}, new double[]{h, h, h}, 0, 0, 0, 0, 0, white, colours[i % colours.length], 2);
+        }
     }
 
     private int at(int x, int y, int z) {
@@ -250,9 +279,9 @@ final class CastleView {
         }
         double s = curve(sky0);
         double l = curve(block0);
-        double r = Math.min(1, Math.max(s, l * 1.0));
-        double g = Math.min(1, Math.max(s, l * 0.93));
-        double b = Math.min(1, Math.max(s, l * 0.82));
+        double r = Math.min(1, Math.max(s * (1 - 0.83 * night), l * 1.0));
+        double g = Math.min(1, Math.max(s * (1 - 0.80 * night), l * 0.93));
+        double b = Math.min(1, Math.max(s * (1 - 0.68 * night), l * 0.82));
         return new double[]{r * ao, g * ao, b * ao};
     }
 
@@ -438,6 +467,17 @@ final class CastleView {
             } else if (Files.exists(assets.resolve("textures/block/" + id + ".png"))) {
                 tex = tex("block/" + id);
                 boxes.add(new double[]{0, 0, 0, 16, 16, 16, 0, 0});
+            } else if (Files.exists(assets.resolve("textures/block/" + id + "_side.png"))) { // a froglight
+                tex = tex("block/" + id + "_side");
+                boxes.add(new double[]{0, 0, 0, 16, 16, 16, 0, 0});
+            } else { // a block with a shape of its own (a chest, a vase, a bush): as an item it faces south
+                for (Quad q : look("minecraft:" + id + "[facing=south,axis=y,waterlogged=false,cracked=false]").quads()) {
+                    double[][] c = {q.o, add(q.o, q.u), add(q.o, q.v)};
+                    for (int i = 0; i < 3; i++) {
+                        c[i] = place(s, p, a, lean, c[i][0] - 0.5, c[i][1], c[i][2] - 0.5);
+                    }
+                    loose(c[0], c[1], c[2], q.tex, new double[]{q.u0, q.v0, q.u1, q.v1}, q.tint, light);
+                }
             }
         } else {
             colours = new int[16];
@@ -457,13 +497,7 @@ final class CastleView {
                 double x = ((i & 1) == 0 ? b[0] : b[3]) / 16 - 0.5;
                 double y = ((i & 2) == 0 ? b[1] : b[4]) / 16;
                 double z = ((i & 4) == 0 ? b[2] : b[5]) / 16 - 0.5;
-                double lx = -x * s.sx() + s.side(); // turned half round, as an item display is
-                double y0 = y * s.sy() + s.up();
-                double z0 = -z * s.sz() + s.ahead();
-                double ly = y0 * Math.cos(lean) - z0 * Math.sin(lean);
-                double lz = y0 * Math.sin(lean) + z0 * Math.cos(lean);
-                c[i] = new double[]{p[0] + lx * Math.cos(a) - lz * Math.sin(a), p[1] + ly,
-                        p[2] + lx * Math.sin(a) + lz * Math.cos(a)};
+                c[i] = place(s, p, a, lean, x, y, z);
             }
             int[][] f = {{2, 3, 0}, {7, 6, 5}, {6, 2, 4}, {3, 7, 1}, {6, 7, 2}, {0, 1, 4}};
             for (int[] q : f) {
@@ -473,11 +507,31 @@ final class CastleView {
         }
     }
 
+    /** Where a point of a display's item is: turned half round, as an item display is, sized, moved, leant and turned. */
+    private static double[] place(CastleStage.Shown s, double[] p, double yaw, double lean, double x, double y, double z) {
+        double lx = -x * s.sx() + s.side();
+        double y0 = y * s.sy() + s.up();
+        double z0 = -z * s.sz() + s.ahead();
+        double ly = y0 * Math.cos(lean) - z0 * Math.sin(lean);
+        double lz = y0 * Math.sin(lean) + z0 * Math.cos(lean);
+        return new double[]{p[0] + lx * Math.cos(yaw) - lz * Math.sin(yaw), p[1] + ly,
+                p[2] + lx * Math.sin(yaw) + lz * Math.cos(yaw)};
+    }
+
+    private static double[] add(double[] a, double[] b) {
+        return new double[]{a[0] + b[0], a[1] + b[1], a[2] + b[2]};
+    }
+
     /**
      * An animal or a person at {@code p}: the game's own shape and skin, when {@code HCM_MOBS} names a file they were
      * written to (a line a face: name, skin, then x y z u v for each corner, standing at 0 and facing south).
      */
     void body(String name, double[] p, double yaw, double scale) throws IOException {
+        body(name, null, p, yaw, scale);
+    }
+
+    /** {@link #body(String, double[], double, double)} with another skin ({@code null}: its own). */
+    void body(String name, String skin, double[] p, double yaw, double scale) throws IOException {
         if (mobs == null) {
             mobs = new HashMap<>();
             String file = System.getenv("HCM_MOBS");
@@ -525,9 +579,76 @@ final class CastleView {
             }
             if (tl != null && tr != null && bl != null) {
                 loose(java.util.Arrays.copyOf(tl, 3), java.util.Arrays.copyOf(tr, 3), java.util.Arrays.copyOf(bl, 3),
-                        tex("entity/" + mobSkins.get(name)), new double[]{u0 * 16, v0 * 16, u1 * 16, v1 * 16}, 0xFFFFFF,
+                        tex("entity/" + (skin == null ? mobSkins.get(name) : skin)), new double[]{u0 * 16, v0 * 16, u1 * 16, v1 * 16}, 0xFFFFFF,
                         light);
             }
+        }
+    }
+
+    /**
+     * What a person has on from the Wardrobe (piece ids), over a {@code body} at the same place: the layers and models the
+     * pack draws it with, wings left out.
+     */
+    void gown(List<String> outfit, double[] p, double yaw) {
+        double light = lightAt(new double[]{p[0], p[1] + 0.3, p[2]}, -1);
+        for (String id : outfit) {
+            com.dierks.homecraft.dressup.Piece piece = com.dierks.homecraft.dressup.DressCatalog.get(id);
+            switch (piece.kind()) {
+                case DRESS -> {
+                    Tex skirt = new Tex(64, 32, com.dierks.homecraft.pack.DressArt.skirt(piece));
+                    Tex bodice = new Tex(64, 32, com.dierks.homecraft.pack.DressArt.bodice(piece));
+                    legs(p, yaw, 0.5, skirt, light);
+                    layer(p, yaw, -4, 12, 8, 0.5, 16, skirt, light);
+                    layer(p, yaw, -4, 12, 8, 1, 16, bodice, light);
+                    layer(p, yaw, -8, 12, 4, 1, 40, bodice, light);
+                    layer(p, yaw, 4, 12, 4, 1, 40, bodice, light);
+                }
+                case SHOES -> legs(p, yaw, 1, new Tex(64, 32, com.dierks.homecraft.pack.DressArt.shoes(piece)), light);
+                case HEAD -> {
+                    double k = 0.625 / 16; // a head's model is drawn about its middle, its front to the north
+                    for (double[] b : com.dierks.homecraft.pack.DressArt.boxes(id)) {
+                        double[] lo = {-(b[3] - 8) * k, 1.75 + (b[1] - 8) * k, -(b[5] - 8) * k};
+                        double[] hi = {-(b[0] - 8) * k, 1.75 + (b[4] - 8) * k, -(b[2] - 8) * k};
+                        box(p, yaw, lo, hi, 0, 0, 0, 0, 0, new Tex(1, 1, new int[]{0xFFFFFFFF}), (int) b[6], light);
+                    }
+                }
+                default -> {
+                }
+            }
+        }
+    }
+
+    private void legs(double[] p, double yaw, double out, Tex tex, double light) {
+        layer(p, yaw, -4, 0, 4, out, 0, tex, light);
+        layer(p, yaw, 0, 0, 4, out, 0, tex, light);
+    }
+
+    /** A box of the armour's model: 12 high and 4 deep, {@code wide} from {@code x}, standing at {@code y} (pixels). */
+    private void layer(double[] p, double yaw, double x, double y, double wide, double out, int u, Tex tex, double light) {
+        box(p, yaw, new double[]{(x - out) / 16, (y - out) / 16, (-2 - out) / 16},
+                new double[]{(x + wide + out) / 16, (y + 12 + out) / 16, (2 + out) / 16}, u, 16, wide, 12, 4, tex, 0xFFFFFF,
+                light);
+    }
+
+    /** A box round somebody at {@code p}, its sheet laid out as the game's boxes are; with no size, all in one colour. */
+    private void box(double[] p, double yaw, double[] lo, double[] hi, double u, double v, double w, double h, double d, Tex tex,
+                     int tint, double light) {
+        double a = Math.toRadians(yaw);
+        double[][] c = new double[8][];
+        for (int i = 0; i < 8; i++) {
+            double x = (i & 1) == 0 ? lo[0] : hi[0];
+            double z = (i & 4) == 0 ? lo[2] : hi[2];
+            c[i] = new double[]{p[0] + x * Math.cos(a) - z * Math.sin(a), p[1] + ((i & 2) == 0 ? lo[1] : hi[1]),
+                    p[2] + x * Math.sin(a) + z * Math.cos(a)};
+        }
+        // front, its right, its left, back, top: the corners at the picture's top left, top right and bottom left
+        int[][] f = {{6, 7, 4}, {2, 6, 0}, {7, 3, 5}, {3, 2, 1}, {2, 3, 6}};
+        double[][] at = {{u + d, v + d, w, h}, {u, v + d, d, h}, {u + d + w, v + d, d, h}, {u + 2 * d + w, v + d, w, h},
+                {u + d, v, w, d}};
+        for (int i = 0; i < f.length; i++) {
+            double[] uv = w == 0 ? new double[]{0, 0, 16, 16} : new double[]{at[i][0] / 4, at[i][1] / 2,
+                    (at[i][0] + at[i][2]) / 4, (at[i][1] + at[i][3]) / 2};
+            loose(c[f[i][0]], c[f[i][1]], c[f[i][2]], tex, uv, tint, light);
         }
     }
 
@@ -655,9 +776,12 @@ final class CastleView {
         }
         if (left > 0) {
             double up = Math.max(0, Math.min(1, d[1] * 1.6 + 0.25));
-            out[0] += left * (190 - 70 * up);
-            out[1] += left * (214 - 46 * up);
-            out[2] += left * (255);
+            double dusk = night > 0 && night < 1 ? Math.max(0, 1 - Math.abs(d[1]) * 3) : 0;
+            int star = CastleBuilder.hash((int) Math.floor(d[0] * 130), (int) Math.floor(d[1] * 130), (int) Math.floor(d[2] * 130), 3, 420);
+            double shine = night >= 1 && star == 0 && d[1] > 0 ? 190 : 0;
+            out[0] += left * ((190 - 70 * up) * (1 - 0.93 * night) + 150 * dusk + shine);
+            out[1] += left * ((214 - 46 * up) * (1 - 0.92 * night) + 60 * dusk + shine);
+            out[2] += left * (255 * (1 - 0.82 * night) + 40 * dusk + shine);
         }
         return out;
     }

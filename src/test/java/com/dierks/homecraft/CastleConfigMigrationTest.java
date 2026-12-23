@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Config revision 30: {@code dressup.show_in} gains {@code castle} once on a file from 0.66 to 0.68, so she arrives at the
  * castle with her dress on; a list the owner emptied or changed is respected; a fresh file needs no step; and an older
- * file gets the {@code games.castle} block, switched off, from the backfill.
+ * file gets the {@code games.castle} block from the backfill.
  */
 class CastleConfigMigrationTest {
 
@@ -81,5 +81,25 @@ class CastleConfigMigrationTest {
         HomeCraftManagement.backfillConfig(v036, LayoutFixtures.bundled());
         assertEquals(List.of("clubhouse", "hub", "castle"), v036.getStringList(CastleConfigMigration.KEY),
                 "a file from before the Wardrobe takes this version's list");
+    }
+
+    /** A file from 0.70.0 has the castle already: it gains what came after with its shipped values, and keeps its own. */
+    @Test
+    void aCastleOf070GainsTheEveningsKeys() {
+        YamlConfiguration c = LayoutFixtures.bundled();
+        for (String k : List.of("evening_sky", "clue_pictures", "tokens", "daily_cap")) {
+            c.set("games.castle." + k, null);
+        }
+        c.set("games.castle.max_players", 3);
+        c = LayoutFixtures.reread(c);
+        HomeCraftManagement.migrateConfig(c, "world");
+        List<String> added = HomeCraftManagement.backfillConfig(c, LayoutFixtures.bundled());
+        assertEquals(List.of("games.castle.evening_sky", "games.castle.clue_pictures", "games.castle.tokens",
+                "games.castle.daily_cap"), added);
+        YamlConfiguration after = LayoutFixtures.reread(c);
+        assertEquals(3, after.getInt("games.castle.max_players"), "his own stays");
+        assertTrue(after.getBoolean("games.castle.evening_sky"));
+        assertEquals(List.of(2, 6), List.of(after.getInt("games.castle.tokens"), after.getInt("games.castle.daily_cap")));
+        assertFalse(after.getComments("games.castle.tokens").isEmpty(), "with its words");
     }
 }

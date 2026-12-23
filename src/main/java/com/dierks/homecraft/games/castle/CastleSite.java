@@ -15,7 +15,7 @@ import java.util.Set;
  * somebody arrives at, taps, sits on, dances on, walks along or looks in. All of it is made by {@link CastlePlanner}
  * together with the blocks, in world coordinates, so a place and its blocks can never drift apart.
  *
- * <p>The activities to come read their places from here (the table and stools, the dance tiles, the thirty peek
+ * <p>The activities read their places from here (the table and stools, the dance tiles, the thirty peek
  * places, the flower beds, the gifts' places, the hostess's ways); nothing about them is worked out twice.
  */
 public final class CastleSite {
@@ -95,7 +95,10 @@ public final class CastleSite {
     /** A stool at the tea table, numbered as {@link #stools}. */
     public static final String SEAT = "seat:";
     public static final String PEEK = "peek:";
+    /** A flower bed, numbered as {@link #flowers}. */
     public static final String FLOWER = "flower:";
+    /** The moss, the stones and the corner bushes round the flower beds: a tap there is meant for the bed beside it. */
+    public static final String GARDEN = "garden";
 
     /** The named places, in one bag for the planner to fill. */
     static final class Places {
@@ -108,6 +111,8 @@ public final class CastleSite {
         final List<Cell> frogs = new ArrayList<>();
         final List<Cell> flowers = new ArrayList<>();
         final List<Cell> gifts = new ArrayList<>();
+        final List<Spot> bushes = new ArrayList<>();
+        final List<Spot> friends = new ArrayList<>();
         final List<Spot> roses = new ArrayList<>();
         final List<List<Spot>> ways = new ArrayList<>();
         final List<Spot> tips = new ArrayList<>();
@@ -185,6 +190,16 @@ public final class CastleSite {
     /** Where the five gifts stand in the tower room. */
     public List<Cell> gifts() {
         return List.copyOf(places.gifts);
+    }
+
+    /** Where the golden bushes stand, along the path from the bridge to the plaza, in the order they come. */
+    public List<Spot> bushes() {
+        return List.copyOf(places.bushes);
+    }
+
+    /** Where the animals watch the fireworks from: in a half round before the balcony, each on a cloud of its own. */
+    public List<Spot> friends() {
+        return List.copyOf(places.friends);
     }
 
     /** Where the three rose lamps hang before the round window. */

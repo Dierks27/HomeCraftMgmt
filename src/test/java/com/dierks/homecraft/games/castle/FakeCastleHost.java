@@ -24,7 +24,7 @@ final class FakeCastleHost implements CastleHost {
     String claim;
     boolean claimFails;
     List<String> regionProblems = new ArrayList<>();
-    CastleSettings settings = new CastleSettings(true, CastleSettings.ORIGIN, 2, 60);
+    CastleSettings settings = new CastleSettings(true, CastleSettings.ORIGIN, 2, 60, true, true, 2, 6);
     String worldName = WORLD;
     final Map<String, WorldPort> worlds = new HashMap<>();
     final Map<UUID, Person> people = new LinkedHashMap<>();

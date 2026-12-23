@@ -17,6 +17,14 @@ interface CastleRoom {
         return null;
     }
 
+    /**
+     * Whether a show of its own is on that nothing should talk over: {@link CastleEvening} waits with the rose, the flower
+     * and the bell until it is done.
+     */
+    default boolean busy() {
+        return false;
+    }
+
     /** One tick, while somebody is visiting. */
     default void tick() {
     }

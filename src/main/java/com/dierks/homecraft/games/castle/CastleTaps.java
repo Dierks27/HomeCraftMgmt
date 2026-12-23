@@ -75,6 +75,8 @@ final class CastleTaps {
     private final Set<String> forAnyone = new HashSet<>();
     private final Map<UUID, String> marked = new HashMap<>();
     private final Map<String, Long> last = new HashMap<>();
+    /** Told of whoever has just tapped something else than a way home. */
+    private Consumer<Player> other = p -> { };
     private final Predicate<Block> isTap = b -> key(b) != null;
 
     CastleTaps(Castle castle) {
@@ -97,6 +99,11 @@ final class CastleTaps {
     void anyone(String key, Consumer<Tap> answer) {
         answer(key, answer);
         forAnyone.add(key);
+    }
+
+    /** {@code told} hears who tapped anything that is answered and is no way home, before it is. */
+    void other(Consumer<Player> told) {
+        this.other = told;
     }
 
     /** A tap on this entity means {@code key}. */
@@ -212,6 +219,9 @@ final class CastleTaps {
     void press(Player p, String key, Spot at, Player on, long now) {
         Consumer<Tap> answer = answerOf(answers, key);
         if (answer != null && fresh(last, p.getUniqueId(), key, now)) {
+            if (!CastleSite.HOME.equals(key) && !CastleSite.BED.equals(key)) {
+                other.accept(p);
+            }
             answer.accept(new Tap(p, key, at, on));
         }
     }

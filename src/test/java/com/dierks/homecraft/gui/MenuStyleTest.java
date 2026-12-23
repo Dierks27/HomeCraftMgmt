@@ -118,4 +118,16 @@ class MenuStyleTest {
         }
         assertTrue(offences.isEmpty(), "titles longer than the title bar:\n" + String.join("\n", offences));
     }
+
+    /** The owner: "we both had 65 tokens or something like that instead of how many we actually had". */
+    @Test
+    void aStackNeverSaysAWrongNumber() {
+        for (int n = 1; n <= 99; n++) {
+            assertEquals(n, MenuStyle.shownExactly(n));
+        }
+        for (int n : new int[]{0, -3, 100, 150, 512, Integer.MAX_VALUE}) {
+            assertEquals(1, MenuStyle.shownExactly(n), "no number rather than a wrong one: " + n);
+        }
+        assertEquals("&2Wardrobe &8- 12345 tokens", MenuStyle.title("Wardrobe", "12345 tokens"), "the title has room for it");
+    }
 }

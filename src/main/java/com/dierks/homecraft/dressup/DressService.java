@@ -104,7 +104,7 @@ import java.util.logging.Level;
  *   <li><b>One player's switch</b>: without {@link #USE} a player is treated as if dress-up were off: not dressed,
  *   not shown, no Wardrobe, no goals. What they own is kept.</li>
  *   <li><b>Goals</b>: flowers picked, animals fed, jumps and the first tap on the Clubhouse's mirror, counted at home
- *   and written every few seconds; a goal reached gives its piece and puts it on.</li>
+ *   and written every few seconds, and lost tiaras found in Rosebell Castle, written at once; a goal reached gives its piece and puts it on.</li>
  * </ul>
  * Main thread only.
  */
@@ -126,6 +126,8 @@ public final class DressService implements Listener {
         final Map<Goal, Long> goals = new EnumMap<>(Goal.class);
         final Map<Goal, Long> unsaved = new EnumMap<>(Goal.class);
         Outfit outfit = Outfit.NONE;
+        /** A head piece lent for a visit ({@link #lend}), or {@code null}: shown over their own, never written. */
+        Piece lent;
         boolean unicorn;
         /** Whether packets of ours stand in for this player's real equipment for someone. */
         boolean overridden;
@@ -237,6 +239,16 @@ public final class DressService implements Listener {
     public Outfit outfit(UUID id) {
         Loaded l = loaded(id);
         return l == null ? Outfit.NONE : l.outfit;
+    }
+
+    /** {@link #outfit}, with the head piece they were lent in place of their own: what a games lobby shows of them. */
+    public Outfit shown(UUID id) {
+        Loaded l = loaded(id);
+        return l == null ? Outfit.NONE : shown(l);
+    }
+
+    private static Outfit shown(Loaded l) {
+        return l.lent == null ? l.outfit : l.outfit.with(l.lent);
     }
 
     /** How far an online player's goal is. */
@@ -496,7 +508,38 @@ public final class DressService implements Listener {
         if (piece.kind() == Kind.HEAD && mode(p) == Mode.WORN) {
             takeOffPrizeHat(p); // a Prize Counter hat on the head makes way (it stays in My Looks)
         }
+        if (piece.kind() == Kind.HEAD) {
+            unlend(p.getUniqueId()); // her own choice shows
+        }
         return change(p, l, l.outfit.with(piece));
+    }
+
+    /**
+     * Show {@code head} on {@code p} for the rest of a visit, in place of whatever is on their head: only where an outfit is
+     * shown by packets ({@link Mode#SHOWN}), never at home, and nothing is written. It ends with {@link #unlend}, when they
+     * put a crown on or take one off in the Wardrobe, and when they log off. @return whether it shows here
+     */
+    public boolean lend(Player p, Piece head) {
+        Loaded l = loaded(p.getUniqueId());
+        if (l == null || head == null || head.kind() != Kind.HEAD || mode(p) != Mode.SHOWN) {
+            return false;
+        }
+        l.lent = head;
+        view(p, l, Mode.SHOWN);
+        return true;
+    }
+
+    /** What was lent goes back: their own crown (or none) shows again. */
+    public void unlend(UUID id) {
+        Loaded l = loaded(id);
+        if (l == null || l.lent == null) {
+            return;
+        }
+        l.lent = null;
+        Player p = Bukkit.getPlayer(id);
+        if (p != null) {
+            view(p, l, mode(p));
+        }
     }
 
     /** Take the piece of {@code kind} off. @return null when done, else why not */
@@ -504,6 +547,9 @@ public final class DressService implements Listener {
         Loaded l = loaded(p.getUniqueId());
         if (l == null) {
             return "Your wardrobe isn't ready yet. Try again in a moment.";
+        }
+        if (kind == Kind.HEAD) {
+            unlend(p.getUniqueId());
         }
         return change(p, l, l.outfit.without(kind));
     }
@@ -514,6 +560,7 @@ public final class DressService implements Listener {
         if (l == null) {
             return "Your wardrobe isn't ready yet. Try again in a moment.";
         }
+        unlend(p.getUniqueId());
         return change(p, l, Outfit.NONE);
     }
 
@@ -650,15 +697,28 @@ public final class DressService implements Listener {
 
     /** Count {@code by} towards {@code goal} for {@code p}: only while its piece isn't theirs yet. */
     public void count(Player p, Goal goal, int by) {
+        if (tally(p, goal, by)) {
+            earned(p, DressCatalog.earnedBy(goal));
+        }
+    }
+
+    /**
+     * {@link #count} without the fuss: a piece that is earned with this is theirs and written down, but nobody is told and
+     * it isn't put on until {@link #earned} says so (a moment later, when a crowning is over). @return whether it was earned
+     */
+    public boolean tally(Player p, Goal goal, int by) {
         Loaded l = loaded(p.getUniqueId());
         Piece prize = DressCatalog.earnedBy(goal);
         if (l == null || prize == null || !on(p) || DressRules.owns(prize, l.owned)) {
-            return;
+            return false;
         }
         long now = l.goals.merge(goal, (long) by, Long::sum);
         l.unsaved.merge(goal, (long) by, Long::sum);
         if (!DressRules.reached(now, settings.target(goal))) {
-            return;
+            if (goal == Goal.TIARA) {
+                flush(p.getUniqueId()); // a whole hunt each: written down at once
+            }
+            return false;
         }
         flush(p.getUniqueId());
         try {
@@ -666,14 +726,14 @@ public final class DressService implements Listener {
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Wardrobe: couldn't give " + p.getName() + " the " + prize.name()
                     + " (earned); it is given at the next count", e);
-            return;
+            return false;
         }
         l.owned.add(prize.id());
-        earned(p, prize);
+        return true;
     }
 
     /** The moment a goal's piece is earned: a title, a jingle, sparkles, and it goes on. */
-    private void earned(Player p, Piece prize) {
+    public void earned(Player p, Piece prize) {
         p.showTitle(Title.title(Text.of("&d✦ " + prize.name() + " ✦"), Text.of("&fIt's yours!"),
                 Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(700))));
         p.sendMessage(Text.of("&dYou earned the " + prize.name() + "! &7It is in your wardrobe (/hcm wardrobe)."));
@@ -719,7 +779,7 @@ public final class DressService implements Listener {
     private void viewAll() {
         for (Player p : Bukkit.getOnlinePlayers()) {
             Loaded l = loaded(p.getUniqueId());
-            if (l != null && (l.overridden || !l.outfit.empty())) {
+            if (l != null && (l.overridden || !shown(l).empty())) {
                 view(p, l, mode(p));
             }
         }
@@ -733,7 +793,7 @@ public final class DressService implements Listener {
      * everyone (the slots are the game's), at home only a viewer whose pack look differs from the wearer's.
      */
     private void view(Player p, Loaded l, Mode mode) {
-        Map<EquipmentSlot, Look> looks = DressRules.looks(l.outfit);
+        Map<EquipmentSlot, Look> looks = DressRules.looks(mode == Mode.SHOWN ? shown(l) : l.outfit);
         boolean hidden = p.getGameMode() == GameMode.SPECTATOR || p.isInvisible()
                 || p.hasPotionEffect(PotionEffectType.INVISIBILITY);
         boolean sent = false;
@@ -934,7 +994,7 @@ public final class DressService implements Listener {
         Entity seen = e.getEntity();
         if (seen instanceof Player p) {
             Loaded l = loaded(p.getUniqueId());
-            if (l != null && !l.outfit.empty()) {
+            if (l != null && !shown(l).empty()) {
                 later(p);
             }
         } else if (mirror != null && mirror.is(seen)) {

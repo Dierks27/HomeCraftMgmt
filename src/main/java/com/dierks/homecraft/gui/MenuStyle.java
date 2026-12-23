@@ -57,6 +57,11 @@ public final class MenuStyle {
         return size - 6;
     }
 
+    /** What {@link Menus#exact} makes of a number: itself from 1 to 99, else 1 (which a stack doesn't write). */
+    static int shownExactly(int amount) {
+        return amount >= 1 && amount <= 99 ? amount : 1;
+    }
+
     /** A screen's title in the house style: "&amp;2Screen", cut to fit. */
     public static String title(String screen) {
         return "&2" + cut(plain(screen), TITLE_MAX);

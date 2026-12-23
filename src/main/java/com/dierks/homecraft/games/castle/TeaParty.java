@@ -54,6 +54,7 @@ final class TeaParty implements CastleRoom {
     static final int EMPTY_SECONDS = 180;
     /** The goodbye after the cheers (ticks). */
     static final int GOODBYE = 160;
+    static final int CHEERING = 50;
     /** Nearer the sideboard than this, the wishes close (rabbit, fox). */
     static final double AT_SIDEBOARD = 2.3;
     /** A plate's middle from the table's, and where the cup stands beside it. */
@@ -127,6 +128,8 @@ final class TeaParty implements CastleRoom {
     private int cloth;
     private int empty;
     private int ticks;
+    /** When it was over. */
+    private int over;
 
     /** One food served: the same object as long as it is that one that is being eaten. */
     private static final class Serving {
@@ -159,6 +162,12 @@ final class TeaParty implements CastleRoom {
     @Override
     public CastleActivity activity() {
         return CastleActivity.TEA;
+    }
+
+    /** While everybody cheers; the animals' goodbye may well have a rose over it. */
+    @Override
+    public boolean busy() {
+        return rules.phase() == Phase.OVER && ticks - over < CHEERING;
     }
 
     /** For the tests. */
@@ -356,16 +365,19 @@ final class TeaParty implements CastleRoom {
             }
             return;
         }
+        if (!kit.hands().give(p, this, f.art(), f.label(), false, () -> hands.remove(id))) {
+            kit.stage().sound(p, "block.note_block.hat", 0.6, 1.4); // their hand is full: a jewel to be hidden
+            return;
+        }
         hands.put(id, f);
         rules.atSideboard(id); // whose it was has to be remembered
-        kit.stage().hold(p, f.art(), f.label());
         kit.stage().sound(p, "entity.item.pickup", 0.6, 1.2);
     }
 
     /** What they carry is on the sideboard again. */
     private void putBack(Player p) {
         if (hands.remove(p.getUniqueId()) != null) {
-            kit.stage().hold(p, null, null);
+            kit.hands().empty(p, this);
             kit.stage().sound(p, "entity.item.pickup", 0.6, 0.8);
         }
     }
@@ -445,7 +457,7 @@ final class TeaParty implements CastleRoom {
         switch (a) {
             case RIGHT -> {
                 hands.remove(id);
-                kit.stage().hold(p, null, null);
+                kit.hands().empty(p, this);
                 eat(seat, food, f, face, voice);
             }
             case WRONG -> { // a giggle: nothing is lost
@@ -819,6 +831,7 @@ final class TeaParty implements CastleRoom {
 
     /** Cheers! The count first, then the show: petals, bells, everybody hops, and the animals go home. */
     private void over() {
+        over = ticks;
         List<Player> done = new ArrayList<>();
         Set<UUID> earned = rules.earned();
         for (Player p : kit.visitors()) {
@@ -867,7 +880,7 @@ final class TeaParty implements CastleRoom {
     private void empties(UUID id) {
         for (Player p : kit.visitors()) {
             if (p.getUniqueId().equals(id)) {
-                kit.stage().hold(p, null, null);
+                kit.hands().empty(p, this);
             }
         }
     }
@@ -897,6 +910,7 @@ final class TeaParty implements CastleRoom {
     @Override
     public void left(UUID player) {
         hands.remove(player);
+        kit.hands().left(player);
         taken.remove(player);
         fetching.remove(player);
         reading.remove(player);

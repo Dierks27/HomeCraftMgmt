@@ -285,6 +285,34 @@ public final class DressRules {
         return !coming ? Click.TAKE_OFF : fits ? Click.MAKE_WAY : Click.REFUSE;
     }
 
+    /** What becomes of a creative client's report that one of dress-up's things is now in the bag, or was dropped. */
+    public enum Report {
+        /** The game's own business. */
+        LEAVE,
+        /** It never left the armour slot: refused, and the client is told what is really there. */
+        REFUSE,
+        /** The other half of a swap that put real armour on: refused, and the place it came from is empty now. */
+        EMPTY
+    }
+
+    /**
+     * A creative client moves things by itself and reports each place that changed, so what came off an armour slot turns
+     * up a second time, in the bag or on the ground. A placeholder never belongs there. Real armour drawn as a piece
+     * stayed on when its piece came off, and a copy of it would be a second one; only what was really swapped out of the
+     * slot by other armour may land.
+     *
+     * @param what        what is reported there
+     * @param cameFrom    whether the place still holds the armour that has just gone on from it
+     * @param swappedOut  whether this very armour was swapped out of its slot a moment ago
+     */
+    public static Report report(State what, boolean cameFrom, boolean swappedOut) {
+        return switch (what) {
+            case PLACEHOLDER -> cameFrom ? Report.EMPTY : Report.REFUSE;
+            case SKINNED -> swappedOut ? Report.LEAVE : Report.REFUSE;
+            default -> Report.LEAVE;
+        };
+    }
+
     /**
      * The piece that comes off when {@code slot} is clicked, or null when nothing of the outfit shows there. A dress fills
      * the chest and the legs and comes off whole from either; wings worn with it stay, and come off with the next click.

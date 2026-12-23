@@ -120,6 +120,9 @@ public final class DressService implements Listener {
     /** A join's first look-over waits for the session recovery and Multiverse-Inventories; a second follows. */
     static final long JOIN_DELAY = 3L;
     static final long JOIN_AGAIN = 40L;
+    /** In creative the two halves of a swap come this close together; armour swapped out may be carried this long (ticks). */
+    private static final int SWAP_TICKS = 5;
+    private static final int CARRY_TICKS = 1200;
     /** The permission to open the Wardrobe (everyone has it). */
     public static final String USE = "hcm.wardrobe.use";
 
@@ -136,6 +139,10 @@ public final class DressService implements Listener {
         boolean overridden;
         /** Real armour a click or a use is putting on, by its slot, until the next tick says whether it went on. */
         final Map<EquipmentSlot, ItemStack> coming = new EnumMap<>(EquipmentSlot.class);
+        /** In creative: the armour that went on by the last swap, and the restyled armour it swapped out, with their ticks. */
+        ItemStack swappedIn;
+        ItemStack swappedOut;
+        int swapped;
         /** At home: the viewers who were sent the other look at the last pass ({@link DressRules#showAtHome}). */
         final Set<UUID> sentTo = new HashSet<>();
     }
@@ -164,7 +171,7 @@ public final class DressService implements Listener {
         sweepLeftovers();
         plugin.getServer().getPluginManager().registerEvents(houses, plugin);
         houses.start();
-        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, houses::tick, HouseMirrors.MOVE_TICKS,
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::mirrors, HouseMirrors.MOVE_TICKS,
                 HouseMirrors.MOVE_TICKS));
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::viewAll, VIEW_TICKS, VIEW_TICKS));
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::sweepAll, SWEEP_TICKS, SWEEP_TICKS));
@@ -514,6 +521,12 @@ public final class DressService implements Listener {
         if (houses != null) {
             houses.second();
         }
+    }
+
+    /** Every other tick: what moves in the mirrors. */
+    private void mirrors() {
+        houses.tick();
+        mirror.tick();
     }
 
     /**
@@ -1093,16 +1106,45 @@ public final class DressService implements Listener {
                 }
             }
             // a placeholder anywhere it shouldn't be is never moved by hand; the look-over deletes it
-            if (slot == null && (DressItems.isPlaceholder(e.getCurrentItem())
-                    || (e instanceof InventoryCreativeEvent && DressItems.isPlaceholder(e.getCursor())))) {
+            if (slot == null && DressItems.isPlaceholder(e.getCurrentItem())) {
                 e.setCancelled(true);
                 clearPicture(e, p);
+            } else if (slot == null && e instanceof InventoryCreativeEvent) {
+                onReport(e, p);
             }
         } catch (RuntimeException ex) {
             plugin.getLogger().log(Level.WARNING, "Wardrobe: a click by " + p.getName() + " couldn't be read", ex);
         }
         if (loaded(p.getUniqueId()) != null) {
             later(p);
+        }
+    }
+
+    /** A creative client says that something is in the bag now, or dropped: {@link DressRules#report}. */
+    private void onReport(InventoryClickEvent e, Player p) {
+        ItemStack said = e.getCursor();
+        State what = DressItems.facts(null, said, p.getUniqueId()).state();
+        if (what != State.PLACEHOLDER && what != State.SKINNED) {
+            return;
+        }
+        Loaded l = loaded(p.getUniqueId());
+        int age = l == null ? Integer.MAX_VALUE : Bukkit.getCurrentTick() - l.swapped;
+        ItemStack there = e.getClickedInventory() == p.getInventory() ? e.getCurrentItem() : null;
+        boolean cameFrom = age <= SWAP_TICKS && l.swappedIn != null && there != null && there.isSimilar(l.swappedIn)
+                && there.getAmount() == l.swappedIn.getAmount();
+        boolean out = age <= CARRY_TICKS && l.swappedOut != null && said.isSimilar(l.swappedOut);
+        switch (DressRules.report(what, cameFrom, out)) {
+            case LEAVE -> l.swappedOut = null; // once
+            case EMPTY -> {
+                e.setCancelled(true);
+                p.getInventory().setItem(e.getSlot(), null);
+                l.swappedIn = null;
+                clearPicture(e, p);
+            }
+            default -> {
+                e.setCancelled(true);
+                clearPicture(e, p);
+            }
         }
     }
 
@@ -1138,6 +1180,12 @@ public final class DressService implements Listener {
         State have = DressItems.facts(slot, there, p.getUniqueId()).state();
         switch (DressRules.click(have, bringing, fits)) {
             case MAKE_WAY -> {
+                Loaded l = loaded(p.getUniqueId());
+                if (e instanceof InventoryCreativeEvent && l != null) { // it reports the other half of the swap by itself
+                    l.swappedIn = with.clone();
+                    l.swappedOut = have == State.SKINNED ? there.clone() : null;
+                    l.swapped = Bukkit.getCurrentTick();
+                }
                 inv.setItem(slot, have == State.PLACEHOLDER ? null : DressItems.unskinned(there));
                 if (have == State.PLACEHOLDER) { // the client swapped by itself: the piece is on its cursor now
                     clearPicture(e, p);
@@ -1252,6 +1300,9 @@ public final class DressService implements Listener {
             }
             ItemStack there = p.getInventory().getItem(slot);
             Facts f = DressItems.facts(slot, there, p.getUniqueId());
+            if (f.state() == State.SKINNED && DressItems.unskinned(there).isSimilar(e.getItem())) {
+                return; // the same armour as is on already: the game swaps nothing, and nothing comes off
+            }
             if (f.state() == State.PLACEHOLDER) {
                 p.getInventory().setItem(slot, null);
             } else if (f.state() == State.SKINNED) {

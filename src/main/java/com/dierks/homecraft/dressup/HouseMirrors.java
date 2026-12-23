@@ -75,13 +75,15 @@ import java.util.logging.Level;
  *
  * <p><b>It is a real mirror.</b> Whoever stands before it sees themselves: their own skin, what they really have on (a
  * costume, armour, both), what they hold, crouching when they crouch, hopping when they hop, and turning as they turn, so
- * a twirl shows the back of the dress. Two people before one mirror each see themselves, because each reflection is a
+ * a twirl shows the back of the dress. It is a little smaller than they are, as if further back in the glass, because it
+ * stands in a closed case and nothing of it may ever come out ({@link MirrorRoom}): so wings are drawn flat at its back
+ * ({@link MirrorWings}), a crouch in a skirt is a curtsy, and of what they hold only a flower is in the glass. Two people before one mirror each see themselves, because each reflection is a
  * figure of its own that only the right eyes are shown; somebody further off sees whoever is nearest to the glass. With
  * nobody there it is just glass. Somebody dressed up who steps before it is greeted with a sparkle, and a twirl with more.
  *
  * <p><b>What stands there.</b> Three barriers, one on the other, so nobody walks, builds or pours water into it and no
- * explosion, piston or fire moves it; and round them the mirror as they see it: the pack's gold frame
- * ({@link MirrorArt}) for a player who draws HCM's pack, {@link MirrorFrame}'s gold and glass blocks for any other, and
+ * explosion, piston or fire moves it; and round them the mirror as they see it: a frame and a closed case, the pack's
+ * or a plain one ({@link MirrorCase}), and
  * for a player on Bedrock (whose game draws no displays) a pillar of blue glass, which only they are told of. None of the
  * entities is ever saved: they are put up when their chunk is there and somebody is near.
  *
@@ -104,7 +106,7 @@ public final class HouseMirrors implements Listener {
     static final double SEEN = 64;
     static final double GLASS = 40;
     /** The tap target: a little bigger than the barriers all round, so it is met before them. */
-    static final float TAP_W = 1.3f;
+    static final float TAP_W = 1.36f;
     static final float TAP_H = 3.02f;
     /** How often the reflections move, and how often it is looked who stands before a mirror (ticks). */
     static final long MOVE_TICKS = 2;
@@ -112,18 +114,36 @@ public final class HouseMirrors implements Listener {
     /** Somebody is greeted again after this long away from every mirror (ms). */
     static final long GREET_AGAIN = 20_000;
 
-    /** Taps count again this long after the button that put a mirror up was let go (ms). */
-    static final long LET_GO = 700;
+    /** A Bedrock player is told of the glass again this often (seconds): a chunk that arrives late, or a click, undoes it. */
+    static final int GLASS_AGAIN = 3;
 
     /** Somebody's figure in one mirror. */
     private static final class Figure {
         final Mannequin body;
         final Map<EquipmentSlot, ItemStack> worn = new EnumMap<>(EquipmentSlot.class);
+        final MirrorWings wings;
         final Set<UUID> shownTo = new HashSet<>();
         MirrorPlace.Image at;
+        /** Where its body points: the game turns a head first, and its body after it. */
+        float points;
+        /** Whether a wide skirt is drawn on it, for somebody or other. */
+        boolean skirt;
 
-        Figure(Mannequin body) {
+        Figure(Mannequin body, MirrorPlace.Image at) {
             this.body = body;
+            this.at = at;
+            this.points = at.yaw();
+            this.wings = new MirrorWings(body.getLocation());
+        }
+
+        void remove() {
+            body.remove();
+            wings.remove();
+        }
+
+        /** How far its body is turned from looking straight out of a mirror. */
+        double turned(MirrorPlace m) {
+            return MirrorPlace.wrap(points - m.spot().yaw());
         }
     }
 
@@ -131,11 +151,9 @@ public final class HouseMirrors implements Listener {
     private static final class Standing {
         final World world;
         final MirrorPlace place;
-        final List<Entity> plain = new ArrayList<>();
-        ItemDisplay drawn;
+        MirrorCase frame;
         Interaction tap;
-        /** Who is shown the pack's frame in place of the plain one, and which Bedrock players know of the glass. */
-        final Set<UUID> drawers = new HashSet<>();
+        /** Which Bedrock players have been told of the glass. */
         final Set<UUID> glass = new HashSet<>();
         final Map<UUID, Figure> figures = new HashMap<>();
 
@@ -145,7 +163,7 @@ public final class HouseMirrors implements Listener {
         }
 
         boolean up() {
-            return tap != null && tap.isValid() && drawn != null && drawn.isValid();
+            return tap != null && tap.isValid() && frame != null && frame.standing();
         }
 
         Location middle() {
@@ -158,9 +176,10 @@ public final class HouseMirrors implements Listener {
     private final Map<UUID, List<Standing>> worlds = new HashMap<>();
     private final Map<UUID, Twirl> twirls = new HashMap<>();
     private final Map<UUID, Long> lastSeen = new HashMap<>();
-    /** Who put a mirror up a moment ago, and when they last held the button down since (ms). */
-    private final Map<UUID, Long> putUp = new HashMap<>();
+    /** Who put a mirror up a moment ago: when, and when they last held the button down since (ms). */
+    private final Map<UUID, long[]> putUp = new HashMap<>();
     private int ticks;
+    private int seconds;
     /** While this asks the other plugins about a block of its own, its own handlers stand back. */
     private boolean asking;
 
@@ -267,13 +286,18 @@ public final class HouseMirrors implements Listener {
         putUp.remove(id);
         for (List<Standing> all : worlds.values()) {
             for (Standing s : all) {
-                s.drawers.remove(id);
+                if (s.frame != null) {
+                    s.frame.forget(id);
+                }
                 s.glass.remove(id);
                 Figure f = s.figures.remove(id);
                 if (f != null) {
-                    f.body.remove();
+                    f.remove();
                 }
-                s.figures.values().forEach(o -> o.shownTo.remove(id));
+                s.figures.values().forEach(o -> {
+                    o.shownTo.remove(id);
+                    o.wings.forget(id);
+                });
             }
         }
     }
@@ -290,8 +314,8 @@ public final class HouseMirrors implements Listener {
             return null;
         }
         for (Standing s : worlds.getOrDefault(e.getWorld().getUID(), List.of())) {
-            if (e.equals(s.tap) || e.equals(s.drawn) || s.plain.contains(e)
-                    || s.figures.values().stream().anyMatch(f -> f.body.equals(e))) {
+            if (e.equals(s.tap) || s.frame != null && s.frame.has(e)
+                    || s.figures.values().stream().anyMatch(f -> f.body.equals(e) || f.wings.is(e))) {
                 return s;
             }
         }
@@ -496,7 +520,14 @@ public final class HouseMirrors implements Listener {
         if (s.up()) {
             look(s);
         }
-        putUp.put(p.getUniqueId(), System.currentTimeMillis());
+        // the game sends the three barriers at the end of this tick: the glass goes after them
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            for (Player o : s.world.getPlayers()) {
+                glass(s, o, true);
+            }
+        }, 2L);
+        long now = System.currentTimeMillis();
+        putUp.put(p.getUniqueId(), new long[]{now, now});
         sparkle(s, 26);
         w.playSound(s.middle(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
         p.sendMessage(Text.of("&dYour mirror is up! &7Tap it for the Wardrobe. To take it down, crouch and hit it."));
@@ -571,11 +602,11 @@ public final class HouseMirrors implements Listener {
 
     private void tapped(Player p) {
         // the button that put it up is often still held down, and each tick of it is a tap on the new mirror
-        Long since = putUp.get(p.getUniqueId());
-        if (since != null) {
+        long[] up = putUp.get(p.getUniqueId());
+        if (up != null) {
             long now = System.currentTimeMillis();
-            if (now - since < LET_GO) {
-                putUp.put(p.getUniqueId(), now);
+            if (MirrorRoom.stillHeld(now - up[0], now - up[1])) {
+                up[1] = now;
                 return;
             }
             putUp.remove(p.getUniqueId());
@@ -622,6 +653,10 @@ public final class HouseMirrors implements Listener {
         } else if (e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getHand() == EquipmentSlot.HAND) {
             tapped(e.getPlayer());
         }
+        Player p = e.getPlayer();
+        if (Bedrock.is(p)) { // a refused click sends them the barrier it was on
+            Bukkit.getScheduler().runTaskLater(plugin, () -> glass(s, p, true), 2L);
+        }
     }
 
     /** In creative a hit breaks a barrier at once: never one of these. */
@@ -645,24 +680,7 @@ public final class HouseMirrors implements Listener {
 
     private void build(Standing s) {
         down(s);
-        var spot = s.place.spot();
-        List<MirrorFrame.Bar> bars = new ArrayList<>(MirrorFrame.frame(Material.GLASS)); // clear: a face's colours show
-        bars.addAll(MirrorFrame.box());
-        for (MirrorFrame.Bar b : bars) {
-            s.plain.add(MirrorFrame.spawn(s.world, spot, b));
-        }
-        Location mid = MirrorFrame.point(s.world, spot, 0, MirrorArt.MIDDLE_UP, MirrorArt.MIDDLE_OUT);
-        mid.setYaw(spot.yaw());
-        s.drawn = s.world.spawn(mid, ItemDisplay.class, d -> {
-            MirrorFrame.tag(d, "frame");
-            ItemStack it = new ItemStack(Material.PAPER);
-            ItemMeta meta = it.getItemMeta();
-            meta.setItemModel(NamespacedKey.fromString(MirrorArt.MODEL));
-            it.setItemMeta(meta);
-            d.setItemStack(it);
-            d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
-            d.setVisibleByDefault(false);
-        });
+        s.frame = new MirrorCase(s.world, s.place.spot());
         s.tap = s.world.spawn(new Location(s.world, s.place.x() + 0.5, s.place.y(), s.place.z() + 0.5), Interaction.class,
                 i -> {
                     MirrorFrame.tag(i, "tap");
@@ -674,24 +692,22 @@ public final class HouseMirrors implements Listener {
 
     /** Its parts and reflections go (its blocks stay). */
     private static void down(Standing s) {
-        s.plain.forEach(Entity::remove);
-        s.plain.clear();
-        if (s.drawn != null) {
-            s.drawn.remove();
-            s.drawn = null;
+        if (s.frame != null) {
+            s.frame.remove();
+            s.frame = null;
         }
         if (s.tap != null) {
             s.tap.remove();
             s.tap = null;
         }
-        s.figures.values().forEach(f -> f.body.remove());
+        s.figures.values().forEach(Figure::remove);
         s.figures.clear();
-        s.drawers.clear();
         s.glass.clear();
     }
 
     /** Once a second: every mirror near somebody stands as it should, and everybody sees the frame they can draw. */
     void second() {
+        seconds++;
         for (List<Standing> all : worlds.values()) {
             for (Standing s : List.copyOf(all)) {
                 try {
@@ -732,28 +748,24 @@ public final class HouseMirrors implements Listener {
             build(s);
         }
         for (Player p : near) {
-            UUID id = p.getUniqueId();
-            boolean draws = service.draws(p);
-            if (draws && s.drawers.add(id)) {
-                p.showEntity(plugin, s.drawn);
-                s.plain.forEach(b -> p.hideEntity(plugin, b));
-            } else if (!draws && s.drawers.remove(id)) {
-                p.hideEntity(plugin, s.drawn);
-                s.plain.forEach(b -> p.showEntity(plugin, b));
-            }
-            glass(s, p, mid);
+            s.frame.show(plugin, p, service.draws(p));
+            glass(s, p, seconds % GLASS_AGAIN == 0);
         }
     }
 
-    /** A Bedrock player's game draws no displays: they are told the barriers are blue glass, again when they come back. */
-    private void glass(Standing s, Player p, Location mid) {
+    /**
+     * A Bedrock player's game draws no displays: they are told the barriers are blue glass, when they come near and
+     * {@code again} whenever the game may have sent them the barriers since.
+     */
+    private void glass(Standing s, Player p, boolean again) {
         if (!Bedrock.is(p)) {
             return;
         }
-        boolean near = p.getLocation().distanceSquared(mid) <= GLASS * GLASS;
-        if (!near) {
+        List<Standing> here = worlds.get(s.world.getUID());
+        if (here == null || !here.contains(s) || !p.isOnline() || !p.getWorld().equals(s.world)
+                || p.getLocation().distanceSquared(s.middle()) > GLASS * GLASS) {
             s.glass.remove(p.getUniqueId());
-        } else if (s.glass.add(p.getUniqueId())) {
+        } else if (s.glass.add(p.getUniqueId()) || again) {
             for (int up = 0; up < MirrorPlace.HIGH; up++) {
                 p.sendBlockChange(new Location(s.world, s.place.x(), s.place.y() + up, s.place.z()),
                         Material.LIGHT_BLUE_STAINED_GLASS.createBlockData());
@@ -783,7 +795,7 @@ public final class HouseMirrors implements Listener {
                     }
                 } catch (RuntimeException e) {
                     plugin.getLogger().log(Level.WARNING, "Wardrobe: a reflection at " + s.place + " went wrong", e);
-                    s.figures.values().forEach(f -> f.body.remove());
+                    s.figures.values().forEach(Figure::remove);
                     s.figures.clear();
                 }
             }
@@ -820,8 +832,9 @@ public final class HouseMirrors implements Listener {
         }
         for (Iterator<Map.Entry<UUID, Figure>> it = s.figures.entrySet().iterator(); it.hasNext(); ) {
             var f = it.next();
-            if (!f.getValue().body.isValid() || before.stream().noneMatch(p -> p.getUniqueId().equals(f.getKey()))) {
-                f.getValue().body.remove();
+            if (!f.getValue().body.isValid() || !f.getValue().wings.valid()
+                    || before.stream().noneMatch(p -> p.getUniqueId().equals(f.getKey()))) {
+                f.getValue().remove();
                 it.remove();
             }
         }
@@ -834,7 +847,7 @@ public final class HouseMirrors implements Listener {
                 greet(s, p, now);
             }
             lastSeen.put(p.getUniqueId(), now);
-            wear(p, f);
+            wear(s, p, f);
         }
         before.sort(java.util.Comparator.comparingDouble(p -> p.getLocation().distanceSquared(mid)));
         for (Player viewer : around) {
@@ -850,20 +863,26 @@ public final class HouseMirrors implements Listener {
                 } else if (!show && f.getValue().shownTo.remove(viewer.getUniqueId())) {
                     viewer.hideEntity(plugin, f.getValue().body);
                 }
+                f.getValue().wings.show(plugin, viewer, show && service.draws(viewer));
             }
             if (seen != null && !seen.equals(viewer) && service.draws(seen) != service.draws(viewer)) {
+                Figure f = s.figures.get(seen.getUniqueId());
                 Map<EquipmentSlot, ItemStack> theirs = service.asSeen(seen, service.draws(viewer));
+                theirs.put(EquipmentSlot.CHEST, DressItems.wingless(theirs.get(EquipmentSlot.CHEST)));
                 if (!service.draws(viewer)) { // nor a picture in a hand that they can't draw
-                    theirs.put(EquipmentSlot.HAND, plain(seen.getInventory().getItemInMainHand()));
-                    theirs.put(EquipmentSlot.OFF_HAND, plain(seen.getInventory().getItemInOffHand()));
+                    theirs.put(EquipmentSlot.HAND, plain(f.worn.get(EquipmentSlot.HAND)));
+                    theirs.put(EquipmentSlot.OFF_HAND, plain(f.worn.get(EquipmentSlot.OFF_HAND)));
                 }
-                DressService.send(viewer, s.figures.get(seen.getUniqueId()).body, theirs);
+                DressService.send(viewer, f.body, theirs);
             }
         }
     }
 
     /** {@code held} as somebody without the pack sees it: as its own item where the pack has a picture for it. */
     private static ItemStack plain(ItemStack held) {
+        if (held == null) {
+            return new ItemStack(Material.AIR);
+        }
         ItemStack settled = KitchenItems.settled(held, false);
         if (settled != null) {
             return settled;
@@ -879,7 +898,7 @@ public final class HouseMirrors implements Listener {
 
     /** {@code p}'s figure, put where their reflection is; nobody is shown it yet. */
     private Figure figure(Standing s, Player p) {
-        MirrorPlace.Image i = image(s, p);
+        MirrorPlace.Image i = image(s, p, false, false);
         Mannequin m = s.world.spawn(new Location(s.world, i.x(), i.y(), i.z(), i.yaw(), i.pitch()), Mannequin.class, made -> {
             MirrorFrame.tag(made, "reflection");
             made.setVisibleByDefault(false);
@@ -901,53 +920,61 @@ public final class HouseMirrors implements Listener {
             // what is in the right hand is on the right in a mirror: the figure facing them holds it in its left
             made.setMainHand(p.getMainHand() == MainHand.RIGHT ? MainHand.LEFT : MainHand.RIGHT);
         });
-        Figure f = new Figure(m);
-        f.at = i;
-        return f;
+        return new Figure(m, i);
     }
 
-    private MirrorPlace.Image image(Standing s, Player p) {
+    private static MirrorPlace.Image image(Standing s, Player p, boolean wings, boolean curtsy) {
         Location l = p.getLocation();
-        return s.place.image(l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch(), winged(p));
+        return s.place.image(l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch(), wings, curtsy);
     }
 
-    /** Whether something spreads from {@code p}'s back: the Wardrobe's wings, or an elytra. */
-    private boolean winged(Player p) {
+    private static boolean elytra(Player p) {
         ItemStack chest = p.getInventory().getChestplate();
-        return chest != null && (chest.getType() == Material.ELYTRA
-                || (service.outfit(p.getUniqueId()).get(Piece.Kind.WINGS) != null && service.mode(p) != DressRules.Mode.CLEAN));
+        return chest != null && chest.getType() == Material.ELYTRA;
+    }
+
+    /** Whether {@code p} crouches in something that is too wide for it in the mirror: then the figure curtsies. */
+    private static boolean curtsies(Player p, Figure f) {
+        return p.isSneaking() && (f.skirt || f.wings.worn() || elytra(p));
     }
 
     private void move(Standing s, Player p, Figure f) {
-        MirrorPlace.Image i = image(s, p);
+        boolean curtsy = curtsies(p, f);
+        MirrorPlace.Image i = image(s, p, f.wings.worn(), curtsy);
         if (!i.equals(f.at)) {
             f.at = i;
+            f.points = MirrorRoom.body(f.points, i.yaw());
             f.body.teleport(new Location(s.world, i.x(), i.y(), i.z(), i.yaw(), i.pitch()));
             f.body.setRotation(i.yaw(), i.pitch());
         }
-        Pose pose = p.isSneaking() ? Pose.SNEAKING : Pose.STANDING;
+        Pose pose = p.isSneaking() && !curtsy ? Pose.SNEAKING : Pose.STANDING;
         if (f.body.getPose() != pose) {
             f.body.setPose(pose, true);
         }
         AttributeInstance mine = p.getAttribute(Attribute.SCALE);
         AttributeInstance theirs = f.body.getAttribute(Attribute.SCALE);
-        if (mine != null && theirs != null) { // tiny before the mirror is tiny in it; never too big for the frame
-            double scale = Math.min(1.1, mine.getValue()) * (winged(p) ? MirrorPlace.WINGED : 1);
-            if (Math.abs(theirs.getBaseValue() - scale) > 0.001) {
-                theirs.setBaseValue(scale);
-            }
+        // tiny before the mirror is tiny in it; never too big for the case
+        double scale = (mine == null ? 1 : Math.min(1, mine.getValue())) * (elytra(p) ? MirrorRoom.ELYTRA : MirrorRoom.SCALE);
+        if (theirs != null && Math.abs(theirs.getBaseValue() - scale) > 0.001) {
+            theirs.setBaseValue(scale);
         }
+        f.wings.follow(new Location(s.world, i.x(), i.y(), i.z()), f.points, s.place.spot().yaw(), scale);
         Twirl twirl = twirls.computeIfAbsent(p.getUniqueId(), k -> new Twirl());
         if (twirl.look(p.getYaw(), System.currentTimeMillis()) && dressed(p)) {
             twirled(s, p, f);
         }
     }
 
-    /** The figure wears and holds what its player does, as they see it. */
-    private void wear(Player p, Figure f) {
+    /** The figure wears what its player does, as they see it; the wings are drawn apart. */
+    private void wear(Standing s, Player p, Figure f) {
+        Map<EquipmentSlot, ItemStack> pack = service.asSeen(p, true); // as whoever draws the pack sees them
+        f.wings.wear(DressItems.wings(pack.get(EquipmentSlot.CHEST)));
+        f.skirt = DressItems.dressed(pack.get(EquipmentSlot.CHEST)) || DressItems.dressed(pack.get(EquipmentSlot.LEGS));
         Map<EquipmentSlot, ItemStack> now = service.asSeen(p, service.draws(p));
-        now.put(EquipmentSlot.HAND, p.getInventory().getItemInMainHand());
-        now.put(EquipmentSlot.OFF_HAND, p.getInventory().getItemInOffHand());
+        now.put(EquipmentSlot.CHEST, DressItems.wingless(now.get(EquipmentSlot.CHEST)));
+        boolean straight = MirrorRoom.straight(f.turned(s.place));
+        now.put(EquipmentSlot.HAND, held(p.getInventory().getItemInMainHand(), straight));
+        now.put(EquipmentSlot.OFF_HAND, held(p.getInventory().getItemInOffHand(), straight));
         for (Map.Entry<EquipmentSlot, ItemStack> e : now.entrySet()) {
             if (!Objects.equals(f.worn.get(e.getKey()), e.getValue())) {
                 ItemStack copy = e.getValue().clone();
@@ -957,12 +984,20 @@ public final class HouseMirrors implements Listener {
         }
     }
 
-    /** They wave, their reflection waves. */
+    /**
+     * What is in a hand in the mirror: a small flower, while they look into it. A sword, a wand or a tool reaches as far
+     * from its hand as the case is deep, and a hand that is empty is better than one that sticks out of the glass.
+     */
+    private static ItemStack held(ItemStack it, boolean straight) {
+        return straight && Tag.SMALL_FLOWERS.isTagged(it.getType()) ? it : new ItemStack(Material.AIR);
+    }
+
+    /** They wave, their reflection waves (while it looks straight out: an arm to the side would leave the case). */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onSwing(PlayerAnimationEvent e) {
         for (Standing s : worlds.getOrDefault(e.getPlayer().getWorld().getUID(), List.of())) {
             Figure f = s.figures.get(e.getPlayer().getUniqueId());
-            if (f != null) {
+            if (f != null && MirrorRoom.straight(f.turned(s.place))) {
                 f.body.swingMainHand();
             }
         }

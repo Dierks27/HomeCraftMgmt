@@ -3,6 +3,7 @@ package com.dierks.homecraft.dressup;
 import com.dierks.homecraft.dressup.DressRules.Act;
 import com.dierks.homecraft.dressup.DressRules.Buy;
 import com.dierks.homecraft.dressup.DressRules.Click;
+import com.dierks.homecraft.dressup.DressRules.Report;
 import com.dierks.homecraft.dressup.DressRules.Facts;
 import com.dierks.homecraft.dressup.DressRules.Look;
 import com.dierks.homecraft.dressup.DressRules.Mode;
@@ -180,6 +181,24 @@ class DressRulesTest {
         assertEquals(Set.of("crown_gold", "shoes_ruby"), all.without(Kind.DRESS).without(Kind.WINGS).ids(),
                 "a chestplate sends the dress and the wings away, not the crown and the shoes");
         assertEquals(List.of(), DressRules.hiding(EquipmentSlot.HAND));
+    }
+
+    /** In creative the client reports by itself where things went: what came off a slot turns up a second time. */
+    @Test
+    void creativeMakesNoSecondChestplate() {
+        for (boolean from : new boolean[]{true, false}) {
+            assertEquals(Report.REFUSE, DressRules.report(State.SKINNED, from, false),
+                    "a shift-click or the drop key took the dress off: the chestplate under it stayed on");
+            assertEquals(Report.LEAVE, DressRules.report(State.SKINNED, from, true), "really swapped out by another");
+            for (boolean out : new boolean[]{true, false}) {
+                for (State real : new State[]{State.EMPTY, State.ARMOUR, State.OTHER}) {
+                    assertEquals(Report.LEAVE, DressRules.report(real, from, out));
+                }
+                assertEquals(Report.EMPTY, DressRules.report(State.PLACEHOLDER, true, out),
+                        "the helmet went from here onto the head: it isn't here any more");
+                assertEquals(Report.REFUSE, DressRules.report(State.PLACEHOLDER, false, out), "a crown is no item");
+            }
+        }
     }
 
     // ---- making way, and showing by packets ------------------------------------------------------------------------

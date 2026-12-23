@@ -477,4 +477,24 @@ class DressArtTest {
         PackModels.write(folder, all, Set.of(), Set.of());
         assertArrayEquals(FILES.get(coat), Files.readAllBytes(folder.resolve(coat)));
     }
+
+    @Test
+    void anAssetSaysWhichDressAndWhichWingsItIs() {
+        for (Piece dress : DressCatalog.of(Piece.Kind.DRESS)) {
+            String alone = "hcm:" + DressArt.chestAsset(dress.id(), null);
+            assertEquals(dress.id(), DressArt.dressOf(alone));
+            assertNull(DressArt.wingsOf(alone));
+            for (Piece wings : DressCatalog.of(Piece.Kind.WINGS)) {
+                String both = "hcm:" + DressArt.chestAsset(dress.id(), wings.id());
+                assertEquals(dress.id(), DressArt.dressOf(both));
+                assertEquals(wings.id(), DressArt.wingsOf(both));
+                assertEquals(wings.id(), DressArt.wingsOf("hcm:" + DressArt.chestAsset(null, wings.id())));
+                assertNull(DressArt.dressOf("hcm:" + DressArt.chestAsset(null, wings.id())));
+            }
+        }
+        for (String other : new String[]{null, "minecraft:gold", "hcm:shoes_ruby", "minecraft:dress_pink", "hcm:"}) {
+            assertNull(DressArt.dressOf(other), other);
+            assertNull(DressArt.wingsOf(other), other);
+        }
+    }
 }

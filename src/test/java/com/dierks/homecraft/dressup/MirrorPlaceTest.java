@@ -95,7 +95,7 @@ class MirrorPlaceTest {
         for (MirrorPlace m : FOUR) {
             for (float yaw = -180; yaw < 180; yaw += 15) {
                 double[] p = before(m, 0, 2);
-                Image i = m.image(p[0], 64, p[1], yaw, 20, false);
+                Image i = m.image(p[0], 64, p[1], yaw, 20, false, false);
                 double lx = -Math.sin(Math.toRadians(yaw));
                 double lz = Math.cos(Math.toRadians(yaw));
                 double ix = -Math.sin(Math.toRadians(i.yaw()));
@@ -110,26 +110,97 @@ class MirrorPlaceTest {
     }
 
     @Test
-    void theReflectionStaysBehindTheGlassAndInsideTheFrame() {
+    void theReflectionStandsOnItsStageBehindTheGlass() {
         for (MirrorPlace m : FOUR) {
             for (double side = -2.5; side <= 2.5; side += 0.25) {
                 double[] p = before(m, side, 2);
-                Image i = m.image(p[0], 64.9, p[1], 0, 0, false);
-                assertEquals(MirrorFrame.FIGURE_OUT, m.out(i.x(), i.z()), 1e-9);
+                Image i = m.image(p[0], 64.9, p[1], 0, 0, false, false);
+                assertEquals(MirrorRoom.FIGURE_OUT, m.out(i.x(), i.z()), 1e-9);
                 double along = m.along(i.x(), i.z());
                 assertTrue(Math.abs(along) <= MirrorPlace.SLIDE + 1e-9 && along * side >= -1e-9, "to the side they are on");
-                Image w = m.image(p[0], 64.9, p[1], 0, 0, true);
+                Image w = m.image(p[0], 64.9, p[1], 0, 0, true, false);
                 assertTrue(Math.abs(m.along(w.x(), w.z())) <= MirrorPlace.WINGED_SLIDE + 1e-9, "wings need the room");
-                assertEquals(64 + MirrorPlace.HOP, i.y(), 1e-9, "it hops with them, not out of the frame");
+                assertEquals(64 + MirrorRoom.STAGE + MirrorRoom.HOP, i.y(), 1e-9, "it hops with them, not out of the frame");
             }
             double[] p = before(m, 0, 2);
-            assertEquals(64, m.image(p[0], 63.5, p[1], 0, 0, false).y(), 1e-9, "never through the floor");
+            assertEquals(64 + MirrorRoom.STAGE, m.image(p[0], 63.5, p[1], 0, 0, false, false).y(), 1e-9, "never into the floor");
+            assertEquals(64 + MirrorRoom.STAGE - MirrorRoom.CURTSY, m.image(p[0], 64, p[1], 0, 0, false, true).y(), 1e-9,
+                    "a crouch in a skirt is a curtsy");
+            assertEquals(MirrorRoom.pitch(-90), m.image(p[0], 64, p[1], 0, -90, false, false).pitch(),
+                    "a tall hat doesn't lean out of the case");
         }
-        assertTrue(MirrorPlace.SLIDE + 0.47 < MirrorFrame.INNER_W / 2, "arms and all");
-        // the wings: 0.62 to each side and 0.5 behind (a folded elytra), facing the glass or turned away from it
-        assertTrue(MirrorPlace.WINGED * 0.62 + MirrorPlace.WINGED_SLIDE < MirrorFrame.INNER_W / 2);
-        assertTrue(MirrorPlace.WINGED * 0.5 <= MirrorFrame.FIGURE_OUT + 1e-9);
-        assertTrue(MirrorPlace.HOP + 1.8 < MirrorFrame.INNER_H);
+    }
+
+    @Test
+    void thePlainFrameIsTheSameCase() {
+        double half = MirrorRoom.HALF_WIDE;
+        java.util.List<MirrorFrame.Bar> all = new java.util.ArrayList<>(MirrorFrame.frame());
+        all.addAll(MirrorFrame.box());
+        // a wall on every side of the room the figure needs, reaching from corner to corner
+        double[][] needs = {{-half, half, 0.05, MirrorRoom.HIGH, MirrorRoom.BACK, MirrorRoom.BACK}, // the back
+                {-half, -half, 0.05, MirrorRoom.HIGH, MirrorRoom.BACK, MirrorRoom.GLASS},
+                {half, half, 0.05, MirrorRoom.HIGH, MirrorRoom.BACK, MirrorRoom.GLASS}};
+        for (double[] n : needs) {
+            assertTrue(covered(all, n), java.util.Arrays.toString(n));
+        }
+        for (double a = -half + 0.01; a < half; a += 0.05) {
+            for (double o = MirrorRoom.BACK; o < MirrorRoom.GLASS; o += 0.05) {
+                double x = a;
+                double z = o;
+                assertTrue(all.stream().anyMatch(b -> b.a0() <= x && b.a1() >= x && b.o0() <= z && b.o1() >= z
+                        && b.y0() < 0.06), "a floor");
+                assertTrue(all.stream().anyMatch(b -> b.a0() <= x && b.a1() >= x && b.o0() <= z && b.o1() >= z
+                        && b.y1() > 2.5), "a lid");
+            }
+        }
+        for (MirrorFrame.Bar b : all) {
+            assertTrue(b.a0() < b.a1() && b.y0() < b.y1() && b.o0() < b.o1() && b.o0() > 0, b.toString());
+        }
+    }
+
+    /** Whether at every height and depth of a wall's face some bar or other stands there. */
+    private static boolean covered(List<MirrorFrame.Bar> all, double[] n) {
+        for (double y = n[2] + 0.001; y < n[3]; y += 0.1) {
+            for (double t = 0.001; t < 1; t += 0.05) {
+                double a = n[0] + (n[1] - n[0]) * t;
+                double o = n[4] + (n[5] - n[4]) * t;
+                double h = y;
+                if (all.stream().filter(b -> b.block() != org.bukkit.Material.GLASS).noneMatch(b -> b.a0() <= a + 1e-9
+                        && b.a1() >= a - 1e-9 && b.y0() <= h && b.y1() >= h && b.o0() <= o + 1e-9 && b.o1() >= o - 1e-9)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    @Test
+    void aBodyFollowsItsHeadAsTheGameTurnsIt() {
+        assertEquals(0, MirrorRoom.body(0, 50));
+        assertEquals(0, MirrorRoom.body(0, -49));
+        assertEquals(40, MirrorRoom.body(0, 90));
+        assertEquals(-40, MirrorRoom.body(0, -90));
+        assertEquals(-170, MirrorRoom.body(170, -120), 1e-4, "past the back, the short way");
+        float body = 0;
+        for (float head = 0; head <= 360; head += 10) {
+            body = MirrorRoom.body(body, MirrorPlace.wrap(head));
+            assertTrue(Math.abs(MirrorPlace.wrap(head - body)) <= 50.001);
+        }
+        assertEquals(-50, body, 1e-3, "once round, half a head behind");
+        assertTrue(MirrorRoom.straight(15) && MirrorRoom.straight(-15) && MirrorRoom.straight(355));
+        assertFalse(MirrorRoom.straight(40) || MirrorRoom.straight(180));
+    }
+
+    @Test
+    void theButtonThatPutItUpIsNoTapButAnEagerChildIsHeard() {
+        // held down: a tap every 200 ms, none of them counts
+        for (long t = 200; t < 1800; t += 200) {
+            assertTrue(MirrorRoom.stillHeld(t, 200), "" + t);
+        }
+        assertFalse(MirrorRoom.stillHeld(900, 400), "let go, and tapped again");
+        // two or three taps a second from the first moment on: heard at the very first, or after two seconds at last
+        assertFalse(MirrorRoom.stillHeld(350, 350));
+        assertFalse(MirrorRoom.stillHeld(2000, 100), "whatever the button does, it opens after two seconds");
     }
 
     @Test

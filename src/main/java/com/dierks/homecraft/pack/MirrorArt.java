@@ -1,14 +1,18 @@
 package com.dierks.homecraft.pack;
 
+import com.dierks.homecraft.dressup.MirrorRoom;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * The Wardrobe Mirror for a house, as the pack draws it ({@code hcm:house_mirror}, put up by {@code dressup.HouseMirrors}):
- * a tall gold frame with an arched top, a crown with a pink gem over it, a rose at each upper corner, and a cream and pink
- * case behind it, so it is as pretty from behind when it stands in the middle of a room. The figure in it is a real one:
- * behind it is a pale silver back, before it a pane of glass with a shine.
+ * The Wardrobe Mirror as the pack draws it ({@code hcm:house_mirror}; {@code dressup.MirrorCase} puts it up, in the
+ * Clubhouse and in people's houses): a tall gold frame with an arched top, a crown with a pink gem over it and a rose at
+ * each upper corner, before a closed cream and pink case like a little wardrobe's: gold edges and gold hearts on its back
+ * and its sides, a gold cornice round its lid. The figure in it is a real one, on a round pink stage between a pale silver
+ * back and a pane of glass with a shine, and it is seen through that glass and from nowhere else: the case has no gap, and
+ * its inside is as big as {@link MirrorRoom} says the figure needs.
  *
  * <p>One box model in three sheets, all under {@code textures/block/dressup/} like the Wardrobe's others: the metal and the
  * flowers ({@code house_mirror}), the panels ({@code house_mirror_panels}) and the glass ({@code house_mirror_glass}, the one
@@ -54,7 +58,7 @@ public final class MirrorArt {
     /** The panels' places on their sheet: {x, y, wide, high} in pixels. */
     private static final int[] INSIDE = {0, 0, 22, 40};
     private static final int[] BACK = {23, 0, 25, 41};
-    private static final int[] SIDE = {49, 0, 12, 41};
+    private static final int[] SIDE = {49, 0, 15, 41};
     private static final int[] WALL = {0, 41, 12, 22};
     /** The glass on its sheet. */
     private static final int[] PANE = {0, 0, 42, 64};
@@ -104,26 +108,117 @@ public final class MirrorArt {
         b.add(box(a - r * 0.3, u - r * 0.3, o + 1.3, a + r * 0.3, u + r * 0.3, o + 1.65, RD));
     }
 
-    /** Every box of it. */
+    /** Every box of it: the case, then the frame before it. */
     static List<Box> boxes() {
         List<Box> b = new ArrayList<>();
+        theCase(b);
+        List<Box> front = new ArrayList<>();
+        theFrame(front);
+        for (Box f : front) {
+            b.add(new Box(f.a0(), f.u0(), f.o0() + FRONT, f.a1(), f.u1(), f.o1() + FRONT, f.faces()));
+        }
+        // the glass
+        double glass = MirrorRoom.GLASS * 16;
+        b.add(new Box(-10.3, 2.6, glass, 10.3, 39.1, glass + 0.1, new Face[]{at(GLASS, PANE), null, null, null, null, null}));
+        return b;
+    }
+
+    /** How far out the frame stands (it was drawn for a shallower case). */
+    private static final double FRONT = 2.7;
+
+    /** A gold heart standing out from a panel, by its rows: {half its width, from, to}; the top row is two round halves. */
+    private static final double[][] HEART = {{1, -4.6, -3.3}, {2.2, -3.3, -1.9}, {3.3, -1.9, -0.4}, {4.2, -0.4, 1.9}};
+
+    /** The closed case behind the frame, and what stands in it. */
+    private static void theCase(List<Box> b) {
+        double back = MirrorRoom.BACK * 16;
+        double front = 12.9 + FRONT;
         Face cream = swatch(CR);
         Face side = at(PANELS, SIDE);
         Face wall = at(PANELS, WALL);
-        // the case: its back (silver inside, painted outside), its two sides, its lid
-        b.add(new Box(-12.6, 0, 0.2, 12.6, 41, 0.9, new Face[]{at(PANELS, INSIDE), cream, at(PANELS, BACK), cream, cream,
+        // its back (silver inside, painted outside), its two sides, its lid, its floor
+        b.add(new Box(-12.6, 0, 0.5, 12.6, 41, back, new Face[]{at(PANELS, INSIDE), cream, at(PANELS, BACK), cream, cream,
                 cream}));
-        b.add(new Box(11, 0, 0.9, 12.6, 41, 12.6, new Face[]{null, side, null, wall, cream, cream}));
-        b.add(new Box(-12.6, 0, 0.9, -11, 41, 12.6, new Face[]{null, wall, null, side, cream, cream}));
-        b.add(new Box(-11, 39.6, 0.9, 11, 41, 12.6, new Face[]{null, null, null, null, cream, wall}));
-        b.add(new Box(-11, 0, 0.9, 11, 0.6, 12.6, new Face[]{null, null, null, null, swatch(CR), cream}));
+        b.add(new Box(11, 0, back, 12.6, 41, front, new Face[]{null, side, null, wall, cream, cream}));
+        b.add(new Box(-12.6, 0, back, -11, 41, front, new Face[]{null, wall, null, side, cream, cream}));
+        b.add(new Box(-11, 39.6, back, 11, 41, front, new Face[]{null, null, null, null, cream, wall}));
+        b.add(new Box(-11, 0, back, 11, 0.6, front, new Face[]{null, null, null, null, cream, cream}));
+        // gold round its edges: a plinth, a cornice, the two corners at the back
+        both(b, 12.6, 0, 0.1, 13.3, 2.2, front, G);
+        both(b, 12.6, 2.2, 0.1, 13, 2.7, front, GL);
+        both(b, 12.6, 39.4, 0.1, 13.3, 41.5, front, G);
+        both(b, 12.6, 38.9, 0.1, 13, 39.4, front, GL);
+        both(b, 12.6, 2.7, 0.1, 13.05, 38.9, 1.7, G);
+        both(b, 11.6, 2.2, 0.12, 12.6, 39.4, 0.5, G);
+        b.add(box(-12.6, 0, 0.1, 12.6, 2.2, 0.5, G));
+        b.add(box(-12.6, 2.2, 0.16, 12.6, 2.7, 0.5, GL));
+        b.add(box(-12.6, 39.4, 0.1, 12.6, 41.5, 0.5, G));
+        b.add(box(-12.6, 38.9, 0.16, 12.6, 39.4, 0.5, GL));
+        b.add(box(-12.6, 41, 0.5, 12.6, 41.5, 1.7, G));
+        both(b, 11.4, 41, 1.7, 12.6, 41.5, front, G);
+        // on the lid a pink panel, and a small gold knob with a gem
+        b.add(box(-10.4, 41, 2.7, 10.4, 41.2, 14, PK));
+        b.add(box(-2.4, 41.2, 5.6, 2.4, 41.7, 10.4, GL));
+        b.add(box(-1.5, 41.7, 6.5, 1.5, 42.6, 9.5, G));
+        b.add(box(-0.8, 42.6, 7.2, 0.8, 43.6, 8.8, GM));
+        // a heart on the back, a smaller one on each side
+        for (double[] r : HEART) {
+            b.add(box(-r[0], 20.5 + r[1], 0.12, r[0], 20.5 + r[2], 0.5, G));
+            both(b, 12.6, 20.5 + r[1] * 0.55, 8 - r[0] * 0.55, 12.95, 20.5 + r[2] * 0.55, 8 + r[0] * 0.55, G);
+        }
+        both(b, 0.5, 22.4, 0.12, 3.7, 23.8, 0.5, G);
+        both(b, 1.6, 21.2, 0.06, 2.9, 22.8, 0.12, GL);
+        for (int way = -1; way <= 1; way += 2) {
+            double o = 8 + way * 1.16;
+            both(b, 12.6, 21.54, o - 0.88, 12.95, 22.32, o + 0.88, G);
+        }
+        // the figure's little stage: a gold rim, a pink cushion
+        double mid = (MirrorRoom.BACK + MirrorRoom.GLASS) * 8;
+        double top = MirrorRoom.STAGE * 16;
+        stage(b, mid, 7.5, 0.6, top - 1.2, G);
+        stage(b, mid, 7.65, top - 1.6, top - 1.1, GL);
+        stage(b, mid, 7.1, top - 1.1, top, PK);
+        curtain(b, front - 0.45);
+    }
+
+    /**
+     * A pink curtain inside, close behind the glass: three swags under the arch with a gold hem, and a fold hanging down
+     * on each side, tied back with gold. It is over everybody's head but a tall hat's, and beside every skirt.
+     */
+    private static void curtain(List<Box> b, double o) {
+        int folds = 21;
+        double wide = 21.0 / folds;
+        for (int i = 0; i < folds; i++) {
+            double a = -10.5 + i * wide;
+            double t = (a + wide / 2 + 10.5) / 7 % 1; // along its swag, 0 to 1
+            double low = 34.4 - 2.6 * Math.sin(Math.PI * t) + 0.6 * Math.abs(i - folds / 2) / folds;
+            double out = i % 2 == 0 ? 0.35 : 0;
+            b.add(box(a, low + 0.5, o - 0.35 + out, a + wide, 39.6, o + out, i % 2 == 0 ? PK : GML));
+            b.add(box(a, low, o - 0.4 + out, a + wide, low + 0.5, o + 0.08 + out, GL));
+        }
+        double[][] fall = {{9.3, 24, 34.8, PK}, {10, 14, 35, GML}, {8.6, 29, 34.6, GML}, {9.7, 11, 24, PK}};
+        for (double[] f : fall) { // {from here to the side, from, to, colour}
+            both(b, f[0], f[1], o - 0.8 - f[0] * 0.02, 11, f[2], o - 0.42 - f[0] * 0.02, (int) f[3]);
+        }
+        both(b, 9.45, 22.6, o - 1.1, 11, 23.6, o - 0.4, GL);
+    }
+
+    /** A round plate {@code r} wide each way about the figure's place, of five strips side by side. */
+    private static void stage(List<Box> b, double mid, double r, double u0, double u1, int swatch) {
+        b.add(box(-r * 0.4, u0, mid - r, r * 0.4, u1, mid + r, swatch));
+        both(b, r * 0.4, u0, mid - r * 0.8, r * 0.75, u1, mid + r * 0.8, swatch);
+        both(b, r * 0.75, u0, mid - r * 0.44, r, u1, mid + r * 0.44, swatch);
+    }
+
+    /** The gold frame: a foot, two posts, an arch, and the crown over it. */
+    private static void theFrame(List<Box> b) {
         // the foot: two steps, a heart of a gem in the middle
-        b.add(box(-13.8, 0, 11.6, 13.8, 1.8, 15.5, G));
-        b.add(box(-13.2, 1.8, 12, 13.2, 2.7, 15, GL));
-        both(b, 12.2, 0, 11.4, 14.2, 2.4, 15.8, GD);
-        b.add(box(-0.95, 0.75, 15.5, -0.05, 1.6, 15.9, GM));
-        b.add(box(0.05, 0.75, 15.5, 0.95, 1.6, 15.9, GM));
-        b.add(box(-0.55, 0.3, 15.5, 0.55, 1, 15.88, GM));
+        b.add(box(-13.8, 0, 11.6, 13.8, 1.8, 14.9, G));
+        b.add(box(-13.2, 1.8, 12, 13.2, 2.7, 14.6, GL));
+        both(b, 12.2, 0, 11.4, 14.2, 2.4, 15.2, GD);
+        b.add(box(-0.95, 0.75, 14.9, -0.05, 1.6, 15.3, GM));
+        b.add(box(0.05, 0.75, 14.9, 0.95, 1.6, 15.3, GM));
+        b.add(box(-0.55, 0.3, 14.9, 0.55, 1, 15.28, GM));
         // the posts: a dark edge, a round of gold, a bright bead at the glass, a ring now and then
         both(b, 10.7, 2.7, 12.4, 13, 39, 14.4, G);
         both(b, 12.7, 2.7, 12.2, 13.5, 39, 13.8, GD);
@@ -167,9 +262,6 @@ public final class MirrorArt {
         both(b, 4.8, 43.4, 15.1, 5.6, 44.2, 15.4, RO);
         rose(b, 11.8, 39.9, 14.5, 2.3);
         rose(b, -11.8, 39.9, 14.5, 2.3);
-        // the glass
-        b.add(new Box(-10.3, 2.6, 13.5, 10.3, 39.1, 13.6, new Face[]{at(GLASS, PANE), null, null, null, null, null}));
-        return b;
     }
 
     // ---- the sheets --------------------------------------------------------------------------------------------------------
@@ -224,11 +316,9 @@ public final class MirrorArt {
         }
         frame(t, BACK);
         frame(t, SIDE);
-        // a gold heart in the middle of the back, a smaller one over and under it, and a little one on each side
-        heart(t, BACK[0] + 12, 20, 5, GOLD, GOLD_LIGHT);
+        // a pink heart over and one under the gold one that stands out in the middle of the back
         heart(t, BACK[0] + 12, 9, 2, PINK, GEM_LIGHT);
         heart(t, BACK[0] + 12, 31, 2, PINK, GEM_LIGHT);
-        heart(t, SIDE[0] + 6, 20, 2, GOLD, GOLD_LIGHT);
         return t.px;
     }
 

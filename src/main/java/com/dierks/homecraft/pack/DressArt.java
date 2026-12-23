@@ -125,6 +125,22 @@ public final class DressArt {
         return wings == null ? dress : dress + "__" + wings;
     }
 
+    /** The wings an equipment asset ({@code hcm:} and a {@link #chestAsset}) is drawn with, or null. */
+    public static String wingsOf(String asset) {
+        String name = asset == null || !asset.startsWith(NS + ":") ? "" : asset.substring(NS.length() + 1);
+        int at = name.indexOf("__");
+        String wings = at < 0 ? name : name.substring(at + 2);
+        return wings.startsWith("wings_") ? wings : null;
+    }
+
+    /** The dress an equipment asset is of, without the wings worn with it, or null when it is no dress. */
+    public static String dressOf(String asset) {
+        String name = asset == null || !asset.startsWith(NS + ":") ? "" : asset.substring(NS.length() + 1);
+        int at = name.indexOf("__");
+        String dress = at < 0 ? name : name.substring(0, at);
+        return dress.startsWith("dress_") ? dress : null;
+    }
+
     // ---- paths -------------------------------------------------------------------------------------------------------
 
     /** A picture's place: {@code assets/hcm/textures/item/dressup/<name>.png}. */

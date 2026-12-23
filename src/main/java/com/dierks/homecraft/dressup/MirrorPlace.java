@@ -25,13 +25,9 @@ public record MirrorPlace(int x, int y, int z, int outX, int outZ) {
     static final double FAR = 4.5;
     /** Once seen, a reflection stays until its player is this much further away. */
     static final double SLACK = 0.6;
-    /** How far a reflection moves sideways and up with its player, so that it stays inside the frame. */
+    /** How far a reflection moves sideways with its player, so that it stays inside the frame; and with wings on. */
     static final double SLIDE = 0.16;
-    /** Wings reach half a block behind and beside their wearer: with them on, the reflection is this much smaller (as if
-     *  further back in the glass) and moves this little, or they would stick out of the frame when it turns. */
-    static final double WINGED = 0.84;
-    static final double WINGED_SLIDE = 0.04;
-    static final double HOP = 0.35;
+    static final double WINGED_SLIDE = 0.05;
 
     public MirrorPlace {
         if (Math.abs(outX) + Math.abs(outZ) != 1) {
@@ -104,20 +100,22 @@ public record MirrorPlace(int x, int y, int z, int outX, int outZ) {
     }
 
     /**
-     * The reflection of somebody standing at a point looking along {@code yaw} and {@code pitch}: behind the glass, a
-     * little to the side when they are, a little up when they jump, and turned as a mirror turns them. When they look at
-     * the mirror it looks back; when they turn round it shows their back.
+     * The reflection of somebody standing at a point looking along {@code yaw} and {@code pitch}: on its little stage
+     * behind the glass, a little to the side when they are, a little up when they jump, and turned as a mirror turns them.
+     * When they look at the mirror it looks back; when they turn round it shows their back.
      *
-     * @param winged whether they have wings on
+     * @param winged  whether they have wings on
+     * @param curtsy  whether they crouch in clothes that don't crouch in so small a room: the figure bends its knees
      */
-    Image image(double px, double py, double pz, float yaw, float pitch, boolean winged) {
+    Image image(double px, double py, double pz, float yaw, float pitch, boolean winged, boolean curtsy) {
         double most = winged ? WINGED_SLIDE : SLIDE;
-        double slide = Math.max(-most, Math.min(most, along(px, pz) * 0.4));
-        double hop = Math.max(0, Math.min(HOP, py - y));
+        double slide = Math.max(-most, Math.min(most, along(px, pz) * 0.2));
+        double up = MirrorRoom.STAGE + (curtsy ? -MirrorRoom.CURTSY
+                : Math.max(0, Math.min(MirrorRoom.HOP, (py - y) * MirrorRoom.SCALE)));
         ClubMirrorSpot.Spot s = spot();
-        double ix = s.x() + (outX == 0 ? slide : MirrorFrame.FIGURE_OUT * outX);
-        double iz = s.z() + (outX == 0 ? MirrorFrame.FIGURE_OUT * outZ : slide);
-        return new Image(ix, s.y() + hop, iz, wrap(outX == 0 ? 180 - yaw : -yaw), pitch);
+        double ix = s.x() + (outX == 0 ? slide : MirrorRoom.FIGURE_OUT * outX);
+        double iz = s.z() + (outX == 0 ? MirrorRoom.FIGURE_OUT * outZ : slide);
+        return new Image(ix, s.y() + up, iz, wrap(outX == 0 ? 180 - yaw : -yaw), MirrorRoom.pitch(pitch));
     }
 
     /** An angle between -180 and 180. */

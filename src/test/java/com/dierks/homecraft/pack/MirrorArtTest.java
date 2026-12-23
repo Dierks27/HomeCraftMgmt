@@ -69,15 +69,13 @@ class MirrorArtTest {
     }
 
     @Test
-    void itIsThreeBlocksTallAndLeavesRoomForTheFigure() {
+    void itIsThreeBlocksTallAndOneDeep() {
         double top = 0;
         for (MirrorArt.Box b : MirrorArt.boxes()) {
             top = Math.max(top, b.u1());
             assertTrue(b.u0() >= 0 && b.u1() <= 48, "on the floor, under the ceiling of a room three high");
-            assertTrue(b.o0() >= 0 && b.o1() <= 17, "out of the wall behind it: " + b);
+            assertTrue(b.o0() > 0 && b.o1() <= 19, "out of the wall behind it, little more than its block deep: " + b);
             assertTrue(Math.abs(b.a0()) <= 16 && Math.abs(b.a1()) <= 16, "less than half a block over the one beside it");
-            boolean cuts = b.a0() < 9 && b.a1() > -9 && b.u0() < 33 && b.u1() > 3 && b.o0() < 13.4 && b.o1() > 1;
-            assertFalse(cuts, "nothing goes through the figure: " + b);
         }
         assertEquals(48, top, 0.01);
     }

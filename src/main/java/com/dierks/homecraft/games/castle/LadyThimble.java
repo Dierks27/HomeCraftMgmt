@@ -171,7 +171,8 @@ final class LadyThimble implements CastleRoom {
             lady.takeOff(CLOUD);
         } else {
             lady.wear(CLOUD, Prop.art("castle_wish", lady.at()).scale(WIDE).upright().light(15), OVER_HAT, 0);
-            lady.wear(PICTURE, Prop.art(art, lady.at()).scale(0.62).shift(0, 0.62 * WIDE - 0.22, 0.2 * WIDE).upright()
+            // well before the cloud: a white teapot half inside a white cloud was hard to make out
+            lady.wear(PICTURE, Prop.art(art, lady.at()).scale(0.7).shift(0, 0.62 * WIDE - 0.26, 0.46).upright()
                     .light(15), OVER_HAT, 0);
         }
     }

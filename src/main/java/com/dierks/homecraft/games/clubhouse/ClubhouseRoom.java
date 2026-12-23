@@ -2229,8 +2229,8 @@ public final class ClubhouseRoom {
         if (confirm && ClubhousePlanner.high(b) && !hasHouse(plan)) {
             // edited through the update that built the great house: these are the rooms before it, and saved as this
             // house's they would have its machines, seats and ways in inside their walls
-            return List.of("&cThese are the rooms from before the update, not the new house - they can't be its save.",
-                    "&e/hcm games clubhouse discard &7builds the new house; then edit and save that.");
+            return List.of("&cThese are the rooms from before the update, not the new Clubhouse - they can't be its save.",
+                    "&e/hcm games clubhouse discard &7builds the new Clubhouse; then edit and save that.");
         }
         List<String> spots = ClubSave.spotProblems(plan, spots());
         List<int[]> dark = ClubSave.dark(plan, check, DARK_LISTED);

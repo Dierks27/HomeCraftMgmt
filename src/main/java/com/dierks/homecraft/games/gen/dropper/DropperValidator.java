@@ -26,34 +26,41 @@ import java.util.List;
  *       blocks along the ledge's edge and three moments of a walking step, walking or jumping off,
  *       at each of the tier's reaction delays, and sloppy), never touching an obstacle with the
  *       hitbox grown by r/2 and never standing on a block. The starts in between are flown by
- *       {@code DropperPlannerTest}, which holds them to r/4.</li>
- *   <li><b>Enclosure:</b> each shaft's walls are glass from the pool floor to the ledge top + 4, it has
- *       a floor and no roof, and a flood fill from the ledge (as high as a jump can reach) stays inside
- *       its own shaft.</li>
+ *       {@code DropperPlannerTest}, which holds them to r/4. On a line kind the pilots follow the witness's
+ *       own path instead ({@link DropCheck#line}, {@link LinePilot}): 180 flights, 0.08 clear.</li>
+ *   <li><b>Enclosure:</b> each shaft's walls (glass or white) stand whole from the pool floor to the ledge
+ *       top + 4 and nowhere inside it, it has a floor and no roof, and a flood
+ *       fill from the ledge (as high as a jump can reach) stays inside its own shaft.</li>
  *   <li><b>Sealed pools:</b> every water block has water or a solid block on its 4 sides and below;
  *       water is only inside pool boxes, and every block of a pool box's 3 rows is water (the game
  *       counts a move into the box as the splash); every pool box is at least 1 block inside the
  *       half.</li>
  *   <li><b>Openings and inputs:</b> each layer's opening round the witness is at least the tier's
  *       minimum, and the witness's input changes are within the tier's limit, early enough. The level
- *       is the tier's shape: its drop, pool size, number of layers and clear air over the water.</li>
+ *       is the tier's shape: its drop, pool size, number of layers and clear air over the water, and a
+ *       line kind's plates hang on its beat.</li>
  *   <li><b>The marks</b> follow {@link DropMarks#problems}, one level per letter of the mix, each
  *       ledge mark on its lime ledge and each pool mark over its water; {@code fallY} is under every
  *       pool's floor.</li>
- *   <li><b>Every op is inside the half,</b> none twice, at most {@value #MAX_OPS}.</li>
- *   <li><b>Palette lint:</b> full cubes only ({@link DropBlocks#allowed}), and water only as a still
- *       source.</li>
+ *   <li><b>Every op is inside the half,</b> none twice, at most {@link #maxOps}.</li>
+ *   <li><b>Palette lint:</b> full cubes only and invisible lamps ({@link DropBlocks#allowed}), and
+ *       water only as a still source.</li>
  *   <li><b>Signs:</b> one per level, inside the half, on the wall over its ledge facing into the
- *       shaft, reading "LEVEL i of n" in GenCopy's rules (the Long Drop's own lines on an X level).</li>
+ *       shaft, with GenCopy's lines for its level and kind ({@link DropperPlanner#signLines}).</li>
  * </ol>
  */
 public final class DropperValidator {
 
     /**
-     * The most blocks a Dropper plan may place: five Long Drops in a 144-tall half are about 33k (the
-     * walls are most of it), the shipped EEMHX about 18k.
+     * The most blocks a Dropper plan may place: 25 wide shafts are about 190k (the walls are most of it), and
+     * five Long Drops in a narrow half about 33k.
      */
-    public static final int MAX_OPS = 40_000;
+    public static final int MAX_OPS = 250_000;
+    /**
+     * The most a plan made before planner version {@value DropperPlanner#WIDE_ALGO} may place: the cap it was
+     * made under.
+     */
+    public static final int NARROW_MAX_OPS = 40_000;
     /** How a level's witness is written in the summary: {@code "level 2 witness: S7 -*"}. */
     public static final String WITNESS_PREFIX = "level %d witness: ";
     /** How a TWIN layer's second witness is written. */
@@ -78,6 +85,11 @@ public final class DropperValidator {
         return problems(plan, mix);
     }
 
+    /** The most blocks a plan of planner version {@code algo} may place. */
+    public static int maxOps(int algo) {
+        return algo >= DropperPlanner.WIDE_ALGO ? MAX_OPS : NARROW_MAX_OPS;
+    }
+
     /** Everything wrong with {@code plan} as a Dropper of {@code mix}; empty when it is proven. */
     public static List<String> problems(Plan plan, String mix) {
         List<String> out = new ArrayList<>();
@@ -92,8 +104,9 @@ public final class DropperValidator {
         }
         Box half = plan.half();
         // 7: ops inside the half, none twice, not too many
-        if (plan.ops().size() > MAX_OPS) {
-            out.add("the plan places " + plan.ops().size() + " blocks; a dropper places at most " + MAX_OPS);
+        int cap = maxOps(plan.algo());
+        if (plan.ops().size() > cap) {
+            out.add("the plan places " + plan.ops().size() + " blocks; a dropper places at most " + cap);
         }
         boolean[] seen = new boolean[(int) Math.min(Integer.MAX_VALUE, half.volume())];
         int outside = 0;
@@ -255,6 +268,9 @@ public final class DropperValidator {
                         + DropperGeometry.CLEAR_AIR + " clear");
             }
         }
+        if (tier.line() && !onItsBeat(v)) {
+            out.add(name + "'s plates don't hang on its beat, one every " + tier.gapMin() + " ticks of the fall");
+        }
         // the pool box is the water: a splash is the first move into it, so none of it may be solid
         double[] box = DropMarks.poolBox(v.pool());
         int dry = 0;
@@ -288,7 +304,8 @@ public final class DropperValidator {
             return out;
         }
         // 2: the pilots
-        List<DropCheck.Miss> misses = DropCheck.pilots(w, v, DropCheck.targets(w, v, f.crossings()), false, null);
+        List<DropCheck.Miss> misses = tier.line() ? DropCheck.line(w, v, f.result().path(), false, null)
+                : DropCheck.pilots(w, v, DropCheck.targets(w, v, f.crossings()), false, null);
         for (int k = 0; k < misses.size() && k < MISS_LINES; k++) {
             DropCheck.Miss m = misses.get(k);
             out.add(name + ": a pilot (" + m.label() + ") " + describe(m.result()));
@@ -297,6 +314,21 @@ public final class DropperValidator {
             out.add(name + ": " + (misses.size() - MISS_LINES) + " more pilots miss");
         }
         return out;
+    }
+
+    /** Whether a line kind's plates hang where its one beat puts them, from one of its first ticks on. */
+    private static boolean onItsBeat(DropCheck.View v) {
+        DropRules.Level tier = v.tier();
+        for (int first = tier.firstMin(); first <= tier.firstMax(); first++) {
+            List<Integer> rows = new ArrayList<>();
+            for (int j = 0; j < tier.layers(); j++) {
+                rows.add(v.ledgeTop() - DropSim.depthAfter(first + j * tier.gapMin()) - 1);
+            }
+            if (rows.equals(v.layerRows())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** "a hard", "an extreme": the tier's name with its article, for the shape messages. */
@@ -336,7 +368,7 @@ public final class DropperValidator {
         return out;
     }
 
-    /** Rule 3: glass walls from the floor to the ledge top + 4, a floor, no roof, nothing leaks out. */
+    /** Rule 3: walls from the floor to the ledge top + 4 and none inside, a floor, no roof, nothing leaks out. */
     private static List<String> enclosure(DropWorld w, DropCheck.View v, String name) {
         List<String> out = new ArrayList<>();
         int floor = v.surfaceY() - DropperGeometry.POOL_DEPTH - 1;
@@ -355,6 +387,17 @@ public final class DropperValidator {
         if (gaps > 0) {
             out.add(name + "'s walls have " + gaps + " block" + (gaps == 1 ? "" : "s") + " missing between its floor"
                     + " and 4 above its ledge");
+        }
+        int within = 0;
+        for (int y = floor; y <= top; y++) {
+            for (int x = v.x1(); x <= v.x2(); x++) {
+                for (int z = v.z1(); z <= v.z2(); z++) {
+                    within += w.get(x, y, z) == DropWorld.WALL ? 1 : 0;
+                }
+            }
+        }
+        if (within > 0) {
+            out.add(name + " has " + within + " block" + (within == 1 ? "" : "s") + " of wall inside its shaft");
         }
         int holes = 0;
         for (int x = v.x1(); x <= v.x2(); x++) {
@@ -389,8 +432,8 @@ public final class DropperValidator {
         int ox = v.x1() - 1;
         int oz = v.z1() - 1;
         int oy = w.half().minY();
-        int nx = DropperGeometry.INSIDE + 2;
-        int nz = DropperGeometry.INSIDE + 2;
+        int nx = v.x2() - v.x1() + 3;
+        int nz = v.z2() - v.z1() + 3;
         int ny = reach - oy + 1;
         boolean[] seen = new boolean[nx * ny * nz];
         int[] queue = new int[nx * ny * nz];
@@ -432,7 +475,7 @@ public final class DropperValidator {
         return out;
     }
 
-    /** Rule 9: one sign a level, over its ledge, facing in, "LEVEL i of n" (the Long Drop's own words on an X). */
+    /** Rule 9: one sign a level, over its ledge, facing in, with the words of its level and kind. */
     private static List<String> signProblems(Plan plan, Course c, List<DropRules.Level> tiers) {
         int n = tiers.size();
         List<String> out = new ArrayList<>();
@@ -468,8 +511,7 @@ public final class DropperValidator {
                 }
             }
             if (!found) {
-                out.add("level " + (i + 1) + " has no sign reading LEVEL " + (i + 1) + " of " + n
-                        + " on the wall over its ledge");
+                out.add("level " + (i + 1) + " has no sign reading " + want.get(0) + " on the wall over its ledge");
             }
         }
         return out;

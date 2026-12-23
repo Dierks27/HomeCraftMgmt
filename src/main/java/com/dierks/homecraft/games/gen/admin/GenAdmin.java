@@ -326,7 +326,7 @@ public final class GenAdmin implements GameAdmin {
                 }
                 if (arg == null) {
                     say(sender, "&cUsage: /hcm games gen " + verb + " " + id + " " + (def.dropper()
-                            ? "<" + DropRules.letters(def.sizeY()) + ", like " + def.tierOrMix() + ">" : def.mixed()
+                            ? "<" + DropRules.letters(def.sizeX(), def.sizeY()) + ", like " + def.tierOrMix() + ">" : def.mixed()
                             ? "<E, M and H, like " + def.tierOrMix() + ">" : "<easy|medium|hard>"));
                     return;
                 }

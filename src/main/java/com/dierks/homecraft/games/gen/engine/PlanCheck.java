@@ -54,6 +54,11 @@ public final class PlanCheck {
      * Its own validator caps it at 400,000 too.
      */
     public static final int BOAT_V4_MAX_OPS = 400_000;
+    /**
+     * The most blocks a Dropper plan of planner version {@value DropperPlanner#WIDE_ALGO} or later may place
+     * ({@link DropperValidator#MAX_OPS}, its own validator's cap): 25 wide shafts, most of it their walls.
+     */
+    public static final int DROPPER_WIDE_MAX_OPS = DropperValidator.MAX_OPS;
     /** The boat planner version from which a plan is a Mountain Run v2 (a whole mountain, not a track). */
     public static final int BOAT_MOUNTAIN_ALGO = 4;
 
@@ -63,7 +68,8 @@ public final class PlanCheck {
     /**
      * The most blocks a plan of {@code generator} at planner version {@code algo} may place: the Mountain
      * Run v2 (boat, algo {@value #BOAT_MOUNTAIN_ALGO} or later) {@value #BOAT_V4_MAX_OPS}, which is a whole
-     * mountain; golf its own validator's cap if that is ever above {@value #MAX_OPS} (golf sets its own:
+     * mountain; a Dropper of algo {@value DropperPlanner#WIDE_ALGO} or later {@link #DROPPER_WIDE_MAX_OPS};
+     * golf its own validator's cap if that is ever above {@value #MAX_OPS} (golf sets its own:
      * {@link GolfValidator#MAX_OPS}); every other generator, and an older boat plan, {@value #MAX_OPS}. Each
      * validator still holds its plans to its own, lower cap. Per plan, so a recall or a keep of an older
      * plan is held to the cap it was made under.
@@ -71,6 +77,9 @@ public final class PlanCheck {
     public static int maxOps(String generator, int algo) {
         if (Slots.BOAT.equals(generator) && algo >= BOAT_MOUNTAIN_ALGO) {
             return BOAT_V4_MAX_OPS;
+        }
+        if (Slots.DROPPER.equals(generator) && algo >= DropperPlanner.WIDE_ALGO) {
+            return DROPPER_WIDE_MAX_OPS;
         }
         return Slots.GOLF.equals(generator) ? Math.max(MAX_OPS, GolfValidator.MAX_OPS) : MAX_OPS;
     }
@@ -153,13 +162,15 @@ public final class PlanCheck {
      * except a still source ({@link Palette#POOL_WATER}) in the plan of a slot that
      * {@link Slots.Def#mayHoldWater may hold water}: a Dropper's pools (EVENTS-DROPPER-SPEC §B.1.9)
      * and golf's ponds (Course Variety §1.2), each proven sealed by its own validator. Parkour, Sky
-     * Rings and the ice boat still refuse water.
+     * Rings and the ice boat still refuse water. A Dropper may use its own blocks too
+     * ({@link Palette#dropperBlock}: its plates' shades and its lamps), and nobody else may.
      */
     public static List<String> paletteProblems(List<String> palette, Slots.Def def) {
         List<String> out = new ArrayList<>();
         boolean wet = def != null && def.mayHoldWater();
+        boolean dropper = def != null && def.dropper();
         for (String bad : Palette.problems(palette)) {
-            if (!(wet && Palette.poolWater(bad))) {
+            if (!(wet && Palette.poolWater(bad)) && !(dropper && Palette.dropperBlock(bad))) {
                 out.add(bad);
             }
         }
@@ -235,8 +246,8 @@ public final class PlanCheck {
      * {@link #generator(Planner, Plan, PlanInput)}, told whether the plan was made again from a live
      * tag ({@code rederived}, a heal). A new Dropper plan is proven against the mix it was asked for
      * ({@code in.tierOrMix()}), so a plan whose pools name another mix is refused. A heal's plan is the
-     * tag's own layout (the engine checks its hash next), and the planner may have had to find the
-     * mix it was made with, so its pools name the mix it is proven against.
+     * tag's own layout (the engine checks its hash next), whatever the slot's mix is by now, so its
+     * pools name the mix it is proven against.
      */
     public static List<String> generator(Planner planner, Plan plan, PlanInput in, boolean rederived) {
         if (plan == null) {

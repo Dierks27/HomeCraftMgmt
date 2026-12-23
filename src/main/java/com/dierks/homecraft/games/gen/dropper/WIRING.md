@@ -215,7 +215,7 @@ only: the pure package already has every piece it needs.
 ## 8. The Long Drop (the letter X)
 
 - **The row** (`DropRules.Level.EXTREME`): 128 down, 8 plates, pool 6 (the letter's identity for recall:
-  `DropMarks.POOL_SIZES` is 5, 6, 7, 11), everything else Hard's proof strength (opening 2, r 0.25,
+  `DropMarks.POOL_SIZES` was 5, 6, 7, 11 then), everything else Hard's proof strength (opening 2, r 0.25,
   delays {0, 1, 2}, aim 5), up to 5 input changes, no lights, no TWIN. Four columns came with it:
   `tickGaps` (its first/gap are walk-off ticks, 18-19 then 6-7, mapped by `DropSim.depthAfter`, so the
   plates come 0.3-0.35 s apart at every depth), `decoys` 2, `decoyChance` 0.5, `minOffset` 0.5.
@@ -232,3 +232,24 @@ only: the pure package already has every piece it needs.
   levels still to plan", so the Long Drop, last in EEMHX, inherits most of it; `MAX_OPS` is 40,000.
 - **Goldens**: the nine E/M/H hashes did not move and **`ALGO` is still 1**; the X goldens stand in
   `LegacyBoxes.tall` (64 × 144 × 16 at the 0.35 spot).
+
+## 9. Wide shafts, line kinds and shades (planner version 2)
+
+- **Two layouts**, chosen by the half's width (`DropperGeometry.wide`, 82 or more). Narrow is §2's: 11 x 11
+  inside, one row of five. Wide is a grid of 16-block cells, five to a row, shafts 15 x 15 inside (the
+  Tube 9 x 9, in the middle of its cell). `DropRules.MAX_LEVELS` is 25. `mixProblem(mix, plots, sizeX, sizeY,
+  example)` refuses a line kind on a narrow half.
+- **Line kinds** (P, S, G, T, Z, L, N; `DropRules.Level.line`): their holes follow a drawn line, too far apart
+  to be aimed at one by one. The witness is drawn by `DropperPlanner.drawLine`, and the pilots
+  (`LinePilot`, `DropCheck.line`) follow the path it flew. A level that fails is redrawn, never widened.
+- **A letter is read back from two numbers**, the pool's size and the drop (`DropMarks.mix`): Medium and Tube
+  share a pool of 7.
+- **Shades** (`DropBlocks.FAMILIES`): one colour family a shaft, four shades from dark to light. Walls toward
+  another cell are white, outside ones clear glass. Invisible lamps (`Palette.LAMP`) stand over every plate
+  and over the water. `Palette.DROPPER_BLOCKS` holds what only a Dropper may place; `OldAreas.ours` counts
+  it as ours everywhere.
+- **`ALGO` is 2.** A plan of version 1 is judged by its own blocks, as before
+  (`src/test/resources/gen/dropper/0.70.0.txt` keeps eight of them). `rederive` tries only the mix it is
+  given; `GenService` reads it from the live course (`dropperMix`).
+- **Caps**: 250,000 blocks from version 2 on (`DropperValidator.maxOps`, `PlanCheck.maxOps`), 40,000 before;
+  the work budget is 3,000,000 (25 levels of every kind take about 300,000).

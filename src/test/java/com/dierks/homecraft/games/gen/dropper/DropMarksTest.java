@@ -177,15 +177,22 @@ class DropMarksTest {
     }
 
     @Test
-    void aDropperHasAtMostFiveLevels() {
+    void aDropperHasAtMostTwentyFiveLevels() {
+        Course full = row(25);
+        assertEquals(25, DropMarks.levels(full), "twenty-four pairs and a finish");
+        assertEquals(List.of(), DropMarks.problems(full), "twenty-five are fine");
+        assertTrue(String.join("; ", DropMarks.problems(row(26))).contains("at most 25"), "one more is too many");
+    }
+
+    /** {@code levels} medium levels side by side. */
+    private static Course row(int levels) {
         List<Course.Mark> cps = new ArrayList<>();
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < levels - 1; i++) {
             cps.add(DropMarks.pool(10.5 + 12 * i, 176, 8.5, 7));
             cps.add(DropMarks.ledge(22.5 + 12 * i, 216, 3.5));
         }
-        Course six = course(new Course.Spot(10.5, 216, 3.5, 0, 30), cps, DropMarks.pool(70.5, 176, 8.5, 7), 160.0);
-        assertEquals(6, DropMarks.levels(six), "five pairs and a finish");
-        assertTrue(String.join("; ", DropMarks.problems(six)).contains("at most 5"), "six levels is one too many");
+        return course(new Course.Spot(10.5, 216, 3.5, 0, 30), cps,
+                DropMarks.pool(10.5 + 12 * (levels - 1), 176, 8.5, 7), 160.0);
     }
 
     @Test
@@ -197,6 +204,8 @@ class DropMarksTest {
         Course away = c.withFinish(DropMarks.pool(60.5, 184, 7.5, 11));
         assertTrue(String.join("; ", DropMarks.problems(away)).contains("isn't under its ledge"),
                 "a pool in another shaft");
+        Course far = c.withFinish(DropMarks.pool(22.5, 184, 17.5, 11));
+        assertEquals(List.of(), DropMarks.problems(far), "14 along is still under it: a wide shaft is 15 a side");
         Course high = c.withFallY(175.0);
         assertTrue(String.join("; ", DropMarks.problems(high)).contains("fall height"),
                 "a fall line above the lowest pool floor (172) would void a splash");
@@ -208,15 +217,23 @@ class DropMarksTest {
     // ---- reading a planned course back ---------------------------------------------------------------
 
     @Test
-    void theMixReadsBackFromThePools() {
-        assertEquals(List.of(5, 6, 7, 11), DropMarks.POOL_SIZES, "Hard 5, the Long Drop 6, Medium 7, Easy 11");
+    void theMixReadsBackFromThePoolsAndTheDrops() {
+        assertEquals(List.of(5, 6, 7, 8, 9, 10, 11), DropMarks.POOL_SIZES, "Hard's 5 to Easy's 11");
         assertEquals("EEMMH", DropMarks.mix(DropperFixtures.course(DropperFixtures.plan("EEMMH", 1))),
                 "11, 11, 7, 7 and 5 a side: EEMMH");
         assertEquals("EEMHX", DropMarks.mix(DropperFixtures.course(DropperFixtures.plan("EEMHX", 1))),
                 "11, 11, 7, 5 and 6 a side: EEMHX");
+        for (String mix : List.of(DropperFixtures.DROP, DropperFixtures.DEEP, DropperFixtures.TOWER)) {
+            assertEquals(mix, DropMarks.mix(DropperFixtures.course(DropperFixtures.widePlan(mix, 1))),
+                    "every kind reads back");
+        }
         assertEquals("ME", DropMarks.mix(twoLevels()), "the hand-written one: a 7 then an 11");
+        assertEquals("MT", DropMarks.mix(twoLevels().withFinish(DropMarks.pool(22.5, 216 - 152, 7.5, 7))),
+                "a 7 again, but 152 down: a Tube, not a Medium");
+        assertNull(DropMarks.mix(twoLevels().withFinish(DropMarks.pool(22.5, 185, 7.5, 11))),
+                "an 11 only 31 down is no Easy: the drop counts as much as the pool");
         Course odd = twoLevels().withFinish(DropMarks.pool(22.5, 184, 7.5, 9));
-        assertNull(DropMarks.mix(odd), "a 9 x 9 pool names no tier");
+        assertNull(DropMarks.mix(odd), "a 9 x 9 pool 32 down names no kind");
         assertNull(DropMarks.mix(null), "nor does nothing");
     }
 

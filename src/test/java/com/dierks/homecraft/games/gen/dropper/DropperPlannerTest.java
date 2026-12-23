@@ -33,6 +33,7 @@ import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -80,7 +81,7 @@ class DropperPlannerTest {
     /**
      * Plan {@code seeds} seeds of {@code mix} (half A and B by turns, in parallel: plans are pure and
      * independent) and check every one: it plans (so its own validator passed), it places at most
-     * 40,000 blocks, all inside its half, within its work budget (a typical plan well under it: 50k
+     * 40,000 blocks, all inside its half, within its work budget (a typical plan well under it: 60k
      * for E, M and H, 250k with a Long Drop); no level ever falls back to the straight drop; and the
      * layouts differ.
      */
@@ -124,12 +125,12 @@ class DropperPlannerTest {
                 }
             }
         });
-        long typical = mix.contains("X") ? 250_000 : 50_000;
+        long typical = mix.contains("X") ? 250_000 : 60_000;
         assertTrue(failed.isEmpty(), mix + ": every seed plans and passes the validator; these didn't: "
                 + new TreeMap<>(failed).entrySet().stream().limit(5).toList());
         assertTrue(hashes.size() >= seeds * 95 / 100, mix + ": at least 95% of the layouts are different: "
                 + hashes.size() + " of " + seeds);
-        assertTrue(maxOps.get() <= DropperValidator.MAX_OPS, mix + ": at most 40,000 blocks: " + maxOps.get());
+        assertTrue(maxOps.get() <= 40_000, mix + ": within the block cap: " + maxOps.get());
         assertEquals(0, outside.get(), mix + ": every block inside its half");
         assertTrue(maxWork.get() <= DropperPlanner.WORK_BUDGET, mix + ": within the work budget: " + maxWork.get());
         assertTrue(totalWork.get() / seeds < typical, mix + ": a typical plan flies under " + typical / 1000
@@ -146,24 +147,221 @@ class DropperPlannerTest {
         }
     }
 
+    // ---- wide halves, every kind ------------------------------------------------------------------------
+
+    /**
+     * Every shipped wide mix, one of each narrow letter, and ten each of the two hardest kinds to draw, at all
+     * four spots and in both halves (the falls are worked out in absolute numbers, so where a course
+     * stands matters): all plan and pass the validator within the budget, hardly a level falls back to the
+     * straight drop, and a recalled or kept copy of any would be proven where it is moved.
+     */
+    @Test
+    void wideDroppersOfEveryMixPlanAtEverySpotInBothHalves() {
+        record Case(String mix, int z, char half, int seed) {
+        }
+        List<Case> cases = new ArrayList<>();
+        for (String mix : List.of(DropperFixtures.DROP, DropperFixtures.DEEP, DropperFixtures.TOWER, "EEMHX",
+                "NNNNNNNNNN", "LLLLLLLLLL")) {
+            for (int z : DropperFixtures.WIDE_Z) {
+                for (char h : new char[]{'A', 'B'}) {
+                    for (int n = 0; n < 8; n++) {
+                        cases.add(new Case(mix, z, h, n + (h == 'A' ? 0 : 100)));
+                    }
+                }
+            }
+        }
+        List<String> failed = Collections.synchronizedList(new ArrayList<>());
+        AtomicInteger levels = new AtomicInteger();
+        AtomicInteger straight = new AtomicInteger();
+        AtomicInteger maxOps = new AtomicInteger();
+        AtomicLong maxWork = new AtomicLong();
+        cases.parallelStream().forEach(c -> {
+            try {
+                PlanInput in = DropperFixtures.wideInput(c.mix(), c.seed(), c.z(), c.half());
+                DropperPlanner.Build b = PLANNER.build(in, false);
+                levels.addAndGet(b.levels().size());
+                straight.addAndGet(b.safeLevels());
+                maxOps.accumulateAndGet(b.plan().ops().size(), Math::max);
+                maxWork.accumulateAndGet(b.work(), Math::max);
+                for (BlockOp op : b.plan().ops()) {
+                    if (!in.half().contains(op.x(), op.y(), op.z())) {
+                        failed.add(c + ": a block outside its half");
+                        break;
+                    }
+                }
+            } catch (GenFailed e) {
+                failed.add(c + ": " + e.getMessage());
+            }
+        });
+        assertEquals(List.of(), failed, "every one plans and passes the validator");
+        assertTrue(straight.get() * 200 < levels.get(), "fewer than 1 straight level in 200: " + straight.get() + " of "
+                + levels.get());
+        assertTrue(maxOps.get() < 200_000, "the biggest places " + maxOps.get() + " blocks, well under the cap");
+        assertTrue(maxWork.get() < 1_000_000, "and none comes near the work budget: " + maxWork.get());
+    }
+
+    /** A line kind's holes move from plate to plate as much as its row asks, and its Swirl turns one way all down. */
+    @Test
+    void aLineKindsHolesFollowItsLine() {
+        for (int n = 0; n < 3; n++) {
+            DropperPlanner.Build b = build(DropperFixtures.TOWER, n);
+            Plan p = b.plan();
+            for (DropperPlanner.LevelPlan lp : b.levels()) {
+                DropRules.Level tier = lp.tier();
+                if (!tier.line()) {
+                    continue;
+                }
+                String where = "seed " + n + " level " + (lp.index() + 1) + " (" + tier + ")";
+                assertFalse(lp.safe(), where + ": drawn, not the straight fallback");
+                DropCheck.View v = DropperFixtures.view(p, lp.index(), tier);
+                List<double[]> at = DropCheck.witness(DropperFixtures.world(p), v, lp.witness(), tier.tube()).crossings();
+                double sum = 0;
+                for (int j = 1; j < at.size(); j++) {
+                    double move = Math.hypot(at.get(j)[0] - at.get(j - 1)[0], at.get(j)[1] - at.get(j - 1)[1]);
+                    assertTrue(move >= tier.minOffset() - 1e-6, where + ": plate " + (j + 1) + " moves " + move);
+                    assertEquals(tier.gapMin(), Math.round(at.get(j)[2] - at.get(j - 1)[2]), 1, where + ": on its beat");
+                    sum += move;
+                }
+                assertTrue(sum / (at.size() - 1) >= tier.meanMove() - 1e-6, where + ": " + sum / (at.size() - 1)
+                        + " a plate on average");
+                assertTrue(lp.witness().changes(lp.forward()) <= DropRules.LINE_CHANGES, where + ": " + lp.witness());
+                for (DropperPlanner.Rect hole : lp.open()) {
+                    assertTrue(hole.sizeX() >= tier.opening() && hole.sizeX() <= tier.opening() + 1
+                            && hole.sizeZ() >= tier.opening() && hole.sizeZ() <= tier.opening() + 1,
+                            where + ": its holes are never widened: " + hole.size());
+                }
+                if (tier == DropRules.Level.SWIRL) {
+                    List<DropProgram.Dir> compass = DropProgram.Dir.compass();
+                    List<DropProgram.Segment> keys = lp.witness().segments();
+                    int way = Math.floorMod(compass.indexOf(keys.get(1).dir()) - compass.indexOf(keys.get(0).dir()), 8);
+                    assertTrue(way == 1 || way == 7, where + ": an eighth of a circle a turn: " + lp.witness());
+                    for (int k = 1; k < keys.size(); k++) {
+                        assertEquals(way, Math.floorMod(compass.indexOf(keys.get(k).dir())
+                                - compass.indexOf(keys.get(k - 1).dir()), 8), where + ": always the same way round");
+                        if (k > 1 && k < keys.size() - 1) {
+                            assertEquals(keys.get(1).ticks(), keys.get(k).ticks(), where + ": at one pace");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static DropperPlanner.Build build(String mix, int n) {
+        try {
+            return PLANNER.build(DropperFixtures.wideInput(mix, n, DropperFixtures.WIDE_Z.get(0), 'A'), false);
+        } catch (GenFailed e) {
+            throw new AssertionError(mix + " seed " + n + " plans: " + e.getMessage(), e);
+        }
+    }
+
+    /** Every plate of a Picture is the level's one picture, upright from the ledge, open in its middle. */
+    @Test
+    void everyPlateOfAPictureIsItsPictureRoundTheWayDown() {
+        Set<Integer> seen = new java.util.TreeSet<>();
+        for (int n = 0; n < 16; n++) {
+            DropperPlanner.LevelPlan lp = build("P", n).levels().get(0);
+            Plan p = DropperFixtures.widePlan("P", n);
+            seen.add(lp.shapes()[0].a());
+            for (int j = 0; j < lp.rows().length; j++) {
+                assertEquals(lp.shapes()[0], lp.shapes()[j], "seed " + n + ": one picture a level");
+                DropperPlanner.Rect o = lp.open()[j];
+                int cx = Math.floorDiv(o.x1() + o.x2(), 2);
+                int cz = Math.floorDiv(o.z1() + o.z2(), 2);
+                for (int x = lp.shaft().x1(); x <= lp.shaft().x2(); x++) {
+                    for (int z = lp.shaft().z1(); z <= lp.shaft().z2(); z++) {
+                        boolean drawn = LayerKit.picture(lp.shapes()[j].a(), lp.forward(), x - cx, z - cz);
+                        String is = DropperFixtures.blockAt(p, x, lp.rows()[j], z);
+                        if (is != null) {
+                            assertTrue(drawn, "seed " + n + ": nothing solid but the picture");
+                            assertEquals(DropBlocks.shade(0, j), is, "in the plate's shade");
+                        } else if (drawn) {
+                            assertTrue(o.grow(1).contains(x, z), "and it is whole but for the way through");
+                        }
+                    }
+                }
+                assertTrue(o.sizeX() >= 3 && o.sizeZ() >= 3, "a middle three wide at least");
+            }
+        }
+        assertEquals(Set.of(0, 1, 2, 3), seen, "all four are drawn");
+    }
+
+    @Test
+    void theWallsPlatesAndLampsOfAWideDropperAreWhereTheyShouldBe() {
+        for (String mix : List.of(DropperFixtures.DROP, DropperFixtures.TOWER)) {
+            DropperPlanner.Build b = build(mix, 0);
+            Plan p = DropperFixtures.widePlan(mix, 0);
+            for (DropperPlanner.LevelPlan lp : b.levels()) {
+                DropperGeometry.Shaft s = lp.shaft();
+                int i = lp.index();
+                String where = mix + " level " + (i + 1);
+                int top = s.wallTop();
+                int mid = s.z1() + s.side() / 2;
+                boolean east = i % 5 < 4;
+                assertEquals(east ? DropBlocks.WHITE_WALL : DropBlocks.GLASS,
+                        DropperFixtures.blockAt(p, s.x2() + 1, top, mid), where + "'s wall along +x: white toward a cell");
+                assertEquals(i % 5 > 0 ? DropBlocks.WHITE_WALL : DropBlocks.GLASS,
+                        DropperFixtures.blockAt(p, s.x1() - 1, top, mid), where + "'s along -x");
+                boolean south = i / 5 < (mix.length() - 1) / 5;
+                assertEquals(south ? DropBlocks.WHITE_WALL : DropBlocks.GLASS,
+                        DropperFixtures.blockAt(p, s.x1() + s.side() / 2, top, s.z2() + 1), where + "'s along +z");
+                for (int j = 0; j < lp.rows().length; j++) {
+                    for (int x = s.x1(); x <= s.x2(); x++) {
+                        for (int z = s.z1(); z <= s.z2(); z++) {
+                            String is = DropperFixtures.blockAt(p, x, lp.rows()[j], z);
+                            assertTrue(is == null || is.equals(DropBlocks.shade(i, j)) || is.equals(DropBlocks.LIGHT)
+                                    && j < lp.tier().litLayers(), where + " plate " + (j + 1) + " is one shade: " + is);
+                            assertLamp(p, s, x, lp.rows()[j] + 1, z, where + " over plate " + (j + 1));
+                        }
+                    }
+                }
+                int surface = DropperGeometry.surface(s, lp.tier());
+                for (int x = s.x1(); x <= s.x2(); x++) {
+                    for (int z = s.z1(); z <= s.z2(); z++) {
+                        assertLamp(p, s, x, surface, z, where + " over the water");
+                        for (int y = s.ledgeRow(); y <= p.half().maxY(); y++) {
+                            assertNotEquals(DropBlocks.LAMP, DropperFixtures.blockAt(p, x, y, z),
+                                    where + ": no lamp from the ledge up");
+                        }
+                        String under = DropperFixtures.blockAt(p, x, DropperGeometry.floorRow(s, lp.tier()), z);
+                        assertEquals(i == mix.length() - 1 ? DropBlocks.RIM_LAST : DropBlocks.RIM, under,
+                                where + ": the pool's floor is its rim's, no lanterns");
+                    }
+                }
+            }
+        }
+    }
+
+    private static void assertLamp(Plan p, DropperGeometry.Shaft s, int x, int y, int z, String where) {
+        boolean lamp = (x - s.x1()) % 3 == 1 && (z - s.z1()) % 3 == 1;
+        assertEquals(lamp ? DropBlocks.LAMP : null, DropperFixtures.blockAt(p, x, y, z),
+                where + ": a lamp every third block, and nothing else, at " + x + "," + y + "," + z);
+    }
+
     // ---- pinned and repeatable ----------------------------------------------------------------------
 
     @Test
     void threeSeedsOfEachMixMakeExactlyThePinnedLayouts() {
-        // Re-pinned in C1 for TrialKind.DROPPER (the kind is part of the plan hash); ALGO stays 1, since
-        // no dropper had been built with the stand-in kind (WIRING.md §1). The Long Drop (X) added its own
-        // rows in the tall box (LegacyBoxes.tall) and changed nothing an E, M or H level draws, so the first
-        // nine stayed as they were and ALGO is still 1: the live editions stay re-derivable.
+        // Planner version 2: the plates' shades, the lamps, the white walls between shafts and Hard's own
+        // offset rule changed every layout, and the wide halves came with every kind of level. The first five
+        // stand in the narrow boxes (LegacyBoxes), as version 1's did, the last three in the first wide half.
         Map<String, List<String>> golden = Map.of(
-                "EEE", List.of("ae04f1bbb4f0", "001bcd1cdc57", "32bc511dd1f2"),
-                "EEMMH", List.of("85276ccc6388", "2bf1c8ef5950", "6587e2722bd9"),
-                "HHHHH", List.of("38d96b8dac98", "fd9a863103f6", "b24172a9cb4a"),
-                "EEMHX", List.of("a82b38e53152", "176900d2d88a", "f76aafefdb19"),
-                "XXXXX", List.of("20fcc59e9eb5", "aae307e1aec6", "03ecaeb85290"));
+                "EEE", List.of("2c9ea30d1a6a", "3ea71c6773c3", "aea7cd8ea073"),
+                "EEMMH", List.of("637e0b210904", "a7ac706d1aec", "436e06d4dbc6"),
+                "HHHHH", List.of("59e11cdff415", "e9e3a7c07456", "dd443d7a6249"),
+                "EEMHX", List.of("525bf6eff158", "53bae524e967", "4c814e052de0"),
+                "XXXXX", List.of("f2f81a3c17fe", "ae637379639f", "ed61e170e4cf"),
+                DropperFixtures.DROP, List.of("e90d0cae4dc0", "234123060abc", "6468eafbafa8"),
+                DropperFixtures.DEEP, List.of("20a041969612", "ac27a8ca2785", "e5e7f5063fe9"),
+                DropperFixtures.TOWER, List.of("7cdc47be2190", "ef909bfeffc6", "44848d4016c8"));
         Map<String, List<String>> made = new java.util.TreeMap<>();
-        for (String mix : golden.keySet()) {
+        for (String mix : List.of("EEE", "EEMMH", "HHHHH", "EEMHX", "XXXXX")) {
             made.put(mix, List.of(DropperFixtures.plan(mix, 0).hash(), DropperFixtures.plan(mix, 1).hash(),
                     DropperFixtures.plan(mix, 2).hash()));
+        }
+        for (String mix : List.of(DropperFixtures.DROP, DropperFixtures.DEEP, DropperFixtures.TOWER)) {
+            made.put(mix, List.of(DropperFixtures.widePlan(mix, 0).hash(), DropperFixtures.widePlan(mix, 1).hash(),
+                    DropperFixtures.widePlan(mix, 2).hash()));
         }
         assertEquals(new java.util.TreeMap<>(golden), made,
                 "a change to what the planner makes for a seed bumps ALGO and re-pins these");
@@ -271,6 +469,60 @@ class DropperPlannerTest {
                 + " didn't reach the water with r/4 to spare: " + missed.stream().limit(5).toList());
     }
 
+    /**
+     * The same for the line kinds, who follow the witness's line: from every 0.15 blocks of the ledge's edge
+     * and twelve moments strictly inside one walking step, walking and jumping, on time and a tick late.
+     * Nobody who flies the line touches anything.
+     */
+    @Test
+    void linePilotsLeavingBetweenTheSampledStartsNeverTouchAnything() {
+        List<String> missed = Collections.synchronizedList(new ArrayList<>());
+        AtomicInteger flown = new AtomicInteger();
+        record Case(String mix, int n) {
+        }
+        List<Case> cases = new ArrayList<>();
+        for (int n = 0; n < 6; n++) {
+            for (String mix : List.of(DropperFixtures.DROP, DropperFixtures.DEEP, DropperFixtures.TOWER, "NNNNNNNNNN")) {
+                cases.add(new Case(mix, n));
+            }
+        }
+        cases.parallelStream().forEach(c -> {
+            Plan p = DropperFixtures.widePlan(c.mix(), c.n());
+            DropWorld w = DropperFixtures.world(p);
+            List<DropRules.Level> tiers = DropRules.levels(c.mix());
+            for (int i = 0; i < tiers.size(); i++) {
+                DropRules.Level tier = tiers.get(i);
+                if (!tier.line()) {
+                    continue;
+                }
+                DropCheck.View v = DropperFixtures.view(p, i, tier);
+                List<double[]> path = DropCheck.witness(w, v, DropperFixtures.witness(p, i), tier.tube()).result().path();
+                for (int e = -8; e <= 8; e++) {
+                    for (int t = 0; t < 12; t++) {
+                        for (int late = 0; late <= 1; late++) {
+                            for (boolean jump : new boolean[]{false, true}) {
+                                double exit = 0.15 * e;
+                                double timing = 0.04 + 0.08 * t;
+                                DropRun.Result r = DropRun.fly(w, DropPilot.start(v.edgeX(), v.edgeZ(), v.fx(), v.fz(),
+                                                -v.fz(), v.fx(), exit, timing, v.ledgeTop(), jump),
+                                        new LinePilot(path, late, 0, v.fx(), v.fz()), 0, DropSim.MAX_TICKS, Double.NaN,
+                                        false);
+                                flown.incrementAndGet();
+                                if (!r.splashed()) {
+                                    missed.add(c + " level " + (i + 1) + ": " + (jump ? "jump" : "walk") + " off at "
+                                            + exit + ", step " + timing + ", " + late + " late: " + r.outcome());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        assertTrue(flown.get() > 200_000, "a real sample of starts was flown: " + flown);
+        assertTrue(missed.isEmpty(), missed.size() + " of " + flown + " didn't reach the water: "
+                + missed.stream().limit(5).toList());
+    }
+
     // ---- never missing a level --------------------------------------------------------------------
 
     @Test
@@ -290,6 +542,13 @@ class DropperPlannerTest {
                                 + k + "): " + lp.open()[j].size());
                     }
                 }
+            }
+        }
+        for (int n = 0; n < 8; n++) {
+            for (int z : DropperFixtures.WIDE_Z) {
+                String mix = "EMHXPSGTZLN";
+                DropperPlanner.Build b = PLANNER.build(DropperFixtures.wideInput(mix, n, z, n % 2 == 0 ? 'A' : 'B'), true);
+                assertEquals(mix.length(), b.safeLevels(), "every kind has a proven straight drop in a wide shaft too");
             }
         }
     }
@@ -312,8 +571,8 @@ class DropperPlannerTest {
         assertInstanceOf(Planner.class, PLANNER, "a Fresh Courses generator");
         assertEquals("dropper", PLANNER.id(), "generator id dropper");
         assertEquals(DropperSlots.DROPPER, PLANNER.id(), "the id its slots name");
-        assertEquals(1, PLANNER.algo(), "version 1");
-        assertEquals(600_000, DropperPlanner.WORK_BUDGET, "the budget GenService.WORK gives it");
+        assertEquals(2, PLANNER.algo(), "version 2");
+        assertEquals(3_000_000, DropperPlanner.WORK_BUDGET, "the budget GenService.WORK gives it");
         for (Slots.Def d : DropperSlots.ALL) {
             assertEquals(PLANNER.id(), d.generator(), d.id() + " is made by it");
             assertEquals(Slots.GAME_TRIALS, d.game(), d.id() + "'s row is an ordinary trials row");
@@ -348,9 +607,12 @@ class DropperPlannerTest {
         GenTag tag = tag(p, DropRules.refMs("EEMMH"));
         PlanInput in = DropperFixtures.input("EEMMH", 99, 'A');
         assertEquals(p.hash(), PLANNER.rederive(in, tag).hash(), "the tag's seed, not the input's, makes the layout");
-        PlanInput changed = DropperFixtures.input("EEEEE", 99, 'A');
-        assertEquals(p.hash(), PLANNER.rederive(changed, tag).hash(),
-                "an admin changed the mix since: the mixes with the tag's reference time are tried");
+        PlanInput read = DropperFixtures.input(DropMarks.mix(DropperFixtures.course(p)), 99, 'A');
+        assertEquals(p.hash(), PLANNER.rederive(read, tag).hash(),
+                "an admin changed the mix since: the engine reads it back from the live course's pools");
+        GenFailed e = assertThrows(GenFailed.class, () -> PLANNER.rederive(DropperFixtures.input("EEEEE", 99, 'A'), tag),
+                "only the mix it is given is tried");
+        assertTrue(e.getMessage().contains("as EEEEE"), "and said: " + e.getMessage());
         assertEquals(PLANNER.plan(in).hash(), PLANNER.rederive(in, null).hash(), "no tag: just a plan of the input");
     }
 
@@ -358,11 +620,11 @@ class DropperPlannerTest {
     void aTagTheSeedNoLongerMakesOrAnOlderVersionIsRefused() {
         Plan p = DropperFixtures.plan("EEE", 4);
         PlanInput in = DropperFixtures.input("EEE", 4, 'A');
-        GenTag wrong = new GenTag("fresh_dropper_easy", "dropper", 1, DropperFixtures.DAY, 0, p.seed(), 'A',
+        GenTag wrong = new GenTag("fresh_dropper_easy", "dropper", 2, DropperFixtures.DAY, 0, p.seed(), 'A',
                 "000000000000", DropRules.refMs("EEE"), 0, 0, List.of(), List.of(), 0, 7);
         GenFailed e = assertThrows(GenFailed.class, () -> PLANNER.rederive(in, wrong), "a hash it no longer makes");
         assertTrue(e.getMessage().contains("no longer makes"), "said plainly: " + e.getMessage());
-        GenTag old = new GenTag("fresh_dropper_easy", "dropper", 2, DropperFixtures.DAY, 0, p.seed(), 'A',
+        GenTag old = new GenTag("fresh_dropper_easy", "dropper", 1, DropperFixtures.DAY, 0, p.seed(), 'A',
                 p.hash(), DropRules.refMs("EEE"), 0, 0, List.of(), List.of(), 0, 7);
         assertThrows(GenFailed.class, () -> PLANNER.rederive(in, old), "another version's layout isn't re-derived");
     }
@@ -484,7 +746,7 @@ class DropperPlannerTest {
         assertNull(DropperPlanner.widen(s, atWall, s.x1() - 1, s.z1() + 1), "never through the wall");
         assertNull(DropperPlanner.widen(s, open, s.x1() + 5, s.z1() + 5), "a hit inside it can't widen it");
         assertEquals(2, DropperPlanner.WIDENINGS, "at most twice a layer, then the level is redrawn");
-        assertEquals(20, DropperPlanner.REDRAWS, "at most 20 redraws, then the straight drop");
+        assertEquals(80, DropperPlanner.REDRAWS, "at most 80 redraws, then the straight drop");
     }
 
     @Test
@@ -538,16 +800,17 @@ class DropperPlannerTest {
                 for (int x = v.x1(); x <= v.x2(); x++) {
                     for (int z = v.z1(); z <= v.z2(); z++) {
                         String b = DropperFixtures.blockAt(p, x, row, z);
-                        assertTrue(b == null || b.equals(DropBlocks.plate(i)) || b.equals(DropBlocks.LIGHT),
-                                "level " + (i + 1) + "'s obstacles are its own colour or guide lights: " + b);
+                        assertTrue(b == null || b.equals(DropBlocks.shade(i, v.layerRows().indexOf(row)))
+                                || b.equals(DropBlocks.LIGHT),
+                                "level " + (i + 1) + "'s plates are one shade each, or guide lights: " + b);
                     }
                 }
             }
             assertEquals(DropBlocks.LEDGE, DropperFixtures.blockAt(p, v.ledge()[0], v.ledgeTop() - 1, v.ledge()[1]),
                     "level " + (i + 1) + "'s ledge is lime, the start colour");
             String wall = DropperFixtures.blockAt(p, v.x1() + 5, v.ledgeTop(), v.z1() - 1);
-            assertEquals(DropBlocks.glass(i), wall, "level " + (i + 1) + "'s walls are its own glass");
-            if (!tier.wholeFloor()) {
+            assertEquals("minecraft:glass", wall, "level " + (i + 1) + "'s outside walls are clear glass");
+            if (!tier.wholeFloor(DropperGeometry.INSIDE)) {
                 String rim = i == 4 ? DropBlocks.RIM_LAST : DropBlocks.RIM;
                 double[] box = DropMarks.poolBox(DropMarks.poolOf(c, i));
                 int rx = (int) box[0] > v.x1() ? (int) box[0] - 1 : (int) box[3];
@@ -560,8 +823,8 @@ class DropperPlannerTest {
             }
         }
         DropCheck.View first = DropperFixtures.view(p, 0, DropRules.Level.EASY);
-        assertEquals("minecraft:glass", DropperFixtures.blockAt(p, first.x2() + 1, first.ledgeTop(), first.z1() + 3),
-                "the wall two shafts share is clear glass");
+        assertEquals("minecraft:white_concrete", DropperFixtures.blockAt(p, first.x2() + 1, first.ledgeTop(),
+                first.z1() + 3), "the wall two shafts share is white: the next one's colours don't show through");
     }
 
     @Test
@@ -606,7 +869,7 @@ class DropperPlannerTest {
         }
         assertTrue(p.summary().get(0).contains("(EEMHX)"), "the first line names the mix: " + p.summary().get(0));
         String five = p.summary().stream().filter(l -> l.startsWith("level 5 (")).findFirst().orElse("");
-        assertTrue(five.startsWith("level 5 (X, purple): ledge facing "), "the Long Drop's line: " + five);
+        assertTrue(five.startsWith("level 5 (X, ember): ledge facing "), "the Long Drop's line: " + five);
         assertTrue(five.endsWith(", pool 6x6"), "ends with its pool: " + five);
         assertEquals(List.of(), DropperValidator.problems(p, "EEMHX"), "and the whole plan is proven");
         Plan old = DropperFixtures.plan("EEMMH", 6);

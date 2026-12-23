@@ -4,6 +4,7 @@ import com.dierks.homecraft.games.gen.api.BlockOp;
 import com.dierks.homecraft.games.gen.api.Box;
 import com.dierks.homecraft.games.gen.api.Palette;
 import com.dierks.homecraft.games.gen.api.Plan;
+import com.dierks.homecraft.games.gen.api.PlanShift;
 import com.dierks.homecraft.games.gen.api.SignText;
 import com.dierks.homecraft.games.trial.Course;
 import org.junit.jupiter.api.Test;
@@ -75,7 +76,7 @@ class DropperValidatorTest {
         DropCheck.Flight f = DropCheck.witness(DropperFixtures.world(p), v, DropperFixtures.witness(p, 0), 0);
         double[] at = f.crossings().get(0);
         Plan blocked = DropperFixtures.with(p, (int) Math.floor(at[0]), v.layerRows().get(0), (int) Math.floor(at[1]),
-                DropBlocks.plate(0));
+                DropBlocks.shade(0, 0));
         List<String> out = problems(blocked, "M");
         assertFlags(out, "level 1's witness (", "the block the witness falls through is in its way");
         assertFlags(out, "touches the block at", "and it says which block");
@@ -107,7 +108,7 @@ class DropperValidatorTest {
             }
         }
         assertNotNull(best, "some open block of a layer is inside the witness's tube but clear of its body");
-        Plan breached = DropperFixtures.with(p, best[0], best[1], best[2], DropBlocks.plate(0));
+        Plan breached = DropperFixtures.with(p, best[0], best[1], best[2], DropBlocks.shade(0, 0));
         assertFlags(problems(breached, "E"), "touches the block at " + best[0] + "," + best[1] + "," + best[2],
                 "a block " + bestClearance + " from the witness's body, a breach of " + (r - bestClearance)
                         + " into its clearance r = " + r);
@@ -178,7 +179,7 @@ class DropperValidatorTest {
                     if (DropperFixtures.blockAt(p, x, row, z) != null) {
                         continue;
                     }
-                    List<String> out = problems(DropperFixtures.with(p, x, row, z, DropBlocks.plate(0)), "M");
+                    List<String> out = problems(DropperFixtures.with(p, x, row, z, DropBlocks.shade(0, 0)), "M");
                     boolean narrowed = out.stream().anyMatch(s -> s.contains("by an opening of"));
                     boolean flew = out.stream().noneMatch(s -> s.startsWith("level 1's witness ("));
                     if (narrowed && flew) {
@@ -205,7 +206,7 @@ class DropperValidatorTest {
                     if (DropperFixtures.blockAt(p, x, row, z) != null) {
                         continue;
                     }
-                    List<String> out = problems(DropperFixtures.with(p, x, row, z, DropBlocks.plate(0)), "M");
+                    List<String> out = problems(DropperFixtures.with(p, x, row, z, DropBlocks.shade(0, 0)), "M");
                     boolean pilots = out.stream().anyMatch(s -> s.contains("a pilot ("));
                     boolean witnessFine = out.stream().noneMatch(s -> s.contains("witness"));
                     if (pilots && witnessFine) {
@@ -245,7 +246,7 @@ class DropperValidatorTest {
                 roof.add(new int[]{x, v.ledgeTop() + DropperGeometry.WALL_ABOVE, z});
             }
         }
-        assertFlags(problems(DropperFixtures.withAll(p, roof, DropBlocks.glass(0)), "E"), "a shaft has no roof",
+        assertFlags(problems(DropperFixtures.withAll(p, roof, DropBlocks.GLASS), "E"), "a shaft has no roof",
                 "the Games world's noon sky lights the shaft: there is no roof");
     }
 
@@ -384,7 +385,7 @@ class DropperValidatorTest {
     void anOpOutsideTheHalfIsFound() {
         Plan p = easy();
         Box h = p.half();
-        assertFlags(problems(DropperFixtures.with(p, h.maxX() + 1, h.minY() + 5, h.minZ(), DropBlocks.plate(0)), "E"),
+        assertFlags(problems(DropperFixtures.with(p, h.maxX() + 1, h.minY() + 5, h.minZ(), DropBlocks.shade(0, 0)), "E"),
                 "1 block is outside the half", "nothing may be built outside the half");
     }
 
@@ -398,22 +399,36 @@ class DropperValidatorTest {
         assertFlags(problems(twice, "E"), "1 block is set twice", "two writes to one block");
     }
 
-    @Test
-    void moreThanFortyThousandBlocksIsTooMany() {
-        // the Dropper's plan in its 144-tall half, plus its three unused rows of z filled solid: over 40,000
-        Plan p = DropperFixtures.plan("EEMHX", 3);
-        Box h = p.half();
+    /** Glass in {@code rows} whole slices of z of a plan's half: {x, y, z} each, for a plan too big. */
+    private static List<int[]> slices(Box h, int... rows) {
         List<int[]> filler = new ArrayList<>();
-        for (int z : new int[]{h.minZ(), h.maxZ() - 1, h.maxZ()}) {
+        for (int z : rows) {
             for (int x = h.minX(); x <= h.maxX(); x++) {
                 for (int y = h.minY(); y <= h.maxY(); y++) {
                     filler.add(new int[]{x, y, z});
                 }
             }
         }
-        Plan big = DropperFixtures.withAll(p, filler, "minecraft:glass");
-        assertTrue(big.ops().size() > DropperValidator.MAX_OPS, "the spoiled plan has " + big.ops().size());
-        assertFlags(problems(big, "EEMHX"), "a dropper places at most 40000", "the block budget");
+        return filler;
+    }
+
+    @Test
+    void aPlanIsHeldToTheCapItWasMadeUnder() {
+        assertEquals(40_000, DropperValidator.maxOps(1), "an old one's cap is what it was");
+        assertEquals(250_000, DropperValidator.maxOps(2), "a wide one's holds 25 shafts");
+        // an old Dropper in its 144-tall half, plus its three unused rows of z filled solid: over 40,000
+        Plan old = DropperFixtures.old().stream().filter(o -> o.mix().equals("EEMHX")).findFirst().orElseThrow().plan();
+        Box h = old.half();
+        Plan big = DropperFixtures.withAll(old, slices(h, h.minZ(), h.maxZ() - 1, h.maxZ()), "minecraft:glass");
+        assertTrue(big.ops().size() > 40_000, "the spoiled plan has " + big.ops().size());
+        assertFlags(problems(big, "EEMHX"), "a dropper places at most 40000", "the old block budget");
+        Plan tower = DropperFixtures.widePlan(DropperFixtures.TOWER, 0);
+        Box w = tower.half();
+        assertTrue(tower.ops().size() < 200_000, "the Endless Dropper's 25 shafts: " + tower.ops().size());
+        Plan over = DropperFixtures.withAll(tower, slices(w, w.maxZ(), w.maxZ() - 1, w.maxZ() - 2, w.maxZ() - 3),
+                "minecraft:glass");
+        assertTrue(over.ops().size() > 250_000, "spoiled: " + over.ops().size());
+        assertFlags(problems(over, DropperFixtures.TOWER), "a dropper places at most 250000", "and the new one");
     }
 
     // ---- rule 8: the palette ------------------------------------------------------------------------
@@ -469,8 +484,145 @@ class DropperValidatorTest {
     void anObstacleTooCloseToTheWaterIsFound() {
         Plan p = easy();
         DropCheck.View v = DropperFixtures.view(p, 0, DropRules.Level.EASY);
-        Plan low = DropperFixtures.with(p, v.x1(), v.surfaceY() + 2, v.z1(), DropBlocks.plate(0));
+        Plan low = DropperFixtures.with(p, v.x1(), v.surfaceY() + 2, v.z1(), DropBlocks.shade(0, 0));
         assertFlags(problems(low, "E"), "an obstacle 2 over its water; at least 6 clear",
                 "the last metres over the splash are clear air");
+    }
+
+    // ---- the line kinds and the wide shafts ------------------------------------------------------------
+
+    /** A one-level plan of each line kind, and of X in a wide shaft. */
+    private static final String WIDE_KINDS = "PSGTZLNX";
+
+    private static Plan wide(char letter) {
+        return DropperFixtures.widePlan(String.valueOf(letter), 2);
+    }
+
+    private static DropCheck.View wideView(char letter) {
+        return DropperFixtures.view(wide(letter), 0, DropRules.Level.of(letter));
+    }
+
+    @Test
+    void everyKindPassesInAWideShaft() {
+        for (char c : WIDE_KINDS.toCharArray()) {
+            Plan p = wide(c);
+            assertEquals(List.of(), problems(p, "" + c), c + ": the planner's own plan is proven");
+            assertEquals(List.of(), DropperValidator.problems(p), c + ": and so from the kind its pool and drop name");
+        }
+    }
+
+    @Test
+    void aHoleOneBlockTooSmallIsFound() {
+        for (char c : "PSGTZLN".toCharArray()) {
+            Plan p = wide(c);
+            DropRules.Level tier = DropRules.Level.of(c);
+            DropCheck.View v = wideView(c);
+            int found = 0;
+            for (int j = 0; j < tier.layers(); j++) {
+                // the plate's row of holes the witness goes through, one block narrower on its low x side
+                double[] at = DropCheck.witness(DropperFixtures.world(p), v, DropperFixtures.witness(p, 0), 0)
+                        .crossings().get(j);
+                int row = v.layerRows().get(j);
+                int x1 = (int) Math.floor(at[0]);
+                while (DropperFixtures.world(p).get(x1 - 1, row, (int) Math.floor(at[1])) == DropWorld.AIR
+                        && x1 > v.x1() && at[0] - x1 < tier.opening()) {
+                    x1--;
+                }
+                List<int[]> strip = new ArrayList<>();
+                for (int z = (int) Math.floor(at[1]) - 2; z <= (int) Math.floor(at[1]) + 2; z++) {
+                    if (z >= v.z1() && z <= v.z2()) {
+                        strip.add(new int[]{x1, row, z});
+                    }
+                }
+                List<String> out = problems(DropperFixtures.withAll(p, strip, DropBlocks.shade(0, j)), "" + c);
+                assertFalse(out.isEmpty(), c + " plate " + (j + 1) + ": a hole a block too small is refused");
+                found += out.stream().anyMatch(o -> o.contains("opening of") || o.contains("touches")) ? 1 : 0;
+            }
+            assertEquals(tier.layers(), found, c + ": for the hole itself, at every plate");
+        }
+    }
+
+    @Test
+    void aMovedPlateIsFound() {
+        for (char c : "PSGTZLN".toCharArray()) {
+            Plan p = wide(c);
+            DropCheck.View v = wideView(c);
+            int row = v.layerRows().get(1);
+            Plan lower = moved(p, v, row, 0, -1);
+            assertFlags(problems(lower, "" + c), "plates don't hang on its beat", c + ": a plate a block too low");
+            Plan aside = moved(p, v, row, 2, 0);
+            assertFalse(problems(aside, "" + c).isEmpty(), c + ": a plate two blocks aside isn't over its line");
+        }
+    }
+
+    /** The plan with the plate at {@code row} moved {@code dx} along x and {@code dy} up. */
+    private static Plan moved(Plan p, DropCheck.View v, int row, int dx, int dy) {
+        List<BlockOp> ops = new ArrayList<>();
+        for (BlockOp op : p.ops()) {
+            boolean inside = op.x() >= v.x1() && op.x() <= v.x2() && op.z() >= v.z1() && op.z() <= v.z2();
+            if (!inside || op.y() != row) {
+                if (!inside || op.y() != row + dy || dy == 0) {
+                    ops.add(op);
+                }
+                continue;
+            }
+            int span = v.x2() - v.x1() + 1;
+            ops.add(new BlockOp(v.x1() + Math.floorMod(op.x() - v.x1() + dx, span), row + dy, op.z(), op.state()));
+        }
+        return DropperFixtures.rebuild(p, p.half(), p.palette(), ops, p.signs(), DropperFixtures.course(p), p.summary());
+    }
+
+    @Test
+    void aMissingWallAndAWallInsideAreFound() {
+        for (char c : "PT".toCharArray()) {
+            Plan p = wide(c);
+            DropCheck.View v = wideView(c);
+            int y = v.ledgeTop() - 20;
+            Plan gap = DropperFixtures.without(p, op -> op.x() == v.x2() + 1 && op.y() == y && op.z() == v.z1() + 4);
+            assertFlags(problems(gap, "" + c), "walls have 1 block missing", c + ": a gap in a wide shaft's wall");
+            Plan glass = DropperFixtures.with(p, v.x1(), v.surfaceY() + 2, v.z1(), DropBlocks.GLASS);
+            assertFlags(problems(glass, "" + c), "1 block of wall inside its shaft",
+                    c + ": glass nobody sees in the way of the fall");
+        }
+    }
+
+    @Test
+    void aLampSwappedForASolidIsFound() {
+        for (char c : WIDE_KINDS.toCharArray()) {
+            Plan p = wide(c);
+            BlockOp lamp = p.ops().stream().filter(op -> DropBlocks.LAMP.equals(p.blockOf(op))).findFirst().orElseThrow();
+            assertFlags(problems(DropperFixtures.with(p, lamp.x(), lamp.y(), lamp.z(), DropBlocks.LIGHT), "" + c),
+                    " layers; ", c + ": a sea lantern where a lamp was is one more thing to bonk on");
+        }
+    }
+
+    @Test
+    void aLineKindWithTheWrongDropOrThePoolOfAnotherIsFound() {
+        assertFlags(problems(wide('Z'), "N"), "a needle pool is 5", "a Zigzag is as deep as a Needle, its pool isn't");
+        assertFlags(problems(wide('Z'), "T"), "shaft isn't 9 x 9", "nor is its shaft a Tube's");
+        assertFlags(problems(wide('S'), "P"), "drops 94 to its water; a picture level drops 54", "nor a Swirl a Picture");
+        assertFlags(problems(DropperFixtures.plan("M", 3), "T"), "shaft isn't 9 x 9 inside its walls",
+                "a line kind never passes in a narrow shaft");
+        assertEquals(List.of(), problems(DropperFixtures.widePlan("M", 3), "M"), "while M stands in either");
+    }
+
+    // ---- courses made before version 2 -------------------------------------------------------------------
+
+    @Test
+    void theDroppersOfTheReleaseBeforeStayProvenWhereTheyStandAndWhereTheyAreMoved() {
+        List<DropperFixtures.Old> all = DropperFixtures.old();
+        assertEquals(8, all.size(), "two of each mix a half");
+        for (DropperFixtures.Old o : all) {
+            Plan p = o.plan();
+            String which = o.mix() + " " + o.half() + " " + o.hash();
+            assertEquals(1, p.algo(), which + ": made by planner version 1");
+            assertEquals(o.hash(), Plan.hash(p.palette(), p.ops(), p.signs(), p.course()), which + ": read back whole");
+            assertEquals(o.mix(), DropMarks.mix(DropperFixtures.course(p)), which + ": its marks still name its mix");
+            assertEquals(List.of(), DropperValidator.problems(p), which + ": proven where it stood");
+            assertEquals(List.of(), problems(p, o.mix()), which + ": as the mix it was made for");
+            Plan q = PlanShift.to(p, Box.sized(8768, 128, 6944, p.half().sizeX(), p.half().sizeY(), p.half().sizeZ()));
+            assertEquals(o.mix(), DropMarks.mix(DropperFixtures.course(q)), which + ": moved, its mix");
+            assertEquals(List.of(), DropperValidator.problems(q), which + ": and proven at the Classic Dropper's new spot");
+        }
     }
 }

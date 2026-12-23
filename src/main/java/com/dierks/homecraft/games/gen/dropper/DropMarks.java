@@ -29,8 +29,8 @@ import java.util.List;
  */
 public final class DropMarks {
 
-    /** The pool sizes a mark may name: Hard's 5, the Long Drop's 6, Medium's 7 and Easy's whole floor, 11. */
-    public static final List<Integer> POOL_SIZES = List.of(5, 6, 7, 11);
+    /** The pool sizes a mark may name: Hard's and Needle's 5 up to Easy's 11. */
+    public static final List<Integer> POOL_SIZES = List.of(5, 6, 7, 8, 9, 10, 11);
 
     private DropMarks() {
     }
@@ -194,9 +194,10 @@ public final class DropMarks {
     }
 
     /**
-     * The mix a dropper course was made from, read back from its pools (11 a side is Easy, 7 Medium,
-     * 6 the Long Drop, 5 Hard): what the validator needs for a plan that arrives without its slot's
-     * mix, a recalled or kept one. {@code null} when a pool names no tier or the course isn't a dropper.
+     * The mix a dropper course was made from, read back from its marks: each level's pool size and its
+     * drop from ledge to water, together, name one kind (7 a side is Medium's 40 blocks down, Tube's 152
+     * down). What the validator needs for a plan that arrives without its slot's mix, a recalled or kept
+     * one. {@code null} when a level names no kind or the course isn't a dropper.
      */
     public static String mix(Course c) {
         if (c == null || c.start() == null || c.finish() == null || c.checkpoints().size() % 2 != 0) {
@@ -206,9 +207,10 @@ public final class DropMarks {
         for (int level = 0; level < levels(c); level++) {
             Course.Mark pool = poolOf(c, level);
             double side = 2 * halfWidth(pool);
+            double drop = ledgeOf(c, level).y() - surface(pool);
             DropRules.Level tier = null;
             for (DropRules.Level l : DropRules.Level.values()) {
-                if (Math.abs(side - l.pool()) < 1e-9) {
+                if (Math.abs(side - l.pool()) < 1e-9 && Math.abs(drop - l.drop()) < 1e-9) {
                     tier = l;
                 }
             }
@@ -261,8 +263,8 @@ public final class DropMarks {
             if (ledge.y() - s < DropRules.MIN_DROP) {
                 out.add(name + "'s pool is " + (ledge.y() - s) + " below its ledge; at least " + DropRules.MIN_DROP);
             }
-            if (Math.abs(pool.x() - ledge.x()) > DropperGeometry.INSIDE
-                    || Math.abs(pool.z() - ledge.z()) > DropperGeometry.INSIDE) {
+            if (Math.abs(pool.x() - ledge.x()) > DropperGeometry.WIDE
+                    || Math.abs(pool.z() - ledge.z()) > DropperGeometry.WIDE) {
                 out.add(name + "'s pool isn't under its ledge");
             }
             double floor = floorRow(pool);

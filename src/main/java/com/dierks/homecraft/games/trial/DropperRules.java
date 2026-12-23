@@ -112,12 +112,13 @@ public final class DropperRules {
     }
 
     /**
-     * Whether a point is in the shaft of the level whose ledge is {@code ledge}: within a shaft's
-     * width of the ledge (the ledge stands against one wall, so this covers the whole shaft).
+     * Whether a point is in the shaft of the level whose ledge is {@code ledge}: within the widest shaft's
+     * width of the ledge (the ledge stands against one wall, so this covers the whole shaft, its far wall
+     * too). A narrower shaft's neighbour may be that near as well, but nobody on this level can be in it.
      */
     public static boolean inShaft(Course.Mark ledge, Point p) {
-        return ledge != null && p != null && Math.abs(p.x() - ledge.x()) <= DropperGeometry.INSIDE
-                && Math.abs(p.z() - ledge.z()) <= DropperGeometry.INSIDE;
+        return ledge != null && p != null && Math.abs(p.x() - ledge.x()) <= DropperGeometry.WIDE
+                && Math.abs(p.z() - ledge.z()) <= DropperGeometry.WIDE;
     }
 
     /**

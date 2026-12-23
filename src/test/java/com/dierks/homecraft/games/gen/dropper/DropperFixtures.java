@@ -6,13 +6,19 @@ import com.dierks.homecraft.games.gen.api.GenFailed;
 import com.dierks.homecraft.games.gen.api.GenSeed;
 import com.dierks.homecraft.games.gen.api.LegacyBoxes;
 import com.dierks.homecraft.games.gen.api.Plan;
+import com.dierks.homecraft.games.gen.api.PlanCodec;
 import com.dierks.homecraft.games.gen.api.PlanInput;
 import com.dierks.homecraft.games.gen.api.PlannedTrial;
 import com.dierks.homecraft.games.gen.api.SignText;
 import com.dierks.homecraft.games.gen.api.Slots;
 import com.dierks.homecraft.games.trial.Course;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -41,6 +47,65 @@ final class DropperFixtures {
     private static final Map<Plan, Map<Long, String>> BLOCKS = Collections.synchronizedMap(new IdentityHashMap<>());
 
     private DropperFixtures() {
+    }
+
+    /** The Dropper's eight levels, the Deep Dropper's ten and the Endless Dropper's twenty-five. */
+    static final String DROP = "MPHTSGPX";
+    static final String DEEP = "SGTZXLGZNL";
+    static final String TOWER = "MPHTSPGXSLPZTXGSZGZLTNZNL";
+
+    /** Where the four wide droppers stand: their halves' min z, at x 8768 (half B 9440) and y 128. */
+    static final List<Integer> WIDE_Z = List.of(5696, 6320, 6944, 7568);
+
+    /** A wide half: 96 x 176 and as deep as its mix needs, half {@code h} at {@code z}. */
+    static Box wide(String mix, int z, char h) {
+        return Box.sized(h == 'A' ? 8768 : 9440, 128, z, 96, 176, mix.length() > 10 ? 96 : 48);
+    }
+
+    /** The planner's input for {@code mix} and seed {@code n} in a wide half. */
+    static PlanInput wideInput(String mix, int n, int z, char h) {
+        Slots.Def slot = DropperSlots.DROPPER_SLOT;
+        return new PlanInput(slot, wide(mix, z, h), h, DAY + n, 0, seed(slot, n), mix, 8, 0, null);
+    }
+
+    /** The plan for {@code mix} and seed {@code n} in the first wide half A (cached). */
+    static Plan widePlan(String mix, int n) {
+        return PLANS.computeIfAbsent("wide " + mix + "/" + n, k -> {
+            try {
+                return PLANNER.plan(wideInput(mix, n, WIDE_Z.get(0), 'A'));
+            } catch (GenFailed e) {
+                throw new AssertionError("the fixture plan " + k + " should plan: " + e.getMessage(), e);
+            }
+        });
+    }
+
+    /** A dropper as 0.70.0 made it. */
+    record Old(String mix, char half, String hash, Plan plan) {
+    }
+
+    /**
+     * Real plans of 0.70.0 (planner version 1), two an area half: the Easy Dropper's EEE and the Dropper's
+     * EEMHX, at their shipped spots. They were frozen before version 2 and must stay proven forever: never
+     * capture them again.
+     */
+    static List<Old> old() {
+        List<Old> out = new ArrayList<>();
+        try (InputStream in = DropperFixtures.class.getResourceAsStream("/gen/dropper/0.70.0.txt")) {
+            for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList()) {
+                if (line.startsWith("#")) {
+                    continue;
+                }
+                String[] w = line.split(" ");
+                PlanCodec.Read read = PlanCodec.decode(Base64.getDecoder().decode(w[5]));
+                if (!read.ok()) {
+                    throw new AssertionError("a frozen dropper should read back: " + read.problem());
+                }
+                out.add(new Old(w[0], w[1].charAt(0), w[4], read.plan()));
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return out;
     }
 
     /** The slot a mix is planned into in the tests: Easy Dropper for EEE, the Dropper otherwise. */

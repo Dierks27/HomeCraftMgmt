@@ -195,9 +195,9 @@ class SlotsTest {
         assertTrue(Slots.FRESH_DROPPER.tierProblem("medium").contains("dropper mix"), "and says it is a dropper mix");
         assertEquals("EEMHH", Slots.FRESH_DROPPER.normalise(" eemhh "), "a dropper's mix is upper-cased like golf's");
         for (String mix : List.of("E", "EEE", "EEMMH", "MMMMM", "HHHHH", "EEMHX", "XXXXX", "EQE", "EEEEEE")) {
-            assertEquals(com.dierks.homecraft.games.gen.dropper.DropRules.mixProblem(mix, 5, 144, "EEMHX"),
+            assertEquals(com.dierks.homecraft.games.gen.dropper.DropRules.mixProblem(mix, 5, 64, 144, "EEMHX"),
                     Slots.FRESH_DROPPER.tierProblem(mix), mix + ": the slot's rule is the Dropper's own mix rule");
-            assertEquals(com.dierks.homecraft.games.gen.dropper.DropRules.mixProblem(mix, 5, 64, "EEE"),
+            assertEquals(com.dierks.homecraft.games.gen.dropper.DropRules.mixProblem(mix, 5, 64, 64, "EEE"),
                     Slots.EASY_DROPPER.tierProblem(mix), mix + ": the Easy Dropper's too, at its own height");
         }
     }

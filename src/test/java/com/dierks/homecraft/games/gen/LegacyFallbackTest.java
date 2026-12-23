@@ -111,8 +111,9 @@ class LegacyFallbackTest {
         List<String> warns = new ArrayList<>();
         DailySettings st = fresh(c, warns);
         // (the fixture is 0.35's file before revision 20, so its Falling Floors' 1/2/3 under a cap of 3 have a WARN
-        // of their own, RewardCeilings': not this test's matter)
-        assertEquals(1, warns.stream().filter(w -> w.startsWith("games.fresh.")).count(),
+        // of their own, RewardCeilings', and so have the new Droppers' rewards under its 4 a day: not this test's matter)
+        assertEquals(1, warns.stream().filter(w -> w.startsWith("games.fresh.")
+                && !w.contains("clear_weekly.fresh_dropper_")).count(),
                 "only the origin's WARN: " + warns);
         assertEquals(null, st.archive().keepProblem(), "the keep area isn't checked against an unplaced course's"
                 + " placeholder (the shipped spot)");

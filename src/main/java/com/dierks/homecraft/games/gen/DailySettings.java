@@ -304,9 +304,12 @@ public record DailySettings(boolean enabled, String world, int cadenceDays, Loca
 
         /** What the first finish of {@code slotId} in an edition pays at an N-day cadence (0 for an unknown slot). */
         public int clear(String slotId, int cadence) {
-            Slots.Def d = Slots.of(slotId);
+            Slots.Def d = Slots.past(slotId);
             if (d == null) {
                 return 0;
+            }
+            if (Slots.retired(slotId) != null) { // a recalled edition of it: what it always paid
+                return DailyStars.scaled(cadence, d.dailyClear(), d.weeklyClear());
             }
             return DailyStars.scaled(cadence, clearDaily.getOrDefault(d.id(), d.dailyClear()),
                     clearWeekly.getOrDefault(d.id(), d.weeklyClear()));
@@ -686,7 +689,7 @@ public record DailySettings(boolean enabled, String world, int cadenceDays, Loca
      * from {@code rewards} (0: unknown id).
      */
     public int dailyClear(String id, int cadence) {
-        return slot(id) == null ? 0 : rewards.clear(id, cadence);
+        return Slots.past(id) == null ? 0 : rewards.clear(id, cadence);
     }
 
     /** The edition rules these settings make, in {@code zone} with the quests' {@code weekStart}. */
@@ -1161,6 +1164,23 @@ public record DailySettings(boolean enabled, String world, int cadenceDays, Loca
             out.add("classics.slots." + d.id() + ".origin");
         }
         out.addAll(List.of("keep.area", "keep.max_plots"));
+        return List.copyOf(out);
+    }
+
+    /**
+     * What a retired course's entries were called ({@link Slots#RETIRED}): left over in a file they do nothing, and
+     * nobody is told of a typo they didn't make.
+     */
+    public static final List<String> RETIRED_KEYS = retiredKeys();
+
+    private static List<String> retiredKeys() {
+        List<String> out = new ArrayList<>();
+        for (Slots.Def d : Slots.RETIRED) {
+            out.addAll(List.of("rewards.clear_weekly." + d.id(), "rewards.clear_daily." + d.id()));
+            for (String k : List.of("enabled", d.mixed() ? "mix" : "tier", "origin", "half_gap")) {
+                out.add("slots." + d.id() + "." + k);
+            }
+        }
         return List.copyOf(out);
     }
 

@@ -40,6 +40,10 @@ class DropPilotTest {
 
     // ---- where and when they leave ------------------------------------------------------------------
 
+    /** The kinds these pilots fly: the line kinds have {@link LinePilot}. */
+    private static final List<DropRules.Level> AIMED = Arrays.stream(DropRules.Level.values()).filter(l -> !l.line())
+            .toList();
+
     /** How many pilots a level flies: every exit and timing, walk or jump, every delay; then the sloppy runs. */
     private static int pilots() {
         return DropPilot.EXITS.length * DropPilot.TIMINGS.length * 2 * 3
@@ -50,7 +54,7 @@ class DropPilotTest {
     void everyExitAndEveryMomentOfTheStepIsFlownWalkingOrJumpingAtEveryDelayPlusTheSloppyRuns() {
         DropperFixtures.Shaft sh = straightStack();
         DropCheck.View v = sh.view();
-        for (DropRules.Level tier : DropRules.Level.values()) {
+        for (DropRules.Level tier : AIMED) {
             List<DropPilot.Variant> all = DropPilot.variants(v.edgeX(), v.edgeZ(), v.fx(), v.fz(), v.ledgeTop(),
                     targets(v), tier);
             assertEquals(pilots(), all.size(), tier + ": exits x timings x walk or jump x 3 delays, + the sloppy runs");
@@ -290,7 +294,7 @@ class DropPilotTest {
 
     @Test
     void theTubeIsExactAPointOneBreachTouchesAndPointOneSpareDoesnt() {
-        for (DropRules.Level tier : DropRules.Level.values()) {
+        for (DropRules.Level tier : AIMED) {
             double r = tier.tube();
             assertEquals(DropRun.Outcome.TOUCHED, pastABlock(r - 0.1, r).outcome(),
                     tier + ": a block " + (r - 0.1) + " from the body is inside its clearance r = " + r);

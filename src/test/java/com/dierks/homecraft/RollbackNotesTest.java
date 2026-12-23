@@ -215,7 +215,7 @@ class RollbackNotesTest {
                 StandardCharsets.UTF_8)) {
             c.load(r);
         }
-        String mix = c.getString("games.fresh.slots.fresh_dropper.mix");
+        String mix = com.dierks.homecraft.games.gen.DropperMixMigration.NEW_MIX; // 0.38.5's: revision 31 moved on since
         assertTrue(note.contains("**first set `games.fresh.slots.fresh_dropper.mix` back to `EEMMH`**"), note);
         assertTrue(note.contains("switch the Dropper off"), "the reason is named: " + note);
         assertTrue(note.contains("set the mix back to `" + mix + "`"), "the way up again: " + note);

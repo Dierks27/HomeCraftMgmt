@@ -34,7 +34,7 @@ class CastleConfigMigrationTest {
         YamlConfiguration c = v068(List.of("clubhouse", "hub"));
         List<String> log = HomeCraftManagement.migrateConfig(c, "world");
         assertTrue(log.contains(CastleConfigMigration.ADDED), log.toString());
-        assertTrue(log.contains("Config migration: config_revision 29 → 30."), log.toString());
+        assertTrue(log.contains("Config migration: config_revision 29 → 31."), log.toString());
         assertEquals(List.of("clubhouse", "hub", "castle"), c.getStringList(CastleConfigMigration.KEY));
         assertEquals(LayoutFixtures.bundled().getComments(CastleConfigMigration.KEY),
                 c.getComments(CastleConfigMigration.KEY), "the comment names the castle now");
@@ -64,7 +64,7 @@ class CastleConfigMigrationTest {
     @Test
     void aFreshFileNeedsNoStepAndAnOlderOneGetsTheCastle() {
         YamlConfiguration fresh = LayoutFixtures.bundled();
-        assertEquals(30, fresh.getInt("config_revision"));
+        assertEquals(31, fresh.getInt("config_revision"));
         assertEquals(List.of("clubhouse", "hub", "castle"), fresh.getStringList(CastleConfigMigration.KEY));
         YamlConfiguration old = v068(List.of("clubhouse", "hub"));
         assertFalse(old.contains("games.castle"));

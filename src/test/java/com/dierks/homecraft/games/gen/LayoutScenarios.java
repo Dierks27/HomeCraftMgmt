@@ -253,7 +253,7 @@ public final class LayoutScenarios {
     /** {@link #legacyProblem(FileConfiguration, Install)} against the {@code gen.} keys {@code meta}. */
     public static String legacyProblem(FileConfiguration c, Map<String, String> meta) {
         Map<String, List<Box>> places = LayoutFixtures.places(LayoutFixtures.reread(c));
-        List<Slots.Def> all = new ArrayList<>(Slots.ALL);
+        List<Slots.Def> all = new ArrayList<>(Slots.ALL); // the Easy Dropper's own claim is RetiredSlots'
         all.addAll(Slots.CLASSICS);
         for (Slots.Def d : all) {
             String claim = meta.get(GenAdminKeys.claim(d.id()));
@@ -290,6 +290,9 @@ public final class LayoutScenarios {
         Map<String, List<Box>> legacy = LayoutFixtures.legacyPlaces();
         Map<String, List<Box>> shipped = LayoutFixtures.shippedPlaces();
         for (Map.Entry<String, List<Box>> e : legacy.entrySet()) {
+            if (Slots.retired(e.getKey()) != null) {
+                continue; // no config places it any more
+            }
             if (LayoutGuard.RESIZED.contains(e.getKey())) {
                 if (!shipped.get(e.getKey()).equals(places.get(e.getKey()))) {
                     return e.getKey() + " is at " + places.get(e.getKey()) + ", not its shipped spot: v4 grew it, so no"
@@ -368,7 +371,7 @@ public final class LayoutScenarios {
             new Scenario("an archived set, its course cleared since", i -> i.archived(Slots.DAILY_GOLF), true),
             new Scenario("a course row alone", i -> i.row(Slots.TINY_GOLF), true),
             new Scenario("everything", i -> {
-                for (Slots.Def d : Slots.ALL) {
+                for (Slots.Def d : LegacyBoxes.courses()) {
                     i.edition(d);
                 }
                 i.recall(Slots.CLASSIC_DROPPER).kept(1).kept(2).clubhouse().arena();

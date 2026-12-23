@@ -53,6 +53,6 @@ class FarmBackfillTest {
 
     @Test
     void theRevisionDoesNotMove() {
-        assertEquals(30, HomeCraftManagement.CONFIG_REVISION, "the farm rides the backfill, not a new revision");
+        assertEquals(31, HomeCraftManagement.CONFIG_REVISION, "the farm rides the backfill, not a new revision");
     }
 }

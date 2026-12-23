@@ -295,23 +295,29 @@ public final class GenCopy {
         return (slalom ? "Slalom" : "Winding Road") + " · " + drops + (drops == 1 ? " drop" : " drops") + " · ";
     }
 
-    /**
-     * A Dropper level's sign, on the wall over its ledge (EVENTS-DROPPER-SPEC §B.1.1): "LEVEL 2 of 5"
-     * / "Step off and" / "fall into the" / "WATER!".
-     */
-    public static List<String> dropperLevel(int level, int levels) {
-        return dropperLevel(level, levels, false);
-    }
+    /** A Dropper with more levels than this is an Endless Dropper: a level's number is no news there. */
+    private static final int COUNTED_LEVELS = 10;
 
     /**
-     * A Dropper level's sign; for the Long Drop (an X level, 128 blocks down through plates whose
-     * holes keep sliding sideways) it says what to do instead: "LEVEL 5 of 5" / "THE LONG DROP" /
-     * "steer all the" / "way down!".
+     * A Dropper level's sign, on the wall over its ledge (EVENTS-DROPPER-SPEC §B.1.1), for a grown-up to
+     * read out: "LEVEL 2 of 5" (or "ENDLESS DROPPER" on a course of more than ten), then what its kind is
+     * and what to do ({@code letter} is the mix's). E, M and H say "Step off and / fall into the / WATER!";
+     * the Long Drop (X, 128 blocks down through plates whose holes keep sliding sideways) "THE LONG DROP /
+     * steer all the / way down!"; the others name what there is to see.
      */
-    public static List<String> dropperLevel(int level, int levels, boolean longDrop) {
-        String head = "LEVEL " + level + " of " + levels;
-        return longDrop ? List.of(head, "THE LONG DROP", "steer all the", "way down!")
-                : List.of(head, "Step off and", "fall into the", "WATER!");
+    public static List<String> dropperLevel(int level, int levels, char letter) {
+        String head = levels > COUNTED_LEVELS ? "ENDLESS DROPPER" : "LEVEL " + level + " of " + levels;
+        return switch (letter) {
+            case 'X' -> List.of(head, "THE LONG DROP", "steer all the", "way down!");
+            case 'P' -> List.of(head, "THE PICTURE", "fall through", "the middle!");
+            case 'S' -> List.of(head, "THE SWIRL", "round and", "round!");
+            case 'G' -> List.of(head, "GIANT STEPS", "steer far to", "each hole!");
+            case 'T' -> List.of(head, "THE TUBE", "steady,", "steady!");
+            case 'Z' -> List.of(head, "THE ZIGZAG", "this way,", "that way!");
+            case 'L' -> List.of(head, "THE WELL", "down, down,", "down!");
+            case 'N' -> List.of(head, "THE NEEDLE", "tiny holes,", "steady now!");
+            default -> List.of(head, "Step off and", "fall into the", "WATER!");
+        };
     }
 
     // ---- chat, titles and tiles ----------------------------------------------------------------
@@ -775,10 +781,11 @@ public final class GenCopy {
                 out.add(golfTee(hole, 6, f));
             }
         }
-        for (int levels = 1; levels <= 5; levels++) {
+        for (int levels = 1; levels <= COUNTED_LEVELS + 1; levels++) {
             for (int level = 1; level <= levels; level++) {
-                out.add(dropperLevel(level, levels));
-                out.add(dropperLevel(level, levels, true));
+                for (char letter : "EMHXPSGTZLN".toCharArray()) {
+                    out.add(dropperLevel(level, levels, letter));
+                }
             }
         }
         return out;

@@ -71,8 +71,12 @@ class DropperEngineTest {
         assertEquals(176, KeepArea.PLOT_Y, "as tall");
         assertEquals(336, KeepArea.PLOT_Z, "as long: a dropper fits in the plot size that was already there");
         Box build = LegacyBoxes.keep().build(1, Slots.FRESH_DROPPER);
-        assertEquals(List.of(64, 144, 16), List.of(build.sizeX(), build.sizeY(), build.sizeZ()),
-                "a kept Dropper stands in its plot at its own size (144 tall since the Long Drop, under the plot's 176)");
+        assertEquals(List.of(96, 176, 48), List.of(build.sizeX(), build.sizeY(), build.sizeZ()),
+                "a kept Dropper stands in its plot at its own size (exactly as tall as the plot)");
+        for (Slots.Def d : List.of(Slots.FRESH_DROPPER, Slots.DEEP_DROPPER, Slots.CLASSIC_DROPPER)) {
+            assertTrue(KeepArea.fits(d.half('A')) && Slots.CLASSIC_DROPPER.half('A').sizeZ() >= d.sizeZ(),
+                    d.name() + " fits a kept plot, and Classic Dropper");
+        }
         Box easy = LegacyBoxes.keep().build(1, Slots.EASY_DROPPER);
         assertEquals(List.of(64, 64, 16), List.of(easy.sizeX(), easy.sizeY(), easy.sizeZ()), "a kept Easy Dropper at 64");
     }
@@ -92,6 +96,14 @@ class DropperEngineTest {
         }
         assertEquals(List.of("minecraft:water[level=3]"), PlanCheck.paletteProblems(List.of("minecraft:water[level=3]"),
                 Slots.FRESH_DROPPER), "flowing water is refused even for a dropper");
+        List<String> own = List.of("minecraft:light[level=15]", "minecraft:pink_wool", "minecraft:obsidian");
+        assertEquals(List.of(), PlanCheck.paletteProblems(own, Slots.FRESH_DROPPER), "its lamps and shades are its own");
+        assertEquals(List.of(), PlanCheck.paletteProblems(own, Slots.CLASSIC_DROPPER), "a Classic Dropper's too");
+        for (Slots.Def d : List.of(Slots.DAILY_PARKOUR_EASY, Slots.SKY_RINGS, Slots.ICE_BOAT, Slots.DAILY_GOLF)) {
+            assertEquals(own, PlanCheck.paletteProblems(own, d), d.id() + " may use none of them");
+        }
+        assertEquals(List.of("minecraft:light[level=3]"), PlanCheck.paletteProblems(
+                List.of("minecraft:light[level=3]"), Slots.FRESH_DROPPER), "only the full light");
         assertEquals(List.of("minecraft:lava"), PlanCheck.paletteProblems(List.of("minecraft:lava"), Slots.FRESH_DROPPER),
                 "and so is anything else outside the palette");
 
@@ -168,7 +180,7 @@ class DropperEngineTest {
     @Test
     void theWorkBudgetAndTheStarTierAreTheDroppers() {
         assertEquals(DropperPlanner.WORK_BUDGET, GenService.WORK.get(Slots.DROPPER), "counted pilot ticks, not time");
-        assertEquals(600_000L, GenService.WORK.get(Slots.DROPPER), "600k since the Long Drop (300k before it)");
+        assertEquals(3_000_000L, GenService.WORK.get(Slots.DROPPER), "3 million since the 25-level Droppers");
         assertEquals(ParkourPlanner.WORK_BUDGET, GenService.WORK.get(Slots.PARKOUR), "the others' are unchanged");
         assertEquals("easy", GenService.starTier(Slots.EASY_DROPPER, "EEE"), "EEE takes easy's star factors");
         assertEquals("medium", GenService.starTier(Slots.FRESH_DROPPER, "EEMMH"), "EEMMH medium's (the rounded mean)");
@@ -211,6 +223,6 @@ class DropperEngineTest {
         assertEquals("medium", FreshFeed.tier(Slots.DROPPER, "EEMMH"), "the rounded mean, as its row");
         assertEquals("easy", FreshFeed.tier(Slots.DROPPER, "EEE"), "Easy Dropper's");
         assertEquals("hard", FreshFeed.tier(Slots.PARKOUR, "Hard"), "a trial's tier as it always was");
-        assertEquals("zzz", FreshFeed.tier(Slots.DROPPER, "zzz"), "an unreadable mix is passed on as it is");
+        assertEquals("qqq", FreshFeed.tier(Slots.DROPPER, "qqq"), "an unreadable mix is passed on as it is");
     }
 }

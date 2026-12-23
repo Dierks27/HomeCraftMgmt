@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class DropperMovedCheckTest {
 
-    private static final String SLOT = "fresh_dropper_easy";
+    private static final String SLOT = "fresh_dropper_deep";
     private static final String CLASSIC = "fresh_classic_dropper";
 
     private Host host;
@@ -70,7 +70,7 @@ class DropperMovedCheckTest {
         }
     }
 
-    /** Two days of Easy Dropper: EDROP-1 is in the archive and no longer up. */
+    /** Two days of Deep Dropper: DEEP-1 is in the archive and no longer up. */
     private void twoDays() {
         host.now = on(1);
         gen = new GenService(host, planners);
@@ -79,11 +79,11 @@ class DropperMovedCheckTest {
         drive(70);
         drive(15);
         GenTag first = gen.liveTag(SLOT);
-        assertNotNull(first, "day 1's Easy Dropper is up");
+        assertNotNull(first, "day 1's Deep Dropper is up");
         host.now = on(2);
         drive(35);
         assertNotNull(gen.liveTag(SLOT), "and day 2's");
-        assertFalse(first.editionKey().equals(gen.liveTag(SLOT).editionKey()), "a new one: EDROP-1 is archived");
+        assertFalse(first.editionKey().equals(gen.liveTag(SLOT).editionKey()), "a new one: DEEP-1 is archived");
     }
 
     private String heard() {
@@ -94,7 +94,7 @@ class DropperMovedCheckTest {
     void aRecalledDropperIsProvenOnThePlannerThreadBeforeABlockIsSet() {
         twoDays();
         host.holdPlans = true;
-        gen.recall(null, null, GenArgs.which("EDROP-1"), GenArgs.DAYS_DEFAULT, true, said::add);
+        gen.recall(null, null, GenArgs.which("DEEP-1"), GenArgs.DAYS_DEFAULT, true, said::add);
         drive(20);
         assertFalse(host.plannerQueue.isEmpty(), "the moved dropper's check waits on the planner thread: " + heard());
         Box a = Slots.CLASSIC_DROPPER.half('A');
@@ -111,10 +111,45 @@ class DropperMovedCheckTest {
     }
 
     @Test
+    void aHealMakesTheLiveDropperAgainFromItsOwnMixWhateverTheSlotIsSetToNow() throws Exception {
+        host.now = on(1);
+        gen = new GenService(host, planners);
+        gen.start();
+        gen.worldsReady();
+        drive(85);
+        GenTag live = gen.liveTag(SLOT);
+        assertNotNull(live, "day 1's Deep Dropper is up");
+        gen.tier(SLOT, "MH", said::add);
+        // the stored note of the mix is gone too: only the course itself can say what it was made of
+        host.store().meta(GenAdminKeys.mix(SLOT), "");
+        gen = new GenService(host, planners);
+        Box half = Slots.DEEP_DROPPER.half(live.half());
+        long whole = host.world().count(half);
+        int[] lamp = null;
+        for (int y = half.maxY(); y >= half.minY() && lamp == null; y--) {
+            for (int x = half.minX(); x <= half.maxX() && lamp == null; x++) {
+                for (int z = half.minZ(); z <= half.maxZ() && lamp == null; z++) {
+                    lamp = "minecraft:light[level=15]".equals(host.world().at(x, y, z)) ? new int[]{x, y, z} : null;
+                }
+            }
+        }
+        assertNotNull(lamp, "a lamp stands in it");
+        host.world().put(lamp[0], lamp[1], lamp[2], WorldPort.AIR);
+        gen.start();
+        gen.worldsReady();
+        gen.rebuild(SLOT, said::add);
+        drive(60);
+        assertEquals(live.planHash(), gen.liveTag(SLOT).planHash(), "the same course: " + heard());
+        assertEquals("minecraft:light[level=15]", host.world().at(lamp[0], lamp[1], lamp[2]), "its lamp is back");
+        assertEquals(whole, host.world().count(half), "and nothing else changed");
+        assertFalse(heard().contains("no longer makes"), "it was made again, not given up on: " + heard());
+    }
+
+    @Test
     void aKeptDropperIsProvenOnThePlannerThreadBeforeABlockIsSet() throws Exception {
         twoDays();
         host.holdPlans = true;
-        gen.keep(SLOT, GenArgs.which("EDROP-1"), "my_drop", null, false, true, said::add);
+        gen.keep(SLOT, GenArgs.which("DEEP-1"), "my_drop", null, false, true, said::add);
         Box plot = host.settings.archive().keep().plot(1);
         for (int s = 0; s < 120 && host.plannerQueue.isEmpty(); s++) {
             drive(1);

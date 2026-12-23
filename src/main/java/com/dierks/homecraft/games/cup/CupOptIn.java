@@ -25,6 +25,9 @@ public final class CupOptIn {
     /** The course kinds a Fresh slot runs a Cup on by default: parkour, Sky Rings, Ice Boat and the Dropper. */
     public static final Set<String> FRESH_KINDS = Set.of("parkour", "elytra", "boat", "dropper");
 
+    /** The kind an endless course is asked about as: it has no finish, so it never runs a Cup, whatever was chosen. */
+    public static final String ENDLESS = "endless";
+
     private CupOptIn() {
     }
 
@@ -33,7 +36,8 @@ public final class CupOptIn {
      *
      * @param generated Fresh Courses made it
      * @param recalled  it was recalled into a Classics slot
-     * @param kind      its kind's id ({@code parkour}, {@code elytra}, {@code boat}, {@code dropper})
+     * @param kind      its kind's id ({@code parkour}, {@code elytra}, {@code boat}, {@code dropper}), or
+     *                  {@link #ENDLESS}
      */
     public record Course(boolean generated, boolean recalled, String kind) {
 
@@ -55,7 +59,7 @@ public final class CupOptIn {
      *               {@code null} for the default
      */
     public static boolean on(Boolean chosen, Course c, boolean freshEligible) {
-        if (c == null) {
+        if (c == null || ENDLESS.equals(kind(c))) {
             return false;
         }
         if (c.freshOwn() && !freshEligible) {
@@ -69,6 +73,9 @@ public final class CupOptIn {
      * own course needs the weekly schedule.
      */
     public static String cantSwitchOn(Course c, boolean freshEligible) {
+        if (c != null && ENDLESS.equals(kind(c))) {
+            return "it never ends, so there is no time to win a Cup with.";
+        }
         if (c != null && c.freshOwn() && !freshEligible) {
             return "Fresh Courses change more often than once a week (games.fresh.cadence, rebuild_day), so a"
                     + " Fresh course's layout would change mid-week and call the Cup off every time.";

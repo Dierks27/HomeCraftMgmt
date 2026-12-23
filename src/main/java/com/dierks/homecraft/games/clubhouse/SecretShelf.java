@@ -75,6 +75,15 @@ final class SecretShelf {
             if (r.board().startsWith("week:")) {
                 continue; // a course's weekly copy of a run already on its own board
             }
+            if (com.dierks.homecraft.games.trial.EndlessScores.is(r.game())) {
+                // the Endless Dropper's rows are kept under a game of their own: one trophy, their deepest level ever
+                if (com.dierks.homecraft.games.trial.EndlessScores.DEEP.equals(r.board())) {
+                    bests.add(new Trophy("best:" + r.game() + ":" + r.board(), 2, com.dierks.homecraft.games.gen.api.Slots
+                            .GAME_TRIALS, "&6" + com.dierks.homecraft.games.gen.api.Slots.ENDLESS_DROPPER.name() + "\n&f"
+                            + com.dierks.homecraft.games.trial.EndlessScores.level(r.score()) + "\n&7your best", false));
+                }
+                continue;
+            }
             GameKind kind = games.kind(r.game());
             if (kind == null || kind.chance()) {
                 continue; // a game no longer there; never a game of chance (not even toward games played)

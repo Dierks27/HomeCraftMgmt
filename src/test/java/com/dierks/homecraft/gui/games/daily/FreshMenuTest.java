@@ -36,7 +36,7 @@ class FreshMenuTest {
         for (Slots.Def slot : Slots.ALL) {
             for (int stars = 1; stars <= Stars.MAX; stars++) {
                 String name = DailyTiles.name(slot, 7, true, stars, slot.plots(), 29, null);
-                assertTrue(name.contains(Stars.text(stars)), slot.id() + " with " + stars + " stars says so in its NAME: "
+                assertEquals(!slot.endless(), name.contains(Stars.text(stars)), slot.id() + " with " + stars + " stars says so in its NAME: "
                         + name);
                 assertTrue(name.startsWith(slot.colour() + slot.name()), "in the tier colour, the slot's name first: "
                         + name);
@@ -54,10 +54,14 @@ class FreshMenuTest {
                 "then its stars");
         assertEquals("&aEasy Dropper &7- 3 levels · ★★☆", DailyTiles.name(Slots.EASY_DROPPER, 7, true, 2, 3, 0, null),
                 "a dropper says its levels, then its stars (EVENTS-DROPPER-SPEC §B.1.8)");
-        assertEquals("&9Dropper &7- 5 levels &8· &7Course code DROP-12", DailyTiles.name(Slots.FRESH_DROPPER, 7, true,
-                0, 5, 0, "DROP-12"), "and its course code in the NAME, for Bedrock");
-        assertEquals(Material.BLUE_CONCRETE, DailyTiles.icon(Slots.FRESH_DROPPER), "the Dropper's tile is blue");
-        assertEquals(Material.LIME_CONCRETE, DailyTiles.icon(Slots.EASY_DROPPER), "Easy Dropper's is easy's green");
+        assertEquals("&9Dropper &7- 8 levels &8· &7Course code DROP-12", DailyTiles.name(Slots.FRESH_DROPPER, 7, true,
+                0, 8, 0, "DROP-12"), "and its course code in the NAME, for Bedrock");
+        assertEquals("&5Endless Dropper &7- level 14 &8· &7Course code TOWER-1", DailyTiles.name(Slots.ENDLESS_DROPPER, 7,
+                true, 0, 14, 0, "TOWER-1"), "the endless one says how deep the viewer has been, never a star");
+        assertEquals("&5Endless Dropper", DailyTiles.name(Slots.ENDLESS_DROPPER, 7, true, 0, 0, 0, null), "nowhere yet");
+        assertEquals(List.of(Material.POWDER_SNOW_BUCKET, Material.PUFFERFISH_BUCKET, Material.HEART_OF_THE_SEA),
+                List.of(DailyTiles.icon(Slots.FRESH_DROPPER), DailyTiles.icon(Slots.DEEP_DROPPER),
+                        DailyTiles.icon(Slots.ENDLESS_DROPPER)), "each Dropper its own picture, the same as everywhere");
     }
 
     @Test
@@ -185,5 +189,28 @@ class FreshMenuTest {
         assertEquals(Material.LIGHT_BLUE_CONCRETE, DailyTiles.icon(Slots.SKY_RINGS), "light blue for the rings");
         assertEquals(Material.RED_BANNER, DailyTiles.icon(Slots.DAILY_GOLF), "a flag for golf");
         assertEquals(Material.LIME_BANNER, DailyTiles.icon(Slots.TINY_GOLF), "and a green one for the little one");
+    }
+
+    @Test
+    void theDroppersHaveARowOfTheirOwnAndNothingShares() {
+        assertEquals(List.of(21, 22, 23), java.util.Arrays.stream(FreshMenu.row(18, 3)).boxed().toList(),
+                "three, centred, the easiest on the left");
+        List<Slots.Def> droppers = Slots.ALL.stream().filter(Slots.Def::dropper).toList();
+        assertEquals(List.of(Slots.FRESH_DROPPER, Slots.DEEP_DROPPER, Slots.ENDLESS_DROPPER), droppers);
+        assertTrue(Slots.ALL.size() - droppers.size() <= 9, "the others fit the row above, the boat too");
+        java.util.Set<Integer> used = new java.util.HashSet<>(List.of(4, 27, 38, 40, 42));
+        int tiles = used.size();
+        for (int slot : FreshMenu.CLASSICS) {
+            used.add(slot);
+            assertTrue(slot > 27 && slot < 36, "the Classics' row");
+        }
+        for (int slot : FreshMenu.row(Slots.ALL.size() - droppers.size())) {
+            used.add(slot);
+        }
+        for (int slot : FreshMenu.row(18, 3)) {
+            used.add(slot);
+        }
+        assertEquals(tiles + 4 + Slots.ALL.size(), used.size(), "no two tiles in one place");
+        assertEquals(40, com.dierks.homecraft.gui.MenuStyle.exitSlot(45), "the way out in the last row's middle");
     }
 }

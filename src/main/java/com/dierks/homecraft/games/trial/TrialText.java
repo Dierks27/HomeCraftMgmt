@@ -66,6 +66,9 @@ public final class TrialText {
      * Dropper's "3 levels, down to the water".
      */
     public static String route(Course c) {
+        if (EndlessScores.is(c)) {
+            return "Level after level, as deep as you can";
+        }
         if (c.kind() == TrialKind.DROPPER) {
             return levels(DropperLayout.levels(c)) + ", down to the water";
         }

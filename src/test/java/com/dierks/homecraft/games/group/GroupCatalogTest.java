@@ -201,6 +201,10 @@ class GroupCatalogTest {
         assertEquals(all.get(0), GroupCatalog.find(all, parkour));
         assertNull(GroupCatalog.find(all, new Groups.Pick("RACE", "trials", "gone", "Gone")), "a course that closed");
         assertNull(GroupCatalog.find(all, null));
+        List<GroupCatalog.Entry> drop = List.of(new GroupCatalog.Entry(GroupCatalog.Kind.DROPPER, "trials",
+                "fresh_dropper", "Dropper", "POWDER_SNOW_BUCKET", 1, 8, null));
+        assertEquals(drop.get(0), GroupCatalog.find(drop, new Groups.Pick("DROPPER", "trials", "fresh_dropper_easy",
+                "Easy Dropper")), "what they played last was retired: Play again takes them to its successor");
         Groups.Pick little = new Groups.Pick("LAVA", GroupCatalog.LAVA, "little", "The Floor Is Lava: Little");
         assertEquals(GroupCatalog.Kind.LAVA, GroupCatalog.find(all, little).kind(),
                 "a room game's pick keeps the mode chosen there, and still finds its one tile (Play again)");
@@ -208,18 +212,25 @@ class GroupCatalogTest {
 
     @Test
     void everyCourseSideBySideHasAPictureOfItsOwn() {
-        for (TrialKind kind : List.of(TrialKind.PARKOUR, TrialKind.DROPPER)) {
-            Set<String> pictures = new java.util.HashSet<>();
-            for (Tier tier : Tier.values()) {
-                String icon = GroupCatalog.courseIcon(kind, tier);
-                assertNotNull(Material.matchMaterial(icon), icon);
-                assertTrue(pictures.add(icon), kind + " " + tier + " looks like an easier one: a child can't read which");
-                assertEquals(tier.ordinal() + 1, GroupCatalog.stars(kind, tier), "and its number says how hard");
-            }
+        Set<String> pictures = new java.util.HashSet<>();
+        for (Tier tier : Tier.values()) {
+            String icon = GroupCatalog.courseIcon("any", TrialKind.PARKOUR, tier);
+            assertNotNull(Material.matchMaterial(icon), icon);
+            assertTrue(pictures.add(icon), tier + " looks like an easier one: a child can't read which");
+            assertEquals(tier.ordinal() + 1, GroupCatalog.stars("any", TrialKind.PARKOUR, tier),
+                    "and its number says how hard");
         }
-        assertEquals("LIME_WOOL", GroupCatalog.courseIcon(TrialKind.PARKOUR, Tier.EASY), "green is easy");
-        assertEquals("RED_WOOL", GroupCatalog.courseIcon(TrialKind.PARKOUR, Tier.HARD), "red is hard");
-        assertEquals(1, GroupCatalog.stars(TrialKind.ELYTRA, Tier.HARD), "there is one Sky Rings: no number");
+        assertEquals("LIME_WOOL", GroupCatalog.courseIcon("any", TrialKind.PARKOUR, Tier.EASY), "green is easy");
+        assertEquals("RED_WOOL", GroupCatalog.courseIcon("any", TrialKind.PARKOUR, Tier.HARD), "red is hard");
+        assertEquals(1, GroupCatalog.stars("any", TrialKind.ELYTRA, Tier.HARD), "there is one Sky Rings: no number");
+        // the Droppers are all hard ones: each is known by its id, never by its tier
+        assertEquals(List.of("POWDER_SNOW_BUCKET", "PUFFERFISH_BUCKET", "HEART_OF_THE_SEA", "WATER_BUCKET"),
+                java.util.stream.Stream.of("fresh_dropper", "fresh_dropper_deep", "fresh_dropper_endless",
+                        "fresh_classic_dropper").map(id -> GroupCatalog.courseIcon(id, TrialKind.DROPPER, Tier.HARD))
+                        .toList(), "the three Droppers, and a classic one");
+        assertEquals(List.of(1, 2, 1), java.util.stream.Stream.of("fresh_dropper", "fresh_dropper_deep",
+                "fresh_dropper_endless").map(id -> GroupCatalog.stars(id, TrialKind.DROPPER, Tier.HARD)).toList(),
+                "1, 2, and the endless one's number is the viewer's own");
         Set<String> golf = new java.util.HashSet<>();
         List<String> ids = List.of("fresh_golf", "fresh_tiny_golf", "fresh_classic_golf", "meadow", "dunes", "hills");
         for (int i = 0; i < ids.size(); i++) {

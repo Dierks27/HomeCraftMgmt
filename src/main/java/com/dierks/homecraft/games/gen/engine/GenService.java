@@ -31,6 +31,7 @@ import com.dierks.homecraft.games.gen.boat.BoatLine;
 import com.dierks.homecraft.games.gen.boat.BoatPlanner;
 import com.dierks.homecraft.games.gen.boat.BoatStyle;
 import com.dierks.homecraft.games.gen.boat.MountainValidator;
+import com.dierks.homecraft.games.gen.dropper.DropMarks;
 import com.dierks.homecraft.games.gen.dropper.DropRules;
 import com.dierks.homecraft.games.gen.dropper.DropperPlanner;
 import com.dierks.homecraft.games.gen.golf.GolfPlanner;
@@ -40,6 +41,7 @@ import com.dierks.homecraft.games.golf.GolfCourse;
 import com.dierks.homecraft.games.golf.LiveBlocks;
 import com.dierks.homecraft.games.trial.Course;
 import com.dierks.homecraft.games.trial.CourseCodec;
+import com.dierks.homecraft.games.trial.EndlessScores;
 import com.dierks.homecraft.storage.GamesDao;
 import com.dierks.homecraft.storage.GenArchiveDao;
 
@@ -1241,10 +1243,10 @@ public final class GenService implements GeneratedCourses, GenOps {
                 s.override = GenAdminKeys.bool(meta.get(GenAdminKeys.enabled(id)));
                 String tier = meta.get(GenAdminKeys.tier(id));
                 s.mix = tier != null && s.def.tierProblem(tier) == null ? s.def.normalise(tier) : c.tierOrMix();
-                if (tier != null && s.mix.equals(s.def.normalise(tier)) && lostLongDrop(s.def, s.mix)) {
-                    // revision 25 moves config.yml's mix, never this one: said once a start, not only in its INFO line
+                if (tier != null && s.mix.equals(s.def.normalise(tier)) && ownMix(s.def, s.mix)) {
+                    // an update moves config.yml's mix, never this one: said once a start, not only in its INFO line
                     warnOnce(s, "Fresh Courses: " + id + " uses the mix " + s.mix + " you set with the mix command,"
-                            + " not the shipped " + s.def.tierOrMix() + ", so it has no Long Drop: /hcm games gen mix "
+                            + " not the shipped " + s.def.tierOrMix() + ": /hcm games gen mix "
                             + id + " " + s.def.tierOrMix() + " sets the shipped one, from the next build.");
                 }
                 s.pin = GenScheduler.Pin.parse(meta.get(GenAdminKeys.pin(id)));
@@ -1695,8 +1697,8 @@ public final class GenService implements GeneratedCourses, GenOps {
             }
             s.live = tag;
             s.rev = row.rev();
-            String mix = host.store().meta(GenAdminKeys.mix(s.def.id()));
-            s.liveMix = mixFor(tag, mix, s.mix);
+            String own = s.def.dropper() ? dropperMix(s.def, row) : null;
+            s.liveMix = own != null ? own : mixFor(tag, host.store().meta(GenAdminKeys.mix(s.def.id())), s.mix);
         } catch (SQLException | RuntimeException e) {
             host.logger().log(Level.WARNING, "Fresh Courses: could not read " + s.def.id() + "'s course", e);
         }
@@ -1709,6 +1711,15 @@ public final class GenService implements GeneratedCourses, GenOps {
         }
         Course c = CourseCodec.decode(row.id(), row.data()).course();
         return c == null ? null : c.gen();
+    }
+
+    /**
+     * The mix a live Dropper was made with, read back from its own pools ({@link DropMarks#mix}): what its
+     * planner needs to make it again. {@code null} when they name none.
+     */
+    static String dropperMix(Slots.Def def, GamesDao.CourseRow row) {
+        Course c = CourseCodec.decode(row.id(), row.data()).course();
+        return c == null ? null : DropMarks.mix(c);
     }
 
     /** The mix a layout was made with: kept as "plan:mix" at its flip; else the slot's current one. */
@@ -3870,7 +3881,7 @@ public final class GenService implements GeneratedCourses, GenOps {
     public int weekMax(long weekKey) {
         int on = 0;
         for (SlotState s : slots.values()) {
-            if (!s.classic && s.on()) {
+            if (!s.classic && s.on() && !s.def.endless()) { // the Endless Dropper gives no stars
                 on++;
             }
         }
@@ -4056,7 +4067,7 @@ public final class GenService implements GeneratedCourses, GenOps {
     /** "HARD-40 (Hard Parkour, week of 5 Oct) until Mon 12 Oct 4:02 AM" for a Classics slot that holds one. */
     private String classicHolds(SlotState s) {
         GenTag t = s.live;
-        Slots.Def orig = Slots.of(t.slot());
+        Slots.Def orig = Slots.past(t.slot());
         String code = code(t);
         String until = s.want == null ? "closing" : s.want.until() > 0 ? "until " + GenCopy.whenDated(s.want.until(),
                 host.zone()) : "until replaced or unrecalled";
@@ -4837,7 +4848,7 @@ public final class GenService implements GeneratedCourses, GenOps {
             return r.code() + " stays up until its set (" + editionName(Edition.Key.parse(r.edition()), r.day())
                     + ") ends; to keep it for good: &e/hcm games gen keep " + r.slot() + " current <new-id> confirm";
         }
-        Slots.Def classic = Slots.classicFor(Slots.of(r.slot()));
+        Slots.Def classic = Slots.classicFor(Slots.past(r.slot()));
         SlotState c = classic == null ? null : slots.get(classic.id());
         if (c == null || !c.on()) {
             return "To keep " + r.code() + " as it was, for good: &e/hcm games gen keep " + r.code()
@@ -5278,7 +5289,7 @@ public final class GenService implements GeneratedCourses, GenOps {
             fail(j, "the archive can't be read (" + e.getMessage() + ")");
             return;
         }
-        Slots.Def orig = row == null ? null : Slots.of(row.slot());
+        Slots.Def orig = row == null ? null : Slots.past(row.slot());
         if (row == null || orig == null) {
             dropWant(j, "that course isn't in the archive any more");
             return;
@@ -5420,7 +5431,7 @@ public final class GenService implements GeneratedCourses, GenOps {
     private void healClassic(Job j) {
         SlotState s = j.slot;
         GenTag tag = j.tag;
-        Slots.Def orig = Slots.of(tag.slot());
+        Slots.Def orig = Slots.past(tag.slot());
         Box target = s.half(j.half);
         try {
             GenArchiveDao.Row row = orig == null ? null : host.store().edition(tag.slot(), tag.editionKey());
@@ -5454,7 +5465,7 @@ public final class GenService implements GeneratedCourses, GenOps {
         SlotState s = j.slot;
         ClassicWant w = j.want;
         GenArchiveDao.Row src = j.source;
-        Slots.Def orig = Slots.of(src.slot());
+        Slots.Def orig = Slots.past(src.slot());
         long now = host.now();
         PlannedCourse pc = j.plan.course();
         long ref = pc instanceof PlannedTrial t ? t.refMs() : 0;
@@ -5627,8 +5638,10 @@ public final class GenService implements GeneratedCourses, GenOps {
         int per = host.settings().archive().feedHistory();
         List<GenArchiveDao.Row> rows = new ArrayList<>();
         try {
-            for (Slots.Def d : Slots.ALL) {
-                rows.addAll(host.store().editions(d.id(), 0, Math.max(1, per)));
+            List<Slots.Def> all = new ArrayList<>(Slots.ALL);
+            all.addAll(Slots.RETIRED); // what was built for a course since retired is still in the archive
+            for (Slots.Def d : all) {
+                host.store().editions(d.id(), 0, Math.max(1, per)).forEach(r -> rows.add(ended(r)));
             }
         } catch (SQLException | RuntimeException e) {
             host.logger().log(Level.WARNING, "Fresh Courses: the archive couldn't be read for the website", e);
@@ -5636,7 +5649,7 @@ public final class GenService implements GeneratedCourses, GenOps {
         }
         Map<String, FreshFeed.Board> boards = new HashMap<>();
         for (GenArchiveDao.Row r : rows) {
-            Slots.Def d = Slots.of(r.slot());
+            Slots.Def d = Slots.past(r.slot());
             String game = d == null ? Slots.GAME_TRIALS : d.game();
             try {
                 GenArchiveDao.BoardStats st = host.store().boardStats(game, r.board());
@@ -5694,7 +5707,7 @@ public final class GenService implements GeneratedCourses, GenOps {
     @Override
     public List<String> history(String slotId, int page) {
         List<String> out = new ArrayList<>();
-        Slots.Def def = slotId == null ? null : Slots.of(slotId);
+        Slots.Def def = slotId == null ? null : Slots.past(slotId);
         try {
             int total = host.store().editionCount(def == null ? null : def.id());
             int pages = Math.max(1, (total + HISTORY_PAGE - 1) / HISTORY_PAGE);
@@ -5707,7 +5720,7 @@ public final class GenService implements GeneratedCourses, GenOps {
             }
             for (GenArchiveDao.Row r : host.store().editions(def == null ? null : def.id(), (p - 1) * HISTORY_PAGE,
                     HISTORY_PAGE)) {
-                out.add(historyLine(r, def == null));
+                out.add(historyLine(ended(r), def == null));
             }
             if (p < pages) {
                 out.add("&7More: &e/hcm games gen history " + (def == null ? "all" : def.id()) + " " + (p + 1));
@@ -5723,10 +5736,14 @@ public final class GenService implements GeneratedCourses, GenOps {
 
     /** One archived edition, one line: code, dates, short seed, record, plays and whether it is kept or back now. */
     private String historyLine(GenArchiveDao.Row r, boolean named) {
-        Slots.Def d = Slots.of(r.slot());
+        Slots.Def d = Slots.past(r.slot());
         String game = d == null ? Slots.GAME_TRIALS : d.game();
         String record = "&8no finish yet";
         long plays = 0;
+        if (d != null && d.endless()) {
+            return "&f" + r.code() + (named ? " &7" + r.name() : "") + " &7" + dates(r) + " &8seed "
+                    + FreshFeed.shortSeed(r.seed()) + " " + deepest(r) + flags(r);
+        }
         try {
             List<GamesDao.ScoreRow> top = host.store().top(game, r.board(), true, 1);
             if (!top.isEmpty()) {
@@ -5740,6 +5757,17 @@ public final class GenService implements GeneratedCourses, GenOps {
         return "&f" + r.code() + (named ? " &7" + r.name() : "") + " &7" + dates(r) + " &8seed "
                 + FreshFeed.shortSeed(r.seed()) + " " + record + " &7- " + plays + " play" + (plays == 1 ? "" : "s")
                 + flags(r);
+    }
+
+    /** An Endless Dropper's set as history reads it: "best level 14 by Lilah" (its records are levels, no times). */
+    private String deepest(GenArchiveDao.Row r) {
+        try {
+            List<GamesDao.ScoreRow> top = host.store().top(EndlessScores.GAME, EndlessScores.BEST + r.edition(), false, 1);
+            return top.isEmpty() ? "&8nobody has landed a level yet" : "&7best &f" + EndlessScores.level(top.get(0).score())
+                    + " &7by &f" + host.playerName(top.get(0).player());
+        } catch (SQLException | RuntimeException e) {
+            return "&8record unknown";
+        }
     }
 
     private String flags(GenArchiveDao.Row r) {
@@ -5795,7 +5823,7 @@ public final class GenService implements GeneratedCourses, GenOps {
      * planner made it or keeps that version frozen (an algo-3 golf edition), else another course (FX-LAST).
      */
     String remakeHint(GenArchiveDao.Row r) {
-        Slots.Def d = Slots.of(r.slot());
+        Slots.Def d = Slots.past(r.slot());
         Planner p = d == null ? null : planners.get(d.generator());
         return GenCopy.remakeHint(d, p == null ? null : p.remake(d, r.algoVersion()));
     }
@@ -5803,7 +5831,7 @@ public final class GenService implements GeneratedCourses, GenOps {
     /** One past course's lines: what it was, its plan ({@code read}), its players and top 5. */
     private List<String> historyLines(GenArchiveDao.Row r, PlanCodec.Read read) {
         List<String> out = new ArrayList<>();
-        Slots.Def d = Slots.of(r.slot());
+        Slots.Def d = Slots.past(r.slot());
         String game = d == null ? Slots.GAME_TRIALS : d.game();
         Edition.Key key = Edition.Key.parse(r.edition());
         out.add("&6" + r.code() + " &7- &f" + r.name() + " &7(" + editionName(key, r.day()) + ", edition "
@@ -5813,6 +5841,10 @@ public final class GenService implements GeneratedCourses, GenOps {
         out.add(read.ok() ? "&7Plan: " + read.plan().ops().size() + " blocks, hash " + read.plan().hash()
                 + " &8(it can be brought back exactly)" : "&cPlan: can't be read (" + read.problem()
                 + ") &7- make " + remakeHint(r) + ": recall ... seed:" + GenSeed.hex(r.seed()));
+        if (d != null && d.endless()) {
+            out.add(deepest(r));
+            return out;
+        }
         try {
             GenArchiveDao.BoardStats st = host.store().boardStats(game, r.board());
             out.add("&7" + st.players() + " player" + (st.players() == 1 ? "" : "s") + ", " + st.plays() + " play"
@@ -5834,7 +5866,7 @@ public final class GenService implements GeneratedCourses, GenOps {
      * seed must match exactly one of the slot's editions.
      */
     private GenArchiveDao.Row resolve(String slot, GenArgs.Which w, Consumer<String> report) {
-        Slots.Def def = slot == null ? null : Slots.of(slot);
+        Slots.Def def = slot == null ? null : Slots.past(slot);
         try {
             GenArchiveDao.Row row = switch (w.how()) {
                 case CODE -> host.store().editionByCode(w.text());
@@ -5845,14 +5877,14 @@ public final class GenService implements GeneratedCourses, GenOps {
                         yield null;
                     }
                     List<GenArchiveDao.Row> two = host.store().editions(def.id(), 0, 2);
-                    yield two.isEmpty() ? null : two.get(0).live() ? (two.size() > 1 ? two.get(1) : null) : two.get(0);
+                    yield two.isEmpty() ? null : ended(two.get(0)).live() ? (two.size() > 1 ? two.get(1) : null) : two.get(0);
                 }
                 case CURRENT -> {
                     if (def == null) {
                         yield null;
                     }
                     List<GenArchiveDao.Row> one = host.store().editions(def.id(), 0, 1);
-                    yield one.isEmpty() || !one.get(0).live() ? null : one.get(0);
+                    yield one.isEmpty() || !ended(one.get(0)).live() ? null : one.get(0);
                 }
                 case DATE -> {
                     if (def == null) {
@@ -5889,7 +5921,7 @@ public final class GenService implements GeneratedCourses, GenOps {
                 report.accept("&c" + row.code() + " is " + row.name() + ", not " + def.name() + ".");
                 return null;
             }
-            return row.plan() != null ? row : host.store().edition(row.slot(), row.edition());
+            return ended(row.plan() != null ? row : host.store().edition(row.slot(), row.edition()));
         } catch (SQLException | RuntimeException e) {
             host.logger().log(Level.WARNING, "Fresh Courses: the archive couldn't be read", e);
             report.accept("&cCouldn't reach the database - see the console.");
@@ -5925,9 +5957,13 @@ public final class GenService implements GeneratedCourses, GenOps {
                     + " last, a number or a code (&e/hcm games gen history " + row.slot() + "&7).");
             return;
         }
-        Slots.Def orig = Slots.of(row.slot());
+        Slots.Def orig = Slots.past(row.slot());
         Slots.Def fits = Slots.classicFor(orig);
         Slots.Def classic = classicWord != null ? Slots.classicByWord(classicWord) : fits;
+        if (orig != null && orig.endless()) {
+            report.accept("&c" + row.code() + " can't be brought back: &7" + KeepService.ENDLESS + ".");
+            return;
+        }
         if (fits == null) {
             PlanCodec.Head head = row.plan() == null ? null : PlanCodec.head(row.plan());
             if (head != null && !KeepArea.fits(head.half())) {
@@ -6135,12 +6171,22 @@ public final class GenService implements GeneratedCourses, GenOps {
     // ---- helpers ------------------------------------------------------------------------------------
 
     /**
-     * Whether {@code mix}, set with the mix command, keeps a dropper from the Long Drop its shipped mix has
-     * (the Dropper's EEMHX against an EEMMH kept from before 0.38.5): no X where the shipped mix has one.
+     * Whether {@code mix}, set with the mix command, is a dropper's own rather than the shipped one: the levels an update
+     * brings are only seen where the shipped mix is used.
      */
-    static boolean lostLongDrop(Slots.Def def, String mix) {
-        return def.dropper() && def.tierOrMix().indexOf('X') >= 0 && mix != null && !mix.isEmpty()
-                && mix.indexOf('X') < 0;
+    static boolean ownMix(Slots.Def def, String mix) {
+        return def.dropper() && mix != null && !mix.isEmpty() && !mix.equals(def.tierOrMix());
+    }
+
+    /**
+     * An archive row as it is now: the last set of a retired course was never replaced by another, so it still reads as
+     * live, but nothing of it is up: it ended when its own days were over. Any other row as it is.
+     */
+    private static GenArchiveDao.Row ended(GenArchiveDao.Row r) {
+        Edition.Key k = r == null || !r.live() || Slots.retired(r.slot()) == null ? null : Edition.Key.parse(r.edition());
+        return k == null ? r : new GenArchiveDao.Row(r.slot(), r.edition(), r.code(), r.seq(), r.day(), r.seed(), r.algo(),
+                r.kind(), r.tierOrMix(), r.name(), r.startsAt(), r.startsAt() + k.cadence() * 86_400_000L, r.plan(),
+                r.goldMs(), r.silverMs(), r.builtAt(), r.keptAs());
     }
 
     private void warnOnce(SlotState s, String line) {

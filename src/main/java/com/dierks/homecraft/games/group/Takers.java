@@ -82,7 +82,8 @@ final class Takers {
                 if (t != null) {
                     for (Course c : games().guard(t, t::openCourses, List.<Course>of())) {
                         out.add(new GroupCatalog.Course(c.id(), c.name(), c.kind() == TrialKind.DROPPER,
-                                GroupCatalog.courseIcon(c.kind(), c.tier()), GroupCatalog.stars(c.kind(), c.tier())));
+                                GroupCatalog.courseIcon(c.id(), c.kind(), c.tier()),
+                                GroupCatalog.stars(c.id(), c.kind(), c.tier())));
                     }
                 }
                 return out;

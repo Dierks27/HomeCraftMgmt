@@ -40,6 +40,9 @@ public final class DropperMixMigration {
     /** What every version before this one shipped as the Dropper's mix. */
     public static final String OLD_MIX = "EEMMH";
 
+    /** What it shipped instead, frozen: revision 31 ({@link DroppersMigration}) moves it on. */
+    public static final String NEW_MIX = "EEMHX";
+
     /** The Dropper's config entry: {@code games.fresh.slots.fresh_dropper}. */
     static final String ENTRY = GamesAreaMigration.FRESH + ".slots." + Slots.FRESH_DROPPER.id();
 
@@ -63,16 +66,15 @@ public final class DropperMixMigration {
         if (raw == null) {
             return false; // left to the backfill, which writes the shipped EEMHX
         }
-        String shipped = Slots.FRESH_DROPPER.tierOrMix();
+        String shipped = NEW_MIX;
         String mix = raw instanceof String t ? t.trim().toUpperCase(Locale.ROOT) : "";
-        if (mix.equals(shipped)) {
+        if (mix.equals(shipped) || mix.equals(Slots.FRESH_DROPPER.tierOrMix())) {
             return false;
         }
         if (mix.equals(OLD_MIX)) {
             s.set("mix", shipped);
             log.add("Config migration: the Dropper's shipped mix " + OLD_MIX + " becomes " + shipped
-                    + " (level 5 is the Long Drop). Its halves are 64 x " + Slots.FRESH_DROPPER.sizeY()
-                    + " x 16 now; after the restart its old area is emptied by itself (pools first) and the"
+                    + " (level 5 is the Long Drop). Its halves are 64 x 144 x 16 now; after the restart its old area is emptied by itself (pools first) and the"
                     + " Dropper is built again, taller, at the same spot. A mix set with the mix command still wins"
                     + " over the file: /hcm games gen status shows the one in use, and /hcm games gen mix "
                     + Slots.FRESH_DROPPER.id() + " " + shipped + " sets the shipped one, from the next build.");

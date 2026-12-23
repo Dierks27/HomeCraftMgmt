@@ -24,7 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Fresh Courses screen (36, GEN-SPEC §5.4, the weekly addendum §2, GEN-SPEC-KEEP §3): every
+ * The Fresh Courses screen (45, GEN-SPEC §5.4, the weekly addendum §2, GEN-SPEC-KEEP §3): every
  * course of the current set in one place, what {@code /hcm play fresh_courses} and the Fresh
  * Courses tile open. Its title and header follow the cadence: "This week's courses - Mon 28
  * Sep-Sun 4 Oct" as shipped, "Today's courses - Tue 29 Sep" when daily.
@@ -34,9 +34,10 @@ import java.util.List;
  *  9-17     one tile per course, in slot order, in its tier's colour; the NAME carries the key facts
  *           (your stars in this set, a golf course's holes and par, a dropper's levels, its course
  *           code) for Bedrock
- *  18 Classic courses (the tip)   20 Classic Parkour   22 Classic Sky Rings   24 Classic Golf
- *           26 Classic Dropper
- *  29 Star Chart (your stars this week)     31 Back/Close     33 How stars work
+ *  18-26    the droppers, a row of their own, centred, the easiest on the left
+ *  27 Classic courses (the tip)   29 Classic Parkour   31 Classic Sky Rings   33 Classic Golf
+ *           35 Classic Dropper
+ *  38 Star Chart (your stars this week)     40 Back/Close     42 How stars work
  * </pre>
  *
  * <p>A course that can't be played right now shows grey, "being built, back soon", with why in
@@ -49,24 +50,31 @@ public final class FreshMenu extends GameMenu {
 
     private static final int HEADER = 4;
     private static final int ROW = 9;
-    private static final int TIP = 18;
+    /** The droppers' own row. */
+    private static final int DROPPERS = 18;
+    private static final int TIP = 27;
     /** Classic Parkour, Classic Sky Rings, Classic Golf, Classic Dropper. */
-    static final int[] CLASSICS = {20, 22, 24, 26};
-    private static final int CHART = 29;
-    private static final int HOW = 33;
+    static final int[] CLASSICS = {29, 31, 33, 35};
+    private static final int CHART = 38;
+    private static final int HOW = 42;
 
     public FreshMenu(HomeCraftManagement plugin, Game fresh, Player viewer, Runnable back) {
         super(plugin, fresh, viewer, back);
-        init(36, Text.of(title(cadence(plugin))));
+        init(45, Text.of(title(cadence(plugin))));
     }
 
     // ---- the pure parts (tested) -----------------------------------------------------------
 
-    /** Where {@code n} tiles go in the second row: centred, in order. */
+    /** Where {@code n} tiles go in the courses' row: centred, in order. */
     static int[] row(int n) {
+        return row(ROW, n);
+    }
+
+    /** Where {@code n} tiles go in the row that starts at slot {@code first}: centred, in order. */
+    static int[] row(int first, int n) {
         int count = Math.max(0, Math.min(9, n));
         int[] out = new int[count];
-        int start = ROW + (9 - count) / 2;
+        int start = first + (9 - count) / 2;
         for (int i = 0; i < count; i++) {
             out[i] = start + i;
         }
@@ -123,12 +131,8 @@ public final class FreshMenu extends GameMenu {
         set(HEADER, Menus.icon(Material.CLOCK, headerName(cadence, firstDay), head.toArray(new String[0])), null);
 
         List<DailyTiles.View> views = DailyTiles.shownViews(games, Slots.ALL);
-        int[] at = row(views.size());
-        for (int i = 0; i < at.length; i++) {
-            DailyTiles.View v = views.get(i);
-            set(at[i], DailyTiles.tile(games, viewer, v, ed.cadenceDays()),
-                    e -> DailyTiles.click(games, viewer, v, this::reopen));
-        }
+        tiles(games, views.stream().filter(v -> !v.slot().dropper()).toList(), ROW, ed.cadenceDays());
+        tiles(games, views.stream().filter(v -> v.slot().dropper()).toList(), DROPPERS, ed.cadenceDays());
         if (views.isEmpty()) {
             set(13, Menus.icon(Material.GRAY_DYE, NONE_YET, "&7The first set is being built."), null);
         }
@@ -146,6 +150,15 @@ public final class FreshMenu extends GameMenu {
         chart(games, week, goals);
         set(HOW, Menus.icon(Material.BOOK, "&eHow stars work", DailyText.howStars(goals).toArray(new String[0])),
                 null);
+    }
+
+    /** {@code views}' tiles, centred in the row that starts at {@code first}. */
+    private void tiles(GamesService games, List<DailyTiles.View> views, int first, int cadence) {
+        int[] at = row(first, views.size());
+        for (int i = 0; i < at.length; i++) {
+            DailyTiles.View v = views.get(i);
+            set(at[i], DailyTiles.tile(games, viewer, v, cadence), e -> DailyTiles.click(games, viewer, v, this::reopen));
+        }
     }
 
     /** The Star Chart tile: your stars this week, the next goal, the week's top; a click opens the board. */

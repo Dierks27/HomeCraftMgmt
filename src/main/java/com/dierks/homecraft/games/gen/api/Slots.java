@@ -112,6 +112,16 @@ public final class Slots {
         }
 
         /**
+         * Whether it is the Endless Dropper: a course with no finish, so it has no star times, no place on the
+         * Star Chart, no Weekly Cup, no share in "finish the whole set", no race, no today's pick, no board of
+         * times and no practice drop, and it is never kept or recalled ({@link Slots#classicFor}). Its records are
+         * levels ({@code games/trial/EndlessScores}). It is archived like every other course.
+         */
+        public boolean endless() {
+            return ENDLESS_ID.equals(id);
+        }
+
+        /**
          * Whether its plans may place water, and so its halves (or a plot a course of it is kept in)
          * may hold some (Course Variety §1.2): a Dropper's sealed pools, and golf's ponds (the Classic
          * Golf slot too, whose generator is golf). THE one predicate every water gate asks: the
@@ -124,8 +134,8 @@ public final class Slots {
         }
 
         /**
-         * Whether its difficulty is a mix of letters (golf's holes, E, M and H; a Dropper's levels, X
-         * too) rather than one tier: the config key is {@code mix}, admins use {@code /hcm games gen mix}.
+         * Whether its difficulty is a mix of letters (golf's holes, E, M and H; a Dropper's levels, its
+         * kinds' letters) rather than one tier: the config key is {@code mix}, admins use {@code /hcm games gen mix}.
          */
         public boolean mixed() {
             return golf() || dropper();
@@ -179,15 +189,20 @@ public final class Slots {
         /**
          * Why {@code tierOrMix} can't be this slot's difficulty, or {@code null} when it can: a
          * tier is one of {@link #TIERS}; a golf mix is 1 to {@link #plots} of E, M and H; a Dropper's
-         * is 1 to {@link #plots} of E, M, H and X, one letter a level, and every letter's shaft must fit
-         * the half's height (the Dropper's own {@code DropRules.mixProblem}: an X needs a 144-tall half,
+         * is 1 to {@link #plots} of its kinds' letters, one a level, and every letter's shaft must fit
+         * the half's size (the Dropper's own {@code DropRules.mixProblem}: an X needs a 144-tall half,
          * so it is refused on the 64-tall Easy Dropper at the command, not at build time, and a bad mix
          * there is told "E, M and H (like EEE)", never offered the X). Golf keeps refusing an X.
          */
         public String tierProblem(String tierOrMix) {
             String t = normalise(tierOrMix);
+            if (endless() && t.length() < ENDLESS_MIN) {
+                return "the Endless Dropper's mix is " + ENDLESS_MIN + "-" + plots + " letters: it goes round its last "
+                        + ENDLESS_MIN + " levels again and again (like " + this.tierOrMix + ")";
+            }
             if (dropper()) {
-                return com.dierks.homecraft.games.gen.dropper.DropRules.mixProblem(t, plots, sizeY, this.tierOrMix);
+                return com.dierks.homecraft.games.gen.dropper.DropRules.mixProblem(t, plots, sizeX, sizeY,
+                        this.tierOrMix);
             }
             if (mixed()) {
                 return t.isEmpty() || t.length() > plots || !MIX.matcher(t).matches()
@@ -206,6 +221,9 @@ public final class Slots {
         }
     }
 
+    /** The fewest levels of the Endless Dropper: the lap it goes round ({@code EndlessDrop.LAP}). */
+    public static final int ENDLESS_MIN = 15;
+
     /** A golf mix's letters; a Dropper's ({@code [EMHX]}) are {@code DropRules}' own. */
     private static final Pattern MIX = Pattern.compile("[EMH]+");
 
@@ -219,20 +237,22 @@ public final class Slots {
      *
      *   Col W, x 6080 (half B at x + size + 576): Sky Rings z 4096 (v5, 512 x 176 x 512 halves, x 6080..7679),
      *   Easy Parkour z 6592, Parkour z 7232, Hard Parkour z 7872.
-     *   Col E, x 7488: Tiny Golf z 5504, Classic Parkour z 6128, Easy Dropper z 6768 (64 x 64 x 16), Dropper
-     *   z 7360 and Classic Dropper z 7952 (both 64 x 144 x 16 since the Long Drop, y 160-303; they grew in
-     *   place, so an install that built at 0.35's spots keeps them, and the engine empties the old 64-tall
-     *   area first).
-     *   Col G, x 8768 (v4, Golf v4's bigger halves): Golf of the Week z 4096, Classic Golf z 4896.
+     *   Col E, x 7488: Tiny Golf z 5504, Classic Parkour z 6128. (Free since the wide droppers: Easy Dropper's
+     *   z 6768, Dropper's z 7360 and Classic Dropper's z 7952, emptied by RETIRE.)
+     *   Col G, x 8768 (v4, Golf v4's bigger halves): Golf of the Week z 4096, Classic Golf z 4896, then the
+     *   droppers with the wide shafts, y 128-303: Dropper z 5696, Deep Dropper z 6320, Classic Dropper z 6944
+     *   (each 96 x 176 x 48 halves, half B at x 9440) and Endless Dropper z 7568 (96 x 176 x 96).
      *   North, z 2880 (v4, the Mountain Run v2): Ice Boat, x 6080..7615, y 96..271.
      *   West, z 3328: Classic Sky Rings x 1760..3359 (512 x 176 x 512; outside 4096..8191: a recalled plan is
      *   flown again where it stands, PlanCheck.movedProblems, RingsBinadeProbeTest).
      *
      * The number range. Every half of Col W and Col E stays inside x, z 4096..8191, the range 0.35's halves
-     * stood in, so the golf ball, the Dropper's pilots and the elytra sim give bit-identical answers when a
-     * plan is moved there. Three areas sit outside it, each with its proof: golf's Col G is in one binade with
+     * stood in, so the golf ball and the elytra sim give bit-identical answers when a
+     * plan is moved there. The areas outside it have a proof each: golf's Col G is in one binade with
      * its own Classic (x 8192..16383, z 4096..8191; a moved golf plan is proven again where it stands before
-     * it opens, and the probe of 857k putts moved across x 8192 found no behaviour change); the boat,
+     * it opens, and the probe of 857k putts moved across x 8192 found no behaviour change); the wide
+     * droppers stand in that same binade together with their Classic, and a moved one is proven again where it
+     * stands too; the boat,
      * whose planner and validator work in half-local integers and whose plan is translation-exact, so no
      * double ever depends on where it stands; and Classic Sky Rings in the west, which only ever holds a
      * recalled plan, flown again by the validator where it stands before it opens (PlanCheck.movedProblems), as
@@ -274,27 +294,51 @@ public final class Slots {
             TokenBalance.FRESH_BOAT_DAILY, TokenBalance.FRESH_BOAT_WEEKLY);
 
     /*
-     * The Dropper (EVENTS-DROPPER-SPEC §B.1.2): a row of glass shafts, one per level of its mix (E, M,
-     * H, X), each 11 x 11 inside, so a half is 64 wide and 16 deep (4 x 1 chunks). Easy Dropper's half is
-     * 64 tall (an E, M or H shaft needs 61 rows); the Dropper's is 144 tall, because its last level is the
-     * Long Drop (X: 128 blocks down, a shaft of 141 rows), and Classic Dropper's is 144 too, so a recalled
-     * Dropper fits. Both stand in the east column, after Classic Parkour, 576 apart in z like every row.
-     * Both ship ON (the owner's decision: they run only while games.fresh.enabled is on, which the owner
-     * switches on).
+     * The droppers (EVENTS-DROPPER-SPEC §B.1.2): glass shafts, one per level of the mix, up to 15 x 15
+     * inside, in rows of five, 16 blocks from wall to wall, so a half is 96 wide, 48 deep for ten levels
+     * (two rows and room at the edge) and 96 deep for the Endless Dropper's 25 (five rows). 176 tall holds the
+     * Well, the deepest kind (160 blocks down). They stand under golf in col G, 576 apart in z like every row.
+     * All ship ON (they run only while games.fresh.enabled is on, which the owner switches on). The ladder:
+     * Dropper, Deep Dropper, Endless Dropper.
      */
 
-    /** Easy Dropper: 3 easy levels, every hole ringed with light. Unchanged by the Long Drop: 64 tall, EEE. */
+    /** The Endless Dropper's id ({@link Def#endless}). */
+    private static final String ENDLESS_ID = "fresh_dropper_endless";
+
+    /**
+     * Easy Dropper: 3 easy levels, every hole ringed with light. RETIRED ({@link #RETIRED}): never built again, but
+     * its definition stays exactly as it was, since what was earned on it, its archived sets and its old area
+     * are all read with it.
+     */
     public static final Def EASY_DROPPER = new Def("fresh_dropper_easy", DROPPER, GAME_TRIALS, "dropper",
             "Easy Dropper", "&a", 64, 64, 16, 5, true, "EEE", 7488, 160, 6768,
             TokenBalance.FRESH_DROPPER_EASY_DAILY, TokenBalance.FRESH_DROPPER_EASY_WEEKLY);
-    /** Dropper: 5 levels, easy to the Long Drop (EEMHX), in a 144-tall half. */
+    /** Dropper: 8 levels in wide shafts, from a level 2 kind to the Long Drop. The first of the ladder. */
     public static final Def FRESH_DROPPER = new Def("fresh_dropper", DROPPER, GAME_TRIALS, "dropper", "Dropper",
-            "&9", 64, 144, 16, 5, true, "EEMHX", 7488, 160, 7360,
+            "&9", 96, 176, 48, 10, true, "MPHTSGPX", 8768, 128, 5696,
             TokenBalance.FRESH_DROPPER_DAILY, TokenBalance.FRESH_DROPPER_WEEKLY);
+    /** Deep Dropper: 10 harder levels, the Well (160 blocks down) among them. */
+    public static final Def DEEP_DROPPER = new Def("fresh_dropper_deep", DROPPER, GAME_TRIALS, "dropper",
+            "Deep Dropper", "&c", 96, 176, 48, 10, true, "SGTZXLGZNL", 8768, 128, 6320,
+            TokenBalance.FRESH_DROPPER_DEEP_DAILY, TokenBalance.FRESH_DROPPER_DEEP_WEEKLY);
+    /**
+     * Endless Dropper: 25 levels, then round and round the last 15, until the hearts are gone ({@link
+     * Def#endless}). Its first-finish tokens are paid a third each at levels 5, 10 and 15.
+     */
+    public static final Def ENDLESS_DROPPER = new Def(ENDLESS_ID, DROPPER, GAME_TRIALS, "dropper",
+            "Endless Dropper", "&5", 96, 176, 96, 25, true, "MPHTSPGXSLPZTXGSZGZLTNZNL", 8768, 128, 7568,
+            TokenBalance.FRESH_DROPPER_ENDLESS_DAILY, TokenBalance.FRESH_DROPPER_ENDLESS_WEEKLY);
 
     /** Every slot, in display and config order. */
     public static final List<Def> ALL = List.of(DAILY_PARKOUR_EASY, DAILY_PARKOUR_MEDIUM, DAILY_PARKOUR_HARD,
-            SKY_RINGS, DAILY_GOLF, TINY_GOLF, ICE_BOAT, EASY_DROPPER, FRESH_DROPPER);
+            SKY_RINGS, DAILY_GOLF, TINY_GOLF, ICE_BOAT, FRESH_DROPPER, DEEP_DROPPER, ENDLESS_DROPPER);
+
+    /**
+     * Slots a version stopped making. A retired one is not in {@link #ALL} or {@link #ids}: it is never built,
+     * listed or offered. Its id stays {@link #RESERVED} and its course code readable, and whatever was earned on
+     * it, and its archived sets, are read with its definition ({@link #past}).
+     */
+    public static final List<Def> RETIRED = List.of(EASY_DROPPER);
 
     // ---- the Classics slots (GEN-SPEC-KEEP §3) -------------------------------------------------------
 
@@ -328,16 +372,16 @@ public final class Slots {
             "&6", 128, 16, 224, 9, true, "EEEMMMMHH", 8768, 160, 4896, 0, 0);
 
     /**
-     * Classic Dropper: holds a recalled dropper of any mix, its half as tall as the Dropper's (144). An older
-     * 64-tall edition is recalled at its own size, in the half's corner.
+     * Classic Dropper: holds a recalled Dropper, Deep Dropper or old Easy Dropper, its half as big as the
+     * Dropper's. An older, narrower edition is recalled at its own size, in the half's corner.
      */
     public static final Def CLASSIC_DROPPER = new Def("fresh_classic_dropper", DROPPER, GAME_TRIALS, "dropper",
-            "Classic Dropper", "&6", 64, 144, 16, 5, true, "EEMHX", 7488, 160, 7952, 0, 0);
+            "Classic Dropper", "&6", 96, 176, 48, 10, true, "MPHTSGPX", 8768, 128, 6944, 0, 0);
 
     /** The Classics slots, in display and config order. */
     public static final List<Def> CLASSICS = List.of(CLASSIC_PARKOUR, CLASSIC_RINGS, CLASSIC_GOLF, CLASSIC_DROPPER);
 
-    /** Every play id Fresh Courses keeps: the slots, the Classics slots, {@link #DAILY} and {@link #DAILY_PARKOUR}. */
+    /** Every play id Fresh Courses keeps: the slots, the Classics slots, the retired slots, {@link #DAILY} and {@link #DAILY_PARKOUR}. */
     public static final Set<String> RESERVED;
 
     static {
@@ -346,6 +390,9 @@ public final class Slots {
             ids.add(d.id());
         }
         for (Def d : CLASSICS) {
+            ids.add(d.id());
+        }
+        for (Def d : RETIRED) {
             ids.add(d.id());
         }
         ids.add(DAILY);
@@ -368,6 +415,38 @@ public final class Slots {
             }
         }
         return null;
+    }
+
+    /** The {@link #RETIRED} slot with this id (any case, trimmed), or {@code null}. */
+    public static Def retired(String id) {
+        if (id == null) {
+            return null;
+        }
+        String k = id.trim().toLowerCase(Locale.ROOT);
+        for (Def d : RETIRED) {
+            if (d.id().equals(k)) {
+                return d;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The slot a STORED id names, retired ones included, or {@code null}: for an id read from an archive row, a
+     * course's tag, a reward or a course code, whose slot may have been retired since. A list of courses, or a word
+     * an admin types for a course that is up, asks {@link #of}.
+     */
+    public static Def past(String id) {
+        Def d = of(id);
+        return d != null ? d : retired(id);
+    }
+
+    /**
+     * The id to open for {@code id} now: a retired course's successor ({@code fresh_dropper} for the Easy
+     * Dropper), any other id as it is. For what a player, a sign, a board or a group's memory still names.
+     */
+    public static String now(String id) {
+        return retired(id) != null ? FRESH_DROPPER.id() : id; // the Easy Dropper is the only one so far
     }
 
     /** Whether {@code id} is a slot's id. */
@@ -426,10 +505,11 @@ public final class Slots {
     /**
      * The Classics slot a course of {@code def}'s generator is recalled into: parkour (any tier)
      * into Classic Parkour, Sky Rings into Classic Sky Rings, both golf courses into Classic Golf,
-     * both droppers into Classic Dropper. {@code null} for the ice boat, which has no Classics slot.
+     * the droppers into Classic Dropper (the retired Easy Dropper too). {@code null} for the ice boat and the
+     * Endless Dropper, which have no Classics slot.
      */
     public static Def classicFor(Def def) {
-        if (def == null) {
+        if (def == null || def.endless()) {
             return null;
         }
         for (Def c : CLASSICS) {

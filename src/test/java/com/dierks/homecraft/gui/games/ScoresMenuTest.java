@@ -11,6 +11,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Map;
+import java.util.List;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -157,5 +158,13 @@ class ScoresMenuTest {
         assertEquals("14 stars", ScoresMenu.score("stars", 14), "stars read as stars");
         assertEquals("1 star", ScoresMenu.score("stars", 1), "one is singular");
         assertEquals("apples", ScoresMenu.unitFor("classic", "apples", GameKind.CABINET), "a cabinet's own unit");
+    }
+
+    @Test
+    void theEndlessDroppersBoardsAreLevels() {
+        for (String board : List.of("best:7:38", "best:all", "team:7:38", "team:all")) {
+            assertEquals("level 14", ScoresMenu.score(ScoresMenu.unitFor(board, null, GameKind.TRIAL), 14), board);
+        }
+        assertEquals("ms", ScoresMenu.unitFor("course:best", null, GameKind.TRIAL), "a course called best is a course");
     }
 }

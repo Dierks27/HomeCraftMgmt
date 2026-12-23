@@ -82,7 +82,8 @@ public final class DailyText {
      * the name: "&amp;aEasy Parkour &amp;7- ★★☆" once the player has stars in this set,
      * "&amp;cHard Parkour" before; a golf course always says its holes and par ("&amp;dGolf of the
      * Week &amp;7- 9 holes, par 29"), then its stars; a dropper its levels ("&amp;aEasy Dropper &amp;7-
-     * 3 levels · ★★☆", EVENTS-DROPPER-SPEC §B.1.8); the Ice Boat Mountain Run its drops the same way
+     * 3 levels · ★★☆", EVENTS-DROPPER-SPEC §B.1.8), the Endless one how deep the player has been ("&amp;5Endless
+     * Dropper &amp;7- level 14"); the Ice Boat Mountain Run its drops the same way
      * ("&amp;bIce Boat &amp;7- 5 drops · ★★☆", COURSE-VARIETY-SPEC §5.2). Golf's big course is named for
      * the cadence ({@link GenCopy#slotName}).
      *
@@ -105,6 +106,9 @@ public final class DailyText {
         String starText = stars > 0 ? Stars.text(stars) : null;
         if (slot != null && slot.golf()) {
             return head + " &7- " + holes(holes) + ", par " + par + (starText == null ? "" : " " + starText);
+        }
+        if (slot != null && slot.endless()) {
+            return holes > 0 ? head + " &7- level " + holes : head;
         }
         if (slot != null && slot.dropper() && holes > 0) {
             return head + " &7- " + levels(holes) + (starText == null ? "" : " · " + starText);

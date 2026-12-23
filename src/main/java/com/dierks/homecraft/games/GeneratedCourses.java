@@ -63,7 +63,7 @@ public interface GeneratedCourses {
      * amount by default, 0 for a course that isn't a slot.
      */
     default int dailyClear(String courseId) {
-        Slots.Def slot = Slots.of(courseId);
+        Slots.Def slot = Slots.past(courseId);
         return slot == null ? 0 : slot.weeklyClear();
     }
 

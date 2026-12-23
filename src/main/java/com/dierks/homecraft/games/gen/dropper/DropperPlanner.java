@@ -21,35 +21,42 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * The Dropper's planner (EVENTS-DROPPER-SPEC §B.1.5): a row of glass shafts, one per level of the
+ * The Dropper's planner (EVENTS-DROPPER-SPEC §B.1.5): shafts side by side, one per level of the
  * mix, each proven before a block is set.
  *
  * <p><b>A level</b> ({@code fork("level:" + i)}, so redrawing level 2 never changes level 3):
  * <ol>
  *   <li>the ledge goes on a seeded wall, the layer depths and templates are drawn from the tier's
- *       table ({@link DropRules}; the Long Drop's depths are drawn in ticks and turned into rows, so
- *       its plates keep one beat all the way down);</li>
+ *       table ({@link DropRules}; the Long Drop's and the line kinds' depths are drawn in ticks and turned
+ *       into rows, so their plates keep one beat all the way down);</li>
  *   <li>the <b>witness</b> is drawn first: a walk-off with at most the tier's input changes, flown
  *       through the empty shaft, redrawn until it stays clear of the walls by the hitbox plus its
- *       clearance r, passes layer 1 in front of the ledge and can land in a pool (and, on the Long
- *       Drop, keeps sliding: consecutive crossings at least the tier's {@code minOffset} apart, a
- *       rule of this planner only, so the straight fallback below stays provable);</li>
+ *       clearance r, passes layer 1 in front of the ledge and can land in a pool (and, on a tier
+ *       with a {@code minOffset}, keeps sliding: consecutive crossings at least that far apart, a
+ *       rule of this planner only, so the straight fallback below stays provable). A <b>line kind</b>'s
+ *       witness is drawn the other way round ({@link #drawLine}): whole lines of keys are drawn until one
+ *       moves as much from plate to plate as the kind asks for;</li>
  *   <li>each layer's path opening is centred where the witness crosses it (the tier's size at least,
  *       and all of the witness's tube); the template fills the rest, but only outside the tube, so
  *       the witness is clear by construction. Easy lights every opening, Medium the first; TWIN adds
- *       a second opening proven by its own witness, DECOY a hole the next layer blocks;</li>
- *   <li>the pool goes where the witness lands, the whole floor on Easy;</li>
+ *       a second opening proven by its own witness, DECOY a hole the next layer blocks. A Picture's plates
+ *       are all one picture ({@link LayerKit#picture}), each centred on its own opening;</li>
+ *   <li>the pool goes where the witness lands, and invisible lamps stand over every plate and over the
+ *       water ({@link DropBlocks#LAMP});</li>
  *   <li>then the level is flown ({@link DropCheck}): the witness again, through the real blocks,
  *       and the pilots ({@link DropPilot}: every 0.3 blocks of the ledge's edge and three moments of
  *       a walking step, walking or jumping off, at each reaction delay, and the sloppy runs). A
  *       pilot that bonks on a layer widens that layer's opening by 1 (twice at most); after that
- *       the level is redrawn ({@code fork("level:i:try:t")}), up to 20 times; after that, or once
+ *       the level is redrawn ({@code fork("level:i:try:t")}), up to {@value #REDRAWS} times. A line kind is
+ *       proven by pilots that follow its line ({@link DropCheck#line}), and one that fails is redrawn at
+ *       once, never widened: its small holes are what it is. After the last redraw, or once
  *       the level has used its share of the work budget (what the levels before it left, split
  *       over the levels still to plan, so a Long Drop planned last inherits most of it), it is
  *       <b>SAFE_STRAIGHT</b>:
@@ -60,8 +67,8 @@ import java.util.Set;
  * {@link DropperValidator}.
  *
  * <p><b>Work</b> is counted in simulated ticks (witnesses and pilots), never time, so every host makes
- * the same plan. A typical E/M/H plan needs under 50k and one with a Long Drop well under 250k; the
- * engine's budget is {@value #WORK_BUDGET}.
+ * the same plan. A typical E/M/H plan needs under 60k, one with a Long Drop well under 250k, and 25 levels
+ * of every kind about 300k; the engine's budget is {@value #WORK_BUDGET}.
  *
  * <p><b>The course kind.</b> The row is a {@code dropper} trial ({@link TrialKind#DROPPER}, added by
  * the C1 contracts, which re-pinned the golden hashes). {@link #KIND} still falls back to
@@ -72,15 +79,23 @@ import java.util.Set;
 public final class DropperPlanner implements Planner {
 
     /** Its version: bump it whenever what it makes for a seed changes (golden hashes pin three seeds a mix). */
-    public static final int ALGO = 1;
+    public static final int ALGO = 2;
+    /**
+     * The version from which a Dropper may stand in a wide half, with every kind of level, and its plates are
+     * shades of one colour a shaft. An older plan is judged by its own blocks, as before, but it was never
+     * larger than {@link DropperValidator#NARROW_MAX_OPS}.
+     */
+    public static final int WIDE_ALGO = 2;
     /** The most counted work (simulated ticks) a plan takes when the engine gives no budget. */
-    public static final long WORK_BUDGET = 600_000;
+    public static final long WORK_BUDGET = 3_000_000;
     /** Redraws of a level after its first draw. */
-    public static final int REDRAWS = 20;
+    public static final int REDRAWS = 80;
     /** How many times one layer's opening may be widened by a failing pilot. */
     public static final int WIDENINGS = 2;
     /** Witness programs drawn for one draw of a level before it gives up on that draw. */
     public static final int PROGRAM_DRAWS = 40;
+    /** Lines of keys drawn for one draw of a line kind's level before it gives up on that draw. */
+    public static final int LINE_DRAWS = 6_000;
     /** Tries at a second witness for a TWIN layer before it becomes a plain plate. */
     public static final int TWIN_DRAWS = 20;
     /** Tries at a place for a DECOY hole before the layer becomes a plain plate. */
@@ -112,9 +127,9 @@ public final class DropperPlanner implements Planner {
     }
 
     /**
-     * The layout the tag names, made again from its seed. The mix in {@code in} is tried first; if
-     * an admin has changed the mix since, the mixes with the tag's reference time are tried (the
-     * reference time says how many levels of each tier there were). It must hash the same as the tag.
+     * The layout the tag names, made again from its seed and the mix in {@code in}, which must be the one it
+     * was made with: the engine reads it back from the live course's own pools ({@link DropMarks#mix}), so
+     * an admin's change of the slot's mix since doesn't matter. It must hash the same as the tag.
      */
     @Override
     public Plan rederive(PlanInput in, GenTag tag) throws GenFailed {
@@ -124,53 +139,13 @@ public final class DropperPlanner implements Planner {
         if (tag.algo() != ALGO) {
             throw new GenFailed("this layout was made by dropper planner v" + tag.algo() + ", this is v" + ALGO);
         }
-        boolean anyHash = tag.planHash() == null || tag.planHash().isBlank();
-        List<String> mixes = new ArrayList<>();
-        String first = DropRules.normalise(in.tierOrMix());
-        if (DropRules.mixProblem(first) == null) {
-            mixes.add(first);
+        Plan p = plan(new PlanInput(in.slot(), in.half(), in.halfId(), tag.day(), tag.reroll(), tag.seed(),
+                in.tierOrMix(), in.fallDepth(), in.workBudget(), in.cancelled()));
+        if (tag.planHash() == null || tag.planHash().isBlank() || tag.planHash().equals(p.hash())) {
+            return p;
         }
-        for (String m : allMixes()) {
-            if (!mixes.contains(m) && (tag.refMs() <= 0 || DropRules.refMs(m) == tag.refMs())) {
-                mixes.add(m);
-            }
-        }
-        GenFailed last = null;
-        for (String mix : mixes) {
-            PlanInput again = new PlanInput(in.slot(), in.half(), in.halfId(), tag.day(), tag.reroll(), tag.seed(), mix,
-                    in.fallDepth(), in.workBudget(), in.cancelled());
-            Plan p;
-            try {
-                p = plan(again);
-            } catch (GenFailed e) {
-                last = e;
-                continue;
-            }
-            if (anyHash || tag.planHash().equals(p.hash())) {
-                return p;
-            }
-        }
-        if (anyHash && last != null) {
-            throw last;
-        }
-        throw new GenFailed("seed " + GenSeed.shortHex(tag.seed()) + " no longer makes layout " + tag.planHash());
-    }
-
-    /** Every mix, shortest first, then in E, M, H, X order. */
-    static List<String> allMixes() {
-        List<String> out = new ArrayList<>();
-        List<String> layer = List.of("");
-        for (int n = 1; n <= DropRules.MAX_LEVELS; n++) {
-            List<String> next = new ArrayList<>();
-            for (String p : layer) {
-                for (char c : new char[]{'E', 'M', 'H', 'X'}) {
-                    next.add(p + c);
-                }
-            }
-            out.addAll(next);
-            layer = next;
-        }
-        return out;
+        throw new GenFailed("seed " + GenSeed.shortHex(tag.seed()) + " no longer makes layout " + tag.planHash()
+                + " as " + DropRules.normalise(in.tierOrMix()));
     }
 
     // ---- the search -----------------------------------------------------------------------------------
@@ -240,7 +215,7 @@ public final class DropperPlanner implements Planner {
                      DropProgram witness, DropProgram twin, boolean safe, int redraws, int widened) {
 
         Course.Mark ledgeMark() {
-            return DropMarks.ledge(ledge.cx(), shaft.ledgeTop(), ledge.cz());
+            return DropMarks.ledge(ledge.cx(), shaft.ledgeTop(), ledge.cz(), forward);
         }
 
         Course.Mark poolMark() {
@@ -271,9 +246,9 @@ public final class DropperPlanner implements Planner {
         int safe = 0;
         try {
             for (int i = 0; i < n; i++) {
-                DropperGeometry.Shaft shaft = DropperGeometry.shaft(half, i);
                 DropRules.Level tier = tiers.get(i);
-                canvas.walls(shaft, tier, i, n);
+                DropperGeometry.Shaft shaft = DropperGeometry.shaft(half, i, tier);
+                canvas.walls(shaft, tier, n);
                 LevelPlan done = null;
                 // the budget left, split over the levels still to plan: what an easy level leaves, a hard one gets
                 long share = (budget - work) / (n - i);
@@ -327,7 +302,8 @@ public final class DropperPlanner implements Planner {
     private LevelPlan attempt(Canvas canvas, DropperGeometry.Shaft shaft, DropRules.Level tier, int i, int n,
                               GenRandom rng, boolean safe, int thrown, long[] work) {
         DropProgram.Dir fwd = rng.pick(AXES);
-        int offset = safe ? (DropperGeometry.INSIDE - DropperGeometry.LEDGE) / 2 : rng.nextInt(1, 7);
+        int side = shaft.side();
+        int offset = safe ? (side - DropperGeometry.LEDGE) / 2 : rng.nextInt(1, side - DropperGeometry.LEDGE - 1);
         int layers = tier.layers();
         int[] depths = new int[layers];
         LayerKit.Shape[] shapes = new LayerKit.Shape[layers];
@@ -346,6 +322,10 @@ public final class DropperPlanner implements Planner {
                 shapes[j] = new LayerKit.Shape(LayerKit.Template.PLATE, 0, 0);
                 continue;
             }
+            if (tier.line() && j > 0) {
+                shapes[j] = shapes[0]; // every plate of a line kind is the same: one picture a level
+                continue;
+            }
             // a tier with a decoy chance draws DECOY by that chance first (never on the last layer); else, or
             // for a tier without one, a template is picked from the rest as it always was
             boolean decoy = tier.decoyChance() > 0 && j < layers - 1 && rng.chance(tier.decoyChance());
@@ -359,7 +339,8 @@ public final class DropperPlanner implements Planner {
                 }
                 can.add(t);
             }
-            shapes[j] = decoy ? new LayerKit.Shape(LayerKit.Template.DECOY, 0, 0) : LayerKit.shape(rng.pick(can), rng);
+            shapes[j] = decoy ? new LayerKit.Shape(LayerKit.Template.DECOY, 0, 0) : LayerKit.shape(rng.pick(can), rng,
+                    side);
         }
         int[] rows = new int[layers];
         for (int j = 0; j < layers; j++) {
@@ -379,15 +360,17 @@ public final class DropperPlanner implements Planner {
         // the witness, drawn first, through the empty shaft
         Path main = null;
         DropProgram witness = null;
-        for (int k = 0; k < PROGRAM_DRAWS && main == null; k++) {
-            DropProgram p = safe ? DropProgram.coast(fwd, 0) : drawProgram(rng, tier, fwd);
+        int draws = safe || tier.line() ? 1 : PROGRAM_DRAWS; // drawLine makes its own draws
+        for (int k = 0; k < draws && main == null; k++) {
+            DropProgram p = safe ? DropProgram.coast(fwd, 0)
+                    : tier.line() ? drawLine(rng, tier, frame, work) : drawProgram(rng, tier, fwd);
+            if (p == null) {
+                return null;
+            }
             Path path = fly(canvas.world, frame, p, r, work);
             if (path != null && path.fits(frame, tier, safe)) {
                 main = path;
                 witness = p;
-            }
-            if (safe) {
-                break;
             }
         }
         if (main == null) {
@@ -398,9 +381,8 @@ public final class DropperPlanner implements Planner {
         for (int j = 0; j < layers; j++) {
             open[j] = opening(shaft, main, j, k0);
         }
-        if (!safe && frame.forwardCell(fwd == DropProgram.Dir.W ? open[0].x2() : open[0].x1(),
-                fwd == DropProgram.Dir.N ? open[0].z2() : open[0].z1()) < DropperGeometry.LEDGE) {
-            return null; // layer 1's opening must be in front of the ledge, where a child on it can see it
+        if (!safe && !inFront(frame, open[0])) {
+            return null;
         }
 
         // a second witness for TWIN
@@ -471,7 +453,7 @@ public final class DropperPlanner implements Planner {
         int[] widened = new int[layers];
         int widenTotal = 0;
         while (true) {
-            if (!writeLevel(canvas, shaft, tier, i, n, ledge, rows, shapes, open, twinOpen, decoys, pool, main,
+            if (!writeLevel(canvas, shaft, tier, i, n, fwd, ledge, rows, shapes, open, twinOpen, decoys, pool, main,
                     second)) {
                 return null;
             }
@@ -494,6 +476,10 @@ public final class DropperPlanner implements Planner {
                     return null;
                 }
             }
+            if (tier.line()) {
+                // proven, or redrawn: never widened
+                return DropCheck.line(canvas.world, v, f.result().path(), true, work).isEmpty() ? lp : null;
+            }
             List<DropCheck.Miss> misses = DropCheck.pilots(canvas.world, v, DropCheck.targets(canvas.world, v,
                     f.crossings()), true, work);
             if (misses.isEmpty()) {
@@ -512,6 +498,13 @@ public final class DropperPlanner implements Planner {
             widened[j]++;
             widenTotal++;
         }
+    }
+
+    /** Whether layer 1's opening is in front of the ledge, where a child on it can see it. */
+    private static boolean inFront(DropCheck.View frame, Rect open) {
+        DropProgram.Dir fwd = frame.forward();
+        return frame.forwardCell(fwd == DropProgram.Dir.W ? open.x2() : open.x1(),
+                fwd == DropProgram.Dir.N ? open.z2() : open.z1()) >= DropperGeometry.LEDGE;
     }
 
     private static int indexOf(int[] rows, int y) {
@@ -621,8 +614,100 @@ public final class DropperPlanner implements Planner {
                     prev = d;
                 }
             }
+            default -> throw new IllegalArgumentException(tier + " is a line kind: drawLine draws it");
         }
         return new DropProgram(segs);
+    }
+
+    /**
+     * A line kind's witness: up to {@link #LINE_DRAWS} lines of keys are drawn and flown through the empty
+     * shaft, and the first that {@link #moves} enough is it; {@code null} when none does. Every tick flown is
+     * counted work.
+     */
+    static DropProgram drawLine(GenRandom rng, DropRules.Level tier, DropCheck.View frame, long[] work) {
+        for (int k = 0; k < LINE_DRAWS; k++) {
+            DropProgram p = lineProgram(rng, tier, frame.forward());
+            if (moves(frame, tier, p, work)) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * One line of keys: walk on for 2-11 ticks, then hold one compass key after another, never the same
+     * twice running, each for the tier's {@code turnMin} to {@code turnMax} ticks, until past the water. The
+     * Swirl turns an eighth of a circle every time, always the same way round, every key held equally
+     * long.
+     */
+    private static DropProgram lineProgram(GenRandom rng, DropRules.Level tier, DropProgram.Dir fwd) {
+        List<DropProgram.Dir> compass = DropProgram.Dir.compass();
+        int points = compass.size();
+        boolean swirl = tier == DropRules.Level.SWIRL;
+        int period = rng.nextInt(tier.turnMin(), tier.turnMax());
+        int way = rng.chance(0.5) ? 1 : -1;
+        int total = rng.nextInt(2, 11);
+        int at = compass.indexOf(fwd);
+        List<DropProgram.Segment> segs = new ArrayList<>();
+        segs.add(new DropProgram.Segment(fwd, total));
+        while (total < tier.fallTicks() + LINE_SPARE) {
+            int ticks = swirl ? period : rng.nextInt(tier.turnMin(), tier.turnMax());
+            at = Math.floorMod(at + (swirl ? way : rng.nextInt(1, points - 1)), points);
+            segs.add(new DropProgram.Segment(compass.get(at), ticks));
+            total += ticks;
+        }
+        return new DropProgram(segs).normalised();
+    }
+
+    /** A line of keys is drawn this many ticks longer than the fall, so its last turn is never cut short. */
+    private static final int LINE_SPARE = 5;
+
+    /**
+     * Whether {@code p}, flown through the empty shaft, is a line a level of {@code tier} can have: clear of
+     * the walls by half a body and the tier's clearance, its first hole in front of the ledge, every move
+     * from one plate to the next at least the tier's {@code minOffset} and their mean at least its
+     * {@code meanMove}. A quick look at the feet alone, given up at the first thing wrong; the line kept is
+     * flown properly after ({@link #fly}).
+     */
+    private static boolean moves(DropCheck.View frame, DropRules.Level tier, DropProgram p, long[] work) {
+        double wall = DropSim.HALF_WIDTH + tier.tube();
+        List<Integer> rows = frame.layerRows();
+        int n = rows.size();
+        double lastX = 0;
+        double lastZ = 0;
+        double sum = 0;
+        int j = 0;
+        DropSim.Body b = frame.witnessStart();
+        for (int t = 0; t < DropSim.MAX_TICKS && b.y() > frame.surfaceY(); t++) {
+            double[] u = p.at(t).input();
+            DropSim.Body a = b;
+            b = b.tick(u[0], u[1]);
+            work[0]++;
+            if (b.x() < frame.x1() + wall || b.x() > frame.x2() + 1 - wall || b.z() < frame.z1() + wall
+                    || b.z() > frame.z2() + 1 - wall) {
+                return false;
+            }
+            for (; j < n && b.y() < rows.get(j) + 1; j++) {
+                double part = (a.y() - rows.get(j) - 1) / (a.y() - b.y());
+                double x = a.x() + part * (b.x() - a.x());
+                double z = a.z() + part * (b.z() - a.z());
+                if (j == 0) {
+                    int k = tier.opening();
+                    if (!inFront(frame, new Rect(start(x, k), start(z, k), start(x, k) + k - 1, start(z, k) + k - 1))) {
+                        return false;
+                    }
+                } else {
+                    double move = Math.sqrt((x - lastX) * (x - lastX) + (z - lastZ) * (z - lastZ));
+                    if (move < tier.minOffset()) {
+                        return false;
+                    }
+                    sum += move;
+                }
+                lastX = x;
+                lastZ = z;
+            }
+        }
+        return j == n && sum >= tier.meanMove() * (n - 1);
     }
 
     // ---- a witness's path -----------------------------------------------------------------------------
@@ -834,29 +919,34 @@ public final class DropperPlanner implements Planner {
     // ---- writing a level ------------------------------------------------------------------------------
 
     /**
-     * Write level {@code i}'s inside: the ledge, the floor, the pool and the layers. A decoy whose
+     * Write level {@code i}'s inside: the ledge, the floor, the pool, the lamps and the layers. A decoy whose
      * column the next layer doesn't block is filled back in (a layer left with no decoy is a plain
      * plate). False when a layer would be left with almost nothing solid.
      */
     private static boolean writeLevel(Canvas c, DropperGeometry.Shaft s, DropRules.Level tier, int i, int n,
-                                      Rect ledge, int[] rows, LayerKit.Shape[] shapes, Rect[] open, Rect[] twinOpen,
-                                      Rect[][] decoys, Rect pool, Path main, Path second) {
+                                      DropProgram.Dir fwd, Rect ledge, int[] rows, LayerKit.Shape[] shapes,
+                                      Rect[] open, Rect[] twinOpen, Rect[][] decoys, Rect pool, Path main,
+                                      Path second) {
         int layers = rows.length;
+        int side = s.side();
         boolean[][][] solid = new boolean[layers][][];
         boolean[][][] light = new boolean[layers][][];
         boolean changed = true;
         while (changed) {
             changed = false;
             for (int j = 0; j < layers; j++) {
-                solid[j] = new boolean[DropperGeometry.INSIDE][DropperGeometry.INSIDE];
-                light[j] = new boolean[DropperGeometry.INSIDE][DropperGeometry.INSIDE];
+                solid[j] = new boolean[side][side];
+                light[j] = new boolean[side][side];
+                Rect o = open[j];
                 boolean lit = j < tier.litLayers();
                 Rect ring = open[j].grow(1);
-                for (int a = 0; a < DropperGeometry.INSIDE; a++) {
-                    for (int b = 0; b < DropperGeometry.INSIDE; b++) {
+                for (int a = 0; a < side; a++) {
+                    for (int b = 0; b < side; b++) {
                         int x = s.x1() + a;
                         int z = s.z1() + b;
-                        boolean on = shapes[j].solid(a, b);
+                        boolean on = shapes[j].template() == LayerKit.Template.PICTURE
+                                ? LayerKit.picture(shapes[j].a(), fwd, x - Math.floorDiv(o.x1() + o.x2(), 2),
+                                z - Math.floorDiv(o.z1() + o.z2(), 2)) : shapes[j].solid(a, b, side);
                         if (lit && ring.contains(x, z) && !open[j].contains(x, z)) {
                             on = true;
                             light[j][a][b] = true;
@@ -921,23 +1011,35 @@ public final class DropperPlanner implements Planner {
         }
         for (int x = s.x1(); x <= s.x2(); x++) {
             for (int z = s.z1(); z <= s.z2(); z++) {
-                c.put(x, floor, z, tier.wholeFloor() ? Canvas.LIGHT : rim);
+                c.put(x, floor, z, tier.wholeFloor(side) ? Canvas.LIGHT : rim);
                 for (int y = surfaceY - DropperGeometry.POOL_DEPTH; y < surfaceY; y++) {
                     c.put(x, y, z, pool.contains(x, z) ? Canvas.WATER : rim);
                 }
             }
         }
+        // a lamp every 3 blocks in the row over each plate, and over the water
+        for (int j = 0; j <= layers; j++) {
+            int y = j < layers ? rows[j] + 1 : surfaceY;
+            for (int a = 1; a < side; a += LAMP_STEP) {
+                for (int b = 1; b < side; b += LAMP_STEP) {
+                    c.put(s.x1() + a, y, s.z1() + b, Canvas.LAMP);
+                }
+            }
+        }
         for (int j = 0; j < layers; j++) {
-            for (int a = 0; a < DropperGeometry.INSIDE; a++) {
-                for (int b = 0; b < DropperGeometry.INSIDE; b++) {
+            for (int a = 0; a < side; a++) {
+                for (int b = 0; b < side; b++) {
                     if (solid[j][a][b]) {
-                        c.put(s.x1() + a, rows[j], s.z1() + b, light[j][a][b] ? Canvas.LIGHT : Canvas.PLATE0 + i);
+                        c.put(s.x1() + a, rows[j], s.z1() + b, light[j][a][b] ? Canvas.LIGHT : Canvas.shade(i, j, layers));
                     }
                 }
             }
         }
         return true;
     }
+
+    /** Lamps are this many blocks apart. */
+    static final int LAMP_STEP = 3;
 
     /** Whether block (x, z) is in one of a layer's decoy holes ({@code null}: it has none). */
     private static boolean holeAt(Rect[] holes, int x, int z) {
@@ -963,25 +1065,28 @@ public final class DropperPlanner implements Planner {
         static final int LIGHT = 3;
         static final int WATER = 4;
         static final int CLEAR = 5;
-        static final int GLASS0 = 6;
-        static final int PLATE0 = 11;
+        static final int WHITE = 6;
+        static final int LAMP = 7;
+        /** The blocks above, in that order, then every shade once. */
         static final List<String> BLOCKS;
         static final byte[] KINDS;
 
         static {
-            List<String> b = new ArrayList<>(List.of(DropBlocks.LEDGE, DropBlocks.RIM, DropBlocks.RIM_LAST,
-                    DropBlocks.LIGHT, DropBlocks.WATER, "minecraft:glass"));
-            for (int i = 0; i < DropRules.MAX_LEVELS; i++) {
-                b.add(DropBlocks.glass(i));
-            }
-            for (int i = 0; i < DropRules.MAX_LEVELS; i++) {
-                b.add(DropBlocks.plate(i));
+            Set<String> b = new LinkedHashSet<>(List.of(DropBlocks.LEDGE, DropBlocks.RIM, DropBlocks.RIM_LAST,
+                    DropBlocks.LIGHT, DropBlocks.WATER, DropBlocks.GLASS, DropBlocks.WHITE_WALL, DropBlocks.LAMP));
+            for (DropBlocks.Family f : DropBlocks.FAMILIES) {
+                b.addAll(f.shades());
             }
             BLOCKS = List.copyOf(b);
             KINDS = new byte[BLOCKS.size()];
             for (int i = 0; i < KINDS.length; i++) {
                 KINDS[i] = DropBlocks.kind(BLOCKS.get(i));
             }
+        }
+
+        /** The block of plate {@code plate} of level {@code level}. */
+        static int shade(int level, int plate, int plates) {
+            return BLOCKS.indexOf(DropBlocks.shade(level, plate, plates));
         }
 
         final Box half;
@@ -1024,10 +1129,10 @@ public final class DropperPlanner implements Planner {
         }
 
         /**
-         * A shaft's four walls, from its pool's floor to 4 above its ledge: its own colour, except the
-         * columns shared with a neighbour, which are clear.
+         * A shaft's four walls, from its pool's floor to 4 above its ledge: white toward the grid's other
+         * cells, clear glass on the outside ({@link DropperGeometry#inner}).
          */
-        void walls(DropperGeometry.Shaft s, DropRules.Level tier, int i, int n) {
+        void walls(DropperGeometry.Shaft s, DropRules.Level tier, int n) {
             int floor = DropperGeometry.floorRow(s, tier);
             for (int y = floor; y <= s.wallTop(); y++) {
                 for (int x = s.x1() - 1; x <= s.x2() + 1; x++) {
@@ -1035,8 +1140,7 @@ public final class DropperPlanner implements Planner {
                         if (s.inside(x, z)) {
                             continue;
                         }
-                        boolean shared = (x == s.x1() - 1 && i > 0) || (x == s.x2() + 1 && i < n - 1);
-                        put(x, y, z, shared ? CLEAR : GLASS0 + i);
+                        put(x, y, z, DropperGeometry.inner(s, x, z, n) ? WHITE : CLEAR);
                     }
                 }
             }
@@ -1107,7 +1211,8 @@ public final class DropperPlanner implements Planner {
                 + String.format(Locale.ROOT, "%.1f", refMs / 1000.0) + "s, shortest " + minSeconds + "s");
         for (LevelPlan lp : levels) {
             StringBuilder sb = new StringBuilder("level " + (lp.index() + 1) + " (" + lp.tier().letter() + ", "
-                    + DropBlocks.COLOURS.get(lp.index()) + (lp.safe() ? ", straight" : "") + "): ledge facing "
+                    + DropBlocks.FAMILIES.get(DropBlocks.family(lp.index())).name()
+                    + (lp.safe() ? ", straight" : "") + "): ledge facing "
                     + lp.forward().word() + ", layers");
             for (int j = 0; j < lp.rows().length; j++) {
                 sb.append(j == 0 ? " " : " / ").append(s(lp, j));
@@ -1168,13 +1273,8 @@ public final class DropperPlanner implements Planner {
         };
     }
 
-    /** A level's sign: "LEVEL 2 of 5" / "Step off and" / "fall into the" / "WATER!". */
-    public static List<String> signLines(int level, int levels) {
-        return GenCopy.dropperLevel(level, levels);
-    }
-
-    /** A level's sign for its tier: the plain words, or the Long Drop's ("THE LONG DROP / steer all the / way down!") on an X. */
+    /** The sign of level {@code level} (1-based) of {@code levels}, for its kind ({@link GenCopy#dropperLevel}). */
     public static List<String> signLines(int level, int levels, DropRules.Level tier) {
-        return GenCopy.dropperLevel(level, levels, tier == DropRules.Level.EXTREME);
+        return GenCopy.dropperLevel(level, levels, tier.letter());
     }
 }

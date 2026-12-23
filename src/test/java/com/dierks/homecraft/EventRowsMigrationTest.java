@@ -113,7 +113,7 @@ class EventRowsMigrationTest {
                 "revision 17 adds exactly what the final-round build's did (an owner may have run it)");
         assertEquals(REVISION_18, ArcadeConfigMigration.EVENT_ACHIEVEMENTS,
                 "ONE revision 18 adds the whole events batch: the Dropper's, Race Night's and Falling Floors'");
-        assertEquals(30, HomeCraftManagement.CONFIG_REVISION,
+        assertEquals(31, HomeCraftManagement.CONFIG_REVISION,
                 "the newest is 29 now (19 the Games layout, LayoutGuardTest; 20 the token balance, "
                         + "EconomyMigrationTest; 21 the v4 areas, GamesAreaMigrationTest; 22 the token shop, "
                         + "ShopMigrationTest; 23 the Grand Firework Show and the candy, GrandShowMigrationTest; 24 the "

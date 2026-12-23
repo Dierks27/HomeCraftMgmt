@@ -5,7 +5,6 @@ import com.dierks.homecraft.games.Game;
 import com.dierks.homecraft.games.clubhouse.ClubBoardText;
 import com.dierks.homecraft.games.clubhouse.FameBoard;
 import com.dierks.homecraft.games.clubhouse.StatsCard;
-import com.dierks.homecraft.games.trial.TrialText;
 import com.dierks.homecraft.gui.MenuStyle;
 import com.dierks.homecraft.gui.Menus;
 import com.dierks.homecraft.gui.games.GameMenu;
@@ -87,7 +86,7 @@ public final class MyStatsMenu extends GameMenu {
 
     /** "&amp;fSky Rings &amp;7- &amp;e1:02.4 &amp;7(#2)": a course's best and its place. */
     static String bestName(StatsCard.Best b) {
-        return "&f" + ClubBoardText.course(b.course()) + " &7- &e" + TrialText.time(b.ms())
+        return "&f" + ClubBoardText.course(b.course()) + " &7- &e" + b.text()
                 + (b.rank() > 0 ? " &7(#" + b.rank() + ")" : "");
     }
 }

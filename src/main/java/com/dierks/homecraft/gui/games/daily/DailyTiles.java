@@ -15,6 +15,8 @@ import com.dierks.homecraft.games.golf.MiniGolf;
 import com.dierks.homecraft.games.trial.BoatHype;
 import com.dierks.homecraft.games.trial.Course;
 import com.dierks.homecraft.games.trial.DropperLayout;
+import com.dierks.homecraft.games.trial.DropperLook;
+import com.dierks.homecraft.games.trial.EndlessRecords;
 import com.dierks.homecraft.games.trial.TimeTrials;
 import com.dierks.homecraft.games.trial.TrialText;
 import com.dierks.homecraft.gui.Menus;
@@ -119,11 +121,11 @@ final class DailyTiles {
 
     /**
      * What a slot's tile shows: its colour's concrete (green easy ... blue the Dropper, orange a classic); golf its flag
-     * ({@link GolfLook}, 0.68.1).
+     * ({@link GolfLook}, 0.68.1), a Dropper its own picture ({@link DropperLook}).
      */
     static Material icon(Slots.Def slot) {
-        Material flag = GolfLook.plain(slot.id(), null);
-        return flag != null ? flag : switch (DailyText.colour(slot)) {
+        Material own = DropperLook.plain(slot.id(), GolfLook.plain(slot.id(), null));
+        return own != null ? own : switch (DailyText.colour(slot)) {
             case "&6" -> Material.ORANGE_CONCRETE;
             case "&a" -> Material.LIME_CONCRETE;
             case "&e" -> Material.YELLOW_CONCRETE;
@@ -176,6 +178,9 @@ final class DailyTiles {
         GenTag t = v.tag();
         int setCadence = t.cadence();
         UUID id = viewer.getUniqueId();
+        if (slot.endless() && v.game() instanceof TimeTrials trials) {
+            return endlessTile(games, viewer, trials, slot, t);
+        }
         int stars = DailyLookup.stars(games, id, t);
         List<String> lore = new ArrayList<>();
         long now = games.clock().nowMillis();
@@ -209,9 +214,20 @@ final class DailyTiles {
             lore.add(first);
         }
         lore.add("&eClick to play");
-        return Menus.glint(Menus.painted(games.plugin(), viewer, Menus.icon(icon(slot), name(slot, setCadence, true, stars, holes, par,
+        ItemStack tile = Menus.glint(Menus.painted(games.plugin(), viewer, Menus.icon(icon(slot), name(slot, setCadence, true, stars, holes, par,
                 DailyLookup.code(games, t), v.trial() == null ? null : BoatHype.style(v.trial())),
                 lore.toArray(new String[0])), GolfLook.picture(slot.id())), stars >= 3);
+        return DropperLook.dress(games, id, slot.id(), tile);
+    }
+
+    /** The Endless Dropper's tile: its number and its NAME say how deep the viewer has been, its lore the records. */
+    private static ItemStack endlessTile(GamesService games, Player viewer, TimeTrials trials, Slots.Def slot, GenTag t) {
+        UUID id = viewer.getUniqueId();
+        EndlessRecords r = EndlessRecords.read(games, id, t);
+        List<String> lore = new ArrayList<>(r.lines(t.cadence(), id, trials::holder));
+        lore.add("&eClick to play");
+        String name = name(slot, t.cadence(), true, 0, (int) r.deepest(), 0, DailyLookup.code(games, t));
+        return DropperLook.dress(games, id, slot.id(), Menus.icon(icon(slot), name, lore.toArray(new String[0])));
     }
 
     // ---- the Classics (GEN-SPEC-KEEP §3, §8) ---------------------------------------------------------
@@ -240,7 +256,7 @@ final class DailyTiles {
      * code HARD-40" (its original course's name at that set's cadence, re-made or not).
      */
     static String classicName(GenTag tag, boolean remade, String code) {
-        Slots.Def d = Slots.of(tag.slot());
+        Slots.Def d = Slots.past(tag.slot());
         String name = d == null ? tag.slot() : GenCopy.slotName(d, tag.cadence());
         return "&6" + GenCopy.classicName(name, tag.cadence(), tag.day(), remade) + DailyLookup.codeSuffix(code);
     }

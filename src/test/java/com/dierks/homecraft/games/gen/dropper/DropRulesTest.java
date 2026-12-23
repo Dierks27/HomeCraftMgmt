@@ -5,7 +5,11 @@ import com.dierks.homecraft.games.gen.api.Stars;
 import com.dierks.homecraft.games.trial.Tier;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,7 +38,9 @@ class DropRulesTest {
         assertEquals(List.of(32, 40, 48), List.of(E.drop(), M.drop(), H.drop()), "ledge top to water: 32, 40, 48");
         assertEquals(List.of(2, 3, 4), List.of(E.layers(), M.layers(), H.layers()), "layers: 2, 3, 4");
         assertEquals(List.of(11, 7, 5), List.of(E.pool(), M.pool(), H.pool()), "pools: the whole floor, 7, 5");
-        assertTrue(E.wholeFloor() && !M.wholeFloor() && !H.wholeFloor(), "only Easy's pool is the whole floor");
+        assertTrue(E.wholeFloor(11) && !M.wholeFloor(11) && !H.wholeFloor(11),
+                "only Easy's pool is the whole floor of a narrow shaft");
+        assertFalse(E.wholeFloor(15), "in a wide shaft Easy's has a rim round it too");
         assertEquals(List.of(32, 37, 40), List.of(E.fallTicks(), M.fallTicks(), H.fallTicks()),
                 "the clean walk-off falls: 32, 37, 40 ticks");
     }
@@ -56,7 +62,7 @@ class DropRulesTest {
         assertArrayEquals(new int[]{0, 1, 2}, X.delays(), "Hard's pilots: the proof stays as strong");
         assertEquals(5.0, X.aimError(), 0, "and Hard's aim error");
         assertEquals(6, X.pool(), "a pool 6 a side: its own size, so a recalled course reads back as an X");
-        assertFalse(X.wholeFloor(), "with a rim");
+        assertFalse(X.wholeFloor(11), "with a rim");
         assertEquals(0, X.litLayers(), "nothing lit");
         assertEquals(2, X.decoys(), "two false holes on a decoy plate");
         assertEquals(0.5, X.decoyChance(), 0, "half of its plates are decoy plates");
@@ -68,11 +74,12 @@ class DropRulesTest {
         assertEquals(71, X.fallTicks(), "a 71-tick fall");
         assertEquals(121, X.deepestLayer(), "a plate may go 121 down");
         assertEquals(120, X.deepestDraw(), "the deepest draw, 19 + 7 x 7 = 68 ticks, is 120 down");
+        assertEquals(List.of(0.0, 0.0, 0.4), List.of(E.minOffset(), M.minOffset(), H.minOffset()),
+                "Hard's holes are at least 0.4 apart, so none is a straight fall; Easy's and Medium's have no rule");
         for (DropRules.Level l : List.of(E, M, H)) {
             assertFalse(l.tickGaps(), l + " spaces its layers in blocks");
             assertEquals(1, l.decoys(), l + ": one decoy hole");
             assertEquals(0, l.decoyChance(), 0, l + ": DECOY is a template like the others");
-            assertEquals(0, l.minOffset(), 0, l + ": no offset rule");
             assertEquals(l.firstMax() + (l.layers() - 1) * l.gapMax(), l.deepestDraw(), l + ": the deepest draw in blocks");
         }
     }
@@ -177,7 +184,7 @@ class DropRulesTest {
                 "the witness and the pilots steer with walking acceleration: nobody needs to sprint");
         assertEquals(1, E.maxChanges(), "Easy's proof is one change of walking keys at most");
         assertEquals(1, E.changesBefore(), "made before the first layer: after that you just fall");
-        assertTrue(E.wholeFloor(), "and the whole floor is water, so no landing can miss it");
+        assertTrue(E.wholeFloor(DropperGeometry.INSIDE), "and the whole floor is water, so no landing can miss it");
         DropProgram letGo = DropProgram.parse("S6 -*");
         assertNotNull(letGo, "a walk-off then letting go is a program");
         assertEquals(1, letGo.changes(DropProgram.Dir.S), "walking off south then letting go is one change");
@@ -194,15 +201,16 @@ class DropRulesTest {
     // ---- the mix ------------------------------------------------------------------------------------
 
     @Test
-    void aMixIsOneToFiveOfEMHAndX() {
-        for (String ok : List.of("E", "EEE", "EEMMH", "hhhhh", " emh ", "EXE", "EEMHX", "xxxxx")) {
+    void aMixIsOneToTwentyFiveOfTheKindsLetters() {
+        for (String ok : List.of("E", "EEE", "EEMMH", "hhhhh", " emh ", "EXE", "EEMHX", "xxxxx", "EEEEEE", "mphtsgpx",
+                "SGTZXLGZNL", "MPHTSPGXSLPZTXGSZGZLTNZNL")) {
             assertNull(DropRules.mixProblem(ok), ok + " is a mix (any case, trimmed)");
         }
-        for (String bad : List.of("", "EEEEEE", "EQE", "easy", "E E")) {
+        for (String bad : List.of("", "E".repeat(26), "EQE", "easy", "E E")) {
             assertNotNull(DropRules.mixProblem(bad), "'" + bad + "' is not a mix");
         }
         assertNotNull(DropRules.mixProblem(null), "nor is nothing");
-        assertEquals("a dropper mix is 1-5 of E, M, H and X (like EEMHX)", DropRules.mixProblem("EQE"),
+        assertEquals("a dropper mix is 1-25 of E, M, H, X, P, S, G, T, Z, L and N (like EEMHX)", DropRules.mixProblem("EQE"),
                 "said plainly, with the shipped mix as the example");
         assertEquals(List.of(E, E, M, M, H), DropRules.levels("eemmh"), "the levels in order");
         assertEquals(List.of(E, E, M, H, X), DropRules.levels("EEMHX"), "the Long Drop last");
@@ -210,29 +218,44 @@ class DropRulesTest {
     }
 
     @Test
-    void aSlotsMixMustFitItsPlotsAndItsHalfsHeight() {
-        assertNull(DropRules.mixProblem("EEMHX", 5, 144), "the Dropper: five levels in a 144-tall half");
-        assertNull(DropRules.mixProblem("xxxxx", 5, 144), "five Long Drops fit it too");
-        assertNull(DropRules.mixProblem("EEMMH", 5, 64), "the old mix in the old half");
-        assertNull(DropRules.mixProblem("EEE", 5, 64), "the Easy Dropper's mix in its half");
+    void aSlotsMixMustFitItsPlotsAndItsHalf() {
+        assertNull(DropRules.mixProblem("EEMHX", 5, 64, 144, "EEMHX"), "the Dropper: five levels in a 144-tall half");
+        assertNull(DropRules.mixProblem("xxxxx", 5, 64, 144, "EEMHX"), "five Long Drops fit it too");
+        assertNull(DropRules.mixProblem("EEMMH", 5, 64, 64, "EEE"), "the old mix in the old half");
+        assertNull(DropRules.mixProblem("EEE", 5, 64, 64, "EEE"), "the Easy Dropper's mix in its half");
         assertEquals("an X level needs a half at least 141 tall (this one is 64): X is for the Dropper",
-                DropRules.mixProblem("EEX", 5, 64), "an X on the Easy Dropper is refused at the command, plainly");
+                DropRules.mixProblem("EEX", 5, 64, 64, "EEE"), "an X on the Easy Dropper is refused at the command, plainly");
         assertEquals("an X level needs a half at least 141 tall (this one is 140): X is for the Dropper",
-                DropRules.mixProblem("X", 5, 140), "141 is the floor: 8 over the ledge, 128 down, a pool, a floor, a row under");
-        assertNull(DropRules.mixProblem("X", 5, 141), "and 141 takes it");
-        assertEquals("a dropper mix is 1-3 of E, M, H and X (like EEMHX)", DropRules.mixProblem("EEMH", 3, 144),
-                "more letters than the slot has levels");
-        assertEquals("a dropper mix is 1-5 of E, M, H and X (like EEMHX)", DropRules.mixProblem("EQE", 5, 144),
-                "a letter that isn't one");
-        assertNotNull(DropRules.mixProblem(null, 5, 144), "nothing is not a mix");
-        assertEquals("a dropper mix is 1-5 of E, M and H (like EEE)", DropRules.mixProblem("EEEEEE", 5, 64, "EEE"),
+                DropRules.mixProblem("X", 5, 64, 140, "EEE"),
+                "141 is the floor: 8 over the ledge, 128 down, a pool, a floor, a row under");
+        assertNull(DropRules.mixProblem("X", 5, 64, 141, "EEE"), "and 141 takes it");
+        assertEquals("a dropper mix is 1-3 of E, M, H and X (like EEMHX)",
+                DropRules.mixProblem("EEMH", 3, 64, 144, "EEMHX"), "more letters than the slot has levels");
+        assertEquals("a dropper mix is 1-5 of E, M, H and X (like EEMHX)",
+                DropRules.mixProblem("EQE", 5, 64, 144, "EEMHX"), "a letter that isn't one");
+        assertNotNull(DropRules.mixProblem(null, 5, 64, 144, "EEMHX"), "nothing is not a mix");
+        assertEquals("a dropper mix is 1-5 of E, M and H (like EEE)",
+                DropRules.mixProblem("EEEEEE", 5, 64, 64, "EEE"),
                 "a half too short for a Long Drop is never told X is allowed, and gets its slot's example");
-        assertEquals("a dropper mix is 1-5 of E, M and H (like EEMMH)", DropRules.mixProblem("EQE", 5, 140),
-                "nor one a block short of it");
-        assertEquals("a dropper mix is 1-5 of E, M, H and X (like EEMHX)", DropRules.mixProblem("EQE", 5, 141),
-                "the floor names it");
-        assertEquals("E, M and H", DropRules.letters(64), "the Easy Dropper's letters");
-        assertEquals("E, M, H and X", DropRules.letters(144), "the Dropper's");
+        assertEquals("E, M and H", DropRules.letters(64, 64), "the Easy Dropper's letters");
+        assertEquals("E, M and H", DropRules.letters(64, 140), "nor does one a block short of it");
+        assertEquals("E, M, H and X", DropRules.letters(64, 144), "the Dropper's");
+    }
+
+    @Test
+    void theLineKindsNeedTheWideShafts() {
+        for (DropRules.Level l : lines()) {
+            String a = "SLN".indexOf(l.letter()) >= 0 ? "an " : "a ";
+            assertEquals(a + l.letter() + " level needs the wide shafts",
+                    DropRules.mixProblem("EE" + l.letter(), 5, 64, 176, "EEE"), l + " in a 64-wide half, however tall");
+            assertNull(DropRules.mixProblem("" + l.letter(), 5, 96, 176, "EEE"), l + " stands in a 96 x 176 half");
+        }
+        assertEquals("E, M, H, X, P, S, G, T, Z, L and N", DropRules.letters(96, 176), "a wide half takes them all");
+        assertEquals("E, M, H, X, P, S, G, T, Z and N", DropRules.letters(96, 172), "the Well needs 173");
+        assertEquals("an L level needs a half at least 173 tall (this one is 172)",
+                DropRules.mixProblem("L", 25, 96, 172, "MPH"), "and says so");
+        assertEquals("a dropper mix is 1-8 of E, M, H, X, P, S, G, T, Z, L and N (like MPHTSGPX)",
+                DropRules.mixProblem("MPHTSGPXX", 8, 96, 176, "MPHTSGPX"), "a wide slot names every letter");
     }
 
     @Test
@@ -254,6 +277,71 @@ class DropRulesTest {
         assertEquals(Tier.HARD, DropRules.tier("XXXXX"), "never EXTREME: that tier has no star factors of its own");
     }
 
+    @Test
+    void anyMixWithALineKindIsHard() {
+        for (DropRules.Level l : lines()) {
+            assertEquals(Tier.HARD, DropRules.tier("EEEE" + l.letter()), l + ": hard, whatever is round it");
+        }
+        assertEquals(Tier.HARD, DropRules.tier("MPHTSGPX"), "the Dropper's eight");
+    }
+
+    @Test
+    void onlyTheSmallHardMixesAskForACleanRun() {
+        for (String yes : List.of("EEMHX", "HHHHH", "MH", "X")) {
+            assertTrue(DropRules.cleanForGold(yes), yes + ": at most five levels of E, M, H and X, and hard");
+        }
+        for (String no : List.of("EEE", "EEMMH", "MPHTSGPX", "SGTZXLGZNL", "HP", "HHHHHH", "nonsense", "")) {
+            assertFalse(DropRules.cleanForGold(no), "'" + no + "': easier, longer, with a line kind in it, or no mix");
+        }
+    }
+
+    // ---- the line kinds ------------------------------------------------------------------------------
+
+    private static List<DropRules.Level> lines() {
+        return Arrays.stream(DropRules.Level.values()).filter(DropRules.Level::line).toList();
+    }
+
+    /** The table of the line kinds, a row each as the design writes it. */
+    @Test
+    void theLineKindsAreTheDesignsTable() {
+        List<String> rows = new ArrayList<>();
+        for (DropRules.Level l : lines()) {
+            assertEquals(l.gapMin(), l.gapMax(), l + ": one fixed beat");
+            assertEquals(l.firstMin() + 1, l.firstMax(), l + ": the first plate at one of two ticks");
+            assertTrue(l.tickGaps(), l + ": spaced in ticks");
+            assertEquals(0, l.litLayers(), l + ": nothing lit");
+            assertFalse(l.templates().contains(LayerKit.Template.DECOY), l + ": no false holes");
+            assertEquals(14, l.maxChanges(), l + ": at most 14 changes of key");
+            assertEquals(0, l.changesBefore(), l + ": anywhere on the way down");
+            rows.add(String.join(" ", "" + l.letter(), "" + l.drop(), "" + l.layers(), "" + l.gapMin(),
+                    "" + l.opening(), "" + l.tube(), "" + l.pool(), "" + l.meanMove(), "" + l.minOffset(),
+                    l.turnMin() + "-" + l.turnMax(), "" + l.side(), "" + l.firstMin()));
+        }
+        assertEquals(List.of(
+                "P 54 4 7 3 0.3 10 0.8 0.4 6-14 15 15",
+                "S 94 6 7 3 0.3 9 0.9 0.5 7-10 15 17",
+                "G 88 4 10 4 0.3 8 1.4 1.0 10-24 15 17",
+                "T 152 12 5 4 0.3 7 0.6 0.25 8-18 9 17",
+                "Z 140 8 7 3 0.3 7 1.05 0.5 8-18 15 17",
+                "L 160 12 5 3 0.3 6 0.65 0.25 8-18 15 17",
+                "N 140 8 7 2 0.25 5 0.65 0.3 10-22 15 17"), rows,
+                "letter, drop, plates, beat, hole, clearance, pool, mean move, each move, turns, shaft, first tick");
+        for (DropRules.Level l : List.of(E, M, H, X)) {
+            assertFalse(l.line(), l + " is aimed at hole by hole");
+            assertEquals(15, l.side(), l + " takes the whole of a wide shaft");
+        }
+    }
+
+    @Test
+    void noTwoKindsShareTheirPoolAndTheirDrop() {
+        Set<String> pairs = new HashSet<>();
+        for (DropRules.Level l : DropRules.Level.values()) {
+            assertTrue(pairs.add(l.pool() + "/" + l.drop()), l + "'s letter is read back from its pool and its drop");
+            assertTrue(DropMarks.POOL_SIZES.contains(l.pool()), l + "'s pool is a size a mark may name");
+        }
+        assertEquals(11, pairs.size(), "eleven kinds");
+    }
+
     // ---- times (§B.1.7, §B.1.8) ---------------------------------------------------------------------
 
     @Test
@@ -263,6 +351,8 @@ class DropRulesTest {
         assertEquals(19_100, DropRules.refMs("EEMHX"), "EEMHX: 2 x 3,100 + 3,350 + 3,500 + 5,050 + 4 x 250 = 19.1 s");
         assertEquals(5_050, DropRules.refMs("X"), "the Long Drop: 71 x 50 + 1500");
         assertEquals(3_100, DropRules.refMs("E"), "one level has no hop");
+        assertEquals(35_200, DropRules.refMs("MPHTSGPX"), "the Dropper's eight levels: 35.2 s");
+        assertEquals(52_850, DropRules.refMs("SGTZXLGZNL"), "the Deep Dropper's ten: 52.85 s");
         assertEquals(0, DropRules.refMs("bad"), "a bad mix has no reference time");
     }
 

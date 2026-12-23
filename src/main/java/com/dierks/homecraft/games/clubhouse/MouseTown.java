@@ -935,7 +935,8 @@ final class MouseTown extends RoomWords {
                     set(i, 0, k, lamp ? GREENLAMP : (i + k) % 3 == 0 ? "minecraft:moss_block" : concrete("lime"));
                     continue;
                 }
-                set(i, 1, k, MAZE.hole(i, k) ? ClubhousePlanner.AIR : LEAVES);
+                set(i, 1, k, MAZE.hole(i, k) ? ClubhousePlanner.AIR : Math.floorMod(i * 7 + k * 5, 6) == 0 ? LEAVES
+                        : "minecraft:moss_block"); // mostly thick; here and there one peeps through
                 set(i, 2, k, LEAVES);
             }
         }

@@ -34,7 +34,7 @@ class TrophyHallTest {
             CORNER.minZ()), 30, true, true, true);
     private static final Box DOME = S.domeBox();
     /** The whole room with the dome, pinned. */
-    static final String DOME_HASH = "d4a53a95dbcc";
+    static final String DOME_HASH = "a1a4cefba85e";
 
     private record Room(String name, ClubhouseSite site, Map<Long, String> b, TrophyHall.Form form) {
         static Room of(String name, Box box) {

@@ -30,9 +30,9 @@ import java.util.function.Predicate;
  * is in them; the potion in one of those two makes a crumb ({@value #CRUMB}), as it always has. Never smaller, and a
  * crumb nowhere else: the smaller an eye the nearer it gets to a wall, and at that size a wide view looks into walls.
  *
- * <p><b>Nobody grows in a wall.</b> Shrinking is at once. Growing waits until there is room: where they stand, or a step
- * aside, which they are gently moved to ({@link #ASIDE}); in a hole one block high they stay small, however long the
- * potion has been over, and grow as they come out. Whoever leaves the Clubhouse is taken out of the hole first
+ * <p><b>Nobody grows in a wall.</b> Shrinking is at once. Growing waits until there is room: where they stand, or in the
+ * middle of their own block, off the wall they lean on; in a hole one block high they stay small, however long the potion
+ * has been over (nobody is pushed out of a hiding place), and grow as they come out. Whoever leaves the Clubhouse is taken out of the hole first
  * ({@link Clubhouse#outOfMouseHouse}). The size is a transient modifier: it is never saved, so neither a quit nor a crash
  * keeps anybody small.
  *
@@ -48,9 +48,6 @@ final class ClubSizes {
     static final double HIGH = 1.8;
     /** How often (ticks) whoever has no room to grow is looked at again. */
     static final int AGAIN = 5;
-    /** The places beside one's own to grow in, the nearest first: each {x, y, z} from the middle of one's block. */
-    static final double[][] ASIDE = {{0, 0, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {1, 0, 1}, {1, 0, -1}, {-1, 0, 1},
-            {-1, 0, -1}};
 
     /** Puts a player a step aside. */
     interface Mover {
@@ -79,19 +76,14 @@ final class ClubSizes {
         return new BoundingBox(x - half, y + 1e-3, z - half, x + half, y + HIGH * size - 1e-3, z + half);
     }
 
-    /** Where somebody at (x, y, z) grows to {@code size}: there, else the first place beside them with room, else {@code null} (pure). */
+    /** Where somebody at (x, y, z) grows to {@code size}: there, else in the middle of that block, else {@code null}: not yet (pure). */
     static double[] roomFor(double x, double y, double z, double size, Predicate<BoundingBox> free) {
         if (free.test(body(x, y, z, size))) {
             return new double[]{x, y, z};
         }
-        for (double[] a : ASIDE) {
-            double ax = Math.floor(x) + 0.5 + a[0];
-            double az = Math.floor(z) + 0.5 + a[2];
-            if (free.test(body(ax, y, az, size))) {
-                return new double[]{ax, y, az};
-            }
-        }
-        return null;
+        double mx = Math.floor(x) + 0.5;
+        double mz = Math.floor(z) + 0.5;
+        return free.test(body(mx, y, mz, size)) ? new double[]{mx, y, mz} : null;
     }
 
     /** {@code id} drank the potion, or it wore off. */

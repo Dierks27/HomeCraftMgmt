@@ -125,6 +125,13 @@ final class MouseWays {
         Box house = room.site().box();
         Box box = town.box();
         Box in = MouseTown.inside(box);
+        if (townUntil >= ticks && ticks % 4 == 0) { // the bubble's way glimmers, all the way up
+            double h = box.minY() + 1 + ticks / 4 % 18;
+            w.spawnParticle(Particle.END_ROD, box.minX() + MouseTown.LIFT[0] + 0.5, h, box.minZ() + MouseTown.LIFT[1] + 0.5, 1, 0.3,
+                    0.2, 0.3, 0.01);
+            w.spawnParticle(Particle.BUBBLE_POP, box.minX() + MouseTown.LIFT[0] + 0.5, box.minY() + 1.4, box.minZ() + MouseTown.LIFT[1]
+                    + 0.5, 1, 0.3, 0.4, 0.3, 0.01);
+        }
         for (Player p : w.getPlayers()) {
             UUID id = p.getUniqueId();
             if (!visitor.test(id) || p.getGameMode() == GameMode.SPECTATOR) {

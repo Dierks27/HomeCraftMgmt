@@ -37,10 +37,17 @@ final class TownPlaces extends RoomWords {
 
     private static final String[] HEART = {".rr.rr.", "rrrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..", "...r..."};
 
+    private static final String[] STAR = {"...y...", "...y...", "yyyyyyy", ".yyyyy.", "..yyy..", ".yy.yy.", ".y...y."};
+    private static final String[] MOON = {"..www..", ".www...", "www....", "www....", "www...w", ".wwwww.", "..www.."};
+
     /** What stands in each of the maze's dead ends, for whoever finds it: picture, size, how high. */
     private static final String[][] FINDS = {{"CAKE", "0.8", "0.45"}, {"GLOW_BERRIES", "0.8", "0.5"}, {"HONEYCOMB", "0.7", "0.4"},
             {"MUSIC_DISC_CAT", "0.8", "0.5"}, {"SEA_PICKLE", "0.8", "0.45"}, {"GOLDEN_CARROT", "0.9", "0.5"},
             {"HEART_OF_THE_SEA", "0.7", "0.5"}, {"COOKIE", "0.8", "0.45"}, {"AMETHYST_SHARD", "0.9", "0.55"}, {"BELL", "0.7", "0.5"}};
+
+    /** On the wall behind the bubble: a house, for home. */
+    private static final String[] HOME = {"....r....", "...rrr...", "..rrrrr..", ".rrrrrrr.", "rrrrrrrrr", ".wwwwwww.", ".wyywbbw.",
+            ".wyywbbw.", ".wwwwbbw."};
 
     private final List<HidePiece> all = new ArrayList<>();
     private final HidePiece about = new HidePiece("about", "about the town", HideRoom.TOWN_SQUARE, EASY);
@@ -59,6 +66,7 @@ final class TownPlaces extends RoomWords {
         cheese();
         teddy();
         mice();
+        homes();
         sprinkles();
     }
 
@@ -275,8 +283,48 @@ final class TownPlaces extends RoomWords {
         about.item("BOOK", 8.05, 3.2, 21.62, 120, 0.3, "flat");
     }
 
+    /** A mouse's little round table at (x, y, z), something on it, a lamp over it. */
+    private void set(double x, double y, double z, String top, String on, double lamp) {
+        about.turned(wool(top), x, y + 0.24, z, 0.46, 0.05, 0.46, 0).turned(wool(top), x, y + 0.24, z, 0.46, 0.05, 0.46, 45)
+                .turned("minecraft:birch_planks", x, y, z, 0.1, 0.24, 0.1, 0).item(on, x, y + 0.42, z, 0, 0.26, "face");
+        if (lamp > 0) {
+            about.item("LANTERN", x, y + lamp, z, 0, 0.45, "face");
+        }
+    }
+
+    private void chair(double x, double y, double z, double yaw, String colour) {
+        double r = Math.toRadians(yaw);
+        about.turned(wool(colour), x, y, z, 0.24, 0.14, 0.24, yaw).turned(wool(colour), x + 0.1 * Math.sin(r), y + 0.14,
+                z - 0.1 * Math.cos(r), 0.24, 0.2, 0.05, yaw);
+    }
+
+    /** What is in the rooms, and the pictures on the toy blocks. */
+    private void homes() {
+        set(27.4, 1, 9.0, "pink", "COOKIE", 2.6); // the teapot
+        chair(26.8, 1, 8.9, -90, "light_blue");
+        chair(28.0, 1, 9.2, 90, "yellow");
+        set(4.4, 3, 26.5, "orange", "BOOK", 0); // the reading room
+        chair(4.0, 3, 27.4, 200, "magenta");
+        chair(5.2, 3, 26.0, 60, "lime");
+        for (int n = 0; n < 5; n++) {
+            about.trim(concrete(new String[]{"red", "blue", "yellow", "lime", "purple"}[n]), 3.06, 3, 25.2 + 0.13 * n, 3.32,
+                    3.34 + 0.05 * (n % 2), 25.31 + 0.13 * n);
+        }
+        set(10.6, 1, 50.9, "pink", "CAKE", 2.4); // the cupcake
+        set(12.4, 1, 50.9, "light_blue", "SWEET_BERRIES", 2.4);
+        chair(11.0, 1, 51.4, 170, "yellow");
+        set(26.6, 1, 17.5 + 0.9, "red", "MILK_BUCKET", 0); // the milk carton
+        set(27.6, 1, 22.6, "yellow", "BREAD", 1.6); // the boot
+        String[][] pictures = {HEART, STAR, MOON};
+        java.util.Map<Character, Integer> ink = java.util.Map.of('r', RED, 'y', GILT, 'w', 0xFFF6F6F6);
+        about.art0(S, 9, 9, 2, 0.17, pictures[1], ink).art0(S, 9, 2, 2, 0.17, pictures[0], ink).art0(S, 9, 7, 2, 0.17, pictures[2], ink)
+                .art0(E, 10, 2, 2, 0.17, pictures[0], ink).art0(E, 13, 6, 2, 0.17, pictures[1], ink)
+                .art0(E, 13, 4, 2, 0.17, pictures[2], ink);
+    }
+
     /** Small things lying about, as big as a mouse or bigger. */
     private void sprinkles() {
+        about.art0(S, 1, 15.5, 2.05, 0.18, HOME, java.util.Map.of('r', RED, 'w', 0xFFFFF7E4, 'y', 0xFFFFE08A, 'b', 0xFF9A5B3A));
         String[] dye = {"red", "yellow", "light_blue", "lime", "orange", "magenta"};
         int[][] at = {{8, 12}, {4, 11}, {18, 13}, {24, 47}, {23, 59}, {20, 36}, {11, 18}, {19, 14}, {9, 10}, {14, 2}};
         for (int n = 0; n < at.length; n++) { // buttons

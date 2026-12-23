@@ -67,15 +67,11 @@ class MouseHolesTest {
             double y = BOX.minY() + c[1];
             double z = BOX.minZ() + c[2] + 0.5;
             assertFalse(FREE.test(ClubSizes.body(x, y, z, 1)), "no room for a big body at " + c[0] + "," + c[2]);
-            double[] beside = ClubSizes.roomFor(x, y, z, 1, FREE);
-            if (beside != null) { // a step aside there is some: a whole body's
-                assertTrue(FREE.test(ClubSizes.body(beside[0], beside[1], beside[2], 1)));
-                assertTrue(SITE.in(beside[0], beside[1], beside[2]), "and it is in the house: " + c[0] + "," + c[2]);
-            }
+            assertNull(ClubSizes.roomFor(x, y, z, 1, FREE), "so she stays small, and where she is: " + c[0] + "," + c[2]);
         }
         for (HidePlace p : HidePlaces.of(SITE)) {
             WalkGrid.Point out = p.outside(BOX);
-            if (p.low() && p.room() != HideRoom.MICE) {
+            if (p.low() && p.room() != HideRoom.MICE) { // (the bed's is another mouse hole)
                 assertNotNull(ClubSizes.roomFor(out.x(), out.y() + 0.07, out.z(), 1, b -> FREE.test(b)), p.key() + ": she grows before it");
             }
         }

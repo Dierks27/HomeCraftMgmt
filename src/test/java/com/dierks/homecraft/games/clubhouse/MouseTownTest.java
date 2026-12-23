@@ -65,7 +65,7 @@ class MouseTownTest {
         assertEquals(HOUSE.minX(), BOX.minX());
         assertEquals(HOUSE.sizeZ(), BOX.sizeZ(), "as long as the house");
         assertFalse(BOX.intersects(HOUSE), "and none of it is the house's");
-        assertEquals("PINNED", SITE.plan().hash(), "a change of the town is a decision");
+        assertEquals("97fb1e9ab562", SITE.plan().hash(), "a change of the town is a decision");
         Box far = BOX.translate(320, -8, 640);
         assertEquals(SITE.plan().ops().size(), MouseTown.plan(far).plan().ops().size(), "the same anywhere");
     }

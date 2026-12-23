@@ -45,7 +45,7 @@ class HighParlorTest {
      * the castle, the Mouse House, the toadstool, the shrink-bottle stand), its upstairs from the High Parlor (the high
      * Parlor, the attic and its trophy hall). The High Parlor's branch alone was 70833e01c7c3.
      */
-    static final String HIGH_HASH = "86699b6edeec"; // plan 20: the great house
+    static final String HIGH_HASH = "14686581662a"; // plan 20: the great house
 
     private static final int F = SecretParlor.FLOOR;
     private static final int FEET = F + 1;

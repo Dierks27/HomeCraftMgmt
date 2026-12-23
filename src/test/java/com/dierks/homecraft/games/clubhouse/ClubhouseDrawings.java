@@ -140,7 +140,7 @@ final class ClubhouseDrawings {
             for (String one : System.getenv("HCM_VIEWS").split(";")) {
                 String[] n = one.split(":");
                 double[] v = java.util.Arrays.stream(n[1].split(",")).mapToDouble(Double::parseDouble).toArray();
-                VIEWS.put(n[0], new View(v[0], (int) v[1], v[2], v[3], v[4], v[5]));
+                VIEWS.put(n[0], new View(v[0], (int) v[1], v[2], v[3], v[4], v[5], v.length > 6 ? v[6] : PlanView.EYES));
             }
         }
     }
@@ -185,6 +185,10 @@ final class ClubhouseDrawings {
         double y0 = box.minY();
         double z0 = box.minZ();
         List<ClubhousePlanner.Prop> props = new ArrayList<>(ClubhousePlanner.decor(box, ClubhousePlanner.Rooms.BOTH));
+        if (ClubhousePlanner.high(box)) { // what stands about for whoever is small
+            props.addAll(MouseHoles.tables(box, MouseHoles.TABLES));
+            props.addAll(MouseHoles.drains(box));
+        }
         if (System.getenv("HCM_XMAS") != null) {
             List<ChristmasDecor.Named> names = new ArrayList<>();
             Set<UUID> ids = new LinkedHashSet<>();

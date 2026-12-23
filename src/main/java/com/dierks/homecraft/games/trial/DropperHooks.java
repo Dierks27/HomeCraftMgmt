@@ -413,6 +413,12 @@ final class DropperHooks {
             }
 
             @Override
+            @SuppressWarnings("deprecation") // what the player's game says, which is the question here
+            public boolean grounded() {
+                return p.isOnGround();
+            }
+
+            @Override
             public boolean collidable() {
                 return p.isCollidable();
             }

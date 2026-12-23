@@ -72,6 +72,11 @@ final class DropperRun {
          */
         void noPush(boolean on);
 
+        /** Whether the player's own game says it stands on something (a hiccup in the air is no landing). */
+        default boolean grounded() {
+            return true;
+        }
+
         /** The last splash: finish the run at {@code nanos} (Time Trials' own finish). */
         void finish(long nanos);
 
@@ -473,7 +478,7 @@ final class DropperRun {
         }
         Course.Mark ledge = DropperLayout.ledgeOf(course, 0);
         boolean water = inWater || DropperLayout.inPool(DropperLayout.poolOf(course, 0), here);
-        if (ledge != null && landing.tick(here.y(), ledge.y(), DropperRules.inShaft(ledge, here), water)) {
+        if (ledge != null && landing.tick(here.y(), ledge.y(), DropperRules.inShaft(ledge, here), water, port.grounded())) {
             endPractice(port, PracticeEnd.BONKED);
         }
     }
@@ -737,7 +742,7 @@ final class DropperRun {
         }
         Course.Mark ledge = DropperLayout.ledgeOf(course, level);
         boolean water = inWater || DropperLayout.inPool(DropperLayout.poolOf(course, level), here);
-        if (ledge != null && landing.tick(here.y(), ledge.y(), DropperRules.inShaft(ledge, here), water)) {
+        if (ledge != null && landing.tick(here.y(), ledge.y(), DropperRules.inShaft(ledge, here), water, port.grounded())) {
             bonk(port, DropperRules.Why.LANDING);
         }
     }

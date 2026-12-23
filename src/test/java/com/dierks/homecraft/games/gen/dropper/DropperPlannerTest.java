@@ -583,22 +583,25 @@ class DropperPlannerTest {
 
     @Test
     void theSlotsAreTheSpecsTable() {
-        assertEquals(List.of("fresh_dropper_easy", "fresh_dropper", "fresh_classic_dropper"),
-                DropperSlots.ALL.stream().map(Slots.Def::id).toList(), "the three slots");
-        assertEquals("EEE", DropperSlots.EASY.tierOrMix(), "Easy Dropper: 3 easy levels");
-        assertEquals("EEMHX", DropperSlots.DROPPER_SLOT.tierOrMix(), "Dropper: 5 levels, easy to the Long Drop");
-        assertEquals(new Box(7488, 160, 6768, 7551, 223, 6783), DropperSlots.EASY.half('A'), "Easy's half A, 64 tall");
-        assertEquals(new Box(8128, 160, 7360, 8191, 303, 7375), DropperSlots.DROPPER_SLOT.half('B'),
-                "the Dropper's half B, 576 past A, 144 tall");
-        assertEquals(7952, DropperSlots.CLASSIC.originZ(), "the Classic Dropper, a row further along z");
-        assertTrue(DropperSlots.EASY.enabled() && DropperSlots.DROPPER_SLOT.enabled(),
-                "both ship on (inside games.fresh, which ships off)");
-        assertEquals(List.of(TokenBalance.FRESH_DROPPER_EASY_DAILY, TokenBalance.FRESH_DROPPER_DAILY),
-                List.of(DropperSlots.EASY.dailyClear(), DropperSlots.DROPPER_SLOT.dailyClear()),
+        assertEquals(List.of("fresh_dropper", "fresh_dropper_deep", "fresh_dropper_endless", "fresh_classic_dropper"),
+                DropperSlots.ALL.stream().map(Slots.Def::id).toList(), "the ladder, and the Classic beside it");
+        assertEquals("MPHTSGPX", DropperSlots.DROPPER_SLOT.tierOrMix(), "Dropper: 8 levels to the Long Drop");
+        assertEquals(10, DropRules.levels(DropperSlots.DEEP.tierOrMix()).size(), "Deep Dropper: 10");
+        assertEquals(25, DropRules.levels(DropperSlots.ENDLESS.tierOrMix()).size(), "Endless Dropper: 25 shafts");
+        assertEquals(new Box(8768, 128, 5696, 8863, 303, 5743), DropperSlots.DROPPER_SLOT.half('A'),
+                "the Dropper's half A, 176 tall");
+        assertEquals(new Box(9440, 128, 7568, 9535, 303, 7663), DropperSlots.ENDLESS.half('B'),
+                "the Endless one's half B, 576 past A and twice as deep");
+        assertEquals(6944, DropperSlots.CLASSIC.originZ(), "the Classic Dropper between them, along z");
+        assertTrue(DropperSlots.ALL.stream().allMatch(Slots.Def::enabled),
+                "all ship on (inside games.fresh, which ships off)");
+        assertEquals(List.of(TokenBalance.FRESH_DROPPER_DAILY, TokenBalance.FRESH_DROPPER_DEEP_DAILY,
+                TokenBalance.FRESH_DROPPER_ENDLESS_DAILY), List.of(DropperSlots.DROPPER_SLOT.dailyClear(),
+                DropperSlots.DEEP.dailyClear(), DropperSlots.ENDLESS.dailyClear()),
                 "a first finish pays the token balance's daily amounts");
-        assertEquals(List.of(TokenBalance.FRESH_DROPPER_EASY_WEEKLY, TokenBalance.FRESH_DROPPER_WEEKLY),
-                List.of(DropperSlots.EASY.weeklyClear(), DropperSlots.DROPPER_SLOT.weeklyClear()),
-                "and its weekly ones");
+        assertEquals(List.of(TokenBalance.FRESH_DROPPER_WEEKLY, TokenBalance.FRESH_DROPPER_DEEP_WEEKLY,
+                TokenBalance.FRESH_DROPPER_ENDLESS_WEEKLY), List.of(DropperSlots.DROPPER_SLOT.weeklyClear(),
+                DropperSlots.DEEP.weeklyClear(), DropperSlots.ENDLESS.weeklyClear()), "and its weekly ones");
     }
 
     @Test

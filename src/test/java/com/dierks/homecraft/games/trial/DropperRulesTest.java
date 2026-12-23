@@ -107,6 +107,23 @@ class DropperRulesTest {
     }
 
     @Test
+    void aHiccupInTheAirIsNoLandingButStandingThereForASecondIs() {
+        DropperRules.Landing l = new DropperRules.Landing();
+        for (int i = 0; i < 12; i++) {
+            assertFalse(l.tick(80, 100, true, false, false), "held up by the connection for " + i + " ticks, falling");
+        }
+        assertFalse(l.tick(70, 100, true, false, false), "the moves arrive: on the way down again");
+        assertFalse(l.tick(60, 100, true, false, true), "the plate");
+        assertFalse(l.tick(60, 100, true, false, true));
+        assertTrue(l.tick(60, 100, true, false, true), "standing on it is a landing as soon as ever");
+        boolean landed = false;
+        for (int i = 0; i <= DropperRules.STILL_ANYWAY; i++) {
+            landed |= l.tick(50, 100, true, false, false);
+        }
+        assertTrue(landed, "nobody hangs in a shaft by saying they stand on nothing");
+    }
+
+    @Test
     void aFallingBodyIsNeverALanding() {
         DropperRules.Landing l = new DropperRules.Landing();
         double y = 98.5;

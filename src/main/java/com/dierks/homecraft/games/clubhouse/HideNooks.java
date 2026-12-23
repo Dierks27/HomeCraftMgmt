@@ -117,7 +117,7 @@ final class HideNooks {
         int floor = cells.isEmpty() ? -1 : grid.floor(cells.get(0));
         List<Nook> out = new ArrayList<>();
         // the hand-written spots first: places a child hides, kept whatever they score
-        for (HideSpots.Spot s : HideSpots.of(area)) {
+        for (HideSpots.Spot s : HideSpots.of(box, area)) {
             WalkGrid.Cell cell = grid.at(HideSpots.point(box, s));
             if (cell == null || cell.seat() || grid.floor(cell) != floor) {
                 continue;
@@ -139,6 +139,9 @@ final class HideNooks {
             WalkGrid.Point p = RegularWays.centre(cell);
             if (flat(cell, post) < HOME_CLEAR || flat(cell, count) < HOME_CLEAR || near(watch, p, HOME_CLEAR)) {
                 continue;
+            }
+            if (ClubhousePlanner.high(box) && near(GrandHall.toyNiche(box), p, 2)) {
+                continue; // the toy castle's own place: a tap there is its
             }
             if (sight.sees(count, p) || sight.sees(post, p)) {
                 continue; // in sight of the start
@@ -280,7 +283,7 @@ final class HideNooks {
                 cell.cz());
         String room = small ? "Mini World" : switch (room(box, cell)) {
             case PARTY -> "Party Room";
-            case KIDS -> ClubhousePlanner.arcadeInside(box).contains(cell.cx(), cell.h(), cell.cz()) ? "Arcade"
+            case KIDS -> ClubhousePlanner.inArcade(box, cell.cx(), cell.h(), cell.cz()) ? "Arcade"
                     : "Foyer";
             case CLUBHOUSE -> "main room";
         };

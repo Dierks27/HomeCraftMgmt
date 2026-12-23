@@ -56,16 +56,15 @@ final class RegularWays {
         WalkGrid.Cell from = null;
         if (rooms.parlor()) {
             ClubhouseSite.Spot a = ClubhousePlanner.parlorArrival(box);
-            ClubhouseSite.Spot r = ClubhousePlanner.parlorReturn(box);
             up = g.at(a.x(), a.y(), a.z());
-            from = g.at(r.x(), r.y(), r.z());
+            from = door(g, site.spawns()); // out by the front door: a regular never shows the secret way in
         }
         return new RegularWays(g, door(g, site.spawns()), from, up);
     }
 
     /**
-     * The front door: of the Foyer's arrival spots on the grid, the one at the back of the Foyer nearest its middle
-     * (the furthest from the podium), on the floor with the most cells.
+     * The front door: of the arrival spots on the grid, the one at their backs nearest the middle (the southernmost row
+     * where they face north, the northernmost in the tall house, where they face south), on the floor with the most cells.
      */
     static WalkGrid.Cell door(WalkGrid g, List<ClubhouseSite.Spot> spawns) {
         WalkGrid.Cell best = null;
@@ -79,7 +78,8 @@ final class RegularWays {
             if (c == null || g.floor(c) < 0 || c.seat()) {
                 continue;
             }
-            if (best == null || s.z() > bestSpot.z() + 1e-9
+            double back = s.yaw() == 0f ? bestSpot == null ? 0 : bestSpot.z() - s.z() : bestSpot == null ? 0 : s.z() - bestSpot.z();
+            if (best == null || back > 1e-9
                     || (Math.abs(s.z() - bestSpot.z()) < 1e-9 && Math.abs(s.x() - mid) < Math.abs(bestSpot.x() - mid) - 1e-9)) {
                 best = c;
                 bestSpot = s;

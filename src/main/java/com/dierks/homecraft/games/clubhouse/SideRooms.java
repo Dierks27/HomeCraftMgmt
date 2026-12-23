@@ -180,7 +180,8 @@ final class SideRooms {
             if (at != null) {
                 String key = "door:" + which;
                 keep.add(key);
-                put(w, key, which + "@" + at, at, () -> door(w, arcade, at));
+                put(w, key, which + "@" + at, at, () -> door(w, arcade, at, room.hand() ? 1f
+                            : ClubhousePlanner.doorScale(room.box())));
             }
         }
         List<TrophyShelf.Cup> nowCups = List.of();
@@ -403,8 +404,8 @@ final class SideRooms {
                 String label = club.games().guard(g, g::machineLabel, g.name());
                 String sig = m.game() + "@" + m.at() + (label.equals(g.name()) ? "" : "#" + label);
                 // plan 13: a board game an owner-built room placed is drawn as a board, at the board's own size
-                put(w, key, sig, m.at(), board ? () -> wallBoard(w, m.game(), m.at(), ClubhousePlanner.BOARD_W,
-                        ClubhousePlanner.BOARD_H) : () -> machine(w, m.game(), m.at()));
+                put(w, key, sig, m.at(), board ? () -> wallBoard(w, new ClubhousePlanner.Board(m.game(), m.at(),
+                        ClubhousePlanner.BOARD_W, ClubhousePlanner.BOARD_H)) : () -> machine(w, m.game(), m.at()));
             }
             // plan 13: the generated Parlor's wall boards (the sportsbook's), each only while its game is there and open
             List<ClubhousePlanner.Board> boards = room.parlorBoards();
@@ -418,7 +419,7 @@ final class SideRooms {
                 keep.add(key);
                 String label = club.games().guard(g, g::machineLabel, g.name());
                 String sig = bd + (label.equals(g.name()) ? "" : "#" + label);
-                put(w, key, sig, bd.at(), () -> wallBoard(w, bd.game(), bd.at(), bd.width(), bd.height()));
+                put(w, key, sig, bd.at(), () -> wallBoard(w, bd));
                 if (g instanceof Sportsbook sb) { // 0.56.0: tonight's games on the board, kept up to date
                     // 0.57.1 (the owner: "The games should rotate through, they only show the first 4-5 games"): every
                     // game on the board, WALL_GAMES at a time, the next page every WALL_PAGE_SECONDS
@@ -572,7 +573,11 @@ final class SideRooms {
      * without the pack too). A row of tap targets over its face, one a block, each opens {@code machine:<game>} (the
      * games of chance's own gate), and its name hangs over it.
      */
-    private Shown wallBoard(World w, String gameId, ClubhousePlanner.Place3 at, int width, int height) {
+    private Shown wallBoard(World w, ClubhousePlanner.Board bd) {
+        String gameId = bd.game();
+        ClubhousePlanner.Place3 at = bd.at();
+        int width = bd.width();
+        int height = bd.height();
         // 0.56.0: a wall board is the dark board, for everyone, with its live lines on it (a cabinet-sized model in
         // front of a seven-wide wall read as one machine standing in an empty space)
         ClubModels.Model m = null;
@@ -600,8 +605,10 @@ final class SideRooms {
         }
         Game game = club.games().game(gameId);
         String name = game != null ? club.games().guard(game, game::machineLabel, game.name()) : gameId;
-        all.add(label(w, new Location(w, g[6] + g[10] * 0.15, at.y() + BOARD_UP + g[4] + 0.15,
-                g[7] + g[11] * 0.15), "&a" + name, 0.6f).getUniqueId());
+        if (bd.named()) {
+            all.add(label(w, new Location(w, g[6] + g[10] * 0.15, at.y() + BOARD_UP + g[4] + 0.15,
+                    g[7] + g[11] * 0.15), "&a" + name, 0.6f).getUniqueId());
+        }
         if (game instanceof Sportsbook) {
             TextDisplay text = w.spawn(new Location(w, g[6] - g[10] * (0.5 - BOARD_THICK - 0.02), at.y() + BOARD_UP + 0.1,
                     g[7] - g[11] * (0.5 - BOARD_THICK - 0.02), WallBoards.snap(at.yaw()), 0f), TextDisplay.class, e -> {
@@ -1213,15 +1220,15 @@ final class SideRooms {
         return new Shown(gameId, all, models, plain);
     }
 
-    /** A door sign: the model, drawn 1.5 times, or its stand-in (a lever: a joystick; a totem: a trophy). */
-    private Shown door(World w, boolean arcade, ClubhousePlanner.Place3 at) {
+    /** A door sign: the model, drawn {@code size} times its own size, or its stand-in (a lever: a joystick; a totem). */
+    private Shown door(World w, boolean arcade, ClubhousePlanner.Place3 at, float size) {
         ClubModels.Model m = ClubModels.door(arcade);
-        List<UUID> models = List.of(model(w, m, loc(w, at, 0)).getUniqueId());
+        List<UUID> models = List.of(model(w, m, loc(w, at, 0), size).getUniqueId());
         List<UUID> plain = List.of(w.spawn(loc(w, at, 0), ItemDisplay.class, e -> {
             hidden(e);
             e.setItemStack(new ItemStack(m.fallback()));
             e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
-            e.setTransformation(scale(1.6f));
+            e.setTransformation(scale(1.6f * size));
             e.setRotation(at.yaw(), 0f);
             e.setBrightness(new Display.Brightness(15, 15));
         }).getUniqueId());
@@ -1284,11 +1291,15 @@ final class SideRooms {
 
     /** A model's display: {@code item_model hcm:<name>}, drawn as built ({@code NONE}), its north side to its yaw. */
     private ItemDisplay model(World w, ClubModels.Model m, Location at) {
+        return model(w, m, at, 1f);
+    }
+
+    private ItemDisplay model(World w, ClubModels.Model m, Location at, float size) {
         return w.spawn(at, ItemDisplay.class, e -> {
             hidden(e);
             e.setItemStack(modelItem(m));
             e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
-            e.setTransformation(scale(m.scale()));
+            e.setTransformation(scale(m.scale() * size));
             e.setRotation(at.getYaw(), 0f);
         });
     }

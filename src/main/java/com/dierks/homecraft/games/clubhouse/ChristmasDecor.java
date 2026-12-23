@@ -14,8 +14,8 @@ import java.util.UUID;
  * anyone's way, and it all comes and goes with its keys ({@value #PREFIX}...) when the season starts or ends.
  *
  * <ul>
- *   <li><b>The tree</b> stands at the head of the Great Hall, on the green where the podium used to be, in front of the
- *   hedge under the results board: what everyone arriving in the Foyer faces. Stacked, tapering tiers of spruce leaves,
+ *   <li><b>The tree</b> stands where everyone arriving faces it: in the tall house (plan 20) upstairs on the green over
+ *   the toy castle's bay, in a lower one at the head of the Great Hall under the results board. Stacked, tapering tiers of spruce leaves,
  *   each two squares turned an eighth of a turn apart (a rounder look from every side), on a red tree skirt over a
  *   spruce trunk; coloured lights round each tier's lower edge (they twinkle while someone is in, {@link ClubDecor}),
  *   the ball pit's shiny balls as ornaments ({@link BallArt}), and a glowing gold star on top. Short enough that the
@@ -25,10 +25,10 @@ import java.util.UUID;
  *   place and its colour while the others come and go.</li>
  *   <li><b>Stockings</b> hang from the fireplace's mantel in the 19th Hole, red and green with white cuffs, a name under
  *   each.</li>
- *   <li><b>Garland and lights</b> along the back bar's top, and <b>a wreath</b> with a red bow on the Foyer's south wall,
- *   between the archways to the side rooms.</li>
+ *   <li><b>Garland and lights</b> along the back bar's top, and <b>a wreath</b> with a red bow between the archways to
+ *   the side rooms.</li>
  * </ul>
- * Snow falls outside the windows and over the glass roof while someone is in ({@link #snowPoint}); inside stays dry.
+ * Where each of them is depends on the house: {@link Where#of} gives a box's places. Snow falls outside the windows and over the glass roof while someone is in ({@link #snowPoint}); inside stays dry.
  */
 final class ChristmasDecor {
 
@@ -42,9 +42,6 @@ final class ChristmasDecor {
     static final String STAR = "xmas.tree.star";
 
     // ---- the tree (block offsets from the box's corner) ------------------------------------------------------------
-    /** Its middle: on the room's middle line, on the green at the head of the hall. */
-    static final double TREE_X = 16.0;
-    static final double TREE_Z = 4.3;
     /** Its tiers: each {side, bottom over the floor, height}; the side of each of its two turned squares. */
     static final double[][] TIERS = {{2.9, 0.42, 1.0}, {2.4, 1.18, 0.95}, {1.95, 1.9, 0.9}, {1.5, 2.6, 0.85},
             {1.05, 3.25, 0.8}, {0.6, 3.85, 0.75}};
@@ -88,26 +85,48 @@ final class ChristmasDecor {
             "WHITE_CONCRETE", "YELLOW_CONCRETE", "WHITE_CONCRETE", "RED_CONCRETE"};
 
     // ---- the stockings -------------------------------------------------------------------------------------------
-    /** The mantel's front face (x), the top of the stockings (under the mantel's slab), its middle and length (z). */
+    /** The mantel's front face (x), the top of the stockings (under the mantel's slab), its length (z). */
     static final double MANTEL_X = 3.0;
     static final double MANTEL_Y = 3.5;
-    static final double MANTEL_Z = (ClubhousePlanner.CHIMNEY_Z0 + ClubhousePlanner.CHIMNEY_Z1 + 1) / 2.0;
-    static final double MANTEL_LEN = ClubhousePlanner.CHIMNEY_Z1 + 1 - ClubhousePlanner.CHIMNEY_Z0;
+    static final double MANTEL_LEN = 5;
     /** The most stockings the mantel holds, and how far apart they hang at most. */
     static final int MAX_STOCKINGS = 10;
     static final double STOCKING_STEP = 0.5;
 
     // ---- the bar and the wreath ------------------------------------------------------------------------------------
-    /** The back bar's top (y), its front (x) and its ends (z): the garland lies along it. */
+    /** The back bar's top (y) and its ends (z): the garland lies along it. */
     static final double BAR_TOP = 4.0;
-    static final double BAR_FRONT = 2.0;
     static final int BAR_Z0 = 2;
     static final int BAR_Z1 = 10;
-    /** The wreath: its middle (x, y over the floor's layer) on the Foyer's south wall's face (z). */
-    static final double WREATH_X = 16.0;
-    static final double WREATH_Y = 3.4;
-    static final double WREATH_FACE = ClubhousePlanner.MAIN_Z - 1;
+    /** How big the wreath is. */
     static final double WREATH_R = 0.42;
+
+    /**
+     * Where a house has its Christmas things (offsets from the box's corner).
+     *
+     * @param treeX    the tree's middle, on the hall's middle line
+     * @param treeY    the floor it stands on (its carpet's block)
+     * @param front    which way its front looks: 1 south, -1 north (the arrivals' side; the presents lie there)
+     * @param keep     the floor the tree and its presents take: {x0, z0, x1, z1}
+     * @param mantelZ  the middle of the fireplace's mantel
+     * @param barFront the back bar's front, where the garland hangs
+     * @param wreathY  the wreath's middle over the floor's layer, on the wall's face {@code wreathZ}, over the middle line
+     * @param roof     over this the hall is outside (the snow falls there)
+     */
+    record Where(double treeX, int treeY, double treeZ, int front, int[] keep, double mantelZ, double barFront,
+                 double wreathY, double wreathZ, double roof) {
+
+        private static final Where LOW = new Where(16.0, 1, 4.3, 1, new int[]{13, 2, 18, 6},
+                (ClubhousePlanner.CHIMNEY_Z0 + ClubhousePlanner.CHIMNEY_Z1 + 1) / 2.0, 2.0, 3.4, ClubhousePlanner.MAIN_Z - 1,
+                ClubhousePlanner.ROOF + 1);
+        /** The tall house: on the bay over the toy castle, so it hides nothing; the presents by the galleries' stairs. */
+        private static final Where TALL = new Where(16.0, GrandHall.DECK + 1, 26.8, -1, new int[]{13, 24, 18, 28},
+                (GrandHall.CHIMNEY_Z0 + GrandHall.CHIMNEY_Z1 + 1) / 2.0, 2.44, 5.6, GrandHall.BAY_Z0, 23);
+
+        static Where of(Box box) {
+            return ClubhousePlanner.high(box) ? TALL : LOW;
+        }
+    }
 
     private ChristmasDecor() {
     }
@@ -130,10 +149,11 @@ final class ChristmasDecor {
         double x0 = box.minX();
         double y0 = box.minY();
         double z0 = box.minZ();
-        tree(out, x0 + TREE_X, y0 + 1 + RegularSpots.CARPET, z0 + TREE_Z);
-        stockings(out, x0, y0, z0, stockings);
-        bar(out, x0, y0, z0);
-        wreath(out, x0 + WREATH_X, y0 + WREATH_Y, z0 + WREATH_FACE);
+        Where at = Where.of(box);
+        tree(out, x0 + at.treeX(), y0 + at.treeY() + RegularSpots.CARPET, z0 + at.treeZ());
+        stockings(out, x0, y0, z0 + at.mantelZ(), stockings);
+        bar(out, x0 + at.barFront(), y0, z0);
+        wreath(out, x0 + at.treeX(), y0 + at.wreathY(), z0 + at.wreathZ());
         for (int i = 0; i < listed.size(); i++) {
             Named n = listed.get(i);
             if (presents != null && presents.contains(n.id())) {
@@ -201,18 +221,22 @@ final class ChristmasDecor {
 
     /** Where the tree and its presents stand in {@code box}: no regular (or Santa) walks there while it is up. */
     static Box keepOut(Box box) {
-        return new Box(box.minX() + 13, box.minY(), box.minZ() + 2, box.minX() + 18, box.minY() + 3, box.minZ() + 6);
+        Where at = Where.of(box);
+        int[] k = at.keep();
+        return new Box(box.minX() + k[0], box.minY() + at.treeY() - 1, box.minZ() + k[1], box.minX() + k[2],
+                box.minY() + at.treeY() + 2, box.minZ() + k[3]);
     }
 
     // ---- the presents ----------------------------------------------------------------------------------------------
 
     /** Where present {@code i} of {@code n} stands (x, z offsets from the box's corner), and the way it faces (yaw). */
-    static double[] presentAt(int i, int n) {
+    static double[] presentAt(Box box, int i, int n) {
+        Where at = Where.of(box);
         double step = n <= 1 ? 0 : Math.min(PRESENT_STEP, PRESENT_ARC / (n - 1));
-        double a = (i - (n - 1) / 2.0) * step; // 0: straight in front of the tree (south, the hall's way)
-        double x = TREE_X + PRESENT_R * Math.sin(a);
-        double z = TREE_Z + PRESENT_R * Math.cos(a);
-        return new double[]{x, z, Math.toDegrees(-a)};
+        double a = (i - (n - 1) / 2.0) * step; // 0: straight in front of the tree (the hall's way)
+        double x = at.treeX() + PRESENT_R * Math.sin(a);
+        double z = at.treeZ() + at.front() * PRESENT_R * Math.cos(a);
+        return new double[]{x, z, at.front() > 0 ? Math.toDegrees(-a) : 180 + Math.toDegrees(a)};
     }
 
     /** The box colour of a player's present (the same every time for them). */
@@ -222,10 +246,10 @@ final class ChristmasDecor {
 
     /** Present {@code i} of {@code n} for {@code who}: its box, ribbon, bow, name and tap target. */
     private static void present(List<ClubhousePlanner.Prop> out, Box box, Named who, int i, int n) {
-        double[] at = presentAt(i, n);
+        double[] at = presentAt(box, i, n);
         double x = box.minX() + at[0];
         double z = box.minZ() + at[1];
-        double y = box.minY() + 1 + RegularSpots.CARPET;
+        double y = box.minY() + Where.of(box).treeY() + RegularSpots.CARPET;
         float yaw = (float) at[2] + (Math.floorMod(who.id().hashCode() >> 4, 21) - 10);
         int c = colourOf(who.id());
         String k = PRESENT + who.id() + ".";
@@ -257,8 +281,8 @@ final class ChristmasDecor {
     static double[] presentTop(Box box, List<Named> listed, UUID id) {
         for (int i = 0; i < listed.size(); i++) {
             if (listed.get(i).id().equals(id)) {
-                double[] at = presentAt(i, listed.size());
-                return new double[]{box.minX() + at[0], box.minY() + 1 + BOX_H + 0.35, box.minZ() + at[1]};
+                double[] at = presentAt(box, i, listed.size());
+                return new double[]{box.minX() + at[0], box.minY() + Where.of(box).treeY() + BOX_H + 0.35, box.minZ() + at[1]};
             }
         }
         return null;
@@ -266,20 +290,20 @@ final class ChristmasDecor {
 
     // ---- the stockings -----------------------------------------------------------------------------------------------
 
-    /** The middle (z offset) of stocking {@code i} of {@code n} along the mantel. */
+    /** The middle of stocking {@code i} of {@code n} along the mantel (z, from the mantel's middle). */
     static double stockingZ(int i, int n) {
         double step = Math.min(STOCKING_STEP, (MANTEL_LEN - 0.4) / Math.max(1, n));
-        return MANTEL_Z + (i - (n - 1) / 2.0) * step;
+        return (i - (n - 1) / 2.0) * step;
     }
 
-    private static void stockings(List<ClubhousePlanner.Prop> out, double x0, double y0, double z0,
+    private static void stockings(List<ClubhousePlanner.Prop> out, double x0, double y0, double middle,
                                   List<Named> names) {
         int n = Math.min(MAX_STOCKINGS, names.size());
         double face = x0 + MANTEL_X;
         double top = y0 + MANTEL_Y;
         for (int i = 0; i < n; i++) {
             Named who = names.get(i);
-            double c = z0 + stockingZ(i, n);
+            double c = middle + stockingZ(i, n);
             String k = "xmas.stocking." + who.id() + ".";
             String body = i % 2 == 0 ? "RED_WOOL" : "GREEN_WOOL";
             out.add(block(k + "cuff", "WHITE_WOOL", face, top - 0.16, c - 0.13, 0.13f, 0.16f, 0.26f));
@@ -297,14 +321,14 @@ final class ChristmasDecor {
 
     // ---- the bar's garland and the wreath ------------------------------------------------------------------------
 
-    private static void bar(List<ClubhousePlanner.Prop> out, double x0, double y0, double z0) {
+    private static void bar(List<ClubhousePlanner.Prop> out, double front, double y0, double z0) {
         double top = y0 + BAR_TOP;
         for (int k = BAR_Z0; k <= BAR_Z1; k++) {
-            out.add(block("xmas.garland." + k, "SPRUCE_LEAVES", x0 + BAR_FRONT - 0.42, top, z0 + k, 0.4f, 0.24f, 1f));
+            out.add(block("xmas.garland." + k, "SPRUCE_LEAVES", front - 0.42, top, z0 + k, 0.4f, 0.24f, 1f));
         }
         int n = 0;
         for (double z = BAR_Z0 + 0.375; z < BAR_Z1 + 1; z += 0.75) {
-            out.add(turn(LIGHT + "bar." + n, LIGHT_COLOURS[n % LIGHT_COLOURS.length], x0 + BAR_FRONT + 0.02, top + 0.05,
+            out.add(turn(LIGHT + "bar." + n, LIGHT_COLOURS[n % LIGHT_COLOURS.length], front + 0.02, top + 0.05,
                     z0 + z, 0f, LIGHT_SIZE, LIGHT_SIZE, LIGHT_SIZE, true));
             n++;
         }
@@ -355,12 +379,12 @@ final class ChristmasDecor {
             return new double[]{x0 + box.sizeX() + out, up, z0 + len * u}; // east
         }
         // over the roof (its glass is the room's top), the whole main room
-        return new double[]{x0 + len * u, y0 + ClubhousePlanner.ROOF + 1.5 + 2.5 * w, z0 + len * v};
+        return new double[]{x0 + len * u, y0 + Where.of(box).roof() + 0.5 + 2.5 * w, z0 + len * v};
     }
 
     /** Whether a point is inside the main room's walls and under its roof (the snow never is). */
     static boolean insideMain(Box box, double x, double y, double z) {
         return x >= box.minX() && x < box.minX() + box.sizeX() && z >= box.minZ() && z < box.minZ() + ClubhousePlanner.MAIN_Z
-                && y >= box.minY() && y < box.minY() + ClubhousePlanner.ROOF + 1;
+                && y >= box.minY() && y < box.minY() + Where.of(box).roof();
     }
 }

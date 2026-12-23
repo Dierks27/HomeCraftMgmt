@@ -102,7 +102,7 @@ final class RegularSpots {
             }
         }
         if (parlor != null) {
-            int floor = box.minY() + ClubhousePlanner.UP_FLOOR + 1;
+            int floor = box.minY() + ClubhousePlanner.upFloor(box) + 1;
             List<ClubhousePlanner.Place3> machines = new ArrayList<>(ClubhousePlanner.parlorRow(box));
             machines.addAll(ClubhousePlanner.parlorMachines(box).subList(0, ClubhousePlanner.PARLOR_WALL.length));
             for (ClubhousePlanner.Place3 m : machines) {

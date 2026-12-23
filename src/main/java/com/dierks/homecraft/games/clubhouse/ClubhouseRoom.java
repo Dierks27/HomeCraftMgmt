@@ -225,6 +225,8 @@ public final class ClubhouseRoom {
     private boolean hallLoading;
     private String savedProblem;
     private boolean planChanged;
+    /** Plan 20: the parts of the house the save in use covers, or {@code null} when it covers all of it. */
+    private List<Box> savedCovers;
     /** A save being taken (its chunks loading). */
     private boolean saving;
     /** 0.41.0: whether the annex is part of the build (claimed), and why not when it is wanted but left out. */
@@ -452,6 +454,7 @@ public final class ClubhouseRoom {
         ClubhouseSite gen = generatedSite();
         savedSite = null;
         savedProblem = null;
+        savedCovers = null;
         planChanged = false;
         hall = ClubhousePlanner.Hall.NOW;
         hallDomed = true; // as its box is
@@ -461,13 +464,24 @@ public final class ClubhouseRoom {
         try {
             ClubSave.Saved s = ClubSave.read(host.readSave(savedId), gen.box());
             // a room HCM added since the save (a region it doesn't cover) comes from HCM's plan, the rest is the save's
-            com.dierks.homecraft.games.gen.api.Plan plan = ClubSave.merged(s, gen.plan(),
-                    ClubhousePlanner.regions(gen.box(), annexIn ? rooms : ClubhousePlanner.Rooms.NONE));
+            Map<String, Box> regions = ClubhousePlanner.regions(gen.box(), annexIn ? rooms : ClubhousePlanner.Rooms.NONE);
+            com.dierks.homecraft.games.gen.api.Plan plan = ClubSave.merged(s, gen.plan(), regions);
+            if (!s.regions().containsAll(regions.keySet())) {
+                savedCovers = regions.entrySet().stream().filter(r -> s.regions().contains(r.getKey()))
+                        .map(Map.Entry::getValue).toList();
+            }
             Map<Long, String> blocks = RegularSpots.blocks(plan);
             hall = ClubhousePlanner.Hall.of(gen.box(), at -> blocks.get(RegularSpots.key(at[0], at[1], at[2])));
             hallDomed = TrophyHall.domeStands(gen.box(), at -> blocks.get(RegularSpots.key(at[0], at[1], at[2])));
             savedSite = new ClubhouseSite(plan, gen.spawns(), podiumOf(gen), gen.board(), gen.inside(), gen.more());
             planChanged = s.generatedHash() != null && !s.generatedHash().equals(gen.plan().hash());
+            if (planChanged && savedCovers != null && ClubhousePlanner.high(gen.box())
+                    && !s.regions().contains(ClubhousePlanner.HALL_REGION)) {
+                planChanged = false; // there is nothing left to choose: the new house stands, and why is said here
+                host.logger().warning("Clubhouse: this update builds a new house, and your save " + savedId + " is of the"
+                        + " rooms before it, so the new house is built over them" + (s.regions().contains("secret.attic")
+                        ? " (your trophy hall is kept)" : "") + ". The save stays on disk as it is.");
+            }
             if (planChanged) {
                 host.logger().info("Clubhouse: the Clubhouse plan changed in this update - your saved room is kept."
                         + " /hcm games clubhouse generated to see the new one.");
@@ -860,10 +874,10 @@ public final class ClubhouseRoom {
     }
 
     /**
-     * Plan 17: the wing's new rows are claimed, the 14 rows over the box next (the high Parlor's), the same way. Claimed
-     * before, they are built with the room (or cleared, the Parlor switched off); wanted (the Parlor is on) and clear
-     * of every other games area and inside the world's height, they are scanned, and claimed only when empty. Anything
-     * in their way keeps the room at its old height (plan 16's Parlor and secret room, block for block), with one
+     * Plan 17: the wing's new rows are claimed, the 14 rows over the box next, the same way. Claimed before, they are built
+     * with the room (or cleared); wanted (plan 20: any side room is on, for the whole house is the tall one's: before,
+     * only the high Parlor was) and clear of every other games area and inside the world's height, they are scanned, and
+     * claimed only when empty. Anything in their way keeps the rooms at their old height, block for block, with one
      * console line saying why; nothing of anyone's is touched. {@code rebuild confirm} claims them anyway (never past
      * another area or the world's height).
      */
@@ -882,8 +896,8 @@ public final class ClubhouseRoom {
             return;
         }
         boolean claimed = claimText(world, loft).equals(claim);
-        if (!rooms.parlor() && !claimed) {
-            startJob(port, JobKind.BUILD); // no Parlor wanted: the old height, the rows over it never touched
+        if (!rooms.any() && !claimed) {
+            startJob(port, JobKind.BUILD); // no side room wanted: the old height, the rows over it never touched
             return;
         }
         List<String> problems = host.regionProblems(loft, world);
@@ -915,7 +929,7 @@ public final class ClubhouseRoom {
 
     /** The rows over the box can't be used now: the room is built at its old height, and the console says why. */
     private void keepOldHeight(WorldPort port) {
-        host.logger().warning("Clubhouse: the Game Parlor keeps its old height - " + loftOut);
+        host.logger().warning("Clubhouse: the rooms keep their old height (the great house needs the rows over them) - " + loftOut);
         startJob(port, JobKind.BUILD);
     }
 
@@ -941,8 +955,8 @@ public final class ClubhouseRoom {
             keepOldHeight(port);
             return;
         }
-        host.logger().info("Clubhouse: claimed the 14 empty rows over it (" + loft.describe() + "): the Game Parlor"
-                + " grows high, and the secret room moves up into the attic");
+        host.logger().info("Clubhouse: claimed the 14 empty rows over it (" + loft.describe() + "): the"
+                + " great hall, the higher rooms and the attic");
         loftIn = true;
         afterLoft(port);
     }
@@ -1509,7 +1523,7 @@ public final class ClubhouseRoom {
             return false;
         }
         if (!hand) {
-            return arcadeBuilt() && ClubhousePlanner.arcadeInside(site.box()).contains(x, y, z);
+            return arcadeBuilt() && ClubhousePlanner.inArcade(site.box(), x, y, z);
         }
         List<Place> near = new ArrayList<>(handCabinets.values());
         if (handArcadeTrack != null) {
@@ -1580,7 +1594,7 @@ public final class ClubhouseRoom {
             return false;
         }
         if (!mine(handTrophyRoom)) {
-            return trophyBuilt() && ClubhousePlanner.trophyInside(site.box()).contains(x, y, z);
+            return trophyBuilt() && ClubhousePlanner.inTrophy(site.box(), x, y, z);
         }
         Place at = handTrophyRoom;
         return at != null && Math.abs(x - at.x()) <= SHELF_REACH && Math.abs(z - at.z()) <= SHELF_REACH
@@ -1857,7 +1871,8 @@ public final class ClubhouseRoom {
         for (ClubhousePlanner.Board b : ClubhousePlanner.parlorBoards(site.box())) {
             Place moved = handParlor.get(b.game());
             ClubhousePlanner.Place3 at = overrides() && mine(moved) ? place3(moved, 0) : null;
-            out.add(at == null ? b : new ClubhousePlanner.Board(b.game(), at, b.width(), b.height()));
+            out.add(at == null ? b : new ClubhousePlanner.Board(b.game(), at, b.width(), b.height(), b.named()
+                    || at.y() == Math.floor(at.y())));
         }
         return out;
     }
@@ -2181,6 +2196,12 @@ public final class ClubhouseRoom {
         });
         ClubhouseSite check = new ClubhouseSite(plan, site.spawns(), site.podium(), site.board(), site.inside(),
                 site.more());
+        if (confirm && ClubhousePlanner.high(b) && !hasHouse(plan)) {
+            // edited through the update that built the great house: these are the rooms before it, and saved as this
+            // house's they would have its machines, seats and ways in inside their walls
+            return List.of("&cThese are the rooms from before the update, not the new house - they can't be its save.",
+                    "&e/hcm games clubhouse discard &7builds the new house; then edit and save that.");
+        }
         List<String> spots = ClubSave.spotProblems(plan, spots());
         List<int[]> dark = ClubSave.dark(plan, check, DARK_LISTED);
         List<String> out = new ArrayList<>();
@@ -2235,6 +2256,17 @@ public final class ClubhouseRoom {
         out.add("&aSaved as &f" + id + "&a. &7The Clubhouse is your room now: built, checked and put back from it."
                 + " Edit mode is off.");
         return out;
+    }
+
+    /** Whether {@code plan}'s blocks are HCM's own house as edited, not another one: most of its blocks are there. */
+    private boolean hasHouse(com.dierks.homecraft.games.gen.api.Plan plan) {
+        Map<Long, String> there = RegularSpots.blocks(plan);
+        com.dierks.homecraft.games.gen.api.Plan gen = generatedSite().plan();
+        int same = 0;
+        for (com.dierks.homecraft.games.gen.api.BlockOp op : gen.ops()) {
+            same += gen.blockOf(op).equals(there.get(RegularSpots.key(op.x(), op.y(), op.z()))) ? 1 : 0;
+        }
+        return same * 2 >= gen.ops().size();
     }
 
     /**
@@ -2594,7 +2626,15 @@ public final class ClubhouseRoom {
      * generated room once the owner edits or saved it (moving a spot their blocks covered, {@code spot}).
      */
     private boolean mine(Place p) {
-        return hand || (overrides() && p != null && p.world().equalsIgnoreCase(world) && inBox(p));
+        return hand || (overrides() && p != null && p.world().equalsIgnoreCase(world) && inBox(p) && inSave(p));
+    }
+
+    /**
+     * Plan 20: whether a spot moved in a saved room is in a part of the house that is still the save's. In a part HCM
+     * built new (a region the save doesn't cover) the old room it was moved in is gone, and it may be in a wall now.
+     */
+    private boolean inSave(Place p) {
+        return editing || savedCovers == null || HideArea.contains(savedCovers, p.x(), p.y(), p.z());
     }
 
     /**
@@ -2647,7 +2687,7 @@ public final class ClubhouseRoom {
         }
         Place at = WallBoards.RESULTS.equals(which) ? handBoard : handWalls.get(which);
         if (!mine(at)) {
-            return site == null ? null : WallBoards.generated(which, box);
+            return site == null ? null : WallBoards.generated(which, site.box());
         }
         return at == null || !at.world().equalsIgnoreCase(world()) ? null : WallBoards.hand(which, at);
     }
@@ -2660,7 +2700,7 @@ public final class ClubhouseRoom {
      */
     public List<int[]> trophyFrames() {
         if (!mine(handTrophies)) {
-            return site == null ? null : ClubhousePlanner.trophyFrames(box);
+            return site == null ? null : ClubhousePlanner.trophyFrames(site.box());
         }
         Place at = handTrophies;
         if (at == null || !at.world().equalsIgnoreCase(world())) {
@@ -2719,7 +2759,7 @@ public final class ClubhouseRoom {
      */
     public int[] jukeboxBlock() {
         if (!mine(handJukebox)) {
-            return site == null ? null : ClubhousePlanner.jukebox(box);
+            return site == null ? null : ClubhousePlanner.jukebox(site.box());
         }
         Place at = handJukebox;
         if (at == null || !at.world().equalsIgnoreCase(world())) {
@@ -2735,7 +2775,7 @@ public final class ClubhouseRoom {
      */
     public List<int[]> feastCells() {
         if (!mine(handFeast)) {
-            return site == null ? null : ClubhousePlanner.feastCells(box);
+            return site == null ? null : ClubhousePlanner.feastCells(site.box());
         }
         Place at = handFeast;
         if (at == null || !at.world().equalsIgnoreCase(world())) {
@@ -2761,7 +2801,7 @@ public final class ClubhouseRoom {
      */
     public WallBoards.Wall feastLine() {
         if (!mine(handFeast)) {
-            return site == null ? null : ClubhousePlanner.feastLine(box);
+            return site == null ? null : ClubhousePlanner.feastLine(site.box());
         }
         Place at = handFeast;
         if (at == null || !at.world().equalsIgnoreCase(world())) {
@@ -2907,8 +2947,8 @@ public final class ClubhouseRoom {
                 + (wingIn ? new Box(annex.minX(), annex.minY(), annex.minZ(), wing.maxX(), wing.maxY(), wing.maxZ())
                 .describe() : annex.describe() + (wingOut == null ? ""
                 : " - at their old size: " + wingOut))
-                + (!rooms.parlor() || !wingIn ? "" : loftIn ? "; the high Game Parlor (" + loft.describe() + " over it)"
-                : loftOut == null ? "" : "; the Game Parlor at its old height: " + loftOut)
+                + (!rooms.any() || !wingIn ? "" : loftIn ? "; the great house (" + loft.describe() + " over it)"
+                : loftOut == null ? "" : "; at their old height: " + loftOut)
                 + (domeIn ? "; the trophy hall's dome (" + domeRows.describe() + " over that)" : domeOut == null ? ""
                 : "; the trophy hall without its dome: " + domeOut);
     }

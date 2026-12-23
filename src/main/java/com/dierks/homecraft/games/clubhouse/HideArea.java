@@ -31,13 +31,13 @@ public enum HideArea {
     /** The boxes of air this area is, in the generated Clubhouse's box {@code box} (with its grown wing). */
     public List<Box> boxes(Box box) {
         List<Box> out = new ArrayList<>();
-        out.add(ClubhousePlanner.trophyInside(box));
+        out.addAll(ClubhousePlanner.trophyBoxes(box));
         if (this == PARTY) {
             return out;
         }
-        out.add(ClubhousePlanner.arcadeInside(box));
-        out.add(ClubhousePlanner.arch(box, ClubhousePlanner.ARCH_ARCADE_X0));
-        out.add(ClubhousePlanner.arch(box, ClubhousePlanner.ARCH_TROPHY_X0));
+        out.addAll(ClubhousePlanner.arcadeBoxes(box));
+        out.add(ClubhousePlanner.arch(box, true));
+        out.add(ClubhousePlanner.arch(box, false));
         if (this == KIDS) {
             out.add(foyer(box));
         } else {
@@ -46,16 +46,24 @@ public enum HideArea {
         return out;
     }
 
-    /** The Foyer's air: the main room's rows from the Foyer's first to its last, wall to wall. */
+    /**
+     * The Foyer's air: the main room's rows from the Foyer's first to its last, wall to wall (plan 20: the hall's south
+     * end, under the bridge).
+     */
     static Box foyer(Box box) {
-        return new Box(box.minX() + 1, box.minY() + 1, box.minZ() + ClubhousePlanner.FOYER_Z0, box.maxX() - 1,
-                box.minY() + ClubhousePlanner.SIDE_TOP, box.minZ() + ClubhousePlanner.MAIN_Z - 2);
+        boolean tall = ClubhousePlanner.high(box);
+        return new Box(box.minX() + 1, box.minY() + 1, box.minZ() + (tall ? GrandHall.SOUTH_END_Z0
+                : ClubhousePlanner.FOYER_Z0), box.maxX() - 1, box.minY() + (tall ? GrandHall.DECK - 1
+                : ClubhousePlanner.SIDE_TOP), box.minZ() + ClubhousePlanner.MAIN_Z - 2);
     }
 
-    /** The main room's air, wall to wall, floor to its ceiling. */
+    /**
+     * The main room's air downstairs, wall to wall: floor to its ceiling, or (plan 20) to the galleries, which no round
+     * of Hide and Seek goes up to.
+     */
     static Box mainInside(Box box) {
-        return new Box(box.minX() + 1, box.minY() + 1, box.minZ() + 1, box.maxX() - 1,
-                box.minY() + ClubhousePlanner.WALL_TOP, box.minZ() + ClubhousePlanner.MAIN_Z - 2);
+        return new Box(box.minX() + 1, box.minY() + 1, box.minZ() + 1, box.maxX() - 1, box.minY()
+                + (ClubhousePlanner.high(box) ? GrandHall.DECK - 1 : ClubhousePlanner.WALL_TOP), box.minZ() + ClubhousePlanner.MAIN_Z - 2);
     }
 
     /** Whether feet at (x, y, z) are inside any of {@code boxes}. */

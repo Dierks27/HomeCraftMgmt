@@ -53,27 +53,44 @@ final class ClubhouseDrawings {
     /** Every room's views, by name ({@code <room>-<number>}): each a place in the tall box a visitor can stand. */
     static final Map<String, View> VIEWS = new LinkedHashMap<>();
     /** The upstairs rooms' feet: the high Parlor's and the attic's. */
-    private static final int UP = ClubhousePlanner.UP_FLOOR + 1;
+    private static final int UP = SecretParlor.FLOOR + 1;
     private static final int ATTIC = ClubhousePlanner.ATTIC_FLOOR + 1;
     /** The eyes of someone small in the Mini World. */
     private static final double SMALL = 0.85;
 
     static {
-        VIEWS.put("great-hall-1", new View(16, 1, 19.5, 180, -8, 75)); // up the aisle, as everyone comes in
-        VIEWS.put("great-hall-2", new View(21.5, 1, 4.5, 38, -4, 80));
-        VIEWS.put("nineteenth-hole-1", new View(7.5, 1, 11.5, 135, 2, 78)); // the bar
-        VIEWS.put("nineteenth-hole-2", new View(7.5, 1, 19.5, 45, -2, 80)); // the nook and the fireplace
-        VIEWS.put("nineteenth-hole-3", new View(6.5, 1, 21.5, 125, 0, 78));
-        VIEWS.put("trophy-gallery-1", new View(24.6, 1, 22.5, -142, 0, 80)); // the trophy case
-        VIEWS.put("trophy-gallery-2", new View(24.5, 1, 9.5, -150, 8, 78)); // the putting green
-        VIEWS.put("trophy-gallery-3", new View(24.5, 1, 23.5, -38, 6, 78)); // the card table
-        VIEWS.put("foyer-1", new View(16, 1, 18.5, 0, -6, 80)); // the way to the side rooms
-        VIEWS.put("foyer-2", new View(16, 1, 29.5, 180, -8, 75)); // what everyone sees on arriving
-        VIEWS.put("arcade-1", new View(12.5, 1, 32.5, 22, 2, 80));
-        VIEWS.put("arcade-2", new View(12.5, 1, 47.5, 40, 8, 80)); // the ball pit
+        VIEWS.put("arrive-1", new View(16, 1, 6.5, 0, -8, 80)); // what everybody sees first
+        VIEWS.put("arrive-2", new View(10.5, 1, 4.5, -18, -6, 80));
+        VIEWS.put("arrive-3", new View(16, 1, 9.5, 0, 0, 62));
+        VIEWS.put("hall-back", new View(16, 1, 22, 180, -14, 85)); // back to the front door
+        VIEWS.put("bar-1", new View(9.5, 1, 11.5, 140, 0, 80));
+        VIEWS.put("fire-1", new View(7.6, 1, 14.5, 90, 2, 80));
+        VIEWS.put("music-1", new View(8.5, 1, 27.5, 80, 0, 80));
+        VIEWS.put("dining-1", new View(22.5, 1, 14.5, -140, 0, 80));
+        VIEWS.put("golf-1", new View(23.5, 1, 24.5, -62, 6, 84));
+        VIEWS.put("den-1", new View(11, 1, 28.8, -90, 4, 80));
+        VIEWS.put("stairs-1", new View(9.8, 1, 14.5, 25, -4, 80));
+        VIEWS.put("library-1", new View(3.4, 6, 24.5, 172, -4, 82));
+        VIEWS.put("library-2", new View(6.5, 6, 2.5, 60, -2, 80)); // the quiet corner
+        VIEWS.put("trophies-1", new View(27.8, 6, 25, -170, -4, 82));
+        VIEWS.put("trophies-2", new View(24.6, 6, 16.5, -90, -14, 90));
+        VIEWS.put("tea-1", new View(24.6, 6, 7.5, -125, 8, 80));
+        VIEWS.put("gallery-1", new View(21.5, 6, 2.6, 24, 14, 85)); // down into the hall
+        VIEWS.put("gallery-2", new View(6.5, 6, 25, -140, 6, 85));
+        VIEWS.put("bridge-1", new View(16, 6, 28.6, 0, -2, 82)); // through the gate
+        VIEWS.put("bridge-2", new View(8.5, 6, 30.4, 0, 18, 88)); // down into the Arcade Room
+        VIEWS.put("bridge-3", new View(22.5, 6, 30.4, 0, 18, 88));
+        VIEWS.put("sky-1", new View(16, 6, 34.5, 0, 4, 88));
+        VIEWS.put("sky-2", new View(14.6, 6, 44.5, 50, 24, 88));
+        VIEWS.put("sky-3", new View(17.4, 6, 42.5, -48, 24, 90));
+        VIEWS.put("sky-4", new View(14.4, 6, 54, 90, 22, 85)); // the slide
+        VIEWS.put("sky-5", new View(16, 6, 59.5, 180, 4, 85));
+        VIEWS.put("den-2", new View(20.5, 1, 26.5, -20, 0, 80)); // the way to the party, the mirror
+        VIEWS.put("arcade-1", new View(10.5, 1, 32.5, 12, -4, 84));
+        VIEWS.put("arcade-2", new View(11.5, 1, 48.0, 38, 4, 84)); // the ball pit
         VIEWS.put("arcade-3", new View(10.5, 1, 58.5, 25, 4, 85)); // the prize counter and the nook
-        VIEWS.put("arcade-4", new View(3.5, 1, 57.5, -160, 2, 80)); // back to the archway
-        VIEWS.put("party-room-1", new View(18.5, 1, 32.5, -28, 6, 82));
+        VIEWS.put("arcade-4", new View(9.8, 1, 57.5, 172, -6, 86)); // back to the archway
+        VIEWS.put("party-room-1", new View(20.5, 1, 32.5, -14, -4, 86));
         VIEWS.put("party-room-2", new View(23.4, 1, 41.6, 158, 4, 82)); // back to the archway
         VIEWS.put("mini-world-1", new View(20.4, 1, 52.7, -80, -4, 80, SMALL)); // along the lane
         VIEWS.put("mini-world-2", new View(28.5, 4, 60.5, 145, 22, 85)); // from the castle's lookout
@@ -96,6 +113,8 @@ final class ClubhouseDrawings {
         VIEWS.put("trophy-hall-10", new View(18.5, ATTIC, 40.5, 65, 2, 78)); // the records
         VIEWS.put("trophy-hall-11", new View(16, ATTIC, 46, 0, -80, 95)); // straight up
         VIEWS.put("trophy-hall-12", new View(16, ATTIC, 60.4, 180, -6, 84)); // the back of the podium, turning to leave
+        VIEWS.put("outside-2", new View(46, 30, 84, 140, 22, 60));
+        VIEWS.put("roof-1", new View(10.5, 24, 45.5, 90, 30, 85)); // out of the trophy hall's side window, down
         VIEWS.put("outside-1", new View(-14, 40, 22, -52, 24, 60)); // what somebody flying by sees
         if (System.getenv("HCM_VIEWS") != null) { // more: name:x,floor,z,yaw,pitch,fov;...
             for (String one : System.getenv("HCM_VIEWS").split(";")) {
@@ -178,7 +197,10 @@ final class ClubhouseDrawings {
         }
         // the archways' signs, the cabinets, the Parlor's machines, its ticket booth and its doors
         for (boolean arcade : new boolean[]{true, false}) {
-            machine(v, ClubModels.door(arcade), ClubhousePlanner.door(box, arcade), x0, y0, z0);
+            ClubModels.Model dm = ClubModels.door(arcade);
+            ClubhousePlanner.Place3 da = ClubhousePlanner.door(box, arcade);
+            v.model(ClubModels.placeholderFiles(Set.of()).get("assets/hcm/models/item/placeholder/" + dm.name() + ".json"),
+                    da.x() - x0, da.y() - y0 + dm.up(), da.z() - z0, da.yaw(), dm.scale() * ClubhousePlanner.doorScale(box), -1);
         }
         String[] games = {"whack_a_zombie", "simon_says", "mini_match", "tic_tac_toe", "snake", "floor_is_lava",
                 "creeper_sweeper", "ore_merge", "connect_four", "kid_bingo"};
@@ -204,6 +226,7 @@ final class ClubhouseDrawings {
                 v.block(p.block(), b[0] - x0, b[1] - y0, b[2] - z0, b[3], b[4], b[5], -1);
             }
         }
+        toy(v);
         cups(v, box, x0, y0, z0, face);
         if (System.getenv("HCM_WINNERS") != null) {
             for (int n = 0; n < 3; n++) {
@@ -256,6 +279,23 @@ final class ClubhouseDrawings {
             boolean turns = p.look().equals("face") || p.look().equals("ball");
             v.item(id, x, y, z, turns ? face : p.yaw(), p.sx(), p.look().equals("flat"), own);
         }
+    }
+
+    /** The toy castle in its niche and the mirror, sketched (their own models are drawn elsewhere). */
+    private static void toy(PlanView v) throws IOException {
+        double x = 16;
+        double z = 24.1;
+        v.block("lime_concrete", x - 0.9, 1.06, z - 0.6, 1.8, 0.15, 1.2, 15);
+        v.block("pink_concrete", x - 0.6, 1.2, z - 0.3, 1.2, 0.7, 0.7, 15);
+        v.block("white_concrete", x - 0.3, 1.2, z - 0.1, 0.6, 1.2, 0.5, 15);
+        for (double[] t : new double[][]{{-0.65, 1.0}, {0.65, 1.0}, {0, 1.45}}) {
+            v.block("white_concrete", x + t[0] - 0.18, 1.2, z - 0.35 + (t[0] == 0 ? 0.3 : 0), 0.36, t[1], 0.36, 15);
+            v.block("magenta_concrete", x + t[0] - 0.22, 1.2 + t[1], z - 0.39 + (t[0] == 0 ? 0.3 : 0), 0.44, 0.2, 0.44, 15);
+            v.block("purple_concrete", x + t[0] - 0.12, 1.4 + t[1], z - 0.29 + (t[0] == 0 ? 0.3 : 0), 0.24, 0.25, 0.24, 15);
+        }
+        v.block("yellow_concrete", x - 0.12, 1.2, z - 0.33, 0.24, 0.4, 0.05, 15);
+        v.block("gold_block", 25.05, 1.0, 30.75, 1.9, 2.8, 0.15, -1);
+        v.block("light_blue_concrete", 25.25, 1.2, 30.7, 1.5, 2.4, 0.1, 12);
     }
 
     /** A pack ball's round picture. */
@@ -358,7 +398,7 @@ final class ClubhouseDrawings {
                 WallBoards.STATS, List.of("My stats", "Races  12", "Best lap  0:31.0", "Golf  3 rounds", " ",
                         "Tokens  240"));
         for (String which : List.of(WallBoards.RESULTS, WallBoards.FAME, WallBoards.PLAYING, WallBoards.STATS)) {
-            WallBoards.Wall b = WallBoards.generated(which, main);
+            WallBoards.Wall b = WallBoards.generated(which, box);
             BufferedImage img = v.words(say.get(which), new int[]{GOLD, WHITE, WHITE, WHITE, WHITE, WHITE, GREY},
                     b.lineWidth(), 90, 0);
             v.picture(img, b.x() - x0, b.y() - y0 + b.height() / 2, b.z() - z0, b.lineWidth() * 0.025 * b.scale(),

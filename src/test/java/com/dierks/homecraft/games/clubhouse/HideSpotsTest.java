@@ -102,29 +102,30 @@ class HideSpotsTest {
                     RegularWays.centre(c), null);
             assertNotNull(way, s.name() + ": an NPC walks there from the post");
         }
-        assertTrue(HideSpots.of(HideArea.PARTY).size() >= 5, "five or more spots in the Party Room alone");
-        assertTrue(HideSpots.of(HideArea.KIDS).size() > HideSpots.of(HideArea.PARTY).size());
-        assertEquals(HideSpots.ALL.size(), HideSpots.of(HideArea.CLUBHOUSE).size());
-        assertTrue(HideSpots.of(HideArea.PARTY).size() >= HideSeekSettings.HELPERS_MAX, "a spot for every helper");
+        assertTrue(HideSpots.of(BOX, HideArea.PARTY).size() >= 5, "five or more spots in the Party Room alone");
+        assertTrue(HideSpots.of(BOX, HideArea.KIDS).size() > HideSpots.of(BOX, HideArea.PARTY).size());
+        assertEquals(HideSpots.ALL.size(), HideSpots.of(BOX, HideArea.CLUBHOUSE).size());
+        assertTrue(HideSpots.of(BOX, HideArea.PARTY).size() >= HideSeekSettings.HELPERS_MAX, "a spot for every helper");
     }
 
     /**
-     * Merged plan 17: the tall box (the High Parlor's: the high Parlor over the whole wing, the attic over it) changes
-     * nothing downstairs, so Hide and Seek's areas are the same boxes there, and none of them reaches the high Parlor
-     * or the attic; every NPC hiding spot is still a place to stand, reached on foot from the party floor, in its area.
+     * The tall house (plan 20) has its own rooms, so its own areas and its own spots: none of them reaches the high Parlor,
+     * the attic, the galleries or the skywalk; every NPC hiding spot of it is a place to stand, reached on foot from the party floor, in its area.
      */
     @Test
-    void inTheTallBoxTheAreasAndSpotsAreTheSameAndNeverUpstairs() {
+    void inTheTallBoxTheAreasAndSpotsAreItsOwnAndNeverUpstairs() {
         Box high = SETTINGS.highBox();
         ClubhouseSite site = ClubhousePlanner.plan(high);
         WalkGrid grid = WalkGrid.of(site.plan(), List.of());
         Box parlor = ClubhousePlanner.parlorInside(high);
         Box attic = ClubhousePlanner.secretInside(high);
         for (HideArea a : HideArea.values()) {
-            assertEquals(a.boxes(BOX), a.boxes(high), a + ": the same air downstairs at either height");
             for (Box b : a.boxes(high)) {
                 assertFalse(b.intersects(parlor), a + " never reaches the high Parlor: " + b);
                 assertFalse(b.intersects(attic), a + " never reaches the attic: " + b);
+                assertFalse(b.intersects(KidsWing.walk(high)), a + " never reaches the skywalk: " + b);
+                assertFalse(b.contains(high.minX() + 4.5, high.minY() + GrandHall.DECK + 1.1, high.minZ() + 10.5), a
+                        + " never reaches the galleries: " + b);
             }
         }
         ClubhouseSite.Spot count = HideSpots.count(high);
@@ -133,7 +134,9 @@ class HideSpotsTest {
         int floor = grid.floor(start);
         ClubhousePlanner.Place3 post = HideSpots.post(high);
         WalkGrid.Point from = new WalkGrid.Point(post.x(), post.y(), post.z());
-        for (HideSpots.Spot s : HideSpots.ALL) {
+        assertEquals(HideSpots.ALL.stream().map(HideSpots.Spot::name).toList(), HideSpots.all(high).stream()
+                .map(HideSpots.Spot::name).toList(), "the same eighteen, some of them elsewhere");
+        for (HideSpots.Spot s : HideSpots.all(high)) {
             WalkGrid.Cell c = grid.at(HideSpots.point(high, s));
             assertNotNull(c, s.name() + " is a place a body stands in the tall box");
             assertFalse(c.seat(), s.name() + " is not a seat");

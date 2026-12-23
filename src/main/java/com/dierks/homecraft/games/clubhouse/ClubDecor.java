@@ -538,10 +538,9 @@ final class ClubDecor {
         if ((beat & 1) != 0 || room.miniWorld() == null) {
             return;
         }
-        com.dierks.homecraft.games.gen.api.Box party = ClubhousePlanner.trophyInside(room.box());
         boolean anyone = false;
         for (org.bukkit.entity.Player p : w.getPlayers()) {
-            if (party.contains(p.getX(), p.getY(), p.getZ())) {
+            if (ClubhousePlanner.inTrophy(room.box(), p.getX(), p.getY(), p.getZ())) {
                 anyone = true;
                 break;
             }

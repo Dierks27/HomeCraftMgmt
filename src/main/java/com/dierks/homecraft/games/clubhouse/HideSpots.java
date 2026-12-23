@@ -58,13 +58,35 @@ final class HideSpots {
             new Spot("putting green corner", 30, 1, HideArea.CLUBHOUSE),
             new Spot("behind the card table", 30, 28, HideArea.KIDS));
 
+    /** Those that stand elsewhere in the tall house (plan 20), by name; the others are the same. */
+    private static final List<Spot> TALL = List.of(
+            new Spot("maze dead end", 20, ClubhousePlanner.MINI_Z0 + 1, HideArea.PARTY), // west of the front door now
+            new Spot("ball pit", ClubhousePlanner.ARCADE_X0 + KidsWing.PIT_X1 - 1, ClubhousePlanner.PIT_Z1 - 1,
+                    HideArea.KIDS),
+            new Spot("behind the reading chair", 3, 18, HideArea.CLUBHOUSE), // the fireside's: the corner past it
+            new Spot("by the fireplace", 3, GrandHall.CHIMNEY_Z0 + 2, HideArea.CLUBHOUSE),
+            new Spot("putting green corner", 1, 28, HideArea.KIDS),
+            new Spot("behind the card table", 14, 30, HideArea.KIDS)); // the den under the tree
+
     private HideSpots() {
     }
 
+    /** Every NPC hiding spot of the house in {@code box}, in the same order. */
+    static List<Spot> all(Box box) {
+        if (!ClubhousePlanner.high(box)) {
+            return ALL;
+        }
+        List<Spot> out = new ArrayList<>(ALL);
+        for (Spot t : TALL) {
+            out.replaceAll(s -> s.name().equals(t.name()) ? t : s);
+        }
+        return out;
+    }
+
     /** The NPC hiding spots a round in {@code area} may use. */
-    static List<Spot> of(HideArea area) {
+    static List<Spot> of(Box box, HideArea area) {
         List<Spot> out = new ArrayList<>();
-        for (Spot s : ALL) {
+        for (Spot s : all(box)) {
             if (s.room().ordinal() <= area.ordinal()) {
                 out.add(s);
             }
@@ -95,6 +117,7 @@ final class HideSpots {
     static final float POST_YAW = 90f;
     /** Where the seeker counts: against the party floor's north wall, facing it. */
     static final int COUNT_X = 22;
+    static final int TALL_COUNT_X = 17; // beside the wider archway
     static final int COUNT_Z = ClubhousePlanner.MAIN_Z;
     static final float COUNT_YAW = 180f;
     /** Where someone outside the area is put at the start (and a stray with nowhere better): the dance floor's middle. */
@@ -109,7 +132,7 @@ final class HideSpots {
 
     /** Where the seeker counts in {@code box}: facing the wall. */
     static ClubhouseSite.Spot count(Box box) {
-        return new ClubhouseSite.Spot(box.minX() + COUNT_X + 0.5, box.minY() + 1, box.minZ() + COUNT_Z + 0.5,
+        return new ClubhouseSite.Spot(box.minX() + (ClubhousePlanner.high(box) ? TALL_COUNT_X : COUNT_X) + 0.5, box.minY() + 1, box.minZ() + COUNT_Z + 0.5,
                 COUNT_YAW);
     }
 

@@ -60,8 +60,8 @@ class RegularWalkTest {
         int g = ground();
         assertTrue(g >= 0);
         for (Box room : List.of(SITE.inside(), ClubhousePlanner.arcadeInside(BOX), ClubhousePlanner.trophyInside(BOX),
-                ClubhousePlanner.arch(BOX, ClubhousePlanner.ARCH_ARCADE_X0),
-                ClubhousePlanner.arch(BOX, ClubhousePlanner.ARCH_TROPHY_X0))) {
+                ClubhousePlanner.arch(BOX, true),
+                ClubhousePlanner.arch(BOX, false))) {
             boolean joined = false;
             for (WalkGrid.Cell c : GRID.cellsOf(g)) {
                 joined |= room.contains(c.x(), c.y(), c.z());
@@ -171,7 +171,7 @@ class RegularWalkTest {
 
     @Test
     void aWalkInTheMiddleOfAnArchwayKeepsToItsMiddle() {
-        Box arch = ClubhousePlanner.arch(BOX, ClubhousePlanner.ARCH_ARCADE_X0);
+        Box arch = ClubhousePlanner.arch(BOX, true);
         RegularSpots.Spot arcade = SPOTS.stream().filter(s -> s.kind() == RegularSpots.Kind.ARCADE).findFirst()
                 .orElseThrow();
         List<WalkGrid.Cell> path = GRID.path(WAYS.door(), GRID.at(RegularWays.point(arcade)), Set.of());

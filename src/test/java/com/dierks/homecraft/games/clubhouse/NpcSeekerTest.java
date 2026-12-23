@@ -40,7 +40,7 @@ class NpcSeekerTest {
     void aLookNearSomeoneLandsNearThemNotOnThem() {
         List<WalkGrid.Cell> cells = HideNpcs.areaCells(GRID, BOX, HideArea.PARTY.boxes(BOX));
         NpcSeeker s = new NpcSeeker(cells, new Random(3));
-        for (HideSpots.Spot spot : HideSpots.of(HideArea.PARTY)) {
+        for (HideSpots.Spot spot : HideSpots.of(BOX, HideArea.PARTY)) {
             WalkGrid.Point h = HideSpots.point(BOX, spot);
             for (int n = 0; n < 20; n++) {
                 WalkGrid.Cell c = s.nearHider(h);
@@ -133,7 +133,7 @@ class NpcSeekerTest {
         int rounds = 0;
         int found = 0;
         StringBuilder bySpot = new StringBuilder();
-        for (HideSpots.Spot spot : HideSpots.of(HideArea.PARTY)) {
+        for (HideSpots.Spot spot : HideSpots.of(BOX, HideArea.PARTY)) {
             WalkGrid.Point h = HideSpots.point(BOX, spot);
             WalkGrid.Cell hc = GRID.at(h);
             WalkGrid.Point hider = new WalkGrid.Point(h.x(), hc.h(), h.z());

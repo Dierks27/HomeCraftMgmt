@@ -87,7 +87,7 @@ public final class ClubhousePlanner {
      * they were. The podium and the record pedestals leave the Party Room for the trophy hall upstairs, in the secret
      * room's front half ({@link TrophyHall}). Upstairs (the owner: "the parlor is great - but we need to make the
      * ceilings much taller ... the TV is in a weird spot ... Maybe we remake the parlor again to give it more space?"):
-     * the high Parlor ({@link #highParlor}). The box grows {@value #HIGH_Y} high over its whole footprint (the 14 rows
+     * the high Parlor ({@link SecretParlor}). The box grows {@value #HIGH_Y} high over its whole footprint (the 14 rows
      * over it claimed on their own, {@code ClubhouseRoom#LOFT_CLAIM_KEY}); the Parlor takes the whole upstairs, 30 x 30
      * and 12 blocks of clear air under a beamed ceiling and a glass roof, laid out again with the video wall high over
      * the sports bar's counter; the secret trophy room moves up into a hidden attic over the Parlor's back half
@@ -108,8 +108,13 @@ public final class ClubhousePlanner {
      * ({@code ClubhouseRoom#DOME_CLAIM_KEY}); a box without them, or at the old height, has the same hall under a low
      * ceiling of coloured glass. Everything with a place keeps it but for half a block to the middle line, and the
      * records, a pillar between them now; no other room changed, and a wing kept at its old size is still plan 12's room.
+     * 20 (the owner, of the trophy hall: "that clubhouse is MILES ahead of what it was", and of the rest: "Kind of clean
+     * up the whole place"): in a tall box the house is new but for that hall ({@link GrandHall}, {@link KidsWing},
+     * {@link SecretParlor}): one high hall under a vault of glass with galleries all round it, the children's two rooms
+     * nine blocks high with a skywalk over them, and the Parlor two blocks higher, shut from every side (the owner: "The
+     * casino stuff has to stay in a secret space though - I dont want kids in there"). A lower box keeps plan 19's rooms.
      */
-    public static final int ALGO = 19;
+    public static final int ALGO = 20;
     /** The plan's "slot" name. */
     public static final String SLOT = "clubhouse";
 
@@ -165,11 +170,22 @@ public final class ClubhousePlanner {
     public static final int DOME_Y = HIGH_Y + TrophyHall.DOME_ROWS;
 
     /**
-     * Whether {@code box} is plan 17's tall one: the grown wing with the high Parlor and the attic over it (plan 19: with
-     * or without the dome's rows).
+     * Whether {@code box} is the tall one: the grown wing with the high Parlor and the attic over it (plan 19: with or
+     * without the dome's rows). Plan 20's house is this box's ({@link GrandHall}, {@link KidsWing}, {@link SecretParlor});
+     * the constants here are the lower boxes', and every function that gives a place chooses by the box it is asked for:
+     * give it the whole box ({@link ClubhouseSite#box}), never the main room's alone.
      */
     static boolean high(Box box) {
         return (box.sizeY() == HIGH_Y || box.sizeY() == DOME_Y) && grown(box);
+    }
+
+    /** The top row of air in {@code box}'s side rooms, and the upstairs rooms' floor over them. */
+    static int sideTop(Box box) {
+        return high(box) ? KidsWing.TOP : SIDE_TOP;
+    }
+
+    static int upFloor(Box box) {
+        return high(box) ? SecretParlor.FLOOR : UP_FLOOR;
     }
 
     /** Whether {@code box} has room for the trophy hall's dome (plan 19). */
@@ -425,7 +441,7 @@ public final class ClubhousePlanner {
 
     /**
      * Whether light passes through a block (for the flood: air, glass, panes, chains, lanterns, fences, carpets,
-     * banners, candles, pots and plants, and the invisible barrier and light blocks over Mob Races' table, which
+     * banners, candles, pots, plants and leaves, and the invisible barrier and light blocks over Mob Races' table, which
      * light passes as it does air). Everything else stops it: slabs, stairs and trapdoors too, though light can slip
      * past some of them in the game, so the flood never counts more light than there is.
      */
@@ -436,7 +452,7 @@ public final class ClubhousePlanner {
                 || id.equals("minecraft:lantern") || id.endsWith("_fence") || id.endsWith("_carpet")
                 || id.endsWith("_banner") || id.endsWith("candle") || id.startsWith("minecraft:potted_")
                 || id.equals(SHRUB) || id.equals("minecraft:iron_bars") || id.equals("minecraft:end_rod")
-                || id.endsWith("_stained_glass");
+                || id.endsWith("_stained_glass") || id.endsWith("_leaves");
     }
 
     /**
@@ -545,6 +561,89 @@ public final class ClubhousePlanner {
             throw new IllegalArgumentException("the side rooms need the box's last " + ANNEX_Z + " rows");
         }
         Builder b = new Builder(box);
+        List<ClubhouseSite.Spot> podium;
+        if (b.high) { // plan 20
+            GrandHall.build(b, r);
+            KidsWing.build(b, r);
+            podium = GrandHall.podium(box); // for a house without its trophy hall
+        } else {
+            podium = lowRooms(b, r);
+        }
+        if (b.high) {
+            if (r.parlor()) {
+                SecretParlor.build(b);
+            } else if (r.secret()) {
+                SecretParlor.empty(b); // its hall stands empty under the attic, so nothing hangs in the air
+            } else {
+                KidsWing.roof(b, r);
+            }
+        }
+        if (r.secret()) {
+            secretRoom(b); // in a tall box its floor takes the place of the Parlor's glass roof there
+        }
+        if (r.parlor() && !b.high) {
+            parlor(b);
+        }
+        b.join();
+
+        List<ClubhouseSite.Spot> spawns = new ArrayList<>();
+        for (int k : b.high ? GrandHall.SPAWN_Z : SPAWN_Z) {
+            for (int i : SPAWN_X) {
+                spawns.add(b.spot(i, 1, k, b.high ? 0f : 180f));
+            }
+        }
+        if (grown(box) ? r.secret() : r.trophy()) {
+            // 0.42.0: "Photo time!" on the Trophy Room's podium; plan 17, a grown wing (its podium left the Party Room
+            // for the Mini World): in the trophy hall upstairs, at the secret room's front (the attic's in a tall box;
+            // with no secret room, on the main room's green, as with no Trophy Room)
+            podium = roomPodium(box);
+        }
+        ClubhouseSite.Spot board = b.high ? GrandHall.results(box)
+                : new ClubhouseSite.Spot(box.minX() + (PANEL_X0 + PANEL_X1 + 1) / 2.0,
+                box.minY() + (PANEL_Y0 + PANEL_Y1 + 1) / 2.0 - 0.5, box.minZ() + 1.1, 0f);
+        Box inside = mainInside(box);
+        List<Box> more = new ArrayList<>();
+        if (r.arcade()) {
+            more.add(arch(box, true));
+            more.addAll(arcadeBoxes(box));
+        }
+        if (r.trophy()) {
+            more.add(arch(box, false));
+            more.addAll(trophyBoxes(box));
+        }
+        if (b.high) {
+            more.addAll(GrandHall.upperWays(box, r));
+        }
+        if (r.secret()) {
+            more.add(secretInside(box));
+        }
+        if (r.parlor()) {
+            more.add(parlorInside(box));
+        }
+        List<String> summary = b.high ? List.of("the Clubhouse: " + box.describe(), spawns.size() + " arrival spots in "
+                + "the great hall under its glass vault: the toy castle's bay, the 19th Hole (bar, fireside, putting "
+                + "green), the dining tables and the Feast Pot, the Rose Corner (mirror, jukebox), and upstairs all round "
+                + "it the library, the Trophy Gallery and the bridge" + (r.arcade() ? "; the Arcade Room" : "")
+                + (r.trophy() ? "; the Kids' Party Room with the Mini World" : "")
+                + (r.arcade() && r.trophy() ? "; the skywalk and its slide" : "")
+                + (r.secret() ? domed(box) ? "; the trophy hall in the attic with its glass dome"
+                : "; the trophy hall in the attic" : "") + (r.parlor() ? "; the Game Parlor, shut from every side" : ""),
+                "plan " + ALGO) : List.of("the Clubhouse: " + box.describe(), spawns.size() + " arrival spots in the "
+                + "foyer, the Great Hall with a podium of 3 and two banquet tables (feast tables, the Feast Pot), "
+                + "the 19th Hole with its bar and a jukebox, the Trophy Gallery with a putting green"
+                + (r.arcade() ? ", the Arcade Room" : "") + (r.trophy() ? grown(box)
+                ? ", the Kids' Party Room (a dance floor, a trampoline, the Mini World to its back wall)"
+                : ", the Trophy Room" : "")
+                + (r.secret() ? domed(box) ? ", a secret room in the attic with a glass dome" : high(box)
+                ? ", a secret room in the attic" : ", a secret room" : "")
+                + (r.parlor() ? high(box) ? ", the high Game Parlor" : ", the Game Parlor" : ""),
+                "plan " + ALGO);
+        Plan plan = Plan.of(SLOT, ALGO, 0L, box, b.palette, b.ops, List.of(), List.of(), null, summary, 0);
+        return new ClubhouseSite(plan, spawns, podium, board, inside, more);
+    }
+
+    /** The rooms of a box that isn't tall: plan 19's main room and wing, the podium's places on its green. */
+    private static List<ClubhouseSite.Spot> lowRooms(Builder b, Rooms r) {
         shell(b);
         ceiling(b);
         floor(b);
@@ -559,88 +658,68 @@ public final class ClubhousePlanner {
         if (r.trophy()) {
             trophyRoom(b);
         }
-        if (b.high) {
-            // plan 17: the high Parlor first, the attic over it after (its floor takes the place of the Parlor's glass
-            // roof there); with no Parlor, its hall stands empty under the attic, so nothing hangs in the air
-            if (r.parlor()) {
-                parlor(b);
-            } else if (r.secret()) {
-                highHall(b);
-            }
-            if (r.secret()) {
-                secretRoom(b);
-            }
-        } else {
-            if (r.secret()) {
-                secretRoom(b);
-            }
-            if (r.parlor()) {
-                parlor(b);
-            }
-        }
-        b.join();
-
-        List<ClubhouseSite.Spot> spawns = new ArrayList<>();
-        for (int k : SPAWN_Z) {
-            for (int i : SPAWN_X) {
-                spawns.add(b.spot(i, 1, k, 180f));
-            }
-        }
-        if (grown(box) ? r.secret() : r.trophy()) {
-            // 0.42.0: "Photo time!" on the Trophy Room's podium; plan 17, a grown wing (its podium left the Party Room
-            // for the Mini World): in the trophy hall upstairs, at the secret room's front (the attic's in a tall box;
-            // with no secret room, on the main room's green, as with no Trophy Room)
-            podium = roomPodium(box);
-        }
-        ClubhouseSite.Spot board = new ClubhouseSite.Spot(box.minX() + (PANEL_X0 + PANEL_X1 + 1) / 2.0,
-                box.minY() + (PANEL_Y0 + PANEL_Y1 + 1) / 2.0 - 0.5, box.minZ() + 1.1, 0f);
-        Box inside = new Box(box.minX() + 1, box.minY() + 1, box.minZ() + 1, box.maxX() - 1, box.minY() + WALL_TOP,
-                box.minZ() + MAIN_Z - 2);
-        List<Box> more = new ArrayList<>();
-        if (r.arcade()) {
-            more.add(arch(box, ARCH_ARCADE_X0));
-            more.add(arcadeInside(box));
-        }
-        if (r.trophy()) {
-            more.add(arch(box, ARCH_TROPHY_X0));
-            more.add(trophyInside(box));
-        }
-        if (r.secret()) {
-            more.add(secretInside(box));
-        }
-        if (r.parlor()) {
-            more.add(parlorInside(box));
-        }
-        List<String> summary = List.of("the Clubhouse: " + box.describe(), spawns.size() + " arrival spots in the "
-                + "foyer, the Great Hall with a podium of 3 and two banquet tables (feast tables, the Feast Pot), "
-                + "the 19th Hole with its bar and a jukebox, the Trophy Gallery with a putting green"
-                + (r.arcade() ? ", the Arcade Room" : "") + (r.trophy() ? grown(box)
-                ? ", the Kids' Party Room (a dance floor, a trampoline, the Mini World to its back wall)"
-                : ", the Trophy Room" : "")
-                + (r.secret() ? domed(box) ? ", a secret room in the attic with a glass dome" : high(box)
-                ? ", a secret room in the attic" : ", a secret room" : "")
-                + (r.parlor() ? high(box) ? ", the high Game Parlor" : ", the Game Parlor" : ""),
-                "plan " + ALGO);
-        Plan plan = Plan.of(SLOT, ALGO, 0L, box, b.palette, b.ops, List.of(), List.of(), null, summary, 0);
-        return new ClubhouseSite(plan, spawns, podium, board, inside, more);
+        return podium;
     }
 
-    /** An archway's air (the three blocks through the wall, three high): part of the room for "in the Clubhouse". */
-    static Box arch(Box box, int x0) {
-        return new Box(box.minX() + x0, box.minY() + 1, box.minZ() + MAIN_Z - 1, box.minX() + x0 + ARCH_W - 1,
-                box.minY() + ARCH_H, box.minZ() + MAIN_Z - 1);
+    /** An archway's first column in {@code box}: the Arcade Room's or the Party Room's; its width; its height. */
+    static int archX0(Box box, boolean arcade) {
+        return high(box) ? arcade ? GrandHall.ARCH_ARCADE_X0 : GrandHall.ARCH_PARTY_X0
+                : arcade ? ARCH_ARCADE_X0 : ARCH_TROPHY_X0;
     }
 
-    /** The Arcade Room's air in {@code box} (a box with its wing). */
+    static int archW(Box box) {
+        return high(box) ? GrandHall.ARCH_W : ARCH_W;
+    }
+
+    static int archH(Box box) {
+        return high(box) ? GrandHall.ARCH_H : ARCH_H;
+    }
+
+    /** An archway's air (the row of blocks through the wall): part of the room for "in the Clubhouse". */
+    static Box arch(Box box, boolean arcade) {
+        int x0 = box.minX() + archX0(box, arcade);
+        return new Box(x0, box.minY() + 1, box.minZ() + MAIN_Z - 1, x0 + archW(box) - 1, box.minY() + archH(box),
+                box.minZ() + MAIN_Z - 1);
+    }
+
+    /** The main room's air in {@code box}, wall to wall, floor to its ceiling (plan 20: the great hall's, its galleries too). */
+    static Box mainInside(Box box) {
+        return new Box(box.minX() + 1, box.minY() + 1, box.minZ() + 1, box.maxX() - 1,
+                box.minY() + (high(box) ? GrandHall.AIR_TOP : WALL_TOP), box.minZ() + MAIN_Z - 2);
+    }
+
+    /**
+     * The Arcade Room's air in {@code box} (a box with its wing). In a tall box this is its floor's part, wall to wall
+     * under the skywalk; the whole room is {@link #arcadeBoxes}.
+     */
     public static Box arcadeInside(Box box) {
-        return new Box(box.minX() + ARCADE_X0 + 1, box.minY() + 1, box.minZ() + SIDE_Z0, box.minX() + ARCADE_X0 + 14,
-                box.minY() + SIDE_TOP, box.minZ() + z1(box));
+        return high(box) ? KidsWing.floor(box, true) : new Box(box.minX() + ARCADE_X0 + 1, box.minY() + 1,
+                box.minZ() + SIDE_Z0, box.minX() + ARCADE_X0 + 14, box.minY() + SIDE_TOP, box.minZ() + z1(box));
     }
 
-    /** The Trophy Room's air in {@code box} (a box with its wing). */
+    /** The Trophy Room's (the Party Room's) air in {@code box}, as {@link #arcadeInside}; the whole room: {@link #trophyBoxes}. */
     public static Box trophyInside(Box box) {
-        return new Box(box.minX() + TROPHY_X0 + 1, box.minY() + 1, box.minZ() + SIDE_Z0, box.minX() + TROPHY_X0 + 14,
-                box.minY() + SIDE_TOP, box.minZ() + z1(box));
+        return high(box) ? KidsWing.floor(box, false) : new Box(box.minX() + TROPHY_X0 + 1, box.minY() + 1,
+                box.minZ() + SIDE_Z0, box.minX() + TROPHY_X0 + 14, box.minY() + SIDE_TOP, box.minZ() + z1(box));
+    }
+
+    /** All of the Arcade Room's air (plan 20: a tall box's room is lower under the skywalk, which belongs to neither room). */
+    public static List<Box> arcadeBoxes(Box box) {
+        return high(box) ? KidsWing.room(box, true) : List.of(arcadeInside(box));
+    }
+
+    /** All of the Trophy Room's (the Party Room's) air. */
+    public static List<Box> trophyBoxes(Box box) {
+        return high(box) ? KidsWing.room(box, false) : List.of(trophyInside(box));
+    }
+
+    /** Whether feet at (x, y, z) are in the Arcade Room, or in the Trophy Room (the Party Room). */
+    public static boolean inArcade(Box box, double x, double y, double z) {
+        return HideArea.contains(arcadeBoxes(box), x, y, z);
+    }
+
+    public static boolean inTrophy(Box box, double x, double y, double z) {
+        return HideArea.contains(trophyBoxes(box), x, y, z);
     }
 
     // ---- the shell -------------------------------------------------------------------------------
@@ -750,7 +829,7 @@ public final class ClubhousePlanner {
     }
 
     /** A rug: carpet over {@code (i0..i1, k0..k1)}, a hidden sea lantern under every {@code every}-th block. */
-    private static void rug(Builder b, int i0, int i1, int k0, int k1, String carpet, int every) {
+    static void rug(Builder b, int i0, int i1, int k0, int k1, String carpet, int every) {
         for (int i = i0; i <= i1; i++) {
             for (int k = k0; k <= k1; k++) {
                 b.set(i, 1, k, carpet);
@@ -949,7 +1028,7 @@ public final class ClubhousePlanner {
     }
 
     /** An armchair standing on the floor whose top is {@code j} (plan 13: the Parlor's lounge has them too). */
-    private static void armchair(Builder b, int i, int j, int k, String facing, String color) {
+    static void armchair(Builder b, int i, int j, int k, String facing, String color) {
         b.seat(i, j, k, chair(facing), color);
         if (facing.equals("east") || facing.equals("west")) {
             armOver(b, i, j, k - 1, arm("north"));
@@ -1193,10 +1272,10 @@ public final class ClubhousePlanner {
      * <p>Plan 13 gives it a viewing area south of its rug (the grown wing): a red carpet two rows deep with three bright
      * stools facing the table, and a coloured lamp over each end.
      */
-    private static void kidTable(Builder b) {
+    static void kidTable(Builder b) {
         for (int i = KID_TRACK_X0; i < KID_TRACK_X0 + RaceTrack.DEPTH; i++) {
             for (int k = KID_TRACK_Z0; k < KID_TRACK_Z0 + RaceTrack.LENGTH; k++) {
-                b.set(ARCADE_X0 + i, 1, k, TRACK_TABLE);
+                b.set(ARCADE_X0 + i, 1, k, b.high ? KidsWing.trackTable(k) : TRACK_TABLE);
                 b.set(ARCADE_X0 + i, 2, k, TRACK_LIGHT);
                 b.set(ARCADE_X0 + i, 3, k, BARRIER);
             }
@@ -1242,7 +1321,7 @@ public final class ClubhousePlanner {
      * plush case on the back row and four wool bean bags. Plan 13 (the grown wing): {@link #ballPit}, {@link #beanNook}
      * and {@link #plushCorner}. Nothing to climb into: a case is glass to its top, and every top is lit.
      */
-    private static void playThings(Builder b) {
+    static void playThings(Builder b) {
         if (b.big) {
             ballPit(b);
             beanNook(b);
@@ -1268,10 +1347,12 @@ public final class ClubhousePlanner {
      * and three deep, nothing to stand on or be stuck in). A lane goes all round it.
      */
     private static void ballPit(Builder b) {
-        for (int i = PIT_X0; i <= PIT_X1; i++) {
+        int x0 = pitX0(b.box);
+        int x1 = pitX1(b.box);
+        for (int i = x0; i <= x1; i++) {
             for (int k = PIT_Z0; k <= PIT_Z1; k++) {
-                boolean wall = i == PIT_X0 || i == PIT_X1 || k == PIT_Z0 || k == PIT_Z1;
-                if (wall && !(k == PIT_Z0 && i == PIT_GAP_X)) {
+                boolean wall = i == x0 || i == x1 || k == PIT_Z0 || k == PIT_Z1;
+                if (wall && !(k == PIT_Z0 && i == pitGapX(b.box))) {
                     b.set(ARCADE_X0 + i, 1, k, PIT_WALL[Math.floorMod(i + k, PIT_WALL.length)]);
                     b.set(ARCADE_X0 + i, 2, k, PIT_RIM);
                 } else {
@@ -1280,7 +1361,7 @@ public final class ClubhousePlanner {
             }
         }
         for (int[] l : PIT_LIGHTS) {
-            b.set(ARCADE_X0 + l[0], 0, l[1], LIGHT);
+            b.set(ARCADE_X0 + l[0] + x0 - PIT_X0, 0, l[1], LIGHT);
         }
     }
 
@@ -1365,6 +1446,20 @@ public final class ClubhousePlanner {
     static final int PIT_Z0 = MAIN_Z + 18;
     static final int PIT_Z1 = MAIN_Z + 24;
     static final int PIT_GAP_X = 7;
+
+    /** The pit's wall's west and east columns and its gap in {@code box}: plan 20's is under the skywalk's slide. */
+    static int pitX0(Box box) {
+        return high(box) ? KidsWing.PIT_X0 : PIT_X0;
+    }
+
+    static int pitX1(Box box) {
+        return high(box) ? KidsWing.PIT_X1 : PIT_X1;
+    }
+
+    static int pitGapX(Box box) {
+        return high(box) ? KidsWing.PIT_GAP_X : PIT_GAP_X;
+    }
+
     static final String[] PIT_WALL = {"minecraft:red_wool", "minecraft:yellow_wool", "minecraft:blue_wool",
             "minecraft:lime_wool"};
     static final String PIT_RIM = "minecraft:white_carpet";
@@ -1501,6 +1596,11 @@ public final class ClubhousePlanner {
         for (int[] l : PARTY_LAMPS) {
             b.set(l[0], SIDE_TOP, l[1], HANGING); // hung from the glass roof
         }
+        partyStools(b);
+    }
+
+    /** The stools round the dance floor and the trampoline. */
+    static void partyStools(Builder b) {
         for (int n = 0; n < PARTY_STOOLS.length; n++) {
             int[] s = PARTY_STOOLS[n];
             b.seat(s[0], 1, s[1], VIEW_STOOL, BAG_DYE[n % BAG_DYE.length], s[2]);
@@ -1511,7 +1611,7 @@ public final class ClubhousePlanner {
      * The dance floor: a checkerboard of light-up tiles (the three froglights) and coloured concrete, set in the floor
      * (nothing on it to trip over or hide behind), the room's own planks round it.
      */
-    private static void danceFloor(Builder b) {
+    static void danceFloor(Builder b) {
         for (int i = DANCE_X0; i <= DANCE_X1; i++) {
             for (int k = DANCE_Z0; k <= DANCE_Z1; k++) {
                 int di = i - DANCE_X0;
@@ -1529,7 +1629,7 @@ public final class ClubhousePlanner {
      * Mini World's hedge: more than the furthest a bounce carries anyone while they are still higher than the hedge, so
      * nobody bounces onto it.
      */
-    private static void trampoline(Builder b) {
+    static void trampoline(Builder b) {
         for (int i = TRAMP_X0; i <= TRAMP_X1; i++) {
             for (int k = TRAMP_Z0; k <= TRAMP_Z1; k++) {
                 b.set(i, 0, k, SLIME);
@@ -1564,7 +1664,7 @@ public final class ClubhousePlanner {
      *   lying about ({@link #decor}).</li>
      * </ul>
      */
-    private static void miniWorld(Builder b) {
+    static void miniWorld(Builder b) {
         for (int i = MINI_X0; i <= MAZE_X1; i++) {
             for (int k = MINI_Z0; k <= MAZE_Z1; k++) {
                 boolean cell = mazeCell(i, k);
@@ -1595,7 +1695,7 @@ public final class ClubhousePlanner {
             b.set(PORCH_X, 1, k, GREEN); // the porch in front of the house
         }
         b.set(PORCH_X, 0, MINI_Z0 + 2, LIGHT);
-        miniDoor(b, MINI_DOOR[0], MINI_DOOR[1], true);
+        miniDoor(b, frontDoor(b.box)[0], frontDoor(b.box)[1], true);
         miniDoor(b, MINI_SIDE_DOOR[0], MINI_SIDE_DOOR[1], false);
         dollhouse(b);
         mouseHouse(b);
@@ -1893,6 +1993,17 @@ public final class ClubhousePlanner {
     static final int MAZE_X1 = 25;
     static final int MAZE_Z1 = MAIN_Z + 19;
     static final int[] MINI_DOOR = {20, MINI_Z0};
+
+    /** The Mini World's front doorway (x, z) in {@code box}: plan 20's stands under the giant toadstool. */
+    static int[] frontDoor(Box box) {
+        return high(box) ? KidsWing.MINI_DOOR : MINI_DOOR;
+    }
+
+    /** The shrink-bottle stand's place (x, z) in {@code box}. */
+    static int[] standAt(Box box) {
+        return high(box) ? KidsWing.STAND : STAND;
+    }
+
     static final int[] MINI_SIDE_DOOR = {MINI_X0, MAIN_Z + 21};
     static final int[] MAZE_GOAL = {22, MAIN_Z + 16};
     static final int[] MAZE_EXIT = {MAZE_X1, MAIN_Z + 12};
@@ -1992,13 +2103,13 @@ public final class ClubhousePlanner {
      */
     public static Box miniWorld(Box box) {
         return new Box(box.minX() + MINI_X0, box.minY() + 1, box.minZ() + MINI_Z0, box.minX() + MINI_X1,
-                box.minY() + SIDE_TOP, box.minZ() + MINI_Z1);
+                box.minY() + sideTop(box), box.minZ() + MINI_Z1);
     }
 
     /** Plan 15: the trampoline's slime in {@code box}, and the air over it up to the ceiling (where a bounce is). */
     public static Box trampoline(Box box) {
         return new Box(box.minX() + TRAMP_X0, box.minY(), box.minZ() + TRAMP_Z0, box.minX() + TRAMP_X1,
-                box.minY() + SIDE_TOP, box.minZ() + TRAMP_Z1);
+                box.minY() + sideTop(box), box.minZ() + TRAMP_Z1);
     }
 
     /** Plan 15: the maze's gold middle in {@code box} (its block's middle at the floor's top). */
@@ -2009,7 +2120,7 @@ public final class ClubhousePlanner {
     /** Plan 15: the Mini World's two doorways in {@code box} (each the middle of its opening, at the floor's top). */
     public static List<Place3> miniDoors(Box box) {
         List<Place3> out = new ArrayList<>();
-        for (int[] d : new int[][]{MINI_DOOR, MINI_SIDE_DOOR}) {
+        for (int[] d : new int[][]{frontDoor(box), MINI_SIDE_DOOR}) {
             out.add(new Place3(box.minX() + d[0] + 0.5, box.minY() + 1, box.minZ() + d[1] + 0.5, 0f));
         }
         return out;
@@ -2017,7 +2128,7 @@ public final class ClubhousePlanner {
 
     /** Plan 15: the lintel over the way in (x, y, z): while it stands, the Mini World is there (a saved room may not). */
     public static int[] miniLintel(Box box) {
-        return new int[]{box.minX() + MINI_DOOR[0], box.minY() + 3, box.minZ() + MINI_DOOR[1]};
+        return new int[]{box.minX() + frontDoor(box)[0], box.minY() + 3, box.minZ() + frontDoor(box)[1]};
     }
 
     /**
@@ -2030,8 +2141,8 @@ public final class ClubhousePlanner {
 
     /** Plan 13: the ball pit's inside in {@code box} (inside its padded wall, from its floor up to its rim's top). */
     public static Box ballPitInside(Box box) {
-        return new Box(box.minX() + ARCADE_X0 + PIT_X0 + 1, box.minY() + 1, box.minZ() + PIT_Z0 + 1,
-                box.minX() + ARCADE_X0 + PIT_X1 - 1, box.minY() + 2, box.minZ() + PIT_Z1 - 1);
+        return new Box(box.minX() + ARCADE_X0 + pitX0(box) + 1, box.minY() + 1, box.minZ() + PIT_Z0 + 1,
+                box.minX() + ARCADE_X0 + pitX1(box) - 1, box.minY() + 2, box.minZ() + PIT_Z1 - 1);
     }
 
     // ---- 0.43.0: upstairs, reached by a tap (a teleport), never by a passage --------------------------------
@@ -2134,8 +2245,8 @@ public final class ClubhousePlanner {
     /** The Game Parlor's air in {@code box} (plan 17, a tall box: the whole upstairs, up to its beams). */
     public static Box parlorInside(Box box) {
         if (high(box)) {
-            return new Box(box.minX() + 1, box.minY() + UP_FLOOR + 1, box.minZ() + MAIN_Z + 1, box.minX() + 30,
-                    box.minY() + HIGH_TOP, box.minZ() + z1(box));
+            return new Box(box.minX() + 1, box.minY() + SecretParlor.FLOOR + 1, box.minZ() + MAIN_Z + 1, box.minX() + 30,
+                    box.minY() + SecretParlor.TOP, box.minZ() + z1(box));
         }
         return upInside(box, ARCADE_X0);
     }
@@ -2237,10 +2348,6 @@ public final class ClubhousePlanner {
      * one, block for block.
      */
     private static void parlor(Builder b) {
-        if (b.high) {
-            highParlor(b);
-            return;
-        }
         if (b.big) {
             grownParlor(b);
             return;
@@ -2397,9 +2504,9 @@ public final class ClubhousePlanner {
             return null;
         }
         if (high(box)) { // plan 17: high over the sports bar's counter, on the media wall
-            int x = box.minX() + MEDIA_X;
-            return new int[]{x, box.minY() + HIGH_VIDEO_Y0, box.minZ() + HIGH_VIDEO_Z0, x,
-                    box.minY() + HIGH_VIDEO_Y0 + HIGH_VIDEO_H - 1, box.minZ() + HIGH_VIDEO_Z0 + HIGH_VIDEO_W - 1};
+            int x = box.minX() + SecretParlor.MEDIA_X;
+            return new int[]{x, box.minY() + SecretParlor.VIDEO_Y0, box.minZ() + SecretParlor.VIDEO_Z0, x,
+                    box.minY() + SecretParlor.VIDEO_Y0 + SecretParlor.VIDEO_H - 1, box.minZ() + SecretParlor.VIDEO_Z0 + SecretParlor.VIDEO_W - 1};
         }
         int x = box.minX() + ARCADE_X0 + 15;
         return new int[]{x, box.minY() + UP_FLOOR + 1, box.minZ() + VIDEO_Z0, x, box.minY() + UP_FLOOR + VIDEO_H,
@@ -2434,14 +2541,15 @@ public final class ClubhousePlanner {
         }
         List<Tv> out = new ArrayList<>();
         if (high(box)) { // plan 17: the media wall's two, either side of the board, then the hanging TV's two faces
-            for (int z : HIGH_WALL_TV_Z) {
-                out.add(new Tv(new Place3(box.minX() + MEDIA_X + 0.0, box.minY() + UP_FLOOR + 3.0, box.minZ() + z + 1.0,
+            for (int z : SecretParlor.WALL_TV_Z) {
+                out.add(new Tv(new Place3(box.minX() + SecretParlor.MEDIA_X + 0.0, box.minY() + SecretParlor.FLOOR + 3.0,
+                        box.minZ() + z + 1.0,
                         90f), 2, 2));
             }
-            double x = box.minX() + HIGH_HANG_TV_X0 + HIGH_HANG_TV_W / 2.0;
-            double y = box.minY() + HIGH_HANG + 1.0;
-            out.add(new Tv(new Place3(x, y, box.minZ() + HIGH_HANG_TV_Z + 1.0, 0f), HIGH_HANG_TV_W, 2));
-            out.add(new Tv(new Place3(x, y, box.minZ() + HIGH_HANG_TV_Z, 180f), HIGH_HANG_TV_W, 2));
+            double x = box.minX() + SecretParlor.HANG_TV_X0 + SecretParlor.HANG_TV_W / 2.0;
+            double y = box.minY() + SecretParlor.HANG + 1.0;
+            out.add(new Tv(new Place3(x, y, box.minZ() + SecretParlor.HANG_TV_Z + 1.0, 0f), SecretParlor.HANG_TV_W, 2));
+            out.add(new Tv(new Place3(x, y, box.minZ() + SecretParlor.HANG_TV_Z, 180f), SecretParlor.HANG_TV_W, 2));
             return out;
         }
         out.add(new Tv(new Place3(box.minX() + ARCADE_X0 + 15.0, box.minY() + UP_FLOOR + 3.0,
@@ -2472,10 +2580,10 @@ public final class ClubhousePlanner {
             return null;
         }
         if (high(box)) { // plan 17: along the video wall's frame's foot, just off the media wall's face
-            double z0 = HIGH_VIDEO_Z0;
-            double z1 = HIGH_VIDEO_Z0 + HIGH_VIDEO_W;
-            return new Ticker(new Place3(box.minX() + MEDIA_X - HIGH_TICKER_OFF, box.minY() + HIGH_VIDEO_Y0 - 1
-                    + (1 - HIGH_TICKER_H) / 2, box.minZ() + (z0 + z1) / 2, 90f), z1 - z0, HIGH_TICKER_H);
+            double z0 = SecretParlor.VIDEO_Z0;
+            double z1 = SecretParlor.VIDEO_Z0 + SecretParlor.VIDEO_W;
+            return new Ticker(new Place3(box.minX() + SecretParlor.MEDIA_X - SecretParlor.TICKER_OFF, box.minY() + SecretParlor.VIDEO_Y0 - 1
+                    + (1 - SecretParlor.TICKER_H) / 2, box.minZ() + (z0 + z1) / 2, 90f), z1 - z0, SecretParlor.TICKER_H);
         }
         double z0 = HANG_TV_Z[0] + 0.5;
         double z1 = HANG_TV_Z[1] + 0.5;
@@ -2489,93 +2597,6 @@ public final class ClubhousePlanner {
 
     // ---- plan 17 (0.61.0): the high Parlor, and the secret room in the attic over it --------------------------------
 
-    /** The high Parlor's walls' top row (its beams, 12 blocks of clear air from the carpet up) and its glass roof. */
-    static final int HIGH_TOP = 22;
-    static final int HIGH_ROOF = 23;
-    /** The beams across the high Parlor (rows), and the two down it (columns: under the attic's side walls). */
-    static final int[] HIGH_BEAM_Z = {MAIN_Z + 6, MAIN_Z + 12, MAIN_Z + 18, MAIN_Z + 24};
-    static final int[] HIGH_BEAM_X = {8, 23};
-    /**
-     * The high Parlor's windows: pairs along each outer wall (the wall's own offsets, mirrored about its middle), panes
-     * from {@value #HIGH_WINDOW_Y0} to {@value #HIGH_WINDOW_Y1}; the north wall's only over the main room's roof.
-     */
-    static final int[] HIGH_WINDOW_ALONG = {3, 4, 9, 10, 15, 16, 21, 22, 27, 28};
-    static final int HIGH_WINDOW_Y0 = 14;
-    static final int HIGH_WINDOW_Y1 = 19;
-    /** The lowest anything hung comes (a lantern, a chandelier's lanterns, the hanging TV's foot): 6 blocks of air under. */
-    static final int HIGH_HANG = UP_FLOOR + 7;
-    /** Mob Races' table's north-west corner in the high Parlor (x): the same table, moved as one piece to the middle. */
-    static final int HIGH_TRACK_X0 = 12;
-    /**
-     * The machines (x, z, yaw) in {@link #PARLOR_WALL}'s order (both Ore Slots, the Wheel, Coin Flip): the Ore Slots where
-     * they were in the slots corner, the Wheel and Coin Flip at the head of the west wall's row.
-     */
-    static final int[][] HIGH_PARLOR_WALL = {{1, MAIN_Z + 21, -90}, {1, MAIN_Z + 24, -90}, {1, MAIN_Z + 6, -90},
-            {1, MAIN_Z + 9, -90}};
-    /** Twenty-One's and Higher or Lower's tables (as {@link #PARLOR_TABLE}), then Hold'em's and the spare one. */
-    static final int[][] HIGH_PARLOR_TABLE = {{6, MAIN_Z + 10}, {12, MAIN_Z + 10}};
-    static final int[] HIGH_HOLDEM_TABLE = {6, MAIN_Z + 16};
-    static final int[] HIGH_SPARE_TABLE = {12, MAIN_Z + 16};
-    /** Bingo Night, Video Poker (down the west wall), Creeper Fuse (where it was, in the slots corner). */
-    static final int[][] HIGH_PARLOR_WALL_MORE = {{1, MAIN_Z + 12, -90}, {1, MAIN_Z + 15, -90},
-            {1, MAIN_Z + 27, -90}};
-    /** A lantern on a chain over each card table (under the beams), and over Mob Races' table's south corners. */
-    static final int[][] HIGH_PENDANTS = {{7, MAIN_Z + 12}, {13, MAIN_Z + 12}, {7, MAIN_Z + 18}, {13, MAIN_Z + 18},
-            {HIGH_TRACK_X0, MAIN_Z + 4 + RaceTrack.DEPTH - 1}, {HIGH_TRACK_X0 + RaceTrack.LENGTH - 1,
-            MAIN_Z + 4 + RaceTrack.DEPTH - 1}}; // TRACK_Z0 (declared further down)
-    /** The chandeliers (x, z): over the north corners and the slots corner (never in front of the video wall). */
-    static final int[][] HIGH_CHANDELIERS = {{6, MAIN_Z + 5}, {25, MAIN_Z + 5}, {8, MAIN_Z + 24}};
-    /** The planters: the corners, either side of the door, along the back wall behind the lounge. */
-    static final int[][] HIGH_PLANTERS = {{1, MAIN_Z + 1}, {13, MAIN_Z + 1}, {18, MAIN_Z + 1}, {30, MAIN_Z + 1},
-            {1, MAIN_Z + 30}, {16, MAIN_Z + 30}, {21, MAIN_Z + 30}, {26, MAIN_Z + 30}, {30, MAIN_Z + 30}};
-    /** Two high tables in the north-east corner to watch the races from, a stool either side of each (x, z). */
-    static final int[][] HIGH_TABLES = {{25, MAIN_Z + 4}, {25, MAIN_Z + 8}};
-    /**
-     * The sports bar: the counter (x; rows), its seven stools a column further in (rows), the aisle behind it (x 29),
-     * and the media wall in front of the east wall (x {@value #MEDIA_X}, rows {@value #MEDIA_Z0} to 57, from the floor up
-     * to the beams): the video wall high over it, the Sports Board on it over the counter, a score TV either side of
-     * the board, the ticker along the video wall's foot.
-     */
-    static final int HIGH_BAR_X = 28;
-    static final int HIGH_BAR_Z0 = MAIN_Z + 12;
-    static final int HIGH_BAR_Z1 = MAIN_Z + 25;
-    static final int[] HIGH_STOOL_Z = {MAIN_Z + 12, MAIN_Z + 14, MAIN_Z + 16, MAIN_Z + 18, MAIN_Z + 20, MAIN_Z + 22,
-            MAIN_Z + 24};
-    static final int MEDIA_X = 30;
-    static final int MEDIA_Z0 = MAIN_Z + 11;
-    static final int MEDIA_Z1 = MAIN_Z + 25;
-    /** The Sports Board's place (x, z, yaw): its middle, on the media wall over the counter. */
-    static final int[] HIGH_SPORTSBOOK = {29, MAIN_Z + 18, 90};
-    /**
-     * The video wall's screen: its first row (z), its foot's height, and its size (about 16:9, a frame round it). Its
-     * foot is over the Sports Board as drawn (the board, its name over it) and the ticker on the frame's foot row.
-     */
-    static final int HIGH_VIDEO_Z0 = MAIN_Z + 13;
-    static final int HIGH_VIDEO_Y0 = UP_FLOOR + 7;
-    public static final int HIGH_VIDEO_W = 11;
-    public static final int HIGH_VIDEO_H = 6;
-    /** The score TVs in the media wall either side of the board: each screen's first row (z), two wide, two high. */
-    static final int[] HIGH_WALL_TV_Z = {MAIN_Z + 12, MAIN_Z + 23};
-    /** The hanging TV (a picture each side): its row (under a beam), its screen's first column (x) and its width. */
-    static final int HIGH_HANG_TV_Z = MAIN_Z + 24;
-    static final int HIGH_HANG_TV_X0 = 14;
-    static final int HIGH_HANG_TV_W = 4;
-    /** The ticker on the video wall's frame's foot: how far off the media wall's face, and how tall. */
-    static final double HIGH_TICKER_OFF = 0.09;
-    static final double HIGH_TICKER_H = 0.6;
-    /**
-     * The lounge: a black velvet rug (x, rows), a front row of three armchairs and a back row of two facing the media
-     * wall, side tables between the front row's, floor lamps at the back row's ends.
-     */
-    static final int HIGH_LOUNGE_X0 = 17;
-    static final int HIGH_LOUNGE_X1 = 23;
-    static final int HIGH_LOUNGE_Z0 = MAIN_Z + 12;
-    static final int HIGH_LOUNGE_Z1 = MAIN_Z + 24;
-    static final int[][] HIGH_LOUNGE_CHAIRS = {{22, MAIN_Z + 14}, {22, MAIN_Z + 18}, {22, MAIN_Z + 22},
-            {18, MAIN_Z + 16}, {18, MAIN_Z + 20}};
-    static final int[][] HIGH_LOUNGE_TABLES = {{22, MAIN_Z + 16}, {22, MAIN_Z + 20}};
-    static final int[][] HIGH_LOUNGE_LAMPS = {{18, MAIN_Z + 13}, {18, MAIN_Z + 23}};
-
     /**
      * The attic (plan 17): the secret trophy room moved up over the high Parlor's back half, the same room as plan 15's
      * (the ledges, the big cup's pedestal, the runner, the planters by the door), 14 wide inside and 18 deep, its
@@ -2584,7 +2605,7 @@ public final class ClubhousePlanner {
      */
     static final int ATTIC_X0 = 8;
     static final int ATTIC_Z0 = MAIN_Z;
-    static final int ATTIC_FLOOR = HIGH_ROOF;
+    static final int ATTIC_FLOOR = SecretParlor.ROOF;
     static final int ATTIC_TOP = ATTIC_FLOOR + (UP_TOP - UP_FLOOR);
     static final int ATTIC_ROOF = ATTIC_TOP + 1;
     /** How much higher the attic's ledges are than the old secret room's. */
@@ -2592,228 +2613,7 @@ public final class ClubhousePlanner {
 
     /** The high Parlor's or the attic's x offset of Mob Races' table in {@code box}. */
     static int trackX0(Box box) {
-        return high(box) ? HIGH_TRACK_X0 : TRACK_X0;
-    }
-
-    /**
-     * The high Parlor's hall (plan 17): a whole floor over the side rooms, walls of its own up to the beams 13 over the
-     * floor (panelling to the chair rail, plaster, tall windows on the outer walls, a dark-oak crown), a glass roof, a
-     * red carpet over hidden lights and the brass rail along the back wall. With the Parlor switched off it stands
-     * empty under the attic.
-     */
-    private static void highHall(Builder b) {
-        int z0 = MAIN_Z;
-        int z1 = b.z1 + 1;
-        for (int i = 0; i <= 31; i++) {
-            for (int k = z0; k <= z1; k++) {
-                b.set(i, UP_FLOOR, k, PLANKS);
-                b.set(i, HIGH_ROOF, k, ROOF_GLASS);
-                boolean edgeX = i == 0 || i == 31;
-                boolean edgeZ = k == z0 || k == z1;
-                if (!edgeX && !edgeZ) {
-                    continue;
-                }
-                String axis = edgeZ && !edgeX ? "x" : "z";
-                int along = edgeZ ? i : k - z0;
-                for (int j = UP_FLOOR + 1; j <= HIGH_TOP; j++) {
-                    String block;
-                    if (edgeX && edgeZ) {
-                        block = log("y");
-                    } else if (j <= UP_FLOOR + 2 || j == HIGH_TOP) {
-                        block = PLANKS;
-                    } else if (j == UP_FLOOR + 3 || j == HIGH_TOP - 1) {
-                        block = log(axis); // the chair rail and the crown
-                    } else if (highWindow(along, j, k == z0) && !(i == 31 && k >= MEDIA_Z0 && k <= MEDIA_Z1)) {
-                        block = edgeZ ? WINDOW + "[east=true,north=false,south=false,waterlogged=false,west=true]"
-                                : WINDOW + "[east=false,north=true,south=true,waterlogged=false,west=false]";
-                    } else {
-                        block = PLASTER;
-                    }
-                    b.set(i, j, k, block);
-                }
-            }
-        }
-        for (int k : HIGH_BEAM_Z) {
-            for (int i = 1; i <= 30; i++) {
-                b.set(i, HIGH_TOP, k, log("x"));
-            }
-        }
-        for (int i : HIGH_BEAM_X) {
-            for (int k = z0 + 1; k <= b.z1; k++) {
-                b.set(i, HIGH_TOP, k, contains(HIGH_BEAM_Z, k) ? PLANKS : log("z"));
-            }
-        }
-        for (int i = 2; i <= 29; i++) {
-            for (int k = SIDE_Z0 + 2; k <= b.z1 - 1; k++) {
-                b.set(i, UP_FLOOR + 1, k, PARLOR_CARPET);
-                if (Math.floorMod(i, 3) == 2 && Math.floorMod(k - SIDE_Z0, 3) == 2) {
-                    b.set(i, UP_FLOOR, k, LIGHT);
-                }
-            }
-        }
-        for (int i = 1; i <= 30; i++) {
-            b.set(i, UP_FLOOR + 3, b.z1 + 1, BRASS); // the brass rail along the back wall
-        }
-    }
-
-    /**
-     * Whether a high Parlor's wall block is a window pane: one of the pairs, from {@value #HIGH_WINDOW_Y0} to {@value
-     * #HIGH_WINDOW_Y1}; the north wall's only over the main room's roof; none in the east wall behind the media wall.
-     */
-    static boolean highWindow(int along, int j, boolean north) {
-        boolean pair = false;
-        for (int a : HIGH_WINDOW_ALONG) {
-            pair |= a == along;
-        }
-        return pair && j >= (north ? ROOF + 1 : HIGH_WINDOW_Y0) && j <= HIGH_WINDOW_Y1;
-    }
-
-    /**
-     * Plan 17, the high Parlor (0.61.0; the owner: "we need to make the ceilings much taller ... Maybe we remake the
-     * parlor again to give it more space?"): the whole upstairs, 30 x 30, 12 blocks of air from the carpet to the beams,
-     * like with like:
-     * <ul>
-     *   <li><b>the door and the races</b> (the north middle): the arrival on the room's middle line, Mob Races' table
-     *   (the same table, block for block, moved as one piece onto the middle line) with clear rows all round it, a
-     *   lantern on a chain over its south corners; two high tables with stools in the north-east corner to watch
-     *   from.</li>
-     *   <li><b>the machines</b> down the west wall, three apart: the Wheel, Coin Flip, Bingo Night, Video Poker, then
-     *   in the slots corner both Ore Slots and Creeper Fuse (where they were), the back row's slot machines and the
-     *   Scratch Ticket's booth (where they were); a lane three wide in front.</li>
-     *   <li><b>the card corner</b> (the west middle): four card tables in two rows of two, Twenty-One and Higher or
-     *   Lower, then Texas Hold'em and a spare table set for the next card game, a lantern over each.</li>
-     *   <li><b>the sports bar</b> (the east): a counter fourteen long with seven stools, and over it the media wall:
-     *   the video wall high up ({@link #HIGH_VIDEO_W} x {@link #HIGH_VIDEO_H}, for the owner's Collins screen), the
-     *   Sports Board under it over the counter, a score TV either side of the board, the score ticker along the video
-     *   wall's foot; across the room the lounge's two rows of armchairs face it, and a third TV hangs over the room.</li>
-     * </ul>
-     * Chandeliers hang in the corners, never in front of the video wall. A machine's index in {@link #PARLOR_GAMES} is
-     * unchanged; only its place is new ({@code SideRooms} draws a moved machine again where it is now).
-     */
-    private static void highParlor(Builder b) {
-        highHall(b);
-        int floor = UP_FLOOR + 1;
-        for (int[] t : HIGH_PARLOR_TABLE) {
-            cardTable(b, t);
-        }
-        cardTable(b, HIGH_HOLDEM_TABLE);
-        cardTable(b, HIGH_SPARE_TABLE); // set and ready, no game on it yet: its chairs come after the others'
-        for (int[] m : HIGH_PARLOR_WALL) {
-            b.set(m[0], UP_FLOOR, m[1], MAT);
-        }
-        for (int[] m : HIGH_PARLOR_WALL_MORE) {
-            b.set(m[0], UP_FLOOR, m[1], MAT);
-        }
-        raceTable(b);
-        for (int[] p : HIGH_PENDANTS) {
-            highPendant(b, p[0], p[1], HIGH_HANG + 1);
-        }
-        for (int[] c : HIGH_CHANDELIERS) {
-            highChandelier(b, c[0], c[1]);
-        }
-        for (int[] p : HIGH_PLANTERS) {
-            b.set(p[0], floor, p[1], PLANTER);
-            b.set(p[0], floor + 1, p[1], SHRUB);
-        }
-        for (int[] t : HIGH_TABLES) { // a post with a top, a stool either side facing it
-            b.set(t[0], floor, t[1], FENCE);
-            b.set(t[0], floor + 1, t[1], SIDE_TABLE_TOP);
-            b.seat(t[0] - 1, floor, t[1], STOOL, "RED", -90f);
-            b.seat(t[0] + 1, floor, t[1], STOOL, "RED", 90f);
-        }
-        highLounge(b);
-        highBar(b);
-    }
-
-    /** A lantern on a chain at (i, j, k), the chain up to the beams (never through one). */
-    private static void highPendant(Builder b, int i, int k, int j) {
-        for (int y = j + 1; y <= HIGH_TOP; y++) {
-            if (b.get(i, y, k).equals(AIR)) {
-                b.set(i, y, k, CHAIN);
-            }
-        }
-        b.set(i, j, k, HANGING);
-    }
-
-    /** A chandelier (as the main room's), its lanterns at {@value #HIGH_HANG} + 1: 7 blocks of air under them. */
-    private static void highChandelier(Builder b, int ci, int ck) {
-        int hub = HIGH_HANG + 2;
-        for (int j = hub + 1; j <= HIGH_TOP; j++) {
-            if (b.get(ci, j, ck).equals(AIR)) {
-                b.set(ci, j, ck, CHAIN);
-            }
-        }
-        b.set(ci, hub, ck, PLANKS);
-        b.set(ci, hub - 1, ck, HANGING);
-        int[][] arms = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-        for (int[] a : arms) {
-            b.set(ci + a[0], hub, ck + a[1], FENCE);
-            b.set(ci + a[0], hub + 1, ck + a[1], CANDLES);
-            b.set(ci + a[0], hub - 1, ck + a[1], HANGING);
-        }
-    }
-
-    /** The lounge: its rug, its armchairs facing the media wall (east), side tables and floor lamps. */
-    private static void highLounge(Builder b) {
-        int floor = UP_FLOOR + 1;
-        for (int i = HIGH_LOUNGE_X0; i <= HIGH_LOUNGE_X1; i++) {
-            for (int k = HIGH_LOUNGE_Z0; k <= HIGH_LOUNGE_Z1; k++) {
-                b.set(i, floor, k, LOUNGE_RUG);
-            }
-        }
-        for (int[] c : HIGH_LOUNGE_CHAIRS) {
-            armchair(b, c[0], floor, c[1], "west", "RED");
-        }
-        for (int[] t : HIGH_LOUNGE_TABLES) {
-            b.set(t[0], floor, t[1], FENCE);
-            b.set(t[0], floor + 1, t[1], SIDE_TABLE_TOP);
-        }
-        for (int[] l : HIGH_LOUNGE_LAMPS) {
-            b.set(l[0], floor, l[1], FENCE);
-            b.set(l[0], floor + 1, l[1], STANDING);
-        }
-    }
-
-    /**
-     * The sports bar: the counter and its stools, the media wall (the video wall, the score TVs, the board's dark
-     * ground) and the hanging TV.
-     */
-    private static void highBar(Builder b) {
-        int floor = UP_FLOOR + 1;
-        for (int k = HIGH_BAR_Z0; k <= HIGH_BAR_Z1; k++) {
-            b.set(HIGH_BAR_X, floor, k, CABINET);
-        }
-        for (int k : HIGH_STOOL_Z) {
-            b.seat(HIGH_BAR_X - 1, floor, k, STOOL, "RED", -90f);
-        }
-        for (int k = MEDIA_Z0; k <= MEDIA_Z1; k++) {
-            for (int j = floor; j <= HIGH_TOP; j++) {
-                b.set(MEDIA_X, j, k, mediaScreen(j, k) ? TV_SCREEN : TV_FRAME);
-            }
-        }
-        int k = HIGH_HANG_TV_Z;
-        for (int j = HIGH_HANG; j <= HIGH_HANG + 1; j++) {
-            for (int i = HIGH_HANG_TV_X0 - 1; i <= HIGH_HANG_TV_X0 + HIGH_HANG_TV_W; i++) {
-                boolean post = i == HIGH_HANG_TV_X0 - 1 || i == HIGH_HANG_TV_X0 + HIGH_HANG_TV_W;
-                b.set(i, j, k, post ? TV_FRAME : TV_SCREEN);
-            }
-        }
-        for (int i : new int[]{HIGH_HANG_TV_X0 - 1, HIGH_HANG_TV_X0 + HIGH_HANG_TV_W}) {
-            for (int j = HIGH_HANG + 2; j < HIGH_TOP; j++) {
-                b.set(i, j, k, CHAIN); // hung from the beam on two chains
-            }
-        }
-    }
-
-    /** Whether a block of the media wall (at height j, row k) is a screen: the video wall's or a score TV's. */
-    static boolean mediaScreen(int j, int k) {
-        boolean video = k >= HIGH_VIDEO_Z0 && k < HIGH_VIDEO_Z0 + HIGH_VIDEO_W && j >= HIGH_VIDEO_Y0
-                && j < HIGH_VIDEO_Y0 + HIGH_VIDEO_H;
-        boolean tv = false;
-        for (int z : HIGH_WALL_TV_Z) {
-            tv |= k >= z && k <= z + 1 && j >= UP_FLOOR + 2 && j <= UP_FLOOR + 3;
-        }
-        return video || tv;
+        return high(box) ? SecretParlor.TRACK_X0 : TRACK_X0;
     }
 
     /**
@@ -2926,16 +2726,16 @@ public final class ClubhousePlanner {
      * A card table one block high (felt on the floor: no jumping), its north-west felt block at {@code t}, the cards in
      * its middle, a chair either side of its first and last rows (0.44.2-0.49.0: one block of felt and two chairs).
      */
-    private static void cardTable(Builder b, int[] t) {
+    static void cardTable(Builder b, int[] t) {
         int east = t[0] + PARLOR_TABLE_W;
         int south = t[1] + PARLOR_TABLE_D - 1;
         for (int k = t[1]; k <= south; k++) {
             for (int i = t[0]; i < east; i++) {
-                b.set(i, UP_FLOOR + 1, k, FELT_BLOCK);
+                b.set(i, upFloor(b.box) + 1, k, FELT_BLOCK);
             }
             if (k == t[1] || k == south) {
-                b.seat(t[0] - 1, UP_FLOOR + 1, k, chair("west"), "GREEN");
-                b.seat(east, UP_FLOOR + 1, k, chair("east"), "GREEN");
+                b.seat(t[0] - 1, upFloor(b.box) + 1, k, chair("west"), "GREEN");
+                b.seat(east, upFloor(b.box) + 1, k, chair("east"), "GREEN");
             }
         }
     }
@@ -3026,17 +2826,17 @@ public final class ClubhousePlanner {
      * nothing is in the way of seeing it or of walking round it. Two lanterns already hang from the beam over its
      * north corners; two more hang on chains over its south ones.
      */
-    private static void raceTable(Builder b) {
-        int x0 = b.high ? HIGH_TRACK_X0 : TRACK_X0; // plan 17: the same table, moved as one piece
+    static void raceTable(Builder b) {
+        int x0 = b.high ? SecretParlor.TRACK_X0 : TRACK_X0; // plan 17: the same table, moved as one piece
         for (int i = x0; i < x0 + RaceTrack.LENGTH; i++) {
             for (int k = TRACK_Z0; k < TRACK_Z0 + RaceTrack.DEPTH; k++) {
-                b.set(ARCADE_X0 + i, UP_FLOOR + 1, k, TRACK_TABLE); // in place of the felt there
-                b.set(ARCADE_X0 + i, UP_FLOOR + 2, k, TRACK_LIGHT);
-                b.set(ARCADE_X0 + i, UP_FLOOR + 3, k, BARRIER);
+                b.set(ARCADE_X0 + i, upFloor(b.box) + 1, k, TRACK_TABLE); // in place of the felt there
+                b.set(ARCADE_X0 + i, upFloor(b.box) + 2, k, TRACK_LIGHT);
+                b.set(ARCADE_X0 + i, upFloor(b.box) + 3, k, BARRIER);
             }
         }
         if (b.high) {
-            return; // its lanterns hang from the high ceiling ({@link #HIGH_PENDANTS})
+            return; // its lanterns hang from the high ceiling ({@link SecretParlor#PENDANTS})
         }
         for (int i : new int[]{TRACK_X0, TRACK_X0 + RaceTrack.LENGTH - 1}) {
             b.set(ARCADE_X0 + i, UP_TOP, TRACK_Z0 + RaceTrack.DEPTH - 1, CHAIN);
@@ -3059,7 +2859,7 @@ public final class ClubhousePlanner {
      * along its length and south across it (as if someone stood on that corner block facing east).
      */
     static RaceTable.Frame raceTable(Box box) {
-        return new RaceTable.Frame(box.minX() + ARCADE_X0 + trackX0(box), box.minY() + UP_FLOOR + 2,
+        return new RaceTable.Frame(box.minX() + ARCADE_X0 + trackX0(box), box.minY() + upFloor(box) + 2,
                 box.minZ() + TRACK_Z0, 1, 0, 0, 1);
     }
 
@@ -3164,7 +2964,7 @@ public final class ClubhousePlanner {
 
     /** Plan 17: the shrink-bottle stand's shelf block in {@code box}: {x, y, z}. */
     public static int[] stand(Box box) {
-        return new int[]{box.minX() + STAND[0], box.minY() + 1, box.minZ() + STAND[1]};
+        return new int[]{box.minX() + standAt(box)[0], box.minY() + 1, box.minZ() + standAt(box)[1]};
     }
 
     /** Plan 17: the mouse hole's air in {@code box} (the half block under its slab, and the column it is in). */
@@ -3196,10 +2996,12 @@ public final class ClubhousePlanner {
      * Parlor: "lets make it much harder to find the secret parlor"): one book in the reading nook's wall of books, the
      * top row, second from its south end. Nothing marks it, and only a crouched tap opens it (a plain tap does
      * nothing), the way a secret passage opens when you know which book to pull. The place is the book block itself.
-     * (0.50.0-0.52.0: a small lever beside the books; 0.45.0-0.49.0: a glowing gold star.)
+     * (0.50.0-0.52.0: a small lever beside the books; 0.45.0-0.49.0: a glowing gold star.) Plan 20, a tall box: a book of
+     * the library upstairs, in the last bookcase before the north windows, far from anything a child taps.
      */
     public static Place3 parlorStar(Box box) {
-        return new Place3(box.minX() + 1.5, box.minY() + PARLOR_BOOK[1], box.minZ() + PARLOR_BOOK[2] + 0.5, -90f);
+        int[] book = high(box) ? GrandHall.BOOK : PARLOR_BOOK;
+        return new Place3(box.minX() + book[0] + 0.5, box.minY() + book[1], box.minZ() + book[2] + 0.5, -90f);
     }
 
     /** The secret book (x, y, z offsets): the nook's top row, second from its south end. */
@@ -3211,16 +3013,20 @@ public final class ClubhousePlanner {
     static final int PARLOR_DOOR_Z = 21;
 
     public static ClubhouseSite.Spot parlorReturn(Box box) {
+        if (high(box)) { // before its bookcase
+            return new ClubhouseSite.Spot(box.minX() + 3.5, box.minY() + GrandHall.DECK + 1,
+                    box.minZ() + GrandHall.BOOK[2] + 0.5, -90f);
+        }
         return new ClubhouseSite.Spot(box.minX() + 2.5, box.minY() + 1, box.minZ() + PARLOR_DOOR_Z + 0.5, -90f);
     }
 
     public static ClubhouseSite.Spot parlorArrival(Box box) {
-        return new ClubhouseSite.Spot(box.minX() + ARCADE_X0 + parlorMidX(box), box.minY() + UP_FLOOR + 1, box.minZ() + SIDE_Z0 + 2.5,
+        return new ClubhouseSite.Spot(box.minX() + ARCADE_X0 + parlorMidX(box), box.minY() + upFloor(box) + 1, box.minZ() + SIDE_Z0 + 2.5,
                 0f);
     }
 
     public static Place3 parlorExit(Box box) {
-        return new Place3(box.minX() + ARCADE_X0 + parlorMidX(box), box.minY() + UP_FLOOR + 1, box.minZ() + SIDE_Z0 + 1.15, 0f);
+        return new Place3(box.minX() + ARCADE_X0 + parlorMidX(box), box.minY() + upFloor(box) + 1, box.minZ() + SIDE_Z0 + 1.15, 0f);
     }
 
     /** The Parlor's door's and arrival's x (a block's middle): plan 17's on the room's middle line. */
@@ -3238,7 +3044,7 @@ public final class ClubhousePlanner {
 
     /** Where the Scratch Ticket's booth stands in the Game Parlor (0.46.1): a display on the floor, like a machine. */
     public static Place3 parlorTicket(Box box) {
-        return new Place3(box.minX() + PARLOR_TICKET[0] + 0.5, box.minY() + UP_FLOOR + 1,
+        return new Place3(box.minX() + PARLOR_TICKET[0] + 0.5, box.minY() + upFloor(box) + 1,
                 box.minZ() + z1(box) + 0.5, PARLOR_TICKET[2]);
     }
 
@@ -3259,7 +3065,7 @@ public final class ClubhousePlanner {
     public static List<Place3> parlorRow(Box box) {
         List<Place3> out = new ArrayList<>();
         for (int[] m : PARLOR_ROW) {
-            out.add(new Place3(box.minX() + ARCADE_X0 + m[0] + 0.5, box.minY() + UP_FLOOR + 1,
+            out.add(new Place3(box.minX() + ARCADE_X0 + m[0] + 0.5, box.minY() + upFloor(box) + 1,
                     box.minZ() + z1(box) + 0.5, m[2]));
         }
         return out;
@@ -3267,7 +3073,7 @@ public final class ClubhousePlanner {
 
     /** Where a card table's cards lie: the middle of its felt. */
     private static Place3 tableTop(Box box, int[] t) {
-        return new Place3(box.minX() + t[0] + PARLOR_TABLE_W / 2.0, box.minY() + UP_FLOOR + 2,
+        return new Place3(box.minX() + t[0] + PARLOR_TABLE_W / 2.0, box.minY() + upFloor(box) + 2,
                 box.minZ() + t[1] + PARLOR_TABLE_D / 2.0, 0f);
     }
 
@@ -3279,17 +3085,17 @@ public final class ClubhousePlanner {
     public static List<Place3> parlorMachines(Box box) {
         List<Place3> out = new ArrayList<>();
         boolean high = high(box); // plan 17: the same machines, in the same order, at the high Parlor's places
-        for (int[] m : high ? HIGH_PARLOR_WALL : grown(box) ? GROWN_PARLOR_WALL : PARLOR_WALL) {
-            out.add(new Place3(box.minX() + m[0] + 0.5, box.minY() + UP_FLOOR + 1, box.minZ() + m[1] + 0.5, m[2]));
+        for (int[] m : high ? SecretParlor.WALL : grown(box) ? GROWN_PARLOR_WALL : PARLOR_WALL) {
+            out.add(new Place3(box.minX() + m[0] + 0.5, box.minY() + upFloor(box) + 1, box.minZ() + m[1] + 0.5, m[2]));
         }
-        for (int[] t : high ? HIGH_PARLOR_TABLE : grown(box) ? GROWN_PARLOR_TABLE : PARLOR_TABLE) { // cards: the middle
+        for (int[] t : high ? SecretParlor.TABLE : grown(box) ? GROWN_PARLOR_TABLE : PARLOR_TABLE) { // cards: the middle
             out.add(tableTop(box, t));
         }
         if (grown(box)) { // plan 14
-            for (int[] m : high ? HIGH_PARLOR_WALL_MORE : PARLOR_WALL_MORE) {
-                out.add(new Place3(box.minX() + m[0] + 0.5, box.minY() + UP_FLOOR + 1, box.minZ() + m[1] + 0.5, m[2]));
+            for (int[] m : high ? SecretParlor.WALL_MORE : PARLOR_WALL_MORE) {
+                out.add(new Place3(box.minX() + m[0] + 0.5, box.minY() + upFloor(box) + 1, box.minZ() + m[1] + 0.5, m[2]));
             }
-            out.add(tableTop(box, high ? HIGH_HOLDEM_TABLE : HOLDEM_TABLE));
+            out.add(tableTop(box, high ? SecretParlor.HOLDEM_TABLE : HOLDEM_TABLE));
         }
         return out;
     }
@@ -3299,8 +3105,14 @@ public final class ClubhousePlanner {
      * foot, on the floor against the wall, facing the room, as a machine's place is), and its size in blocks (along the
      * wall, and up). {@code SideRooms} draws it from this alone: the game's model if there is one, a plain dark board
      * if not, and a tap on it opens {@code machine:<game>}.
+     *
+     * @param named whether the game's name hangs over it (plan 20's has the ticker there, and says what it is itself)
      */
-    public record Board(String game, Place3 at, int width, int height) {
+    public record Board(String game, Place3 at, int width, int height, boolean named) {
+
+        public Board(String game, Place3 at, int width, int height) {
+            this(game, at, width, height, true);
+        }
     }
 
     /** The games with a board on a Parlor wall, in order (new ones at the END, as the back row's). */
@@ -3314,9 +3126,14 @@ public final class ClubhousePlanner {
         if (!grown(box)) {
             return List.of();
         }
-        int[] at = high(box) ? HIGH_SPORTSBOOK : SPORTSBOOK; // plan 17: on the media wall, under the video wall
+        if (high(box)) { // plan 17: on the media wall, under the video wall
+            int[] at = SecretParlor.SPORTSBOOK;
+            return List.of(new Board(SPORTSBOOK_GAME, new Place3(box.minX() + at[0] + 0.5, box.minY() + SecretParlor.FLOOR
+                    + 1 - SecretParlor.BOARD_DOWN, box.minZ() + at[1] + 0.5, at[2]), BOARD_W, BOARD_H, false));
+        }
+        int[] at = SPORTSBOOK;
         return List.of(new Board(SPORTSBOOK_GAME, new Place3(box.minX() + ARCADE_X0 + at[0] + 0.5,
-                box.minY() + UP_FLOOR + 1, box.minZ() + at[1] + 0.5, at[2]), BOARD_W, BOARD_H));
+                box.minY() + upFloor(box) + 1, box.minZ() + at[1] + 0.5, at[2]), BOARD_W, BOARD_H));
     }
 
     /**
@@ -3360,12 +3177,14 @@ public final class ClubhousePlanner {
 
     /** The jukebox block of the generated room in {@code box}: {x, y, z}. */
     public static int[] jukebox(Box box) {
-        return new int[]{box.minX() + JUKEBOX_X, box.minY() + JUKEBOX_Y, box.minZ() + JUKEBOX_Z};
+        return new int[]{box.minX() + (high(box) ? GrandHall.JUKEBOX_X : JUKEBOX_X), box.minY() + JUKEBOX_Y,
+                box.minZ() + (high(box) ? GrandHall.JUKEBOX_Z : JUKEBOX_Z)};
     }
 
     /** The Feast Pot's block in {@code box} (show only: the real pot is in the home world): {x, y, z}. */
     public static int[] pot(Box box) {
-        return new int[]{box.minX() + POT_X, box.minY() + 2, box.minZ() + POT_Z};
+        return new int[]{box.minX() + (high(box) ? GrandHall.POT_X : POT_X), box.minY() + 2,
+                box.minZ() + (high(box) ? GrandHall.POT_Z : POT_Z)};
     }
 
     /**
@@ -3375,7 +3194,7 @@ public final class ClubhousePlanner {
     public static List<int[]> trophyFrames(Box box) {
         List<int[]> out = new ArrayList<>();
         for (int n = 0; n < TROPHY_MAX; n++) {
-            out.add(new int[]{box.minX() + TROPHY_X, box.minY() + TROPHY_Y,
+            out.add(new int[]{box.minX() + TROPHY_X, box.minY() + (high(box) ? GrandHall.TROPHY_Y : TROPHY_Y),
                     box.minZ() + TROPHY_Z0 + n * TROPHY_STEP});
         }
         return out;
@@ -3386,6 +3205,9 @@ public final class ClubhousePlanner {
      * tables' outer rows, the west and east table taken in turn so both fill together; each frame faces up.
      */
     public static List<int[]> feastCells(Box box) {
+        if (high(box)) {
+            return GrandHall.feastCells(box);
+        }
         List<int[]> out = new ArrayList<>();
         for (int n = 0; n < 2 * 2 * FEAST_LEN; n++) {
             int k = n / 2;
@@ -3402,6 +3224,9 @@ public final class ClubhousePlanner {
      * south to the foyer.
      */
     public static WallBoards.Wall feastLine(Box box) {
+        if (high(box)) {
+            return GrandHall.feastLine(box);
+        }
         double x = box.minX() + 16.0;                                   // the middle line
         double z = box.minZ() + FEAST_Z0 + FEAST_LEN / 2.0;             // the tables' middle
         return new WallBoards.Wall(x, box.minY() + 4.0, z, WallBoards.turn(0f), FEAST_LINE_SCALE, FEAST_LINE_WIDTH);
@@ -3420,7 +3245,7 @@ public final class ClubhousePlanner {
         List<Place3> out = new ArrayList<>();
         int places = grown(box) ? CABINETS : OLD_CABINETS;
         for (int n = 0; n < places; n++) {
-            int[] c = CABINET_AT[n];
+            int[] c = high(box) && n == CABINETS - 1 ? KidsWing.LAST_CABINET : CABINET_AT[n];
             out.add(new Place3(box.minX() + c[0] + 0.5, box.minY() + 1, box.minZ() + c[1] + 0.5, c[2]));
         }
         return out;
@@ -3480,9 +3305,17 @@ public final class ClubhousePlanner {
      * south wall over the archway, facing north into the Foyer.
      */
     public static Place3 door(Box box, boolean arcade) {
-        int x0 = arcade ? ARCH_ARCADE_X0 : ARCH_TROPHY_X0;
+        if (high(box)) {
+            return GrandHall.sign(box, arcade);
+        }
+        int x0 = archX0(box, arcade);
         return new Place3(box.minX() + x0 + ARCH_W / 2.0, box.minY() + DOOR_Y, box.minZ() + MAIN_Z - 1 - DOOR_OUT,
                 180f);
+    }
+
+    /** How much larger than its own size an archway's sign is drawn in {@code box} (plan 20: seen from across the hall). */
+    public static float doorScale(Box box) {
+        return high(box) ? 1.7f : 1f;
     }
 
     /** The door sign's middle: this high over the floor's layer, and this far out from the wall's face. */
@@ -3522,28 +3355,34 @@ public final class ClubhousePlanner {
         double y0 = box.minY();
         double z0 = box.minZ();
         // the Feast Pot: a small pot of food on the cloth (its bottom on the cloth's top), bread and a pie by it
-        out.add(Prop.item("feast.pot", "CAULDRON", x0 + POT_X + 0.5, y0 + 2 + POT_SIZE / 2, z0 + POT_Z + 0.5, 0f,
-                POT_SIZE, "fixed"));
-        out.add(Prop.item("feast.bread", "BREAD", x0 + POT_X - 0.1, y0 + 2.02, z0 + POT_Z + 1.2, 0f, 0.4f, "flat"));
-        out.add(Prop.item("feast.pie", "PUMPKIN_PIE", x0 + POT_X + 1.1, y0 + 2.02, z0 + POT_Z - 0.2, 0f, 0.4f, "flat"));
+        int[] pot = pot(box);
+        out.add(Prop.item("feast.pot", "CAULDRON", pot[0] + 0.5, y0 + 2 + POT_SIZE / 2, pot[2] + 0.5, 0f, POT_SIZE,
+                "fixed"));
+        out.add(Prop.item("feast.bread", "BREAD", pot[0] - 0.1, y0 + 2.02, pot[2] + 1.2, 0f, 0.4f, "flat"));
+        out.add(Prop.item("feast.pie", "PUMPKIN_PIE", pot[0] + 1.1, y0 + 2.02, pot[2] - 0.2, 0f, 0.4f, "flat"));
         // the back bar's bottles stand ON its shelves (0.44.2: the shelves' own items, ClubDecor.stockBar); glasses
         // on the counter
         for (int k : new int[]{3, 6, 9}) {
             out.add(Prop.item("bar.glass." + k, "GLASS_BOTTLE", x0 + 4.5, y0 + 2.2, z0 + k + 0.5, -90f, 0.4f, "face"));
         }
         // the jukebox: a big record over its alcove, a record on each shelf beside it
-        out.add(Prop.item("jukebox.sign", "MUSIC_DISC_CAT", x0 + JUKEBOX_X + 1.04, y0 + JUKEBOX_Y + 2.5,
-                z0 + JUKEBOX_Z + 0.5, -90f, 1.3f, "wall"));
-        out.add(Prop.item("jukebox.shelf.0", "MUSIC_DISC_13", x0 + JUKEBOX_X + 1.04, y0 + JUKEBOX_Y + 0.5,
-                z0 + JUKEBOX_Z - 0.5, -90f, 0.6f, "wall"));
-        out.add(Prop.item("jukebox.shelf.1", "MUSIC_DISC_BLOCKS", x0 + JUKEBOX_X + 1.04, y0 + JUKEBOX_Y + 0.5,
-                z0 + JUKEBOX_Z + 1.5, -90f, 0.6f, "wall"));
+        int[] juke = jukebox(box);
+        boolean tall = high(box);
+        double face = juke[0] + (tall ? -0.04 : 1.04); // in the west wall, or (plan 20) in the east one
+        float yaw = tall ? 90f : -90f;
+        out.add(Prop.item("jukebox.sign", "MUSIC_DISC_CAT", face, y0 + JUKEBOX_Y + 2.5, juke[2] + 0.5, yaw, 1.3f, "wall"));
+        out.add(Prop.item("jukebox.shelf.0", "MUSIC_DISC_13", face, y0 + JUKEBOX_Y + 0.5, juke[2] - 0.5, yaw, 0.6f,
+                "wall"));
+        out.add(Prop.item("jukebox.shelf.1", "MUSIC_DISC_BLOCKS", face, y0 + JUKEBOX_Y + 0.5, juke[2] + 1.5, yaw, 0.6f,
+                "wall"));
         // the putting green: a small red flag on the pole, a ball near the cup, a putter by the edge
-        out.add(new Prop("green.flag", "RED_WOOL", true, x0 + GREEN_CUP_X + 0.5, y0 + 2.55, z0 + GREEN_CUP_Z + 0.48, 0f,
-                0.55f, 0.32f, 0.04f, "block"));
-        out.add(Prop.item("green.ball", "SNOWBALL", x0 + GREEN_CUP_X - 0.7, y0 + 1.18, z0 + GREEN_CUP_Z + 0.9, 0f,
-                0.3f, "face"));
-        out.add(Prop.item("green.putter", "IRON_HOE", x0 + 29.6, y0 + 1.55, z0 + 1.8, 90f, 0.9f, "lean"));
+        double cupX = x0 + (tall ? GrandHall.GREEN_CUP_X : GREEN_CUP_X);
+        double cupZ = z0 + (tall ? GrandHall.GREEN_CUP_Z : GREEN_CUP_Z);
+        out.add(new Prop("green.flag", "RED_WOOL", true, cupX + 0.5, y0 + 2.55, cupZ + 0.48, 0f, 0.55f, 0.32f, 0.04f,
+                "block"));
+        out.add(Prop.item("green.ball", "SNOWBALL", cupX - 0.7, y0 + 1.18, cupZ + 0.9, 0f, 0.3f, "face"));
+        out.add(tall ? Prop.item("green.putter", "IRON_HOE", x0 + 1.3, y0 + 1.55, z0 + 25.4, -90f, 0.9f, "lean")
+                : Prop.item("green.putter", "IRON_HOE", x0 + 29.6, y0 + 1.55, z0 + 1.8, 90f, 0.9f, "lean"));
         if (rooms != null && rooms.arcade() && box.sizeZ() > MAIN_Z) {
             int back = z1(box);
             String[] prizes = ARCADE_PRIZES;
@@ -3559,7 +3398,7 @@ public final class ClubhousePlanner {
                             x0 + claws[c] + 0.3 + m * 0.2, y0 + 2.2 + (m % 2) * 0.15, z0 + back + 0.35 + m * 0.15,
                             0f, 0.35f, "face"));
                 }
-                out.add(Prop.item("arcade.claw." + c + ".hook", "CHAIN", x0 + claws[c] + 0.5, y0 + 3.5,
+                out.add(Prop.item("arcade.claw." + c + ".hook", "IRON_CHAIN", x0 + claws[c] + 0.5, y0 + 3.5,
                         z0 + back + 0.5, 0f, 0.6f, "face"));
             }
             if (grown(box)) {
@@ -3594,6 +3433,12 @@ public final class ClubhousePlanner {
      */
     static final double[][] BALLOONS = {{17.6, MAIN_Z + 0.6}, {24.4, MAIN_Z + 9.4}, {21.6, MAIN_Z + 10.4},
             {20.6, MAIN_Z + 25.6}, {30.3, MAIN_Z + 25.4}};
+
+    /** Where the balloon bunches stand in {@code box}. */
+    static double[][] balloons(Box box) {
+        return high(box) ? KidsWing.BALLOONS : BALLOONS;
+    }
+
     /** 0.61.0: solid bright colours, a balloon's body in concrete (0.59.0's were dye items, flat and hard to read). */
     static final String[] BALLOON_COLOURS = {"RED_CONCRETE", "YELLOW_CONCRETE", "LIGHT_BLUE_CONCRETE", "LIME_CONCRETE",
             "PINK_CONCRETE", "MAGENTA_CONCRETE", "ORANGE_CONCRETE"};
@@ -3634,9 +3479,10 @@ public final class ClubhousePlanner {
         double x0 = box.minX();
         double y0 = box.minY();
         double z0 = box.minZ();
-        for (int c = 0; c < BALLOONS.length; c++) {
-            double cx = x0 + BALLOONS[c][0];
-            double cz = z0 + BALLOONS[c][1];
+        double[][] balloons = balloons(box);
+        for (int c = 0; c < balloons.length; c++) {
+            double cx = x0 + balloons[c][0];
+            double cz = z0 + balloons[c][1];
             out.add(new Prop("party.balloon." + c + ".weight", "GOLD_BLOCK", true, cx - 0.09, y0 + 1, cz - 0.09, 0f,
                     0.18f, 0.18f, 0.18f, "block"));
             for (int n = 0; n < BALLOON_AT.length; n++) {
@@ -3645,10 +3491,11 @@ public final class ClubhousePlanner {
                         cx + at[0], y0 + 1 + at[1], cz + at[2], y0 + 1.18);
             }
         }
-        for (int s = 0; s < BUNTING.length; s++) {
-            double z = z0 + BUNTING[s][0];
-            double xa = x0 + BUNTING[s][1];
-            double xb = x0 + BUNTING[s][2];
+        double[][] bunting = high(box) ? KidsWing.BUNTING : BUNTING;
+        for (int s = 0; s < bunting.length; s++) {
+            double z = z0 + bunting[s][0];
+            double xa = x0 + bunting[s][1];
+            double xb = x0 + bunting[s][2];
             double y = y0 + BUNTING_Y;
             out.add(new Prop("party.bunting." + s + ".string", "WHITE_WOOL", true, xa, y - 0.012, z - 0.012, 0f,
                     (float) (xb - xa), 0.024f, 0.024f, "block"));
@@ -3672,7 +3519,7 @@ public final class ClubhousePlanner {
         out.add(Prop.item("party.toy.doll", "TOTEM_OF_UNDYING", x0 + 22.6, y0 + 1.5, lane + 0.7, 0f, 1.0f, "face"));
         out.add(Prop.item("party.toy.marble", "HEART_OF_THE_SEA", x0 + 25.4, y0 + 1.32, lane + 1.3, 0f, 0.6f, "ball"));
         // plan 17: the shrink-bottle stand's sign, a pink bottle turning over it
-        out.add(Prop.item("party.stand.bottle", "DRAGON_BREATH", x0 + STAND[0] + 0.5, y0 + 2.45, z0 + STAND[1] + 0.5, 0f,
+        out.add(Prop.item("party.stand.bottle", "DRAGON_BREATH", x0 + standAt(box)[0] + 0.5, y0 + 2.45, z0 + standAt(box)[1] + 0.5, 0f,
                 0.6f, "ball"));
         // plan 17: little mushrooms and flowers round the toadstool and by the cave
         String[][] garden = {{"ALLIUM", "27.2", "57.6"}, {"CORNFLOWER", "29.6", "57.3"},
@@ -3748,9 +3595,11 @@ public final class ClubhousePlanner {
      */
     private static void ballPit(List<Prop> out, Box box) {
         int n = 0;
-        for (int i = PIT_X0 + 1; i <= PIT_X1 - 1; i++) {
+        int x0 = pitX0(box);
+        int x1 = pitX1(box);
+        for (int i = x0 + 1; i <= x1 - 1; i++) {
             for (int k = PIT_Z0 + 1; k <= PIT_Z1 - 1; k++) {
-                boolean middle = Math.abs(i - (PIT_X0 + PIT_X1) / 2) <= 1 && Math.abs(k - (PIT_Z0 + PIT_Z1) / 2) <= 1;
+                boolean middle = Math.abs(i - (x0 + x1) / 2) <= 1 && Math.abs(k - (PIT_Z0 + PIT_Z1) / 2) <= 1;
                 for (int m = 0; m < BALL_AT.length; m++) {
                     double[] at = BALL_AT[m];
                     int layer = (int) at[2];
@@ -3874,6 +3723,10 @@ public final class ClubhousePlanner {
      */
     public static Map<String, Box> regions(Box box, Rooms rooms) {
         Map<String, Box> out = new java.util.LinkedHashMap<>();
+        if (high(box)) { // plan 20: a new house, under new names, so a save of the rooms before it covers none of it
+            highRegions(out, box, rooms);
+            return out;
+        }
         out.put("main", new Box(box.minX(), box.minY(), box.minZ(), box.minX() + 31, box.maxY(), box.minZ() + MAIN_Z - 1));
         if (box.sizeZ() > MAIN_Z) {
             if (rooms.arcade()) {
@@ -3883,17 +3736,6 @@ public final class ClubhousePlanner {
             if (rooms.trophy()) {
                 out.put("trophy", new Box(box.minX() + TROPHY_X0, box.minY(), box.minZ() + MAIN_Z,
                         box.minX() + TROPHY_X0 + 15, box.minY() + SIDE_ROOF, box.maxZ()));
-            }
-            if (high(box)) { // plan 17: new names, so a save of the rooms before takes these from the plan
-                if (rooms.parlor()) {
-                    out.put("parlor.high", new Box(box.minX(), box.minY() + UP_FLOOR, box.minZ() + MAIN_Z, box.maxX(),
-                            box.maxY(), box.maxZ()));
-                }
-                if (rooms.secret()) {
-                    out.put("secret.attic", new Box(box.minX() + ATTIC_X0, box.minY() + ATTIC_FLOOR,
-                            box.minZ() + ATTIC_Z0, box.minX() + ATTIC_X0 + 15, box.maxY(), box.maxZ()));
-                }
-                return out;
             }
             if (rooms.secret()) {
                 out.put("secret", new Box(box.minX() + TROPHY_X0, box.minY() + UP_FLOOR, box.minZ() + MAIN_Z,
@@ -3907,9 +3749,46 @@ public final class ClubhousePlanner {
         return out;
     }
 
+    /** The great hall's region: a save that covers it is of plan 20's house. */
+    static final String HALL_REGION = "hall.v20";
+
+    /**
+     * The tall box's regions (plan 20). Each is the whole of what it names, its walls and its ceiling too, so together
+     * they cover the box: the hall to the top of the box; the children's rooms up to the Parlor's floor (the skywalk over
+     * them has a name of its own, and overlaps both); the Parlor from its floor up to the box's top. The trophy hall in
+     * the attic keeps its name: a save of it is still the owner's.
+     */
+    private static void highRegions(Map<String, Box> out, Box box, Rooms rooms) {
+        int x = box.minX();
+        int y = box.minY();
+        int z = box.minZ() + MAIN_Z;
+        out.put(HALL_REGION, new Box(x, y, box.minZ(), x + 31, box.maxY(), z - 1));
+        if (rooms.arcade()) {
+            out.put("arcade.v20", new Box(x, y, z, x + 15, y + KidsWing.CEILING, box.maxZ()));
+        }
+        if (rooms.trophy()) {
+            out.put("party.v20", new Box(x + 16, y, z, x + 31, y + KidsWing.CEILING, box.maxZ()));
+        }
+        if (rooms.arcade() && rooms.trophy()) {
+            out.put("skywalk", new Box(x + KidsWing.SKY_X0, y + KidsWing.LOW_TOP, z, x + KidsWing.SKY_X1,
+                    y + KidsWing.TOP, box.maxZ()));
+        }
+        if (rooms.parlor()) {
+            out.put("parlor.v20", new Box(x, y + SecretParlor.FLOOR, z, x + 31, box.maxY(), box.maxZ()));
+        }
+        if (rooms.secret()) {
+            out.put("secret.attic", new Box(x + ATTIC_X0, y + ATTIC_FLOOR, box.minZ() + ATTIC_Z0, x + ATTIC_X0 + 15,
+                    box.maxY(), box.maxZ()));
+        }
+    }
+
     /** Where the cushions go in {@code box} (26.3): one on every chair, stool and armchair. */
     public static List<Seat> seats(Box box) {
         Builder b = new Builder(box);
+        if (b.high) {
+            GrandHall.seats(b);
+            return b.seats;
+        }
         hall(b);
         bar(b);
         gallery(b);
@@ -3922,7 +3801,11 @@ public final class ClubhousePlanner {
      */
     public static List<Seat> parlorSeats(Box box) {
         Builder b = new Builder(box);
-        parlor(b);
+        if (b.high) {
+            SecretParlor.build(b);
+        } else {
+            parlor(b);
+        }
         return b.seats; // the card tables' first (Twenty-One's four, Higher or Lower's; a grown wing's Hold'em's and the
         // spare table's), then the lounge's, the stools
     }
@@ -3933,7 +3816,11 @@ public final class ClubhousePlanner {
      */
     public static List<Seat> arcadeSeats(Box box) {
         Builder b = new Builder(box);
-        arcadeRoom(b);
+        if (b.high) {
+            KidsWing.arcadeOnly(b);
+        } else {
+            arcadeRoom(b);
+        }
         return b.seats;
     }
 
@@ -3944,7 +3831,11 @@ public final class ClubhousePlanner {
      */
     public static List<Seat> trophySeats(Box box) {
         Builder b = new Builder(box);
-        trophyRoom(b);
+        if (b.high) {
+            KidsWing.partyOnly(b);
+        } else {
+            trophyRoom(b);
+        }
         return b.seats;
     }
 
@@ -4061,17 +3952,21 @@ public final class ClubhousePlanner {
                 int j = (int) p[1];
                 int k = (int) p[2];
                 String id = id(get(i, j, k));
-                set(i, j, k, id + "[east=" + joins(get(i + 1, j, k)) + ",north=" + joins(get(i, j, k - 1))
-                        + ",south=" + joins(get(i, j, k + 1)) + ",waterlogged=false,west=" + joins(get(i - 1, j, k))
-                        + "]");
+                set(i, j, k, id + "[east=" + joins(get(i + 1, j, k), "west") + ",north=" + joins(get(i, j, k - 1), "south")
+                        + ",south=" + joins(get(i, j, k + 1), "north") + ",waterlogged=false,west="
+                        + joins(get(i - 1, j, k), "east") + "]");
             }
             ops.removeIf(java.util.Objects::isNull);
         }
 
-        /** Whether a fence joins a neighbour: another fence, or a whole solid block. */
-        static boolean joins(String n) {
+        /**
+         * Whether a fence joins a neighbour, whose side towards the fence is {@code face}: another fence, a whole solid
+         * block, or (a tall box) the whole back of a stair.
+         */
+        boolean joins(String n, String face) {
             String id = id(n);
-            return id.endsWith("_fence") || SOLID.contains(id);
+            return id.endsWith("_fence") || SOLID.contains(id) || high && (whole(id)
+                    || id.endsWith("_stairs") && n.contains("facing=" + face + ","));
         }
 
         ClubhouseSite.Spot spot(int i, int j, int k, float yaw) {
@@ -4082,6 +3977,17 @@ public final class ClubhousePlanner {
             return ((long) i << 32) | ((long) j << 16) | k;
         }
     }
+
+    /** Whether a block is a whole solid one by its kind (plan 20's many colours; leaves are not: no fence joins them). */
+    static boolean whole(String id) {
+        return SOLID.contains(id) || id.endsWith("_concrete") || id.endsWith("_wool") || id.endsWith("_planks")
+                || id.endsWith("_froglight") || id.endsWith("_stained_glass") || id.endsWith("_log") || id.endsWith("_bricks")
+                || id.endsWith("cut_copper") || id.endsWith("mushroom_stem") || id.endsWith("mushroom_block")
+                || WHOLE_TOO.contains(id);
+    }
+
+    private static final Set<String> WHOLE_TOO = Set.of("minecraft:lapis_block", "minecraft:polished_diorite", "minecraft:chiseled_quartz_block",
+            "minecraft:polished_blackstone", "minecraft:tinted_glass");
 
     /** The whole solid blocks of the plan (a fence joins them). */
     static final Set<String> SOLID = Set.of(PLANKS, HALL_FLOOR, MARBLE_WHITE, MARBLE_BLACK, PLASTER, LIGHT, // PANEL is MARBLE_BLACK

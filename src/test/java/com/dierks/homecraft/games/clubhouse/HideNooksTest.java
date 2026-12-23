@@ -94,18 +94,18 @@ class HideNooksTest {
             List<HideNooks.Nook> pool = HideNooks.of(HideSim.SITE, area);
             sizes.put(area, pool.size());
             List<String> names = pool.stream().map(HideNooks.Nook::name).toList();
-            for (HideSpots.Spot s : HideSpots.of(area)) {
+            for (HideSpots.Spot s : HideSpots.of(HideSim.BOX, area)) {
                 assertTrue(names.contains(s.name()), area + ": the hand-written " + s.name() + " is still a spot");
             }
             long worked = pool.stream().filter(n -> !n.named()).count();
-            assertTrue(worked >= HideSpots.of(area).size(), area + ": at least as many worked out as written by hand: "
+            assertTrue(worked >= HideSpots.of(HideSim.BOX, area).size(), area + ": at least as many worked out as written by hand: "
                     + worked);
-            assertTrue(pool.size() >= 2 * HideSpots.of(area).size(), area + ": twice the old list or more, "
+            assertTrue(pool.size() >= 2 * HideSpots.of(HideSim.BOX, area).size(), area + ": twice the old list or more, "
                     + pool.size());
         }
         System.out.println("Hide and Seek's hiding spots: " + sizes + " (the hand-written list had "
-                + HideSpots.of(HideArea.PARTY).size() + ", " + HideSpots.of(HideArea.KIDS).size() + " and "
-                + HideSpots.of(HideArea.CLUBHOUSE).size() + ")");
+                + HideSpots.of(HideSim.BOX, HideArea.PARTY).size() + ", " + HideSpots.of(HideSim.BOX, HideArea.KIDS).size() + " and "
+                + HideSpots.of(HideSim.BOX, HideArea.CLUBHOUSE).size() + ")");
         assertTrue(sizes.get(HideArea.PARTY) >= 20, "twenty or more in the Party Room alone");
         assertTrue(sizes.get(HideArea.CLUBHOUSE) > sizes.get(HideArea.KIDS)
                 && sizes.get(HideArea.KIDS) > sizes.get(HideArea.PARTY), "more in a bigger area");

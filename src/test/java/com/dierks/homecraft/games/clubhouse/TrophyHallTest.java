@@ -34,7 +34,7 @@ class TrophyHallTest {
             CORNER.minZ()), 30, true, true, true);
     private static final Box DOME = S.domeBox();
     /** The whole room with the dome, pinned. */
-    static final String DOME_HASH = "485cfd0ec611";
+    static final String DOME_HASH = "53f381c4f608";
 
     private record Room(String name, ClubhouseSite site, Map<Long, String> b, TrophyHall.Form form) {
         static Room of(String name, Box box) {
@@ -74,14 +74,42 @@ class TrophyHallTest {
         return s == null || id(s).equals("minecraft:light");
     }
 
-    /** Plan 18's hall put back, the room is plan 18's block for block: no other room changed; the dome adds only itself. */
+    /** The hall alone, its floor and all, from the attic's floor up to the box's top: a hash of its blocks. */
+    private static String hall(Room r) {
+        Box attic = ClubhousePlanner.regions(r.box(), ClubhousePlanner.Rooms.BOTH).get("secret.attic");
+        List<BlockOp> ops = new ArrayList<>();
+        List<String> palette = new ArrayList<>();
+        for (int x = attic.minX(); x <= attic.maxX(); x++) {
+            for (int y = attic.minY(); y <= attic.maxY(); y++) {
+                for (int z = attic.minZ(); z <= attic.maxZ(); z++) {
+                    String s = r.b().get(RegularSpots.key(x, y, z));
+                    if (s != null) {
+                        if (!palette.contains(s)) {
+                            palette.add(s);
+                        }
+                        ops.add(new BlockOp(x, y, z, (short) palette.indexOf(s)));
+                    }
+                }
+            }
+        }
+        return Plan.of("clubhouse", 19, 0L, attic, palette, ops, List.of(), List.of(), null, List.of("the hall"), 0).hash();
+    }
+
+    /** Plan 19's hall, taken from plan 19's own room: with its dome, and under its low ceiling. */
+    static final String HALL_HASH = "a4ff65a2ebfc";
+    static final String LOW_CEILING_HASH = "48db996e7eba";
+
+    /**
+     * Plan 20 built the house round the hall and left the hall as it was, block for block; at the old height plan 18's
+     * hall put back is plan 18's room: no other room changed there. The dome adds only itself.
+     */
     @Test
-    void onlyTheTrophyHallChanged() {
+    void theTrophyHallIsPlan19s() {
         assertEquals(DOME_HASH, ROOMS.get(0).site().plan().hash(), "pinned: a change is a decision");
-        assertEquals(19, ClubhousePlanner.ALGO);
-        assertEquals(OldTrophyHall.HIGH_HASH, OldTrophyHall.plan(ROOMS.get(1).site()).hash(), "the tall box");
+        assertEquals(20, ClubhousePlanner.ALGO);
+        assertEquals(HALL_HASH, hall(ROOMS.get(0)), "the hall with its dome");
+        assertEquals(LOW_CEILING_HASH, hall(ROOMS.get(1)), "the hall under its low ceiling");
         assertEquals(OldTrophyHall.LOW_HASH, OldTrophyHall.plan(ROOMS.get(2).site()).hash(), "the old height");
-        assertEquals(OldTrophyHall.HIGH_HASH, OldTrophyHall.plan(ROOMS.get(0).site()).hash(), "and with the dome");
         Room r = ROOMS.get(0);
         assertEquals(39, DOME.sizeY());
         int over = 0;
@@ -476,11 +504,10 @@ class TrophyHallTest {
         String flag = ClubSave.text(ClubSave.snapshot(DOME, at -> at[1] == DOME.maxY() && at[0] == DOME.minX() + 5
                 && at[2] == DOME.minZ() + 5 ? "minecraft:red_wool" : was.get(RegularSpots.key(at[0], at[1],
                 at[2]))), "x", regions.keySet());
-        assertEquals(OldTrophyHall.HIGH_HASH, ClubSave.merged(ClubSave.read(flag, S.highBox()), high.plan(), regions)
-                .hash());
+        String his = OldTrophyHall.plan(high).hash();
+        assertEquals(his, ClubSave.merged(ClubSave.read(flag, S.highBox()), high.plan(), regions).hash());
         // but an old hall saved in the tallest box had nothing up there: it stays the owner's
         String old = ClubSave.text(OldTrophyHall.plan(ROOMS.get(0).site()), "x", regions.keySet());
-        assertEquals(OldTrophyHall.HIGH_HASH, ClubSave.merged(ClubSave.read(old, S.highBox()), high.plan(), regions)
-                .hash());
+        assertEquals(his, ClubSave.merged(ClubSave.read(old, S.highBox()), high.plan(), regions).hash());
     }
 }

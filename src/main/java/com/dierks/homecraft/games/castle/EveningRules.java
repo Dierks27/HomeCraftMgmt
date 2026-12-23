@@ -122,7 +122,7 @@ final class EveningRules {
         return true;
     }
 
-    /** Everybody has gone home: after a finale the roses go to sleep, and the next evening begins. @return whether it does */
+    /** Everybody has gone home, or somebody has come back: after a finale the roses go to sleep. @return whether the next evening begins */
     boolean nextEvening() {
         if (!rung) {
             return false;

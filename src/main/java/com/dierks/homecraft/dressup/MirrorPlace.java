@@ -27,6 +27,10 @@ public record MirrorPlace(int x, int y, int z, int outX, int outZ) {
     static final double SLACK = 0.6;
     /** How far a reflection moves sideways and up with its player, so that it stays inside the frame. */
     static final double SLIDE = 0.16;
+    /** Wings reach half a block behind and beside their wearer: with them on, the reflection is this much smaller (as if
+     *  further back in the glass) and moves this little, or they would stick out of the frame when it turns. */
+    static final double WINGED = 0.84;
+    static final double WINGED_SLIDE = 0.04;
     static final double HOP = 0.35;
 
     public MirrorPlace {
@@ -103,9 +107,12 @@ public record MirrorPlace(int x, int y, int z, int outX, int outZ) {
      * The reflection of somebody standing at a point looking along {@code yaw} and {@code pitch}: behind the glass, a
      * little to the side when they are, a little up when they jump, and turned as a mirror turns them. When they look at
      * the mirror it looks back; when they turn round it shows their back.
+     *
+     * @param winged whether they have wings on
      */
-    Image image(double px, double py, double pz, float yaw, float pitch) {
-        double slide = Math.max(-SLIDE, Math.min(SLIDE, along(px, pz) * 0.4));
+    Image image(double px, double py, double pz, float yaw, float pitch, boolean winged) {
+        double most = winged ? WINGED_SLIDE : SLIDE;
+        double slide = Math.max(-most, Math.min(most, along(px, pz) * 0.4));
         double hop = Math.max(0, Math.min(HOP, py - y));
         ClubMirrorSpot.Spot s = spot();
         double ix = s.x() + (outX == 0 ? slide : MirrorFrame.FIGURE_OUT * outX);

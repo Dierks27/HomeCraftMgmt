@@ -1068,7 +1068,7 @@ public final class DressService implements Listener {
      * tick later ({@link #armourPutOn}).
      *
      * <p>In creative mode the client moves things about by itself and only says what is in a slot now, so a piece it took
-     * away arrives as "this slot is empty", and the picture of it on its cursor goes when the click is refused.
+     * away arrives as "this slot is empty", and the picture of it on its cursor goes a tick later ({@link #clearPicture}).
      */
     @EventHandler(priority = EventPriority.LOWEST)
     public void onClick(InventoryClickEvent e) {
@@ -1096,12 +1096,23 @@ public final class DressService implements Listener {
             if (slot == null && (DressItems.isPlaceholder(e.getCurrentItem())
                     || (e instanceof InventoryCreativeEvent && DressItems.isPlaceholder(e.getCursor())))) {
                 e.setCancelled(true);
+                clearPicture(e, p);
             }
         } catch (RuntimeException ex) {
             plugin.getLogger().log(Level.WARNING, "Wardrobe: a click by " + p.getName() + " couldn't be read", ex);
         }
         if (loaded(p.getUniqueId()) != null) {
             later(p);
+        }
+    }
+
+    /**
+     * A creative client picks a piece up on its own cursor before it asks, and a refusal alone leaves the picture there:
+     * its whole inventory is sent again, cursor and all, once the click is over.
+     */
+    private void clearPicture(InventoryClickEvent e, Player p) {
+        if (e instanceof InventoryCreativeEvent) {
+            Bukkit.getScheduler().runTask(plugin, p::updateInventory);
         }
     }
 
@@ -1128,15 +1139,15 @@ public final class DressService implements Listener {
         switch (DressRules.click(have, bringing, fits)) {
             case MAKE_WAY -> {
                 inv.setItem(slot, have == State.PLACEHOLDER ? null : DressItems.unskinned(there));
-                if (e instanceof InventoryCreativeEvent && have == State.PLACEHOLDER) {
-                    // the creative client swapped by itself and has the piece's picture on its cursor now
-                    Bukkit.getScheduler().runTask(plugin, p::updateInventory);
+                if (have == State.PLACEHOLDER) { // the client swapped by itself: the piece is on its cursor now
+                    clearPicture(e, p);
                 }
             }
             case REFUSE -> e.setCancelled(true);
             case TAKE_OFF -> {
                 e.setCancelled(true);
                 takeOffByHand(p, slot);
+                clearPicture(e, p);
             }
             default -> {
             }

@@ -8,6 +8,7 @@ import com.dierks.homecraft.util.Bedrock;
 import com.dierks.homecraft.util.LookName;
 import com.dierks.homecraft.util.Sounds;
 import com.dierks.homecraft.util.Text;
+import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -110,6 +111,9 @@ public final class HouseMirrors implements Listener {
     /** Somebody is greeted again after this long away from every mirror (ms). */
     static final long GREET_AGAIN = 20_000;
 
+    /** Taps count again this long after the button that put a mirror up was let go (ms). */
+    static final long LET_GO = 700;
+
     /** Somebody's figure in one mirror. */
     private static final class Figure {
         final Mannequin body;
@@ -153,6 +157,8 @@ public final class HouseMirrors implements Listener {
     private final Map<UUID, List<Standing>> worlds = new HashMap<>();
     private final Map<UUID, Twirl> twirls = new HashMap<>();
     private final Map<UUID, Long> lastSeen = new HashMap<>();
+    /** Who put a mirror up a moment ago, and when they last held the button down since (ms). */
+    private final Map<UUID, Long> putUp = new HashMap<>();
     private int ticks;
     /** While this asks the other plugins about a block of its own, its own handlers stand back. */
     private boolean asking;
@@ -181,6 +187,7 @@ public final class HouseMirrors implements Listener {
         worlds.clear();
         twirls.clear();
         lastSeen.clear();
+        putUp.clear();
     }
 
     private void read(World w) {
@@ -248,6 +255,7 @@ public final class HouseMirrors implements Listener {
         UUID id = e.getPlayer().getUniqueId();
         twirls.remove(id);
         lastSeen.remove(id);
+        putUp.remove(id);
         for (List<Standing> all : worlds.values()) {
             for (Standing s : all) {
                 s.drawers.remove(id);
@@ -384,6 +392,11 @@ public final class HouseMirrors implements Listener {
             point(p, inTheWay);
             return "The mirror is three blocks tall. It needs more room above it.";
         }
+        for (Standing s : worlds.getOrDefault(w.getUID(), List.of())) {
+            if (s.place.crowds(m)) {
+                return "That's too close to the other mirror. Leave a block between them.";
+            }
+        }
         for (int[] at : m.beside()) {
             Block b = w.getBlockAt(at[0], at[1], at[2]);
             if (b.getType().isOccluding()) {
@@ -393,11 +406,6 @@ public final class HouseMirrors implements Listener {
         if (!inTheWay.isEmpty()) {
             point(p, inTheWay);
             return "The mirror needs a little room on both sides. Try one step over.";
-        }
-        for (Standing s : worlds.getOrDefault(w.getUID(), List.of())) {
-            if (s.place.crowds(m)) {
-                return "That's too close to the other mirror. Leave a block between them.";
-            }
         }
         BoundingBox box = new BoundingBox(m.x(), m.y(), m.z(), m.x() + 1, m.y() + MirrorPlace.HIGH, m.z() + 1).expand(-0.01);
         for (Entity e : w.getNearbyEntities(box)) {
@@ -422,7 +430,7 @@ public final class HouseMirrors implements Listener {
     /** Nobody said no: the mirror stands. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlaced(BlockPlaceEvent e) {
-        if (asking || !MirrorItem.is(e.getItemInHand())) {
+        if (asking || !e.canBuild() || !MirrorItem.is(e.getItemInHand())) {
             return;
         }
         Block at = e.getBlockPlaced();
@@ -479,6 +487,7 @@ public final class HouseMirrors implements Listener {
         if (s.up()) {
             look(s);
         }
+        putUp.put(p.getUniqueId(), System.currentTimeMillis());
         sparkle(s, 26);
         w.playSound(s.middle(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
         p.sendMessage(Text.of("&dYour mirror is up! &7Tap it for the Wardrobe. To take it down, crouch and hit it."));
@@ -491,7 +500,7 @@ public final class HouseMirrors implements Listener {
         MirrorPlace m = s.place;
         Block foot = s.world.getBlockAt(m.x(), m.y(), m.z());
         BlockBreakEvent ask = new BlockBreakEvent(foot, p);
-        if ((plugin.config().respectTownPerms() && !plugin.protection().canBuild(p, foot.getLocation())) || !ask(ask)
+        if (p.getGameMode() == GameMode.ADVENTURE || (plugin.config().respectTownPerms() && !plugin.protection().canBuild(p, foot.getLocation())) || !ask(ask)
                 || ask.isCancelled()) {
             p.sendActionBar(Text.of("&dYou can't take this mirror down."));
             Sounds.refused(p);
@@ -551,6 +560,16 @@ public final class HouseMirrors implements Listener {
     }
 
     private void tapped(Player p) {
+        // the button that put it up is often still held down, and each tick of it is a tap on the new mirror
+        Long since = putUp.get(p.getUniqueId());
+        if (since != null) {
+            long now = System.currentTimeMillis();
+            if (now - since < LET_GO) {
+                putUp.put(p.getUniqueId(), now);
+                return;
+            }
+            putUp.remove(p.getUniqueId());
+        }
         if (service.on(p)) { // off, or off for them: the mirror is only a mirror
             ClubMirror.open(plugin, service, p);
         }
@@ -823,9 +842,29 @@ public final class HouseMirrors implements Listener {
                 }
             }
             if (seen != null && !seen.equals(viewer) && service.draws(seen) != service.draws(viewer)) {
-                DressService.send(viewer, s.figures.get(seen.getUniqueId()).body, service.asSeen(seen, service.draws(viewer)));
+                Map<EquipmentSlot, ItemStack> theirs = service.asSeen(seen, service.draws(viewer));
+                if (!service.draws(viewer)) { // nor a picture in a hand that they can't draw
+                    theirs.put(EquipmentSlot.HAND, plain(seen.getInventory().getItemInMainHand()));
+                    theirs.put(EquipmentSlot.OFF_HAND, plain(seen.getInventory().getItemInOffHand()));
+                }
+                DressService.send(viewer, s.figures.get(seen.getUniqueId()).body, theirs);
             }
         }
+    }
+
+    /** {@code held} as somebody without the pack sees it: as its own item where the pack has a picture for it. */
+    private static ItemStack plain(ItemStack held) {
+        ItemStack settled = KitchenItems.settled(held, false);
+        if (settled != null) {
+            return settled;
+        }
+        var model = held.getType().isAir() ? null : held.getData(DataComponentTypes.ITEM_MODEL);
+        if (model == null || !model.namespace().equals("hcm")) {
+            return held;
+        }
+        ItemStack out = held.clone();
+        out.resetData(DataComponentTypes.ITEM_MODEL);
+        return out;
     }
 
     /** {@code p}'s figure, put where their reflection is; nobody is shown it yet. */
@@ -857,9 +896,16 @@ public final class HouseMirrors implements Listener {
         return f;
     }
 
-    private static MirrorPlace.Image image(Standing s, Player p) {
+    private MirrorPlace.Image image(Standing s, Player p) {
         Location l = p.getLocation();
-        return s.place.image(l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch());
+        return s.place.image(l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch(), winged(p));
+    }
+
+    /** Whether something spreads from {@code p}'s back: the Wardrobe's wings, or an elytra. */
+    private boolean winged(Player p) {
+        ItemStack chest = p.getInventory().getChestplate();
+        return chest != null && (chest.getType() == Material.ELYTRA
+                || (service.outfit(p.getUniqueId()).get(Piece.Kind.WINGS) != null && service.mode(p) != DressRules.Mode.CLEAN));
     }
 
     private void move(Standing s, Player p, Figure f) {
@@ -876,7 +922,7 @@ public final class HouseMirrors implements Listener {
         AttributeInstance mine = p.getAttribute(Attribute.SCALE);
         AttributeInstance theirs = f.body.getAttribute(Attribute.SCALE);
         if (mine != null && theirs != null) { // tiny before the mirror is tiny in it; never too big for the frame
-            double scale = Math.min(1.1, mine.getValue());
+            double scale = Math.min(1.1, mine.getValue()) * (winged(p) ? MirrorPlace.WINGED : 1);
             if (Math.abs(theirs.getBaseValue() - scale) > 0.001) {
                 theirs.setBaseValue(scale);
             }

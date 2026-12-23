@@ -1228,7 +1228,7 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
             case "arcade" -> item = plugin.items().arcade();
             case "muffler", "sound_muffler" -> item = plugin.items().soundMuffler();
             case "mirror", "wardrobe_mirror" -> item = com.dierks.homecraft.food.KitchenItems.look(
-                    com.dierks.homecraft.dressup.MirrorItem.ID, 1, false); // whoever gets it draws it in a moment
+                    com.dierks.homecraft.dressup.MirrorItem.ID, 1, false);
             case "golem_brush", "golembrush", "brush" -> item = plugin.golems() == null || !plugin.golems().enabled()
                     ? null : plugin.golems().brush(); // off (golem.enabled): a brush that did nothing would only puzzle
             default -> {
@@ -1255,6 +1255,11 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
         } else {
             sender.sendMessage(Text.of("&cSpecify a player: /hcm give " + args[1] + " <player>"));
             return;
+        }
+
+        if (com.dierks.homecraft.dressup.MirrorItem.is(item)) { // in their own look, so it stacks with the ones they made
+            item = com.dierks.homecraft.food.KitchenItems.look(com.dierks.homecraft.dressup.MirrorItem.ID, 1,
+                    plugin.wardrobe() != null && plugin.wardrobe().draws(target));
         }
 
         target.getInventory().addItem(item).values()

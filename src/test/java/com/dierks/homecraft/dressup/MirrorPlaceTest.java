@@ -95,7 +95,7 @@ class MirrorPlaceTest {
         for (MirrorPlace m : FOUR) {
             for (float yaw = -180; yaw < 180; yaw += 15) {
                 double[] p = before(m, 0, 2);
-                Image i = m.image(p[0], 64, p[1], yaw, 20);
+                Image i = m.image(p[0], 64, p[1], yaw, 20, false);
                 double lx = -Math.sin(Math.toRadians(yaw));
                 double lz = Math.cos(Math.toRadians(yaw));
                 double ix = -Math.sin(Math.toRadians(i.yaw()));
@@ -114,16 +114,21 @@ class MirrorPlaceTest {
         for (MirrorPlace m : FOUR) {
             for (double side = -2.5; side <= 2.5; side += 0.25) {
                 double[] p = before(m, side, 2);
-                Image i = m.image(p[0], 64.9, p[1], 0, 0);
+                Image i = m.image(p[0], 64.9, p[1], 0, 0, false);
                 assertEquals(MirrorFrame.FIGURE_OUT, m.out(i.x(), i.z()), 1e-9);
                 double along = m.along(i.x(), i.z());
                 assertTrue(Math.abs(along) <= MirrorPlace.SLIDE + 1e-9 && along * side >= -1e-9, "to the side they are on");
+                Image w = m.image(p[0], 64.9, p[1], 0, 0, true);
+                assertTrue(Math.abs(m.along(w.x(), w.z())) <= MirrorPlace.WINGED_SLIDE + 1e-9, "wings need the room");
                 assertEquals(64 + MirrorPlace.HOP, i.y(), 1e-9, "it hops with them, not out of the frame");
             }
             double[] p = before(m, 0, 2);
-            assertEquals(64, m.image(p[0], 63.5, p[1], 0, 0).y(), 1e-9, "never through the floor");
+            assertEquals(64, m.image(p[0], 63.5, p[1], 0, 0, false).y(), 1e-9, "never through the floor");
         }
         assertTrue(MirrorPlace.SLIDE + 0.47 < MirrorFrame.INNER_W / 2, "arms and all");
+        // the wings: 0.62 to each side and 0.5 behind (a folded elytra), facing the glass or turned away from it
+        assertTrue(MirrorPlace.WINGED * 0.62 + MirrorPlace.WINGED_SLIDE < MirrorFrame.INNER_W / 2);
+        assertTrue(MirrorPlace.WINGED * 0.5 <= MirrorFrame.FIGURE_OUT + 1e-9);
         assertTrue(MirrorPlace.HOP + 1.8 < MirrorFrame.INNER_H);
     }
 

@@ -274,7 +274,7 @@ class DropperPlannerTest {
                         String is = DropperFixtures.blockAt(p, x, lp.rows()[j], z);
                         if (is != null) {
                             assertTrue(drawn, "seed " + n + ": nothing solid but the picture");
-                            assertEquals(DropBlocks.shade(0, j), is, "in the plate's shade");
+                            assertEquals(DropBlocks.shade(0, j, 4), is, "in the plate's shade");
                         } else if (drawn) {
                             assertTrue(o.grow(1).contains(x, z), "and it is whole but for the way through");
                         }
@@ -309,7 +309,7 @@ class DropperPlannerTest {
                     for (int x = s.x1(); x <= s.x2(); x++) {
                         for (int z = s.z1(); z <= s.z2(); z++) {
                             String is = DropperFixtures.blockAt(p, x, lp.rows()[j], z);
-                            assertTrue(is == null || is.equals(DropBlocks.shade(i, j)) || is.equals(DropBlocks.LIGHT)
+                            assertTrue(is == null || is.equals(DropBlocks.shade(i, j, lp.rows().length)) || is.equals(DropBlocks.LIGHT)
                                     && j < lp.tier().litLayers(), where + " plate " + (j + 1) + " is one shade: " + is);
                             assertLamp(p, s, x, lp.rows()[j] + 1, z, where + " over plate " + (j + 1));
                         }
@@ -344,16 +344,17 @@ class DropperPlannerTest {
     void threeSeedsOfEachMixMakeExactlyThePinnedLayouts() {
         // Planner version 2: the plates' shades, the lamps, the white walls between shafts and Hard's own
         // offset rule changed every layout, and the wide halves came with every kind of level. The first five
-        // stand in the narrow boxes (LegacyBoxes), as version 1's did, the last three in the first wide half.
+        // stand in the narrow boxes (LegacyBoxes), as version 1's did, the last three in the first wide half. Pinned
+        // again before its release: ledges say which way their shaft is, and the last plate is the lightest.
         Map<String, List<String>> golden = Map.of(
-                "EEE", List.of("2c9ea30d1a6a", "3ea71c6773c3", "aea7cd8ea073"),
-                "EEMMH", List.of("637e0b210904", "a7ac706d1aec", "436e06d4dbc6"),
-                "HHHHH", List.of("59e11cdff415", "e9e3a7c07456", "dd443d7a6249"),
-                "EEMHX", List.of("525bf6eff158", "53bae524e967", "4c814e052de0"),
-                "XXXXX", List.of("f2f81a3c17fe", "ae637379639f", "ed61e170e4cf"),
-                DropperFixtures.DROP, List.of("e90d0cae4dc0", "234123060abc", "6468eafbafa8"),
-                DropperFixtures.DEEP, List.of("20a041969612", "ac27a8ca2785", "e5e7f5063fe9"),
-                DropperFixtures.TOWER, List.of("7cdc47be2190", "ef909bfeffc6", "44848d4016c8"));
+                "EEE", List.of("da90fa8dce5d", "101f8fbf0219", "3433c212a6cb"),
+                "EEMMH", List.of("3a4568e3174a", "154923edc52e", "360e1b0d973e"),
+                "HHHHH", List.of("c39a23571e14", "7263a0e1bdcc", "5f80f13d9c33"),
+                "EEMHX", List.of("bfd3a8621f31", "ecb43612c7ee", "29aff69d7edb"),
+                "XXXXX", List.of("e905c9a2b0d7", "3b2397c3ab76", "79e37d3bc6b5"),
+                DropperFixtures.DROP, List.of("1fc2671139e9", "7c11055def93", "8abc058cd680"),
+                DropperFixtures.DEEP, List.of("8f04ca90efdd", "cd0e10216d3c", "59315f68d185"),
+                DropperFixtures.TOWER, List.of("f9e6d1d9d027", "053f451b9403", "ce2c9b929798"));
         Map<String, List<String>> made = new java.util.TreeMap<>();
         for (String mix : List.of("EEE", "EEMMH", "HHHHH", "EEMHX", "XXXXX")) {
             made.put(mix, List.of(DropperFixtures.plan(mix, 0).hash(), DropperFixtures.plan(mix, 1).hash(),
@@ -467,6 +468,58 @@ class DropperPlannerTest {
         assertTrue(flown > 15_000, "a real sample of starts was flown: " + flown);
         assertTrue(missed.isEmpty(), missed.size() + " of " + flown + " pilots leaving between the sampled starts"
                 + " didn't reach the water with r/4 to spare: " + missed.stream().limit(5).toList());
+    }
+
+    /**
+     * The start the game really gives: somebody put on a ledge who only walks straight on, the way they are turned,
+     * leaves by its front edge, and from there the way down that was proven is theirs. On every kind, and with
+     * nothing touched. (Turned toward the pool instead, about one Well, Zigzag or Needle in five began by walking
+     * off the side of the ledge and into the first plates.)
+     */
+    @Test
+    void whoeverWalksStraightOnAsTheyArePutOnALedgeCanFallThrough() {
+        List<String> missed = Collections.synchronizedList(new ArrayList<>());
+        Set<DropRules.Level> kinds = Collections.synchronizedSet(EnumSet.noneOf(DropRules.Level.class));
+        List<String> cases = new ArrayList<>();
+        for (int n = 0; n < 8; n++) {
+            for (String mix : List.of(DropperFixtures.DROP, DropperFixtures.DEEP, DropperFixtures.TOWER)) {
+                cases.add(mix + " " + n);
+            }
+        }
+        cases.parallelStream().forEach(c -> {
+            String mix = c.split(" ")[0];
+            Plan p = DropperFixtures.widePlan(mix, Integer.parseInt(c.split(" ")[1]));
+            Course course = ((PlannedTrial) p.course()).course();
+            DropWorld w = DropperFixtures.world(p);
+            List<DropRules.Level> tiers = DropRules.levels(mix);
+            for (int i = 0; i < tiers.size(); i++) {
+                DropRules.Level tier = tiers.get(i);
+                DropCheck.View v = DropperFixtures.view(p, i, tier);
+                Course.Mark ledge = DropMarks.ledgeOf(course, i);
+                double yaw = Math.toRadians(i == 0 ? course.start().yaw()
+                        : DropMarks.facing(ledge, DropMarks.poolOf(course, i)));
+                double dx = -Math.sin(yaw);
+                double dz = Math.cos(yaw);
+                assertEquals(v.fx(), dx, 1e-5, c + " level " + (i + 1) + ": straight out over the shaft");
+                assertEquals(v.fz(), dz, 1e-5, c + " level " + (i + 1));
+                // walking on from the ledge's middle: the last step that begins over the ledge
+                double ahead = Math.abs(v.edgeX() - ledge.x()) + Math.abs(v.edgeZ() - ledge.z()) + DropSim.HALF_WIDTH;
+                double timing = 1 - Math.ceil(ahead / DropSim.GROUND_WALK) + ahead / DropSim.GROUND_WALK;
+                DropCheck.Flight f = DropCheck.witness(w, v, DropperFixtures.witness(p, i), tier.tube());
+                for (boolean jump : new boolean[]{false, true}) {
+                    DropRun.Controller pilot = tier.line() ? new LinePilot(f.result().path(), 0, 0, dx, dz)
+                            : new DropPilot(v.fx(), v.fz(), DropCheck.targets(w, v, f.crossings()), 0, 0);
+                    DropRun.Result r = DropRun.fly(w, DropPilot.start(v.edgeX(), v.edgeZ(), dx, dz, -dz, dx, 0, timing,
+                            v.ledgeTop(), jump), pilot, 0, DropSim.MAX_TICKS, Double.NaN, false);
+                    if (!r.splashed()) {
+                        missed.add(c + " level " + (i + 1) + " " + tier + (jump ? ", jumping: " : ": ") + r.outcome());
+                    }
+                }
+                kinds.add(tier);
+            }
+        });
+        assertEquals(EnumSet.complementOf(EnumSet.of(DropRules.Level.EASY)), kinds, "every kind the three have");
+        assertEquals(List.of(), missed);
     }
 
     /**
@@ -803,7 +856,7 @@ class DropperPlannerTest {
                 for (int x = v.x1(); x <= v.x2(); x++) {
                     for (int z = v.z1(); z <= v.z2(); z++) {
                         String b = DropperFixtures.blockAt(p, x, row, z);
-                        assertTrue(b == null || b.equals(DropBlocks.shade(i, v.layerRows().indexOf(row)))
+                        assertTrue(b == null || b.equals(DropBlocks.shade(i, v.layerRows().indexOf(row), v.layerRows().size()))
                                 || b.equals(DropBlocks.LIGHT),
                                 "level " + (i + 1) + "'s plates are one shade each, or guide lights: " + b);
                     }

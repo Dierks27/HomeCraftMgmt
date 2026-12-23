@@ -215,7 +215,7 @@ public final class DropperPlanner implements Planner {
                      DropProgram witness, DropProgram twin, boolean safe, int redraws, int widened) {
 
         Course.Mark ledgeMark() {
-            return DropMarks.ledge(ledge.cx(), shaft.ledgeTop(), ledge.cz());
+            return DropMarks.ledge(ledge.cx(), shaft.ledgeTop(), ledge.cz(), forward);
         }
 
         Course.Mark poolMark() {
@@ -1030,7 +1030,7 @@ public final class DropperPlanner implements Planner {
             for (int a = 0; a < side; a++) {
                 for (int b = 0; b < side; b++) {
                     if (solid[j][a][b]) {
-                        c.put(s.x1() + a, rows[j], s.z1() + b, light[j][a][b] ? Canvas.LIGHT : Canvas.shade(i, j));
+                        c.put(s.x1() + a, rows[j], s.z1() + b, light[j][a][b] ? Canvas.LIGHT : Canvas.shade(i, j, layers));
                     }
                 }
             }
@@ -1085,8 +1085,8 @@ public final class DropperPlanner implements Planner {
         }
 
         /** The block of plate {@code plate} of level {@code level}. */
-        static int shade(int level, int plate) {
-            return BLOCKS.indexOf(DropBlocks.shade(level, plate));
+        static int shade(int level, int plate, int plates) {
+            return BLOCKS.indexOf(DropBlocks.shade(level, plate, plates));
         }
 
         final Box half;

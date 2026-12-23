@@ -2,6 +2,7 @@ package com.dierks.homecraft.games.gen.dropper;
 
 import com.dierks.homecraft.games.gen.api.Plan;
 import com.dierks.homecraft.games.trial.Course;
+import com.dierks.homecraft.games.trial.CourseCodec;
 import com.dierks.homecraft.games.trial.Point;
 import com.dierks.homecraft.games.trial.Tier;
 import com.dierks.homecraft.games.trial.TrialKind;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -78,6 +80,27 @@ class DropMarksTest {
         assertEquals(DropMarks.ledgeOf(c, 1), DropMarks.backTo(c, 2), "past the finish: never beyond the last level");
         assertEquals(List.of(0, 1, 1, 2), List.of(DropMarks.currentLevel(-1), DropMarks.currentLevel(0),
                 DropMarks.currentLevel(1), DropMarks.currentLevel(2)), "the level a run is on");
+    }
+
+    @Test
+    void aLedgesMarkSaysWhichWayItsShaftIsAndAStoredCourseKeepsIt() {
+        Map<DropProgram.Dir, Float> yaws = Map.of(DropProgram.Dir.S, 0f, DropProgram.Dir.W, 90f, DropProgram.Dir.N, 180f,
+                DropProgram.Dir.E, 270f);
+        assertNull(DropMarks.forward(DropMarks.ledge(22.5, 216, 3.5)), "an old mark says nothing");
+        Course c = twoLevels();
+        for (Map.Entry<DropProgram.Dir, Float> e : yaws.entrySet()) {
+            Course.Mark ledge = DropMarks.ledge(22.5, 216, 3.5, e.getKey());
+            assertEquals(e.getKey(), DropMarks.forward(ledge));
+            assertEquals(e.getValue(), DropMarks.facing(ledge, DropMarks.pool(16.5, 176, 9.5, 7)), 1e-4,
+                    e.getKey() + ": straight out, wherever the pool is");
+            assertEquals(DropperGeometry.LEDGE_RADIUS, ledge.radius(), 0.05, "and it is as big as ever");
+            Course said = c.withCheckpoints(List.of(c.checkpoints().get(0), ledge));
+            assertEquals(List.of(), DropMarks.problems(said), "a good course");
+            Course back = CourseCodec.decode(said.id(), CourseCodec.encode(said)).course();
+            assertEquals(e.getKey(), DropMarks.forward(DropMarks.ledgeOf(back, 1)), "after a save and a load");
+        }
+        Course odd = c.withCheckpoints(List.of(c.checkpoints().get(0), new Course.Mark(22.5, 216, 3.5, 2.56)));
+        assertFalse(DropMarks.problems(odd).isEmpty(), "any other radius is no ledge's");
     }
 
     @Test

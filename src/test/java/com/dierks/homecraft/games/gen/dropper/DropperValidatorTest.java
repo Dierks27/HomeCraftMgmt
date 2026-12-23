@@ -76,7 +76,7 @@ class DropperValidatorTest {
         DropCheck.Flight f = DropCheck.witness(DropperFixtures.world(p), v, DropperFixtures.witness(p, 0), 0);
         double[] at = f.crossings().get(0);
         Plan blocked = DropperFixtures.with(p, (int) Math.floor(at[0]), v.layerRows().get(0), (int) Math.floor(at[1]),
-                DropBlocks.shade(0, 0));
+                DropBlocks.shade(0, 0, 4));
         List<String> out = problems(blocked, "M");
         assertFlags(out, "level 1's witness (", "the block the witness falls through is in its way");
         assertFlags(out, "touches the block at", "and it says which block");
@@ -108,7 +108,7 @@ class DropperValidatorTest {
             }
         }
         assertNotNull(best, "some open block of a layer is inside the witness's tube but clear of its body");
-        Plan breached = DropperFixtures.with(p, best[0], best[1], best[2], DropBlocks.shade(0, 0));
+        Plan breached = DropperFixtures.with(p, best[0], best[1], best[2], DropBlocks.shade(0, 0, 4));
         assertFlags(problems(breached, "E"), "touches the block at " + best[0] + "," + best[1] + "," + best[2],
                 "a block " + bestClearance + " from the witness's body, a breach of " + (r - bestClearance)
                         + " into its clearance r = " + r);
@@ -179,7 +179,7 @@ class DropperValidatorTest {
                     if (DropperFixtures.blockAt(p, x, row, z) != null) {
                         continue;
                     }
-                    List<String> out = problems(DropperFixtures.with(p, x, row, z, DropBlocks.shade(0, 0)), "M");
+                    List<String> out = problems(DropperFixtures.with(p, x, row, z, DropBlocks.shade(0, 0, 4)), "M");
                     boolean narrowed = out.stream().anyMatch(s -> s.contains("by an opening of"));
                     boolean flew = out.stream().noneMatch(s -> s.startsWith("level 1's witness ("));
                     if (narrowed && flew) {
@@ -206,7 +206,7 @@ class DropperValidatorTest {
                     if (DropperFixtures.blockAt(p, x, row, z) != null) {
                         continue;
                     }
-                    List<String> out = problems(DropperFixtures.with(p, x, row, z, DropBlocks.shade(0, 0)), "M");
+                    List<String> out = problems(DropperFixtures.with(p, x, row, z, DropBlocks.shade(0, 0, 4)), "M");
                     boolean pilots = out.stream().anyMatch(s -> s.contains("a pilot ("));
                     boolean witnessFine = out.stream().noneMatch(s -> s.contains("witness"));
                     if (pilots && witnessFine) {
@@ -379,13 +379,27 @@ class DropperValidatorTest {
                 "the start must be on the lime ledge");
     }
 
+    @Test
+    void aLedgeThatSaysTheWrongWayIsFound() {
+        Plan p = DropperFixtures.plan("EM", 3);
+        Course c = DropperFixtures.course(p);
+        Course.Mark ledge = c.checkpoints().get(1);
+        DropProgram.Dir way = DropMarks.forward(ledge);
+        assertNotNull(way, "the planner's marks say which way the shaft is");
+        DropProgram.Dir wrong = way == DropProgram.Dir.N ? DropProgram.Dir.E : DropProgram.Dir.N;
+        Course turned = c.withCheckpoints(List.of(c.checkpoints().get(0),
+                DropMarks.ledge(ledge.x(), ledge.y(), ledge.z(), wrong)));
+        assertFlags(problems(DropperFixtures.withCourse(p, turned), "EM"), "says its shaft is",
+                "whoever is put there would walk off the wrong side");
+    }
+
     // ---- rule 7: inside the half, and not too big ------------------------------------------------
 
     @Test
     void anOpOutsideTheHalfIsFound() {
         Plan p = easy();
         Box h = p.half();
-        assertFlags(problems(DropperFixtures.with(p, h.maxX() + 1, h.minY() + 5, h.minZ(), DropBlocks.shade(0, 0)), "E"),
+        assertFlags(problems(DropperFixtures.with(p, h.maxX() + 1, h.minY() + 5, h.minZ(), DropBlocks.shade(0, 0, 4)), "E"),
                 "1 block is outside the half", "nothing may be built outside the half");
     }
 
@@ -484,7 +498,7 @@ class DropperValidatorTest {
     void anObstacleTooCloseToTheWaterIsFound() {
         Plan p = easy();
         DropCheck.View v = DropperFixtures.view(p, 0, DropRules.Level.EASY);
-        Plan low = DropperFixtures.with(p, v.x1(), v.surfaceY() + 2, v.z1(), DropBlocks.shade(0, 0));
+        Plan low = DropperFixtures.with(p, v.x1(), v.surfaceY() + 2, v.z1(), DropBlocks.shade(0, 0, 4));
         assertFlags(problems(low, "E"), "an obstacle 2 over its water; at least 6 clear",
                 "the last metres over the splash are clear air");
     }
@@ -534,7 +548,7 @@ class DropperValidatorTest {
                         strip.add(new int[]{x1, row, z});
                     }
                 }
-                List<String> out = problems(DropperFixtures.withAll(p, strip, DropBlocks.shade(0, j)), "" + c);
+                List<String> out = problems(DropperFixtures.withAll(p, strip, DropBlocks.shade(0, j, 4)), "" + c);
                 assertFalse(out.isEmpty(), c + " plate " + (j + 1) + ": a hole a block too small is refused");
                 found += out.stream().anyMatch(o -> o.contains("opening of") || o.contains("touches")) ? 1 : 0;
             }

@@ -58,19 +58,35 @@ class DropBlocksTest {
     }
 
     @Test
-    void aPlateAndTheOneUnderItAreNeverNearInShade() {
+    void aPlateAndWhatShowsThroughItsHoleAreNeverNearInShade() {
         for (int level = 0; level < DropRules.MAX_LEVELS; level++) {
-            for (int plate = 0; plate < 12; plate++) {
-                double gap = Math.abs(lightness(DropBlocks.shade(level, plate))
-                        - lightness(DropBlocks.shade(level, plate + 1)));
-                assertTrue(gap >= 15, "level " + (level + 1) + ", plates " + (plate + 1) + " and " + (plate + 2)
-                        + " are " + gap + " apart in lightness, at least 15 (dark again after the lightest too)");
+            List<String> shades = DropBlocks.FAMILIES.get(DropBlocks.family(level)).shades();
+            for (DropRules.Level kind : DropRules.Level.values()) {
+                int plates = kind.layers();
+                String name = kind + " in " + DropBlocks.FAMILIES.get(DropBlocks.family(level)).name();
+                for (int plate = 0; plate + 1 < plates; plate++) {
+                    double gap = Math.abs(lightness(DropBlocks.shade(level, plate, plates))
+                            - lightness(DropBlocks.shade(level, plate + 1, plates)));
+                    assertTrue(gap >= 15, name + ", plates " + (plate + 1) + " and " + (plate + 2) + " are " + gap
+                            + " apart in lightness, at least 15 (dark again after the lightest too)");
+                }
+                String last = DropBlocks.shade(level, plates - 1, plates);
+                assertEquals(shades.get(shades.size() - 1), last, name + ": the last plate is the lightest");
+                for (double water : WATER) {
+                    double gap = Math.abs(lightness(last) - water);
+                    assertTrue(gap >= 12, name + ": its last plate is " + gap + " from the water under its hole");
+                }
             }
-            assertEquals(DropBlocks.shade(level, 0), DropBlocks.shade(level, 4), "after four shades the first again");
-            assertEquals(DropBlocks.FAMILIES.get(DropBlocks.family(level)).shades().get(0), DropBlocks.shade(level, 0),
-                    "the top plate is the darkest");
+            assertEquals(shades.get(0), DropBlocks.shade(level, 0, 8), "eight plates begin with the darkest");
+            assertEquals(shades.get(2), DropBlocks.shade(level, 0, 6), "the Swirl's six with the third");
         }
     }
+
+    /**
+     * How light a pool's water looks from over it, by day and under the lamps at night: the least and the most of it
+     * in the real client's pictures.
+     */
+    private static final double[] WATER = {30, 44};
 
     @Test
     void noTwoShaftsSideBySideShareAFamily() {

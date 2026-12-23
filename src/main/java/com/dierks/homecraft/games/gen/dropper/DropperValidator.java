@@ -40,8 +40,8 @@ import java.util.List;
  *       is the tier's shape: its drop, pool size, number of layers and clear air over the water, and a
  *       line kind's plates hang on its beat.</li>
  *   <li><b>The marks</b> follow {@link DropMarks#problems}, one level per letter of the mix, each
- *       ledge mark on its lime ledge and each pool mark over its water; {@code fallY} is under every
- *       pool's floor.</li>
+ *       ledge mark on its lime ledge, saying the way its shaft really is, and each pool mark over its
+ *       water; {@code fallY} is under every pool's floor.</li>
  *   <li><b>Every op is inside the half,</b> none twice, at most {@link #maxOps}.</li>
  *   <li><b>Palette lint:</b> full cubes only and invisible lamps ({@link DropBlocks#allowed}), and
  *       water only as a still source.</li>
@@ -249,6 +249,10 @@ public final class DropperValidator {
             return out;
         }
         DropCheck.View v = read.view();
+        DropProgram.Dir says = DropMarks.forward(DropMarks.ledgeOf(c, i));
+        if (says != null && says != v.forward()) {
+            out.add(name + "'s ledge mark says its shaft is " + says.word() + " of it; it is " + v.forward().word());
+        }
         // the tier's shape
         int drop = v.ledgeTop() - v.surfaceY();
         if (drop != tier.drop()) {

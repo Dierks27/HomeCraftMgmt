@@ -16,10 +16,10 @@ import java.util.Set;
  * never use lime, light blue concrete or gold.
  *
  * <p><b>Shades.</b> A shaft's plates are all of one colour family, and each is a clearly different shade
- * from the one over it: four shades from dark to light, then dark again ({@link #shade}). Looking down, a
- * plate and what shows through its hole are never the same tone, so the holes and the depth read at a
- * glance; the water at the end stays plain. {@code DropBlocksTest} pins how light each block is and how
- * far apart neighbours are. Shafts side by side never share a family ({@link #family}).
+ * from the one over it: four shades from dark to light, then dark again, and the last plate is always the
+ * lightest ({@link #shade}). Looking down, a plate and what shows through its hole are never the same tone,
+ * so the holes and the depth read at a glance, and the last hole stands out from the plain, darker water
+ * under it. {@code DropBlocksTest} pins how light each block is and how far apart neighbours are. Shafts side by side never share a family ({@link #family}).
  *
  * <p><b>Light.</b> The Games world's sky lights the top of a deep shaft and not its bottom, so invisible
  * lamps ({@link #LAMP}) stand over every plate and over the water, and the shades look the same all the way
@@ -96,9 +96,13 @@ public final class DropBlocks {
         return (DropperGeometry.column(level) + 2 * DropperGeometry.row(level)) % FAMILIES.size();
     }
 
-    /** The block of plate {@code plate} (0-based, top first) of level {@code level} (0-based). */
-    public static String shade(int level, int plate) {
-        return FAMILIES.get(family(level)).shades().get(plate % SHADES);
+    /**
+     * The block of plate {@code plate} (0-based, top first) of level {@code level} (0-based), which has
+     * {@code plates} of them. Counted from the water up, so that the last one is the lightest whatever their
+     * number: 4, 8 and 12 plates begin with the darkest shade, the Swirl's 6 with the third.
+     */
+    public static String shade(int level, int plate, int plates) {
+        return FAMILIES.get(family(level)).shades().get(Math.floorMod(plate - plates, SHADES));
     }
 
     /** Whether a block-data text is glass of any colour. */

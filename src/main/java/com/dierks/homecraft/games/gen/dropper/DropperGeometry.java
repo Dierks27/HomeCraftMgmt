@@ -60,7 +60,7 @@ public final class DropperGeometry {
     public static final int POOL_DEPTH = 3;
     /** A ledge is this many blocks a side. */
     public static final int LEDGE = 3;
-    /** A ledge mark's radius. */
+    /** A ledge mark's radius (a hair more says which way its shaft is: {@link DropMarks#forward}). */
     public static final double LEDGE_RADIUS = 2.5;
     /** The fall height is this far under the lowest pool's floor. */
     public static final int FALL_BELOW_FLOOR = 4;

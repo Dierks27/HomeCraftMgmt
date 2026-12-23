@@ -127,7 +127,8 @@ class DressArtTest {
     void everyPictureIsAFlatIconOnAClearSquare() throws IOException {
         Set<String> seen = new HashSet<>();
         for (String name : DressArt.names()) {
-            if (name.endsWith("_shadow") || name.equals(DressArt.HORN) || name.startsWith("skirt_")) {
+            if (name.endsWith("_shadow") || name.equals(DressArt.HORN) || name.equals(MirrorArt.NAME)
+                    || name.startsWith("skirt_")) {
                 continue;
             }
             BufferedImage img = image(DressArt.iconPath(name));

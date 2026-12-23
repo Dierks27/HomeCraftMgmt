@@ -51,6 +51,7 @@ import static com.dierks.homecraft.pack.Paint.shade;
  *   <li><b>The dresses' real skirts</b> ({@link SkirtArt}): a flared box model for each dress ({@code hcm:skirt_pink}),
  *   one spread over a lap ({@code hcm:skirt_pink_seated}) and a waistband with a bow ({@code hcm:skirt_pink_waist}), for
  *   a client with CraftBridge Client, which draws them on the wearer's body. Nobody else ever sees them, and the painted dress is the same for everyone.</li>
+ *   <li><b>The mirror for a house</b> ({@link MirrorArt}): {@code hcm:house_mirror}, a box model with three sheets.</li>
  *   <li>Two menu pictures: {@code hcm:wardrobe_mirror} and {@code hcm:wardrobe_off} (a hanger: take everything off).</li>
  * </ul>
  *
@@ -95,7 +96,7 @@ public final class DressArt {
 
     /**
      * Every model name here ({@code hcm:<name>}, an item definition each): each piece and its silhouette, the three
-     * extra pictures, the horn, and the dresses' skirts.
+     * extra pictures, the horn, the mirror for a house, and the dresses' skirts.
      */
     public static List<String> names() {
         List<String> out = new ArrayList<>();
@@ -106,6 +107,7 @@ public final class DressArt {
         out.addAll(EXTRA_ICONS);
         out.add(CALL + "_shadow");
         out.add(HORN);
+        out.add(MirrorArt.NAME);
         out.addAll(SkirtArt.names());
         return out;
     }
@@ -1135,6 +1137,17 @@ public final class DressArt {
                 + NS + ":item/" + DIR + "/" + HORN + "\"}}\n"), HORN, What.NAME));
         out.add(new PackFile(wornModelPath(HORN), utf8(modelJson(HORN, horn)), HORN, What.PATH));
         out.add(new PackFile(sheetPath(HORN), png(sheet(horn.swatches()), 16, 16), HORN, What.PATH));
+        // the mirror for a house: its model and its three sheets (drawn by an item display)
+        String mirror = MirrorArt.NAME;
+        out.add(new PackFile(ClubModels.itemPath(mirror), utf8("{\"model\":{\"type\":\"minecraft:model\",\"model\":\""
+                + NS + ":item/" + DIR + "/" + mirror + "\"}}\n"), mirror, What.NAME));
+        out.add(new PackFile(wornModelPath(mirror), utf8(MirrorArt.json()), mirror, What.PATH));
+        out.add(new PackFile(sheetPath(mirror), png(MirrorArt.sheet(), MirrorArt.SHEET, MirrorArt.SHEET), mirror,
+                What.PATH));
+        out.add(new PackFile(sheetPath(MirrorArt.PANELS), png(MirrorArt.panels(), MirrorArt.SHEET, MirrorArt.SHEET), mirror,
+                What.PATH));
+        out.add(new PackFile(sheetPath(MirrorArt.GLASS), png(MirrorArt.glass(), MirrorArt.SHEET, MirrorArt.SHEET), mirror,
+                What.PATH));
         // the dresses' real skirts: three box models each, in one sheet (drawn by CraftBridge Client)
         for (Piece p : DressCatalog.of(Kind.DRESS)) {
             String skirt = SkirtArt.name(p.id());

@@ -39,7 +39,11 @@ final class CastleScenes {
                     case HORSE, PANDA, FROG, PARROT -> s.body.type().name();
                     default -> s.body.type().name() + (s.body.baby() ? "_BABY" : "");
                 };
-                view.body(name, p, s.at.yaw(), s.body.scale()); // (one the game's shapes weren't written down for: nothing)
+                String skin = s.body.face() == null ? null : "player/slim/" + s.body.face();
+                view.body(name, skin, p, s.at.yaw(), s.body.scale());
+                if (s.body.type() == org.bukkit.entity.EntityType.MANNEQUIN) {
+                    view.gown(s.body.outfit(), p, s.at.yaw());
+                }
             }
         }
         to.getParentFile().mkdirs();

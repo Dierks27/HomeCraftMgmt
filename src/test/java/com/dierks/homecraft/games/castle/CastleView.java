@@ -438,6 +438,9 @@ final class CastleView {
             } else if (Files.exists(assets.resolve("textures/block/" + id + ".png"))) {
                 tex = tex("block/" + id);
                 boxes.add(new double[]{0, 0, 0, 16, 16, 16, 0, 0});
+            } else if (Files.exists(assets.resolve("textures/block/" + id + "_side.png"))) { // a froglight
+                tex = tex("block/" + id + "_side");
+                boxes.add(new double[]{0, 0, 0, 16, 16, 16, 0, 0});
             } else { // a block with a shape of its own (a chest, a vase, a bush): as an item it faces south
                 for (Quad q : look("minecraft:" + id + "[facing=south,axis=y,waterlogged=false,cracked=false]").quads()) {
                     double[][] c = {q.o, add(q.o, q.u), add(q.o, q.v)};
@@ -495,6 +498,11 @@ final class CastleView {
      * written to (a line a face: name, skin, then x y z u v for each corner, standing at 0 and facing south).
      */
     void body(String name, double[] p, double yaw, double scale) throws IOException {
+        body(name, null, p, yaw, scale);
+    }
+
+    /** {@link #body(String, double[], double, double)} with another skin ({@code null}: its own). */
+    void body(String name, String skin, double[] p, double yaw, double scale) throws IOException {
         if (mobs == null) {
             mobs = new HashMap<>();
             String file = System.getenv("HCM_MOBS");
@@ -542,9 +550,76 @@ final class CastleView {
             }
             if (tl != null && tr != null && bl != null) {
                 loose(java.util.Arrays.copyOf(tl, 3), java.util.Arrays.copyOf(tr, 3), java.util.Arrays.copyOf(bl, 3),
-                        tex("entity/" + mobSkins.get(name)), new double[]{u0 * 16, v0 * 16, u1 * 16, v1 * 16}, 0xFFFFFF,
+                        tex("entity/" + (skin == null ? mobSkins.get(name) : skin)), new double[]{u0 * 16, v0 * 16, u1 * 16, v1 * 16}, 0xFFFFFF,
                         light);
             }
+        }
+    }
+
+    /**
+     * What a person has on from the Wardrobe (piece ids), over a {@code body} at the same place: the layers and models the
+     * pack draws it with, wings left out.
+     */
+    void gown(List<String> outfit, double[] p, double yaw) {
+        double light = lightAt(new double[]{p[0], p[1] + 0.3, p[2]}, -1);
+        for (String id : outfit) {
+            com.dierks.homecraft.dressup.Piece piece = com.dierks.homecraft.dressup.DressCatalog.get(id);
+            switch (piece.kind()) {
+                case DRESS -> {
+                    Tex skirt = new Tex(64, 32, com.dierks.homecraft.pack.DressArt.skirt(piece));
+                    Tex bodice = new Tex(64, 32, com.dierks.homecraft.pack.DressArt.bodice(piece));
+                    legs(p, yaw, 0.5, skirt, light);
+                    layer(p, yaw, -4, 12, 8, 0.5, 16, skirt, light);
+                    layer(p, yaw, -4, 12, 8, 1, 16, bodice, light);
+                    layer(p, yaw, -8, 12, 4, 1, 40, bodice, light);
+                    layer(p, yaw, 4, 12, 4, 1, 40, bodice, light);
+                }
+                case SHOES -> legs(p, yaw, 1, new Tex(64, 32, com.dierks.homecraft.pack.DressArt.shoes(piece)), light);
+                case HEAD -> {
+                    double k = 0.625 / 16; // a head's model is drawn about its middle, its front to the north
+                    for (double[] b : com.dierks.homecraft.pack.DressArt.boxes(id)) {
+                        double[] lo = {-(b[3] - 8) * k, 1.75 + (b[1] - 8) * k, -(b[5] - 8) * k};
+                        double[] hi = {-(b[0] - 8) * k, 1.75 + (b[4] - 8) * k, -(b[2] - 8) * k};
+                        box(p, yaw, lo, hi, 0, 0, 0, 0, 0, new Tex(1, 1, new int[]{0xFFFFFFFF}), (int) b[6], light);
+                    }
+                }
+                default -> {
+                }
+            }
+        }
+    }
+
+    private void legs(double[] p, double yaw, double out, Tex tex, double light) {
+        layer(p, yaw, -4, 0, 4, out, 0, tex, light);
+        layer(p, yaw, 0, 0, 4, out, 0, tex, light);
+    }
+
+    /** A box of the armour's model: 12 high and 4 deep, {@code wide} from {@code x}, standing at {@code y} (pixels). */
+    private void layer(double[] p, double yaw, double x, double y, double wide, double out, int u, Tex tex, double light) {
+        box(p, yaw, new double[]{(x - out) / 16, (y - out) / 16, (-2 - out) / 16},
+                new double[]{(x + wide + out) / 16, (y + 12 + out) / 16, (2 + out) / 16}, u, 16, wide, 12, 4, tex, 0xFFFFFF,
+                light);
+    }
+
+    /** A box round somebody at {@code p}, its sheet laid out as the game's boxes are; with no size, all in one colour. */
+    private void box(double[] p, double yaw, double[] lo, double[] hi, double u, double v, double w, double h, double d, Tex tex,
+                     int tint, double light) {
+        double a = Math.toRadians(yaw);
+        double[][] c = new double[8][];
+        for (int i = 0; i < 8; i++) {
+            double x = (i & 1) == 0 ? lo[0] : hi[0];
+            double z = (i & 4) == 0 ? lo[2] : hi[2];
+            c[i] = new double[]{p[0] + x * Math.cos(a) - z * Math.sin(a), p[1] + ((i & 2) == 0 ? lo[1] : hi[1]),
+                    p[2] + x * Math.sin(a) + z * Math.cos(a)};
+        }
+        // front, its right, its left, back, top: the corners at the picture's top left, top right and bottom left
+        int[][] f = {{6, 7, 4}, {2, 6, 0}, {7, 3, 5}, {3, 2, 1}, {2, 3, 6}};
+        double[][] at = {{u + d, v + d, w, h}, {u, v + d, d, h}, {u + d + w, v + d, d, h}, {u + 2 * d + w, v + d, w, h},
+                {u + d, v, w, d}};
+        for (int i = 0; i < f.length; i++) {
+            double[] uv = w == 0 ? new double[]{0, 0, 16, 16} : new double[]{at[i][0] / 4, at[i][1] / 2,
+                    (at[i][0] + at[i][2]) / 4, (at[i][1] + at[i][3]) / 2};
+            loose(c[f[i][0]], c[f[i][1]], c[f[i][2]], tex, uv, tint, light);
         }
     }
 

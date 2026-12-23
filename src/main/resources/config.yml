@@ -3365,7 +3365,7 @@ games:
   # hall, a tea room, a ballroom, a library and a tower to climb. Your things stay safe at home and come
   # back with you; one tap on a pink door, the bed in the tower or the Home item takes you back. Nobody
   # can be hurt, and falls turn into a slow float.
-  # The tea party is in; the ball and the lost tiara are still to come.
+  # A tea party, a ball and a hunt for the lost tiara, each at the player's own level (turtle, rabbit, fox).
   castle:
     # true = the castle builds itself; nothing happens while games.enabled is false.
     enabled: true

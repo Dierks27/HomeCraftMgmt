@@ -1186,7 +1186,7 @@ final class TeaParty implements CastleRoom {
             TeaRules.Kind kind = courses.get(i).kind();
             boolean bright = i < rules.finishedCourses() || on && i == rules.finishedCourses();
             set.props().put("menu." + i, Prop.art(kind == null ? "castle_menu_star" : MENU.get(kind), at).scale(0.7)
-                    .light(bright ? 15 : 5));
+                    .light(bright ? 15 : 7));
             int n = i + 1;
             if (level == SkillLevel.HARD && kit.visitors().stream().anyMatch(p -> best(p) == n)) {
                 set.props().grow("best." + i, Prop.art("castle_crown", at.plus(0, 0.78, 0)).scale(0.7).light(15)

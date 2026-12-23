@@ -81,7 +81,7 @@ final class LevelStand {
             Spot here = at.ahead(0, (l.ordinal() - 1) * apart); // from the left, as one sees them
             set.props().put(name(l) + ".stand", Prop.art("castle_level_stand", here).scale(foot));
             Spot seat = here.plus(0, SEAT * foot, 0);
-            Prop animal = Prop.art(art(l), seat).scale(is ? BIG : SMALL).light(is ? 15 : 4);
+            Prop animal = Prop.art(art(l), seat).scale(is ? BIG : SMALL).light(is ? 15 : 7);
             if (is && set.props().has(name(l)) && set.props().get(name(l)).light() != 15) {
                 set.props().take(name(l)); // it grows into its new size
             }

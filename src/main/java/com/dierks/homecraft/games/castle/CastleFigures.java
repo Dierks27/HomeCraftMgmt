@@ -144,6 +144,10 @@ final class CastleFigures {
             if (id != null && key != null) {
                 taps.mark(id, key);
             }
+            boxUp();
+        }
+
+        private void boxUp() {
             if (box != null) {
                 boxId = stage.stand(box, at);
                 boxAt = at;
@@ -170,8 +174,15 @@ final class CastleFigures {
         Figure tap(String key, double width, double height) {
             this.key = key;
             this.box = new TapBox(width, height);
-            down();
-            up();
+            if (id != null) { // they stay as they are: somebody who came down on another stool doesn't blink
+                taps.mark(id, key);
+            }
+            if (boxId != null) {
+                taps.unmark(boxId);
+                stage.away(boxId);
+                boxId = null;
+            }
+            boxUp();
             return this;
         }
 

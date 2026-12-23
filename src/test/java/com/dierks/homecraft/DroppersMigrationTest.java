@@ -47,7 +47,10 @@ class DroppersMigrationTest {
         YamlConfiguration c = LayoutFixtures.v0700();
         List<String> log = new ArrayList<>(MOVED);
         log.add("Config migration: config_revision 30 → 31.");
+        log.add("Config migration: Hide and Seek gives no hints any more, so hint_after_seconds, hint_every_seconds, warmer_colder"
+                + " went from games.hide_seek."); // 0.75.0
         assertEquals(log, migrate(c));
+        assertFalse(c.saveToString().contains("warmer_colder"), "nor is any of the hints' settings left to be told as a typo");
         YamlConfiguration after = LayoutFixtures.reread(c);
         YamlConfiguration bundled = LayoutFixtures.bundled();
         assertEquals(bundled.getConfigurationSection("games.fresh").getValues(true).keySet(),

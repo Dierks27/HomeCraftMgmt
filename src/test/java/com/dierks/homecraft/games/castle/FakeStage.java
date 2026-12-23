@@ -558,8 +558,8 @@ final class FakeStage implements CastleStage, CastleScreens {
     }
 
     @Override
-    public void wardrobe(Player player) {
-        screens.add("wardrobe");
+    public void wardrobe(Player player, com.dierks.homecraft.dressup.WardrobePage page) {
+        screens.add("wardrobe" + (page == null ? "" : " " + page));
     }
 
     // ---- questions ------------------------------------------------------------------------------------------------------------------

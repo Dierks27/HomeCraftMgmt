@@ -552,4 +552,14 @@ class DressRulesTest {
         assertTrue(DressRules.goesOn(rose, hers));
         assertFalse(DressRules.goesOn(null, hers));
     }
+
+    @Test
+    void aTiaraEarnedAtTheCastlesMirrorIsNotPutOnWhoeverCameForATuxedo() {
+        Piece star = DressCatalog.get("tiara_star");
+        assertFalse(DressRules.goesOnAtMirror(star, Outfit.NONE, WardrobePage.GENTLEMAN), "he tapped the tuxedo");
+        assertFalse(DressRules.goesOnAtMirror(star, Outfit.NONE, null), "or Lady Thimble");
+        assertTrue(DressRules.goesOnAtMirror(star, Outfit.NONE, WardrobePage.PRINCESS), "she tapped the dress");
+        assertTrue(DressRules.goesOnAtMirror(star, Outfit.of(List.of("dress_pink")), null), "the mirror upstairs");
+        assertFalse(DressRules.goesOnAtMirror(star, Outfit.of(List.of("suit_tuxedo")), null));
+    }
 }

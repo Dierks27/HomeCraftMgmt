@@ -1,8 +1,10 @@
 package com.dierks.homecraft.games.castle;
 
+import com.dierks.homecraft.dressup.WardrobePage;
 import com.dierks.homecraft.games.castle.CastleProps.Prop;
 import com.dierks.homecraft.games.castle.CastleSite.Area;
 import com.dierks.homecraft.games.castle.CastleSite.Spot;
+import com.dierks.homecraft.pack.CastleSignArt;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.entity.Player;
@@ -17,8 +19,9 @@ import java.util.UUID;
  * <ul>
  *   <li>whoever arrives dressed up, in a gown or in a suit, gets a little sparkle of their own;</li>
  *   <li>for whoever is in plain clothes a dressing mirror stands on the plaza beside Lady Thimble, a dress and a suit
- *   hopping in it in turn, which only they see: one tap opens the Wardrobe. It is a picture, never a closed door: no gate,
- *   path or game waits for it;</li>
+ *   hopping in it in turn, which only they see: one tap opens the Wardrobe at the page of the one they tapped (whoever taps the
+ *   tuxedo is shown suits, whatever page was open last). It is a picture, never a closed door: no gate, path or game waits
+ *   for it;</li>
  *   <li>and whoever dresses up while they are here is noticed at once: the same sparkle, and a bow from Lady Thimble when she
  *   is near.</li>
  * </ul>
@@ -26,14 +29,21 @@ import java.util.UUID;
  */
 final class CastleWelcome implements CastleRoom {
 
-    static final String KEY = "dressup";
+    /** A tap on the dress in the mirror, and one on the suit. */
+    static final String GOWN = "dressup.gown";
+    static final String SUIT = "dressup.suit";
     /**
      * From Lady Thimble's place on the plaza to the mirror: beside the straight way to the gate, on the left, where nobody's
      * own hand is before it, and in sight of whoever arrives.
      */
     static final double SIDE = -3.2;
     static final double BACK = -2.8;
-    private static final double SCALE = 1.3;
+    /** As big as the gallery's: the frame is 1.8 wide and its opening 1.28. */
+    private static final double SCALE = CastleSignArt.MIRROR_SCALE;
+    /** From the mirror's middle to the middle of either picture, and to the middle of either's tap box. */
+    private static final double PICTURE = 0.32;
+    private static final double BOX = 0.46;
+    static final double BOX_WIDE = 0.75;
     /** Ticks from arriving until the sparkle. */
     static final int SPARKLE = 12;
     private static final String PROP = "dressup.";
@@ -47,11 +57,14 @@ final class CastleWelcome implements CastleRoom {
     CastleWelcome(CastleKit kit) {
         this.kit = kit;
         this.set = kit.set();
-        kit.taps().answer(KEY, tap -> {
-            if (wants(kit, tap.player())) { // nobody else sees the mirror
-                open(kit, tap.player());
-            }
-        });
+        kit.taps().answer(GOWN, tap -> tapped(tap.player(), WardrobePage.PRINCESS));
+        kit.taps().answer(SUIT, tap -> tapped(tap.player(), WardrobePage.GENTLEMAN));
+    }
+
+    private void tapped(Player player, WardrobePage page) {
+        if (wants(kit, player)) { // nobody else sees the mirror
+            open(kit, player, page);
+        }
     }
 
     /** How {@code player} is dressed; somebody who can't dress up counts as if they were. */
@@ -69,10 +82,10 @@ final class CastleWelcome implements CastleRoom {
         return area == Area.GARDEN || area == Area.HALL;
     }
 
-    /** The Wardrobe, with a chime. */
-    static void open(CastleKit kit, Player player) {
+    /** The Wardrobe, with a chime: at {@code page}, or ({@code null}) at the one they used last. */
+    static void open(CastleKit kit, Player player, WardrobePage page) {
         kit.stage().sound(player, "block.amethyst_block.chime", 0.8, 1.5);
-        kit.screens().wardrobe(player);
+        kit.screens().wardrobe(player, page);
     }
 
     /** Where the mirror stands: beside the way, turned to where people arrive. */
@@ -143,12 +156,13 @@ final class CastleWelcome implements CastleRoom {
     private void stand() {
         Spot at = mirror(kit.site());
         put("frame", Prop.art("castle_mirror", at.ahead(0.59, 0)).scale(SCALE).light(15));
-        put("glass", Prop.item(Material.PACKED_ICE, at.ahead(0.5, 0)).stretch(1.5, 1.98, 0.05).light(15));
-        put("gown", Prop.model("hcm:dress_pink", Material.PINK_DYE, at.ahead(0.58, 0)).scale(0.72).shift(0.36, 0.55, 0)
+        put("glass", Prop.item(Material.PACKED_ICE, at.ahead(0.5, 0)).stretch(1.6, 2.6, 0.05).light(15));
+        put("gown", Prop.model("hcm:dress_pink", Material.PINK_DYE, at.ahead(0.58, 0)).scale(0.62).shift(PICTURE, 0.95, 0)
                 .light(15));
-        put("suit", Prop.model("hcm:suit_tuxedo", Material.BLACK_DYE, at.ahead(0.58, 0)).scale(0.72).shift(-0.36, 0.55, 0)
+        put("suit", Prop.model("hcm:suit_tuxedo", Material.BLACK_DYE, at.ahead(0.58, 0)).scale(0.62).shift(-PICTURE, 0.95, 0)
                 .light(15));
-        set.props().tap(PROP + "tap", at.ahead(0.5, 0), 1.8, 2.6, KEY);
+        set.props().tap(PROP + "tap.gown", at.ahead(0.5, BOX), BOX_WIDE, 2.75, GOWN);
+        set.props().tap(PROP + "tap.suit", at.ahead(0.5, -BOX), BOX_WIDE, 2.75, SUIT);
         if (!up) {
             up = true;
             petals(at);

@@ -112,6 +112,8 @@ final class RoyalBall implements CastleRoom {
     /** The frog that plays, or -1; and which ball this is, so nothing meant for the last one touches the next. */
     private int frog = -1;
     private int ball;
+    /** How often couples have come: they take turns from one ball to the next, and from one visit to the next. */
+    private int turns;
     /** Who tapped the frog. */
     private UUID caller;
     /** What is being shown: these steps, the one it is at (or one of the two below), and ticks since that. */
@@ -347,7 +349,7 @@ final class RoyalBall implements CastleRoom {
     // ---- the couples ------------------------------------------------------------------------------------------------------------
 
     private void couples() {
-        List<Body> now = DANCERS.get(ball % DANCERS.size());
+        List<Body> now = DANCERS.get(turns++ % DANCERS.size());
         for (int i = 0; i < COUPLED; i++) {
             Spot at = waltz(i, 0);
             set.figures().add("dancer." + i, now.get(i), at).tap(DANCER + i, 0.8, 1.95);

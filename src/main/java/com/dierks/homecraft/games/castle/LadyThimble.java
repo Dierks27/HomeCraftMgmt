@@ -37,6 +37,8 @@ final class LadyThimble implements CastleRoom {
     static final double GO = 5;
     /** Nobody comes for so many seconds: she goes on alone and waits there. */
     static final int PATIENCE = 25;
+    /** The same while they are still in plain clothes: choosing what to wear takes its time. */
+    static final int DRESSING_UP = 75;
     /** Nobody goes up to another evening's present for so many seconds: then it is this evening's turn. */
     static final int PRESENT = 60;
     private static final String NAME = "lady";
@@ -66,6 +68,8 @@ final class LadyThimble implements CastleRoom {
 
     private long greeted = Long.MIN_VALUE / 2;
     private UUID guest;
+    /** How whoever she greeted last came: two in gowns are greeted together, anybody else has a bow of their own. */
+    private Dressed greetedAs;
     /** From the hall's middle to where she is, as she walked it. */
     private List<Spot> trail = List.of();
     private boolean walking;
@@ -104,12 +108,14 @@ final class LadyThimble implements CastleRoom {
         long now = clock.getAsLong();
         Dressed look = CastleWelcome.look(kit, player);
         if (now - greeted < AGAIN_MS && set.figures().get(NAME) != null) {
-            if (look == Dressed.SUIT) { // a gentleman who comes with somebody is not passed over
+            if (look == Dressed.SUIT || look == Dressed.GOWN && greetedAs != Dressed.GOWN) {
+                // a gentleman who comes with somebody is not passed over, nor a princess who comes after him
                 admire(player, look);
             }
             return;
         }
         greeted = now;
+        greetedAs = look;
         guest = player.getUniqueId();
         Spot at = kit.site().ways().get(0).get(0);
         Spot them = kit.stage().where(player);
@@ -135,7 +141,11 @@ final class LadyThimble implements CastleRoom {
         });
         if (look == Dressed.SUIT) {
             set.after(45, () -> {
+                Spot him = kit.stage().where(player);
                 if (still(lady)) {
+                    if (him != null) {
+                        lady.face(him); // she may have bowed to somebody else meanwhile
+                    }
                     lady.bow(); // twice, for a gentleman
                 }
             });
@@ -157,16 +167,18 @@ final class LadyThimble implements CastleRoom {
     /** Her bow, with two chimes; for a gentleman three low notes of a harp, and a bow tie in her cloud. */
     private void bow(Figure lady, Dressed look) {
         lady.bow();
-        if (look != Dressed.SUIT) {
-            kit.stage().sound(lady.at(), "block.note_block.chime", 0.8, 1.2);
-            kit.stage().sound(lady.at(), "block.note_block.chime", 0.8, 1.5);
-            return;
+        if (look == Dressed.SUIT) {
+            show(lady, BOW_TIE);
         }
-        show(lady, BOW_TIE);
-        harp(lady.at());
+        notes(lady.at(), look);
     }
 
-    private void harp(Spot at) {
+    private void notes(Spot at, Dressed look) {
+        if (look != Dressed.SUIT) {
+            kit.stage().sound(at, "block.note_block.chime", 0.8, 1.2);
+            kit.stage().sound(at, "block.note_block.chime", 0.8, 1.5);
+            return;
+        }
         double[] notes = {0.8, 1.0, 1.2};
         for (int i = 0; i < notes.length; i++) {
             double pitch = notes[i];
@@ -175,8 +187,8 @@ final class LadyThimble implements CastleRoom {
     }
 
     /**
-     * Somebody has just dressed up, or a gentleman came while she was greeting others: she turns to them and bows, when she
-     * is near and not on her way; a gentleman hears the harp in any case.
+     * Somebody has just dressed up, or came while she was greeting somebody else: she turns to them and bows, when she is
+     * near, standing still for it when she is on her way; if she is far off, or wanted, they hear her greeting all the same.
      */
     void admire(Player player, Dressed look) {
         Figure lady = set.figures().get(NAME);
@@ -184,16 +196,18 @@ final class LadyThimble implements CastleRoom {
         if (lady == null || them == null) {
             return;
         }
-        if (walking || busy > 0 || them.from(lady.at()) > SEES) {
-            if (look == Dressed.SUIT) {
-                harp(them);
-            }
+        if (busy > 0 || them.from(lady.at()) > SEES) {
+            notes(them, look);
             return;
+        }
+        if (walking) {
+            lady.pause(true);
+            alone = 1; // they are about to come along: her patience begins anew
         }
         busy = 3; // she leads nobody on meanwhile
         set.after(BOW_LATER, () -> {
             Spot now = kit.stage().where(player);
-            if (still(lady) && now != null && !walking) {
+            if (still(lady) && now != null) {
                 lady.face(now);
                 bow(lady, look);
             }
@@ -369,7 +383,9 @@ final class LadyThimble implements CastleRoom {
             // behind her on the way, or gone off somewhere else: she waits a while, then goes ahead to wait there
             double far = them == null ? 0 : them.from(lady.at());
             boolean waits = alone > 0 ? far > GO : far > WAIT;
-            if (waits && alone < PATIENCE) {
+            boolean plain = guest != null && kit.visitors().stream()
+                    .anyMatch(p -> p.getUniqueId().equals(guest) && CastleWelcome.wants(kit, p));
+            if (waits && alone < (plain ? DRESSING_UP : PATIENCE)) {
                 alone++;
                 lady.pause(true);
                 lady.face(them);
@@ -416,7 +432,7 @@ final class LadyThimble implements CastleRoom {
             kit.stage().sound(lady.at(), "block.note_block.bell", 0.6, 1.4);
             kit.stage().sparkle(lady.at().plus(0, 2.1, 0), Particle.HEART, 1, 0.2, 0);
             if (CastleWelcome.wants(kit, tap.player())) { // the mirror beside her is meant for them
-                CastleWelcome.open(kit, tap.player());
+                CastleWelcome.open(kit, tap.player(), null);
             }
         }
     }
@@ -436,6 +452,7 @@ final class LadyThimble implements CastleRoom {
     public void stop() {
         greeted = Long.MIN_VALUE / 2;
         guest = null;
+        greetedAs = null;
         trail = List.of();
         walking = false;
         led = false;

@@ -61,7 +61,7 @@ final class CastleScenery implements CastleRoom {
         kit.taps().answer(UNICORN, tap -> hello());
         kit.taps().answer(MIRROR, tap -> {
             kit.stage().sound(tap.player(), "block.amethyst_block.chime", 0.8, 1.5);
-            kit.screens().wardrobe(tap.player());
+            kit.screens().wardrobe(tap.player(), null);
         });
     }
 

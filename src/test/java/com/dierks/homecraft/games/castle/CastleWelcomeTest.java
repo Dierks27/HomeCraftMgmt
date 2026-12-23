@@ -85,14 +85,17 @@ class CastleWelcomeTest {
         stage.run(40);
         assertFalse(stage.sees(lilah).contains("castle_mirror"), stage.sees(lilah).toString());
         assertTrue(stage.sees(dad).contains("castle_mirror"));
-        stage.tap(lilah, CastleWelcome.KEY);
+        stage.tap(lilah, CastleWelcome.SUIT);
+        stage.tap(lilah, CastleWelcome.GOWN);
         assertEquals(List.of(), stage.screens, "nor opened by them: they would not know why");
-        stage.tap(dad, CastleWelcome.KEY);
-        assertEquals(List.of("wardrobe"), stage.screens, "one tap opens the Wardrobe");
+        stage.tap(dad, CastleWelcome.SUIT);
+        assertEquals(List.of("wardrobe GENTLEMAN"), stage.screens, "a tap on the tuxedo opens the page with the suits");
+        stage.tap(dad, CastleWelcome.GOWN);
+        assertEquals("wardrobe PRINCESS", stage.screens.get(1), "one on the dress the page with the dresses");
         stage.tap(dad, "hostess");
-        assertEquals(List.of("wardrobe", "wardrobe"), stage.screens, "Lady Thimble opens it for him too");
+        assertEquals("wardrobe", stage.screens.get(2), "Lady Thimble opens it for him too, at the page he used last");
         stage.tap(lilah, "hostess");
-        assertEquals(2, stage.screens.size());
+        assertEquals(3, stage.screens.size());
         // she leads on as always: nothing waits for him
         stage.run(80);
         assertTrue(stage.sees(dad).contains("castle_teapot"), "off to tea: " + stage.sees(dad));
@@ -116,12 +119,74 @@ class CastleWelcomeTest {
         assertEquals(1, heard("END_ROD"));
         assertFalse(stage.sees(dad).contains("castle_mirror"), "no need of it any more");
         assertEquals(3, heard("block.note_block.harp"), "and Lady Thimble bows to a gentleman");
-        assertEquals(0, stage.standing.values().stream().filter(s -> s.thing instanceof TapBox b && b.width() == 1.8).count());
+        assertEquals(0, stage.standing.values().stream().filter(s -> s.thing instanceof TapBox b && b.width() == CastleWelcome.BOX_WIDE).count());
         // a change from one suit into another is only a change
         stage.heard.clear();
         stage.outfits.put("Dad", List.of("suit_prince"));
         stage.run(60);
         assertEquals(0, heard("END_ROD"));
+    }
+
+    @Test
+    void whoeverTakesTheirTimeToDressUpIsBowedToAsWell() {
+        for (List<String> outfit : List.of(TUXEDO, List.of("dress_pink"))) {
+            boolean suit = outfit == TUXEDO;
+            for (int wait : new int[]{60, 100, 140, 200, 400, 1000}) {
+                String what = outfit + " after " + wait;
+                Player p = join("P" + wait + suit, List.of());
+                stage.run(wait);
+                stage.heard.clear();
+                stage.outfits.put(p.getName(), outfit);
+                int bows = 0;
+                boolean tie = false;
+                double yaw = 999;
+                for (int i = 0; i < 60; i++) {
+                    stage.run(1);
+                    tie |= stage.sees(p).contains("castle_bow_tie");
+                    if (thimble().pose == Pose.BOW) {
+                        bows++;
+                        yaw = thimble().at.yaw() - thimble().at.facing(stage.where(p)).yaw();
+                    }
+                }
+                assertTrue(bows > 5, what + ": she bows");
+                assertEquals(0, yaw, 1, what + ": to them");
+                assertEquals(suit, tie, what);
+                assertTrue(heard(suit ? "block.note_block.harp" : "block.note_block.chime") >= 2, what);
+                stage.run(60);
+                assertFalse(stage.sees(p).contains("castle_bow_tie"), what);
+                assertTrue(stage.sees(p).contains("castle_teapot"), what + ": and then she leads on");
+                stage.leave(p);
+            }
+        }
+    }
+
+    @Test
+    void aPrincessWhoComesAfterAGentlemanIsNotPassedOver() {
+        Player dad = join("Dad", TUXEDO);
+        stage.run(4);
+        Player lilah = join("Lilah", List.of("dress_pink"));
+        stage.run(24);
+        assertEquals(3, heard("block.note_block.harp"), "his greeting");
+        assertEquals(2, heard("block.note_block.chime"), "and hers");
+        assertEquals(thimble().at.facing(stage.where(lilah)).yaw(), thimble().at.yaw(), 1, "a bow to her");
+        assertEquals(Pose.BOW, thimble().pose);
+        stage.run(20);
+        assertEquals(thimble().at.facing(stage.where(dad)).yaw(), thimble().at.yaw(), 1, "and his second one is to him");
+        stage.run(60);
+        assertTrue(stage.sees(lilah).contains("castle_teapot"));
+        assertFalse(stage.sees(lilah).contains("castle_bow_tie"));
+    }
+
+    @Test
+    void theTwoPicturesInTheMirrorHaveATapEach() {
+        join("Dad", List.of());
+        List<FakeStage.Standing> boxes = stage.standing.values().stream()
+                .filter(s -> s.thing instanceof TapBox b && b.width() == CastleWelcome.BOX_WIDE).toList();
+        assertEquals(2, boxes.size());
+        Spot a = boxes.get(0).at;
+        Spot b = boxes.get(1).at;
+        assertTrue(Math.max(Math.abs(a.x() - b.x()), Math.abs(a.z() - b.z())) >= CastleWelcome.BOX_WIDE,
+                "they don't overlap: " + a + " " + b);
     }
 
     @Test
@@ -179,7 +244,7 @@ class CastleWelcomeTest {
         assertFalse(stage.sees(lilah).contains("castle_bow_tie"), stage.sees(lilah).toString());
         assertTrue(stage.sees(dad).contains("castle_teapot"));
         assertEquals(1, stage.standing.values().stream().filter(s -> s.body != null).count(), "one hostess");
-        // somebody who comes while she is on her way: she isn't stopped, he hears the harp
+        // somebody who comes while she is on her way hears the harp as well
         stage.heard.clear();
         join("Uncle", List.of("suit_velvet"));
         stage.run(30);
@@ -192,7 +257,7 @@ class CastleWelcomeTest {
         Spot at = CastleWelcome.mirror(site);
         double x = at.x() - site.box().minX();
         double z = at.z() - site.box().minZ();
-        assertTrue(x + 0.75 < 38.2, "clear of the straight way to the gate (x 38 to 42): " + x);
+        assertTrue(x + 0.9 * Math.cos(Math.toRadians(at.yaw())) < 38.2, "clear of the straight way to the gate (x 38 to 42): " + x);
         assertEquals(at.facing(site.arrival(0)).yaw(), at.yaw(), "its face to whoever arrives");
         double off = Math.toDegrees(Math.atan2(site.arrival(0).x() - at.x(), site.arrival(0).z() - at.z()));
         assertTrue(off > 15 && off < 38, "in sight on arriving, and on the left, clear of their own hand: " + off);

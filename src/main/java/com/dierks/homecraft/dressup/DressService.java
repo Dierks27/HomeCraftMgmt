@@ -761,13 +761,18 @@ public final class DressService implements Listener {
 
     /** The moment a goal's piece is earned: a title, a jingle, sparkles, and it goes on where it belongs. */
     public void earned(Player p, Piece prize) {
+        earned(p, prize, DressRules.goesOn(prize, outfit(p.getUniqueId())));
+    }
+
+    /** {@link #earned(Player, Piece)}, and whether it goes on by itself is said. */
+    public void earned(Player p, Piece prize, boolean on) {
         p.showTitle(Title.title(Text.of("&d✦ " + prize.name() + " ✦"), Text.of("&fIt's yours!"),
                 Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(700))));
         p.sendMessage(Text.of("&dYou earned the " + prize.name() + "! &7It is in your wardrobe (/hcm wardrobe)."));
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
         p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
         sparkle(p);
-        if (DressRules.goesOn(prize, outfit(p.getUniqueId()))) {
+        if (on) {
             wear(p, prize);
         }
     }

@@ -438,6 +438,16 @@ public final class DressRules {
         return true;
     }
 
+    /**
+     * The same for what the first tap on one of the castle's mirrors earns (the Star Tiara), {@code page} being the picture
+     * that was tapped, or null: those mirrors are where somebody in plain clothes comes to dress up, so on somebody with no
+     * dress and no suit it goes only when they tapped the dress. A tiara is nothing for whoever came for a tuxedo.
+     */
+    public static boolean goesOnAtMirror(Piece prize, Outfit outfit, WardrobePage page) {
+        boolean plain = outfit == null || outfit.get(Kind.DRESS) == null;
+        return goesOn(prize, outfit) && (page == WardrobePage.PRINCESS || page == null && !plain);
+    }
+
     /** How a buy ends. */
     public enum Buy {
         /** Bought: the row and the tokens in one write. */

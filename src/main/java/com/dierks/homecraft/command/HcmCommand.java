@@ -1227,12 +1227,14 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
             case "pallet" -> item = plugin.items().pallet();
             case "arcade" -> item = plugin.items().arcade();
             case "muffler", "sound_muffler" -> item = plugin.items().soundMuffler();
+            case "mirror", "wardrobe_mirror" -> item = com.dierks.homecraft.food.KitchenItems.look(
+                    com.dierks.homecraft.dressup.MirrorItem.ID, 1, false); // whoever gets it draws it in a moment
             case "golem_brush", "golembrush", "brush" -> item = plugin.golems() == null || !plugin.golems().enabled()
                     ? null : plugin.golems().brush(); // off (golem.enabled): a brush that did nothing would only puzzle
             default -> {
                 sender.sendMessage(Text.of("&cUnknown item '" + args[1]
                         + "'. Use printer, pc, card, filament, pack, prize, binder, vending, display, "
-                        + "mailbox [variant], pallet, arcade, muffler, or golem_brush."));
+                        + "mailbox [variant], pallet, arcade, muffler, mirror, or golem_brush."));
                 return;
             }
         }
@@ -2487,7 +2489,7 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
             }
         } else if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
             addMatches(out, args[1], "printer", "binder", "pc", "card", "filament", "pack", "prize", "vending", "display",
-                    "mailbox", "pallet", "arcade", "muffler", "golem_brush");
+                    "mailbox", "pallet", "arcade", "muffler", "mirror", "golem_brush");
         } else if (args.length == 3 && args[0].equalsIgnoreCase("give")
                 && args[1].equalsIgnoreCase("prize")) {
             String prefix = args[2].toLowerCase(Locale.ROOT);

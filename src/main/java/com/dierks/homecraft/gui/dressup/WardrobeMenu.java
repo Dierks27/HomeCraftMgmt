@@ -37,7 +37,7 @@ import java.util.UUID;
  * everything off. A tap on a silhouette shows how it is got: a page that asks "buy it?" with its price in tokens and a
  * green and a red button, or the picture of its goal with how many are left. The unicorn is under the rows.
  *
- * <p>Opened by {@code /hcm wardrobe} and by tapping the mirror in the Clubhouse. A games screen ({@link GameScreen}), so
+ * <p>Opened by {@code /hcm wardrobe} and by tapping a mirror: the Clubhouse's, or one in a house. A games screen ({@link GameScreen}), so
  * it opens in the Clubhouse and the Hub too: it never hands anyone an item (a piece worn at home goes into an armour
  * slot by {@link DressService}, not from here), and like every {@link Menu} each click and drag is cancelled.
  */
@@ -78,7 +78,7 @@ public final class WardrobeMenu extends Menu implements GameScreen {
     }
 
     /**
-     * Open the Wardrobe (the command, the Clubhouse's mirror). {@code back} is where its way out goes, or {@code null}
+     * Open the Wardrobe (the command, a mirror). {@code back} is where its way out goes, or {@code null}
      * to close. Says so and opens nothing while dress-up is off, the player hasn't {@code hcm.wardrobe.use}, or their
      * wardrobe couldn't be read.
      */
@@ -193,6 +193,10 @@ public final class WardrobeMenu extends Menu implements GameScreen {
         set(WardrobeLayout.OFF, picture(DressArt.OFF, Material.ARMOR_STAND, -1, "&fTake everything off"),
                 e -> act(service.takeOffAll(player), false));
         unicornTile();
+        if (MirrorRecipeMenu.on(plugin)) {
+            set(WardrobeLayout.MAKE_MIRROR, MirrorRecipeMenu.tile(plugin, player, "&dA mirror for your house",
+                    "&7Tap: how to make it"), e -> MirrorRecipeMenu.open(plugin, player, () -> main().open(player)));
+        }
         set(WardrobeLayout.TOKENS, Menus.exact(Menus.icon(Material.SUNFLOWER, "&6Your tokens: &e"
                 + plugin.tokens().balance(id)), plugin.tokens().balance(id)), null);
         set(WardrobeLayout.EXIT, Menus.exit(plugin, player, back != null), e -> {

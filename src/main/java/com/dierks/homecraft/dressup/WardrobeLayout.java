@@ -28,6 +28,8 @@ public final class WardrobeLayout {
     /** The tokens you have (bottom left) and the way out (the house's place). */
     public static final int TOKENS = 45;
     public static final int EXIT = 49;
+    /** How to make a mirror for your house (bottom right). */
+    public static final int MAKE_MIRROR = 53;
 
     /** On the page that asks "buy it?": the piece, its price, yes and no. */
     public static final int ASK_PIECE = 13;
@@ -38,6 +40,11 @@ public final class WardrobeLayout {
     public static final int GOAL_DO = 20;
     public static final int GOAL_ARROW = 22;
     public static final int GOAL_PIECE = 24;
+    /** On the mirror's recipe page: the crafting grid's first square, the arrow, the mirror, and what to do with it. */
+    public static final int RECIPE_GRID = 1;
+    public static final int RECIPE_ARROW = 14;
+    public static final int RECIPE_MADE = 16;
+    public static final int RECIPE_HOW = 39;
 
     private WardrobeLayout() {
     }

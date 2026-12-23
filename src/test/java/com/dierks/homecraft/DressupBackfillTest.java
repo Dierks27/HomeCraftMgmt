@@ -26,6 +26,7 @@ class DressupBackfillTest {
         assertFalse(old.contains("unicorn"));
         List<String> added = HomeCraftManagement.backfillConfig(old, LayoutFixtures.bundled());
         for (String key : List.of("dressup.enabled", "dressup.worlds", "dressup.show_in", "dressup.mirror",
+                "dressup.house_mirror", "recipes.mirror.shape", "recipes.mirror.ingredients.F",
                 "dressup.prices.tiara_silver", "dressup.prices.wings_butterfly", "dressup.goals.flowers",
                 "dressup.goals.jumps", "unicorn.enabled", "unicorn.price", "unicorn.worlds", "unicorn.speed",
                 "unicorn.jump", "unicorn.horn", "unicorn.horn_forward", "unicorn.horn_up", "unicorn.trail",
@@ -33,6 +34,7 @@ class DressupBackfillTest {
             assertTrue(added.contains(key), key + " in " + added);
         }
         YamlConfiguration after = LayoutFixtures.reread(old);
+        assertEquals(List.of("GFG", "GPG", "GPG"), after.getStringList("recipes.mirror.shape"), "with its recipe");
         assertEquals(DressSettings.DEFAULTS, DressSettings.parse(after, null));
         assertEquals(UnicornSettings.DEFAULTS, UnicornSettings.parse(after, null));
         assertTrue(String.join("\n", after.getComments("dressup")).contains("Dress-up: the Wardrobe"),
@@ -58,5 +60,10 @@ class DressupBackfillTest {
         assertEquals(40, mine.getInt("dressup.prices.dress_purple"), "and the rest filled in");
         assertEquals(0, mine.getInt("unicorn.price"));
         assertTrue(mine.getBoolean("unicorn.enabled"));
+        mine.set("dressup.house_mirror", false);
+        mine.set("recipes.mirror.ingredients.G", "IRON_INGOT");
+        HomeCraftManagement.backfillConfig(mine, LayoutFixtures.bundled());
+        assertFalse(mine.getBoolean("dressup.house_mirror"), "no mirrors stays no mirrors");
+        assertEquals("IRON_INGOT", mine.getString("recipes.mirror.ingredients.G"), "and his own recipe his own");
     }
 }

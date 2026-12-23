@@ -23,11 +23,12 @@ import java.util.function.Consumer;
  * @param showIn  the world games an outfit is shown in, by equipment packets only ({@code clubhouse}, {@code hub},
  *                {@code castle})
  * @param mirror  whether the mirror stands in the Clubhouse
+ * @param houseMirror whether the Wardrobe Mirror for a house can be crafted and put up (the ones that stand stay)
  * @param prices  each sold piece's price in tokens (0: not sold)
  * @param goals   how many each picture goal takes
  */
 public record DressSettings(boolean enabled, Set<String> worlds, Set<String> showIn, boolean mirror,
-                            Map<String, Integer> prices, Map<Goal, Integer> goals) {
+                            boolean houseMirror, Map<String, Integer> prices, Map<Goal, Integer> goals) {
 
     /** Where the section lives in config.yml. */
     public static final String PATH = "dressup";
@@ -37,10 +38,10 @@ public record DressSettings(boolean enabled, Set<String> worlds, Set<String> sho
 
     /** The shipped settings. */
     public static final DressSettings DEFAULTS = new DressSettings(true, Set.of(), Set.of("clubhouse", "hub", "castle"), true,
-            shippedPrices(), shippedGoals());
+            true, shippedPrices(), shippedGoals());
     /** Until config.yml has been read: switched off. */
-    public static final DressSettings OFF = new DressSettings(false, Set.of(), Set.of(), false, shippedPrices(),
-            shippedGoals());
+    public static final DressSettings OFF = new DressSettings(false, Set.of(), Set.of(), false, false,
+            shippedPrices(), shippedGoals());
 
     public DressSettings {
         worlds = Collections.unmodifiableSet(new TreeSet<>(worlds == null ? Set.of() : worlds));
@@ -69,6 +70,11 @@ public record DressSettings(boolean enabled, Set<String> worlds, Set<String> sho
         return out;
     }
 
+    /** Whether the Wardrobe Mirror can be crafted and put up: dress-up is on, and so is its own switch. */
+    public boolean makesMirrors() {
+        return enabled && houseMirror;
+    }
+
     /** What {@code piece} costs in tokens now: 0 for a starter or a piece that is not sold. */
     public int price(Piece piece) {
         if (piece == null || piece.starter()) {
@@ -94,6 +100,7 @@ public record DressSettings(boolean enabled, Set<String> worlds, Set<String> sho
         }
         boolean enabled = bool(root, PATH + ".enabled", d.enabled(), w);
         boolean mirror = bool(root, PATH + ".mirror", d.mirror(), w);
+        boolean houseMirror = bool(root, PATH + ".house_mirror", d.houseMirror(), w);
         Set<String> worlds = names(root, PATH + ".worlds", d.worlds(), w);
         Set<String> showIn = names(root, PATH + ".show_in", d.showIn(), w);
         Map<String, Integer> prices = new LinkedHashMap<>(d.prices());
@@ -130,7 +137,7 @@ public record DressSettings(boolean enabled, Set<String> worlds, Set<String> sho
         } else if (root.contains(PATH + ".goals")) {
             w.accept(PATH + ".goals should be a list of goal: number lines; using the shipped numbers.");
         }
-        return new DressSettings(enabled, worlds, showIn, mirror, prices, goals);
+        return new DressSettings(enabled, worlds, showIn, mirror, houseMirror, prices, goals);
     }
 
     static boolean bool(ConfigurationSection root, String path, boolean shipped, Consumer<String> w) {

@@ -147,6 +147,7 @@ public final class DressService implements Listener {
     private final List<BukkitTask> tasks = new ArrayList<>();
     private DressSettings settings = DressSettings.OFF;
     private ClubMirror mirror;
+    private HouseMirrors houses;
 
     public DressService(HomeCraftManagement plugin, DressDao dao) {
         this.plugin = plugin;
@@ -159,7 +160,12 @@ public final class DressService implements Listener {
     public void start() {
         readSettings();
         mirror = new ClubMirror(plugin, this);
+        houses = new HouseMirrors(plugin, this);
         sweepLeftovers();
+        plugin.getServer().getPluginManager().registerEvents(houses, plugin);
+        houses.start();
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, houses::tick, HouseMirrors.MOVE_TICKS,
+                HouseMirrors.MOVE_TICKS));
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::viewAll, VIEW_TICKS, VIEW_TICKS));
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::sweepAll, SWEEP_TICKS, SWEEP_TICKS));
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::flushAll, FLUSH_TICKS, FLUSH_TICKS));
@@ -198,6 +204,9 @@ public final class DressService implements Listener {
         if (mirror != null) {
             mirror.remove();
         }
+        if (houses != null) {
+            houses.stop();
+        }
         players.clear();
         pending.clear();
     }
@@ -209,6 +218,11 @@ public final class DressService implements Listener {
     /** The Clubhouse's mirror. */
     public ClubMirror mirror() {
         return mirror;
+    }
+
+    /** The mirrors in people's houses. */
+    public HouseMirrors houseMirrors() {
+        return houses;
     }
 
     // ---- reading -------------------------------------------------------------------------------------------------
@@ -496,6 +510,9 @@ public final class DressService implements Listener {
         }
         if (mirror != null) {
             mirror.second();
+        }
+        if (houses != null) {
+            houses.second();
         }
     }
 
@@ -888,6 +905,26 @@ public final class DressService implements Listener {
                         : DressItems.placeholder(look, true, wearer.getUniqueId());
                 out.put(slot, shown == null ? new ItemStack(Material.AIR) : shown);
             }
+        }
+        return out;
+    }
+
+    /**
+     * What is on {@code p}'s four armour slots as a viewer who draws the pack ({@code viewerDraws}) or doesn't sees it: a
+     * reflection's clothes. At home that is what is really there, in the viewer's look; where an outfit is only shown by
+     * packets, that outfit over the slots that are empty. An empty slot is air, never left out.
+     */
+    Map<EquipmentSlot, ItemStack> asSeen(Player p, boolean viewerDraws) {
+        Map<EquipmentSlot, ItemStack> out = real(p);
+        Loaded l = loaded(p.getUniqueId());
+        if (l == null) {
+            return out;
+        }
+        Mode mode = mode(p);
+        if (mode == Mode.SHOWN) {
+            out.putAll(shownTo(p, DressRules.looks(shown(l)), viewerDraws));
+        } else if (mode == Mode.WORN && viewerDraws != draws(p)) {
+            out.putAll(seenBy(p, DressRules.looks(l.outfit), viewerDraws));
         }
         return out;
     }
@@ -1287,6 +1324,13 @@ public final class DressService implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onTap(PlayerInteractEntityEvent e) {
+        if (houses != null && houses.is(e.getRightClicked())) {
+            e.setCancelled(true);
+            if (e.getHand() == EquipmentSlot.HAND) {
+                houses.tapped(e.getRightClicked(), e.getPlayer());
+            }
+            return;
+        }
         if (mirror != null && mirror.is(e.getRightClicked())) {
             e.setCancelled(true);
             if (e.getHand() == EquipmentSlot.HAND) {
@@ -1297,6 +1341,10 @@ public final class DressService implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onHit(EntityDamageByEntityEvent e) {
+        if (houses != null && houses.hit(e.getEntity(), e.getDamager() instanceof Player p ? p : null)) {
+            e.setCancelled(true);
+            return;
+        }
         if (mirror != null && mirror.is(e.getEntity())) {
             e.setCancelled(true);
             if (e.getDamager() instanceof Player p) {
@@ -1316,7 +1364,7 @@ public final class DressService implements Listener {
     @EventHandler
     public void onEntitiesLoad(EntitiesLoadEvent e) {
         for (Entity en : e.getEntities()) {
-            if (ClubMirror.ours(en) && (mirror == null || !mirror.is(en))) {
+            if (ClubMirror.ours(en) && (mirror == null || !mirror.is(en)) && (houses == null || !houses.is(en))) {
                 en.remove();
             }
         }
@@ -1333,7 +1381,7 @@ public final class DressService implements Listener {
             }
         }
         if (n > 0) {
-            plugin.getLogger().info("Wardrobe: removed " + n + " leftover part(s) of the mirror.");
+            plugin.getLogger().info("Wardrobe: removed " + n + " leftover part(s) of a mirror.");
         }
     }
 

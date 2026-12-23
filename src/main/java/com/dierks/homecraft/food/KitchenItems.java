@@ -1,5 +1,6 @@
 package com.dierks.homecraft.food;
 
+import com.dierks.homecraft.dressup.MirrorItem;
 import com.dierks.homecraft.pack.FoodArt;
 import com.dierks.homecraft.util.Keys;
 import com.dierks.homecraft.util.Text;
@@ -52,6 +53,9 @@ public final class KitchenItems {
         if (d == null) {
             if (CookbookItem.ID.equals(id)) {
                 return CookbookItem.item(amount); // 0.64.0
+            }
+            if (MirrorItem.ID.equals(id)) {
+                return MirrorItem.item(amount); // no food, but looked after like one: see MirrorItem
             }
             com.dierks.homecraft.food.farm.Crop seeds = com.dierks.homecraft.food.farm.Crop.bySeeds(id);
             if (seeds != null) {
@@ -161,6 +165,9 @@ public final class KitchenItems {
         if (CookbookItem.ID.equals(id)) {
             return Text.plain(CookbookItem.NAME);
         }
+        if (MirrorItem.ID.equals(id)) {
+            return Text.plain(MirrorItem.NAME);
+        }
         String words = id.replace('_', ' ').trim();
         return words.isEmpty() ? null : Character.toUpperCase(words.charAt(0)) + words.substring(1);
     }
@@ -185,7 +192,12 @@ public final class KitchenItems {
      * drawn item has that a plain one hasn't. Pure.
      */
     public static String modelFor(String id, boolean on) {
-        return on && FoodArt.draws(id) ? FoodArt.modelId(id) : null;
+        return on ? packModel(id) : null;
+    }
+
+    /** What the pack draws {@code id} as, or {@code null} for an id it has no picture for. */
+    private static String packModel(String id) {
+        return MirrorItem.ID.equals(id) ? MirrorItem.MODEL : FoodArt.draws(id) ? FoodArt.modelId(id) : null;
     }
 
     /**
@@ -235,7 +247,7 @@ public final class KitchenItems {
         if (id == null) {
             return null;
         }
-        ItemStack want = kept(id, on && FoodArt.draws(id));
+        ItemStack want = kept(id, on && packModel(id) != null);
         if (want == null) {
             ItemStack copy = item.clone();
             return withModel(copy, on) ? copy : null;
@@ -259,11 +271,12 @@ public final class KitchenItems {
     /** Whether {@code item} wears its food's pack model now ({@code hcm:<id>}). */
     public static boolean drawn(ItemStack item) {
         String id = idOf(item);
-        if (id == null || !FoodArt.draws(id)) {
+        String model = id == null ? null : packModel(id);
+        if (model == null) {
             return false;
         }
         Key have = item.getData(DataComponentTypes.ITEM_MODEL);
-        return have != null && have.asString().equals(FoodArt.modelId(id));
+        return have != null && have.asString().equals(model);
     }
 
     /**

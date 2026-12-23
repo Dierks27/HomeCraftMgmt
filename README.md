@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.75.1-front-door`
+- **Version:** `0.75.2-open-hall`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,15 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.75.2: room to walk in the trophy hall.** The owner: "make the door into the trophy room in the center ... and take the podium and
+move that to the other side ... you kind of got to skirt by on each side"; "you stay shrunk in the main clubhouse unless you eat the cake".
+- **The trophy hall** is open: the door is in the middle of its long east wall, and one steps out under the dome onto a round rug with
+  a gold star and nothing on it. The podium, as it was, stands against the north wall at the end of the red runner, the records on
+  both sides; one's own trophies, the big cup and the sunrise are at the south end. At least five blocks to walk in everywhere.
+- **One's own size again:** whoever walks out of the Mini World or comes home from Mouse Town has no tiny potion in them any more.
+  Drunk out in the Clubhouse it still lasts its four minutes, for the mouse holes there, or until a bite of cake.
+- **Upgrade:** the hall is built over at the first start. A Clubhouse the owner saved himself keeps the hall it has.
 
 **0.75.1: in by the front door.** The owner, on the first walk round: "when you enter the mouse world, you come in from the roof, which is
 really odd"; "when you go into the trophy room, you're still small, so everything looks off in scale".

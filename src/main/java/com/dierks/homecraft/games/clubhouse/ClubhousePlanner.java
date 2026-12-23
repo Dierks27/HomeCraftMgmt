@@ -599,6 +599,9 @@ public final class ClubhousePlanner {
         if (r.parlor() && !b.high) {
             parlor(b);
         }
+        if (r.parlor() && b.high) {
+            SecretParlor.blind(b); // no eye is small enough to look through its floor or its wall
+        }
         b.join();
 
         List<ClubhouseSite.Spot> spawns = new ArrayList<>();

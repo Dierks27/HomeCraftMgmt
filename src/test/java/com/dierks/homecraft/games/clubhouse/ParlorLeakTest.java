@@ -44,6 +44,44 @@ class ParlorLeakTest {
         }
     }
 
+    /**
+     * The same for whoever is as small as a mouse or a crumb. An eye that small, pressed to a wall, is nearer to it than the
+     * nearest thing the game draws: it looks into the wall. No look that begins in one ends in the Parlor, up to
+     * the widest view the game's settings have.
+     */
+    @Test
+    void norDoesAMouseWithItsNoseToAWall() {
+        for (Box box : List.of(S.domeBox(), S.box())) {
+            HouseCheck c = new HouseCheck(box, ClubhousePlanner.Rooms.BOTH);
+            for (double size : new double[]{1, ClubSizes.MOUSE, ClubSizes.CRUMB}) {
+                for (double fov : new double[]{70, 110}) {
+                    assertEquals(List.of(), c.throughTheWalls(size, fov), box.sizeY() + " high, size " + size + ", view " + fov);
+                }
+            }
+        }
+        // and the check sees what it is there for: with whole blocks where the panes are buried it finds the way through
+        HouseCheck c = new HouseCheck(S.domeBox(), ClubhousePlanner.Rooms.BOTH);
+        int panes = 0;
+        for (int x = 1; x < 31; x++) {
+            for (int y = 8; y <= 12; y++) {
+                for (int z = 31; z <= 62; z++) {
+                    boolean shut = "minecraft:glass".equals(c.at(x, y, z));
+                    for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}) {
+                        String n = c.at(x + d[0], y + d[1], z + d[2]);
+                        shut &= HouseCheck.stopsSight(n) || "minecraft:glass".equals(n) || "minecraft:stone".equals(n);
+                    }
+                    if (shut) {
+                        c.put(x, y, z, "minecraft:stone");
+                        panes++;
+                    }
+                }
+            }
+        }
+        assertTrue(panes > 100, "panes nobody ever sees: " + panes);
+        assertTrue(!c.throughTheWalls(ClubSizes.CRUMB, 70).isEmpty(), "a crumb in the doll's bedroom");
+        assertTrue(!c.throughTheWalls(ClubSizes.MOUSE, 110).isEmpty(), "a mouse at the gallery's end");
+    }
+
     /** The eyes find a hole when there is one: a window in its roof, a pane in its wall, an open block in its floor. */
     @Test
     void aHoleIsFound() {

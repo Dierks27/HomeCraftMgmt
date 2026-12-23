@@ -196,6 +196,73 @@ final class HouseCheck {
         return seen;
     }
 
+    /** How near the eye the nearest thing the game draws is (blocks), whatever the player's size. */
+    private static final double NEAR = 0.05;
+
+    /**
+     * Where an eye pressed to a wall, a floor or a ceiling looks right through it into the Parlor, for a body {@code size} big at
+     * this field of view on a wide screen. The game draws nothing nearer than {@value #NEAR} blocks (more in the corners of
+     * the screen), no face between two whole blocks and none from behind: a look that begins inside a wall goes on through whole
+     * blocks to the first air there is, and sees what is in that. Everywhere somebody that small gets to, in the
+     * middle of a block and leaning on every side of it, standing, and jumping up to the ceiling.
+     */
+    List<String> throughTheWalls(double size, double fov) {
+        int w = box.sizeX();
+        int h = box.sizeY();
+        int d = box.sizeZ();
+        boolean[] stops = new boolean[w * h * d];
+        for (int x = 0; x < w; x++) {
+            for (int y = 0; y < h; y++) {
+                for (int z = 0; z < d; z++) {
+                    stops[(y * d + z) * w + x] = stopsSight(at(x, y, z));
+                }
+            }
+        }
+        double t = Math.tan(Math.toRadians(fov / 2));
+        double from = NEAR * Math.sqrt(1 + t * t + t * t * 16 * 16 / 81);
+        List<double[]> ways = new ArrayList<>();
+        for (int n = 0; n < 1500; n++) { // evenly all round, but nobody looks down into the Parlor
+            double y = 1 - (n + 0.5) / 1500;
+            double r = Math.sqrt(1 - y * y);
+            ways.add(new double[]{r * Math.cos(n * 2.399963229728653), y, r * Math.sin(n * 2.399963229728653)});
+        }
+        Box p = ClubhousePlanner.parlorInside(box);
+        Box mini = ClubhousePlanner.miniWorld(box);
+        double lean = 0.3 * size + 1e-4;
+        return climbed().parallelStream().filter(q -> {
+            boolean small = in(mini, new int[]{q.x(), 1, q.z()});
+            if (q.room() < BODY * size || q.h() >= ClubhousePlanner.upFloor(box) || size < ClubSizes.MOUSE && !small) {
+                return false;
+            }
+            double jump = Math.min(HOP, q.room() - BODY * size);
+            for (double ox : new double[]{lean, 0.5, 1 - lean}) {
+                for (double oz : new double[]{lean, 0.5, 1 - lean}) {
+                    for (double up : new double[]{0, jump}) {
+                        double[] eye = {q.x() + ox, q.h() + 1.62 * size + up, q.z() + oz};
+                        for (double[] v : ways) {
+                            for (double l = from; l < 24; l += 0.04) {
+                                int x = (int) Math.floor(eye[0] + v[0] * l);
+                                int y = (int) Math.floor(eye[1] + v[1] * l);
+                                int z = (int) Math.floor(eye[2] + v[2] * l);
+                                if (x < 0 || y < 0 || z < 0 || x >= w || y >= h || z >= d) {
+                                    break;
+                                }
+                                if (stops[(y * d + z) * w + x]) {
+                                    continue; // inside whole blocks: nothing of them is drawn
+                                }
+                                if (l > from && in(p, new int[]{x, y, z})) {
+                                    return true;
+                                }
+                                break; // air: whatever whole block comes next is drawn, and stops the look
+                            }
+                        }
+                    }
+                }
+            }
+            return false;
+        }).map(q -> q.x() + "," + q.h() + "," + q.z()).sorted().toList();
+    }
+
     /** Whether the line from {@code a} to {@code b} meets no block that stops sight, walked block by block. */
     private static boolean clear(boolean[] stops, int w, int h, int d, double[] a, double[] b) {
         int[] c = new int[3];

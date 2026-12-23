@@ -37,6 +37,41 @@ final class SecretParlor extends RoomWords {
         p.furnish();
     }
 
+    /** The rows in which the blocks nobody sees are glass ({@link #blind}), and the first column of rooms they lie under. */
+    private static final int BLIND_Y0 = 8;
+    private static final int BLIND_Y1 = 12;
+    private static final int BLIND_Z0 = MAIN_Z - 1;
+
+    /**
+     * Under the Parlor and before it every block that is shut in by whole blocks on all six sides is glass, once everything
+     * stands. The game draws no face between two whole blocks and none from behind: an eye as small as a mouse's, pressed to a wall or
+     * a ceiling, is nearer to it than the nearest thing the game draws, so it looks into the wall, and through a solid
+     * stack right into the room behind it. The far side of a pane is a whole block's face, and that is drawn: the look
+     * ends there. Nobody ever sees the glass itself, nothing stands on it, nothing spawns in it.
+     */
+    static void blind(ClubhousePlanner.Builder b) {
+        java.util.List<int[]> shut = new java.util.ArrayList<>();
+        for (int i = 1; i <= 30; i++) {
+            for (int j = BLIND_Y0; j <= BLIND_Y1; j++) {
+                for (int k = BLIND_Z0; k <= 62; k++) {
+                    if (dense(b, i, j, k) && dense(b, i - 1, j, k) && dense(b, i + 1, j, k) && dense(b, i, j - 1, k)
+                            && dense(b, i, j + 1, k) && dense(b, i, j, k - 1) && dense(b, i, j, k + 1)) {
+                        shut.add(new int[]{i, j, k});
+                    }
+                }
+            }
+        }
+        for (int[] c : shut) {
+            b.set(c[0], c[1], c[2], "minecraft:glass");
+        }
+    }
+
+    /** A whole block nothing is seen through. */
+    private static boolean dense(ClubhousePlanner.Builder b, int i, int j, int k) {
+        String id = ClubhousePlanner.id(b.get(i, j, k));
+        return ClubhousePlanner.whole(id) && !id.endsWith("glass") && !id.equals(ClubhousePlanner.SLIME);
+    }
+
     /** Its shell alone, with the Parlor switched off: what the attic stands on. */
     static void empty(ClubhousePlanner.Builder b) {
         new SecretParlor(b).shell();

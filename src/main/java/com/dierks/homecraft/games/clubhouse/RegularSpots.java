@@ -77,8 +77,7 @@ final class RegularSpots {
         Box parlor = rooms.parlor() ? ClubhousePlanner.parlorInside(box) : null;
         List<Spot> out = new ArrayList<>();
         for (ClubhousePlanner.Seat s : ClubhousePlanner.seats(box)) {
-            int i = (int) Math.floor(s.x()) - box.minX();
-            Kind k = "RED".equals(s.color()) && i == 5 ? Kind.BAR
+            Kind k = ClubhousePlanner.barStool(box, s) ? Kind.BAR
                     : "GREEN".equals(s.color()) || "BROWN".equals(s.color()) ? Kind.HALL : null;
             if (k != null) {
                 seat(out, b, k, s, false);

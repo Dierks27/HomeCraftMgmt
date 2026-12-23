@@ -73,6 +73,12 @@ final class ChristmasDecor {
     static final double PRESENT_STEP = 0.27;
     /** The arc's whole width (radians): from the tree's west side round its front to its east side. */
     static final double PRESENT_ARC = Math.toRadians(220);
+    /** On the tall house's bay: how many stand between its rails, and where the others' arc begins on either side. */
+    static final int BAY_FRONT = 8;
+    static final double BAY_STEP = 0.25;
+    static final double BAY_SIDE = 1.24;
+    static final double BAY_SIDE_STEP = 0.232;
+    static final double BAY_SIDE_ARC = 3 * BAY_SIDE_STEP;
     /** A present's box (its width and height), and its tap target. */
     static final float BOX_W = 0.5f;
     static final float BOX_H = 0.4f;
@@ -232,11 +238,31 @@ final class ChristmasDecor {
     /** Where present {@code i} of {@code n} stands (x, z offsets from the box's corner), and the way it faces (yaw). */
     static double[] presentAt(Box box, int i, int n) {
         Where at = Where.of(box);
-        double step = n <= 1 ? 0 : Math.min(PRESENT_STEP, PRESENT_ARC / (n - 1));
-        double a = (i - (n - 1) / 2.0) * step; // 0: straight in front of the tree (the hall's way)
+        double a = at.front() > 0 ? lowArc(i, n) : bayArc(i - (n - 1) / 2.0, n);
         double x = at.treeX() + PRESENT_R * Math.sin(a);
         double z = at.treeZ() + at.front() * PRESENT_R * Math.cos(a);
         return new double[]{x, z, at.front() > 0 ? Math.toDegrees(-a) : 180 + Math.toDegrees(a)};
+    }
+
+    /** A present's angle round the tree: 0 is straight in front of it (the hall's way), all of them side by side. */
+    private static double lowArc(int i, int n) {
+        return (i - (n - 1) / 2.0) * (n <= 1 ? 0 : Math.min(PRESENT_STEP, PRESENT_ARC / (n - 1)));
+    }
+
+    /**
+     * The same on the tall house's bay, whose rails close in on either side of the tree's front: up to
+     * {@value #BAY_FRONT} presents stand between them, the rest behind their ends, on the bridge ({@code from}: how many
+     * places from the middle).
+     */
+    private static double bayArc(double from, int n) {
+        double far = Math.abs(from);
+        double front = (BAY_FRONT - 1) / 2.0;
+        if (far <= front) {
+            return from * BAY_STEP;
+        }
+        double beyond = Math.ceil(far - front) - 1; // 0: the first one past the rail's end
+        double last = Math.ceil((n - 1) / 2.0 - front) - 1;
+        return Math.signum(from) * (BAY_SIDE + beyond * (last <= 0 ? 0 : Math.min(BAY_SIDE_STEP, BAY_SIDE_ARC / last)));
     }
 
     /** The box colour of a player's present (the same every time for them). */

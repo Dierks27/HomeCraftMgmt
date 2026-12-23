@@ -268,6 +268,36 @@ class ChristmasDecorTest {
         }
     }
 
+    /** No corner of a box is in a rail or a wall, and each lies on the green or the bridge's carpet. */
+    @Test
+    void thePresentsStandInNoRail() {
+        double half = ChristmasDecor.BOX_W / 2;
+        int y = BOX.minY() + AT.treeY();
+        for (int n = 1; n <= 16; n++) {
+            for (ClubhousePlanner.Prop p : all(n)) {
+                if (!p.key().startsWith(ChristmasDecor.PRESENT) || !p.key().endsWith(".box")) {
+                    continue;
+                }
+                double yaw = Math.toRadians(p.yaw());
+                for (double u = -half; u <= half; u += half / 4) {
+                    for (double v = -half; v <= half; v += half / 4) {
+                        double x = p.x() + u * Math.cos(yaw) - v * Math.sin(yaw);
+                        double z = p.z() + u * Math.sin(yaw) + v * Math.cos(yaw);
+                        String b = at((int) Math.floor(x), y, (int) Math.floor(z));
+                        double fx = x - Math.floor(x);
+                        double fz = z - Math.floor(z);
+                        boolean inX = fx > 0.37 && fx < 0.63;
+                        boolean inZ = fz > 0.37 && fz < 0.63;
+                        boolean rail = b != null && b.contains("_fence") && (inX && (inZ || b.contains(fz < 0.5 ? "north=true"
+                                : "south=true")) || inZ && b.contains(fx < 0.5 ? "west=true" : "east=true"));
+                        assertTrue(!rail && b != null && (b.contains("_carpet") || b.contains("_fence")), p.key() + " of "
+                                + n + " in " + b + " at " + (x - BOX.minX()) + ", " + (z - BOX.minZ()));
+                    }
+                }
+            }
+        }
+    }
+
     // ---- the stockings, the bar and the wreath --------------------------------------------------------------------
 
     @Test

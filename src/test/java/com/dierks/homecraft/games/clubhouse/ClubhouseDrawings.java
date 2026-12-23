@@ -65,9 +65,13 @@ final class ClubhouseDrawings {
         VIEWS.put("hall-back", new View(16, 1, 22, 180, -14, 85)); // back to the front door
         VIEWS.put("bar-1", new View(9.5, 1, 11.5, 140, 0, 80));
         VIEWS.put("fire-1", new View(7.6, 1, 14.5, 90, 2, 80));
-        VIEWS.put("music-1", new View(8.5, 1, 27.5, 80, 0, 80));
+        VIEWS.put("green-1", new View(8.5, 1, 27.5, 80, 0, 80));
         VIEWS.put("dining-1", new View(22.5, 1, 14.5, -140, 0, 80));
-        VIEWS.put("golf-1", new View(23.5, 1, 24.5, -62, 6, 84));
+        VIEWS.put("rose-1", new View(23.5, 1, 24.5, -62, 6, 84));
+        VIEWS.put("rose-2", new View(21.5, 1, 27.6, -100, 0, 80));
+        VIEWS.put("dining-2", new View(24.6, 1, 16.6, -152, 0, 84)); // along the tables
+        VIEWS.put("bar-2", new View(6.8, 1, 1.6, 22, 0, 84)); // down the bar to the fire and the green
+        VIEWS.put("tree-1", new View(12.5, 6, 28.5, -80, 6, 80)); // round the back of December's tree
         VIEWS.put("den-1", new View(11, 1, 28.8, -90, 4, 80));
         VIEWS.put("stairs-1", new View(9.8, 1, 14.5, 25, -4, 80));
         VIEWS.put("library-1", new View(3.4, 6, 24.5, 172, -4, 82));

@@ -280,6 +280,26 @@ class GreatHouseTest {
         }
     }
 
+    /** The two places kept for the bar's and the Rose Corner's pictures: free air a picture wide, over every head. */
+    @Test
+    void theBarsAndTheRoseCornersPicturesHaveTheirPlaces() {
+        for (ClubhousePlanner.Place3 p : List.of(GrandHall.barSign(DOME), GrandHall.roseSign(DOME))) {
+            double x = p.x() - DOME.minX();
+            double y = p.y() - DOME.minY();
+            double z = p.z() - DOME.minZ();
+            for (double along = -0.75; along <= 0.76; along += 0.25) {
+                for (double up = -0.7; up <= 0.71; up += 0.2) {
+                    assertTrue(air(at((int) Math.floor(x), (int) Math.floor(y + up), (int) Math.floor(z + along))),
+                            "free: " + p + " " + at((int) Math.floor(x), (int) Math.floor(y + up), (int) Math.floor(z + along)));
+                }
+            }
+            assertTrue(y - 0.75 > 1 + 2.4, "over the head of whoever jumps under it");
+            long seen = SITE.spawns().stream().filter(s -> clear(new double[]{s.x() - DOME.minX(), 1 + 1.05, s.z()
+                    - DOME.minZ()}, new double[]{x, y, z})).count();
+            assertEquals(16, seen, "seen from every arrival spot: " + p);
+        }
+    }
+
     @Test
     void everyThingToUseIsWhereItsCodeLooksForIt() {
         int[] j = ClubhousePlanner.jukebox(DOME);

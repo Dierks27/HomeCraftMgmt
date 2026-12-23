@@ -32,6 +32,27 @@ class RegularSpotsTest {
         return BLOCKS.get(RegularSpots.key(x, y, z));
     }
 
+    /** The bar's stools are the named ones, in the tall house as in a low one, and a bench nearby is none. */
+    @Test
+    void theBarsStoolsAreTheNamedOnes() {
+        for (Box box : List.of(ClubhouseSettings.defaults().domeBox(), ClubhouseSettings.defaults().mainBox())) {
+            ClubhousePlanner.Rooms rooms = box.sizeZ() > ClubhousePlanner.MAIN_Z ? ClubhousePlanner.Rooms.BOTH
+                    : ClubhousePlanner.Rooms.NONE;
+            Set<List<Integer>> found = new HashSet<>();
+            for (RegularSpots.Spot s : RegularSpots.of(ClubhousePlanner.plan(box, rooms), rooms)) {
+                if (s.kind() == RegularSpots.Kind.BAR) {
+                    assertTrue(s.sit());
+                    found.add(List.of((int) Math.floor(s.x()) - box.minX(), (int) Math.floor(s.z()) - box.minZ()));
+                }
+            }
+            Set<List<Integer>> named = new HashSet<>();
+            for (int[] at : ClubhousePlanner.BAR_STOOLS) {
+                named.add(List.of(at[0], at[1]));
+            }
+            assertEquals(named, found);
+        }
+    }
+
     @Test
     void everyPlaceIsASeatOrACellToStandInInsideTheRoom() {
         List<RegularSpots.Spot> spots = RegularSpots.of(SITE, ClubhousePlanner.Rooms.BOTH);

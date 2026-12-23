@@ -80,8 +80,16 @@ final class GrandHall extends RoomWords {
     static final String STANDING = ClubhousePlanner.STANDING;
     static final String HANGING = ClubhousePlanner.HANGING;
     static final String CHAIN = ClubhousePlanner.CHAIN;
-    static final String STONE = "minecraft:stone_bricks";
     static final String BOOKS = ClubhousePlanner.BOOKS;
+    /** Clear glass before the fire: it is seen, and nobody gets to it. */
+    static final String FIRE_GLASS = "minecraft:glass_pane[east=false,north=true,south=true,waterlogged=false,west=false]";
+    static final String BLOSSOM = "minecraft:cherry_leaves[distance=7,persistent=true,waterlogged=false]";
+    /**
+     * The view painted round the putting green's corner, left to right as somebody on the green sees it (six columns on
+     * the south wall, eight on the west one), from the ceiling down: b sky, w cloud, y the low sun (behind the flag), g and t
+     * a tree and its trunk, l and g the hills.
+     */
+    private static final String[] VIEW = {"bgbbwwbbyybwwb", "gggbbbbbyybbbb", "ltllllbbllllbl", "lllgglllggglll"};
 
     /** Whether the Arcade Room (the west half) and the Party Room (the east half) are built. */
     private final boolean arcade;
@@ -228,7 +236,8 @@ final class GrandHall extends RoomWords {
                     int tk = Math.floorDiv(k, 2);
                     s = Math.floorMod(ti + tk, 2) == 0 ? WHITE : "minecraft:polished_diorite";
                 } else {
-                    s = i == 8 || i == 23 ? ClubhousePlanner.log("z") : (k % 6 == 0) ? "minecraft:stripped_spruce_log[axis=x]" : WOOD;
+                    s = i == 8 || i == 23 ? ClubhousePlanner.log("z") : i > 23 ? "minecraft:oak_planks"
+                            : k % 6 == 0 ? "minecraft:stripped_spruce_log[axis=x]" : WOOD;
                 }
                 set(i, 0, k, s);
             }
@@ -266,7 +275,7 @@ final class GrandHall extends RoomWords {
         }
         for (int i : new int[]{12, 19}) { // under the arrivals' feet, lamps between the spots
             for (int k : new int[]{5, 9}) {
-                set(i, 0, k, LAMP);
+                set(i, 0, k, WARM);
             }
         }
     }
@@ -292,8 +301,9 @@ final class GrandHall extends RoomWords {
                 int m = Math.min(i, 31 - i);
                 boolean edge = !deck(i + 1, k) && i < 30 || !deck(i - 1, k) && i > 1 || !deck(i, k + 1) && k < 30
                         || !deck(i, k - 1) && k > 1;
-                boolean beam = m < 8 && (in(COLUMN_Z, k) || k == 22);
-                set(i, DECK, k, edge ? WHITE : m <= 7 && k < 24 && k > 3 ? beam ? ClubhousePlanner.log("x") : i < 15 ? OAK : WOOD : WHITE);
+                boolean beam = m < 8 && (in(COLUMN_Z, k) || k == 22) && k < 24; // the aisles' ceiling: white between beams
+                boolean lamp = m == 4 && (k == 5 || k == 10 || k == 14); // (the runner lies on them)
+                set(i, DECK, k, edge ? WHITE : beam ? ClubhousePlanner.log("x") : lamp ? WARM : WHITE);
                 if (edge) {
                     set(i, DECK + 1, k, FENCE);
                     continue;
@@ -338,6 +348,19 @@ final class GrandHall extends RoomWords {
             }
             both(4, DECK + 1, k, FENCE);
             both(4, DECK, k, WHITE);
+        }
+        for (int n = 2; n < 5; n++) { // the stairs' sides wear their aisle's colours: green by the fire, pink by the roses
+            for (int j = 1; j < n; j++) {
+                set(STAIR_X0, j, STAIR_Z0 + n, GREENWALL);
+                set(31 - STAIR_X0, j, STAIR_Z0 + n, wool("pink"));
+            }
+        }
+        for (int i = STAIR_X0; i <= STAIR_X1; i++) { // and their backs what they look on: the green's hills, the roses' stripes
+            for (int j = 1; j <= 4; j++) {
+                set(i, j, STAIR_Z0 + 4, wool(j == 1 ? "green" : j == 2 || j == 3 && i == STAIR_X0 ? "lime" : j == 4 && i == STAIR_X1
+                        ? "white" : "light_blue"));
+                set(31 - i, j, STAIR_Z0 + 4, wool(i == STAIR_X0 + 1 ? "white" : "pink"));
+            }
         }
         both(8, DECK, STAIR_Z0 + 4, WHITE);
         both(8, DECK + 1, STAIR_Z0 + 4, FENCE);
@@ -387,7 +410,7 @@ final class GrandHall extends RoomWords {
         both(14, 3, 25, WARM);
         both(15, 4, 25, PINKLAMP);
         both(15, 4, 24, light(15));
-        both(15, DECK, BAY_Z0, GOLD);
+        both(14, DECK, BAY_Z0, GOLD); // (between them hangs December's wreath)
         for (int i = 14; i <= 17; i++) {
             for (int k = 22; k <= 24; k++) {
                 set(i, 1, k, carpet(k == 22 ? "magenta" : "pink"));
@@ -445,6 +468,11 @@ final class GrandHall extends RoomWords {
             both(15, j, 0, j == 4 ? GOLD : j == 2 ? "minecraft:waxed_copper_block" : OAK);
         }
         for (int i = 9; i <= 11; i++) {
+            for (int j = 2; j <= 4; j++) {
+                both(i, j, 0, j == 4 ? glass("light_blue") : CLEAR);
+            }
+        }
+        for (int i = 3; i <= 6; i++) { // a window at the end of the bar, and of the dining room
             for (int j = 2; j <= 4; j++) {
                 both(i, j, 0, j == 4 ? glass("light_blue") : CLEAR);
             }
@@ -545,13 +573,13 @@ final class GrandHall extends RoomWords {
             set(1, 1, k, ClubhousePlanner.barrel("east"));
             set(1, 2, k, ClubhousePlanner.shelf("east"));
             set(1, 3, k, ClubhousePlanner.shelf("east"));
-            set(1, 4, k, k % 2 == 0 ? WARM : "minecraft:waxed_cut_copper");
+            set(1, 4, k, k % 2 == 0 ? WARM : GOLD);
         }
         for (int k = 3; k <= 10; k++) {
-            set(4, 1, k, k == 3 || k == 10 ? "minecraft:waxed_copper_block" : ClubhousePlanner.CABINET);
+            set(4, 1, k, k == 3 || k == 10 ? GOLD : WHITE);
         }
-        for (int k = 3; k <= 9; k += 2) {
-            b.seat(5, 1, k, ClubhousePlanner.STOOL, "RED");
+        for (int[] stool : ClubhousePlanner.BAR_STOOLS) {
+            b.seat(stool[0], 1, stool[1], ClubhousePlanner.STOOL, "RED");
         }
         set(4, 2, 10, ClubhousePlanner.BREWING);
         set(4, 4, 4, HANGING);
@@ -567,12 +595,12 @@ final class GrandHall extends RoomWords {
         int z1 = CHIMNEY_Z1;
         int mid = (z0 + z1) / 2;
         for (int k = z0; k <= z1; k++) {
-            for (int j = 1; j <= 4; j++) {
-                set(1, j, k, k == z0 || k == z1 ? STONE : j == 4 ? "minecraft:chiseled_stone_bricks" : STONE);
-            }
             boolean post = k == z0 || k == z1;
-            set(2, 1, k, post ? STONE : ClubhousePlanner.SCREEN);
-            set(2, 2, k, post ? STONE : ClubhousePlanner.SCREEN); // two high: nobody small hops in to the fire
+            for (int j = 1; j <= 4; j++) { // a white chimney with a gold star's light over its mantel
+                set(1, j, k, j == 4 ? post ? CHISELED : k == mid ? WARM : GOLD : WHITE);
+            }
+            set(2, 1, k, post ? CHISELED : FIRE_GLASS);
+            set(2, 2, k, post ? PILLAR : FIRE_GLASS); // two high: nobody small hops in to the fire
             set(2, 3, k, ClubhousePlanner.LEDGE);
             if (!post) {
                 set(1, 1, k, ClubhousePlanner.FIRE);
@@ -586,7 +614,7 @@ final class GrandHall extends RoomWords {
         for (int i = 3; i <= 6; i++) {
             for (int k = z0 - 1; k <= z1 + 1; k++) {
                 boolean rim = i == 6 || k == z0 - 1 || k == z1 + 1;
-                set(i, 1, k, carpet(rim ? "brown" : "red"));
+                set(i, 1, k, carpet(rim ? "yellow" : "red"));
             }
         }
         chair(5, 1, z0, "east", "BROWN");
@@ -609,16 +637,23 @@ final class GrandHall extends RoomWords {
                 set(i, 1, k, i == 6 || k == 24 || k == 29 ? carpet("lime") : ClubhousePlanner.GREEN);
             }
         }
-        for (int n = 0; n < 14; n++) { // a painted view round the corner: hills, a low sun, clouds
-            int i = n < 8 ? 0 : n - 7;
-            int k = n < 8 ? 23 + n : 31;
-            double hill = 1.9 + 0.8 * Math.sin(n * 0.9);
+        for (int n = 0; n < 14; n++) {
             for (int j = 1; j <= 4; j++) {
-                boolean sun = (n == 9 || n == 10) && j >= 3;
-                boolean cloud = j == 4 && (n == 3 || n == 4 || n == 12);
-                set(i, j, k, sun ? WARM : j <= hill ? concrete(j < hill - 1 ? "green" : "lime") : cloud ? concrete("white")
-                        : concrete("light_blue"));
+                char c = VIEW[4 - j].charAt(n);
+                set(n < 6 ? 6 - n : 0, j, n < 6 ? 31 : 36 - n, c == 'y' ? WARM : wool(c == 'w' ? "white" : c == 't' ? "brown"
+                        : c == 'l' ? "lime" : c == 'g' ? "green" : "light_blue"));
             }
+        }
+        for (int i = 2; i <= 7; i++) { // the sky goes on over it (upstairs a carpet lies on it)
+            for (int k = 24; k <= 30; k++) {
+                if (get(i, DECK, k).equals(WHITE)) {
+                    set(i, DECK, k, i == 3 && k == 25 || i == 4 && k == 29 ? WARM : wool((i + 2 * k) % 7 < 2 ? "white" : "light_blue"));
+                }
+            }
+        }
+        for (int[] sand : new int[][]{{5, 26}, {5, 27}, {6, 27}, {6, 26}}) { // a bunker
+            set(sand[0], 1, sand[1], ClubhousePlanner.AIR);
+            set(sand[0], 0, sand[1], "minecraft:smooth_sandstone");
         }
         set(3, 0, 24, LAMP);
         set(3, 0, 29, LAMP);
@@ -685,7 +720,7 @@ final class GrandHall extends RoomWords {
         }
         for (int k = 22; k <= 30; k++) {
             for (int j = 1; j <= 4; j++) {
-                set(31, j, k, j == 1 ? CHISELED : k % 2 == 0 ? concrete("pink") : WHITE);
+                set(31, j, k, j == 1 ? CHISELED : k % 2 == 0 ? wool("pink") : wool("white"));
             }
         }
         for (int k = z - 2; k <= z + 2; k++) {
@@ -713,7 +748,18 @@ final class GrandHall extends RoomWords {
         }
         b.seat(28, 1, z - 2, slab("cherry", false), "PINK", -90f); // low, either side: nothing hides the jukebox
         b.seat(28, 1, z + 2, slab("cherry", false), "MAGENTA", -90f);
-        set(27, 3, z, light(14)); // a lamp nobody sees
+        set(27, 3, z, light(15)); // a lamp nobody sees
+        for (int i = 24; i <= 29; i++) { // its own ceiling (upstairs a carpet lies on it)
+            for (int k = 23; k <= 30; k++) {
+                if (get(i, DECK, k).equals(WHITE)) {
+                    boolean lamp = (i == 25 || i == 28) && (k == 25 || k == 29);
+                    set(i, DECK, k, lamp ? PINKLAMP : i == 24 || i == 29 || k == 23 || k == 30 ? wool("pink") : WHITE);
+                }
+            }
+        }
+        for (int[] at : new int[][]{{30, 4, 30}, {30, 3, 30}, {29, 4, 30}, {30, 4, 29}, {30, 4, 23}, {29, 4, 23}}) {
+            set(at[0], at[1], at[2], BLOSSOM); // a cherry tree's branches in its two corners
+        }
         set(30, 1, 30, ClubhousePlanner.PLANTER);
         set(30, 2, 30, "minecraft:potted_cherry_sapling");
     }
@@ -740,6 +786,22 @@ final class GrandHall extends RoomWords {
         chair(3, 6, 15, "west", "BLUE");
         for (int k = 26; k <= 28; k++) {
             set(1, 6, k, BOOKS);
+        }
+        for (int i = 3; i <= 6; i++) { // the readers' blue rug, a lamp between their chairs
+            for (int k = 9; k <= 16; k++) {
+                if (get(i, 6, k).endsWith("_carpet")) {
+                    set(i, 6, k, carpet(i == 6 || k == 9 || k == 16 ? "light_blue" : "blue"));
+                }
+            }
+        }
+        for (int[] at : new int[][]{{3, 12}, {3, 13}}) {
+            set(at[0], 6, at[1], CHISELED);
+        }
+        set(3, 7, 12, STANDING);
+        set(3, 7, 13, ClubhousePlanner.FLOWERS);
+        for (int k : new int[]{10, 15, 21}) { // green on the bookcases' tops, and candles
+            set(1, 9, k, ClubhousePlanner.FLOWERS);
+            set(1, 9, k + 1, ClubhousePlanner.CANDLES);
         }
     }
 
@@ -799,9 +861,15 @@ final class GrandHall extends RoomWords {
     /** Flowering green over the galleries' edge. */
     private void greens() {
         for (int k : new int[]{5, 6, 9, 10, 14, 15}) {
-            both(9, DECK, k, LEAVES);
+            set(22, DECK, k, LEAVES);
             if (k % 2 == 1 || k == 10) {
-                both(9, DECK - 1, k, LEAVES);
+                set(22, DECK - 1, k, LEAVES);
+            }
+            if (k != 9 && k != 10) { // there the bar's picture hangs: barSign
+                set(9, DECK, k, LEAVES);
+                if (k % 2 == 1) {
+                    set(9, DECK - 1, k, LEAVES);
+                }
             }
         }
         for (int i : new int[]{9, 10, 14, 15}) {
@@ -883,6 +951,19 @@ final class GrandHall extends RoomWords {
     static Box toyNiche(Box box) {
         return new Box(box.minX() + 14, box.minY() + 1, box.minZ() + BAY_Z0 - 1, box.minX() + 17, box.minY() + 4,
                 box.minZ() + BAY_Z0 + 1);
+    }
+
+    /**
+     * Where the bar's picture (a bottle) hangs: its middle, on the west gallery's edge, facing the arrivals. The place is
+     * kept free for it.
+     */
+    static ClubhousePlanner.Place3 barSign(Box box) {
+        return new ClubhousePlanner.Place3(box.minX() + 9.4, box.minY() + 5.3, box.minZ() + 9.5, -90f);
+    }
+
+    /** Where the Rose Corner's picture (a dress) hangs: over its way in, facing the road to the Party Room. */
+    static ClubhousePlanner.Place3 roseSign(Box box) {
+        return new ClubhousePlanner.Place3(box.minX() + 22.6, box.minY() + 5.3, box.minZ() + 24.5, 90f);
     }
 
     /** The road's picture: on the bridge over it, facing whoever arrives. */

@@ -270,6 +270,20 @@ public final class ClubhousePlanner {
     static final int JUKEBOX_Z = 16;
     /** 0.42.0: the brewing stand at the bar counter's south end. */
     static final int BREWING_Z = 10;
+    /** The bar's stools (x, z), in every house: where a regular sits for a drink. */
+    static final int[][] BAR_STOOLS = {{5, 3}, {5, 5}, {5, 7}, {5, 9}};
+
+    /** Whether the main room's seat {@code s} is one of the bar's stools. */
+    static boolean barStool(Box box, Seat s) {
+        for (int[] at : BAR_STOOLS) {
+            if ((int) Math.floor(s.x()) == box.minX() + at[0] && (int) Math.floor(s.z()) == box.minZ() + at[1]
+                    && s.y() < box.minY() + 2) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * The trophy case (0.38.4; the east wall since 0.40.0, under the All-time records board): item frames on the
      * east wall's inner face (x = minX + {@value #TROPHY_X}), over the cabinet, from z = minZ + {@value #TROPHY_Z0}
@@ -973,8 +987,8 @@ public final class ClubhousePlanner {
             b.set(1, 3, k, shelf("east"));
             b.set(4, 1, k, CABINET);
         }
-        for (int k = 3; k <= 9; k += 2) {
-            b.seat(5, 1, k, STOOL, "RED");
+        for (int[] stool : BAR_STOOLS) {
+            b.seat(stool[0], 1, stool[1], STOOL, "RED");
         }
         for (int k = 3; k <= 9; k += 3) {
             pendant(b, 4, k, 5);
@@ -3378,8 +3392,10 @@ public final class ClubhousePlanner {
         // the putting green: a small red flag on the pole, a ball near the cup, a putter by the edge
         double cupX = x0 + (tall ? GrandHall.GREEN_CUP_X : GREEN_CUP_X);
         double cupZ = z0 + (tall ? GrandHall.GREEN_CUP_Z : GREEN_CUP_Z);
-        out.add(new Prop("green.flag", "RED_WOOL", true, cupX + 0.5, y0 + 2.55, cupZ + 0.48, 0f, 0.55f, 0.32f, 0.04f,
-                "block"));
+        out.add(tall // (the flag's flat side to whoever comes to play: from the east, or from the south)
+                ? new Prop("green.flag", "RED_WOOL", true, cupX + 0.48, y0 + 2.5, cupZ + 0.5, 0f, 0.04f, 0.42f, 0.7f, "block")
+                : new Prop("green.flag", "RED_WOOL", true, cupX + 0.5, y0 + 2.55, cupZ + 0.48, 0f, 0.55f, 0.32f, 0.04f,
+                        "block"));
         out.add(Prop.item("green.ball", "SNOWBALL", cupX - 0.7, y0 + 1.18, cupZ + 0.9, 0f, 0.3f, "face"));
         out.add(tall ? Prop.item("green.putter", "IRON_HOE", x0 + 1.3, y0 + 1.55, z0 + 25.4, -90f, 0.9f, "lean")
                 : Prop.item("green.putter", "IRON_HOE", x0 + 29.6, y0 + 1.55, z0 + 1.8, 90f, 0.9f, "lean"));

@@ -134,7 +134,7 @@ final class ChristmasFunDecor {
             new Place("behind a pillar", 7.5, 1, 15.5, -90));
 
     /** The tall house's (plan 20): the same reindeer by number, each at what stands in for its old place. */
-    static final Place BEHIND_THE_TALL_TREE = new Place("round the back of the tree", 14.4, 6 + CARPET, 29.3, 150);
+    static final Place BEHIND_THE_TALL_TREE = new Place("round the back of the tree", 14.4, 6 + CARPET, 29.3, 120);
     static final List<Place> TALL_DEER_PLACES = List.of(
             BEHIND_THE_TALL_TREE,
             new Place("beside the fireplace", 1.6, 1, 11.5, -120),
@@ -151,7 +151,7 @@ final class ChristmasFunDecor {
             new Place("in the corner by the planter", 29.4, 1, 30.4, 150),
             new Place("on the putting green", 5.5, 1 + CARPET, 28.5, 135),
             new Place("at the end of the trophy shelf", 30.5, 7, 24.5, 90),
-            new Place("by the jukebox", 2.5, 1 + CARPET, 28.5, -90),
+            new Place("behind the putting green's flag", 2.5, 1 + CARPET, 28.5, -90),
             new Place("behind a pillar", 9.5, 1, 5.5, -90));
 
     /** Santa's plate: on the low table in front of the fire, between the armchairs; the glass stands beside it. */

@@ -197,6 +197,15 @@ class GreatHouseTest {
                 assertNull(at(i, 7, k), "a clear road");
             }
         }
+        for (int k : KidsWing.SLIDE_Z) { // a clear way down for a grown-up too, on both of its rows
+            for (int n = 0; n < 5; n++) {
+                assertTrue(at(12 - n, 5 - n, k).contains("_stairs[facing=east,half=bottom"), "the slide, row " + k);
+                for (int up = 6 - n; up <= 8 - n; up++) {
+                    assertTrue(air(at(12 - n, up, k)), "nothing hangs over the slide: " + (12 - n) + "," + up + "," + k + " "
+                            + at(12 - n, up, k));
+                }
+            }
+        }
         for (List<Box> room : List.of(ClubhousePlanner.arcadeBoxes(DOME), ClubhousePlanner.trophyBoxes(DOME))) {
             for (Box b : room) {
                 assertFalse(b.intersects(walk), "the skywalk is a room of its own: " + b);

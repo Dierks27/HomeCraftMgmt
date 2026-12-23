@@ -133,6 +133,9 @@ final class KidsWing extends RoomWords {
         int n = 0;
         for (int k : ClubhousePlanner.GROWN_LAMP_Z) {
             for (int i : new int[]{4, 10}) {
+                if (i > PIT_X1 && in(SLIDE_Z, k)) {
+                    continue; // never in the way of whoever comes down the slide
+                }
                 set(i, ClubhousePlanner.SIDE_TOP, k, ClubhousePlanner.CHAIN);
                 set(i, ClubhousePlanner.SIDE_TOP - 1, k, neon(n++));
             }

@@ -43,15 +43,15 @@ import java.util.UUID;
  * <p><b>The fox's three bells.</b> A ring ({@link #ring}) has every wish still open told once more, and costs one. So does a
  * wrong dish, and that guest alone shows its wish again. A course with neither gives one back. With no bell left the first
  * {@value #SAFE} courses simply open every wish; after those the next wrong dish ends the meal, which goes straight on to
- * the cake. So everybody has their cake, and how far one came is the only thing there is to win. From the third lid on the
- * cake may be had instead of the next course.
+ * the cake. So everybody has their cake, and how far one came is the only thing there is to win. Once {@value #FOX_DONE}
+ * courses are done, which is what counts as having finished the fox's, the cake may be had instead of the next one.
  *
  * <p><b>A helper</b> ({@link CastleLevels#helper}) can serve, but can cost nobody anything.
  *
  * <p>A player may sit down as a guest too (not on the fox), at a stool no animal has or will have, and wish for one dish of
  * the course; when the animals are all served and nobody brings it, they may fetch it themselves. Nobody who has left is
  * waited for, nor somebody who does nothing while the others are done, and somebody who only watches never is. Every party
- * can be finished by whoever is there.
+ * can be finished by whoever is there, and it is everybody's who served something, was a guest or had their cake.
  */
 final class TeaRules {
 
@@ -83,13 +83,21 @@ final class TeaRules {
     static final long TELL_MS = 800;
     static final long DISH_MS = 1000;
     static final long PAUSE_MS = 300;
+    /** From the lid (or a ring) to the first guest's turn: time to look up. */
+    static final long LOOK_MS = 1000;
+    /** Looked after only so long later or more, the telling and the changing of seats wait instead: the server stood still. */
+    static final long LATE_MS = 250;
     /** Two guests changing seats take so long. */
     static final long SWAP_MS = 1900;
     static final int BELLS = 3;
-    /** The fox's first courses, which can't be lost and in which no two want the same; after them the cake may be had. */
+    /** The fox's first courses, which can't be lost and in which no two want the same; after them the cake comes by itself
+     * when nobody goes on. */
     static final int SAFE = 2;
-    /** The fox's course that makes it count as finished. */
+    /** The fox's course that makes it count as finished; after it the cake may be had. */
     static final int FOX_DONE = 4;
+    /** The cake that may be had is asked for twice: a second tap no sooner and no later than this after the first. */
+    static final long SURE_MS = 500;
+    static final long ASKED_MS = 4000;
     /** A cloud closes by itself after so long (the rabbit). */
     static final long RABBIT_MS = 5000;
 
@@ -100,7 +108,7 @@ final class TeaRules {
     static final long CLEAR_MS = 3000;
     /** The lid lifts by itself after so long (not on the fox). */
     static final long LID_MS = 8000;
-    /** On the fox the cake comes by itself when it may, and nobody taps anything for so long. */
+    /** On the fox the cake comes by itself after the first {@value #SAFE} courses, when nobody taps anything for so long. */
     static final long CAKE_MS = 90_000;
     /** A guest left alone with their wish gets up after so long, so the party can go on. */
     static final long ALONE_MS = 20_000;
@@ -243,6 +251,9 @@ final class TeaRules {
 
     /** One guest's turn to tell. */
     private record Turn(int seat, long from, long to) {
+        Turn later(long ms) {
+            return new Turn(seat, from + ms, to + ms);
+        }
     }
 
     /** Somebody's last wrong try. */
@@ -269,6 +280,8 @@ final class TeaRules {
     private boolean clean = true;
     private boolean open;
     private boolean ended;
+    /** Whether so much of the fox's is done that it counts. */
+    private boolean fox;
     /** Everybody who has tapped something of this party, in order, and the stool that is theirs (-1: none was free). */
     private final Map<UUID, Integer> places = new LinkedHashMap<>();
     private final Set<UUID> earned = new LinkedHashSet<>();
@@ -280,8 +293,12 @@ final class TeaRules {
     private final Set<UUID> resting = new HashSet<>();
     private final Map<UUID, Wrong> wrong = new HashMap<>();
     private long lastTap;
-    /** When this step began. */
+    /** When this step began, and when {@link #tick} last looked. */
     private long since;
+    private long looked;
+    /** Who tapped the cake that may be had instead of another course, and when. */
+    private UUID asked;
+    private long askedAt;
     private Set<Guest> last = Set.of();
     /** Since when there has been only one at the party. */
     private long alone;
@@ -380,8 +397,14 @@ final class TeaRules {
         easing.reset();
         clean = true;
         open = false;
+        asked = null;
         if (n >= courses(level).size()) {
             phase = Phase.CAKE;
+            for (UUID id : List.copyOf(places.keySet())) { // nobody goes without
+                if (place(id) < 0 && !gone.contains(id)) {
+                    places.put(id, giveUp());
+                }
+            }
             settle(now);
             return;
         }
@@ -469,6 +492,7 @@ final class TeaRules {
     private void tell(long now) {
         phase = Phase.TELLING;
         since = now;
+        looked = now;
         turns.clear();
         List<Integer> order = new ArrayList<>();
         for (int i = 0; i < SEATS; i++) {
@@ -479,7 +503,7 @@ final class TeaRules {
             }
         }
         Collections.shuffle(order, random);
-        long at = now + PAUSE_MS;
+        long at = now + LOOK_MS;
         for (int seat : order) {
             long to = at + telling(seats[seat]);
             turns.add(new Turn(seat, at, to));
@@ -510,10 +534,15 @@ final class TeaRules {
     /**
      * Whatever goes on by itself: the telling, the guests who change seats, the next lid, the cake.
      *
-     * @param somebody whether anybody is in the room
+     * @param somebody whether anybody is in the room, and every guest on its stool
      * @return the two stools whose guests have just changed places, else {@code null}
      */
     int[] tick(long now, boolean somebody) {
+        long late = now - looked;
+        looked = now;
+        if (late > LATE_MS && phase == Phase.TELLING) { // nobody saw anything meanwhile: whoever tells it once is still at it
+            turns.replaceAll(t -> t.to() > now - late ? t.later(late - LATE_MS) : t);
+        }
         switch (phase) {
             case LID -> {
                 if (level != SkillLevel.HARD && somebody && now - since >= LID_MS) {
@@ -526,7 +555,7 @@ final class TeaRules {
                 }
             }
             case SWAP -> {
-                if (now - since >= SWAP_MS) {
+                if (now - since >= SWAP_MS && somebody) {
                     return swap(now);
                 }
             }
@@ -538,13 +567,14 @@ final class TeaRules {
             default -> {
             }
         }
-        if ((phase == Phase.LID || phase == Phase.SERVING) && cakeWaits() && somebody && now - lastTap >= CAKE_MS) {
+        if ((phase == Phase.LID || phase == Phase.SERVING) && level == SkillLevel.HARD && finished >= SAFE && somebody
+                && now - lastTap >= CAKE_MS) {
             cake(now);
         }
         return null;
     }
 
-    /** The next two change places, or the sideboard opens. */
+    /** The next two change seats, or the sideboard opens. */
     private int[] swap(long now) {
         List<Integer> who = new ArrayList<>();
         for (int i = 0; i < SEATS; i++) {
@@ -572,12 +602,24 @@ final class TeaRules {
     }
 
     /**
+     * Whether there is still something to serve: until then a gentler level may be chosen for this meal. After that the meal
+     * was what it was.
+     */
+    boolean playing() {
+        return switch (phase) {
+            case LID, TELLING, SWAP, SERVING -> true;
+            case CLEARING -> !ended && course + 1 < courses(level).size();
+            default -> false;
+        };
+    }
+
+    /**
      * A gentler level was chosen, for the meal that is on. This course: its wishes are as that level shows them, and the
      * bells are gone (while the wishes are being told: after that). Afterwards that level's own courses go on from the next
      * one, or there is cake when it has none.
      */
     void gentler(SkillLevel now, long at) {
-        if (now.ordinal() >= (soon == null ? level : soon).ordinal()) {
+        if (!playing() || now.ordinal() >= (soon == null ? level : soon).ordinal()) {
             return;
         }
         switch (phase) {
@@ -594,9 +636,7 @@ final class TeaRules {
                     showAll(i, at);
                 }
             }
-            case BARE, LAYING, OVER -> {
-            }
-            default -> {
+            default -> { // between two courses
                 level = now;
                 bells = 0;
             }
@@ -638,13 +678,26 @@ final class TeaRules {
 
     /** Whether the cake may be had now instead of another course. */
     boolean cakeWaits() {
-        return level == SkillLevel.HARD && finished >= SAFE;
+        return level == SkillLevel.HARD && finished >= FOX_DONE;
     }
 
-    /** {@code who} would rather have the cake now. @return whether it comes */
+    /**
+     * {@code who} taps the cake that ends the courses. One naturally taps a cake, so they are asked first: only a second tap
+     * soon after means it.
+     *
+     * @return whether it comes
+     */
     boolean cakeNow(UUID who, boolean helper, long now) {
         stirred(who, now);
         if (phase != Phase.LID || !cakeWaits() || helper) {
+            return false;
+        }
+        if (!who.equals(asked) || now - askedAt > ASKED_MS) {
+            asked = who;
+            askedAt = now;
+            return false;
+        }
+        if (now - askedAt < SURE_MS) {
             return false;
         }
         cake(now);
@@ -653,6 +706,14 @@ final class TeaRules {
 
     private void cake(long now) {
         begin(courses(level).size(), now);
+    }
+
+    /**
+     * What this meal counts as, or {@code null}: too little of the fox's. Whoever has done enough of that has done it, whatever
+     * was chosen after.
+     */
+    SkillLevel counts() {
+        return fox ? SkillLevel.HARD : level == SkillLevel.HARD ? null : level;
     }
 
     /** Whether the last bell was spent, and that ended the courses. */
@@ -690,7 +751,28 @@ final class TeaRules {
                 places.put(away, -1);
             }
         }
+        if (free < 0 && (phase == Phase.CAKE || phase == Phase.CHEERS)) {
+            free = giveUp();
+        }
         places.put(who, free);
+    }
+
+    /** With the cake on the table an animal hops off its stool for whoever has none. @return which, or -1 */
+    private int giveUp() {
+        for (int i = ANIMAL_SEATS.length - 1; i >= 0; i--) {
+            int seat = ANIMAL_SEATS[i];
+            if (free(seat)) {
+                return seat;
+            }
+        }
+        for (int i = ANIMAL_SEATS.length - 1; i >= 0; i--) {
+            int seat = ANIMAL_SEATS[i];
+            if (seats[seat].animal != null) {
+                seats[seat] = new Seat();
+                return seat;
+            }
+        }
+        return -1;
     }
 
     /** Whether nobody has this stool, or will have: until the guests are drawn only two are sure to stay free. */
@@ -991,6 +1073,9 @@ final class TeaRules {
             return -1;
         }
         int left = BITES - bites.merge(who, 1, Integer::sum);
+        if (left == 0) {
+            earned.add(who); // they were at the party, whether they served anything or not
+        }
         settle(now);
         return left;
     }
@@ -1007,6 +1092,7 @@ final class TeaRules {
         }
         join(who, now);
         boolean first = clinked.add(who);
+        earned.add(who);
         settle(now);
         return first;
     }
@@ -1026,6 +1112,7 @@ final class TeaRules {
             phase = Phase.CLEARING;
             since = now;
             finished++;
+            fox |= level == SkillLevel.HARD && finished >= FOX_DONE;
             if (level == SkillLevel.HARD && clean) {
                 bells = Math.min(BELLS, bells + 1);
             }
@@ -1111,7 +1198,7 @@ final class TeaRules {
         return places.getOrDefault(who, -1);
     }
 
-    /** Whoever served somebody or sat down as a guest, and is still in the castle: this party is theirs. */
+    /** Whoever served somebody, sat down as a guest or had their cake, and is still in the castle: this party is theirs. */
     Set<UUID> earned() {
         return new LinkedHashSet<>(earned);
     }
@@ -1127,8 +1214,10 @@ final class TeaRules {
         swaps = 0;
         bells = 0;
         ended = false;
+        fox = false;
         open = false;
         clean = true;
+        asked = null;
         Arrays.fill(board, null);
         turns.clear();
         swapped.clear();

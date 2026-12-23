@@ -18,13 +18,14 @@ import java.util.function.Supplier;
  *
  * <p><b>Who decides.</b> Whoever taps an animal on the {@link LevelStand} beside an activity chooses for everybody
  * ({@link #choose}); the last tap before a round begins counts. The choice holds, round after round, while the one who made
- * it is in the castle, and goes when they go. While nobody has chosen, the gentlest <b>usual</b> level of everybody visiting
- * is offered: the last one each of them tapped themselves <i>and</i> finished. Without one that is the turtle, the second
- * and the tenth time too: nobody is moved up behind their back.
+ * it is in the castle, and goes when they go; it is of everybody who tapped the same. While nobody has chosen, the gentlest
+ * <b>usual</b> level of everybody visiting is offered: the last one each of them tapped themselves <i>and</i> finished.
+ * Without one that is the turtle, the second and the tenth time too: nobody is moved up behind their back.
  *
- * <p><b>A round</b> is what {@link #begin} says at that moment. While it lasts only a gentler tap changes it ({@link #now}),
- * by the one whose round it is; when that one has left, or nobody had chosen, by anybody. Every other tap is for the next
- * round.
+ * <p><b>A round</b> is what {@link #begin} says at that moment. It belongs to everybody who chose it, before or while it is
+ * played; one that was only offered belongs to those whose usual level it is. While it lasts only a gentler tap changes it
+ * ({@link #now}), and only when none of them who is still there holds on to it. Every other tap is for the next
+ * round; and so is every tap once there is nothing left to play ({@link #over}).
  *
  * <p>Within a round, {@link Easing} helps somebody who is stuck.
  *
@@ -47,24 +48,35 @@ final class CastleLevels {
     private static final String DONE = PREFIX + "done.";
     private static final String NOTE = PREFIX + "note.";
 
-    /** What somebody tapped, for everybody: who first, and all who tapped the same since. */
-    private record Choice(UUID by, SkillLevel level, Set<UUID> with) {
+    /** What was tapped, for everybody, and by whom: all who tapped the same since. */
+    private record Choice(SkillLevel level, Set<UUID> by) {
     }
 
-    /**
-     * One round of an activity, as it began.
-     *
-     * @param by whose it is: who had chosen; {@code null}: nobody had
-     */
-    record Round(CastleActivity activity, SkillLevel level, UUID by) {
+    /** One round of an activity. */
+    static final class Round {
+        private final CastleActivity activity;
+        /** Whose it is: they want it as it is now. */
+        private final Set<UUID> owners;
+        private SkillLevel level;
+        private boolean over;
+
+        private Round(CastleActivity activity, SkillLevel level, Collection<UUID> owners) {
+            this.activity = activity;
+            this.level = level;
+            this.owners = new HashSet<>(owners);
+        }
+
+        /** How hard it is, as last looked ({@link CastleLevels#now}). */
+        SkillLevel level() {
+            return level;
+        }
     }
 
     private final Store store;
     private final Map<UUID, Map<String, Long>> known = new HashMap<>();
     private final Map<CastleActivity, Choice> choices = new EnumMap<>(CastleActivity.class);
-    /** The level of each activity's last round, and everybody who has tapped it for that round, before it or since. */
-    private final Map<CastleActivity, SkillLevel> playing = new EnumMap<>(CastleActivity.class);
-    private final Map<CastleActivity, Set<UUID>> earnest = new EnumMap<>(CastleActivity.class);
+    /** Each activity's last round. */
+    private final Map<CastleActivity, Round> rounds = new EnumMap<>(CastleActivity.class);
     /** Everybody in the castle now. */
     private Supplier<? extends Collection<UUID>> visitors = List::of;
 
@@ -94,63 +106,76 @@ final class CastleLevels {
         return least == null ? SkillLevel.EASY : least;
     }
 
-    /** {@code who} tapped a picture: from the next round on, for everybody. */
+    /** {@code who} tapped a picture: from the next round on, for everybody; and it says what they think of the one that is on. */
     void choose(UUID who, CastleActivity activity, SkillLevel level) {
         Choice c = choices.get(activity);
         if (c != null && c.level() == level) {
-            c.with().add(who);
+            c.by().add(who);
         } else {
-            choices.put(activity, new Choice(who, level, new HashSet<>(Set.of(who))));
+            choices.put(activity, new Choice(level, new HashSet<>(Set.of(who))));
         }
-        Set<UUID> now = earnest.computeIfAbsent(activity, a -> new HashSet<>());
-        if (level == playing.get(activity)) {
-            now.add(who);
-        } else {
-            now.remove(who);
+        Round r = rounds.get(activity);
+        if (r != null && !r.over) {
+            if (level == r.level) {
+                r.owners.add(who);
+            } else if (level.ordinal() < r.level.ordinal()) {
+                r.owners.remove(who);
+            }
         }
     }
 
     /** A round begins now. */
     Round begin(CastleActivity activity) {
         Choice c = choices.get(activity);
-        Round r = new Round(activity, next(activity), c == null ? null : c.by());
-        playing.put(activity, r.level());
-        earnest.put(activity, c == null ? new HashSet<>() : new HashSet<>(c.with()));
+        SkillLevel level = next(activity);
+        Round r = new Round(activity, level, c != null ? c.by()
+                : visitors.get().stream().filter(id -> usual(id, activity) == level).toList());
+        rounds.put(activity, r);
         return r;
     }
 
-    /** How hard {@code r} is now: gentler, when somebody who may say so has tapped a gentler picture since. */
+    /** How hard {@code r} is now: gentler, when somebody tapped a gentler picture since and nobody it belongs to minds. */
     SkillLevel now(Round r) {
-        Choice c = choices.get(r.activity());
-        boolean gentler = c != null && c.level().ordinal() < r.level().ordinal();
-        return gentler && (r.by() == null || c.with().contains(r.by()) || !visitors.get().contains(r.by())) ? c.level()
-                : r.level();
+        return now(r, visitors.get());
+    }
+
+    /** The same, when only {@code here} still have a say in it: whoever has been off elsewhere for long hasn't. */
+    SkillLevel now(Round r, Collection<UUID> here) {
+        Choice c = choices.get(r.activity);
+        if (!r.over && c != null && c.level().ordinal() < r.level.ordinal()
+                && here.stream().noneMatch(r.owners::contains)) {
+            r.level = c.level();
+            r.owners.addAll(c.by());
+        }
+        return r.level;
+    }
+
+    /** There is nothing left to play in {@code r}: whatever is tapped from now on is for the next one. */
+    void over(Round r) {
+        r.over = true;
     }
 
     /** Whether {@code who} has said themselves that this is how hard {@code r} should be. */
     boolean tapped(UUID who, Round r) {
-        Choice c = choices.get(r.activity());
-        return who.equals(r.by()) || earnest.getOrDefault(r.activity(), Set.of()).contains(who)
-                || c != null && c.with().contains(who) && c.level() == now(r);
+        return r.owners.contains(who);
     }
 
     /**
-     * Whether {@code who} only helps in this round of the fox's: they never asked for it, it is no usual level of theirs, and
-     * one of {@code here} plays in earnest. Nothing they do wrong costs anything.
+     * Whether {@code who} only helps in this round of the fox's: they never asked for it, the fox is no usual level of
+     * theirs, and one of {@code here} plays in earnest. Nothing they do wrong costs anything.
      */
     boolean helper(UUID who, Round r, Collection<UUID> here) {
-        return r.level() == SkillLevel.HARD && !plays(who, r) && here.stream().anyMatch(id -> plays(id, r));
+        return r.level == SkillLevel.HARD && !plays(who, r) && here.stream().anyMatch(id -> plays(id, r));
     }
 
     private boolean plays(UUID who, Round r) {
-        SkillLevel usual = usual(who, r.activity());
-        return tapped(who, r) || usual != null && usual != SkillLevel.EASY;
+        return tapped(who, r) || usual(who, r.activity) == SkillLevel.HARD;
     }
 
     /** {@code who} finished {@code r} at {@code level}: when they had tapped it themselves, that is their usual one now. */
     void finished(UUID who, Round r, SkillLevel level) {
         if (tapped(who, r)) {
-            usual(who, r.activity(), level);
+            usual(who, r.activity, level);
         }
     }
 
@@ -168,8 +193,7 @@ final class CastleLevels {
     /** The castle is empty, or stops: nobody has chosen anything. */
     void clear() {
         choices.clear();
-        playing.clear();
-        earnest.clear();
+        rounds.clear();
     }
 
     // ---- what is known of each ------------------------------------------------------------------------------------------
@@ -197,9 +221,9 @@ final class CastleLevels {
     /** They are gone, and what they chose with them: read again when they come back. */
     void forget(UUID player) {
         known.remove(player);
-        choices.values().removeIf(c -> c.by().equals(player));
-        choices.values().forEach(c -> c.with().remove(player));
-        earnest.values().forEach(all -> all.remove(player));
+        choices.values().forEach(c -> c.by().remove(player));
+        choices.values().removeIf(c -> c.by().isEmpty()); // whoever tapped the same keeps it
+        rounds.values().forEach(r -> r.owners.remove(player));
     }
 
     private Map<String, Long> of(UUID player) {
@@ -242,6 +266,11 @@ final class CastleLevels {
         /** A right one: the count begins again (help that is on stays on). */
         void right() {
             wrong = 0;
+        }
+
+        /** The help is on from now on, whatever was tried. */
+        void help() {
+            on = true;
         }
 
         /** Whether the help is on. */

@@ -299,7 +299,7 @@ class CastleAimTest {
                     String when = SkillLevel.values()[level] + ", course " + (course + 1);
                     Map<String, Integer> lid = aim(when + ", the lid", stage, tea(stage, p, rules(stage)), teaEyes(stage));
                     assertTrue(lid.get("lid") > 100 && lid.get("guest") > 100 && lid.get("level_easy") > 10, lid.toString());
-                    assertEquals(level == 2 && course >= 2, lid.containsKey("cake_3"));
+                    assertEquals(level == 2 && course >= TeaRules.FOX_DONE, lid.containsKey("cake_3"));
                     apart(when, stage);
                     CastleScenes.lift(stage, Phase.SERVING);
                     stage.run(30);

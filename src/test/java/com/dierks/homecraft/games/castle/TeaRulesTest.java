@@ -471,23 +471,31 @@ class TeaRulesTest {
             assertEquals(2, r.finishedCourses());
             next(r);
             assertEquals(Phase.CAKE, r.phase(), "and there is cake");
+            assertNull(r.counts());
             assertEquals(Set.of(DAD), r.earned());
         }
     }
 
+    /** One naturally taps a cake: so it is there only once the fox counts, and one tap never ends the courses. */
     @Test
-    void theCakeMayBeHadFromTheThirdLidOn() {
+    void theCakeMayBeHadOnceTheFoxIsDone() {
         TeaRules r = laid(HARD, 4, DAD);
-        for (int n = 0; n < 2; n++) {
+        for (int n = 0; n < TeaRules.FOX_DONE; n++) {
             assertFalse(r.cakeWaits());
-            assertFalse(r.cakeNow(DAD, false, now));
+            assertFalse(r.cakeNow(DAD, false, now) || r.cakeNow(DAD, false, now + 1000));
+            assertNull(r.counts());
             lift(r);
             serveAnimals(r, DAD);
             next(r);
         }
+        assertEquals(HARD, r.counts());
         assertTrue(r.cakeWaits());
-        assertFalse(r.cakeNow(LILAH, true, now), "not a helper's to say");
-        assertTrue(r.cakeNow(DAD, false, now));
+        assertFalse(r.cakeNow(LILAH, true, now) || r.cakeNow(LILAH, true, now + 1000), "not a helper's to say");
+        assertFalse(r.cakeNow(DAD, false, now), "really?");
+        assertFalse(r.cakeNow(DAD, false, now + TeaRules.SURE_MS - 1), "that was the same tap");
+        assertFalse(r.cakeNow(DAD, false, now + TeaRules.ASKED_MS + 1), "that one asks anew");
+        assertEquals(Phase.LID, r.phase());
+        assertTrue(r.cakeNow(DAD, false, now + TeaRules.ASKED_MS + 1000));
         assertEquals(Phase.CAKE, r.phase());
         // or by itself, when nobody taps anything for a long while
         TeaRules t = laid(HARD, 4, DAD);
@@ -541,6 +549,58 @@ class TeaRulesTest {
         }
     }
 
+    /** The server stands still in the middle of the telling: every guest is still seen telling it, for as long as ever. */
+    @Test
+    void aHiccupSwallowsNoWish() {
+        for (int seed = 0; seed < 200; seed++) {
+            Random rnd = new Random(seed);
+            TeaRules r = laid(HARD, seed, DAD);
+            r.lift(now);
+            Map<Integer, Integer> looks = new java.util.HashMap<>();
+            while (r.phase() == Phase.TELLING) {
+                int g = r.telling(now);
+                if (g >= 0) {
+                    looks.merge(g, 1, Integer::sum);
+                }
+                now += rnd.nextInt(12) == 0 ? 500 + rnd.nextInt(4000) : 100;
+                r.tick(now, true);
+            }
+            for (int g : guests(r)) {
+                assertTrue(looks.getOrDefault(g, 0) >= 10, "seed " + seed + ": seen " + looks);
+            }
+        }
+        // however slow it always is, it comes to an end
+        TeaRules r = laid(HARD, 1, DAD);
+        r.lift(now);
+        for (int i = 0; i < 200 && r.phase() != Phase.SERVING; i++) {
+            now += 1000;
+            r.tick(now, true);
+        }
+        assertEquals(Phase.SERVING, r.phase());
+    }
+
+    /** Two are still in the air: nobody may serve before they sit. */
+    @Test
+    void nothingIsServedWhileTheyChangeSeats() {
+        TeaRules r = laid(HARD, 3, DAD);
+        for (int n = 0; n < 4; n++) {
+            lift(r);
+            serveAnimals(r, DAD);
+            next(r);
+        }
+        r.lift(now);
+        while (r.phase() == Phase.TELLING) {
+            now += 50;
+            r.tick(now, true);
+        }
+        assertEquals(Phase.SWAP, r.phase());
+        now += 5 * TeaRules.SWAP_MS;
+        r.tick(now, false);
+        assertEquals(Phase.SWAP, r.phase());
+        r.tick(now, true);
+        assertEquals(Phase.SERVING, r.phase());
+    }
+
     // ---- gentler -------------------------------------------------------------------------------------------------------------------
 
     @Test
@@ -586,6 +646,93 @@ class TeaRulesTest {
         assertEquals(2, u.finishedCourses());
     }
 
+    /** The turtle is tapped over the cake, for next time: the meal was what it was. */
+    @Test
+    void afterTheLastCourseNothingIsMadeGentler() {
+        TeaRules r = laid(NORMAL, 2, LILAH);
+        for (int n = 0; n < 3; n++) {
+            assertTrue(r.playing());
+            lift(r);
+            serveAnimals(r, LILAH);
+            assertEquals(n < 2, r.playing(), "and between two courses");
+            if (n == 2) {
+                r.gentler(EASY, now);
+            }
+            next(r);
+        }
+        assertEquals(Phase.CAKE, r.phase());
+        r.gentler(EASY, now);
+        for (int i = 0; i < 3; i++) {
+            r.bite(LILAH, now);
+        }
+        r.gentler(EASY, now);
+        assertEquals(NORMAL, r.level());
+        assertEquals(NORMAL, r.counts());
+        // a fox that was lost too early stays that
+        TeaRules t = served(HARD, 8, DAD);
+        for (int n = 0; n < 2; n++) {
+            serveAnimals(t, DAD);
+            next(t);
+            lift(t);
+        }
+        for (int i = 0; i < 4; i++) {
+            t.offer(DAD, hungry(t).get(0), notWanted(t, hungry(t).get(0)), false, now);
+            now += TeaRules.SAME_MS;
+        }
+        assertTrue(t.ended());
+        t.gentler(EASY, now);
+        next(t);
+        t.gentler(EASY, now);
+        assertNull(t.counts());
+        // and one that was won stays won, however it ends
+        TeaRules u = laid(HARD, 9, DAD);
+        for (int n = 0; n < 4; n++) {
+            lift(u);
+            serveAnimals(u, DAD);
+            next(u);
+        }
+        u.gentler(EASY, now);
+        assertEquals(Phase.CAKE, u.phase(), "no turtle's course is left");
+        assertEquals(HARD, u.counts());
+    }
+
+    /** Four guests on the fox leave two stools; with the cake there is one for everybody. */
+    @Test
+    void nobodyGoesWithoutCake() {
+        UUID gran = new UUID(0, 3);
+        for (int seed = 0; seed < 50; seed++) {
+            TeaRules r = laid(HARD, seed, DAD, gran);
+            lift(r);
+            r.offer(LILAH, hungry(r).get(0), notWanted(r, hungry(r).get(0)), true, now); // she comes last
+            for (int n = 0; n < 7; n++) {
+                assertEquals(-1, r.place(LILAH));
+                serveAnimals(r, DAD);
+                next(r);
+                if (n < 6) {
+                    lift(r);
+                }
+            }
+            assertTrue(r.place(LILAH) >= 0);
+            assertNull(r.animal(r.place(LILAH)), "one of them gave her its stool");
+            assertEquals(3, guests(r).size());
+            UUID mum = new UUID(0, 4); // and one more only comes in now
+            assertEquals(2, r.bite(mum, now));
+            assertEquals(2, guests(r).size());
+            for (UUID id : List.of(DAD, gran, LILAH, mum)) {
+                while (r.bite(id, now) > 0) {
+                    assertEquals(Phase.CAKE, r.phase());
+                }
+            }
+            assertEquals(Phase.CHEERS, r.phase());
+            now += TeaRules.CUPS_MS;
+            for (UUID id : List.of(DAD, gran, LILAH, mum)) {
+                assertTrue(r.clink(id, now));
+            }
+            assertEquals(Phase.OVER, r.phase());
+            assertEquals(Set.of(DAD, gran, LILAH, mum), r.earned());
+        }
+    }
+
     @Test
     void untilTheLastTapTheLevelMayChange() {
         TeaRules r = new TeaRules(new Random(1));
@@ -621,7 +768,7 @@ class TeaRulesTest {
         assertEquals(Phase.CHEERS, r.phase());
         assertTrue(r.clink(LILAH, now));
         assertEquals(Phase.OVER, r.phase());
-        assertEquals(Set.of(LILAH), r.earned(), "he laid the table but served nobody");
+        assertEquals(Set.of(DAD, LILAH), r.earned(), "he served nobody, but he was there and had his cake");
     }
 
     @Test

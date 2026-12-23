@@ -67,7 +67,7 @@ class CastleLevelsTest {
         for (int i = 0; i < 12; i++) {
             Round r = levels.begin(TEA);
             assertEquals(SkillLevel.EASY, r.level(), "the second and the tenth time too");
-            assertNull(r.by());
+            assertFalse(levels.tapped(LILAH, r));
             finishes(r, SkillLevel.EASY, LILAH);
         }
         assertEquals(12, levels.times(LILAH, TEA));
@@ -88,7 +88,7 @@ class CastleLevelsTest {
         levels.choose(DAD, TEA, SkillLevel.HARD);
         Round r = levels.begin(TEA);
         assertEquals(SkillLevel.HARD, r.level(), "though it is her first");
-        assertEquals(DAD, r.by());
+        assertTrue(levels.tapped(DAD, r) && !levels.tapped(LILAH, r));
         assertEquals(SkillLevel.EASY, levels.next(CastleActivity.BALL), "each activity has its own");
         levels.choose(LILAH, TEA, SkillLevel.NORMAL);
         assertEquals(SkillLevel.NORMAL, levels.next(TEA), "the last tap counts");
@@ -117,14 +117,20 @@ class CastleLevelsTest {
     void aChoiceLeavesWithItsOwner() {
         levels.choose(DAD, TEA, SkillLevel.HARD);
         levels.choose(LILAH, TEA, SkillLevel.HARD); // the same: she is with him
-        assertEquals(DAD, levels.begin(TEA).by());
-        levels.begin(TEA);
+        Round both = levels.begin(TEA);
+        assertTrue(levels.tapped(DAD, both) && levels.tapped(LILAH, both));
         assertEquals(SkillLevel.HARD, levels.begin(TEA).level(), "round after round");
         leaves(LILAH);
         assertEquals(SkillLevel.HARD, levels.next(TEA));
         here.add(LILAH);
         leaves(DAD);
         assertEquals(SkillLevel.EASY, levels.next(TEA));
+        here.add(DAD);
+        levels.choose(LILAH, TEA, SkillLevel.HARD); // the other way round: she was first, and he tapped it himself
+        levels.choose(DAD, TEA, SkillLevel.HARD);
+        leaves(LILAH);
+        assertEquals(SkillLevel.HARD, levels.next(TEA), "it is his as well");
+        here.add(LILAH);
         levels.choose(LILAH, TEA, SkillLevel.NORMAL);
         levels.clear();
         assertEquals(SkillLevel.EASY, levels.next(TEA), "nor does one outlast the castle's evening");
@@ -157,22 +163,72 @@ class CastleLevelsTest {
         levels.choose(DAD, TEA, SkillLevel.EASY); // he thinks so too: his word counts at once
         assertEquals(SkillLevel.EASY, levels.now(r));
         levels.choose(DAD, TEA, SkillLevel.HARD);
+        assertEquals(SkillLevel.EASY, levels.now(r), "and harder never counts within a round");
+        // when he leaves in the middle she is the player, and her tap counts
+        Round next = levels.begin(TEA);
+        assertEquals(SkillLevel.HARD, next.level());
+        levels.choose(LILAH, TEA, SkillLevel.EASY);
+        assertEquals(SkillLevel.HARD, levels.now(next));
+        assertEquals(SkillLevel.HARD, levels.now(next, List.of(LILAH, DAD)));
+        leaves(DAD);
+        assertFalse(levels.helper(LILAH, next, here));
+        assertEquals(SkillLevel.EASY, levels.now(next));
+    }
+
+    /** She was playing with the animals and left it on the fox; he taps the fox as well, as he was told to. It is his too. */
+    @Test
+    void whatTwoHaveTappedOneAloneDoesntEnd() {
+        for (List<UUID> order : List.of(List.of(LILAH, DAD), List.of(DAD, LILAH))) {
+            levels.clear();
+            order.forEach(id -> levels.choose(id, TEA, SkillLevel.HARD));
+            Round r = levels.begin(TEA);
+            levels.choose(LILAH, TEA, SkillLevel.EASY);
+            assertEquals(SkillLevel.HARD, levels.now(r));
+            assertTrue(levels.helper(LILAH, r, here), "and she helps from now on");
+            levels.choose(DAD, TEA, SkillLevel.EASY);
+            assertEquals(SkillLevel.EASY, levels.now(r), "both of them");
+        }
+    }
+
+    /** The second evening: the fox was only offered, because it is his. Nobody else can take it from him. */
+    @Test
+    void whatWasOnlyOfferedBelongsToWhoseUsualItIs() {
+        levels.usual(DAD, TEA, SkillLevel.HARD);
+        here.remove(LILAH);
+        Round r = levels.begin(TEA);
+        assertEquals(SkillLevel.HARD, r.level());
+        here.add(LILAH); // in the middle of the fifth course
         levels.choose(LILAH, TEA, SkillLevel.EASY);
         assertEquals(SkillLevel.HARD, levels.now(r));
-        // harder never counts within a round
-        Round next = levels.begin(TEA);
+        assertEquals(SkillLevel.EASY, levels.next(TEA));
         levels.choose(DAD, TEA, SkillLevel.HARD);
-        assertEquals(SkillLevel.EASY, levels.now(next));
-        // when he leaves in the middle she is the player, and her tap counts
         levels.choose(LILAH, TEA, SkillLevel.EASY);
+        assertEquals(SkillLevel.HARD, levels.now(r));
+        // somebody who taps what is on has a say in it from then on
+        levels.choose(GRAN, TEA, SkillLevel.HARD);
+        here.add(GRAN);
         leaves(DAD);
-        assertFalse(levels.helper(LILAH, r, here));
+        levels.choose(LILAH, TEA, SkillLevel.EASY);
+        assertEquals(SkillLevel.HARD, levels.now(r));
+        leaves(GRAN);
         assertEquals(SkillLevel.EASY, levels.now(r));
     }
 
     @Test
-    void whenNobodyChoseAnybodyMayMakeItGentler() {
-        levels.usual(DAD, TEA, SkillLevel.NORMAL);
+    void onceItIsPlayedATapIsForTheNextOne() {
+        levels.choose(LILAH, TEA, SkillLevel.NORMAL);
+        Round r = levels.begin(TEA);
+        levels.over(r);
+        levels.choose(LILAH, TEA, SkillLevel.EASY);
+        assertEquals(SkillLevel.NORMAL, levels.now(r));
+        finishes(r, SkillLevel.NORMAL, LILAH);
+        assertEquals(SkillLevel.NORMAL, levels.usual(LILAH, TEA));
+        assertEquals(SkillLevel.EASY, levels.next(TEA));
+    }
+
+    @Test
+    void aLevelThatWasOnlyOfferedMayBeMadeGentler() {
+        here.remove(DAD);
         levels.usual(LILAH, TEA, SkillLevel.NORMAL);
         Round r = levels.begin(TEA);
         assertEquals(SkillLevel.NORMAL, r.level());
@@ -185,7 +241,7 @@ class CastleLevelsTest {
         levels.choose(DAD, TEA, SkillLevel.HARD);
         Round r = levels.begin(TEA);
         assertTrue(levels.helper(LILAH, r, here));
-        assertFalse(levels.helper(LILAH, r, List.of(LILAH)), "he is off in the garden: she plays");
+        assertFalse(levels.helper(LILAH, r, List.of(LILAH)), "he has been off in the garden for long: she plays");
         levels.usual(LILAH, TEA, SkillLevel.EASY);
         assertTrue(levels.helper(LILAH, r, here), "the turtle is her usual one");
         here.add(GRAN);
@@ -201,12 +257,13 @@ class CastleLevelsTest {
         levels.choose(LILAH, TEA, SkillLevel.EASY);
         assertTrue(levels.helper(LILAH, r, here));
         levels.usual(LILAH, TEA, SkillLevel.NORMAL);
+        assertTrue(levels.helper(LILAH, r, here), "nor does a rabbit of hers make a fox of her");
+        levels.usual(LILAH, TEA, SkillLevel.HARD);
         assertFalse(levels.helper(LILAH, r, here), "one day she is no helper any more");
-        levels.choose(LILAH, TEA, SkillLevel.EASY);
         levels.usual(LILAH, TEA, SkillLevel.EASY);
-        assertTrue(levels.helper(LILAH, r, here));
-        Round rabbit = new Round(TEA, SkillLevel.NORMAL, DAD);
-        assertFalse(levels.helper(LILAH, rabbit, here), "only on the fox");
+        levels.clear();
+        levels.choose(DAD, TEA, SkillLevel.NORMAL);
+        assertFalse(levels.helper(LILAH, levels.begin(TEA), here), "only on the fox");
     }
 
     @Test

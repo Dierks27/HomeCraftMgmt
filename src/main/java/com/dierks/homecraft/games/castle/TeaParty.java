@@ -62,6 +62,9 @@ import java.util.function.Predicate;
  * hop, a guest tapped with an empty hand on the turtle makes the dish it wants hop on the sideboard, and a cake that is
  * eaten shows whose isn't. Nothing points on the rabbit or the fox, where the thinking is.
  *
+ * <p>On the fox a small fox stands at the place of everybody who plays it, and a small turtle at the place of a
+ * {@linkplain CastleLevels#helper helper}, whose mistakes are free; a tap on the fox of the stand makes it a fox too.
+ *
  * <p>What stands on the table is said anew once a second from the rules alone, so nothing can be left lying about and
  * whoever comes in late sees it as it is. A party nobody is at for {@value #EMPTY_SECONDS} seconds clears itself away.
  */
@@ -85,6 +88,8 @@ final class TeaParty implements CastleRoom {
     static final double AT_TABLE = 6.5;
     /** But after so long under the lid they tell them to whoever is there (ms). */
     static final long LID_PATIENCE_MS = 60_000;
+    /** Whoever has been out of the room for so long has no say in the meal that is on, until they are back (ms). */
+    static final long AWAY_MS = 60_000;
     /** A plate's middle from the table's, and where the cup stands beside it. */
     static final double PLATE = 1.72;
     private static final int CHEW = 12;
@@ -155,6 +160,9 @@ final class TeaParty implements CastleRoom {
     private static final Map<TeaRules.Kind, String> SETTINGS = Map.of(TeaRules.Kind.STARTER, "bowl", TeaRules.Kind.MAIN, "plate",
             TeaRules.Kind.DRINK, "doily", TeaRules.Kind.SWEET, "dessert");
     private static final String FEAST = "feast";
+    /** The small animal at each player's place on the fox. */
+    private static final double FOX_HERE = 0.3;
+    private static final double TURTLE_HERE = 0.34;
     /** How long somebody has sat before the pictures to choose from come. */
     private static final int ASK = 10;
     private static final int STARS = 6;
@@ -171,6 +179,8 @@ final class TeaParty implements CastleRoom {
     private CastleLevels.Round round;
     /** What each player carries. */
     private final Map<UUID, Food> hands = new HashMap<>();
+    /** When each was last seen in the room. */
+    private final Map<UUID, Long> atTea = new HashMap<>();
     /** Who is by the sideboard now. */
     private final Set<UUID> fetching = new HashSet<>();
     /** When each last tapped the food they carry. */
@@ -248,6 +258,11 @@ final class TeaParty implements CastleRoom {
         return rules.phase() == Phase.OVER && ticks - over < CHEERING;
     }
 
+    /** For the tests: everything it shows. */
+    CastleProps props() {
+        return set.props();
+    }
+
     /** For the tests. */
     TeaRules rules() {
         return rules;
@@ -275,15 +290,30 @@ final class TeaParty implements CastleRoom {
     }
 
     private void gentler() {
-        if (round != null) {
-            rules.gentler(kit.levels().now(round), clock.getAsLong());
+        if (round == null || !rules.playing()) {
+            return;
+        }
+        SkillLevel was = rules.level();
+        rules.gentler(kit.levels().now(round, about()), clock.getAsLong());
+        if (rules.phase() == Phase.LID && rules.level() != was) { // another course than the one that was laid for
+            Arrays.fill(settings, setting(TeaRules.courses(rules.level()).get(rules.course())));
         }
     }
 
     /** Whether {@code p} only helps: whatever they do wrong costs nothing. */
     private boolean helper(Player p) {
-        return round != null && kit.levels().helper(p.getUniqueId(), round, kit.visitors(Area.TEA_ROOM).stream()
-                .map(Player::getUniqueId).toList());
+        return helper(p.getUniqueId());
+    }
+
+    private boolean helper(UUID id) {
+        return round != null && kit.levels().helper(id, round, about());
+    }
+
+    /** Whoever is at tea, or has only just stepped out: the meal is as much theirs as before. */
+    private List<UUID> about() {
+        long now = clock.getAsLong();
+        return kit.visitors().stream().map(Player::getUniqueId).filter(id -> now - atTea.getOrDefault(id, now - AWAY_MS) < AWAY_MS)
+                .toList();
     }
 
     // ---- places --------------------------------------------------------------------------------------------------------------
@@ -381,7 +411,10 @@ final class TeaParty implements CastleRoom {
             }
             case SERVING -> {
                 int seat = nearest(tap.at());
-                int bell = seat >= 0 || rules.level() != SkillLevel.HARD ? -1 : nearestBell(tap.at());
+                int bell = rules.level() != SkillLevel.HARD ? -1 : nearestBell(tap.at());
+                if (seat >= 0 && bell >= 0) { // between the two: the nearer
+                    seat = plate(seat).from(tap.at()) < bell(bell).from(tap.at()) ? seat : -1;
+                }
                 if (seat >= 0) {
                     offer(p, seat);
                 } else if (bell >= 0) {
@@ -560,11 +593,14 @@ final class TeaParty implements CastleRoom {
         show();
     }
 
-    /** The lid: up it goes, or it rattles while somebody is still on the way or nobody is there to be told. */
+    /**
+     * The lid: up it goes, or it rattles while somebody is still on the way or nobody is there to be told. The fox's is lifted
+     * by whoever plays, who then looks; a small hand is always the first there, and the wishes come only once.
+     */
     private void lift(Player p) {
         long now = clock.getAsLong();
         rules.stirred(p.getUniqueId(), now);
-        if (allSeated() && (rules.level() != SkillLevel.HARD || listens() || now - lidSince >= LID_PATIENCE_MS)) {
+        if (allSeated() && (rules.level() != SkillLevel.HARD || !helper(p) && listens() || now - lidSince >= LID_PATIENCE_MS)) {
             rules.lift(now);
             show();
         } else {
@@ -625,13 +661,19 @@ final class TeaParty implements CastleRoom {
         }
     }
 
-    /** The cake on the west side of the table: enough of the courses. */
+    /** The cake on the west side of the table: enough of the courses. The first tap only asks: this, or what is under the lid? */
     private void cakeNow(Player p) {
         if (rules.cakeNow(p.getUniqueId(), helper(p), clock.getAsLong())) {
             show();
         } else {
             set.props().bounce("teacake");
             kit.stage().sound(middle(), "block.note_block.chime", 0.7, 1.4);
+            set.after(8, () -> {
+                if (rules.phase() == Phase.LID) {
+                    set.props().bounce("lid");
+                    kit.stage().sound(middle(), "item.armor.equip_chain", 0.8, 1.6);
+                }
+            });
         }
     }
 
@@ -668,6 +710,8 @@ final class TeaParty implements CastleRoom {
             kit.stage().sound(p, "block.note_block.hat", 0.6, 1.4); // nobody is hungry yet
             if (!settled() || rules.phase() == Phase.LID) {
                 set.after(8, this::call); // that comes first
+            } else if (rules.waitedFor().contains(id)) {
+                set.after(8, () -> yours(id)); // there is cake for you, over there
             }
             return;
         }
@@ -688,6 +732,18 @@ final class TeaParty implements CastleRoom {
         kit.seats().up(id); // off with it, to whoever wants it
         rules.atSideboard(id); // whose it was has to be remembered
         kit.stage().sound(p, "entity.item.pickup", 0.6, 1.2);
+    }
+
+    /** Their own cake, or their own cup, hops and chimes. */
+    private void yours(UUID id) {
+        int seat = rules.place(id);
+        for (String what : List.of("cake.", "cheers.")) {
+            if (set.props().has(what + seat)) {
+                set.props().hop(what + seat);
+                kit.stage().sound(plate(seat), "block.note_block.chime", 0.8, 1.2);
+                kit.stage().sparkle(plate(seat).plus(0, 0.9, 0), Particle.HAPPY_VILLAGER, 4, 0.2, 0);
+            }
+        }
     }
 
     /** What they carry is on the sideboard again. */
@@ -967,6 +1023,7 @@ final class TeaParty implements CastleRoom {
         seconds++;
         List<UUID> here = new ArrayList<>();
         kit.visitors(Area.TEA_ROOM).forEach(p -> here.add(p.getUniqueId()));
+        here.forEach(id -> atTea.put(id, clock.getAsLong()));
         if (rules.phase() != Phase.BARE) {
             empty = here.isEmpty() ? empty + 1 : 0;
             if (empty >= EMPTY_SECONDS) {
@@ -1047,6 +1104,9 @@ final class TeaParty implements CastleRoom {
 
     /** The party has come to its next step. */
     private void turned(Phase was, Phase now) {
+        if (settled() && !rules.playing() && round != null) {
+            kit.levels().over(round); // what is tapped over the cake is for the next one
+        }
         switch (now) {
             case LID -> {
                 lidSince = clock.getAsLong();
@@ -1163,6 +1223,11 @@ final class TeaParty implements CastleRoom {
         }
         if (done == TeaRules.FOX_DONE) { // as good as finished, whatever comes now
             kit.evening().beat(CastleActivity.TEA, SkillLevel.HARD);
+            rules.earned().forEach(id -> kit.levels().finished(id, round, SkillLevel.HARD));
+            set.after(16, () -> {
+                set.props().hop("menu.fox");
+                kit.stage().sound(m, "ui.toast.challenge_complete", 0.6, 1.3);
+            });
         }
         if (done == TeaRules.courses(SkillLevel.HARD).size()) { // all of it!
             for (int i = 0; i < 3; i++) {
@@ -1326,6 +1391,16 @@ final class TeaParty implements CastleRoom {
             } else {
                 props.take("cup." + seat);
             }
+            if (player != null && bells && rules.playing()) { // who plays the fox, and whose mistakes are free
+                boolean helps = helper(player);
+                if (helps == (props.get("plays." + seat) != null && props.get("plays." + seat).scale() == FOX_HERE)) {
+                    props.take("plays." + seat); // another animal than before: it grows there
+                }
+                props.grow("plays." + seat, Prop.art(LevelStand.art(helps ? SkillLevel.EASY : SkillLevel.HARD),
+                        plate.ahead(0.08, -0.5)).scale(helps ? TURTLE_HERE : FOX_HERE).light(15));
+            } else {
+                props.take("plays." + seat);
+            }
             if (!cheers) {
                 props.take("cheers." + seat);
             } else if (!lifted.containsKey(seat)) { // a big one, where the cake stood
@@ -1389,6 +1464,9 @@ final class TeaParty implements CastleRoom {
         Spot last = sideboard(rules.board().size() - 1);
         double z = (sideboard(0).z() + last.z()) / 2;
         int most = TeaRules.courses(SkillLevel.HARD).size();
+        if (level != SkillLevel.HARD) {
+            set.props().take("menu.fox");
+        }
         for (int i = 0; i < most; i++) {
             if (i >= courses.size()) {
                 set.props().take("menu." + i);
@@ -1401,6 +1479,9 @@ final class TeaParty implements CastleRoom {
             set.props().put("menu." + i, Prop.art(kind == null ? "castle_menu_star" : MENU.get(kind), at).scale(0.7)
                     .light(bright ? 15 : 7));
             int n = i + 1;
+            if (level == SkillLevel.HARD && n == TeaRules.FOX_DONE) {
+                goal(at, rules.finishedCourses() >= n);
+            }
             if (level == SkillLevel.HARD && kit.visitors().stream().anyMatch(p -> best(p) == n)) {
                 set.props().grow("best." + i, Prop.art("castle_crown", at.plus(0, 0.78, 0)).scale(0.7).light(15)
                         .only(p -> best(p) == n));
@@ -1412,6 +1493,12 @@ final class TeaParty implements CastleRoom {
 
     private long best(Player p) {
         return kit.levels().noted(p.getUniqueId(), BEST);
+    }
+
+    /** After the course that makes the fox's count: a fox of stone, until it is done. */
+    private void goal(Spot at, boolean done) {
+        String art = LevelStand.art(SkillLevel.HARD) + (done ? "" : "_grey");
+        set.props().put("menu.fox", Prop.art(art, at.ahead(0.25, MENU_APART / 2)).scale(0.5).light(done ? 15 : 9));
     }
 
     /** Whose stool this is, a guest's or a player's, as the colour of their things; {@code null}: nobody's. */
@@ -1453,6 +1540,25 @@ final class TeaParty implements CastleRoom {
                 arrive(seat, g, n++);
             }
         }
+        for (Guest g : List.copyOf(seated)) { // one that gave its stool to somebody without cake
+            Figure f = set.figures().get(name(g));
+            if (f != null && seatOf(g) < 0) {
+                seated.remove(g);
+                f.hop(1);
+                set.after(8, () -> goodbye(g, stoolAt(f.at())));
+            }
+        }
+    }
+
+    /** The stool nearest to {@code at}. */
+    private int stoolAt(Spot at) {
+        int best = 0;
+        for (int i = 1; i < TeaRules.SEATS; i++) {
+            if (stool(i).from(at) < stool(best).from(at)) {
+                best = i;
+            }
+        }
+        return best;
     }
 
     private void arrive(int seat, Guest guest, int nth) {
@@ -1625,10 +1731,10 @@ final class TeaParty implements CastleRoom {
             }
         }
         SkillLevel level = rules.level();
-        boolean counts = level != SkillLevel.HARD || rules.finishedCourses() >= TeaRules.FOX_DONE;
-        kit.evening().finished(done, CastleActivity.TEA, counts ? level : null);
-        if (counts && round != null) {
-            done.forEach(p -> kit.levels().finished(p.getUniqueId(), round, level));
+        SkillLevel counts = rules.counts();
+        kit.evening().finished(done, CastleActivity.TEA, counts);
+        if (counts != null && counts != SkillLevel.HARD && round != null) { // the fox's is written down when it was done
+            done.forEach(p -> kit.levels().finished(p.getUniqueId(), round, counts));
         }
         Spot m = middle();
         if (level != SkillLevel.HARD) {
@@ -1717,6 +1823,7 @@ final class TeaParty implements CastleRoom {
     public void left(UUID player) {
         hands.remove(player);
         kit.hands().left(player);
+        atTea.remove(player);
         taken.remove(player);
         fetching.remove(player);
         reading.remove(player);

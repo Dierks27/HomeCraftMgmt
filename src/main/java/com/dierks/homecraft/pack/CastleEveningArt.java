@@ -313,7 +313,7 @@ public final class CastleEveningArt {
 
     /** One star of the lamp's, on the ceiling. */
     private static Art star() {
-        Model m = new Model("castle_star", 0xFFF1A8, 0xFFD94F, 0xFFFBE0);
+        Model m = new Model("castle_star", 0xFFE14D, 0xFFC928, 0xFFFBE0);
         m.glow(true);
         double[][] rows = {{0, 1.8, 1.4, 4.2}, {1.8, 3.8, 0, 3.8}, {3.8, 6, 0, 3}, {6, 8.2, 0, 6.6}, {8.2, 9.4, 0, 2.6}, {9.4, 11, 0, 1.6},
                 {11, 12.6, 0, 0.7}};

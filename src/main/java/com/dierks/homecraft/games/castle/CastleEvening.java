@@ -7,12 +7,14 @@ import com.dierks.homecraft.games.castle.CastleSite.Cell;
 import com.dierks.homecraft.games.castle.CastleSite.Spot;
 import com.dierks.homecraft.games.castle.CastleStage.Body;
 import com.dierks.homecraft.games.castle.CastleStage.Burst;
+import org.bukkit.DyeColor;
 import org.bukkit.Particle;
 import org.bukkit.entity.Cat;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Fox;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Rabbit;
+import org.bukkit.entity.Sheep;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -388,7 +390,7 @@ final class CastleEvening implements CastleRoom {
         int beat = 6;
         for (int bar = 0; bar < 15; bar++) { // on every other beat, and more and more of them
             int n = bar;
-            set.after(4 + bar * 4 * beat, () -> firework(n, n % 4 == 3 ? Burst.BIG : n % 2 == 0 ? Burst.BALL : Burst.STAR));
+            set.after(4 + bar * 4 * beat, () -> firework(n, n % 2 == 0 ? Burst.BIG : n % 4 == 1 ? Burst.STAR : Burst.SPARKS));
             if (bar >= 4) {
                 set.after(4 + (bar * 4 + 2) * beat, () -> firework(n + 3, Burst.BALL));
             }
@@ -432,20 +434,24 @@ final class CastleEvening implements CastleRoom {
     /** Animals ride up on little clouds, round the balcony, and hop to the music; afterwards they sink away again. */
     private void friends() {
         List<Spot> places = kit.site().friends();
-        List<Body> who = List.of(
+        List<Body> who = List.of( // light ones, to be seen at night
                 Body.animal(EntityType.FOX, 1.5).young().with(e -> {
                     if (e instanceof Fox f) {
-                        f.setFoxType(Fox.Type.RED);
+                        f.setFoxType(Fox.Type.SNOW);
                         f.setSitting(true);
                     }
                 }), Body.animal(EntityType.PANDA, 1.5).young(), Body.animal(EntityType.CAT, 1.7).young().with(e -> {
                     if (e instanceof Cat c) {
-                        c.setCatType(Cat.Type.CALICO);
+                        c.setCatType(Cat.Type.WHITE);
                         c.setSitting(true);
                     }
-                }), Body.animal(EntityType.FROG, 1.5), Body.animal(EntityType.RABBIT, 1.6).with(e -> {
+                }), Body.animal(EntityType.SHEEP, 1.4).young().with(e -> {
+                    if (e instanceof Sheep s) {
+                        s.setColor(DyeColor.PINK);
+                    }
+                }), Body.animal(EntityType.RABBIT, 1.6).with(e -> {
                     if (e instanceof Rabbit r) {
-                        r.setRabbitType(Rabbit.Type.WHITE);
+                        r.setRabbitType(Rabbit.Type.GOLD);
                     }
                 }), Body.animal(EntityType.CHICKEN, 2).young());
         for (int i = 0; i < places.size(); i++) {

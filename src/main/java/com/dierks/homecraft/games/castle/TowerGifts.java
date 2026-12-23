@@ -440,7 +440,7 @@ final class TowerGifts {
             set.after(t, () -> {
                 for (int i = 0; i < 3; i++) {
                     double far = Math.sqrt(kit.random().nextDouble()) * 7;
-                    kit.stage().sparkle(round(middle, far, kit.random().nextDouble() * Math.PI * 2).plus(0, 5, 0), Particle.SNOWFLAKE, 2, 0.4,
+                    kit.stage().sparkle(round(middle, far, kit.random().nextDouble() * Math.PI * 2).plus(0, 5, 0), Particle.SNOWFLAKE, 4, 0.5,
                             0.01);
                 }
             });

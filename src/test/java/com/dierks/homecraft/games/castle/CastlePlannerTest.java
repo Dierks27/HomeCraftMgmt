@@ -48,9 +48,9 @@ class CastlePlannerTest {
 
     @Test
     void theGoldenHashPinsTheCastle() {
-        assertEquals("e3755273a904", SITE.plan().hash(), "the castle is pinned: a change is a decision (and, once it has"
+        assertEquals("993486f99cc7", SITE.plan().hash(), "the castle is pinned: a change is a decision (and, once it has"
                 + " shipped, a new CastlePlanner.ALGO)");
-        assertEquals(2, CastlePlanner.ALGO, "0.70.0 shipped 1 (9b1a2e566ab4)");
+        assertEquals(3, CastlePlanner.ALGO, "0.70.0 shipped 1 (9b1a2e566ab4)");
         assertEquals(SITE.plan().hash(), CastlePlanner.plan(BOX).plan().hash(), "the same box, the same castle");
         assertEquals(CastlePlanner.SLOT, SITE.plan().slot());
         assertEquals(List.of(80, 64, 96), List.of(BOX.sizeX(), BOX.sizeY(), BOX.sizeZ()));
@@ -205,7 +205,7 @@ class CastlePlannerTest {
         }
         assertEquals(Map.of(CastleSite.HOME, 8, CastleSite.BED, 6, CastleSite.BELL, 1, CastleSite.PEDESTAL, 2,
                 CastleSite.TABLE, 21, CastleSite.FOOD, 8, CastleSite.SEAT, 6, CastleSite.PEEK, 30, CastleSite.FLOWER, 30,
-                CastleSite.GARDEN, 2 * (7 * 11 - 15)), n);
+                CastleSite.GARDEN, 2 * (7 * 11 - 15 + 4)), n);
         assertEquals(6, SITE.tips().size(), "a flag for every tower");
         assertEquals(6, SITE.stools().size());
         assertEquals(8, SITE.foods().size());
@@ -226,6 +226,10 @@ class CastlePlannerTest {
                 Cell c = new Cell((int) Math.floor(s.x()) + i % 3 - 1, (int) s.y() - 1 + i / 9, (int) Math.floor(s.z()) + i / 3 % 3 - 1);
                 assertNull(BLOCKS.get(c), "the animals' clouds are in the open air: " + c + " " + BLOCKS.get(c));
             }
+        }
+        for (Spot s : SITE.friends()) {
+            Cell c = new Cell((int) Math.floor(s.x()), (int) Math.floor(s.y()) + 1, (int) Math.floor(s.z()));
+            assertEquals("minecraft:" + CastleBlocks.LIGHT, BLOCKS.get(c), "they are seen at night: " + c);
         }
         for (Cell c : SITE.foods()) {
             assertEquals("minecraft:" + CastleBlocks.BARRIER, BLOCKS.get(c), "an unseen cell over the sideboard");

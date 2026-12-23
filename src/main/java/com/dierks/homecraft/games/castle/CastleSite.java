@@ -97,7 +97,7 @@ public final class CastleSite {
     public static final String PEEK = "peek:";
     /** A flower bed, numbered as {@link #flowers}. */
     public static final String FLOWER = "flower:";
-    /** The moss and the stones round the flower beds: a tap there is meant for the bed beside it. */
+    /** The moss, the stones and the corner bushes round the flower beds: a tap there is meant for the bed beside it. */
     public static final String GARDEN = "garden";
 
     /** The named places, in one bag for the planner to fill. */

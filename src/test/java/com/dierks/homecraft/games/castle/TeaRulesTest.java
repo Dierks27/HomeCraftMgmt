@@ -733,6 +733,34 @@ class TeaRulesTest {
         }
     }
 
+    /** She only ever rang the bells and rattled the lid: there is a cake for her too, unless she has wandered off. */
+    @Test
+    void whoeverTappedAnythingHasCake() {
+        for (boolean there : new boolean[]{true, false}) {
+            TeaRules r = laid(HARD, 3, DAD);
+            r.stirred(LILAH, now);
+            eatAllBut(r);
+            r.present(there ? List.of(DAD, LILAH) : List.of(DAD), now);
+            next(r);
+            assertEquals(Phase.CAKE, r.phase());
+            assertEquals(there, r.place(LILAH) >= 0);
+            assertEquals(there ? 3 : 0, r.place(LILAH) < 0 ? 0 : r.cake(LILAH));
+            assertEquals(there ? 2 : 1, r.waitedFor().size());
+        }
+    }
+
+    /** Everything is served, and the last course is being cleared away. */
+    private void eatAllBut(TeaRules r) {
+        while (true) {
+            lift(r);
+            serveAnimals(r, DAD);
+            if (r.finishedCourses() == TeaRules.courses(r.level()).size()) {
+                return;
+            }
+            next(r);
+        }
+    }
+
     @Test
     void untilTheLastTapTheLevelMayChange() {
         TeaRules r = new TeaRules(new Random(1));

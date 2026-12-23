@@ -400,7 +400,7 @@ final class TeaRules {
         asked = null;
         if (n >= courses(level).size()) {
             phase = Phase.CAKE;
-            for (UUID id : List.copyOf(places.keySet())) { // nobody goes without
+            for (UUID id : List.copyOf(tapped.keySet())) { // nobody who tapped anything goes without
                 if (place(id) < 0 && !gone.contains(id)) {
                     places.put(id, giveUp());
                 }
@@ -893,7 +893,7 @@ final class TeaRules {
     /** Who is at the party now: whoever else took part went off somewhere in the castle, and isn't waited for. */
     void present(Collection<UUID> here, long now) {
         gone.clear();
-        for (UUID id : places.keySet()) {
+        for (UUID id : tapped.keySet()) { // everybody with a place has tapped something
             if (!here.contains(id)) {
                 gone.add(id);
             }

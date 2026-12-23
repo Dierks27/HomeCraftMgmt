@@ -44,8 +44,11 @@ import static com.dierks.homecraft.games.castle.CastleBuilder.stair;
  */
 public final class CastlePlanner {
 
-    /** The plan's version: 2 keeps eight places by the path free of wild flowers, for the golden bushes. */
-    public static final int ALGO = 2;
+    /**
+     * The plan's version: 2 keeps eight places by the path free of wild flowers, for the golden bushes; 3 has unseen lights
+     * where the animals watch the fireworks.
+     */
+    public static final int ALGO = 3;
     /** What its plan is called. */
     public static final String SLOT = "castle";
     /** The box, in blocks. */
@@ -140,6 +143,9 @@ public final class CastlePlanner {
         hollowIsland();
         b.finish();
         CastleWalk walk = light();
+        for (double[] f : FRIENDS) { // over their clouds: a night sky leaves an animal dark
+            b.put((int) Math.floor(f[0]), (int) Math.floor(f[1]) + 1, (int) Math.floor(f[2]), CastleBlocks.LIGHT);
+        }
         Plan plan = Plan.of(SLOT, ALGO, 0L, box, b.states(), b.ops(box), List.of(), List.of(), null, List.of(), 0L);
         return new CastleSite(plan, places, walk);
     }
@@ -1746,6 +1752,10 @@ public final class CastlePlanner {
         return Math.abs(dx) <= 2 && Math.abs(dz) <= 2 && Math.abs(dx) + Math.abs(dz) < 4;
     }
 
+    /** Where the animals watch the fireworks from: in the air before the balcony, over the tea room's roof. */
+    private static final double[][] FRIENDS = {{12.5, 37.4, 47}, {16, 38, 49.4}, {19.6, 37.3, 50.4}, {23.2, 38.1, 50},
+            {26.6, 37.5, 48.4}, {29, 38.2, 45.6}};
+
     private void spots() {
         double[][] in = {{40.5, 87.5}, {39, 87.5}, {42, 87.5}, {37.5, 88}, {43.5, 88}, {40.5, 89}};
         for (double[] a : in) {
@@ -1792,8 +1802,7 @@ public final class CastlePlanner {
                 keep(x, z);
             }
         }
-        for (double[] f : new double[][]{{12.5, 37.4, 47}, {16, 38, 49.4}, {19.6, 37.3, 50.4}, {23.2, 38.1, 50}, {26.6, 37.5, 48.4},
-                {29, 38.2, 45.6}}) { // in the air before the balcony, over the tea room's roof
+        for (double[] f : FRIENDS) {
             places.friends.add(spot(f[0], f[1], f[2], 180, 0).facing(spot(20.5, ROOM, 38.5, 0, 0)));
         }
         for (int row = 0; row < 3; row++) {

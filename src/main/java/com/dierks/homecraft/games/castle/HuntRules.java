@@ -22,7 +22,7 @@ import java.util.UUID;
  *
  * <p><b>The castle hides</b> ({@link #start}): three different kinds of thing, in at least two parts of the castle, none
  * where one lay in the last hunt. The turtle has only the hall, the tea room and the ballroom, with one of each kind in
- * each; the rabbit has all thirty places; the fox too, in three different parts, and is told one kind at a time.
+ * each; the rabbit has all thirty places; the fox too, in three different parts, and isn't told the kinds either.
  *
  * <p><b>Somebody hides</b> ({@link #hiding}): one jewel after the other in any place that is empty, while the others look
  * away. Whatever they leave, because they went away or time is up, the castle hides for them.
@@ -32,7 +32,7 @@ import java.util.UUID;
  * {@value #PATIENCE} places in a row without a find, the next one of the right kind has it. The pictures stay true, and no
  * place anybody has looked into fills up behind their back, unless there is no other.
  *
- * <p><b>What anybody is ever told</b> is {@link #clues}: the kind of thing a jewel is in, and never more. The place itself
+ * <p><b>What anybody is ever told</b> is {@link #clues}: the kind of thing a jewel is in, and never more; on the fox nothing. The place itself
  * leaves this class only as the answer to a tap on it ({@link #look}). Any find counts for everybody.
  */
 final class HuntRules {
@@ -267,9 +267,14 @@ final class HuntRules {
         return -1;
     }
 
+    /** Whether there is still something to find. */
+    boolean playing() {
+        return phase == Phase.HIDING || phase == Phase.HUNTING;
+    }
+
     /** A gentler level was chosen: it is that one from now on, and the turtle's jewels are {@link #nearer}. */
     void gentler(SkillLevel now) {
-        if (phase != Phase.IDLE && now.ordinal() < level.ordinal()) {
+        if (playing() && now.ordinal() < level.ordinal()) {
             if (now == SkillLevel.EASY) {
                 nearer();
             }
@@ -322,22 +327,12 @@ final class HuntRules {
         return n;
     }
 
-    /**
-     * The kind of thing each jewel is in, or {@code null}: found already, or not to be told yet.
-     *
-     * @param all all of them, or only the next one (the fox's)
-     */
-    Peek[] clues(boolean all) {
+    /** The kind of thing each jewel is in, or {@code null}: found already, or not to be told (the fox's). */
+    Peek[] clues() {
         Peek[] out = new Peek[JEWELS];
-        if (phase != Phase.HUNTING) {
-            return out;
-        }
-        for (int j = 0; j < JEWELS; j++) {
+        for (int j = 0; j < JEWELS && phase == Phase.HUNTING && level != SkillLevel.HARD; j++) {
             if (!found[j] && at[j] >= 0) {
                 out[j] = places.get(at[j]).kind();
-                if (!all) {
-                    break;
-                }
             }
         }
         return out;

@@ -127,22 +127,20 @@ class HuntRulesTest {
     }
 
     @Test
-    void onlyTheKindIsToldAndTheFoxHearsOneAtATime() {
+    void onlyTheKindIsToldAndTheFoxHearsNothing() {
         for (long seed = 0; seed < 500; seed++) {
             HuntRules r = new HuntRules(PLACES, new Random(seed));
-            assertArrayEquals(new Peek[3], r.clues(true));
-            r.start(LILAH, SkillLevel.HARD, false);
+            boolean fox = seed % 2 == 0;
+            assertArrayEquals(new Peek[3], r.clues());
+            r.start(LILAH, fox ? SkillLevel.HARD : SkillLevel.NORMAL, false);
             int[] at = r.places();
             for (int j = 0; j < 3; j++) {
-                Peek[] all = r.clues(true);
-                Peek[] one = r.clues(false);
                 for (int k = 0; k < 3; k++) {
-                    assertEquals(k < j ? null : PLACES.get(at[k]).kind(), all[k]);
-                    assertEquals(k == j ? PLACES.get(at[k]).kind() : null, one[k]);
+                    assertEquals(k < j || fox ? null : PLACES.get(at[k]).kind(), r.clues()[k]);
                 }
                 r.look(LILAH, at[j]);
             }
-            assertArrayEquals(new Peek[3], r.clues(true), "all found: nothing to tell");
+            assertArrayEquals(new Peek[3], r.clues(), "all found: nothing to tell");
         }
     }
 
@@ -156,7 +154,11 @@ class HuntRulesTest {
             Set<Integer> seen = new HashSet<>();
             int vain = 0;
             while (r.phase() == Phase.HUNTING) { // she taps whatever is there, twice, and never looks at a picture
-                Peek[] kinds = r.clues(true);
+                Peek[] kinds = new Peek[3];
+                for (int k = 0; k < 3; k++) {
+                    kinds[k] = r.found(k) ? null : PLACES.get(r.places()[k]).kind();
+                    assertEquals(level == SkillLevel.HARD ? null : kinds[k], r.clues()[k]);
+                }
                 int p = random.nextInt(PLACES.size());
                 boolean before = seen.contains(p);
                 int j = r.look(LILAH, p);
@@ -192,9 +194,9 @@ class HuntRulesTest {
                 continue; // that was quick
             }
             boolean[] found = {r.found(0), r.found(1), r.found(2)};
-            Peek[] told = r.clues(true);
+            Peek[] told = r.clues();
             r.nearer();
-            assertArrayEquals(told, r.clues(true), "every picture is as true as before");
+            assertTrue(seed % 2 == 0 || Arrays.equals(told, r.clues()), "every picture is as true as before");
             assertEquals(SkillLevel.EASY, r.level());
             int[] now = r.places();
             for (int j = 0; j < 3; j++) {
@@ -250,7 +252,7 @@ class HuntRulesTest {
         assertEquals(Hid.NO, r.hide(DAD, 30));
         assertEquals(1, r.holding(), "he holds it still");
         assertEquals(Hid.IN, r.hide(DAD, 8));
-        assertArrayEquals(new Peek[3], r.clues(true), "not while he hides");
+        assertArrayEquals(new Peek[3], r.clues(), "not while he hides");
         assertEquals(Hid.IN, r.hide(DAD, 20));
         assertEquals(Phase.HUNTING, r.phase());
         assertEquals(-1, r.holding());

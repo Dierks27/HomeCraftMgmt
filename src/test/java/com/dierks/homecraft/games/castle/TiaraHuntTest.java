@@ -80,6 +80,11 @@ class TiaraHuntTest {
         return stage.sees(p).stream().filter("castle_wish"::equals).count();
     }
 
+    /** The kinds of thing that are to be seen in the clouds. */
+    private long kinds() {
+        return java.util.stream.IntStream.range(0, 3).filter(j -> hunt.props().has("clue." + j + ".thing")).count();
+    }
+
     @Test
     void aWholeHuntForOne() {
         Player lilah = inHall("Lilah");
@@ -153,7 +158,8 @@ class TiaraHuntTest {
             }
             List<Integer> those = new ArrayList<>();
             for (int i = 0; i < PLACES.size(); i++) {
-                if (kinds.contains(PLACES.get(i).kind().block()) && !looked.contains(i)) {
+                if ((kinds.contains(PLACES.get(i).kind().block()) || hunt.rules().level() == SkillLevel.HARD) // look everywhere
+                        && !looked.contains(i)) {
                     those.add(i);
                 }
             }
@@ -215,17 +221,20 @@ class TiaraHuntTest {
     }
 
     @Test
-    void theFoxIsToldOneKindAtATimeUntilSomebodyGentlerPlays() {
+    void theFoxIsToldNothingUntilSomebodyGentlerPlays() {
         Player lilah = again("Lilah", SkillLevel.HARD);
         stage.tap(lilah, CastleSite.PEDESTAL);
         stage.run(130);
-        assertEquals(1, clouds(lilah));
+        assertEquals(3, clouds(lilah), "a cloud for each jewel that is gone");
+        assertEquals(0, kinds(), "and nobody knows where to");
         look(lilah, hunt.rules().places()[0]);
         stage.run(80);
-        assertEquals(1, clouds(lilah), "the next one");
+        assertEquals(2, clouds(lilah));
+        assertEquals(0, kinds());
         stage.kit.levels().choose(lilah.getUniqueId(), CastleActivity.TIARA, SkillLevel.NORMAL);
         stage.run(20);
-        assertEquals(2, clouds(lilah), "all of them, from now on");
+        assertEquals(2, clouds(lilah));
+        assertEquals(2, kinds(), "told from now on");
     }
 
     @Test
@@ -788,7 +797,7 @@ class TiaraHuntTest {
         stage.tap(lilah, CastleSite.PEDESTAL);
         stage.run(130);
         assertEquals(SkillLevel.HARD, hunt.rules().level(), "though she has never hunted");
-        assertEquals(1, clouds(lilah));
+        assertEquals(0, kinds());
         assertEquals(2, stage.sees(lilah).stream().filter("castle_level_hard"::equals).count(), "on its stand and on the floor");
         stage.tap(lilah, "level.tiara:0");
         stage.run(20);

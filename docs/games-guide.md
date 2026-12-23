@@ -1812,6 +1812,22 @@ New courses the server builds by itself: Easy Parkour, Parkour, Hard Parkour, Sk
 - Challenge: the lava keeps rising; touch it and you're out (you watch from up on the bookcase). Last one standing wins.
 - The lava never hurts, burns or spreads. No tokens; your best in each is kept.
 
+### Rosebell Castle
+
+A princess castle on its own island in the sky, made for a child who can't read yet: everything is a picture and one tap. Go in by the toy castle in the Clubhouse, the Games screen's Little ones tab, `/hcm play castle`, or Play together. Your things stay safe at home. One tap on a pink door, on the bed in the tower or on the door in your last pocket takes you back.
+
+- **Tea party.** Tap the teapot five times to lay the table. Animals hop onto the stools and each shows the food it wants. Bring it from the sideboard, eat your cake, clink the cups.
+- **Ball.** Tap a frog for its tune, then step on the glowing tiles. The music waits for you.
+- **Lost tiara.** A parrot scatters its three jewels. Look into bushes, books, vases, hat boxes and toy chests. The clouds over the cushion show the kind of thing each jewel is in, and nothing ever leads you there. Three hunts and the Rose Tiara is yours for good.
+- **How hard.** The first go at each is gentle. After that it is the rabbit's level; tap the turtle, the rabbit or the fox beside each to change it for yourself.
+- **Roses and the sky.** Tea, ball and tiara each light one of the three roses in the hall's window, and the sky moves on: morning, afternoon, sunset, and a night full of stars. A rose stays lit until all three are, over days if need be.
+- **The garden.** Everything you finish puts a flower in your hand. Tap an empty flower bed and it grows there for good. Tap a flower and it sings. If you go home with a flower in your hand it is planted for you. When all thirty beds are full the garden turns into fireworks, a golden bush stands by the path for ever, and the beds begin again.
+- **The bell.** With three roses the tower's bell calls. Climb up and tap the golden bell on the balcony: fireworks, and animals on little clouds that hop to the music.
+- **The presents.** The first time each day the bell also brings a big present. Three taps open it. Five gifts stay in the tower room and each does something when you tap it. After the fifth, the box holds a golden bush for the garden.
+- **Tokens.** 2 for your first tea party, ball and tiara of the day, 6 a day at most, inside the day's limit for all games.
+
+The roses, the garden and the gifts belong to everybody together. The next evening begins when everybody has gone home after the bell.
+
 ### Little things to do in the Clubhouse (0.50.0)
 
 - The bottles on the 19th Hole's back bar can be drunk: tap one (either click, or a controller tap) and you take three gulps, then something silly happens for 20 seconds: you go tiny, super bouncy, floaty, zoomy or glowing, or you burp and hiccup, or hearts, a rainbow trail or music follow you around. Nothing hurts, and it all ends when you leave the Clubhouse. The bottle comes back on the shelf a few seconds later.

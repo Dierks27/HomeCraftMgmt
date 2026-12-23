@@ -116,18 +116,21 @@ class CastleServiceTest {
                 .anyMatch(s -> s.contains("bell")), "only what differed was written");
     }
 
-    /** 0.70.0's castle had one lily of the valley more (plan 1): with plan 2 that is all that changes in a built one. */
+    /** 0.70.0's castle (plan 1) had four wild plants where golden bushes come: with plan 2 only they go from a built one. */
     @Test
     void aCastleThatStandsAlreadyIsBroughtUpToDateBlockByBlock() {
         begin();
         built();
+        world.put(BOX.minX() + 37, BOX.minY() + 16, BOX.minZ() + 77, "minecraft:wildflowers[facing=north,flower_amount=2]");
+        world.put(BOX.minX() + 43, BOX.minY() + 16, BOX.minZ() + 69, "minecraft:short_grass");
         world.put(BOX.minX() + 43, BOX.minY() + 16, BOX.minZ() + 71, "minecraft:lily_of_the_valley");
+        world.put(BOX.minX() + 43, BOX.minY() + 16, BOX.minZ() + 75, "minecraft:oxeye_daisy");
         service.stop();
         long before = world.writes;
         begin();
         built();
         assertEquals(0, differences());
-        assertEquals(1, world.writes - before, "one block, and no other is touched");
+        assertEquals(4, world.writes - before, "four blocks, and no other is touched");
         assertEquals("games,7936,144,8544,80,64,96", host.claim, "it is the castle's box as before");
     }
 

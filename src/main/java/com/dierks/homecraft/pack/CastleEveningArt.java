@@ -171,8 +171,7 @@ public final class CastleEveningArt {
         }
         m.block(0.4, 19.2, 0, 3.6, 2.2, 3.6, 3).block(0.4, 20, 0, 2.6, 2.2, 2.6, 2).block(0.4, 21.6, 0, 1.4, 1.2, 1.4, 5);
         return m.glow(false).plain(Material.QUARTZ_BLOCK, 0, 0, 0, 0.6, 0.34, 0.6).plain(Material.MOSS_BLOCK, 0, 0.34, 0, 0.8, 0.7, 0.8)
-                .plain(Material.GOLD_BLOCK, -0.2, 0.55, -0.42, 0.22, 0.22, 0.1).plain(Material.GOLD_BLOCK, 0.22, 0.75, -0.42, 0.22, 0.22,
-                        0.1).plain(Material.GOLD_BLOCK, 0, 1.04, 0, 0.3, 0.2, 0.3).done();
+                .plain(Material.GOLD_BLOCK, 0, 0.6, 0, 0.88, 0.2, 0.3).done();
     }
 
     /** A little cloud to sit on, a star on its front. */
@@ -283,9 +282,7 @@ public final class CastleEveningArt {
         }
         m.box(-3, 4.6, -9.9, 3, 5.8, -7, 4).box(-3.4, 2.4, -10.3, 3.4, 4.8, -9.6, 3).box(-3.4, 2, -10.4, 3.4, 2.5, -9.5, 4);
         m.box(-9.8, 5, -3, -6.6, 7.4, -0.8, 5).box(-9.8, 5, 0.8, -6.6, 7.4, 3, 5).block(-8.6, 5.2, 0, 2, 1.8, 2, 6); // a bow
-        return m.plain(Material.HAY_BLOCK, 0, 0, 0, 1.05, 0.2, 1.05).plain(Material.LIGHT_BLUE_WOOL, 0, 0.2, 0, 0.8, 0.04, 0.8)
-                .plain(Material.HAY_BLOCK, 0, 0.16, -0.5, 1.05, 0.16, 0.12).plain(Material.HAY_BLOCK, 0, 0.16, 0.5, 1.05, 0.16, 0.12)
-                .plain(Material.HAY_BLOCK, -0.5, 0.16, 0, 0.12, 0.16, 1.05).plain(Material.HAY_BLOCK, 0.5, 0.16, 0, 0.12, 0.16, 1.05)
+        return m.plain(Material.HAY_BLOCK, 0, 0, 0, 1.05, 0.14, 1.05).plain(Material.LIGHT_BLUE_WOOL, 0, 0.13, 0, 0.85, 0.04, 0.85)
                 .done();
     }
 
@@ -354,10 +351,8 @@ public final class CastleEveningArt {
         m.box(-1.2, 11, 6.2, 1.2, 13.4, 9, 2).box(-1.5, 6.4, 8.2, 1.5, 12, 10.4, 3).box(-1, 4.6, 8.8, 1, 6.4, 10.2, 2);
         return m.plain(Material.WHITE_WOOL, 0, 0.45, 0, 0.42, 0.36, 0.8).plain(Material.WHITE_WOOL, 0, 0.7, -0.42, 0.26, 0.5, 0.24)
                 .plain(Material.WHITE_WOOL, 0, 1.06, -0.6, 0.28, 0.28, 0.5).plain(Material.PINK_WOOL, 0, 0.8, -0.27, 0.12, 0.6, 0.1)
-                .plain(Material.GOLD_BLOCK, -0.2, 0, 0, 0.1, 0.1, 1.3).plain(Material.GOLD_BLOCK, 0.2, 0, 0, 0.1, 0.1, 1.3)
-                .plain(Material.WHITE_WOOL, -0.2, 0.1, -0.3, 0.12, 0.36, 0.12).plain(Material.WHITE_WOOL, 0.2, 0.1, -0.3, 0.12, 0.36, 0.12)
-                .plain(Material.WHITE_WOOL, -0.2, 0.1, 0.3, 0.12, 0.36, 0.12).plain(Material.WHITE_WOOL, 0.2, 0.1, 0.3, 0.12, 0.36, 0.12)
-                .plain(Material.PURPLE_WOOL, 0, 0.8, 0, 0.46, 0.08, 0.34).done();
+                .plain(Material.GOLD_BLOCK, 0, 0, 0, 0.4, 0.1, 1.3).plain(Material.WHITE_WOOL, 0, 0.1, -0.3, 0.42, 0.36, 0.12)
+                .plain(Material.WHITE_WOOL, 0, 0.1, 0.3, 0.42, 0.36, 0.12).plain(Material.PURPLE_WOOL, 0, 0.8, 0, 0.46, 0.08, 0.34).done();
     }
 
     /** A snow globe: the castle's own towers on a snowy hill, under a frame of glass one looks through. */

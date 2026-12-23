@@ -111,6 +111,41 @@ class DropperMovedCheckTest {
     }
 
     @Test
+    void aHealMakesTheLiveDropperAgainFromItsOwnMixWhateverTheSlotIsSetToNow() throws Exception {
+        host.now = on(1);
+        gen = new GenService(host, planners);
+        gen.start();
+        gen.worldsReady();
+        drive(85);
+        GenTag live = gen.liveTag(SLOT);
+        assertNotNull(live, "day 1's Easy Dropper is up, an EEE");
+        gen.tier(SLOT, "MH", said::add);
+        // the stored note of the mix is gone too: only the course itself can say what it was made of
+        host.store().meta(GenAdminKeys.mix(SLOT), "");
+        gen = new GenService(host, planners);
+        Box half = Slots.EASY_DROPPER.half(live.half());
+        long whole = host.world().count(half);
+        int[] lamp = null;
+        for (int y = half.maxY(); y >= half.minY() && lamp == null; y--) {
+            for (int x = half.minX(); x <= half.maxX() && lamp == null; x++) {
+                for (int z = half.minZ(); z <= half.maxZ() && lamp == null; z++) {
+                    lamp = "minecraft:light[level=15]".equals(host.world().at(x, y, z)) ? new int[]{x, y, z} : null;
+                }
+            }
+        }
+        assertNotNull(lamp, "a lamp stands in it");
+        host.world().put(lamp[0], lamp[1], lamp[2], WorldPort.AIR);
+        gen.start();
+        gen.worldsReady();
+        gen.rebuild(SLOT, said::add);
+        drive(60);
+        assertEquals(live.planHash(), gen.liveTag(SLOT).planHash(), "the same course: " + heard());
+        assertEquals("minecraft:light[level=15]", host.world().at(lamp[0], lamp[1], lamp[2]), "its lamp is back");
+        assertEquals(whole, host.world().count(half), "and nothing else changed");
+        assertFalse(heard().contains("no longer makes"), "it was made again, not given up on: " + heard());
+    }
+
+    @Test
     void aKeptDropperIsProvenOnThePlannerThreadBeforeABlockIsSet() throws Exception {
         twoDays();
         host.holdPlans = true;

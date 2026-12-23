@@ -31,6 +31,7 @@ import com.dierks.homecraft.games.gen.boat.BoatLine;
 import com.dierks.homecraft.games.gen.boat.BoatPlanner;
 import com.dierks.homecraft.games.gen.boat.BoatStyle;
 import com.dierks.homecraft.games.gen.boat.MountainValidator;
+import com.dierks.homecraft.games.gen.dropper.DropMarks;
 import com.dierks.homecraft.games.gen.dropper.DropRules;
 import com.dierks.homecraft.games.gen.dropper.DropperPlanner;
 import com.dierks.homecraft.games.gen.golf.GolfPlanner;
@@ -1695,8 +1696,8 @@ public final class GenService implements GeneratedCourses, GenOps {
             }
             s.live = tag;
             s.rev = row.rev();
-            String mix = host.store().meta(GenAdminKeys.mix(s.def.id()));
-            s.liveMix = mixFor(tag, mix, s.mix);
+            String own = s.def.dropper() ? dropperMix(s.def, row) : null;
+            s.liveMix = own != null ? own : mixFor(tag, host.store().meta(GenAdminKeys.mix(s.def.id())), s.mix);
         } catch (SQLException | RuntimeException e) {
             host.logger().log(Level.WARNING, "Fresh Courses: could not read " + s.def.id() + "'s course", e);
         }
@@ -1709,6 +1710,15 @@ public final class GenService implements GeneratedCourses, GenOps {
         }
         Course c = CourseCodec.decode(row.id(), row.data()).course();
         return c == null ? null : c.gen();
+    }
+
+    /**
+     * The mix a live Dropper was made with, read back from its own pools ({@link DropMarks#mix}): what its
+     * planner needs to make it again. {@code null} when they name none.
+     */
+    static String dropperMix(Slots.Def def, GamesDao.CourseRow row) {
+        Course c = CourseCodec.decode(row.id(), row.data()).course();
+        return c == null ? null : DropMarks.mix(c);
     }
 
     /** The mix a layout was made with: kept as "plan:mix" at its flip; else the slot's current one. */

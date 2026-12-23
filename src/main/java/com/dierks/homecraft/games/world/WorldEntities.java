@@ -63,6 +63,21 @@ public final class WorldEntities {
         return entered != null && (entered.equals(owner) || (owner != null && entered.equals(PASSENGERS.get(owner))));
     }
 
+    /**
+     * Take away every game entity {@code player} carries (the ring guide's arrow), before they are moved: a player
+     * carrying anything can't be teleported to another world. Its game puts it back when it is wanted there.
+     */
+    static void unburden(org.bukkit.entity.Player player) {
+        java.util.List<Entity> carried = player == null ? null : player.getPassengers();
+        if (carried != null) {
+            for (Entity e : java.util.List.copyOf(carried)) {
+                if (gameId(e) != null) {
+                    e.remove();
+                }
+            }
+        }
+    }
+
     /** The game that spawned {@code entity}, or {@code null} if no game did. */
     public static String gameId(Entity entity) {
         String tag = tag(entity);

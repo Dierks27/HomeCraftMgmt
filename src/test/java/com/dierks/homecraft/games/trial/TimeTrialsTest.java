@@ -172,7 +172,7 @@ class TimeTrialsTest {
         assertEquals(4, TimeTrials.kitRockets(c), "the course's budget, not 3");
         assertEquals(List.of("&74 for the whole course.", "&7No refills at the rings.",
                 "&7Back to checkpoint gives you only what you still need."), TimeTrials.rocketLore(c), "the lore");
-        assertEquals("&7Fly 4 rings in order, then the gold ring. 4 rockets for the whole run, none at the rings.",
+        assertEquals("&7Fly 4 rings, the pink one next, then the gold ring. 4 rockets for the whole run, none at the rings.",
                 TimeTrials.ringsReady(c), "the line as the run is armed");
     }
 
@@ -229,7 +229,7 @@ class TimeTrialsTest {
     }
 
     @Test
-    void aRingsTitleSaysWhatTheNextLegIs() {
+    void aRingsLineSaysWhatTheNextLegIs() {
         Course c = skyRings();
         assertEquals(TimeTrials.LEG_GLIDE, TimeTrials.nextLeg(c, 0), "ring 1, then a glide");
         assertEquals(TimeTrials.LEG_CLIMB, TimeTrials.nextLeg(c, 1), "ring 2, then a climb");

@@ -59,6 +59,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDismountEvent;
 import org.bukkit.event.entity.EntityToggleGlideEvent;
 import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.vehicle.VehicleExitEvent;
@@ -174,6 +175,11 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
     static final String LEG_LEVEL = "level: fast or rocket";
     /** Where the elytra kit's rockets go. */
     static final int ROCKET_SLOT = 1;
+    /**
+     * Ticks the ring guide's arrow stays off a flyer after a command: a player who carries anything can't be moved to
+     * another world, and the command may be such a move.
+     */
+    static final int QUIET_COMMAND = 40;
     /** The result screen waits up to this many checks, this far apart, for the player to be home. */
     static final int RESULT_TRIES = 30;
     static final long RESULT_EVERY = 10;
@@ -227,6 +233,8 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
     private final PartyNpcs partyNpcs = new PartyNpcs(this);
     /** Sky Rings: the rings' chunks held while someone flies them. */
     private final RingChunks ringChunks = new RingChunks(RingChunks.server(() -> games().plugin()));
+    /** An elytra course's flyer is shown the next ring: its light, and the arrow to it. */
+    private final RingGuide ringGuide = new RingGuide(new LiveRingStage(this));
     /** MOUNTAIN-V21-SPEC D17: how far Ice Boats really fly off a Mountain Run's drops (it measures, nothing more). */
     private final FlightRecorder flights;
     /** D18: the snow block's data for the landing's puff, made on first use (no server in a test). */
@@ -494,6 +502,8 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
                 e -> triedToLeave(e.isCancelled(), e.getExited(), e.getVehicle()));
         g.on(this, EntityDismountEvent.class, EventPriority.MONITOR, false,
                 e -> triedToLeave(e.isCancelled(), e.getEntity(), e.getDismounted()));
+        g.on(this, PlayerCommandPreprocessEvent.class, EventPriority.LOWEST, true,
+                e -> ringGuide.quiet(e.getPlayer().getUniqueId(), QUIET_COMMAND));
         g.on(this, EntityDamageEvent.class, EventPriority.MONITOR, false, drops::hurt); // a dropper's bonk
         g.on(this, BlockFromToEvent.class, EventPriority.LOW, true, drops::flow); // a dropper's pools never flow out
         g.every(this, 1, 1, this::tick);
@@ -516,6 +526,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
         }
         runs.clear();
         ringChunks.releaseAll();
+        ringGuide.stop();
         boats.clear();
         cache = null;
         lastTick = 0;
@@ -1410,6 +1421,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
         if (runs.isEmpty()) {
             return;
         }
+        ringGuide.tick();
         long now = Bukkit.getCurrentTick();
         for (TrialRun run : new ArrayList<>(runs.values())) {
             Player p = Bukkit.getPlayer(run.player);
@@ -1421,6 +1433,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
                 removeBoat(run, p);
                 drops.end(run, p);
                 ringChunks.release(run.player);
+                ringGuide.end(run.player);
                 trails.drop(run.player); // stage 2
                 continue;
             }
@@ -1428,9 +1441,11 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
                 run.stalls.add(stall); // the moves handled in its wake were timed late: no leg check across it
             }
             if (s.phase() != Session.Phase.ACTIVE) {
+                ringGuide.end(run.player);
                 continue;
             }
             run.ticks++;
+            ringGuide.tick(p, run);
             if (run.race != null && race.tick(p, run, now)) { // WP-R1: the grid, the stand, called off
                 continue;
             }
@@ -1541,9 +1556,9 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
             sendBack(p, run, RESET_GAP);
         }
         if (run.phase == TrialRun.Phase.RUNNING && run.ticks % CLOCK_EVERY == 0 && run.ticks >= run.barHold) {
-            p.sendActionBar(Text.of(run.warmup ? warmups.bar(run, now) // WP-R1 (D3)
+            p.sendActionBar(Text.of(ringGuide.word(p) + (run.warmup ? warmups.bar(run, now) // WP-R1 (D3)
                     : run.drop != null ? run.drop.clockLine(System.nanoTime())
-                    : clockLine(run, run.course.elytra() != null ? rocketsLeft(p) : -1)));
+                    : clockLine(run, run.course.elytra() != null ? rocketsLeft(p) : -1))));
         }
     }
 
@@ -1973,6 +1988,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
 
     private void reached(Player p, TrialRun run, int index) {
         announce(p, run, index);
+        ringGuide.through(p);
         if (refillsAtRings(run.course)) { // Sky Rings hands out the whole run's rockets at the start, none here
             refillRockets(p, run.course);
         }
@@ -2652,6 +2668,7 @@ public final class TimeTrials implements Game, com.dierks.homecraft.games.cpu.Wo
             drops.end(run, player);
         }
         ringChunks.release(player.getUniqueId());
+        ringGuide.end(player.getUniqueId());
         trails.drop(player.getUniqueId()); // stage 2: a run that ended unfinished is never a ghost
     }
 

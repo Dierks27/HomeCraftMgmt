@@ -47,6 +47,10 @@ class CastleRoomsTest {
         for (int i = 0; i < 3; i++) {
             keys.add("frog:" + i);
         }
+        for (int i = 0; i < 4; i++) {
+            keys.add(RoyalBall.DANCER + i);
+        }
+        keys.add(RoyalBall.FLOOR);
         for (CastleActivity a : CastleActivity.values()) {
             keys.add("level." + a.id());
         }

@@ -110,6 +110,11 @@ final class BarDrinks {
     /** Plan 20: {@code p} had a bite of the cake: the potion is over, and they grow where there is room. */
     void cake(Player p) {
         p.getWorld().playSound(p.getLocation(), Sound.ENTITY_GENERIC_EAT, 0.8f, 1.2f);
+        notTiny(p);
+    }
+
+    /** The tiny potion in {@code p} is over, if there is one: they grow where there is room. */
+    void notTiny(Player p) {
         Drinker d = drinkers.get(p.getUniqueId());
         if (d != null && d.silly == Silly.TINY) {
             drinkers.remove(p.getUniqueId());

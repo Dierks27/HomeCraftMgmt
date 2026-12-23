@@ -15,8 +15,8 @@ import java.util.Map;
  * {@value #SIZE_Y} blocks high, built of what children lose. Everybody in it is a mouse ({@link ClubSizes}), so a teapot
  * is a house, a book is a hill and a teddy bear is as big as a church.
  *
- * <p>North to south: Button Square, where one floats down out of a pipe in the evening sky and rises home again in a
- * bubble, under a clock; the tea picnic beside it; a mountain of picture books to climb, with a tunnel right through
+ * <p>North to south: Button Square, where one comes in by a mouse hole beside a great clock and rises home again in
+ * a bubble; the tea picnic beside it; a mountain of picture books to climb, with a tunnel right through
  * them; a pond in a saucer with a boat and a duck; a train; a street of houses (a milk carton, a boot, a matchbox, a
  * box of crayons); a grove of toadstools; a mountain of cheese; a teddy bear; and the great maze, with a cupcake in its
  * middle that has a room inside and a bell on top. High along the walls runs a shelf, up by the books, over a pencil to
@@ -39,9 +39,13 @@ final class MouseTown extends RoomWords {
 
     // ---- Button Square ----------------------------------------------------------------------------------------------
 
-    /** The middle of the big button one floats down onto (the corner of four blocks), and the pipe's end over it. */
+    /** The middle of the big button (the corner of four blocks). */
     static final double[] LANDING = {16, 9};
-    static final double PIPE_Y = 19.4;
+    /**
+     * The mouse hole one comes in by and may go home by, in the north wall beside the clock (its x; 0.75.1, the owner:
+     * "when you enter the mouse world, you come in from the roof, which is really odd").
+     */
+    static final int DOOR = 13;
     /** The bubble that takes one home: a gold tile by the clock. */
     static final int[] LIFT = {15, 3};
     /** The other one, for whoever has found the middle of the great maze: at the back of the cupcake's room. */
@@ -299,21 +303,7 @@ final class MouseTown extends RoomWords {
             set(i, 15, 0, GOLD);
             set(i, 16, 0, GOLD);
         }
-        // the pipe's end in the sky: a ring of copper one comes out of
-        for (int i = 14; i <= 17; i++) {
-            for (int k = 7; k <= 10; k++) {
-                boolean rim = i == 14 || i == 17 || k == 7 || k == 10;
-                boolean corner = (i == 14 || i == 17) && (k == 7 || k == 10);
-                for (int j = 20; j <= 22; j++) {
-                    if (rim && !corner) {
-                        set(i, j, k, j == 20 ? "minecraft:waxed_cut_copper" : ClubhousePlanner.COPPER);
-                    }
-                }
-                if (!rim) {
-                    set(i, SKY, k, "minecraft:black_concrete");
-                }
-            }
-        }
+        set(DOOR, 1, 0, "minecraft:black_concrete"); // the mouse hole one comes in by, dark behind its copper frame
         // the bubble's tile, in a ring of light
         for (int i = LIFT[0] - 1; i <= LIFT[0] + 1; i++) {
             for (int k = LIFT[1] - 1; k <= LIFT[1] + 1; k++) {
@@ -1181,9 +1171,20 @@ final class MouseTown extends RoomWords {
         return new ClubhouseSite.Spot(box.minX() + x, box.minY() + y, box.minZ() + z, yaw);
     }
 
-    /** Where one floats down from. */
-    static ClubhouseSite.Spot pipe(Box box) {
-        return spot(box, LANDING[0], PIPE_Y, LANDING[1], 0f);
+    /** Where one comes in: a step out of the mouse hole, the whole square ahead. */
+    static ClubhouseSite.Spot door(Box box) {
+        return spot(box, DOOR + 0.5, 1, 1.8, -12f);
+    }
+
+    /** Whether feet at (x, y, z) are in the mouse hole's mouth: against the wall, between its posts (pure). */
+    static boolean inDoor(Box box, double x, double y, double z) {
+        return Math.abs(x - (box.minX() + DOOR + 0.5)) < 0.4 && y >= box.minY() + 0.9 && y < box.minY() + 1.9
+                && z >= box.minZ() + 1 && z < box.minZ() + 1.35;
+    }
+
+    /** Whether they are still about it (pure): whoever has just come in goes home by it only once they have been away. */
+    static boolean byDoor(Box box, double x, double z) {
+        return Math.hypot(x - (box.minX() + DOOR + 0.5), z - (box.minZ() + 1)) < 1.4;
     }
 
     static ClubhouseSite.Spot count(Box box) {
@@ -1215,7 +1216,7 @@ final class MouseTown extends RoomWords {
         }
     }
 
-    /** By the clock, up through the pipe in the sky; and in the cupcake (a longer moment: one looks about in there first). */
+    /** By the clock, up into the evening sky; and in the cupcake (a longer moment: one looks about in there first). */
     static final List<Lift> LIFTS = List.of(new Lift(LIFT[0], LIFT[1], SKY - 3, 12), new Lift(CAKE_LIFT[0], CAKE_LIFT[1], 3, 30));
 
     /** The bubble whose tile feet at (x, y, z) are over, or {@code null}. */

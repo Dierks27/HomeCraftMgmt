@@ -339,6 +339,7 @@ final class TownPlaces extends RoomWords {
                         1.08, z - 0.04 + 0.16 * (h / 2));
             }
         }
+        MouseHoles.pipe(about, S, 1.02, MouseTown.DOOR); // the mouse hole one comes in by, as they look in the house
         about.item("COOKIE", 25.5, 1.05, 5.4, 0, 1.6, "flat").item("SWEET_BERRIES", 22.6, 1.4, 7.2, 0, 0.9, "face").item("GOLD_NUGGET", 11.6, 1.05, 24.6, 30, 1.0, "flat").item("FEATHER", 10.6, 1.05, 33.4, 60, 1.6, "flat")
                 .item("OXEYE_DAISY", 23.6, 1.6, 36.8, 0, 1.3, "face").item("ALLIUM", 10.5, 1.5, 34.5, 0, 1.0, "face")
                 .item("OXEYE_DAISY", 19.4, 1.5, 28.4, 0, 1.0, "face").item("BLUE_ORCHID", 11.5, 1.45, 30.4, 0, 0.9, "face");

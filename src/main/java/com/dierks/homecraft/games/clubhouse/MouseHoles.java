@@ -304,7 +304,7 @@ final class MouseHoles extends RoomWords {
         return at(box, p, DRAIN);
     }
 
-    private static void pipe(HidePiece p, Side s, double face, int along) {
+    static void pipe(HidePiece p, Side s, double face, int along) {
         String copper = "minecraft:waxed_cut_copper";
         double[][] bars = {{0, 0, 0.12, 1}, {0.88, 0, 1, 1}, {0.12, 0.88, 0.88, 1}, {0.12, 0.76, 0.24, 0.88}, {0.76, 0.76, 0.88, 0.88}};
         for (double[] b : bars) {

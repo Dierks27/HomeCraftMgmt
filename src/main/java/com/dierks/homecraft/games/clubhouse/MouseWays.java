@@ -11,8 +11,6 @@ import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Player;
-import org.bukkit.potion.PotionEffect;
-import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
@@ -23,7 +21,7 @@ import java.util.UUID;
 import java.util.function.Predicate;
 
 /**
- * The ways of the small at work: down a drain and out of the pipe in Mouse Town's sky, floating like a feather; up again
+ * The ways of the small at work: in at a mouse hole and out of the one in Mouse Town's wall; home again through it, or
  * in the bubble by the clock and out where one came from; the toadstool tables, whose pink bottle makes a mouse and whose
  * cake makes one big again; the bell on the cupcake and the finds in the great maze.
  *
@@ -36,8 +34,6 @@ final class MouseWays {
 
     /** How fast a bubble rises (blocks a tick). */
     static final double RISE = 0.42;
-    /** How long the feather's fall lasts (ticks): longer than the way down. */
-    static final int FEATHER_TICKS = 20 * 9;
     /** After a trip no way takes the same person for this long (ticks). */
     static final int REST_TICKS = 40;
     /** Mouse Town's things stay up this long after the last one left it (seconds). */
@@ -49,6 +45,8 @@ final class MouseWays {
     private final Map<UUID, String> cameBy = new HashMap<>();
     private final Map<UUID, Long> restUntil = new HashMap<>();
     private final Map<UUID, Integer> stood = new HashMap<>();
+    /** Who came in by the town's mouse hole and is still beside it. */
+    private final java.util.Set<UUID> atDoor = new java.util.HashSet<>();
     private final Map<UUID, Long> rangAt = new HashMap<>();
     private final Map<UUID, Long> tapAt = new HashMap<>();
     private long ticks;
@@ -155,6 +153,14 @@ final class MouseWays {
             boolean plays = HideAndSeek.plays(club.games(), id);
             if (in.contains(x, y, z)) {
                 awake();
+                if (!MouseTown.byDoor(box, x, z)) {
+                    atDoor.remove(id);
+                }
+                if (!plays && MouseTown.inDoor(box, x, y, z) && !atDoor.contains(id) && !p.isSneaking()
+                        && ticks >= restUntil.getOrDefault(id, 0L)) {
+                    up(p, w, room); // home by the hole one came in by
+                    continue;
+                }
                 if (!plays) {
                     bubble(p, w, room, box, y);
                     rings(p, w, box, x, y, z, now);
@@ -177,17 +183,16 @@ final class MouseWays {
         }
     }
 
-    /** Down the drain, and out of the pipe in the town's sky. */
+    /** In at a mouse hole, and out of the one in the town's wall. */
     private void down(Player p, World w, Box box, MouseHoles.Gate g) {
         cameBy.put(p.getUniqueId(), g.key());
         restUntil.put(p.getUniqueId(), ticks + REST_TICKS);
         awake();
         w.playSound(p.getLocation(), Sound.BLOCK_BUBBLE_COLUMN_WHIRLPOOL_INSIDE, 0.8f, 1.5f);
         club.drawNow();
-        ClubhouseSite.Spot to = MouseTown.pipe(box);
+        atDoor.add(p.getUniqueId());
+        ClubhouseSite.Spot to = MouseTown.door(box);
         club.moveTo(p, to);
-        p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, FEATHER_TICKS, 0, true, false, false));
-        p.playSound(new Location(w, to.x(), to.y(), to.z()), Sound.ITEM_ELYTRA_FLYING, 0.25f, 1.6f);
         p.playSound(new Location(w, to.x(), to.y(), to.z()), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 0.8f);
     }
 
@@ -224,7 +229,7 @@ final class MouseWays {
         UUID id = p.getUniqueId();
         stood.remove(id);
         restUntil.put(id, ticks + REST_TICKS);
-        p.removePotionEffect(PotionEffectType.SLOW_FALLING);
+        atDoor.remove(id);
         p.setVelocity(new Vector());
         MouseHoles.Gate by = named(cameBy.get(id));
         List<MouseHoles.Gate> open = gates(room);
@@ -294,6 +299,7 @@ final class MouseWays {
         cameBy.remove(id);
         restUntil.remove(id);
         stood.remove(id);
+        atDoor.remove(id);
         rangAt.remove(id);
         tapAt.remove(id);
     }
@@ -302,6 +308,7 @@ final class MouseWays {
         cameBy.clear();
         restUntil.clear();
         stood.clear();
+        atDoor.clear();
         rangAt.clear();
         tapAt.clear();
         townUntil = -1;

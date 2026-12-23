@@ -77,10 +77,16 @@ final class ClubSizes {
         return spectator ? 1 : smallPlace ? potion ? CRUMB : MOUSE : potion ? MOUSE : 1;
     }
 
+    /**
+     * What lies under somebody's feet and is no wall: a carpet is a sixteenth high, and whoever is put on a carpeted floor
+     * stands a hair in it until their first step (0.75.2: they stayed a mouse at the trophy hall's door).
+     */
+    static final double CARPET = 0.07;
+
     /** The room a body {@code size} big takes with its feet at (x, y, z) (pure), a hair less than it, as the game counts. */
     static BoundingBox body(double x, double y, double z, double size) {
         double half = WIDE * size / 2 - 1e-3;
-        return new BoundingBox(x - half, y + 1e-3, z - half, x + half, y + HIGH * size - 1e-3, z + half);
+        return new BoundingBox(x - half, y + CARPET, z - half, x + half, y + HIGH * size - 1e-3, z + half);
     }
 
     /** Where somebody at (x, y, z) grows to {@code size}: there, else in the middle of that block, else {@code null}: not yet (pure). */

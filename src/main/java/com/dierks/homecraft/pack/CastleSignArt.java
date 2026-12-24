@@ -8,8 +8,9 @@ import java.util.List;
 
 /**
  * The castle's own pictures: what is behind a doorway (the teapot of {@link CastleTeaArt}, a music note, a tiara, a
- * house, a bell, a gift), the three rose lamps and their bud, the hand that says "tap this", the parrot's perch, the portcullis, the pennants, the mirror's frame, the three animals of
- * how hard a game is with their stands and the picture that says "play this one", and the toy castle that stands in the Clubhouse.
+ * house, a bell, a gift), the three rose lamps and their bud, the hand that says "tap this", the parrot's perch, the
+ * portcullis, the pennants, the mirror's frame, the three animals of how hard a game is with their stands and the picture
+ * that says "play this one", and the toy castle that stands in the Clubhouse.
  */
 public final class CastleSignArt {
 

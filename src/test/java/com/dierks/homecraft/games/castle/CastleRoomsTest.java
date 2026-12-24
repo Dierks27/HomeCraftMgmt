@@ -75,6 +75,7 @@ class CastleRoomsTest {
         for (long seed = 0; seed < 60; seed++) {
             FakeStage stage = castle(seed);
             stage.cushions = seed % 2 == 0;
+            stage.kit.levels().littles(seed % 4 < 2); // somebody's first ones too
             Random r = new Random(seed);
             if (seed % 3 == 0) { // a castle they have come to for months: everything there can be
                 stage.evening = "roses=tea,ball;rung=0;day=;boxes=2;gifts=5;gold=8;beds=" + "abcdefg".repeat(4) + "a.;owed=";

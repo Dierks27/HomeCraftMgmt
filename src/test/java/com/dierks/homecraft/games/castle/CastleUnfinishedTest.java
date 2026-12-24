@@ -8,7 +8,9 @@ import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -21,9 +23,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class CastleUnfinishedTest {
 
-    private final FakeStage stage = new FakeStage(5);
+    private FakeStage stage;
 
     CastleUnfinishedTest() {
+        castle(5);
+    }
+
+    private void castle(long seed) {
+        stage = new FakeStage(seed);
         stage.rooms.clear();
         stage.rooms.addAll(Castle.rooms(stage.kit, () -> stage.now));
         stage.kit.levels().littles(true);
@@ -314,6 +321,94 @@ class CastleUnfinishedTest {
         stage.tap(dad, "frog:0");
         assertEquals(0, ball().rules().step(), "and he begins one of his own");
         assertEquals(BallRules.Phase.CALL, ball().rules().phase());
+    }
+
+    /**
+     * Two run about and tap whatever they like, begin things, run off and go home; whoever is left then can still finish
+     * every game there is, whatever state the others left it in.
+     */
+    @Test
+    void whateverWasLeftCanStillBeFinished() {
+        List<String> keys = new ArrayList<>(List.of("frog:0", "frog:1", "frog:2", CastleSite.PEDESTAL, "hostess", "parrot", "jewelbox",
+                RoyalBall.FLOOR));
+        for (CastleActivity a : CastleActivity.values()) {
+            for (int i = 0; i < 2 * LevelStand.PLAY; i++) {
+                keys.add("level." + a.id() + ":" + i);
+            }
+        }
+        for (long seed = 0; seed < 40; seed++) {
+            castle(seed);
+            Random r = new Random(seed);
+            Player dad = stage.join("Dad", seed % 2 == 0);
+            Player lilah = stage.join("Lilah", true);
+            for (int i = 0; i < 150; i++) {
+                Player p = r.nextInt(3) == 0 ? dad : lilah;
+                switch (r.nextInt(8)) {
+                    case 0 -> stage.where.put(p, FakeStage.SITE.spot(List.of("hall", "tea_room", "ballroom", "tower_room").get(r.nextInt(4))));
+                    case 1 -> stage.where.put(p, ball().tile(r.nextInt(9)));
+                    case 2 -> stage.run(r.nextInt(500));
+                    case 3, 4 -> {
+                        stage.where.put(p, FakeStage.SITE.spot("table").plus(2.6, 0, 0));
+                        stage.tap(p, r.nextBoolean() ? CastleSite.TABLE : CastleSite.FOOD + r.nextInt(8), FakeStage.SITE.spot("table"));
+                    }
+                    case 5 -> stage.tap(p, CastleSite.PEEK + r.nextInt(30));
+                    default -> stage.tap(p, keys.get(r.nextInt(keys.size())));
+                }
+            }
+            stage.leave(dad);
+            stage.run(r.nextInt(500));
+            finishesAll(lilah, "seed " + seed);
+            stage.leave(lilah);
+            assertTrue(stage.standing.isEmpty());
+        }
+    }
+
+    private void finishesAll(Player p, String why) {
+        for (CastleActivity a : CastleActivity.values()) {
+            stage.tap(p, "level." + a.id() + ":0"); // the turtle's, and no other's from now on
+        }
+        int balls = stage.kit.levels().times(p.getUniqueId(), CastleActivity.BALL);
+        to(p, "ballroom");
+        for (int i = 0; i < 12_000 && stage.kit.levels().times(p.getUniqueId(), CastleActivity.BALL) == balls; i++) {
+            BallRules r = ball().rules();
+            BallRules.Colour c = r.colour(p.getUniqueId()) != null ? r.colour(p.getUniqueId())
+                    : r.dancer(BallRules.Colour.BLUE) != null ? BallRules.Colour.BLUE : BallRules.Colour.PINK;
+            int at = r.phase() == BallRules.Phase.CALL ? BallRules.START : r.phase() == BallRules.Phase.DANCE
+                    || r.phase() == BallRules.Phase.GOLD ? r.target(c) : -1;
+            if (r.phase() == BallRules.Phase.REST) {
+                stage.tap(p, "frog:0");
+            } else if (at >= 0) {
+                stage.where.put(p, ball().tile(at));
+            }
+            stage.run(1);
+        }
+        assertEquals(balls + 1, stage.kit.levels().times(p.getUniqueId(), CastleActivity.BALL), why + ": " + ball().rules().phase());
+
+        int teas = stage.kit.levels().times(p.getUniqueId(), CastleActivity.TEA);
+        Spot table = FakeStage.SITE.spot("table");
+        to(p, "tea_room");
+        stage.where.put(p, table.plus(2.6, 0, 0));
+        for (int i = 0; i < 1500 && stage.kit.levels().times(p.getUniqueId(), CastleActivity.TEA) == teas; i++) {
+            if (tea().phase() == TeaRules.Phase.SERVING) {
+                serve(p);
+            } else {
+                stage.tap(p, CastleSite.TABLE, table);
+            }
+            stage.run(10);
+        }
+        assertEquals(teas + 1, stage.kit.levels().times(p.getUniqueId(), CastleActivity.TEA), why + ": " + tea().phase());
+
+        int hunts = stage.kit.levels().times(p.getUniqueId(), CastleActivity.TIARA);
+        to(p, "hall");
+        for (int i = 0; i < 400 && stage.kit.levels().times(p.getUniqueId(), CastleActivity.TIARA) == hunts; i++) {
+            if (hunt().phase() == HuntRules.Phase.HUNTING) {
+                stage.tap(p, CastleSite.PEEK + i % 30);
+            } else {
+                stage.tap(p, CastleSite.PEDESTAL);
+            }
+            stage.run(20);
+        }
+        assertEquals(hunts + 1, stage.kit.levels().times(p.getUniqueId(), CastleActivity.TIARA), why + ": " + hunt().phase());
     }
 
     // ---- Lady Thimble offers it, once ----------------------------------------------------------------------------------------

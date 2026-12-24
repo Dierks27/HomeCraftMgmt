@@ -90,7 +90,7 @@ class TiaraHuntTest {
         Player lilah = inHall("Lilah");
         List<String> sees = stage.sees(lilah);
         assertTrue(sees.containsAll(List.of("castle_velvet", "castle_lost_tiara_rose", "castle_jewel_red", "castle_jewel_green",
-                "castle_jewel_blue", "castle_level_stand", "castle_level_easy")), sees.toString());
+                "castle_jewel_blue", "castle_level_stand_easy", "castle_level_easy")), sees.toString());
         assertFalse(sees.contains("castle_jewelbox"), "nobody to hide them for");
         int before = stage.standing.size();
 
@@ -793,13 +793,13 @@ class TiaraHuntTest {
     void theChosenLevelIsHunted() {
         Player lilah = inHall("Lilah");
         Player dad = inHall("Dad");
-        stage.tap(dad, "level.tiara:2");
+        stage.choose(dad, "level.tiara:2");
         stage.tap(lilah, CastleSite.PEDESTAL);
         stage.run(130);
         assertEquals(SkillLevel.HARD, hunt.rules().level(), "though she has never hunted");
         assertEquals(0, kinds());
         assertEquals(2, stage.sees(lilah).stream().filter("castle_level_hard"::equals).count(), "on its stand and on the floor");
-        stage.tap(lilah, "level.tiara:0");
+        stage.choose(lilah, "level.tiara:0");
         stage.run(20);
         assertEquals(SkillLevel.HARD, hunt.rules().level(), "his hunt: hers is the next");
         stage.leave(dad);

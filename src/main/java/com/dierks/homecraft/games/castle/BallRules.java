@@ -40,12 +40,15 @@ import java.util.UUID;
  *
  * <p><b>Nobody stays stuck.</b> On the rabbit a wrong step is a try, and so is a pattern that had to be shown again, and one that
  * somebody hopped after while it was being shown: they take the lights for the turtle's, which wait for them. After three
- * tries without a right step the rest of the group does wait for them, glowing one tile at a time.
+ * tries without a right step the rest of the group does wait for them, glowing one tile at a time. Whoever takes no step at
+ * all is shown it again after a little while, by itself; after the second time it waits for them too, and in the groups after
+ * that they wait no longer than once.
  *
  * <p><b>The fox's three bells.</b> On the fox nobody is helped like that, and seeing it again is not for nothing: every
  * mistake and every time it is asked for costs one of {@value #BELLS} bells, for the whole ball. With none left there is
  * nothing more to ask for, and the next mistake makes it the rabbit's ball, for everybody to see: the rest of the group
- * glows, and it goes on in threes to the same gold.
+ * glows, and it goes on in threes to the same gold. While nobody takes a step it is shown again by itself as well: once in
+ * each group for nothing.
  *
  * <p><b>A small partner on the fox</b> ({@link #helpers}) has nothing to remember and does nothing wrong: when the other
  * stands on the right tile, theirs begins to glow.
@@ -75,8 +78,10 @@ final class BallRules {
     /** Whoever is off the place to begin for less than this hasn't gone away. */
     static final int WANDER = 60;
     /** Nobody has stepped right for so long: what was to be remembered is shown again (rabbit, fox). */
-    static final int AGAIN = 160;
-    static final int AGAIN_HARD = 600;
+    static final int AGAIN = 120;
+    static final int AGAIN_HARD = 400;
+    /** Shown again so often because nobody took a step, and it glows (rabbit). */
+    static final int SHOWN_AGAIN = 2;
     /** But not while they are on their way: they have stood still for so long, or it is twice as late. */
     static final int PAUSE = 30;
     /** A partner off the floor for so long is danced on without. */
@@ -215,6 +220,10 @@ final class BallRules {
     private final EnumMap<Colour, UUID> ready = new EnumMap<>(Colour.class);
     private int inRoom;
     private int quiet;
+    /** How often it was shown again by itself since the last right step (on the fox: in this group). */
+    private int byItself;
+    /** Somebody took no step at all until it glowed: from now on it does so sooner. */
+    private boolean lost;
     /** The step that is being shown, or -1. */
     private int shown = -1;
     /** Somebody hasn't seen all of it, and dances it alone now. */
@@ -264,6 +273,8 @@ final class BallRules {
         ready.clear();
         inRoom = 0;
         quiet = 0;
+        byItself = 0;
+        lost = false;
         shown = -1;
         half = false;
         helps = false;
@@ -383,6 +394,11 @@ final class BallRules {
         return phase == Phase.DANCE && (single() || easing.on());
     }
 
+    /** Whether they dance by heart now, and could see it again. */
+    boolean asks() {
+        return phase == Phase.DANCE && !glows() && (level != SkillLevel.HARD || bells > 0);
+    }
+
     /** Whether the next tile glows for this colour: for a small partner on the fox too, as soon as the other has found theirs. */
     boolean glows(Colour c) {
         return glows() || phase == Phase.DANCE && helps(c) && dancers.entrySet().stream().anyMatch(e -> e.getKey() != c
@@ -444,6 +460,7 @@ final class BallRules {
         group = tiles;
         easing.reset();
         helps = false;
+        byItself = 0;
         show(out);
     }
 
@@ -495,8 +512,12 @@ final class BallRules {
             for (Dancer d : dancers.values()) {
                 d.who.free = d.who.tile; // whoever followed the lights did nothing wrong
             }
-            if (level != SkillLevel.HARD && !glows() && dancers.values().stream().anyMatch(d -> d.followed >= 2)) {
-                helps = easing.wrong();
+            if (level != SkillLevel.HARD && !glows()) {
+                helps = dancers.values().stream().anyMatch(d -> d.followed >= 2) && easing.wrong();
+                if (!helps && byItself >= SHOWN_AGAIN) {
+                    waits();
+                    helps = true;
+                }
             }
         }
     }
@@ -508,7 +529,7 @@ final class BallRules {
      *         or nothing is to be remembered
      */
     What again() {
-        if (phase != Phase.DANCE || glows() || level == SkillLevel.HARD && bells == 0) {
+        if (!asks()) {
             return null;
         }
         if (mistake()) {
@@ -531,6 +552,12 @@ final class BallRules {
         level = SkillLevel.NORMAL; // that was the fox's
         easing.help();
         return true;
+    }
+
+    /** They have seen it often enough and do nothing: it glows and waits for them, and sooner the next time. */
+    private void waits() {
+        easing.help();
+        lost = true;
     }
 
     /** Now that it glows, whoever is waited for has a while again. */
@@ -757,6 +784,7 @@ final class BallRules {
             int first = dancers.containsKey(Colour.PINK) ? tile(step, Colour.PINK) : tile(step, Colour.BLUE);
             step++;
             quiet = 0;
+            byItself = level == SkillLevel.HARD ? byItself : 0;
             easing.right();
             people.values().forEach(p -> p.free = p.tile);
             for (Dancer d : dancers.values()) {
@@ -777,11 +805,15 @@ final class BallRules {
         if (half) {
             show(out);
         } else if (tooLong()) {
-            if (mistake()) {
+            byItself++;
+            if (lost && level != SkillLevel.HARD) {
+                waits();
+            }
+            if (level == SkillLevel.HARD && byItself == 1 || !glows() && !mistake()) {
+                show(out);
+            } else {
                 helped();
                 out.add(new Event(What.HELP, null, -1));
-            } else {
-                show(out);
             }
         }
     }

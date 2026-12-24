@@ -342,12 +342,14 @@ class BallRulesTest {
             Floor f = new Floor(6);
             f.begin(level, LILAH);
             f.room.put(LILAH, -1);
-            for (int i = 0; i < (level == SkillLevel.HARD ? BallRules.BELLS : 2); i++) {
+            // the rabbit's twice (it was three waits long), the fox's once for nothing and then for its bells
+            for (int i = 0; i < (level == SkillLevel.HARD ? 1 + BallRules.BELLS : BallRules.SHOWN_AGAIN); i++) {
+                assertEquals(level == SkillLevel.HARD ? Math.min(BallRules.BELLS, BallRules.BELLS + 1 - i) : 0, f.rules.bells());
                 f.run(again);
                 assertEquals(Phase.SHOW, f.rules.phase());
                 f.rules.shown();
             }
-            f.run(again);
+            f.run(level == SkillLevel.HARD ? again : 1);
             assertTrue(f.rules.glows(), "then it waits for her");
             assertEquals(1, f.count(What.HELP));
             f.run(20_000);
@@ -362,6 +364,39 @@ class BallRulesTest {
         easy.run(20_000);
         assertEquals(Phase.DANCE, easy.rules.phase());
         assertTrue(easy.rules.glows());
+    }
+
+    /** She watched, and had no idea that it was her turn: within half a minute there is something to follow, and sooner after that. */
+    @Test
+    void whoeverTakesNoStepAtAllIsHelpedToo() {
+        Floor f = new Floor(9);
+        f.begin(SkillLevel.NORMAL, LILAH);
+        f.run(2 * BallRules.AGAIN - 10);
+        for (int i = 0; i < 2; i++) {
+            f.rules.shown();
+            f.run(BallRules.AGAIN);
+        }
+        assertTrue(f.rules.glows() && f.count(What.HELP) == 1);
+        assertEquals(0, f.count(What.WRONG));
+        for (int group = 1; group < 4; group++) {
+            while (f.rules.step() < 3 * group) {
+                f.step();
+            }
+            assertFalse(f.rules.glows(), "the next ones are hers to remember, if she likes");
+            f.run(BallRules.AGAIN);
+            assertTrue(f.rules.glows(), "or she waits a moment");
+        }
+        // on the fox it stays hers to remember; but it is shown once more in each group, and that costs nothing
+        Floor fox = new Floor(9);
+        fox.begin(SkillLevel.HARD, DAD);
+        for (int bells = BallRules.BELLS; bells >= BallRules.BELLS - 1; bells--) {
+            assertTrue(fox.rules.asks());
+            fox.run(BallRules.AGAIN_HARD);
+            assertEquals(Phase.SHOW, fox.rules.phase());
+            assertEquals(bells, fox.rules.bells());
+            fox.rules.shown();
+            assertFalse(fox.rules.glows());
+        }
     }
 
     @Test

@@ -52,7 +52,7 @@ class CastleRoomsTest {
         }
         keys.add(RoyalBall.FLOOR);
         for (CastleActivity a : CastleActivity.values()) {
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 2 * LevelStand.PLAY; i++) { // the animals, and "play this one" over them
                 keys.add("level." + a.id() + ":" + i);
             }
             keys.add(CastleEvening.ROSE + a.ordinal());

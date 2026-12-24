@@ -1,5 +1,7 @@
 package com.dierks.homecraft.games.castle;
 
+import com.dierks.homecraft.games.SkillLevel;
+
 /**
  * Everything the castle says. It is made for a child who can't read yet, so nothing here is needed: every moment has its
  * picture and its sound, and these words are the grown-ups' extra.
@@ -35,6 +37,15 @@ public final class CastleText {
     public static final String DRESS_UP = "&d❀ &7Tap the mirror to dress up!";
 
     private CastleText() {
+    }
+
+    /** How hard an animal's game is, over its stand. */
+    static String level(SkillLevel level) {
+        return switch (level) {
+            case EASY -> "&a&lEasy";
+            case NORMAL -> "&e&lMedium";
+            case HARD -> "&c&lHard";
+        };
     }
 
     /** What a token line says it was for. */

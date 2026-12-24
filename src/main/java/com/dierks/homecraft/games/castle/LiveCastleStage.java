@@ -13,6 +13,7 @@ import com.dierks.homecraft.games.world.KitItems;
 import com.dierks.homecraft.games.world.WorldEntities;
 import com.dierks.homecraft.pack.CastleArt;
 import com.dierks.homecraft.pack.PackModels;
+import com.dierks.homecraft.util.Text;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
@@ -47,6 +48,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.FireworkMeta;
@@ -82,6 +84,9 @@ final class LiveCastleStage implements CastleStage {
     static final String HAT = "hat";
     /** Ticks from the end of a tea party or a ball until somebody is told what they earned with it. */
     static final long EARNED = 60;
+
+    /** A word is seen from about eight blocks (of the 64 a display is by itself). */
+    private static final float WORDS_SEEN = 0.125f;
 
     /** What lets a visitor reach the castle's things as far as its blocks. */
     private static final NamespacedKey REACH = NamespacedKey.fromString("hcm:castle_reach");
@@ -140,6 +145,15 @@ final class LiveCastleStage implements CastleStage {
                 i.setInteractionWidth((float) b.width());
                 i.setInteractionHeight((float) b.height());
                 i.setResponsive(true);
+            });
+            case Words words -> w.spawn(to, TextDisplay.class, d -> {
+                WorldEntities.tag(d, game, null);
+                d.text(Text.of(words.text()));
+                d.setBillboard(Display.Billboard.VERTICAL);
+                d.setBrightness(new Display.Brightness(15, 15));
+                d.setViewRange(WORDS_SEEN);
+                float size = (float) words.size();
+                d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(size, size, size), new Quaternionf()));
             });
             case Body b -> body(w, to, b);
             case Cushion c -> {

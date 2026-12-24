@@ -46,9 +46,10 @@ public final class CastlePlanner {
 
     /**
      * The plan's version: 2 keeps eight places by the path free of wild flowers, for the golden bushes; 3 has unseen lights
-     * where the animals watch the fireworks; 4 has a slab for a cushion wherever somebody sits, and a shelf for the menu.
+     * where the animals watch the fireworks; 4 has a slab for a cushion wherever somebody sits, and a shelf for the menu;
+     * 5 has no such shelf any more: it was too high to see what stood on it, and the tea party puts up a lower one itself.
      */
-    public static final int ALGO = 4;
+    public static final int ALGO = 5;
     /** What its plan is called. */
     public static final String SLOT = "castle";
     /** The box, in blocks. */
@@ -1045,9 +1046,9 @@ public final class CastlePlanner {
             b.put(15, FEET, z, stair("cherry", 3, true));
             b.put(15, FEET + 1, z, CastleBlocks.BARRIER);
         }
-        for (int z = 40; z <= 47; z++) { // and a shelf over it, for the menu's pictures
-            b.put(15, FEET + 2, z, slab("cherry", true));
-            b.put(15, FEET + 3, z, CastleBlocks.BARRIER); // nobody hops up there among them
+        for (int z = 40; z <= 47; z++) { // the menu's pictures are over it, on a small shelf the tea party itself puts up
+            b.put(15, FEET + 2, z, CastleBlocks.BARRIER);
+            b.put(15, FEET + 3, z, CastleBlocks.BARRIER); // nobody hops up there among them, or on to the window
         }
         // a cornice of flowers and blossoms under the glass
         for (int x = 15; x <= 31; x++) {

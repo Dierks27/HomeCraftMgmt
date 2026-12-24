@@ -266,6 +266,71 @@ class TeaRulesTest {
         }
     }
 
+    private void wait(TeaRules r, long ms, boolean table) {
+        for (long end = now + ms; now < end; ) {
+            now += 100;
+            r.tick(now, true, table);
+        }
+    }
+
+    /** The clouds were there, they are gone, and nobody knows what to do: nothing one needs just disappears. */
+    @Test
+    void whileNobodyDoesAnythingTheWishesAreShownAgain() {
+        TeaRules r = served(NORMAL, 1, LILAH);
+        List<Integer> all = guests(r);
+        r.atSideboard(LILAH); // that shuts them
+        wait(r, TeaRules.RABBIT_MS + TeaRules.OPEN_AGAIN_MS - 200, true);
+        all.forEach(g -> assertFalse(r.open(g, LILAH, now)));
+        wait(r, 300, true);
+        all.forEach(g -> assertTrue(r.open(g, LILAH, now), "there they are again"));
+        assertFalse(r.helped());
+        wait(r, TeaRules.RABBIT_MS, true);
+        all.forEach(g -> assertFalse(r.open(g, LILAH, now)));
+        wait(r, TeaRules.OPEN_AGAIN_MS + 600_000, true);
+        assertTrue(r.helped());
+        all.forEach(g -> assertTrue(r.open(g, LILAH, now), "and now they stay"));
+        assertEquals(NORMAL, r.level());
+        serveAnimals(r, LILAH);
+        next(r);
+        lift(r);
+        assertFalse(r.helped(), "the next course is to be remembered again");
+
+        TeaRules busy = served(NORMAL, 1, LILAH);
+        for (int i = 0; i < 20; i++) { // whoever is at it isn't interrupted
+            wait(busy, 5000, true);
+            busy.stirred(LILAH, now);
+        }
+        assertEquals(0, busy.byItself());
+    }
+
+    /** The fox's stay in one's memory: but the bells say that they can be rung, and once a course it is told again for nothing. */
+    @Test
+    void theFoxsGuestsTellItOnceMoreByThemselves() {
+        TeaRules r = served(HARD, 1, DAD);
+        wait(r, TeaRules.HINT_MS - 200, true);
+        assertFalse(r.hints(now));
+        wait(r, 300, true);
+        assertTrue(r.hints(now), "ring me");
+        wait(r, 60_000, false);
+        assertEquals(Phase.SERVING, r.phase(), "not while nobody is at the table to see it");
+        wait(r, 100, true);
+        assertEquals(Phase.TELLING, r.phase());
+        assertFalse(r.hints(now));
+        told(r);
+        assertEquals(3, r.bells());
+        assertTrue(r.clean(), "it cost nothing");
+        wait(r, 60_000, true);
+        assertEquals(Phase.SERVING, r.phase(), "once a course");
+        assertEquals(Answer.SHOWN, r.ring(DAD, false, now));
+        told(r);
+        assertEquals(2, r.bells());
+        serveAnimals(r, DAD);
+        next(r);
+        lift(r);
+        wait(r, TeaRules.TELL_AGAIN_MS + 200, true);
+        assertEquals(Phase.TELLING, r.phase(), "and once in the next");
+    }
+
     @Test
     void theLidLiftsByItselfButNotOnTheFox() {
         for (SkillLevel l : SkillLevel.values()) {

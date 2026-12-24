@@ -295,6 +295,17 @@ final class FakeStage implements CastleStage, CastleScreens {
         tap(p, key, where(p));
     }
 
+    /** They choose an animal at a stand ({@code level.ball:2}): one tap, and one more on "play this one" where that comes. */
+    void choose(Player p, String key) {
+        tap(p, key);
+        int colon = key.indexOf(':') + 1;
+        String play = key.substring(0, colon) + (LevelStand.PLAY + Integer.parseInt(key.substring(colon)));
+        run(LevelStand.REST + 1);
+        if (taps.marks().containsValue(play)) {
+            tap(p, play);
+        }
+    }
+
     // ---- what stands -----------------------------------------------------------------------------------------------------------
 
     @Override

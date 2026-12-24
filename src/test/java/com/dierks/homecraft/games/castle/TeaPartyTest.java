@@ -49,7 +49,7 @@ class TeaPartyTest {
     }
 
     private void choose(Player p, SkillLevel level) {
-        stage.tap(p, "level.tea:" + level.ordinal());
+        stage.choose(p, "level.tea:" + level.ordinal());
     }
 
     /** Five taps, and they come and sit down: the first lid is on the table. */
@@ -347,7 +347,7 @@ class TeaPartyTest {
         assertTrue(stage.sounds().contains("item.armor.equip_chain"), "or this? says the lid");
         stage.tap(dad, TeaParty.TEACAKE);
         assertEquals(Phase.CAKE, party.rules().phase());
-        stage.tap(dad, "level.tea:0"); // for the next one
+        stage.choose(dad, "level.tea:0"); // for the next one
         cakeAndCheers(dad);
         assertEquals(Set.of(SkillLevel.HARD), stage.kit.evening().beaten(CastleActivity.TEA));
         assertEquals(SkillLevel.HARD, stage.kit.levels().usual(dad.getUniqueId(), CastleActivity.TEA));
@@ -552,7 +552,7 @@ class TeaPartyTest {
         s.walk(a, 28, 16, 44.5);
         s.walk(b, 17, 16, 44);
         s.run(20);
-        s.tap(b, "level.tea:2");
+        s.choose(b, "level.tea:2");
         for (int i = 0; i < 5; i++) {
             s.tap(a, CastleSite.TABLE);
         }
@@ -931,7 +931,7 @@ class TeaPartyTest {
             Player p = s.join("Lilah", stop % 2 == 0);
             s.walk(p, 28, 16, 44.5);
             s.run(20);
-            s.tap(p, "level.tea:" + stop % 3);
+            s.choose(p, "level.tea:" + stop % 3);
             Random r = new Random(stop);
             for (int i = 0; i < stop && t.rules().phase() != Phase.OVER; i++) {
                 s.tap(p, CastleSite.TABLE);

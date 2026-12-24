@@ -30,11 +30,13 @@ import java.util.UUID;
  *       <ul>
  *         <li><b>The turtle's</b> wishes stay to be seen.</li>
  *         <li><b>The rabbit's</b> close after {@value #RABBIT_MS} ms, or as soon as whoever looks goes to the sideboard; a
- *             tap on the guest shows it again to whoever tapped, as often as they like. Three different wrong dishes in a
- *             row, and they stay open for the rest of the course.</li>
+ *             tap on the guest shows it again to whoever tapped, as often as they like. While nobody taps anything they all
+ *             open again by themselves. The second time that happens, and after three different wrong dishes in a row, they
+ *             stay open for the rest of the course.</li>
  *         <li><b>The fox's</b> are told once, one guest after another, and shut again, and then it is all by heart. In the
  *             last courses two guests change seats before anybody may serve: a wish belongs to the guest, not to the
- *             seat.</li>
+ *             seat. When nobody at the table taps anything for long they tell them once more by themselves, once a course,
+ *             for no bell.</li>
  *       </ul></li>
  *   <li><b>Cake.</b> Three bites each for whoever has been playing.</li>
  *   <li><b>Cheers.</b> Each of them taps their cup, in any order.</li>
@@ -100,6 +102,13 @@ final class TeaRules {
     static final long ASKED_MS = 4000;
     /** A cloud closes by itself after so long (the rabbit). */
     static final long RABBIT_MS = 5000;
+
+    /** Nobody has tapped anything since the clouds closed, for so long: they open again (the rabbit); and so often until they stay. */
+    static final long OPEN_AGAIN_MS = 7000;
+    static final int OPENED_AGAIN = 2;
+    /** Nobody at the table has tapped anything for so long: the bells say that they can be rung, and then it is told again (the fox). */
+    static final long HINT_MS = 8000;
+    static final long TELL_AGAIN_MS = 20_000;
 
     static final int LAYING = 5;
     static final int SEATS = 6;
@@ -279,6 +288,8 @@ final class TeaRules {
     /** Whether nobody rang or did anything wrong in this course; whether every wish is open for the rest of it. */
     private boolean clean = true;
     private boolean open;
+    /** How often the wishes were shown again in this course because nobody did anything. */
+    private int byItself;
     private boolean ended;
     /** Whether so much of the fox's is done that it counts. */
     private boolean fox;
@@ -397,6 +408,7 @@ final class TeaRules {
         easing.reset();
         clean = true;
         open = false;
+        byItself = 0;
         asked = null;
         if (n >= courses(level).size()) {
             phase = Phase.CAKE;
@@ -531,13 +543,19 @@ final class TeaRules {
         settle(now);
     }
 
+    /** {@link #tick(long, boolean, boolean)} with whoever is there at the table. */
+    int[] tick(long now, boolean somebody) {
+        return tick(now, somebody, somebody);
+    }
+
     /**
      * Whatever goes on by itself: the telling, the guests who change seats, the next lid, the cake.
      *
      * @param somebody whether anybody is in the room, and every guest on its stool
+     * @param table    whether somebody who plays is where they see all the guests
      * @return the two stools whose guests have just changed places, else {@code null}
      */
-    int[] tick(long now, boolean somebody) {
+    int[] tick(long now, boolean somebody, boolean table) {
         long late = now - looked;
         looked = now;
         if (late > LATE_MS && phase == Phase.TELLING) { // nobody saw anything meanwhile: whoever tells it once is still at it
@@ -559,6 +577,11 @@ final class TeaRules {
                     return swap(now);
                 }
             }
+            case SERVING -> {
+                if (somebody) {
+                    remind(now, table);
+                }
+            }
             case CLEARING -> {
                 if (now - since >= CLEAR_MS) {
                     begin(ended ? courses(level).size() : course + 1, now);
@@ -572,6 +595,47 @@ final class TeaRules {
             cake(now);
         }
         return null;
+    }
+
+    /** Nobody does anything: perhaps they don't know any more what was wished for. */
+    private void remind(long now, boolean table) {
+        if (level == SkillLevel.EASY || helped() || !animalsWait()) {
+            return;
+        }
+        if (level == SkillLevel.HARD) {
+            if (table && byItself == 0 && idle(now) >= TELL_AGAIN_MS) {
+                byItself++;
+                swaps = 0;
+                tell(now);
+            }
+        } else if (idle(now) >= OPEN_AGAIN_MS) {
+            byItself++;
+            for (int i = 0; i < SEATS; i++) {
+                showAll(i, now);
+            }
+            if (byItself >= OPENED_AGAIN) {
+                easing.help();
+            }
+        }
+    }
+
+    /** For how long nobody has tapped anything, since there was last something to be seen. */
+    private long idle(long now) {
+        long seen = Math.max(since, lastTap + (level == SkillLevel.NORMAL ? RABBIT_MS : 0)); // a tap may have shown a wish
+        for (Seat s : seats) {
+            seen = Math.max(seen, s.openUntil);
+        }
+        return now - seen;
+    }
+
+    /** How often the wishes were shown again by themselves in this course. */
+    int byItself() {
+        return byItself;
+    }
+
+    /** Whether the fox's bells should say that they can be rung: there is one left, and nobody seems to know what to do. */
+    boolean hints(long now) {
+        return phase == Phase.SERVING && level == SkillLevel.HARD && bells > 0 && !open && animalsWait() && idle(now) >= HINT_MS;
     }
 
     /** The next two change seats, or the sideboard opens. */
@@ -1216,6 +1280,7 @@ final class TeaRules {
         ended = false;
         fox = false;
         open = false;
+        byItself = 0;
         clean = true;
         asked = null;
         Arrays.fill(board, null);

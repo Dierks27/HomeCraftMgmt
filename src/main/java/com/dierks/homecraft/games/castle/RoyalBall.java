@@ -38,12 +38,12 @@ import java.util.function.Predicate;
  * glows. On the rabbit and the fox an eye opens over the frog, "look", and flies to the next few tiles, one by one, each
  * with the note its phrase begins with; and then the shoes hang over the frog: "your turn". A wrong tile only boops, and
  * what is left is shown again; a tap on the frog shows it again too, but on the fox that costs one of the three bells that
- * hang over it. When all lamps are lit the middle turns to gold, and a
+ * hang over it. That it does is said by a third picture beside the shoes, an eye with an arrow round it. When all lamps are lit the middle turns to gold, and a
  * step on it is the finale: the end of the tune once more with bells, petals, colours running round the floor, and at the
  * last chord everybody bows to whoever danced.
  *
- * <p>Two pictures say it all, and each only ever one thing: <b>the shoes</b> stand where somebody is to step, and <b>the
- * eye</b> is where there is something to see. The shoes come hopping to their tile, from the frog or from the feet they are
+ * <p>Two pictures say all one needs, and each only ever one thing: <b>the shoes</b> stand where somebody is to step, and
+ * <b>the eye</b> is where there is something to see. The shoes come hopping to their tile, from the frog or from the feet they are
  * for, so a tile behind somebody's back is found; while nobody comes they do so again every few seconds. (What glows here is
  * no secret: hidden things are the hunt's.)
  *
@@ -74,6 +74,8 @@ final class RoyalBall implements CastleRoom {
     private static final double FROG_SIZE = 1.9;
     /** Over a frog: where its picture hangs. */
     private static final double SIGN = 1.75;
+    /** Two pictures over a frog: each so far to its side. */
+    private static final double ASIDE = 0.42;
     /** The fox's bells, over that picture. */
     private static final double BELLS_UP = 0.95;
     /** A tap on that picture is a tap on its frog. */
@@ -276,9 +278,15 @@ final class RoyalBall implements CastleRoom {
             if (art == null) {
                 set.props().take("sign." + n);
             } else {
-                set.props().put("sign." + n, Prop.art(art, sign(n)).scale(art.equals("castle_note") ? 0.62 : 0.95).upright()
-                        .light(15));
+                boolean asks = n == frog && rules.asks();
+                set.props().put("sign." + n, Prop.art(art, sign(n)).shift(asks ? -ASIDE : 0, 0, 0)
+                        .scale(art.equals("castle_note") ? 0.62 : asks ? 0.8 : 0.95).upright().light(15));
             }
+        }
+        if (rules.asks()) { // tap me, and you see it once more
+            set.props().grow("again", Prop.art("castle_again", sign(frog)).shift(ASIDE, 0, 0).scale(0.7).upright().light(15));
+        } else {
+            set.props().take("again");
         }
     }
 
@@ -519,6 +527,7 @@ final class RoyalBall implements CastleRoom {
             if (rules.phase() == Phase.SHOW && !rules.single()) {
                 set.props().bounce("sign." + frog);
             }
+            set.props().bounce("again");
             for (Colour c : Colour.values()) {
                 if (!leads.containsKey(c)) {
                     set.props().bounce("shoes." + id(c));

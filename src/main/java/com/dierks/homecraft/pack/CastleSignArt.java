@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * The castle's own pictures: what is behind a doorway (the teapot of {@link CastleTeaArt}, a music note, a tiara, a
  * house, a bell, a gift), the three rose lamps, the portcullis, the pennants, the mirror's frame, the three animals of
- * how hard a game is, and the toy castle that stands in the Clubhouse.
+ * how hard a game is with their stands and the picture that says "play this one", and the toy castle that stands in the Clubhouse.
  */
 public final class CastleSignArt {
 
@@ -26,7 +26,9 @@ public final class CastleSignArt {
 
     static List<Art> all() {
         return List.of(note(), bowTie(), tiara(), house(), bell(), gift(), rose(true), rose(false), portcullis(), pennant(), mirror(),
-                turtle(), rabbit(), fox(), grey(turtle()), grey(rabbit()), grey(fox()), stand(), toy());
+                turtle(), rabbit(), fox(), grey(turtle()), grey(rabbit()), grey(fox()),
+                stand("easy", 1, 0x58C24C, 0x2F9A3A, Material.LIME_WOOL), stand("normal", 2, 0xFFD21E, 0xD98E00, Material.YELLOW_WOOL),
+                stand("hard", 3, 0xF03C4C, 0xC4243A, Material.RED_WOOL), play(), again(), toy());
     }
 
     /** The same animal in stone: a level nobody has finished yet. */
@@ -260,17 +262,69 @@ public final class CastleSignArt {
         }
     }
 
-    /** The little stand the turtle, the rabbit or the fox sits on: a round cushion on a gold foot. */
-    private static Art stand() {
-        Model m = new Model("castle_level_stand", GOLD, GOLD_DARK, ROSE, 0xFF8FBE, WHITE);
+    /**
+     * The little stand the turtle, the rabbit or the fox sits on: a round cushion on a gold foot, green, yellow or red, and
+     * from its tray hangs a sign with one, two or three stars.
+     */
+    private static Art stand(String level, int stars, int colour, int dark, Material wool) {
+        Model m = new Model("castle_level_stand_" + level, GOLD, GOLD_DARK, colour, CastleArt.shade(colour, 1.2), WHITE, dark, 0xFFFBE0);
         m.disc(0, 0, 4.4, 0, 1, 1).disc(0, 0, 3, 1, 1.8, 0).block(0, 1.8, 0, 2, 8, 2, 0).disc(0, 0, 2, 5, 5.8, 1)
                 .disc(0, 0, 5.6, 9.8, 10.8, 0).disc(0, 0, 5.4, 10.8, 12.4, 2).disc(0, 0, 4.4, 12.4, 13, 3);
+        m.box(-6.3, 3.9, -6.1, 6.3, 9.8, -5.5, 0).box(-5.9, 4.3, -6.3, 5.9, 9.4, -6.1, 5);
+        for (int n = 0; n < stars; n++) {
+            star(m.glow(true), (n - (stars - 1) / 2.0) * 3.85, 5.2, -6.6, 0.49, 6);
+        }
+        m.glow(false);
         for (int i = 0; i < 8; i++) {
             double a = Math.PI / 4 * i;
             m.block(Math.sin(a) * 5.2, 9.2, Math.cos(a) * 5.2, 1.1, 1.1, 1.1, 4);
         }
-        return m.plain(Material.QUARTZ_PILLAR, 0, 0, 0, 0.3, 0.62, 0.3).plain(Material.PINK_WOOL, 0, 0.62, 0, 0.66, 0.2, 0.66)
-                .done();
+        m.plain(Material.QUARTZ_PILLAR, 0, 0, 0, 0.3, 0.62, 0.3).plain(wool, 0, 0.62, 0, 0.66, 0.2, 0.66);
+        for (int n = 0; n < stars; n++) {
+            m.plain(Material.NETHER_STAR, (n - (stars - 1) / 2.0) * 0.24, 0.3, -0.38, 0.26, 0.26, 0.26);
+        }
+        return m.done();
+    }
+
+    /** A star with five points, seven dots wide and high, its foot's middle at x and y. */
+    private static void star(Model m, double x, double y, double z, double dot, int swatch) {
+        m.box(x - 3.5 * dot, y, z, x - 1.5 * dot, y + dot, z + 0.3, swatch).box(x + 1.5 * dot, y, z, x + 3.5 * dot, y + dot, z + 0.3, swatch);
+        m.box(x - 2.5 * dot, y + dot, z, x - 0.5 * dot, y + 2 * dot, z + 0.3, swatch)
+                .box(x + 0.5 * dot, y + dot, z, x + 2.5 * dot, y + 2 * dot, z + 0.3, swatch);
+        int row = 2;
+        for (double wide : new double[]{4, 5, 7, 2, 1}) {
+            m.block(x, y + row * dot, z + 0.15, wide * dot, dot, 0.3, swatch);
+            row++;
+        }
+    }
+
+    /** Play this one: a white arrow on a round green button. */
+    private static Art play() {
+        Model m = new Model("castle_play", WHITE, 0x37B34A, 0x258A36, 0x66D977);
+        m.glow(true).wheel(0, 8, 7.6, -0.4, 0.8, 0).wheel(0, 8, 6.6, -0.8, -0.4, 1);
+        for (int i = 0; i < 8; i++) { // narrower and narrower, to the right
+            double high = 3.9 - i * 0.5;
+            m.box(-2.6 + i * 0.85, 8 - high, -1.3, -1.75 + i * 0.85, 8 + high, -0.8, 0);
+        }
+        return m.flip().plain(Material.LIME_CONCRETE, 0, 0.05, 0, 0.85, 0.85, 0.08).plain(Material.WHITE_CONCRETE, -0.1, 0.33, -0.05, 0.3, 0.3,
+                0.08).plain(Material.WHITE_CONCRETE, 0.12, 0.2, -0.05, 0.16, 0.56, 0.08).done();
+    }
+
+    /** Look once more: an eye, and round it an arrow that comes back to where it began. */
+    private static Art again() {
+        Model m = new Model("castle_again", GOLD, GOLD_LIGHT, WHITE, 0x4FA3F7, 0x1C2C55, 0x8A5BE8);
+        m.glow(true);
+        for (int i = 0; i <= 24; i++) { // most of a ring, from the arrow's head on
+            double a = Math.toRadians(62 + i * 11.6);
+            m.block(Math.sin(a) * 7.4, 8 + Math.cos(a) * 7.4 - 0.95, i % 2 * 0.02, 1.9, 1.9, 1.2, 0);
+        }
+        for (int i = 0; i < 5; i++) { // its head, at the end of the way round
+            double w = 6 - i * 1.3;
+            m.box(-1.2 + i * 0.9, 15.4 - w / 2, -0.9, -0.3 + i * 0.9, 15.4 + w / 2, 0.9, 1);
+        }
+        m.wheel(0, 7.8, 4.6, -0.5, 0.5, 5).wheel(0, 7.8, 3.9, -0.9, -0.5, 2).wheel(0, 7.8, 2.5, -1.3, -0.9, 3)
+                .wheel(0, 7.8, 1.3, -1.6, -1.3, 4).block(-0.8, 8.4, -1.8, 0.9, 0.9, 0.3, 2);
+        return m.flip().plain(Material.ENDER_EYE, 0, 0.1, 0, 0.6, 0.6, 0.6).plain(Material.CLOCK, 0.3, 0, -0.05, 0.35, 0.35, 0.35).done();
     }
 
     // ---- the toy castle -----------------------------------------------------------------------------------------------------

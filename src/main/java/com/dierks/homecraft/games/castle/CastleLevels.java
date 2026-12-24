@@ -16,7 +16,7 @@ import java.util.function.Supplier;
  * How hard each activity is: the turtle, the rabbit or the fox. <b>One choice for everybody</b>, and what is chosen is what
  * is played.
  *
- * <p><b>Who decides.</b> Whoever taps an animal on the {@link LevelStand} beside an activity chooses for everybody
+ * <p><b>Who decides.</b> Whoever chooses an animal at the {@link LevelStand} beside an activity chooses for everybody
  * ({@link #choose}); the last tap before a round begins counts. The choice holds, round after round, while the one who made
  * it is in the castle, and goes when they go; it is of everybody who tapped the same. While nobody has chosen, the gentlest
  * <b>usual</b> level of everybody visiting is offered: the last one each of them tapped themselves <i>and</i> finished.
@@ -122,6 +122,12 @@ final class CastleLevels {
                 r.owners.remove(who);
             }
         }
+    }
+
+    /** Whether what is chosen now is {@code level}, and {@code who} is one of those who tapped it. */
+    boolean chose(UUID who, CastleActivity activity, SkillLevel level) {
+        Choice c = choices.get(activity);
+        return c != null && c.level() == level && c.by().contains(who);
     }
 
     /** A round begins now. */

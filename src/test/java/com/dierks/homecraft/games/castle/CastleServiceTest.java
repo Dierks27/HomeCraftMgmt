@@ -118,7 +118,8 @@ class CastleServiceTest {
 
     /**
      * 0.70.0's castle (plan 1) had four wild plants where golden bushes come, no lights where the animals watch the fireworks,
-     * stairs for seats and no shelf for the menu: only those blocks change in one that stands already.
+     * stairs for seats; and up to 0.75.2 there was a high shelf of slabs for the menu. Only those
+     * blocks change in one that stands already.
      */
     @Test
     void aCastleThatStandsAlreadyIsBroughtUpToDateBlockByBlock() {
@@ -141,11 +142,10 @@ class CastleServiceTest {
             old++;
         }
         for (CastleSite.Cell c : site.foods()) {
-            world.put(c.x(), c.y() + 1, c.z(), "minecraft:air");
-            world.put(c.x(), c.y() + 2, c.z(), "minecraft:air");
-            old += 2;
+            world.put(c.x(), c.y() + 1, c.z(), "minecraft:cherry_slab[type=top,waterlogged=false]");
+            old++;
         }
-        assertEquals(4 + 6 + 48 + 16, old);
+        assertEquals(4 + 6 + 48 + 8, old);
         service.stop();
         long before = world.writes;
         begin();

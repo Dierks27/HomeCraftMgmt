@@ -39,8 +39,9 @@ final class HornTurn {
     static final float NECK_FORWARD = 0.825f;
     static final float NECK_UP = -0.07f;
 
-    /** How far the head is bowed while a horse grazes (degrees: from 30 to 125 in the model), and its neck's root with it (blocks). */
+    /** While a horse grazes its head is bowed this far (degrees: from 30 to 125 in vanilla's model) ... */
     static final float GRAZING = 95f;
+    /** ... and the root of its neck is this much lower (blocks). */
     static final float GRAZING_DROP = 0.48f;
 
     /** Where the horn stands (from the seat, its own forward) and how it is tilted. */

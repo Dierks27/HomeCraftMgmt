@@ -89,9 +89,9 @@ import java.util.logging.Level;
  * waits, and a glittering way leads out to it; with no open place near, a picture says to go outside. The very first time
  * after it became theirs it comes by itself ({@link #surprise}).
  *
- * <p><b>One each.</b> {@link UnicornRules.Book} holds who has which out. It is sent away when you log off, change world, die, go into a game, or leave it far behind
- * ({@link UnicornRules#sentAway}), and anything tagged as a unicorn that the book doesn't know (after a crash, in a
- * chunk that loads) is removed when seen.
+ * <p><b>One each.</b> {@link UnicornRules.Book} holds who has which out. It is sent away when you log off, change world,
+ * die, go into a game, or leave it far behind ({@link UnicornRules#sentAway}), and anything tagged as a unicorn that the
+ * book doesn't know (after a crash, in a chunk that loads) is removed when seen.
  *
  * <p><b>Riding</b> is gentle ({@code unicorn.speed}, {@code unicorn.jump}). Nothing hurts the unicorn. Its rider falls
  * as a rider on any horse does (unhurt up to six blocks, hurt beyond), so it is no free way down a cliff in survival;
@@ -112,8 +112,10 @@ public final class UnicornService implements Listener {
     static final int COMES_IN_A_STEP = 4;
     /** The glittering way to a unicorn that waits is shown this long (ticks); another call shows it again. */
     static final int WAY_SHOWN = 20 * 40;
-    /** Somebody whose new unicorn has no place to come to yet is looked at again after this many seconds. */
-    static final int SURPRISE_AGAIN = 8;
+    /** A new unicorn comes by itself this long after its rider is home (ticks), and if there is no place for it yet ... */
+    static final int SURPRISE_AFTER = 60;
+    /** ... it tries again this much later. */
+    static final int SURPRISE_AGAIN = 20 * 20;
     /** A flower stays this long (ticks), and at most this many stand behind one unicorn. */
     static final int FLOWER_TICKS = 50;
     static final int MAX_FLOWERS = 14;
@@ -178,6 +180,8 @@ public final class UnicornService implements Listener {
     private int ticks;
     /** The tick of each player's last call by a click. */
     private final Map<UUID, Integer> lastCall = new HashMap<>();
+    /** From which tick on somebody's new unicorn may come by itself. */
+    private final Map<UUID, Integer> surpriseAt = new HashMap<>();
 
     public UnicornService(HomeCraftManagement plugin, DressService wardrobe) {
         this.plugin = plugin;
@@ -514,8 +518,14 @@ public final class UnicornService implements Listener {
      * things and no screen open, as soon as there is a place for it.
      */
     private void surprise(Player p) {
-        if (wardrobe.unicornIsNew(p.getUniqueId()) && flutes.settled(p) && flutes.has(p) && !UnicornFlutes.busy(p)
-                && !out.containsKey(p.getUniqueId()) && refusal(p) == null) {
+        UUID id = p.getUniqueId();
+        if (!wardrobe.unicornIsNew(id)) {
+            return;
+        }
+        if (!flutes.settled(p) || !flutes.has(p) || UnicornFlutes.busy(p)) {
+            surpriseAt.put(id, ticks + SURPRISE_AFTER);
+        } else if (ticks >= surpriseAt.getOrDefault(id, 0) && !out.containsKey(id) && refusal(p) == null) {
+            surpriseAt.put(id, ticks + SURPRISE_AGAIN);
             come(p, null);
         }
     }
@@ -804,9 +814,7 @@ public final class UnicornService implements Listener {
             for (Player p : Bukkit.getOnlinePlayers()) {
                 try {
                     flutes.look(p, on(p));
-                    if ((ticks / 20 + p.getEntityId()) % SURPRISE_AGAIN == 0) {
-                        surprise(p);
-                    }
+                    surprise(p);
                 } catch (RuntimeException e) {
                     plugin.getLogger().log(Level.FINE, "Unicorn: a look at a flute failed; the next one is in a second", e);
                 }
@@ -1261,6 +1269,7 @@ public final class UnicornService implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onQuit(PlayerQuitEvent e) {
         lastCall.remove(e.getPlayer().getUniqueId());
+        surpriseAt.remove(e.getPlayer().getUniqueId());
         flutes.forget(e.getPlayer().getUniqueId());
         dismiss(e.getPlayer().getUniqueId());
     }

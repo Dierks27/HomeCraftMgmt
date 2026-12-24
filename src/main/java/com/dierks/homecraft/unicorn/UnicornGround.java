@@ -7,6 +7,7 @@ import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.Waterlogged;
+import org.bukkit.block.data.type.Snow;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -81,6 +82,9 @@ final class UnicornGround implements UnicornWays.Ground {
         }
         if (Tag.WOOL_CARPETS.isTagged(m) || m == Material.MOSS_CARPET || m == Material.PALE_MOSS_CARPET) {
             return Is.AIR;
+        }
+        if (b.getBlockData() instanceof Snow snow) {
+            return snow.getLayers() <= 4 ? Is.AIR : Is.FLOOR;
         }
         if (Tag.STAIRS.isTagged(m) || Tag.SLABS.isTagged(m)) {
             return Is.FLOOR;

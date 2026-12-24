@@ -107,6 +107,7 @@ final class UnicornFlutes {
             ItemStack item = inv.getItem(i);
             if (UnicornItems.old(item)) {
                 inv.setItem(i, UnicornItems.call(wardrobe.draws(p))); // a horn from before the flutes
+                sayFlute(p);
             } else if (UnicornItems.isCall(item)) {
                 ItemStack copy = item.clone();
                 if (UnicornItems.withModel(copy, wardrobe.draws(p))) {
@@ -150,13 +151,18 @@ final class UnicornFlutes {
     private void give(Player p) {
         if (!p.getInventory().addItem(UnicornItems.call(wardrobe.draws(p))).isEmpty()) {
             if (toldFull.add(p.getUniqueId())) {
-                say(p, Said.BAG_FULL, "Your bag is full!", "Make room for your Unicorn Flute.");
+                say(p, Said.BAG_FULL, "Your bag is full!", "Make room for your flute.");
                 p.playSound(p.getLocation(), Sound.ITEM_BUNDLE_INSERT_FAIL, 0.8f, 1f);
             }
             return;
         }
         toldFull.remove(p.getUniqueId());
         clear(p.getEnderChest()); // one put away there is this one
+        sayFlute(p);
+    }
+
+    /** Here it is. */
+    private void sayFlute(Player p) {
         say(p, Said.FLUTE, "Your Unicorn Flute!", "Right-click to play it.");
         p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.6f, 1.2f);
         p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);

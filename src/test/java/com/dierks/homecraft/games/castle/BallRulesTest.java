@@ -888,8 +888,9 @@ class BallRulesTest {
         assertTrue(f.rules.single());
     }
 
+    /** It was over after a minute once; now it only sleeps: she runs off as she likes, and it waits for her. */
     @Test
-    void anEmptyRoomEndsIt() {
+    void inAnEmptyRoomItSleepsAndIsWhereItWas() {
         Floor f = new Floor(14);
         f.begin(SkillLevel.NORMAL, LILAH);
         f.step();
@@ -900,10 +901,23 @@ class BallRulesTest {
         f.run(5);
         assertEquals(1, f.rules.step());
         f.room.clear();
-        f.run(BallRules.EMPTY + 1);
-        assertEquals(Phase.REST, f.rules.phase());
-        assertEquals(1, f.count(What.ENDED));
-        assertEquals(0, f.rules.step());
+        f.run(20 * BallRules.EMPTY);
+        assertTrue(f.rules.asleep());
+        assertEquals(1, f.count(What.ASLEEP));
+        assertEquals(1, f.rules.step());
+        f.room.put(LILAH, -1);
+        f.run(1);
+        assertFalse(f.rules.asleep());
+        assertEquals(Phase.SHOW, f.rules.phase(), "and what is next is shown once more");
+        while (f.rules.step() < BallRules.STEPS) {
+            f.step();
+        }
+        // one nobody has begun to dance is over, as ever
+        Floor g = new Floor(15);
+        g.rules.call(SkillLevel.EASY, 1);
+        g.run(BallRules.EMPTY + 1);
+        assertEquals(Phase.REST, g.rules.phase());
+        assertEquals(1, g.count(What.ENDED));
     }
 
     /** Whatever three people do on the floor, nothing breaks, and whoever then dances properly comes to the end. */

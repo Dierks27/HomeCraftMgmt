@@ -37,6 +37,13 @@ import java.util.function.Predicate;
  * there the parrot brings the tiara back and is sorry, and a tap on it has Lady Thimble crown everybody who hunted, until
  * they go home. For whoever hasn't it yet it is always the Rose Tiara, and three hunts make it theirs for good.
  *
+ * <p><b>For whoever never finished one</b> it says itself what it is. A big tiara hangs over the cushion with a hand that taps
+ * it, and the parrot sits there already and eyes it; a tap on either begins. After the theft Lady Thimble shows what to do: she
+ * goes to the hall's vase, which is empty in such a hunt ({@link HuntRules#lesson}), looks into it, shakes her head, and then
+ * there is a hand over her too: your turn. The hand taps the things in the clouds until somebody has looked into
+ * anything, and all of it comes again for whoever stands there long and looks into nothing, or comes back after a while. The
+ * first hunt of all is for one jewel only.
+ *
  * <p>For two there is a jewel box beside the pedestal: whoever taps it hides the three jewels, each with a tap, and sees
  * over the pedestal how: the jewel dropping into one kind of thing after the other. The others see a curtain with its eyes
  * shut, and then look for them; whoever hid them can't find them for them. Then it is somebody else's turn.
@@ -44,7 +51,8 @@ import java.util.function.Predicate;
  * <p>The hunt is done, counted and written down with the last jewel's find; the crowning is only the show, and somebody who
  * goes home before it is crowned with a Rose Tiara they earned when they come again.
  *
- * <p><b>Nothing ever leads to a jewel.</b> Only the kind of thing is told, and only over the cushion. Nothing sounds,
+ * <p><b>Nothing ever leads to a jewel.</b> Only the kind of thing is told, and only over the cushion; that the one vase is
+ * empty is so wherever the jewels are. Nothing sounds,
  * sparkles, shines, moves or looks different at a place because a jewel is in it, before somebody taps it; nor does Lady
  * Thimble or the parrot know. {@code TiaraHuntTest} plays the same hunt with the jewels in other places and compares
  * everything there is to see and hear.
@@ -68,6 +76,11 @@ final class TiaraHunt implements CastleRoom {
     static final int REST = 130;
     /** The pictures over the pedestal hang so far behind it, seen from anywhere: in view for whoever stands before it. */
     private static final double BEHIND = -1.5;
+    /** Whoever stands so near sees what is shown at the pedestal; and stands there for so long without looking into anything. */
+    static final double SEES = 13;
+    static final int PUZZLED = 35;
+    /** Nobody has looked into anything for so long: they are at something else, and are shown again when they come back. */
+    static final int ELSEWHERE = 45;
     /** The Rose Tiara is theirs, and nobody has crowned them with it yet ({@link CastleLevels#note}). */
     static final String OWED = "rose_tiara";
 
@@ -99,6 +112,14 @@ final class TiaraHunt implements CastleRoom {
     /** For so many seconds nobody has looked for what somebody hid. */
     private int unsought;
     private int acts;
+    /** Nobody has looked into anything for so many seconds; and somebody has stood at the pedestal meanwhile for so many. */
+    private int quiet;
+    private int stood;
+    /** What to do is still to be shown; and the hand taps the things in the clouds. */
+    private boolean shows;
+    private boolean hand;
+    /** The parrot sits on its perch and eyes the tiara. */
+    private boolean perched;
     private int ticks;
 
     /** A crown on its way to a head. */
@@ -126,7 +147,13 @@ final class TiaraHunt implements CastleRoom {
         taps.answer(CastleSite.PEDESTAL, tap -> pedestal(tap.player()));
         taps.answer(CastleSite.PEEK, tap -> peek(tap.player(), tap.number()));
         taps.answer(BOX, tap -> box(tap.player()));
-        taps.answer(PARROT, tap -> squawk());
+        taps.answer(PARROT, tap -> {
+            if (perched) {
+                pedestal(tap.player()); // what a small hand taps first
+            } else {
+                squawk();
+            }
+        });
     }
 
     @Override
@@ -248,6 +275,10 @@ final class TiaraHunt implements CastleRoom {
         if (!id.equals(rules().hider())) {
             unsought = 0;
         }
+        quiet = 0;
+        stood = 0;
+        shows = false;
+        hand = false;
         int jewel = rules().look(id, n); // theirs before anything is shown
         peeks.answer(n, p, null);
         if (jewel >= 0) {
@@ -267,22 +298,46 @@ final class TiaraHunt implements CastleRoom {
 
     private void start(Player p) {
         SkillLevel level = kit.levels().next(CastleActivity.TIARA);
-        boolean lesson = level == SkillLevel.EASY && kit.visitors().stream().anyMatch(v ->
-                kit.levels().times(v.getUniqueId(), CastleActivity.TIARA) == 0);
-        if (!rules().start(p.getUniqueId(), level, lesson)) {
+        boolean lesson = kit.visitors().stream().anyMatch(this::fresh);
+        boolean little = kit.levels().little(CastleActivity.TIARA, level, kit.visitors().stream().map(Player::getUniqueId).toList());
+        if (!rules().start(p.getUniqueId(), level, lesson, little)) {
             return;
         }
         round = kit.levels().begin(CastleActivity.TIARA);
+        begun(p);
+        shows = lesson;
         turn = null;
         prizes.clear();
         clouds = 0;
-        Spot from = top().plus(-2.2, 6.3, -4.6);
         hop();
         kit.stage().sound(top(), "block.amethyst_block.chime", 1, 1.3);
+        Figure waits = set.figures().get(PARROT);
+        if (perched && waits != null) { // it has only waited for that
+            uninvite();
+            waits.hop(1);
+            kit.stage().sound(waits.at(), "entity.parrot.ambient", 1, 1.4);
+            set.after(8, () -> waits.leap(top().plus(0, 1, -0.1), 0.9, 12, () -> snatch(waits)));
+            return;
+        }
+        Spot from = top().plus(-2.2, 6.3, -4.6);
         kit.stage().sparkle(from, Particle.POOF, 8, 0.3, 0.02);
         kit.stage().sound(from, "entity.parrot.ambient", 1, 1.2);
         Figure parrot = parrot(from.facing(top()));
-        parrot.walk(List.of(top().plus(-1.4, 3.4, -2.6), top().plus(0, 1, -0.1)), 8, () -> snatch(parrot, lesson));
+        parrot.walk(List.of(top().plus(-1.4, 3.4, -2.6), top().plus(0, 1, -0.1)), 8, () -> snatch(parrot));
+    }
+
+    /** Another hunt is on: nobody has looked for anything yet. */
+    private void begun(Player p) {
+        quiet = 0;
+        stood = 0;
+        shows = false;
+        hand = false;
+        kit.story().begins(CastleActivity.TIARA, rules().level(), List.of(p.getUniqueId()));
+    }
+
+    /** Whether they never finished a hunt. */
+    private boolean fresh(Player p) {
+        return kit.levels().times(p.getUniqueId(), CastleActivity.TIARA) == 0;
     }
 
     private Figure parrot(Spot at) {
@@ -294,7 +349,7 @@ final class TiaraHunt implements CastleRoom {
     }
 
     /** It has it: the jewels fly up and are gone, and so is the parrot, through the gate. */
-    private void snatch(Figure parrot, boolean lesson) {
+    private void snatch(Figure parrot) {
         stolen = true;
         Arrays.fill(there, false);
         parrot.wear("loot", Prop.art(CastleHuntArt.lost(tiara, false), parrot.at()).scale(0.85), -0.42, 0.12);
@@ -318,7 +373,7 @@ final class TiaraHunt implements CastleRoom {
             set.figures().remove(PARROT);
         });
         set.after(26, () -> kit.stage().sound(parrot.at(), "entity.parrot.ambient", 1, 1.8)); // it laughs
-        set.after(52, () -> open(lesson));
+        set.after(52, this::open);
     }
 
     /** One jewel whirls up out of the tiara and is gone in a puff. Always the same way, wherever it went. */
@@ -339,7 +394,7 @@ final class TiaraHunt implements CastleRoom {
     }
 
     /** The clouds open, one after the other: what each jewel is in. */
-    private void open(boolean lesson) {
+    private void open() {
         for (int k = 1; k <= HuntRules.JEWELS; k++) {
             int n = k;
             set.after(k * 9, () -> {
@@ -350,15 +405,126 @@ final class TiaraHunt implements CastleRoom {
                 show();
             });
         }
-        if (lesson) { // for somebody's first hunt: that is a bookcase, and they can all be looked into
-            int n = HuntRules.lesson(kit.site().peeks());
-            set.after(60, () -> {
-                if (rules().phase() == Phase.HUNTING) {
-                    kit.stage().sound(peeks.top(n, top()), "block.note_block.chime", 0.8, 1.6);
-                    peeks.answer(n, null, top());
-                }
-            });
+    }
+
+    // ---- what to do, for whoever doesn't know --------------------------------------------------------------------------------------------------
+
+    /**
+     * Once a second: whether what to do is to be shown now. After the theft in a hunt of somebody who never finished one; when
+     * somebody has stood at the pedestal for {@value #PUZZLED} seconds and nobody looked into anything; and when they come back
+     * from something else. It hangs on what they do, and on nothing else: never on where a jewel is.
+     */
+    private void guides() {
+        if (rules().phase() != Phase.HUNTING || clouds < HuntRules.JEWELS) {
+            return;
         }
+        quiet++;
+        if (kit.nearest(top(), SEES) == null) {
+            stood = quiet >= ELSEWHERE ? PUZZLED - 2 : stood;
+            return;
+        }
+        if (shows || ++stood >= PUZZLED) {
+            shows = false;
+            stood = 0;
+            hand = true;
+            hop();
+            kit.stage().sound(top(), "block.note_block.chime", 0.9, 1.3);
+            if (rules().lesson()) {
+                looks();
+            }
+        }
+    }
+
+    /** Lady Thimble looks into the hall's vase, and there is nothing in it; without her the vase shows by itself what it does. */
+    private void looks() {
+        int n = HuntRules.lesson(kit.site().peeks());
+        Spot vase = peeks.top(n, top());
+        LadyThimble lady = kit.hostess();
+        if (lady == null || !lady.looks(vase, () -> peeks.answer(n, null, vase.ahead(2, 0)))) {
+            peeks.answer(n, null, top());
+        }
+    }
+
+    /** The hand taps the first thing in a cloud, for as long as nobody has looked into anything; on the fox any thing in turn. */
+    private void taps() {
+        int j = 0;
+        while (j < HuntRules.JEWELS && !told(j)) {
+            j++;
+        }
+        if (!hand || rules().phase() != Phase.HUNTING || j == HuntRules.JEWELS || j >= clouds) {
+            set.props().takeAll("tap.");
+            return;
+        }
+        Prop over = set.props().get("clue." + j + ".cloud");
+        if (over == null) {
+            return;
+        }
+        Spot at = top().plus(0, 1.12, 0);
+        boolean down = ticks % 40 < 20;
+        double side = over.side();
+        boolean any = clues()[j] == null; // nobody knows in which kind of thing: there are five, one after the other
+        if (any) {
+            Peek kind = Peek.values()[ticks / 40 % Peek.values().length];
+            set.props().put("tap.thing", thing(kind, at.plus(0, -0.62, 0), 0.5, side, BEHIND + 1).upright().light(15));
+        } else {
+            set.props().take("tap.thing");
+        }
+        set.props().put("tap.hand", Prop.art("castle_tap", at.plus(0, (any ? -1.2 : -0.42) + (down ? 0.12 : 0), 0)).scale(0.72)
+                .shift(side + 0.12, 0, BEHIND + 1.4).upright().light(15));
+        if (down) {
+            set.props().bounce("clue." + j + ".thing");
+        }
+    }
+
+    // ---- before anybody knows it ----------------------------------------------------------------------------------------------------------------
+
+    private Spot perch() {
+        return beside(-1.75, 0.35);
+    }
+
+    /** For whoever never finished one: the big tiara with a hand that taps it, and the parrot, which can't take its eyes off it. */
+    private void invite() {
+        boolean on = rules().phase() == Phase.IDLE && !worn && flights.isEmpty() && kit.visitors().stream().anyMatch(this::fresh);
+        if (!on) {
+            if (perched) {
+                uninvite();
+                set.figures().remove(PARROT);
+            }
+            return;
+        }
+        boolean down = ticks % 40 < 20;
+        set.props().put("invite.tiara", Prop.art("castle_tiara", top().plus(0, 1.08, 0)).scale(1.9).shift(0, 0, BEHIND).upright().light(15)
+                .only(this::fresh));
+        set.props().put("invite.hand", Prop.art("castle_tap", top().plus(0, down ? 0.62 : 0.42, 0)).scale(1.05).shift(0.72, 0, BEHIND + 0.8)
+                .upright().light(15).only(this::fresh));
+        if (down) {
+            set.props().bounce("invite.tiara");
+        }
+        set.props().tap("invite.tap", top().plus(0, 1.1, 0), 2.6, 1.4, CastleSite.PEDESTAL);
+        set.props().put("invite.perch", Prop.art("castle_perch", perch()));
+        Figure parrot = set.figures().get(PARROT);
+        if (parrot == null) {
+            parrot = parrot(perch().plus(0, 1.12, 0).facing(top())).tap(PARROT, 0.9, 1.1);
+            perched = true;
+        }
+        if (perched) {
+            int beat = ticks / 20 % 6;
+            Player near = beat == 3 ? kit.nearest(top(), 9) : null; // is anybody looking?
+            parrot.face(near == null ? top() : kit.stage().where(near));
+            if (beat == 0) {
+                parrot.hop(1);
+            } else if (beat == 1) {
+                parrot.nod();
+            } else if (near != null) {
+                kit.stage().sound(parrot.at(), "entity.parrot.ambient", 0.4, 1.5);
+            }
+        }
+    }
+
+    private void uninvite() {
+        perched = false;
+        set.props().takeAll("invite.");
+        kit.stage().sparkle(perch().plus(0, 0.6, 0), Particle.POOF, 6, 0.2, 0.02);
     }
 
     // ---- the clouds ------------------------------------------------------------------------------------------------------------------------
@@ -704,6 +870,7 @@ final class TiaraHunt implements CastleRoom {
             return;
         }
         round = kit.levels().begin(CastleActivity.TIARA);
+        begun(p);
         turn = null;
         prizes.clear();
         hiding = 0;
@@ -842,8 +1009,10 @@ final class TiaraHunt implements CastleRoom {
         for (Player p : kit.visitors()) {
             kit.stage().sound(p, "block.note_block.bell", 0.8, 2); // ready or not, here I come
         }
+        quiet = 0;
+        stood = 0;
         show();
-        open(false);
+        open();
     }
 
     /** They had long enough, or are gone: the castle hides what is left. */
@@ -920,7 +1089,23 @@ final class TiaraHunt implements CastleRoom {
             set.props().bounce("turn");
         }
         stand.second(beside(3.1, 3.1));
+        guides();
         show();
+        taps();
+        invite();
+        story();
+    }
+
+    /** How far it is, for the grown-ups' list and for whoever offers to go on with it. */
+    private void story() {
+        HuntRules r = rules();
+        if (r.phase() == Phase.IDLE || r.phase() == Phase.FOUND) {
+            return;
+        }
+        String where = r.phase() == Phase.HIDING ? "while hiding the jewels" : !r.looked() ? "before looking anywhere"
+                : "with " + (r.hidden() - r.left()) + " of " + r.hidden() + (r.hidden() == 1 ? " jewel" : " jewels") + " found";
+        kit.story().goes(CastleActivity.TIARA, r.level(), r.players().stream().filter(id -> visitor(id) != null).toList(), where,
+                quiet < ELSEWHERE);
     }
 
     /** Which tiara lies there: the Rose Tiara until everybody here has it, then a different one each day of theirs. */
@@ -1008,6 +1193,7 @@ final class TiaraHunt implements CastleRoom {
         Player hider = hides && !player.equals(rules().hider()) ? visitor(rules().hider()) : null;
         if (hides && hider != null && !two()) { // nobody is left to hide them for
             rules().forget();
+            kit.story().gone(CastleActivity.TIARA);
             Arrays.fill(there, true);
             hold(hider);
         } else {
@@ -1037,5 +1223,10 @@ final class TiaraHunt implements CastleRoom {
         turn = null;
         hiding = 0;
         unsought = 0;
+        quiet = 0;
+        stood = 0;
+        shows = false;
+        hand = false;
+        perched = false;
     }
 }

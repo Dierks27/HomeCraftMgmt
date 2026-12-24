@@ -48,6 +48,24 @@ public final class CastleText {
         };
     }
 
+    /** The animal a level is, for a grown-up's list. */
+    static String animal(SkillLevel level) {
+        return switch (level) {
+            case EASY -> "turtle";
+            case NORMAL -> "rabbit";
+            case HARD -> "fox";
+        };
+    }
+
+    /** What the grown-ups call it. */
+    static String game(CastleActivity a) {
+        return switch (a) {
+            case TEA -> "tea party";
+            case BALL -> "ball";
+            case TIARA -> "crown game";
+        };
+    }
+
     /** What a token line says it was for. */
     static String reward(CastleActivity a) {
         return NAME + ": " + switch (a) {

@@ -30,6 +30,11 @@ import java.util.UUID;
  *   <li><b>Gold.</b> After the last step the middle glows gold: whoever danced steps on it and that is the finale.</li>
  * </ol>
  *
+ * <p><b>Somebody's first ball</b> on the turtle has only {@value #LITTLE} steps, so a small child soon stands on the gold.
+ *
+ * <p><b>Whoever runs off</b> finds it as it was: with nobody in the room for {@value #EMPTY} ticks a ball that has begun
+ * goes to sleep ({@link #asleep}), and when somebody comes in again what is next is shown once more.
+ *
  * <p><b>For two</b> the second dancer's steps are the first one's turned about the middle of the floor: up here is down
  * there, left is right. They never meet on a tile until the golden one, and a step is done when both stand where they
  * should at the same moment, in any order. On the fox each is shown only every other step ({@link #shownTo}) and has to
@@ -62,6 +67,7 @@ import java.util.UUID;
 final class BallRules {
 
     static final int STEPS = 12;
+    static final int LITTLE = 6;
     static final int BELLS = 3;
     static final int TILES = 9;
     static final int MIDDLE = 4;
@@ -98,8 +104,8 @@ final class BallRules {
     /** One of two who has been off the floor, or stood still, for so long has their step taken by a third on that tile. */
     static final int OFF = 20;
     static final int LAZY = 100;
-    /** Nobody in the room for so long: the ball is over. */
-    static final int EMPTY = 1200;
+    /** Nobody in the room for so long: the ball goes to sleep; one that nobody has begun to dance is over. */
+    static final int EMPTY = 300;
     /** The same wrong tile again within so long is the same mistake. */
     static final int SAME = 60;
 
@@ -140,8 +146,10 @@ final class BallRules {
         GOLD,
         /** Everybody who danced is on it. */
         FINISHED,
-        /** They all went away. */
-        ENDED
+        /** They all went away, and nobody had danced yet. */
+        ENDED,
+        /** They all went away in the middle; and somebody is there again. */
+        ASLEEP, AWAKE
     }
 
     /** Something that happened: to whom ({@code null}: to all) and where (a tile, or -1). */
@@ -207,6 +215,9 @@ final class BallRules {
     private Phase phase = Phase.REST;
     private SkillLevel level = SkillLevel.EASY;
     private int step;
+    /** How many steps this ball has. */
+    private int steps = STEPS;
+    private boolean asleep;
     /** This group's tiles, the first dancer's, and which step its first one is. */
     private List<Integer> group = List.of();
     private int groupAt;
@@ -246,11 +257,17 @@ final class BallRules {
      * @param room  how many are in it
      */
     void call(SkillLevel level, int room) {
+        call(level, room, false);
+    }
+
+    /** {@link #call(SkillLevel, int)}; {@code little}: half as long, for somebody's first. */
+    void call(SkillLevel level, int room, boolean little) {
         if (phase != Phase.CALL) {
             rest();
         }
         this.level = level;
         bells = level == SkillLevel.HARD ? BELLS : 0;
+        steps = little ? LITTLE : STEPS;
         phase = Phase.CALL;
         inRoom = room;
     }
@@ -264,6 +281,8 @@ final class BallRules {
         easing.reset();
         bells = 0;
         step = 0;
+        steps = STEPS;
+        asleep = false;
         group = List.of();
         groupAt = 0;
         last = START;
@@ -317,6 +336,15 @@ final class BallRules {
     /** Steps danced: lamps lit. */
     int step() {
         return step;
+    }
+
+    /** How many steps this ball has, and whether nobody is there to dance it. */
+    int steps() {
+        return steps;
+    }
+
+    boolean asleep() {
+        return asleep;
     }
 
     /** Who dances in this colour, or {@code null}. */
@@ -439,20 +467,24 @@ final class BallRules {
 
     /** How many steps the next group has. */
     static int size(SkillLevel level, int step) {
+        return size(level, step, STEPS);
+    }
+
+    private static int size(SkillLevel level, int step, int steps) {
         int most = switch (level) {
             case EASY -> 1;
             case NORMAL -> 3;
             case HARD -> step < 5 ? 5 : 7;
         };
-        return Math.min(most, STEPS - step);
+        return Math.min(most, steps - step);
     }
 
     private void nextGroup(List<Event> out) {
         join(out);
         groupAt = step;
         List<Integer> tiles = new ArrayList<>();
-        for (int i = 0; i < size(level, step); i++) {
-            int t = next(last, before, two() || step + i == STEPS - 1);
+        for (int i = 0; i < size(level, step, steps); i++) {
+            int t = next(last, before, two() || step + i == steps - 1);
             tiles.add(t);
             before = last;
             last = t;
@@ -588,9 +620,16 @@ final class BallRules {
         }
         inRoom = room.size();
         empty = room.isEmpty() ? empty + 1 : 0;
-        if (empty >= EMPTY) {
-            rest();
-            out.add(new Event(What.ENDED, null, -1));
+        if (asleep && !room.isEmpty()) {
+            wake(out);
+        } else if (empty >= EMPTY && phase != Phase.FINALE) {
+            if (phase == Phase.CALL) {
+                rest();
+                out.add(new Event(What.ENDED, null, -1));
+            } else if (!asleep) {
+                asleep = true;
+                out.add(new Event(What.ASLEEP, null, -1));
+            }
             return out;
         }
         room.keySet().forEach(id -> people.computeIfAbsent(id, Person::new));
@@ -626,6 +665,19 @@ final class BallRules {
             }
         }
         return out;
+    }
+
+    /** Somebody is there again: everything is where it was, and what is next is shown once more. */
+    private void wake(List<Event> out) {
+        asleep = false;
+        out.add(new Event(What.AWAKE, null, -1));
+        for (Dancer d : dancers.values()) {
+            d.there = false;
+            d.waited = 0;
+        }
+        if (phase != Phase.GOLD) {
+            show(out);
+        }
     }
 
     private void calling(List<Event> out) {
@@ -792,7 +844,7 @@ final class BallRules {
                 d.waited = 0;
             }
             out.add(new Event(What.STEP, null, first));
-            if (step == STEPS) {
+            if (step == steps) {
                 phase = Phase.GOLD;
                 out.add(new Event(What.GOLD, null, MIDDLE));
             } else if (step == groupAt + group.size()) {

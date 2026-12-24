@@ -79,6 +79,8 @@ final class TeaRules {
             List.of(course(Kind.STARTER, 0, 1, 1, 1), course(Kind.MAIN, 0, 1, 1, 1, 1), course(Kind.DRINK, 0, 2, 2, 1, 1),
                     course(Kind.SWEET, 0, 2, 2, 2, 2), course(null, 1, 3, 2, 2, 2), course(null, 1, 3, 3, 2, 2),
                     course(null, 2, 3, 3, 3, 3)));
+    /** Somebody's first dinner on the turtle: one small course, and then there is cake. */
+    static final List<Course> LITTLE = List.of(course(Kind.SWEET, 0, 1, 1));
     /** So many dishes stand on the sideboard: on the turtle, on the other two, and at a feast. */
     private static final int[] DISHES = {4, 6, 8};
     /** The fox's telling: each guest's cloud is open so long, and so much longer for each dish; and between two of them. */
@@ -137,6 +139,11 @@ final class TeaRules {
 
     private static Course course(Kind kind, int swaps, int... wishes) {
         return new Course(kind, wishes, swaps);
+    }
+
+    /** What is served at this dinner. */
+    List<Course> courses() {
+        return little && level == SkillLevel.EASY ? LITTLE : courses(level);
     }
 
     /** What is served at this level, course by course. */
@@ -277,6 +284,8 @@ final class TeaRules {
     /** A gentler level that waits for the telling to be over. */
     private SkillLevel soon;
     private int laid;
+    /** Whether it is somebody's first, and so a little one. */
+    private boolean little;
     /** The course that is on, and how many were finished. */
     private int course;
     private int finished;
@@ -334,6 +343,11 @@ final class TeaRules {
      * @return how much is laid now (1 to {@value #LAYING}), or 0 when there is nothing to lay
      */
     int lay(UUID who, SkillLevel level, long now) {
+        return lay(who, level, false, now);
+    }
+
+    /** {@link #lay(UUID, SkillLevel, long)}; {@code little}: on the turtle one small course will do. */
+    int lay(UUID who, SkillLevel level, boolean little, long now) {
         if (phase == Phase.BARE) {
             phase = Phase.LAYING;
         }
@@ -344,6 +358,7 @@ final class TeaRules {
         join(who, now);
         if (++laid >= LAYING) {
             bells = level == SkillLevel.HARD ? BELLS : 0;
+            this.little = little && level == SkillLevel.EASY;
             invite();
             begin(0, now);
         }
@@ -410,7 +425,7 @@ final class TeaRules {
         open = false;
         byItself = 0;
         asked = null;
-        if (n >= courses(level).size()) {
+        if (n >= courses().size()) {
             phase = Phase.CAKE;
             for (UUID id : List.copyOf(tapped.keySet())) { // nobody who tapped anything goes without
                 if (place(id) < 0 && !gone.contains(id)) {
@@ -421,7 +436,7 @@ final class TeaRules {
             return;
         }
         phase = Phase.LID;
-        Course c = courses(level).get(n);
+        Course c = courses().get(n);
         swaps = c.swaps();
         List<Seat> here = new ArrayList<>();
         long there = Arrays.stream(seats).filter(s -> s.animal != null && !s.comes).count();
@@ -584,7 +599,7 @@ final class TeaRules {
             }
             case CLEARING -> {
                 if (now - since >= CLEAR_MS) {
-                    begin(ended ? courses(level).size() : course + 1, now);
+                    begin(ended ? courses().size() : course + 1, now);
                 }
             }
             default -> {
@@ -616,6 +631,25 @@ final class TeaRules {
             if (byItself >= OPENED_AGAIN) {
                 easing.help();
             }
+        }
+    }
+
+    /**
+     * Whoever had run off is back, and the guests sit again: what there was to be seen is shown once more (the fox's only if
+     * it wasn't told again in this course already; then there are the bells).
+     */
+    void back(long now) {
+        lastTap = now;
+        if (phase == Phase.TELLING) {
+            tell(now);
+        } else if (phase == Phase.SERVING && level != SkillLevel.HARD) {
+            for (int i = 0; i < SEATS; i++) {
+                showAll(i, now);
+            }
+        } else if (phase == Phase.SERVING && byItself == 0 && !open) {
+            byItself++;
+            swaps = 0;
+            tell(now);
         }
     }
 
@@ -672,7 +706,7 @@ final class TeaRules {
     boolean playing() {
         return switch (phase) {
             case LID, TELLING, SWAP, SERVING -> true;
-            case CLEARING -> !ended && course + 1 < courses(level).size();
+            case CLEARING -> !ended && course + 1 < courses().size();
             default -> false;
         };
     }
@@ -769,7 +803,7 @@ final class TeaRules {
     }
 
     private void cake(long now) {
-        begin(courses(level).size(), now);
+        begin(courses().size(), now);
     }
 
     /**
@@ -1272,6 +1306,7 @@ final class TeaRules {
         phase = Phase.BARE;
         level = SkillLevel.EASY;
         soon = null;
+        little = false;
         laid = 0;
         course = 0;
         finished = 0;

@@ -24,6 +24,12 @@ import java.util.function.Supplier;
  * in plain clothes she shows the Wardrobe: she thinks of its mirror while one hops beside her for them ({@link CastleWelcome});
  * then she leads on as always.
  *
+ * <p>Where somebody plays, there she waits, whatever would be next. And when somebody has finished something and there is a
+ * game they left in the middle before, she holds up its picture with a hand on it, <b>once</b>: a tap on her, and she leads
+ * back to it; without one she soon goes on as if nothing had been, and never asks for that one again ({@link CastleStory#offer}).
+ *
+ * <p>She shows how the hunt is done as well ({@link #looks}): she looks into the one vase that is empty.
+ *
  * <p>She only ever leads to an activity, never to a place in it, and says nothing. She walks the planner's own straight
  * lines ({@link CastleSite#ways}), which the tests keep clear.
  */
@@ -42,11 +48,15 @@ final class LadyThimble implements CastleRoom {
     static final int DRESSING_UP = 75;
     /** Nobody goes up to another evening's present for so many seconds: then it is this evening's turn. */
     static final int PRESENT = 60;
+    /** She offers a game that was left in the middle for so many seconds, to somebody no further than this from where she can stand. */
+    static final int OFFERS = 30;
+    static final double NEAR = 16;
     private static final String NAME = "lady";
     private static final String KEY = "hostess";
     private static final String PICTURE = "picture";
     /** The cloud her picture is in, the tea guests' own: she is thinking of it. */
     private static final String CLOUD = "cloud";
+    private static final String HAND = "hand";
     private static final double WIDE = 1.15;
     /** Where the cloud begins, over her feet: clear of the tip of the princess hat ({@link #HAT_TOP}). */
     static final double OVER_HAT = 2.62;
@@ -89,6 +99,11 @@ final class LadyThimble implements CastleRoom {
     /** How long she has stood below another evening's present, and whether that was enough for this visit. */
     private int waited;
     private boolean passed;
+    /** What she offers now, and for how many seconds more; what somebody took up; and what nobody did. */
+    private CastleActivity offer;
+    private int offers;
+    private CastleActivity taken;
+    private final java.util.Set<CastleActivity> declined = java.util.EnumSet.noneOf(CastleActivity.class);
 
     /**
      * @param offered what there is to do now, in the order she would lead to it
@@ -137,6 +152,7 @@ final class LadyThimble implements CastleRoom {
         walking = false;
         led = false;
         passed = false;
+        offer = null;
         set.after(15, () -> {
             if (still(lady)) {
                 bow(lady, look);
@@ -235,7 +251,7 @@ final class LadyThimble implements CastleRoom {
         if (lady == null) {
             return;
         }
-        if (walking) {
+        if (walking || offer != null) {
             return; // asked twice (she was wanted elsewhere in between)
         }
         if (busy > 0) {
@@ -262,12 +278,159 @@ final class LadyThimble implements CastleRoom {
 
     /** What she leads to: {@code null} is up into the tower. */
     private CastleActivity wanted() {
-        return !passed && kit.evening().leftover() ? null : kit.evening().next(offered.get());
+        if (!passed && kit.evening().leftover()) {
+            return null;
+        }
+        List<CastleActivity> now = kit.story().playing();
+        if (!now.isEmpty()) {
+            taken = now.contains(taken) ? taken : null;
+            return now.contains(target) ? target : now.get(0);
+        }
+        if (taken != null && kit.story().open(taken)) {
+            return taken;
+        }
+        taken = null;
+        List<CastleActivity> all = new ArrayList<>(offered.get());
+        all.sort(java.util.Comparator.comparing(declined::contains)); // what nobody wanted to go on with comes last
+        return kit.evening().next(all);
+    }
+
+    // ---- a game that was left in the middle --------------------------------------------------------------------------------
+
+    /** Somebody has finished something else: here is one more thing, if they like. She comes to them for it. */
+    private boolean offer(Figure lady) {
+        Spot them = them(lady);
+        List<Spot> way = them == null ? null : near(them);
+        if (way == null) {
+            return false; // too far off: a little later
+        }
+        offer = kit.story().offer();
+        if (offer == null) {
+            return false;
+        }
+        Spot post = way.get(way.size() - 1);
+        if (lady.at().from(post) > 0.5) {
+            puff(lady.at());
+            puff(post);
+        }
+        lady.place(post.facing(them));
+        trail = way;
+        walking = false;
+        led = true;
+        offers = OFFERS;
+        lady.bow();
+        show(lady, offer.art());
+        lady.wear(HAND, Prop.art("castle_tap", post).scale(0.6).shift(0.42, -0.12, 0.8).upright().light(15), OVER_HAT, 0);
+        kit.stage().sound(post, "block.note_block.chime", 0.9, 1.2);
+        kit.stage().sound(post, "block.note_block.bell", 0.8, 1.5);
+        return true;
+    }
+
+    /** Of the places she knows the way to, the one nearest to them, as the way there from the hall's middle. */
+    private List<Spot> near(Spot them) {
+        List<Spot> path = new ArrayList<>(kit.site().ways().get(0));
+        java.util.Collections.reverse(path);
+        List<Spot> best = null;
+        double least = NEAR;
+        for (List<Spot> way : List.of(line(CastleActivity.TEA), line(CastleActivity.BALL), line(CastleActivity.TIARA), path)) {
+            Spot end = way.get(way.size() - 1);
+            if (Math.abs(end.y() - them.y()) < 4 && end.from(them) < least) {
+                least = end.from(them);
+                best = way;
+            }
+        }
+        return best;
+    }
+
+    /** Once a second while she offers it: a wave now and then, and soon it is over. */
+    private void offering(Figure lady) {
+        boolean waits = kit.story().waiting().contains(offer);
+        if (waits && --offers > 0) {
+            if (offers % 5 == 0) {
+                greet(lady);
+                kit.stage().sound(lady.at(), "block.note_block.chime", 0.6, 1.5);
+            }
+            return;
+        }
+        if (waits) {
+            declined.add(offer);
+        }
+        offer = null;
+        lead();
+    }
+
+    // ---- how it is done ----------------------------------------------------------------------------------------------------------
+
+    /**
+     * She goes to {@code into}, a few steps from the pedestal, looks into it ({@code look}: what it does then), shakes her
+     * head, turns round and holds up the hand: your turn.
+     *
+     * @return whether she does; not when she isn't here, or is wanted for something else
+     */
+    boolean looks(Spot into, Runnable look) {
+        Figure lady = set.figures().get(NAME);
+        if (lady == null || busy > 0) {
+            return false;
+        }
+        List<Spot> way = line(CastleActivity.TIARA);
+        Spot post = way.get(way.size() - 1);
+        if (lady.at().from(post) > 0.5) {
+            puff(lady.at());
+            puff(post);
+        }
+        lady.place(post.facing(into));
+        trail = way;
+        target = CastleActivity.TIARA;
+        walking = false;
+        led = true;
+        alone = 0;
+        offer = null;
+        busy = 13;
+        show(lady, "castle_eye");
+        kit.stage().sound(post, "block.note_block.bell", 0.8, 1.4);
+        lady.hop(1);
+        Spot before = new Spot(into.x(), post.y(), into.z(), 0, 0).facing(post).ahead(1.45, 0);
+        set.after(24, () -> {
+            if (!still(lady)) {
+                return;
+            }
+            lady.walk(List.of(before), PACE, () -> {
+                lady.face(into);
+                lady.bow();
+                kit.stage().sound(before, "block.note_block.chime", 0.8, 1.2);
+                set.after(8, look);
+                set.after(CastleFigures.BOW + 26, () -> shrugs(lady, post));
+            });
+        });
+        return true;
+    }
+
+    /** Nothing in there: and now you. */
+    private void shrugs(Figure lady, Spot post) {
+        if (!still(lady) || lady.going()) {
+            return; // she was called away
+        }
+        lady.shake();
+        kit.stage().sound(lady.at(), "block.note_block.bass", 0.8, 0.9);
+        set.after(6, () -> kit.stage().sound(lady.at(), "block.note_block.bass", 0.8, 0.7));
+        set.after(26, () -> {
+            if (still(lady) && !lady.going()) {
+                greet(lady);
+                show(lady, "castle_tap");
+                kit.stage().sound(lady.at(), "block.note_block.bell", 0.8, 1.7);
+            }
+        });
+        set.after(90, () -> {
+            if (still(lady) && !lady.going() && lady.at().from(post) < 6) {
+                lady.walk(List.of(post), PACE, () -> greet(lady));
+            }
+        });
     }
 
     /** She thinks of this: its picture in a little cloud over her tall hat (the owner: it looked like part of the hat). */
     private void show(Figure lady, String art) {
         picture = art;
+        lady.takeOff(HAND);
         if (art == null) {
             lady.takeOff(PICTURE);
             lady.takeOff(CLOUD);
@@ -385,6 +548,15 @@ final class LadyThimble implements CastleRoom {
         if (lady == null || !led) {
             return;
         }
+        if (offer != null) {
+            offering(lady);
+            return;
+        }
+        if (kit.story().offers() && !walking) {
+            if (!kit.evening().quiet() || offer(lady)) {
+                return; // first the rose
+            }
+        }
         Spot them = them(lady);
         if (walking) {
             // behind her on the way, or gone off somewhere else: she waits a while, then goes ahead to wait there
@@ -438,6 +610,13 @@ final class LadyThimble implements CastleRoom {
             }
             kit.stage().sound(lady.at(), "block.note_block.bell", 0.6, 1.4);
             kit.stage().sparkle(lady.at().plus(0, 2.1, 0), Particle.HEART, 1, 0.2, 0);
+            if (offer != null) { // yes: back to that one
+                guest = tap.player().getUniqueId();
+                taken = offer;
+                offer = null;
+                set.after(CastleFigures.BOW, this::lead);
+                return;
+            }
             if (CastleWelcome.wants(kit, tap.player())) { // the mirror beside her is meant for them
                 CastleWelcome.open(kit, tap.player(), null);
             }
@@ -469,5 +648,8 @@ final class LadyThimble implements CastleRoom {
         busy = 0;
         waited = 0;
         passed = false;
+        offer = null;
+        taken = null;
+        declined.clear();
     }
 }

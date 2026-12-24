@@ -90,6 +90,8 @@ public final class Castle implements Game {
 
     /** Where the roses, the garden and the gifts are kept in {@code hcm_meta}: nothing of them is in the castle's blocks. */
     static final String EVENING_KEY = "gen.castle.evening";
+    /** Where the last visits are kept, for {@code /hcm games castle story}. */
+    static final String STORY_KEY = "gen.castle.story";
     /** The kit's one action: its own, with one tap (the shared {@code leave} needs two). */
     static final String HOME = "home";
     /** The pocket the Home item is in: the last. */
@@ -139,18 +141,24 @@ public final class Castle implements Game {
         }), new LiveCastleScreens(this, stage), new Random());
         this.toy = new CastleToy(stage, taps, () -> ready() ? CastleToySpot.place(games()) : null, this::fromToy);
         kit.settings(this::settings);
-        kit.evening().keep(new CastleEvening.Store() {
+        kit.evening().keep(line(EVENING_KEY), () -> games().clock().dayKey(), this::log);
+        kit.story().keep(line(STORY_KEY), () -> games().clock().nowMillis(), this::log);
+        rooms.addAll(rooms(kit, System::currentTimeMillis));
+    }
+
+    /** One line of {@code hcm_meta}. */
+    private CastleEvening.Store line(String key) {
+        return new CastleEvening.Store() {
             @Override
             public String load() throws Exception {
-                return new GenMetaDao(plugin().database()).get(EVENING_KEY);
+                return new GenMetaDao(plugin().database()).get(key);
             }
 
             @Override
             public void save(String line) throws Exception {
-                new GenMetaDao(plugin().database()).set(EVENING_KEY, line);
+                new GenMetaDao(plugin().database()).set(key, line);
             }
-        }, () -> games().clock().dayKey(), this::log);
-        rooms.addAll(rooms(kit, System::currentTimeMillis));
+        };
     }
 
     /**
@@ -159,6 +167,7 @@ public final class Castle implements Game {
      */
     static List<CastleRoom> rooms(CastleKit kit, LongSupplier clock) {
         List<CastleRoom> all = new ArrayList<>();
+        all.add(kit.story());
         all.add(kit.evening());
         all.add(kit.seats());
         all.add(new CastleScenery(kit, () -> offered(all)));
@@ -210,6 +219,11 @@ public final class Castle implements Game {
     /** The roses, the garden and the gifts, for the admin's command. */
     CastleEvening evening() {
         return kit.evening();
+    }
+
+    /** What was begun and finished, for the admin's command. */
+    CastleStory story() {
+        return kit.story();
     }
 
     /** How hard each activity is, for the admin's command. */

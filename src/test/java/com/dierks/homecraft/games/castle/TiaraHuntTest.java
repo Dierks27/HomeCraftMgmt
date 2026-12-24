@@ -50,6 +50,9 @@ class TiaraHuntTest {
         return p;
     }
 
+    /** For whoever never finished one: the big tiara, the hand, a box over both, the perch, the parrot and its box. */
+    private static final int INVITATION = 6;
+
     /** Somebody in the hall who hunted before. */
     private Player again(String name, SkillLevel level) {
         java.util.UUID id = FakeStage.player(name).getUniqueId();
@@ -135,7 +138,8 @@ class TiaraHuntTest {
         assertTrue(stage.kept.isEmpty(), "for as long as she is here");
         assertEquals(2, stage.sees(lilah).stream().filter("castle_lost_tiara_rose_dark"::equals).count(), "two more to go");
         stage.run(200);
-        assertEquals(before + FakeStage.FLOWER, stage.standing.size(), "everything is as it was: " + stage.sees(lilah));
+        assertFalse(stage.sees(lilah).contains("castle_perch") || stands(EntityType.PARROT), "she knows it now");
+        assertEquals(before - INVITATION + FakeStage.FLOWER, stage.standing.size(), "everything else is as it was: " + stage.sees(lilah));
         assertEquals("tiara_rose", stage.crowns.get(lilah.getUniqueId()));
         stage.leave(lilah);
         assertTrue(stage.standing.isEmpty() && stage.crowns.isEmpty());
@@ -238,7 +242,7 @@ class TiaraHuntTest {
     }
 
     @Test
-    void theFirstHuntShowsWhatABookcaseDoes() {
+    void withoutTheHostessTheVaseShowsByItselfWhatItDoes() {
         int lesson = HuntRules.lesson(PLACES);
         Spot there = middle(PLACES.get(lesson));
         for (long seed = 0; seed < 40; seed++) {
@@ -248,10 +252,10 @@ class TiaraHuntTest {
             s.walk(p, 40.5, 16, 41);
             s.tap(p, CastleSite.PEDESTAL);
             assertFalse(Arrays.stream(h.rules().places()).anyMatch(n -> n == lesson), "it holds none");
-            s.run(110);
+            s.run(80);
             assertTrue(s.heard.stream().noneMatch(x -> x.at() != null && x.at().from(there) < 1.5));
-            s.run(100);
-            assertTrue(s.heard.stream().anyMatch(x -> x.at() != null && x.at().from(there) < 1.5), "one book flaps");
+            s.run(130);
+            assertTrue(s.heard.stream().anyMatch(x -> x.at() != null && x.at().from(there) < 1.5), "the hall's vase wobbles");
             assertEquals(-1, h.rules().look(p.getUniqueId(), lesson));
         }
         Player lilah = again("Lilah", SkillLevel.EASY);
@@ -291,6 +295,7 @@ class TiaraHuntTest {
         FakeStage s = new FakeStage(seed);
         s.rooms.clear();
         s.rooms.addAll(Castle.rooms(s.kit, () -> s.now));
+        s.kit.levels().littles(seed % 2 == 0); // somebody's very first is for one jewel
         TiaraHunt h = (TiaraHunt) s.rooms.stream().filter(x -> x instanceof TiaraHunt).findFirst().orElseThrow();
         List<String> out = new ArrayList<>();
         for (String name : List.of("Lilah", "Dad")) {
@@ -331,7 +336,7 @@ class TiaraHuntTest {
             out.add(s.heard.toString());
             s.heard.clear();
         }
-        assertTrue(h.rules().left() == 3 || patience < 30, "nobody found one");
+        assertTrue(h.rules().left() == h.rules().hidden() || patience < 30, "nobody found one");
         then.accept(s);
         s.run(1);
         out.add(moment(s) + "\n" + s.heard);
@@ -406,6 +411,7 @@ class TiaraHuntTest {
                 FakeStage s = new FakeStage(3);
                 TiaraHunt h = s.add(new TiaraHunt(s.kit));
                 Player lilah = s.join("Lilah", true);
+                s.kit.levels().done(lilah.getUniqueId(), CastleActivity.TIARA); // or the hall's vase shows her what vases do
                 s.kit.levels().choose(lilah.getUniqueId(), CastleActivity.TIARA, SkillLevel.NORMAL);
                 Spot m = middle(PLACES.get(n));
                 s.where.put(lilah, m.plus(0.5, 0, 1.6));
@@ -561,13 +567,13 @@ class TiaraHuntTest {
 
     @Test
     void everyPlaceAlwaysAnswersHuntOrNot() {
-        Player lilah = inHall("Lilah");
+        Player lilah = again("Lilah", SkillLevel.EASY); // or she would be shown what to do meanwhile
         int calm = stage.standing.size() - 3; // the three roses have their boxes while somebody is there
         for (boolean on : new boolean[]{false, true}) {
             if (on) {
                 toHall(lilah);
                 stage.tap(lilah, CastleSite.PEDESTAL);
-                stage.run(260); // the parrot gone, and the lesson over
+                stage.run(260); // the parrot gone
                 hunt.rules().patience(99); // or she would find them all on the way
                 calm = stage.standing.size() - 3;
             }

@@ -941,7 +941,7 @@ class RoyalBallTest {
     }
 
     @Test
-    void anEmptyBallroomPutsItAwayAfterAMinute() {
+    void anEmptyBallroomPutsItAwayAfterAWhile() {
         Player lilah = atBall("Lilah", true);
         int before = stage.standing.size();
         begin(2, lilah);
@@ -952,6 +952,7 @@ class RoyalBallTest {
         stage.run(120);
         assertEquals(3, stage.count(Body.class));
         assertEquals(before, stage.standing.size());
+        assertEquals(1, ball.rules().step(), "but it isn't forgotten");
     }
 
     @Test

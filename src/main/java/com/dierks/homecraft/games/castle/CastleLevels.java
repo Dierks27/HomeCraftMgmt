@@ -73,6 +73,7 @@ final class CastleLevels {
     }
 
     private final Store store;
+    private boolean littles = true;
     private final Map<UUID, Map<String, Long>> known = new HashMap<>();
     private final Map<CastleActivity, Choice> choices = new EnumMap<>(CastleActivity.class);
     /** Each activity's last round. */
@@ -207,6 +208,19 @@ final class CastleLevels {
     /** How often they finished it, ever. */
     int times(UUID player, CastleActivity activity) {
         return (int) Math.min(Integer.MAX_VALUE, of(player).getOrDefault(DONE + activity.id(), 0L));
+    }
+
+    /**
+     * Whether a round that begins now with these is a little one, so a small child comes to its happy end soon: on the
+     * turtle, and none of them ever finished one.
+     */
+    boolean little(CastleActivity activity, SkillLevel level, Collection<UUID> who) {
+        return littles && level == SkillLevel.EASY && !who.isEmpty() && who.stream().allMatch(id -> times(id, activity) == 0);
+    }
+
+    /** For the tests: whether there are any. */
+    void littles(boolean any) {
+        littles = any;
     }
 
     /** They finished it once more ({@link CastleEvening#finished} says so; nobody else needs to). */

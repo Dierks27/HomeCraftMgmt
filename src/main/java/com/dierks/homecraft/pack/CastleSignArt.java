@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * The castle's own pictures: what is behind a doorway (the teapot of {@link CastleTeaArt}, a music note, a tiara, a
- * house, a bell, a gift), the three rose lamps, the portcullis, the pennants, the mirror's frame, the three animals of
+ * house, a bell, a gift), the three rose lamps and their bud, the hand that says "tap this", the parrot's perch, the portcullis, the pennants, the mirror's frame, the three animals of
  * how hard a game is with their stands and the picture that says "play this one", and the toy castle that stands in the Clubhouse.
  */
 public final class CastleSignArt {
@@ -25,10 +25,10 @@ public final class CastleSignArt {
     }
 
     static List<Art> all() {
-        return List.of(note(), bowTie(), tiara(), house(), bell(), gift(), rose(true), rose(false), portcullis(), pennant(), mirror(),
+        return List.of(note(), bowTie(), tiara(), house(), bell(), gift(), rose(true), rose(false), bud(), portcullis(), pennant(), mirror(),
                 turtle(), rabbit(), fox(), grey(turtle()), grey(rabbit()), grey(fox()),
                 stand("easy", 1, 0x58C24C, 0x2F9A3A, Material.LIME_WOOL), stand("normal", 2, 0xFFD21E, 0xD98E00, Material.YELLOW_WOOL),
-                stand("hard", 3, 0xF03C4C, 0xC4243A, Material.RED_WOOL), play(), again(), toy());
+                stand("hard", 3, 0xF03C4C, 0xC4243A, Material.RED_WOOL), play(), again(), tap(), perch(), toy());
     }
 
     /** The same animal in stone: a level nobody has finished yet. */
@@ -144,6 +144,20 @@ public final class CastleSignArt {
         m.wheel(0, 9, 2, -3, -2, 2).wheel(0, 9, 1.1, -3.5, -3, 3);
         m.glow(false).block(0, 13.8, 0.6, 0.8, 1.8, 0.8, 5).block(0, 15.4, 1.2, 0.8, 0.7, 2, 5);
         return m.plain(lit ? Material.POPPY : Material.WITHER_ROSE, 0.9).done();
+    }
+
+    /** The same rose, still shut: something was begun there and waits to be gone on with. */
+    private static Art bud() {
+        Model m = new Model("castle_rose_bud", 0xE23E78, 0xFF6F9F, 0xFFA3C3, LEAF, 0x3F8E38, GOLD_DARK);
+        m.block(0, 0, 0, 0.9, 6, 0.9, 3).block(-1.9, 2, 0, 3, 0.9, 1.4, 3).block(1.9, 3, 0, 3, 0.9, 1.4, 3);
+        m.disc(0, 0, 1.6, 5.4, 6.4, 4).disc(0, 0, 2.6, 6.4, 7.4, 4).disc(0, 0, 2.9, 7.4, 10.4, 0).disc(0, 0, 2.2, 10.4, 12, 1)
+                .disc(0, 0, 1.2, 12, 13, 2);
+        for (int s = -1; s <= 1; s += 2) { // the green leaves that still hold it
+            m.box(s * 2, 7, -1.2, s * 3.4, 10, 1.2, 3).box(s * 2.4, 10, -0.7, s * 3.1, 11.4, 0.7, 3);
+        }
+        m.box(-1.2, 7, -3.5, 1.2, 9.4, -2.6, 3).box(-0.6, 9.4, -3.3, 0.6, 10.6, -2.6, 3).box(-0.4, 10.4, -2.5, 1.6, 11.6, -1.9, 2);
+        m.block(0, 13, 0.6, 0.8, 2.6, 0.8, 5).block(0, 15.4, 1.2, 0.8, 0.7, 2, 5);
+        return m.plain(Material.PINK_TULIP, 0.9).done();
     }
 
     /** The gate's golden grille, a quarter of its size: five blocks wide and eight high when it is drawn. */
@@ -325,6 +339,32 @@ public final class CastleSignArt {
         m.wheel(0, 7.8, 4.6, -0.5, 0.5, 5).wheel(0, 7.8, 3.9, -0.9, -0.5, 2).wheel(0, 7.8, 2.5, -1.3, -0.9, 3)
                 .wheel(0, 7.8, 1.3, -1.6, -1.3, 4).block(-0.8, 8.4, -1.8, 0.9, 0.9, 0.3, 2);
         return m.flip().plain(Material.ENDER_EYE, 0, 0.1, 0, 0.6, 0.6, 0.6).plain(Material.CLOCK, 0.3, 0, -0.05, 0.35, 0.35, 0.35).done();
+    }
+
+    /** Tap this: a white glove, its finger up at the thing, and three little rays round the tip. */
+    private static Art tap() {
+        Model m = new Model("castle_tap", WHITE, 0xD9D2E6, PINK, ROSE, 0x8E82A8, 0xFFD94F);
+        m.glow(true).box(-2.6, 0, -2, 3.8, 2.4, 2, 2).box(-2.9, 2, -2.3, 4.1, 3.2, 2.3, 3); // the cuff
+        m.box(-3.2, 3.2, -1.6, 4.4, 8.4, 1.6, 0).box(-3.2, 8.4, -1.6, -0.6, 14, 1, 0).box(-2.8, 14, -1.3, -1, 14.9, 0.7, 0);
+        for (int i = 0; i < 3; i++) { // the other fingers are folded
+            m.box(-0.3 + i * 1.65, 5.2, -2.3, 1.1 + i * 1.65, 9.4 - i * 0.5, 0.8, 0).box(-0.6 + i * 1.65, 5.2, -2, -0.3 + i * 1.65, 8.8 - i * 0.4,
+                    -1.5, 4);
+        }
+        m.box(-4.8, 4.4, -2, -3.2, 7.6, 0.8, 0).box(-3.2, 4.2, -2.2, -0.9, 5.8, -1.5, 0).box(-3.2, 5.8, -1.8, -0.9, 6.1, -1.5, 4);
+        m.box(-2.4, 16, -0.5, -1.4, 18.4, 0.3, 5).box(-6.4, 13.6, -0.5, -4.2, 14.6, 0.3, 5).box(0.4, 13.6, -0.5, 2.6, 14.6, 0.3, 5);
+        return m.flip().plain(Material.QUARTZ_BLOCK, 0, 0.1, 0, 0.45, 0.4, 0.2).plain(Material.QUARTZ_BLOCK, -0.12, 0.45, 0, 0.16, 0.42, 0.16)
+                .plain(Material.PINK_WOOL, 0, 0, 0, 0.45, 0.14, 0.24).done();
+    }
+
+    /** Where the parrot sits and waits for somebody to look the other way: a gold stand with a bar, a little cup at each end. */
+    private static Art perch() {
+        Model m = new Model("castle_perch", GOLD, GOLD_DARK, GOLD_LIGHT, PINK, ROSE);
+        m.disc(0, 0, 4.6, 0, 1, 1).disc(0, 0, 3.2, 1, 1.8, 0).block(0, 1.8, 0, 1.4, 15, 1.4, 0).disc(0, 0, 1.6, 8, 9, 1);
+        m.box(-5.4, 16.2, -0.8, 5.4, 17.8, 0.8, 2).box(-2.6, 15.9, -1.1, 2.6, 18, 1.1, 3);
+        for (int s = -1; s <= 1; s += 2) {
+            m.block(s * 5.8, 15.8, 0, 1.6, 2.4, 1.6, 4);
+        }
+        return m.plain(Material.QUARTZ_PILLAR, 0, 0, 0, 0.12, 1.05, 0.12).plain(Material.GOLD_BLOCK, 0, 1, 0, 0.7, 0.1, 0.1).done();
     }
 
     // ---- the toy castle -----------------------------------------------------------------------------------------------------

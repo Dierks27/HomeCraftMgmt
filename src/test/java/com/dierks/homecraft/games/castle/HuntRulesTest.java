@@ -47,7 +47,7 @@ class HuntRulesTest {
             }
         }
         PeekPlace lesson = PLACES.get(HuntRules.lesson(PLACES));
-        assertTrue(lesson.kind() == Peek.CASE && lesson.area() == Area.HALL);
+        assertTrue(lesson.kind() == Peek.VASE && lesson.area() == Area.HALL);
     }
 
     @Test
@@ -67,11 +67,11 @@ class HuntRulesTest {
                     kinds.add(PLACES.get(p).kind());
                     areas.add(PLACES.get(p).area());
                     assertTrue(level != SkillLevel.EASY || HuntRules.NEAR.contains(PLACES.get(p).area()), "the turtle's rooms");
-                    assertFalse(lesson && p == HuntRules.lesson(PLACES), "the bookcase that shows how holds none");
+                    assertFalse(lesson && p == HuntRules.lesson(PLACES), "the vase Lady Thimble looks into holds none");
                 }
                 assertEquals(3, kinds.size(), "three pictures that differ");
                 assertTrue(areas.size() >= (level == SkillLevel.HARD ? 3 : 2), areas + "");
-                assertTrue(!lesson || kinds.contains(Peek.CASE), "and one is in a bookcase");
+                assertTrue(!lesson || kinds.contains(Peek.VASE), "and one is in a vase, as in the picture");
                 used.addAll(now);
                 last = now;
             }
@@ -80,13 +80,38 @@ class HuntRulesTest {
     }
 
     @Test
-    void theyAreStillHiddenAfterSomebodyHidThemAllInBookcases() {
-        int[] cases = {7, 14, 1};
+    void theyAreStillHiddenAfterSomebodyHidThemAllInVases() {
+        int[] cases = {0, 6, 10};
         for (int c : cases) {
-            assertEquals(Peek.CASE, PLACES.get(c).kind());
+            assertEquals(Peek.VASE, PLACES.get(c).kind());
         }
         int[] three = HuntRules.choose(PLACES, SkillLevel.EASY, set(cases), true, new Random(3));
-        assertEquals(3, set(three).size(), "without a bookcase for the lesson, then");
+        assertEquals(3, set(three).size(), "without a vase in the pictures, then");
+    }
+
+    /** Her very first: one jewel, in the hall and never in the vase that is shown to her; the other two are there. */
+    @Test
+    void theFirstHuntOfAllIsForOneJewelInTheHall() {
+        Set<Integer> used = new HashSet<>();
+        Random random = new Random(4);
+        for (int i = 0; i < 200; i++) {
+            HuntRules r = new HuntRules(PLACES, random);
+            assertTrue(r.start(LILAH, SkillLevel.EASY, true, true));
+            assertTrue(!r.found(0) && r.found(1) && r.found(2) && r.left() == 1 && r.hidden() == 1);
+            int at = r.places()[0];
+            assertTrue(PLACES.get(at).area() == Area.HALL && at != HuntRules.lesson(PLACES));
+            assertEquals(PLACES.get(at).kind(), r.clues()[0]);
+            r.nearer(); // nobody stumbles over those that are there
+            assertEquals(-1, r.look(LILAH, HuntRules.lesson(PLACES)));
+            used.add(at);
+            assertEquals(0, r.look(LILAH, at));
+            assertEquals(HuntRules.Phase.FOUND, r.phase());
+            r.finish();
+            assertTrue(r.start(LILAH, SkillLevel.EASY, false), "and then a whole one");
+            assertEquals(3, r.left());
+            assertEquals(3, r.hidden());
+        }
+        assertEquals(4, used.size());
     }
 
     @Test

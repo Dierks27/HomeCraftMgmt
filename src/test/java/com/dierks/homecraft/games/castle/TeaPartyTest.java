@@ -975,6 +975,7 @@ class TeaPartyTest {
         cakeAndCheers(lilah);
     }
 
+    /** What was served is still served when she comes back ({@code CastleUnfinishedTest}); until then nothing stands about. */
     @Test
     void aTableNobodyIsAtClearsItself() {
         Player lilah = atTea("Lilah", true);
@@ -985,8 +986,8 @@ class TeaPartyTest {
         stage.run((TeaParty.EMPTY_SECONDS - 5) * 20);
         assertEquals(Phase.SERVING, party.rules().phase(), "a while to look round");
         stage.run(200);
-        assertEquals(Phase.BARE, party.rules().phase());
         assertEquals(0, stage.count(Body.class));
+        assertTrue(stage.sees(lilah).stream().noneMatch(m -> m.startsWith("castle_cloth") || m.startsWith("castle_wish")));
         assertNull(stage.hands.get(lilah.getUniqueId()), "what she carried is back on the sideboard");
         assertTrue(stage.sees(lilah).contains("castle_teapot"));
     }

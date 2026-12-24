@@ -45,6 +45,7 @@ final class CastleKit {
     private final List<CastleSet> sets = new ArrayList<>();
     private CastleEvening evening;
     private final CastleSeats seats;
+    private final CastleStory story = new CastleStory();
     private Supplier<CastleSettings> settings = CastleSettings::defaults;
     private LadyThimble hostess;
 
@@ -90,6 +91,11 @@ final class CastleKit {
     /** The one call an activity makes when it is done. */
     CastleEvening evening() {
         return evening;
+    }
+
+    /** What was begun and not finished: each activity says how far it is. */
+    CastleStory story() {
+        return story;
     }
 
     /** Every cushion one can sit on, and who sits where. */

@@ -15,12 +15,12 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * {@code /hcm games castle status|rebuild|claim [confirm]|tp|level|gifts}: what the castle is doing, check it against its
- * plan now, claim its box, go and look (the playroom's {@code /hcm games lava}, for the castle), how hard its games are, and
- * how many gifts stand in the tower room.
+ * {@code /hcm games castle status|rebuild|claim [confirm]|tp|level|gifts|story}: what the castle is doing, check it against its
+ * plan now, claim its box, go and look (the playroom's {@code /hcm games lava}, for the castle), how hard its games are,
+ * how many gifts stand in the tower room, and what was begun and finished there.
  *
  * <ul>
- *   <li>{@code status}: the plan, who is in, the builds and why it is closed; the roses, the garden and the gifts.</li>
+ *   <li>{@code status}: the plan, who is in, the builds and why it is closed; the roses, the garden and the gifts; the last visit.</li>
  *   <li>{@code rebuild}: check it against its plan and put back anything that differs, once it is empty; a closed castle
  *       opens again this way.</li>
  *   <li>{@code claim}: whether the box is claimed. {@code claim confirm} claims it even with blocks in it (the next build
@@ -30,6 +30,8 @@ import java.util.UUID;
  *       are that (as if they had tapped the turtle, the rabbit or the fox beside it and finished it).</li>
  *   <li>{@code gifts}: how many of the five gifts stand there, or make it so many; the next finale then brings a box, today
  *       too, so what somebody's trying out used is put back.</li>
+ *   <li>{@code story}: the last visits, everybody's or one player's: what they began, what they finished and where they
+ *       stopped; and how often that was so for each game.</li>
  * </ul>
  * The framework checks {@code hcm.games.admin} and runs this inside the game's guard.
  */
@@ -38,13 +40,15 @@ final class CastleAdmin implements GameAdmin {
     /** The word after {@code /hcm games}. */
     static final String NAME = "castle";
     /** Its subcommands, in help order. */
-    static final List<String> SUBS = List.of("status", "rebuild", "claim", "tp", "level", "gifts");
+    static final List<String> SUBS = List.of("status", "rebuild", "claim", "tp", "level", "gifts", "story");
     static final List<String> HELP = List.of("&e/hcm games castle status|rebuild|claim [confirm]|tp &7- Rosebell Castle:"
             + " what it is doing, check it against its plan, claim its box, go and look",
             "&e/hcm games castle level <player> <tea|ball|tiara> [easy|normal|hard] &7- how hard it is now and what"
                     + " they usually play (the turtle, the rabbit or the fox by that activity), or make it so",
             "&e/hcm games castle gifts [0-5] &7- how many gifts stand in the tower room, or make it so many (the next"
-                    + " fireworks bring a box again, today too)");
+                    + " fireworks bring a box again, today too)",
+            "&e/hcm games castle story [player] &7- the last visits: which games were begun, which were finished, and where"
+                    + " the others stopped");
     /** Refused while it isn't built and checked: there may be nothing to stand on. */
     static final String TP_NOT_BUILT = "&cThe castle isn't built and checked yet. See /hcm games castle status (and"
             + " /hcm games castle rebuild).";
@@ -77,11 +81,21 @@ final class CastleAdmin implements GameAdmin {
             sender.sendMessage(Text.of(gifts(game.service() == null ? null : game.evening(), args, closedWhy())));
             return;
         }
+        if (sub.equals("story")) {
+            for (String line : game.story().lines(args.length > 1 ? args[1] : null, game.games().clock().zone())) {
+                sender.sendMessage(Text.of("&7" + line));
+            }
+            return;
+        }
         for (String line : lines(game.service(), sub, args, closedWhy())) {
             sender.sendMessage(Text.of(line));
         }
         if (sub.equals("status") && game.service() != null) {
             sender.sendMessage(Text.of("&7" + game.evening().words()));
+            String last = game.story().last(game.games().clock().zone());
+            if (last != null) {
+                sender.sendMessage(Text.of("&7" + last));
+            }
         }
     }
 
@@ -214,6 +228,9 @@ final class CastleAdmin implements GameAdmin {
                     out.add(String.valueOf(n));
                 }
             }
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("story")) {
+            Bukkit.getOnlinePlayers().stream().map(Player::getName).filter(n -> n.toLowerCase(Locale.ROOT).startsWith(last))
+                    .forEach(out::add);
         } else if (args[0].equalsIgnoreCase("level")) {
             List<String> words = new ArrayList<>();
             if (args.length == 2) {

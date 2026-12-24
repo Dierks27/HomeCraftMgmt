@@ -6,7 +6,9 @@ import com.dierks.homecraft.pack.ClubModels;
 import com.dierks.homecraft.pack.FluteArt;
 import com.dierks.homecraft.pack.FluteArt.Said;
 import com.dierks.homecraft.util.Text;
+import com.dierks.homecraft.util.TokenPrizes;
 import com.dierks.homecraft.util.Whereabouts;
+import com.dierks.homecraft.wand.WandItem;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -21,6 +23,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -38,12 +41,14 @@ import java.util.UUID;
  * taken until they are home from all of them and their own things are back.
  *
  * <p><b>What it says</b> is a picture over the hot bar ({@link FluteArt.Said}) with the words for a grown-up under it. It
- * waits for a closed screen, and what was said in a game is dropped at home, and the other way round.
+ * waits for a closed screen, the news of the flute also until the pack is loaded, and what was said in a game is dropped at home, and the other way round.
  */
 final class UnicornFlutes {
 
     /** Somebody is home once this many looks (seconds) in a row have found them there. */
     private static final int HOME_LOOKS = 2;
+    /** Whoever isn't drawn the pack after this many looks at home has none; until then it may still be loading. */
+    private static final int PACK_LOOKS = 30;
     /** A picture stays this long (seconds). */
     private static final int SAID_FOR = 5;
 
@@ -88,6 +93,11 @@ final class UnicornFlutes {
         return looksHome.getOrDefault(p.getUniqueId(), 0) >= HOME_LOOKS && atHome(p);
     }
 
+    /** Whether {@code p} sees the game: the pack is loaded (a client covers everything while it loads), or never will be. */
+    boolean sees(Player p) {
+        return wardrobe.draws(p) || looksHome.getOrDefault(p.getUniqueId(), 0) >= PACK_LOOKS;
+    }
+
     /** Whether {@code p} has a screen open. */
     static boolean busy(Player p) {
         InventoryType open = p.getOpenInventory().getType();
@@ -100,7 +110,7 @@ final class UnicornFlutes {
     void look(Player p, boolean on) {
         UUID id = p.getUniqueId();
         boolean home = atHome(p);
-        looksHome.put(id, home ? Math.min(looksHome.getOrDefault(id, 0) + 1, HOME_LOOKS) : 0);
+        looksHome.put(id, home ? Math.min(looksHome.getOrDefault(id, 0) + 1, PACK_LOOKS) : 0);
         speak(p, home);
         var inv = p.getInventory();
         for (int i = 0; i < inv.getSize(); i++) {
@@ -147,15 +157,28 @@ final class UnicornFlutes {
                 && Arrays.stream(top.getContents()).anyMatch(UnicornItems::isCall);
     }
 
-    /** Put a flute in {@code p}'s things, who is at home without one: the first free place, the hot bar first. */
+    /** Put a flute in {@code p}'s things, who is at home without one: into the hot bar, where they find it. */
     private void give(Player p) {
-        if (!p.getInventory().addItem(UnicornItems.call(wardrobe.draws(p))).isEmpty()) {
+        PlayerInventory inv = p.getInventory();
+        boolean[] free = new boolean[36];
+        boolean[] may = new boolean[36];
+        for (int i = 0; i < 36; i++) {
+            ItemStack item = inv.getItem(i);
+            free[i] = item == null || item.getType().isAir();
+            may[i] = !free[i] && !TokenPrizes.is(item) && !WandItem.is(item);
+        }
+        UnicornRules.Place place = UnicornRules.place(free, may, inv.getHeldItemSlot());
+        if (place == null) {
             if (toldFull.add(p.getUniqueId())) {
                 say(p, Said.BAG_FULL, "Your bag is full!", "Make room for your flute.");
                 p.playSound(p.getLocation(), Sound.ITEM_BUNDLE_INSERT_FAIL, 0.8f, 1f);
             }
             return;
         }
+        if (place.moved() >= 0) {
+            inv.setItem(place.moved(), inv.getItem(place.slot()));
+        }
+        inv.setItem(place.slot(), UnicornItems.call(wardrobe.draws(p)));
         toldFull.remove(p.getUniqueId());
         clear(p.getEnderChest()); // one put away there is this one
         sayFlute(p);
@@ -180,7 +203,7 @@ final class UnicornFlutes {
     void play(Player p) {
         for (FluteTune.Note n : FluteTune.NOTES) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (!p.isOnline() || p.isDead()) {
+                if (!p.isConnected() || p.isDead()) {
                     return;
                 }
                 Location at = p.getEyeLocation();
@@ -217,7 +240,8 @@ final class UnicornFlutes {
 
     private void speak(Player p, boolean home) {
         Saying s = saying.get(p.getUniqueId());
-        if (s == null || s.home == home && busy(p)) {
+        if (s == null || s.home == home && (busy(p)
+                || (s.said == Said.FLUTE || s.said == Said.BAG_FULL) && !sees(p))) {
             return;
         }
         if (s.home != home || s.left-- <= 0) {

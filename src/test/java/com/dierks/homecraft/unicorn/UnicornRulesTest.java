@@ -165,6 +165,44 @@ class UnicornRulesTest {
         assertEquals(Flute.LEAVE, UnicornRules.flute(true, false, true, true, true, false), "never had one");
     }
 
+    private static UnicornRules.Place place(int held, int[] free, int[] stuck) {
+        boolean[] f = new boolean[36];
+        boolean[] may = new boolean[36];
+        Arrays.fill(may, true);
+        for (int i : free) {
+            f[i] = true;
+            may[i] = false;
+        }
+        for (int i : stuck) {
+            may[i] = false;
+        }
+        return UnicornRules.place(f, may, held);
+    }
+
+    /**
+     * A new flute is in the hot bar, where she sees it: one deep in the bag is one she doesn't have. Something of hers
+     * steps into the bag for it only when it must, never what she holds, nor her wand.
+     */
+    @Test
+    void aNewFluteIsWhereSheSeesIt() {
+        assertEquals(new UnicornRules.Place(3, -1), place(0, new int[]{3, 5, 20}, new int[0]));
+        assertEquals(new UnicornRules.Place(8, 20), place(0, new int[]{20, 30}, new int[0]), "the hot bar is full");
+        assertEquals(new UnicornRules.Place(7, 20), place(8, new int[]{20}, new int[0]), "not what she holds");
+        assertEquals(new UnicornRules.Place(6, 20), place(8, new int[]{20}, new int[]{7}), "nor her wand");
+        assertEquals(new UnicornRules.Place(20, -1), place(8, new int[]{20}, new int[]{0, 1, 2, 3, 4, 5, 6, 7}));
+        assertNull(place(0, new int[0], new int[0]), "every place is taken: nothing of hers is ever lost for it");
+    }
+
+    /** A click on a fence with the flute used to do nothing at all. */
+    @Test
+    void aFenceIsNoDoor() {
+        assertTrue(UnicornRules.idle("OAK_FENCE"));
+        assertTrue(UnicornRules.idle("NETHER_BRICK_FENCE"));
+        assertFalse(UnicornRules.idle("OAK_FENCE_GATE"));
+        assertFalse(UnicornRules.idle("OAK_DOOR"));
+        assertFalse(UnicornRules.idle("CHEST"));
+    }
+
     /** A hop never hurts: even the highest the config allows (jump 1.0) is under what a horse falls unhurt. */
     @Test
     void aHopIsNoFall() {

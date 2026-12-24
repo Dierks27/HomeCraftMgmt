@@ -22,11 +22,14 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
 import org.bukkit.entity.AbstractHorse;
+import org.bukkit.entity.AbstractVillager;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Horse;
+import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Vehicle;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -302,6 +305,11 @@ public final class UnicornService implements Listener {
      * Where it can't come they are told what to do instead.
      */
     public void call(Player p) {
+        Integer last = lastCall.get(p.getUniqueId());
+        if (last != null && ticks - last < CALL_GAP_TICKS) {
+            return; // however fast the button is pressed
+        }
+        lastCall.put(p.getUniqueId(), ticks);
         UnicornRules.No no = refusal(p);
         if (no == UnicornRules.No.AT_HOME) {
             flutes.sayAtHome(p);
@@ -312,14 +320,9 @@ public final class UnicornService implements Listener {
             p.playSound(p.getLocation(), Sound.ENTITY_HORSE_BREATHE, 0.6f, 1.2f);
             return;
         }
-        Integer last = lastCall.get(p.getUniqueId());
-        if (last != null && ticks - last < CALL_GAP_TICKS) {
-            return; // however fast the button is pressed
-        }
-        lastCall.put(p.getUniqueId(), ticks);
         flutes.play(p);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (p.isOnline() && refusal(p) == null) {
+            if (p.isConnected() && refusal(p) == null) {
                 answer(p);
             }
         }, FluteTune.TICKS);
@@ -386,8 +389,10 @@ public final class UnicornService implements Listener {
         if (m == null) {
             return false;
         }
+        // out of the house, or just the other side of its wall: then the way there is shown
+        boolean hidden = m.away() || !p.hasLineOfSight(middle(w, m.place()).add(0, 1.4, 0));
         // looked at from the rider, or from the place itself when they are in the house and see nothing of it
-        Location eye = m.away() ? middle(w, m.place()) : p.getLocation();
+        Location eye = hidden ? middle(w, m.place()) : p.getLocation();
         eye.setDirection(p.getLocation().getDirection());
         Vector look = eye.getDirection();
         if (o != null) {
@@ -396,14 +401,14 @@ public final class UnicornService implements Listener {
             for (Map.Entry<Cell, Integer> e : ways.comesFrom(m.place(), eye.getX(), eye.getZ(),
                     settings.comeDistance() + 4.0).entrySet()) {
                 if (middle(w, e.getKey()).distanceSquared(at) < 2.5) {
-                    run(o, there, w, m, e.getValue());
+                    run(o, there, w, m, hidden, e.getValue());
                     return true;
                 }
             }
         }
         List<Cell> starts = ways.starts(m.place(), eye.getX(), eye.getZ(), look.getX(), look.getZ());
         Cell from = starts.isEmpty() ? null : starts.getFirst();
-        for (int i = 0; i < Math.min(16, starts.size()) && !m.away(); i++) {
+        for (int i = 0; i < Math.min(16, starts.size()) && !hidden; i++) {
             if (p.hasLineOfSight(middle(w, starts.get(i)).add(0, 1.4, 0))) {
                 from = starts.get(i); // the best one they can see from where they stand
                 break;
@@ -422,7 +427,7 @@ public final class UnicornService implements Listener {
             return false;
         }
         wardrobe.metUnicorn(p);
-        run(made, h, w, m, from == null ? 0 : (int) Math.ceil(start.distance(to)));
+        run(made, h, w, m, hidden, from == null ? 0 : (int) Math.ceil(start.distance(to)));
         return true;
     }
 
@@ -430,13 +435,14 @@ public final class UnicornService implements Listener {
         return new Location(w, c.x() + 0.5, c.y(), c.z() + 0.5);
     }
 
-    /** {@code h} sets out for the meeting place, {@code steps} away. */
-    private void run(Out o, AbstractHorse h, World w, Meeting m, int steps) {
+    /** {@code h} sets out for the meeting place, {@code steps} away, and waits there for a rider who doesn't see it. */
+    private void run(Out o, AbstractHorse h, World w, Meeting m, boolean hidden, int steps) {
         h.setEatingGrass(false);
+        int by = ticks + COMES_IN + COMES_IN_A_STEP * steps;
+        o.by = o.to == null ? by : Math.min(o.by, by); // called again and again, it still gets there
         o.to = middle(w, m.place());
         o.since = ticks;
-        o.by = ticks + COMES_IN + COMES_IN_A_STEP * steps;
-        o.waits = m.away();
+        o.waits = hidden;
         o.wayUntil = ticks + WAY_SHOWN;
         o.way = new ArrayList<>();
         if (o.waits) {
@@ -514,17 +520,19 @@ public final class UnicornService implements Listener {
     }
 
     /**
-     * The first time after it became theirs, a unicorn comes by itself: once {@code p} is at home with the flute in their
-     * things and no screen open, as soon as there is a place for it.
+     * The first time after it became theirs, a unicorn comes by itself: once {@code p} is at home, sees the game
+     * (the pack is loaded) and has no screen open, as soon as there is a place for it. The flute is in their things by
+     * then; with a bag too full for it the unicorn comes all the same.
      */
     private void surprise(Player p) {
         UUID id = p.getUniqueId();
         if (!wardrobe.unicornIsNew(id)) {
+            surpriseAt.remove(id);
             return;
         }
-        if (!flutes.settled(p) || !flutes.has(p) || UnicornFlutes.busy(p)) {
+        if (!flutes.settled(p) || !flutes.sees(p) || UnicornFlutes.busy(p)) {
             surpriseAt.put(id, ticks + SURPRISE_AFTER);
-        } else if (ticks >= surpriseAt.getOrDefault(id, 0) && !out.containsKey(id) && refusal(p) == null) {
+        } else if (ticks >= surpriseAt.computeIfAbsent(id, k -> ticks + SURPRISE_AFTER) && !out.containsKey(id) && refusal(p) == null) {
             surpriseAt.put(id, ticks + SURPRISE_AGAIN);
             come(p, null);
         }
@@ -1085,7 +1093,8 @@ public final class UnicornService implements Listener {
             return; // a left click is still a punch: she can pick a flower with the flute in her hand
         }
         Block on = e.getAction() == Action.RIGHT_CLICK_BLOCK ? e.getClickedBlock() : null;
-        if (UnicornRules.fluteTap(on != null, on != null && on.getType().isInteractable(), e.getPlayer().isSneaking())
+        if (UnicornRules.fluteTap(on != null, on != null && on.getType().isInteractable()
+                && !UnicornRules.idle(on.getType().name()), e.getPlayer().isSneaking())
                 == UnicornRules.FluteTap.THE_BLOCKS) {
             e.setUseItemInHand(org.bukkit.event.Event.Result.DENY); // the block's click goes on, and nothing is played
             return;
@@ -1105,7 +1114,7 @@ public final class UnicornService implements Listener {
             target = target.getVehicle();
         }
         if (!UnicornItems.isUnicorn(target)) {
-            if (UnicornItems.isCall(e.getPlayer().getInventory().getItem(e.getHand()))) {
+            if (UnicornItems.isCall(e.getPlayer().getInventory().getItem(e.getHand())) && !answers(target)) {
                 e.setCancelled(true); // it is no goat horn and nothing to feed or dress an animal with
                 call(e.getPlayer());
             }
@@ -1131,6 +1140,14 @@ public final class UnicornService implements Listener {
             }
             target.addPassenger(p);
         }
+    }
+
+    /**
+     * Whether a tap with the flute in the hand is {@code target}'s own, as a door's is: a boat or a horse is got on, a
+     * villager trades, a mirror opens and a plant is picked (HCM's things in the world are tapped on their hit box).
+     */
+    private static boolean answers(Entity target) {
+        return target instanceof Vehicle || target instanceof AbstractVillager || target instanceof Interaction;
     }
 
     @EventHandler(priority = EventPriority.HIGH)

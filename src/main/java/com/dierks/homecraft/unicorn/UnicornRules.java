@@ -108,6 +108,42 @@ public final class UnicornRules {
         return on && home && alive && !has ? Flute.GIVE : Flute.LEAVE;
     }
 
+    /** Where a new flute goes, and where what lies there goes first ({@code -1}: nothing does). */
+    public record Place(int slot, int moved) {
+    }
+
+    /**
+     * Where a new flute goes among the 36 places of a bag (0 to 8 the hot bar): the first free one of the hot bar. With
+     * the hot bar full it still goes there, as somebody of four finds nothing in her bag: the last thing that isn't in
+     * her hand and may move steps into the bag. With nothing there that may move, the flute goes into the bag itself.
+     *
+     * @param free which places are empty
+     * @param may  which things may be moved (no wand, no prize of HCM's)
+     * @param held the place in the hand
+     * @return null when every place is taken
+     */
+    public static Place place(boolean[] free, boolean[] may, int held) {
+        int bag = -1;
+        for (int i = 0; i < free.length; i++) {
+            if (free[i]) {
+                if (i < 9) {
+                    return new Place(i, -1);
+                }
+                bag = i;
+                break;
+            }
+        }
+        if (bag < 0) {
+            return null;
+        }
+        for (int i = 8; i >= 0; i--) {
+            if (i != held && may[i]) {
+                return new Place(i, bag);
+            }
+        }
+        return new Place(bag, -1);
+    }
+
     // ---- the flute in the hand ----------------------------------------------------------------------------------------
 
     /** What a right-click with the Unicorn Flute does. */
@@ -129,6 +165,14 @@ public final class UnicornRules {
      */
     public static FluteTap fluteTap(boolean onBlock, boolean interactable, boolean sneaking) {
         return onBlock && interactable && !sneaking ? FluteTap.THE_BLOCKS : FluteTap.CALL;
+    }
+
+    /**
+     * Whether a block that counts as one that does something when clicked does nothing for a flute, by its name: a fence
+     * only takes a lead, a pumpkin shears, TNT a flame. A click there would be answered by nothing at all, so it calls.
+     */
+    public static boolean idle(String material) {
+        return material.endsWith("_FENCE") || material.equals("PUMPKIN") || material.equals("TNT");
     }
 
     /**

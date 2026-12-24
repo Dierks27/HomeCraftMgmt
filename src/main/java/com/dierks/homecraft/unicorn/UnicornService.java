@@ -532,7 +532,8 @@ public final class UnicornService implements Listener {
         }
         if (!flutes.settled(p) || !flutes.sees(p) || UnicornFlutes.busy(p)) {
             surpriseAt.put(id, ticks + SURPRISE_AFTER);
-        } else if (ticks >= surpriseAt.computeIfAbsent(id, k -> ticks + SURPRISE_AFTER) && !out.containsKey(id) && refusal(p) == null) {
+        } else if (ticks >= surpriseAt.computeIfAbsent(id, k -> ticks + SURPRISE_AFTER)
+                && !out.containsKey(id) && refusal(p) == null) {
             surpriseAt.put(id, ticks + SURPRISE_AGAIN);
             come(p, null);
         }

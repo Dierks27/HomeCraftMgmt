@@ -41,7 +41,8 @@ import java.util.UUID;
  * taken until they are home from all of them and their own things are back.
  *
  * <p><b>What it says</b> is a picture over the hot bar ({@link FluteArt.Said}) with the words for a grown-up under it. It
- * waits for a closed screen, the news of the flute also until the pack is loaded, and what was said in a game is dropped at home, and the other way round.
+ * waits for a closed screen, the news of the flute also until the pack is loaded. What was said in a game is dropped
+ * at home, and the other way round.
  */
 final class UnicornFlutes {
 

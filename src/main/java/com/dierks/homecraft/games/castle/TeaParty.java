@@ -616,7 +616,7 @@ final class TeaParty implements CastleRoom {
             return;
         }
         if (laid == 1) {
-            kit.story().begins(CastleActivity.TEA, level, rules.players());
+            kit.story().begins(CastleActivity.TEA, level, rules.part());
         }
         if (laid == TeaRules.LAYING) {
             round = kit.levels().begin(CastleActivity.TEA); // settled, for everybody
@@ -1085,7 +1085,11 @@ final class TeaParty implements CastleRoom {
         if (rules.phase() != Phase.BARE) {
             empty = here.isEmpty() ? empty + 1 : 0;
             if (empty >= EMPTY_SECONDS && asleep < 0 && rules.phase() != Phase.OVER) {
-                sleep();
+                if (rules.part().isEmpty()) { // whoever was at it has gone home: it waits for nobody
+                    clear();
+                } else {
+                    sleep();
+                }
             } else if (!here.isEmpty()) {
                 rules.present(here, now());
             }
@@ -1110,7 +1114,7 @@ final class TeaParty implements CastleRoom {
             return;
         }
         String course = "course " + Math.min(rules.course() + 1, courses().size()) + " of " + courses().size();
-        kit.story().goes(CastleActivity.TEA, level(), rules.players(), switch (rules.phase()) {
+        kit.story().goes(CastleActivity.TEA, level(), rules.part(), switch (rules.phase()) {
             case BARE, LAYING -> "while laying the table";
             case LID -> "before " + course;
             case TELLING, SWAP, SERVING -> "in " + course;
@@ -1974,7 +1978,7 @@ final class TeaParty implements CastleRoom {
         later.remove(player);
         wishers.remove(player);
         rules.left(player, now());
-        if (asleep >= 0 && rules.players().isEmpty()) { // nobody comes back for it
+        if (asleep >= 0 && rules.part().isEmpty()) { // nobody comes back for it
             clear();
         } else if (!kit.visitors().isEmpty()) {
             show();

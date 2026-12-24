@@ -95,6 +95,19 @@ class CastleStoryTest {
     }
 
     @Test
+    void itIsOfferedToNobodyWhoWasntInIt() {
+        UUID dad = FakeStage.player("Dad").getUniqueId();
+        start(story);
+        story.came(FakeStage.player("Lilah"));
+        goes(story, CastleActivity.BALL, SkillLevel.EASY, "at step 4 of 12", 20);
+        story.begins(CastleActivity.TEA, SkillLevel.EASY, List.of(dad));
+        story.finished(CastleActivity.TEA, SkillLevel.EASY, List.of(dad));
+        assertFalse(story.offers(), "it is hers");
+        story.left(LILAH);
+        assertEquals(List.of(), story.waiting(), "and it waits for nobody when she has gone home");
+    }
+
+    @Test
     void whatWasLeftIsOfferedOnceAndOnlyAfterSomethingElse() {
         goes(story, CastleActivity.BALL, SkillLevel.EASY, "at step 4 of 12", 20);
         assertEquals(List.of(CastleActivity.BALL), story.waiting());
@@ -102,6 +115,10 @@ class CastleStoryTest {
         story.begins(CastleActivity.TEA, SkillLevel.EASY, List.of(LILAH));
         assertEquals(List.of(CastleActivity.TEA), story.playing());
         story.finished(CastleActivity.TEA, SkillLevel.EASY, List.of(LILAH));
+        assertTrue(story.offers());
+        story.begins(CastleActivity.TIARA, SkillLevel.EASY, List.of(LILAH));
+        assertFalse(story.offers(), "she is at the next one already: nobody calls her away from it");
+        story.gone(CastleActivity.TIARA);
         assertTrue(story.offers());
         assertEquals(CastleActivity.BALL, story.offer());
         assertNull(story.offer());

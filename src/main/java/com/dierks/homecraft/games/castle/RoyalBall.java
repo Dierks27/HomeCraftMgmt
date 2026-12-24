@@ -402,7 +402,9 @@ final class RoyalBall implements CastleRoom {
         rules.rest();
         part.clear();
         call();
-        kit.story().begins(CastleActivity.BALL, rules.level(), part);
+        if (!going) { // small hands try all three frogs: that is one ball, not three that were left
+            kit.story().begins(CastleActivity.BALL, rules.level(), part);
+        }
         band.begin(tune());
         kit.stage().sparkle(seat(n).plus(0, 1.6, 0), Particle.NOTE, 4, 0.4, 0);
         if (!going) {
@@ -685,7 +687,14 @@ final class RoyalBall implements CastleRoom {
                 goodbye();
                 over();
             }
-            case ASLEEP -> sleep();
+            case ASLEEP -> {
+                if (part.isEmpty()) { // whoever danced has gone home: it waits for nobody
+                    goodbye();
+                    over();
+                } else {
+                    sleep();
+                }
+            }
             case AWAKE -> wake();
         }
         floor();

@@ -236,7 +236,8 @@ final class LadyThimble implements CastleRoom {
         });
         set.after(BOW_LATER + 60, () -> {
             if (still(lady) && led && BOW_TIE.equals(picture)) {
-                show(lady, target == null ? kit.evening().last() : target.art());
+                CastleActivity what = offer != null ? offer : target;
+                show(lady, what == null ? kit.evening().last() : what.art());
             }
         });
     }
@@ -369,7 +370,7 @@ final class LadyThimble implements CastleRoom {
      */
     boolean looks(Spot into, Runnable look) {
         Figure lady = set.figures().get(NAME);
-        if (lady == null || busy > 0) {
+        if (lady == null || busy > 0 || offer != null && offer != CastleActivity.TIARA) {
             return false;
         }
         List<Spot> way = line(CastleActivity.TIARA);
@@ -469,6 +470,7 @@ final class LadyThimble implements CastleRoom {
         walking = false;
         led = true;
         alone = 0;
+        offer = null;
         busy = seconds;
         return post;
     }

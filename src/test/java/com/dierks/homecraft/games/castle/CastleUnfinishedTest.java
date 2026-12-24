@@ -292,6 +292,30 @@ class CastleUnfinishedTest {
         assertEquals(List.of(), stage.kit.story().waiting());
     }
 
+    /** She goes straight home from the middle of it, while her father looks at the garden: it doesn't wait for him. */
+    @Test
+    void oneSheGoesHomeFromIsNobodysAfterwards() {
+        Player lilah = stage.join("Lilah", true);
+        Player dad = stage.join("Dad", true);
+        to(dad, "hall");
+        to(lilah, "tea_room");
+        stage.tap(lilah, CastleSite.TABLE, FakeStage.SITE.spot("table"));
+        to(lilah, "ballroom");
+        stage.tap(lilah, "frog:1");
+        dance(lilah, 2);
+        stage.leave(lilah);
+        stage.run(20 * (TeaParty.EMPTY_SECONDS + 2));
+        assertEquals(BallRules.Phase.REST, ball().rules().phase());
+        assertFalse(ball().band().sounds());
+        assertEquals(0, see(dad, "castle_lamp") + see(dad, "castle_rose_bud"));
+        assertEquals(TeaRules.Phase.BARE, tea().phase());
+        assertEquals(List.of(), stage.kit.story().waiting());
+        to(dad, "ballroom");
+        stage.tap(dad, "frog:0");
+        assertEquals(0, ball().rules().step(), "and he begins one of his own");
+        assertEquals(BallRules.Phase.CALL, ball().rules().phase());
+    }
+
     // ---- Lady Thimble offers it, once ----------------------------------------------------------------------------------------
 
     private Spot lady() {
@@ -329,6 +353,21 @@ class CastleUnfinishedTest {
         stage.run(60);
         assertFalse(ball().rules().asleep());
         assertEquals(2, ball().rules().step());
+    }
+
+    /** She is wanted for something while she offers it: one thing at a time, and nothing of the other is left over her. */
+    @Test
+    void aCrowningEndsTheOfferAndTheLessonWaitsForIt() {
+        Player lilah = ranFromTheBall();
+        assertEquals(2, see(lilah, "castle_tap"));
+        assertFalse(stage.kit.hostess().looks(FakeStage.SITE.spot("hall"), () -> {
+        }), "she holds up something else just now");
+        stage.kit.hostess().attend(stage.where(lilah), 7);
+        stage.run(20 * 7);
+        assertEquals(1, see(lilah, "castle_tap"));
+        stage.tap(lilah, "hostess");
+        stage.run(20 * 20);
+        assertTrue(lady().from(FakeStage.SITE.ways().get(2).get(1)) > 1, "a tap on her is only a tap on her: " + lady());
     }
 
     @Test
@@ -405,6 +444,20 @@ class CastleUnfinishedTest {
         assertTrue(stage.heard.stream().anyMatch(h -> h.what().equals("wobble")), "what to do, once more");
     }
 
+    /** She only stands there and looks at the clouds: nobody leads her on to the tea meanwhile. */
+    @Test
+    void whoeverStandsBeforeTheCloudsHasntRunOff() {
+        Player lilah = stage.join("Lilah", true);
+        to(lilah, "hall");
+        stage.tap(lilah, CastleSite.PEDESTAL);
+        stage.run(20 * 30);
+        for (int i = 0; i < 3 * TiaraHunt.ELSEWHERE; i++) {
+            stage.run(20);
+            assertEquals(List.of(), stage.kit.story().waiting());
+            assertTrue(lady().from(FakeStage.SITE.ways().get(3).get(1)) < 6, "she stays to show it: " + lady());
+        }
+    }
+
     private static Spot middle(int place) {
         CastleSite.Cell c = FakeStage.SITE.peeks().get(place).at();
         return new Spot(c.x() + 0.5, c.y(), c.z() + 0.5, 0, 0);
@@ -413,6 +466,21 @@ class CastleUnfinishedTest {
     private static boolean onTheFloor(Spot at) {
         return FakeStage.SITE.floors(new CastleSite.Cell((int) Math.floor(at.x()), (int) Math.floor(at.y()), (int) Math.floor(at.z())))
                 .stream().anyMatch(y -> Math.abs(y - at.y()) < 0.8);
+    }
+
+    /** Three frogs tapped one after the other are one ball that was begun, not three. */
+    @Test
+    void allThreeFrogsAreOneBall() {
+        Player lilah = stage.join("Lilah", true);
+        to(lilah, "ballroom");
+        for (int i = 0; i < 9; i++) {
+            stage.tap(lilah, "frog:" + i % 3);
+            stage.run(15);
+        }
+        dance(lilah, 2);
+        List<String> lines = stage.kit.story().lines(null, ZoneOffset.UTC);
+        assertTrue(lines.contains("ball: begun 1x, finished 0x, most often stopped at step 3 of 6 (1x)")
+                || lines.contains("ball: begun 1x, finished 0x, most often stopped at step 2 of 6 (1x)"), lines + "");
     }
 
     // ---- what the father reads -----------------------------------------------------------------------------------------------------------

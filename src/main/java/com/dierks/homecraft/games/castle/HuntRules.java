@@ -250,7 +250,7 @@ final class HuntRules {
                 free.add(i);
             }
         }
-        boolean vase = lesson && free.stream().anyMatch(i -> places.get(i).kind() == Peek.VASE); // what is shown is in a cloud too
+        boolean vase = lesson && level != SkillLevel.HARD && free.stream().anyMatch(i -> places.get(i).kind() == Peek.VASE); // what is shown is in a cloud too (the fox's tell nothing)
         while (true) {
             Collections.shuffle(free, random);
             int[] three = {free.get(0), free.get(1), free.get(2)};
@@ -289,7 +289,7 @@ final class HuntRules {
         }
         hunters.add(by);
         int j = jewel(place);
-        if (j < 0 && hider == null && vain.size() >= patience && !looked.contains(place)) {
+        if (j < 0 && hider == null && vain.size() >= patience && !looked.contains(place) && !(lesson && place == lesson(places))) {
             j = missing(place);
         }
         looked.remove(place);

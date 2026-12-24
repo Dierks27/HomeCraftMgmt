@@ -294,7 +294,7 @@ final class TeaRules {
     private int swaps;
     private final Set<Set<Integer>> swapped = new HashSet<>();
     private int bells;
-    /** Whether nobody rang or did anything wrong in this course; whether every wish is open for the rest of it. */
+    /** Whether nobody rang, did anything wrong or was told again in this course; whether every wish is open for the rest of it. */
     private boolean clean = true;
     private boolean open;
     /** How often the wishes were shown again in this course because nobody did anything. */
@@ -619,9 +619,7 @@ final class TeaRules {
         }
         if (level == SkillLevel.HARD) {
             if (table && byItself == 0 && idle(now) >= TELL_AGAIN_MS) {
-                byItself++;
-                swaps = 0;
-                tell(now);
+                once(now);
             }
         } else if (idle(now) >= OPEN_AGAIN_MS) {
             byItself++;
@@ -647,10 +645,16 @@ final class TeaRules {
                 showAll(i, now);
             }
         } else if (phase == Phase.SERVING && byItself == 0 && !open) {
-            byItself++;
-            swaps = 0;
-            tell(now);
+            once(now);
         }
+    }
+
+    /** The fox's guests tell it once more: it costs no bell, but by heart (which gives one back) it isn't any more. */
+    private void once(long now) {
+        byItself++;
+        clean = false;
+        swaps = 0;
+        tell(now);
     }
 
     /** For how long nobody has tapped anything, since there was last something to be seen. */
@@ -1289,6 +1293,11 @@ final class TeaRules {
     /** Everybody taking part, in the order they began: the first's things are pink, the second's blue. */
     List<UUID> players() {
         return new ArrayList<>(places.keySet());
+    }
+
+    /** Everybody who has done anything for this dinner and hasn't left the castle, with a place or without. */
+    Set<UUID> part() {
+        return Set.copyOf(tapped.keySet());
     }
 
     /** Somebody's stool, or -1. */

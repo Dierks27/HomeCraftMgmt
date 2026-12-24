@@ -56,7 +56,7 @@ class HuntRulesTest {
             Set<Integer> last = Set.of();
             Set<Integer> used = new HashSet<>();
             for (long seed = 0; seed < 10_000; seed++) {
-                boolean lesson = level == SkillLevel.EASY && seed % 5 == 0;
+                boolean lesson = seed % 5 == 0;
                 int[] three = HuntRules.choose(PLACES, level, last, lesson, new Random(seed));
                 Set<Integer> now = set(three);
                 assertEquals(3, now.size(), "three places");
@@ -71,7 +71,7 @@ class HuntRulesTest {
                 }
                 assertEquals(3, kinds.size(), "three pictures that differ");
                 assertTrue(areas.size() >= (level == SkillLevel.HARD ? 3 : 2), areas + "");
-                assertTrue(!lesson || kinds.contains(Peek.VASE), "and one is in a vase, as in the picture");
+                assertTrue(!lesson || level == SkillLevel.HARD || kinds.contains(Peek.VASE), "and one is in a vase, as in the picture");
                 used.addAll(now);
                 last = now;
             }
@@ -112,6 +112,22 @@ class HuntRulesTest {
             assertEquals(3, r.hidden());
         }
         assertEquals(4, used.size());
+    }
+
+    /** However long nobody has found anything: what Lady Thimble has shown to be empty stays so. */
+    @Test
+    void theVaseSheLooksIntoIsEmptyForWhoeverIsHelpedToo() {
+        int vase = HuntRules.lesson(PLACES);
+        for (SkillLevel level : SkillLevel.values()) {
+            for (long seed = 0; seed < 50; seed++) {
+                HuntRules r = new HuntRules(PLACES, new Random(seed));
+                r.start(LILAH, level, true);
+                r.patience(0);
+                assertEquals(-1, r.look(LILAH, vase));
+                r.gentler(SkillLevel.EASY);
+                assertEquals(-1, r.look(LILAH, vase));
+            }
+        }
     }
 
     @Test

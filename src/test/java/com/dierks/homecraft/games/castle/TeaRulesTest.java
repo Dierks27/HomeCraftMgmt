@@ -318,7 +318,7 @@ class TeaRulesTest {
         assertFalse(r.hints(now));
         told(r);
         assertEquals(3, r.bells());
-        assertTrue(r.clean(), "it cost nothing");
+        assertFalse(r.clean(), "it cost nothing, but by heart, which gives a bell back, it isn't any more");
         wait(r, 60_000, true);
         assertEquals(Phase.SERVING, r.phase(), "once a course");
         assertEquals(Answer.SHOWN, r.ring(DAD, false, now));

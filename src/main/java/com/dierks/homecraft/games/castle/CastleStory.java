@@ -9,6 +9,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -61,7 +62,7 @@ final class CastleStory implements CastleRoom {
         String where = "at the very beginning";
         /** Nobody is at it now. */
         boolean left;
-        /** It was left in the middle when another one was finished: now is the time to offer it, once. */
+        /** It was left in the middle when one of them finished another: now is the time to offer it, once. */
         boolean due;
         boolean offered;
         boolean over;
@@ -140,14 +141,14 @@ final class CastleStory implements CastleRoom {
         p.who.addAll(who);
         p.finished.addAll(who);
         p.over = true;
-        on.values().stream().filter(o -> !o.over && o.left).forEach(o -> o.due = true);
+        on.values().stream().filter(o -> !o.over && o.left && !Collections.disjoint(o.who, who)).forEach(o -> o.due = true);
     }
 
     // ---- what waits to be gone on with -----------------------------------------------------------------------------------
 
-    /** The games somebody has begun and nobody is at now. */
+    /** The games nobody is at now, begun by somebody who is still in the castle. */
     List<CastleActivity> waiting() {
-        return on.values().stream().filter(p -> !p.over && p.left).map(p -> p.what).toList();
+        return on.values().stream().filter(p -> !p.over && p.left && !p.who.isEmpty()).map(p -> p.what).toList();
     }
 
     /** The games somebody is at now. */
@@ -160,15 +161,19 @@ final class CastleStory implements CastleRoom {
         return on.containsKey(what) && !on.get(what).over;
     }
 
-    /** Whether there is something to offer now that another game is finished ({@link #offer}). */
+    /** Whether there is something to offer now that another game is finished ({@link #offer}), and nobody is at one. */
     boolean offers() {
-        return on.values().stream().anyMatch(p -> p.due && !p.over && !p.offered);
+        return playing().isEmpty() && on.values().stream().anyMatch(CastleStory::offered);
+    }
+
+    private static boolean offered(Play p) {
+        return p.due && !p.over && !p.offered && !p.who.isEmpty();
     }
 
     /** What to offer: each only once, whatever comes of it. @return {@code null}: nothing */
     CastleActivity offer() {
         for (Play p : on.values()) {
-            if (p.due && !p.over && !p.offered) {
+            if (offered(p)) {
                 p.offered = true;
                 return p.what;
             }

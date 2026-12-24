@@ -311,9 +311,11 @@ final class TiaraHunt implements CastleRoom {
         clouds = 0;
         hop();
         kit.stage().sound(top(), "block.amethyst_block.chime", 1, 1.3);
-        Figure waits = set.figures().get(PARROT);
-        if (perched && waits != null) { // it has only waited for that
+        Figure waits = perched ? set.figures().get(PARROT) : null;
+        if (perched) {
             uninvite();
+        }
+        if (waits != null) { // it has only waited for that
             waits.hop(1);
             kit.stage().sound(waits.at(), "entity.parrot.ambient", 1, 1.4);
             set.after(8, () -> waits.leap(top().plus(0, 1, -0.1), 0.9, 12, () -> snatch(waits)));
@@ -1106,7 +1108,7 @@ final class TiaraHunt implements CastleRoom {
         String where = r.phase() == Phase.HIDING ? "while hiding the jewels" : !r.looked() ? "before looking anywhere"
                 : "with " + (r.hidden() - r.left()) + " of " + r.hidden() + (r.hidden() == 1 ? " jewel" : " jewels") + " found";
         kit.story().goes(CastleActivity.TIARA, r.level(), r.players().stream().filter(id -> visitor(id) != null).toList(), where,
-                quiet < ELSEWHERE);
+                quiet < ELSEWHERE || kit.nearest(top(), SEES) != null); // whoever stands before the clouds hasn't run off
     }
 
     /** Which tiara lies there: the Rose Tiara until everybody here has it, then a different one each day of theirs. */

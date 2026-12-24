@@ -1851,6 +1851,11 @@ public final class CastlePlanner {
         places.spots.put("gate", spot(40.5, FEET, 56.5, 180, 0));
         places.spots.put("tower_arch", spot(33.5, FEET + 4, 32.5, 90, 0));
         places.spots.put("waltz", spot(57.5, FEET, 40.5, 0, 0));
+        // the open books that tell how to play: beside every way, and in sight of whoever comes in
+        places.spots.put("book_hall", spot(37.2, FEET, 51, -35, 0));
+        places.spots.put("book_tea", spot(25.4, FEET, 51.2, -165, 0));
+        places.spots.put("book_ball", spot(54.6, FEET, 51.1, 165, 0));
+        places.spots.put("book_tiara", spot(36.9, FEET, 40.6, -10, 0));
         way(40.5, 85.5, 40.5, 44.5);
         way(40.5, 44.5, 29.5, 44.5, 29.5, 49.5);
         way(40.5, 44.5, 51.5, 44.5);

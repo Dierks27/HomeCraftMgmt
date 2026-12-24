@@ -92,6 +92,7 @@ commands:
       /hcm wardrobe give|take <player> <piece|all>  - admin: a piece of the Wardrobe (list, status [player])
       /hcm unicorn           - call your unicorn (the same as its flute); /hcm unicorn dismiss sends it off
       /hcm unicorn give|take <player>  - admin: the unicorn (dismiss [player|all], status)
+      /hcm castle rules [dance|tea|crown|...]  - how to play in Rosebell Castle: a book to read aloud
       /hcm tokens            - show your Arcade token balance
       /hcm tokens give|set|take <player> <n>  - admin: adjust tokens
       /hcm tokens audit [days] [player]  - admin: tokens earned/spent by source

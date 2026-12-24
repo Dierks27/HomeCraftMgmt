@@ -10,7 +10,7 @@ import java.util.List;
  * The castle's own pictures: what is behind a doorway (the teapot of {@link CastleTeaArt}, a music note, a tiara, a
  * house, a bell, a gift), the three rose lamps and their bud, the hand that says "tap this", the parrot's perch, the
  * portcullis, the pennants, the mirror's frame, the three animals of how hard a game is with their stands and the picture
- * that says "play this one", and the toy castle that stands in the Clubhouse.
+ * that says "play this one", the open book that tells how to play, and the toy castle that stands in the Clubhouse.
  */
 public final class CastleSignArt {
 
@@ -29,7 +29,7 @@ public final class CastleSignArt {
         return List.of(note(), bowTie(), tiara(), house(), bell(), gift(), rose(true), rose(false), bud(), portcullis(), pennant(), mirror(),
                 turtle(), rabbit(), fox(), grey(turtle()), grey(rabbit()), grey(fox()),
                 stand("easy", 1, 0x58C24C, 0x2F9A3A, Material.LIME_WOOL), stand("normal", 2, 0xFFD21E, 0xD98E00, Material.YELLOW_WOOL),
-                stand("hard", 3, 0xF03C4C, 0xC4243A, Material.RED_WOOL), play(), again(), tap(), perch(), toy());
+                stand("hard", 3, 0xF03C4C, 0xC4243A, Material.RED_WOOL), play(), again(), tap(), perch(), reading(), rules(), toy());
     }
 
     /** The same animal in stone: a level nobody has finished yet. */
@@ -366,6 +366,55 @@ public final class CastleSignArt {
             m.block(s * 5.8, 15.8, 0, 1.6, 2.4, 1.6, 4);
         }
         return m.plain(Material.QUARTZ_PILLAR, 0, 0, 0, 0.12, 1.05, 0.12).plain(Material.GOLD_BLOCK, 0, 1, 0, 0.7, 0.1, 0.1).done();
+    }
+
+    /** The gold stand of an open book, with a ledge to lay it on. */
+    private static Art reading() {
+        Model m = new Model("castle_reading_stand", GOLD, GOLD_DARK, GOLD_LIGHT, WHITE, PINK, ROSE);
+        m.disc(0, 0, 4.4, 0, 1, 1).disc(0, 0, 3, 1, 1.8, 0).block(0, 1.8, 0, 2, 9.6, 2, 3).disc(0, 0, 1.8, 4.6, 5.4, 0)
+                .disc(0, 0, 2.6, 10, 11.2, 0);
+        for (int s = -1; s <= 1; s += 2) { // a bow round it
+            m.box(s * 0.8, 7.2, -1.9, s * 3.4, 9.4, -1, 4).box(s * 0.5, 4.8, -1.8, s * 1.7, 7.4, -1, 4);
+        }
+        m.box(-0.8, 7.4, -2.2, 0.8, 9.2, -0.9, 5);
+        return m.plain(Material.QUARTZ_PILLAR, 0, 0.06, 0, 0.16, 0.66, 0.16).plain(Material.GOLD_BLOCK, 0, 0, 0, 0.5, 0.07, 0.5).done();
+    }
+
+    /**
+     * An open book lying flat, its top away from whoever reads in it: a heart on one page and lines
+     * to read on the other. It is laid on its stand aslant.
+     */
+    private static Art rules() {
+        Model m = new Model("castle_rules", ROSE, 0xC23A74, 0xFFFBF0, 0xEDE4D2, 0x9A7FC0, PINK, GOLD, GOLD_LIGHT);
+        m.box(-9, 0, -6.2, 9, 0.7, 6.2, 0).box(-0.6, -0.2, -6.3, 0.6, 0.8, 6.3, 1);
+        for (int s = -1; s <= 1; s += 2) {
+            m.box(s * 0.2, 0.7, -5.6, s * 8.3, 1.5, 5.6, 3).box(s * 0.2, 1.5, -5.5, s * 8, 1.8, 5.5, 2)
+                    .box(s * 0.5, 1.8, -5.5, s * 5.4, 2.1, 5.5, 2).box(s * 0.8, 2.1, -5.5, s * 3, 2.4, 5.5, 2); // they rise to the fold
+            for (int t = -1; t <= 1; t += 2) {
+                m.block(s * 8.5, -0.2, t * 5.7, 1.6, 1.2, 1.6, 6);
+            }
+        }
+        for (int i = 0; i < 5; i++) { // lines to read, on the left as one reads
+            double z = 3.6 - i * 1.9;
+            m.box(5.6, 1.8, z, 7.4, 1.88, z + 0.7, 4).box(3.2, 2.1, z, 5.4, 2.18, z + 0.7, 4);
+            if (i < 4) {
+                m.box(1.2, 2.4, z, 3, 2.48, z + 0.7, 4);
+            }
+        }
+        String[] heart = {".xx.xx.", "xxxxxxx", "xxxxxxx", ".xxxxx.", "..xxx..", "...x..."}; // and a heart on the right
+        for (int row = 0; row < heart.length; row++) {
+            for (int k = 0; k < heart[row].length(); k++) {
+                if (heart[row].charAt(k) == 'x') {
+                    double x = -1.7 - k * 0.85;
+                    double on = x > -3 ? 2.4 : x > -5.4 ? 2.1 : 1.8;
+                    m.box(x, on, 3.4 - row * 1.1, x - 0.85, on + 0.09, 2.3 - row * 1.1, row == 1 && k == 1 ? 5 : 0);
+                }
+            }
+        }
+        m.box(-0.35, 1.7, -7.4, 0.35, 2.6, 5.5, 5).box(-0.6, 0.4, -7.8, 0.6, 2.6, -7.2, 5); // a ribbon in the fold
+        double w = 0.52;
+        return m.plain(Material.PINK_WOOL, 0, 0, 0, 1.1, 0.06, 0.76).plain(Material.QUARTZ_BLOCK, -w / 2, 0.06, 0, w - 0.03, 0.06, 0.68)
+                .plain(Material.QUARTZ_BLOCK, w / 2, 0.06, 0, w - 0.03, 0.06, 0.68).done();
     }
 
     // ---- the toy castle -----------------------------------------------------------------------------------------------------

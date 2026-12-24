@@ -54,4 +54,9 @@ final class LiveCastleScreens implements CastleScreens {
         }
         WardrobeMenu.open(game.plugin(), player, null);
     }
+
+    @Override
+    public void read(Player player, CastleBook.Chapter chapter) {
+        Castle.read(game.plugin(), player, chapter);
+    }
 }

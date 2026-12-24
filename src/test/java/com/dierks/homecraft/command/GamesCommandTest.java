@@ -38,7 +38,7 @@ class GamesCommandTest {
 
     @Test
     void onlyPlayLeaveGamesAndHelpWorkInsideAWorldGame() {
-        for (String ok : new String[]{"play", "LEAVE", "games", "help"}) {
+        for (String ok : new String[]{"play", "LEAVE", "games", "help", "castle"}) { // (the castle's is a book to read)
             assertTrue(GamesCommand.allowedInSession(ok), ok + " is how a player gets out or gets help");
         }
         for (String no : new String[]{"arcade", "market", "museum", "auction", "binder", "tokens", "trail", ""}) {

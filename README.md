@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.75.2-open-hall`
+- **Version:** `0.76.0-play-your-flute`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -252,6 +252,26 @@ launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for go
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
 
+**0.76.0: play your flute.** The owner watched his daughter play alone for 35 minutes and wrote down what she couldn't work out: a unicorn
+that was "nowhere to be found", animals she tapped because she loves them, a dance that was "just gone", a crown game nobody understood,
+and games "being started but not finished a lot of times".
+- **The Unicorn Flute** takes the horn's place (old horns turn into flutes). A right-click plays a little tune and the unicorn comes
+  galloping from some way off. Whoever owns one has the flute whenever they are home, however they got there (a unicorn bought in the
+  castle never gave its horn before), and the first time it comes by itself. From a room it waits at the nearest open place, with a
+  glittering way to it; in a game a picture says that it is at home.
+- **The turtle, the rabbit and the fox** say how hard they are: one, two or three stars, green, yellow or red, and Easy, Medium or Hard for the
+  grown-ups. A tap on the rabbit or the fox is only a hello, with hearts; the green play picture over it chooses.
+- **Nothing one needs just disappears.** The rabbit's dance is shown again by itself, and then its tiles glow and wait; the tea guests tell
+  their wishes again. The fox stays a memory game, shows plainly how to see it again, and shows it once more to whoever takes no step.
+- **The crown game** shows what it is: a big hand taps the tiara, and Lady Thimble looks into a vase to show how it goes. Where a jewel is,
+  nobody ever tells.
+- **The first round** of a game somebody has never finished is a short one. **Walking off is allowed:** a game waits, sleeps when nobody is
+  there, and shows again what to do. Lady Thimble offers an unfinished one once.
+- **A rule book** on a stand by every game and in the hall, to read aloud, also as `/hcm castle rules`.
+- **`/hcm games castle story [player]`** (admins): what was begun and finished on the last visits, and where they stopped.
+- **The food shelf** in the tea room is low and short enough to see everything on it (castle plan 5: it changes itself at the first start).
+- **Back to 0.75.2:** the jar alone (a flute is then a goat horn that does nothing; `/hcm unicorn` gives a horn).
+
 **0.75.2: room to walk in the trophy hall.** The owner: "make the door into the trophy room in the center ... and take the podium and
 move that to the other side ... you kind of got to skirt by on each side"; "you stay shrunk in the main clubhouse unless you eat the cake".
 - **The trophy hall** is open: the door is in the middle of its long east wall, and one steps out under the dome onto a round rug with
@@ -441,7 +461,7 @@ spell or costume hurts anyone, breaks a block or helps in a game.
   mirror once for the Star Tiara.
 - **Real armour stays on and keeps working** under a costume; it is only drawn as the dress. A costume is never dropped
   or lost. Players without the server's pack see gold and dyed leather instead.
-- **The unicorn** costs 150 tokens in the Wardrobe. Right-click the Unicorn Horn (never used up) or type `/hcm unicorn`:
+- **The unicorn** costs 150 tokens in the Wardrobe. Right-click the Unicorn Horn (0.76.0: the Unicorn Flute; never used up) or type `/hcm unicorn`:
   it appears beside you, saddled, and only you can ride it. It can't be hurt. Its rider falls as on any horse: nothing up
   to six blocks, hurt beyond that (`unicorn.soft_landing: true` takes falls away altogether). It trots off when you log
   off or go into a game, and doesn't come into the Clubhouse or the Hub.

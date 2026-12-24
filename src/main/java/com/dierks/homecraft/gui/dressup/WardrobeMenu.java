@@ -266,10 +266,9 @@ public final class WardrobeMenu extends Menu implements GameScreen {
         }
         if (service.ownsUnicorn(player.getUniqueId())) {
             set(WardrobeLayout.UNICORN, picture(DressArt.CALL, Material.GOAT_HORN, -1, "&d&lYour unicorn",
-                    "&7Tap: call it!"), e -> {
+                    "&7Tap: play your flute!"), e -> {
                 player.closeInventory();
-                unicorns.giveHorn(player);
-                unicorns.call(player, true);
+                unicorns.call(player);
             });
         } else {
             int price = unicorns.settings().price();
@@ -368,7 +367,6 @@ public final class WardrobeMenu extends Menu implements GameScreen {
                 Buy b = unicorns.buy(player);
                 if (b == Buy.BOUGHT) {
                     Sounds.paid(player);
-                    player.sendMessage(Text.of("&dA unicorn is yours! &7Right-click the Unicorn Horn to call it."));
                     DressService.sparkle(player);
                 } else if (b == Buy.SHORT) {
                     player.sendMessage(Text.of("&dNot enough tokens yet."));

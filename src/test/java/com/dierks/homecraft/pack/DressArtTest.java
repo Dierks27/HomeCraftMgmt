@@ -160,7 +160,7 @@ class DressArtTest {
             assertEquals("minecraft:item/generated", model.get("parent").getAsString());
             assertEquals("hcm:item/dressup/" + name, model.getAsJsonObject("textures").get("layer0").getAsString());
         }
-        assertEquals(DressCatalog.ALL.size() + 5, seen.size(), "every piece, the unicorn's horn to call it, the mirror,"
+        assertEquals(DressCatalog.ALL.size() + 6, seen.size(), "every piece, the unicorn's head, its flute, the mirror,"
                 + " the hanger and the two pages");
     }
 

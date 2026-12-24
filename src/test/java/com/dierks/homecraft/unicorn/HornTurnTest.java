@@ -159,6 +159,17 @@ class HornTurnTest {
         assertEquals(root.distance(level.place()), root.distance(bowed.place()), 1e-4f, "it stays on the forehead");
     }
 
+    /** A horse that lowers its head to the grass takes the horn with it: low in front of it, pointing down and ahead. */
+    @Test
+    void aGrazingHeadTakesTheHornDownToTheGrass() {
+        HornTurn.Pose level = HornTurn.pose(1.1f, 0.64f, (float) Math.toRadians(30), 0f, 0f);
+        HornTurn.Pose low = HornTurn.grazing(1.1f, 0.64f, (float) Math.toRadians(30), 0f);
+        assertTrue(low.place().y < level.place().y - 1.2f, "off the top of a lifted head: " + low.place());
+        assertTrue(low.place().z > level.place().z, "and in front of its chest: " + low.place());
+        Vector3f tip = new Vector3f(0, 1, 0).rotate(low.turn());
+        assertTrue(tip.y < 0 && tip.z > 0, "its point ahead and down: " + tip);
+    }
+
     @Test
     void aNewRiderStartsWithTheirOwnLook() {
         HornTurn turn = new HornTurn();

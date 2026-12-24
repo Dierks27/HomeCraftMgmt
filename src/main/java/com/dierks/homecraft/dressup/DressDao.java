@@ -21,7 +21,8 @@ import java.util.UUID;
  *   <li>{@code dressup:wear:<piece>} = 1: they have it on (at most one of a kind, kept so by {@link #wear});</li>
  *   <li>{@code dressup:goal:<goal>}: how far a picture goal is;</li>
  *   <li>{@code dressup:page}: the Wardrobe's page they used last ({@link WardrobePage}; no row: the princess's);</li>
- *   <li>{@code unicorn:own} = 1: the unicorn is theirs.</li>
+ *   <li>{@code unicorn:own} = 1: the unicorn is theirs;</li>
+ *   <li>{@code unicorn:met} = 1: it has come to them once (until then it comes by itself, as a surprise).</li>
  * </ul>
  * A buy writes the piece's row and takes the tokens in one transaction ({@link #buy}), so a second click finds the row
  * and is refused before any charge. Runs on the main thread against the plugin's one connection, like every DAO.
@@ -34,6 +35,8 @@ public final class DressDao {
     static final String PAGE = "dressup:page";
     /** The unicorn's row. */
     public static final String UNICORN = "unicorn:own";
+    /** The row of a player whose unicorn has come to them. */
+    public static final String MET = "unicorn:met";
 
     private final Database database;
     private final TokenDao tokens;
@@ -45,7 +48,7 @@ public final class DressDao {
 
     /** One player's rows. */
     public record Rows(Set<String> owned, Set<String> worn, Map<Goal, Long> goals, boolean unicorn,
-                       WardrobePage page) {
+                       boolean met, WardrobePage page) {
     }
 
     /** Everything of {@code player}'s. */
@@ -56,18 +59,22 @@ public final class DressDao {
             Set<String> worn = new TreeSet<>();
             Map<Goal, Long> goals = new LinkedHashMap<>();
             boolean unicorn = false;
+            boolean met = false;
             WardrobePage page = WardrobePage.PRINCESS;
             try (PreparedStatement ps = c.prepareStatement(
                     "SELECT counter, value FROM player_counters WHERE player = ? AND (counter LIKE 'dressup:%'"
-                            + " OR counter = ?)")) {
+                            + " OR counter IN (?, ?))")) {
                 ps.setString(1, player.toString());
                 ps.setString(2, UNICORN);
+                ps.setString(3, MET);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         String key = rs.getString(1);
                         long value = rs.getLong(2);
                         if (key.equals(UNICORN)) {
                             unicorn = value > 0;
+                        } else if (key.equals(MET)) {
+                            met = value > 0;
                         } else if (key.equals(PAGE)) {
                             page = WardrobePage.of(value);
                         } else if (key.startsWith(OWN) && value > 0) {
@@ -83,7 +90,7 @@ public final class DressDao {
                     }
                 }
             }
-            return new Rows(owned, worn, goals, unicorn, page);
+            return new Rows(owned, worn, goals, unicorn, met, page);
         }
     }
 
@@ -146,8 +153,17 @@ public final class DressDao {
                 set(c, player, UNICORN, 1);
             } else {
                 delete(c, player, UNICORN);
+                delete(c, player, MET); // a new one is a surprise again
             }
             return true;
+        });
+    }
+
+    /** Remember that {@code player}'s unicorn has come to them. */
+    public void met(UUID player) throws SQLException {
+        database.transaction(c -> {
+            set(c, player, MET, 1);
+            return null;
         });
     }
 

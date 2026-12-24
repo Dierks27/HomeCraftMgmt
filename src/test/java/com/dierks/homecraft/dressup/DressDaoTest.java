@@ -137,6 +137,21 @@ class DressDaoTest {
         assertEquals(50, balance(lilah), "a give or a take moves no tokens");
     }
 
+    /** Until it has come to her once it comes by itself, whenever and however often she joins in between. */
+    @Test
+    void theUnicornComesByItselfUntilItHasComeOnce() throws Exception {
+        dao.unicorn(lilah, true);
+        dao.unicorn(other, true);
+        assertFalse(dao.load(lilah).met());
+        dao.met(lilah);
+        dao.met(lilah);
+        assertTrue(dao.load(lilah).met());
+        assertTrue(dao.load(lilah).unicorn());
+        assertFalse(dao.load(other).met(), "his is still a surprise");
+        dao.unicorn(lilah, false);
+        assertFalse(dao.load(lilah).met(), "a new one would be a surprise again");
+    }
+
     @Test
     void theirPageIsRemembered() throws Exception {
         assertEquals(WardrobePage.PRINCESS, dao.load(lilah).page(), "no row: the princess's page");

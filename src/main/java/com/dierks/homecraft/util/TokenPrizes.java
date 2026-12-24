@@ -20,10 +20,10 @@ import java.util.function.Predicate;
  * the Firework Launcher (0.38.1), which only tokens buy, so it is tagged wherever it is made. The Firework Remote and
  * the Show Map it gives (0.38.2) are tagged too: a map of a player's launchers is no more for sale than the Remote.
  *
- * <p>The Unicorn Horn counts here too, by its own tag ({@code unicorn.UnicornItems#CALL}): the unicorn is bought with
- * tokens, and a new horn is handed out whenever its owner calls without one, so horns can be made without end. It
+ * <p>The Unicorn Flute counts here too, by its own tag ({@code unicorn.UnicornItems#CALL}): the unicorn is bought with
+ * tokens, and a new flute is handed out whenever its owner is at home without one, so they can be made without end. It
  * does not carry {@code hcm:token_prize} itself (the prize listeners' drop, death and despawn handling key on that
- * tag, and the horn has its own), but every caller of {@link #is} and {@link #carries} is a refusal (a money surface,
+ * tag, and the flute has its own), but every caller of {@link #is} and {@link #carries} is a refusal (a money surface,
  * crafting, brewing, trading, enchanting) or the graves' "leave it with the player", and all of those are right for it.
  */
 public final class TokenPrizes {
@@ -41,7 +41,7 @@ public final class TokenPrizes {
      * True if the item was bought or won with tokens — or is a world game's kit item
      * ({@link Keys#GAME_KIT}, spec §7.4): a kit elytra or rocket is a real item, so every money
      * surface that already refuses a prize (and the craft, brew and trade blocks) refuses it too. So does a
-     * Unicorn Horn (see the class comment). {@link #prizeId} of a kit item or a horn is null.
+     * Unicorn Flute (see the class comment). {@link #prizeId} of a kit item or a flute is null.
      */
     public static boolean is(ItemStack item) {
         return tagged(item, false);
@@ -59,7 +59,7 @@ public final class TokenPrizes {
         }
     }
 
-    /** The three tags that count: a prize's, a game kit item's, the Unicorn Horn's. */
+    /** The three tags that count: a prize's, a game kit item's, the Unicorn Flute's. */
     static boolean tagged(io.papermc.paper.persistence.PersistentDataContainerView pdc) {
         return (Keys.TOKEN_PRIZE != null && pdc.has(Keys.TOKEN_PRIZE, PersistentDataType.STRING))
                 || (Keys.GAME_KIT != null && pdc.has(Keys.GAME_KIT, PersistentDataType.STRING))

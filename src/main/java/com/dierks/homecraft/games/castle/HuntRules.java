@@ -24,6 +24,10 @@ import java.util.UUID;
  * where one lay in the last hunt. The turtle has only the hall, the tea room and the ballroom, with one of each kind in
  * each; the rabbit has all thirty places; the fox too, in three different parts, and isn't told the kinds either.
  *
+ * <p><b>Somebody's first hunt</b> on the turtle is a little one: one jewel only, in the hall, and the other two are on the
+ * cushion already. And while anybody hunts who never finished one, the hall's vase is empty: Lady Thimble looks into it
+ * herself, to show how it is done ({@link #lesson}).
+ *
  * <p><b>Somebody hides</b> ({@link #hiding}): one jewel after the other in any place that is empty, while the others look
  * away. Whatever they leave, because they went away or time is up, the castle hides for them.
  *
@@ -79,6 +83,8 @@ final class HuntRules {
     private final Set<Integer> looked = new LinkedHashSet<>();
     private final Set<Integer> vain = new HashSet<>();
     private int patience = PATIENCE;
+    private boolean lesson;
+    private boolean little;
 
     HuntRules(List<PeekPlace> places, Random random) {
         this.places = List.copyOf(places);
@@ -100,18 +106,33 @@ final class HuntRules {
 
     // ---- hiding --------------------------------------------------------------------------------------------------------------
 
-    /**
-     * The castle hides all three. @param lesson for somebody's very first hunt: one jewel is in a bookcase, and none in the
-     * hall's own ({@link #lesson}), which is about to show what bookcases do
-     */
+    /** {@link #start(UUID, SkillLevel, boolean, boolean)}, all three. */
     boolean start(UUID by, SkillLevel level, boolean lesson) {
+        return start(by, level, lesson, false);
+    }
+
+    /**
+     * The castle hides the jewels.
+     *
+     * @param lesson somebody hunts who never finished one: the hall's vase has none in it ({@link #lesson}), for it is about
+     *               to be shown what vases do
+     * @param little only the first one is hidden, in the hall; the others are there
+     */
+    boolean start(UUID by, SkillLevel level, boolean lesson, boolean little) {
         if (phase != Phase.IDLE) {
             return false;
         }
         begin(level);
         hunters.add(by);
-        int[] chosen = choose(places, level, last, lesson, random);
-        System.arraycopy(chosen, 0, at, 0, JEWELS);
+        this.lesson = lesson;
+        this.little = little;
+        if (little) {
+            at[0] = nearby(places, last, random);
+            found[1] = true;
+            found[2] = true;
+        } else {
+            System.arraycopy(choose(places, level, last, lesson, random), 0, at, 0, JEWELS);
+        }
         phase = Phase.HUNTING;
         return true;
     }
@@ -134,7 +155,24 @@ final class HuntRules {
         looked.clear();
         vain.clear();
         hider = null;
+        lesson = false;
+        little = false;
         this.level = level;
+    }
+
+    /** Whether the hall's vase is empty in this hunt, whatever else is where. */
+    boolean lesson() {
+        return lesson;
+    }
+
+    /** How many were hidden: one in a little hunt. */
+    int hidden() {
+        return little ? 1 : JEWELS;
+    }
+
+    /** Whether anybody has looked into anything yet. */
+    boolean looked() {
+        return !looked.isEmpty();
     }
 
     /** The jewel the hider holds, or -1 when they are all hidden. */
@@ -182,10 +220,21 @@ final class HuntRules {
         }
     }
 
-    /** The hall's bookcase, which shows what a bookcase does when somebody hunts for the first time. */
+    /** One of the hall's own things, but not its vase. */
+    private static int nearby(List<PeekPlace> places, Set<Integer> not, Random random) {
+        List<Integer> in = new ArrayList<>();
+        for (int i = 0; i < places.size(); i++) {
+            if (places.get(i).area() == Area.HALL && i != lesson(places) && !not.contains(i)) {
+                in.add(i);
+            }
+        }
+        return in.get(random.nextInt(in.size()));
+    }
+
+    /** The hall's vase, a few steps from the pedestal: Lady Thimble looks into it when somebody hunts for the first time. */
     static int lesson(List<PeekPlace> places) {
         for (int i = 0; i < places.size(); i++) {
-            if (places.get(i).kind() == Peek.CASE && places.get(i).area() == Area.HALL) {
+            if (places.get(i).kind() == Peek.VASE && places.get(i).area() == Area.HALL) {
                 return i;
             }
         }
@@ -201,7 +250,7 @@ final class HuntRules {
                 free.add(i);
             }
         }
-        boolean book = lesson && free.stream().anyMatch(i -> places.get(i).kind() == Peek.CASE);
+        boolean vase = lesson && level != SkillLevel.HARD && free.stream().anyMatch(i -> places.get(i).kind() == Peek.VASE); // what is shown is in a cloud too (the fox's tell nothing)
         while (true) {
             Collections.shuffle(free, random);
             int[] three = {free.get(0), free.get(1), free.get(2)};
@@ -212,7 +261,7 @@ final class HuntRules {
                 areas.add(places.get(p).area());
             }
             if (kinds.size() == JEWELS && areas.size() >= (level == SkillLevel.HARD ? 3 : 2)
-                    && (!book || kinds.contains(Peek.CASE))) {
+                    && (!vase || kinds.contains(Peek.VASE))) {
                 return three;
             }
         }
@@ -240,7 +289,7 @@ final class HuntRules {
         }
         hunters.add(by);
         int j = jewel(place);
-        if (j < 0 && hider == null && vain.size() >= patience && !looked.contains(place)) {
+        if (j < 0 && hider == null && vain.size() >= patience && !looked.contains(place) && !(lesson && place == lesson(places))) {
             j = missing(place);
         }
         looked.remove(place);
@@ -293,13 +342,14 @@ final class HuntRules {
         level = SkillLevel.EASY;
         List<Integer> order = new ArrayList<>(looked);
         for (int j = 0; j < JEWELS; j++) {
-            PeekPlace was = places.get(at[j]);
-            if (found[j] || NEAR.contains(was.area())) {
+            if (found[j] || NEAR.contains(places.get(at[j]).area())) {
                 continue;
             }
+            PeekPlace was = places.get(at[j]);
             List<Integer> near = new ArrayList<>();
             for (int i = 0; i < places.size(); i++) {
-                if (places.get(i).kind() == was.kind() && NEAR.contains(places.get(i).area()) && jewel(i) < 0) {
+                if (places.get(i).kind() == was.kind() && NEAR.contains(places.get(i).area()) && jewel(i) < 0
+                        && !(lesson && i == lesson(places))) {
                     near.add(i);
                 }
             }

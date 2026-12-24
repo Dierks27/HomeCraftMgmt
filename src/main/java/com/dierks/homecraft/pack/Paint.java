@@ -236,6 +236,12 @@ final class Paint {
         return (int) Math.round(Math.max(0, Math.min(255, c)));
     }
 
+    /** The whole of another picture, in place of whatever is here. */
+    Paint copy(int[] src) {
+        System.arraycopy(src, 0, px, 0, px.length);
+        return this;
+    }
+
     /** A copy of {@code src} (a whole picture) shrunk to half size and put with its top left at (ox, oy). */
     Paint stamp(int[] src, int ox, int oy) {
         for (int y = 0; y < N / 2; y++) {

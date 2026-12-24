@@ -52,7 +52,7 @@ class CastleRoomsTest {
         }
         keys.add(RoyalBall.FLOOR);
         for (CastleActivity a : CastleActivity.values()) {
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 2 * LevelStand.PLAY; i++) { // the animals, and "play this one" over them
                 keys.add("level." + a.id() + ":" + i);
             }
             keys.add(CastleEvening.ROSE + a.ordinal());
@@ -75,6 +75,7 @@ class CastleRoomsTest {
         for (long seed = 0; seed < 60; seed++) {
             FakeStage stage = castle(seed);
             stage.cushions = seed % 2 == 0;
+            stage.kit.levels().littles(seed % 4 < 2); // somebody's first ones too
             Random r = new Random(seed);
             if (seed % 3 == 0) { // a castle they have come to for months: everything there can be
                 stage.evening = "roses=tea,ball;rung=0;day=;boxes=2;gifts=5;gold=8;beds=" + "abcdefg".repeat(4) + "a.;owed=";

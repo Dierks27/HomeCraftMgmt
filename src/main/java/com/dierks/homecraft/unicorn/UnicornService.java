@@ -3,8 +3,11 @@ package com.dierks.homecraft.unicorn;
 import com.dierks.homecraft.HomeCraftManagement;
 import com.dierks.homecraft.dressup.DressRules.Buy;
 import com.dierks.homecraft.dressup.DressService;
+import com.dierks.homecraft.pack.FluteArt;
 import com.dierks.homecraft.unicorn.UnicornRules.Call;
 import com.dierks.homecraft.unicorn.UnicornRules.Follow;
+import com.dierks.homecraft.unicorn.UnicornWays.Cell;
+import com.dierks.homecraft.unicorn.UnicornWays.Meeting;
 import com.dierks.homecraft.util.Text;
 import com.dierks.homecraft.util.Whereabouts;
 import org.bukkit.Bukkit;
@@ -19,11 +22,14 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
 import org.bukkit.entity.AbstractHorse;
+import org.bukkit.entity.AbstractVillager;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Horse;
+import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Vehicle;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -48,7 +54,6 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
-import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
@@ -80,11 +85,16 @@ import java.util.logging.Level;
  * nothing and drops nothing; its inventory opens (so the E key shows your own things while you ride) but nothing in it
  * moves. Only its owner rides it.
  *
- * <p><b>One each.</b> {@link UnicornRules.Book} holds who has which out. A call ({@link #call}) makes one appear beside
- * you, brings yours to your side, or (when yours is far off or in another world) sends it away and makes it appear
- * again. It is sent away when you log off, change world, die, go into a game, or leave it far behind
- * ({@link UnicornRules#sentAway}), and anything tagged as a unicorn that the book doesn't know (after a crash, in a
- * chunk that loads) is removed when seen.
+ * <p><b>A call</b> ({@link #call}) is a tune on the Unicorn Flute ({@link UnicornFlutes}), and the unicorn comes running:
+ * it appears some way off where there is a way for it, best where its rider looks, gallops up, whinnies and lowers its
+ * head ({@link UnicornWays}). When it hasn't got there after a few seconds it is simply there. One that is beside its
+ * rider answers with a whinny and a hop. To somebody in a house or a cave it comes as near as there is open sky and
+ * waits, and a glittering way leads out to it; with no open place near, a picture says to go outside. The very first time
+ * after it became theirs it comes by itself ({@link #surprise}).
+ *
+ * <p><b>One each.</b> {@link UnicornRules.Book} holds who has which out. It is sent away when you log off, change world,
+ * die, go into a game, or leave it far behind ({@link UnicornRules#sentAway}), and anything tagged as a unicorn that the
+ * book doesn't know (after a crash, in a chunk that loads) is removed when seen.
  *
  * <p><b>Riding</b> is gentle ({@code unicorn.speed}, {@code unicorn.jump}). Nothing hurts the unicorn. Its rider falls
  * as a rider on any horse does (unhurt up to six blocks, hurt beyond), so it is no free way down a cliff in survival;
@@ -96,8 +106,19 @@ public final class UnicornService implements Listener {
 
     /** The permission to call and ride a unicorn (everyone has it; the unicorn itself must be theirs). */
     public static final String USE = "hcm.unicorn.use";
-    /** Clicks of the horn nearer together than this are one call (ticks). */
-    static final int CALL_GAP_TICKS = 8;
+    /** Clicks nearer together than this are one call (ticks): the tune is played to its end. */
+    static final int CALL_GAP_TICKS = FluteTune.TICKS;
+    /** How fast it gallops to its rider (movement speed; about eight blocks a second). */
+    static final double GALLOP = 0.44;
+    /** It stands there at the latest this long after setting out (ticks), and longer the longer its way is. */
+    static final int COMES_IN = 60;
+    static final int COMES_IN_A_STEP = 4;
+    /** The glittering way to a unicorn that waits is shown this long (ticks); another call shows it again. */
+    static final int WAY_SHOWN = 20 * 40;
+    /** A new unicorn comes by itself this long after its rider is home (ticks), and if there is no place for it yet ... */
+    static final int SURPRISE_AFTER = 60;
+    /** ... it tries again this much later. */
+    static final int SURPRISE_AGAIN = 20 * 20;
     /** A flower stays this long (ticks), and at most this many stand behind one unicorn. */
     static final int FLOWER_TICKS = 50;
     static final int MAX_FLOWERS = 14;
@@ -135,6 +156,15 @@ public final class UnicornService implements Listener {
         int sinceFlower;
         final List<UUID> flowers = new ArrayList<>();
         final Map<UUID, Integer> flowerAge = new HashMap<>();
+        /** Where it is running to, since when and until when at the latest; null while it isn't. */
+        Location to;
+        int since;
+        int by;
+        /** It waits outside for its rider, who sees the way there until then. */
+        boolean waits;
+        List<Location> way = List.of();
+        int wayUntil;
+        boolean grazes;
 
         Out(UUID owner, UUID horse) {
             this.owner = owner;
@@ -144,6 +174,7 @@ public final class UnicornService implements Listener {
 
     private final HomeCraftManagement plugin;
     private final DressService wardrobe;
+    private final UnicornFlutes flutes;
     private final UnicornRules.Book book = new UnicornRules.Book();
     private final Map<UUID, Out> out = new HashMap<>();
     private final SplittableRandom rng = new SplittableRandom();
@@ -152,10 +183,13 @@ public final class UnicornService implements Listener {
     private int ticks;
     /** The tick of each player's last call by a click. */
     private final Map<UUID, Integer> lastCall = new HashMap<>();
+    /** From which tick on somebody's new unicorn may come by itself. */
+    private final Map<UUID, Integer> surpriseAt = new HashMap<>();
 
     public UnicornService(HomeCraftManagement plugin, DressService wardrobe) {
         this.plugin = plugin;
         this.wardrobe = wardrobe;
+        this.flutes = new UnicornFlutes(plugin, wardrobe);
     }
 
     // ---- life ----------------------------------------------------------------------------------------------------
@@ -246,10 +280,10 @@ public final class UnicornService implements Listener {
     }
 
     /**
-     * Why {@code p} can't call a unicorn here (or get on theirs), or null. Every way to call asks here: the horn, the
+     * Why {@code p} can't call a unicorn here (or get on theirs), or null. Every way to call asks here: the flute, the
      * command, the Wardrobe's tile. Without {@link #USE} the unicorns are off for that player.
      */
-    public String refusal(Player p) {
+    private UnicornRules.No refusal(Player p) {
         boolean inSession;
         boolean home;
         boolean gamesWorld;
@@ -258,7 +292,7 @@ public final class UnicornService implements Listener {
             home = Whereabouts.homeFromGames(plugin, p);
             gamesWorld = Whereabouts.gamesWorld(plugin, p.getWorld());
         } catch (RuntimeException e) {
-            return "Not right now.";
+            return UnicornRules.No.NOT_NOW;
         }
         return UnicornRules.refusal(on(p), wardrobe.ownsUnicorn(p.getUniqueId()), p.isDead(),
                 p.getGameMode() == GameMode.SPECTATOR, inSession, home, gamesWorld, worldAllowed(p.getWorld()));
@@ -267,23 +301,35 @@ public final class UnicornService implements Listener {
     // ---- a call ----------------------------------------------------------------------------------------------------
 
     /**
-     * {@code p} calls their unicorn: it appears beside them, comes to their side, or is sent away and appears again.
-     *
-     * @return null when it answered, else why not (already said to the player when {@code tell})
+     * {@code p} calls their unicorn: the tune is played, and when it has rung out the unicorn comes ({@link #answer}).
+     * Where it can't come they are told what to do instead.
      */
-    public String call(Player p, boolean tell) {
-        String no = refusal(p);
-        if (no == null && p.isInsideVehicle() && !UnicornItems.isUnicorn(p.getVehicle())) {
-            no = "Get down first, then call.";
+    public void call(Player p) {
+        Integer last = lastCall.get(p.getUniqueId());
+        if (last != null && ticks - last < CALL_GAP_TICKS) {
+            return; // however fast the button is pressed
+        }
+        lastCall.put(p.getUniqueId(), ticks);
+        UnicornRules.No no = refusal(p);
+        if (no == UnicornRules.No.AT_HOME) {
+            flutes.sayAtHome(p);
+            return;
         }
         if (no != null) {
-            if (tell) {
-                p.sendMessage(Text.of("&d" + no));
-                p.playSound(p.getLocation(), Sound.ENTITY_HORSE_BREATHE, 0.6f, 1.2f);
-            }
-            return no;
+            p.sendMessage(Text.of("&d" + no.words()));
+            p.playSound(p.getLocation(), Sound.ENTITY_HORSE_BREATHE, 0.6f, 1.2f);
+            return;
         }
-        giveHorn(p); // a horn that was lost (or put away in her ender chest) is hers again when she calls another way
+        flutes.play(p);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isConnected() && refusal(p) == null) {
+                answer(p);
+            }
+        }, FluteTune.TICKS);
+    }
+
+    /** The tune has been heard: the unicorn answers from beside its rider, or comes. */
+    private void answer(Player p) {
         Out o = out.get(p.getUniqueId());
         AbstractHorse h = o == null ? null : horse(o);
         if (o != null && h == null) {
@@ -292,103 +338,210 @@ public final class UnicornService implements Listener {
         }
         boolean sameWorld = h != null && h.getWorld().equals(p.getWorld());
         double distance = sameWorld ? h.getLocation().distance(p.getLocation()) : Double.MAX_VALUE;
-        boolean riding = h != null && h.equals(p.getVehicle());
-        Call what = UnicornRules.call(h != null, riding, sameWorld, distance, settings.comeDistance());
-        switch (what) {
-            case RIDING -> {
-                return null;
-            }
-            case GREET -> {
-                greet(p, h);
-                return null;
-            }
-            case COME -> {
-                Location beside = beside(p);
-                if (beside == null) {
-                    greet(p, h);
-                    return null;
-                }
-                h.getPathfinder().stopPathfinding();
-                h.teleport(beside);
-                h.setBodyYaw(beside.getYaw()); // the whole of it faces the way it was put, not its head alone
-                greet(p, h);
-                return null;
-            }
-            case AGAIN -> dismiss(p.getUniqueId());
-            default -> {
-            }
+        Call what = UnicornRules.call(h != null, h != null && h.equals(p.getVehicle()), sameWorld, distance,
+                settings.comeDistance());
+        if (what == Call.GREET && !p.hasLineOfSight(h)) {
+            what = Call.COME; // just the other side of a wall
         }
-        Location beside = beside(p);
-        if (beside == null) {
-            if (tell) {
-                p.sendMessage(Text.of("&dThere's no room for your unicorn here. Try outside."));
-            }
-            return "no room";
+        if (what == Call.RIDING || what == Call.GREET) {
+            greet(h, what == Call.GREET);
+            return;
         }
-        appear(p, beside);
-        return null;
+        if (!come(p, what == Call.COME ? o : null)) {
+            if (what == Call.COME) {
+                greet(h, false); // it is in sight, and there is no place nearer
+                return;
+            }
+            flutes.say(p, FluteArt.Said.GO_OUTSIDE, "Go outside,", "then play your flute!");
+            p.playSound(p.getLocation(), Sound.ENTITY_HORSE_AMBIENT, 0.25f, 1.5f); // it heard, far away
+        }
     }
 
-    private void greet(Player p, AbstractHorse h) {
-        Location at = h.getLocation();
-        p.playSound(at, Sound.ENTITY_HORSE_AMBIENT, 0.7f, 1.5f);
-        p.playSound(at, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.9f, 1.3f);
-        puff(at.clone().add(0, 1.2, 0), 10);
+    /** It answers where it is: a whinny, sparkles, and a little hop. */
+    private void greet(AbstractHorse h, boolean hop) {
+        World w = h.getWorld();
+        w.playSound(h.getLocation(), Sound.ENTITY_HORSE_AMBIENT, 0.8f, 1.5f);
+        w.playSound(h.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.9f, 1.3f);
+        puff(h.getLocation().add(0, 1.2, 0), 10);
+        if (hop && h.isOnGround()) {
+            h.setEatingGrass(false);
+            h.setVelocity(new Vector(0, 0.42, 0));
+        }
     }
 
-    /** A place beside {@code p} with room for a horse (a floor, two blocks of air, 1.4 wide), or null. */
-    private Location beside(Player p) {
+    /** What {@code p} is asked to walk to at the most for a unicorn: out of the house, or only a step or two. */
+    private Meeting meeting(UnicornWays ways, Player p, int steps) {
         Location at = p.getLocation();
-        Vector look = at.getDirection().setY(0);
-        if (look.lengthSquared() < 1.0e-4) {
-            look = new Vector(0, 0, 1);
-        }
-        look.normalize();
-        Vector right = new Vector(-look.getZ(), 0, look.getX());
-        Vector[] tries = {right.clone().multiply(1.8), right.clone().multiply(-1.8), look.clone().multiply(2.2),
-                look.clone().multiply(-2.2), right.clone().multiply(1.8).add(look.clone().multiply(1.6)),
-                right.clone().multiply(-1.8).add(look.clone().multiply(1.6))};
-        for (Vector v : tries) {
-            for (int dy = 1; dy >= -2; dy--) {
-                Location c = at.clone().add(v).add(0, dy, 0);
-                c.setY(Math.floor(c.getY()));
-                if (roomAt(c)) {
-                    c.setYaw(at.getYaw());
-                    c.setPitch(0);
-                    return c;
-                }
-            }
-        }
-        return null;
+        Vector look = at.getDirection();
+        return ways.meet(at.getX(), at.getY(), at.getZ(), look.getX(), look.getZ(), steps);
     }
 
-    /** Whether a horse can stand with its feet at {@code c}: something to stand on, and air round it two blocks up. */
-    private static boolean roomAt(Location c) {
-        World w = c.getWorld();
-        if (w == null || !w.isChunkLoaded(c.getBlockX() >> 4, c.getBlockZ() >> 4)) {
+    /**
+     * {@code p}'s unicorn comes running to them, or to the nearest place outside. {@code o} is the one that is out and in
+     * sight: it runs from where it is when there is a way from there, and otherwise goes and comes from somewhere else.
+     *
+     * @return whether there is a place for it
+     */
+    private boolean come(Player p, Out o) {
+        World w = p.getWorld();
+        UnicornWays ways = new UnicornWays(new UnicornGround(w));
+        Meeting m = meeting(ways, p, UnicornWays.STEPS);
+        if (m == null) {
             return false;
         }
-        int y = c.getBlockY();
-        if (y <= w.getMinHeight() || y + 2 >= w.getMaxHeight()) {
-            return false;
-        }
-        double half = 0.7;
-        for (double dx = -half; dx <= half; dx += half) {
-            for (double dz = -half; dz <= half; dz += half) {
-                Block feet = w.getBlockAt((int) Math.floor(c.getX() + dx), y, (int) Math.floor(c.getZ() + dz));
-                if (!feet.isPassable() || feet.isLiquid() || !feet.getRelative(0, 1, 0).isPassable()
-                        || feet.getRelative(0, 1, 0).isLiquid()) {
-                    return false;
+        // out of the house, or just the other side of its wall: then the way there is shown
+        boolean hidden = m.away() || !p.hasLineOfSight(middle(w, m.place()).add(0, 1.4, 0));
+        // looked at from the rider, or from the place itself when they are in the house and see nothing of it
+        Location eye = hidden ? middle(w, m.place()) : p.getLocation();
+        eye.setDirection(p.getLocation().getDirection());
+        Vector look = eye.getDirection();
+        if (o != null) {
+            AbstractHorse there = horse(o);
+            Location at = there.getLocation();
+            for (Map.Entry<Cell, Integer> e : ways.comesFrom(m.place(), eye.getX(), eye.getZ(),
+                    settings.comeDistance() + 4.0).entrySet()) {
+                if (middle(w, e.getKey()).distanceSquared(at) < 2.5) {
+                    run(o, there, w, m, hidden, e.getValue());
+                    return true;
                 }
             }
         }
-        Block under = w.getBlockAt(c.getBlockX(), y - 1, c.getBlockZ());
-        return under.getType().isSolid();
+        List<Cell> starts = ways.starts(m.place(), eye.getX(), eye.getZ(), look.getX(), look.getZ());
+        Cell from = starts.isEmpty() ? null : starts.getFirst();
+        for (int i = 0; i < Math.min(16, starts.size()) && !hidden; i++) {
+            if (p.hasLineOfSight(middle(w, starts.get(i)).add(0, 1.4, 0))) {
+                from = starts.get(i); // the best one they can see from where they stand
+                break;
+            }
+        }
+        dismiss(p.getUniqueId());
+        Location start = middle(w, from == null ? m.place() : from);
+        Location to = middle(w, m.place());
+        if (from != null) {
+            start.setDirection(to.toVector().subtract(start.toVector()).setY(0));
+        }
+        Out made = appear(p, start);
+        AbstractHorse h = horse(made);
+        if (h == null) {
+            forget(made); // something else on the server lets no animal appear there
+            return false;
+        }
+        wardrobe.metUnicorn(p);
+        run(made, h, w, m, hidden, from == null ? 0 : (int) Math.ceil(start.distance(to)));
+        return true;
+    }
+
+    private static Location middle(World w, Cell c) {
+        return new Location(w, c.x() + 0.5, c.y(), c.z() + 0.5);
+    }
+
+    /** {@code h} sets out for the meeting place, {@code steps} away, and waits there for a rider who doesn't see it. */
+    private void run(Out o, AbstractHorse h, World w, Meeting m, boolean hidden, int steps) {
+        h.setEatingGrass(false);
+        int by = ticks + COMES_IN + COMES_IN_A_STEP * steps;
+        o.by = o.to == null ? by : Math.min(o.by, by); // called again and again, it still gets there
+        o.to = middle(w, m.place());
+        o.since = ticks;
+        o.waits = hidden;
+        o.wayUntil = ticks + WAY_SHOWN;
+        o.way = new ArrayList<>();
+        if (o.waits) {
+            for (Cell c : m.way()) {
+                o.way.add(middle(w, c).add(0, 0.35, 0));
+            }
+        }
+    }
+
+    /** One tick of its running: the way found again now and then, and there in the end whatever comes between. */
+    private void running(Out o, AbstractHorse h, Player owner) {
+        Location at = h.getLocation();
+        double left = Math.hypot(o.to.getX() - at.getX(), o.to.getZ() - at.getZ());
+        if (left < 1.5 && Math.abs(o.to.getY() - at.getY()) < 1.5) {
+            arrived(o, h, owner);
+        } else if (ticks >= o.by) {
+            h.teleport(o.to);
+            puff(o.to.clone().add(0, 1, 0), 16);
+            arrived(o, h, owner);
+        } else {
+            if ((ticks - o.since) % 10 == 0) {
+                h.setEatingGrass(false); // it doesn't stop to graze
+                h.getPathfinder().moveTo(o.to, GALLOP / settings.speed());
+            }
+            if ((ticks - o.since) % 7 == 0) {
+                h.getWorld().playSound(at, Sound.ENTITY_HORSE_GALLOP, 0.7f, 1.15f);
+            }
+        }
+    }
+
+    /** It is there: it turns to its rider, whinnies and lowers its head to be got on. */
+    private void arrived(Out o, AbstractHorse h, Player owner) {
+        o.to = null;
+        h.getPathfinder().stopPathfinding();
+        h.setVelocity(new Vector());
+        Vector to = owner.getLocation().toVector().subtract(h.getLocation().toVector()).setY(0);
+        if (to.lengthSquared() > 0.01) {
+            float yaw = h.getLocation().setDirection(to).getYaw();
+            h.setRotation(yaw, 0f);
+            h.setBodyYaw(yaw);
+        }
+        greet(h, false);
+        h.setEatingGrass(true); // it lifts it again by itself after two seconds and a half
+    }
+
+    /** While it waits outside: the way glitters for its rider, notes first and then lights that run along it. */
+    private void showWay(Out o, AbstractHorse h, Player owner) {
+        if (ticks > o.wayUntil) {
+            o.waits = false; // she has other things to do: it goes after her again when she comes out
+            return;
+        }
+        if (ticks % 100 == 0) {
+            h.getWorld().playSound(h.getLocation(), Sound.ENTITY_HORSE_AMBIENT, 1.4f, 1.5f);
+        }
+        if (ticks % 2 != 0) {
+            return;
+        }
+        int n = o.way.size();
+        int step = (ticks - (o.wayUntil - WAY_SHOWN)) / 2;
+        for (int at = step % 12; at < n; at += 12) {
+            Location c = o.way.get(at);
+            if (step < n + 12) {
+                FluteTune.Note note = FluteTune.NOTES.get(at % FluteTune.NOTES.size());
+                owner.spawnParticle(Particle.NOTE, c.clone().add(0, 0.9, 0), 0, note.colour(), 0, 0, 1);
+            }
+            owner.spawnParticle(Particle.END_ROD, c, 1, 0.06, 0.06, 0.06, 0.002);
+            owner.spawnParticle(Particle.DUST, c, 3, 0.15, 0.12, 0.15, 0,
+                    new Particle.DustOptions(Color.fromRGB(SPARKLE[at % SPARKLE.length]), 1.1f));
+        }
+        if (step % 5 == 0) { // and a pillar of light over the unicorn itself
+            for (int y = 2; y <= 6; y++) {
+                owner.spawnParticle(Particle.END_ROD, h.getLocation().add(0, y, 0), 1, 0.15, 0.3, 0.15, 0.005);
+            }
+        }
+    }
+
+    /**
+     * The first time after it became theirs, a unicorn comes by itself: once {@code p} is at home, sees the game
+     * (the pack is loaded) and has no screen open, as soon as there is a place for it. The flute is in their things by
+     * then; with a bag too full for it the unicorn comes all the same.
+     */
+    private void surprise(Player p) {
+        UUID id = p.getUniqueId();
+        if (!wardrobe.unicornIsNew(id)) {
+            surpriseAt.remove(id);
+            return;
+        }
+        if (!flutes.settled(p) || !flutes.sees(p) || UnicornFlutes.busy(p)) {
+            surpriseAt.put(id, ticks + SURPRISE_AFTER);
+        } else if (ticks >= surpriseAt.computeIfAbsent(id, k -> ticks + SURPRISE_AFTER)
+                && !out.containsKey(id) && refusal(p) == null) {
+            surpriseAt.put(id, ticks + SURPRISE_AGAIN);
+            come(p, null);
+        }
     }
 
     // ---- appearing and going -----------------------------------------------------------------------------------------
 
-    private void appear(Player p, Location at) {
+    private Out appear(Player p, Location at) {
         UUID owner = p.getUniqueId();
         Horse h = at.getWorld().spawn(at, Horse.class, made -> {
             made.setPersistent(false);
@@ -430,10 +583,11 @@ public final class UnicornService implements Listener {
         out.put(owner, o);
         horns(o, h);
         World w = at.getWorld();
-        w.playSound(at, Sound.ENTITY_HORSE_AMBIENT, 0.8f, 1.5f);
-        w.playSound(at, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.1f);
+        w.playSound(at, Sound.ENTITY_HORSE_AMBIENT, 1.6f, 1.5f); // heard from where it comes from
+        w.playSound(at, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.6f, 1.1f);
         w.playSound(at, Sound.BLOCK_AMETHYST_CLUSTER_BREAK, 0.5f, 1.6f);
-        puff(at.clone().add(0, 1.0, 0), 30);
+        puff(at.clone().add(0, 1.0, 0), 40);
+        return o;
     }
 
     /**
@@ -443,6 +597,7 @@ public final class UnicornService implements Listener {
     private void tune(AbstractHorse h) {
         set(h, Attribute.MOVEMENT_SPEED, settings.speed());
         set(h, Attribute.JUMP_STRENGTH, settings.jump());
+        set(h, Attribute.FOLLOW_RANGE, 48); // how far it finds its way
         double[] fall = UnicornRules.fall(settings.softLanding());
         set(h, Attribute.SAFE_FALL_DISTANCE, fall[0]);
         set(h, Attribute.FALL_DAMAGE_MULTIPLIER, fall[1]);
@@ -474,8 +629,11 @@ public final class UnicornService implements Listener {
     /** Where a horn stands on a head bowed by {@code bow} degrees. */
     private Transformation hornAt(boolean pack, float bow) {
         // an end rod's own middle is half way up it: lifted so that it too stands on the forehead
-        HornTurn.Pose at = HornTurn.pose((float) settings.hornForward(), (float) settings.hornUp(), HORN_TILT,
-                pack ? 0f : 0.5f * HORN_SIZE, bow);
+        float forward = (float) settings.hornForward();
+        float up = (float) settings.hornUp();
+        float lift = pack ? 0f : 0.5f * HORN_SIZE;
+        HornTurn.Pose at = bow == HornTurn.GRAZING ? HornTurn.grazing(forward, up, HORN_TILT, lift)
+                : HornTurn.pose(forward, up, HORN_TILT, lift, bow);
         return new Transformation(at.place(), at.turn(), new Vector3f(HORN_SIZE, HORN_SIZE, HORN_SIZE),
                 new Quaternionf());
     }
@@ -551,9 +709,11 @@ public final class UnicornService implements Listener {
         if (h.getYaw() != yaw) {
             h.setRotation(yaw, 0f);
         }
-        if (HornTurn.toldNow(h.getTicksLived())) {
+        boolean grazes = h.isEatingGrass();
+        if (HornTurn.toldNow(h.getTicksLived()) || grazes != o.grazes) {
+            o.grazes = grazes;
             for (Horn horn : o.horns) {
-                turn(h, horn, yaw, 0f, HornTurn.HORSE_SENDS_EVERY);
+                turn(h, horn, yaw, grazes ? HornTurn.GRAZING : 0f, HornTurn.HORSE_SENDS_EVERY);
             }
         }
     }
@@ -661,7 +821,12 @@ public final class UnicornService implements Listener {
         }
         if (second) {
             for (Player p : Bukkit.getOnlinePlayers()) {
-                settleHorns(p);
+                try {
+                    flutes.look(p, on(p));
+                    surprise(p);
+                } catch (RuntimeException e) {
+                    plugin.getLogger().log(Level.FINE, "Unicorn: a look at a flute failed; the next one is in a second", e);
+                }
             }
         }
     }
@@ -687,8 +852,24 @@ public final class UnicornService implements Listener {
             }
             keepDressed(h);
             showHorn(o);
-            if (!riding && h.getPassengers().stream().noneMatch(e -> e instanceof Player)) {
+            if (o.waits && distance <= UnicornRules.BESIDE && owner.hasLineOfSight(h)) {
+                o.waits = false; // found
+            }
+            if (!riding && o.to == null && !o.waits
+                    && h.getPassengers().stream().noneMatch(e -> e instanceof Player)) {
                 follow(h, owner, distance);
+            }
+        }
+        if (riding) {
+            o.to = null;
+            o.waits = false;
+        }
+        if (owner != null && owner.getWorld().equals(h.getWorld())) {
+            if (o.to != null) {
+                running(o, h, owner);
+            }
+            if (o.waits) {
+                showWay(o, h, owner);
             }
         }
         turnHorns(o, h);
@@ -712,20 +893,31 @@ public final class UnicornService implements Listener {
         }
     }
 
+    /** It follows its rider about outdoors; into a house or a cave it doesn't, and waits where it is. */
     private void follow(AbstractHorse h, Player owner, double distance) {
         Follow f = UnicornRules.follow(settings.follow(), owner.isInsideVehicle(), distance);
-        if (f == Follow.WALK) {
-            h.getPathfinder().moveTo(owner, 1.1);
-        } else if (f == Follow.STEP_BESIDE) {
-            Location beside = beside(owner);
-            if (beside != null && owner.isOnGround()) {
+        if (f == Follow.STAY) {
+            if (distance < 3.0) {
                 h.getPathfinder().stopPathfinding();
-                h.teleport(beside);
-                h.setBodyYaw(beside.getYaw()); // the whole of it faces the way it was put, not its head alone
             }
-        } else if (distance < 3.0) {
-            h.getPathfinder().stopPathfinding();
+            return;
         }
+        Location at = owner.getLocation();
+        UnicornWays ways = new UnicornWays(new UnicornGround(at.getWorld()));
+        Meeting m = owner.isOnGround() ? meeting(ways, owner, UnicornWays.SHOWN_FROM) : null;
+        if (m == null) {
+            return;
+        }
+        Location to = middle(at.getWorld(), m.place());
+        if (f == Follow.WALK) {
+            h.setEatingGrass(false);
+            h.getPathfinder().moveTo(to, 1.1);
+            return;
+        }
+        to.setYaw(at.getYaw());
+        h.getPathfinder().stopPathfinding();
+        h.teleport(to);
+        h.setBodyYaw(to.getYaw()); // the whole of it faces the way it was put, not its head alone
     }
 
     /** Sparkles where it runs, and now and then a flower behind it. */
@@ -809,103 +1001,53 @@ public final class UnicornService implements Listener {
         }
     }
 
-    /**
-     * Once a second: the Unicorn Horn in {@code p}'s things is drawn the way they can draw it (the pack's picture, or
-     * the goat horn), and there is one: a second one (a Creative copy) goes, and so does the horn of a player whose
-     * unicorn was taken back while they were away.
-     */
-    private void settleHorns(Player p) {
-        try {
-            boolean draws = wardrobe.draws(p);
-            var inv = p.getInventory();
-            boolean hers = !wardrobe.ready(p.getUniqueId()) || wardrobe.ownsUnicorn(p.getUniqueId());
-            for (int spare : UnicornRules.spareHorns(Arrays.asList(inv.getContents()), UnicornItems::isCall, hers)) {
-                inv.setItem(spare, null);
-            }
-            for (int i = 0; i < inv.getSize(); i++) {
-                ItemStack item = inv.getItem(i);
-                if (UnicornItems.isCall(item)) {
-                    ItemStack copy = item.clone();
-                    if (UnicornItems.withModel(copy, draws)) {
-                        inv.setItem(i, copy);
-                    }
-                }
-            }
-        } catch (RuntimeException e) {
-            // next second
-        }
-    }
-
     // ---- giving ------------------------------------------------------------------------------------------------------
 
-    /** Whether {@code p} carries a Unicorn Horn (in the bag, the off hand or on the cursor). */
-    public boolean hasHorn(Player p) {
-        if (UnicornItems.isCall(p.getItemOnCursor())) {
-            return true;
-        }
-        for (ItemStack item : p.getInventory().getContents()) {
-            if (UnicornItems.isCall(item)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /**
-     * Put a Unicorn Horn in {@code p}'s things, unless they carry one or are in a game (a game's inventory is the game's).
-     * Horns never pile up: one can't be thrown away or put in a chest ({@code arcade.looks.BoundItemGuard} keeps it with
-     * her, as it does a bound hat), and one put away in her ender chest goes from there when she is given one here.
-     *
-     * @return whether one was given
+     * An admin gives {@code id} the unicorn. The flute is in their things as soon as they are at home, now or later, and
+     * the unicorn itself comes to be seen; in a game they are told that it is at home.
      */
-    public boolean giveHorn(Player p) {
-        if (hasHorn(p) || !Whereabouts.homeFromGames(plugin, p) || Whereabouts.gamesWorld(plugin, p.getWorld())) {
-            return false;
-        }
-        if (!p.getInventory().addItem(UnicornItems.call(wardrobe.draws(p))).isEmpty()) {
-            return false;
-        }
-        clearHorns(p.getEnderChest());
-        return true;
-    }
-
-    private static void clearHorns(Inventory inv) {
-        for (int slot : UnicornRules.spareHorns(Arrays.asList(inv.getContents()), UnicornItems::isCall, false)) {
-            inv.setItem(slot, null);
-        }
-    }
-
-    /** An admin gives {@code id} the unicorn (and, when they are online and at home, its horn). */
     public boolean give(UUID id) throws SQLException {
         boolean changed = wardrobe.giveUnicorn(id, true);
         Player p = Bukkit.getPlayer(id);
-        if (p != null) {
-            giveHorn(p);
-            if (changed) {
-                p.sendMessage(Text.of("&dA unicorn is yours! &7Right-click the Unicorn Horn to call it."));
-                p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
-            }
+        if (p != null && changed) {
+            theirs(p);
         }
         return changed;
     }
 
-    /** An admin takes the unicorn back: the row, the one that is out and the horns they carry. */
+    /** {@code p} has just got a unicorn. */
+    private void theirs(Player p) {
+        p.sendMessage(Text.of("&dA unicorn is yours! &7Play your Unicorn Flute at home, and it comes."));
+        p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
+        if (refusal(p) == UnicornRules.No.AT_HOME) {
+            flutes.sayAtHome(p);
+        }
+    }
+
+    /** Whether {@code id} is online and in a game, so that their flute waits for them at home. */
+    public boolean fluteWaits(UUID id) {
+        Player p = Bukkit.getPlayer(id);
+        return p != null && !flutes.has(p) && refusal(p) == UnicornRules.No.AT_HOME;
+    }
+
+    /** An admin takes the unicorn back: the row, the one that is out and the flute they carry. */
     public boolean take(UUID id) throws SQLException {
         boolean changed = wardrobe.giveUnicorn(id, false);
         dismiss(id);
         Player p = Bukkit.getPlayer(id);
         if (p != null && Whereabouts.homeFromGames(plugin, p)) {
-            clearHorns(p.getInventory());
-            clearHorns(p.getEnderChest());
+            UnicornFlutes.clear(p.getInventory());
+            UnicornFlutes.clear(p.getEnderChest());
         }
         return changed;
     }
 
-    /** Buy the unicorn in the Wardrobe: tokens once, then its horn. */
+    /** Buy the unicorn in the Wardrobe: tokens once. The flute follows ({@link UnicornFlutes}), and the unicorn. */
     public Buy buy(Player p) {
         Buy b = wardrobe.buyUnicorn(p, on(p) ? settings.price() : 0);
         if (b == Buy.BOUGHT) {
-            giveHorn(p);
+            theirs(p);
         }
         return b;
     }
@@ -925,15 +1067,23 @@ public final class UnicornService implements Listener {
                     + ", " + h.getLocation().getBlockZ() + (owner != null && h.equals(owner.getVehicle())
                     ? " (ridden)" : "")));
         }
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (wardrobe.ownsUnicorn(p.getUniqueId())) {
+                lines.add("&7  " + p.getName() + " has a unicorn: " + (flutes.has(p) ? "&aflute in their things"
+                        : refusal(p) == UnicornRules.No.AT_HOME ? "&ein a game, the flute is theirs at home"
+                        : "&eno flute yet (a full bag?)")
+                        + (wardrobe.unicornIsNew(p.getUniqueId()) ? "&7, it hasn't come to them yet" : ""));
+            }
+        }
         return lines;
     }
 
     // ---- events ------------------------------------------------------------------------------------------------------
 
     /**
-     * The Unicorn Horn: a right-click calls. Never used up, never anything else. A click on a block that does
-     * something itself (a door, a chest, a bed, a button) is that block's: it opens, and the horn does nothing
-     * ({@link UnicornRules#hornTap}), so a child who keeps the horn in her hand can still open her door.
+     * The Unicorn Flute: a right-click plays it and calls. Never used up, never anything else. A click on a block that does
+     * something itself (a door, a chest, a bed, a button) is that block's: it opens, and the flute does nothing
+     * ({@link UnicornRules#fluteTap}), so a child who keeps the flute in her hand can still open her door.
      */
     @EventHandler(priority = EventPriority.HIGH)
     public void onUse(PlayerInteractEvent e) {
@@ -941,28 +1091,20 @@ public final class UnicornService implements Listener {
             return;
         }
         if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) {
-            return; // a left click is still a punch: she can pick a flower with the horn in her hand
+            return; // a left click is still a punch: she can pick a flower with the flute in her hand
         }
         Block on = e.getAction() == Action.RIGHT_CLICK_BLOCK ? e.getClickedBlock() : null;
-        if (UnicornRules.hornTap(on != null, on != null && on.getType().isInteractable(), e.getPlayer().isSneaking())
-                == UnicornRules.HornTap.THE_BLOCKS) {
-            e.setUseItemInHand(org.bukkit.event.Event.Result.DENY); // the block's click goes on; the horn stays a horn
+        if (UnicornRules.fluteTap(on != null, on != null && on.getType().isInteractable()
+                && !UnicornRules.idle(on.getType().name()), e.getPlayer().isSneaking())
+                == UnicornRules.FluteTap.THE_BLOCKS) {
+            e.setUseItemInHand(org.bukkit.event.Event.Result.DENY); // the block's click goes on, and nothing is played
             return;
         }
         e.setCancelled(true);
         if (e.getHand() == EquipmentSlot.HAND || e.getHand() == EquipmentSlot.OFF_HAND) {
-            callOnce(e.getPlayer());
+            e.getPlayer().swingHand(e.getHand());
+            call(e.getPlayer());
         }
-    }
-
-    /** A call from a click: one a moment, however fast the button is pressed (and a click on an animal counts twice). */
-    private void callOnce(Player p) {
-        Integer last = lastCall.get(p.getUniqueId());
-        if (last != null && ticks - last < CALL_GAP_TICKS) {
-            return;
-        }
-        lastCall.put(p.getUniqueId(), ticks);
-        call(p, true);
     }
 
     /** A tap on a unicorn: its owner gets on; nothing else ever happens to it (no feeding, no leash, no name tag). */
@@ -973,9 +1115,9 @@ public final class UnicornService implements Listener {
             target = target.getVehicle();
         }
         if (!UnicornItems.isUnicorn(target)) {
-            if (UnicornItems.isCall(e.getPlayer().getInventory().getItem(e.getHand()))) {
-                e.setCancelled(true); // the horn is no goat horn and nothing to feed or dress an animal with
-                callOnce(e.getPlayer());
+            if (UnicornItems.isCall(e.getPlayer().getInventory().getItem(e.getHand())) && !answers(target)) {
+                e.setCancelled(true); // it is no goat horn and nothing to feed or dress an animal with
+                call(e.getPlayer());
             }
             return;
         }
@@ -994,10 +1136,19 @@ public final class UnicornService implements Listener {
         }
         if (target.getPassengers().stream().noneMatch(x -> x instanceof Player)) {
             if (target instanceof AbstractHorse h) {
+                h.setEatingGrass(false);
                 h.getPathfinder().stopPathfinding();
             }
             target.addPassenger(p);
         }
+    }
+
+    /**
+     * Whether a tap with the flute in the hand is {@code target}'s own, as a door's is: a boat or a horse is got on, a
+     * villager trades, a mirror opens and a plant is picked (HCM's things in the world are tapped on their hit box).
+     */
+    private static boolean answers(Entity target) {
+        return target instanceof Vehicle || target instanceof AbstractVillager || target instanceof Interaction;
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -1136,6 +1287,8 @@ public final class UnicornService implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onQuit(PlayerQuitEvent e) {
         lastCall.remove(e.getPlayer().getUniqueId());
+        surpriseAt.remove(e.getPlayer().getUniqueId());
+        flutes.forget(e.getPlayer().getUniqueId());
         dismiss(e.getPlayer().getUniqueId());
     }
 
@@ -1150,8 +1303,8 @@ public final class UnicornService implements Listener {
     }
 
     /**
-     * Her horn stays with her through a death: it is taken out of what drops (before a grave gathers it) and kept, so
-     * she can call her unicorn the moment she is back. A second horn she carried is simply gone.
+     * Her flute stays with her through a death: it is taken out of what drops (before a grave gathers it) and kept, so
+     * she can call her unicorn the moment she is back. A second one she carried is simply gone.
      */
     @EventHandler(priority = EventPriority.LOWEST)
     public void onOwnerDrops(PlayerDeathEvent e) {
@@ -1171,7 +1324,7 @@ public final class UnicornService implements Listener {
                 }
             }
         } catch (RuntimeException ex) {
-            // the horn goes with the drops (the guard lets none land); the next call gives her a new one
+            // it goes with the drops (the guard lets none land), and she is given a new one when she is back
         }
     }
 

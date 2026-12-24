@@ -139,6 +139,8 @@ public final class DressService implements Listener {
         /** A head piece lent for a visit ({@link #lend}), or {@code null}: shown over their own, never written. */
         Piece lent;
         boolean unicorn;
+        /** Whether it has come to them once. */
+        boolean met;
         /** The Wardrobe's page they used last. */
         WardrobePage page = WardrobePage.PRINCESS;
         /** Whether packets of ours stand in for this player's real equipment for someone. */
@@ -295,6 +297,27 @@ public final class DressService implements Listener {
         return l != null && l.unicorn;
     }
 
+    /** Whether an online player's unicorn has never come to them yet. */
+    public boolean unicornIsNew(UUID id) {
+        Loaded l = loaded(id);
+        return l != null && l.unicorn && !l.met;
+    }
+
+    /** {@code p}'s unicorn has come to them: from now on it comes when it is called. */
+    public void metUnicorn(Player p) {
+        Loaded l = loaded(p.getUniqueId());
+        if (l == null || l.met) {
+            return;
+        }
+        l.met = true;
+        try {
+            dao.met(p.getUniqueId());
+        } catch (SQLException | RuntimeException e) {
+            plugin.getLogger().warning("Unicorn: couldn't remember that " + p.getName() + "'s has come: "
+                    + e.getMessage());
+        }
+    }
+
     /** The Wardrobe's page an online player used last. */
     public WardrobePage page(UUID id) {
         Loaded l = loaded(id);
@@ -350,6 +373,7 @@ public final class DressService implements Listener {
             l.owned.addAll(rows.owned());
             l.goals.putAll(rows.goals());
             l.unicorn = rows.unicorn();
+            l.met = rows.met();
             l.page = rows.page();
             Set<String> worn = new TreeSet<>();
             for (String id : rows.worn()) { // only what is still theirs is on
@@ -750,6 +774,7 @@ public final class DressService implements Listener {
         Loaded l = loaded(id);
         if (l != null) {
             l.unicorn = owned;
+            l.met &= owned;
         }
         return changed;
     }

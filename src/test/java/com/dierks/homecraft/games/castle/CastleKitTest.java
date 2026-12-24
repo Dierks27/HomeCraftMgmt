@@ -412,7 +412,7 @@ class CastleKitTest {
         assertFalse(e.on());
     }
 
-    /** All three stand there for everybody; the one it is is big, bright and crowned, and one tap changes that. */
+    /** All three stand there for everybody; the one it is is big, bright and crowned; a tap, and one more for the harder two, changes that. */
     @Test
     void theStandShowsEverybodyWhichOneItIs() {
         Player lilah = stage.join("Lilah", true);
@@ -424,13 +424,17 @@ class CastleKitTest {
                 "castle_crown")));
         assertTrue(stage.sees(dad).containsAll(List.of("TURTLE_SPAWN_EGG", "RABBIT_SPAWN_EGG", "FOX_SPAWN_EGG", "GOLD_NUGGET")));
         assertEquals("castle_level_easy", biggest());
-        stage.tap(lilah, "level.ball:2");
+        assertTrue(stage.sees(lilah).containsAll(List.of("castle_level_stand_easy", "castle_level_stand_normal", "castle_level_stand_hard")),
+                "one, two and three stars");
+        assertEquals(List.of("&a&lEasy", "&e&lMedium", "&c&lHard"), stage.standing.values().stream()
+                .filter(s -> s.thing instanceof CastleStage.Words).map(s -> ((CastleStage.Words) s.thing).text()).toList());
+        stage.choose(lilah, "level.ball:2");
         assertTrue(stage.screens.isEmpty(), "no menu");
         assertEquals(1, told[0]);
         assertEquals(SkillLevel.HARD, stage.kit.levels().next(CastleActivity.BALL));
         assertEquals("castle_level_hard", biggest());
-        stage.tap(dad, "level.ball:1");
-        assertEquals("castle_level_normal", biggest(), "the last tap counts");
+        stage.choose(dad, "level.ball:1");
+        assertEquals("castle_level_normal", biggest(), "the last one chosen counts");
         stand.second(at);
         // from the left: the turtle, the rabbit, the fox, and no tap box in another
         for (double yaw : new double[]{0, 90, -90, -45, 180}) {
@@ -449,8 +453,62 @@ class CastleKitTest {
 
     private String biggest() {
         return stage.standing.values().stream().filter(s -> s.thing instanceof CastleStage.Shown d && d.model() != null
-                        && d.model().startsWith("hcm:castle_level_") && !d.model().endsWith("stand") && d.light() == 15)
+                        && d.model().startsWith("hcm:castle_level_") && !d.model().contains("stand") && d.light() == 15)
                 .map(s -> ((CastleStage.Shown) s.thing).model().substring(4)).reduce((x, y) -> x + "+" + y).orElse("none");
+    }
+
+    private boolean offered(String level) {
+        return stage.taps.marks().containsValue("level.ball:" + level);
+    }
+
+    /** She clicks away at the animals because she likes them: they are lovely to her, and nothing is chosen for anybody. */
+    @Test
+    void lovingAnAnimalIsNotChoosingIt() {
+        Player lilah = stage.join("Lilah", true);
+        int[] told = {0};
+        LevelStand stand = new LevelStand(stage.kit, set, CastleActivity.BALL, () -> told[0]++);
+        stage.run(40); // the roses in the hall
+        stand.second(at);
+        int before = stage.standing.size();
+        for (int i = 0; i < 40; i++) { // as fast as a small hand goes, on one and on the other
+            stage.heard.clear();
+            stage.tap(lilah, "level.ball:" + (1 + i / 4 % 2));
+            assertTrue(stage.sounds().contains("HEART"));
+            stand.second(at);
+        }
+        assertEquals(SkillLevel.EASY, stage.kit.levels().next(CastleActivity.BALL));
+        assertEquals(0, told[0]);
+        assertTrue(stage.sees(lilah).containsAll(List.of("castle_eye", "castle_bell")), "what is different there");
+        assertFalse(offered("5"), "while she clicks there is nothing to click by mistake");
+        stage.run(LevelStand.REST);
+        assertTrue(offered("5") && stage.sees(lilah).contains("castle_play"));
+        // it is over the animal, clear of it: never where she was just clicking
+        Map<UUID, String> marks = stage.taps.marks();
+        FakeStage.Standing fox = standing(marks, "level.ball:2");
+        FakeStage.Standing play = standing(marks, "level.ball:5");
+        assertTrue(play.at.y() > fox.at.y() + ((CastleStage.TapBox) fox.thing).height() + 0.25);
+        // and left alone it goes away by itself
+        stage.run(LevelStand.STAYS);
+        stand.second(at);
+        assertEquals(before, stage.standing.size(), "as it was: " + stage.sees(lilah));
+        // only a tap on that chooses it; the turtle is chosen at once, as ever
+        stage.choose(lilah, "level.ball:1");
+        assertEquals(SkillLevel.NORMAL, stage.kit.levels().next(CastleActivity.BALL));
+        assertEquals(1, told[0]);
+        assertFalse(offered("4"));
+        stage.tap(lilah, "level.ball:0");
+        assertEquals(SkillLevel.EASY, stage.kit.levels().next(CastleActivity.BALL));
+        // whoever has finished it knows it: one tap
+        Player dad = stage.join("Dad", true);
+        stage.kit.levels().usual(dad.getUniqueId(), CastleActivity.BALL, SkillLevel.HARD);
+        stage.tap(dad, "level.ball:2");
+        assertEquals(SkillLevel.HARD, stage.kit.levels().next(CastleActivity.BALL));
+        stage.tap(lilah, "level.ball:2");
+        assertFalse(stage.kit.levels().chose(lilah.getUniqueId(), CastleActivity.BALL, SkillLevel.HARD), "she only loves his fox");
+    }
+
+    private FakeStage.Standing standing(Map<UUID, String> marks, String key) {
+        return stage.standing.get(marks.entrySet().stream().filter(e -> e.getValue().equals(key)).findFirst().orElseThrow().getKey());
     }
 
     /** Three times the turtle, and nobody ever moved on: the rabbit hops for whoever is near. That is all. */

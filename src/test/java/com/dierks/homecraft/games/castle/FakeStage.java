@@ -87,6 +87,25 @@ final class FakeStage implements CastleStage, CastleScreens {
     String evening;
     /** How often it was written. */
     int written;
+    /** The last visits, as they are kept. */
+    String visits;
+    final CastleEvening.Store story = new CastleEvening.Store() {
+        @Override
+        public String load() throws Exception {
+            if (storeBroken) {
+                throw new Exception("no database");
+            }
+            return visits;
+        }
+
+        @Override
+        public void save(String line) throws Exception {
+            if (storeBroken) {
+                throw new Exception("no database");
+            }
+            visits = line;
+        }
+    };
     long day = 20_000;
     /** What the evening said in the server's log. */
     final List<String> logged = new ArrayList<>();
@@ -134,6 +153,9 @@ final class FakeStage implements CastleStage, CastleScreens {
     /** With the luck of {@code seed}. */
     FakeStage(long seed) {
         kit.random().setSeed(seed);
+        kit.levels().littles(false); // these tests are of whole games; those of somebody's first one say so
+        kit.story().keep(story, () -> now, java.util.logging.Logger::getAnonymousLogger); // {@link #logged} is the evening's
+        rooms.add(kit.story());
         rooms.add(kit.evening());
         CastleSeats seats = kit.seats();
         rooms.add(new CastleRoom() { // one sits as in the castle; the cushions themselves only where a test asks for them
@@ -293,6 +315,17 @@ final class FakeStage implements CastleStage, CastleScreens {
 
     void tap(Player p, String key) {
         tap(p, key, where(p));
+    }
+
+    /** They choose an animal at a stand ({@code level.ball:2}): one tap, and one more on "play this one" where that comes. */
+    void choose(Player p, String key) {
+        tap(p, key);
+        int colon = key.indexOf(':') + 1;
+        String play = key.substring(0, colon) + (LevelStand.PLAY + Integer.parseInt(key.substring(colon)));
+        run(LevelStand.REST + 1);
+        if (taps.marks().containsValue(play)) {
+            tap(p, play);
+        }
     }
 
     // ---- what stands -----------------------------------------------------------------------------------------------------------
@@ -603,6 +636,11 @@ final class FakeStage implements CastleStage, CastleScreens {
     @Override
     public void wardrobe(Player player, com.dierks.homecraft.dressup.WardrobePage page) {
         screens.add("wardrobe" + (page == null ? "" : " " + page));
+    }
+
+    @Override
+    public void read(Player player, CastleBook.Chapter chapter) {
+        screens.add("book" + (chapter == null ? "" : " " + chapter.id()));
     }
 
     // ---- questions ------------------------------------------------------------------------------------------------------------------

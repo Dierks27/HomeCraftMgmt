@@ -277,6 +277,7 @@ final class CastleEvening implements CastleRoom {
         List<UUID> ids = new ArrayList<>();
         players.forEach(p -> ids.add(p.getUniqueId()));
         boolean first = rules().finished(ids, activity, kit.random());
+        kit.story().finished(activity, beaten, ids);
         save();
         for (Player p : players) {
             kit.levels().done(p.getUniqueId(), activity);
@@ -313,6 +314,11 @@ final class CastleEvening implements CastleRoom {
     /** Whether the medal for this level hangs under the activity's rose: one that is new does once that was shown. */
     boolean medal(CastleActivity activity, SkillLevel level) {
         return beaten(activity).contains(level) && fresh.get(activity) != level;
+    }
+
+    /** Whether nothing that was finished is still to be shown: no rose, no flower on its way. */
+    boolean quiet() {
+        return due.isEmpty() && ticks >= next;
     }
 
     /** Whether this activity's rose is lit. */
@@ -382,7 +388,8 @@ final class CastleEvening implements CastleRoom {
 
     /**
      * The three roses before the hall's round window. Over each is what it stands for, and under it a small turtle, rabbit and
-     * fox: of stone until somebody has finished that level there, and then for ever as they are.
+     * fox: of stone until somebody has finished that level there, and then for ever as they are. What somebody began and left in
+     * the middle is a bud, while it waits for them.
      */
     private void roses() {
         boolean near = !kit.visitors(Area.HALL).isEmpty();
@@ -390,7 +397,8 @@ final class CastleEvening implements CastleRoom {
             Spot place = kit.site().roses().get(a.ordinal());
             Spot at = place.plus(0, 0.6, 0);
             boolean lit = shown.contains(a);
-            set.props().put(rose(a), rose(lit, at).scale(2.2));
+            boolean waits = !lit && kit.story().waiting().contains(a); // begun, and left in the middle
+            set.props().put(rose(a), (waits ? Prop.art("castle_rose_bud", at).light(13) : rose(lit, at)).scale(2.2));
             set.props().put("what." + a.id(), Prop.art(a.art(), at.plus(0, 2.05, 0.1)).scale(1.35).light(lit ? 15 : 9));
             for (SkillLevel l : SkillLevel.values()) {
                 set.props().put(medal(a) + l.id(), medal(l, medal(a, l), place.plus((l.ordinal() - 1) * 0.75, -0.35, 0.15)).scale(0.72));

@@ -6,6 +6,7 @@ import com.dierks.homecraft.games.castle.CastleStage.Shown;
 import com.dierks.homecraft.games.castle.CastleStage.TapBox;
 import com.dierks.homecraft.games.castle.CastleStage.Thing;
 import com.dierks.homecraft.games.castle.CastleStage.Turn;
+import com.dierks.homecraft.games.castle.CastleStage.Words;
 import com.dierks.homecraft.pack.CastleArt;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -341,10 +342,15 @@ final class CastleProps {
         }
         untap(was);
         UUID id = stage.stand(thing, at);
-        if (id != null) {
+        if (id != null && !(thing instanceof Words)) {
             taps.mark(id, key);
         }
         boxes.put(name, new Box(at, thing, key, id));
+    }
+
+    /** A word over something, for whoever reads and is near ({@link CastleStage.Words}); {@link #take} takes it away. */
+    void say(String name, Spot at, String words, double size) {
+        touch(name, at, new Words(words, size), "");
     }
 
     private void untap(Box b) {

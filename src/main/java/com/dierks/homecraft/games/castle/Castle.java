@@ -2,6 +2,7 @@ package com.dierks.homecraft.games.castle;
 
 import com.dierks.homecraft.HomeCraftManagement;
 import com.dierks.homecraft.arcade.TokenService;
+import com.dierks.homecraft.dressup.Goal;
 import com.dierks.homecraft.games.EndReason;
 import com.dierks.homecraft.games.Game;
 import com.dierks.homecraft.games.GameAdmin;
@@ -50,6 +51,7 @@ import org.bukkit.potion.PotionEffectType;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -90,6 +92,8 @@ public final class Castle implements Game {
 
     /** Where the roses, the garden and the gifts are kept in {@code hcm_meta}: nothing of them is in the castle's blocks. */
     static final String EVENING_KEY = "gen.castle.evening";
+    /** Where the last visits are kept, for {@code /hcm games castle story}. */
+    static final String STORY_KEY = "gen.castle.story";
     /** The kit's one action: its own, with one tap (the shared {@code leave} needs two). */
     static final String HOME = "home";
     /** The pocket the Home item is in: the last. */
@@ -139,18 +143,24 @@ public final class Castle implements Game {
         }), new LiveCastleScreens(this, stage), new Random());
         this.toy = new CastleToy(stage, taps, () -> ready() ? CastleToySpot.place(games()) : null, this::fromToy);
         kit.settings(this::settings);
-        kit.evening().keep(new CastleEvening.Store() {
+        kit.evening().keep(line(EVENING_KEY), () -> games().clock().dayKey(), this::log);
+        kit.story().keep(line(STORY_KEY), () -> games().clock().nowMillis(), this::log);
+        rooms.addAll(rooms(kit, System::currentTimeMillis));
+    }
+
+    /** One line of {@code hcm_meta}. */
+    private CastleEvening.Store line(String key) {
+        return new CastleEvening.Store() {
             @Override
             public String load() throws Exception {
-                return new GenMetaDao(plugin().database()).get(EVENING_KEY);
+                return new GenMetaDao(plugin().database()).get(key);
             }
 
             @Override
             public void save(String line) throws Exception {
-                new GenMetaDao(plugin().database()).set(EVENING_KEY, line);
+                new GenMetaDao(plugin().database()).set(key, line);
             }
-        }, () -> games().clock().dayKey(), this::log);
-        rooms.addAll(rooms(kit, System::currentTimeMillis));
+        };
     }
 
     /**
@@ -159,9 +169,11 @@ public final class Castle implements Game {
      */
     static List<CastleRoom> rooms(CastleKit kit, LongSupplier clock) {
         List<CastleRoom> all = new ArrayList<>();
+        all.add(kit.story());
         all.add(kit.evening());
         all.add(kit.seats());
         all.add(new CastleScenery(kit, () -> offered(all)));
+        all.add(new CastleBooks(kit));
         all.add(new TeaParty(kit, clock));
         all.add(new RoyalBall(kit));
         all.add(new TiaraHunt(kit));
@@ -210,6 +222,11 @@ public final class Castle implements Game {
     /** The roses, the garden and the gifts, for the admin's command. */
     CastleEvening evening() {
         return kit.evening();
+    }
+
+    /** What was begun and finished, for the admin's command. */
+    CastleStory story() {
+        return kit.story();
     }
 
     /** How hard each activity is, for the admin's command. */
@@ -742,6 +759,34 @@ public final class Castle implements Game {
     public static Castle running(GamesService games) {
         Game g = games == null ? null : games.game(SPEC.id());
         return g instanceof Castle c && games.enabled(c) ? c : null;
+    }
+
+    /**
+     * {@code /hcm castle rules}: the castle's book on their screen, wherever they are and whether the castle is open or not.
+     *
+     * @param chapter where it opens ({@link CastleBook.Chapter#id}); {@code null}: on the list of them all
+     * @return whether there is such a chapter
+     */
+    public static boolean rules(HomeCraftManagement plugin, Player player, String chapter) {
+        CastleBook.Chapter c = chapter == null ? null : CastleBook.Chapter.of(chapter);
+        if (chapter != null && c == null) {
+            return false;
+        }
+        read(plugin, player, c);
+        return true;
+    }
+
+    /** The words {@link #rules} knows. */
+    public static List<String> chapters() {
+        return Arrays.stream(CastleBook.Chapter.values()).map(CastleBook.Chapter::id).toList();
+    }
+
+    /** The book itself: the client shows it, and nothing comes into anybody's hands. */
+    static void read(HomeCraftManagement plugin, Player player, CastleBook.Chapter chapter) {
+        Castle c = running(plugin.games());
+        CastleBook.Facts f = CastleBook.Facts.shipped();
+        player.openBook(CastleBook.book(chapter, new CastleBook.Facts(c == null ? f.clues() : c.settings().cluePictures(),
+                plugin.wardrobe() == null ? f.tiaras() : plugin.wardrobe().settings().target(Goal.TIARA))));
     }
 
     /** Whether it can be visited now: on, built and checked (the Arcade's button). */

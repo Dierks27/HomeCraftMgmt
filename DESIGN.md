@@ -1,7 +1,9 @@
-# HomeCraft Management — Plugin Design Specification (v17.87)
+# HomeCraft Management — Plugin Design Specification (v17.88)
 > **Purpose of this document:** the build spec for a custom Paper plugin. It is written to be handed to Claude Code (or any implementer) as the source of truth. Design decisions still open are marked **[DECISION]** with a recommended default.
 >
 > **v11 changelog:** Rebranded the online store from "Amazon" to **Crate** (`[www.Crate.craft](https://www.Crate.craft)`), with **Rush** (fast shipping), the **Pallet** (player seller box) and the **Locker** (delivery holding). Added the **Crate Marketplace** (universal player-to-player selling — *everything* is sellable, incl. Minis), **auto-categorization into departments** using the game's own item categories, an **admin ban list**, and the **PC-as-a-browser / "Sites"** architecture. Added **in-game economy displays** (TVs/tickers/boards) and a consolidated **Economy Risks & Safeguards** section. Recorded the **Phase 2.5.1 pricing fix** (proportional elasticity + integrated bulk pricing). Marked Phases 2.5 and 3 done.
+>
+> **v17.88 changelog (0.76.0-play-your-flute):** `UnicornWays` (pure) finds where a unicorn appears, runs and waits; the flute is looked after once a second for whoever is home. `LevelStand` chooses the harder levels with a second tap on a picture; `CastleStory` keeps what was begun, finished and left (one trimmed text in `hcm_meta`); a castle game sleeps while nobody is at it and shows its next step again.
 >
 > **v17.87 changelog (0.75.2-open-hall):** the trophy hall's door is in its east wall under the dome and the podium against the north wall (`ClubhousePlanner.Hall`: plan 19's hall is recognised in a saved room and keeps its places); one comes into Mouse Town by a mouse hole in its wall; `ClubSizes` ends the tiny potion of whoever leaves a small place.
 >

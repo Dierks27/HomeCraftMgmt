@@ -27,7 +27,7 @@ import java.util.function.Consumer;
 interface CastleStage {
 
     /** Something that can stand in the world. */
-    sealed interface Thing permits Shown, Body, TapBox, Cushion {
+    sealed interface Thing permits Shown, Body, TapBox, Cushion, Words {
     }
 
     /** How a display turns: not at all, round to whoever looks, or right at them. */
@@ -99,6 +99,10 @@ interface CastleStage {
 
     /** A cushion of the game's own, where there are any ({@link CastleStage#cushions}): a block wide, a quarter high. */
     record Cushion(DyeColor colour) implements Thing {
+    }
+
+    /** A word in the air for the grown-up who stands before it, {@code size} of its own: nobody further off sees it. */
+    record Words(String text, double size) implements Thing {
     }
 
     /** What a person does with their body. */

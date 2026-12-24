@@ -38,17 +38,20 @@ import java.util.function.Predicate;
  * glows. On the rabbit and the fox an eye opens over the frog, "look", and flies to the next few tiles, one by one, each
  * with the note its phrase begins with; and then the shoes hang over the frog: "your turn". A wrong tile only boops, and
  * what is left is shown again; a tap on the frog shows it again too, but on the fox that costs one of the three bells that
- * hang over it. When all lamps are lit the middle turns to gold, and a
+ * hang over it. That it does is said by a third picture beside the shoes, an eye with an arrow round it. When all lamps are lit the middle turns to gold, and a
  * step on it is the finale: the end of the tune once more with bells, petals, colours running round the floor, and at the
  * last chord everybody bows to whoever danced.
  *
- * <p>Two pictures say it all, and each only ever one thing: <b>the shoes</b> stand where somebody is to step, and <b>the
- * eye</b> is where there is something to see. The shoes come hopping to their tile, from the frog or from the feet they are
+ * <p>Two pictures say all one needs, and each only ever one thing: <b>the shoes</b> stand where somebody is to step, and
+ * <b>the eye</b> is where there is something to see. The shoes come hopping to their tile, from the frog or from the feet they are
  * for, so a tile behind somebody's back is found; while nobody comes they do so again every few seconds. (What glows here is
  * no secret: hidden things are the hunt's.)
  *
  * <p>For two, hers are pink with a heart and his are blue with a star, turned about the middle of the floor: she goes one
  * way and he the other. A tile that is right stays lit under whoever got there first, until both are.
+ *
+ * <p>When everybody has run off in the middle of it the couples go and the music ends; whoever comes back finds the lamps lit
+ * that were, and is shown what is next.
  *
  * <p>With no ball on, the floor is there to play with: a tile glows under every foot and sounds a note of its own.
  */
@@ -74,6 +77,8 @@ final class RoyalBall implements CastleRoom {
     private static final double FROG_SIZE = 1.9;
     /** Over a frog: where its picture hangs. */
     private static final double SIGN = 1.75;
+    /** Two pictures over a frog: each so far to its side. */
+    private static final double ASIDE = 0.42;
     /** The fox's bells, over that picture. */
     private static final double BELLS_UP = 0.95;
     /** A tap on that picture is a tap on its frog. */
@@ -121,8 +126,9 @@ final class RoyalBall implements CastleRoom {
     private int ball;
     /** How often couples have come: they take turns from one ball to the next, and from one visit to the next. */
     private int turns;
-    /** Who tapped the frog. */
+    /** Who tapped the frog, and everybody who has danced or tapped it since. */
     private UUID caller;
+    private final Set<UUID> part = new HashSet<>();
     /** What is being shown: these steps, the one it is at (or one of the two below), and ticks since that. */
     private List<Integer> showing = List.of();
     private int showAt = WAITS;
@@ -267,7 +273,7 @@ final class RoyalBall implements CastleRoom {
      * and until that begins the frog just plays.
      */
     private void signs() {
-        Phase phase = rules.phase();
+        Phase phase = rules.asleep() ? Phase.REST : rules.phase();
         boolean shows = phase == Phase.SHOW && !rules.single();
         for (int n = 0; n < Tune.ALL.size(); n++) {
             String art = phase == Phase.REST ? "castle_note" : n != frog || shows && showAt >= LOOK ? null
@@ -276,9 +282,15 @@ final class RoyalBall implements CastleRoom {
             if (art == null) {
                 set.props().take("sign." + n);
             } else {
-                set.props().put("sign." + n, Prop.art(art, sign(n)).scale(art.equals("castle_note") ? 0.62 : 0.95).upright()
-                        .light(15));
+                boolean asks = n == frog && rules.asks();
+                set.props().put("sign." + n, Prop.art(art, sign(n)).shift(asks ? -ASIDE : 0, 0, 0)
+                        .scale(art.equals("castle_note") ? 0.62 : asks ? 0.8 : 0.95).upright().light(15));
             }
+        }
+        if (rules.asks() && !rules.asleep()) { // tap me, and you see it once more
+            set.props().grow("again", Prop.art("castle_again", sign(frog)).shift(ASIDE, 0, 0).scale(0.7).upright().light(15));
+        } else {
+            set.props().take("again");
         }
     }
 
@@ -296,13 +308,15 @@ final class RoyalBall implements CastleRoom {
         }
         croak(n, 1 + 0.2 * n);
         Phase phase = rules.phase();
+        if (rules.asleep()) {
+            return; // tapped through the door: come in
+        }
         if (phase == Phase.REST || n != frog && rules.step() == 0 && phase != Phase.FINALE) {
             begin(p, n);
         } else if (n == frog) { // where was it?
             if (phase == Phase.CALL) {
                 caller = p.getUniqueId();
-                round = kit.levels().begin(CastleActivity.BALL); // nobody has danced yet: as it is chosen now
-                rules.call(round.level(), kit.visitors(Area.BALLROOM).size());
+                call(); // nobody has danced yet: as it is chosen now
                 medal();
             }
             int bells = rules.bells();
@@ -328,6 +342,14 @@ final class RoyalBall implements CastleRoom {
         }
     }
 
+    /** Dancers are asked for: how hard it is, for everybody, and how long. */
+    private void call() {
+        round = kit.levels().begin(CastleActivity.BALL);
+        List<UUID> here = kit.visitors(Area.BALLROOM).stream().map(Player::getUniqueId).toList();
+        rules.call(round.level(), here.size(), kit.levels().little(CastleActivity.BALL, round.level(), here));
+        part.add(caller);
+    }
+
     /** Who only helps in the fox's ball ({@link CastleLevels#helper}). */
     private Set<UUID> helpers() {
         if (round == null || rules.level() != SkillLevel.HARD) {
@@ -343,7 +365,7 @@ final class RoyalBall implements CastleRoom {
     private void bells(int before) {
         for (int i = 0; i < BallRules.BELLS; i++) {
             String name = "bell." + i;
-            if (frog < 0 || rules.level() != SkillLevel.HARD || !rules.playing()) {
+            if (frog < 0 || rules.level() != SkillLevel.HARD || !rules.playing() || rules.asleep()) {
                 set.props().take(name);
                 continue;
             }
@@ -361,7 +383,7 @@ final class RoyalBall implements CastleRoom {
 
     /** How hard this ball is, for everybody to see: the animal on the stage, beside the frog that plays. */
     private void medal() {
-        if (rules.phase() == Phase.REST) {
+        if (rules.phase() == Phase.REST || rules.asleep()) {
             set.props().take("medal");
         } else {
             set.props().put("medal", Prop.art(LevelStand.art(rules.level()), seat(frog).plus(-1, 0, 0.3)).scale(0.7).upright()
@@ -378,19 +400,26 @@ final class RoyalBall implements CastleRoom {
         clearFloor();
         set.props().takeAll("lamp.");
         rules.rest();
-        round = kit.levels().begin(CastleActivity.BALL);
-        rules.call(round.level(), kit.visitors(Area.BALLROOM).size());
+        part.clear();
+        call();
+        if (!going) { // small hands try all three frogs: that is one ball, not three that were left
+            kit.story().begins(CastleActivity.BALL, rules.level(), part);
+        }
         band.begin(tune());
         kit.stage().sparkle(seat(n).plus(0, 1.6, 0), Particle.NOTE, 4, 0.4, 0);
         if (!going) {
             couples();
         }
-        set.props().tap("floor.tap", tile(BallRules.MIDDLE), 3 * WIDE, 0.35, FLOOR);
+        tapsOnTheFloor();
         come(seat(n).plus(0, 1, 0.8));
         floor();
         signs();
         medal();
         bells(rules.bells());
+    }
+
+    private void tapsOnTheFloor() {
+        set.props().tap("floor.tap", tile(BallRules.MIDDLE), 3 * WIDE, 0.35, FLOOR);
     }
 
     // ---- the couples ------------------------------------------------------------------------------------------------------------
@@ -500,6 +529,9 @@ final class RoyalBall implements CastleRoom {
         for (Event e : events) {
             happened(e, room);
         }
+        if (rules.asleep()) {
+            return;
+        }
         if (rules.phase() == Phase.SHOW) {
             shows(); // before the band plays, so a tile lights with the first beat of its bar
         }
@@ -519,6 +551,7 @@ final class RoyalBall implements CastleRoom {
             if (rules.phase() == Phase.SHOW && !rules.single()) {
                 set.props().bounce("sign." + frog);
             }
+            set.props().bounce("again");
             for (Colour c : Colour.values()) {
                 if (!leads.containsKey(c)) {
                     set.props().bounce("shoes." + id(c));
@@ -557,7 +590,8 @@ final class RoyalBall implements CastleRoom {
         if (greeted.addAll(ids)) { // somebody new: each says it once
             croaks = Tune.ALL.size();
         }
-        if (rules.phase() == Phase.REST) {
+        story();
+        if (rules.phase() == Phase.REST || rules.asleep()) {
             if (seconds % 2 == 0 && !here.isEmpty()) { // one after the other: choose me
                 int n = seconds / 2 % Tune.ALL.size();
                 Figure f = set.figures().get(name(n));
@@ -576,13 +610,32 @@ final class RoyalBall implements CastleRoom {
             rules.gentler(kit.levels().now(round));
         }
         bells(rules.bells());
-        for (int n = 0; n < rules.step(); n++) {
+        for (int n = 0; n < lamps(rules.step()); n++) {
             set.props().put("lamp." + n, light(n));
         }
         if (rules.phase() == Phase.GOLD && seconds % 2 == 0) {
             kit.stage().sparkle(tile(BallRules.MIDDLE).plus(0, 0.5, 0), Particle.END_ROD, 5, 0.9, 0.01);
         }
         floor();
+    }
+
+    /** So many of the chandelier's lamps are lit after so many steps: all of them after the last. */
+    private int lamps(int steps) {
+        return steps * BallRules.STEPS / rules.steps();
+    }
+
+    /** How far it is, for the grown-ups' list and for whoever offers to go on with it. */
+    private void story() {
+        for (Colour c : Colour.values()) {
+            if (rules.dancer(c) != null && player(rules.dancer(c)) != null) {
+                part.add(rules.dancer(c));
+            }
+        }
+        if (rules.phase() != Phase.REST) {
+            String at = rules.phase() == Phase.GOLD ? "before the golden tile" : rules.step() == 0 ? "before the first step"
+                    : "at step " + (rules.step() + 1) + " of " + rules.steps();
+            kit.story().goes(CastleActivity.BALL, rules.level(), part, at, !kit.visitors(Area.BALLROOM).isEmpty());
+        }
     }
 
     private Prop light(int n) {
@@ -634,6 +687,15 @@ final class RoyalBall implements CastleRoom {
                 goodbye();
                 over();
             }
+            case ASLEEP -> {
+                if (part.isEmpty()) { // whoever danced has gone home: it waits for nobody
+                    goodbye();
+                    over();
+                } else {
+                    sleep();
+                }
+            }
+            case AWAKE -> wake();
         }
         floor();
         signs();
@@ -653,8 +715,10 @@ final class RoyalBall implements CastleRoom {
         int n = rules.step() - 1;
         hear(band.ping());
         band.play(n);
-        set.props().grow("lamp." + n, light(n));
-        kit.stage().sparkle(lamp(n).plus(0, 0.4, 0), Particle.END_ROD, 5, 0.15, 0.02);
+        for (int k = lamps(n); k < lamps(n + 1); k++) {
+            set.props().grow("lamp." + k, light(k));
+            kit.stage().sparkle(lamp(k).plus(0, 0.4, 0), Particle.END_ROD, 5, 0.15, 0.02);
+        }
         for (Colour c : Colour.values()) {
             UUID who = rules.dancer(c);
             int on = who == null ? -1 : room.getOrDefault(who, -1);
@@ -713,6 +777,9 @@ final class RoyalBall implements CastleRoom {
 
     /** What glows until somebody steps on it, as the rules have it now, and the shoes on it until they do. */
     private void floor() {
+        if (rules.asleep()) {
+            return;
+        }
         for (Colour c : Colour.values()) {
             int at = wanted(c);
             boolean there = rules.there(c);
@@ -1115,6 +1182,32 @@ final class RoyalBall implements CastleRoom {
         floor();
     }
 
+    /** They have all run off: no music, no couples, nothing on the floor. The rules know where it was. */
+    private void sleep() {
+        goodbye();
+        band.end();
+        clearFloor();
+        set.props().takeAll("lamp.");
+        set.props().take("floor.tap");
+        bells(rules.bells());
+        medal();
+    }
+
+    /** Somebody is back: everything that was there is there again; what is next is shown by itself. */
+    private void wake() {
+        band.begin(tune());
+        turns--; // the same two couples
+        couples();
+        tapsOnTheFloor();
+        for (int n = 0; n < lamps(rules.step()); n++) {
+            set.props().grow("lamp." + n, light(n));
+        }
+        bells(rules.bells());
+        medal();
+        croak(frog, 1.3);
+        hear(band.ping());
+    }
+
     /** The ball is over: the lamps go to sleep one after the other. */
     private void over() {
         int now = ball;
@@ -1129,8 +1222,10 @@ final class RoyalBall implements CastleRoom {
         clearFloor();
         rules.rest();
         band.end();
+        kit.story().gone(CastleActivity.BALL);
         frog = -1;
         caller = null;
+        part.clear();
         set.props().take("floor.tap");
         set.props().takeAll("bell.");
         signs();
@@ -1145,6 +1240,10 @@ final class RoyalBall implements CastleRoom {
         anchors.remove(player);
         greeted.remove(player);
         set.props().take("foot." + player);
+        part.remove(player);
+        if (rules.asleep() && part.isEmpty()) { // nobody comes back for it
+            over();
+        }
     }
 
     @Override
@@ -1154,6 +1253,7 @@ final class RoyalBall implements CastleRoom {
         band.end();
         frog = -1;
         caller = null;
+        part.clear();
         showing = List.of();
         showAt = WAITS;
         showTick = 0;

@@ -19,7 +19,8 @@ import java.util.Locale;
  * ({@link CastleBooks} has them stand there, and {@code /hcm castle rules} opens it anywhere).
  *
  * <p><b>How it is written.</b> Short, warm sentences that sound well read out, one thing in each, and few on a page (at most
- * {@value #LINES} lines of {@value #LETTERS} letters, which is what a page of the game's own book holds). Whatever can be
+ * {@value #LINES} lines of {@value #LETTERS} letters, which is what a page of the game's own book holds). They say
+ * where a game is and what to do when somebody is stuck: whoever reads has never played it either. Whatever can be
  * counted comes from the games' own rules, so it can't go stale: a number written here by hand is a mistake.
  *
  * <p><b>What it never says</b>: where a jewel is, or that a search is helped along; and what happens once the bell is rung is
@@ -126,57 +127,62 @@ final class CastleBook {
         int fox = BallRules.size(SkillLevel.HARD, 0);
         int then = BallRules.size(SkillLevel.HARD, fox);
         return List.of(
-                page("The Dance", "The dance is Simon Says with your feet.", "You look where to step. Then you step there, and the"
-                        + " frogs play your song."),
-                page("How It Starts", "Tap a frog. Each frog has a song of its own.", "Pink shoes hop to a tile on the floor. Go and"
-                        + " stand on it.", "Now the dance begins!"),
-                page("What to Do", "Step on the right tile. The music plays on, and the big lamp shines a bit more.",
-                        "A wrong tile only goes boop.", "Take your time. The dance waits for you."),
+                page("The Dance", "The dance is Simon Says with your feet.", "You look where to step. Then you step there!",
+                        "Where? Go into the hall and turn right."),
+                page("How It Starts", "Tap a frog on the stage. Each has a song of its own.", "Pink shoes hop to a tile on the floor."
+                        + " Go and stand on it.", "Now the dance begins!"),
+                page("What to Do", "Step on the tile you were shown. The music plays on, and the big lamp shines a bit more.",
+                        "A wrong tile only goes boop. You can walk over it, just don't stop there."),
                 page("The Pictures", "The shoes say: now you step!", "The eye says: only look, don't step yet.",
-                        "The eye with an arrow says: forgot it? Tap the frog to see it again."),
+                        "The eye with an arrow says: forgot it? Tap that frog to see it again."),
                 page("The Turtle", "The next tile is always lit up. Just follow the shoes!", "The dance has " + count(BallRules.STEPS)
                         + " steps. Your very first one has only " + count(BallRules.LITTLE) + "."),
                 page("The Rabbit", "The rabbit shows you " + count(rabbit) + " tiles. Look!", "Then you dance them by heart. Then come "
-                        + count(BallRules.size(SkillLevel.NORMAL, rabbit)) + " more.", "Forgot? Just wait. You see it again, and soon the tiles"
-                        + " light up."),
+                        + count(BallRules.size(SkillLevel.NORMAL, rabbit)) + " more.", "Forgot? Just stand still. You see it again, and soon the"
+                        + " tiles light up."),
                 page("The Fox", "The fox shows you " + count(fox) + " tiles, and then " + count(then) + ". Remember them all!",
                         "Over the frog hang " + count(BallRules.BELLS) + " bells. A wrong step takes a bell. Asking to see it again takes one"
                                 + " too."),
                 page("No More Bells?", "Then the next mistake turns it into the rabbit's dance. You still get to the end!",
-                        "Wait a while, and the fox shows it once more. That takes no bell."),
-                page("Two Dancers", "Go in together. One has pink shoes, one has blue.", "When one goes left, the other goes right.",
-                        "Wait for each other. It goes on when both of you are there."),
-                page("Two and the Fox", "Each of you sees only every other step. So watch each other's feet!", "Did only one of you pick"
-                        + " the fox? Then the other one's tile lights up."),
-                page("The End", "After the last step the middle turns to gold. Step on it!", "With two, you both do.",
+                        "Not sure? Stand still for a while. The fox shows it once more, and takes no bell."),
+                page("Two Dancers", "Go in together. One stands on the pink shoes, one on the blue.",
+                        "When one goes left, the other goes right.",
+                        "Wait for each other. It goes on with both of you."),
+                page("Two and the Fox", "You each see only half the steps.", "For the other half, watch your partner's feet and go"
+                        + " the other way!", "Did only one of you pick the fox? Then the other one's tile lights up."),
+                page("The End", "After the last step the tile in the middle turns to gold. Step on it!", "With two, you both do.",
                         "Then all the dancers bow to you."));
     }
 
     private static List<Page> tea() {
         return List.of(
-                page("The Tea Party", "The animals are hungry!", "They show you what they would like, and you bring it to them."),
+                page("The Tea Party", "The animals are hungry!", "They show you what they would like, and you bring it to them.",
+                        "Where? Go into the hall and turn left."),
                 page("How It Starts", "Tap the table " + times(TeaRules.LAYING) + ". Each tap puts more things on it.",
                         "Animals hop onto the stools.", "Now tap the silver lid."),
-                page("What to Do", "Look up at the clouds. That is what they want to eat.", "Tap that food on the shelf. Now it is in your"
-                        + " hand.", "Tap the animal, and it eats!"),
+                page("What to Do", "Look at the clouds over the animals. That is what they want.", "Tap that food on the long table by"
+                        + " the wall. Now it is in your hand.", "Tap the animal, and it eats!"),
+                page("And Then?", "Did they all eat? Then there is a new lid. Tap it, and they want something new!",
+                        "Some animals want two things. Bring one, and then the other."),
                 page("The Wrong Food?", "The animal shakes its head and giggles. That's fine.", "Go back and tap the right food. Now you"
                         + " have that one."),
                 page("The Pictures", "A cloud with food says: this, please!", "A cloud with silver lids says: do you remember?",
-                        "The eye with an arrow says: ring a bell to see it again."),
+                        "With the fox, an eye with an arrow says: tap a bell to see it again."),
                 page("The Turtle", "The clouds stay open. You can always look again.", "They eat "
                         + times(courses(SkillLevel.EASY)) + ". Then there is cake!", "At your very first party they eat only "
                         + times(TeaRules.LITTLE.size()) + "."),
                 page("The Rabbit", "The clouds close again. Can you remember?", "Forgot? Tap the animal, and it shows you. As often as"
                         + " you like!", "They eat " + times(courses(SkillLevel.NORMAL)) + "."),
-                page("The Fox", "Each animal shows you only once. Look well!", "They eat " + times(courses(SkillLevel.HARD)) + "!",
-                        "Near the end two animals swap seats. Remember the animal, not the seat!"),
-                page("The Fox's Bells", "Ring one of the " + count(TeaRules.BELLS) + " bells, and they all show you again. Then that bell is"
-                        + " gone.", "A wrong food takes a bell too.", "No mistake and no ring? One comes back."),
+                page("The Fox", "Each animal shows you only once. Wait, and you see it one more time.",
+                        "They eat " + times(courses(SkillLevel.HARD)) + "!",
+                        "Near the end, two swap seats. Remember who wants what!"),
+                page("The Fox's Bells", "Tap one of the " + count(TeaRules.BELLS) + " bells, and they all show you again. Then that bell is"
+                        + " gone.", "A wrong food takes a bell too.", "No mistakes, no second look? One comes back."),
                 page("No More Bells?", "At first the clouds just stay open then.", "When they have eaten " + times(TeaRules.SAFE) + ", one"
                         + " more mistake ends the meal.", "But there is always cake!"),
-                page("Had Enough?", "When they have eaten " + times(TeaRules.FOX_DONE) + ", there is a cake on the fox's table.", "Tap it twice, and"
-                        + " you stop there. Well done!"),
-                page("For Two", "One of you can be a guest, but not with the fox.", "Sit on a free seat with empty hands and pick a"
+                page("Had Enough?", "When they have eaten " + times(TeaRules.FOX_DONE) + ", there is a small cake on the table.", "Tap it"
+                        + " twice, not too fast, and you stop there. Well done!"),
+                page("For Two", "One of you can be a guest, but not with the fox.", "Tap a free seat with empty hands and pick a"
                         + " food. The other one brings it.", "Take a step to get up."),
                 page("The End", "Here comes the cake! Tap yours " + times(TeaRules.BITES) + ", and it is all gone.",
                         "Then tap your cup. Clink! Cheers!"));
@@ -189,7 +195,7 @@ final class CastleBook {
     private static List<Page> crown(Facts f) {
         List<Page> out = new ArrayList<>(List.of(
                 page("The Crown Game", "A cheeky parrot takes the crown!", "Its " + count(HuntRules.JEWELS) + " jewels fly off and hide.",
-                        "You look for them, and you bring them all back."),
+                        "Find them all, and the crown comes back!"),
                 page("How It Starts", "The crown lies on a cushion in the hall.", "Tap it. Whoosh! There goes the parrot."),
                 page("What to Do", "Look inside things! Tap a bush, a bookcase, a vase, a hat box or a toy chest.",
                         "Is a jewel in it? It flies back to the cushion.", "No? Look into another one.")));
@@ -205,9 +211,10 @@ final class CastleBook {
                 page("The Rabbit", "The jewels can be in the whole castle: upstairs too, and out in the garden."),
                 page("The Fox", f.clues() ? "The clouds show only the jewels, and not what they are in." : "This is the hardest one.",
                         "So look in the whole castle, inside everything!"),
-                page("For Two", "Look together! What one finds is for both.", "Or hide them yourself: tap the little jewel box by the"
-                        + " cushion, then tap " + count(HuntRules.JEWELS) + " things. The other one looks away!"),
-                page("The End", "All the jewels are back? The parrot brings the crown home.", "Tap it, and Lady Thimble crowns you!",
+                page("For Two", "Look together! What one finds is for both.", "Or one of you hides them, and the other one looks."),
+                page("Hide Them!", "Before the game begins, tap the little jewel box by the cushion.", "Then tap "
+                        + count(HuntRules.JEWELS) + " things, and a jewel goes into each.", "The other one looks away!"),
+                page("The End", "All the jewels are back? The parrot brings the crown home.", "Tap the crown, and Lady Thimble crowns you!",
                         "Bring it back " + times(f.tiaras()) + ", and the Rose Tiara is yours.")));
         return out;
     }
@@ -217,7 +224,7 @@ final class CastleBook {
                 page("The Animals", "By each game sit a turtle, a rabbit and a fox.", "The turtle is easy. The rabbit is medium. The fox is"
                         + " hard."),
                 page("Pick One", "Tap the turtle, and you play its game.", "Tap the rabbit or the fox, and they hop. Wait a moment, then tap"
-                        + " the green button on top.", "The one you play has a crown."),
+                        + " the green button on top.", "Pick before you start! The one with the crown plays."),
                 page("Too Hard?", "Tap the turtle, even in the middle. Soon it gets easier.", "Whoever picked the hard one has to tap the"
                         + " turtle too.", "What you pick is for everybody."));
     }
@@ -226,28 +233,33 @@ final class CastleBook {
         return List.of(
                 page("The Three Roses", "Look up at the round window in the hall. There are " + count(CastleActivity.values().length) + " roses.",
                         "Finish a game, and its rose lights up.", "It stays lit. You don't have to do it all today."),
+                page("Lady Thimble", "Lady Thimble lives here. She walks ahead and shows you a game to play.", "Her cloud shows which one it"
+                        + " is.", "You don't have to follow her. Play what you like!"),
                 page("A Pink Bud?", "That is a game you began. It still waits for you.", "Does Lady Thimble hold up its picture and a hand?"
                         + " Tap her, and she takes you there."),
-                page("Flowers", "For every game you finish you get a flower.", "Take it to the garden and tap an empty bed. There it grows!",
+                page("Flowers", "For every game you finish you get a flower.", "Take it out to the garden and tap an empty flower bed."
+                        + " There it grows!",
                         "Tap a flower, and it sings."),
-                page("All Three Lit?", "Shh, listen! Something up in the tower calls you.", "Go up and see. We won't tell you what it is!"));
+                page("All Three Lit?", "Shh, listen! Something up in the tower calls you.", "Lady Thimble shows you the way."
+                        + " We won't tell you what it is!"));
     }
 
     private static List<Page> dress() {
         return List.of(
                 page("Dressing Up", "Tap a big mirror, and the Wardrobe opens.", "There is one upstairs. In your everyday clothes you find one"
                         + " by the path outside too."),
-                page("Put It On", "Tap a crown, a dress, shoes or wings, and you wear it. Tap it again, and it is off.",
-                        "There are hats, suits and capes too."),
-                page("A Mirror at Home", "You can make a mirror for your own room.", "Grown-ups: type", "/hcm wardrobe mirror"));
+                page("Put It On", "Tap a crown, a dress or a hat, and you wear it. Tap it again, and it is off.",
+                        "There are wings and capes too.", "Not yours yet? It costs tokens, or you earn it."),
+                page("A Mirror at Home", "You can make a mirror for your own room.", "Grown-ups: type this at home, and you see how:",
+                        "/hcm wardrobe mirror"));
     }
 
     private static List<Page> unicorn() {
         return List.of(
-                page("The Unicorn", "In the Wardrobe there is a unicorn too.", "When it is yours, you have a rainbow flute at home. You can't"
-                        + " lose it."),
-                page("Play the Flute", "Hold the flute and right-click. It plays a little song.", "Your unicorn comes running and bows its"
-                        + " head. Tap it to ride!"),
+                page("The Unicorn", "In the Wardrobe there is a unicorn too. It costs tokens.", "When it is yours, you have a"
+                        + " rainbow flute at home. You can't lose it."),
+                page("Play the Flute", "Hold the flute and right-click. With a controller, pull the left trigger.", "Your unicorn comes"
+                        + " running and bows its head.", "Do the same on your unicorn, and you ride!"),
                 page("Where Is It?", "In the castle it can't come. It waits for you at home.", "Are you indoors at home? It waits outside."
                         + " Follow the glitter!"));
     }
@@ -257,13 +269,14 @@ final class CastleBook {
                 page("Ran Off?", "Did you run off in the middle of a game? That's fine!", "It waits for you while you are in the castle.",
                         "Come back, and it goes on."),
                 page("Going Home", "Tap a pink door. Or tap the bed in the tower, or the door in your last pocket.", "Stand still, count to "
-                        + count(HomeDoor.TICKS / 20) + ", and you are home!"));
+                        + count(HomeDoor.TICKS / 20) + ", and you are home!"),
+                page("Come Again!", "The castle is always there for you.", "Grown-ups: type this to go to it:", "/hcm play castle"));
     }
 
     // ---- the book itself --------------------------------------------------------------------------------------------------------
 
     static final String LIST = "How to Play";
-    private static final List<String> READ = List.of("Read me out loud!", "Tap a line:");
+    private static final List<String> READ = List.of("Read me out loud!", "To tap is to click,", "left or right.");
 
     /** Everything in the order it comes in the book that begins with {@code first}; {@code null} is the list of them all. */
     static List<Chapter> order(Chapter first) {

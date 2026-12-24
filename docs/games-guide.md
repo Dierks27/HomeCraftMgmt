@@ -1863,18 +1863,18 @@ Beside each game sit three animals that say how hard it is: the turtle on a gree
 
 *Simon Says with your feet.*
 
-- **Start:** tap one of the three frogs on the stage. Each has its own tune. A pair of shoes hops to a tile on the floor: stand on it and the dance begins.
+- **Start:** in the ballroom, on the right of the hall, tap one of the three frogs on the stage. Each has its own tune. A pair of shoes hops to a tile on the floor: stand on it and the dance begins.
 - **Dance:** every right step plays the next bit of the tune and lights the big lamp a bit more. The shoes mean "step here". An eye means "only look". An eye with an arrow round it over the frog means "tap me and you see it again".
 - **Mistakes:** a wrong tile only boops, and what is left is shown again. Nothing is timed and no step is taken back.
 - **If nobody steps:** on the rabbit it is shown again by itself, and after the second time the next tile lights up and waits. On the fox it is shown once more in each part, for no bell.
 - **The fox's three bells:** a wrong step takes one, and so does asking to see it again. With none left, the next mistake turns it into the rabbit's dance, so everybody gets to the end.
-- **For two:** be in the ballroom together when the frog is tapped. One has pink shoes, one blue; when one goes left, the other goes right, and it goes on when both are there. On the fox each sees only every other step and has to watch the other's feet.
+- **For two:** be in the ballroom together when the frog is tapped. One has pink shoes, one blue; when one goes left, the other goes right, and it goes on when both are there. On the fox each sees only every other step and has to watch the other's feet and go the opposite way.
 - **The end:** after the last step the middle turns to gold. Whoever danced steps on it, and everybody bows to them.
 
 ### The tea party
 
-- **Start:** five taps on the table lay it. Animals hop onto the stools. Tap the silver lid.
-- **Serve:** clouds over the animals show the food they would like. Tap that food on the sideboard and it is in your hand; tap the animal and it eats. A wrong food gets a giggle, and you fetch another.
+- **Start:** in the tea room, on the left of the hall, five taps on the table lay it. Animals hop onto the stools. Tap the silver lid.
+- **Serve:** clouds over the animals show the food they would like. Tap that food on the sideboard and it is in your hand; tap the animal and it eats. A wrong food gets a giggle, and you fetch another. Some animals want two things. When all have eaten a new lid comes: tap it for the next course.
 - **The rabbit:** the clouds close after a few seconds, or when you go to the sideboard. Tap an animal to see its wish again as often as you like. If nobody does anything they open again by themselves.
 - **The fox:** the animals show their wishes one after another, once. Ring one of the three bells and they show them again; that bell is gone. A wrong food takes a bell too, and a course with neither gives one back. In the first two courses nobody can lose: with no bells left the wishes just stay open. After those, one more mistake ends the meal. After four courses, which count as having done it, a cake stands on the table: tap it twice to stop there.
 - **For two:** both can serve. Or, not on the fox, one sits down on a free stool with empty hands, picks a food from the pictures, and the other brings it. Any step gets you up again.
@@ -1911,7 +1911,7 @@ A dance or a tea party that everybody has walked away from goes to sleep, and is
 
 - A unicorn of your own is in the Wardrobe (150 tokens by default).
 - Whoever has one has a rainbow flute in their hot bar whenever they are at home. It can't be lost, dropped or used up. If the hot bar is full, the last thing in it that can move makes room.
-- Right-click to play it. Your unicorn comes galloping, whinnies and lowers its head. Tap it to ride. The very first time it comes by itself, soon after you are home.
+- Right-click to play it (on a controller, the left trigger). Your unicorn comes galloping, whinnies and lowers its head. Right-click it to ride. The very first time it comes by itself, soon after you are home.
 - Indoors or in a cave it waits outside, and a glittering trail leads you to it. If there is no way out close by, a picture says to go outside.
 - In the castle, the Clubhouse and the games it can't come: a picture shows it waiting at home.
 

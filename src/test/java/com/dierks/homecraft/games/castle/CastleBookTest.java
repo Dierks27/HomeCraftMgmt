@@ -78,15 +78,42 @@ class CastleBookTest {
 
     @Test
     void everyPageFits() {
+        Set<String> over = new TreeSet<>();
         for (Facts f : FACTS) {
             for (String page : pages(null, f)) {
                 List<String> lines = lines(page);
-                assertTrue(lines.size() <= CastleBook.LINES, lines.size() + " lines:\n" + String.join("\n", lines));
+                if (lines.size() > CastleBook.LINES) {
+                    over.add(lines.size() + " lines:\n" + String.join("\n", lines) + "\n");
+                }
                 assertTrue(page.length() <= 250, "a Bedrock page holds 256 letters: " + page);
                 assertTrue(page.chars().allMatch(c -> c == '\n' || c >= ' ' && c < 127), "plain letters only: " + page);
                 assertTrue(lines.get(0).length() <= 16, "a bold title is wider: " + lines.get(0));
             }
         }
+        assertEquals(Set.of(), over);
+    }
+
+    /** What a letter of the game's own font takes of a page's 114, bold a dot more: none of ours is wider than a letter counted here. */
+    @Test
+    void theWidestLettersFitAsWell() {
+        assertTrue(CastleBook.LETTERS * 6 <= 114 && 16 * 7 <= 114);
+        for (Facts f : FACTS) {
+            for (String page : pages(null, f)) {
+                assertTrue(page.indexOf('@') < 0 && page.indexOf('~') < 0, "those two are wider: " + page);
+            }
+        }
+    }
+
+    /** What it tells to type is refused in a game (the castle is one) or not: it says "at home" where it is. */
+    @Test
+    void whatItTellsToTypeWorksWhereItSays() {
+        for (Facts f : FACTS) {
+            for (String page : pages(null, f)) {
+                assertFalse(page.contains("/hcm wardrobe") && !page.contains("at home"), page);
+            }
+        }
+        says(said(Chapter.HOME, "Come Again!"), "/hcm play castle");
+        says(said(Chapter.UNICORN, "Play the Flute"), "right-click", "controller", "left trigger");
     }
 
     /** Few words, short sentences: for a four-year-old to listen to. */
@@ -177,6 +204,8 @@ class CastleBookTest {
         for (SkillLevel l : List.of(SkillLevel.EASY, SkillLevel.NORMAL)) {
             assertTrue(TeaRules.courses(l).stream().allMatch(c -> c.swaps() == 0));
         }
+        says(said(Chapter.TEA, "And Then?"), "a new lid", "want two things");
+        assertTrue(TeaRules.courses(SkillLevel.NORMAL).stream().anyMatch(c -> java.util.Arrays.stream(c.wishes()).anyMatch(n -> n > 1)));
         says(said(Chapter.TEA, "The Fox's Bells"), CastleBook.count(TeaRules.BELLS) + " bells");
         says(said(Chapter.TEA, "No More Bells?"), CastleBook.count(TeaRules.SAFE) + " times");
         says(said(Chapter.TEA, "Had Enough?"), CastleBook.count(TeaRules.FOX_DONE) + " times");
@@ -186,7 +215,7 @@ class CastleBookTest {
     @Test
     void theOthersNumbersAreTheirRules() {
         says(said(Chapter.CROWN, "The Crown Game"), CastleBook.count(HuntRules.JEWELS) + " jewels");
-        says(said(Chapter.CROWN, "For Two"), CastleBook.count(HuntRules.JEWELS) + " things");
+        says(said(Chapter.CROWN, "Hide Them!"), CastleBook.count(HuntRules.JEWELS) + " things");
         says(said(Chapter.CROWN, "The End"), CastleBook.count(Goal.TIARA.target()) + " times");
         says(said(Chapter.ROSES, "The Three Roses"), CastleBook.count(CastleActivity.values().length) + " roses");
         says(said(Chapter.HOME, "Going Home"), "count to " + CastleBook.count(HomeDoor.TICKS / 20));

@@ -511,8 +511,9 @@ final class TiaraHunt implements CastleRoom {
             int beat = ticks / 20 % 6;
             Player near = beat == 3 ? kit.nearest(top(), 9) : null; // is anybody looking?
             parrot.face(near == null ? top() : kit.stage().where(near));
-            if (beat == 0) {
+            if (beat == 0) { // to be seen from the gate as well
                 parrot.hop(1);
+                kit.stage().sparkle(top().plus(0, 1.8, 0), Particle.END_ROD, 8, 0.7, 0.02);
             } else if (beat == 1) {
                 parrot.nod();
             } else if (near != null) {

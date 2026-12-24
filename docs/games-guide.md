@@ -43,7 +43,7 @@
 - Type a name that isn't a game and you read: There's no game called "nope". /hcm play shows them all.
 - [Arcade] join signs are signs in the world that read [Arcade], a game's name, and Click to play. Right-click one to open that game, with the same checks as /hcm play. A time-trial sign first asks "Warm up (3:00)" or "Go straight to the timed run" (a Dropper sign starts straight away). A golf sign opens the course screen. Join signs only work while the games are on. Only admins can make them. If anyone else writes [Arcade] on a sign, that line is wiped, so nobody can make a fake one. Join signs are waxed, so they can't be changed by accident.
 - The games open in the main worlds and in the Games world (plus any extra world the owner adds). Anywhere else you read "Games can't be played in this world."
-- While you are on a course or in a golf round, only /hcm play, /hcm leave and /hcm help work (and /hcm games, for admins). Anything else says "Finish or leave your game first — /hcm leave". Trying to open a different game says "Finish your game first (/hcm leave)."
+- While you are on a course or in a golf round, only /hcm play, /hcm leave, /hcm group, /hcm castle rules and /hcm help work (and /hcm games, for admins). Anything else says "Finish or leave your game first — /hcm leave". Trying to open a different game says "Finish your game first (/hcm leave)."
 - Games of chance can be switched off for one player. For example, a parent can ask an admin to do this. While the games are on, that player sees no Luck tab and no games of chance, and the Arcade shows them no crates and no Scratch Ticket. Card Packs still show in the pack shop, but buying one with tokens is refused. /hcm arcade odds tells them "Games of chance aren't open to you." Skill games stay open.
 - On Bedrock (phone, tablet or console), each tile's name holds the key fact, because Bedrock only shows the extra lines when you press and hold a tile. Bedrock players see plain icons instead of custom heads. They see paper tiles instead of player heads: numbered on the high scores, and named in the player picker. Some animations are shorter or slower on Bedrock. For example, the crate spin has 6 steps instead of 24, and Snake moves every half second instead of every 0.3 seconds. In mini golf, a Bedrock player's ball is a white block, unless they bought a golf ball (0.38): a bought ball shows its colour on every screen. Every invite opens a Play? screen (Not now / Yes), so nobody has to click chat or type; Bedrock players can also type /hcm play accept (or deny), or click the glowing book on the Games screen.
 
@@ -82,6 +82,8 @@
 | `/hcm play news` | Shows whether you get the new-courses line in chat: "New courses in chat: on". |
 | `/hcm play news off` | No more "New courses this week!" line in chat ("No more new-course lines in chat."). |
 | `/hcm play news on` | The line is back: "You'll see a line in chat when new courses are up." |
+| `/hcm play castle` | Takes you to Rosebell Castle. |
+| `/hcm castle rules` | How to play in Rosebell Castle, as a book to read aloud. Works anywhere, in a game too. `/hcm castle rules dance`, `tea` or `crown` opens it on that game. |
 | `/hcm leave` | Leaves the course or golf round you are in and takes you home with all your things. It also finishes a trip home that didn't finish, and hands over things kept for you. Works even while the games are off. /hcm play leave does the same. With no game: "You're not in a game." |
 | `/hcm arcade` | Opens the Arcade: your Wallet, (while the games are on) the Play row, the Prize Counter, the crates, the Scratch Ticket, Card Packs, Take a break, quests, achievements and My Looks. |
 | `/hcm arcade odds` | Shows one line for each open game of chance: what it gives back and how many plays a day, like "Ore Slots — gives back about 89 of every 100 tokens · 50 plays a day". For Twenty-One and Higher or Lower it says "the best play gives back about…". If games of chance are switched off for you: "Games of chance aren't open to you." If none are open: "No games of chance are open right now." |
@@ -1826,26 +1828,96 @@ New courses the server builds by itself: Easy Parkour, Parkour, Hard Parkour, Sk
 - Challenge: the lava keeps rising; touch it and you're out (you watch from up on the bookcase). Last one standing wins.
 - The lava never hurts, burns or spreads. No tokens; your best in each is kept.
 
-### Rosebell Castle
-
-A princess castle on its own island in the sky, made for a child who can't read yet: everything is a picture and one tap. Go in by the toy castle in the Clubhouse, the Games screen's Little ones tab, `/hcm play castle`, or Play together. Your things stay safe at home. One tap on a pink door, on the bed in the tower or on the door in your last pocket takes you back.
-
-- **Tea party.** Tap the teapot five times to lay the table. Animals hop onto the stools and each shows the food it wants. Bring it from the sideboard, eat your cake, clink the cups.
-- **Ball.** Tap a frog for its tune, then step on the glowing tiles. The music waits for you.
-- **Lost tiara.** A parrot scatters its three jewels. Look into bushes, books, vases, hat boxes and toy chests. The clouds over the cushion show the kind of thing each jewel is in, and nothing ever leads you there. Three hunts and the Rose Tiara is yours for good.
-- **How hard.** The first go at each is gentle. After that it is the rabbit's level; tap the turtle, the rabbit or the fox beside each to change it for yourself.
-- **Roses and the sky.** Tea, ball and tiara each light one of the three roses in the hall's window, and the sky moves on: morning, afternoon, sunset, and a night full of stars. A rose stays lit until all three are, over days if need be.
-- **The garden.** Everything you finish puts a flower in your hand. Tap an empty flower bed and it grows there for good. Tap a flower and it sings. With more than one to plant, just tap the next empty bed. If you go home with a flower in your hand it is planted for you. When all thirty beds are full the garden turns into fireworks, a golden bush stands by the path for ever, and the beds begin again.
-- **The bell.** With three roses the tower's bell calls. Climb up and tap the golden bell on the balcony: fireworks, and animals on little clouds that hop to the music. Tap it again when the animals have gone and the whole show plays once more. Rung too early, it shows three roses, and over each grey one the picture of what lights it.
-- **The presents.** The first time each day the bell also brings a big present. Three taps open it. Five gifts stay in the tower room and each does something when you tap it; the rocking horse can be ridden (crouch to get down). A present you didn't open waits for you, and Lady Thimble takes you to it first. After the fifth, the box holds a golden bush for the garden.
-- **Tokens.** 2 for your first tea party, ball and tiara of the day, 6 a day at most, inside the day's limit for all games.
-
-The roses, the garden and the gifts belong to everybody together. When the bell has been rung and the present is open, Lady Thimble holds up a little house: go home, and the next evening begins, also when somebody else is still in the castle.
-
 ### Little things to do in the Clubhouse (0.50.0)
 
 - The bottles on the 19th Hole's back bar can be drunk: tap one (either click, or a controller tap) and you take three gulps, then something silly happens for 20 seconds: you go tiny, super bouncy, floaty, zoomy or glowing, or you burp and hiccup, or hearts, a rainbow trail or music follow you around. Nothing hurts, and it all ends when you leave the Clubhouse. The bottle comes back on the shelf a few seconds later.
 - The way into the Game Parlor is a secret: one book in the Clubhouse's bookcases, and the server owner knows which. Crouch and tap it; a plain tap does nothing. It opens only for players who may use the Parlor (the permissions hcm.clubhouse.parlor and hcm.games.chance, both), and anyone else who gets in there some other way is put back downstairs. Nothing of the Parlor is seen or heard in the rest of the Clubhouse.
+
+## Rosebell Castle
+
+*A princess castle on its own island in the sky, made for a child who can't read yet: every moment has its picture and its sound, everything is one tap, and nothing in it can hurt or be lost.*
+
+- **Getting in:** tap the toy castle in the Clubhouse, or the castle on the Games screen's Little ones tab, or type `/hcm play castle`, or take your group there with Play together. It's free. Your things stay safe at home and come back when you leave.
+- **Getting home:** one tap on a pink door, on the bed in the tower or on the door in your last pocket, then stand still for three seconds. Walking off or tapping something else after a door or the bed means you stay. `/hcm leave` works too.
+- **The hostess:** Lady Thimble meets whoever arrives and leads the way to a game that isn't done yet. She leads to games, never to anything hidden.
+- **How to play, to read aloud:** an open book lies on a stand inside the gate and beside each of the three games. Tap it and it opens on the screen, on that game. It has short pages to read to a small child: how each game starts, what to do, what the pictures mean, what two can do and how it ends. `/hcm castle rules` opens the same book anywhere (`/hcm castle rules dance`, `tea` or `crown` opens it on that game). No item is given, and closing it is all it takes.
+
+### The turtle, the rabbit and the fox
+
+Beside each game sit three animals that say how hard it is: the turtle on a green stand with one star (Easy), the rabbit on yellow with two (Medium), the fox on red with three (Hard). The one with the crown is what is played, and it is the same for everybody in the castle.
+
+- Tap the turtle and it is chosen at once.
+- Tap the rabbit or the fox and it only hops and shows hearts, with small pictures of what is different there. A moment later a green play button appears over it, and a tap on that chooses it. Anyone whose own last finished game was at that level or a harder one needs one tap.
+- Too hard? Tap an easier animal in the middle of a game and it gets easier soon after. If somebody else in the castle chose the harder one for this game, they have to tap the easier one too.
+- On the fox, somebody who never chose it only helps the one who did: their mistakes cost nothing.
+
+**The first time is short.** A game played on the turtle by people who have never finished it is a little one, so a small child soon reaches the happy end: half a dance, one small course at tea, one jewel. It counts like any other. If somebody who takes part has finished it before, it is a whole one.
+
+| | Turtle (Easy) | Rabbit (Medium) | Fox (Hard) |
+|---|---|---|---|
+| **The dance** | The next tile always glows. 12 steps (6 the first time). | Shows 3 tiles, then you dance them from memory. 12 steps. | Shows 5 tiles, then 7. Three bells. 12 steps. |
+| **The tea party** | The wishes stay open. 2 courses (1 the first time). | The wishes close; tap an animal to see its wish again. 3 courses. | Each wish is shown once, and later on animals swap seats. Three bells. Up to 7 courses. |
+| **The crown game** | Three jewels not far off (one the first time). | Three jewels anywhere in the castle and its garden. | The same, further apart, and the clouds don't say what they are in. |
+
+### The dance
+
+*Simon Says with your feet.*
+
+- **Start:** in the ballroom, on the right of the hall, tap one of the three frogs on the stage. Each has its own tune. A pair of shoes hops to a tile on the floor: stand on it and the dance begins.
+- **Dance:** every right step plays the next bit of the tune and lights the big lamp a bit more. The shoes mean "step here". An eye means "only look". An eye with an arrow round it over the frog means "tap me and you see it again".
+- **Mistakes:** a wrong tile only boops, and what is left is shown again. Nothing is timed and no step is taken back.
+- **If nobody steps:** on the rabbit it is shown again by itself, and after the second time the next tile lights up and waits. On the fox it is shown once more in each part, for no bell.
+- **The fox's three bells:** a wrong step takes one, and so does asking to see it again. With none left, the next mistake turns it into the rabbit's dance, so everybody gets to the end.
+- **For two:** be in the ballroom together when the frog is tapped. One has pink shoes, one blue; when one goes left, the other goes right, and it goes on when both are there. On the fox each sees only every other step and has to watch the other's feet and go the opposite way.
+- **The end:** after the last step the middle turns to gold. Whoever danced steps on it, and everybody bows to them.
+
+### The tea party
+
+- **Start:** in the tea room, on the left of the hall, five taps on the table lay it. Animals hop onto the stools. Tap the silver lid.
+- **Serve:** clouds over the animals show the food they would like. Tap that food on the sideboard and it is in your hand; tap the animal and it eats. A wrong food gets a giggle, and you fetch another. Some animals want two things. When all have eaten a new lid comes: tap it for the next course.
+- **The rabbit:** the clouds close after a few seconds, or when you go to the sideboard. Tap an animal to see its wish again as often as you like. If nobody does anything they open again by themselves.
+- **The fox:** the animals show their wishes one after another, once. Ring one of the three bells and they show them again; that bell is gone. A wrong food takes a bell too, and a course with neither gives one back. In the first two courses nobody can lose: with no bells left the wishes just stay open. After those, one more mistake ends the meal. After four courses, which count as having done it, a cake stands on the table: tap it twice to stop there.
+- **For two:** both can serve. Or, not on the fox, one sits down on a free stool with empty hands, picks a food from the pictures, and the other brings it. Any step gets you up again.
+- **The end:** always cake. Three taps eat yours, one more tap clinks your cup.
+
+### The crown game
+
+- **Start:** tap the crown on its cushion in the hall. A cheeky parrot flies off with it and its three jewels go and hide. Before anybody's first time a big crown with a tapping hand hangs over the cushion, and the parrot already sits beside it.
+- **Look:** tap bushes, bookcases, vases, hat boxes and toy chests to look inside. A jewel that is found flies back to the cushion by itself. Clouds over the cushion show what kind of thing each jewel is in (on the fox only the jewels). Which one it is, nobody tells, and nothing in the castle ever leads you there.
+- **For somebody new,** Lady Thimble shows how to look inside things, and shows it again if nobody does anything for a while.
+- **For two:** look together, and any find counts for both. Or tap the little jewel box beside the cushion before a game begins and hide the three jewels yourself while the other looks away. After three minutes the castle hides whatever is left.
+- **The end:** the parrot brings the crown back and is sorry. Tap it, and Lady Thimble crowns everybody who looked. Three times (by default), and the Rose Tiara is yours for good.
+
+### Running off is fine
+
+A dance or a tea party that everybody has walked away from goes to sleep, and is where it was when they come back, for no bell. The crown game just waits. It lasts as long as somebody who took part is still in the castle. In the hall's window a game left in the middle is a pink bud; and when they have finished something else, Lady Thimble holds up its picture with a hand on it, once. Tap her and she leads the way back.
+
+### The roses, the flowers and the evening
+
+- Each of the three games lights one of the three roses in the hall's big window, and the sky moves on from morning towards night. A rose stays lit until all three are, over days if need be.
+- Under each rose a small turtle, rabbit and fox stand in stone until somebody has finished that level.
+- Everything you finish puts a flower in your hand. Tap an empty bed in the garden and it grows there; tap a flower and it sings. If you go home with one in your hand, it is planted for you.
+- When all three roses are lit, listen: something up in the tower calls. What it is, this guide doesn't tell.
+- The roses, the garden and what comes of them belong to everybody together.
+- **Tokens:** 2 for your first dance, tea party and crown game of the day, each, at most 6 a day (by default), inside the day's limit for all skill games.
+
+### Dressing up
+
+- Any big mirror opens the Wardrobe: there is one in the castle's gallery, one in the Clubhouse, and whoever comes in plain clothes finds one beside the path. `/hcm wardrobe` opens it anywhere outside a game.
+- It has two pages for everybody: crowns, dresses, shoes and wings; and hats, suits, shoes and capes. Tap a thing to put it on, tap it again to take it off. Some are yours from the start, some cost tokens, and some you earn by doing things.
+- **A Wardrobe Mirror for your own room.** At a crafting table: any small flower in the top middle, glass in the two squares under it, and a gold ingot in each of the other six. `/hcm wardrobe mirror` shows it as a picture. It is three blocks tall. Tap it for the Wardrobe; crouch and hit it to take it down.
+
+### The Unicorn Flute
+
+- A unicorn of your own is in the Wardrobe (150 tokens by default).
+- Whoever has one has a rainbow flute in their hot bar whenever they are at home. It can't be lost, dropped or used up. If the hot bar is full, the last thing in it that can move makes room.
+- Right-click to play it (on a controller, the left trigger). Your unicorn comes galloping, whinnies and lowers its head. Right-click it to ride. The very first time it comes by itself, soon after you are home.
+- Indoors or in a cave it waits outside, and a glittering trail leads you to it. If there is no way out close by, a picture says to go outside.
+- In the castle, the Clubhouse and the games it can't come: a picture shows it waiting at home.
+
+### For the grown-up who runs it
+
+`/hcm games castle story [player]` (admin) tells how it went: the last six visits in plain lines (which games were begun, which were finished, and where the others stopped), and then for each game how often it was begun and finished and where most stop. It remembers the last 40 visits. Players never see it. `/hcm games castle status` has the last visit in one line, and `/hcm games castle level <player> <tea|ball|tiara> [easy|normal|hard]` sets how hard a game is.
 
 ## The older Arcade games
 

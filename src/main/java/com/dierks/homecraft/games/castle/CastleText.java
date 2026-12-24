@@ -19,7 +19,7 @@ public final class CastleText {
     public static final String MOVED = "&7A castle is being built there, so we moved you somewhere safe.";
 
     public static final String WELCOME = "&dWelcome to Rosebell Castle! &7A pink door, the bed in the tower or the door in"
-            + " your last pocket takes you home.";
+            + " your last pocket takes you home. The open books tell how to play (or /hcm castle rules).";
     /** The arrival's title: a picture, and the name for whoever reads. */
     public static final String WELCOME_BIG = "&d❀";
     public static final String WELCOME_SMALL = "&fRosebell Castle";
@@ -32,6 +32,9 @@ public final class CastleText {
     public static final String IDLE_HOME = "&7You were quiet for a while, so the castle sent you home.";
     public static final String RESTART_HOME = "&7The server restarts in a minute, so the castle sent you home.";
     public static final String BACK_IN_CLUB = "&7Back in the Clubhouse!";
+
+    /** Over the open books, for a grown-up who stands before one. */
+    public static final String BOOK = "&f&lHow to play";
 
     /** Beside the mirror that is there for whoever came in plain clothes. */
     public static final String DRESS_UP = "&d❀ &7Tap the mirror to dress up!";

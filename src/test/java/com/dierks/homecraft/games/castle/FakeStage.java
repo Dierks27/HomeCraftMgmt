@@ -638,6 +638,11 @@ final class FakeStage implements CastleStage, CastleScreens {
         screens.add("wardrobe" + (page == null ? "" : " " + page));
     }
 
+    @Override
+    public void read(Player player, CastleBook.Chapter chapter) {
+        screens.add("book" + (chapter == null ? "" : " " + chapter.id()));
+    }
+
     // ---- questions ------------------------------------------------------------------------------------------------------------------
 
     /** The models (or plain things) this player sees now. */

@@ -47,8 +47,8 @@ import java.util.logging.Level;
  *       server set up for the games? It only reads ({@link GamesCheck})</li>
  * </ul>
  *
- * <p>A player inside a world game may use only {@code play}, {@code leave}, {@code games} and
- * {@code help} ({@link #refuseInSession}): every other {@code /hcm} screen could hand them items
+ * <p>A player inside a world game may use only {@code play}, {@code leave}, {@code games}, {@code castle}
+ * (a book to read, {@link CastleCommand}) and {@code help} ({@link #refuseInSession}): every other {@code /hcm} screen could hand them items
  * or take them somewhere the session can't follow.
  *
  * <p>Parent and admin controls act on offline players too (a child who isn't on), resolved from
@@ -64,7 +64,8 @@ public final class GamesCommand {
     public static final String ADMIN = "hcm.games.admin";
 
     /** What a player in a world session may still use under {@code /hcm}. */
-    static final Set<String> IN_SESSION = Set.of("play", "leave", "games", "help", "group", "together");
+    static final Set<String> IN_SESSION = Set.of("play", "leave", "games", "help", "group", "together",
+            "castle"); // the castle's book is only shown
     /** The {@code /hcm group} words (0.68.0), in the order help and tab completion list them. */
     static final List<String> GROUP_WORDS = List.of("leave", "ask", "yes", "no", "notthis", "go", "end", "who", "family");
     /** The {@code /hcm games} verbs, in the order help and tab completion list them. */

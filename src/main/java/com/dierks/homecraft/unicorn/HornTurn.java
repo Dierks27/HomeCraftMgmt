@@ -39,6 +39,10 @@ final class HornTurn {
     static final float NECK_FORWARD = 0.825f;
     static final float NECK_UP = -0.07f;
 
+    /** How far the head is bowed while a horse grazes (degrees: from 30 to 125 in the model), and its neck's root with it (blocks). */
+    static final float GRAZING = 95f;
+    static final float GRAZING_DROP = 0.48f;
+
     /** Where the horn stands (from the seat, its own forward) and how it is tilted. */
     record Pose(Vector3f place, Quaternionf turn) {
     }
@@ -97,5 +101,11 @@ final class HornTurn {
         Quaternionf neck = new Quaternionf().rotateX((float) Math.toRadians(bow));
         Vector3f root = new Vector3f(0, NECK_UP, NECK_FORWARD);
         return new Pose(place.sub(root).rotate(neck).add(root), new Quaternionf(neck).mul(lean));
+    }
+
+    /** {@link #pose} on the head of a horse that grazes: bowed all the way and let down to the grass. */
+    static Pose grazing(float forward, float up, float tilt, float lift) {
+        Pose bowed = pose(forward, up, tilt, lift, GRAZING);
+        return new Pose(bowed.place().sub(0, GRAZING_DROP, 0), bowed.turn());
     }
 }

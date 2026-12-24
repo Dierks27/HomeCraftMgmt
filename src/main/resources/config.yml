@@ -3613,11 +3613,12 @@ dressup:
 # ---------------------------------------------------------------------
 #  The unicorn
 #  A white horse with a horn, a pastel mane and a sparkle trail, called with
-#  the Unicorn Horn (right-click; never used up) or /hcm unicorn. It appears
-#  beside its owner tamed and saddled, comes when called again, and goes when
-#  they log off, change world or leave it far behind. One each. It can't be
-#  hurt, leashed, bred or kept, drops nothing, and only its owner rides it.
-#  Not in HCM games, the Clubhouse or the Hub. Its horn stays with its
+#  the Unicorn Flute (right-click; never used up) or /hcm unicorn. It comes
+#  running to its owner tamed and saddled, waits outside for one in a house,
+#  and goes when they log off, change world or leave it far behind. One
+#  each. It can't be hurt, leashed, bred or kept, drops nothing, and only
+#  its owner rides it. Not in HCM games, the Clubhouse or the Hub. Whoever
+#  has a unicorn has its flute whenever they are at home; it stays with its
 #  owner (no chest, no dropping) and can't be sold. A player without the
 #  hcm.unicorn.use permission can't call or ride one.
 #  Admins: /hcm unicorn give|take <player> | dismiss [player|all] | status.
@@ -3635,7 +3636,7 @@ unicorn:
   trail: true                   # sparkles behind it while it runs
   flowers: true                 # flowers bloom behind it for a moment (pictures only; no blocks change)
   follow: true                  # it walks after its owner while they are on foot
-  come_distance: 24             # called from further than this (6-128 blocks), it appears beside you instead of walking
+  come_distance: 24             # called from further than this (6-128 blocks), it comes running from somewhere nearer
   # Falls. The unicorn itself is never hurt. false: its rider falls as on any horse (nothing up to
   # six blocks, hurt beyond that), so it is no free way down a cliff in survival. true: a rider on
   # it never takes fall damage at all, which is kinder to a small child and an advantage to anyone else.

@@ -15,7 +15,7 @@ import java.util.Locale;
 import java.util.logging.Level;
 
 /**
- * {@code /hcm unicorn}: call your unicorn (the same as its horn; {@link UnicornService#USE}); and for admins (hcm.admin)
+ * {@code /hcm unicorn}: call your unicorn (the same as its flute; {@link UnicornService#USE}); and for admins (hcm.admin)
  * {@code give <player>}, {@code take <player>}, {@code dismiss [player|all]} and {@code status}. The words are checked
  * before the plugin is touched ({@link #argsError}).
  */
@@ -71,7 +71,7 @@ public final class UnicornCommand {
                 return;
             }
             if (args.length < 2) {
-                unicorns.call(player, true);
+                unicorns.call(player);
             } else if (unicorns.dismiss(player.getUniqueId())) {
                 player.sendMessage(Text.of("&dYour unicorn trots off. &7Call it again any time."));
             } else {
@@ -111,6 +111,10 @@ public final class UnicornCommand {
                     sender.sendMessage(Text.of(changed ? (give ? "&aGave &f" + target.getName() + " &aa unicorn."
                             : "&aTook &f" + target.getName() + "&a's unicorn back.") : "&7Nothing changed: "
                             + target.getName() + (give ? " has a unicorn already." : " has no unicorn.")));
+                    if (give && unicorns.fluteWaits(target.getUniqueId())) {
+                        sender.sendMessage(Text.of("&7They are in a game now: the Unicorn Flute is in their things when"
+                                + " they come home."));
+                    }
                 } catch (SQLException | RuntimeException e) {
                     plugin.getLogger().log(Level.WARNING, "Unicorn: the give/take for " + args[2] + " couldn't be"
                             + " written", e);

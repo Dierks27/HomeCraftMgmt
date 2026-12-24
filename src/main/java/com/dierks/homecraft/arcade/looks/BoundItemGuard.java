@@ -72,8 +72,8 @@ import java.util.logging.Level;
  * player's own sweeps keep it there; one that reaches a container's close or the ground anyway has its keys taken
  * out, and the rest of what it holds stays.
  *
- * <p>The Unicorn Horn ({@link UnicornItems#isCall}) is guarded as a key is: a new one is handed out free whenever its
- * owner calls without one, so one that could be left in a chest would be a chest full of them. It is no key otherwise
+ * <p>The Unicorn Flute ({@link UnicornItems#isCall}) is guarded as a key is: a new one is handed out free whenever its
+ * owner is at home without one, so one that could be left in a chest would be a chest full of them. It is no key otherwise
  * (no sweep of My Looks, no owner on it): only {@link #stays} knows it.
  */
 public final class BoundItemGuard implements Listener {
@@ -103,7 +103,7 @@ public final class BoundItemGuard implements Listener {
         }
         event.setCancelled(true);
         Player player = event.getPlayer();
-        player.sendMessage(Text.of(UnicornItems.isCall(stack) ? "&7Your Unicorn Horn stays with you."
+        player.sendMessage(Text.of(UnicornItems.isCall(stack) ? "&7Your Unicorn Flute stays with you."
                 : bound ? "&7Your " + name(stack) + " stays with you. Take it off in My Looks."
                 : "&7Your " + name(inside.get(0).key().id()) + " is inside that, and it stays with you. Take it out"
                 + " first."));
@@ -260,7 +260,7 @@ public final class BoundItemGuard implements Listener {
         if (GuardRules.entityRefused(kind, carriesKey(hand))) {
             event.setCancelled(true);
             if (UnicornItems.isCall(hand)) {
-                return; // no word: a click with the horn calls the unicorn, whatever it is on (UnicornService.onTap)
+                return; // no word: a click with the flute calls the unicorn, whatever it is on (UnicornService.onTap)
             }
             event.getPlayer().sendMessage(Text.of("&7That stays with you."));
             Sounds.refused(event.getPlayer());
@@ -293,7 +293,7 @@ public final class BoundItemGuard implements Listener {
         }
         Player player = event.getPlayer();
         PlayerInventory inv = player.getInventory();
-        // The Unicorn Horn is always about, so it stops only the click that would really take it: with it in the hand
+        // The Unicorn Flute is always about, so it stops only the click that would really take it: with it in the hand
         // (never at a bookshelf, which takes books alone), or in the hot bar at a powered shelf, which swaps the lot.
         boolean powered = block.getBlockData() instanceof Powerable p && p.isPowered();
         boolean handBound = carriesKey(event.getItem())
@@ -345,7 +345,7 @@ public final class BoundItemGuard implements Listener {
         return stays(item) || !keysInside(item).isEmpty();
     }
 
-    /** What stays with its owner: a bound key, or the Unicorn Horn. */
+    /** What stays with its owner: a bound key, or the Unicorn Flute. */
     static boolean stays(ItemStack item) {
         return PrizeService.bound(item) || UnicornItems.isCall(item);
     }
@@ -353,7 +353,7 @@ public final class BoundItemGuard implements Listener {
     /** What the log calls it. */
     private static String sweptId(ItemStack item) {
         String id = TokenPrizes.prizeId(item);
-        return id != null ? id : UnicornItems.isCall(item) ? "Unicorn Horn" : "?";
+        return id != null ? id : UnicornItems.isCall(item) ? "Unicorn Flute" : "?";
     }
 
     /** The keys inside a bundle or a shulker box, found by the sweep's own walk; empty for anything else. */

@@ -14,7 +14,7 @@ import java.util.function.Predicate;
  */
 public final class UnicornRules {
 
-    /** A unicorn nearer than this just whinnies; further, it comes to its rider's side (blocks). */
+    /** A unicorn nearer than this just answers; further, it comes running (blocks). */
     public static final double BESIDE = 5.0;
     /** A unicorn left this far behind by a rider on foot is sent away (blocks). */
     public static final double LEFT_BEHIND = 48.0;
@@ -28,6 +28,25 @@ public final class UnicornRules {
 
     // ---- where -----------------------------------------------------------------------------------------------------
 
+    /** Why a unicorn doesn't come. */
+    public enum No {
+        RESTING("The unicorns are resting."),
+        NOT_YOURS("You don't have a unicorn yet."),
+        NOT_NOW("Not right now."),
+        /** In a game, the castle, the Clubhouse, or a world that isn't one of the unicorn's. */
+        AT_HOME("Your unicorn is at home! Play your flute there.");
+
+        private final String words;
+
+        No(String words) {
+            this.words = words;
+        }
+
+        public String words() {
+            return words;
+        }
+    }
+
     /**
      * Why a unicorn can't be called here, or {@code null} when it can.
      *
@@ -40,59 +59,88 @@ public final class UnicornRules {
      * @param gamesWorld    they stand in a Games world
      * @param worldAllowed  the world is one of the unicorn's ({@code unicorn.worlds}; empty: the economy's)
      */
-    public static String refusal(boolean enabled, boolean owns, boolean dead, boolean spectator, boolean inSession,
-                                 boolean homeFromGames, boolean gamesWorld, boolean worldAllowed) {
+    public static No refusal(boolean enabled, boolean owns, boolean dead, boolean spectator, boolean inSession,
+                             boolean homeFromGames, boolean gamesWorld, boolean worldAllowed) {
         if (!enabled) {
-            return "The unicorns are resting.";
+            return No.RESTING;
         }
         if (!owns) {
-            return "You don't have a unicorn yet.";
+            return No.NOT_YOURS;
         }
         if (dead || spectator) {
-            return "Not right now.";
+            return No.NOT_NOW;
         }
-        if (inSession || !homeFromGames || gamesWorld) {
-            return "Your unicorn waits outside. It can't come into the games.";
-        }
-        if (!worldAllowed) {
-            return "Your unicorn can't come to this world.";
+        if (inSession || !homeFromGames || gamesWorld || !worldAllowed) {
+            return No.AT_HOME;
         }
         return null;
     }
 
-    // ---- the horn in the hand ----------------------------------------------------------------------------------------
+    // ---- the flute in the bag ----------------------------------------------------------------------------------------
 
-    /** What a right-click with the Unicorn Horn does. */
-    public enum HornTap {
+    /** What a look at somebody's things finds to do about their flute. */
+    public enum Flute {
+        /** Nothing: they have it, or have no unicorn, or a game holds their things. */
+        LEAVE,
+        /** They should have one and don't. */
+        GIVE,
+        /** They have no unicorn (any more): what they carry goes. */
+        TAKE
+    }
+
+    /**
+     * What to do about somebody's flute: whoever has a unicorn has it whenever they are at home.
+     *
+     * @param known  their rows are read (nothing is done about somebody not known yet)
+     * @param owns   the unicorn is theirs
+     * @param on     the unicorns are on for them
+     * @param home   home from every game and not in a Games world, long enough for their own things to be back
+     * @param alive  alive, and no spectator
+     * @param has    they carry one
+     */
+    public static Flute flute(boolean known, boolean owns, boolean on, boolean home, boolean alive, boolean has) {
+        if (!known) {
+            return Flute.LEAVE;
+        }
+        if (!owns) {
+            return has ? Flute.TAKE : Flute.LEAVE;
+        }
+        return on && home && alive && !has ? Flute.GIVE : Flute.LEAVE;
+    }
+
+    // ---- the flute in the hand ----------------------------------------------------------------------------------------
+
+    /** What a right-click with the Unicorn Flute does. */
+    public enum FluteTap {
         /** It calls the unicorn, and the click does nothing else. */
         CALL,
-        /** The block's own click happens (a door opens, a chest, a bed, a button) and the horn does nothing. */
+        /** The block's own click happens (a door opens, a chest, a bed, a button) and the flute does nothing. */
         THE_BLOCKS
     }
 
     /**
-     * What a right-click with the horn does: it calls, except on a block that does something when clicked, which
-     * keeps its click, so a child with the horn in her hand still opens doors. Sneaking calls even there, as sneaking
+     * What a right-click with the flute does: it calls, except on a block that does something when clicked, which
+     * keeps its click, so a child with the flute in her hand still opens doors. Sneaking calls even there, as sneaking
      * uses any item on such a block.
      *
      * @param onBlock      the click is on a block (not the air)
      * @param interactable that block does something when clicked ({@code Material.isInteractable})
      * @param sneaking     the player is sneaking
      */
-    public static HornTap hornTap(boolean onBlock, boolean interactable, boolean sneaking) {
-        return onBlock && interactable && !sneaking ? HornTap.THE_BLOCKS : HornTap.CALL;
+    public static FluteTap fluteTap(boolean onBlock, boolean interactable, boolean sneaking) {
+        return onBlock && interactable && !sneaking ? FluteTap.THE_BLOCKS : FluteTap.CALL;
     }
 
     /**
-     * The horns in a player's things that are too many: every place in {@code things} that holds one, but the first; all
-     * of them for a player who has no unicorn ({@code keepOne} false). A horn is only a way to call, and a lost one is
-     * made again free, so a second one is never worth keeping and one horn is all there ever is.
+     * The flutes in a player's things that are too many: every place in {@code things} that holds one, but the first; all
+     * of them for a player who has no unicorn ({@code keepOne} false). A flute is only a way to call, and a lost
+     * one is made again free, so a second one is never worth keeping and one is all there ever is.
      */
-    public static <T> List<Integer> spareHorns(List<T> things, Predicate<T> horn, boolean keepOne) {
+    public static <T> List<Integer> spareFlutes(List<T> things, Predicate<T> flute, boolean keepOne) {
         List<Integer> spare = new ArrayList<>();
         boolean kept = !keepOne;
         for (int i = 0; i < things.size(); i++) {
-            if (horn.test(things.get(i))) {
+            if (flute.test(things.get(i))) {
                 if (kept) {
                     spare.add(i);
                 }
@@ -129,13 +177,13 @@ public final class UnicornRules {
 
     /** What a call does. */
     public enum Call {
-        /** No unicorn of theirs is out: one appears beside them. */
+        /** No unicorn of theirs is out: one comes running from some way off. */
         APPEAR,
-        /** Theirs is near: it whinnies (and nothing moves). */
+        /** Theirs is near: it answers with a whinny and a hop. */
         GREET,
-        /** Theirs is in sight but not beside them: it comes to their side. */
+        /** Theirs is in sight but not beside them: it comes running. */
         COME,
-        /** Theirs is far away or in another world: it is sent away and a new one appears beside them. */
+        /** Theirs is far away or in another world: it is sent away there and comes running here. */
         AGAIN,
         /** They are riding it: nothing to do. */
         RIDING

@@ -399,8 +399,8 @@ public final class GraveService {
     }
 
     /**
-     * Prizes, game kit items, courier packages, the Magic Wand and the Unicorn Horn: their own modules decide, never the grave. (The
-     * horn stays with its owner through a death; at an ordinary death the unicorns' own listener has taken it out of
+     * Prizes, game kit items, courier packages, the Magic Wand and the Unicorn Flute: their own modules decide, never the grave. (The
+     * flute stays with its owner through a death; at an ordinary death the unicorns' own listener has taken it out of
      * the drops already, and at a keep-inventory death that makes a grave this is what keeps it out of the grave.)
      */
     static boolean ownHandling(ItemStack item) {

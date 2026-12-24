@@ -2,8 +2,10 @@ package com.dierks.homecraft.unicorn;
 
 import com.dierks.homecraft.unicorn.UnicornRules.Book;
 import com.dierks.homecraft.unicorn.UnicornRules.Call;
+import com.dierks.homecraft.unicorn.UnicornRules.Flute;
+import com.dierks.homecraft.unicorn.UnicornRules.FluteTap;
 import com.dierks.homecraft.unicorn.UnicornRules.Follow;
-import com.dierks.homecraft.unicorn.UnicornRules.HornTap;
+import com.dierks.homecraft.unicorn.UnicornRules.No;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -23,6 +25,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class UnicornRulesTest {
 
+    /**
+     * In a game, the castle or the Clubhouse she is told where her unicorn is and what to do. It used to say that it
+     * "waits outside" (0.68 to 0.75): she went out of the castle and home, looked all over the town and didn't find it.
+     */
     @Test
     void whereAUnicornMayBeCalled() {
         assertNull(UnicornRules.refusal(true, true, false, false, false, true, false, true), "at home, hers");
@@ -30,15 +36,15 @@ class UnicornRulesTest {
         assertNotNull(UnicornRules.refusal(true, false, false, false, false, true, false, true), "not hers yet");
         assertNotNull(UnicornRules.refusal(true, true, true, false, false, true, false, true), "dead");
         assertNotNull(UnicornRules.refusal(true, true, false, true, false, true, false, true), "spectating");
-        String game = UnicornRules.refusal(true, true, false, false, true, false, true, true);
-        assertNotNull(game, "in a running HCM game");
-        assertTrue(game.contains("games"), game);
-        assertNotNull(UnicornRules.refusal(true, true, false, false, false, false, false, true),
+        assertEquals(No.AT_HOME, UnicornRules.refusal(true, true, false, false, true, false, true, true),
+                "in a running HCM game");
+        assertEquals(No.AT_HOME, UnicornRules.refusal(true, true, false, false, false, false, false, true),
                 "on the way back from a game");
-        assertNotNull(UnicornRules.refusal(true, true, false, false, false, true, true, true),
+        assertEquals(No.AT_HOME, UnicornRules.refusal(true, true, false, false, false, true, true, true),
                 "standing in a Games world with no session");
-        assertNotNull(UnicornRules.refusal(true, true, false, false, false, true, false, false),
+        assertEquals(No.AT_HOME, UnicornRules.refusal(true, true, false, false, false, true, false, false),
                 "not one of the unicorn's worlds");
+        assertEquals("Your unicorn is at home! Play your flute there.", No.AT_HOME.words());
         // the first reason that applies is the one she is told
         assertEquals(UnicornRules.refusal(false, false, true, true, true, false, true, false),
                 UnicornRules.refusal(false, true, false, false, false, true, false, true));
@@ -87,17 +93,17 @@ class UnicornRulesTest {
     }
 
     /**
-     * With the horn in her hand she still opens doors. Before, every right-click with it was cancelled and called the
+     * With the flute in her hand she still opens doors. Before, every right-click with it was cancelled and called the
      * unicorn, so a door, a chest, a bed or a button did nothing until she changed slot, which nobody can tell a child
      * who can't read.
      */
     @Test
-    void theHornLeavesADoorsClickToTheDoor() {
-        assertEquals(HornTap.CALL, UnicornRules.hornTap(false, false, false), "into the air");
-        assertEquals(HornTap.CALL, UnicornRules.hornTap(true, false, false), "on grass, on a wall");
-        assertEquals(HornTap.THE_BLOCKS, UnicornRules.hornTap(true, true, false), "a door, a chest, a bed, a button");
-        assertEquals(HornTap.CALL, UnicornRules.hornTap(true, true, true), "sneaking uses the item, as for any item");
-        assertEquals(HornTap.CALL, UnicornRules.hornTap(false, true, false), "no block, whatever else is said");
+    void theFluteLeavesADoorsClickToTheDoor() {
+        assertEquals(FluteTap.CALL, UnicornRules.fluteTap(false, false, false), "into the air");
+        assertEquals(FluteTap.CALL, UnicornRules.fluteTap(true, false, false), "on grass, on a wall");
+        assertEquals(FluteTap.THE_BLOCKS, UnicornRules.fluteTap(true, true, false), "a door, a chest, a bed, a button");
+        assertEquals(FluteTap.CALL, UnicornRules.fluteTap(true, true, true), "sneaking uses the item, as for any item");
+        assertEquals(FluteTap.CALL, UnicornRules.fluteTap(false, true, false), "no block, whatever else is said");
     }
 
     /**
@@ -128,17 +134,35 @@ class UnicornRulesTest {
     }
 
     /**
-     * Horns never pile up: one in her things is all there is. The guard keeps it out of chests and off the ground
-     * ({@code GuardRulesTest} has its table); this is what clears a second one, and the horn of someone whose unicorn
+     * Flutes never pile up: one in her things is all there is. The guard keeps it out of chests and off the ground
+     * ({@code GuardRulesTest} has its table); this is what clears a second one, and the flute of someone whose unicorn
      * was taken back.
      */
     @Test
-    void oneHornIsAllThereEverIs() {
-        List<String> bag = Arrays.asList("horn", null, "bread", "horn", "horn");
-        assertEquals(List.of(3, 4), UnicornRules.spareHorns(bag, "horn"::equals, true), "the first stays");
-        assertEquals(List.of(0, 3, 4), UnicornRules.spareHorns(bag, "horn"::equals, false), "no unicorn, no horn");
-        assertEquals(List.of(), UnicornRules.spareHorns(Arrays.asList(null, "bread", "horn"), "horn"::equals, true));
-        assertEquals(List.of(), UnicornRules.spareHorns(List.<String>of(), "horn"::equals, false));
+    void oneFluteIsAllThereEverIs() {
+        List<String> bag = Arrays.asList("flute", null, "bread", "flute", "flute");
+        assertEquals(List.of(3, 4), UnicornRules.spareFlutes(bag, "flute"::equals, true), "the first stays");
+        assertEquals(List.of(0, 3, 4), UnicornRules.spareFlutes(bag, "flute"::equals, false), "no unicorn, no flute");
+        assertEquals(List.of(), UnicornRules.spareFlutes(Arrays.asList(null, "bread", "flute"), "flute"::equals, true));
+        assertEquals(List.of(), UnicornRules.spareFlutes(List.<String>of(), "flute"::equals, false));
+    }
+
+    /**
+     * Whoever has a unicorn has the flute whenever they are at home. She bought hers in the castle, where nothing is
+     * given, and nothing gave it to her afterwards.
+     */
+    @Test
+    void theFluteIsThereWheneverSheIsAtHome() {
+        assertEquals(Flute.LEAVE, UnicornRules.flute(true, true, true, false, true, false), "in the castle: not yet");
+        assertEquals(Flute.GIVE, UnicornRules.flute(true, true, true, true, true, false), "home: there it is");
+        assertEquals(Flute.LEAVE, UnicornRules.flute(true, true, true, true, true, true), "one is enough");
+        assertEquals(Flute.LEAVE, UnicornRules.flute(true, true, true, true, false, false), "dead: when she is back");
+        assertEquals(Flute.LEAVE, UnicornRules.flute(true, true, false, true, true, false), "the unicorns are off");
+        assertEquals(Flute.LEAVE, UnicornRules.flute(true, true, false, true, true, true), "off takes nothing away");
+        assertEquals(Flute.LEAVE, UnicornRules.flute(false, false, true, true, true, true),
+                "not read yet: hers is never taken because the database was slow");
+        assertEquals(Flute.TAKE, UnicornRules.flute(true, false, true, true, true, true), "an admin took it back");
+        assertEquals(Flute.LEAVE, UnicornRules.flute(true, false, true, true, true, false), "never had one");
     }
 
     /** A hop never hurts: even the highest the config allows (jump 1.0) is under what a horse falls unhurt. */

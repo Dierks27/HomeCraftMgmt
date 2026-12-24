@@ -1,6 +1,7 @@
 package com.dierks.homecraft.unicorn;
 
 import com.dierks.homecraft.pack.DressArt;
+import com.dierks.homecraft.pack.FluteArt;
 import com.dierks.homecraft.util.Text;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.DyedItemColor;
@@ -23,11 +24,12 @@ import java.util.UUID;
  * The unicorn's items and tags.
  *
  * <ul>
- *   <li><b>The Unicorn Horn</b> you hold ({@link #call}): a goat horn (what a player without HCM's pack sees) tagged
- *   {@link #CALL}, drawn by the pack as a unicorn's head ({@code hcm:unicorn_call}). A right-click calls your unicorn;
- *   it is never used up, and it is only a way to call: the unicorn itself is a row in the database, so a lost horn is
- *   given again from the Wardrobe. It stays with its owner: {@code arcade.looks.BoundItemGuard} lets it into no chest,
- *   no frame and onto no ground (her own ender chest is fine), so horns never pile up.</li>
+ *   <li><b>The Unicorn Flute</b> you hold ({@link #call}): a goat horn (what a player without HCM's pack sees) tagged
+ *   {@link #CALL}, drawn by the pack as a flute ({@code hcm:unicorn_flute}). A right-click plays it and calls your
+ *   unicorn; it is never used up, and it is only a way to call: the unicorn itself is a row in the database, and whoever
+ *   has one has the flute whenever they are at home ({@link UnicornFlutes}). It stays with its owner: {@code
+ *   arcade.looks.BoundItemGuard} lets it into no chest, no frame and onto no ground, so flutes never pile up. Up to
+ *   0.75 it was a Unicorn Horn; one of those becomes a flute when it is seen ({@link #old}).</li>
  *   <li><b>The coat</b> ({@link #coat}): the horse armour the unicorn wears, worth no armour, whose {@code equippable}
  *   names the equipment asset {@code hcm:unicorn} (a {@code horse_body} layer: the rainbow mane and tail, the golden
  *   hooves). A viewer without the pack is drawn nothing for it: a plain white horse.</li>
@@ -37,12 +39,14 @@ import java.util.UUID;
  */
 public final class UnicornItems {
 
-    /** On the item that calls a unicorn. */
+    /** On the item that calls a unicorn: {@link #FLUTE}, or 1 on the horn it was before. */
     public static final NamespacedKey CALL = key("unicorn_call");
     /** On a unicorn: its owner's UUID. Never saved; one that loads with a chunk is a leftover. */
     public static final NamespacedKey UNICORN = key("unicorn");
     /** On a part of a unicorn (its horn, a flower behind it): what it is. */
     public static final NamespacedKey PART = key("unicorn_part");
+
+    private static final byte FLUTE = 2;
 
     private UnicornItems() {
     }
@@ -51,13 +55,13 @@ public final class UnicornItems {
         return new NamespacedKey("homecraftmanagement", name);
     }
 
-    /** The Unicorn Horn, in the pack's look for a holder who is drawn it. */
+    /** The Unicorn Flute, in the pack's look for a holder who is drawn it. */
     public static ItemStack call(boolean draws) {
         ItemStack item = new ItemStack(Material.GOAT_HORN);
         ItemMeta meta = item.getItemMeta();
-        meta.itemName(Text.of("&dUnicorn Horn"));
-        meta.lore(java.util.List.of(Text.of("&7Right-click: call your unicorn!")));
-        meta.getPersistentDataContainer().set(CALL, PersistentDataType.BYTE, (byte) 1);
+        meta.itemName(Text.of("&dUnicorn Flute"));
+        meta.lore(java.util.List.of(Text.of("&7Right-click: play it, and your unicorn comes!")));
+        meta.getPersistentDataContainer().set(CALL, PersistentDataType.BYTE, FLUTE);
         item.setItemMeta(meta);
         item.unsetData(DataComponentTypes.INSTRUMENT); // it is no goat horn: it blows nothing and has no cooldown
         item.unsetData(DataComponentTypes.USE_COOLDOWN);
@@ -65,7 +69,7 @@ public final class UnicornItems {
         return item;
     }
 
-    /** Whether {@code item} is a Unicorn Horn. */
+    /** Whether {@code item} is a Unicorn Flute (or the horn it was before). */
     public static boolean isCall(ItemStack item) {
         if (item == null || item.getType().isAir()) {
             return false;
@@ -77,9 +81,15 @@ public final class UnicornItems {
         }
     }
 
-    /** The horn drawn by the pack ({@code on}) or as its plain base. @return whether it changed */
+    /** Whether {@code item} is still the horn the flute was before: it is made a flute where it lies. */
+    public static boolean old(ItemStack item) {
+        return isCall(item) && item.getPersistentDataContainer().getOrDefault(CALL, PersistentDataType.BYTE, (byte) 1)
+                != FLUTE;
+    }
+
+    /** The flute drawn by the pack ({@code on}) or as its plain base. @return whether it changed */
     public static boolean withModel(ItemStack item, boolean on) {
-        Key want = Key.key(DressArt.modelId(DressArt.CALL));
+        Key want = Key.key(DressArt.modelId(FluteArt.FLUTE));
         Key have = item.isDataOverridden(DataComponentTypes.ITEM_MODEL) ? item.getData(DataComponentTypes.ITEM_MODEL)
                 : null;
         if (on && !want.equals(have)) {

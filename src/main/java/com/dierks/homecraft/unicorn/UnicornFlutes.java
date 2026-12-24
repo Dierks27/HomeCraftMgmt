@@ -1,0 +1,240 @@
+package com.dierks.homecraft.unicorn;
+
+import com.dierks.homecraft.HomeCraftManagement;
+import com.dierks.homecraft.dressup.DressService;
+import com.dierks.homecraft.pack.ClubModels;
+import com.dierks.homecraft.pack.FluteArt;
+import com.dierks.homecraft.pack.FluteArt.Said;
+import com.dierks.homecraft.util.Text;
+import com.dierks.homecraft.util.Whereabouts;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.ShadowColor;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * The Unicorn Flute in its owner's things, its tune, and the pictures it speaks in.
+ *
+ * <p><b>Always there.</b> Once a second everybody's things are looked at ({@link UnicornRules#flute}): whoever has a
+ * unicorn and is at home without a flute is given one. However they came home (out of a game, a crash, the castle, a
+ * death, a gift while they were away), the next look finds them. A game's things are the game's: nothing is given or
+ * taken until they are home from all of them and their own things are back.
+ *
+ * <p><b>What it says</b> is a picture over the hot bar ({@link FluteArt.Said}) with the words for a grown-up under it. It
+ * waits for a closed screen, and what was said in a game is dropped at home, and the other way round.
+ */
+final class UnicornFlutes {
+
+    /** Somebody is home once this many looks (seconds) in a row have found them there. */
+    private static final int HOME_LOOKS = 2;
+    /** A picture stays this long (seconds). */
+    private static final int SAID_FOR = 5;
+
+    /** A picture still being shown: the words on each side of its middle, and for how many seconds more. */
+    private static final class Saying {
+        final Said said;
+        final String before;
+        final String after;
+        /** Whether they were at home when it was said. */
+        final boolean home;
+        int left = SAID_FOR;
+
+        Saying(Said said, String before, String after, boolean home) {
+            this.said = said;
+            this.before = before;
+            this.after = after;
+            this.home = home;
+        }
+    }
+
+    private final HomeCraftManagement plugin;
+    private final DressService wardrobe;
+    private final Map<UUID, Integer> looksHome = new HashMap<>();
+    private final Map<UUID, Saying> saying = new HashMap<>();
+    /** Who has been told that their bag is too full for it. */
+    private final Set<UUID> toldFull = new HashSet<>();
+
+    UnicornFlutes(HomeCraftManagement plugin, DressService wardrobe) {
+        this.plugin = plugin;
+        this.wardrobe = wardrobe;
+    }
+
+    // ---- at home -----------------------------------------------------------------------------------------------------
+
+    /** Home from every game, and in no Games world. */
+    private boolean atHome(Player p) {
+        return Whereabouts.homeFromGames(plugin, p) && !Whereabouts.gamesWorld(plugin, p.getWorld());
+    }
+
+    /** Whether {@code p} has been home for a moment: their own things are back, and they have arrived. */
+    boolean settled(Player p) {
+        return looksHome.getOrDefault(p.getUniqueId(), 0) >= HOME_LOOKS && atHome(p);
+    }
+
+    /** Whether {@code p} has a screen open. */
+    static boolean busy(Player p) {
+        InventoryType open = p.getOpenInventory().getType();
+        return open != InventoryType.CRAFTING && open != InventoryType.CREATIVE;
+    }
+
+    // ---- once a second -----------------------------------------------------------------------------------------------
+
+    /** One look at {@code p}'s things: one flute, drawn the way they can draw it, or none for who has no unicorn. */
+    void look(Player p, boolean on) {
+        UUID id = p.getUniqueId();
+        boolean home = atHome(p);
+        looksHome.put(id, home ? Math.min(looksHome.getOrDefault(id, 0) + 1, HOME_LOOKS) : 0);
+        speak(p, home);
+        var inv = p.getInventory();
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack item = inv.getItem(i);
+            if (UnicornItems.old(item)) {
+                inv.setItem(i, UnicornItems.call(wardrobe.draws(p))); // a horn from before the flutes
+            } else if (UnicornItems.isCall(item)) {
+                ItemStack copy = item.clone();
+                if (UnicornItems.withModel(copy, wardrobe.draws(p))) {
+                    inv.setItem(i, copy);
+                }
+            }
+        }
+        boolean owns = wardrobe.ownsUnicorn(id);
+        switch (UnicornRules.flute(wardrobe.ready(id), owns, on, settled(p),
+                !p.isDead() && p.getGameMode() != GameMode.SPECTATOR, has(p))) {
+            case TAKE -> clear(inv);
+            case GIVE -> give(p);
+            default -> {
+                for (int spare : UnicornRules.spareFlutes(Arrays.asList(inv.getContents()), UnicornItems::isCall, true)) {
+                    inv.setItem(spare, null); // a second one: a Creative copy
+                }
+            }
+        }
+    }
+
+    void forget(UUID id) {
+        looksHome.remove(id);
+        saying.remove(id);
+        toldFull.remove(id);
+    }
+
+    // ---- having one --------------------------------------------------------------------------------------------------
+
+    /** Whether {@code p} carries a flute: in the bag, the off hand, on the cursor or in their crafting square. */
+    boolean has(Player p) {
+        if (UnicornItems.isCall(p.getItemOnCursor())) {
+            return true;
+        }
+        Inventory top = p.getOpenInventory().getTopInventory();
+        return Arrays.stream(p.getInventory().getContents()).anyMatch(UnicornItems::isCall)
+                || top.getType() == InventoryType.CRAFTING
+                && Arrays.stream(top.getContents()).anyMatch(UnicornItems::isCall);
+    }
+
+    /** Put a flute in {@code p}'s things, who is at home without one: the first free place, the hot bar first. */
+    private void give(Player p) {
+        if (!p.getInventory().addItem(UnicornItems.call(wardrobe.draws(p))).isEmpty()) {
+            if (toldFull.add(p.getUniqueId())) {
+                say(p, Said.BAG_FULL, "Your bag is full!", "Make room for your Unicorn Flute.");
+                p.playSound(p.getLocation(), Sound.ITEM_BUNDLE_INSERT_FAIL, 0.8f, 1f);
+            }
+            return;
+        }
+        toldFull.remove(p.getUniqueId());
+        clear(p.getEnderChest()); // one put away there is this one
+        say(p, Said.FLUTE, "Your Unicorn Flute!", "Right-click to play it.");
+        p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.6f, 1.2f);
+        p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
+    }
+
+    static void clear(Inventory inv) {
+        for (int slot : UnicornRules.spareFlutes(Arrays.asList(inv.getContents()), UnicornItems::isCall, false)) {
+            inv.setItem(slot, null);
+        }
+    }
+
+    // ---- the tune ----------------------------------------------------------------------------------------------------
+
+    /** {@code p} plays the tune: everybody near hears it, and each note flies up from them. */
+    void play(Player p) {
+        for (FluteTune.Note n : FluteTune.NOTES) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!p.isOnline() || p.isDead()) {
+                    return;
+                }
+                Location at = p.getEyeLocation();
+                at.getWorld().playSound(at, Sound.BLOCK_NOTE_BLOCK_FLUTE, 0.9f, n.pitch());
+                at.add(at.getDirection().setY(0).multiply(0.5)).add(Math.sin(n.at()) * 0.35, 0.25, Math.cos(n.at()) * 0.35);
+                note(at, n);
+                at.getWorld().spawnParticle(Particle.DUST, at, 2, 0.12, 0.12, 0.12, 0, new Particle.DustOptions(
+                        Color.fromRGB(UnicornService.SPARKLE[n.step() % UnicornService.SPARKLE.length]), 0.8f));
+            }, n.at() + 1L);
+        }
+    }
+
+    /** One note in its colour at {@code at}. */
+    static void note(Location at, FluteTune.Note n) {
+        at.getWorld().spawnParticle(Particle.NOTE, at, 0, n.colour(), 0, 0, 1);
+    }
+
+    // ---- what it says ------------------------------------------------------------------------------------------------
+
+    /** Say {@code said} to {@code p}: its picture over the middle of the words. */
+    void say(Player p, Said said, String before, String after) {
+        boolean home = atHome(p);
+        saying.put(p.getUniqueId(), new Saying(said, before, after, home));
+        speak(p, home);
+    }
+
+    /** It is at home, and that is where the flute calls it. */
+    void sayAtHome(Player p) {
+        String[] words = UnicornRules.No.AT_HOME.words().split("(?<=!) ", 2);
+        say(p, Said.AT_HOME, words[0], words[1]);
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_FLUTE, 0.6f, 1.2f);
+        p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f, 1f);
+    }
+
+    private void speak(Player p, boolean home) {
+        Saying s = saying.get(p.getUniqueId());
+        if (s == null || s.home == home && busy(p)) {
+            return;
+        }
+        if (s.home != home || s.left-- <= 0) {
+            saying.remove(p.getUniqueId());
+            return;
+        }
+        p.sendActionBar(line(s.said, s.before, s.after, wardrobe.draws(p)));
+    }
+
+    /** The picture between the words, taking no room there; without the pack, two plain signs before them. */
+    static Component line(Said said, String before, String after, boolean draws) {
+        if (!draws) {
+            String signs = switch (said) {
+                case AT_HOME -> "\u265E \u2302";
+                case GO_OUTSIDE -> "\u2302 \u2192 \u2600";
+                case FLUTE -> "\u266A \u266B";
+                case BAG_FULL -> "\u266A \u2716";
+            };
+            return Text.of("&e" + signs + " &d" + before + " " + after);
+        }
+        return Component.empty().append(Text.of("&d" + before + " "))
+                .append(Component.text(said.text(), NamedTextColor.WHITE).font(Key.key(ClubModels.NS, FluteArt.FONT))
+                        .shadowColor(ShadowColor.none()))
+                .append(Text.of("&d" + after));
+    }
+}

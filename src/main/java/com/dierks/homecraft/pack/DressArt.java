@@ -50,7 +50,8 @@ import static com.dierks.homecraft.pack.Paint.shade;
  *   because the game draws wings from whatever is in the chest slot.</li>
  *   <li><b>The unicorn</b>: a {@code horse_body} layer ({@code .../horse_body/unicorn.png}, 64 x 64) worn as the horse's
  *   armour (a rainbow mane and tail, golden hooves, a star and sparkles over a white horse), the horn's box model
- *   ({@code hcm:unicorn_horn}) and the picture of the item that calls it ({@code hcm:unicorn_call}).</li>
+ *   ({@code hcm:unicorn_horn}), the Wardrobe's picture of it ({@code hcm:unicorn_call}) and the flute that calls it
+ *   ({@link FluteArt}).</li>
  *   <li><b>The dresses' real skirts</b> ({@link SkirtArt}): a flared box model for each dress ({@code hcm:skirt_pink}),
  *   one spread over a lap ({@code hcm:skirt_pink_seated}) and a waistband with a bow ({@code hcm:skirt_pink_waist}), for
  *   a client with CraftBridge Client, which draws them on the wearer's body. Nobody else ever sees them, and the painted dress is the same for everyone.</li>
@@ -78,7 +79,7 @@ public final class DressArt {
     /** The folder of every picture and swatch sheet here. */
     static final String DIR = "dressup";
 
-    /** The unicorn's names: its coat (an equipment asset), its horn (a model) and the item that calls it (a picture). */
+    /** The unicorn's names: its coat (an equipment asset), its horn (a model) and its head (the Wardrobe's picture of it). */
     public static final String UNICORN = "unicorn";
     public static final String HORN = "unicorn_horn";
     public static final String CALL = "unicorn_call";
@@ -102,12 +103,12 @@ public final class DressArt {
 
     // ---- names ---------------------------------------------------------------------------------------------------
 
-    /** The flat pictures that are no piece: the unicorn's call, the mirror, the hanger, the two pages. */
+    /** The flat pictures that are no piece: the unicorn's head, the mirror, the hanger, the two pages. */
     static final List<String> EXTRA_ICONS = List.of(CALL, MIRROR, OFF, GENTLEMAN, PRINCESS);
 
     /**
      * Every model name here ({@code hcm:<name>}, an item definition each): each piece and its silhouette, the
-     * extra pictures, the horn, the mirror for a house, and the dresses' skirts.
+     * extra pictures, the unicorn's flute and its horn, the mirror for a house, and the dresses' skirts.
      */
     public static List<String> names() {
         List<String> out = new ArrayList<>();
@@ -117,6 +118,7 @@ public final class DressArt {
         }
         out.addAll(EXTRA_ICONS);
         out.add(CALL + "_shadow");
+        out.add(FluteArt.FLUTE);
         out.add(HORN);
         out.add(MirrorArt.NAME);
         out.addAll(SkirtArt.names());
@@ -245,7 +247,7 @@ public final class DressArt {
     static final int SILVER_DARK = 0x8C98A8;
     static final int WHITE = 0xFDFBF7;
 
-    /** The picture of {@code name} (a piece, or one of {@link #EXTRA_ICONS}), as ARGB pixels row by row. */
+    /** The picture of {@code name} (a piece, the unicorn's flute, or one of {@link #EXTRA_ICONS}), as ARGB pixels row by row. */
     public static int[] icon(String name) {
         Paint p = new Paint();
         Piece piece = DressCatalog.get(name);
@@ -261,6 +263,8 @@ public final class DressArt {
             }
         } else if (CALL.equals(name)) {
             unicornIcon(p);
+        } else if (FluteArt.FLUTE.equals(name)) {
+            FluteArt.icon(p);
         } else if (MIRROR.equals(name)) {
             mirrorIcon(p);
         } else if (OFF.equals(name)) {
@@ -1134,7 +1138,7 @@ public final class DressArt {
         return s.getBytes(StandardCharsets.UTF_8);
     }
 
-    private static String flatDefinition(String name) {
+    static String flatDefinition(String name) {
         return "{\"type\":\"minecraft:model\",\"model\":\"" + NS + ":item/placeholder/" + name + "\"}";
     }
 
@@ -1230,6 +1234,8 @@ public final class DressArt {
             flat(out, name);
         }
         out.add(new PackFile(iconPath(LOCKED), png(SuitArt.locked(), ICON, ICON), null, What.PATH));
+        flat(out, FluteArt.FLUTE); // the flute that calls the unicorn, and what it says
+        FluteArt.files(out);
         shadow(out, CALL); // the unicorn's tile in the Wardrobe before it is theirs
         // the unicorn: its coat, and its horn (a box model, drawn by an item display)
         equipment(out, UNICORN, layer("horse_body", UNICORN));

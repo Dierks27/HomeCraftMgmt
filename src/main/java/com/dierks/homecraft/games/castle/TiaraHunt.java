@@ -447,7 +447,10 @@ final class TiaraHunt implements CastleRoom {
         }
     }
 
-    /** The hand taps the first thing in a cloud, for as long as nobody has looked into anything; on the fox any thing in turn. */
+    /**
+     * The hand taps the first thing in a cloud, for as long as nobody has looked into anything; on the fox any thing in turn,
+     * beside the clouds: under one it would seem to say what that jewel is in.
+     */
     private void taps() {
         int j = 0;
         while (j < HuntRules.JEWELS && !told(j)) {
@@ -463,15 +466,15 @@ final class TiaraHunt implements CastleRoom {
         }
         Spot at = top().plus(0, 1.12, 0);
         boolean down = ticks % 40 < 20;
-        double side = over.side();
         boolean any = clues()[j] == null; // nobody knows in which kind of thing: there are five, one after the other
+        double side = any ? FOURTH : over.side();
         if (any) {
             Peek kind = Peek.values()[ticks / 40 % Peek.values().length];
-            set.props().put("tap.thing", thing(kind, at.plus(0, -0.62, 0), 0.5, side, BEHIND + 1).upright().light(15));
+            set.props().put("tap.thing", thing(kind, at.plus(0, 0.36, 0), 0.56, side, BEHIND + 1).upright().light(15));
         } else {
             set.props().take("tap.thing");
         }
-        set.props().put("tap.hand", Prop.art("castle_tap", at.plus(0, (any ? -1.2 : -0.42) + (down ? 0.12 : 0), 0)).scale(0.72)
+        set.props().put("tap.hand", Prop.art("castle_tap", at.plus(0, -0.42 + (down ? 0.12 : 0), 0)).scale(0.72)
                 .shift(side + 0.12, 0, BEHIND + 1.4).upright().light(15));
         if (down) {
             set.props().bounce("clue." + j + ".thing");
@@ -551,6 +554,8 @@ final class TiaraHunt implements CastleRoom {
     }
 
     private static final double CLOUD = 1.15;
+    /** Beside the third cloud. */
+    private static final double FOURTH = 2.8;
 
     private void clouds() {
         Peek[] clues = clues();

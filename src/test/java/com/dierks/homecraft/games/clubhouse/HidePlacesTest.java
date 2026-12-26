@@ -680,4 +680,24 @@ class HidePlacesTest {
             assertTrue(rate[2] > 0.55, "Hard finds most: " + report);
         }
     }
+
+    /** Broad shoulders in a sleeve are wider than a place: a helper is small in it while it is closed, and itself once it opens. */
+    @Test
+    void aHelperMakesItselfSmallBehindWhatIsClosed() {
+        HideCovers covers = HideCovers.of(HOUSE.site());
+        double sleeve = 9 * 0.9375 / 16; // half as wide as somebody broad in a coat, and half a hair-do
+        for (HidePlace p : PLACES) {
+            WalkGrid.Point in = feet(p, 0);
+            assertEquals(p.closed() ? HideNpcs.SNUG : 1, HideNpcs.sizeOf(false, true, covers, in), p.name());
+            assertEquals(1, HideNpcs.sizeOf(false, false, covers, in), p.name() + ": walking");
+            assertEquals(PartyRoom.MINI, HideNpcs.sizeOf(true, true, covers, in), p.name() + ": small already");
+            covers.open(p.key(), true);
+            assertEquals(1, HideNpcs.sizeOf(false, true, covers, in), p.name() + ": it opened");
+            covers.open(p.key(), false);
+        }
+        assertTrue(sleeve > 0.5 && sleeve * HideNpcs.SNUG < 0.38, "no wider than a curtain hangs from the middle of a place");
+        WalkGrid.Point post = post();
+        assertEquals(1, HideNpcs.sizeOf(false, true, covers, post), "in the open");
+        assertEquals(1, HideNpcs.sizeOf(false, true, HideCovers.NONE, post), "a house without places");
+    }
 }

@@ -29,7 +29,7 @@ final class WrenArt {
     private static final Face FACE = new Face(SKIN, 0x6E8A3A, 0x3E2214, 0xB8504A, 0.8, true, false, 1, 1, Mouth.SMILE);
 
     /** Field glasses on her chest. */
-    private static final Stamp GLASSES = new Stamp("kgbw", new int[]{0x4A4E5C, 0xC98A3A, 0x9ADCF0, 0xFFFFFF},
+    private static final Stamp GLASSES = new Stamp("kgbw", new int[]{0x98A0B4, 0xE8AE4C, 0x9ADCF0, 0xFFFFFF},
             " kk  kk ",
             "kggkkggk",
             "kggggggk",
@@ -175,7 +175,7 @@ final class WrenArt {
         s.face(FaceArt.front(skin())).lids(FaceArt.lids(FACE), 91, 64, 109);
 
         s.lit(true);
-        s.block(0, 2.75, -4.2, 0.9, 0.9, 0.6, s.plain(shade(SKIN, 1.12)));
+        s.nose(2.75, 1.4, 0.8, 0.4, s.plain(shade(SKIN, 1.12)));
         s.block(0, 8.1, -4.3, 8.8, 2.2, 0.6, hair);
         // parted in the middle: from there two smooth sweeps, then long locks down beside her face
         for (int side = -1; side <= 1; side += 2) {
@@ -227,7 +227,8 @@ final class WrenArt {
             s.block(x, y - 0.55, z - 1.45, 1.9, 1.5, 0.7, cream).block(x, y - 0.9, z - 1.5, 1.2, 1.2, 0.7, cream);
             for (int side = -1; side <= 1; side += 2) {
                 s.block(x + side * 0.72, y + 0.45, z - 1.45, 0.62, 0.66, 0.7, eye).block(x + side * 0.6, y + 0.62, z - 1.5, 0.22, 0.22, 0.7, cream);
-                s.block(x + side * 0.85, y + 0.98, z - 1.42, 0.9, 0.26, 0.7, cream);
+                // its light brow, a little over the eye and lower outside: a friendly bird
+                s.turned(0, 0, side * -24, x + side * 0.7, y + 1.12, z).block(x + side * 0.8, y + 1.15, z - 1.42, 0.8, 0.24, 0.7, cream).straight();
             }
             s.block(x, y + 0.1, z - 2.1, 0.5, 0.42, 1.1, s.plain(0xF0A83A));
             s.block(x - 0.5, y - 1.5, z - 1.3, 0.3, 0.5, 0.5, eye).block(x + 0.5, y - 1.5, z - 1.3, 0.3, 0.5, 0.5, eye);

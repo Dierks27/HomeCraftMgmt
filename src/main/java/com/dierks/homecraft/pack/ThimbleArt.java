@@ -199,12 +199,12 @@ final class ThimbleArt {
 
     /**
      * A dressmaker's things, on her body: the measuring tape round her neck, its ends down her front; at her belt the big
-     * scissors with golden handles, and a pincushion like a strawberry with three bright pins; and her braid, which
+     * scissors with golden handles, and a pincushion like a strawberry with two bright pins; and her braid, which
      * lies on her shoulder and stays there when she turns her head.
      */
     private static Sculpt belt() {
         Sculpt s = new Sculpt(Sculpt.On.WAIST);
-        int tape = s.stuff((x, y) -> y % 8 == 0 && x % 4 < 3 || y % 8 == 4 && x % 4 < 1 ? 0x8A5A2E : TAPE);
+        int tape = s.stuff((x, y) -> y % 6 == 0 || y % 6 == 3 && x % 2 == 0 ? 0xA06A28 : TAPE); // marks right across: a measure, no scarf
         int cushion = s.stuff((x, y) -> y % 4 == 1 && (x + y / 4 * 2) % 4 == 0 ? 0xFFF0C0 : 0xF0384E);
         int leaf = s.plain(0x4FA24A);
         int silver = s.plain(0xF2F6FB);
@@ -218,16 +218,22 @@ final class ThimbleArt {
         }
         s.block(0, 10.25, 3.2, 6.6, 0.4, 1.6, tape);
         // the scissors at her right hip, big ones: two rings to put her fingers in, a screw, two bright blades a little open
-        double x = 4.6;
+        double x = 3.3; // before her skirt, clear of her hand
+        double sz = -5.1;
         for (int side = -1; side <= 1; side += 2) {
-            s.turned(-24, 0, side * 10, x, -1.8, -4.9);
-            double r = x + side * 1.45;
-            s.block(r, 1.9, -4.9, 2.0, 0.7, 0.8, handle).block(r, -0.7, -4.9, 2.0, 0.7, 0.8, handle);
-            s.block(r - 0.95, 0.6, -4.9, 0.7, 2.2, 0.8, handle).block(r + 0.95, 0.6, -4.9, 0.7, 2.2, 0.8, handle);
-            s.block(x + side * 0.5, -4.2, -4.9 + side * 0.12, 1.1, 5.0, 0.35, silver);
-            s.block(x + side * 0.3, -7.2, -4.9 + side * 0.12, 0.6, 1.4, 0.35, silver);
+            double r = x + side * 1.25;
+            for (int k = 0; k < 8; k++) { // round rings, a hole in each
+                double a = Math.toRadians(45 * k);
+                double rx = r + Math.sin(a) * 1.05;
+                double ry = 0.35 + Math.cos(a) * 1.05;
+                s.turned(0, 0, -45 * k, rx, ry, sz).block(rx, ry, sz + 0.5 - k * 0.004, 1.0, 0.5, 0.6, handle);
+            }
+            s.turned(28, 0, side * 15, x, -1.7, sz);
+            s.block(x, -1.2, sz + side * 0.1, 0.7, 1.4, 0.4, handle);
+            s.block(x, -4.6, sz + side * 0.14, 0.95, 5.6, 0.3, silver).block(x, -7.7, sz + side * 0.14, 0.5, 0.9, 0.3, silver);
         }
-        s.turned(-24, 0, 0, x, -1.8, -4.9).block(x, -1.8, -5.0, 0.8, 0.8, 0.9, s.plain(0x6E7C8C)).straight();
+        s.turned(28, 0, 0, x, -1.7, sz).block(x, -1.8, sz - 0.1, 0.7, 0.7, 0.9, s.plain(0x6E7C8C)).straight();
+        s.block(x, 1.5, -3.75, 0.5, 1.4, 0.4, handle); // the ribbon they hang by from her belt
         // the braid, over her left shoulder and down before it: each link two strands that cross. It is in the shade of her
         // face, so its colours are lighter than her hair's
         int hair = s.hair(0x5A303A, 1.3, 55);
@@ -257,12 +263,13 @@ final class ThimbleArt {
         }
         s.block(b, y + 0.4, -5.0, 0.8, 1.0, 0.9, s.plain(0xFFD0E6));
         // the pincushion on her left
+        s.block(-5.0, 0.6, -3.7, 0.4, 2.4, 0.4, leaf); // its string, from the belt
         s.block(-5.4, -1.5, -4.2, 2.9, 1.5, 2.0, cushion).block(-5.4, -2.5, -4.2, 2.2, 1.2, 1.7, cushion).block(-5.4, -3.3, -4.2, 1.2, 1.0, 1.2, cushion);
         s.block(-5.4, -0.6, -4.2, 2.6, 0.5, 1.9, leaf);
-        int[] heads = {0xFFE14A, 0x55C8F0, 0xFFFFFF};
-        for (int i = 0; i < 3; i++) {
-            s.turned(-10, 0, 24 - 24 * i, -5.4, -0.9, -4.4);
-            s.block(-5.4, -0.1, -4.4 + 0.02 * i, 0.22, 1.2, 0.22, silver).block(-5.4, 0.6, -4.4, 0.65, 0.65, 0.65, s.plain(heads[i]));
+        int[] heads = {0xFFE14A, 0xFFFFFF};
+        for (int i = 0; i < 2; i++) { // two pins, their heads clear of each other
+            s.turned(-10, 0, 38 - 76 * i, -5.4, -0.9, -4.6);
+            s.block(-5.4, 0.0, -4.6, 0.22, 1.4, 0.22, silver).block(-5.4, 0.9, -4.6, 0.7, 0.7, 0.7, s.plain(heads[i]));
         }
         s.straight();
         return s;
@@ -281,7 +288,7 @@ final class ThimbleArt {
         // what is seen from before is in full light: her nose, her cheeks, the fringe, the locks that frame her face
         s.lit(true);
         int nose = s.plain(shade(SKIN, 1.1));
-        s.block(0, 2.75, -4.2, 1.0, 0.7, 0.6, nose);
+        s.nose(2.75, 1.4, 0.7, 0.4, nose);
         // the fringe: parted at her left, swept over in three fat waves, the last tucked behind her right temple
         s.block(0, 7.9, -4.4, 8.6, 1.2, 0.9, hair);
         s.turned(0, 0, -11, 0.6, 7.7, -4.5);

@@ -57,9 +57,9 @@ public final class CastlePeople {
     private CastlePeople() {
     }
 
-    /** They stand still, so a robe, a skirt or a quiver may ride on the body. */
+    /** They stand still, so a robe, a skirt or a quiver may ride on the body; their trade's own thing is in their hand. */
     private static Person customer(String id, boolean slim) {
-        return new Person(id, slim, true, true, false, null, null, null);
+        return new Person(id, slim, true, true, true, null, null, null);
     }
 
     private static Person lady(String id, String gown, String skirt, String shoes) {

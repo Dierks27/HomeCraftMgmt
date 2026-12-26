@@ -46,18 +46,57 @@ final class Sculpt {
         int at(int x, int y);
     }
 
-    /** One box: its corners, the turn (degrees about x, then y, then z) about a point, and its stuff. */
+    /** One box: its corners, the turn (degrees about x, then y, then z) about a point, its stuff, and that of its top and bottom. */
     record Box(double x0, double y0, double z0, double x1, double y1, double z1, double rx, double ry, double rz, double px,
-               double py, double pz, int stuff, boolean lit) {
+               double py, double pz, int stuff, int ends, Light light) {
+        boolean lit() {
+            return light != Light.SHADE;
+        }
+    }
+
+    /**
+     * Which side of a box is drawn in its full colour ({@link #LEAN}); each a model of its own in the item, called after the
+     * first with {@code tail}. {@code SHADE}: none but its top, as the game does by itself.
+     */
+    enum Light {
+        SHADE(""), FRONT("_lit"), BACK("_lit_back"), RIGHT("_lit_right"), LEFT("_lit_left");
+
+        final String tail;
+
+        Light(String tail) {
+            this.tail = tail;
+        }
+
+        /** The turn that lays its side up: degrees about x, and about z. */
+        double[] over() {
+            return switch (this) {
+                case SHADE -> new double[]{0, 0};
+                case FRONT -> new double[]{LEAN, 0};
+                case BACK -> new double[]{-LEAN, 0};
+                case RIGHT -> new double[]{0, LEAN};
+                case LEFT -> new double[]{0, -LEAN};
+            };
+        }
     }
 
     /**
      * How far the {@link #lit} part of a model is laid over (degrees about x). The game lights a side of an item by the one of
      * the six directions it looks to most: a front, however it is turned, is drawn at half to three quarters of its colour. So
      * the lit part's boxes lie on their back by a little more than half a right angle, where their fronts count as tops, and
-     * the head's display stands them up again: their fronts are drawn in their full colour whichever way the head looks.
+     * the head's display stands them up again: their fronts are drawn in their full colour whichever way the head looks. The
+     * same for what looks back or to a side ({@link Light}), laid over the other way.
      */
     static final double LEAN = 46;
+
+    /** How far an item in a hand is turned so that it stands as the arm does. */
+    static final double HELD = 90;
+    /**
+     * Somebody who holds something has that arm a little before them (degrees). The lit part of what is in a hand is turned by
+     * as much the other way, about the hand: whatever the arm does, it hangs straight down, or stands upright.
+     */
+    static final double HANGS = -18;
+    /** How much higher it is for that (and a little further back): what is in the fist would go below it with the turn. */
+    private static final double GRIP = 0.9;
 
     final On on;
     private final Tex sheet = new Tex(SHEET, SHEET);
@@ -70,7 +109,9 @@ final class Sculpt {
     private int[] blinks = {};
     /** The face that lies on the head's front, in full light; none when null. */
     private int[] face;
-    private boolean lit;
+    private Light light = Light.SHADE;
+    /** The stuff of the tops and bottoms of what is added now, or -1: the same as its sides. */
+    private int ends = -1;
 
     /** The turn everything added now gets, about a point: a whole lock, a hat's tip. */
     private double[] turn = {0, 0, 0, 0, 0, 0};
@@ -168,19 +209,37 @@ final class Sculpt {
         return turned(0, 0, 0, 0, 0, 0);
     }
 
-    /** On the head: what is added from now on is in full light from the front ({@link #LEAN}), or not any more. */
+    /** On the head or in the hand: what is added from now on is in full light from the front ({@link #LEAN}), or not any more. */
     Sculpt lit(boolean on) {
-        if (on && this.on != On.HEAD) {
-            throw new IllegalStateException("only the head's display can stand it up again");
+        if (on && this.on != On.HEAD && this.on != On.HAND) {
+            throw new IllegalStateException("only the head's and the hand's display can stand it up again");
         }
-        lit = on;
+        light = on ? Light.FRONT : Light.SHADE;
         return this;
     }
+
+    /**
+     * On the head: what is added from now on and looks {@code to} there (degrees round the person, 0 before them, 90 to their
+     * right) is in full light from there, behind and at the sides too.
+     *
+     * @return where it is to look, as near to {@code to} as the light goes: a side reaches {@value #REACH} degrees to both sides
+     */
+    double lit(double to) {
+        if (on != On.HEAD) {
+            throw new IllegalStateException("only the head's display can stand it up again");
+        }
+        int quarter = Math.floorMod((int) Math.round(to / 90), 4);
+        light = new Light[]{Light.FRONT, Light.RIGHT, Light.BACK, Light.LEFT}[quarter];
+        double off = Math.IEEEremainder(to - quarter * 90, 360);
+        return quarter * 90 + Math.max(-REACH, Math.min(REACH, off));
+    }
+
+    private static final double REACH = 33;
 
     /** A box from corner to corner. */
     Sculpt box(double x0, double y0, double z0, double x1, double y1, double z1, int stuff) {
         boxes.add(new Box(Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1), Math.max(x0, x1), Math.max(y0, y1),
-                Math.max(z0, z1), turn[0], turn[1], turn[2], turn[3], turn[4], turn[5], stuff, lit));
+                Math.max(z0, z1), turn[0], turn[1], turn[2], turn[3], turn[4], turn[5], stuff, ends < 0 ? stuff : ends, light));
         return this;
     }
 
@@ -227,6 +286,37 @@ final class Sculpt {
         box(-hx, y0, z0 + 2 * c, hx, y1, z1 - 2 * c, stuff);
         box(-hx + c * 0.8, y0 + 0.01, z0 + c * 0.7, hx - c * 0.8, y1 - 0.01, z1 - c * 0.7, stuff);
         box(-hx + 2 * c, y0 + 0.02, z0, hx - 2 * c, y1 - 0.02, z1, stuff);
+        return this;
+    }
+
+    /**
+     * Something really round from above, between two heights: sixteen sides, all of them even, so that a hat's brim or its band
+     * is no flight of steps. Its axis is at x and z (0 when not said); it is turned as everything else is ({@link #turned}).
+     */
+    Sculpt disc(double y0, double y1, double r, int stuff) {
+        return disc(0, 0, y0, y1, r, stuff);
+    }
+
+    Sculpt disc(double x, double z, double y0, double y1, double r, int stuff) {
+        double[] keep = turn;
+        double[] t = turns(keep[0], keep[1], keep[2]);
+        // the axis' foot, turned about the point; there each of the eight bars is turned about the axis as well
+        double[] a = {x - keep[3], y0 - keep[4], z - keep[5]};
+        double[] foot = {t[0] * a[0] + t[1] * a[1] + t[2] * a[2] + keep[3], t[3] * a[0] + t[4] * a[1] + t[5] * a[2] + keep[4],
+                t[6] * a[0] + t[7] * a[1] + t[8] * a[2] + keep[5]};
+        double w = r * Math.tan(Math.PI / 16);
+        for (int i = 0; i < 8; i++) {
+            double[] by = turns(0, i * 22.5, 0);
+            double[] m = new double[9];
+            for (int k = 0; k < 9; k++) {
+                m[k] = t[k / 3 * 3] * by[k % 3] + t[k / 3 * 3 + 1] * by[3 + k % 3] + t[k / 3 * 3 + 2] * by[6 + k % 3];
+            }
+            double[] angles = angles(m);
+            turn = new double[]{angles[0], angles[1], angles[2], foot[0], foot[1], foot[2]};
+            double hair = i * 0.006; // no two lids in one plane
+            box(foot[0] - w, foot[1] + hair, foot[2] - r, foot[0] + w, foot[1] + y1 - y0 - hair, foot[2] + r, stuff);
+        }
+        turn = keep;
         return this;
     }
 
@@ -336,17 +426,100 @@ final class Sculpt {
         return this;
     }
 
-    /** A bobble of fur: a ball in three ruffles. */
-    Sculpt bobble(double x, double y, double z, double r, int stuff) {
-        ball(x, y, z, r * 0.8, stuff);
-        double[][] rows = {{0.3, 0.86, 58}, {-0.25, 1.05, 48}, {-0.75, 0.86, 48}};
-        for (double[] k : rows) {
-            for (int i = 0; i < 8; i++) {
-                double a = Math.PI / 4 * i;
-                plate(45 * i, x + Math.sin(a) * r * k[1], y + r * k[0], z - Math.cos(a) * r * k[1], r * k[1] * 0.86, r * 0.95,
-                        r * 0.25, k[2], 0, stuff);
+    /** The same; its tops and bottoms in {@code ends}: a shade darker, and its pieces are one smooth cloth, not steps. */
+    Sculpt tube(double z, int stuff, int ends, double[]... way) {
+        this.ends = ends;
+        tube(z, stuff, way);
+        this.ends = -1;
+        return this;
+    }
+
+    /**
+     * Hair that falls in soft locks round a head, from {@code top} down to {@code bottom}: {@code n} fat locks side by side on
+     * an oval ({@code hx}, from z0 to z1), none as long as the next, each in full light wherever it looks. Only from
+     * {@code open} degrees on from the front.
+     *
+     * @param ends how much further down some of them go
+     */
+    Sculpt fall(double top, double bottom, double hx, double z0, double z1, int n, double open, double ends, int... stuff) {
+        double mid = (z0 + z1) / 2;
+        double hz = (z1 - z0) / 2;
+        for (int i = 0; i < n; i++) {
+            double a = Math.PI * 2 * i / n;
+            double to = Math.toDegrees(Math.atan2(Math.sin(a) / hx, Math.cos(a) / hz));
+            if (Math.abs(to) < open) {
+                continue;
+            }
+            int salt = speck(i, n, 3);
+            double w = 2 * Math.PI / n * Math.hypot(hx * Math.cos(a), hz * Math.sin(a)) * 1.25;
+            double proud = i % 2 * 0.3;
+            double x = Math.sin(a) * (hx + proud);
+            double z = mid - Math.cos(a) * (hz + proud);
+            double looks = lit(to);
+            lock(x, top, z, w, top - bottom + salt % 4 * ends / 3, 1.3, -3, -looks, salt % 5 - 2, stuff[salt % stuff.length]);
+        }
+        return lit(false);
+    }
+
+    /** A ring of fur: {@code n} puffs round an oval, each in full light wherever it looks; from {@code open} degrees on. */
+    Sculpt fur(double y, double hx, double z0, double z1, int n, double r, double open, int... stuff) {
+        double mid = (z0 + z1) / 2;
+        double hz = (z1 - z0) / 2;
+        for (int i = 0; i < n; i++) {
+            double a = Math.PI * 2 * i / n;
+            double to = Math.toDegrees(Math.atan2(Math.sin(a) / hx, Math.cos(a) / hz));
+            if (Math.abs(to) >= open) {
+                double looks = lit(to);
+                puff(Math.sin(a) * hx, y + i % 2 * 0.15, mid - Math.cos(a) * hz, r, 1.5, -looks, stuff[i % stuff.length]);
             }
         }
+        return lit(false);
+    }
+
+    /**
+     * A band edge to edge along these places seen from above (x and z), from the first to the last: a headband, a tiara, close
+     * to the hair and without a loose end. {@code askew}: how much higher it is for every pixel to the person's right.
+     */
+    Sculpt belt(double y0, double y1, double d, double askew, int stuff, double[]... way) {
+        double[] keep = turn;
+        for (int i = 0; i + 1 < way.length; i++) {
+            double[] a = way[i];
+            double[] b = way[i + 1];
+            double x = (a[0] + b[0]) / 2;
+            double z = (a[1] + b[1]) / 2;
+            double len = Math.hypot(b[0] - a[0], b[1] - a[1]) + d * 0.35;
+            double up = x * askew;
+            turn = new double[]{0, -Math.toDegrees(Math.atan2(b[1] - a[1], b[0] - a[0])), 0, x, 0, z};
+            box(x - len / 2, y0 + up, z - d / 2, x + len / 2, y1 + up, z + d / 2, stuff);
+        }
+        turn = keep;
+        return this;
+    }
+
+    /**
+     * A nose: a ridge and two slopes from it down to the cheeks, all in full light. A block's side would be in the game's darkest
+     * shade, and from a little aside that is a smudge in the middle of a face.
+     *
+     * @param y its middle, over the neck
+     * @param d how far its ridge stands out
+     */
+    Sculpt nose(double y, double w, double h, double d, int stuff) {
+        double[] keep = turn;
+        Light was = light;
+        light = Light.FRONT;
+        double flat = 0.2; // half of the ridge itself: two slopes alone would leave a line between them
+        double slope = Math.min(29, Math.toDegrees(Math.atan2(d, w / 2 - flat)));
+        double len = (w / 2 - flat) / Math.cos(Math.toRadians(slope));
+        double z = -4 - d;
+        for (int side = -1; side <= 1; side += 2) {
+            turn = new double[]{0, -side * slope, 0, side * flat, y, z};
+            box(side * flat, y - h / 2, z, side * (flat + len), y + h / 2, z + 0.4, stuff);
+            box(side * flat, y - h / 2 - 0.2, z, side * (flat + len * 0.55), y + h / 2 + 0.35, z + 0.38, stuff);
+        }
+        turn = new double[]{0, 0, 0, 0, 0, 0};
+        box(-flat, y - h / 2 - 0.2, z + 0.002, flat, y + h / 2 + 0.35, z + 0.4, stuff); // no prouder than the slopes: its side would be a line
+        turn = keep;
+        light = was;
         return this;
     }
 
@@ -377,9 +550,15 @@ final class Sculpt {
         return lids != null;
     }
 
-    /** Is there a part of it in full light, a model of its own beside the first? */
+    /** The sides that have something in full light, each a model of its own beside the first. */
+    List<Light> lights() {
+        return java.util.Arrays.stream(Light.values()).filter(l -> l == Light.FRONT && hasLit()
+                || l != Light.SHADE && boxes.stream().anyMatch(b -> b.light == l)).toList();
+    }
+
+    /** Is there a part of it in full light from the front? */
     boolean hasLit() {
-        return face != null || lids != null || boxes.stream().anyMatch(Box::lit);
+        return face != null || lids != null || boxes.stream().anyMatch(b -> b.light == Light.FRONT);
     }
 
     byte[] facePng() {
@@ -406,12 +585,18 @@ final class Sculpt {
         return json(tex, false);
     }
 
-    /** One of its two models; the lit one has the face and the lids too, at {@code tex + "_face"} and {@code tex + "_lids"}. */
-    String json(String tex, boolean light) {
-        double up = on == On.HEAD ? 4 : on == On.BODY ? 8 : 0; // from the measures' own zero to the model's middle
+    String json(String tex, boolean front) {
+        return json(tex, front ? Light.FRONT : Light.SHADE);
+    }
+
+    /** One of its models; the front's has the face and the lids too, at {@code tex + "_face"} and {@code tex + "_lids"}. */
+    String json(String tex, Light which) {
+        boolean light = which == Light.FRONT;
+        double up = on == On.HEAD ? 4 : on == On.BODY ? 8 : light ? -GRIP : 0; // from the measures' own zero to the model's middle
+        double back = on == On.HAND && light ? 0.7 : 0;
         StringBuilder el = new StringBuilder();
         for (Box b : boxes) {
-            if (b.lit != light) {
+            if (b.light != which) {
                 continue;
             }
             StringBuilder faces = new StringBuilder();
@@ -422,23 +607,24 @@ final class Sculpt {
             face(faces, "south", b.stuff, b.x0, -b.y1, w, h);
             face(faces, "east", b.stuff, -b.z1, -b.y1, d, h);
             face(faces, "west", b.stuff, b.z0, -b.y1, d, h);
-            face(faces, "up", b.stuff, b.x0, b.z0, w, d);
-            face(faces, "down", b.stuff, b.x0, -b.z1, w, d);
-            element(el, b, up, faces, bright.getOrDefault(b.stuff, 0));
+            face(faces, "up", b.ends, b.x0, b.z0, w, d);
+            face(faces, "down", b.ends, b.x0, -b.z1, w, d);
+            element(el, b, up, back, faces, bright.getOrDefault(b.stuff, 0));
         }
         int glow = bright.isEmpty() ? 0 : bright.values().iterator().next();
         if (light && face != null) {
-            element(el, new Box(-4, 0, -4.06, 4, 8, -4.06, 0, 0, 0, 0, 0, 0, 0, true), up,
+            element(el, new Box(-4, 0, -4.06, 4, 8, -4.06, 0, 0, 0, 0, 0, 0, 0, 0, Light.FRONT), up, back,
                     new StringBuilder("\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#f\"}"), glow);
         }
         if (light && lids != null) {
-            element(el, new Box(-4, 0, -4.12, 4, 8, -4.12, 0, 0, 0, 0, 0, 0, 0, true), up,
+            element(el, new Box(-4, 0, -4.12, 4, 8, -4.12, 0, 0, 0, 0, 0, 0, 0, 0, Light.FRONT), up, back,
                     new StringBuilder("\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#l\"}"), glow);
         }
+        double[] over = which.over();
         String shown = switch (on) {
-            case HEAD -> "\"head\":{" + (light ? "\"rotation\":[" + num(-LEAN) + ",0,0]," : "") + "\"scale\":[1.6,1.6,1.6]}";
+            case HEAD -> "\"head\":{" + (which != Light.SHADE ? "\"rotation\":[" + num(-over[0]) + ",0," + num(-over[1]) + "]," : "") + "\"scale\":[1.6,1.6,1.6]}";
             case BODY, WAIST -> "\"none\":{}";
-            case HAND -> hand();
+            case HAND -> hand(light);
         };
         return "{\"display\":{" + shown + "},\"textures\":{\"particle\":\"" + tex + "\",\"s\":\"" + tex + "\""
                 + (light && face != null ? ",\"f\":\"" + tex + "_face\"" : "")
@@ -447,27 +633,28 @@ final class Sculpt {
 
     /**
      * The game draws an item in a hand with its middle at the end of the arm, two pixels before it, its south side up the arm:
-     * turned back so that the model stands as the arm does.
+     * turned back so that the model stands as the arm does (and its lit part, which lies on its back, that much less).
      */
-    private static String hand() {
-        return "\"thirdperson_righthand\":{\"rotation\":[90,0,0],\"translation\":[0,-2,0]},"
-                + "\"thirdperson_lefthand\":{\"rotation\":[90,0,0],\"translation\":[0,-2,0]}";
+    private static String hand(boolean light) {
+        String at = "\":{\"rotation\":[" + num(light ? HELD - LEAN + HANGS : HELD) + ",0,0],\"translation\":[0,-2,0]}";
+        return "\"thirdperson_righthand" + at + ",\"thirdperson_lefthand" + at;
     }
 
-    private static void element(StringBuilder el, Box b, double up, StringBuilder faces, int glow) {
-        double[] to = {b.x0, b.y0 - up, b.z0, b.x1, b.y1 - up, b.z1}; // about the model's middle
-        double[] o = {b.px, b.py - up, b.pz};
+    private static void element(StringBuilder el, Box b, double up, double back, StringBuilder faces, int glow) {
+        double[] to = {b.x0, b.y0 - up, b.z0 + back, b.x1, b.y1 - up, b.z1 + back}; // about the model's middle
+        double[] o = {b.px, b.py - up, b.pz + back};
         double[] turn = {b.rx, b.ry, b.rz};
-        if (b.lit) { // laid over about the model's middle: its point goes there, and it is turned about it once more
-            double[] m = lean(turn);
-            double c = Math.cos(Math.toRadians(LEAN));
-            double s = Math.sin(Math.toRadians(LEAN));
-            double[] p = {o[0], o[1] * c - o[2] * s, o[1] * s + o[2] * c};
+        if (b.lit()) { // laid over about the model's middle: its point goes there, and it is turned about it once more
+            double[] over = b.light.over();
+            double[] m = turns(over[0], 0, over[1]);
+            double[] p = {m[0] * o[0] + m[1] * o[1] + m[2] * o[2], m[3] * o[0] + m[4] * o[1] + m[5] * o[2],
+                    m[6] * o[0] + m[7] * o[1] + m[8] * o[2]};
             for (int i = 0; i < 6; i++) {
                 to[i] += p[i % 3] - o[i % 3];
             }
             o = p;
-            turn = m;
+            turn = b.light == Light.FRONT || b.light == Light.BACK ? lean(turn, over[0])
+                    : new double[]{turn[0], turn[1], turn[2] + over[1]};
         }
         el.append(el.isEmpty() ? "" : ",").append("{\"from\":[").append(num(to[0] + 8)).append(',').append(num(to[1] + 8)).append(',')
                 .append(num(to[2] + 8)).append("],\"to\":[").append(num(to[3] + 8)).append(',').append(num(to[4] + 8)).append(',')
@@ -485,11 +672,20 @@ final class Sculpt {
 
     /** These turns (about x, then y, then z), and after them {@link #LEAN} about x: as three such turns again. */
     static double[] lean(double[] t) {
+        return lean(t, LEAN);
+    }
+
+    private static double[] lean(double[] t, double over) {
         double[] m = turns(t[0], t[1], t[2]);
-        double c = Math.cos(Math.toRadians(LEAN));
-        double s = Math.sin(Math.toRadians(LEAN));
+        double c = Math.cos(Math.toRadians(over));
+        double s = Math.sin(Math.toRadians(over));
         double[] r = {m[0], m[1], m[2], c * m[3] - s * m[6], c * m[4] - s * m[7], c * m[5] - s * m[8],
                 s * m[3] + c * m[6], s * m[4] + c * m[7], s * m[5] + c * m[8]};
+        return angles(r);
+    }
+
+    /** A turn's matrix ({@link #turns}) as degrees about x, then y, then z again. */
+    private static double[] angles(double[] r) {
         double y = Math.asin(Math.max(-1, Math.min(1, -r[6])));
         return new double[]{Math.toDegrees(Math.atan2(r[7], r[8])), Math.toDegrees(y), Math.toDegrees(Math.atan2(r[3], r[0]))};
     }

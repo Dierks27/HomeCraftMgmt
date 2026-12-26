@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.77.0-real-people`
+- **Version:** `0.77.1-lamb-and-lantern`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,10 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.77.1: lamb and lantern.** What the new people hold can be told at a glance (a lamb, a big horseshoe, a bow, a lantern, a bunch of
+carrots, Santa's bell in his mitten), they are finished from behind and from the side (Santa's sack hangs on straps), and the gentleman in the
+top hat smiles. The Wardrobe's dresses and suits, players' too, got small repairs: no shoe through the lace, clear buttons, friendlier suns.
 
 **0.77.0: real people.** The owner's daughter looked at Santa, then at her dad, and said "no it's not": he was a default player in red
 leather. Now everybody has a face, hair and clothes of their own, painted by hand and made of real shapes.

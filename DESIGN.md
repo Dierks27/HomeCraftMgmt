@@ -1,7 +1,9 @@
-# HomeCraft Management — Plugin Design Specification (v17.89)
+# HomeCraft Management — Plugin Design Specification (v17.90)
 > **Purpose of this document:** the build spec for a custom Paper plugin. It is written to be handed to Claude Code (or any implementer) as the source of truth. Design decisions still open are marked **[DECISION]** with a recommended default.
 >
 > **v11 changelog:** Rebranded the online store from "Amazon" to **Crate** (`[www.Crate.craft](https://www.Crate.craft)`), with **Rush** (fast shipping), the **Pallet** (player seller box) and the **Locker** (delivery holding). Added the **Crate Marketplace** (universal player-to-player selling — *everything* is sellable, incl. Minis), **auto-categorization into departments** using the game's own item categories, an **admin ban list**, and the **PC-as-a-browser / "Sites"** architecture. Added **in-game economy displays** (TVs/tickers/boards) and a consolidated **Economy Risks & Safeguards** section. Recorded the **Phase 2.5.1 pricing fix** (proportional elasticity + integrated bulk pricing). Marked Phases 2.5 and 3 done.
+>
+> **v17.90 changelog (0.77.1-lamb-and-lantern):** art only: `CustomersArt`, `DancersArt`, `SantaArt`, `Crowns`, `SkirtArt` and `SuitArt` repaired after a stranger's look; `Sculpt` has closed hands and round brims.
 >
 > **v17.89 changelog (0.77.0-real-people):** `people/`: a `Person` is a painted skin with head, body and hand models and equipment assets; `PeopleLooks` sends it per viewer (`SkinPacket`, the entity data by reflection; then equipment) to whoever `PackModels.drawsFor`, while the mannequin itself keeps the plain look for everybody else, and tells it again after a tap. Art: `pack/PeopleArt`, `SkinCanvas`, `FaceArt`, `Sculpt` (a head's second, "lit" model leans back 46 degrees so that the game lights its front as a top) and one `*Art` class a person. `NpcLook` dresses the regulars unless the owner chose a skin; `PeopleTest.pipIsPip` keeps Pip as he is. `courier/Doorstep` walks out of a house's door for the customer's place; `BesideStart` puts racers beside the start; `HidePlaces` makes a helper behind a closed cover 0.72 of its size.
 >

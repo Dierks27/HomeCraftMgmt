@@ -24,8 +24,8 @@ import java.util.TreeSet;
  * <ul>
  *   <li>a <b>skin</b> ({@link SkinCanvas}, {@link FaceArt}): {@code textures/entity/people/<id>.png}, named in the figure's
  *   profile;</li>
- *   <li>what is worn on the <b>head</b> ({@link Sculpt}): {@code hcm:person_<id>_head}, a box model, or two in one
- *   item: the second ({@link #LIT}) has the face and what is round it in full light; with it the closed eyes, an animated
+ *   <li>what is worn on the <b>head</b> ({@link Sculpt}): {@code hcm:person_<id>_head}, a box model, or more in
+ *   one item: {@link Sculpt.Light#FRONT}'s has the face and what is round it in full light; with it the closed eyes, an animated
  *   picture, so they blink;</li>
  *   <li>what rides on the <b>body</b>, {@code hcm:person_<id>_body}, and what is in the <b>hand</b>,
  *   {@code hcm:person_<id>_hand};</li>
@@ -102,11 +102,15 @@ public final class PeopleArt {
             return;
         }
         String sheet = NS + ":block/" + DIR + "/" + name;
-        if (s.hasLit()) { // two models in one item: the second stands up its fronts in full light
+        if (!s.lights().isEmpty()) { // more models in one item: each stands up what looks to its side in full light
+            StringBuilder all = new StringBuilder(one(name));
+            s.lights().forEach(l -> all.append(',').append(one(name + l.tail)));
             out.add(new PackFile(ClubModels.itemPath(name), utf8("{\"model\":{\"type\":\"minecraft:composite\",\"models\":["
-                    + one(name) + "," + one(name + LIT) + "]}}\n"), name, What.NAME));
+                    + all + "]}}\n"), name, What.NAME));
             out.add(new PackFile(modelPath(name), utf8(s.json(sheet)), name, What.PATH));
-            out.add(new PackFile(modelPath(name + LIT), utf8(s.json(sheet, true)), name, What.PATH));
+            for (Sculpt.Light l : s.lights()) {
+                out.add(new PackFile(modelPath(name + l.tail), utf8(s.json(sheet, l)), name, What.PATH));
+            }
         } else {
             item(out, name, s.json(sheet));
         }
@@ -119,9 +123,6 @@ public final class PeopleArt {
             out.add(new PackFile(sheetPath(name + "_lids") + ".mcmeta", utf8(s.lidsMeta()), name, What.PATH));
         }
     }
-
-    /** What a head's part in full light is called after the head's own model. */
-    static final String LIT = "_lit";
 
     private static String one(String name) {
         return "{\"type\":\"minecraft:model\",\"model\":\"" + NS + ":item/" + DIR + "/" + name + "\"}";

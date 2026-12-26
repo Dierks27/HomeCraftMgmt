@@ -71,6 +71,8 @@ final class Sculpt {
     /** The face that lies on the head's front, in full light; none when null. */
     private int[] face;
     private boolean lit;
+    /** The lids are drawn in the head's own light, for a face that is only on the skin. */
+    private boolean plainLids;
 
     /** The turn everything added now gets, about a point: a whole lock, a hat's tip. */
     private double[] turn = {0, 0, 0, 0, 0, 0};
@@ -363,6 +365,12 @@ final class Sculpt {
         return this;
     }
 
+    /** The lids lie over the skin's own face, in its light: for a head without {@link #face}, or a blink would be a flash. */
+    Sculpt plain() {
+        plainLids = true;
+        return this;
+    }
+
     List<Box> boxes() {
         return boxes;
     }
@@ -379,7 +387,7 @@ final class Sculpt {
 
     /** Is there a part of it in full light, a model of its own beside the first? */
     boolean hasLit() {
-        return face != null || lids != null || boxes.stream().anyMatch(Box::lit);
+        return face != null || lids != null && !plainLids || boxes.stream().anyMatch(Box::lit);
     }
 
     byte[] facePng() {
@@ -431,8 +439,8 @@ final class Sculpt {
             element(el, new Box(-4, 0, -4.06, 4, 8, -4.06, 0, 0, 0, 0, 0, 0, 0, true), up,
                     new StringBuilder("\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#f\"}"), glow);
         }
-        if (light && lids != null) {
-            element(el, new Box(-4, 0, -4.12, 4, 8, -4.12, 0, 0, 0, 0, 0, 0, 0, true), up,
+        if (light != plainLids && lids != null) {
+            element(el, new Box(-4, 0, -4.12, 4, 8, -4.12, 0, 0, 0, 0, 0, 0, 0, light), up,
                     new StringBuilder("\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#l\"}"), glow);
         }
         String shown = switch (on) {
@@ -442,7 +450,7 @@ final class Sculpt {
         };
         return "{\"display\":{" + shown + "},\"textures\":{\"particle\":\"" + tex + "\",\"s\":\"" + tex + "\""
                 + (light && face != null ? ",\"f\":\"" + tex + "_face\"" : "")
-                + (light && lids != null ? ",\"l\":\"" + tex + "_lids\"" : "") + "},\"elements\":[" + el + "]}\n";
+                + (light != plainLids && lids != null ? ",\"l\":\"" + tex + "_lids\"" : "") + "},\"elements\":[" + el + "]}\n";
     }
 
     /**

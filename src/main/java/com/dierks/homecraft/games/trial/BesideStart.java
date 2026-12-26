@@ -23,12 +23,16 @@ final class BesideStart {
     private static final double[][] PLACES = {{1.5, 0.5}, {-1.5, 0.5}, {1.5, 2}, {-1.5, 2}, {0, 2}, {2.75, 0.5}, {-2.75, 0.5},
             {1.2, 0.5}, {-1.2, 0.5}, {1.2, 1.7}, {-1.2, 1.7}, {0, 1.3}, {0, 3.3},
             {1.5, 3.5}, {-1.5, 3.5}};
-    /** {to the side, behind} of the start for real racers after the first: the line with it, then a second and a third row. */
-    private static final double[][] LINE = {{1.5, 0}, {-1.5, 0}, {3, 0}, {-3, 0}, {0, 2.5}, {1.5, 2.5}, {-1.5, 2.5}, {3, 2.5},
-            {-3, 2.5}, {0, 5}, {1.5, 5}, {-1.5, 5}};
+    /** Real racers after the first stand this far to the side of the start: close, for a runway is often three blocks wide. */
+    private static final double[] SIDES = {0, 1, -1, 2, -2, 3, -3};
+    /** How far behind the start their rows are: the line with it first, for nobody likes to look at a back. */
+    private static final double[] ROWS = {0, 2, 4};
+    /** The ground ahead of the start is looked at this far. */
+    private static final double AHEAD = 5;
     /** How far back a place in the line goes, at most, not to be nearer the first target than the start. */
     private static final double BACK = 1.5;
-    /** Two are at least this far apart. */
+    /** Two real racers are at least this far apart, and an NPC from anybody. */
+    private static final double SIDE_BY_SIDE = 0.95;
     private static final double APART = 1.2;
     /** Half as wide as somebody is, and how tall. */
     private static final double HALF = 0.3;
@@ -48,23 +52,40 @@ final class BesideStart {
         if (n > 0) {
             out.add(start);
         }
-        for (double[] p : LINE) {
-            if (out.size() >= n) {
-                break;
-            }
-            double behind = p[1];
-            while (behind < p[1] + BACK && nearer(at(start, p[0], behind), start, first)) {
-                behind += 0.25;
-            }
-            Course.Spot s = at(start, p[0], behind);
-            if (!nearer(s, start, first) && apart(s, out) && ground(s, surface) && free(start, s, surface)) {
-                out.add(s);
+        for (double row : ROWS) {
+            for (int pass = 0; pass < 2; pass++) { // first where the way goes on straight ahead, then where it does not
+                for (double side : SIDES) {
+                    if (out.size() >= n) {
+                        return out;
+                    }
+                    double behind = row;
+                    while (behind < row + BACK && nearer(at(start, side, behind), start, first)) {
+                        behind += 0.25;
+                    }
+                    Course.Spot s = at(start, side, behind);
+                    if (!nearer(s, start, first) && apart(s, out, SIDE_BY_SIDE) && ground(s, surface)
+                            && (pass == 1 || goesOn(start, s, surface)) && free(start, s, surface)) {
+                        out.add(s);
+                    }
+                }
             }
         }
         while (out.size() < n) {
             out.add(start);
         }
         return out;
+    }
+
+    /** Whether there is ground ahead of {@code s} wherever there is some ahead of the start. */
+    private static boolean goesOn(Course.Spot start, Course.Spot s, RaceGrid.Surface surface) {
+        for (double d = 0.5; d <= AHEAD; d += 0.5) {
+            Course.Spot from = at(start, 0, -d);
+            Course.Spot to = at(s, 0, -d);
+            if (under(from.x(), start.y(), from.z(), surface) && !under(to.x(), s.y(), to.z(), surface)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean nearer(Course.Spot s, Course.Spot start, Course.Mark first) {
@@ -81,7 +102,7 @@ final class BesideStart {
         for (int pass = 0; pass < 4; pass++) { // out of everybody's view: on ground, in the air; then in it, if it must be
             for (double[] p : PLACES) {
                 Course.Spot s = at(start, p[0], p[1]);
-                if (out.size() < n && apart(s, out) && apart(s, taken) && (pass % 2 == 1 || ground(s, surface))
+                if (out.size() < n && apart(s, out, APART) && apart(s, taken, APART) && (pass % 2 == 1 || ground(s, surface))
                         && (pass > 1 || unseen(s, taken)) && free(start, s, surface)) {
                     out.add(s);
                 }
@@ -101,9 +122,9 @@ final class BesideStart {
                 start.yaw(), 0f);
     }
 
-    private static boolean apart(Course.Spot s, List<Course.Spot> others) {
+    private static boolean apart(Course.Spot s, List<Course.Spot> others, double least) {
         for (Course.Spot o : others) {
-            if (Math.hypot(s.x() - o.x(), s.z() - o.z()) < APART) {
+            if (Math.hypot(s.x() - o.x(), s.z() - o.z()) < least) {
                 return false;
             }
         }
@@ -125,12 +146,16 @@ final class BesideStart {
     private static boolean ground(Course.Spot s, RaceGrid.Surface surface) {
         for (double dx = -HALF; dx <= HALF; dx += 2 * HALF) {
             for (double dz = -HALF; dz <= HALF; dz += 2 * HALF) {
-                if (surface.at(floor(s.x() + dx), floor(s.y() - 0.1), floor(s.z() + dz)) != RaceGrid.Cell.SOLID) {
+                if (!under(s.x() + dx, s.y(), s.z() + dz, surface)) {
                     return false;
                 }
             }
         }
         return true;
+    }
+
+    private static boolean under(double x, double y, double z, RaceGrid.Surface surface) {
+        return surface.at(floor(x), floor(y - 0.1), floor(z)) == RaceGrid.Cell.SOLID;
     }
 
     /** Room for the whole of somebody there, and nothing between them and the start. */

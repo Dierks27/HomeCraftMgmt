@@ -98,7 +98,7 @@ class BesideStartTest {
                 assertTrue(s.point().distance(first.center()) >= start.point().distance(first.center()) - 1e-9, "no head start: " + s);
                 assertTrue(seen(start, s)[0] < 1e-9, "nobody ahead of the start");
                 for (Course.Spot o : all) {
-                    assertTrue(o == s || o.point().distance(s.point()) > 1.1, "nobody inside anybody: " + s + o);
+                    assertTrue(o == s || o.point().distance(s.point()) > 0.9, "nobody inside anybody: " + s + o);
                 }
             }
             List<Course.Spot> two = all.subList(0, 2);
@@ -117,8 +117,27 @@ class BesideStartTest {
         Course.Spot start = start(0);
         RaceGrid.Surface block = (x, y, z) -> x == 10 && y == 64 && z == -4 ? RaceGrid.Cell.SOLID : RaceGrid.Cell.AIR;
         assertEquals(List.of(start, start), BesideStart.line(start, null, block, 2));
-        RaceGrid.Surface three = (x, y, z) -> y == 64 && x >= 9 && x <= 11 && z == -4 ? RaceGrid.Cell.SOLID : RaceGrid.Cell.AIR;
-        assertEquals(List.of(start, start), BesideStart.line(start, null, three, 2), "one foot over the edge is no place");
+        Course.Spot edge = new Course.Spot(10.2, 65, -3.5, 0, 0);
+        RaceGrid.Surface two = (x, y, z) -> y == 64 && (x == 9 || x == 10) && z == -4 ? RaceGrid.Cell.SOLID : RaceGrid.Cell.AIR;
+        assertEquals(List.of(edge, edge), BesideStart.line(edge, null, two, 2), "one foot over the edge is no place");
+    }
+
+    /** A runway three wide after a broader platform: who runs straight ahead stays on it, on either side of the start. */
+    @Test
+    void whoRunsStraightAheadStaysOnTheRunway() {
+        Course.Spot start = start(0);
+        RaceGrid.Surface runway = (x, y, z) -> y == 64 && (z < -1 ? x >= 7 && x <= 13 && z >= -7 : x >= 9 && x <= 11 && z < 20)
+                ? RaceGrid.Cell.SOLID : RaceGrid.Cell.AIR;
+        List<Course.Spot> three = BesideStart.line(start, null, runway, 3);
+        for (Course.Spot s : three) {
+            assertTrue(s.x() - 0.3 >= 9 && s.x() + 0.3 <= 12, s.toString());
+        }
+        List<Course.Spot> twelve = BesideStart.line(start, null, runway, 12);
+        assertEquals(12, new java.util.HashSet<>(twelve).size(), "and when it is full, the rest of the platform");
+        RaceGrid.Surface plank = (x, y, z) -> y == 64 && (z < -1 ? x >= 7 && x <= 13 && z >= -7 : x == 10 && z < 20)
+                ? RaceGrid.Cell.SOLID : RaceGrid.Cell.AIR;
+        assertEquals(start.z(), BesideStart.line(start, null, plank, 2).get(1).z(), 1e-9,
+                "a plank for one: beside each other all the same, not one behind the other's back");
     }
 
     /** From beside the start over to the path: all of it at Go, less with every block, nothing at the first target. */

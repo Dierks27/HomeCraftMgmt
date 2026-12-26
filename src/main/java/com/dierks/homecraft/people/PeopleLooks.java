@@ -1,0 +1,274 @@
+package com.dierks.homecraft.people;
+
+import com.dierks.homecraft.pack.DressArt;
+import com.dierks.homecraft.util.Text;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.Equippable;
+import io.papermc.paper.datacomponent.item.ItemAttributeModifiers;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
+import io.papermc.paper.event.player.PlayerTrackEntityEvent;
+import net.kyori.adventure.key.Key;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Mannequin;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.profile.PlayerTextures;
+import org.bukkit.util.Transformation;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.logging.Logger;
+
+/**
+ * Puts HCM's own people ({@link People}) on the figures that stand for them, for whoever is drawn the pack.
+ *
+ * <p><b>Two looks of one figure.</b> The mannequin itself is always dressed as somebody without the pack must see it: a skin
+ * every client has, dyed leather, vanilla things. A client without HCM's textures (Bedrock through Geyser, a pack turned down)
+ * would draw the purple-black missing picture for a painted skin, so it is never told of one. A viewer who loaded the pack
+ * is sent, for that figure alone and a tick or two after it comes in sight: the painted skin ({@link SkinPacket}), what is on
+ * the head and the clothes (equipment packets, as the Wardrobe's), and is shown what rides on the body, an item display
+ * nobody else sees. The server's own figure is never changed by it.
+ *
+ * <p><b>What a figure's owner does:</b> {@link #wear} once it stands, {@link #again} after changing its profile or its
+ * equipment (the server's own news of that goes to everybody and undoes the look), {@link #off} when it is taken down. Walks,
+ * waves, bows, sizes and names stay the owner's. Blinking is in the pack: nothing is sent for it.
+ *
+ * <p>Main thread only. If the server is not as {@link SkinPacket} expects, that is said once and everybody keeps the look
+ * without the pack.
+ */
+public final class PeopleLooks implements Listener {
+
+    /** Ticks from a figure's coming in sight, or its change, until the look is sent: the server's own news goes out first. */
+    static final int SOON = 2;
+    /** One of the player model's pixels, in blocks, on a figure of the usual size. */
+    static final float PIXEL = 0.9375f / 16;
+
+    private static final class Figure {
+        final Mannequin body;
+        final Person who;
+        ItemDisplay rides;
+        /** Who has the look, and who gets it in how many ticks. */
+        final Set<UUID> sent = new HashSet<>();
+        final Map<UUID, Integer> soon = new HashMap<>();
+
+        Figure(Mannequin body, Person who) {
+            this.body = body;
+            this.who = who;
+        }
+    }
+
+    private final Plugin plugin;
+    private final Logger log;
+    private final Predicate<Player> draws;
+    private final Map<UUID, Figure> figures = new HashMap<>();
+    private final Map<String, SkinPacket> skins = new HashMap<>();
+    private boolean broken;
+
+    /** @param draws whether a player is drawn HCM's pack */
+    public PeopleLooks(Plugin plugin, Predicate<Player> draws) {
+        this.plugin = plugin;
+        this.log = plugin.getLogger();
+        this.draws = draws;
+    }
+
+    public void start() {
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1, 1);
+    }
+
+    /**
+     * {@code body} is {@code who} from now on, to everybody drawn the pack.
+     *
+     * @param tag marks what rides on it as its game's, before it is in the world
+     */
+    public void wear(Mannequin body, Person who, Consumer<Entity> tag) {
+        off(body.getUniqueId());
+        Figure f = new Figure(body, who);
+        figures.put(body.getUniqueId(), f);
+        if (who.body()) {
+            f.rides = body.getWorld().spawn(body.getLocation(), ItemDisplay.class, d -> {
+                tag.accept(d);
+                d.setPersistent(false);
+                d.setVisibleByDefault(false);
+                d.setItemStack(item(who.bodyModel(), null, null));
+                d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+                d.setBillboard(Display.Billboard.FIXED);
+                d.setTeleportDuration(1);
+                d.setTransformation(place(size(body), body.getHeight()));
+            });
+            if (!body.addPassenger(f.rides)) {
+                f.rides.remove();
+                f.rides = null;
+            }
+        }
+        again(body.getUniqueId());
+    }
+
+    /** The figure's profile or equipment was changed, or its size: everybody is sent the look anew. */
+    public void again(UUID body) {
+        Figure f = figures.get(body);
+        if (f == null) {
+            return;
+        }
+        for (Player p : f.body.getTrackedBy()) {
+            f.sent.remove(p.getUniqueId());
+            f.soon.put(p.getUniqueId(), SOON);
+        }
+    }
+
+    /** The figure is taken down (or is itself again): what rides on it goes with it. */
+    public void off(UUID body) {
+        Figure f = figures.remove(body);
+        if (f != null && f.rides != null) {
+            f.rides.remove();
+        }
+    }
+
+    /** Whether it is somebody of ours. */
+    public boolean has(UUID body) {
+        return figures.containsKey(body);
+    }
+
+    /** When the plugin stops. */
+    public void stop() {
+        for (UUID id : Set.copyOf(figures.keySet())) {
+            off(id);
+        }
+    }
+
+    /** Somebody sees the figure for the first time, or again: they see it as it is for all, and in a moment as it is meant. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTrack(PlayerTrackEntityEvent event) {
+        Figure f = figures.get(event.getEntity().getUniqueId());
+        if (f != null) {
+            f.sent.remove(event.getPlayer().getUniqueId());
+            f.soon.put(event.getPlayer().getUniqueId(), SOON);
+        }
+    }
+
+    private void tick() {
+        for (var it = figures.values().iterator(); it.hasNext(); ) {
+            Figure f = it.next();
+            if (!f.body.isValid()) {
+                if (f.rides != null) {
+                    f.rides.remove();
+                }
+                it.remove();
+                continue;
+            }
+            if (f.rides != null) {
+                f.rides.setRotation(f.body.getBodyYaw(), 0); // it hangs from the body, which turns more slowly than the head
+            }
+            if (f.soon.isEmpty()) {
+                continue;
+            }
+            for (var s = f.soon.entrySet().iterator(); s.hasNext(); ) {
+                Map.Entry<UUID, Integer> e = s.next();
+                if (e.getValue() > 1) {
+                    e.setValue(e.getValue() - 1);
+                    continue;
+                }
+                s.remove();
+                Player p = Bukkit.getPlayer(e.getKey());
+                if (p != null && f.body.isTrackedBy(p)) {
+                    send(p, f);
+                }
+            }
+        }
+    }
+
+    private void send(Player viewer, Figure f) {
+        if (broken || !draws.test(viewer)) {
+            return;
+        }
+        try {
+            SkinPacket skin = skins.get(f.who.id());
+            if (skin == null) {
+                skin = new SkinPacket(f.body, profile(f.who));
+                skins.put(f.who.id(), skin);
+            }
+            skin.send(viewer, f.body);
+            viewer.sendEquipmentChange(f.body, worn(f.who));
+            if (f.rides != null) {
+                viewer.showEntity(plugin, f.rides);
+            }
+            f.sent.add(viewer.getUniqueId());
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            broken = true;
+            log.warning("People: this server can't show a painted skin to one viewer (" + e + "): Santa, Lady Thimble and the"
+                    + " others keep their plain look");
+        }
+    }
+
+    // ---- what they have on -----------------------------------------------------------------------------------------------
+
+    private static ResolvableProfile profile(Person who) {
+        return ResolvableProfile.resolvableProfile().skinPatch(p -> p.body(Key.key("hcm", who.skin()))
+                .model(who.slim() ? PlayerTextures.SkinModel.SLIM : PlayerTextures.SkinModel.CLASSIC)).build();
+    }
+
+    /** What a viewer with the pack is told the figure wears: nothing but this, except what it holds. */
+    private static Map<EquipmentSlot, ItemStack> worn(Person who) {
+        Map<EquipmentSlot, ItemStack> out = new EnumMap<>(EquipmentSlot.class);
+        out.put(EquipmentSlot.HEAD, who.head() ? item(who.headModel(), null, null) : new ItemStack(Material.AIR));
+        out.put(EquipmentSlot.CHEST, clothes(EquipmentSlot.CHEST, who.chest()));
+        out.put(EquipmentSlot.LEGS, clothes(EquipmentSlot.LEGS, who.legs()));
+        out.put(EquipmentSlot.FEET, clothes(EquipmentSlot.FEET, who.feet()));
+        if (who.hand()) {
+            out.put(EquipmentSlot.HAND, item(who.handModel(), null, null));
+        }
+        return out;
+    }
+
+    private static ItemStack clothes(EquipmentSlot slot, String asset) {
+        return asset == null ? new ItemStack(Material.AIR) : item(null, slot, asset);
+    }
+
+    private static ItemStack item(String model, EquipmentSlot slot, String asset) {
+        ItemStack it = new ItemStack(Material.PAPER);
+        it.editMeta(m -> m.itemName(Text.of("&f")));
+        if (model != null) {
+            it.setData(DataComponentTypes.ITEM_MODEL, Key.key(DressArt.modelId(model)));
+        }
+        if (asset != null) {
+            it.setData(DataComponentTypes.EQUIPPABLE, Equippable.equippable(slot).assetId(Key.key(DressArt.modelId(asset)))
+                    .build());
+        }
+        it.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().build());
+        return it;
+    }
+
+    private static double size(Mannequin body) {
+        AttributeInstance scale = body.getAttribute(Attribute.SCALE);
+        return scale == null ? 1 : scale.getValue();
+    }
+
+    /**
+     * How the model that rides on a figure lies: its measures are the player model's pixels from the ground, its own middle
+     * eight of them up, and it is carried at the top of the figure's {@code height}.
+     */
+    static Transformation place(double size, double height) {
+        float k = (float) (size * PIXEL * 16);
+        return new Transformation(new Vector3f(0, (float) (8 * size * PIXEL - height), 0), new Quaternionf(),
+                new Vector3f(k, k, k), new Quaternionf());
+    }
+}

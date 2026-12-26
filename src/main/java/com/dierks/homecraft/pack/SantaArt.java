@@ -75,7 +75,7 @@ final class SantaArt {
             case RIGHT_LEG -> p.side == Side.TOP ? SkinCanvas.CLEAR : p.side == Side.BOTTOM ? 0x141217
                     : y < 6 ? SkinCanvas.CLEAR : y < 7.5 ? fur.at(p, x, y) : y > 11 ? 0x6B4A32 // the sole
                     : p.side == Side.FRONT && x > 3.4 || p.side == Side.BACK && x < 0.6 ? 0x121015 // between the two boots
-                    : p.side == Side.FRONT && y > 8.5 && y < 9.5 && x > 0.5 && x < 2 ? 0x8C8898 // a light on the toe
+                    : p.side == Side.FRONT && y > 8.5 && y < 9 && x > 0.5 && x < 2 ? 0x6A6676 // a light on the toe
                     : boot.at(p, x, y);
             default -> SkinCanvas.CLEAR;
         });
@@ -140,7 +140,7 @@ final class SantaArt {
         s.lit(false);
 
         // hair at the sides and behind, in three rows under the brim, down to his collar
-        s.box(-4.4, 0.8, -3.4, 4.4, 7.6, 4.4, soft);
+        s.drum(0.8, 7.6, 4.4, -4.0, 4.4, soft); // its corners off, or they come through the rows
         for (int i = 0; i < 5; i++) {
             s.ruffle(6.0 - 1.35 * i, 5.9, -5.4, 6.0, 14, 2.4, 0.5, 48, 48, 62, i % 2 == 0 ? new int[]{beard, soft} : new int[]{soft, beard});
         }
@@ -164,8 +164,8 @@ final class SantaArt {
     // ---- the coat and the sack -------------------------------------------------------------------------------------------
 
     /** The coat's shape from the shoulders to the hem: from and to which height, half its width, its reach in front and behind. */
-    private static final double[][] COAT = {{21.2, 24.0, 4.6, 3.8, 2.9}, {19.6, 21.4, 5.4, 5.4, 3.1},
-            {17.8, 19.8, 6.2, 6.6, 3.2}, {15.6, 18, 6.8, 7.4, 3.3}, {13.2, 15.8, 7.0, 7.6, 3.4}, {11.6, 13.4, 6.8, 7.0, 3.6},
+    private static final double[][] COAT = {{21.2, 24.0, 4.6, 3.4, 2.9}, {19.6, 21.4, 5.2, 4.4, 3.1},
+            {17.8, 19.8, 6.0, 6.0, 3.2}, {15.6, 18, 6.8, 7.4, 3.3}, {13.2, 15.8, 7.0, 7.6, 3.4}, {11.6, 13.4, 6.8, 7.0, 3.6},
             {10.4, 11.8, 6.6, 6.4, 4.0}};
 
     private static Sculpt body() {
@@ -183,18 +183,18 @@ final class SantaArt {
         for (int i = -2; i <= 2; i++) {
             double a = Math.toRadians(i * 30);
             s.plate(i * 30, Math.sin(a) * 6.4, 16.6, -0.4 - Math.cos(a) * 7.0, 4.2, 3.4, 0.8, 49, 0, red);
-            s.plate(i * 30, Math.sin(a) * 5.0, 18.6, -0.4 - Math.cos(a) * 5.6, 3.6, 3.4, 0.8, 49, 0, red);
+            s.plate(i * 30, Math.sin(a) * 4.8, 18.4, -0.4 - Math.cos(a) * 5.0, 3.6, 2.6, 0.8, 49, 0, red);
         }
         // fur: down the front in tufts, and the hem
-        for (double[] f : new double[][]{{20.2, -5.3}, {18.7, -6.7}, {17.2, -7.6}, {15.6, -8.0}, {11.7, -7.9}}) {
+        for (double[] f : new double[][]{{18.2, -6.2}, {17.2, -7.4}, {15.6, -8.0}, {11.7, -7.9}}) {
             s.plate(0, 0, f[0], f[1], 2.6, 2.4, 0.9, 49, 0, fur);
         }
         s.drum(9.2, 11.0, 6.7, -6.6, 4.4, fur);
         s.ruffle(8.7, 8.1, -8.3, 5.8, 16, 3.2, 0.5, 48, 48, 0, fur).ruffle(10.3, 7.5, -7.8, 5.3, 16, 1.8, 0.5, 60, 60, 0, fur);
         // the cape: it goes round over his shoulders, so nobody sees how square they are
-        double[][] fall = {{24.0, 25.0, 6.4, 4.1}, {23.3, 24.3, 8.0, 4.6}, {22.4, 23.6, 9.2, 5.0}, {20.8, 22.7, 9.9, 5.3}};
+        double[][] fall = {{24.0, 25.0, 6.4, 2.9}, {23.3, 24.3, 8.0, 3.2}, {22.4, 23.6, 9.2, 3.5}, {20.8, 22.7, 9.9, 3.7}};
         for (double[] f : fall) {
-            s.drum(f[0], f[1], f[2], -f[3], f[3], cape);
+            s.drum(f[0], f[1], f[2], -f[3], f[3], cape); // shallow before him: his beard goes over it when he looks aside
         }
         s.drum(23.6, 25.4, 5.0, -3.6, 3.8, fur);
         // the belt, and its buckle

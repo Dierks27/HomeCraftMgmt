@@ -24,8 +24,9 @@ import java.util.TreeSet;
  * <ul>
  *   <li>a <b>skin</b> ({@link SkinCanvas}, {@link FaceArt}): {@code textures/entity/people/<id>.png}, named in the figure's
  *   profile;</li>
- *   <li>what is worn on the <b>head</b> ({@link Sculpt}): {@code hcm:person_<id>_head}, a box model; with it the closed eyes,
- *   an animated picture, so they blink;</li>
+ *   <li>what is worn on the <b>head</b> ({@link Sculpt}): {@code hcm:person_<id>_head}, a box model, or two in one
+ *   item: the second ({@link #LIT}) has the face and what is round it in full light; with it the closed eyes, an animated
+ *   picture, so they blink;</li>
  *   <li>what rides on the <b>body</b>, {@code hcm:person_<id>_body}, and what is in the <b>hand</b>,
  *   {@code hcm:person_<id>_hand};</li>
  *   <li><b>clothes</b> over the skin: equipment assets, as the Wardrobe's dresses are.</li>

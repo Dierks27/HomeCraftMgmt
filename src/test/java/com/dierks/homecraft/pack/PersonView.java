@@ -381,7 +381,7 @@ public final class PersonView {
     BufferedImage card(Person who) throws IOException {
         List<Quad> still = person(who, 0, 0);
         List<Quad> walk = person(who, 0.45, 0);
-        List<Quad> turned = person(who, 0.2, 30);
+        List<Quad> turned = person(who, 0.2, 45); // a head turns this far before the body follows: what hangs from it must not sink in
         BufferedImage big = new BufferedImage(1600, 1000, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = big.createGraphics();
         int wall = 0x8FA3B5;

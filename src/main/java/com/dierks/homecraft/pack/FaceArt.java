@@ -76,15 +76,11 @@ final class FaceArt {
                     p.dot(at.applyAsInt(i), top + 1 + row, eye[row][i]);
                 }
             }
-            // the light in it, from the same side in both: one dot, high up
-            if (f.age == 2) {
-                p.dot(x0 + 1, top + 1, 0xFFFFFF);
-            } else { // wide awake: the upper lid is a bow over the iris, not a bar
-                for (int i = 1; i <= 2; i++) {
-                    p.dot(at.applyAsInt(i), top - 1, line).dot(at.applyAsInt(i), top, dark);
-                }
-                p.dot(x0 + 1, top, 0xFFFFFF).dot(x0 + 2, top, dark).dot(x0 + 1, top + 1, side == 0 ? f.iris : dark);
+            for (int i = 1; i <= 2; i++) { // wide awake: the upper lid is a bow over the iris, not a bar
+                p.dot(at.applyAsInt(i), top - 1, line).dot(at.applyAsInt(i), top, dark);
             }
+            p.dot(x0 + 1, top, 0xFFFFFF); // the light in it, from the same side in both: one dot, high up
+            p.dot(x0 + 1, top + 1, side == 0 ? f.iris : dark);
             int lid = shade(f.skin, 0.8);
             if (f.merry) { // the lower lid is an arch
                 p.dot(at.applyAsInt(0), top + 3, lid).dot(at.applyAsInt(1), top + 3, lid).dot(at.applyAsInt(2), top + 3, lid)
@@ -189,7 +185,7 @@ final class FaceArt {
         for (int x0 : new int[]{LEFT, RIGHT}) {
             for (int i = 0; i < WIDE; i++) {
                 for (int row = 0; row <= rows; row++) {
-                    if (row == 0 && f.age < 2 && (i == 1 || i == 2)) {
+                    if (row == 0 && (i == 1 || i == 2)) {
                         t.set(x0 + i, top - 1, shade(f.skin, 0.9)); // the bow over the iris
                     }
                     t.set(x0 + i, top + row, row == rows ? lash(f) : shade(f.skin, row == 0 ? 0.86 : 0.95));

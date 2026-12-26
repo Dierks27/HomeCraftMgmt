@@ -289,6 +289,37 @@ final class Sculpt {
         return this;
     }
 
+    /**
+     * Something really round from above, between two heights: sixteen sides, all of them even, so that a hat's brim or its band
+     * is no flight of steps. Its axis is at x and z (0 when not said); it is turned as everything else is ({@link #turned}).
+     */
+    Sculpt disc(double y0, double y1, double r, int stuff) {
+        return disc(0, 0, y0, y1, r, stuff);
+    }
+
+    Sculpt disc(double x, double z, double y0, double y1, double r, int stuff) {
+        double[] keep = turn;
+        double[] t = turns(keep[0], keep[1], keep[2]);
+        // the axis' foot, turned about the point; there each of the eight bars is turned about the axis as well
+        double[] a = {x - keep[3], y0 - keep[4], z - keep[5]};
+        double[] foot = {t[0] * a[0] + t[1] * a[1] + t[2] * a[2] + keep[3], t[3] * a[0] + t[4] * a[1] + t[5] * a[2] + keep[4],
+                t[6] * a[0] + t[7] * a[1] + t[8] * a[2] + keep[5]};
+        double w = r * Math.tan(Math.PI / 16);
+        for (int i = 0; i < 8; i++) {
+            double[] by = turns(0, i * 22.5, 0);
+            double[] m = new double[9];
+            for (int k = 0; k < 9; k++) {
+                m[k] = t[k / 3 * 3] * by[k % 3] + t[k / 3 * 3 + 1] * by[3 + k % 3] + t[k / 3 * 3 + 2] * by[6 + k % 3];
+            }
+            double[] angles = angles(m);
+            turn = new double[]{angles[0], angles[1], angles[2], foot[0], foot[1], foot[2]};
+            double hair = i * 0.006; // no two lids in one plane
+            box(foot[0] - w, foot[1] + hair, foot[2] - r, foot[0] + w, foot[1] + y1 - y0 - hair, foot[2] + r, stuff);
+        }
+        turn = keep;
+        return this;
+    }
+
     /** A ball: drums one on the other. */
     Sculpt ball(double x, double y, double z, double r, int stuff) {
         block(x, y, z, 2 * r, r, r, stuff);
@@ -486,7 +517,7 @@ final class Sculpt {
             box(side * flat, y - h / 2 - 0.2, z, side * (flat + len * 0.55), y + h / 2 + 0.35, z + 0.38, stuff);
         }
         turn = new double[]{0, 0, 0, 0, 0, 0};
-        box(-flat - 0.01, y - h / 2 - 0.2, z, flat + 0.01, y + h / 2 + 0.35, z + 0.4, stuff);
+        box(-flat, y - h / 2 - 0.2, z + 0.002, flat, y + h / 2 + 0.35, z + 0.4, stuff); // no prouder than the slopes: its side would be a line
         turn = keep;
         light = was;
         return this;
@@ -650,6 +681,11 @@ final class Sculpt {
         double s = Math.sin(Math.toRadians(over));
         double[] r = {m[0], m[1], m[2], c * m[3] - s * m[6], c * m[4] - s * m[7], c * m[5] - s * m[8],
                 s * m[3] + c * m[6], s * m[4] + c * m[7], s * m[5] + c * m[8]};
+        return angles(r);
+    }
+
+    /** A turn's matrix ({@link #turns}) as degrees about x, then y, then z again. */
+    private static double[] angles(double[] r) {
         double y = Math.asin(Math.max(-1, Math.min(1, -r[6])));
         return new double[]{Math.toDegrees(Math.atan2(r[7], r[8])), Math.toDegrees(y), Math.toDegrees(Math.atan2(r[3], r[0]))};
     }

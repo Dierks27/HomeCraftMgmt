@@ -120,6 +120,9 @@ final class MabelArt {
                 || p.part == Part.RIGHT_LEG && p.side != Side.TOP && (y > 10.5 || Clothes.past(p, x))) {
             return SkinCanvas.CLEAR;
         }
+        if (p.side == Side.TOP) {
+            return shade(WOOL, 0.6); // seen from above, inside the jumper's hem
+        }
         int cloth = SkinCanvas.cloth(ROSE, 1.3, 12).at(p, x, y);
         return p.side != Side.TOP && y > 9.5 && p.part == Part.RIGHT_LEG ? shade(ROSE, 0.7) : shade(cloth, (int) (x * 2) % 2 == 0 ? 1.06 : 0.94);
     }

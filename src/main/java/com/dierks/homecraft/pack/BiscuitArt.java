@@ -47,7 +47,7 @@ final class BiscuitArt {
 
     static PeopleArt.Made made() {
         return new PeopleArt.Made(skin(), head(), null, null, Map.of(
-                "humanoid/person_biscuit", Clothes.humanoid(Clothes.sloped((p, x, y) -> p.part == Part.RIGHT_LEG ? sandal(p, x, y) : jacket(p, x, y))),
+                "humanoid/person_biscuit", Clothes.humanoid(Clothes.sloped((p, x, y) -> p.part == Part.RIGHT_LEG ? SkinCanvas.CLEAR : jacket(p, x, y))),
                 "humanoid_leggings/person_biscuit", Clothes.humanoid(BiscuitArt::sash)));
     }
 
@@ -65,14 +65,13 @@ final class BiscuitArt {
             f.dot(d[0], d[1], 0x7A5230); // the lids
         }
         // a wide grin, and the gap between his front teeth
-        int in = 0xA8553F;
-        int soft = FaceArt.mix(SKIN, 0xC4604E, 0.45);
-        f.dot(4, 11, soft(in)).dot(11, 11, soft(in)).dot(4, 12, in).dot(11, 12, in).dot(5, 13, in).dot(10, 13, in);
-        for (int x = 5; x <= 10; x++) {
-            f.dot(x, 12, soft);
+        int soft = FaceArt.mix(SKIN, 0xC4604E, 0.6);
+        f.dot(4, 11, soft(soft)).dot(11, 11, soft(soft)).dot(4, 12, soft).dot(11, 12, soft);
+        for (int x = 5; x <= 10; x++) { // teeth in one row, only a small dark dot for the one that is still to come
+            f.dot(x, 12, 0xFFFDF8).dot(x, 13, x == 5 || x == 10 ? soft : x == 8 ? 0x9A4A40 : 0xFFFDF8);
         }
         for (int x = 6; x <= 9; x++) {
-            f.dot(x, 13, x == 8 ? 0x7A3A34 : 0xFFFDF8).dot(x, 14, x == 6 || x == 9 ? soft : 0xD07060);
+            f.dot(x, 14, x == 6 || x == 9 ? soft(soft) : 0xD07060);
         }
         for (Side s : new Side[]{Side.RIGHT, Side.LEFT, Side.BACK, Side.TOP}) {
             Panel p = c.panel(Part.HEAD, s);
@@ -93,6 +92,7 @@ final class BiscuitArt {
         for (Part leg : new Part[]{Part.RIGHT_LEG, Part.LEFT_LEG}) {
             c.cover(leg, false, (p, x, y) -> p.side == Side.BOTTOM ? 0x7A3038 : p.side == Side.TOP || y < 8 ? trousers.at(p, x, y)
                     : y < 9 ? shade(BLACK, 1.45) : y < 11.5 ? skin.at(p, x, y) : 0x7A3038);
+            c.cover(leg, true, BiscuitArt::sandal); // close to his feet: over them like a boot it is an empty box round them
         }
         return c;
     }
@@ -152,16 +152,21 @@ final class BiscuitArt {
         return y < 1 ? red.at(p, x, y) : y > 7.8 ? shade(BLACK, 1.5) : SkinCanvas.cloth(shade(BLACK, 1.12), 1.4, 12).at(p, x, y);
     }
 
-    /** Sandals: a thick pink sole, white and red straps. */
+    /** Sandals, on the skin's outer layer: a pink sole, a red strap over the toes, a white one from it to the ankle and round it. */
     private static int sandal(Panel p, double x, double y) {
-        if (p.side == Side.TOP || p.side != Side.BOTTOM && (y < 9.5 || Clothes.past(p, x))) {
-            return SkinCanvas.CLEAR;
+        if (p.side == Side.BOTTOM) {
+            return shade(0xF0C3CE, 0.7);
         }
-        if (p.side == Side.BOTTOM || y > 11) {
-            return shade(0xF0C3CE, p.side == Side.BOTTOM ? 0.7 : y > 11.5 ? 0.84 : 1.04);
+        if (p.side == Side.TOP || y < 9.5) {
+            return SkinCanvas.KEEP;
         }
-        boolean strap = p.side == Side.FRONT ? y > 10 && (int) (x * 2) % 4 < 2 || y > 10.5 : y > 10.2;
-        return strap ? y > 10.5 ? 0xC04A56 : 0xFFF1F3 : SkinCanvas.CLEAR;
+        if (y > 11) {
+            return shade(0xF0C3CE, y > 11.5 ? 0.84 : 1.04);
+        }
+        if (y > 10.5) {
+            return 0xC04A56;
+        }
+        return y < 10 || p.side == Side.FRONT && Math.abs(x - 2) < 0.5 ? 0xFFF1F3 : SkinCanvas.KEEP;
     }
 
     // ---- the head --------------------------------------------------------------------------------------------------------
@@ -213,6 +218,10 @@ final class BiscuitArt {
             s.lobe(side * 4.5, 6.6, 1.6, -3.9, 1.3, 1.2, side * 0.6, side > 0 ? light : hair);
             s.lobe(side * 5.0, 6.8, 0.4, -3.3, 1.3, 1.2, side * 0.9, side > 0 ? hair : light);
         }
+        for (int side = -1; side <= 1; side += 2) { // the same locks as one sees them from the side
+            s.lit(side * 90);
+            s.lobe(side * 5.3, 7.0, 1.2, -3.5, 0.9, 1.1, 0, light).lobe(side * 5.35, 7.0, 0.2, -2.6, 0.9, 1.3, 0, hair);
+        }
         s.lit(false);
 
         // the mop: rows of shaggy tufts, each row over the one below it, down to his shoulders. They lean back so far that the
@@ -239,8 +248,7 @@ final class BiscuitArt {
             }
         }
         // where he slept on it
-        s.lock(-0.2, 9.8, 1.0, 1.7, 3.0, 1.4, 176, 0, 34, light).lock(-0.9, 9.8, 1.5, 1.7, 2.8, 1.3, 160, 0, 58, hair)
-                .lock(0.6, 9.8, 1.5, 1.4, 2.2, 1.2, 160, 0, 10, gold);
+        s.fur(10.5, 0.9, -0.4, 1.8, 5, 1.1, 0, light, hair, gold).fur(11.3, 0.4, 0.4, 1.4, 4, 0.8, 0, hair, light); // one fluffy tuft
 
         // the band's way round, and its knot behind with two ends that hang
         // close to his hair, one piece from the front all round

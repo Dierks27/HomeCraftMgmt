@@ -283,12 +283,12 @@ final class SuitArt {
 
     /**
      * A coat worn open, its front cut away from the waist in a curve: narrow lapels down either edge, and between them a
-     * waistcoat with a straight foot and two small points, and the shirt over it. Below that the trousers show.
+     * waistcoat with a straight foot, open a dot in the middle, and the shirt over it. Below that the trousers show.
      */
     private static void open(Coat c, int lapel, int bright, int calm, int vest, int seam) {
         Side f = c.front();
         Shape open = (x, y) -> Math.abs(x - 4) < 1.75 + Math.pow(Math.max(0, y - 7.9) / 4.2, 1.6) * 2.6;
-        Shape waistcoat = open.and(rect(0, 0, 8, 9).or(poly(2, 9, 3.6, 9, 2.8, 9.8)).or(poly(4.4, 9, 6, 9, 5.2, 9.8)));
+        Shape waistcoat = open.and(rect(0, 0, 8, 9.5).minus(rect(3.5, 9, 4.5, 9.5)));
         cutaway(c, open.minus(waistcoat));
         f.fill(waistcoat, vest);
         f.fill(waistcoat.and((x, y) -> !open.in(x - 0.5, y) || !open.in(x + 0.5, y)), seam); // in the coat's shadow
@@ -329,7 +329,8 @@ final class SuitArt {
                 bow(f, 0x0E0E14, 0x4A4E60);
                 studs(f, 0x1C1D26);
                 f.box(3.5, 7.5, 4.5, 8.5, 0x20222B).dot(3.5, 7.5, 0x5A6078);
-                f.box(5, 3, 6.5, 4.5, 0xFFC83A).box(5.5, 3.5, 6, 4, 0x6B3E12); // a sunflower
+                f.box(5, 2.5, 6, 4.5, 0xFFD23A).box(4.5, 3, 6.5, 4, 0xFFD23A).box(5, 3, 6, 4, 0x7A4312); // a sunflower: round, its heart dark
+                f.dot(5, 2.5, 0xFFE98A).dot(4.5, 3, 0xFFE98A).dot(5.5, 4.5, 0x4E9A3A).dot(5.5, 5, 0x4E9A3A);
             }
             case "suit_midnight" -> {
                 cloth(c, rgb, 0xFFFFFF, SILVER);
@@ -379,8 +380,9 @@ final class SuitArt {
                 c.back().box(2.5, 8.5, 3, 9, 0xFF8FC8).box(5, 8.5, 5.5, 9, 0xFF8FC8);
                 open(c, 0x8C93A6, 0xD3D8E4, 0x7C8296, 0xFF8FC8, 0xE070A8);
                 bow(f, 0xE02E6C, 0xFF9CC2);
-                heart(f, 3, 6);
-                f.box(3.5, 8, 4.5, 8.5, 0xFFFFFF);
+                for (double y : new double[]{6, 7, 8}) { // buttons as one knows them
+                    f.box(3.5, y, 4.5, y + 0.5, 0xC2407E);
+                }
                 c.arm()[0].box(0, 8, 4, 8.5, 0xFF8FC8);
                 c.arm()[1].box(0, 8, 4, 8.5, 0xFF8FC8);
                 c.arm()[2].box(0, 8, 4, 8.5, 0xFF8FC8);
@@ -449,12 +451,6 @@ final class SuitArt {
     /** A plus-shaped star, a pixel and a half across, its top left at (x, y). */
     private static void star(Side s, double x, double y) {
         s.box(x + 0.5, y, x + 1, y + 1.5, GOLD).box(x, y + 0.5, x + 1.5, y + 1, GOLD).dot(x + 0.5, y + 0.5, GOLD_LIGHT);
-    }
-
-    /** The Pink Dress's own white heart, small, on the waistcoat. */
-    private static void heart(Side f, double x, double y) {
-        f.dot(x, y, 0xFFFFFF).dot(x + 1.5, y, 0xFFFFFF).box(x, y + 0.5, x + 2, y + 1, 0xFFFFFF);
-        f.box(x + 0.5, y + 1, x + 1.5, y + 1.5, 0xFFFFFF);
     }
 
     /** The Prince's Coat: a closed blue tunic, gold collar, frogs and epaulettes, a crimson sash and a white belt. */
@@ -531,10 +527,12 @@ final class SuitArt {
         for (double y : new double[]{6.5, 8, 9.5}) {
             f.dot(4, y, GOLD);
         }
-        for (double[] at : new double[][]{{4.5, 8.5}, {5, 9}, {5.5, 8.5}, {6, 8}}) { // the watch chain
-            f.dot(at[0], at[1], GOLD_LIGHT);
-        }
         f.box(5.5, 7.5, 6.5, 8, navy).box(1.5, 7.5, 2.5, 8, navy);
+        // the watch chain: a bow of gold from the button to the pocket, the watch's rim looking out of it
+        for (double[] at : new double[][]{{4.5, 8}, {4.5, 8.5}, {5, 9}, {5.5, 9}, {6, 8.5}, {6, 8}}) {
+            f.dot(at[0], at[1], GOLD);
+        }
+        f.box(5.5, 7, 6.5, 7.5, GOLD_LIGHT);
         bow(f, navy, GOLD);
         // the back: navy satin with a half belt
         Side b = c.back().cloth(navy);
@@ -599,7 +597,10 @@ final class SuitArt {
             s.tint(rect(0, ANKLE - 0.5, 4, ANKLE), 0.8);
         }
         switch (piece.id()) { // what hangs behind: a tailcoat's two tails, a tunic's skirts
-            case "suit_midnight" -> tails(leg, piece.colour(), 0x5570C8, 9, 1.8);
+            case "suit_midnight" -> { // the trousers behind them a good deal darker, or one sees two blue lines and no tails
+                leg[3].tint(ALL, 0.6);
+                tails(leg, shade(piece.colour(), 1.12), 0x5570C8, 9, 1.0);
+            }
             case "suit_rose" -> tails(leg, piece.colour(), 0xFF8FC8, 6.5, 1.2);
             case "suit_prince" -> {
                 Shape skirt = rect(0, 0, 4, 3);

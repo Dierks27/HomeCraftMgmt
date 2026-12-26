@@ -115,7 +115,8 @@ final class FaceArt {
                 p.dot(x0 + 1, top + 1, 0xFFFFFF);
             }
             if (f.eyes == Eyes.BEADS) {
-                p.dot(at.applyAsInt(0), top + 1, mix(over(f), f.skin, 0.5)).dot(at.applyAsInt(0), top + 2, over(f)).dot(at.applyAsInt(0), top + 3, f.skin);
+                // white at their outer side: without it they are two holes, and he looks tired
+                p.dot(at.applyAsInt(0), top + 1, 0xFFFDF8).dot(at.applyAsInt(0), top + 2, 0xFFFDF8).dot(at.applyAsInt(0), top + 3, mix(over(f), f.skin, 0.5));
                 p.dot(at.applyAsInt(3), top + 1, over(f)).dot(at.applyAsInt(3), top + 2, over(f)).dot(at.applyAsInt(3), top + 3, f.skin);
                 p.dot(at.applyAsInt(1), top + 2, dark).dot(at.applyAsInt(2), top + 2, mix(dark, f.iris, 0.5));
                 p.dot(at.applyAsInt(1), top + 3, over(f)).dot(at.applyAsInt(2), top + 3, over(f));
@@ -239,7 +240,7 @@ final class FaceArt {
                     if (row == 0 && (i == 1 || i == 2) && f.eyes == Eyes.ROUND) {
                         t.set(x0 + i, top - 1, shade(f.skin, 0.9)); // the bow over the iris
                     }
-                    t.set(x0 + i, top + row, row == rows ? lash(f) : shade(f.skin, row == 0 ? 0.86 : 0.95));
+                    t.set(x0 + i, top + row, row == rows ? f.age == 2 ? shade(f.skin, 0.5) : lash(f) : shade(f.skin, row == 0 ? 0.86 : 0.95));
                 }
             }
         }

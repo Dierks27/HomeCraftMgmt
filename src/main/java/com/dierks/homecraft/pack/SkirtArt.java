@@ -283,11 +283,11 @@ final class SkirtArt {
                     t.set(u, UNDER + y, shade(col, y >= UNDER_ROWS - 3 ? Math.min(1, fold + 0.06)
                             : fold > 1 ? 1 + (fold - 1) * 0.8 : mix(fold, 1, 0.2)));
                 }
-                for (int y = 0; y < LACE_ROWS; y++) { // white, a row of little dots, a wavy edge
+                for (int y = 0; y < LACE_ROWS; y++) { // white, a row of little dots, a wavy edge: a shade, no holes (a shoe looks out)
                     boolean dot = y == LACE_ROWS - 3 && in % 4 == 2;
                     boolean cut = y == LACE_ROWS - 1 && in % 4 == 0;
-                    if (!cut && on(LAYERS[2], y, x)) {
-                        t.set(u, LACE + y, shade(WHITE, Math.min(1, fold + 0.06) * (dot ? 0.86 : 1)));
+                    if (on(LAYERS[2], y, x)) {
+                        t.set(u, LACE + y, shade(WHITE, Math.min(1, fold + 0.06) * (dot ? 0.86 : cut ? 0.8 : 1)));
                     }
                 }
             }
@@ -368,6 +368,8 @@ final class SkirtArt {
         // what lies under a skirt spread over a lap: the underskirt's cloth in its own shade
         t.fill(SWATCH_U, SASH + 8, SWATCH_U + 3, SASH + 11,
                 shade(dress.id().equals("dress_rainbow") ? RAINBOW[3] : cloth(dress), 0.88));
+        // and at its very top, close to the waistband: the rainbow begins with red there
+        t.fill(KNOT_U, SASH + 8, KNOT_U + 3, SASH + 11, shade(dress.id().equals("dress_rainbow") ? RAINBOW[0] : cloth(dress), 0.88));
         t.fill(KNOT_U, SASH, KNOT_U + 5, SASH + 7, c);
         t.fill(KNOT_U, SASH, KNOT_U + 5, SASH + 1, line);
         t.fill(KNOT_U, SASH + 6, KNOT_U + 5, SASH + 7, line);
@@ -439,8 +441,8 @@ final class SkirtArt {
                     ".......w", ".....w.w", "......ww", "..ww...w", "..www..w", "...www.w", ".....www", "w.w..www",
                     ".wwwwwww"};
             case "dress_yellow" -> new String[]{ // a sun, with a face
-                    ".......o", ".oo....o", "..oo....", "......oo", ".....oll", "....olel", "oo..olll", "oo..omll",
-                    "....olmm", ".....oll", "..oo..oo", ".oo.....", ".......o"};
+                    ".......o", ".oo....o", "..oo....", "......oo", ".....oll", "....olel", "oo..olel", "oo..olll",
+                    "....olmm", ".....olm", "..oo..oo", ".oo.....", ".......o"};
             case "dress_green" -> new String[]{ // a flower with two leaves
                     "......pp", ".....ppp", "..pp.ppp", ".ppppqpp", ".ppppqyy", "..ppqyyy", "...ppqyy", "..ppppqq",
                     "..pppp.g", "..gpp..g", "...ggg.g", ".....ggg"};
@@ -538,20 +540,23 @@ final class SkirtArt {
                 }
             }
             // the skirt's own top, close round the body: seen when the skirt gives way further than the band covers
-            plain(el, 5, -2.8, -1.55, -3, 3);
+            plain(el, 5, -2.8, -1.55, -3, 3, uv(KNOT_U + 0.4, SASH + 8.4, KNOT_U + 2.6, SASH + 10.6));
             if (part.equals(SEATED)) { // cloth in under the folds, over the saddle and the legs
-                plain(el, 6.7, -5.2, -2.95, -4, 7);
-                plain(el, 6.6, -4.6, -0.4, -8.4, -3.5);
+                plain(el, 6.7, -5.2, -2.95, -4, 7, swatch(2));
+                plain(el, 6.6, -4.6, -0.4, -8.4, -3.5, swatch(2));
             }
         }
         String tex = ClubModels.NS + ":block/" + DressArt.DIR + "/" + name(dress);
         return "{\"textures\":{\"particle\":\"" + tex + "\",\"s\":\"" + tex + "\"},\"elements\":[" + el + "]}\n";
     }
 
-    /** A box of the plain cloth under a skirt: {@code halfX} to either side, from low to high, from front to back. */
-    private static void plain(StringBuilder el, double halfX, double low, double high, double front, double back) {
-        box(el, new P(0, low, front), new P(-1, 0, 0), new P(0, 1, 0), new P(0, 0, -1), 2 * halfX, high - low,
-                back - front, sides(swatch(2), 2));
+    /** A box of plain cloth under a skirt: {@code halfX} to either side, from low to high, from front to back. */
+    private static void plain(StringBuilder el, double halfX, double low, double high, double front, double back, String cloth) {
+        String[] all = sides(cloth, 2);
+        for (int i = 1; i < all.length; i += 2) {
+            all[i] = cloth;
+        }
+        box(el, new P(0, low, front), new P(-1, 0, 0), new P(0, 1, 0), new P(0, 0, -1), 2 * halfX, high - low, back - front, all);
     }
 
     private static void panel(StringBuilder el, Bell bell, Layer layer, int i, int k) {
@@ -589,6 +594,11 @@ final class SkirtArt {
                 "west", plainSash(), "up", swatch(1)});
         P right = new P(1, 0, 0); // across, for a box that looks to the back
         box(el, new P(0, -0.45, 4.7), right, y, z, 2.2, 3.3, 1.3, sides(uv(KNOT_U, SASH, KNOT_U + 5, SASH + 7), 0));
+        for (int side = -1; side <= 1; side += 2) { // the tails come out of the knot, down over the band to the skirt's
+            P from = new P(0.62 * side, -2.2, side < 0 ? 4.22 : 4.14);
+            box(el, from, right, y, z, 1.9, 2.6, THICK, new String[]{"north", uv(TAIL_U, SASH, TAIL_U + TAIL_W, SASH + 4),
+                    "south", uv(TAIL_U, SASH, TAIL_U + TAIL_W, SASH + 4)});
+        }
         for (int side = -1; side <= 1; side += 2) {
             double tilt = Math.toRadians(14 * side);
             P across = new P(Math.cos(tilt), Math.sin(tilt), 0);

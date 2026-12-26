@@ -46,7 +46,7 @@ final class TansyArt {
 
     static PeopleArt.Made made() {
         return new PeopleArt.Made(skin(), head(), null, null, Map.of(
-                "humanoid/person_tansy", Clothes.humanoid(Clothes.sloped((p, x, y) -> p.part == Part.RIGHT_LEG ? shoe(p, x, y) : shirt(p, x, y))),
+                "humanoid/person_tansy", Clothes.humanoid(Clothes.sloped((p, x, y) -> p.part == Part.RIGHT_LEG ? SkinCanvas.CLEAR : shirt(p, x, y))),
                 "humanoid_leggings/person_tansy", Clothes.humanoid(TansyArt::trousers)));
     }
 
@@ -109,13 +109,16 @@ final class TansyArt {
             return y < 11 ? p.side == Side.FRONT && m < 1 ? m < 0.5 && y > 10 && y < 10.5 ? shade(BELT, 0.7) : 0x86B6DC
                     : shade(BELT, y < 10 ? 1.15 : 0.9) : sand.at(p, x, y);
         }
-        if (p.part != Part.RIGHT_LEG || p.side == Side.BOTTOM) {
+        if (p.part != Part.RIGHT_LEG) {
             return SkinCanvas.CLEAR;
+        }
+        if (p.side == Side.BOTTOM || p.side != Side.TOP && y > 9.5) {
+            return shoe(p, x, y); // no wider than the trousers: as boots they stood off her legs all round
         }
         if (p.side == Side.TOP) {
             return sand.at(p, x, y);
         }
-        if (y > 10 || Clothes.past(p, x)) {
+        if (Clothes.past(p, x)) {
             return SkinCanvas.CLEAR;
         }
         if (y > 8.5) { // turned up
@@ -195,10 +198,13 @@ final class TansyArt {
         for (int side = -1; side <= 1; side += 2) {
             s.block(side * 4.45, 4.3, -2.9, 0.4, 0.5, 3.6, frame);
         }
-        s.turned(14, 0, 0, 5.4, 4.9, -1.4);
-        s.block(5.6, 4.9, -2.2, 0.9, 0.9, 4.8, s.plain(0x4FB3E8)).block(5.6, 4.9, -4.9, 0.7, 0.7, 0.8, s.plain(0xF6D9B0))
-                .block(5.6, 4.9, -5.45, 0.4, 0.4, 0.5, deep).block(5.6, 4.9, 0.4, 0.95, 0.95, 0.5, s.metal(0xD8DEE8))
-                .block(5.6, 4.9, 1.0, 1.0, 1.0, 0.9, s.plain(0xFF8FA8)).straight();
+        // it stands beside her temple, its point down, so that all of it is seen from before too
+        double px = 5.35;
+        double pz = -3.4;
+        s.lit(true).turned(0, 0, -12, px, 5.4, pz);
+        s.block(px, 5.9, pz, 0.95, 3.6, 0.95, s.plain(0x4FB3E8)).block(px + 0.25, 5.9, pz - 0.03, 0.25, 3.6, 0.95, s.plain(0x9ADAF8));
+        s.block(px, 3.75, pz, 0.7, 0.8, 0.7, s.plain(0xF6D9B0)).block(px, 3.2, pz, 0.35, 0.5, 0.35, deep);
+        s.block(px, 7.85, pz, 1.05, 0.5, 1.05, s.plain(0xD8DEE8)).block(px, 8.5, pz, 1.0, 0.9, 1.0, s.plain(0xFF8FA8)).straight().lit(false);
         return s;
     }
 }

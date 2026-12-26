@@ -46,7 +46,7 @@ public final class CastlePeople {
     /** The Elf ({@code ClubElf}): pointed ears, big eyes, a green coat with bells, curled shoes. */
     public static final Person ELF = new Person("elf", true, true, true, false, "person_elf", null, "person_elf");
 
-    /** Who waits at the door for a parcel ({@code courier.BuildingService}), by the kind of country; their clothes are on their skins. */
+    /** Who waits at the door for a parcel ({@code courier.BuildingService}), by the kind of country; their clothes are on their skins and round them. */
     public static final List<Person> CUSTOMERS = List.of(customer("door_desert", false), customer("door_savanna", true),
             customer("door_taiga", false), customer("door_snowy", true), customer("door_plains", true));
 
@@ -57,8 +57,9 @@ public final class CastlePeople {
     private CastlePeople() {
     }
 
+    /** They stand still, so a robe, a skirt or a quiver may ride on the body. */
     private static Person customer(String id, boolean slim) {
-        return new Person(id, slim, true, false, false, null, null, null);
+        return new Person(id, slim, true, true, false, null, null, null);
     }
 
     private static Person lady(String id, String gown, String skirt, String shoes) {

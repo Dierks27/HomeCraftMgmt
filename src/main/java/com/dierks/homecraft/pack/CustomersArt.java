@@ -1,5 +1,6 @@
 package com.dierks.homecraft.pack;
 
+import com.dierks.homecraft.pack.FaceArt.Eyes;
 import com.dierks.homecraft.pack.FaceArt.Face;
 import com.dierks.homecraft.pack.FaceArt.Mouth;
 import com.dierks.homecraft.pack.SkinCanvas.Panel;
@@ -34,8 +35,34 @@ final class CustomersArt {
         };
     }
 
-    private static PeopleArt.Made of(SkinCanvas skin, Sculpt head) {
-        return new PeopleArt.Made(skin, head, null, null, Map.of());
+    private static PeopleArt.Made of(SkinCanvas skin, Sculpt head, Sculpt body) {
+        return new PeopleArt.Made(skin, head, body, null, Map.of());
+    }
+
+    /**
+     * Cloth that hangs in folds all round, from {@code top} to {@code hem} (pixels over the ground): half as wide as
+     * {@code hx} and {@code hz} at the top, {@code out} more at the hem. They stand still at a door, so a robe or a skirt may
+     * ride on the body; every other fold stands proud, and the stuff may change on the way down ({@code rows}, from the top).
+     */
+    private static void gown(Sculpt s, double top, double hem, double hx, double hz, double out, int n, int... rows) {
+        double lean = Math.toDegrees(Math.atan2(out, top - hem));
+        double len = Math.hypot(out, top - hem);
+        for (int i = 0; i < n; i++) {
+            double a = Math.PI * 2 * i / n;
+            double to = Math.toDegrees(Math.atan2(Math.sin(a) / hx, Math.cos(a) / hz));
+            double x = Math.sin(a) * hx;
+            double z = -Math.cos(a) * hz;
+            double proud = i % 2 == 0 ? 0.35 : 0;
+            double wide = 2 * Math.tan(Math.PI / n) * Math.max(Math.hypot(hx * Math.cos(a), hz * Math.sin(a)), 1.5);
+            for (int k = 0; k < rows.length; k++) {
+                double y1 = top - len * k / rows.length;
+                double y0 = top - len * (k + 1) / rows.length;
+                double w = wide * (1 + out / Math.max(hx, hz) * (k + 1) / rows.length) + 0.25;
+                s.turned(lean, -to, 0, x, top, z);
+                s.box(x - w / 2, y0, z - 0.3 - proud, x + w / 2, y1, z + 0.4 - proud, rows[k]);
+            }
+        }
+        s.straight();
     }
 
     private static Sculpt head(SkinCanvas skin, Face f, int... ticks) {
@@ -88,12 +115,13 @@ final class CustomersArt {
 
     // ---- the desert ------------------------------------------------------------------------------------------------------
 
-    private static final Face DESERT = new Face(0xC98A55, 0x5A3418, 0x1E1512, 0xB05A4C, 0.7, false, false, 1, 1, Mouth.GRIN);
+    private static final Face DESERT = new Face(0xC98A55, 0x5A3418, 0x1E1512, FaceArt.bareLips(0xC98A55), 0.7, false, false, 0, 1,
+            Mouth.GRIN, Eyes.EASY);
 
     private static PeopleArt.Made desert() {
-        int sand = 0xF0DDB4;
-        int teal = 0x2E9C9A;
-        int hide = 0x9A5B30;
+        int sand = 0xFFEFC8;
+        int teal = 0x22B0AC;
+        int hide = 0xC46A34;
         RoundInk robe = SkinCanvas.cloth(sand, 1.6, 3);
         SkinCanvas c = dressed(DESERT, false, 0x1E1512, robe, SkinCanvas.cloth(sand, 1.1, 8), 9, robe, 10, 0x8A5A34);
         // an open collar with a teal border, a leather apron with stitches, a broad sash
@@ -127,6 +155,9 @@ final class CustomersArt {
         s.puff(0, -0.6, -4.5, 1.3, 1.3, 0, light).puff(0, -1.6, -4.5, 0.8, 1.2, 0, hair);
         s.lit(false);
         s.box(-4.25, -0.2, -3.8, 4.25, 3.0, -1.4, hair);
+        for (int i = -3; i <= 3; i++) { // short dark curls at his nape, under the wrap
+            s.lock(i * 1.3, 7.2, 4.4, 1.7, 5.4 - Math.abs(i) * 0.25, 1.2, -3, 0, i * 2, i % 2 == 0 ? hair : light);
+        }
         // the turban: bands wound over one another, crossed in front, a brooch, an end over the shoulder behind
         s.drum(6.6, 10.4, 4.9, -4.7, 5.0, fold);
         s.drum(10.2, 11.4, 3.6, -3.4, 3.7, wrap);
@@ -144,7 +175,40 @@ final class CustomersArt {
         }
         s.block(0, 9.6, -5.6, 1.5, 1.5, 0.6, gold).block(0, 9.6, -5.8, 0.8, 0.8, 0.6, s.plain(0x3FC0E0)).lit(false);
         s.ribbon(-2.6, 2.4, 0.5, wrap, 8.4, 5.0, 4.0, 5.6, -0.5, 5.3).ribbon(-2.6, 2.4, 0.52, blue, -0.5, 5.3, -1.6, 5.3);
-        return of(c, s);
+        // what hangs on him: the robe's wide skirt over his boots, a red sash with its two ends, the leather apron on top,
+        // a horseshoe on it (he makes saddles, and holds one)
+        Sculpt b = new Sculpt(Sculpt.On.BODY);
+        int linen = b.cloth(sand, 206);
+        int hem = b.cloth(teal, 207);
+        int coral = b.cloth(0xE8553F, 208);
+        int deep = b.cloth(0xB83C2C, 209);
+        int leather = b.cloth(hide, 210);
+        int dark = b.plain(shade(hide, 0.6));
+        int stitch = b.plain(0xFFE7B0);
+        int shoe = b.metal(0xD5DCE6);
+        gown(b, 13, 2.6, 4.4, 2.6, 1.5, 14, linen, linen, linen, linen, linen, hem);
+        b.drum(12.2, 14.6, 4.6, -2.75, 2.75, coral).drum(13.0, 13.6, 4.7, -2.85, 2.85, deep);
+        b.turned(5, 0, 0, 0, 12.4, -3.0);
+        b.box(-3.0, 5.0, -3.75, 3.0, 12.4, -3.2, leather).box(-3.2, 4.7, -3.7, 3.2, 5.4, -3.15, dark);
+        for (int i = 0; i < 6; i++) {
+            b.block(-2.6, 6.1 + i * 1.1, -3.8, 0.35, 0.6, 0.2, stitch).block(2.6, 6.1 + i * 1.1, -3.8, 0.35, 0.6, 0.2, stitch);
+        }
+        horseshoe(b, 8.7, -3.95, shoe, dark);
+        b.straight();
+        for (int i = 0; i < 2; i++) { // the sash's ends, at his left hip
+            b.turned(8, 0, -4 - i * 10, -3.4, 12.8, -2.9).box(-4.2, 6.6 + i * 1.2, -3.5 - i * 0.2, -2.6, 12.8, -3.1 - i * 0.2, i == 0 ? deep : coral).straight();
+        }
+        b.block(-3.4, 13.2, -3.1, 1.9, 1.9, 1.0, coral);
+        return of(c, s, b);
+    }
+
+    /** An iron shoe, open below. */
+    private static void horseshoe(Sculpt b, double y, double z, int iron, int nail) {
+        for (int side = -1; side <= 1; side += 2) {
+            b.block(side * 1.25, y - 0.3, z, 0.7, 2.0, 0.4, iron).block(side * 0.95, y + 0.9, z, 0.8, 0.8, 0.41, iron).block(side * 0.95, y - 1.4, z, 0.7, 0.6, 0.41, iron);
+            b.block(side * 1.25, y - 0.1, z - 0.08, 0.25, 0.4, 0.4, nail).block(side * 0.95, y + 0.8, z - 0.08, 0.25, 0.3, 0.4, nail);
+        }
+        b.block(0, y + 1.25, z, 1.6, 0.7, 0.42, iron);
     }
 
     // ---- the savanna -----------------------------------------------------------------------------------------------------
@@ -197,6 +261,7 @@ final class CustomersArt {
         // the headscarf: a band over the brow, a high soft fold, and a great knot like two leaves
         s.drum(6.8, 9.2, 4.9, -4.6, 4.9, scarf);
         s.drum(4.4, 7.2, 4.6, -2.0, 4.7, plain);
+        s.box(-4.4, 1.6, 1.4, 4.4, 5.0, 4.9, plain).box(-4.45, 1.2, 1.3, 4.45, 1.9, 5.0, blue); // it covers her nape
         for (int i = 0; i < 12; i++) {
             double[] p = Crowns.at(s, Math.PI / 6 * i, 0.1, 5.0, 5.0);
             s.block(p[0], 7.0, p[1] + 0.2, 2.8, 1.1, 0.8, blue).block(p[0], 8.4, p[1] + 0.3, 2.75, 1.8, 0.8, i % 2 == 0 ? scarf : plain).straight().lit(false);
@@ -214,12 +279,23 @@ final class CustomersArt {
             s.block(side * 4.6, 2.4, -1.4, 0.5, 0.8, 0.4, gold).block(side * 4.7, 1.3, -1.4, 0.4, 1.7, 1.7, gold)
                     .block(side * 4.75, 1.3, -1.4, 0.45, 0.8, 0.8, red);
         }
-        return of(c, s);
+        // a wide skirt to her ankles, a border of the print at the knee and at the hem, a girdle of beads
+        Sculpt b = new Sculpt(Sculpt.On.BODY);
+        int cloth2 = b.cloth(ochre, 215);
+        int fold = b.cloth(shade(ochre, 0.9), 216);
+        int print = b.stuff(pattern);
+        int sea = b.cloth(0x2A7E9C, 217);
+        int coral = b.cloth(0xD8402E, 218);
+        int cream = b.cloth(0xFFF1C8, 219);
+        gown(b, 13.2, 1.6, 4.0, 2.5, 3.2, 14, coral, cloth2, fold, print, cloth2, fold, sea, print, cream);
+        b.drum(12.8, 14.6, 4.35, -2.6, 2.6, sea).drum(13.3, 14.1, 4.45, -2.7, 2.7, b.metal(0xF7D13C));
+        return of(c, s, b);
     }
 
     // ---- the taiga -------------------------------------------------------------------------------------------------------
 
-    private static final Face TAIGA = new Face(0xF6C4A2, 0x5E8A48, 0x7A3E1C, 0xC0605A, 1.4, false, false, 0, 1, Mouth.GRIN);
+    private static final Face TAIGA = new Face(0xF6C4A2, 0x5E8A48, 0x7A3E1C, FaceArt.bareLips(0xF6C4A2), 1.4, false, false, 0, 1,
+            Mouth.LAUGH, Eyes.EASY);
 
     private static PeopleArt.Made taiga() {
         int moss = 0x4F7A3A;
@@ -256,7 +332,7 @@ final class CustomersArt {
         // a great brown beard, a cloud of locks in three rows, and a moustache
         s.lit(true);
         double[][] beard = {{4.1, 4.3, -3.7, 0.9, 0}, {4.4, 2.8, -3.9, 1.2, 1}, {4.2, 1.1, -4.1, 1.35, 0}, {3.2, -0.5, -4.6, 1.4, 1},
-                {1.9, -1.7, -5.0, 1.4, 0}, {1.6, 0.0, -4.7, 1.2, 1}, {0.7, -2.9, -5.1, 1.1, 1}, {0.4, -0.7, -4.8, 1.3, 0}};
+                {1.9, -1.7, -5.0, 1.4, 0}, {1.9, -0.3, -4.7, 1.2, 1}, {0.7, -2.9, -5.1, 1.1, 1}, {0.5, -1.0, -4.8, 1.2, 0}};
         for (double[] b : beard) {
             for (int side = -1; side <= 1; side += 2) {
                 s.puff(side * b[0], b[1] + (side > 0 ? 0.15 : 0), b[2], b[3], 1.4, side * -b[0] * 4, b[4] > 0 ? light : hair);
@@ -264,7 +340,7 @@ final class CustomersArt {
             }
         }
         for (int side = -1; side <= 1; side += 2) {
-            s.turned(0, 0, side * -16, side * 0.2, 2.1, -4.8).block(side * 1.3, 2.05, -4.9, 2.4, 1.0, 0.9, hair).block(side * 1.4, 2.25, -5.0, 1.7, 0.35, 0.9, shine).straight();
+            s.turned(0, 0, side * -16, side * 0.2, 2.5, -4.8).block(side * 1.3, 2.45, -4.9, 2.4, 1.0, 0.9, hair).block(side * 1.4, 2.65, -5.0, 1.7, 0.35, 0.9, shine).straight();
             s.turned(0, 0, side * -9, side * 2, 6.6, -4.4).block(side * 2.1, 6.6, -4.4, 2.2, 0.75, 0.8, hair).straight(); // bushy brows
         }
         s.lit(false);
@@ -278,13 +354,37 @@ final class CustomersArt {
         s.drum(9.2, 11.2, 4.1, -4.0, 4.3, felt).drum(11.0, 12.4, 3.1, -3.4, 3.2, felt).box(-0.6, 12.2, -2.8, 0.6, 12.9, 2.8, dark);
         s.straight();
         s.turned(-38, 0, 12, -4.7, 9, -1.4);
-        s.block(-4.8, 11.6, -1.4, 0.5, 5.4, 1.6, red).block(-4.8, 14.4, -1.4, 0.45, 1.6, 1.0, white).block(-4.85, 11.4, -1.4, 0.6, 6.0, 0.35, white).straight();
-        return of(c, s);
+        double[][] vane = {{9.6, 1.1}, {10.8, 2.0}, {12.0, 2.4}, {13.2, 2.1}, {14.3, 1.5}, {15.2, 0.8}};
+        for (int i = 0; i < vane.length; i++) { // broad in the middle, barred, to a pale point, bent back
+            s.block(-4.8, vane[i][0], -1.4 + i * i * 0.09, 0.45, 1.25, vane[i][1], i > 3 ? white : red);
+            s.block(-4.86, vane[i][0], -1.4 + i * i * 0.09, 0.5, 1.25, 0.35, white);
+        }
+        s.straight();
+        // his jerkin's skirt with its belt, and a quiver full of arrows on his back
+        Sculpt b = new Sculpt(Sculpt.On.BODY);
+        int green = b.cloth(moss, 227);
+        int edge = b.cloth(0xB8862F, 228);
+        int hide = b.cloth(0x8A5A30, 229);
+        int rim = b.cloth(0xC08A4A, 230);
+        int wood = b.plain(0xE2C48E);
+        int[] flights = {b.plain(0xE8463A), b.plain(0xFFFFFF), b.plain(0xF7C02E)};
+        gown(b, 13.2, 7.4, 4.5, 2.6, 1.3, 14, green, green, green, edge);
+        b.drum(12.6, 14.3, 4.65, -2.8, 2.8, hide).block(0, 13.45, -2.95, 2.0, 1.9, 0.4, b.metal(0xF2C24A));
+        b.turned(0, 0, 18, 0, 18, 4);
+        b.drum(12.5, 22, 1.9, 2.3, 5.9, hide).drum(21.4, 22.6, 2.1, 2.1, 6.1, rim).drum(12.2, 13.3, 2.0, 2.2, 6.0, rim);
+        for (int i = 0; i < 5; i++) {
+            double x = -1.1 + i % 3 * 1.1;
+            double z = 3.4 + i / 3 * 1.5;
+            double up = 25.2 + i * 3 % 4 * 0.4;
+            b.block(x, 23.6, z, 0.35, 4.0, 0.35, wood).block(x, up, z, 1.1, 2.0, 0.3, flights[i % 3]).block(x, up, z, 0.3, 2.0, 1.1, flights[i % 3]);
+        }
+        b.straight();
+        return of(c, s, b);
     }
 
     // ---- the snow --------------------------------------------------------------------------------------------------------
 
-    private static final Face SNOWY = new Face(0xD39A6C, 0x3A2418, 0x1A1418, 0xC45A54, 1.5, true, false, 2, 0, Mouth.GRIN);
+    private static final Face SNOWY = new Face(0xD39A6C, 0x3A2418, 0x1A1418, 0xC45A54, 1.5, true, false, 2, 0, Mouth.SMILE);
 
     private static PeopleArt.Made snowy() {
         int blue = 0x3F7FC0;
@@ -336,12 +436,27 @@ final class CustomersArt {
         }
         s.lit(false);
         s.ribbon(0, 0.6, 0.6, red, 10.4, 1.6, 9.6, 4.6, 7.2, 6.0).ball(0, 6.6, 6.2, 1.0, red);
-        return of(c, s);
+        // the parka stands out over her knees with a thick roll of fur at its hem, more of it round her cuffs' height and boots
+        Sculpt b = new Sculpt(Sculpt.On.BODY);
+        int coat = b.cloth(blue, 238);
+        int under = b.cloth(shade(blue, 0.84), 239);
+        int gay = b.stuff((x, y) -> y % 4 == 0 ? 0xFFE9B0 : (x / 2 + y / 2) % 2 == 0 ? 0xD6402F : 0xFFE9B0);
+        int f1 = b.fur(fur, 240);
+        int f2 = b.fur(0xF0E6D8, 241);
+        gown(b, 14, 8.2, 4.3, 2.7, 1.9, 12, coat, coat, gay, under);
+        b.ruffle(7.4, 6.5, -4.9, 4.9, 16, 2.2, 1.2, 52, 52, 0, f1, f2);
+        for (int side = -1; side <= 1; side += 2) {
+            for (int i = 0; i < 8; i++) { // fur round the tops of her boots
+                double a = Math.PI / 4 * i;
+                b.plate(45 * i, side * 2 + Math.sin(a) * 2.7, 4.6, -Math.cos(a) * 2.7, 2.3, 1.7, 0.8, 50, 0, i % 2 == 0 ? f1 : f2);
+            }
+        }
+        return of(c, s, b);
     }
 
     // ---- the plains ------------------------------------------------------------------------------------------------------
 
-    private static final Face PLAINS = new Face(0xEDB58C, 0x4E8FC0, 0x8A4A28, 0xC85A56, 1.7, true, false, 2, 1, Mouth.GRIN);
+    private static final Face PLAINS = new Face(0xEDB58C, 0x4E8FC0, 0x8A4A28, 0xC85A56, 1.25, true, false, 2, 1, Mouth.LAUGH);
 
     private static PeopleArt.Made plains() {
         int leaf = 0x7FA552;
@@ -402,26 +517,53 @@ final class CustomersArt {
         s.lit(true);
         for (int side = -1; side <= 1; side += 2) {
             s.puff(side * 4.5, 4.9, -3.6, 1.0, 1.2, side * -20, light).puff(side * 4.7, 3.2, -3.4, 0.9, 1.2, side * -20, hair);
-            s.puff(side * 1.9, 7.2, -4.5, 0.95, 1.0, 0, side > 0 ? hair : light).puff(side * 3.4, 6.7, -4.3, 0.9, 1.0, side * -8, side > 0 ? light : hair);
+            s.puff(side * 1.7, 6.6, -4.4, 0.85, 0.8, 0, side > 0 ? hair : light).puff(side * 3.3, 6.2, -4.3, 0.9, 0.8, side * -8, side > 0 ? light : hair);
         }
-        s.puff(0.2, 7.4, -4.6, 0.9, 1.0, 0, light).lit(false);
-        // the hat: a wide straw brim that hangs a little, a round crown, a daisy in its band
-        s.turned(-5, 0, -4, 0, 8, 0);
+        s.puff(0.1, 6.8, -4.45, 0.85, 0.8, 0, light).lit(false);
+        // the hat: a wide straw brim that hangs a little, a round crown, a daisy in its band; it sits down on her curls
+        double y = 7.2;
         for (int i = 0; i < 16; i++) {
             double a = Math.PI * 2 * i / 16;
             double x = Math.sin(a) * 4.0;
             double z = -Math.cos(a) * 4.0;
-            s.turned(-78, -Math.toDegrees(a), 0, x, 8.6, z);
-            s.box(x - 1.45, 8.6 - 0.3, z - 0.2, x + 1.45, 8.6 + 4.3, z + 0.25, straw).box(x - 1.6, 12.6, z - 0.25, x + 1.6, 13.2, z + 0.3, edge);
+            s.turned(-80, -Math.toDegrees(a), 0, x, y, z);
+            s.box(x - 1.45, y - 0.3, z - 0.2, x + 1.45, y + 4.0, z + 0.25, straw).box(x - 1.6, y + 3.7, z - 0.25, x + 1.6, y + 4.3, z + 0.3, edge);
         }
-        s.turned(-5, 0, -4, 0, 8, 0);
-        s.drum(8.75, 9.9, 4.75, -4.75, 4.75, band).drum(9.6, 11.6, 4.5, -4.5, 4.5, straw).drum(11.4, 12.6, 3.6, -3.6, 3.6, straw).drum(12.4, 13.0, 2.2, -2.2, 2.2, edge);
+        s.turned(-3, 0, -3, 0, 8, 0);
+        s.drum(y, y + 1.3, 4.95, -4.95, 4.95, band).drum(y + 1.1, y + 3.0, 4.7, -4.7, 4.7, straw).drum(y + 2.9, y + 4.1, 3.7, -3.7, 3.7, straw)
+                .drum(y + 3.9, y + 4.5, 2.3, -2.3, 2.3, edge);
         s.straight();
         s.lit(true);
         for (int k = 0; k < 4; k++) {
-            s.turned(0, 0, 45 * k, 2.4, 10.7, -4.9).block(2.4, 10.7, -4.9, 2.6, 0.75, 0.5, white);
+            s.turned(0, 0, 45 * k, 2.4, 9.3, -4.95).block(2.4, 9.3, -4.95, 2.6, 0.75, 0.5, white);
         }
-        s.straight().block(2.4, 10.7, -5.1, 0.9, 0.9, 0.5, yolk).lit(false);
-        return of(c, s);
+        s.straight().block(2.4, 9.3, -5.1, 0.9, 0.9, 0.5, yolk).lit(false);
+        // a full green skirt, a clean white apron over it, and two carrots that look out of its pocket
+        Sculpt b = new Sculpt(Sculpt.On.BODY);
+        int skirt = b.cloth(leaf, 244);
+        int deep = b.cloth(shade(leaf, 0.86), 245);
+        int red = b.cloth(0xD8574A, 246);
+        int linen = b.cloth(0xFFFAEE, 247);
+        int seam = b.plain(0xE4D6BC);
+        int carrot = b.plain(0xFF8A24);
+        int ring = b.plain(0xD96A12);
+        int green = b.plain(0x4FA838);
+        gown(b, 13.4, 3.2, 4.1, 2.5, 2.6, 14, skirt, deep, skirt, skirt, deep, red);
+        b.drum(12.8, 14.4, 4.4, -2.65, 2.65, linen);
+        b.turned(14.5, 0, 0, 0, 13.4, -2.9);
+        b.box(-3.4, 5.0, -3.9, 3.4, 13.6, -3.2, linen).box(-3.6, 4.6, -3.95, 3.6, 5.3, -3.15, red);
+        b.box(-2.4, 7.0, -4.5, 2.4, 10.0, -3.8, linen).box(-2.5, 9.6, -4.6, 2.5, 10.1, -3.8, red).box(-2.4, 6.9, -4.45, 2.4, 7.2, -3.8, seam);
+        for (int side = -1; side <= 1; side += 2) {
+            b.block(side * 1.1, 10.6, -4.2, 1.1, 2.0, 0.9, carrot).block(side * 1.1, 10.9, -4.25, 1.15, 0.25, 0.9, ring);
+            b.block(side * 1.1 - 0.35, 12.3, -4.2, 0.4, 1.8, 0.4, green).block(side * 1.1 + 0.35, 12.1, -4.2, 0.4, 1.5, 0.4, green).block(side * 1.1, 12.7, -4.1, 0.4, 2.0, 0.4, green);
+        }
+        b.straight();
+        // the bow behind
+        b.block(0, 13.4, 3.1, 1.4, 1.4, 0.8, linen);
+        for (int side = -1; side <= 1; side += 2) {
+            b.turned(0, 0, side * 18, 0, 13.4, 3.1).block(side * 1.9, 13.4, 3.1, 2.6, 2.0, 0.7, linen).straight();
+            b.turned(-10, 0, side * 10, 0, 13, 3.2).box(side * 0.3, 7.4, 3.0, side * 1.6, 13, 3.5, linen).straight();
+        }
+        return of(c, s, b);
     }
 }

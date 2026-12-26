@@ -20,10 +20,10 @@ final class BiscuitArt {
 
     private static final int SKIN = 0xE7A56C;
     private static final int HAIR = 0xF9D380;
-    private static final int RED = 0xA8304A;
-    private static final int COAT = 0x4A2C58;
-    private static final int EDGE = 0xBE8FCB;
-    private static final int BLACK = 0x2B2636;
+    private static final int RED = 0xC43450;
+    private static final int COAT = 0x6A3F86;
+    private static final int EDGE = 0xD2A2E4;
+    private static final int BLACK = 0x373048;
     private static final int DOUGH = 0xE0A354;
     private static final int CHIP = 0x5A3320;
 
@@ -47,7 +47,7 @@ final class BiscuitArt {
 
     static PeopleArt.Made made() {
         return new PeopleArt.Made(skin(), head(), null, null, Map.of(
-                "humanoid/person_biscuit", Clothes.humanoid((p, x, y) -> p.part == Part.RIGHT_LEG ? sandal(p, x, y) : jacket(p, x, y)),
+                "humanoid/person_biscuit", Clothes.humanoid(Clothes.sloped((p, x, y) -> p.part == Part.RIGHT_LEG ? sandal(p, x, y) : jacket(p, x, y))),
                 "humanoid_leggings/person_biscuit", Clothes.humanoid(BiscuitArt::sash)));
     }
 
@@ -61,13 +61,13 @@ final class BiscuitArt {
         for (int[] d : new int[][]{{6, 9}, {9, 9}, {4, 12}, {2, 11}, {11, 12}, {13, 11}}) {
             f.dot(d[0], d[1], freckle);
         }
-        for (int[] d : new int[][]{{3, 6}, {4, 6}, {2, 7}, {11, 6}, {12, 6}, {13, 7}}) {
-            f.dot(d[0], d[1], 0x5E3C22); // the lids
+        for (int[] d : new int[][]{{3, 6}, {4, 6}, {11, 6}, {12, 6}}) {
+            f.dot(d[0], d[1], 0x7A5230); // the lids
         }
         // a wide grin, and the gap between his front teeth
-        int in = 0x9A4A3C;
+        int in = 0xA8553F;
         int soft = FaceArt.mix(SKIN, 0xC4604E, 0.45);
-        f.dot(4, 12, in).dot(11, 12, in).dot(5, 13, in).dot(10, 13, in);
+        f.dot(4, 11, soft(in)).dot(11, 11, soft(in)).dot(4, 12, in).dot(11, 12, in).dot(5, 13, in).dot(10, 13, in);
         for (int x = 5; x <= 10; x++) {
             f.dot(x, 12, soft);
         }
@@ -88,12 +88,18 @@ final class BiscuitArt {
             c.cover(arm, false, (p, x, y) -> p.side != Side.TOP && (y > 8 || p.side == Side.BOTTOM) ? skin.at(p, x, y) : sleeve(p, x, y));
             c.panel(arm, Side.FRONT).tone((x, y) -> y > 10.5 && Math.abs(x - 2) < 0.26, 0.85);
         }
+        Clothes.shoulders(c, BiscuitArt::sleeve);
         SkinCanvas.RoundInk trousers = SkinCanvas.cloth(BLACK, 1.4, 11);
         for (Part leg : new Part[]{Part.RIGHT_LEG, Part.LEFT_LEG}) {
             c.cover(leg, false, (p, x, y) -> p.side == Side.BOTTOM ? 0x7A3038 : p.side == Side.TOP || y < 8 ? trousers.at(p, x, y)
                     : y < 9 ? shade(BLACK, 1.45) : y < 11.5 ? skin.at(p, x, y) : 0x7A3038);
         }
         return c;
+    }
+
+    /** The end of his grin, where it goes into his cheek. */
+    private static int soft(int in) {
+        return FaceArt.mix(in, SKIN, 0.5);
     }
 
     // ---- the clothes -----------------------------------------------------------------------------------------------------
@@ -164,7 +170,7 @@ final class BiscuitArt {
         Sculpt s = new Sculpt(Sculpt.On.HEAD);
         int hair = s.hair(HAIR, 1.3, 61);
         int light = s.hair(0xFFE7A8, 1.2, 62);
-        int deep = s.hair(0xDFA656, 1.4, 63);
+        int gold = s.hair(0xF2BE5C, 1.2, 66);
         int red = s.cloth(RED, 64);
         int knot = s.cloth(shade(RED, 0.8), 65);
         int dough = s.plain(0xCE8A3E);
@@ -175,62 +181,78 @@ final class BiscuitArt {
 
         s.lit(true);
         s.block(0, 2.75, -4.2, 1.0, 0.8, 0.6, s.plain(0xF2B380));
-        // the band goes round over his brow, a little askew as everything on him, the biscuit in its middle, bitten
+        // the band goes round over his brow, a little askew as everything on him, the biscuit on it, bitten
         s.turned(0, 0, 3, 0, 7.2, 0);
-        s.block(0, 7.2, -4.55, 9.0, 1.2, 0.6, red);
-        s.block(0, 6.75, -4.6, 9.0, 0.3, 0.6, knot).straight();
-        s.turned(0, 0, 8, 0, 7.6, -5);
+        s.block(0, 7.2, -4.75, 9.6, 1.2, 0.7, red);
+        s.block(0, 6.75, -4.8, 9.6, 0.3, 0.7, knot).straight();
+        double by = 8.7;
+        s.turned(0, 0, 8, 0, by, -5);
         // its crust stands out all round, darker than his hair
-        s.block(0, 7.6, -4.95, 4.7, 2.2, 0.7, crust).block(0.15, 7.05, -4.95, 2.6, 4.0, 0.7, crust).block(0.55, 9.05, -4.95, 1.9, 1.7, 0.7, crust)
-                .block(0.1, 7.15, -4.97, 3.9, 3.2, 0.7, crust).block(1.05, 8.4, -4.97, 2.0, 2.0, 0.7, crust);
-        s.block(0, 7.6, -5.1, 4.0, 1.8, 0.7, dough).block(0.15, 7.15, -5.1, 2.1, 3.2, 0.7, dough).block(0.5, 9.0, -5.1, 1.4, 1.2, 0.7, dough)
-                .block(0.1, 7.2, -5.12, 3.2, 2.5, 0.7, dough).block(0.95, 8.4, -5.12, 1.5, 1.5, 0.7, dough);
-        s.block(1.25, 8.9, -5.2, 0.8, 0.5, 0.7, rim).block(1.7, 8.2, -5.2, 0.5, 1.0, 0.7, rim);
-        s.block(0.9, 7.3, -5.25, 0.65, 0.65, 0.7, chip).block(-0.9, 7.5, -5.25, 0.65, 0.65, 0.7, chip).block(0.4, 8.6, -5.25, 0.6, 0.6, 0.7, chip)
-                .block(-0.4, 6.3, -5.25, 0.6, 0.55, 0.7, chip);
+        s.block(0, by, -5.4, 4.3, 2.0, 0.7, crust).block(0.15, by - 0.45, -5.4, 2.4, 3.6, 0.7, crust).block(0.55, by + 1.3, -5.4, 1.7, 1.5, 0.7, crust)
+                .block(0.1, by - 0.4, -5.42, 3.6, 2.9, 0.7, crust).block(1.0, by + 0.7, -5.42, 1.8, 1.8, 0.7, crust);
+        s.block(0, by, -5.55, 3.6, 1.6, 0.7, dough).block(0.15, by - 0.4, -5.55, 1.9, 2.9, 0.7, dough).block(0.5, by + 1.25, -5.55, 1.2, 1.0, 0.7, dough)
+                .block(0.1, by - 0.35, -5.57, 2.9, 2.2, 0.7, dough).block(0.9, by + 0.7, -5.57, 1.3, 1.3, 0.7, dough);
+        s.block(1.1, by + 1.15, -5.65, 0.7, 0.45, 0.7, rim).block(1.5, by + 0.5, -5.65, 0.45, 0.9, 0.7, rim);
+        s.block(0.8, by - 0.25, -5.7, 0.6, 0.6, 0.7, chip).block(-0.8, by - 0.1, -5.7, 0.6, 0.6, 0.7, chip).block(0.35, by + 0.85, -5.7, 0.55, 0.55, 0.7, chip)
+                .block(-0.35, by - 1.15, -5.7, 0.55, 0.5, 0.7, chip);
         s.straight();
-        // over the band the mop falls forward in fat tufts, parted where the biscuit is; under it a wisp at each temple
-        double[][] tufts = {{4.0, 9.3, 14}, {2.7, 9.8, 7}, {-2.6, 9.8, -8}, {-4.0, 9.3, -15}};
-        for (int i = 0; i < tufts.length; i++) {
-            double[] t = tufts[i];
-            s.turned(0, 0, t[2], t[0], t[1], -4.4);
-            s.lobe(t[0], t[1], t[1] - (i % 3 == 0 ? 3.7 : 2.8), -4.75, 1.9, 1.3, i < 2 ? 0.35 : -0.35, i % 2 == 0 ? light : hair);
+        // under the band his fringe, blown to his left: short tufts of different length, none a slab
+        for (int i = 0; i < 7; i++) {
+            double x = 3.7 - i * 1.25;
+            s.turned(0, 0, -20 - i % 3 * 9, x, 7.0, -4.5);
+            s.lobe(x, 7.2, 5.9 - (i == 0 || i == 6 ? 0.8 : i % 2 * 0.35), -4.5 - i % 2 * 0.12, 1.15, 0.7, 0, i % 3 == 0 ? hair : i % 3 == 1 ? light : gold).straight();
         }
-        s.straight();
-        for (int side = -1; side <= 1; side += 2) { // shaggy locks beside his cheeks, their ends flicked out
-            s.lobe(side * 4.5, 6.4, 0.4, -3.8, 1.6, 1.5, side * 0.5, side > 0 ? light : hair);
-            s.turned(0, 0, side * -10, side * 3.6, 6.4, -4.4).lobe(side * 3.7, 6.8, 4.4, -4.35, 0.9, 0.7, side * 0.3, hair).straight();
+        // over it the mop starts, to both sides of the biscuit
+        for (int side = -1; side <= 1; side += 2) {
+            for (int i = 0; i < 2; i++) {
+                double x = side * (2.8 + i * 1.1);
+                s.turned(0, 0, side * (16 + i * 22), x, 8.3 + i * -0.25, -4.7);
+                s.puff(x, 9.0 - i * 0.55, -4.7, 1.15, 1.3, 0, i % 2 == 0 ? light : hair).straight();
+            }
+            // shaggy locks beside his cheeks, their ends flicked out
+            s.lobe(side * 4.5, 6.6, 1.6, -3.9, 1.3, 1.2, side * 0.6, side > 0 ? light : hair);
+            s.lobe(side * 5.0, 6.8, 0.4, -3.3, 1.3, 1.2, side * 0.9, side > 0 ? hair : light);
         }
         s.lit(false);
 
-        // the mop: from the crown tousled locks fall to all sides, over others down to his shoulders, turned out at the ends
-        s.box(-4.5, 5.5, -3.8, 4.5, 8.7, 4.7, deep);
-        s.drum(8.3, 9.6, 3.9, -4.0, 4.1, deep);
-        s.box(-4.35, 1.0, 1.0, 4.35, 6.0, 4.6, deep);
-        for (int i = 0; i < 13; i++) {
-            double to = 28 + i * 304 / 12.0; // none falls before the biscuit
-            s.lock(0, 9.75 - i % 2 * 0.2, 0.3, 3.3, 6.3 + i % 3 * 0.4, 1.7, 70 + i % 2 * 5, 180 - to, 0, i % 2 == 0 ? light : hair);
-        }
-        for (int side = -1; side <= 1; side += 2) {
-            s.lock(side * 4.7, 8.4, -2.2, 1.7, 8.6, 2.8, 2, 0, side * 7, light);
-            s.lock(side * 4.8, 8.4, 0.4, 1.9, 9.4, 2.9, 4, 0, side * 9, hair);
-            s.lock(side * 4.6, 8.2, 3.0, 1.9, 9.8, 2.6, 8, 0, side * 10, light);
-        }
-        double[][] back = {{-3.4, 8.6}, {-1.2, 9.4}, {1.1, 9.2}, {3.3, 8.8}};
-        for (int i = 0; i < back.length; i++) {
-            s.lock(back[i][0], 8.0, 4.6, 2.5, back[i][1], 1.8, 9 + i % 2 * 5, 0, back[i][0] * 2.6, i % 2 == 0 ? hair : light);
+        // the mop: rows of shaggy tufts, each row over the one below it, down to his shoulders. They lean back so far that the
+        // game draws them as bright as tops: he is as fair behind as before
+        s.box(-4.4, 5.0, -3.8, 4.4, 8.7, 4.6, hair);
+        s.drum(8.3, 9.4, 3.9, -4.0, 4.1, hair);
+        s.box(-4.35, 0.6, -1.2, 4.35, 6.0, 4.6, hair);
+        double[][] rows = {{-0.8, 5.7, 13, 96}, {0.9, 6.0, 14, 70}, {2.6, 6.0, 14, 62}, {4.3, 5.9, 14, 58}, {5.9, 5.8, 14, 54}, {7.8, 5.3, 13, 40}, {8.9, 4.2, 11, 30}, {9.8, 2.6, 8, 0}, {10.4, 1.0, 4, 0}};
+        int[] straws = {light, hair, gold};
+        for (int r = 0; r < rows.length; r++) {
+            double[] row = rows[r];
+            int n = (int) row[2];
+            for (int i = 0; i < n; i++) {
+                double to = 360.0 * (i + r % 2 * 0.5) / n;
+                double off = Math.abs(Math.IEEEremainder(to, 360));
+                if (off < row[3]) {
+                    continue;
+                }
+                double a = Math.toRadians(to);
+                int k = DressArt.speck(i, r, 7);
+                double out = row[1] + k % 3 * 0.18;
+                double w = 2 * Math.PI * row[1] / n * 1.22;
+                double lean = r > 5 ? 62 + r * 3 : 48;
+                s.plate(to, Math.sin(a) * out, row[0] + k % 4 * 0.2, 0.5 - Math.cos(a) * out, w, 3.3, 0.8, lean, k % 5 * 5 - 10, straws[k % 3]);
+            }
         }
         // where he slept on it
-        s.lock(-0.2, 9.6, 1.0, 1.7, 3.4, 1.4, 176, 0, 34, light).lock(-0.9, 9.6, 1.5, 1.7, 3.2, 1.3, 160, 0, 58, hair)
-                .lock(0.6, 9.6, 1.5, 1.4, 2.4, 1.2, 160, 0, 10, hair);
+        s.lock(-0.2, 9.8, 1.0, 1.7, 3.0, 1.4, 176, 0, 34, light).lock(-0.9, 9.8, 1.5, 1.7, 2.8, 1.3, 160, 0, 58, hair)
+                .lock(0.6, 9.8, 1.5, 1.4, 2.2, 1.2, 160, 0, 10, gold);
 
         // the band's way round, and its knot behind with two ends that hang
         for (int side = -1; side <= 1; side += 2) {
-            s.block(side * 5.3, 7.2, 0, 0.7, 1.2, 9.4, red);
+            s.block(side * 5.6, 7.1, 0.2, 0.7, 1.3, 8.0, red);
         }
-        s.block(0, 7.2, 5.75, 10.6, 1.2, 0.8, red);
-        s.block(0, 7.2, 6.4, 1.8, 1.7, 1.2, knot);
-        s.lock(1.0, 7.0, 6.6, 1.4, 5.4, 0.6, 14, 0, 18, red).lock(-1.0, 7.0, 6.6, 1.4, 4.6, 0.6, 18, 0, -20, red);
+        s.block(0, 7.0, 6.1, 8.6, 1.3, 0.8, red);
+        for (int side = -1; side <= 1; side += 2) {
+            s.turned(0, side * 45, 0, side * 5.0, 7.0, 5.2).block(side * 5.0, 7.0, 5.2, 2.8, 1.3, 0.8, red).straight();
+        }
+        s.block(0, 7.0, 6.7, 1.8, 1.7, 1.2, knot);
+        s.lock(1.0, 6.8, 6.9, 1.4, 5.4, 0.6, 14, 0, 18, red).lock(-1.0, 6.8, 6.9, 1.4, 4.6, 0.6, 18, 0, -20, red);
         return s;
     }
 }

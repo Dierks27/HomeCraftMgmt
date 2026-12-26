@@ -33,7 +33,7 @@ final class MabelArt {
 
     static PeopleArt.Made made() {
         return new PeopleArt.Made(skin(), head(), null, null, Map.of(
-                "humanoid/person_mabel", Clothes.humanoid((p, x, y) -> p.part == Part.RIGHT_LEG ? shoe(p, x, y) : jumper(p, x, y, true)),
+                "humanoid/person_mabel", Clothes.humanoid(Clothes.sloped((p, x, y) -> p.part == Part.RIGHT_LEG ? shoe(p, x, y) : jumper(p, x, y, true))),
                 "humanoid_leggings/person_mabel", Clothes.humanoid(MabelArt::trousers)));
     }
 
@@ -58,6 +58,7 @@ final class MabelArt {
                     : jumper(p, x, y, false));
             c.panel(arm, Side.FRONT).tone((x, y) -> y > 10.5 && Math.abs(x - 1.5) < 0.26, 0.82);
         }
+        Clothes.shoulders(c, (p, x, y) -> jumper(p, x, y, false));
         for (Part leg : new Part[]{Part.RIGHT_LEG, Part.LEFT_LEG}) {
             c.cover(leg, false, (p, x, y) -> p.side == Side.BOTTOM ? 0xE8CFC6 : p.side != Side.TOP && y > 10 ? 0x4A3440
                     : SkinCanvas.cloth(ROSE, 1.4, 11).at(p, x, y));
@@ -85,8 +86,10 @@ final class MabelArt {
             if (p.side == Side.BOTTOM || !lid && y > 10) {
                 return SkinCanvas.CLEAR;
             }
-            int band = lid ? SkinCanvas.KEEP : zigzag(x, y);
-            return !lid && y > 8 ? rib : band != SkinCanvas.KEEP ? band : wool(p, x, y, 2);
+            int band;
+            // the pattern only below the elbow, and a shade darker than the body: arms one sees, not one broad box
+            band = lid || y < 6 ? SkinCanvas.KEEP : zigzag(x, y - 2.5);
+            return !lid && y > 9 ? rib : band != SkinCanvas.KEEP ? band : shade(wool(p, x, y, 2), 0.9);
         }
         if (p.side == Side.BOTTOM || over && !lid && y < 10.5 && (p.side == Side.FRONT || p.side == Side.BACK ? Math.abs(x - 4) > 2.6 : true)) {
             return SkinCanvas.CLEAR;
@@ -135,10 +138,11 @@ final class MabelArt {
     private static Sculpt head() {
         Sculpt s = new Sculpt(Sculpt.On.HEAD);
         int hair = s.hair(HAIR, 1.5, 91);
-        int light = s.hair(0x5E303C, 1.4, 92);
+        int light = s.hair(0x743E50, 1.4, 92);
         int shine = s.hair(SHINE, 1.0, 93);
         int petal = s.plain(0xFFFFFF);
-        int petalShade = s.plain(0xEDE6DA);
+        int petalShade = s.plain(0xE4DBE6);
+        int vein = s.plain(0xD2C4C0);
         int eye = s.stuff((x, y) -> (x + y) % 2 == 0 ? 0xFFCE2A : 0xF2A81C);
         int wool = s.stuff((x, y) -> shade(WOOL, (x % 4 < 2 ? 1.06 : 0.82) + (y % 4 == 0 ? -0.05 : 0)));
         s.face(FaceArt.front(skin())).lids(FaceArt.lids(FACE), 57, 105, 78);
@@ -166,7 +170,8 @@ final class MabelArt {
         for (int i = 0; i < 8; i++) {
             double a = Math.PI / 4 * i;
             double z = -5.2 - i % 2 * 0.08;
-            s.turned(0, 0, 45 * i, x, y, z).block(x, y + 1.65, z, 1.15, 1.9, 0.4, i % 2 == 0 ? petal : petalShade);
+            s.turned(0, 0, 45 * i, x, y, z).block(x, y + 1.6, z, 1.15, 1.8, 0.4, i % 2 == 0 ? petal : petalShade)
+                    .block(x, y + 1.05, z - 0.03, 0.4, 1.1, 0.4, vein);
         }
         s.straight().block(x, y, -5.5, 1.6, 1.0, 0.7, eye).block(x, y, -5.5, 1.0, 1.6, 0.7, eye);
         s.lit(false);

@@ -25,7 +25,7 @@ final class TansyArt {
     private static final int YELLOW = 0xFFD02E;
     private static final int BELT = 0x8A5230;
 
-    private static final Face FACE = new Face(SKIN, 0x7A4A24, 0x2A1A14, 0xC05A58, 0.8, false, false, 1, 0, Mouth.GRIN);
+    private static final Face FACE = new Face(SKIN, 0x7A4A24, 0x2A1A14, 0xB05450, 0.8, false, false, 1, 0, Mouth.GRIN);
 
     /** The horse of a game of chess, looking to her right. */
     private static final Stamp HORSE = new Stamp("wgk", new int[]{0xFFFFFF, 0xE3C9D0, 0x7A2030},
@@ -46,7 +46,7 @@ final class TansyArt {
 
     static PeopleArt.Made made() {
         return new PeopleArt.Made(skin(), head(), null, null, Map.of(
-                "humanoid/person_tansy", Clothes.humanoid((p, x, y) -> p.part == Part.RIGHT_LEG ? shoe(p, x, y) : shirt(p, x, y)),
+                "humanoid/person_tansy", Clothes.humanoid(Clothes.sloped((p, x, y) -> p.part == Part.RIGHT_LEG ? shoe(p, x, y) : shirt(p, x, y))),
                 "humanoid_leggings/person_tansy", Clothes.humanoid(TansyArt::trousers)));
     }
 
@@ -68,6 +68,7 @@ final class TansyArt {
             c.cover(arm, false, (p, x, y) -> p.side != Side.TOP && (y > 4 || p.side == Side.BOTTOM) ? skin.at(p, x, y) : shirt(p, x, y));
             c.panel(arm, Side.FRONT).tone((x, y) -> y > 10.5 && Math.abs(x - 1.5) < 0.26, 0.82);
         }
+        Clothes.shoulders(c, TansyArt::shirt);
         // a watch on her left wrist: she takes her time
         c.round(Part.LEFT_ARM, true, 9, 10, (p, x, y) -> p.side == Side.LEFT && Math.abs(x - 2) < 1 ? 0xF7FBFF : YELLOW);
         for (Part leg : new Part[]{Part.RIGHT_LEG, Part.LEFT_LEG}) {
@@ -195,8 +196,9 @@ final class TansyArt {
             s.block(side * 4.45, 4.3, -2.9, 0.4, 0.5, 3.6, frame);
         }
         s.turned(14, 0, 0, 5.4, 4.9, -1.4);
-        s.block(5.55, 4.9, -2.4, 0.7, 0.7, 5.0, s.plain(0x4FB3E8)).block(5.55, 4.9, -5.2, 0.55, 0.55, 0.7, s.plain(0xF6D9B0))
-                .block(5.55, 4.9, -5.7, 0.3, 0.3, 0.4, deep).block(5.55, 4.9, 0.5, 0.75, 0.75, 0.9, s.plain(0xFF8FA8)).straight();
+        s.block(5.6, 4.9, -2.2, 0.9, 0.9, 4.8, s.plain(0x4FB3E8)).block(5.6, 4.9, -4.9, 0.7, 0.7, 0.8, s.plain(0xF6D9B0))
+                .block(5.6, 4.9, -5.45, 0.4, 0.4, 0.5, deep).block(5.6, 4.9, 0.4, 0.95, 0.95, 0.5, s.metal(0xD8DEE8))
+                .block(5.6, 4.9, 1.0, 1.0, 1.0, 0.9, s.plain(0xFF8FA8)).straight();
         return s;
     }
 }

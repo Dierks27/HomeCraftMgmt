@@ -22,12 +22,12 @@ final class OzzieArt {
     private static final int HAIR = 0xA87ABA;
     private static final int LIGHT = 0xD0A4E0;
     private static final int DEEP = 0x7E5690;
-    private static final int MINT = 0xBFE4DE;
+    private static final int MINT = 0xB4F5E4;
     private static final int PLUM = 0x5A3650;
     private static final int BLACK = 0x23222C;
     private static final int GOLD = 0xF6C834;
 
-    private static final Face FACE = new Face(SKIN, 0x9A3A4A, 0x6E4680, 0xA8483E, 0.6, false, false, 0, 1, Mouth.NONE);
+    private static final Face FACE = new Face(SKIN, 0x8E4A3A, 0x6E4680, 0xA8483E, 0.6, false, false, 0, 1, Mouth.NONE);
 
     /** A star of five points. */
     static final Stamp STAR = new Stamp("gls", new int[]{GOLD, 0xFFE98A, 0xC98F1E},
@@ -51,7 +51,7 @@ final class OzzieArt {
 
     static PeopleArt.Made made() {
         return new PeopleArt.Made(skin(), head(), null, null, Map.of(
-                "humanoid/person_ozzie", Clothes.humanoid((p, x, y) -> p.part == Part.RIGHT_LEG ? boot(p, x, y) : blouse(p, x, y)),
+                "humanoid/person_ozzie", Clothes.humanoid(Clothes.sloped((p, x, y) -> p.part == Part.RIGHT_LEG ? boot(p, x, y) : blouse(p, x, y))),
                 "humanoid_leggings/person_ozzie", Clothes.humanoid(OzzieArt::trousers)));
     }
 
@@ -96,6 +96,7 @@ final class OzzieArt {
             c.round(arm, true, 9, 10, (p, x, y) -> (int) (x * 2) % 4 == 0 ? 0xFFF2A8 : shade(GOLD, y > 9.5 ? 0.8 : 1));
             c.panel(arm, Side.FRONT).tone((x, y) -> y > 10.5 && Math.abs(x - 2) < 0.26, 0.84);
         }
+        Clothes.shoulders(c, OzzieArt::blouse);
         for (Part leg : new Part[]{Part.RIGHT_LEG, Part.LEFT_LEG}) {
             c.cover(leg, false, (p, x, y) -> p.side == Side.BOTTOM ? 0x14131A : p.side != Side.TOP && y > 7 ? BLACK
                     : SkinCanvas.cloth(PLUM, 1.4, 11).at(p, x, y));
@@ -199,9 +200,14 @@ final class OzzieArt {
             s.turned(0, 0, w[3], w[0], 7.7, z);
             s.block(w[0], 7.7 + w[1] / 2, z, w[2], w[1], 1.7, i % 2 == 0 ? hair : light);
             s.block(w[0] - 0.15, 7.7 + w[1] + 0.35, z - 0.1, w[2] * 0.86, 0.9, 1.6, i % 2 == 0 ? light : glint); // its crest
-            s.block(w[0] + w[2] * 0.4, 7.7 + w[1] * 0.45, z - 0.06, 0.35, w[1] * 0.9, 1.7, deep);
+            s.block(w[0] + w[2] * 0.42, 7.7 + w[1] * 0.45, z - 0.04, 0.2, w[1] * 0.9, 1.7, hair);
+            s.puff(w[0] - 0.1, 7.7 + w[1] + 0.55, z - 0.05, w[2] * 0.52, 1.6, 0, i % 2 == 0 ? light : glint); // round at its top
         }
         s.straight();
+        for (int i = 0; i < 6; i++) { // where it grows out of his brow: soft tufts, no straight edge
+            double x = 3.5 - i * 1.4;
+            s.puff(x, 7.85 - Math.abs(i - 2.5) * 0.14 + i % 2 * 0.2, -4.5, 0.95, 1.0, 0, i % 2 == 0 ? light : hair);
+        }
         // one curl that got away, down on his brow
         s.turned(0, 0, 24, 1.6, 8.2, -4.7).lobe(1.6, 8.2, 6.3, -4.7, 0.9, 0.7, -0.3, hair).straight();
         // ears, and a gold ring in the left one

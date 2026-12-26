@@ -32,6 +32,7 @@ import org.joml.Vector3f;
 
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -48,8 +49,8 @@ import java.util.logging.Logger;
  * would draw the purple-black missing picture for a painted skin, so it is never told of one. A viewer who loaded the pack
  * is sent, for that figure alone and a tick or two after it comes in sight: the painted skin ({@link SkinPacket}), what is on
  * the head and the clothes (equipment packets, as the Wardrobe's), and is shown what rides on the body, an item display
- * nobody else sees. Somebody whose pack is still loading is looked at again every second. The server's own figure is never
- * changed by it.
+ * nobody else sees. Somebody whose pack is still loading is looked at again every second, and so is somebody who has the look:
+ * if they are not drawn the pack any more, they are told the plain figure again. The server's own figure is never changed by it.
  *
  * <p><b>What a figure's owner does:</b> {@link #wear} once it stands, {@link #again} after changing its profile or its
  * equipment (the server's own news of that goes to everybody and undoes the look), {@link #off} when it is taken down. Walks,
@@ -77,6 +78,8 @@ public final class PeopleLooks implements Listener {
         ItemDisplay rides;
         /** Who is sent the look in how many ticks. */
         final Map<UUID, Integer> soon = new HashMap<>();
+        /** Who has been sent it. */
+        final Set<UUID> sent = new HashSet<>();
 
         Figure(Mannequin body, Person who) {
             this.body = body;
@@ -90,6 +93,10 @@ public final class PeopleLooks implements Listener {
     private final Map<UUID, Figure> figures = new HashMap<>();
     private final Map<String, SkinPacket> skins = new HashMap<>();
     private boolean broken;
+    /** How often sending went wrong: once may be somebody just leaving, {@link #ENOUGH} times is a server that is different. */
+    private int wrong;
+    private static final int ENOUGH = 5;
+    private int ticks;
 
     /** @param draws whether a player is drawn HCM's pack */
     public PeopleLooks(Plugin plugin, Predicate<Player> draws) {
@@ -150,6 +157,11 @@ public final class PeopleLooks implements Listener {
         }
     }
 
+    /** Whether this server lets us show one viewer another skin; if not, the figures are only what they are for everybody. */
+    public boolean works() {
+        return !broken;
+    }
+
     /** Whether it is somebody of ours. */
     public boolean has(UUID body) {
         return figures.containsKey(body);
@@ -167,7 +179,11 @@ public final class PeopleLooks implements Listener {
     public void onTrack(PlayerTrackEntityEvent event) {
         Figure f = figures.get(event.getEntity().getUniqueId());
         if (f != null) {
+            f.sent.remove(event.getPlayer().getUniqueId());
             f.soon.put(event.getPlayer().getUniqueId(), SOON);
+            if (f.rides != null) { // a client that sees somebody anew turns their body to where they look: what hangs on it too
+                f.body.setBodyYaw(f.body.getYaw());
+            }
         }
     }
 
@@ -204,6 +220,8 @@ public final class PeopleLooks implements Listener {
     }
 
     private void tick() {
+        boolean look = ++ticks % LATER == 0;
+        Map<UUID, Boolean> drawn = new HashMap<>(); // asked once for each player, not once for each figure
         for (var it = figures.values().iterator(); it.hasNext(); ) {
             Figure f = it.next();
             if (!f.body.isValid()) {
@@ -215,6 +233,18 @@ public final class PeopleLooks implements Listener {
             }
             if (f.rides != null) {
                 f.rides.setRotation(f.body.getBodyYaw(), 0); // it hangs from the body, which turns more slowly than the head
+            }
+            if (look && !broken && !f.sent.isEmpty()) {
+                for (UUID id : Set.copyOf(f.sent)) {
+                    Player p = Bukkit.getPlayer(id);
+                    if (p == null || !f.body.isTrackedBy(p)) {
+                        f.sent.remove(id);
+                    } else if (!drawn.computeIfAbsent(id, k -> draws.test(p))) { // the pack is gone, or being loaded anew
+                        f.sent.remove(id);
+                        plain(p, f);
+                        f.soon.put(id, LATER);
+                    }
+                }
             }
             if (f.soon.isEmpty()) {
                 continue;
@@ -250,10 +280,34 @@ public final class PeopleLooks implements Listener {
             if (f.rides != null) {
                 viewer.showEntity(plugin, f.rides);
             }
+            f.sent.add(viewer.getUniqueId());
+            wrong = 0;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            if (++wrong < ENOUGH && skins.containsKey(f.who.id())) {
+                f.soon.put(viewer.getUniqueId(), LATER); // the packet can be made: this one didn't get through
+                return;
+            }
             broken = true;
             log.warning("People: this server can't show a painted skin to one viewer (" + e + "): Santa, Lady Thimble and the"
                     + " others keep their plain look");
+        }
+    }
+
+    /** The figure as everybody without the pack sees it, to one who had the look. */
+    private void plain(Player viewer, Figure f) {
+        try {
+            new SkinPacket(f.body, f.body.getProfile()).send(viewer, f.body.getEntityId());
+            Map<EquipmentSlot, ItemStack> own = new EnumMap<>(EquipmentSlot.class);
+            for (EquipmentSlot s : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET,
+                    EquipmentSlot.HAND, EquipmentSlot.OFF_HAND}) {
+                own.put(s, f.body.getEquipment().getItem(s));
+            }
+            viewer.sendEquipmentChange(f.body, own);
+            if (f.rides != null) {
+                viewer.hideEntity(plugin, f.rides);
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            log.fine("People: " + viewer.getName() + " keeps the look of " + f.who.id() + " until they come by again (" + e + ")");
         }
     }
 

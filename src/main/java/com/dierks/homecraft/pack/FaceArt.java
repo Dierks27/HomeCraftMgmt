@@ -18,7 +18,13 @@ import static com.dierks.homecraft.pack.Paint.shade;
 final class FaceArt {
 
     /** How the mouth is drawn. */
-    enum Mouth { SMILE, GRIN, SMIRK, GENTLE, NONE }
+    enum Mouth { SMILE, GRIN, LAUGH, SMIRK, GENTLE, NONE }
+
+    /**
+     * How the eyes are: {@code ROUND} and wide open under a bow; {@code EASY}, a lid resting on them, lower and calmer, a grown
+     * man's; {@code BEADS}, small, dark and twinkling, an old man's who has laughed a lot.
+     */
+    enum Eyes { ROUND, EASY, BEADS }
 
     /**
      * One person's face.
@@ -35,7 +41,15 @@ final class FaceArt {
      * @param age    0 a child or young, 1 grown, 2 old (laughter lines)
      */
     record Face(int skin, int iris, int brow, int lips, double blush, boolean lashes, boolean merry, int brows, int age,
-                Mouth mouth) {
+                Mouth mouth, Eyes eyes) {
+        Face(int skin, int iris, int brow, int lips, double blush, boolean lashes, boolean merry, int brows, int age, Mouth mouth) {
+            this(skin, iris, brow, lips, blush, lashes, merry, brows, age, mouth, Eyes.ROUND);
+        }
+    }
+
+    /** Lips without paint: a man's or a child's, their own skin a little redder. */
+    static int bareLips(int skin) {
+        return mix(shade(skin, 0.84), 0xA8443C, 0.3);
     }
 
     /** The eyes: the first dot of the one seen left, and of the one seen right; four wide. */
@@ -89,12 +103,33 @@ final class FaceArt {
                 p.dot(at.applyAsInt(0), top + 3, mix(white, f.skin, 0.55)); // round, not square
                 p.dot(at.applyAsInt(1), top + 4, shade(f.skin, 0.88)).dot(at.applyAsInt(2), top + 4, shade(f.skin, 0.88));
             }
+            if (f.eyes != Eyes.ROUND) {
+                int over = shade(f.skin, f.eyes == Eyes.BEADS ? 0.9 : 0.8);
+                for (int i = 0; i < WIDE; i++) { // the lid comes down on it
+                    p.dot(at.applyAsInt(i), top - 1, f.skin).dot(at.applyAsInt(i), top, i == WIDE - 1 ? mix(over, f.skin, 0.4) : over);
+                }
+                p.dot(at.applyAsInt(0), top + 1, mix(line, f.skin, 0.35));
+                for (int i = 1; i < WIDE; i++) {
+                    p.dot(at.applyAsInt(i), top + 1, dark);
+                }
+                p.dot(x0 + 1, top + 1, 0xFFFFFF);
+            }
+            if (f.eyes == Eyes.BEADS) {
+                p.dot(at.applyAsInt(0), top + 1, mix(over(f), f.skin, 0.5)).dot(at.applyAsInt(0), top + 2, over(f)).dot(at.applyAsInt(0), top + 3, f.skin);
+                p.dot(at.applyAsInt(3), top + 1, over(f)).dot(at.applyAsInt(3), top + 2, over(f)).dot(at.applyAsInt(3), top + 3, f.skin);
+                p.dot(at.applyAsInt(1), top + 2, dark).dot(at.applyAsInt(2), top + 2, mix(dark, f.iris, 0.5));
+                p.dot(at.applyAsInt(1), top + 3, over(f)).dot(at.applyAsInt(2), top + 3, over(f));
+                p.dot(x0 + 1, top + 1, 0xFFFFFF);
+            }
             if (f.lashes) { // up and out
                 p.dot(at.applyAsInt(-1), top, line).dot(at.applyAsInt(-1), top - 1, mix(line, f.skin, 0.55));
             }
             if (f.age == 2) { // laughter lines, fanning out
                 p.dot(at.applyAsInt(-1), top + 1, shade(f.skin, 0.86)).dot(at.applyAsInt(-1), top + 3, shade(f.skin, 0.84))
                         .dot(at.applyAsInt(-2), top + 4, shade(f.skin, 0.88));
+            }
+            if (f.age == 2) { // and the fold a long life of smiles leaves beside the mouth
+                p.dot(at.applyAsInt(3), top + 5, shade(f.skin, 0.88)).dot(at.applyAsInt(2), top + 6, shade(f.skin, 0.86));
             }
             int brow = mix(f.brow, f.skin, 0.12);
             for (int i = 0; f.brows > 0 && i < WIDE; i++) { // a soft thin bow, high over the eye, its outer end the lowest: kind
@@ -114,23 +149,34 @@ final class FaceArt {
         // the nose: a light on it and a soft shade under, no hard lines
         p.dot(7, 10, shade(f.skin, 1.1)).dot(8, 10, shade(f.skin, 1.05)).dot(7, 11, shade(f.skin, 0.88)).dot(8, 11, shade(f.skin, 0.84));
         int corner = shade(f.lips, 0.66);
+        int end = mix(corner, f.skin, 0.45); // where a smile goes into the cheek: no black dots
         switch (f.mouth) {
             case SMILE -> { // closed, wide, its ends well up
-                p.dot(4, 12, corner).dot(11, 12, corner);
+                p.dot(4, 11, end).dot(11, 11, end).dot(4, 12, corner).dot(11, 12, corner);
                 for (int x = 5; x <= 10; x++) {
-                    p.dot(x, 13, corner);
+                    p.dot(x, 13, x == 5 || x == 10 ? corner : shade(f.lips, 0.8));
                 }
                 for (int x = 6; x <= 9; x++) {
                     p.dot(x, 14, x == 6 || x == 9 ? mix(f.skin, f.lips, 0.6) : shade(f.lips, 1.08));
                 }
             }
             case GRIN -> { // open, a row of teeth in a bow, its ends well up: delighted to see you
-                p.dot(4, 12, corner).dot(11, 12, corner).dot(5, 13, corner).dot(10, 13, corner);
+                p.dot(4, 12, end).dot(11, 12, end).dot(5, 13, end).dot(10, 13, end);
                 for (int x = 5; x <= 10; x++) {
                     p.dot(x, 12, mix(f.skin, f.lips, x == 5 || x == 10 ? 0.7 : 0.45));
                 }
                 for (int x = 6; x <= 9; x++) {
                     p.dot(x, 13, 0xFFFDF8).dot(x, 14, x == 6 || x == 9 ? mix(f.skin, f.lips, 0.7) : f.lips);
+                }
+            }
+            case LAUGH -> { // wide open, teeth above, a tongue below
+                p.dot(4, 11, end).dot(11, 11, end).dot(4, 12, corner).dot(11, 12, corner);
+                int in = mix(corner, 0x5A1A22, 0.6);
+                for (int x = 5; x <= 10; x++) {
+                    p.dot(x, 12, x == 5 || x == 10 ? in : 0xFFFDF8).dot(x, 13, x == 5 || x == 10 ? corner : x == 6 || x == 9 ? in : 0xE8706E);
+                }
+                for (int x = 6; x <= 9; x++) {
+                    p.dot(x, 14, x == 6 || x == 9 ? mix(f.skin, f.lips, 0.6) : f.lips);
                 }
             }
             case SMIRK -> {
@@ -162,6 +208,11 @@ final class FaceArt {
         return t.px;
     }
 
+    /** The shade round small eyes. */
+    private static int over(Face f) {
+        return shade(f.skin, 0.84);
+    }
+
     private static int lash(Face f) {
         return f.lashes ? mix(0x1A1014, f.skin, 0.18) : f.age == 2 ? shade(f.skin, 0.7) : shade(f.brow, 0.6);
     }
@@ -185,7 +236,7 @@ final class FaceArt {
         for (int x0 : new int[]{LEFT, RIGHT}) {
             for (int i = 0; i < WIDE; i++) {
                 for (int row = 0; row <= rows; row++) {
-                    if (row == 0 && (i == 1 || i == 2)) {
+                    if (row == 0 && (i == 1 || i == 2) && f.eyes == Eyes.ROUND) {
                         t.set(x0 + i, top - 1, shade(f.skin, 0.9)); // the bow over the iris
                     }
                     t.set(x0 + i, top + row, row == rows ? lash(f) : shade(f.skin, row == 0 ? 0.86 : 0.95));

@@ -31,6 +31,25 @@ final class Clothes {
         return p.side == SkinCanvas.Side.FRONT && x > 3 || p.side == SkinCanvas.Side.BACK && x < 1;
     }
 
+    /**
+     * A sleeve that slopes at the shoulder. The armour's arm is a box a whole pixel out, so a sleeve all the way up makes
+     * shoulders like a cupboard's: here it is left off at the top, and {@link #shoulders} paints the cloth close to the arm there.
+     */
+    static RoundInk sloped(RoundInk ink) {
+        return (p, x, y) -> p.side == SkinCanvas.Side.TOP && (p.part.arm() || p.part == Part.BODY)
+                || p.side != SkinCanvas.Side.BOTTOM && (p.part.arm() && y < 1.5 || p.part == Part.BODY && y < 1)
+                ? SkinCanvas.CLEAR : ink.at(p, x, y);
+    }
+
+    /** The upper end of both sleeves on the skin's outer layer, a quarter of a pixel off the arm, for {@link #sloped}. */
+    static void shoulders(SkinCanvas c, RoundInk sleeve) {
+        for (Part arm : new Part[]{Part.RIGHT_ARM, Part.LEFT_ARM}) {
+            c.round(arm, true, 0, 2.5, sleeve);
+            SkinCanvas.Panel top = c.over(arm, SkinCanvas.Side.TOP);
+            top.ink((x, y) -> sleeve.at(top, x, y));
+        }
+    }
+
     /** One layer: what {@code ink} paints on the body, the arm and the leg; {@link SkinCanvas#CLEAR} where there is nothing. */
     static Tex humanoid(RoundInk ink) {
         SkinCanvas c = new SkinCanvas(false);

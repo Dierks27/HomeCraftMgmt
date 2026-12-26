@@ -37,7 +37,7 @@ final class SkinPacket {
         Object entity = handle.invoke(donor);
         Object data = entity.getClass().getMethod("getEntityData").invoke(entity);
         Object found = null;
-        for (Object v : (List<?>) data.getClass().getMethod("packAll").invoke(data)) {
+        for (Object v : values(data)) {
             Object held = v.getClass().getMethod("value").invoke(v);
             if (held != null && held.getClass().getName().contains("ResolvableProfile")) {
                 found = v;
@@ -49,6 +49,17 @@ final class SkinPacket {
         value = found;
         packet = Class.forName("net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket", true,
                 entity.getClass().getClassLoader()).getConstructor(int.class, List.class);
+    }
+
+    /** Every value the donor has: Paper's own way, or else the game's (a profile that was set is one that isn't the default). */
+    private static List<?> values(Object data) throws ReflectiveOperationException {
+        Method all;
+        try {
+            all = data.getClass().getMethod("packAll");
+        } catch (NoSuchMethodException e) {
+            all = data.getClass().getMethod("getNonDefaultValues");
+        }
+        return all.invoke(data) instanceof List<?> l ? l : List.of();
     }
 
     /** Tell {@code viewer} that the entity of this number has the skin. The connection takes a packet from any thread. */

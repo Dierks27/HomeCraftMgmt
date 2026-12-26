@@ -10,6 +10,7 @@ import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Color;
 import org.bukkit.Material;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -30,8 +31,8 @@ final class Customer {
     /** On the figure: whose look it has ({@code hcm_person:door_taiga}). */
     private static final String TAG = "hcm_person:";
 
-    /** One country's plain clothes: a default skin's name, and the colours of hat, coat and trousers. */
-    private record Plain(String face, int hat, int coat, int trousers) {
+    /** One country's plain clothes: a default skin's name, the colours of hat, coat and trousers, and what is in the hand: the trade. */
+    record Plain(String face, int hat, int coat, int trousers, Material hand) {
     }
 
     private Customer() {
@@ -42,13 +43,13 @@ final class Customer {
         return "door_" + group.name().toLowerCase(Locale.ROOT);
     }
 
-    private static Plain plain(BiomeGroup group) {
+    static Plain plain(BiomeGroup group) {
         return switch (group) {
-            case DESERT -> new Plain("wide/steve", 0xF0DDB4, 0xE8D2A4, 0xD8BE8A);
-            case SAVANNA -> new Plain("slim/ari", 0xF2A32C, 0xD8402E, 0xF2A32C);
-            case TAIGA -> new Plain("wide/steve", 0x3F6E35, 0x4F7A3A, 0x6B4528);
-            case SNOWY -> new Plain("slim/alex", 0xF5F2EC, 0x3F7FC0, 0x55405E);
-            case PLAINS -> new Plain("slim/alex", 0xE8C66E, 0xD8574A, 0x7FA552);
+            case DESERT -> new Plain("wide/steve", 0xF0DDB4, 0xE8D2A4, 0xD8BE8A, Material.SADDLE);
+            case SAVANNA -> new Plain("slim/ari", 0xF2A32C, 0xD8402E, 0xF2A32C, Material.WHITE_WOOL);
+            case TAIGA -> new Plain("wide/steve", 0x3F6E35, 0x4F7A3A, 0x6B4528, Material.BOW);
+            case SNOWY -> new Plain("slim/alex", 0xF5F2EC, 0x3F7FC0, 0x55405E, Material.LANTERN);
+            case PLAINS -> new Plain("slim/alex", 0xE8C66E, 0xD8574A, 0x7FA552, Material.CARROT);
         };
     }
 
@@ -62,6 +63,7 @@ final class Customer {
         m.getEquipment().setItem(EquipmentSlot.CHEST, leather(Material.LEATHER_CHESTPLATE, p.coat), true);
         m.getEquipment().setItem(EquipmentSlot.LEGS, leather(Material.LEATHER_LEGGINGS, p.trousers), true);
         m.getEquipment().setItem(EquipmentSlot.FEET, leather(Material.LEATHER_BOOTS, 0x6B4528), true);
+        m.getEquipment().setItem(EquipmentSlot.HAND, new ItemStack(p.hand), true);
         m.addScoreboardTag(TAG + id(group));
     }
 
@@ -80,6 +82,9 @@ final class Customer {
         for (String tag : m.getScoreboardTags()) {
             Person who = tag.startsWith(TAG) ? People.get(tag.substring(TAG.length())) : null;
             if (who != null) {
+                for (Entity old : m.getPassengers()) { // nothing rides on them but what is put there now
+                    old.remove();
+                }
                 looks.wear(m, who, e -> { });
                 return;
             }

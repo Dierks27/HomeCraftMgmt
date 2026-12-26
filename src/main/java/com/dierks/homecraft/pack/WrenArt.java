@@ -26,10 +26,10 @@ final class WrenArt {
     private static final int BLACK = 0x2A2D36;
     private static final int BROWN = 0x7A4828;
 
-    private static final Face FACE = new Face(SKIN, 0x6E8A3A, 0x3E2214, 0xC0524E, 0.8, true, false, 1, 1, Mouth.GENTLE);
+    private static final Face FACE = new Face(SKIN, 0x6E8A3A, 0x3E2214, 0xB8504A, 0.8, true, false, 1, 1, Mouth.SMILE);
 
     /** Field glasses on her chest. */
-    private static final Stamp GLASSES = new Stamp("kgbw", new int[]{0x17181E, 0x6A7080, 0x9ADCF0, 0xE9FBFF},
+    private static final Stamp GLASSES = new Stamp("kgbw", new int[]{0x4A4E5C, 0xC98A3A, 0x9ADCF0, 0xFFFFFF},
             " kk  kk ",
             "kggkkggk",
             "kggggggk",
@@ -43,7 +43,7 @@ final class WrenArt {
 
     static PeopleArt.Made made() {
         return new PeopleArt.Made(skin(), head(), null, null, Map.of(
-                "humanoid/person_wren", Clothes.humanoid((p, x, y) -> p.part == Part.RIGHT_LEG ? boot(p, x, y) : shirt(p, x, y)),
+                "humanoid/person_wren", Clothes.humanoid(Clothes.sloped((p, x, y) -> p.part == Part.RIGHT_LEG ? boot(p, x, y) : shirt(p, x, y))),
                 "humanoid_leggings/person_wren", Clothes.humanoid(WrenArt::trousers)));
     }
 
@@ -52,8 +52,6 @@ final class WrenArt {
     private static SkinCanvas skin() {
         SkinCanvas c = new SkinCanvas(true);
         FaceArt.paint(c, FACE);
-        int lip = FaceArt.mix(SKIN, 0xC0524E, 0.5);
-        c.panel(Part.HEAD, Side.FRONT).dot(6, 14, lip).dot(7, 14, lip).dot(8, 14, lip).dot(9, 14, lip);
         for (Side s : new Side[]{Side.RIGHT, Side.LEFT, Side.BACK, Side.TOP}) {
             Panel p = c.panel(Part.HEAD, s);
             boolean side = s == Side.RIGHT || s == Side.LEFT;
@@ -76,6 +74,7 @@ final class WrenArt {
             return black.at(p, x, y);
         });
         c.cover(Part.BODY, true, WrenArt::shirt);
+        Clothes.shoulders(c, WrenArt::plaid);
         for (Part arm : new Part[]{Part.RIGHT_ARM, Part.LEFT_ARM}) {
             c.cover(arm, false, (p, x, y) -> p.side != Side.TOP && (y > 7.5 || p.side == Side.BOTTOM) ? skin.at(p, x, y) : plaid(p, x, y));
             c.panel(arm, Side.FRONT).tone((x, y) -> y > 10.5 && Math.abs(x - 1.5) < 0.26, 0.84);
@@ -218,8 +217,8 @@ final class WrenArt {
     /** The bird: round and brown, a cream breast and brow, a thin beak, its tail straight up as a wren's is. */
     private static void bird(Sculpt s, boolean front) {
         double x = 1.6;
-        double y = 11.0;
-        double z = -1.6;
+        double y = 11.3;
+        double z = -2.5;
         if (front) {
             int feather = s.plain(0xB4743C);
             int cream = s.plain(0xF8E3BC);

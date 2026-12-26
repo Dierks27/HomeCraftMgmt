@@ -1,5 +1,6 @@
 package com.dierks.homecraft.pack;
 
+import com.dierks.homecraft.pack.FaceArt.Eyes;
 import com.dierks.homecraft.pack.FaceArt.Face;
 import com.dierks.homecraft.pack.FaceArt.Mouth;
 import com.dierks.homecraft.pack.SkinCanvas.Panel;
@@ -164,7 +165,7 @@ final class DancersArt {
 
     // ---- the ladies ------------------------------------------------------------------------------------------------------
 
-    private static final Face KNOT = new Face(0xB9754F, 0x6A8F3E, 0x2E1A12, 0xCC4A55, 0.9, true, false, 2, 1, Mouth.GRIN);
+    private static final Face KNOT = new Face(0xB9754F, 0x6A8F3E, 0x2E1A12, 0xCC4A55, 0.9, true, false, 2, 1, Mouth.SMILE);
 
     /** Dark hair, parted and swept back into a high round knot, a lock curling down at each temple. */
     private static PeopleArt.Made knot(String id) {
@@ -279,7 +280,7 @@ final class DancersArt {
         return of(skin, s);
     }
 
-    private static final Face GRANDMOTHER = new Face(0xF6CDB4, 0x5B8FD0, 0xB9B4BC, 0xD0606A, 1.3, false, false, 1, 2, Mouth.GRIN);
+    private static final Face GRANDMOTHER = new Face(0xF6CDB4, 0x5B8FD0, 0xB9B4BC, 0xC86A68, 1.4, false, false, 1, 2, Mouth.SMILE);
 
     /** Silver hair in soft rolls round her face, piled up behind in two buns, one on the other; round golden spectacles. */
     private static PeopleArt.Made grandmother(String id) {
@@ -348,7 +349,7 @@ final class DancersArt {
         s.drum(y + h * 0.36, y + h * 0.56, r * 0.62, z - r * 0.62, z + r * 0.62, a);
     }
 
-    private static final Face BRAIDS = new Face(0xFAD2BA, 0x2FA58C, 0xA5501E, 0xD8626A, 1.0, true, false, 2, 0, Mouth.GRIN);
+    private static final Face BRAIDS = new Face(0xFAD2BA, 0x2FA58C, 0xA5501E, 0xD8626A, 1.0, true, false, 2, 0, Mouth.LAUGH);
 
     /** Ginger, freckled: a soft fringe, and two braids tied up in loops at her ears with bows. */
     private static PeopleArt.Made braids(String id) {
@@ -362,10 +363,13 @@ final class DancersArt {
         close(s, 1.4, hair, light);
         s.lit(true);
         // the fringe: fat locks side by side, each a little longer to the temples
-        for (int i = -3; i <= 3; i++) {
-            double low = 6.6 - Math.abs(i) * 0.12 - (i % 2 == 0 ? 0 : 0.25);
-            s.lobe(i * 1.22, 8.4, low, -4.45 - (i & 1) * 0.15, 1.35, 0.9, i * 0.05, i % 2 == 0 ? light : hair);
-            s.block(i * 1.22, 7.75, -4.95, 0.9, 0.35, 0.3, shine);
+        s.block(0, 8.1, -4.25, 8.4, 0.9, 0.6, hair);
+        for (int side = -1; side <= 1; side += 2) {
+            for (int i = 2; i >= 0; i--) { // each lock falls outwards from the parting, over the next one
+                s.turned(0, 0, side * (34 + i * 9), side * (0.35 + i * 1.15), 8.5, -4.45);
+                s.lobe(side * (0.35 + i * 1.15), 8.8, 6.0 - i * 0.15, -4.45 - (2 - i) * 0.14, 1.75, 0.9, side * 0.15, (i + (side > 0 ? 1 : 0)) % 2 == 0 ? light : hair);
+                s.block(side * (0.25 + i * 1.15), 7.75, -4.95 - (2 - i) * 0.14, 0.45, 1.1, 0.3, shine).straight();
+            }
         }
         for (int side = -1; side <= 1; side += 2) {
             s.lobe(side * 4.4, 7.6, 2.2, -3.7, 1.1, 1.2, side * -0.2, light);
@@ -401,7 +405,7 @@ final class DancersArt {
             s.lit(false);
         }
         switch (id) {
-            case "ball_rainbow" -> Crowns.on(s, "tiara_star", 0.35, -0.5, 1.24);
+            case "ball_rainbow" -> Crowns.on(s, "tiara_star", 0.6, -0.55, 1.2);
             case "window_purple" -> Crowns.cone(s, 8.8, 4.3);
             default -> Crowns.gold(s, 8.5, 0.2, 4.9);
         }
@@ -410,7 +414,8 @@ final class DancersArt {
 
     // ---- the gentlemen ---------------------------------------------------------------------------------------------------
 
-    private static final Face WHISKERS = new Face(0xF0BE98, 0x3F7FC4, 0xA87A34, 0xC0605A, 0.9, false, false, 0, 1, Mouth.GRIN);
+    private static final Face WHISKERS = new Face(0xF0BE98, 0x3F7FC4, 0x8A5E22, FaceArt.bareLips(0xF0BE98), 0.8, false, false, 0, 1,
+            Mouth.SMILE, Eyes.EASY);
 
     /** Sandy side whiskers and a moustache whose ends curl up; his top hat a little on one side. */
     private static PeopleArt.Made whiskers(String id) {
@@ -423,14 +428,14 @@ final class DancersArt {
         nose(s, flesh, 1.4, 1.3, 0.9);
         close(s, 3.4, hair, light);
         s.lit(true);
-        moustache(s, hair, light, hair, 2.45, 0.95);
+        int wax = s.hair(0xA06A2A, 1.1, 94);
+        moustache(s, wax, hair, wax, 1.95, 0.92);
         for (int side = -1; side <= 1; side += 2) {
             // whiskers: from under the hat down before the ear, wide at the jaw
-            s.puff(side * 4.2, 5.6, -3.7, 0.85, 1.2, side * -18, hair).puff(side * 4.35, 4.2, -3.7, 0.95, 1.3, side * -18, light)
-                    .puff(side * 4.45, 2.8, -3.7, 1.1, 1.5, side * -18, hair).puff(side * 4.2, 1.7, -3.8, 0.95, 1.5, side * -18, light)
-                    .puff(side * 3.95, 0.95, -3.9, 0.6, 1.3, side * -14, shine);
-            brow(s, side, 6.6, 1.6, 0.6, hair, 9);
-            s.lobe(side * 3.0, 8.2, 7.0, -4.3, 1.9, 0.8, side * 0.3, light); // hair under the brim
+            s.puff(side * 4.3, 5.6, -3.6, 0.7, 1.1, side * -18, hair).puff(side * 4.45, 4.4, -3.6, 0.8, 1.2, side * -18, light)
+                    .puff(side * 4.55, 3.1, -3.55, 0.95, 1.3, side * -20, hair).puff(side * 4.4, 1.9, -3.6, 0.8, 1.3, side * -18, light);
+            brow(s, side, 6.5, 1.7, 0.6, wax, 9);
+            s.lobe(side * 3.0, 7.5, 6.7, -4.25, 1.9, 0.6, side * 0.3, light); // hair under the brim
         }
         s.lit(false);
         for (int side = -1; side <= 1; side += 2) {
@@ -438,7 +443,7 @@ final class DancersArt {
         }
         nape(s, 5.2, hair, light);
         s.turned(0, 0, -5, 0, 8, 0);
-        Crowns.on(s, "hat_top", 0.1, 0, 1.0);
+        Crowns.on(s, "hat_top", -0.5, 0.1, 1.06);
         s.straight();
         return of(skin, s);
     }
@@ -455,22 +460,22 @@ final class DancersArt {
         s.turned(0, 0, side * -tilt, side * 2.1, y, -4.3).block(side * 2.1, y, -4.35, w * 1.25, h, 0.7, stuff).straight();
     }
 
-    /** A moustache in two sweeps from under the nose, its ends curled up. */
+    /** A moustache in two fat sweeps from under the nose, its ends turned up; it ends on the cheeks, well before the whiskers. */
     private static void moustache(Sculpt s, int main, int light, int deep, double y, double size) {
         for (int side = -1; side <= 1; side += 2) {
-            s.turned(0, 0, side * -14, side * 0.1, y, -4.6);
-            s.block(side * 1.0 * size, y, -4.75, 2.0 * size, 0.95 * size, 0.9, main)
-                    .block(side * 1.1 * size, y + 0.2 * size, -4.9, 1.5 * size, 0.35, 0.9, light).straight();
-            s.turned(0, 0, side * 12, side * 2.0 * size, y - 0.4, -4.6);
-            s.block(side * 2.6 * size, y - 0.45, -4.65, 1.6 * size, 0.7 * size, 0.8, main).straight();
-            s.turned(0, 0, side * 58, side * 3.4 * size, y, -4.6);
-            s.block(side * 3.7 * size, y, -4.6, 1.3 * size, 0.55, 0.7, light).straight();
-            s.block(side * 3.55 * size, y + 0.95 * size, -4.6, 0.6, 0.6, 0.7, main);
+            s.turned(0, 0, side * -16, side * 0.1, y, -4.6);
+            s.block(side * 0.95 * size, y, -4.75, 1.9 * size, 1.15 * size, 1.0, main)
+                    .block(side * 1.0 * size, y + 0.28 * size, -4.9, 1.4 * size, 0.35, 1.0, light).straight();
+            s.turned(0, 0, side * 24, side * 1.75 * size, y - 0.45, -4.6);
+            s.block(side * 2.05 * size, y - 0.35, -4.65, 1.05 * size, 0.85 * size, 0.9, main).straight();
+            s.block(side * 2.55 * size, y + 0.3 * size, -4.65, 0.6 * size, 1.0 * size, 0.8, light);
+            s.block(side * 2.3 * size, y + 0.8 * size, -4.65, 0.5 * size, 0.4 * size, 0.8, light);
         }
-        s.block(0, y + 0.25, -4.7, 0.9, 0.6, 0.8, deep);
+        s.block(0, y + 0.3, -4.75, 1.0, 0.7, 0.9, deep);
     }
 
-    private static final Face TWISTS = new Face(0x6A4432, 0x7A4A20, 0x1A100C, 0xB05A54, 0.55, false, false, 0, 1, Mouth.GRIN);
+    private static final Face TWISTS = new Face(0x6E4734, 0x7A4A20, 0x1A100C, FaceArt.bareLips(0x7E5540), 0.45, false, false, 0, 1,
+            Mouth.GRIN, Eyes.EASY);
 
     /** Short twists that stand up all over his head, the sides close, a neat beard along his jaw. */
     private static PeopleArt.Made twists(String id) {
@@ -501,27 +506,55 @@ final class DancersArt {
         }
         s.box(-4.2, -0.35, -4.0, 4.2, 0.4, -2.2, hair);
         if (ball) {
-            for (int row = 0; row < 6; row++) {
-                for (int i = 0; i < 6; i++) {
-                    double x = -3.6 + i * 1.44 + (row % 2) * 0.3 - 0.15;
-                    double z = -3.9 + row * 1.5;
-                    int n = DressArt.speck(i, row, 5);
-                    double h = 2.1 + n % 4 * 0.35 + (row == 0 ? 0.3 : 0) - (Math.abs(x) > 3 ? 0.6 : 0);
-                    s.lit(row == 0).turned(row == 0 ? 0 : (row - 2) * 6, row == 0 ? 0 : n % 30, -x * 5 + n % 5 * 3 - 6, x, 8.0, z);
-                    s.block(x, 8.0 + h / 2, z, 1.25, h, 1.25, n % 2 == 0 ? hair : light);
-                    s.block(x, 8.0 + h, z, 0.8, 0.7, 0.8, n % 3 == 0 ? shine : light);
-                    s.straight().lit(false);
+            // a round crown of twists, each bent over a little, those before falling on his brow: no straight edge anywhere
+            s.drum(8.2, 9.9, 3.9, -3.7, 3.9, hair);
+            double[][] rings = {{3.75, 8.1, 13, 30}, {2.6, 9.3, 9, 20}, {1.1, 10.0, 4, 8}};
+            for (int r = 0; r < rings.length; r++) {
+                for (int i = 0; i < rings[r][2]; i++) {
+                    double a = Math.PI * 2 * (i + r * 0.5) / rings[r][2];
+                    double to = Math.toDegrees(Math.IEEEremainder(a, Math.PI * 2));
+                    double x = Math.sin(a) * rings[r][0];
+                    double z = 0.1 - Math.cos(a) * rings[r][0];
+                    int n = DressArt.speck(i, r, 5);
+                    double h = 1.6 + n % 3 * 0.3;
+                    s.turned(-Math.cos(a) * rings[r][3], n % 30, -Math.sin(a) * rings[r][3], x, rings[r][1], z);
+                    s.block(x, rings[r][1] + h / 2, z, 1.35, h, 1.35, n % 2 == 0 ? hair : light);
+                    s.block(x, rings[r][1] + h, z, 0.95, 0.8, 0.95, n % 3 == 0 ? shine : light).straight();
+                    if (r == 0 && Math.abs(to) < 60) {
+                        s.lit(true).puff(x * 1.05, 7.75 + n % 3 * 0.18, -4.35, 0.85, 0.8, 0, n % 2 == 0 ? light : hair).lit(false);
+                    }
                 }
             }
         } else {
             s.drum(8.2, 9.2, 4.2, -4.0, 4.2, light);
             Crowns.on(s, "crown_king", 0.2, 0, 1.06);
         }
+        hearts(s, 0xFF5FA8, 0xFFC2DE);
         s.block(-4.75, 2.7, -0.6, 0.5, 0.6, 0.6, s.metal(DressArt.GOLD)); // a stud in his left ear
         return of(skin, s);
     }
 
-    private static final Face GRANDFATHER = new Face(0xE8B48C, 0x7A5230, 0xE9E6E0, 0xC0625A, 1.2, false, false, 0, 2, Mouth.NONE);
+    /** Spectacles with a heart round each eye: nobody else has those. */
+    private static void hearts(Sculpt s, int rim, int light) {
+        int pink = s.plain(rim);
+        int shine = s.plain(light);
+        s.lit(true);
+        for (int side = -1; side <= 1; side += 2) {
+            double x = side * 2.12;
+            for (int half = -1; half <= 1; half += 2) {
+                s.block(x + half * 0.95, 4.9, -4.8, 1.1, 0.5, 0.4, half > 0 ? shine : pink).block(x + half * 1.75, 3.9, -4.8, 0.5, 1.9, 0.4, pink);
+                s.block(x + half * 1.5, 4.65, -4.79, 0.55, 0.55, 0.4, pink).block(x + half * 0.2, 4.5, -4.79, 0.45, 0.5, 0.4, pink);
+                s.turned(0, 0, half * -45, x + half * 0.9, 2.1, -4.8).block(x + half * 0.9, 2.1, -4.81, 0.5, 2.45, 0.4, pink).straight();
+            }
+        }
+        s.block(0, 4.05, -4.85, 0.8, 0.45, 0.4, pink).lit(false);
+        for (int side = -1; side <= 1; side += 2) {
+            s.block(side * 4.35, 4.05, -2.8, 0.35, 0.45, 3.8, pink);
+        }
+    }
+
+    private static final Face GRANDFATHER = new Face(0xE8B48C, 0x7A5230, 0xE9E6E0, 0xC0625A, 1.2, false, false, 0, 2,
+            Mouth.NONE, Eyes.BEADS);
 
     /** A shining bald head, white tufts over big ears, brows like brushes and a great white moustache. */
     private static PeopleArt.Made grandfather(String id) {
@@ -537,14 +570,19 @@ final class DancersArt {
         ears(s, s.plain(FaceArt.mix(GRANDFATHER.skin(), 0xF0806A, 0.2)), 1.25);
         s.lit(true);
         s.puff(0, 2.9, -4.5, 1.05, 1.6, 0, rosy); // a nose like a potato
-        moustache(s, white, white, hair, 2.0, 1.28);
+        moustache(s, white, white, hair, 2.0, 1.16);
         s.block(0, 0.75, -4.3, 3.2, 0.8, 0.4, s.plain(0x8A2430)).block(0, 0.4, -4.35, 2.2, 0.5, 0.4, s.plain(0xE8807A)); // he chuckles
         s.puff(0, 1.75, -4.9, 0.75, 1.0, 0, white);
         for (int side = -1; side <= 1; side += 2) {
             s.puff(side * 1.15, 1.6, -5.0, 1.0, 1.0, 0, hair).puff(side * 2.4, 1.2, -4.85, 0.8, 1.0, 0, deep);
             brow(s, side, 6.55, 1.9, 0.95, white, 10);
             s.puff(side * 3.35, 6.1, -4.35, 0.6, 0.9, 0, hair);
-            s.puff(side * 4.9, 5.6, -2.6, 1.2, 1.6, side * -28, white).puff(side * 5.3, 4.2, -2.0, 1.1, 1.6, side * -28, hair);
+            for (int i = 0; i < 3; i++) { // wisps that stand out over his ears, none round
+                s.turned(0, side * -24, side * (84 - i * 15), side * 4.1, 4.4 + i * 0.75, -1.9 + i * 0.15);
+                s.block(side * 4.1, 5.5 + i * 0.75, -1.9 + i * 0.15, 0.95, 2.7 - i * 0.2, 1.0, i % 2 == 0 ? white : hair).straight();
+            }
+            s.puff(side * 5.5, 5.5, -2.9, 0.9, 1.0, side * -20, white).puff(side * 6.0, 4.3, -2.5, 1.0, 1.0, side * -24, hair)
+                    .puff(side * 5.3, 3.3, -2.7, 0.75, 1.0, side * -20, white);
         }
         s.lit(false);
         // the bald crown is round, not square, and shines
@@ -581,7 +619,7 @@ final class DancersArt {
         }
     }
 
-    private static final Face STRAW = new Face(0xF0C592, 0x4A2F1E, 0x1C1A20, 0xC8605E, 0.9, false, false, 2, 0, Mouth.GRIN);
+    private static final Face STRAW = new Face(0xF0C592, 0x4A2F1E, 0x1C1A20, FaceArt.bareLips(0xF0C592), 0.9, false, false, 0, 0, Mouth.LAUGH);
 
     /** Straight black hair, swept to one side under a straw hat that sits a little askew. */
     private static PeopleArt.Made straw(String id) {
@@ -597,13 +635,13 @@ final class DancersArt {
         s.lit(true);
         for (int i = 0; i < 6; i++) { // the fringe falls from his left to his right
             double x = -3.4 + i * 1.35;
-            s.turned(0, 0, 26, x, 7.9, -4.4);
-            s.lobe(x, 8.0, 6.0 + (i == 0 ? 0.6 : 0) - (i > 3 ? 0.4 : 0), -4.4 - (i & 1) * 0.12, 1.5, 0.8, 0, i % 2 == 0 ? hair : light);
-            s.block(x, 7.3, -4.85, 0.4, 0.8, 0.3, shine).straight();
+            s.turned(0, 0, 26, x, 7.2, -4.4);
+            s.lobe(x, 7.5, 6.0 + (i == 0 ? 0.4 : 0) - (i == 3 ? 0.35 : 0), -4.4 - (i & 1) * 0.12, 1.5, 0.8, 0, i % 2 == 0 ? hair : light);
+            s.block(x, 7.0, -4.85, 0.4, 0.6, 0.3, shine).straight();
         }
         for (int side = -1; side <= 1; side += 2) {
             s.lobe(side * 4.25, 7.4, 3.4, -3.6, 0.9, 1.2, side * 0.1, side > 0 ? light : hair);
-            brow(s, side, 6.5, 1.7, 0.42, hair, 6);
+            brow(s, side, 5.55, 1.7, 0.45, hair, 6);
         }
         s.lit(false);
         for (int side = -1; side <= 1; side += 2) {
@@ -611,8 +649,8 @@ final class DancersArt {
                     .lock(side * 4.4, 7.6, 3.6, 1.0, 5.4, 2.0, 0, 0, side * 2, light);
         }
         nape(s, 5.4, hair, light);
-        s.turned(-7, 0, 8, 0, 8, 0);
-        Crowns.on(s, "hat_straw", 0.75, 0.3, 1.02);
+        s.turned(-5, 0, 5, 0, 8, 0);
+        Crowns.on(s, "hat_straw", -0.15, 0.3, 1.1);
         s.straight();
         return of(skin, s);
     }

@@ -359,7 +359,7 @@ final class LiveCastleStage implements CastleStage {
         DressService wardrobe = wardrobe();
         for (Map.Entry<UUID, Body> e : people.entrySet()) {
             if (changed.remove(e.getKey()) || wardrobe == null || e.getValue().outfit().isEmpty()
-                    || e.getValue().who() != null && looks() != null
+                    || e.getValue().who() != null && looks() != null && looks().works()
                     || !(standing.get(e.getKey()) instanceof Mannequin m) || !m.isValid()) {
                 continue;
             }

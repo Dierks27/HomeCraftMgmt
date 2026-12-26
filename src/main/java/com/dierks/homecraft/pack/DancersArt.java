@@ -170,6 +170,7 @@ final class DancersArt {
     private static PeopleArt.Made knot(String id) {
         boolean ball = id.equals("ball_blue");
         SkinCanvas skin = nape(skin(KNOT, true, 0x3E261A, ball ? 0x7CC4F2 : 0xFFD84A, ball ? 0xF7FBFF : 0, 5), KNOT, 5);
+        skin.panel(Part.HEAD, Side.FRONT).dot(12, 12, shade(KNOT.skin(), 0.42)); // a beauty spot
         Sculpt s = head(skin, KNOT, 71, 103, 47);
         int hair = s.hair(0x40281C, 1.4, 61);
         int light = s.hair(0x5A3826, 1.4, 62);

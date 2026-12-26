@@ -43,7 +43,7 @@ final class OzzieArt {
             "  llggsgggs  ",
             "  lgss  sgs  ",
             " lss      ss ");
-    private static final Stamp SMALL = new Stamp("gl", new int[]{GOLD, 0xFFE98A}, "   l   ", "  lgg  ", "lllgggg", " lgggg ", "  lgg  ", " lg gg ", " g   g ");
+    private static final Stamp SMALL = new Stamp("gl", new int[]{GOLD, 0xFFE98A}, "  l  ", " lgg ", "lgggg", " ggg ", " g g ");
     private static final Stamp SPARK = new Stamp("l", new int[]{0xFFE98A}, " l ", "lll", " l ");
 
     private OzzieArt() {
@@ -62,11 +62,11 @@ final class OzzieArt {
         FaceArt.paint(c, FACE);
         Panel f = c.panel(Part.HEAD, Side.FRONT);
         // sure of himself: one corner of his smile up, teeth in it; one brow up
-        int in = 0x7A3430;
         int lip = FaceArt.mix(SKIN, 0xB05048, 0.6);
-        f.dot(4, 12, in).dot(5, 13, in).dot(11, 11, in).dot(10, 13, in);
+        int end = FaceArt.mix(lip, SKIN, 0.45); // soft at both ends: a dark one is a smear
+        f.dot(4, 12, end).dot(5, 13, lip).dot(11, 11, end).dot(11, 12, lip).dot(10, 13, lip);
         for (int x = 5; x <= 10; x++) {
-            f.dot(x, 12, x > 7 ? 0xFFFDF8 : lip);
+            f.dot(x, 12, x > 6 ? 0xFFFDF8 : lip);
         }
         for (int x = 6; x <= 9; x++) {
             f.dot(x, 13, 0xFFFDF8).dot(x, 14, lip);
@@ -87,7 +87,7 @@ final class OzzieArt {
         }
         f.ink((x, y) -> y < 0.5 ? SkinCanvas.hair(HAIR, 5).at(f, x, y) : SkinCanvas.KEEP);
         SkinCanvas.RoundInk skin = SkinCanvas.skin(SKIN);
-        c.cover(Part.BODY, false, (p, x, y) -> p.side == Side.FRONT && SMALL.at(x, y, 4, 2.6) != SkinCanvas.KEEP ? SMALL.at(x, y, 4, 2.6)
+        c.cover(Part.BODY, false, (p, x, y) -> p.side == Side.FRONT && SMALL.at(x, y, 4.25, 2.4) != SkinCanvas.KEEP ? SMALL.at(x, y, 4.25, 2.4)
                 : p.side == Side.FRONT && Math.abs(x - 4) < 2.8 - y * 0.35 || p.side == Side.TOP ? shade(BLACK, 1 + 0.15 * Math.sin(y * 6))
                 : p.side != Side.TOP && y > 9.5 ? SkinCanvas.cloth(PLUM, 1.4, 11).at(p, x, y) : SkinCanvas.cloth(MINT, 1.8, 3).at(p, x, y));
         for (Part arm : new Part[]{Part.RIGHT_ARM, Part.LEFT_ARM}) {
@@ -189,7 +189,7 @@ final class OzzieArt {
         s.face(FaceArt.front(skin())).lids(FaceArt.lids(FACE), 69, 113, 52);
 
         s.lit(true);
-        s.block(0, 2.8, -4.25, 1.2, 1.0, 0.7, s.plain(shade(SKIN, 1.12)));
+        s.nose(2.75, 1.6, 0.85, 0.45, s.plain(shade(SKIN, 1.12)));
         // the quiff: fat locks that rise from his brow, each a little higher, and break over to his left like a wave
         double[][] wave = {{3.7, 1.9, 1.7, -6}, {2.5, 2.9, 1.9, 2}, {1.1, 3.7, 2.1, 8}, {-0.4, 4.1, 2.2, 15}, {-1.9, 3.7, 2.2, 25}, {-3.1, 2.9, 2.0, 38},
                 {-3.9, 2.0, 1.7, 54}};

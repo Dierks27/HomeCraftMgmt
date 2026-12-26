@@ -49,7 +49,7 @@ final class MabelArt {
             p.ink((x, y) -> side && y > 4 && (s == Side.RIGHT ? x > 6 : x < 2) ? SkinCanvas.KEEP : SkinCanvas.hair(HAIR, 5).at(p, x, y));
         }
         f.ink((x, y) -> y < 1 ? SkinCanvas.hair(HAIR, 5).at(f, x, y) : SkinCanvas.KEEP);
-        f.dot(3, 13, shade(SKIN, 0.72)).dot(12, 13, shade(SKIN, 0.72)); // dimples
+        f.dot(3, 13, shade(SKIN, 0.86)).dot(12, 13, shade(SKIN, 0.86)); // dimples, no more than a shade
         SkinCanvas.RoundInk skin = SkinCanvas.skin(SKIN);
         c.cover(Part.BODY, false, (p, x, y) -> p.side == Side.BOTTOM || p.side != Side.TOP && y > 11.5 ? SkinCanvas.cloth(ROSE, 1.4, 11).at(p, x, y)
                 : jumper(p, x, y, false));
@@ -120,6 +120,9 @@ final class MabelArt {
                 || p.part == Part.RIGHT_LEG && p.side != Side.TOP && (y > 10.5 || Clothes.past(p, x))) {
             return SkinCanvas.CLEAR;
         }
+        if (p.side == Side.TOP) {
+            return shade(WOOL, 0.6); // seen from above, inside the jumper's hem
+        }
         int cloth = SkinCanvas.cloth(ROSE, 1.3, 12).at(p, x, y);
         return p.side != Side.TOP && y > 9.5 && p.part == Part.RIGHT_LEG ? shade(ROSE, 0.7) : shade(cloth, (int) (x * 2) % 2 == 0 ? 1.06 : 0.94);
     }
@@ -148,7 +151,7 @@ final class MabelArt {
         s.face(FaceArt.front(skin())).lids(FaceArt.lids(FACE), 57, 105, 78);
 
         s.lit(true);
-        s.block(0, 2.75, -4.2, 1.1, 0.8, 0.6, s.plain(shade(SKIN, 1.14)));
+        s.nose(2.75, 1.5, 0.75, 0.4, s.plain(shade(SKIN, 1.14)));
         // swept from her left over the brow to her right, in three waves one before the other
         s.block(0, 8.1, -4.4, 8.4, 1.3, 0.9, hair);
         s.turned(0, 0, -15, 0, 7.8, -4.5);

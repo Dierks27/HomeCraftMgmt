@@ -96,8 +96,8 @@ final class DancersArt {
     /** Freckles over the nose and the cheeks. */
     private static SkinCanvas freckles(SkinCanvas c, int rgb) {
         Panel p = c.panel(Part.HEAD, Side.FRONT);
-        for (int[] at : new int[][]{{6, 10}, {9, 10}, {5, 11}, {10, 11}, {2, 12}, {13, 12}, {4, 11}, {11, 11}, {1, 11}, {14, 11}}) {
-            p.dot(at[0], at[1], FaceArt.mix(p.seen(at[0], at[1]), rgb, 0.6));
+        for (int[] at : new int[][]{{6, 10}, {9, 10}, {5, 11}, {10, 11}, {2, 11}, {13, 11}, {3, 12}, {12, 12}, {1, 12}, {14, 12}}) {
+            p.dot(at[0], at[1], FaceArt.mix(p.seen(at[0], at[1]), rgb, 0.4));
         }
         return c;
     }
@@ -109,7 +109,15 @@ final class DancersArt {
 
     /** A small nose, lit from before. */
     private static void nose(Sculpt s, int stuff, double w, double h, double d) {
-        s.lit(true).block(0, 2.85, -4 - d / 2, w, h, d + 0.2, stuff).block(0, 2.65, -4.1 - d / 2, w * 0.7, h * 0.7, d + 0.2, stuff).lit(false);
+        s.nose(2.75, w, h, d, stuff);
+    }
+
+    /** An ear as one sees it from the side, in full light there: a rim, a hollow, a lobe. */
+    private static void ear(Sculpt s, int side, double z, double size, int flesh, int hollow) {
+        s.lit(side * 90);
+        double x = side * 4.35;
+        s.block(x, 3.9, z, 0.8, 2.0 * size, 1.5 * size, flesh).block(x, 4.3, z + 0.1, 0.9, 1.1 * size, 1.9 * size, flesh).block(x, 2.9 * size - 0.05, z - 0.1, 0.7, 0.9, 0.9 * size, flesh);
+        s.block(x + side * 0.3, 4.1, z - 0.05, 0.5, 1.1 * size, 0.7 * size, hollow).lit(false);
     }
 
     /** Ears, for whose hair doesn't cover them. */
@@ -143,20 +151,23 @@ final class DancersArt {
             }
         }
         // behind, from both sides to a roll in the middle, each strand over the one below it
+        s.lit(180);
         for (int i = 0; i < 5; i++) {
             for (int side = -1; side <= 1; side += 2) {
-                strand(s, new double[]{side * (3.9 + i * 0.12), 2.5 + i * 1.05, 4.3}, new double[]{side * 0.5, 4.9 + i * 1.05, 5.0 + i * 0.04}, 1.5, 0.9,
+                strand(s, new double[]{side * (3.9 + i * 0.12), 2.5 + i * 1.05, 5.0 + i * 0.04}, new double[]{side * 0.5, 4.9 + i * 1.05, 5.0 + i * 0.04}, 1.5, 0.9,
                         (i + (side > 0 ? 1 : 0)) % 2 == 0 ? a : b);
             }
         }
         for (int i = 0; i < 4; i++) {
             s.turned(0, 0, 32, 0, 3.4 + i * 1.7, 5.3).block(0, 3.4 + i * 1.7, 5.2, 2.0 - Math.abs(i - 1.5) * 0.25, 1.5, 1.5, i % 2 == 0 ? c : a).straight();
         }
+        s.lit(false);
     }
 
     /** Hair combed close over the crown, the sides and the back, down to {@code low}. */
     private static void close(Sculpt s, double low, int hair, int light) {
         s.drum(4.4, 7.4, 4.75, -3.6, 4.8, hair);
+        s.box(-4.15, 6.2, 1.4, 4.15, 8.15, 4.15, hair); // round is less than his square head: its corners would look out
         s.drum(7.2, 8.5, 4.55, -4.45, 4.6, light);
         s.drum(8.3, 9.0, 3.7, -3.6, 3.8, hair);
         s.drum(8.9, 9.5, 2.5, -2.2, 2.6, light);
@@ -181,7 +192,9 @@ final class DancersArt {
         close(s, 3.6, hair, light);
         // parted in the middle: two shining sweeps from the brow to over the ears
         s.lit(true);
+        s.block(0, 7.95, -4.05, 8.6, 0.9, 0.5, hair); // and hair from there up to the tiara: no skin over it
         for (int side = -1; side <= 1; side += 2) {
+            s.turned(0, 0, side * -18, side * 2.0, 7.9, -4.1).block(side * 2.9, 7.45, -4.1, 3.4, 1.0, 0.5, light);
             s.turned(0, 0, side * -20, side * 0.2, 7.9, -4.4);
             s.block(side * 1.5, 7.75, -4.5, 3.2, 1.3, 1.0, side > 0 ? hair : light).block(side * 1.6, 7.95, -4.65, 2.4, 0.4, 1.0, shine);
             s.turned(0, 0, side * -50, side * 2.9, 6.9, -4.4);
@@ -212,6 +225,7 @@ final class DancersArt {
             s.block(Math.sin(a) * 3.2, 8.95, kz - Math.cos(a) * 3.2, 0.75, 0.75, 0.75, pearl);
         }
         drops(s, pearl, 1.6);
+        s.drum(8.0, 8.8, 4.55, -4.3, 4.5, light); // hair right up to the band
         Crowns.on(s, ball ? "tiara_silver" : "tiara_star", 0.1, -0.35, 1.22);
         return of(skin, s);
     }
@@ -322,7 +336,7 @@ final class DancersArt {
         // the buns
         bun(s, 11.0, 1.4, 4.3, 3.8, hair, light, deep);
         bun(s, 13.9, 1.4, 2.7, 2.6, light, hair, deep);
-        Crowns.flowers(s, 8.9, 0.9, 5.0, 5.1);
+        Crowns.flowers(s, 9.7, 0.9, 5.3, 5.7); // over the rolls, before the bun
         drops(s, pearl, 1.9);
         return of(skin, s);
     }
@@ -330,19 +344,19 @@ final class DancersArt {
     /** A round bun, its middle at {@code y}: fat strands wound round it, what is seen from before in full light. */
     private static void bun(Sculpt s, double y, double z, double r, double h, int a, int b, int deep) {
         s.drum(y - h * 0.45, y + h * 0.4, r * 0.8, z - r * 0.8, z + r * 0.8, deep);
-        double[][] rings = {{-0.34, 0.84}, {0.0, 0.94}, {0.34, 0.76}};
-        for (int k = 0; k < rings.length; k++) {
-            int n = 10;
+        double[][] rings = {{-0.33, 0.9}, {0.0, 1.0}, {0.32, 0.82}};
+        for (int k = 0; k < rings.length; k++) { // three coils, each one smooth: strand by strand it was a wall of bricks
+            int n = 12;
+            double hx = r * rings[k][1];
             for (int i = 0; i < n; i++) {
-                double t = Math.PI * 2 * (i + k * 0.35) / n;
+                double t = Math.PI * 2 * (i + 0.5 * (k % 2)) / n;
                 double to = Math.IEEEremainder(Math.toDegrees(t), 360);
-                double x = Math.sin(t) * r * rings[k][1];
-                double at = y + h * rings[k][0];
-                double back = z - Math.cos(t) * r * rings[k][1];
-                boolean before = Math.abs(to) < 31;
-                s.lit(before).turned(0, -to, before ? 0 : 14, x, at, back);
-                s.block(x, at, back + 0.5, r * 0.62, h * 0.36, 1.3, (i + k) % 2 == 0 ? a : b);
-                s.block(x, at + h * 0.05, back + 0.35, r * 0.4, h * 0.13, 1.3, (i + k) % 2 == 0 ? b : a);
+                double x = Math.sin(t) * hx;
+                double back = z - Math.cos(t) * hx;
+                double w = 2 * hx * Math.tan(Math.PI / n) * 1.12;
+                s.turned(0, -s.lit(to), 0, x, 0, back);
+                s.box(x - w / 2, y + h * (rings[k][0] - 0.17), back, x + w / 2, y + h * (rings[k][0] + 0.17), back + 1.2, k == 1 ? b : a);
+                s.box(x - w / 2, y + h * (rings[k][0] - 0.2), back + 0.25, x + w / 2, y + h * (rings[k][0] - 0.1), back + 1.0, deep);
                 s.straight().lit(false);
             }
         }
@@ -367,7 +381,7 @@ final class DancersArt {
         for (int side = -1; side <= 1; side += 2) {
             for (int i = 2; i >= 0; i--) { // each lock falls outwards from the parting, over the next one
                 s.turned(0, 0, side * (34 + i * 9), side * (0.35 + i * 1.15), 8.5, -4.45);
-                s.lobe(side * (0.35 + i * 1.15), 8.8, 6.0 - i * 0.15, -4.45 - (2 - i) * 0.14, 1.75, 0.9, side * 0.15, (i + (side > 0 ? 1 : 0)) % 2 == 0 ? light : hair);
+                s.lobe(side * (0.35 + i * 1.15), 8.5, 6.0 - i * 0.15, -4.45 - (2 - i) * 0.14, 1.75, 0.9, side * 0.15, (i + (side > 0 ? 1 : 0)) % 2 == 0 ? light : hair);
                 s.block(side * (0.25 + i * 1.15), 7.75, -4.95 - (2 - i) * 0.14, 0.45, 1.1, 0.3, shine).straight();
             }
         }
@@ -375,25 +389,27 @@ final class DancersArt {
             s.lobe(side * 4.4, 7.6, 2.2, -3.7, 1.1, 1.2, side * -0.2, light);
         }
         s.lit(false);
-        for (int i = -3; i <= 3; i++) { // behind, combed to both sides of a parting
-            s.turned(-5, 0, i * -12, i * 0.9, 8.2, 4.7).block(i * 1.1, 4.9, 5.0, 1.35, 6.6, 0.9, i % 2 == 0 ? light : hair).straight();
-        }
+        s.fall(8.4, 1.0, 4.75, -4.0, 5.0, 18, 100, 0.6, light, hair, light, hair); // behind, in soft locks
+        s.fur(8.05, 4.55, -4.2, 4.8, 14, 0.8, 100, hair, light); // their beginning, under the tiara
         for (int side = -1; side <= 1; side += 2) {
-            for (int i = 0; i < 3; i++) {
-                s.turned(12 + 8 * i, 0, 0, side * 4.7, 7 - i, 0.5);
-                s.block(side * 4.8, 7.2 - i * 1.3, 0.8, 0.9, 1.5, 6.4 - i, i % 2 == 0 ? light : hair).straight();
+            s.lit(side * 90);
+            for (int i = 0; i < 4; i++) { // at the sides combed back to where the braid begins
+                s.turned(16 + 10 * i, 0, 0, side * 4.7, 7 - i, 0.5);
+                s.block(side * 4.75, 7.3 - i * 1.2, 0.8, 0.9, 1.5, 6.8 - i * 0.6, i % 2 == 0 ? light : hair).straight();
             }
+            s.block(side * 4.5, 2.6, 1.2, 0.8, 4.4, 5.0, hair); // hair in the middle of the loop as well, not her bare head
             // the loop: down from behind the ear and up again, link by link
-            int n = 9;
+            int n = 11;
             for (int i = 0; i < n; i++) {
                 double t = Math.PI * (i / (n - 1.0));
-                double z = 1.0 - Math.cos(t) * 2.7;
-                double y = 4.6 - Math.sin(t) * 4.0;
-                double x = side * (5.6 + Math.sin(t) * 0.7);
-                double turn = Math.toDegrees(Math.atan2(Math.sin(t) * 2.7, -Math.cos(t) * 4.0));
-                s.turned(turn + (i % 2 == 0 ? 24 : -24), 0, side * -6, x, y, z);
-                s.block(x, y, z, 1.7, 1.7, 1.5, i % 2 == 0 ? hair : light).block(x + side * 0.12, y + 0.25, z, 1.75, 0.45, 1.2, shine).straight();
+                double z = 1.0 - Math.cos(t) * 2.5;
+                double y = 4.6 - Math.sin(t) * 3.9;
+                double x = side * (5.6 + Math.sin(t) * 0.5);
+                double turn = Math.toDegrees(Math.atan2(Math.sin(t) * 2.5, -Math.cos(t) * 3.9));
+                s.turned(turn + (i % 2 == 0 ? 14 : -14), 0, 0, x, y, z);
+                s.block(x, y, z, 1.6, 1.75, 1.9, i % 2 == 0 ? hair : light).block(x + side * 0.12, y + 0.3, z, 1.65, 0.45, 1.5, shine).straight();
             }
+            s.lit(false);
             // its bow
             double bx = side * 5.5;
             s.lit(true).block(bx, 5.6, -2.7, 0.9, 0.9, 1.1, shine);
@@ -405,7 +421,10 @@ final class DancersArt {
             s.lit(false);
         }
         switch (id) {
-            case "ball_rainbow" -> Crowns.on(s, "tiara_star", 0.6, -0.55, 1.2);
+            case "ball_rainbow" -> {
+                s.drum(8.2, 9.4, 4.5, -4.3, 5.0, light); // hair right up to the band
+                Crowns.on(s, "tiara_star", 0.6, -1.05, 1.2);
+            }
             case "window_purple" -> Crowns.cone(s, 8.8, 4.3);
             default -> Crowns.gold(s, 8.5, 0.2, 4.9);
         }
@@ -414,36 +433,47 @@ final class DancersArt {
 
     // ---- the gentlemen ---------------------------------------------------------------------------------------------------
 
-    private static final Face WHISKERS = new Face(0xF0BE98, 0x3F7FC4, 0x8A5E22, FaceArt.bareLips(0xF0BE98), 0.8, false, false, 0, 1,
-            Mouth.SMILE, Eyes.EASY);
+    private static final Face WHISKERS = new Face(0xF0BE98, 0x3F7FC4, 0x8A5E22, FaceArt.bareLips(0xF0BE98), 1.0, false, false, 0, 1,
+            Mouth.LAUGH);
 
     /** Sandy side whiskers and a moustache whose ends curl up; his top hat a little on one side. */
     private static PeopleArt.Made whiskers(String id) {
-        SkinCanvas skin = nape(skin(WHISKERS, false, 0xB98C42, 0x1E2C5E, 0xFFFFFF, 9), WHISKERS, 5.5);
+        SkinCanvas skin = nape(skin(WHISKERS, false, 0xB98C42, 0x1E2C5E, 0xFFFFFF, 9), WHISKERS, 6.8);
         Sculpt s = head(skin, WHISKERS, 90, 52, 76);
         int hair = s.hair(0xC4954A, 1.2, 91);
         int light = s.hair(0xDDB468, 1.1, 92);
         int shine = s.hair(0xF3D797, 0.8, 93);
         int flesh = s.plain(FaceArt.mix(WHISKERS.skin(), 0xF08A70, 0.22));
-        nose(s, flesh, 1.4, 1.3, 0.9);
+        s.nose(3.0, 1.4, 1.1, 0.7, flesh);
         close(s, 3.4, hair, light);
         s.lit(true);
         int wax = s.hair(0xA06A2A, 1.1, 94);
-        moustache(s, wax, hair, wax, 1.95, 0.92);
+        // under the nose, over the smile, both halves alike: down a little and out past the eyes, its ends turned up on his cheeks
+        for (int side = -1; side <= 1; side += 2) {
+            s.turned(0, 0, side * -7, 0, 2.2, -4.4).block(side * 0.95, 2.17, -4.4, 1.95, 0.66, 0.7, wax);
+            s.turned(0, 0, side * 14, side * 1.8, 1.95, -4.4).block(side * 2.35, 1.92, -4.38, 1.3, 0.56, 0.66, wax);
+            s.straight().block(side * 3.1, 2.28, -4.38, 0.55, 0.95, 0.66, wax);
+        }
         for (int side = -1; side <= 1; side += 2) {
             // whiskers: from under the hat down before the ear, wide at the jaw
             s.puff(side * 4.3, 5.6, -3.6, 0.7, 1.1, side * -18, hair).puff(side * 4.45, 4.4, -3.6, 0.8, 1.2, side * -18, light)
                     .puff(side * 4.55, 3.1, -3.55, 0.95, 1.3, side * -20, hair).puff(side * 4.4, 1.9, -3.6, 0.8, 1.3, side * -18, light);
-            brow(s, side, 6.5, 1.7, 0.6, wax, 9);
+            arch(s, side, 6.25, 0.55, wax);
             s.lobe(side * 3.0, 7.5, 6.7, -4.25, 1.9, 0.6, side * 0.3, light); // hair under the brim
         }
         s.lit(false);
         for (int side = -1; side <= 1; side += 2) {
-            s.puff(side * 4.6, 2.4, -2.4, 1.1, 1.4, side * -70, hair).puff(side * 4.7, 4.2, -2.2, 1.1, 1.4, side * -70, light);
+            // the whiskers from the side, up to the ear, in one with his hair
+            s.lit(side * 90);
+            s.lobe(side * 4.55, 7.8, 1.7, -2.6, 1.0, 1.9, 0, hair).lobe(side * 4.6, 7.8, 2.5, -1.6, 1.0, 1.5, 0, light)
+                    .lobe(side * 5.1, 6.4, 1.2, -3.1, 0.95, 1.3, 0, light).lit(false);
+            ear(s, side, 0.1, 1, flesh, s.plain(shade(WHISKERS.skin(), 0.8)));
+            s.lit(side * 90);
+            s.block(side * 4.55, 6.6, 0.2, 1.1, 2.6, 2.8, hair).lit(false); // over the ear
         }
-        nape(s, 5.2, hair, light);
-        s.turned(0, 0, -5, 0, 8, 0);
-        Crowns.on(s, "hat_top", -0.5, 0.1, 1.06);
+        s.fall(8.0, 1.7, 4.7, -4.2, 5.0, 20, 108, 1.0, hair, light, hair);
+        s.turned(0, 0, -3, 0, 8, 0);
+        Crowns.topHat(s, 7.5);
         s.straight();
         return of(skin, s);
     }
@@ -460,6 +490,12 @@ final class DancersArt {
         s.turned(0, 0, side * -tilt, side * 2.1, y, -4.3).block(side * 2.1, y, -4.35, w * 1.25, h, 0.7, stuff).straight();
     }
 
+    /** A merry brow: a bow, up from the nose and down again to its outer end. */
+    static void arch(Sculpt s, int side, double y, double h, int stuff) {
+        s.turned(0, 0, side * 12, side * 1.7, y, -4.3).block(side * 1.7, y, -4.35, 1.5, h, 0.7, stuff);
+        s.turned(0, 0, side * -16, side * 2.8, y, -4.3).block(side * 2.8, y - 0.02, -4.34, 1.3, h * 0.9, 0.7, stuff).straight();
+    }
+
     /** A moustache in two fat sweeps from under the nose, its ends turned up; it ends on the cheeks, well before the whiskers. */
     private static void moustache(Sculpt s, int main, int light, int deep, double y, double size) {
         for (int side = -1; side <= 1; side += 2) {
@@ -469,13 +505,15 @@ final class DancersArt {
             s.turned(0, 0, side * 24, side * 1.75 * size, y - 0.45, -4.6);
             s.block(side * 2.05 * size, y - 0.35, -4.65, 1.05 * size, 0.85 * size, 0.9, main).straight();
             s.block(side * 2.55 * size, y + 0.3 * size, -4.65, 0.6 * size, 1.0 * size, 0.8, light);
-            s.block(side * 2.3 * size, y + 0.8 * size, -4.65, 0.5 * size, 0.4 * size, 0.8, light);
+            if (size > 1) {
+                s.block(side * 2.3 * size, y + 0.8 * size, -4.65, 0.5 * size, 0.4 * size, 0.8, light);
+            }
         }
         s.block(0, y + 0.3, -4.75, 1.0, 0.7, 0.9, deep);
     }
 
     private static final Face TWISTS = new Face(0x6E4734, 0x7A4A20, 0x1A100C, FaceArt.bareLips(0x7E5540), 0.45, false, false, 0, 1,
-            Mouth.GRIN, Eyes.EASY);
+            Mouth.LAUGH);
 
     /** Short twists that stand up all over his head, the sides close, a neat beard along his jaw. */
     private static PeopleArt.Made twists(String id) {
@@ -497,7 +535,7 @@ final class DancersArt {
             s.block(side * 4.0, 2.4, -3.95, 0.7, 3.6, 0.8, hair).block(side * 3.4, 0.7, -4.05, 1.3, 1.3, 0.8, light)
                     .block(side * 2.1, 0.1, -4.15, 1.9, 1.1, 0.9, hair);
             s.turned(0, 0, side * -12, side * 0.3, 2.25, -4.2).block(side * 1.15, 2.25, -4.2, 1.9, 0.42, 0.5, hair).straight();
-            brow(s, side, 6.75, 1.6, 0.5, hair, 7);
+            arch(s, side, 6.4, 0.5, hair);
         }
         s.block(0, -0.1, -4.25, 2.8, 1.2, 1.0, light).block(0, -0.7, -4.2, 1.8, 0.7, 0.9, hair).block(0, 0.55, -4.2, 0.7, 0.4, 0.5, hair);
         s.lit(false);
@@ -542,9 +580,9 @@ final class DancersArt {
         for (int side = -1; side <= 1; side += 2) {
             double x = side * 2.12;
             for (int half = -1; half <= 1; half += 2) {
-                s.block(x + half * 0.95, 4.9, -4.8, 1.1, 0.5, 0.4, half > 0 ? shine : pink).block(x + half * 1.75, 3.9, -4.8, 0.5, 1.9, 0.4, pink);
+                s.block(x + half * 0.95, 4.9, -4.8, 1.1, 0.5, 0.4, half > 0 ? shine : pink).block(x + half * 1.75, 4.05, -4.8, 0.5, 1.6, 0.4, pink);
                 s.block(x + half * 1.5, 4.65, -4.79, 0.55, 0.55, 0.4, pink).block(x + half * 0.2, 4.5, -4.79, 0.45, 0.5, 0.4, pink);
-                s.turned(0, 0, half * -45, x + half * 0.9, 2.1, -4.8).block(x + half * 0.9, 2.1, -4.81, 0.5, 2.45, 0.4, pink).straight();
+                s.turned(0, 0, half * -52, x + half * 0.9, 2.65, -4.8).block(x + half * 0.9, 2.65, -4.81, 0.5, 2.3, 0.4, pink).straight(); // clear of his mouth
             }
         }
         s.block(0, 4.05, -4.85, 0.8, 0.45, 0.4, pink).lit(false);
@@ -567,45 +605,52 @@ final class DancersArt {
         int deep = s.bright(s.hair(0xD3CEC6, 0.9, 99), 12);
         int flesh = s.plain(GRANDFATHER.skin());
         int rosy = s.plain(FaceArt.mix(GRANDFATHER.skin(), 0xF0806A, 0.4));
-        ears(s, s.plain(FaceArt.mix(GRANDFATHER.skin(), 0xF0806A, 0.2)), 1.25);
+        int pink = s.plain(FaceArt.mix(GRANDFATHER.skin(), 0xF0806A, 0.22));
         s.lit(true);
-        s.puff(0, 2.9, -4.5, 1.05, 1.6, 0, rosy); // a nose like a potato
-        moustache(s, white, white, hair, 2.0, 1.16);
-        s.block(0, 0.75, -4.3, 3.2, 0.8, 0.4, s.plain(0x8A2430)).block(0, 0.4, -4.35, 2.2, 0.5, 0.4, s.plain(0xE8807A)); // he chuckles
-        s.puff(0, 1.75, -4.9, 0.75, 1.0, 0, white);
+        s.nose(3.2, 2.2, 1.3, 0.6, rosy); // a nose like a potato
+        // he chuckles: the corners of it up, a tongue in it, all of it under the moustache and not behind it
+        s.block(0, 1.15, -4.25, 3.9, 0.55, 0.4, s.plain(0x8A2430)).block(0, 0.75, -4.26, 3.1, 0.6, 0.4, s.plain(0x8A2430))
+                .block(0, 0.5, -4.3, 2.0, 0.55, 0.4, s.plain(0xE8807A));
+        // the moustache: two fat sweeps out to his cheeks, their ends curled up
         for (int side = -1; side <= 1; side += 2) {
-            s.puff(side * 1.15, 1.6, -5.0, 1.0, 1.0, 0, hair).puff(side * 2.4, 1.2, -4.85, 0.8, 1.0, 0, deep);
-            brow(s, side, 6.55, 1.9, 0.95, white, 10);
-            s.puff(side * 3.35, 6.1, -4.35, 0.6, 0.9, 0, hair);
+            s.turned(0, 0, side * 2, 0, 2.1, -4.6).block(side * 1.1, 2.0, -4.5, 2.3, 1.05, 0.9, white).block(side * 1.3, 1.7, -4.55, 1.5, 0.4, 0.9, hair);
+            s.turned(0, 0, side * 20, side * 2.1, 2.0, -4.6).block(side * 2.75, 2.05, -4.45, 1.6, 0.95, 0.8, white).straight();
+            s.puff(side * 3.5, 2.85, -4.4, 0.5, 0.8, 0, white);
+            brow(s, side, 6.3, 1.9, 0.9, white, 12);
             for (int i = 0; i < 3; i++) { // wisps that stand out over his ears, none round
                 s.turned(0, side * -24, side * (84 - i * 15), side * 4.1, 4.4 + i * 0.75, -1.9 + i * 0.15);
                 s.block(side * 4.1, 5.5 + i * 0.75, -1.9 + i * 0.15, 0.95, 2.7 - i * 0.2, 1.0, i % 2 == 0 ? white : hair).straight();
             }
-            s.puff(side * 5.5, 5.5, -2.9, 0.9, 1.0, side * -20, white).puff(side * 6.0, 4.3, -2.5, 1.0, 1.0, side * -24, hair)
-                    .puff(side * 5.3, 3.3, -2.7, 0.75, 1.0, side * -20, white);
+            s.puff(side * 5.5, 5.5, -1.9, 0.9, 1.0, side * -20, white).puff(side * 6.0, 4.4, -1.5, 1.0, 1.0, side * -24, hair);
         }
         s.lit(false);
-        // the bald crown is round, not square, and shines
-        double[][] dome = {{7.8, 8.6, 3.95}, {8.5, 9.15, 3.4}, {9.05, 9.55, 2.5}};
-        for (double[] d : dome) {
-            s.drum(d[0], d[1], d[2], -d[2] + 0.1, d[2] - 0.1, flesh);
-            s.lit(true).box(-d[2] * 0.68, d[0], -d[2], d[2] * 0.68, d[1], -d[2] + 0.6, flesh)
-                    .box(-d[2] * 0.9, d[0], -d[2] * 0.9, d[2] * 0.9, d[1], -d[2] * 0.7, flesh).lit(false);
+        for (int side = -1; side <= 1; side += 2) {
+            ear(s, side, -1.9, 1.2, pink, s.plain(shade(GRANDFATHER.skin(), 0.8)));
         }
-        if (ball) {
-            s.block(1.2, 9.75, -0.9, 1.5, 0.3, 1.0, s.plain(shade(GRANDFATHER.skin(), 1.12)));
+        // the bald crown: round, not square, and as fair behind and at the sides as before
+        for (int to = 90; to < 360; to += 90) {
+            s.turned(0, -s.lit(to), 0, 0, 0, 0).box(-4.0, to == 180 ? 5 : 1.0, -4.025, 4.0, 7.98, -3.6, flesh).straight().lit(false);
         }
-        // the tufts: round clouds over the ears and behind
-        double[][] tufts = {{5.0, 5.6, -0.8, 1.7}, {5.5, 4.3, 0.8, 1.8}, {5.0, 5.8, 1.8, 1.7}, {5.1, 2.9, 2.2, 1.6}, {4.4, 4.6, 3.8, 1.8},
-                {3.0, 2.8, 4.7, 1.7}, {2.9, 5.0, 4.8, 1.6}, {1.1, 3.8, 5.0, 1.7}, {1.2, 1.7, 4.8, 1.5}};
-        for (int i = 0; i < tufts.length; i++) {
-            double[] t = tufts[i];
-            for (int side = -1; side <= 1; side += 2) {
-                s.ball(side * t[0], t[1] + (side > 0 ? 0.2 : 0), t[2], t[3], i % 3 == 0 ? white : i % 3 == 1 ? hair : deep);
+        for (double[] d : new double[][]{{7.9, 8.55, 4.0}, {8.5, 9.0, 3.2}, {8.95, 9.3, 2.2}}) {
+            for (int i = 0; i < 12; i++) {
+                double w = d[2] * Math.tan(Math.PI / 12) + 0.02;
+                s.turned(0, -s.lit(30 * i), 0, 0, 0, 0).box(-w, d[0], -d[2], w, d[1], -d[2] + 0.6, flesh).straight().lit(false);
+            }
+            s.disc(d[0], d[1] + 0.03, d[2] - 0.07, flesh);
+        }
+        // the hair he has left: soft white locks from ear to ear behind, a tuft like a cloud over each ear
+        s.drum(1.6, 6.0, 4.6, -0.6, 4.8, hair);
+        s.fall(6.8, 1.2, 4.9, -3.6, 5.2, 18, 80, 0.8, white, hair, white, hair);
+        s.fur(6.6, 4.75, -3.6, 5.0, 16, 1.0, 74, white, hair);
+        for (int side = -1; side <= 1; side += 2) {
+            double[][] tuft = {{5.0, 5.9, -0.7, 1.3, 0}, {5.2, 5.2, 1.0, 1.6, 1}, {5.0, 3.6, 1.6, 1.5, 0}, {4.9, 4.9, 2.9, 1.5, 0}, {4.8, 3.2, 3.2, 1.3, 1}};
+            for (double[] t : tuft) {
+                s.lit(side * 90);
+                s.puff(side * t[0], t[1], t[2], t[3], 1.6, -side * 90, t[4] > 0 ? hair : white).lit(false);
             }
         }
         if (!ball) {
-            Crowns.on(s, "hat_top", 0.6, 0, 1.0);
+            Crowns.topHat(s, 7.7);
         }
         return of(skin, s);
     }
@@ -649,8 +694,8 @@ final class DancersArt {
                     .lock(side * 4.4, 7.6, 3.6, 1.0, 5.4, 2.0, 0, 0, side * 2, light);
         }
         nape(s, 5.4, hair, light);
-        s.turned(-5, 0, 5, 0, 8, 0);
-        Crowns.on(s, "hat_straw", -0.15, 0.3, 1.1);
+        s.turned(-3, 0, 4, 0, 8, 0);
+        Crowns.on(s, "hat_straw", 0.35, 0, 1.13);
         s.straight();
         return of(skin, s);
     }

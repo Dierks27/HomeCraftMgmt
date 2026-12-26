@@ -91,17 +91,41 @@ class PeopleArtTest {
             assertNull(PackModels.problem(name, json, FILES.keySet()), name + " passes the pack's own check");
             assertTrue(names.contains(name), name + ": the owner's own model can stand in for it");
             JsonObject item = json(ClubModels.itemPath(name)).getAsJsonObject("model");
-            if (item.has("models")) { // a head with a part in full light: two models, both checked
-                JsonArray two = item.getAsJsonArray("models");
+            if (item.has("models")) { // a head with parts in full light: a model for each side, all checked
+                JsonArray all = item.getAsJsonArray("models");
                 assertEquals("minecraft:composite", item.get("type").getAsString());
-                assertEquals(2, two.size(), name);
-                assertEquals("hcm:item/people/" + name, two.get(0).getAsJsonObject().get("model").getAsString());
-                assertEquals("hcm:item/people/" + name + PeopleArt.LIT, two.get(1).getAsJsonObject().get("model").getAsString());
-                check(name + PeopleArt.LIT);
+                assertTrue(all.size() >= 2 && all.size() <= Sculpt.Light.values().length, name);
+                Set<String> parts = new HashSet<>();
+                for (JsonElement one : all) {
+                    String model = one.getAsJsonObject().get("model").getAsString();
+                    assertTrue(model.startsWith("hcm:item/people/" + name) && parts.add(model), model);
+                    check(model.substring("hcm:item/people/".length()));
+                }
+                assertTrue(parts.contains("hcm:item/people/" + name + Sculpt.Light.FRONT.tail), name + ": a front in full light");
             } else {
                 assertEquals("hcm:item/people/" + name, item.get("model").getAsString());
             }
             check(name);
+        }
+    }
+
+    /** Behind and at the sides as before: what the game lights as a top looks there once the display has stood it up again. */
+    @Test
+    void aLitSideLooksWhereItShould() {
+        for (Sculpt.Light l : Sculpt.Light.values()) {
+            if (l == Sculpt.Light.SHADE) {
+                continue;
+            }
+            double[] to = switch (l) {
+                case FRONT -> new double[]{0, 0, -1};
+                case BACK -> new double[]{0, 0, 1};
+                case RIGHT -> new double[]{1, 0, 0};
+                default -> new double[]{-1, 0, 0};
+            };
+            double[] over = l.over();
+            double[] m = Sculpt.turns(over[0], 0, over[1]);
+            double up = m[3] * to[0] + m[4] * to[1] + m[5] * to[2];
+            assertTrue(up > Math.sqrt(0.5), l + ": more up than anywhere else");
         }
     }
 

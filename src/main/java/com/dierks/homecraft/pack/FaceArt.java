@@ -115,7 +115,8 @@ final class FaceArt {
                 p.dot(x0 + 1, top + 1, 0xFFFFFF);
             }
             if (f.eyes == Eyes.BEADS) {
-                p.dot(at.applyAsInt(0), top + 1, mix(over(f), f.skin, 0.5)).dot(at.applyAsInt(0), top + 2, over(f)).dot(at.applyAsInt(0), top + 3, f.skin);
+                // white at their outer side: without it they are two holes, and he looks tired
+                p.dot(at.applyAsInt(0), top + 1, 0xFFFDF8).dot(at.applyAsInt(0), top + 2, 0xFFFDF8).dot(at.applyAsInt(0), top + 3, mix(over(f), f.skin, 0.5));
                 p.dot(at.applyAsInt(3), top + 1, over(f)).dot(at.applyAsInt(3), top + 2, over(f)).dot(at.applyAsInt(3), top + 3, f.skin);
                 p.dot(at.applyAsInt(1), top + 2, dark).dot(at.applyAsInt(2), top + 2, mix(dark, f.iris, 0.5));
                 p.dot(at.applyAsInt(1), top + 3, over(f)).dot(at.applyAsInt(2), top + 3, over(f));
@@ -148,11 +149,11 @@ final class FaceArt {
         }
         // the nose: a light on it and a soft shade under, no hard lines
         p.dot(7, 10, shade(f.skin, 1.1)).dot(8, 10, shade(f.skin, 1.05)).dot(7, 11, shade(f.skin, 0.88)).dot(8, 11, shade(f.skin, 0.84));
-        int corner = shade(f.lips, 0.66);
-        int end = mix(corner, f.skin, 0.45); // where a smile goes into the cheek: no black dots
+        int corner = mix(shade(f.lips, 0.72), f.skin, 0.12);
+        int end = mix(corner, f.skin, 0.62); // where a smile goes into the cheek: no dark dots, they look like dirt
         switch (f.mouth) {
             case SMILE -> { // closed, wide, its ends well up
-                p.dot(4, 11, end).dot(11, 11, end).dot(4, 12, corner).dot(11, 12, corner);
+                p.dot(4, 11, end).dot(11, 11, end).dot(4, 12, mix(corner, f.skin, 0.25)).dot(11, 12, mix(corner, f.skin, 0.25));
                 for (int x = 5; x <= 10; x++) {
                     p.dot(x, 13, x == 5 || x == 10 ? corner : shade(f.lips, 0.8));
                 }
@@ -170,7 +171,7 @@ final class FaceArt {
                 }
             }
             case LAUGH -> { // wide open, teeth above, a tongue below
-                p.dot(4, 11, end).dot(11, 11, end).dot(4, 12, corner).dot(11, 12, corner);
+                p.dot(4, 11, end).dot(11, 11, end).dot(4, 12, mix(corner, f.skin, 0.25)).dot(11, 12, mix(corner, f.skin, 0.25));
                 int in = mix(corner, 0x5A1A22, 0.6);
                 for (int x = 5; x <= 10; x++) {
                     p.dot(x, 12, x == 5 || x == 10 ? in : 0xFFFDF8).dot(x, 13, x == 5 || x == 10 ? corner : x == 6 || x == 9 ? in : 0xE8706E);
@@ -239,7 +240,7 @@ final class FaceArt {
                     if (row == 0 && (i == 1 || i == 2) && f.eyes == Eyes.ROUND) {
                         t.set(x0 + i, top - 1, shade(f.skin, 0.9)); // the bow over the iris
                     }
-                    t.set(x0 + i, top + row, row == rows ? lash(f) : shade(f.skin, row == 0 ? 0.86 : 0.95));
+                    t.set(x0 + i, top + row, row == rows ? f.age == 2 ? shade(f.skin, 0.5) : lash(f) : shade(f.skin, row == 0 ? 0.86 : 0.95));
                 }
             }
         }

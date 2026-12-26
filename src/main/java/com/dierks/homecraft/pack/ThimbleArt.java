@@ -30,7 +30,7 @@ final class ThimbleArt {
     static final int HAIR = 0x3A1E24;
     private static final int SLEEVE = 0xDB9C22;
     private static final int GOLD = DressArt.GOLD;
-    private static final int TAPE = 0xFFF27C;
+    private static final int TAPE = 0xFFF3A6;
     private static final Piece GOWN = DressCatalog.get("dress_purple");
     private static final Piece HAT = DressCatalog.get("hat_princess");
 
@@ -101,24 +101,14 @@ final class ThimbleArt {
         for (Part leg : new Part[]{Part.RIGHT_LEG, Part.LEFT_LEG}) { // stockings under the gown
             c.cover(leg, false, SkinCanvas.cloth(0xF1E3F6, 1, 11));
         }
-        // the thimble on her right hand: a silver cap with its dimples
-        SkinCanvas.RoundInk silver = (p, x, y) -> {
-            int i = (int) (x * 2);
-            int j = (int) (y * 2);
-            return p.side == Side.BOTTOM ? 0xE6EDF4 : y < 10.5 ? 0xFFFFFF : (i + j) % 2 == 0 ? 0xAEBBCB : 0xEAF1F8;
-        };
-        for (Side s : new Side[]{Side.FRONT, Side.RIGHT, Side.LEFT, Side.BOTTOM}) {
-            Panel p = c.over(Part.RIGHT_ARM, s);
-            p.ink((x, y) -> {
-                boolean on = switch (s) {
-                    case FRONT -> x < 1.5 && y > 10;
-                    case RIGHT -> x > 2.5 && y > 10;
-                    case BOTTOM -> x < 1.5 && y < 1.5;
-                    default -> false;
-                };
-                return on ? silver.at(p, x, y) : SkinCanvas.KEEP;
-            });
-        }
+        // the thimble: a bright silver cap on the end of her right hand's first finger
+        SkinCanvas.RoundInk silver = (p, x, y) -> p.side == Side.BOTTOM ? 0xC9D4E0 : y < 10.5 ? 0x8896A8
+                : p.side == Side.FRONT && x < 0.5 ? 0xFFFFFF : (int) (x * 2) % 2 == 0 ? 0xE9F0F7 : 0xC3CEDB;
+        c.over(Part.RIGHT_ARM, Side.FRONT).ink((x, y) -> x < 1.5 && y > 10
+                ? silver.at(c.over(Part.RIGHT_ARM, Side.FRONT), x, y) : SkinCanvas.KEEP);
+        c.over(Part.RIGHT_ARM, Side.RIGHT).ink((x, y) -> x > 2.5 && y > 10
+                ? silver.at(c.over(Part.RIGHT_ARM, Side.RIGHT), x, y) : SkinCanvas.KEEP);
+        c.over(Part.RIGHT_ARM, Side.BOTTOM).ink((x, y) -> x < 1.5 && y < 1.5 ? 0xC9D4E0 : SkinCanvas.KEEP);
         return c;
     }
 
@@ -204,18 +194,18 @@ final class ThimbleArt {
     /** At her belt: the measuring tape in two loops with its end hanging, and a pincushion like a little strawberry. */
     private static Sculpt belt() {
         Sculpt s = new Sculpt(Sculpt.On.WAIST);
-        int tape = s.stuff((x, y) -> y % 4 == 0 && (x % 4 < 2 || y % 8 == 0) ? 0x3A2A18 : TAPE);
+        int tape = s.stuff((x, y) -> y % 4 == 0 && x % 4 < (y % 8 == 0 ? 3 : 2) ? 0x5A4024 : TAPE);
         int cushion = s.stuff((x, y) -> speck(x, y, 2) % 9 == 0 ? 0xFFF0C0 : 0xE23B4E);
         int leaf = s.plain(0x4FA24A);
         int silver = s.metal(0xD9E1EA);
         // the tape on her right hip: over the sash and down
-        for (double[] l : new double[][]{{4.4, -4.5, 6.4, 7}, {2.5, -4.9, 8.0, -3}}) {
-            s.turned(-24, 0, l[3], l[0], 1.0, l[1]);
-            s.block(l[0], 1 - l[2] / 2, l[1], 1.8, l[2], 0.3, tape);
-            s.block(l[0], 1 - l[2], l[1] - 0.05, 1.9, 0.6, 0.45, silver);
+        for (double[] l : new double[][]{{5.0, 5.6, 9}, {3.4, 7.4, 0}}) {
+            s.turned(28, 0, l[2], l[0], -0.6, -4.3);
+            s.block(l[0], -0.6 - l[1] / 2, -4.3, 1.5, l[1], 0.3, tape).block(l[0], -0.6 - l[1], -4.35, 1.6, 0.6, 0.45, silver);
         }
         s.straight();
-        s.block(3.45, 0.9, -4.5, 3.8, 1.7, 1.0, tape);
+        s.block(4.2, 0.1, -4.05, 3.4, 2.2, 0.9, tape).block(4.2, 0.1, -4.2, 2.2, 3.0, 0.9, tape);
+        s.block(4.2, 0.1, -4.75, 1.0, 1.0, 0.3, silver); // the tape's reel
         // the pincushion on her left
         s.block(-3.6, -0.7, -4.5, 2.3, 2.0, 1.6, cushion).block(-3.6, -1.6, -4.5, 1.4, 1.4, 1.2, cushion);
         s.block(-3.6, 0.5, -4.5, 2.0, 0.5, 1.5, leaf);

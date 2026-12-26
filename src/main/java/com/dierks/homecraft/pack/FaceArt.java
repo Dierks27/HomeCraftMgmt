@@ -55,8 +55,8 @@ final class FaceArt {
         for (int side = 0; side < 2; side++) {
             int x0 = side == 0 ? LEFT : RIGHT;
             for (int i = 0; i < WIDE; i++) {
-                p.dot(x0 + i, TOP, line);
-                p.dot(x0 + i, TOP - 1, shade(f.skin, 0.9)); // the lid's own shadow
+                p.dot(x0 + i, TOP, f.merry && (i == 0 || i == WIDE - 1) ? shade(f.skin, 0.82) : line);
+                p.dot(x0 + i, TOP - 1, shade(f.skin, 0.93)); // the lid's own shadow
             }
             for (int row = 1; row <= 3; row++) {
                 // merry eyes are pushed up by the cheeks: the lower corners are closed
@@ -125,7 +125,7 @@ final class FaceArt {
     }
 
     private static int lash(Face f) {
-        return f.lashes ? 0x1A1014 : f.age == 2 ? shade(f.skin, 0.66) : shade(f.brow, 0.6);
+        return f.lashes ? 0x1A1014 : f.age == 2 ? shade(f.skin, 0.6) : shade(f.brow, 0.6);
     }
 
     /** {@code o} of the way from {@code a} to {@code b}. */

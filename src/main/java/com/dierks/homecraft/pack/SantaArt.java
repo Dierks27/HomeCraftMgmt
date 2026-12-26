@@ -26,7 +26,7 @@ final class SantaArt {
     private static final int GOLD = 0xF2BC2E;
     private static final int SACK = 0x9A6B3C;
 
-    private static final Face FACE = new Face(0xF3BE9C, 0x3F7FBF, 0xE9E6E0, 0xC9584E, 1.6, false, true, 0, 2, Mouth.NONE);
+    private static final Face FACE = new Face(0xF3BE9C, 0x4A90D2, 0xE9E6E0, 0xC9584E, 1.6, false, true, 0, 2, Mouth.NONE);
 
     private SantaArt() {
     }
@@ -75,13 +75,13 @@ final class SantaArt {
 
     private static Sculpt head() {
         Sculpt s = new Sculpt(Sculpt.On.HEAD);
-        int beard = s.hair(BEARD, 0.34, 21);
-        int soft = s.hair(shade(BEARD, 0.95), 0.4, 22);
+        int beard = s.curls(BEARD, 0.9, 21);
+        int soft = s.hair(shade(BEARD, 0.97), 0.55, 22);
         int fur = s.fur(FUR, 23);
         int red = s.cloth(RED, 24);
         int deep = s.cloth(DEEP, 25);
-        int nose = s.plain(0xF08A74);
-        int cheek = s.plain(0xF59A86);
+        int nose = s.plain(0xF29C86);
+        int cheek = s.plain(0xF7A594);
         s.lids(FaceArt.lids(FACE), 66, 92, 8);
 
         // the nose, a round button, and two cheeks as red as apples
@@ -103,39 +103,32 @@ final class SantaArt {
         }
         s.lock(0, 6.4, 4.6, 3.6, 7.2, 1.7, 9, 0, 0, beard);
 
-        // the beard: rows of curls from ear to ear, each row lower, nearer the middle and further out
-        for (int side = -1; side <= 1; side += 2) { // down the cheeks
-            s.lock(side * 4.2, 4.2, -1.4, 1.7, 5.6, 2.8, -4, 0, side * -4, beard);
-            s.lock(side * 3.7, 3.2, -3.4, 2.2, 5.6, 2.2, -8, side * 14, side * -5, soft);
-        }
-        // the mass itself, round in front of the chin and down to the belly
-        s.drum(-1.4, 1.6, 4.6, -7.7, -1.0, soft);
-        s.drum(-3.6, -1.2, 4.0, -7.0, -1.8, soft);
-        s.drum(-4.9, -3.4, 2.9, -7.2, -2.6, soft);
-        double[][] rows = { // height, how many, how far to the side, how far out, long
-                {2.2, 5, 3.7, 5.7, 4.6}, {0.0, 5, 3.5, 6.7, 4.8}, {-2.2, 4, 2.6, 7.0, 4.6}, {-4.2, 3, 1.5, 6.9, 4.2}};
-        for (int r = 0; r < rows.length; r++) {
-            int n = (int) rows[r][1];
-            for (int i = 0; i < n; i++) {
-                double o = n == 1 ? 0 : 2.0 * i / (n - 1) - 1; // -1..1 across
-                double x = o * rows[r][2];
-                double z = -rows[r][3] + Math.abs(o) * Math.abs(o) * 2.1;
-                s.lock(x, rows[r][0] - Math.abs(o) * 0.2, z, 2.3, rows[r][4] - Math.abs(o) * 0.7, 1.7, -5 + r * 3, o * 26, o * -7,
-                        (i + r) % 2 == 0 ? beard : soft);
+        // the beard: a round mass before the chin and the chest, and curl by curl over it from ear to ear
+        s.drum(-1.6, 1.4, 4.5, -6.0, -1.0, beard);
+        s.drum(-3.8, -1.4, 3.9, -6.5, -1.8, beard);
+        s.drum(-5.4, -3.6, 2.7, -6.7, -2.6, beard);
+        for (int side = -1; side <= 1; side += 2) {
+            double[][] curls = { // from the ear down the cheek, then in rows: side, height, depth, size
+                    {4.35, 4.6, -1.6, 1.25}, {4.5, 3.2, -2.3, 1.4}, {4.55, 1.8, -3.0, 1.5}, {4.6, 0.2, -3.8, 1.55},
+                    {4.3, -1.5, -4.4, 1.5}, {3.6, -3.1, -5.0, 1.45}, {2.6, -4.6, -5.6, 1.4}, {1.3, -5.8, -6.0, 1.3},
+                    {3.2, 0.7, -5.7, 1.45}, {3.0, -1.1, -6.0, 1.45}, {2.1, -2.7, -6.5, 1.45}, {1.0, -4.3, -6.8, 1.35},
+                    {1.2, -0.9, -6.7, 1.35}};
+            for (int i = 0; i < curls.length; i++) {
+                double[] c = curls[i];
+                double off = side > 0 ? 0 : 0.22 * (i % 3 - 1); // not quite the same on both sides
+                s.curl(side * c[0], c[1] + off, c[2], c[3], side * (12 + i * 37 % 50), i % 3 == 1 ? soft : beard);
             }
         }
+        s.curl(0, -2.6, -6.9, 1.25, 20, soft).curl(0.1, -6.6, -5.9, 1.2, 40, beard);
+        // his laugh: an open mouth with a tongue, between the moustache and the beard
+        s.block(0, 0.95, -6.35, 2.8, 1.3, 0.6, s.plain(0x6E2028)).block(0, 0.6, -6.5, 1.8, 0.6, 0.5, s.plain(0xE0685F));
         // the moustache: two sweeps from under the nose, their ends curled up
         for (int side = -1; side <= 1; side += 2) {
-            s.turned(0, side * 8, side * -14, side * 0.3, 2.3, -5.6);
-            s.block(side * 1.3, 1.95, -5.9, 2.5, 1.5, 1.8, beard);
-            s.block(side * 2.9, 1.75, -5.6, 1.7, 1.2, 1.5, beard);
-            s.straight();
-            s.turned(0, side * 14, side * 18, side * 3.9, 0.9, -5.0);
-            s.block(side * 4.4, 1.0, -5.0, 1.7, 0.95, 1.2, beard);
-            s.straight();
+            s.turned(0, side * 8, side * -16, side * 0.3, 2.4, -5.8);
+            s.block(side * 1.3, 2.05, -6.2, 2.5, 1.4, 1.6, soft).block(side * 1.4, 2.05, -6.3, 1.9, 1.0, 1.9, soft).straight();
+            s.curl(side * 3.2, 1.35, -5.9, 1.05, side * 20, soft);
+            s.curl(side * 4.3, 1.75, -5.3, 0.85, side * 45, soft);
         }
-        // the lower lip, smiling between the moustache and the beard
-        s.block(0, 1.15, -6.35, 1.7, 0.55, 0.6, s.plain(0xC25048));
 
         // the hat: a brim of fur, a soft crown that leans back and falls over to his left, and the bobble
         s.drum(7.0, 9.3, 5.0, -5.0, 5.0, fur);
@@ -162,8 +155,9 @@ final class SantaArt {
     // ---- the coat and the sack -------------------------------------------------------------------------------------------
 
     /** The coat's shape from the shoulders to the hem: from and to which height, half its width, its reach in front and behind. */
-    private static final double[][] COAT = {{22.6, 24.2, 4.2, 2.6, 2.6}, {20.8, 22.8, 4.6, 3.8, 2.9}, {18.8, 21, 5.1, 5.2, 3.1},
-            {16, 19, 5.6, 6.3, 3.3}, {13.2, 16.2, 5.9, 6.7, 3.4}, {11.2, 13.4, 6.0, 6.2, 3.6}, {9.6, 11.4, 6.2, 5.8, 4.0}};
+    private static final double[][] COAT = {{22.6, 24.2, 4.2, 2.6, 2.6}, {21.2, 22.8, 4.6, 3.8, 2.9}, {19.6, 21.4, 5.1, 5.1, 3.1},
+            {17.8, 19.8, 5.5, 6.2, 3.2}, {15.6, 18, 5.8, 6.9, 3.3}, {13.2, 15.8, 5.9, 6.9, 3.4}, {11.6, 13.4, 6.0, 6.4, 3.6},
+            {9.6, 11.8, 6.2, 5.9, 4.0}};
 
     private static Sculpt body() {
         Sculpt s = new Sculpt(Sculpt.On.BODY);
@@ -191,12 +185,9 @@ final class SantaArt {
         s.straight();
         // the belt, and its buckle
         s.drum(13.3, 15.6, 6.2, -7.15, 3.8, belt);
-        s.block(-1.7, 14.4, -7.7, 0.8, 3.2, 0.9, gold).block(1.7, 14.4, -7.7, 0.8, 3.2, 0.9, gold);
-        s.block(0, 15.6, -7.7, 4.2, 0.8, 0.9, gold).block(0, 13.2, -7.7, 4.2, 0.8, 0.9, gold);
-        s.block(0.5, 14.4, -7.7, 2.2, 0.5, 0.8, gold);
-        for (double y : new double[]{17.6, 20}) { // two big buttons on the fur
-            s.block(0, y, y > 18 ? -6.2 : -7.3, 1.1, 1.1, 0.6, belt);
-        }
+        s.block(-1.9, 14.45, -7.55, 0.8, 3.6, 0.9, gold).block(1.9, 14.45, -7.55, 0.8, 3.6, 0.9, gold);
+        s.block(0, 15.9, -7.55, 3.2, 0.75, 0.9, gold).block(0, 13.0, -7.55, 3.2, 0.75, 0.9, gold);
+        s.block(0, 14.45, -7.5, 3.0, 2.3, 0.7, belt).block(0.9, 14.45, -7.6, 1.4, 0.55, 0.8, gold);
 
         // the sack over his left shoulder
         s.turned(-6, 0, -5, 0, 14, 6);

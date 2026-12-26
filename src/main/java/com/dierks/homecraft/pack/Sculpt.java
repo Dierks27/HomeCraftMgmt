@@ -103,6 +103,18 @@ final class Sculpt {
         });
     }
 
+    /** Curls, like a sheep's or a big soft beard's: round locks one over the other, lit from above. */
+    int curls(int rgb, double contrast, int salt) {
+        return stuff((x, y) -> {
+            int row = y / 6;
+            double dx = Math.floorMod(x + row % 2 * 4, 8) - 3.5;
+            double dy = y % 6 - 1.0;
+            double r = Math.hypot(dx, dy * 0.95);
+            double f = r > 4.2 ? -0.16 : r > 3.2 ? -0.07 : dy < 1.5 ? 0.02 : Math.abs(dx) < 1.2 ? -0.03 : 0;
+            return shade(rgb, 1 + contrast * (f + (speck(x, y, salt) % 5 - 2) * 0.008));
+        });
+    }
+
     /** Heavy cloth: soft folds and a nap. */
     int cloth(int rgb, int salt) {
         return stuff((x, y) -> shade(rgb, 1 + 0.06 * Math.sin(x * Math.PI / 8 + 0.7 * Math.sin(y * 0.2 + salt))
@@ -193,6 +205,18 @@ final class Sculpt {
         block(x, y, z, 1.62 * r, 1.62 * r, r * 0.98, stuff);
         block(x, y, z, r * 0.98, 1.62 * r, 1.62 * r, stuff);
         return block(x, y, z, 1.62 * r, r * 0.98, 1.62 * r, stuff);
+    }
+
+    /** A curl: a small round thing, tilted. */
+    Sculpt curl(double x, double y, double z, double r, double rz, int stuff) {
+        double[] keep = turn;
+        turn = new double[]{0, 0, rz, x, y, z};
+        block(x, y, z, 1.66 * r, 1.66 * r, 1.2 * r, stuff);
+        block(x, y, z, 2 * r, 1.1 * r, r, stuff);
+        block(x, y, z, 1.1 * r, 2 * r, r, stuff);
+        block(x, y, z, 1.15 * r, 1.15 * r, 1.7 * r, stuff);
+        turn = keep;
+        return this;
     }
 
     /** The head's closed eyes ({@link FaceArt#lids}), shown for two ticks after each of {@code ticks} open ones. */

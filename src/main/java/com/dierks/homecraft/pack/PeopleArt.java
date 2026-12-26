@@ -72,7 +72,8 @@ public final class PeopleArt {
             case "mabel" -> MabelArt.made();
             case "ozzie" -> OzzieArt.made();
             case "tansy" -> TansyArt.made();
-            default -> throw new IllegalArgumentException("nobody painted " + p.id());
+            case "elf" -> ElfArt.made();
+            default -> DancersArt.made(p.id());
         };
     }
 

@@ -100,17 +100,18 @@ final class RoyalBall implements CastleRoom {
 
     /**
      * The couples, two at a ball, and other two at the next: a lady in a gown (the even ones), a gentleman in the suit that
-     * goes with it. No capes: they waltz too close for that.
+     * goes with it. No capes: they waltz too close for that. Whoever has the pack sees eight people with faces and hair of
+     * their own ({@code people.CastlePeople}) in the same clothes.
      */
     static final List<List<Body>> DANCERS = List.of(
-            List.of(Body.person("noor", "dress_blue", "tiara_silver", "shoes_glass"),
-                    Body.gentleman("kai", "suit_midnight", "hat_top", "shoes_spats"),
-                    Body.person("zuri", "dress_pink", "crown_gold", "shoes_ruby"),
-                    Body.gentleman("efe", "suit_rose", "shoes_patent")),
-            List.of(Body.person("sunny", "dress_yellow", "crown_flower", "shoes_gold"),
-                    Body.gentleman("steve", "suit_dinner", "shoes_patent"),
-                    Body.person("ari", "dress_rainbow", "tiara_star", "shoes_ruby"),
-                    Body.gentleman("kai", "suit_rainbow", "hat_straw", "shoes_brogue")));
+            List.of(Body.person("noor", "dress_blue", "tiara_silver", "shoes_glass").known("ball_blue"),
+                    Body.gentleman("kai", "suit_midnight", "hat_top", "shoes_spats").known("ball_midnight"),
+                    Body.person("zuri", "dress_pink", "crown_gold", "shoes_ruby").known("ball_pink"),
+                    Body.gentleman("efe", "suit_rose", "shoes_patent").known("ball_rose")),
+            List.of(Body.person("alex", "dress_yellow", "crown_flower", "shoes_gold").known("ball_yellow"),
+                    Body.gentleman("steve", "suit_dinner", "shoes_patent").known("ball_dinner"),
+                    Body.person("ari", "dress_rainbow", "tiara_star", "shoes_ruby").known("ball_rainbow"),
+                    Body.gentleman("kai", "suit_rainbow", "hat_straw", "shoes_brogue").known("ball_straw")));
     private static final int COUPLED = 4;
 
     private final CastleKit kit;

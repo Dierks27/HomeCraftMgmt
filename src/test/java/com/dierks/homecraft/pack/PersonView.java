@@ -134,7 +134,7 @@ public final class PersonView {
 
     /** A box model of the pack, its middle at {@code at}, one unit {@code scale} pixels; {@code head}: with its head's scale. */
     private void model(List<Quad> out, String name, At at, double scale) throws IOException {
-        byte[] b = pack.get(PeopleArt.modelPath(name));
+        byte[] b = pack.getOrDefault(PeopleArt.modelPath(name), pack.get("assets/hcm/models/item/" + DressArt.DIR + "/" + name + ".json")); // the Wardrobe's own skirts too
         if (b == null) {
             throw new IOException("no model " + name);
         }
@@ -225,7 +225,10 @@ public final class PersonView {
             }
             boolean feet = w[1].equals("feet");
             boolean legs = w[1].equals("humanoid_leggings");
-            BufferedImage t = picture(DressArt.layerPath(feet ? "humanoid" : w[1], w[0]));
+            String layer = feet ? "humanoid" : w[1];
+            String texture = JsonParser.parseString(new String(pack.get(DressArt.equipmentPath(w[0])), StandardCharsets.UTF_8))
+                    .getAsJsonObject().getAsJsonObject("layers").getAsJsonArray(layer).get(0).getAsJsonObject().get("texture").getAsString();
+            BufferedImage t = picture(DressArt.layerPath(layer, texture.substring(4))); // a gown with wings has the gown's own picture
             double g = legs ? 0.5 : 1;
             if (!feet) {
                 cube(out, t, 64, 32, 16, 16, new double[]{-4, 0, -2}, new double[]{8, 12, 4}, g, body, false);

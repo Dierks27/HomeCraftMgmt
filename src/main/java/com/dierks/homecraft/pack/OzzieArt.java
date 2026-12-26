@@ -204,9 +204,13 @@ final class OzzieArt {
         s.straight();
         // one curl that got away, down on his brow
         s.turned(0, 0, 24, 1.6, 8.2, -4.7).lobe(1.6, 8.2, 6.3, -4.7, 0.9, 0.7, -0.3, hair).straight();
-        // a gold ring in his left ear
-        s.block(-4.75, 2.5, -2.6, 0.9, 0.4, 0.4, bright).block(-4.75, 1.3, -2.6, 0.9, 0.4, 0.4, gold)
-                .block(-5.3, 1.9, -2.6, 0.4, 1.0, 0.4, gold).block(-4.25, 1.9, -2.6, 0.4, 1.0, 0.4, bright);
+        // ears, and a gold ring in the left one
+        int ear = s.plain(shade(SKIN, 0.94));
+        for (int side = -1; side <= 1; side += 2) {
+            s.block(side * 4.35, 3.7, -0.6, 0.8, 1.9, 1.3, ear);
+        }
+        s.block(-4.95, 2.6, -0.9, 0.9, 0.4, 0.45, bright).block(-4.95, 1.4, -0.9, 0.9, 0.4, 0.45, gold)
+                .block(-5.5, 2.0, -0.9, 0.4, 1.0, 0.45, gold).block(-4.45, 2.0, -0.9, 0.4, 1.0, 0.45, bright);
         s.lit(false);
 
         // swept up and back from the brow over the crown, short below

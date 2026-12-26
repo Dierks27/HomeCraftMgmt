@@ -167,8 +167,9 @@ final class BiscuitArt {
         int deep = s.hair(0xDFA656, 1.4, 63);
         int red = s.cloth(RED, 64);
         int knot = s.cloth(shade(RED, 0.8), 65);
-        int dough = s.plain(DOUGH);
-        int rim = s.plain(0xF8D08A);
+        int dough = s.plain(0xCE8A3E);
+        int crust = s.plain(0x96571F);
+        int rim = s.plain(0xF2BD70);
         int chip = s.plain(CHIP);
         s.face(FaceArt.front(skin())).lids(FaceArt.lids(FACE), 83, 47, 101);
 
@@ -179,8 +180,11 @@ final class BiscuitArt {
         s.block(0, 7.2, -4.55, 9.0, 1.2, 0.6, red);
         s.block(0, 6.75, -4.6, 9.0, 0.3, 0.6, knot).straight();
         s.turned(0, 0, 8, 0, 7.6, -5);
-        s.block(0, 7.6, -5.1, 4.0, 1.9, 0.7, dough).block(0.15, 7.15, -5.1, 2.1, 3.1, 0.7, dough).block(0.35, 8.95, -5.1, 1.4, 1.2, 0.7, dough)
-                .block(0.1, 7.2, -5.12, 3.2, 2.5, 0.7, dough).block(0.95, 8.4, -5.12, 1.5, 1.4, 0.7, dough);
+        // its crust stands out all round, darker than his hair
+        s.block(0, 7.6, -4.95, 4.7, 2.2, 0.7, crust).block(0.15, 7.05, -4.95, 2.6, 4.0, 0.7, crust).block(0.55, 9.05, -4.95, 1.9, 1.7, 0.7, crust)
+                .block(0.1, 7.15, -4.97, 3.9, 3.2, 0.7, crust).block(1.05, 8.4, -4.97, 2.0, 2.0, 0.7, crust);
+        s.block(0, 7.6, -5.1, 4.0, 1.8, 0.7, dough).block(0.15, 7.15, -5.1, 2.1, 3.2, 0.7, dough).block(0.5, 9.0, -5.1, 1.4, 1.2, 0.7, dough)
+                .block(0.1, 7.2, -5.12, 3.2, 2.5, 0.7, dough).block(0.95, 8.4, -5.12, 1.5, 1.5, 0.7, dough);
         s.block(1.25, 8.9, -5.2, 0.8, 0.5, 0.7, rim).block(1.7, 8.2, -5.2, 0.5, 1.0, 0.7, rim);
         s.block(0.9, 7.3, -5.25, 0.65, 0.65, 0.7, chip).block(-0.9, 7.5, -5.25, 0.65, 0.65, 0.7, chip).block(0.4, 8.6, -5.25, 0.6, 0.6, 0.7, chip)
                 .block(-0.4, 6.3, -5.25, 0.6, 0.55, 0.7, chip);

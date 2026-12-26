@@ -187,18 +187,21 @@ final class WrenArt {
             s.lobe(side * 4.45, 7.0, -0.9, -3.8, 1.5, 1.4, side * -0.1, side > 0 ? light : hair);
             s.block(side * 4.6, 4.2, -4.0, 0.4, 3.6, 1.3, shine);
         }
-        // the band's front, a leaf on it
-        s.turned(0, 0, 0, 0, 0, 0);
-        s.block(0, 9.05, -4.0, 8.2, 0.9, 0.7, band).block(0, 9.35, -4.05, 7.6, 0.25, 0.7, bandLight);
+        // the band's front, a bow over her brow
+        s.block(0, 9.35, -4.0, 4.4, 0.9, 0.7, band).block(0, 9.65, -4.05, 4.2, 0.25, 0.7, bandLight);
+        for (int side = -1; side <= 1; side += 2) {
+            s.turned(0, 0, side * -24, side * 2.1, 9.35, -4.0);
+            s.block(side * 3.5, 9.35, -4.0, 3.0, 0.9, 0.7, band).block(side * 3.5, 9.65, -4.05, 2.6, 0.25, 0.7, bandLight).straight();
+        }
+        s.block(0, 8.9, -3.9, 5.4, 1.0, 0.6, light);
         bird(s, true);
         s.lit(false);
 
         // long smooth hair, all the way down her back
-        s.box(-4.6, 4.4, -3.8, 4.6, 8.6, 4.8, hair);
+        s.box(-4.6, 4.4, -3.8, 4.6, 7.9, 4.8, hair).box(-4.2, 7.8, -3.7, 4.2, 8.6, 4.6, hair);
         s.drum(8.2, 9.3, 4.2, -4.0, 4.4, light).drum(9.2, 9.9, 3.2, -2.8, 3.6, hair);
         for (int side = -1; side <= 1; side += 2) {
             s.block(side * 4.6, 7.6, -3.2, 0.9, 2.6, 1.0, band);
-            s.block(side * 4.4, 9.0, -3.4, 0.9, 1.0, 0.8, band);
             s.lock(side * 4.6, 8.0, -1.8, 1.4, 8.6, 2.6, 2, 0, side * 2, light);
             s.lock(side * 4.7, 8.0, 0.8, 1.5, 10.4, 2.8, 3, 0, side * 3, hair);
             s.lock(side * 4.5, 8.0, 3.4, 1.7, 12.6, 2.6, 4, 0, side * 3, light);

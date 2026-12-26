@@ -7,8 +7,13 @@ import com.dierks.homecraft.pack.PackModels;
 import org.bukkit.util.Transformation;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -54,5 +59,25 @@ class PeopleTest {
             assertEquals(8 * size * 0.9375 / 16, middle, 1e-5);
             assertEquals(size * 0.9375, t.getScale().y, 1e-5, "one unit of the model is one of the player's pixels");
         }
+    }
+
+    /** Three wait; the look doesn't get through to one of them: they are asked again later, and the others are not forgotten. */
+    @Test
+    void whoIsNotReachedIsAskedAgainAndTheOthersAreToldAllTheSame() {
+        Map<UUID, Integer> soon = new HashMap<>();
+        for (int i = 0; i < 3; i++) {
+            soon.put(new UUID(0, i), PeopleLooks.SOON);
+        }
+        UUID lost = new UUID(0, 1);
+        List<UUID> asked = new ArrayList<>();
+        for (int tick = 1; tick <= PeopleLooks.SOON + PeopleLooks.LATER; tick++) {
+            PeopleLooks.due(soon, id -> {
+                asked.add(id);
+                return id.equals(lost) && asked.size() <= 3 ? PeopleLooks.LATER : 0;
+            });
+            assertEquals(tick < PeopleLooks.SOON ? 0 : tick < PeopleLooks.SOON + PeopleLooks.LATER ? 3 : 4, asked.size());
+        }
+        assertEquals(lost, asked.get(3));
+        assertTrue(soon.isEmpty());
     }
 }

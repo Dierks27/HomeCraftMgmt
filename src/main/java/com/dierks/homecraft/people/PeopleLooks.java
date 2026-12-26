@@ -39,6 +39,7 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
 import java.util.logging.Logger;
 
 /**
@@ -246,29 +247,34 @@ public final class PeopleLooks implements Listener {
                     }
                 }
             }
-            if (f.soon.isEmpty()) {
-                continue;
-            }
-            for (var s = f.soon.entrySet().iterator(); s.hasNext(); ) {
-                Map.Entry<UUID, Integer> e = s.next();
-                if (e.getValue() > 1) {
-                    e.setValue(e.getValue() - 1);
-                    continue;
-                }
-                Player p = Bukkit.getPlayer(e.getKey());
+            due(f.soon, id -> {
+                Player p = Bukkit.getPlayer(id);
                 if (broken || p == null || !f.body.isTrackedBy(p)) {
-                    s.remove();
-                } else if (draws.test(p)) {
-                    s.remove();
-                    send(p, f);
-                } else {
-                    e.setValue(LATER);
+                    return 0;
                 }
+                return draws.test(p) ? send(p, f) : LATER;
+            });
+        }
+    }
+
+    /**
+     * One tick for everybody who waits: whoever's time has come is told to {@code then}, which answers in how many ticks they
+     * are to be asked again, 0 for never.
+     */
+    static void due(Map<UUID, Integer> soon, ToIntFunction<UUID> then) {
+        for (var it = soon.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, Integer> e = it.next();
+            int left = e.getValue() > 1 ? e.getValue() - 1 : then.applyAsInt(e.getKey());
+            if (left > 0) {
+                e.setValue(left);
+            } else {
+                it.remove();
             }
         }
     }
 
-    private void send(Player viewer, Figure f) {
+    /** @return in how many ticks to try again, 0 when it is done */
+    private int send(Player viewer, Figure f) {
         try {
             SkinPacket skin = skins.get(f.who.id());
             if (skin == null) {
@@ -282,14 +288,15 @@ public final class PeopleLooks implements Listener {
             }
             f.sent.add(viewer.getUniqueId());
             wrong = 0;
+            return 0;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             if (++wrong < ENOUGH && skins.containsKey(f.who.id())) {
-                f.soon.put(viewer.getUniqueId(), LATER); // the packet can be made: this one didn't get through
-                return;
+                return LATER; // the packet can be made: this one didn't get through
             }
             broken = true;
             log.warning("People: this server can't show a painted skin to one viewer (" + e + "): Santa, Lady Thimble and the"
                     + " others keep their plain look");
+            return 0;
         }
     }
 

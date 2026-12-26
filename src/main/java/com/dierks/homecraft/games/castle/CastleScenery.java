@@ -33,14 +33,15 @@ final class CastleScenery implements CastleRoom {
     private static final String UNICORN = "unicorn";
     private static final String MIRROR = "mirror";
     /** What the mirror shows while nobody stands before it, one after the other. */
-    private static final List<Body> WINDOW = List.of(Body.person("alex", "crown_gold", "dress_pink"),
-            Body.person("alex", "tiara_silver", "dress_blue", "shoes_glass"),
-            Body.person("alex", "hat_princess", "dress_purple", "wings_fairy"),
-            Body.person("alex", "crown_flower", "dress_green", "wings_butterfly"),
-            Body.person("alex", "tiara_star", "dress_yellow", "shoes_gold"),
-            Body.person("alex", "crown_gold", "dress_rainbow", "shoes_ruby", "wings_fairy"),
-            Body.gentleman("steve", "hat_top", "suit_tuxedo", "shoes_patent", "cape_opera"),
-            Body.gentleman("kai", "crown_king", "suit_prince", "shoes_riding", "cape_royal"));
+    static final List<Body> WINDOW = List.of(
+            Body.person("alex", "crown_gold", "dress_pink", "shoes_ruby").known("ball_pink"),
+            Body.person("alex", "tiara_silver", "dress_blue", "shoes_glass").known("ball_blue"),
+            Body.person("alex", "hat_princess", "dress_purple", "shoes_glass", "wings_fairy").known("window_purple"),
+            Body.person("alex", "crown_flower", "dress_green", "shoes_glass", "wings_butterfly").known("window_green"),
+            Body.person("alex", "tiara_star", "dress_yellow", "shoes_gold").known("window_yellow"),
+            Body.person("alex", "crown_gold", "dress_rainbow", "shoes_ruby", "wings_fairy").known("window_rainbow"),
+            Body.gentleman("steve", "hat_top", "suit_tuxedo", "shoes_patent", "cape_opera").known("window_tuxedo"),
+            Body.gentleman("kai", "crown_king", "suit_prince", "shoes_riding", "cape_royal").known("window_prince"));
 
     private final CastleKit kit;
     private final CastleSet set;

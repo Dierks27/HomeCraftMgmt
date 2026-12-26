@@ -1,6 +1,8 @@
 package com.dierks.homecraft.games.clubhouse;
 
 import com.dierks.homecraft.games.world.WorldEntities;
+import com.dierks.homecraft.people.CastlePeople;
+import com.dierks.homecraft.people.PeopleLooks;
 import com.dierks.homecraft.util.LookName;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -17,10 +19,10 @@ import java.util.UUID;
 
 /**
  * The Christmas Elf (0.66.0): one little mannequin, half a player's size, in a green suit with a red cap and red boots
- * (dyed leather, as Santa's suit is; no skin of its own is made up), standing still in today's hiding place
- * ({@link ChristmasFunDecor#elfSpot}). No name is ever drawn over its head (a look-at mod is told "Elf",
- * {@link LookName}) and it makes no sound until it is tapped (the owner:
- * nothing that leads to it, "it's just too easy"): then it hops and waves. A tap target a little bigger than it is
+ * (dyed leather; whoever has the pack sees the Elf of {@code pack.ElfArt}: pointed ears, a coat with bells, curled shoes),
+ * standing still in today's hiding place ({@link ChristmasFunDecor#elfSpot}). No name is ever drawn over its head (a
+ * look-at mod is told "Elf", {@link LookName}) and it makes no sound until it is tapped (the owner: nothing that leads to
+ * it, "it's just too easy"): then it hops and waves. A tap target a little bigger than it is
  * stands round it, so a small player's tap lands.
  *
  * <p>Both are game entities ({@link WorldEntities#tag}): never saved, swept at every start, untouchable. It stands only
@@ -96,6 +98,9 @@ final class ClubElf {
             i.setInteractionHeight(TAP_H);
             i.setResponsive(true);
         });
+        if (people() != null) {
+            people().wear(made, CastlePeople.ELF, e -> WorldEntities.tag(e, club, null));
+        }
         body = made.getUniqueId();
         tap = box2.getUniqueId();
         worldName = w.getName();
@@ -183,6 +188,9 @@ final class ClubElf {
 
     /** It is taken down at once. */
     void remove() {
+        if (body != null && people() != null) {
+            people().off(body); // its coat first
+        }
         for (UUID id : new UUID[]{body, tap}) {
             Entity e = id == null ? null : Bukkit.getEntity(id);
             if (e != null) {
@@ -194,6 +202,10 @@ final class ClubElf {
         at = null;
         home = null;
         hopFrom = Long.MIN_VALUE;
+    }
+
+    private PeopleLooks people() {
+        return club.plugin() == null ? null : club.plugin().people();
     }
 
     private Mannequin live() {

@@ -118,9 +118,12 @@ final class LadyThimble implements CastleRoom {
         kit.hostess(this);
     }
 
-    /** What she wears: a purple gown and a princess's hat, as each player's pack draws them. */
+    /**
+     * What she wears: a purple gown and a princess's hat. With the pack she is herself ({@code people.People#THIMBLE}): the
+     * same, with a face and hair of her own.
+     */
     static Body body() {
-        return Body.person("makena", "dress_purple", "hat_princess", "shoes_glass");
+        return Body.person("makena", "dress_purple", "hat_princess", "shoes_glass").known("thimble");
     }
 
     @Override

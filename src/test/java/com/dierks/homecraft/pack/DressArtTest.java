@@ -326,9 +326,10 @@ class DressArtTest {
                 String file = "assets/hcm/textures/entity/equipment/" + type + "/" + texture.substring(4) + ".png";
                 assertEquals(DressArt.layerPath(type, texture.substring(4)), file);
                 BufferedImage img = image(file);
-                // the client reads a sheet by its proportions: a suit's is twice as fine
+                // the client reads a sheet by its proportions: a suit's is twice as fine, and a gown's bodice with its mark
                 Piece piece = DressCatalog.get(texture.substring(4));
-                int fine = piece != null && DressCatalog.page(piece) == WardrobePage.GENTLEMAN ? 2 : 1;
+                int fine = piece != null && (DressCatalog.page(piece) == WardrobePage.GENTLEMAN
+                        || piece.kind() == Kind.DRESS && type.equals("humanoid")) ? 2 : 1;
                 assertEquals(size[0] * fine, img.getWidth(), file);
                 assertEquals(size[1] * fine, img.getHeight(), file);
             }
@@ -340,13 +341,32 @@ class DressArtTest {
                 "a dress alone and with each pair of wings, the shoes, the wings alone, the unicorn's coat");
     }
 
+    /** Dots on the chest that are not the plain bodice's, between its neck and its sash. */
+    private static int marks(BufferedImage fine) {
+        int plain = fine.getRGB(41, 46);
+        int n = 0;
+        for (int y = 46; y < 55; y++) {
+            for (int x = 42; x < 54; x++) {
+                n += fine.getRGB(x, y) != plain ? 1 : 0;
+            }
+        }
+        return n;
+    }
+
     @Test
     void aDressIsABodiceWithSleevesAndASkirtAndShoesAreOnlyOnTheFeet() throws IOException {
         for (Piece p : DressCatalog.of(Kind.DRESS, WardrobePage.PRINCESS)) {
             JsonObject layers = json(DressArt.equipmentPath(p.id())).getAsJsonObject("layers");
             assertEquals(Set.of("humanoid", "humanoid_leggings"), layers.keySet(),
                     "the chest piece draws the humanoid layer, the legs piece the leggings layer");
-            BufferedImage top = image(DressArt.layerPath("humanoid", p.id()));
+            BufferedImage fine = image(DressArt.layerPath("humanoid", p.id()));
+            assertEquals(128, fine.getWidth(), p.id() + ": twice the plan's dots, for the mark on its chest");
+            assertEquals(64, fine.getHeight(), p.id());
+            assertTrue(marks(fine) >= 20, p.id() + ": a heart, a snowflake, a sun... on it: " + marks(fine));
+            BufferedImage top = new BufferedImage(64, 32, BufferedImage.TYPE_INT_ARGB);
+            for (int i = 0; i < 64 * 32; i++) {
+                top.setRGB(i % 64, i / 64, fine.getRGB(i % 64 * 2, i / 64 * 2));
+            }
             // the armour model's sheet: the body's sides at (16..40, 20..32), an arm's at (40..56, 20..32)
             assertTrue(solid(top, 20, 20, 28, 32) > 80, p.id() + ": the bodice's front");
             assertTrue(solid(top, 32, 20, 40, 32) > 80, p.id() + ": and its back");

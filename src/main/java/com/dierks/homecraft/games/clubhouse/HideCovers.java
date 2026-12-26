@@ -103,4 +103,10 @@ final class HideCovers {
         }
         return null;
     }
+
+    /** Whether feet at {@code p} are in a place that is closed now. */
+    boolean shuts(WalkGrid.Point p) {
+        HidePlace h = behind(p);
+        return h != null && closed(h);
+    }
 }

@@ -262,6 +262,8 @@ public final class HomeCraftManagement extends JavaPlugin {
     private com.dierks.homecraft.food.farm.FarmService farm;
     /** 0.41.0: HCM's models in CraftBridge's pack (the Clubhouse's side rooms); never null after enable. */
     private com.dierks.homecraft.pack.PackModels packModels;
+    /** HCM's own people (Santa, Lady Thimble...), as whoever has the pack sees them. */
+    private com.dierks.homecraft.people.PeopleLooks people;
     private com.dierks.homecraft.courier.CourierService courier;
     /** Sound Mufflers: placed blocks that hush chosen sounds near them. Null only if they failed to start. */
     private com.dierks.homecraft.muffler.SoundMufflerService soundMufflers;
@@ -739,6 +741,8 @@ public final class HomeCraftManagement extends JavaPlugin {
         // 0.41.0: the Clubhouse side rooms' models in CraftBridge's pack (it builds the pack once every plugin has
         // enabled, so a source added here is in the first build); the drop-ins are looked at again once a minute
         this.packModels = new com.dierks.homecraft.pack.PackModels(this);
+        this.people = new com.dierks.homecraft.people.PeopleLooks(this, packModels::drawsFor);
+        people.start();
         try {
             packModels.enable();
         } catch (Throwable t) {
@@ -884,6 +888,9 @@ public final class HomeCraftManagement extends JavaPlugin {
         if (unicorns != null) {
             unicorns.stop(); // every unicorn goes
             unicorns = null;
+        }
+        if (people != null) {
+            people.stop(); // what rides on them goes with them
         }
         if (wardrobe != null) {
             wardrobe.stop(); // every inventory left without dress-up's things; the mirror down
@@ -3016,6 +3023,11 @@ public final class HomeCraftManagement extends JavaPlugin {
     /** 0.41.0: HCM's models in CraftBridge's pack, or null before enable. */
     public com.dierks.homecraft.pack.PackModels packModels() {
         return packModels;
+    }
+
+    /** HCM's own people as whoever has the pack sees them ({@code null} before they are started). */
+    public com.dierks.homecraft.people.PeopleLooks people() {
+        return people;
     }
 
     /** The Family Feast (0.38.6), or null before enable / after disable. */

@@ -14,6 +14,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Pose;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.util.Vector;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -53,6 +54,8 @@ public final class NpcBodies {
         Pose pose = Pose.STANDING;
         boolean hidden;
         boolean wings;
+        /** Where a glider was put last, for how fast it goes. */
+        Location flown;
         /** This server would not seat it: it is shown standing (and isn't asked to sit again). */
         boolean standsOnly;
     }
@@ -118,6 +121,7 @@ public final class NpcBodies {
             b.looksVersion = -1;
             b.pose = Pose.STANDING;
             b.wings = false;
+            b.flown = null;
             b.hidden = false;
             forgetShown(b.mannequin);
             e = m;
@@ -161,11 +165,13 @@ public final class NpcBodies {
         }
         m.setRotation(at.getYaw(), at.getPitch());
         posed(m, b, pose);
+        speed(m, b, at);
         boolean inWall = hideInWalls && solid(at);
         if (inWall != b.hidden) {
             m.setInvisible(inWall);
             m.setCustomNameVisible(!inWall);
             b.hidden = inWall;
+            NpcLook.again(npcs, m); // hair and clothes are seen on the invisible: they go and come with it
         }
         dress(m, b, npc, level);
         return m;
@@ -207,11 +213,16 @@ public final class NpcBodies {
         Pose want = pose == null ? Pose.STANDING : pose;
         boolean wings = want == Pose.FALL_FLYING;
         if (wings != b.wings) {
-            m.getEquipment().setChestplate(wings ? new ItemStack(Material.ELYTRA) : null);
+            m.getEquipment().setChestplate(wings ? wings() : null);
             if (m instanceof org.bukkit.entity.Mob) { // never for a mannequin: the server refuses it (see hold)
                 m.getEquipment().setChestplateDropChance(0f);
             }
             b.wings = wings;
+            NpcLook.again(npcs, m); // everybody was just told of the wings, or that there is nothing on its back
+        }
+        if (wings != m.isGliding()) {
+            // the pose alone is a swimmer's: crawling through the air with folded wings; gliding, it spreads them
+            m.setGliding(wings);
         }
         if (want == b.pose) {
             return;
@@ -228,6 +239,28 @@ public final class NpcBodies {
         b.pose = want;
     }
 
+    /**
+     * A glider has the speed it is moved at: a client draws the legs of one without any speed running, and lays its wings
+     * back the steeper it dives. It is put on its path again every tick, so it never goes anywhere by it.
+     */
+    private static void speed(Mannequin m, Body b, Location at) {
+        if (b.wings) {
+            Vector v = b.flown == null ? new Vector() : at.toVector().subtract(b.flown.toVector());
+            m.setVelocity(v.lengthSquared() > 16 ? new Vector() : v); // back to a checkpoint is no flight
+            b.flown = at.clone();
+        } else if (b.flown != null) {
+            m.setVelocity(new Vector());
+            b.flown = null;
+        }
+    }
+
+    /** What a glider wears: wings that a second of flying never wears down (each wear would be told to every viewer). */
+    private static ItemStack wings() {
+        ItemStack it = new ItemStack(Material.ELYTRA);
+        it.editMeta(meta -> meta.setUnbreakable(true));
+        return it;
+    }
+
     /** Its name, the gear, "NPC" and its stars, and its skin, whenever they change. */
     private void dress(Mannequin m, Body b, CpuPlayer npc, CpuLevel level) {
         String looks = npc.key() + ":" + level;
@@ -237,6 +270,7 @@ public final class NpcBodies {
         m.customName(Text.of("&f" + npcs.name(npc) + " &7" + CpuRoster.MARKER));
         m.setDescription(Text.of("&7" + CpuRoster.MARKER + " " + CpuRoster.WORD + " &e" + level.starText()));
         m.setProfile(npcs.profile(npc));
+        NpcLook.wear(npcs, npc, m);
         b.looks = looks;
         b.looksVersion = npcs.looksVersion();
     }

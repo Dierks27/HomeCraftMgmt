@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.76.0-play-your-flute`
+- **Version:** `0.77.0-real-people`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,20 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.77.0: real people.** The owner's daughter looked at Santa, then at her dad, and said "no it's not": he was a default player in red
+leather. Now everybody has a face, hair and clothes of their own, painted by hand and made of real shapes.
+- **Santa** has a big white beard, a round belly, a floppy hat and his bell; **the Elf** has pointed ears and curled red shoes.
+- **The regulars** are the people they always were, better made, each with one thing a child can point at: Biscuit a biscuit on his
+  headband, Wren a small brown bird on her head, Mabel a daisy, Ozzie a lilac quiff and gold stars, Tansy round yellow glasses.
+  **Pip is untouched.** A skin the owner chose for one of them stays. **Lady Thimble** is a dressmaker with a braid, a measuring
+  tape and scissors, and the eight dancers at the ball are eight different people. The princess dresses have their own mark on the chest.
+- **Courier:** whoever waits for a parcel is a person dressed for the country (they were villagers), and stands outside beside the door;
+  they used to stand behind it. A villager already waiting in the world still takes the parcel.
+- **Races on foot and with wings:** players and NPCs start beside each other, not inside each other's heads, and flying NPCs glide on
+  spread wings. **Hide and Seek:** a helper behind something closed no longer sticks out of it.
+- All of it is in the server's resource pack. Without the pack (and on Bedrock) the regulars, the dancers and Santa look as before, and a
+  courier's customer is a plain figure in dyed leather. No change to the config or the database; going back to 0.76.0 works.
 
 **0.76.0: play your flute.** The owner watched his daughter play alone for 35 minutes and wrote down what she couldn't work out: a unicorn
 that was "nowhere to be found", animals she tapped because she loves them, a dance that was "just gone", a crown game nobody understood,
@@ -5488,7 +5502,7 @@ stars, nothing they do is real, and each player's NPC setting (and a parent's lo
 Computer players for when the server is quiet. The owner chose the wording: they are **NPCs**, and their name always
 carries a gear and their level in stars, **Tansy ⚙ ★★★**, so nobody, Lilah included, mistakes one for a real player.
 
-| NPC | Level | How they play | Skin (built-in) |
+| NPC | Level | How they play | Skin (built-in; since 0.77.0 all but Pip have a look of their own with the pack) |
 |---|---|---|---|
 | Pip | ★ easy | chatty: waves and cheers most | Sunny |
 | Biscuit | ★ easy | has a favourite racer (the Rabbit) | Kai |
@@ -6906,8 +6920,8 @@ collapsing.
 - **Dropping a run doesn't spend the slot.** Runs expire after 60 minutes and the
   band comes back either way. All of it is off in an economy-disabled world.
 
-**The destination.** As you get near the drop-off, a small house appears with a
-villager outside it — right-click them to hand the crate over. The houses are
+**The destination.** As you get near the drop-off, a small house appears with
+somebody waiting beside its door (a person dressed for the country; a villager before 0.77.0) — right-click them to hand the crate over. The houses are
 vanilla village buildings picked to match the biome, so there's nothing extra to
 install, and every structure key is checked once at startup (Mojang renames them
 between versions; anything missing is dropped with a warning naming it).
@@ -6992,8 +7006,8 @@ Commissioned house builds drop into `courier.buildings` as `.nbt` files in
 non-empty list replaces the vanilla set rather than adding to it.
 
 **Verify:** `/hcm courier` → take a local run → walk to the coordinates it gives
-you → the house should already be there when it comes into view → right-click the
-villager → **Hand over the crate**. Walk away and come back after the linger and
+you → the house should already be there when it comes into view → right-click whoever
+waits there → **Hand over the crate**. Walk away and come back after the linger and
 the field should be bare again. Try the same run in a creative world and it should
 refuse; fly it with elytra and the fee should be visibly smaller. To check the
 cleanup path properly: take a run, walk out to it, then abandon it from the job

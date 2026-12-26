@@ -9,7 +9,7 @@ import org.bukkit.entity.Mannequin;
 
 /**
  * An NPC player's mannequin as the person it is ({@link Regulars}), for whoever is drawn HCM's pack; everybody else, and the
- * figure itself, keep the skin its profile names. Pip, and an NPC whose skin the owner chose, are left exactly as they are.
+ * figure itself, keep the skin its profile names. An NPC whose skin the owner chose is left exactly as it is.
  * Main thread only.
  */
 public final class NpcLook {

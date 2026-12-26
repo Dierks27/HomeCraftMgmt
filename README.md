@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.77.1-lamb-and-lantern`
+- **Version:** `0.77.2-hi-pip`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -251,6 +251,10 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.77.2: hi, Pip.** Pip is the same boy drawn finer, as his friend's dad chose from a picture: same hair, eyes, shirt, dungarees and grey
+arm; new are the ends of his smile, blinking, seams and folds. Without the pack he is the built-in Sunny as ever, and a skin the owner chose
+for him wins.
 
 **0.77.1: lamb and lantern.** What the new people hold can be told at a glance (a lamb, a big horseshoe, a bow, a lantern, a bunch of
 carrots, Santa's bell in his mitten), they are finished from behind and from the side (Santa's sack hangs on straps), and the gentleman in the
@@ -5506,7 +5510,7 @@ stars, nothing they do is real, and each player's NPC setting (and a parent's lo
 Computer players for when the server is quiet. The owner chose the wording: they are **NPCs**, and their name always
 carries a gear and their level in stars, **Tansy ⚙ ★★★**, so nobody, Lilah included, mistakes one for a real player.
 
-| NPC | Level | How they play | Skin (built-in; since 0.77.0 all but Pip have a look of their own with the pack) |
+| NPC | Level | How they play | Skin (built-in; since 0.77.0, Pip 0.77.2, each has a look of their own with the pack) |
 |---|---|---|---|
 | Pip | ★ easy | chatty: waves and cheers most | Sunny |
 | Biscuit | ★ easy | has a favourite racer (the Rabbit) | Kai |

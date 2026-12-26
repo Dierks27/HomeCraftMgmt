@@ -7,8 +7,8 @@ import java.util.stream.Stream;
  * Everybody of HCM's own ({@link Person}). Their art is {@code pack.PeopleArt}'s, a class each; {@link PeopleLooks} puts it on
  * a figure.
  *
- * <p><b>Pip is not here, and never will be:</b> he keeps the skin he has always had (the owner: "Please don't change Pip, she
- * has really grown to like him"). {@code PeopleTest} pins it.
+ * <p><b>Pip is still Pip:</b> the owner's daughter says hi to him every time she sees him, so he may be drawn finer but never
+ * made a stranger. His built-in skin, his name and his settings stay as they always were; {@code PeopleTest} pins it.
  */
 public final class People {
 

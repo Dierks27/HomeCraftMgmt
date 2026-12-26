@@ -14,13 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RegularsTest {
 
     @Test
-    void fiveOfTheSixArePeopleOfOursAndPipIsNot() {
+    void allSixArePeopleOfOurs() {
         for (CpuPlayer npc : CpuRoster.ALL) {
             Person who = Regulars.of(npc, npc.skin());
-            if (npc.key().equals("pip")) {
-                assertNull(who, "Pip stays Pip");
-                continue;
-            }
             assertNotNull(who, npc.key());
             assertEquals(npc.key(), who.id());
             assertTrue(People.ALL.contains(who));
@@ -28,9 +24,9 @@ class RegularsTest {
             assertTrue(who.head(), "hair");
             assertFalse(who.body(), "they sit, fly and sneak: nothing rides on them");
             assertFalse(who.hand(), "what they hold in a game stays in their hand");
-            assertFalse(who.chest().startsWith("dress_"), "nobody running a race takes a skirt's small steps");
+            assertFalse(who.chest() != null && who.chest().startsWith("dress_"), "nobody running a race takes a skirt's small steps");
         }
-        assertEquals(CpuRoster.ALL.size() - 1, Regulars.ALL.size());
+        assertEquals(CpuRoster.ALL.size(), Regulars.ALL.size());
     }
 
     /** "An owner who chose a skin for one keeps it": a person of ours would hide it. */

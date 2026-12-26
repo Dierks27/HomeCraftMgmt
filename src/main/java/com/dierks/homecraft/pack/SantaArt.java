@@ -22,6 +22,8 @@ final class SantaArt {
     private static final int DEEP = 0x9C1018;
     private static final int FUR = 0xFFFFFF;
     private static final int BEARD = 0xFFFFFF;
+    /** His white is white in the Clubhouse as well, not grey. */
+    private static final int WHITE_LIGHT = 15;
     private static final int BLACK = 0x26242B;
     private static final int GOLD = 0xF2BC2E;
     private static final int SACK = 0x9A6B3C;
@@ -78,9 +80,9 @@ final class SantaArt {
 
     private static Sculpt head() {
         Sculpt s = new Sculpt(Sculpt.On.HEAD);
-        int beard = s.curls(BEARD, 0.9, 21);
-        int soft = s.hair(shade(BEARD, 0.97), 0.55, 22);
-        int fur = s.fur(FUR, 23);
+        int beard = s.bright(s.curls(BEARD, 0.9, 21), WHITE_LIGHT);
+        int soft = s.bright(s.hair(shade(BEARD, 0.97), 0.55, 22), WHITE_LIGHT);
+        int fur = s.bright(s.fur(FUR, 23), WHITE_LIGHT);
         int red = s.cloth(RED, 24);
         int deep = s.cloth(DEEP, 25);
         int nose = s.plain(0xF29C86);
@@ -165,7 +167,7 @@ final class SantaArt {
     private static Sculpt body() {
         Sculpt s = new Sculpt(Sculpt.On.BODY);
         int red = s.cloth(RED, 31);
-        int fur = s.fur(FUR, 32);
+        int fur = s.bright(s.fur(FUR, 32), WHITE_LIGHT);
         int belt = s.stuff((x, y) -> shade(BLACK, 1 + (y % 6 == 0 ? 0.25 : 0) + (speck(x, y, 5) % 5 - 2) * 0.02));
         int gold = s.metal(GOLD);
         int sack = s.stuff((x, y) -> shade(SACK, 1 + ((x + y) % 2 == 0 ? 0.05 : -0.04) + (speck(x / 3, y / 5, 7) % 5 - 2) * 0.03));

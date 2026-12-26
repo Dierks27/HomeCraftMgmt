@@ -3,8 +3,10 @@ package com.dierks.homecraft.pack;
 import com.dierks.homecraft.pack.DressArt.Tex;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import static com.dierks.homecraft.pack.DressArt.speck;
 import static com.dierks.homecraft.pack.Paint.shade;
@@ -53,6 +55,8 @@ final class Sculpt {
     private final Tex sheet = new Tex(SHEET, SHEET);
     private int stuffs;
     private final List<Box> boxes = new ArrayList<>();
+    /** The stuffs that are as bright in a room as by day, and how bright (0 to 15). */
+    private final Map<Integer, Integer> bright = new HashMap<>();
     /** The closed eyes, and the ticks from one blink to the next; none when null. */
     private int[] lids;
     private int[] blinks = {};
@@ -78,6 +82,15 @@ final class Sculpt {
             }
         }
         return n;
+    }
+
+    /**
+     * {@code stuff} is never darker than in this much light (0 to 15), and is still shaded by its shape: white fur and hair, which
+     * are grey in a room otherwise. Only for who stands in rooms: outside by night it would glow.
+     */
+    int bright(int stuff, int light) {
+        bright.put(stuff, light);
+        return stuff;
     }
 
     /** One colour with a hardly seen grain. */
@@ -271,6 +284,9 @@ final class Sculpt {
             face(faces, "up", b.stuff, b.x0, b.z0, w, d);
             face(faces, "down", b.stuff, b.x0, -b.z1, w, d);
             element(el, a, faces);
+            if (bright.containsKey(b.stuff)) {
+                el.append(",\"light_emission\":").append(bright.get(b.stuff));
+            }
             if (b.rx != 0 || b.ry != 0 || b.rz != 0) {
                 el.append(",\"rotation\":{\"origin\":[").append(num(b.px + 8)).append(',').append(num(b.py + 8 - up)).append(',')
                         .append(num(b.pz + 8)).append("],\"x\":").append(num(b.rx)).append(",\"y\":").append(num(b.ry))

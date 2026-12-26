@@ -117,7 +117,7 @@ final class SantaArt {
                     {4.35, 4.6, -1.6, 1.25}, {4.5, 3.2, -2.3, 1.4}, {4.55, 1.8, -3.0, 1.5}, {4.6, 0.2, -3.8, 1.55},
                     {4.3, -1.5, -4.4, 1.5}, {3.6, -3.1, -5.0, 1.45}, {2.6, -4.6, -5.6, 1.4}, {1.3, -5.8, -6.0, 1.3},
                     {3.2, 0.7, -5.7, 1.45}, {3.0, -1.1, -6.0, 1.45}, {2.1, -2.7, -6.5, 1.45}, {1.0, -4.3, -6.8, 1.35},
-                    {1.2, -0.9, -6.7, 1.35}};
+                    {1.3, -1.9, -6.7, 1.3}};
             for (int i = 0; i < curls.length; i++) {
                 double[] c = curls[i];
                 double off = side > 0 ? 0 : 0.22 * (i % 3 - 1); // not quite the same on both sides
@@ -126,10 +126,12 @@ final class SantaArt {
         }
         s.curl(0, -2.6, -6.9, 1.25, 20, soft).curl(0.1, -6.6, -5.9, 1.2, 40, beard);
         // his laugh: an open mouth with a tongue, between the moustache and the beard
-        s.block(0, 0.95, -6.35, 2.8, 1.3, 0.6, s.plain(0x6E2028)).block(0, 0.6, -6.5, 1.8, 0.6, 0.5, s.plain(0xE0685F));
+        int mouth = s.plain(0x6E2028);
+        s.block(0, 1.15, -6.5, 3.6, 0.9, 0.8, mouth).block(0, 0.75, -6.5, 2.8, 1.3, 0.85, mouth).block(0, 0.4, -6.5, 1.8, 1.4, 0.9, mouth);
+        s.block(0, 0.05, -6.6, 1.5, 0.6, 0.9, s.plain(0xE0685F)); // deepest in the middle: a smile
         // the moustache: two sweeps from under the nose, their ends curled up
         for (int side = -1; side <= 1; side += 2) {
-            s.turned(0, side * 8, side * -16, side * 0.3, 2.4, -5.8);
+            s.turned(0, side * 8, side * -12, side * 0.3, 2.4, -5.8);
             s.block(side * 1.3, 2.05, -6.2, 2.5, 1.35, 1.7, soft).straight();
             s.curl(side * 3.2, 1.35, -5.9, 1.05, side * 20, soft);
             s.curl(side * 4.3, 1.75, -5.3, 0.85, side * 45, soft);

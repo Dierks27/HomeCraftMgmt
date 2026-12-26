@@ -73,7 +73,7 @@ final class FaceArt {
                 p.dot(out, TOP, line).dot(out, TOP - 1, line);
             }
             if (f.age == 2) {
-                p.dot(out, TOP + 2, shade(f.skin, 0.8)).dot(out, TOP, shade(f.skin, 0.84));
+                p.dot(out, TOP + 2, shade(f.skin, 0.84)).dot(out, TOP + 4, shade(f.skin, 0.86));
             }
             for (int i = 0; f.brows > 0 && i < WIDE; i++) {
                 boolean end = side == 0 ? i == 0 : i == WIDE - 1;
@@ -125,7 +125,7 @@ final class FaceArt {
     }
 
     private static int lash(Face f) {
-        return f.lashes ? 0x1A1014 : f.age == 2 ? shade(f.skin, 0.68) : shade(f.brow, 0.6);
+        return f.lashes ? 0x1A1014 : f.age == 2 ? shade(f.skin, 0.8) : shade(f.brow, 0.6);
     }
 
     /** {@code o} of the way from {@code a} to {@code b}. */

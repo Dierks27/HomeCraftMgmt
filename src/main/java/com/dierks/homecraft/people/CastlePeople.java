@@ -1,6 +1,7 @@
 package com.dierks.homecraft.people;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * The castle's guests and the Clubhouse's Elf ({@link Person}; their art is {@code pack.DancersArt} and {@code pack.ElfArt}).
@@ -45,11 +46,19 @@ public final class CastlePeople {
     /** The Elf ({@code ClubElf}): pointed ears, big eyes, a green coat with bells, curled shoes. */
     public static final Person ELF = new Person("elf", true, true, true, false, "person_elf", null, "person_elf");
 
+    /** Who waits at the door for a parcel ({@code courier.BuildingService}), by the kind of country; their clothes are on their skins. */
+    public static final List<Person> CUSTOMERS = List.of(customer("door_desert", false), customer("door_savanna", true),
+            customer("door_taiga", false), customer("door_snowy", true), customer("door_plains", true));
+
     public static final List<Person> DANCERS = List.of(BLUE, MIDNIGHT, PINK, ROSE, YELLOW, DINNER, RAINBOW, STRAW);
-    public static final List<Person> ALL = List.of(BLUE, MIDNIGHT, PINK, ROSE, YELLOW, DINNER, RAINBOW, STRAW, WINDOW_PURPLE,
-            WINDOW_GREEN, WINDOW_YELLOW, WINDOW_RAINBOW, WINDOW_TUXEDO, WINDOW_PRINCE, ELF);
+    public static final List<Person> ALL = Stream.of(DANCERS, List.of(WINDOW_PURPLE, WINDOW_GREEN, WINDOW_YELLOW, WINDOW_RAINBOW,
+            WINDOW_TUXEDO, WINDOW_PRINCE, ELF), CUSTOMERS).flatMap(List::stream).toList();
 
     private CastlePeople() {
+    }
+
+    private static Person customer(String id, boolean slim) {
+        return new Person(id, slim, true, false, false, null, null, null);
     }
 
     private static Person lady(String id, String gown, String skirt, String shoes) {

@@ -1,7 +1,5 @@
 package com.dierks.homecraft.courier;
 
-import org.bukkit.entity.Villager;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -60,28 +58,6 @@ public record BuildingTemplate(Source source, String key, int weight, List<Biome
                 return TAIGA;
             }
             return PLAINS;
-        }
-
-        /** The trade the recipient practises here. Flavour, and a hint at where you are. */
-        public Villager.Profession profession() {
-            return switch (this) {
-                case DESERT -> Villager.Profession.LEATHERWORKER;
-                case SAVANNA -> Villager.Profession.SHEPHERD;
-                case TAIGA -> Villager.Profession.FLETCHER;
-                case SNOWY -> Villager.Profession.LIBRARIAN;
-                case PLAINS -> Villager.Profession.FARMER;
-            };
-        }
-
-        /** The village style villagers here are born into, so the skin matches the house. */
-        public Villager.Type villagerType() {
-            return switch (this) {
-                case DESERT -> Villager.Type.DESERT;
-                case SAVANNA -> Villager.Type.SAVANNA;
-                case TAIGA -> Villager.Type.TAIGA;
-                case SNOWY -> Villager.Type.SNOW;
-                case PLAINS -> Villager.Type.PLAINS;
-            };
         }
     }
 

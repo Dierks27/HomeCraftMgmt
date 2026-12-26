@@ -73,7 +73,7 @@ public final class PeopleArt {
             case "ozzie" -> OzzieArt.made();
             case "tansy" -> TansyArt.made();
             case "elf" -> ElfArt.made();
-            default -> DancersArt.made(p.id());
+            default -> p.id().startsWith("door_") ? CustomersArt.made(p.id()) : DancersArt.made(p.id());
         };
     }
 

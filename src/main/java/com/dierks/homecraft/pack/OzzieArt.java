@@ -189,7 +189,7 @@ final class OzzieArt {
         s.face(FaceArt.front(skin())).lids(FaceArt.lids(FACE), 69, 113, 52);
 
         s.lit(true);
-        s.block(0, 2.8, -4.25, 1.2, 1.0, 0.7, s.plain(shade(SKIN, 1.12)));
+        s.nose(2.75, 1.6, 0.85, 0.45, s.plain(shade(SKIN, 1.12)));
         // the quiff: fat locks that rise from his brow, each a little higher, and break over to his left like a wave
         double[][] wave = {{3.7, 1.9, 1.7, -6}, {2.5, 2.9, 1.9, 2}, {1.1, 3.7, 2.1, 8}, {-0.4, 4.1, 2.2, 15}, {-1.9, 3.7, 2.2, 25}, {-3.1, 2.9, 2.0, 38},
                 {-3.9, 2.0, 1.7, 54}};

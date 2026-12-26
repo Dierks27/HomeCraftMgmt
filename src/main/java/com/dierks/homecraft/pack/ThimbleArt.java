@@ -281,7 +281,7 @@ final class ThimbleArt {
         // what is seen from before is in full light: her nose, her cheeks, the fringe, the locks that frame her face
         s.lit(true);
         int nose = s.plain(shade(SKIN, 1.1));
-        s.block(0, 2.75, -4.2, 1.0, 0.7, 0.6, nose);
+        s.nose(2.75, 1.4, 0.7, 0.4, nose);
         // the fringe: parted at her left, swept over in three fat waves, the last tucked behind her right temple
         s.block(0, 7.9, -4.4, 8.6, 1.2, 0.9, hair);
         s.turned(0, 0, -11, 0.6, 7.7, -4.5);

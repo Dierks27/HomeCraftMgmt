@@ -16,6 +16,9 @@ final class Crowns {
     /** The Wardrobe's units to one of the player's pixels. */
     private static final double UNIT = 1.6;
 
+    /** The star tiara's band: the Wardrobe's blue, as deep as it takes to be seen against the sky. */
+    private static final int STAR_BAND = 0x3F86E4;
+
     private Crowns() {
     }
 
@@ -30,7 +33,28 @@ final class Crowns {
         Shape3 shape = DressArt.shape(piece);
         boolean felt = piece.startsWith("hat_");
         Map<Integer, Integer> stuffs = new HashMap<>();
+        boolean tiara = piece.startsWith("tiara_") && !piece.equals("tiara_rose");
+        if (tiara) { // its band goes round the hair in a bow, not in three straight bars that stand off it
+            boolean star = piece.equals("tiara_star");
+            int band = star ? s.plain(STAR_BAND) : s.metal(DressArt.SILVER);
+            int edge = s.plain(star ? Paint.shade(STAR_BAND, 0.7) : DressArt.SILVER_DARK);
+            stuffs.put(shape.swatches()[0], band);
+            stuffs.put(shape.swatches()[1], edge);
+            double z = -5.4 / UNIT * grow + back;
+            double y = 6.6 / UNIT + 4 + up;
+            for (double[] e : new double[][]{{y, y + 0.85, 0.7, band}, {y - 0.25, y + 0.15, 0.8, edge}}) {
+                s.lit(true).belt(e[0], e[1], e[2], 0, (int) e[3], new double[]{-4.1, z + 1.1}, new double[]{-2.4, z + 0.35},
+                        new double[]{2.4, z + 0.35}, new double[]{4.1, z + 1.1}).lit(false);
+                for (int side = -1; side <= 1; side += 2) {
+                    s.belt(e[0], e[1], e[2], 0, (int) e[3], new double[]{side * 4.1, z + 1.1}, new double[]{side * 4.6, z + 2.8},
+                            new double[]{side * 4.6, z + 5}, new double[]{side * 4.2, z + 7});
+                }
+            }
+        }
         for (Box b : shape.boxes()) {
+            if (tiara && b.y1() < 16) {
+                continue;
+            }
             int rgb = shape.swatches()[b.swatch()];
             int stuff = stuffs.computeIfAbsent(rgb, c -> c == DressArt.GOLD || c == DressArt.SILVER ? s.metal(c)
                     : felt ? s.cloth(c, 60 + stuffs.size()) : s.plain(c));
@@ -72,6 +96,24 @@ final class Crowns {
         double back = z - Math.cos(a) * hz;
         s.lit(Math.abs(to) < Math.toRadians(31)).turned(0, -Math.toDegrees(to), 0, x, 0, back);
         return new double[]{x, back};
+    }
+
+    /**
+     * The Wardrobe's top hat on a head of hair: a round brim that covers all of the square
+     * head under it; the red band, the crown that is wider at its top, a light on the silk.
+     *
+     * @param y the brim's lower edge
+     */
+    static void topHat(Sculpt s, double y) {
+        int silk = s.cloth(0x232531, 60);
+        int trim = s.cloth(0x3A3E50, 61);
+        int red = s.cloth(0xB0203A, 62);
+        s.drum(y, y + 0.7, 6.4, -6.2, 6.4, trim);
+        s.box(-4.7, y + 0.03, -4.8, 4.7, y + 1.4, 4.8, silk);
+        s.drum(y + 0.7, y + 2.3, 4.95, -4.95, 4.95, red);
+        s.drum(y + 2.2, y + 6.4, 4.7, -4.7, 4.7, silk);
+        s.drum(y + 6.3, y + 7.5, 5.1, -5.1, 5.1, trim).drum(y + 7.4, y + 7.7, 4.4, -4.4, 4.4, silk);
+        s.lit(true).block(1.9, y + 4.3, -4.72, 0.8, 3.4, 0.2, s.plain(0x5A607C)).lit(false);
     }
 
     /** The Wardrobe's gold crown, worn in hair: a round band, eight points with a ball on each, its red stone and blue ones. */

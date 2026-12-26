@@ -147,7 +147,7 @@ final class TansyArt {
         s.face(FaceArt.front(skin())).lids(FaceArt.lids(FACE), 118, 71, 40);
 
         s.lit(true);
-        s.block(0, 2.7, -4.2, 1.1, 0.8, 0.6, s.plain(shade(SKIN, 1.12)));
+        s.nose(2.7, 1.5, 0.75, 0.4, s.plain(shade(SKIN, 1.12)));
         // her glasses: two big round rings and a bridge
         for (int side = -1; side <= 1; side += 2) {
             double x = side * 2.05;

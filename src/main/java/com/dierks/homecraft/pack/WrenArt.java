@@ -175,7 +175,7 @@ final class WrenArt {
         s.face(FaceArt.front(skin())).lids(FaceArt.lids(FACE), 91, 64, 109);
 
         s.lit(true);
-        s.block(0, 2.75, -4.2, 0.9, 0.9, 0.6, s.plain(shade(SKIN, 1.12)));
+        s.nose(2.75, 1.4, 0.8, 0.4, s.plain(shade(SKIN, 1.12)));
         s.block(0, 8.1, -4.3, 8.8, 2.2, 0.6, hair);
         // parted in the middle: from there two smooth sweeps, then long locks down beside her face
         for (int side = -1; side <= 1; side += 2) {

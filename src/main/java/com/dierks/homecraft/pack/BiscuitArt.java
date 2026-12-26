@@ -180,7 +180,7 @@ final class BiscuitArt {
         s.face(FaceArt.front(skin())).lids(FaceArt.lids(FACE), 83, 47, 101);
 
         s.lit(true);
-        s.block(0, 2.75, -4.2, 1.0, 0.8, 0.6, s.plain(0xF2B380));
+        s.nose(2.75, 1.5, 0.8, 0.4, s.plain(0xF2B380));
         // the band goes round over his brow, a little askew as everything on him, the biscuit on it, bitten
         s.turned(0, 0, 3, 0, 7.2, 0);
         s.block(0, 7.2, -4.75, 9.6, 1.2, 0.7, red);
@@ -220,23 +220,22 @@ final class BiscuitArt {
         s.box(-4.4, 5.0, -3.8, 4.4, 8.7, 4.6, hair);
         s.drum(8.3, 9.4, 3.9, -4.0, 4.1, hair);
         s.box(-4.35, 0.6, -1.2, 4.35, 6.0, 4.6, hair);
-        double[][] rows = {{-0.8, 5.7, 13, 96}, {0.9, 6.0, 14, 70}, {2.6, 6.0, 14, 62}, {4.3, 5.9, 14, 58}, {5.9, 5.8, 14, 54}, {7.8, 5.3, 13, 40}, {8.9, 4.2, 11, 30}, {9.8, 2.6, 8, 0}, {10.4, 1.0, 4, 0}};
         int[] straws = {light, hair, gold};
+        s.fall(8.2, -1.0, 4.85, -4.2, 5.1, 20, 62, 1.6, light, hair, light, gold, hair);
+        s.fall(5.6, -0.4, 5.6, -4.7, 5.8, 15, 70, 1.4, hair, light, gold); // shaggier below
+        double[][] rows = {{8.4, 4.5, 11, 30}, {9.5, 3.0, 9, 0}, {10.3, 1.3, 5, 0}}; // the crown, tousled
         for (int r = 0; r < rows.length; r++) {
             double[] row = rows[r];
             int n = (int) row[2];
             for (int i = 0; i < n; i++) {
                 double to = 360.0 * (i + r % 2 * 0.5) / n;
-                double off = Math.abs(Math.IEEEremainder(to, 360));
-                if (off < row[3]) {
+                if (Math.abs(Math.IEEEremainder(to, 360)) < row[3]) {
                     continue;
                 }
                 double a = Math.toRadians(to);
                 int k = DressArt.speck(i, r, 7);
-                double out = row[1] + k % 3 * 0.18;
-                double w = 2 * Math.PI * row[1] / n * 1.22;
-                double lean = r > 5 ? 62 + r * 3 : 48;
-                s.plate(to, Math.sin(a) * out, row[0] + k % 4 * 0.2, 0.5 - Math.cos(a) * out, w, 3.3, 0.8, lean, k % 5 * 5 - 10, straws[k % 3]);
+                double out = row[1] + k % 3 * 0.15;
+                s.plate(to, Math.sin(a) * out, row[0] + k % 4 * 0.12, 0.4 - Math.cos(a) * out, 2 * Math.PI * row[1] / n * 1.22, 3.0, 0.4, 62 + r * 7, k % 5 * 5 - 10, straws[k % 3]);
             }
         }
         // where he slept on it
@@ -244,12 +243,14 @@ final class BiscuitArt {
                 .lock(0.6, 9.8, 1.5, 1.4, 2.2, 1.2, 160, 0, 10, gold);
 
         // the band's way round, and its knot behind with two ends that hang
+        // close to his hair, one piece from the front all round
+        double[][] way = {{4.5, -4.75}, {5.4, -3.7}, {5.75, -1.6}, {5.75, 1.6}, {5.2, 4.0}, {3.6, 5.7}, {0, 6.2}};
         for (int side = -1; side <= 1; side += 2) {
-            s.block(side * 5.6, 7.1, 0.2, 0.7, 1.3, 8.0, red);
-        }
-        s.block(0, 7.0, 6.1, 8.6, 1.3, 0.8, red);
-        for (int side = -1; side <= 1; side += 2) {
-            s.turned(0, side * 45, 0, side * 5.0, 7.0, 5.2).block(side * 5.0, 7.0, 5.2, 2.8, 1.3, 0.8, red).straight();
+            double[][] w = new double[way.length][];
+            for (int i = 0; i < way.length; i++) {
+                w[i] = new double[]{side * way[i][0], way[i][1]};
+            }
+            s.belt(6.55, 7.75, 0.7, 0.05, red, w);
         }
         s.block(0, 7.0, 6.7, 1.8, 1.7, 1.2, knot);
         s.lock(1.0, 6.8, 6.9, 1.4, 5.4, 0.6, 14, 0, 18, red).lock(-1.0, 6.8, 6.9, 1.4, 4.6, 0.6, 18, 0, -20, red);

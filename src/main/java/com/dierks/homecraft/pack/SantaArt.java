@@ -124,6 +124,7 @@ final class SantaArt {
                 {4.0, -2.8, -5.3, 1.75, 22, 0}, {2.9, -4.7, -6.0, 1.7, 14, 1}, {1.4, -6.2, -6.6, 1.6, 6, 0},
                 {3.6, -0.7, -5.9, 1.4, 18, 0}, {2.3, -2.5, -6.6, 1.4, 12, 1}, {1.2, -4.4, -7.2, 1.45, 5, 0},
                 {2.4, -0.9, -5.6, 1.7, 0, 2}, {3.2, -3.6, -5.5, 1.9, 0, 2}, {1.5, -5.0, -6.3, 1.9, 0, 2}};
+        int white = s.bright(s.hair(0xE6DCCB, 0.6, 27), WHITE_LIGHT);
         int[] whites = {beard, soft, s.bright(s.hair(DEEP_WHITE, 0.6, 27), WHITE_LIGHT)};
         for (double[] c : puffs) {
             for (int side = -1; side <= 1; side += 2) {
@@ -139,11 +140,10 @@ final class SantaArt {
         s.puff(-7.3, 9.0, -1.6, 1.9, 1.4, 0, fur).puff(-7.9, 9.7, -2.0, 1.0, 1.2, 12, snow).puff(-6.7, 8.4, -2.1, 1.0, 1.2, -8, snow);
         s.lit(false);
 
-        // hair at the sides and behind, in three rows under the brim, down to his collar
-        s.drum(0.8, 7.6, 4.4, -4.0, 4.4, soft); // its corners off, or they come through the rows
-        for (int i = 0; i < 5; i++) {
-            s.ruffle(6.0 - 1.35 * i, 5.9, -5.4, 6.0, 14, 2.4, 0.5, 48, 48, 62, i % 2 == 0 ? new int[]{beard, soft} : new int[]{soft, beard});
-        }
+        // hair at the sides and behind: soft locks side by side from under the brim down to his collar
+        s.drum(0.8, 7.6, 4.7, -4.0, 4.8, soft); // its corners off, or they come through the locks
+        s.fall(7.6, 1.0, 5.2, -4.6, 5.4, 22, 62, 0.9, beard, soft, white);
+        s.fall(4.4, 0.2, 5.7, -4.6, 5.9, 18, 66, 0.8, soft, beard, beard); // and fuller below
         // what is behind the beard's locks: its round mass
         s.drum(-0.6, 2.4, 4.6, -5.0, 0, soft);
         s.drum(-2.6, -0.5, 4.5, -5.6, -0.6, soft);
@@ -152,12 +152,16 @@ final class SantaArt {
 
         // the hat: a rolled brim of fur, a soft crown that falls over to his left in one bow, and the bobble at its end
         s.drum(7.7, 10.0, 4.7, -4.7, 4.9, fur);
-        s.ruffle(7.5, 6.3, -6.1, 6.5, 14, 2.4, 0.5, 48, 48, 42, fur, snow).ruffle(8.8, 6.1, -5.9, 6.3, 14, 2.4, 0.5, 50, 50, 0, snow, fur);
-        s.tube(0.2, red, new double[]{0, 9.4, 4.6}, new double[]{0, 10.6, 4.5}, new double[]{-0.1, 11.8, 4.2},
+        s.fur(8.75, 5.8, -5.5, 6.0, 18, 1.35, 50, fur, snow);
+        s.tube(0.2, red, s.cloth(shade(RED, 0.74), 28), new double[]{0, 9.4, 4.6}, new double[]{0, 10.6, 4.5}, new double[]{-0.1, 11.8, 4.2},
                 new double[]{-0.5, 13.0, 3.8}, new double[]{-1.3, 14.1, 3.4}, new double[]{-2.4, 14.9, 3.0},
                 new double[]{-3.7, 15.2, 2.7}, new double[]{-5.0, 14.9, 2.4}, new double[]{-6.0, 14.1, 2.1},
                 new double[]{-6.7, 13.0, 1.8}, new double[]{-7.1, 11.8, 1.5}, new double[]{-7.2, 10.6, 1.2});
-        s.bobble(-7.3, 9.2, 0.2, 2.1, fur);
+        s.ball(-7.4, 9.1, 0.4, 1.7, fur);
+        for (int to = 90; to < 360; to += 90) { // round and white from every side
+            double a = Math.toRadians(to);
+            s.puff(-7.4 + Math.sin(a) * 1.2, 9.1, 0.4 - Math.cos(a) * 1.2, 2.0, 1.4, -s.lit(to), to == 180 ? snow : fur).lit(false);
+        }
         return s;
     }
 
@@ -192,7 +196,7 @@ final class SantaArt {
         s.drum(9.2, 11.0, 6.7, -6.6, 4.4, fur);
         s.ruffle(8.7, 8.1, -8.3, 5.8, 16, 3.2, 0.5, 48, 48, 0, fur).ruffle(10.3, 7.5, -7.8, 5.3, 16, 1.8, 0.5, 60, 60, 0, fur);
         // the cape: it goes round over his shoulders, so nobody sees how square they are
-        double[][] fall = {{24.0, 25.0, 6.4, 2.9}, {23.3, 24.3, 8.0, 3.2}, {22.4, 23.6, 9.2, 3.5}, {20.8, 22.7, 9.9, 3.7}};
+        double[][] fall = {{24.0, 25.0, 6.4, 2.9}, {23.3, 24.3, 7.9, 3.2}, {22.4, 23.6, 8.9, 3.4}, {20.4, 22.7, 9.4, 3.5}};
         for (double[] f : fall) {
             s.drum(f[0], f[1], f[2], -f[3], f[3], cape); // shallow before him: his beard goes over it when he looks aside
         }
@@ -220,23 +224,26 @@ final class SantaArt {
         return s;
     }
 
-    /** The golden bell he rings, with a red bow. */
+    /** The golden bell he rings: its wooden handle in his mitten, the bell swung out from his coat, so one sees all of it. */
     private static Sculpt bell() {
         Sculpt s = new Sculpt(Sculpt.On.HAND);
         int gold = s.metal(GOLD);
-        int dark = s.plain(0xB07A12);
-        int wood = s.plain(0x7A4A2A);
-        int red = s.cloth(RED, 51);
-        s.block(0, 0.3, 0, 1.0, 3.2, 1.0, wood);
-        s.drum(-2.0, -1.0, 1.2, -1.2, 1.2, gold);
-        s.drum(-3.6, -1.8, 1.7, -1.7, 1.7, gold);
-        s.drum(-4.8, -3.4, 2.1, -2.1, 2.1, gold);
-        s.drum(-5.5, -4.7, 2.6, -2.6, 2.6, dark);
-        s.ball(0, -5.7, 0, 0.7, wood);
-        for (int side = -1; side <= 1; side += 2) {
-            s.turned(0, 0, side * 18, 0, -1.2, -1.4).block(side * 1.2, -1.2, -1.6, 1.8, 1.3, 0.6, red).straight();
-        }
-        s.block(0, -1.2, -1.8, 0.7, 0.8, 0.6, red);
+        int light = s.plain(0xFFE48A);
+        int dark = s.plain(0xC98A1C);
+        int inside = s.plain(0x7A4E12);
+        int wood = s.plain(0x9A5F34);
+        CustomersArt.fist(s, 0x2F8F4E, 2.05, 1.35);
+        double z = -3.1;
+        s.lit(true).turned(16, 0, 24, 0, 1.4, z);
+        s.block(0, 1.2, z, 1.2, 3.8, 1.2, wood).block(0, 3.3, z, 1.8, 1.0, 1.8, wood);
+        s.drum(-1.6, -0.6, 1.3, z - 1.3, z + 1.3, dark);
+        s.drum(-3.0, -1.4, 2.0, z - 2.0, z + 2.0, gold);
+        s.drum(-4.9, -2.8, 2.4, z - 2.4, z + 2.4, gold);
+        s.drum(-6.0, -4.7, 3.0, z - 3.0, z + 3.0, gold);
+        s.drum(-6.7, -5.9, 3.5, z - 3.5, z + 3.5, dark);
+        s.block(1.0, -3.4, z - 2.4, 0.6, 3.0, 0.4, light);
+        s.block(0, -6.9, z, 4.6, 0.4, 4.6, inside).block(0, -7.5, z, 1.5, 1.4, 1.5, wood);
+        s.straight().lit(false);
         return s;
     }
 

@@ -112,6 +112,8 @@ final class Sculpt {
     private Light light = Light.SHADE;
     /** The stuff of the tops and bottoms of what is added now, or -1: the same as its sides. */
     private int ends = -1;
+    /** The lids are drawn in the head's own light, for a face that is only on the skin. */
+    private boolean plainLids;
 
     /** The turn everything added now gets, about a point: a whole lock, a hat's tip. */
     private double[] turn = {0, 0, 0, 0, 0, 0};
@@ -536,6 +538,12 @@ final class Sculpt {
         return this;
     }
 
+    /** The lids lie over the skin's own face, in its light: for a head without {@link #face}, or a blink would be a flash. */
+    Sculpt plain() {
+        plainLids = true;
+        return this;
+    }
+
     List<Box> boxes() {
         return boxes;
     }
@@ -558,7 +566,7 @@ final class Sculpt {
 
     /** Is there a part of it in full light from the front? */
     boolean hasLit() {
-        return face != null || lids != null || boxes.stream().anyMatch(b -> b.light == Light.FRONT);
+        return face != null || lids != null && !plainLids || boxes.stream().anyMatch(b -> b.light == Light.FRONT);
     }
 
     byte[] facePng() {
@@ -616,8 +624,9 @@ final class Sculpt {
             element(el, new Box(-4, 0, -4.06, 4, 8, -4.06, 0, 0, 0, 0, 0, 0, 0, 0, Light.FRONT), up, back,
                     new StringBuilder("\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#f\"}"), glow);
         }
-        if (light && lids != null) {
-            element(el, new Box(-4, 0, -4.12, 4, 8, -4.12, 0, 0, 0, 0, 0, 0, 0, 0, Light.FRONT), up, back,
+        boolean blinksHere = lids != null && which == (plainLids ? Light.SHADE : Light.FRONT);
+        if (blinksHere) {
+            element(el, new Box(-4, 0, -4.12, 4, 8, -4.12, 0, 0, 0, 0, 0, 0, 0, 0, which), up, back,
                     new StringBuilder("\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#l\"}"), glow);
         }
         double[] over = which.over();
@@ -628,7 +637,7 @@ final class Sculpt {
         };
         return "{\"display\":{" + shown + "},\"textures\":{\"particle\":\"" + tex + "\",\"s\":\"" + tex + "\""
                 + (light && face != null ? ",\"f\":\"" + tex + "_face\"" : "")
-                + (light && lids != null ? ",\"l\":\"" + tex + "_lids\"" : "") + "},\"elements\":[" + el + "]}\n";
+                + (blinksHere ? ",\"l\":\"" + tex + "_lids\"" : "") + "},\"elements\":[" + el + "]}\n";
     }
 
     /**

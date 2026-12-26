@@ -1,5 +1,7 @@
 package com.dierks.homecraft.people;
 
+import com.dierks.homecraft.games.cpu.CpuLevel;
+import com.dierks.homecraft.games.cpu.CpuPersonality;
 import com.dierks.homecraft.games.cpu.CpuPlayer;
 import com.dierks.homecraft.games.cpu.CpuRoster;
 import com.dierks.homecraft.games.cpu.NpcSkin;
@@ -23,7 +25,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PeopleTest {
 
-    /** The owner: "Please don't change Pip as she has really grown to like him. Every time she sees him she says hi to him." */
+    /**
+     * The owner: "Every time she sees him she says hi to him", and: "if you are simply improving and not making him a stranger
+     * you can rework him". So the pack draws him finer, and all he is without it stays: skin, name, settings. An owner's own
+     * skin for him wins.
+     */
     @Test
     void pipIsPip() {
         CpuPlayer pip = CpuRoster.byKey("pip");
@@ -31,12 +37,22 @@ class PeopleTest {
         assertEquals(new NpcSkin.BuiltIn("sunny", false), pip.skin(), "the skin every client has, on the wide model");
         assertEquals("entity/player/wide/sunny", ((NpcSkin.BuiltIn) pip.skin()).texturePath());
         assertSame(pip, CpuRoster.ALL.get(0));
-        assertNull(People.get("pip"), "nobody paints another Pip");
+        assertEquals(CpuPersonality.CHATTY, pip.personality());
+        assertEquals(CpuLevel.EASY, pip.level());
+        Person drawn = Regulars.of(pip, pip.skin());
+        assertSame(People.get("pip"), drawn);
+        assertFalse(drawn.slim(), "his wide arms");
+        assertFalse(drawn.body() || drawn.hand(), "nothing on him or in his hand that he hasn't always had");
+        assertNull(drawn.chest());
+        assertNull(drawn.legs());
+        assertNull(drawn.feet());
+        assertNull(Regulars.of(pip, new NpcSkin.BuiltIn("steve", false)), "the owner's own choice for him wins");
+        assertNull(Regulars.of(pip, new NpcSkin.Account("Somebody")));
         for (Person p : People.ALL) {
-            assertFalse(p.id().toLowerCase().contains("pip"), p.id());
+            assertTrue(p == drawn || !p.id().toLowerCase().contains("pip"), p.id() + ": there is one Pip");
         }
         for (String path : PackModels.files(Set.of(), Set.of()).keySet()) {
-            assertFalse(path.contains("/people/pip") || path.contains("person_pip") || path.contains("player/wide/sunny"), path);
+            assertFalse(path.contains("player/wide/sunny"), path + ": the built-in skin itself is nobody's to repaint");
         }
     }
 

@@ -13,6 +13,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -21,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** HCM's people as they are in the pack: whole skins, models the game accepts, and everything that is named is there. */
@@ -79,7 +81,14 @@ class PeopleArtTest {
     @Test
     void everyModelIsOneTheGameTakes() throws IOException {
         Set<String> names = new HashSet<>(PackModels.modelNames());
+        Map<String, String> json = new HashMap<>();
+        FILES.forEach((path, bytes) -> {
+            if (path.contains("/people/") || path.contains("/items/")) {
+                json.put(path, path.endsWith(".json") ? new String(bytes, StandardCharsets.UTF_8) : "");
+            }
+        });
         for (String name : PeopleArt.names()) {
+            assertNull(PackModels.problem(name, json, FILES.keySet()), name + " passes the pack's own check");
             assertTrue(names.contains(name), name + ": the owner's own model can stand in for it");
             JsonObject item = json(ClubModels.itemPath(name)).getAsJsonObject("model");
             assertEquals("hcm:item/people/" + name, item.get("model").getAsString());

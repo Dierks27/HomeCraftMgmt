@@ -26,15 +26,15 @@ import static com.dierks.homecraft.pack.Paint.shade;
  */
 final class ThimbleArt {
 
-    static final int SKIN = 0x5E4231;
+    static final int SKIN = 0x6A4A37;
     static final int HAIR = 0x3A1E24;
     private static final int SLEEVE = 0xDB9C22;
     private static final int GOLD = DressArt.GOLD;
-    private static final int TAPE = 0xFFF3A6;
+    private static final int TAPE = 0xFFDF3E;
     private static final Piece GOWN = DressCatalog.get("dress_purple");
     private static final Piece HAT = DressCatalog.get("hat_princess");
 
-    private static final Face FACE = new Face(SKIN, 0x8A5A2C, 0x20100F, 0xB0504E, 0.75, true, false, 2, 1, Mouth.SMILE);
+    private static final Face FACE = new Face(SKIN, 0x8A5A2C, 0x20100F, 0xC25A58, 0.8, true, false, 2, 1, Mouth.SMILE);
 
     /** Her skirts, for a client that draws them: her gown's name after {@code dress_}. */
     static final String SKIRT = "skirt_thimble";
@@ -80,7 +80,7 @@ final class ThimbleArt {
         }
         // her own hairline: swept from her left over the brow
         Panel front = c.panel(Part.HEAD, Side.FRONT);
-        front.ink((x, y) -> y < 0.9 + 0.16 * (8 - x) - (x > 6.6 ? 0.4 : 0) || (x < 0.5 && y < 5) || (x > 7.5 && y < 4)
+        front.ink((x, y) -> y < 0.45 + 0.16 * (8 - x) || (x < 0.5 && y < 5) || (x > 7.5 && y < 4)
                 ? SkinCanvas.hair(HAIR, 5).at(front, x, y) : SkinCanvas.KEEP);
         c.cover(Part.BODY, false, SkinCanvas.cloth(GOWN.colour(), 1.5, 3));
         Panel neck = c.panel(Part.BODY, Side.FRONT);
@@ -194,7 +194,7 @@ final class ThimbleArt {
     /** At her belt: the measuring tape in two loops with its end hanging, and a pincushion like a little strawberry. */
     private static Sculpt belt() {
         Sculpt s = new Sculpt(Sculpt.On.WAIST);
-        int tape = s.stuff((x, y) -> y % 4 == 0 && x % 4 < (y % 8 == 0 ? 3 : 2) ? 0x5A4024 : TAPE);
+        int tape = s.stuff((x, y) -> y % 4 == 0 && (y % 8 == 0 || x % 2 == 0) ? 0x6B4A22 : TAPE);
         int cushion = s.stuff((x, y) -> speck(x, y, 2) % 9 == 0 ? 0xFFF0C0 : 0xE23B4E);
         int leaf = s.plain(0x4FA24A);
         int silver = s.metal(0xD9E1EA);
@@ -204,7 +204,8 @@ final class ThimbleArt {
             s.block(l[0], -0.6 - l[1] / 2, -4.3, 1.5, l[1], 0.3, tape).block(l[0], -0.6 - l[1], -4.35, 1.6, 0.6, 0.45, silver);
         }
         s.straight();
-        s.block(4.2, 0.1, -4.05, 3.4, 2.2, 0.9, tape).block(4.2, 0.1, -4.2, 2.2, 3.0, 0.9, tape);
+        int reel = s.plain(TAPE);
+        s.block(4.2, 0.1, -4.05, 3.2, 2.1, 0.9, reel).block(4.2, 0.1, -4.2, 2.1, 3.0, 0.9, reel);
         s.block(4.2, 0.1, -4.75, 1.0, 1.0, 0.3, silver); // the tape's reel
         // the pincushion on her left
         s.block(-3.6, -0.7, -4.5, 2.3, 2.0, 1.6, cushion).block(-3.6, -1.6, -4.5, 1.4, 1.4, 1.2, cushion);
@@ -280,14 +281,14 @@ final class ThimbleArt {
         for (int i = 0; i < n; i++) {
             double o = i / (double) n;
             double half = 3.25 * (1 - o) + 0.45 * o;
-            double y = 8.2 + 9.4 * o;
+            double y = 9.0 + 8.6 * o;
             double z = 1.15 * o;
-            s.drum(y, y + 9.4 / n + 0.05, half, z - half, z + half, felt);
+            s.drum(y, y + 8.6 / n + 0.05, half, z - half, z + half, felt);
         }
-        s.drum(7.9, 9.1, 3.65, -3.65, 3.65, gold);
-        s.drum(9.05, 9.3, 3.45, -3.45, 3.45, s.plain(0xB8861B));
-        s.block(0, 8.6, -3.8, 1.2, 1.0, 0.6, gem);
-        s.block(1.9, 8.6, -3.7, 0.5, 0.5, 0.4, veil).block(-1.9, 8.6, -3.7, 0.5, 0.5, 0.4, veil);
+        s.drum(8.5, 10.0, 3.65, -3.65, 3.65, gold);
+        s.drum(9.95, 10.2, 3.45, -3.45, 3.45, s.plain(0xB8861B));
+        s.block(0, 9.35, -3.8, 1.2, 1.1, 0.6, gem);
+        s.block(1.9, 9.35, -3.7, 0.5, 0.5, 0.4, veil).block(-1.9, 9.35, -3.7, 0.5, 0.5, 0.4, veil);
         s.ball(0, 17.7, 1.15, 0.65, gold);
         // the veil: from the tip out behind her in one fall, wider and wider, in folds
         s.ribbon(0, 1.6, 0.3, veil, 17.4, 1.3, 13.2, 3.9, 9.6, 5.5);

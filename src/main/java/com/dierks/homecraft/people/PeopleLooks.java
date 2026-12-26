@@ -20,6 +20,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerInteractAtEntityEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
@@ -30,10 +32,10 @@ import org.joml.Vector3f;
 
 import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.logging.Logger;
@@ -46,28 +48,34 @@ import java.util.logging.Logger;
  * would draw the purple-black missing picture for a painted skin, so it is never told of one. A viewer who loaded the pack
  * is sent, for that figure alone and a tick or two after it comes in sight: the painted skin ({@link SkinPacket}), what is on
  * the head and the clothes (equipment packets, as the Wardrobe's), and is shown what rides on the body, an item display
- * nobody else sees. The server's own figure is never changed by it.
+ * nobody else sees. Somebody whose pack is still loading is looked at again every second. The server's own figure is never
+ * changed by it.
  *
  * <p><b>What a figure's owner does:</b> {@link #wear} once it stands, {@link #again} after changing its profile or its
  * equipment (the server's own news of that goes to everybody and undoes the look), {@link #off} when it is taken down. Walks,
  * waves, bows, sizes and names stay the owner's. Blinking is in the pack: nothing is sent for it.
  *
- * <p>Main thread only. If the server is not as {@link SkinPacket} expects, that is said once and everybody keeps the look
+ * <p>Main thread only (but for one packet after a tap). If the server is not as {@link SkinPacket} expects, that is said once and everybody keeps the look
  * without the pack.
  */
 public final class PeopleLooks implements Listener {
 
     /** Ticks from a figure's coming in sight, or its change, until the look is sent: the server's own news goes out first. */
     static final int SOON = 2;
+    /** From a tap until the skin is told again (ms): the server's own news of the figure goes out right after the event. */
+    private static final long AFTER_TAP_MS = 2;
+    /** Ticks until somebody who isn't drawn the pack is looked at again: it may still be loading. */
+    static final int LATER = 20;
     /** One of the player model's pixels, in blocks, on a figure of the usual size. */
     static final float PIXEL = 0.9375f / 16;
+    /** How high a standing figure's box is, where its riders are carried. */
+    static final double TALL = 1.8;
 
     private static final class Figure {
         final Mannequin body;
         final Person who;
         ItemDisplay rides;
-        /** Who has the look, and who gets it in how many ticks. */
-        final Set<UUID> sent = new HashSet<>();
+        /** Who is sent the look in how many ticks. */
         final Map<UUID, Integer> soon = new HashMap<>();
 
         Figure(Mannequin body, Person who) {
@@ -113,7 +121,7 @@ public final class PeopleLooks implements Listener {
                 d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
                 d.setBillboard(Display.Billboard.FIXED);
                 d.setTeleportDuration(1);
-                d.setTransformation(place(size(body), body.getHeight()));
+                d.setTransformation(place(size(body)));
             });
             if (!body.addPassenger(f.rides)) {
                 f.rides.remove();
@@ -130,7 +138,6 @@ public final class PeopleLooks implements Listener {
             return;
         }
         for (Player p : f.body.getTrackedBy()) {
-            f.sent.remove(p.getUniqueId());
             f.soon.put(p.getUniqueId(), SOON);
         }
     }
@@ -160,9 +167,40 @@ public final class PeopleLooks implements Listener {
     public void onTrack(PlayerTrackEntityEvent event) {
         Figure f = figures.get(event.getEntity().getUniqueId());
         if (f != null) {
-            f.sent.remove(event.getPlayer().getUniqueId());
             f.soon.put(event.getPlayer().getUniqueId(), SOON);
         }
+    }
+
+    /**
+     * Somebody taps the figure. The games' guard cancels every touch, and to whoever's touch was cancelled the server tells
+     * all it knows of the figure again, the skin for all as well: Santa would show another face until he comes in sight again.
+     * That news goes out right after this event, so the painted skin follows it by a hair, long before the next picture.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onTap(PlayerInteractEntityEvent event) {
+        tapped(event.getPlayer(), event.getRightClicked());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onTap(PlayerInteractAtEntityEvent event) {
+        tapped(event.getPlayer(), event.getRightClicked());
+    }
+
+    private void tapped(Player player, Entity what) {
+        Figure f = figures.get(what.getUniqueId());
+        SkinPacket skin = f == null ? null : skins.get(f.who.id());
+        if (skin == null || broken || f.soon.containsKey(player.getUniqueId()) || !draws.test(player)) {
+            return;
+        }
+        int id = f.body.getEntityId();
+        Bukkit.getAsyncScheduler().runDelayed(plugin, t -> {
+            try {
+                skin.send(player, id);
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                // the look is sent once more below
+            }
+        }, AFTER_TAP_MS, TimeUnit.MILLISECONDS);
+        f.soon.put(player.getUniqueId(), SOON);
     }
 
     private void tick() {
@@ -187,31 +225,31 @@ public final class PeopleLooks implements Listener {
                     e.setValue(e.getValue() - 1);
                     continue;
                 }
-                s.remove();
                 Player p = Bukkit.getPlayer(e.getKey());
-                if (p != null && f.body.isTrackedBy(p)) {
+                if (broken || p == null || !f.body.isTrackedBy(p)) {
+                    s.remove();
+                } else if (draws.test(p)) {
+                    s.remove();
                     send(p, f);
+                } else {
+                    e.setValue(LATER);
                 }
             }
         }
     }
 
     private void send(Player viewer, Figure f) {
-        if (broken || !draws.test(viewer)) {
-            return;
-        }
         try {
             SkinPacket skin = skins.get(f.who.id());
             if (skin == null) {
                 skin = new SkinPacket(f.body, profile(f.who));
                 skins.put(f.who.id(), skin);
             }
-            skin.send(viewer, f.body);
+            skin.send(viewer, f.body.getEntityId());
             viewer.sendEquipmentChange(f.body, worn(f.who));
             if (f.rides != null) {
                 viewer.showEntity(plugin, f.rides);
             }
-            f.sent.add(viewer.getUniqueId());
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             broken = true;
             log.warning("People: this server can't show a painted skin to one viewer (" + e + "): Santa, Lady Thimble and the"
@@ -235,6 +273,7 @@ public final class PeopleLooks implements Listener {
         out.put(EquipmentSlot.FEET, clothes(EquipmentSlot.FEET, who.feet()));
         if (who.hand()) {
             out.put(EquipmentSlot.HAND, item(who.handModel(), null, null));
+            out.put(EquipmentSlot.OFF_HAND, new ItemStack(Material.AIR));
         }
         return out;
     }
@@ -264,11 +303,12 @@ public final class PeopleLooks implements Listener {
 
     /**
      * How the model that rides on a figure lies: its measures are the player model's pixels from the ground, its own middle
-     * eight of them up, and it is carried at the top of the figure's {@code height}.
+     * eight of them up, and it is carried at the top of the figure's box. (That is reckoned, not asked: a figure just made
+     * bigger says its old height until its next tick.)
      */
-    static Transformation place(double size, double height) {
+    static Transformation place(double size) {
         float k = (float) (size * PIXEL * 16);
-        return new Transformation(new Vector3f(0, (float) (8 * size * PIXEL - height), 0), new Quaternionf(),
+        return new Transformation(new Vector3f(0, (float) (size * (8 * PIXEL - TALL)), 0), new Quaternionf(),
                 new Vector3f(k, k, k), new Quaternionf());
     }
 }

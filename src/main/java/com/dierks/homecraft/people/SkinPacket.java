@@ -51,7 +51,8 @@ final class SkinPacket {
                 entity.getClass().getClassLoader()).getConstructor(int.class, List.class);
     }
 
-    void send(Player viewer, Mannequin shown) throws ReflectiveOperationException {
+    /** Tell {@code viewer} that the entity of this number has the skin. The connection takes a packet from any thread. */
+    synchronized void send(Player viewer, int entity) throws ReflectiveOperationException {
         if (send == null) {
             playerHandle = viewer.getClass().getMethod("getHandle");
             Object player = playerHandle.invoke(viewer);
@@ -66,6 +67,6 @@ final class SkinPacket {
                 throw new NoSuchMethodException("send(packet)");
             }
         }
-        send.invoke(connection.get(playerHandle.invoke(viewer)), packet.newInstance(shown.getEntityId(), List.of(value)));
+        send.invoke(connection.get(playerHandle.invoke(viewer)), packet.newInstance(entity, List.of(value)));
     }
 }

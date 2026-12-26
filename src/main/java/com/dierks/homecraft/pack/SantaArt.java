@@ -26,13 +26,13 @@ final class SantaArt {
     private static final int GOLD = 0xF2BC2E;
     private static final int SACK = 0x9A6B3C;
 
-    private static final Face FACE = new Face(0xF3BE9C, 0x4A90D2, 0xE9E6E0, 0xC9584E, 1.6, false, true, 0, 2, Mouth.NONE);
+    private static final Face FACE = new Face(0xF3BE9C, 0x4A90D2, 0xE9E6E0, 0xC9584E, 1.3, false, false, 0, 2, Mouth.NONE);
 
     private SantaArt() {
     }
 
     static PeopleArt.Made made() {
-        return new PeopleArt.Made(skin(), head(), body(), null, Map.of("humanoid/person_santa", clothes()));
+        return new PeopleArt.Made(skin(), head(), body(), bell(), Map.of("humanoid/person_santa", clothes()));
     }
 
     private static SkinCanvas skin() {
@@ -66,7 +66,10 @@ final class SantaArt {
             case RIGHT_ARM -> p.side == Side.BOTTOM ? SkinCanvas.CLEAR : p.side == Side.TOP ? red.at(p, x, y)
                     : y < 7 ? red.at(p, x, y) : y < 9.5 ? fur.at(p, x, y) : SkinCanvas.CLEAR;
             case RIGHT_LEG -> p.side == Side.TOP ? SkinCanvas.CLEAR : p.side == Side.BOTTOM ? 0x141217
-                    : y < 4.5 ? SkinCanvas.CLEAR : y < 6.5 ? fur.at(p, x, y) : y > 11 ? 0x16141A : boot.at(p, x, y);
+                    : y < 4.5 ? SkinCanvas.CLEAR : y < 6.5 ? fur.at(p, x, y) : y > 11 ? 0x57402F // the sole
+                    : p.side == Side.FRONT && x > 3.4 || p.side == Side.BACK && x < 0.6 ? 0x121015 // between the two boots
+                    : p.side == Side.FRONT && y > 9.5 && y < 10 && x < 3 ? 0x5B5866 // a light on the toe
+                    : boot.at(p, x, y);
             default -> SkinCanvas.CLEAR;
         });
     }
@@ -87,7 +90,7 @@ final class SantaArt {
         // the nose, a round button, and two cheeks as red as apples
         s.block(0, 3.1, -4.7, 2.0, 1.8, 1.6, nose).block(0, 3.1, -5.0, 1.4, 1.3, 1.6, nose);
         for (int side = -1; side <= 1; side += 2) {
-            s.block(side * 2.75, 2.75, -4.1, 1.9, 1.3, 0.9, cheek).block(side * 2.75, 2.75, -4.25, 1.3, 0.9, 0.9, cheek);
+            s.block(side * 2.85, 2.5, -4.1, 1.9, 0.9, 0.9, cheek).block(side * 2.85, 2.5, -4.25, 1.3, 0.6, 0.9, cheek);
             // brows, bushy and lifted in a laugh
             s.turned(0, 0, side * 5, side * 2.5, 6.4, -4.3);
             s.block(side * 2.3, 6.35, -4.5, 2.2, 0.85, 1.0, beard).straight();
@@ -125,7 +128,7 @@ final class SantaArt {
         // the moustache: two sweeps from under the nose, their ends curled up
         for (int side = -1; side <= 1; side += 2) {
             s.turned(0, side * 8, side * -16, side * 0.3, 2.4, -5.8);
-            s.block(side * 1.3, 2.05, -6.2, 2.5, 1.4, 1.6, soft).block(side * 1.4, 2.05, -6.3, 1.9, 1.0, 1.9, soft).straight();
+            s.block(side * 1.3, 2.05, -6.2, 2.5, 1.35, 1.7, soft).straight();
             s.curl(side * 3.2, 1.35, -5.9, 1.05, side * 20, soft);
             s.curl(side * 4.3, 1.75, -5.3, 0.85, side * 45, soft);
         }
@@ -208,6 +211,26 @@ final class SantaArt {
         s.block(-3.1, 24.6, 1.4, 1.2, 1.0, 7.4, rope);
         s.turned(-13, 0, -12, -3.1, 24.6, -2.6).block(-3.1, 20.0, -3.9, 1.2, 9.2, 0.9, rope);
         s.straight();
+        return s;
+    }
+
+    /** The golden bell he rings, with a red bow. */
+    private static Sculpt bell() {
+        Sculpt s = new Sculpt(Sculpt.On.HAND);
+        int gold = s.metal(GOLD);
+        int dark = s.plain(0xB07A12);
+        int wood = s.plain(0x7A4A2A);
+        int red = s.cloth(RED, 51);
+        s.block(0, 0.3, 0, 1.0, 3.2, 1.0, wood);
+        s.drum(-2.0, -1.0, 1.2, -1.2, 1.2, gold);
+        s.drum(-3.6, -1.8, 1.7, -1.7, 1.7, gold);
+        s.drum(-4.8, -3.4, 2.1, -2.1, 2.1, gold);
+        s.drum(-5.5, -4.7, 2.6, -2.6, 2.6, dark);
+        s.ball(0, -5.7, 0, 0.7, wood);
+        for (int side = -1; side <= 1; side += 2) {
+            s.turned(0, 0, side * 18, 0, -1.2, -1.4).block(side * 1.2, -1.2, -1.6, 1.8, 1.3, 0.6, red).straight();
+        }
+        s.block(0, -1.2, -1.8, 0.7, 0.8, 0.6, red);
         return s;
     }
 

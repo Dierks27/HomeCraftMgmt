@@ -231,6 +231,11 @@ public final class PersonView {
         if (who.body()) {
             model(out, who.bodyModel(), new At(none, 0, 8, 0), 1);
         }
+        if (who.hand()) { // the end of the arm: ten down from its joint, in its middle
+            double[] flip = {-1, 0, 0, 0, -1, 0, 0, 0, 1};
+            double[] end = ra.on(-1, 10, 0);
+            model(out, who.handModel(), new At(times(times(flip, ra.m), flip), -end[0], 24 - end[1], end[2]), 1);
+        }
         if (skirts && who.legs() != null && who.legs().startsWith("dress_")) {
             String skirt = "skirt_" + who.legs().substring(6);
             model(out, skirt, new At(none, 0, 14, 0), 1);

@@ -49,9 +49,8 @@ class PeopleTest {
     @Test
     void whatRidesOnSomebodyStandsOnTheirGround() {
         for (double size : new double[]{1, 1.15, 0.5}) {
-            double height = 1.8 * size;
-            Transformation t = PeopleLooks.place(size, height);
-            double middle = height + t.getTranslation().y; // over the ground: the model's own middle, eight pixels up
+            Transformation t = PeopleLooks.place(size);
+            double middle = 1.8 * size + t.getTranslation().y; // over the ground: the model's own middle, eight pixels up
             assertEquals(8 * size * 0.9375 / 16, middle, 1e-5);
             assertEquals(size * 0.9375, t.getScale().y, 1e-5, "one unit of the model is one of the player's pixels");
         }

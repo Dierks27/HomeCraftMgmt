@@ -12,7 +12,7 @@ import java.util.List;
 public final class People {
 
     /** Santa ({@code ClubSanta}). */
-    public static final Person SANTA = new Person("santa", false, true, true, false, "person_santa", null, "person_santa");
+    public static final Person SANTA = new Person("santa", false, true, true, true, "person_santa", null, "person_santa");
     /** Lady Thimble, the castle's hostess. Her gown's name begins with {@code dress_}: CraftBridge Client gives it a skirt. */
     public static final Person THIMBLE = new Person("thimble", true, true, false, false, "dress_thimble", "dress_thimble",
             "shoes_glass");

@@ -214,7 +214,6 @@ final class Sculpt {
         block(x, y, z, 1.66 * r, 1.66 * r, 1.2 * r, stuff);
         block(x, y, z, 2 * r, 1.1 * r, r, stuff);
         block(x, y, z, 1.1 * r, 2 * r, r, stuff);
-        block(x, y, z, 1.15 * r, 1.15 * r, 1.7 * r, stuff);
         turn = keep;
         return this;
     }
@@ -293,10 +292,13 @@ final class Sculpt {
                 + (lids == null ? "" : ",\"l\":\"" + tex + "_lids\"") + "},\"elements\":[" + el + "]}\n";
     }
 
-    /** The hand's item is drawn with its middle just before the palm, looking along the arm: turned back to stand as the arm does. */
+    /**
+     * The game draws an item in a hand with its middle at the end of the arm, two pixels before it, its south side up the arm:
+     * turned back so that the model stands as the arm does.
+     */
     private static String hand() {
-        return "\"thirdperson_righthand\":{\"rotation\":[90,0,0],\"translation\":[0,2,0]},"
-                + "\"thirdperson_lefthand\":{\"rotation\":[90,0,0],\"translation\":[0,2,0]}";
+        return "\"thirdperson_righthand\":{\"rotation\":[90,0,0],\"translation\":[0,-2,0]},"
+                + "\"thirdperson_lefthand\":{\"rotation\":[90,0,0],\"translation\":[0,-2,0]}";
     }
 
     private static void element(StringBuilder el, double[] a, StringBuilder faces) {

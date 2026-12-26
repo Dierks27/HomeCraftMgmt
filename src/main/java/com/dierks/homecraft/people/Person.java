@@ -8,7 +8,8 @@ package com.dierks.homecraft.people;
  * @param slim  three-pixel arms, else four
  * @param head  whether something is worn on the head, {@code hcm:person_<id>_head}: hair, a beard, a hat, the eyelids
  * @param body  whether something rides on the body, {@code hcm:person_<id>_body}: a round belly, a sack
- * @param hand  whether something is in the hand, {@code hcm:person_<id>_hand}
+ * @param hand  whether something is in the right hand, {@code hcm:person_<id>_hand}, and nothing in the left; otherwise the
+ *              figure keeps what it holds
  * @param chest the equipment asset over the body and the arms ({@code hcm:<chest>}), or null
  * @param legs  the one over the hips and the legs, or null
  * @param feet  the one over the feet, or null

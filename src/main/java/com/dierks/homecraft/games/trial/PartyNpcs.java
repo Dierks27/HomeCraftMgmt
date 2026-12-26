@@ -175,7 +175,7 @@ public final class PartyNpcs implements WorldNpcs {
             return List.of();
         }
         if (grid.mode() == RaceGrid.Mode.SHARED) {
-            return BesideStart.places(base.start(), surface, n);
+            return BesideStart.places(base.start(), grid.spots(), surface, n);
         }
         RaceGrid.Grid all = RaceGrid.forCourse(base, surface, reals + n);
         if (surface instanceof WorldSurface w && !w.missing().isEmpty()) {

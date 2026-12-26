@@ -8,7 +8,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** NPC racers wait beside the start: out of everybody's head and view, on the ground if there is any, and never ahead. */
+/** Runners and flyers wait beside each other: nobody in anybody's head, NPCs out of view, and nobody ahead. */
 class BesideStartTest {
 
     private static final int N = NpcCrowd.MAX_IN_GAME;
@@ -44,7 +44,7 @@ class BesideStartTest {
     void besideTheStartWhicheverWayItFaces() {
         for (float yaw : new float[]{0, 90, 180, -90, 37, -143.5f}) {
             Course.Spot start = start(yaw);
-            List<Course.Spot> spots = BesideStart.places(start, FIELD, N);
+            List<Course.Spot> spots = BesideStart.places(start, List.of(), FIELD, N);
             fair(start, spots);
             assertTrue(seen(start, spots.get(0))[1] * seen(start, spots.get(1))[1] < 0, "one on each side first");
         }
@@ -55,7 +55,7 @@ class BesideStartTest {
     void onTheGroundWhileThereIsAny() {
         Course.Spot start = start(0);
         RaceGrid.Surface ledge = (x, y, z) -> y == 64 && x >= 10 && x <= 13 && z >= -8 && z <= -3 ? RaceGrid.Cell.SOLID : RaceGrid.Cell.AIR;
-        List<Course.Spot> spots = BesideStart.places(start, ledge, N);
+        List<Course.Spot> spots = BesideStart.places(start, List.of(), ledge, N);
         fair(start, spots);
         for (Course.Spot s : spots) {
             assertEquals(RaceGrid.Cell.SOLID, ledge.at((int) Math.floor(s.x()), 64, (int) Math.floor(s.z())), s.toString());
@@ -66,7 +66,7 @@ class BesideStartTest {
     @Test
     void inTheAirBesideALonelyBlock() {
         Course.Spot start = start(90);
-        fair(start, BesideStart.places(start, (x, y, z) -> x == 10 && y == 64 && z == -4 ? RaceGrid.Cell.SOLID : RaceGrid.Cell.AIR, N));
+        fair(start, BesideStart.places(start, List.of(), (x, y, z) -> x == 10 && y == 64 && z == -4 ? RaceGrid.Cell.SOLID : RaceGrid.Cell.AIR, N));
     }
 
     /** A wall on the right, a low roof on the left: neither in them nor behind them. */
@@ -74,13 +74,51 @@ class BesideStartTest {
     void neverInAWallNorBehindOne() {
         Course.Spot start = start(0); // the right is -x
         RaceGrid.Surface walled = (x, y, z) -> y < 65 || x == 9 && y < 68 || x == 12 && y == 66 ? RaceGrid.Cell.SOLID : RaceGrid.Cell.AIR;
-        List<Course.Spot> spots = BesideStart.places(start, walled, 2);
+        List<Course.Spot> spots = BesideStart.places(start, List.of(), walled, 2);
         for (Course.Spot s : spots) {
             assertTrue(s.x() > 10.3 && s.x() < 11.7, s.toString());
             assertTrue(s.point().distance(start.point()) > 1.2, s.toString());
         }
-        assertEquals(List.of(start), BesideStart.places(start, (x, y, z) -> x == 10 && z == -4 && y >= 65 ? RaceGrid.Cell.AIR
+        assertEquals(List.of(start), BesideStart.places(start, List.of(), (x, y, z) -> x == 10 && z == -4 && y >= 65 ? RaceGrid.Cell.AIR
                 : RaceGrid.Cell.SOLID, 1), "walled in on every side: the start, as before");
+    }
+
+    /** Two real racers, or twelve: in a line on the start's ground, nobody nearer the first target, and the NPCs beside them. */
+    @Test
+    void realRacersStandInALine() {
+        for (float yaw : new float[]{0, 90, 37}) {
+            Course.Spot start = start(yaw);
+            double a = Math.toRadians(yaw + 50); // the way bends to the right at once
+            Course.Mark first = new Course.Mark(start.x() - 9 * Math.sin(a), 65, start.z() + 9 * Math.cos(a), 2);
+            List<Course.Spot> all = BesideStart.line(start, first, FIELD, RaceGrid.MAX_SPOTS);
+            assertEquals(RaceGrid.MAX_SPOTS, all.size());
+            assertEquals(start, all.get(0), "a racer alone is on the start, as ever");
+            assertEquals(all.subList(0, 2), BesideStart.line(start, first, FIELD, 2));
+            for (Course.Spot s : all) {
+                assertTrue(s.point().distance(first.center()) >= start.point().distance(first.center()) - 1e-9, "no head start: " + s);
+                assertTrue(seen(start, s)[0] < 1e-9, "nobody ahead of the start");
+                for (Course.Spot o : all) {
+                    assertTrue(o == s || o.point().distance(s.point()) > 1.1, "nobody inside anybody: " + s + o);
+                }
+            }
+            List<Course.Spot> two = all.subList(0, 2);
+            for (Course.Spot npc : BesideStart.places(start, two, FIELD, N)) {
+                for (Course.Spot s : two) {
+                    assertTrue(npc.point().distance(s.point()) > 1.1, "an NPC in a real racer's place: " + npc);
+                    assertTrue(seen(s, npc)[0] < 0, "nor before their eyes");
+                }
+            }
+        }
+    }
+
+    /** No ground beside it, or half a foot's worth: the start, as before; a real racer never stands on air. */
+    @Test
+    void realRacersNeedGround() {
+        Course.Spot start = start(0);
+        RaceGrid.Surface block = (x, y, z) -> x == 10 && y == 64 && z == -4 ? RaceGrid.Cell.SOLID : RaceGrid.Cell.AIR;
+        assertEquals(List.of(start, start), BesideStart.line(start, null, block, 2));
+        RaceGrid.Surface three = (x, y, z) -> y == 64 && x >= 9 && x <= 11 && z == -4 ? RaceGrid.Cell.SOLID : RaceGrid.Cell.AIR;
+        assertEquals(List.of(start, start), BesideStart.line(start, null, three, 2), "one foot over the edge is no place");
     }
 
     /** From beside the start over to the path: all of it at Go, less with every block, nothing at the first target. */

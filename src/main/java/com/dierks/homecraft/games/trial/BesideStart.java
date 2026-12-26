@@ -4,12 +4,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Where NPC racers wait on a course whose real racers all stand on the start itself ({@link RaceGrid.Mode#SHARED}: runners
- * and flyers), pure and tested on a fake {@link RaceGrid.Surface}: beside the start and a little behind it, never on it and
- * never ahead, so that nobody looks out from inside an NPC's head while the race counts down.
+ * Where runners and flyers wait for Go ({@link RaceGrid.Mode#SHARED}), pure and tested on a fake {@link RaceGrid.Surface}:
+ * beside each other, so that nobody looks out from inside somebody's head while the race counts down.
  *
- * <p><b>No head start.</b> The path and every time on it are still those from the start ({@link GhostPath}); only the body is
- * shown beside it, and comes over to it within the first few blocks ({@link #aside}).
+ * <p><b>Real racers</b> ({@link #line}) stand in a line with the start, on its ground, none of them nearer the first target than
+ * the start is; where there is no ground beside it they share the start, as they always did.
+ *
+ * <p><b>NPC racers</b> ({@link #places}) stand beside the start and a little behind it, out of a real racer's view. They get no
+ * head start: their path and every time on it are still those from the start ({@link GhostPath}); only the body is shown beside
+ * it, and comes over to it within the first few blocks ({@link #aside}).
  */
 final class BesideStart {
 
@@ -18,8 +21,14 @@ final class BesideStart {
      * to the side leaves room for wings.
      */
     private static final double[][] PLACES = {{1.5, 0.5}, {-1.5, 0.5}, {1.5, 2}, {-1.5, 2}, {0, 2}, {2.75, 0.5}, {-2.75, 0.5},
-            {1.2, 0.5}, {-1.2, 0.5}, {1.2, 1.7}, {-1.2, 1.7}, {0, 1.3}, {0, 3.3}};
-    /** Two NPCs are at least this far apart. */
+            {1.2, 0.5}, {-1.2, 0.5}, {1.2, 1.7}, {-1.2, 1.7}, {0, 1.3}, {0, 3.3},
+            {1.5, 3.5}, {-1.5, 3.5}};
+    /** {to the side, behind} of the start for real racers after the first: the line with it, then a second and a third row. */
+    private static final double[][] LINE = {{1.5, 0}, {-1.5, 0}, {3, 0}, {-3, 0}, {0, 2.5}, {1.5, 2.5}, {-1.5, 2.5}, {3, 2.5},
+            {-3, 2.5}, {0, 5}, {1.5, 5}, {-1.5, 5}};
+    /** How far back a place in the line goes, at most, not to be nearer the first target than the start. */
+    private static final double BACK = 1.5;
+    /** Two are at least this far apart. */
     private static final double APART = 1.2;
     /** Half as wide as somebody is, and how tall. */
     private static final double HALF = 0.3;
@@ -31,15 +40,49 @@ final class BesideStart {
     }
 
     /**
-     * {@code n} places beside {@code start}, facing as it does: on ground as high as the start's while there is any, else
-     * in the free air beside it (a start may be one block in the sky); the start itself only where it is walled in.
+     * The places of {@code n} real racers: the start, then beside it and behind that, each on firm ground and no nearer to
+     * {@code first} (the first target) than the start; the start again for whoever has no such place.
      */
-    static List<Course.Spot> places(Course.Spot start, RaceGrid.Surface surface, int n) {
+    static List<Course.Spot> line(Course.Spot start, Course.Mark first, RaceGrid.Surface surface, int n) {
         List<Course.Spot> out = new ArrayList<>();
-        for (int pass = 0; pass < 2; pass++) {
+        if (n > 0) {
+            out.add(start);
+        }
+        for (double[] p : LINE) {
+            if (out.size() >= n) {
+                break;
+            }
+            double behind = p[1];
+            while (behind < p[1] + BACK && nearer(at(start, p[0], behind), start, first)) {
+                behind += 0.25;
+            }
+            Course.Spot s = at(start, p[0], behind);
+            if (!nearer(s, start, first) && apart(s, out) && ground(s, surface) && free(start, s, surface)) {
+                out.add(s);
+            }
+        }
+        while (out.size() < n) {
+            out.add(start);
+        }
+        return out;
+    }
+
+    private static boolean nearer(Course.Spot s, Course.Spot start, Course.Mark first) {
+        return first != null && s.point().distance(first.center()) < start.point().distance(first.center()) - 1e-9;
+    }
+
+    /**
+     * {@code n} places for NPCs beside {@code start}, facing as it does, none on {@code taken}: on ground as high as the
+     * start's while there is any, else in the free air beside it (a start may be one block in the sky); the start itself only
+     * where it is walled in. Behind everybody on {@code taken}, if that can be had.
+     */
+    static List<Course.Spot> places(Course.Spot start, List<Course.Spot> taken, RaceGrid.Surface surface, int n) {
+        List<Course.Spot> out = new ArrayList<>();
+        for (int pass = 0; pass < 4; pass++) { // out of everybody's view: on ground, in the air; then in it, if it must be
             for (double[] p : PLACES) {
                 Course.Spot s = at(start, p[0], p[1]);
-                if (out.size() < n && apart(s, out) && (pass == 1 || ground(s, surface)) && free(start, s, surface)) {
+                if (out.size() < n && apart(s, out) && apart(s, taken) && (pass % 2 == 1 || ground(s, surface))
+                        && (pass > 1 || unseen(s, taken)) && free(start, s, surface)) {
                     out.add(s);
                 }
             }
@@ -67,9 +110,27 @@ final class BesideStart {
         return true;
     }
 
-    /** Something to stand on, right under the feet. */
+    /** Whether everybody at {@code others}, all looking the same way, has {@code s} behind them. */
+    private static boolean unseen(Course.Spot s, List<Course.Spot> others) {
+        double yaw = Math.toRadians(s.yaw());
+        for (Course.Spot o : others) {
+            if (-(s.x() - o.x()) * Math.sin(yaw) + (s.z() - o.z()) * Math.cos(yaw) > -0.25) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Something to stand on, right under both feet. */
     private static boolean ground(Course.Spot s, RaceGrid.Surface surface) {
-        return surface.at(floor(s.x()), floor(s.y() - 0.1), floor(s.z())) == RaceGrid.Cell.SOLID;
+        for (double dx = -HALF; dx <= HALF; dx += 2 * HALF) {
+            for (double dz = -HALF; dz <= HALF; dz += 2 * HALF) {
+                if (surface.at(floor(s.x() + dx), floor(s.y() - 0.1), floor(s.z() + dz)) != RaceGrid.Cell.SOLID) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /** Room for the whole of somebody there, and nothing between them and the start. */

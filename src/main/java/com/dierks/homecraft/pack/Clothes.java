@@ -18,6 +18,19 @@ final class Clothes {
     private Clothes() {
     }
 
+    /**
+     * Whether this place of a leg's front or back lies past the middle between the legs, where the other leg's is just as far
+     * out and the two would flicker: leave it clear. The inner dot next to it is where a dark seam parts two boots.
+     */
+    static boolean past(SkinCanvas.Panel p, double x) {
+        return p.side == SkinCanvas.Side.FRONT && x > 3.5 || p.side == SkinCanvas.Side.BACK && x < 0.5;
+    }
+
+    /** The dot beside {@link #past}. */
+    static boolean seam(SkinCanvas.Panel p, double x) {
+        return p.side == SkinCanvas.Side.FRONT && x > 3 || p.side == SkinCanvas.Side.BACK && x < 1;
+    }
+
     /** One layer: what {@code ink} paints on the body, the arm and the leg; {@link SkinCanvas#CLEAR} where there is nothing. */
     static Tex humanoid(RoundInk ink) {
         SkinCanvas c = new SkinCanvas(false);

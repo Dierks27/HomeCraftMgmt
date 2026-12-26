@@ -67,6 +67,11 @@ public final class PeopleArt {
         return switch (p.id()) {
             case "santa" -> SantaArt.made();
             case "thimble" -> ThimbleArt.made();
+            case "biscuit" -> BiscuitArt.made();
+            case "wren" -> WrenArt.made();
+            case "mabel" -> MabelArt.made();
+            case "ozzie" -> OzzieArt.made();
+            case "tansy" -> TansyArt.made();
             default -> throw new IllegalArgumentException("nobody painted " + p.id());
         };
     }

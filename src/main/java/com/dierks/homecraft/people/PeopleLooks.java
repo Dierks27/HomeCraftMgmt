@@ -246,7 +246,7 @@ public final class PeopleLooks implements Listener {
                 skins.put(f.who.id(), skin);
             }
             skin.send(viewer, f.body.getEntityId());
-            viewer.sendEquipmentChange(f.body, worn(f.who));
+            viewer.sendEquipmentChange(f.body, worn(f));
             if (f.rides != null) {
                 viewer.showEntity(plugin, f.rides);
             }
@@ -264,13 +264,27 @@ public final class PeopleLooks implements Listener {
                 .model(who.slim() ? PlayerTextures.SkinModel.SLIM : PlayerTextures.SkinModel.CLASSIC)).build();
     }
 
-    /** What a viewer with the pack is told the figure wears: nothing but this, except what it holds. */
-    private static Map<EquipmentSlot, ItemStack> worn(Person who) {
+    /**
+     * What a viewer with the pack is told the figure wears: nothing but this, except what it holds and the wings it flies with.
+     * Nothing at all while it is invisible: the game would draw hair and clothes in the air.
+     */
+    private static Map<EquipmentSlot, ItemStack> worn(Figure f) {
+        Person who = f.who;
         Map<EquipmentSlot, ItemStack> out = new EnumMap<>(EquipmentSlot.class);
+        if (f.body.isInvisible()) {
+            for (EquipmentSlot s : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+                out.put(s, new ItemStack(Material.AIR));
+            }
+            return out;
+        }
         out.put(EquipmentSlot.HEAD, who.head() ? item(who.headModel(), null, null) : new ItemStack(Material.AIR));
         out.put(EquipmentSlot.CHEST, clothes(EquipmentSlot.CHEST, who.chest()));
         out.put(EquipmentSlot.LEGS, clothes(EquipmentSlot.LEGS, who.legs()));
         out.put(EquipmentSlot.FEET, clothes(EquipmentSlot.FEET, who.feet()));
+        ItemStack wings = f.body.getEquipment().getChestplate();
+        if (wings != null && wings.getType() == Material.ELYTRA) {
+            out.put(EquipmentSlot.CHEST, wings);
+        }
         if (who.hand()) {
             out.put(EquipmentSlot.HAND, item(who.handModel(), null, null));
             out.put(EquipmentSlot.OFF_HAND, new ItemStack(Material.AIR));

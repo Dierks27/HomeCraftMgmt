@@ -166,6 +166,7 @@ public final class NpcBodies {
             m.setInvisible(inWall);
             m.setCustomNameVisible(!inWall);
             b.hidden = inWall;
+            NpcLook.again(npcs, m); // hair and clothes are seen on the invisible: they go and come with it
         }
         dress(m, b, npc, level);
         return m;
@@ -212,6 +213,7 @@ public final class NpcBodies {
                 m.getEquipment().setChestplateDropChance(0f);
             }
             b.wings = wings;
+            NpcLook.again(npcs, m); // everybody was just told of the wings, or that there is nothing on its back
         }
         if (want == b.pose) {
             return;
@@ -237,6 +239,7 @@ public final class NpcBodies {
         m.customName(Text.of("&f" + npcs.name(npc) + " &7" + CpuRoster.MARKER));
         m.setDescription(Text.of("&7" + CpuRoster.MARKER + " " + CpuRoster.WORD + " &e" + level.starText()));
         m.setProfile(npcs.profile(npc));
+        NpcLook.wear(npcs, npc, m);
         b.looks = looks;
         b.looksVersion = npcs.looksVersion();
     }

@@ -1,6 +1,7 @@
 package com.dierks.homecraft.people;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Everybody of HCM's own ({@link Person}). Their art is {@code pack.PeopleArt}'s, a class each; {@link PeopleLooks} puts it on
@@ -17,7 +18,7 @@ public final class People {
     public static final Person THIMBLE = new Person("thimble", true, true, false, false, "dress_thimble", "dress_thimble",
             "shoes_glass");
 
-    public static final List<Person> ALL = List.of(SANTA, THIMBLE);
+    public static final List<Person> ALL = Stream.of(List.of(SANTA, THIMBLE), Regulars.ALL).flatMap(List::stream).toList();
 
     private People() {
     }

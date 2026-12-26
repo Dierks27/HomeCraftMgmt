@@ -251,8 +251,10 @@ class NpcRacersTest {
     void npcGridSpotsAreBehindTheRealRacersAndNeverMoveThem() {
         Course run = LapsTest.straight();
         RaceGrid.Grid shared = RaceGrid.forCourse(run, (x, y, z) -> RaceGrid.Cell.AIR, 1);
-        assertEquals(List.of(run.start(), run.start()), PartyNpcs.npcSpots(run, (x, y, z) -> RaceGrid.Cell.AIR,
-                shared, 1, 2), "runners all start on the start");
+        assertEquals(List.of(run.start()), shared.spots(), "real runners all start on the start");
+        for (Course.Spot spot : PartyNpcs.npcSpots(run, (x, y, z) -> RaceGrid.Cell.AIR, shared, 1, 2)) {
+            assertTrue(spot.point().distance(run.start().point()) > 1.2, "NPCs beside it, never in a real runner's head");
+        }
         Course lane = RaceGridTest.straightBoat(0.5);
         RaceGrid.Surface open = (x, y, z) -> y < 65 ? RaceGrid.Cell.SOLID : RaceGrid.Cell.AIR;
         RaceGrid.Grid two = RaceGrid.forCourse(lane, open, 2);

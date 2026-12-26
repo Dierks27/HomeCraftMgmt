@@ -25,22 +25,27 @@ final class FaceArt {
      *
      * @param skin   the skin's colour
      * @param iris   the eyes'
-     * @param brow   the brows' (or the lashes' when {@code lashes})
+     * @param brow   the brows' (drawn soft: a third skin)
      * @param lips   the mouth's
      * @param blush  how rosy the cheeks are, 0 to 1
      * @param lashes long lashes at the outer corners
-     * @param merry  eyes a little closed by smiling
-     * @param brows  where the brows are: how many dots over the eye's top line (1 or 2), or 0 for none painted
+     * @param merry  eyes that laugh: the cheeks push their lower lids up in the middle
+     * @param brows  where the brows are: how many dots over the eye's top line (1 or 2), or 0 for none painted (then there is
+     *               nothing over the eye that could be taken for one: his brows are the head model's)
      * @param age    0 a child or young, 1 grown, 2 old (laughter lines)
      */
     record Face(int skin, int iris, int brow, int lips, double blush, boolean lashes, boolean merry, int brows, int age,
                 Mouth mouth) {
     }
 
-    /** The eyes: the first dot of the one seen left, and of the one seen right; the row of their lash line; four wide. */
+    /** The eyes: the first dot of the one seen left, and of the one seen right; four wide. */
     static final int LEFT = 2;
     static final int RIGHT = 10;
-    static final int TOP = 6;
+    /** A dot lower than the middle: a high forehead is a kind, young face. Old ones keep room for their cheeks. */
+    private static int top(Face f) {
+        return f.age == 2 ? 6 : 7;
+    }
+
     private static final int WIDE = 4;
 
     private FaceArt() {
@@ -50,82 +55,119 @@ final class FaceArt {
     static void paint(SkinCanvas c, Face f) {
         c.cover(Part.HEAD, false, SkinCanvas.skin(f.skin));
         Panel p = c.panel(Part.HEAD, Side.FRONT);
-        int white = 0xFCFAF6;
+        int white = 0xFFFDF8;
+        int top = top(f);
         int line = lash(f);
+        int dark = mix(shade(f.iris, 0.3), 0x14101A, 0.5);
         for (int side = 0; side < 2; side++) {
+            int s = side;
             int x0 = side == 0 ? LEFT : RIGHT;
+            // from the eye's outer corner to its inner: a dot of white and a big round iris. White on both sides of it stares
+            java.util.function.IntUnaryOperator at = i -> s == 0 ? x0 + i : x0 + WIDE - 1 - i;
             for (int i = 0; i < WIDE; i++) {
-                p.dot(x0 + i, TOP, f.merry && (i == 0 || i == WIDE - 1) ? shade(f.skin, 0.82) : line);
-                p.dot(x0 + i, TOP - 1, shade(f.skin, f.age == 2 ? 0.98 : 0.93)); // the lid's own shadow
+                boolean bow = f.age == 2 && (i == 0 || i == WIDE - 1); // an old, merry eye is a bow, not a lid
+                p.dot(at.applyAsInt(i), top, bow ? shade(f.skin, 0.95) : i == WIDE - 1 ? mix(line, f.skin, 0.7) : line);
             }
-            for (int row = 1; row <= 3; row++) {
-                // merry eyes are pushed up by the cheeks: the lower corners are closed
-                int corner = f.merry && row == 3 ? shade(f.skin, 0.8) : shade(white, row == 1 ? 0.86 : 0.97);
-                p.dot(x0, TOP + row, corner).dot(x0 + 3, TOP + row, corner);
-                int dark = shade(f.iris, 0.42);
-                p.dot(x0 + 1, TOP + row, row == 1 ? dark : row == 2 ? shade(f.iris, 0.8) : shade(f.iris, 1.12));
-                p.dot(x0 + 2, TOP + row, row == 1 ? dark : row == 2 ? dark : shade(f.iris, 1.12));
+            int rim = shade(f.iris, 0.55);
+            int[][] eye = {{shade(white, 0.92), dark, dark, dark}, {white, f.iris, dark, rim},
+                    {white, shade(f.iris, 1.25), shade(f.iris, 1.4), rim}};
+            for (int row = 0; row < 3; row++) {
+                for (int i = 0; i < WIDE; i++) {
+                    p.dot(at.applyAsInt(i), top + 1 + row, eye[row][i]);
+                }
             }
-            p.dot(x0 + 1, TOP + 1, 0xFFFFFF); // the light in it
-            p.dot(x0 + 1, TOP + 4, shade(f.skin, f.merry ? 0.78 : 0.88)).dot(x0 + 2, TOP + 4, shade(f.skin, f.merry ? 0.78 : 0.88));
-            int out = side == 0 ? x0 - 1 : x0 + WIDE;
-            if (f.lashes) {
-                p.dot(out, TOP, line).dot(out, TOP - 1, line);
-            }
+            // the light in it, from the same side in both: one dot, high up
             if (f.age == 2) {
-                p.dot(out, TOP + 2, shade(f.skin, 0.84)).dot(out, TOP + 4, shade(f.skin, 0.86));
+                p.dot(x0 + 1, top + 1, 0xFFFFFF);
+            } else { // wide awake: the upper lid is a bow over the iris, not a bar
+                for (int i = 1; i <= 2; i++) {
+                    p.dot(at.applyAsInt(i), top - 1, line).dot(at.applyAsInt(i), top, dark);
+                }
+                p.dot(x0 + 1, top, 0xFFFFFF).dot(x0 + 2, top, dark).dot(x0 + 1, top + 1, side == 0 ? f.iris : dark);
             }
-            for (int i = 0; f.brows > 0 && i < WIDE; i++) {
-                boolean end = side == 0 ? i == 0 : i == WIDE - 1;
-                p.dot(x0 + i, TOP - 1 - f.brows + (end ? 1 : 0), f.brow);
+            int lid = shade(f.skin, 0.8);
+            if (f.merry) { // the lower lid is an arch
+                p.dot(at.applyAsInt(0), top + 3, lid).dot(at.applyAsInt(1), top + 3, lid).dot(at.applyAsInt(2), top + 3, lid)
+                        .dot(at.applyAsInt(3), top + 3, lid);
+            } else {
+                p.dot(at.applyAsInt(0), top + 3, mix(white, f.skin, 0.55)); // round, not square
+                p.dot(at.applyAsInt(1), top + 4, shade(f.skin, 0.88)).dot(at.applyAsInt(2), top + 4, shade(f.skin, 0.88));
             }
-            // a cheek: three dots and two, soft at the rim
-            int cheek = side == 0 ? 1 : 12;
-            int rosy = mix(f.skin, 0xF0584E, 0.32 * f.blush);
-            for (int i = 0; i < 3; i++) {
-                p.dot(cheek + i, 11, rosy);
-                p.dot(cheek + i, 12, mix(f.skin, rosy, i == 1 ? 1 : 0.55));
+            if (f.lashes) { // up and out
+                p.dot(at.applyAsInt(-1), top, line).dot(at.applyAsInt(-1), top - 1, mix(line, f.skin, 0.55));
+            }
+            if (f.age == 2) { // laughter lines, fanning out
+                p.dot(at.applyAsInt(-1), top + 1, shade(f.skin, 0.86)).dot(at.applyAsInt(-1), top + 3, shade(f.skin, 0.84))
+                        .dot(at.applyAsInt(-2), top + 4, shade(f.skin, 0.88));
+            }
+            int brow = mix(f.brow, f.skin, 0.12);
+            for (int i = 0; f.brows > 0 && i < WIDE; i++) { // a soft thin bow, high over the eye, its outer end the lowest: kind
+                p.dot(at.applyAsInt(i), top - 2 - f.brows + (i == 0 ? 1 : 0), i == 0 || i == WIDE - 1 ? mix(brow, f.skin, 0.35) : brow);
+            }
+            // a cheek: round and soft, no square
+            int rosy = mix(f.skin, 0xFF6A62, 0.42 * f.blush);
+            int soft = mix(f.skin, rosy, 0.5);
+            int c0 = top + 4;
+            for (int i = 0; i < 4; i++) { // counted from the outside; its last dot leaves room for the mouth
+                p.dot(at.applyAsInt(i - 2), c0, i == 3 ? p.seen(at.applyAsInt(1), c0) : i == 0 ? soft : mix(f.skin, rosy, 0.7));
+                if (i < 3) {
+                    p.dot(at.applyAsInt(i - 2), c0 + 1, i == 1 ? rosy : soft);
+                }
             }
         }
-        // the nose: a light along it and a shadow under
-        p.dot(7, 9, shade(f.skin, 1.05)).dot(8, 9, shade(f.skin, 1.05)).dot(7, 10, shade(f.skin, 1.1))
-                .dot(8, 10, shade(f.skin, 1.04)).dot(7, 11, shade(f.skin, 0.8)).dot(8, 11, shade(f.skin, 0.76));
-        int corner = shade(f.lips, 0.72);
+        // the nose: a light on it and a soft shade under, no hard lines
+        p.dot(7, 10, shade(f.skin, 1.1)).dot(8, 10, shade(f.skin, 1.05)).dot(7, 11, shade(f.skin, 0.88)).dot(8, 11, shade(f.skin, 0.84));
+        int corner = shade(f.lips, 0.66);
         switch (f.mouth) {
-            case SMILE -> {
-                p.dot(5, 12, corner).dot(10, 12, corner);
+            case SMILE -> { // closed, wide, its ends well up
+                p.dot(4, 12, corner).dot(11, 12, corner);
+                for (int x = 5; x <= 10; x++) {
+                    p.dot(x, 13, corner);
+                }
                 for (int x = 6; x <= 9; x++) {
-                    p.dot(x, 13, corner).dot(x, 14, mix(f.skin, f.lips, x == 6 || x == 9 ? 0.3 : 0.62));
+                    p.dot(x, 14, x == 6 || x == 9 ? mix(f.skin, f.lips, 0.6) : shade(f.lips, 1.08));
                 }
             }
-            case GRIN -> {
-                p.dot(4, 12, corner).dot(11, 12, corner).dot(5, 14, corner).dot(10, 14, corner);
+            case GRIN -> { // open, a row of teeth in a bow, its ends well up: delighted to see you
+                p.dot(4, 12, corner).dot(11, 12, corner).dot(5, 13, corner).dot(10, 13, corner);
                 for (int x = 5; x <= 10; x++) {
-                    p.dot(x, 12, corner).dot(x, 13, 0xFFFDF8);
+                    p.dot(x, 12, mix(f.skin, f.lips, x == 5 || x == 10 ? 0.7 : 0.45));
                 }
                 for (int x = 6; x <= 9; x++) {
-                    p.dot(x, 14, f.lips);
+                    p.dot(x, 13, 0xFFFDF8).dot(x, 14, x == 6 || x == 9 ? mix(f.skin, f.lips, 0.7) : f.lips);
                 }
-                p.dot(4, 12, corner);
             }
             case SMIRK -> {
                 for (int x = 5; x <= 9; x++) {
                     p.dot(x, 13, corner);
                 }
-                p.dot(10, 12, corner).dot(7, 14, f.lips).dot(8, 14, f.lips);
+                p.dot(10, 12, corner).dot(11, 11, corner).dot(7, 14, f.lips).dot(8, 14, f.lips);
             }
             case GENTLE -> {
-                p.dot(5, 12, shade(f.skin, 0.8)).dot(10, 12, shade(f.skin, 0.8));
-                p.dot(6, 13, corner).dot(7, 13, corner).dot(8, 13, corner).dot(9, 13, corner);
-                p.dot(6, 12, f.lips).dot(7, 12, shade(f.lips, 1.08)).dot(8, 12, shade(f.lips, 1.08)).dot(9, 12, f.lips);
+                p.dot(5, 12, corner).dot(10, 12, corner);
+                for (int x = 6; x <= 9; x++) {
+                    p.dot(x, 13, corner);
+                }
                 p.dot(7, 14, f.lips).dot(8, 14, f.lips);
             }
             case NONE -> { }
         }
     }
 
+    /** The front of a painted head: 16 x 16 dots, for {@link Sculpt#face}. */
+    static int[] front(SkinCanvas c) {
+        DressArt.Tex t = new DressArt.Tex(16, 16);
+        Panel p = c.panel(Part.HEAD, Side.FRONT);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                t.set(x, y, p.seen(x, y));
+            }
+        }
+        return t.px;
+    }
+
     private static int lash(Face f) {
-        return f.lashes ? 0x1A1014 : f.age == 2 ? shade(f.skin, 0.8) : shade(f.brow, 0.6);
+        return f.lashes ? mix(0x1A1014, f.skin, 0.18) : f.age == 2 ? shade(f.skin, 0.7) : shade(f.brow, 0.6);
     }
 
     /** {@code o} of the way from {@code a} to {@code b}. */
@@ -143,10 +185,14 @@ final class FaceArt {
     static int[] lids(Face f) {
         DressArt.Tex t = new DressArt.Tex(16, 16);
         int rows = 3;
+        int top = top(f);
         for (int x0 : new int[]{LEFT, RIGHT}) {
             for (int i = 0; i < WIDE; i++) {
                 for (int row = 0; row <= rows; row++) {
-                    t.set(x0 + i, TOP + row, row == rows ? lash(f) : shade(f.skin, row == 0 ? 0.86 : 0.95));
+                    if (row == 0 && f.age < 2 && (i == 1 || i == 2)) {
+                        t.set(x0 + i, top - 1, shade(f.skin, 0.9)); // the bow over the iris
+                    }
+                    t.set(x0 + i, top + row, row == rows ? lash(f) : shade(f.skin, row == 0 ? 0.86 : 0.95));
                 }
             }
         }

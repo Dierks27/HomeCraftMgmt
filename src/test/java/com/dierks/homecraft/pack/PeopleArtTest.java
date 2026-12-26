@@ -91,28 +91,60 @@ class PeopleArtTest {
             assertNull(PackModels.problem(name, json, FILES.keySet()), name + " passes the pack's own check");
             assertTrue(names.contains(name), name + ": the owner's own model can stand in for it");
             JsonObject item = json(ClubModels.itemPath(name)).getAsJsonObject("model");
-            assertEquals("hcm:item/people/" + name, item.get("model").getAsString());
-            JsonObject model = json(PeopleArt.modelPath(name));
-            JsonObject textures = model.getAsJsonObject("textures");
-            for (Map.Entry<String, JsonElement> t : textures.entrySet()) {
-                image("assets/hcm/textures/" + t.getValue().getAsString().substring(4) + ".png");
+            if (item.has("models")) { // a head with a part in full light: two models, both checked
+                JsonArray two = item.getAsJsonArray("models");
+                assertEquals("minecraft:composite", item.get("type").getAsString());
+                assertEquals(2, two.size(), name);
+                assertEquals("hcm:item/people/" + name, two.get(0).getAsJsonObject().get("model").getAsString());
+                assertEquals("hcm:item/people/" + name + PeopleArt.LIT, two.get(1).getAsJsonObject().get("model").getAsString());
+                check(name + PeopleArt.LIT);
+            } else {
+                assertEquals("hcm:item/people/" + name, item.get("model").getAsString());
             }
-            JsonArray boxes = model.getAsJsonArray("elements");
-            assertTrue(boxes.size() > 0 && boxes.size() <= 420, name + " stays modest: " + boxes.size() + " boxes");
-            for (JsonElement e : boxes) {
-                double[] a = MachineView.vec(e.getAsJsonObject().getAsJsonArray("from"));
-                double[] b = MachineView.vec(e.getAsJsonObject().getAsJsonArray("to"));
-                for (int i = 0; i < 3; i++) {
-                    assertTrue(a[i] >= -16 && b[i] <= 32 && a[i] <= b[i], name + ": the game takes -16 to 32: " + e);
-                }
-                for (Map.Entry<String, JsonElement> f : e.getAsJsonObject().getAsJsonObject("faces").entrySet()) {
-                    JsonObject face = f.getValue().getAsJsonObject();
-                    assertTrue(textures.has(face.get("texture").getAsString().substring(1)), name);
-                    for (double uv : MachineView.vec(face.getAsJsonArray("uv"))) {
-                        assertTrue(uv >= 0 && uv <= 16, name + ": on its sheet");
-                    }
+            check(name);
+        }
+    }
+
+    /** One model: its textures are there, its boxes are few and where the game takes them. */
+    private static void check(String name) throws IOException {
+        JsonObject model = json(PeopleArt.modelPath(name));
+        JsonObject textures = model.getAsJsonObject("textures");
+        for (Map.Entry<String, JsonElement> t : textures.entrySet()) {
+            image("assets/hcm/textures/" + t.getValue().getAsString().substring(4) + ".png");
+        }
+        JsonArray boxes = model.getAsJsonArray("elements");
+        assertTrue(boxes.size() > 0 && boxes.size() <= 420, name + " stays modest: " + boxes.size() + " boxes");
+        for (JsonElement e : boxes) {
+            double[] a = MachineView.vec(e.getAsJsonObject().getAsJsonArray("from"));
+            double[] b = MachineView.vec(e.getAsJsonObject().getAsJsonArray("to"));
+            for (int i = 0; i < 3; i++) {
+                assertTrue(a[i] >= -16 && b[i] <= 32 && a[i] <= b[i], name + ": the game takes -16 to 32: " + e);
+            }
+            for (Map.Entry<String, JsonElement> f : e.getAsJsonObject().getAsJsonObject("faces").entrySet()) {
+                JsonObject face = f.getValue().getAsJsonObject();
+                assertTrue(textures.has(face.get("texture").getAsString().substring(1)), name);
+                for (double uv : MachineView.vec(face.getAsJsonArray("uv"))) {
+                    assertTrue(uv >= 0 && uv <= 16, name + ": on its sheet");
                 }
             }
+        }
+    }
+
+    /** The lit part's fronts lie more on their back than not, so the game draws them as bright as tops, and stand up again. */
+    @Test
+    void aLitFrontIsATopToTheGame() {
+        for (double[] turn : new double[][]{{0, 0, 0}, {10, 20, -5}, {0, -15, 12}, {48, 30, 3}}) {
+            double[] before = Sculpt.turns(turn[0], turn[1], turn[2]);
+            double[] t = Sculpt.lean(turn);
+            double[] m = Sculpt.turns(t[0], t[1], t[2]);
+            double c = Math.cos(Math.toRadians(-Sculpt.LEAN));
+            double s = Math.sin(Math.toRadians(-Sculpt.LEAN));
+            for (int i = 0; i < 3; i++) { // stood up again it is where it was
+                assertEquals(before[i], m[i], 1e-9);
+                assertEquals(before[3 + i], c * m[3 + i] - s * m[6 + i], 1e-9);
+                assertEquals(before[6 + i], s * m[3 + i] + c * m[6 + i], 1e-9);
+            }
+            assertTrue(-m[5] > Math.abs(m[2]) && -m[5] > Math.abs(m[8]), "its front looks up more than anywhere else");
         }
     }
 

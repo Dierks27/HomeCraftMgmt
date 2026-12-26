@@ -48,8 +48,16 @@ final class Sculpt {
 
     /** One box: its corners, the turn (degrees about x, then y, then z) about a point, and its stuff. */
     record Box(double x0, double y0, double z0, double x1, double y1, double z1, double rx, double ry, double rz, double px,
-               double py, double pz, int stuff) {
+               double py, double pz, int stuff, boolean lit) {
     }
+
+    /**
+     * How far the {@link #lit} part of a model is laid over (degrees about x). The game lights a side of an item by the one of
+     * the six directions it looks to most: a front, however it is turned, is drawn at half to three quarters of its colour. So
+     * the lit part's boxes lie on their back by a little more than half a right angle, where their fronts count as tops, and
+     * the head's display stands them up again: their fronts are drawn in their full colour whichever way the head looks.
+     */
+    static final double LEAN = 46;
 
     final On on;
     private final Tex sheet = new Tex(SHEET, SHEET);
@@ -60,6 +68,9 @@ final class Sculpt {
     /** The closed eyes, and the ticks from one blink to the next; none when null. */
     private int[] lids;
     private int[] blinks = {};
+    /** The face that lies on the head's front, in full light; none when null. */
+    private int[] face;
+    private boolean lit;
 
     /** The turn everything added now gets, about a point: a whole lock, a hat's tip. */
     private double[] turn = {0, 0, 0, 0, 0, 0};
@@ -157,10 +168,19 @@ final class Sculpt {
         return turned(0, 0, 0, 0, 0, 0);
     }
 
+    /** On the head: what is added from now on is in full light from the front ({@link #LEAN}), or not any more. */
+    Sculpt lit(boolean on) {
+        if (on && this.on != On.HEAD) {
+            throw new IllegalStateException("only the head's display can stand it up again");
+        }
+        lit = on;
+        return this;
+    }
+
     /** A box from corner to corner. */
     Sculpt box(double x0, double y0, double z0, double x1, double y1, double z1, int stuff) {
         boxes.add(new Box(Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1), Math.max(x0, x1), Math.max(y0, y1),
-                Math.max(z0, z1), turn[0], turn[1], turn[2], turn[3], turn[4], turn[5], stuff));
+                Math.max(z0, z1), turn[0], turn[1], turn[2], turn[3], turn[4], turn[5], stuff, lit));
         return this;
     }
 
@@ -231,6 +251,111 @@ final class Sculpt {
         return this;
     }
 
+    /**
+     * A tuft of fur, a lock of a beard, a scale of a cape: a plate whose lower edge is at (x, y, z) and stands out, its face to
+     * the sky, so it is drawn in its full colour from every side, with a shade under its edge.
+     *
+     * @param to   where it looks: degrees round the person, 0 before them, 90 to their right
+     * @param lean how far it leans back: 46 at least, for the light
+     * @param roll tilted to a side (up to 20 or so)
+     */
+    Sculpt plate(double to, double x, double y, double z, double w, double h, double d, double lean, double roll, int stuff) {
+        double[] keep = turn;
+        turn = new double[]{lean, -to, roll, x, y, z};
+        box(x - w / 2, y, z, x + w / 2, y + h, z + d, stuff);
+        turn = keep;
+        return this;
+    }
+
+    /**
+     * A ruffle all round: {@code n} plates edge to edge on an oval, half as wide as {@code hx}, from z0 to z1, their lower edges
+     * at {@code y}, {@code h} long, leaning {@code front} degrees before and behind and {@code side} at the sides. A fur
+     * brim or hem in two or three of them, the fall of a cape. Only from {@code open} degrees on from the front.
+     */
+    Sculpt ruffle(double y, double hx, double z0, double z1, int n, double h, double d, double front, double side, double open,
+                  int... stuff) {
+        double mid = (z0 + z1) / 2;
+        double hz = (z1 - z0) / 2;
+        for (int i = 0; i < n; i++) {
+            double a = Math.PI * 2 * i / n;
+            double to = Math.toDegrees(Math.atan2(Math.sin(a) / hx, Math.cos(a) / hz));
+            if (Math.abs(to) < open) {
+                continue;
+            }
+            double r = Math.hypot(hx * Math.sin(a), hz * Math.cos(a));
+            double round = 2 * Math.tan(Math.PI / n) * Math.hypot(hx * Math.cos(a), hz * Math.sin(a)) / r;
+            double lean = front + (side - front) * Math.abs(Math.sin(Math.toRadians(to)));
+            double in = Math.sin(Math.toRadians(lean));
+            double len = Math.min(h, 0.75 * r / in); // never through to the other side
+            int strips = (int) Math.ceil(len / 1.1);
+            double[] keep = turn;
+            turn = new double[]{lean, -to, 0, Math.sin(a) * hx, y, mid - Math.cos(a) * hz};
+            for (int k = 0; k < strips; k++) { // narrower to its top, as the whole goes in there
+                double y0 = len * k / strips;
+                double w = Math.max(0.2, (r - y0 * in) * round) + 0.12;
+                box(turn[3] - w / 2, y + y0, turn[5], turn[3] + w / 2, y + len * (k + 1) / strips, turn[5] + d, stuff[i % stuff.length]);
+            }
+            turn = keep;
+        }
+        return this;
+    }
+
+    /** A puff of a beard or of curls: a round thing as deep as {@code d}, turned to a side; for the {@link #lit} part. */
+    Sculpt puff(double x, double y, double z, double r, double d, double ry, int stuff) {
+        double[] keep = turn;
+        turn = new double[]{0, ry, 0, x, y, z};
+        block(x, y, z, 2 * r, 0.9 * r, 0.8 * d, stuff).block(x, y, z, 0.9 * r, 2 * r, 0.8 * d, stuff);
+        block(x, y, z, 1.6 * r, 1.6 * r, d, stuff);
+        turn = keep;
+        return this;
+    }
+
+    /** A fat lock that hangs straight down from {@code y0} to {@code y1}, round at its end, which goes {@code out} to the side. */
+    Sculpt lobe(double x, double y0, double y1, double z, double w, double d, double out, int stuff) {
+        double h = y0 - y1;
+        box(x - w / 2, y1 + h * 0.36, z - d / 2, x + w / 2, y0, z + d / 2, stuff);
+        box(x + out * 0.4 - w * 0.43, y1 + h * 0.14, z - d * 0.42, x + out * 0.4 + w * 0.43, y1 + h * 0.38, z + d / 2, stuff);
+        return box(x + out - w * 0.28, y1, z - d * 0.32, x + out + w * 0.28, y1 + h * 0.16, z + d / 2, stuff);
+    }
+
+    /** Something round that goes along a line: x, y and half its width at each place. A hat's soft tip, a braid's rope. */
+    Sculpt tube(double z, int stuff, double[]... way) {
+        double[] keep = turn;
+        for (int i = 0; i + 1 < way.length; i++) {
+            double[] a = way[i];
+            double[] b = way[i + 1];
+            double x = (a[0] + b[0]) / 2;
+            double y = (a[1] + b[1]) / 2;
+            double r = (a[2] + b[2]) / 2;
+            double len = Math.hypot(b[0] - a[0], b[1] - a[1]) + r * 0.22;
+            turn = new double[]{0, 0, Math.toDegrees(Math.atan2(a[0] - b[0], b[1] - a[1])), x, y, z};
+            block(x, y, z, 2 * r, len, 0.72 * r, stuff).block(x, y, z, 1.5 * r, len - 0.02, 1.55 * r, stuff)
+                    .block(x, y, z, 0.72 * r, len - 0.04, 2 * r, stuff);
+        }
+        turn = keep;
+        return this;
+    }
+
+    /** A bobble of fur: a ball in three ruffles. */
+    Sculpt bobble(double x, double y, double z, double r, int stuff) {
+        ball(x, y, z, r * 0.8, stuff);
+        double[][] rows = {{0.3, 0.86, 58}, {-0.25, 1.05, 48}, {-0.75, 0.86, 48}};
+        for (double[] k : rows) {
+            for (int i = 0; i < 8; i++) {
+                double a = Math.PI / 4 * i;
+                plate(45 * i, x + Math.sin(a) * r * k[1], y + r * k[0], z - Math.cos(a) * r * k[1], r * k[1] * 0.86, r * 0.95,
+                        r * 0.25, k[2], 0, stuff);
+            }
+        }
+        return this;
+    }
+
+    /** The head's front in full light: the skin's own face, laid a hair before it ({@link FaceArt#front}). */
+    Sculpt face(int[] picture) {
+        face = picture;
+        return this;
+    }
+
     /** The head's closed eyes ({@link FaceArt#lids}), shown for two ticks after each of {@code ticks} open ones. */
     Sculpt lids(int[] picture, int... ticks) {
         lids = picture;
@@ -252,6 +377,15 @@ final class Sculpt {
         return lids != null;
     }
 
+    /** Is there a part of it in full light, a model of its own beside the first? */
+    boolean hasLit() {
+        return face != null || lids != null || boxes.stream().anyMatch(Box::lit);
+    }
+
+    byte[] facePng() {
+        return face == null ? null : DressArt.png(face, 16, 16);
+    }
+
     /** Eyes open (nothing), and below it eyes shut. */
     byte[] lidsPng() {
         int[] px = new int[16 * 32];
@@ -267,12 +401,19 @@ final class Sculpt {
         return "{\"animation\":{\"frames\":[" + b + "]}}\n";
     }
 
-    /** The model's JSON, its sheet at {@code tex} (and its lids at {@code tex + "_lids"}). */
+    /** The model's JSON, its sheet at {@code tex}: all of it but the {@link #lit} part. */
     String json(String tex) {
+        return json(tex, false);
+    }
+
+    /** One of its two models; the lit one has the face and the lids too, at {@code tex + "_face"} and {@code tex + "_lids"}. */
+    String json(String tex, boolean light) {
         double up = on == On.HEAD ? 4 : on == On.BODY ? 8 : 0; // from the measures' own zero to the model's middle
         StringBuilder el = new StringBuilder();
         for (Box b : boxes) {
-            double[] a = {b.x0 + 8, b.y0 + 8 - up, b.z0 + 8, b.x1 + 8, b.y1 + 8 - up, b.z1 + 8};
+            if (b.lit != light) {
+                continue;
+            }
             StringBuilder faces = new StringBuilder();
             double w = b.x1 - b.x0;
             double h = b.y1 - b.y0;
@@ -283,29 +424,25 @@ final class Sculpt {
             face(faces, "west", b.stuff, b.z0, -b.y1, d, h);
             face(faces, "up", b.stuff, b.x0, b.z0, w, d);
             face(faces, "down", b.stuff, b.x0, -b.z1, w, d);
-            element(el, a, faces);
-            if (bright.containsKey(b.stuff)) {
-                el.append(",\"light_emission\":").append(bright.get(b.stuff));
-            }
-            if (b.rx != 0 || b.ry != 0 || b.rz != 0) {
-                el.append(",\"rotation\":{\"origin\":[").append(num(b.px + 8)).append(',').append(num(b.py + 8 - up)).append(',')
-                        .append(num(b.pz + 8)).append("],\"x\":").append(num(b.rx)).append(",\"y\":").append(num(b.ry))
-                        .append(",\"z\":").append(num(b.rz)).append('}');
-            }
-            el.append('}');
+            element(el, b, up, faces, bright.getOrDefault(b.stuff, 0));
         }
-        if (lids != null) {
-            element(el, new double[]{4, 4, 3.94, 12, 12, 3.94},
-                    new StringBuilder("\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#l\"}"));
-            el.append('}');
+        int glow = bright.isEmpty() ? 0 : bright.values().iterator().next();
+        if (light && face != null) {
+            element(el, new Box(-4, 0, -4.06, 4, 8, -4.06, 0, 0, 0, 0, 0, 0, 0, true), up,
+                    new StringBuilder("\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#f\"}"), glow);
+        }
+        if (light && lids != null) {
+            element(el, new Box(-4, 0, -4.12, 4, 8, -4.12, 0, 0, 0, 0, 0, 0, 0, true), up,
+                    new StringBuilder("\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#l\"}"), glow);
         }
         String shown = switch (on) {
-            case HEAD -> "\"head\":{\"scale\":[1.6,1.6,1.6]}";
+            case HEAD -> "\"head\":{" + (light ? "\"rotation\":[" + num(-LEAN) + ",0,0]," : "") + "\"scale\":[1.6,1.6,1.6]}";
             case BODY, WAIST -> "\"none\":{}";
             case HAND -> hand();
         };
         return "{\"display\":{" + shown + "},\"textures\":{\"particle\":\"" + tex + "\",\"s\":\"" + tex + "\""
-                + (lids == null ? "" : ",\"l\":\"" + tex + "_lids\"") + "},\"elements\":[" + el + "]}\n";
+                + (light && face != null ? ",\"f\":\"" + tex + "_face\"" : "")
+                + (light && lids != null ? ",\"l\":\"" + tex + "_lids\"" : "") + "},\"elements\":[" + el + "]}\n";
     }
 
     /**
@@ -317,10 +454,56 @@ final class Sculpt {
                 + "\"thirdperson_lefthand\":{\"rotation\":[90,0,0],\"translation\":[0,-2,0]}";
     }
 
-    private static void element(StringBuilder el, double[] a, StringBuilder faces) {
-        el.append(el.isEmpty() ? "" : ",").append("{\"from\":[").append(num(a[0])).append(',').append(num(a[1])).append(',')
-                .append(num(a[2])).append("],\"to\":[").append(num(a[3])).append(',').append(num(a[4])).append(',')
-                .append(num(a[5])).append("],\"faces\":{").append(faces).append('}');
+    private static void element(StringBuilder el, Box b, double up, StringBuilder faces, int glow) {
+        double[] to = {b.x0, b.y0 - up, b.z0, b.x1, b.y1 - up, b.z1}; // about the model's middle
+        double[] o = {b.px, b.py - up, b.pz};
+        double[] turn = {b.rx, b.ry, b.rz};
+        if (b.lit) { // laid over about the model's middle: its point goes there, and it is turned about it once more
+            double[] m = lean(turn);
+            double c = Math.cos(Math.toRadians(LEAN));
+            double s = Math.sin(Math.toRadians(LEAN));
+            double[] p = {o[0], o[1] * c - o[2] * s, o[1] * s + o[2] * c};
+            for (int i = 0; i < 6; i++) {
+                to[i] += p[i % 3] - o[i % 3];
+            }
+            o = p;
+            turn = m;
+        }
+        el.append(el.isEmpty() ? "" : ",").append("{\"from\":[").append(num(to[0] + 8)).append(',').append(num(to[1] + 8)).append(',')
+                .append(num(to[2] + 8)).append("],\"to\":[").append(num(to[3] + 8)).append(',').append(num(to[4] + 8)).append(',')
+                .append(num(to[5] + 8)).append("],\"faces\":{").append(faces).append('}');
+        if (glow > 0) {
+            el.append(",\"light_emission\":").append(glow);
+        }
+        if (turn[0] != 0 || turn[1] != 0 || turn[2] != 0) {
+            el.append(",\"rotation\":{\"origin\":[").append(num(o[0] + 8)).append(',').append(num(o[1] + 8)).append(',')
+                    .append(num(o[2] + 8)).append("],\"x\":").append(num(turn[0])).append(",\"y\":").append(num(turn[1]))
+                    .append(",\"z\":").append(num(turn[2])).append('}');
+        }
+        el.append('}');
+    }
+
+    /** These turns (about x, then y, then z), and after them {@link #LEAN} about x: as three such turns again. */
+    static double[] lean(double[] t) {
+        double[] m = turns(t[0], t[1], t[2]);
+        double c = Math.cos(Math.toRadians(LEAN));
+        double s = Math.sin(Math.toRadians(LEAN));
+        double[] r = {m[0], m[1], m[2], c * m[3] - s * m[6], c * m[4] - s * m[7], c * m[5] - s * m[8],
+                s * m[3] + c * m[6], s * m[4] + c * m[7], s * m[5] + c * m[8]};
+        double y = Math.asin(Math.max(-1, Math.min(1, -r[6])));
+        return new double[]{Math.toDegrees(Math.atan2(r[7], r[8])), Math.toDegrees(y), Math.toDegrees(Math.atan2(r[3], r[0]))};
+    }
+
+    /** The matrix of a turn about x, then y, then z, row by row. */
+    static double[] turns(double x, double y, double z) {
+        double a = Math.cos(Math.toRadians(x));
+        double b = Math.sin(Math.toRadians(x));
+        double c = Math.cos(Math.toRadians(y));
+        double d = Math.sin(Math.toRadians(y));
+        double e = Math.cos(Math.toRadians(z));
+        double f = Math.sin(Math.toRadians(z));
+        return new double[]{e * c, e * d * b - f * a, e * d * a + f * b, f * c, f * d * b + e * a, f * d * a - e * b,
+                -d, c * b, c * a};
     }
 
     /** A face's part of its tile: from where it is, moved in when it would reach over the tile's edge. */

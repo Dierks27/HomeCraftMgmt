@@ -34,8 +34,9 @@ import java.util.Set;
  */
 public final class PersonView {
 
-    /** One face: four corners (x to the person's right, y up from the ground, z to the back, in pixels) and their texture points. */
-    record Quad(double[][] p, double[][] uv, BufferedImage tex) {
+    /** One face: four corners (x to the person's right, y up from the ground, z to the back, in pixels) and their texture points;
+     * {@code n}: where the game takes it to look to, for its light, or null: as it is. */
+    record Quad(double[][] p, double[][] uv, BufferedImage tex, double[] n) {
     }
 
     /** A place: a turn and where it is. */
@@ -127,7 +128,7 @@ public final class PersonView {
             }
             double[] r = q[3];
             out.add(new Quad(c, new double[][]{{r[0] / tw, r[1] / th}, {r[0] / tw, r[3] / th}, {r[2] / tw, r[3] / th},
-                    {r[2] / tw, r[1] / th}}, tex));
+                    {r[2] / tw, r[1] / th}}, tex, null));
         }
     }
 
@@ -137,7 +138,13 @@ public final class PersonView {
         if (b == null) {
             throw new IOException("no model " + name);
         }
+        if (pack.containsKey(PeopleArt.modelPath(name + PeopleArt.LIT))) {
+            model(out, name + PeopleArt.LIT, at, scale);
+        }
         JsonObject m = JsonParser.parseString(new String(b, StandardCharsets.UTF_8)).getAsJsonObject();
+        JsonObject shown = m.has("display") ? m.getAsJsonObject("display").getAsJsonObject("head") : null;
+        double stand = shown != null && shown.has("rotation")
+                ? Math.toRadians(shown.getAsJsonArray("rotation").get(0).getAsDouble()) : 0;
         for (JsonElement el : m.getAsJsonArray("elements")) {
             JsonObject e = el.getAsJsonObject();
             double[] a = MachineView.vec(e.getAsJsonArray("from"));
@@ -161,12 +168,18 @@ public final class PersonView {
                         MachineView.turn(p, axis, Math.toRadians(r.get(axis).getAsDouble()), o);
                     }
                 }
+                double[][] n = {MachineView.snap(cross(sub(p[1], p[0]), sub(p[2], p[0]))).clone()};
+                double[] zero = {0, 0, 0};
+                MachineView.turn(n, "x", stand, zero);
+                double[] far = at.on(n[0][0], n[0][1], n[0][2]);
+                double[] near = at.on(0, 0, 0);
+                MachineView.turn(p, "x", stand, new double[]{8, 8, 8});
                 double[][] c = new double[4][];
                 for (int i = 0; i < 4; i++) {
                     c[i] = at.on((p[i][0] - 8) * scale, (p[i][1] - 8) * scale, (p[i][2] - 8) * scale);
                 }
                 out.add(new Quad(c, new double[][]{{uv[0] / 16, uv[1] / 16}, {uv[0] / 16, uv[3] / 16},
-                        {uv[2] / 16, uv[3] / 16}, {uv[2] / 16, uv[1] / 16}}, img));
+                        {uv[2] / 16, uv[3] / 16}, {uv[2] / 16, uv[1] / 16}}, img, sub(far, near)));
             }
         }
     }
@@ -290,7 +303,7 @@ public final class PersonView {
             }
             double toEye = dot(n, to) / len;
             double sign = toEye < 0 ? -1 : 1; // no back is left out: what faces the eye is what is lit
-            double[] u = {n[0] / len * sign, n[1] / len * sign, n[2] / len * sign};
+            double[] u = q.n != null ? q.n : new double[]{n[0] / len * sign, n[1] / len * sign, n[2] / len * sign};
             double l = Math.sqrt(1.53);
             double light = Math.min(1, (Math.max(0, (0.2 * u[0] + u[1] - 0.7 * u[2]) / l)
                     + Math.max(0, (-0.2 * u[0] + u[1] + 0.7 * u[2]) / l)) * 0.6 + 0.4);

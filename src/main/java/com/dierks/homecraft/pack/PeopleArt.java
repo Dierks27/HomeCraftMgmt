@@ -94,7 +94,18 @@ public final class PeopleArt {
         if (s == null) {
             return;
         }
-        item(out, name, s.json(NS + ":block/" + DIR + "/" + name));
+        String sheet = NS + ":block/" + DIR + "/" + name;
+        if (s.hasLit()) { // two models in one item: the second stands up its fronts in full light
+            out.add(new PackFile(ClubModels.itemPath(name), utf8("{\"model\":{\"type\":\"minecraft:composite\",\"models\":["
+                    + one(name) + "," + one(name + LIT) + "]}}\n"), name, What.NAME));
+            out.add(new PackFile(modelPath(name), utf8(s.json(sheet)), name, What.PATH));
+            out.add(new PackFile(modelPath(name + LIT), utf8(s.json(sheet, true)), name, What.PATH));
+        } else {
+            item(out, name, s.json(sheet));
+        }
+        if (s.facePng() != null) {
+            out.add(new PackFile(sheetPath(name + "_face"), s.facePng(), name, What.PATH));
+        }
         out.add(new PackFile(sheetPath(name), s.png(), name, What.PATH));
         if (s.blinks()) {
             out.add(new PackFile(sheetPath(name + "_lids"), s.lidsPng(), name, What.PATH));
@@ -102,9 +113,15 @@ public final class PeopleArt {
         }
     }
 
+    /** What a head's part in full light is called after the head's own model. */
+    static final String LIT = "_lit";
+
+    private static String one(String name) {
+        return "{\"type\":\"minecraft:model\",\"model\":\"" + NS + ":item/" + DIR + "/" + name + "\"}";
+    }
+
     private static void item(List<PackFile> out, String name, String json) {
-        out.add(new PackFile(ClubModels.itemPath(name), utf8("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"" + NS
-                + ":item/" + DIR + "/" + name + "\"}}\n"), name, What.NAME));
+        out.add(new PackFile(ClubModels.itemPath(name), utf8("{\"model\":" + one(name) + "}\n"), name, What.NAME));
         out.add(new PackFile(modelPath(name), utf8(json), name, What.PATH));
     }
 

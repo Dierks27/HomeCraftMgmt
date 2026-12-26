@@ -177,7 +177,7 @@ public final class MachineView {
     }
 
     /** The nearest of the six sides, as the client picks a face's normal: down, up, north, south, west, east in turn. */
-    private static double[] snap(double[] n) {
+    static double[] snap(double[] n) {
         double[][] d = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
         double best = 0;
         double[] out = d[1];

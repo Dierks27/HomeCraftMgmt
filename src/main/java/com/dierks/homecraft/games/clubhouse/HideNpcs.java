@@ -67,6 +67,12 @@ final class HideNpcs implements WorldNpcs {
     static final int WAVES = 3;
 
 
+    /**
+     * A helper behind a closed curtain, door or lid is this big until it opens: a place is a block wide, and a pair of broad
+     * shoulders, a sleeve or a hat would stick out through its picture and give them away.
+     */
+    static final double SNUG = 0.72;
+
     /** What a hider's walk is for. */
     private enum Going {
         /** To its first spot, while everyone hides. */
@@ -95,7 +101,8 @@ final class HideNpcs implements WorldNpcs {
         RegularWalk walk;
         int look;
         float lookFrom;
-        boolean small;
+        /** Its size now ({@link #sizeOf}). */
+        double size = 1;
         boolean tagged;
         int waves;
         boolean glowing;
@@ -702,19 +709,30 @@ final class HideNpcs implements WorldNpcs {
         }
         // small where a player is (the Mini World, Mouse Town), in a hole one block high, and all the way to one it hides in
         boolean small = sight != null && sight.scale(b.at) < 1 || !b.seeker && b.spot != null && b.spot.potion() && !b.home;
-        if (small != b.small) {
-            size(body, small);
-            b.small = small;
-            w.spawnParticle(small ? Particle.WAX_ON : Particle.WAX_OFF, loc(w, b.at, 0).add(0, 0.5, 0), 8, 0.2,
-                    0.4, 0.2, 0.0);
+        double size = sizeOf(small, crouched, covers, b.at);
+        if (size != b.size) {
+            if (small || b.size == PartyRoom.MINI) { // (nothing tells of one that only makes itself thin)
+                w.spawnParticle(small ? Particle.WAX_ON : Particle.WAX_OFF, loc(w, b.at, 0).add(0, 0.5, 0), 8, 0.2,
+                        0.4, 0.2, 0.0);
+            }
+            size(body, size);
+            b.size = size;
         }
         if (b.glowing != body.isGlowing()) {
             body.setGlowing(b.glowing);
         }
     }
 
-    /** The Mini World's size on a mannequin: a transient modifier of its own, as a player's. */
-    private void size(Mannequin m, boolean small) {
+    /**
+     * How big a helper is: the Mini World's size where a player would have it; {@link #SNUG} while it crouches behind
+     * something closed, where nobody sees it; else its own.
+     */
+    static double sizeOf(boolean small, boolean crouched, HideCovers covers, WalkGrid.Point at) {
+        return small ? PartyRoom.MINI : crouched && covers.shuts(at) ? SNUG : 1;
+    }
+
+    /** This size on a mannequin: a transient modifier of its own, as a player's. */
+    private void size(Mannequin m, double size) {
         if (miniKey == null) {
             miniKey = game.games().plugin() == null ? null : new NamespacedKey(game.games().plugin(), "hide_seek_mini");
         }
@@ -723,8 +741,8 @@ final class HideNpcs implements WorldNpcs {
             return;
         }
         a.removeModifier(miniKey);
-        if (small) {
-            a.addTransientModifier(new AttributeModifier(miniKey, PartyRoom.MINI - 1,
+        if (size != 1) {
+            a.addTransientModifier(new AttributeModifier(miniKey, size - 1,
                     AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
         }
     }

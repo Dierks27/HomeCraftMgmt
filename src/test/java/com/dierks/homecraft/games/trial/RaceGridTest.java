@@ -183,7 +183,7 @@ class RaceGridTest {
     void runnersAndFlyersShareTheStart() {
         Course run = LapsTest.straight();
         RaceGrid.Grid g = RaceGrid.forCourse(run, (x, y, z) -> RaceGrid.Cell.AIR, 5);
-        assertEquals(RaceGrid.Mode.SHARED, g.mode(), "on foot nobody can push anybody: everyone on the start");
+        assertEquals(RaceGrid.Mode.SHARED, g.mode(), "on foot nobody can push anybody: with nothing beside it, all on the start");
         assertEquals(5, g.size(), "a spot each");
         for (Course.Spot s : g.spots()) {
             assertEquals(run.start(), s, "the start itself");

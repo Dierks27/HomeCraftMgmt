@@ -41,8 +41,8 @@ import java.util.logging.Level;
  * place an NPC had (the lobby trims them), and a friend with NPCs off sends every NPC away. With an NPC in, the host
  * may start alone.
  *
- * <p><b>Racing.</b> At the start each NPC gets a grid spot behind every real racer (the real racers' grid is exactly
- * as without NPCs: {@link #npcSpots}), a path ({@link GhostPath}: a recorded real run of the course, else its
+ * <p><b>Racing.</b> At the start each NPC gets a grid spot behind every real racer, or a place beside the start where
+ * all start on it (the real racers' grid is exactly as without NPCs: {@link #npcSpots}), a path ({@link GhostPath}: a recorded real run of the course, else its
  * checkpoints) and its level for this race ({@code CpuLevels}: easy for everyone when any racer wants easy). From
  * Go its mannequin moves along that path a step a tick ({@link GhostPath.Run}), reports its progress to the race as
  * a racer would ({@link PartyRace#progress}), and at the line its time ({@link PartyRace#finished}). Elytra NPCs
@@ -66,8 +66,13 @@ public final class PartyNpcs implements WorldNpcs {
     }
 
     /** One NPC racer in a race. */
-    private record Racer(CpuPlayer npc, CpuLevel level, GhostPath.Run run, Course.Spot spot, TrialKind kind,
-                         boolean hideInWalls) {
+    private record Racer(CpuPlayer npc, CpuLevel level, GhostPath.Run run, Course.Spot spot, Course.Spot start,
+                         Course.Mark first, TrialKind kind, boolean hideInWalls) {
+
+        /** How much of its way beside the start its body still has here (0 on a grid of its own). */
+        double aside(GhostPath.Pose p) {
+            return start == null || p.reached() > 0 ? 0 : BesideStart.aside(start, first, p.x(), p.z());
+        }
     }
 
     /** A party race with NPC racers. */
@@ -160,7 +165,8 @@ public final class PartyNpcs implements WorldNpcs {
 
     /**
      * Where {@code n} NPCs start, behind {@code reals} real racers whose grid is {@code grid} (pure over the
-     * surface): runners and flyers all start on the start ({@link RaceGrid.Mode#SHARED}); on a boat grid, the spots
+     * surface): where runners and flyers all start on the start ({@link RaceGrid.Mode#SHARED}), beside it ({@link
+     * BesideStart}); on a boat grid, the spots
      * after the real racers' on a grid laid out for everyone, used only when its first spots are exactly the real
      * racers' and every block it read was loaded (else none: the NPCs give way, and the real grid is never changed).
      */
@@ -169,11 +175,7 @@ public final class PartyNpcs implements WorldNpcs {
             return List.of();
         }
         if (grid.mode() == RaceGrid.Mode.SHARED) {
-            List<Course.Spot> out = new ArrayList<>();
-            for (int i = 0; i < n; i++) {
-                out.add(base.start());
-            }
-            return out;
+            return BesideStart.places(base.start(), grid.spots(), surface, n);
         }
         RaceGrid.Grid all = RaceGrid.forCourse(base, surface, reals + n);
         if (surface instanceof WorldSurface w && !w.missing().isEmpty()) {
@@ -211,11 +213,13 @@ public final class PartyNpcs implements WorldNpcs {
         for (int i = 0; i < npcIds.size() && i < spots.size(); i++) {
             CpuPlayer npc = CpuRoster.byId(npcIds.get(i));
             Course.Spot spot = spots.get(i);
-            Laps.Raced raced = npc == null ? null : Laps.raced(base, spot, 0);
+            // beside the start its way and its times are the start's own: no head start, and none for the others
+            Course.Spot from = base.kind() == TrialKind.BOAT ? spot : base.start();
+            Laps.Raced raced = npc == null ? null : Laps.raced(base, from, 0);
             if (raced == null || raced.course() == null) {
                 continue;
             }
-            GhostPath path = GhostPath.of(raced.course(), spot, trail, splits, minMs);
+            GhostPath path = GhostPath.of(raced.course(), from, trail, splits, minMs);
             if (path == null || !race.addNpc(npc.id(), CpuRoster.tagged(c.name(npc)))) {
                 continue;
             }
@@ -223,7 +227,8 @@ public final class PartyNpcs implements WorldNpcs {
             CpuLevel level = c.level(npc, reals, GAME);
             boolean canFall = base.kind() != TrialKind.ELYTRA; // a flyer's slip is a wobble, never a fall
             GhostPath.Run run = new GhostPath.Run(path, level, canFall, rng);
-            r.racers.put(npc.id(), new Racer(npc, level, run, spot, base.kind(),
+            r.racers.put(npc.id(), new Racer(npc, level, run, spot, from == spot ? null : from,
+                    raced.course().targets().get(0), base.kind(),
                     path.source() != GhostPath.Source.RECORDED));
             lastPath = base.id() + ": " + path.source().words();
         }
@@ -382,6 +387,10 @@ public final class PartyNpcs implements WorldNpcs {
             Location at = new Location(w, p.x(), p.y(), p.z(), p.yaw(), p.pitch());
             if (n.hideInWalls() && (n.kind() == TrialKind.BOAT || n.kind() == TrialKind.PARKOUR)) {
                 at = NpcBodies.onGround(at);
+            }
+            double aside = n.aside(p);
+            if (aside > 0) { // over from beside the start, as high as its path: a start may have nothing beside it
+                at.add((n.spot().x() - n.start().x()) * aside, 0, (n.spot().z() - n.start().z()) * aside);
             }
             Pose pose = n.kind() == TrialKind.ELYTRA && !p.done() && ms > 1_000 ? Pose.FALL_FLYING : Pose.STANDING;
             bodies.place(key, n.npc(), n.level(), at, pose, n.kind() == TrialKind.BOAT, n.hideInWalls());

@@ -376,6 +376,9 @@ public final class PartyRaces {
         }
         WorldSurface blocks = new WorldSurface(world); // round 2, G2 #4: loaded chunks only
         RaceGrid.Grid grid = RaceGrid.forCourse(base, blocks, free.size());
+        if (grid.mode() == RaceGrid.Mode.SHARED) {
+            PartyNpcs.npcSpots(base, blocks, grid, free.size(), npcIds.size()); // so that those chunks are waited for too
+        }
         Location stand = stand(base, world, blocks);
         switch (TrackChunks.next(blocks.missing(), waited)) {
             case WAIT -> {

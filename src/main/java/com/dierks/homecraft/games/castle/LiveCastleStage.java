@@ -13,6 +13,9 @@ import com.dierks.homecraft.games.world.KitItems;
 import com.dierks.homecraft.games.world.WorldEntities;
 import com.dierks.homecraft.pack.CastleArt;
 import com.dierks.homecraft.pack.PackModels;
+import com.dierks.homecraft.people.People;
+import com.dierks.homecraft.people.PeopleLooks;
+import com.dierks.homecraft.people.Person;
 import com.dierks.homecraft.util.Text;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import net.kyori.adventure.key.Key;
@@ -169,6 +172,7 @@ final class LiveCastleStage implements CastleStage {
             people.put(e.getUniqueId(), b);
             sent.put(e.getUniqueId(), new IdentityHashMap<>());
             changed.add(e.getUniqueId());
+            somebody((Mannequin) e, b);
         }
         return e.getUniqueId();
     }
@@ -255,6 +259,9 @@ final class LiveCastleStage implements CastleStage {
         people.remove(id);
         sent.remove(id);
         changed.remove(id);
+        if (looks() != null) {
+            looks().off(id);
+        }
         if (e != null) {
             e.remove();
         }
@@ -297,7 +304,26 @@ final class LiveCastleStage implements CastleStage {
                 was.clear();
             }
             changed.add(id);
+            somebody(m, now);
         }
+    }
+
+    /** Somebody of HCM's own is themselves to whoever has the pack; {@link #dressed} leaves them alone. */
+    private void somebody(Mannequin m, Body b) {
+        PeopleLooks looks = looks();
+        Person who = b.who() == null ? null : People.get(b.who());
+        if (looks == null) {
+            return;
+        }
+        if (who == null) {
+            looks.off(m.getUniqueId());
+        } else {
+            looks.wear(m, who, e -> WorldEntities.tag(e, game, null));
+        }
+    }
+
+    private PeopleLooks looks() {
+        return game.plugin() == null ? null : game.plugin().people();
     }
 
     private static void clothe(Mannequin m, Body b) {
@@ -333,6 +359,7 @@ final class LiveCastleStage implements CastleStage {
         DressService wardrobe = wardrobe();
         for (Map.Entry<UUID, Body> e : people.entrySet()) {
             if (changed.remove(e.getKey()) || wardrobe == null || e.getValue().outfit().isEmpty()
+                    || e.getValue().who() != null && looks() != null && looks().works()
                     || !(standing.get(e.getKey()) instanceof Mannequin m) || !m.isValid()) {
                 continue;
             }

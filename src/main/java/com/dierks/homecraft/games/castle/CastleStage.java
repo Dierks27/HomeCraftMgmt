@@ -54,15 +54,17 @@ interface CastleStage {
      * @param as     whose skin a person has, or {@code null} for the face
      * @param outfit what a person has on from the Wardrobe (piece ids), as each viewer's pack draws it
      * @param touch  anything else about it, once it stands (a coat, a pose), or {@code null}
+     * @param who    who it is to a viewer with the pack ({@code people.People}'s id): their own skin, hair and clothes
+     *               instead of the face and the outfit; {@code null} for nobody in particular
      */
     record Body(EntityType type, double scale, boolean baby, String face, UUID as, List<String> outfit,
-                Consumer<Entity> touch) implements Thing {
+                Consumer<Entity> touch, String who) implements Thing {
 
         /** What a face on the broad-shouldered model begins with. */
         static final String WIDE = "wide/";
 
         static Body animal(EntityType type, double scale) {
-            return new Body(type, scale, false, null, null, List.of(), null);
+            return new Body(type, scale, false, null, null, List.of(), null, null);
         }
 
         /** A gentleman with a default skin's face, on the broad-shouldered model, in pieces from the Wardrobe. */
@@ -72,24 +74,29 @@ interface CastleStage {
 
         /** A person with a default skin's face, in pieces from the Wardrobe. */
         static Body person(String face, String... outfit) {
-            return new Body(EntityType.MANNEQUIN, 1, false, face, null, List.of(outfit), null);
+            return new Body(EntityType.MANNEQUIN, 1, false, face, null, List.of(outfit), null, null);
         }
 
         Body young() {
-            return new Body(type, scale, true, face, as, outfit, touch);
+            return new Body(type, scale, true, face, as, outfit, touch, who);
         }
 
         Body wearing(List<String> pieces) {
-            return new Body(type, scale, baby, face, as, List.copyOf(pieces), touch);
+            return new Body(type, scale, baby, face, as, List.copyOf(pieces), touch, who);
         }
 
         /** This person looking like {@code player} ({@code null}: their own face again). */
         Body like(UUID player) {
-            return new Body(type, scale, baby, face, player, outfit, touch);
+            return new Body(type, scale, baby, face, player, outfit, touch, who);
         }
 
         Body with(Consumer<Entity> then) {
-            return new Body(type, scale, baby, face, as, outfit, touch == null ? then : touch.andThen(then));
+            return new Body(type, scale, baby, face, as, outfit, touch == null ? then : touch.andThen(then), who);
+        }
+
+        /** This person as somebody of HCM's own: {@code id} is one of {@code people.People}'s. */
+        Body known(String id) {
+            return new Body(type, scale, baby, face, as, outfit, touch, id);
         }
     }
 

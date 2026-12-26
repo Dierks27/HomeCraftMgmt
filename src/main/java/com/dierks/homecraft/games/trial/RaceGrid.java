@@ -22,7 +22,8 @@ import java.util.List;
  *
  * <p><b>Runners share the start.</b> Players on foot or with wings can't push each other (the
  * session guard stops knockback), and a parkour start is often a small platform, so on a parkour
- * or elytra course everyone starts on the start spot itself ({@link Mode#SHARED}).
+ * or elytra course they stand beside each other on it, as many as there is ground for, and the rest
+ * on the start spot itself ({@link Mode#SHARED}, {@link BesideStart#line}).
  *
  * <p><b>The order is published, never drawn.</b> The first spot is pole; the caller decides who
  * gets it (Race Night: fewest points first; a party race: join order).
@@ -84,7 +85,7 @@ public final class RaceGrid {
         DOUBLE,
         /** Single file along the path. */
         SINGLE,
-        /** Everyone on the start spot itself (runners and flyers). */
+        /** On the start spot itself and in a line with it (runners and flyers). */
         SHARED,
         /** Set by an admin. */
         HAND
@@ -119,8 +120,8 @@ public final class RaceGrid {
 
     /**
      * The grid for {@code n} racers on {@code c}: on a boat course read from {@code surface} (rows of
-     * two, else single file, as many spots as fit up to {@code n}); on any other course, everyone on
-     * the start ({@link Mode#SHARED}).
+     * two, else single file, as many spots as fit up to {@code n}); on any other course, always
+     * {@code n}: a line on the start's ground, or the start itself ({@link Mode#SHARED}).
      */
     public static Grid forCourse(Course c, Surface surface, int n) {
         int want = Math.max(0, Math.min(MAX_SPOTS, n));
@@ -128,11 +129,9 @@ public final class RaceGrid {
             return new Grid(List.of(), Mode.SHARED, List.of("the course has no start"));
         }
         if (c.kind() != TrialKind.BOAT) {
-            List<Course.Spot> all = new ArrayList<>(want);
-            for (int i = 0; i < want; i++) {
-                all.add(c.start());
-            }
-            return new Grid(all, Mode.SHARED, List.of());
+            List<Course.Mark> targets = c.targets();
+            return new Grid(BesideStart.line(c.start(), targets.isEmpty() ? null : targets.get(0), surface, want),
+                    Mode.SHARED, List.of());
         }
         return plan(path(c), c.start().y(), surface, want);
     }

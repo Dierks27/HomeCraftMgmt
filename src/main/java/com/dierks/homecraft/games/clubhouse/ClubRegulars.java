@@ -7,6 +7,7 @@ import com.dierks.homecraft.games.chance.twentyone.TwentyOneTable;
 import com.dierks.homecraft.games.cpu.CpuPlayer;
 import com.dierks.homecraft.games.cpu.CpuPlayers;
 import com.dierks.homecraft.games.cpu.CpuRoster;
+import com.dierks.homecraft.games.cpu.NpcLook;
 import com.dierks.homecraft.games.gen.api.Box;
 import com.dierks.homecraft.games.world.WorldEntities;
 import com.dierks.homecraft.util.Text;
@@ -453,6 +454,7 @@ final class ClubRegulars {
         m.customName(Text.of("&f" + npcs.name(b.npc) + " &7" + CpuRoster.MARKER));
         m.setDescription(Text.of("&7" + CpuRoster.MARKER + " " + CpuRoster.WORD + " &e" + b.npc.level().starText()));
         m.setProfile(npcs.profile(b.npc));
+        NpcLook.wear(npcs, b.npc, m);
         b.looks = npcs.looksVersion();
     }
 

@@ -10,18 +10,24 @@ import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
 import org.bukkit.Sound;
+import org.bukkit.Tag;
 import org.bukkit.entity.Player;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.type.Door;
+import org.bukkit.block.data.type.Slab;
+import org.bukkit.block.data.type.Snow;
+import org.bukkit.block.data.type.Stairs;
 import org.bukkit.block.structure.Mirror;
 import org.bukkit.block.structure.StructureRotation;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
-import org.bukkit.entity.Villager;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mannequin;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.structure.Structure;
 import org.bukkit.util.BlockVector;
@@ -542,19 +548,22 @@ public final class BuildingService {
             BuildingSnapshot.clearContainers(world, originX, originY, originZ,
                     sizeX, height, sizeZ);
 
-            // The WAYPOINT, not `at`. `at` is the structure's minimum corner, so measuring
-            // "which side of the door is outward" from it inverted the test for about half of
-            // all door orientations and spawned the recipient indoors.
-            Location door = findDoor(world, originX, originY, originZ, sizeX, height, sizeZ,
-                    way.getBlockX(), way.getBlockZ());
+            // In front of the house, a step beside the door: Doorstep walks out of it. What follows
+            // is only for a building it finds no such place at.
+            Location door = doorstep(world, originX, originY, originZ, sizeX, height, sizeZ);
             if (door == null) {
-                // Outside the structure, not at the waypoint: the waypoint is the middle of
-                // the footprint, so falling back to it spawned the recipient inside the house
-                // they are supposed to be standing in front of.
-                door = outsideSpot(world, at, sx, sz, baseY, way);
+                door = findDoor(world, originX, originY, originZ, sizeX, height, sizeZ,
+                        way.getBlockX(), way.getBlockZ());
+                if (door == null) {
+                    // Outside the structure, not at the waypoint: the waypoint is the middle of
+                    // the footprint, so falling back to it spawned the recipient inside the house
+                    // they are supposed to be standing in front of.
+                    door = outsideSpot(world, at, sx, sz, baseY, way);
+                }
+                door.setYaw(outwardYaw(way, door));
             }
 
-            Villager villager = spawnRecipient(job, door, way, group);
+            Mannequin villager = spawnRecipient(job, door, group);
             site = new DeliverySite(job.id(), job.player(), world.getName(),
                     originX, originY, originZ, sizeX, height, sizeZ,
                     template.key(), rotation,
@@ -1109,7 +1118,66 @@ public final class BuildingService {
     }
 
     /**
-     * Find the front door of whatever was just placed, and the standing spot outside it.
+     * Before the front door of whatever was just placed, looking away from it ({@link Doorstep}),
+     * or null when there is no door that leads out or nowhere to stand before it.
+     */
+    private Location doorstep(World world, int ox, int oy, int oz, int sizeX, int sizeY, int sizeZ) {
+        List<Doorstep.Door> doors = new ArrayList<>();
+        for (int y = oy; y < oy + sizeY; y++) {
+            for (int x = ox; x < ox + sizeX; x++) {
+                for (int z = oz; z < oz + sizeZ; z++) {
+                    if (world.getBlockAt(x, y, z).getBlockData() instanceof Door door
+                            && door.getHalf() == org.bukkit.block.data.Bisected.Half.BOTTOM) {
+                        BlockFace out = door.getFacing();
+                        doors.add(new Doorstep.Door(x, y, z, out.getModX(), out.getModZ()));
+                    }
+                }
+            }
+        }
+        Doorstep.Spot spot = Doorstep.find((x, y, z) -> cell(world.getBlockAt(x, y, z)),
+                new Doorstep.Area(ox, oy, oz, ox + sizeX - 1, oy + sizeY - 1, oz + sizeZ - 1), doors);
+        if (spot == null) {
+            return null;
+        }
+        // a village path is a little lower than a block: nobody floats over it
+        double floor = world.getBlockAt(spot.x(), spot.y() - 1, spot.z()).getBoundingBox().getMaxY();
+        return new Location(world, spot.x() + 0.5, floor > spot.y() - 0.2 && floor <= spot.y() ? floor : spot.y(),
+                spot.z() + 0.5, spot.yaw(), 0f);
+    }
+
+    /** What a block is to somebody who wants to stand there. */
+    private static Doorstep.Cell cell(Block block) {
+        Material type = block.getType();
+        BlockData data = block.getBlockData();
+        if (type.isAir()) {
+            return Doorstep.Cell.FREE;
+        }
+        if (data instanceof Door) {
+            return Doorstep.Cell.DOOR;
+        }
+        if (block.isLiquid()) {
+            return Doorstep.Cell.LIQUID;
+        }
+        if (data instanceof Snow snow) {
+            return snow.getLayers() == 1 ? Doorstep.Cell.FREE : Doorstep.Cell.STEP;
+        }
+        if (block.isPassable()) {
+            return Tag.REPLACEABLE.isTagged(type) ? Doorstep.Cell.GRASS : Doorstep.Cell.PLANT;
+        }
+        if (data instanceof Stairs || data instanceof Slab slab && slab.getType() == Slab.Type.BOTTOM) {
+            return Doorstep.Cell.STEP;
+        }
+        if (type == Material.FARMLAND) {
+            return Doorstep.Cell.BED;
+        }
+        boolean whole = type.isOccluding() || type == Material.DIRT_PATH || block.getBoundingBox().getVolume() > 0.999;
+        return whole && !Tag.LEAVES.isTagged(type) && type != Material.MAGMA_BLOCK
+                ? Doorstep.Cell.FLOOR : Doorstep.Cell.WALL;
+    }
+
+    /**
+     * The door of whatever was just placed and the open side of it that is further from the waypoint:
+     * what there was before {@link #doorstep}, and what is left when that finds nothing.
      *
      * <p>Scanned rather than configured per template. A door offset table would need a row per
      * structure and would silently rot the first time Mojang moved one — and the commissioned
@@ -1173,8 +1241,8 @@ public final class BuildingService {
      * The open air block beside a door, on the outside.
      *
      * <p>Both neighbours are tested and the one further from the building's centre wins, which
-     * settles "which way is out" without depending on how a given template happened to orient
-     * its door.
+     * settles "which way is out" for a house that lies around its waypoint. One that was turned
+     * does not, and where the outer side has nothing to stand on only the inner one is left.
      */
     private Location standingSpot(World world, Block door, BlockFace facing,
                                   int centreX, int centreZ) {
@@ -1218,36 +1286,30 @@ public final class BuildingService {
     /**
      * The person expecting the crate.
      *
-     * <p>No AI, invulnerable, silent and persistent: this is a fixture of the delivery, not a
-     * mob. Without {@code setAI(false)} it would wander off the spot the player was sent to;
-     * without {@code setPersistent(true)} it would despawn while they were still walking.
+     * <p>A person dressed for the country ({@link Customer}), with nothing to trade; it used to be a
+     * villager, and one that still stands from before is as good. Immovable, invulnerable, silent
+     * and persistent: this is a fixture of the delivery, not a mob, and without
+     * {@code setPersistent(true)} it would be gone while the player was still walking.
      */
-    private Villager spawnRecipient(CourierJob job, Location at, Location centre,
-                                    BuildingTemplate.BiomeGroup group) {
+    private Mannequin spawnRecipient(CourierJob job, Location at, BuildingTemplate.BiomeGroup group) {
         try {
             World world = at.getWorld();
             if (world == null) {
                 return null;
             }
-            // Face away from the building, which is to say towards whoever walks up. Spawning
-            // at the default yaw left the recipient staring into their own wall.
+            // Facing away from the building, which is to say towards whoever walks up.
             Location spawn = at.clone();
-            spawn.setYaw(outwardYaw(centre, at));
             spawn.setPitch(0f);
-            Villager villager = world.spawn(spawn, Villager.class, v -> {
-                v.setAI(false);
+            Mannequin villager = world.spawn(spawn, Mannequin.class, v -> {
+                v.setImmovable(true);
+                v.setGravity(false);
                 v.setInvulnerable(true);
                 v.setSilent(true);
                 v.setPersistent(true);
                 v.setRemoveWhenFarAway(false);
                 v.setCollidable(false);
-                try {
-                    v.setVillagerType(group.villagerType());
-                    v.setProfession(group.profession());
-                    v.setVillagerLevel(2);
-                } catch (RuntimeException ignored) {
-                    // a profession this server does not know is cosmetic — carry on
-                }
+                v.setCanPickupItems(false);
+                Customer.dress(v, group);
                 v.customName(Text.of("&e" + config().recipientName()));
                 v.setCustomNameVisible(true);
                 v.getPersistentDataContainer().set(Keys.COURIER_JOB, PersistentDataType.LONG,
@@ -1256,6 +1318,7 @@ public final class BuildingService {
                         (byte) 1);
             });
             villager.setRotation(spawn.getYaw(), 0f);
+            Customer.look(plugin, villager);
             dao.setVillager(job.id(), villager.getUniqueId());
             return villager;
         } catch (Exception e) {
@@ -1268,11 +1331,9 @@ public final class BuildingService {
     /**
      * Turn the recipient to watch a nearby player, and let them make a noise now and then.
      *
-     * <p>{@code setAI(false)} is what keeps them planted on the doorstep, but it also makes them
-     * completely inert — they read as a prop rather than a person. Rotation still works with the
-     * AI off, so this is the cheap half of being alive: look at whoever is close, and every so
-     * often say something. It runs only for sites that have somebody standing near them, which
-     * on this server is at most one.
+     * <p>They are planted on the doorstep, and nothing about them moves by itself, so this is the
+     * cheap half of being alive: look at whoever is close, and every so often wave. It runs only
+     * for sites that have somebody standing near them, which on this server is at most one.
      */
     public void tickPresence() {
         if (standing.isEmpty()) {
@@ -1283,8 +1344,11 @@ public final class BuildingService {
                 continue;
             }
             Entity entity = Bukkit.getEntity(site.villager());
-            if (!(entity instanceof Villager villager) || !villager.isValid()) {
+            if (!(entity instanceof LivingEntity villager) || !villager.isValid()) {
                 continue;
+            }
+            if (villager instanceof Mannequin person) {
+                Customer.look(plugin, person);
             }
             Player nearest = null;
             double best = Double.MAX_VALUE;
@@ -1303,11 +1367,13 @@ public final class BuildingService {
             if (dx * dx + dz * dz > 0.01) {
                 villager.setRotation((float) Math.toDegrees(Math.atan2(-dx, dz)), 0f);
             }
-            // setSilent(true) stops the villager making its own noise; the plugin can still
-            // play one, which keeps it occasional and deliberate rather than constant.
+            // occasional and deliberate rather than constant
             if (best < 6 * 6 && ambient++ % AMBIENT_EVERY == 0) {
-                villager.getWorld().playSound(villager.getLocation(),
-                        Sound.ENTITY_VILLAGER_AMBIENT, 0.6f, 1.0f);
+                if (villager instanceof Mannequin person) {
+                    person.swingMainHand();
+                } else {
+                    villager.getWorld().playSound(villager.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.6f, 1.0f);
+                }
             }
         }
     }
@@ -1322,9 +1388,10 @@ public final class BuildingService {
         if (entity == null) {
             return;
         }
-        entity.getWorld().playSound(entity.getLocation(), Sound.ENTITY_VILLAGER_YES, 1.0f, 1.0f);
-        if (entity instanceof Villager villager) {
-            villager.playEffect(org.bukkit.EntityEffect.VILLAGER_HAPPY);
+        entity.getWorld().playSound(entity.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 1.0f, 1.2f);
+        entity.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, entity.getLocation().add(0, 1.4, 0), 14, 0.4, 0.5, 0.4, 0);
+        if (entity instanceof Mannequin person) {
+            person.swingMainHand();
         }
     }
 
@@ -1451,6 +1518,9 @@ public final class BuildingService {
         if (site.villager() != null) {
             Entity entity = Bukkit.getEntity(site.villager());
             if (entity != null) {
+                if (plugin.people() != null) {
+                    plugin.people().off(entity.getUniqueId());
+                }
                 entity.remove();
                 return;
             }
@@ -1467,7 +1537,7 @@ public final class BuildingService {
                 site.originZ() + site.sizeZ() / 2.0);
         double radius = Math.max(site.sizeX(), site.sizeZ());
         for (Entity entity : world.getNearbyEntities(centre, radius, site.sizeY(), radius)) {
-            if (entity.getType() != EntityType.VILLAGER) {
+            if (entity.getType() != EntityType.VILLAGER && entity.getType() != EntityType.MANNEQUIN) {
                 continue;
             }
             Long tagged = entity.getPersistentDataContainer()

@@ -2,6 +2,8 @@ package com.dierks.homecraft.games.clubhouse;
 
 import com.dierks.homecraft.games.gen.api.Box;
 import com.dierks.homecraft.games.world.WorldEntities;
+import com.dierks.homecraft.people.People;
+import com.dierks.homecraft.people.PeopleLooks;
 import com.dierks.homecraft.util.Text;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.DyedItemColor;
@@ -17,6 +19,8 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
@@ -33,9 +37,11 @@ import java.util.SplittableRandom;
 import java.util.UUID;
 
 /**
- * Santa on Christmas Eve (0.62.0): one mannequin in the Clubhouse, dressed in a red suit with white trim (red leather
- * with the quartz trim, the Santa Cap collector's own look on his head), black boots, a bell in his hand and a red sack
- * at his side. No skin of his own: none is made up here.
+ * Santa on Christmas Eve (0.62.0): one mannequin in the Clubhouse, a bit bigger than everybody else, a bell in his hand. Who
+ * has the pack sees Santa himself ({@link People#SANTA}, painted by {@code pack.SantaArt}): the beard, the red coat with its fur
+ * over a round belly, the floppy hat, the sack of toys on his back. Without it he wears what he always did: a red suit with
+ * white trim (red leather with the quartz trim, the Santa Cap collector's own look on his head), black boots, a red sack at
+ * his side.
  *
  * <p><b>What he does.</b> While Christmas says he is visiting and someone is in the Clubhouse, he walks in at the
  * Foyer's door (the regulars' own, {@link RegularWays}) and goes about the main room on the regulars' walk grid, round
@@ -54,6 +60,8 @@ final class ClubSanta {
     static final String NAME = "&c&lSanta";
     /** What he says to a visitor who comes near. */
     static final String HO_HO = "&c&lSanta&f: Ho ho ho! Merry Christmas!";
+    /** He is a big man. */
+    static final double SIZE = 1.15;
     /** How near a visitor comes before he stops for them (blocks), and how long before he greets them again. */
     static final double GREET_REACH = 4.5;
     static final long GREET_AGAIN_MS = 90_000;
@@ -204,6 +212,9 @@ final class ClubSanta {
     /** He is taken down at once. */
     void remove() {
         Entity e = body == null ? null : Bukkit.getEntity(body);
+        if (body != null && people() != null) {
+            people().off(body); // his coat and his sack first
+        }
         if (e != null) {
             e.remove();
         }
@@ -364,10 +375,21 @@ final class ClubSanta {
             made.setCustomNameVisible(true);
             made.customName(Text.of(NAME));
             made.setDescription(Text.of("&fHo ho ho!"));
+            AttributeInstance size = made.getAttribute(Attribute.SCALE);
+            if (size != null) {
+                size.setBaseValue(SIZE);
+            }
             dress(made);
         });
         body = m.getUniqueId();
         leaving = false;
+        if (people() != null) {
+            people().wear(m, People.SANTA, e -> WorldEntities.tag(e, club, null));
+        }
+    }
+
+    private PeopleLooks people() {
+        return club.plugin() == null ? null : club.plugin().people();
     }
 
     /** The suit: the Santa Cap's look on his head, red with white trim, black boots, a bell and his sack. */

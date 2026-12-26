@@ -20,13 +20,14 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.persistence.PersistentDataType;
 
 /**
  * Everything the delivery site needs the world to respect.
  *
  * <p>Three jobs, and each closes a hole the rest of the module cannot close by itself: the
- * recipient villager is a fixture rather than a mob to trade with or kill, the building is not
+ * recipient is a fixture rather than a mob to trade with or kill, the building is not
  * a pile of free blocks, and a restore that could not run when the delivery ended gets its
  * chance the moment its chunk comes back.
  */
@@ -43,8 +44,8 @@ public final class CourierListener implements Listener {
     /**
      * Right-clicking the recipient opens the hand-over, and never a trade window.
      *
-     * <p>Cancelled at {@code HIGHEST} and unconditionally for a tagged villager: a courier
-     * villager with a vanilla trade menu would be an emerald pipeline that no part of the
+     * <p>Cancelled at {@code HIGHEST} and unconditionally for whoever is tagged: a courier's
+     * customer who is still a villager, with a vanilla trade menu, would be an emerald pipeline that no part of the
      * economy design accounts for, and it would reopen every delivery.
      */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
@@ -54,6 +55,9 @@ public final class CourierListener implements Listener {
             return;
         }
         event.setCancelled(true);
+        if (event.getHand() != EquipmentSlot.HAND) {
+            return; // a tap on a person comes once for each hand, where a villager's came once
+        }
 
         Player player = event.getPlayer();
         CourierJob job = plugin.courier().active(player);

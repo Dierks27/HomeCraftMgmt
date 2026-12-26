@@ -820,15 +820,18 @@ public final class DressArt {
             };
             return new Sheet(t.px, t.w, t.h);
         }
+        if (piece.kind() == Kind.DRESS && layer.equals("humanoid")) {
+            return new Sheet(emblem(piece), 128, 64);
+        }
         return new Sheet(switch (piece.kind()) {
-            case DRESS -> layer.equals("humanoid") ? bodice(piece) : skirt(piece);
+            case DRESS -> skirt(piece);
             case SHOES -> shoes(piece);
             case WINGS -> wings(piece);
             default -> throw new IllegalArgumentException(piece.id() + " has no layer");
         }, 64, 32);
     }
 
-    /** A dress's chest layer: the bodice round the body with a scoop neck and a sash, and two puff sleeves. */
+    /** A dress's chest layer: the bodice round the body with a scoop neck and a sash, and two puff sleeves; {@link #emblem} finishes it. */
     public static int[] bodice(Piece piece) {
         Tex t = new Tex(64, 32);
         int c = piece.id().equals("dress_rainbow") ? 0xFF8FC8 : piece.colour();
@@ -853,7 +856,6 @@ public final class DressArt {
         t.fill(BODY_U + 19, SIDES_V + 7, BODY_U + 21, SIDES_V + 11, shade(piece.accent(), 0.85)); // a bow at the back
         t.set(BODY_U + 18, SIDES_V + 8, shade(piece.accent(), 0.85));
         t.set(BODY_U + 21, SIDES_V + 8, shade(piece.accent(), 0.85));
-        motif(t, piece, BODY_U + 6, SIDES_V + 4);
         // the shoulders (the body's top): two straps, open at the neck; and its underside
         t.fill(BODY_U + 4, 16, BODY_U + 6, 20, c);
         t.fill(BODY_U + 10, 16, BODY_U + 12, 20, c);
@@ -903,41 +905,42 @@ public final class DressArt {
         return t.px;
     }
 
-    /** A dress's own mark on the chest, its top left at (u, v): a heart, a star, a snowflake, a sun, a flower. */
-    private static void motif(Tex t, Piece piece, int u, int v) {
-        int a = piece.id().equals("dress_pink") ? WHITE : piece.id().equals("dress_rainbow") ? GOLD : piece.accent();
-        switch (piece.id()) {
-            case "dress_pink" -> { // a heart, 4 x 3
-                t.set(u, v, a);
-                t.set(u + 1, v, a);
-                t.set(u + 2, v, a);
-                t.set(u + 3, v, a);
-                t.set(u, v + 1, a);
-                t.set(u + 1, v + 1, a);
-                t.set(u + 2, v + 1, a);
-                t.set(u + 3, v + 1, a);
-                t.set(u + 1, v + 2, a);
-                t.set(u + 2, v + 2, a);
-                t.clear(u + 1, v - 1, u + 3, v); // nothing over it
-            }
-            case "dress_blue", "dress_yellow" -> { // a plus: a snowflake, a sun
-                t.fill(u, v + 1, u + 4, v + 2, a);
-                t.fill(u + 1, v, u + 3, v + 3, a);
-            }
-            case "dress_green" -> { // a flower: four petals and a heart
-                t.set(u + 1, v, a);
-                t.set(u, v + 1, a);
-                t.set(u + 2, v + 1, a);
-                t.set(u + 1, v + 2, a);
-                t.set(u + 1, v + 1, 0xFFD84A);
-            }
-            default -> { // a star
-                t.fill(u + 1, v, u + 3, v + 3, a);
-                t.fill(u, v + 1, u + 4, v + 2, a);
-                t.set(u + 1, v + 1, GOLD_LIGHT);
-                t.set(u + 2, v + 1, GOLD_LIGHT);
+    /**
+     * The bodice at twice its dots, with the dress's own mark on the chest, the same as on its skirt: a heart, a snowflake, a
+     * sun, a flower, a star. (At the plan's own dots a snowflake and a sun were both a plus.)
+     */
+    static int[] emblem(Piece piece) {
+        int[] small = bodice(piece);
+        Tex t = new Tex(128, 64);
+        for (int i = 0; i < t.px.length; i++) {
+            t.px[i] = small[i / 128 / 2 * 64 + i % 128 / 2];
+        }
+        String[] art = switch (piece.id()) {
+            case "dress_pink" -> new String[]{" ww   ww ", "wwww wwww", "wwwwwwwww", "wwwwwwwww", " wwwwwww ", "  wwwww  ", "   www   ", "    w    "};
+            case "dress_blue" -> new String[]{"    w    ", "  w w w  ", " w  w  w ", "   www   ", "wwwwwwwww", "   www   ", " w  w  w ", "  w w w  ", "    w    "};
+            case "dress_yellow" -> new String[]{"    o    ", " o  o  o ", "  olllo  ", "  lllll  ", "oollllloo", "  lllll  ", "  olllo  ", " o  o  o ", "    o    "};
+            case "dress_green" -> new String[]{"   aaa   ", "   aaa   ", " aaayaaa ", "aaayyyaaa", " aaayaaa ", "  aaaaa  ", "  aagaa  ", "    g gg ", "    ggg  "};
+            default -> new String[]{"    g    ", "    g    ", "   gll   ", "gggllllgg", " ggllllg ", "  glllg  ", "  gllgg  ", " ggg ggg ", " g     g "};
+        };
+        int left = (BODY_U + 8) * 2 - art[0].length() / 2;
+        int top = (SIDES_V + 5) * 2 + 1 - art.length / 2;
+        for (int y = 0; y < art.length; y++) {
+            for (int x = 0; x < art[y].length(); x++) {
+                int rgb = switch (art[y].charAt(x)) {
+                    case 'w' -> WHITE;
+                    case 'o' -> 0xF27A1E;
+                    case 'l' -> piece.id().equals("dress_yellow") ? 0xFFF7C8 : GOLD_LIGHT;
+                    case 'a' -> piece.accent();
+                    case 'y' -> 0xFFD84A;
+                    case 'g' -> piece.id().equals("dress_green") ? 0x3E8F3C : GOLD;
+                    default -> -1;
+                };
+                if (rgb >= 0) {
+                    t.set(left + x, top + y, rgb);
+                }
             }
         }
+        return t.px;
     }
 
     /** A pair of shoes on the feet layer: the bottom three rows of each leg, a bow at the front, a dark sole. */

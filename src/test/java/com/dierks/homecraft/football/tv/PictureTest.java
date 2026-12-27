@@ -61,8 +61,12 @@ class PictureTest {
                     if (p.kind().acted()) {
                         looked++;
                         Slot ball = slot(picture, "ball");
-                        // high in the air it may leave the picture over the top, as on television
-                        unseen += ball.on() || slot(picture, "shadow").on() ? 0 : 1;
+                        unseen += ball.on() ? 0 : 1;
+                        assertTrue(!ball.on() || ball.y() + 0.25 < Picture.HIGH, "the ball is over the top at " + at + " in " + p.text());
+                        Slot band = slot(picture, "band");
+                        assertTrue(!band.on() || band.y() == Picture.STRIP, "the sentence is at the foot");
+                        assertTrue(!band.on() || !ball.on() || at < show.overAt() + 0.5 || ball.y() + 0.1 > band.y() + band.h(),
+                                "the sentence hides the ball at " + at + " in " + p.text());
                         if (at < show.overAt()) {
                             assertEquals(String.valueOf(home), words(picture, "score 1"), p.text());
                             assertEquals(String.valueOf(away), words(picture, "score 0"), p.text());
@@ -99,6 +103,54 @@ class PictureTest {
             }
             assertTrue(s.x() - half > -0.15 && s.x() + half < Picture.WIDE + 0.15, what);
         }
+    }
+
+    /** Everybody is somewhere else at the very same moment: no referee slides there. */
+    @Test
+    void aCutIsACutForTheRefereesToo() throws Exception {
+        Tape t = tape("titans_bengals_overtime");
+        int seen = 0;
+        for (Play p : t.plays()) {
+            Show show = Choreographer.show(p, null);
+            Picture picture = new Picture(t.home(), t.away());
+            picture.play(Picture.ready(p, show, 0, 0));
+            double[] was = new double[Referees.MEN];
+            for (int k = 0; k * 0.1 < show.length(); k++) {
+                double at = k * 0.1;
+                picture.at(at);
+                boolean cut = k == 0 || show.extraAt() > at - 0.1 && show.extraAt() <= at;
+                seen += k > 0 && cut ? 1 : 0;
+                for (int i = 0; i < was.length; i++) {
+                    Slot s = slot(picture, "referee " + i);
+                    assertTrue(cut || !s.on() || Double.isNaN(was[i]) || Math.abs(s.x() - was[i]) < 1, "referee " + i + " slides at " + at + " in " + p.text());
+                    was[i] = s.on() ? s.x() : Double.NaN;
+                }
+            }
+        }
+        assertTrue(seen > 3);
+    }
+
+    @Test
+    void aFirstDownIsToldWhenThePlayIsOver() throws Exception {
+        Tape t = tape("eagles_cardinals");
+        int won = 0;
+        for (int i = 0; i < t.plays().size(); i++) {
+            Play p = t.plays().get(i);
+            if (!FootballTv.firstDown(t, i)) {
+                continue;
+            }
+            won++;
+            Show show = Choreographer.show(p, null);
+            Picture picture = new Picture(t.home(), t.away());
+            picture.play(Picture.ready(p, show, 0, 0, true));
+            picture.at(show.overAt() - 0.1);
+            assertTrue(words(picture, "down").contains("&"), p.text());
+            picture.at(show.length());
+            assertEquals("First down!", words(picture, "down"));
+            boolean far = (p.x1() - p.x0()) * p.offense().way() >= p.togo() - 0.6;
+            assertTrue(far || p.text().contains("Penalty"), p.text());
+        }
+        assertTrue(won > 25 && won < 70, won + " first downs");
     }
 
     @Test

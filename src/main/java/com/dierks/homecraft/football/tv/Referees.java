@@ -24,6 +24,9 @@ final class Referees {
     private final float[][] z;
     private final byte[][] dir;
     private final byte[][] pose;
+    /** The first step of the extra point's scene, and when that begins. */
+    private final int next;
+    private final double nextAt;
 
     Referees(Play play, Show show) {
         int n = (int) Math.ceil(show.length() / STEP) + 1;
@@ -33,11 +36,13 @@ final class Referees {
         pose = new byte[MEN][n];
         Frame f = new Frame();
         double[] run = new double[MEN];
+        nextAt = show.extraAt() >= 0 ? show.extraAt() : Double.MAX_VALUE;
+        next = show.extraAt() >= 0 ? (int) Math.ceil(show.extraAt() / STEP - 1e-6) : n;
         for (int k = 0; k < n; k++) {
             double t = k * STEP;
-            show.at(t, f);
-            boolean point = show.extraAt() >= 0 && t >= show.extraAt();
-            boolean cut = k == 0 || point && t - STEP < show.extraAt();
+            show.at(k == next ? Math.max(t, nextAt) : t, f);
+            boolean point = k >= next;
+            boolean cut = k == 0 || k == next;
             boolean up = arms(show, t);
             for (int i = 0; i < MEN; i++) {
                 double[] to = post(play, i, point, t < show.snapAt() ? play.x0() : f.ballX);
@@ -103,8 +108,10 @@ final class Referees {
         return false;
     }
 
+    /** Never a step into the extra point's scene before everybody else is there, nor one back. */
     private int step(double t) {
-        return (int) Math.max(0, Math.min(x[0].length - 1, Math.round(t / STEP)));
+        int k = (int) Math.max(0, Math.min(x[0].length - 1, Math.floor(t / STEP + 1e-6)));
+        return t >= nextAt ? Math.max(k, next) : Math.min(k, next - 1);
     }
 
     double x(int man, double t) {

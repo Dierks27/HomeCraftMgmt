@@ -5,8 +5,6 @@ import com.dierks.homecraft.football.show.Cue;
 import com.dierks.homecraft.football.show.Frame;
 import com.dierks.homecraft.football.show.Show;
 
-import java.util.List;
-
 /**
  * The camera high at the side line: which part of the field the screen shows at a moment of a {@link Show}. It follows the
  * ball as a good camera man does, knowing a little beforehand where it goes, and stands farther off for a kick. Always the
@@ -40,8 +38,9 @@ final class Lens {
 
     private final double[] middle;
     private final double[] yard;
-    /** The steps where the picture jumps. */
-    private final boolean[] jump;
+    /** The first step of the extra point's scene, where the picture jumps, and when that is. */
+    private final int next;
+    private final double nextAt;
 
     Lens(Play play, Show show) {
         int n = (int) Math.ceil(show.length() / STEP) + 1;
@@ -60,10 +59,12 @@ final class Lens {
                 }
             }
         }
+        nextAt = show.extraAt() >= 0 ? show.extraAt() : Double.MAX_VALUE;
+        next = show.extraAt() >= 0 ? Math.min(n - 1, (int) Math.ceil(show.extraAt() / STEP - 1e-6)) : n;
         for (int i = 0; i < n; i++) {
-            double t = i * STEP;
+            boolean point = i >= next;
+            double t = point ? Math.max(i * STEP, nextAt) : i * STEP;
             show.at(t, f);
-            boolean point = show.extraAt() >= 0 && t >= show.extraAt();
             double to = play.offense().way();
             // a little more room ahead than behind; at a kick all of the way it will fly
             x[i] = f.ballX + (point ? 6 * play.td().way() : kick && t < down ? 0 : 3 * to);
@@ -74,33 +75,14 @@ final class Lens {
         }
         middle = new double[n];
         yard = new double[n];
-        jump = new boolean[n];
-        List<Cue> cues = show.cues();
-        int from = 0;
-        for (int i = 1; i <= n; i++) {
-            if (i == n || cut(cues, i)) {
-                smooth(x, middle, from, i, 0.75);
-                smooth(s, yard, from, i, 0.9);
-                from = i;
-                if (i < n) {
-                    jump[i] = true;
-                }
-            }
-        }
+        smooth(x, middle, 0, next, 0.75);
+        smooth(s, yard, 0, next, 0.9);
+        smooth(x, middle, next, n, 0.75);
+        smooth(s, yard, next, n, 0.9);
         for (int i = 0; i < n; i++) {
             double half = WIDE / 2 / yard[i];
             middle[i] = Math.max(half - PAST, Math.min(100 + PAST - half, middle[i]));
         }
-    }
-
-    /** Is everybody somewhere else from this step on? Then the picture jumps too, and is not smoothed across it. */
-    private static boolean cut(List<Cue> cues, int step) {
-        for (Cue c : cues) {
-            if (c.what() == Cue.What.CUT && Math.ceil(c.t() / STEP - 1e-6) == step) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** A bell of {@code wide} seconds to both sides, so that the camera starts before the ball does. */
@@ -118,22 +100,18 @@ final class Lens {
         }
     }
 
+    /** Exactly when the men are in the next scene the camera is too, never a step before or after them. */
     private double at(double[] a, double t) {
         double i = Math.max(0, Math.min(a.length - 1, t / STEP));
+        i = t >= nextAt ? Math.max(i, next) : Math.min(i, next - 1);
         int k = (int) i;
         int n = Math.min(a.length - 1, k + 1);
-        return jump[n] ? a[k] : a[k] + (a[n] - a[k]) * (i - k);
+        return a[k] + (a[n] - a[k]) * (i - k);
     }
 
     /** Where the middle was {@code lag} seconds ago; after a jump, where it is now. */
     double middle(double t, double lag) {
-        int now = (int) Math.max(0, Math.min(middle.length - 1, t / STEP));
-        for (int k = (int) Math.max(0, Math.min(middle.length - 1, (t - lag) / STEP)) + 1; k <= now; k++) {
-            if (jump[k]) {
-                return at(middle, t);
-            }
-        }
-        return at(middle, t - lag);
+        return at(middle, t >= nextAt ? Math.max(nextAt, t - lag) : t - lag);
     }
 
     /** The yard line in the middle of the screen. */

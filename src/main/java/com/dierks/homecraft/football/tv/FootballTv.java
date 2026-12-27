@@ -37,15 +37,28 @@ public final class FootballTv {
     static final int GLIDE = 3;
     /** Seconds the last picture stays before the play begins again. */
     static final double REST = 4;
+    /** Seconds everybody stands at the line before it begins, to see who is where and read the down. */
+    static final double LEAD = 1.2;
     /** How long a play may be looked for before we say so, ticks. */
-    private static final int PATIENCE = 20 * 25;
+    static final int PATIENCE = 20 * 25;
+    /** How long a newer play of a game that is on may be looked for: one read of the feed. */
+    private static final int A_MOMENT = 20 * 4;
 
-    /** What was asked for. */
-    private record Wish(String game, int play, String word) {
+    /**
+     * What was asked for.
+     *
+     * @param from when not empty: the play (its id) to go on from, {@code by} plays on or back
+     */
+    private record Wish(String game, int play, String word, String from, int by) {
     }
 
-    /** What the background made of it. */
-    private record Made(Wish wish, Tape tape, int index, Picture picture, Picture.Ready ready, String trouble) {
+    /**
+     * What the background made of it.
+     *
+     * @param trouble what to say when there is nothing to show; empty: the game is still on its way
+     * @param maybe   there may be more in a moment: say it only when there is not
+     */
+    private record Made(Wish wish, Tape tape, int index, Picture picture, Picture.Ready ready, String trouble, boolean maybe) {
     }
 
     private final Executor background;
@@ -57,9 +70,12 @@ public final class FootballTv {
     private Consumer<String> tell = s -> {
     };
     private int waited;
+    /** Somebody in the background is at it; what comes of it always comes back through {@link #made}, wanted or not. */
     private boolean working;
     private volatile Made made;
 
+    /** The game that is on as it was asked for: a file may be called anything. */
+    private String game;
     private Tape tape;
     private int index;
     private Picture picture;
@@ -102,10 +118,14 @@ public final class FootballTv {
      * @param tell what to say to whoever asked, now and when it is there
      */
     public void show(String game, int play, String word, Consumer<String> tell) {
+        want(new Wish(game, play, word.toLowerCase(Locale.ROOT), "", 0), tell);
+    }
+
+    /** What is still being made for an older wish is thrown away by {@link #look}, which must see it come back. */
+    private void want(Wish what, Consumer<String> tell) {
         this.tell = tell;
-        this.wish = new Wish(game, play, word.toLowerCase(Locale.ROOT));
+        this.wish = what;
         this.waited = 0;
-        this.made = null;
     }
 
     /** The play after (1) or before (-1) the one that is on; only those with players in it. */
@@ -113,13 +133,7 @@ public final class FootballTv {
         if (tape == null) {
             return false;
         }
-        for (int i = index + by; i >= 0 && i < tape.plays().size(); i += by) {
-            if (tape.plays().get(i).kind().acted()) {
-                show(tape.gameId(), i + 1, "", tell);
-                return true;
-            }
-        }
-        tell.accept(by > 0 ? "&7That was the last play of this game." : "&7That is the first play of this game.");
+        want(new Wish(game, index + 1, "", tape.plays().get(index).id(), by), tell);
         return true;
     }
 
@@ -131,6 +145,11 @@ public final class FootballTv {
         return tape;
     }
 
+    /** Is it that game (the short codes of its teams, however somebody spells them)? */
+    public boolean shows(String away, String home) {
+        return ready != null && tape.away().is(away) && tape.home().is(home);
+    }
+
     /** Which play is on, from 1. */
     public int number() {
         return index + 1;
@@ -139,7 +158,6 @@ public final class FootballTv {
     /** Switched off: the wall is as it was. */
     public void stop() {
         wish = null;
-        made = null;
         tape = null;
         picture = null;
         ready = null;
@@ -198,11 +216,11 @@ public final class FootballTv {
         }
         ticks = 0;
         if (fresh) {
-            at = 0;
+            at = -LEAD;
         } else {
             at += EVERY / 20.0;
             if (at > ready.show().length() + REST) {
-                at = 0;
+                at = -LEAD;
                 fresh = true;
             }
         }
@@ -224,6 +242,7 @@ public final class FootballTv {
             if (m.wish == wish) {
                 if (m.ready != null) {
                     boolean other = picture == null || tape == null || !tape.home().equals(m.tape.home()) || !tape.away().equals(m.tape.away());
+                    game = m.wish.game;
                     tape = m.tape;
                     index = m.index;
                     if (other) {
@@ -235,29 +254,33 @@ public final class FootballTv {
                     fresh = true;
                     wish = null;
                     tell.accept(line());
-                } else if (!m.trouble.isEmpty()) {
+                } else if (!m.trouble.isEmpty() && (!m.maybe || waited > A_MOMENT)) {
                     wish = null;
                     tell.accept(m.trouble);
                 }
             }
         }
-        if (wish == null || working) {
+        if (wish == null) {
             return;
         }
-        if (waited > 0 && waited++ % 10 != 0) {
-            return;
-        }
-        waited++;
-        if (waited > PATIENCE) {
+        if (++waited > PATIENCE) {
             String why = feed == null ? "" : feed.trouble();
-            tell.accept("&cThat game can't be reached just now." + (why.isEmpty() ? "" : " &7(" + why + ")"));
+            log.warning("Football: game " + wish.game + " can't be reached" + (why.isEmpty() ? "." : ": " + why));
+            tell.accept("&cThat game can't be reached just now. &7Try again in a little while.");
             wish = null;
+            return;
+        }
+        if (working || waited % 10 != 1) {
             return;
         }
         Wish w = wish;
         FootballFeed from = feed();
         working = true;
-        background.execute(() -> made = make(w, from));
+        try {
+            background.execute(() -> made = make(w, from));
+        } catch (RuntimeException e) { // the server is going down
+            working = false;
+        }
     }
 
     private String line() {
@@ -273,22 +296,28 @@ public final class FootballTv {
             if (t == null) {
                 FootballFeed.Answer<Tape> a = from.game(w.game);
                 if (a.value() == null) {
-                    return new Made(w, null, 0, null, null, "");
+                    return new Made(w, null, 0, null, null, "", false);
                 }
                 t = a.value();
             }
-            int i = find(t, w.play - 1, w.word);
+            int i = w.by == 0 ? find(t, w.play - 1, w.word) : beside(t, w.from, w.play - 1, w.by);
+            if (i < 0 && w.by != 0) {
+                boolean on = w.by > 0 && t.state() == Tape.State.ON;
+                return new Made(w, t, 0, null, null, on ? "&7No newer play yet. Try again in a little while."
+                        : w.by > 0 ? "&7That was the last play of this game." : "&7That is the first play of this game.", on);
+            }
             if (i < 0) {
                 return new Made(w, t, 0, null, null, t.plays().isEmpty() ? "&7That game has no plays yet." : "&7No such play in that game (it has "
-                        + t.plays().size() + ").");
+                        + t.plays().size() + ").", false);
             }
             Play p = t.plays().get(i);
             Play before = i == 0 ? null : t.plays().get(i - 1);
-            Picture.Ready r = Picture.ready(p, Choreographer.show(p, null), before == null ? 0 : before.homeScore(), before == null ? 0 : before.awayScore());
-            return new Made(w, t, i, new Picture(t.home(), t.away()), r, "");
-        } catch (Exception e) {
+            Picture.Ready r = Picture.ready(p, Choreographer.show(p, null), before == null ? 0 : before.homeScore(),
+                    before == null ? 0 : before.awayScore(), firstDown(t, i));
+            return new Made(w, t, i, new Picture(t.home(), t.away()), r, "", false);
+        } catch (Throwable e) { // whatever it was: something must come back, or nobody ever looks again
             log.log(Level.WARNING, "Football: could not show a play of game " + w.game, e);
-            return new Made(w, null, 0, null, null, "&cThat play can't be shown (the server's log says why).");
+            return new Made(w, null, 0, null, null, "&cThat play can't be shown (the server's log says why).", false);
         }
     }
 
@@ -305,6 +334,42 @@ public final class FootballTv {
             }
         }
         return -1;
+    }
+
+    /**
+     * The next play with players in it after (1) or before (-1) the one with that id, or -1. Found by its id, for the list may
+     * have changed; when that play was taken back, from its old place on.
+     */
+    static int beside(Tape t, String id, int place, int by) {
+        int at = Math.min(by > 0 ? place - 1 : place, t.plays().size()); // what stands there now is new
+        for (int i = 0; i < t.plays().size(); i++) {
+            if (t.plays().get(i).id().equals(id)) {
+                at = i;
+                break;
+            }
+        }
+        for (int i = at + by; i >= 0 && i < t.plays().size(); i += by) {
+            if (t.plays().get(i).kind().acted()) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** Did that play win a new first down? The next play knows best; when there is none yet, the yards do. */
+    static boolean firstDown(Tape t, int i) {
+        Play p = t.plays().get(i);
+        if (p.down() < 1 || !p.kind().acted() || p.td() != Play.Side.NONE || p.turnover() || p.safety()
+                || p.kind() == Play.Kind.PUNT || p.kind() == Play.Kind.FIELD_GOAL) {
+            return false;
+        }
+        for (int j = i + 1; j < t.plays().size(); j++) {
+            Play n = t.plays().get(j);
+            if (n.kind().acted() || n.kind() == Play.Kind.PENALTY) {
+                return n.down() == 1 && n.offense() == p.offense() && (n.quarter() - 1) / 2 == (p.quarter() - 1) / 2;
+            }
+        }
+        return (p.x1() - p.x0()) * p.offense().way() >= p.togo() && !p.text().contains("Penalty");
     }
 
     private Tape kept(String id) throws IOException {

@@ -4,6 +4,7 @@ import com.dierks.homecraft.football.feed.Game;
 import com.dierks.homecraft.football.feed.Tape;
 import com.dierks.homecraft.football.feed.Team;
 import com.dierks.homecraft.football.tv.TvStage;
+import com.dierks.homecraft.games.chance.sportsbook.ScoreScreens;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,8 @@ import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 
@@ -67,10 +70,31 @@ class ParlorFootballTest {
     void aFinishedGamesScoreIsNotToldInTheList() {
         Team colts = new Team("11", "IND", "Colts", "Indianapolis Colts", 1, 2);
         Team bengals = new Team("4", "CIN", "Bengals", "Cincinnati Bengals", 1, 2);
-        String over = ParlorFootball.line(1, new Game("401", 0, Tape.State.OVER, "Final", colts, bengals, 4, "0:00", 31, 17));
+        String over = ParlorFootball.line(1, new Game("401", 0, Tape.State.OVER, "Final", colts, bengals, 4, "0:00", 31, 17), CHICAGO);
         assertTrue(over.contains("Bengals at Colts") && over.contains("401"));
         assertFalse(over.contains("31") || over.contains("17"), over);
-        assertTrue(ParlorFootball.line(1, new Game("401", 0, Tape.State.ON, "", colts, bengals, 4, "2:00", 31, 17)).contains("IND 31"));
+        assertTrue(ParlorFootball.line(1, new Game("401", 0, Tape.State.ON, "", colts, bengals, 4, "2:00", 31, 17), CHICAGO).contains("IND 31"));
+    }
+
+    private static final ZoneId CHICAGO = ZoneId.of("America/Chicago");
+
+    @Test
+    void theKickoffIsToldInTheFamilysTime() {
+        Team colts = new Team("11", "IND", "Colts", "Indianapolis Colts", 1, 2);
+        long noon = Instant.parse("2026-12-27T18:00:00Z").toEpochMilli();
+        String line = ParlorFootball.line(2, new Game("402", noon, Tape.State.BEFORE, "", colts, colts, 0, "", 0, 0), CHICAGO);
+        assertTrue(line.contains("starts Sun 12:00 PM"), line);
+    }
+
+    /** Commanders at Vikings on the big screen: their final score may not run along right under it. */
+    @Test
+    void theOtherScreensDoNotTellHowTheGameThatIsOnEnded() {
+        List<ScoreScreens.Item> all = List.of(new ScoreScreens.Item("NFL", "WAS", "MIN", null), new ScoreScreens.Item("NBA", "WAS", "MIN", null),
+                new ScoreScreens.Item("NFL", "LA", "SEA", null));
+        Team vikings = new Team("16", "MIN", "Vikings", "", 1, 2);
+        Team commanders = new Team("28", "WSH", "Commanders", "", 1, 2);
+        assertEquals(all.subList(1, 3), ParlorFootball.without(all, (away, home) -> commanders.is(away) && vikings.is(home)));
+        assertEquals(all, ParlorFootball.without(all, (away, home) -> false));
     }
 
     @Test

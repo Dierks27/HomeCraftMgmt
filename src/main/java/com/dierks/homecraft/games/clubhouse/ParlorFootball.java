@@ -7,6 +7,7 @@ import com.dierks.homecraft.football.feed.Tape;
 import com.dierks.homecraft.football.show.Choreographer;
 import com.dierks.homecraft.football.tv.FootballTv;
 import com.dierks.homecraft.football.tv.TvStage;
+import com.dierks.homecraft.games.chance.sportsbook.ScoreScreens;
 import com.dierks.homecraft.games.world.WorldEntities;
 import com.dierks.homecraft.util.Text;
 import org.bukkit.Bukkit;
@@ -23,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 
 /**
@@ -38,7 +40,7 @@ final class ParlorFootball {
     static final List<String> VERBS = List.of("list", "show", "plays", "next", "previous", "stop");
     /** How many plays {@code plays} tells at a time. */
     private static final int PAGE = 12;
-    private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("EEE HH:mm", Locale.ENGLISH);
+    private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("EEE h:mm a", Locale.US);
 
     static final List<String> USAGE = List.of(
             "&6Football on the big screen &7(only you and whoever is in the Parlor)",
@@ -103,6 +105,18 @@ final class ParlorFootball {
     /** The wall's face looks west into the room ({@link ClubhousePlanner#videoWall}). */
     static TvStage.Wall wall(World w, int[] v) {
         return new TvStage.Wall(w, v[0], (v[1] + v[4] + 1) / 2.0, (v[2] + v[5] + 1) / 2.0, 90f, v[5] - v[2] + 1, v[4] - v[1] + 1);
+    }
+
+    /**
+     * The other screens' scores without the one of the game that is on up there: a finished one's end would stand right under
+     * its own first quarter.
+     */
+    List<ScoreScreens.Item> others(List<ScoreScreens.Item> scores) {
+        return tv.on() ? without(scores, tv::shows) : scores;
+    }
+
+    static List<ScoreScreens.Item> without(List<ScoreScreens.Item> scores, BiPredicate<String, String> shown) {
+        return scores.stream().filter(s -> !(s.league().contains("NFL") && shown.test(s.away(), s.home()))).toList();
     }
 
     void stop() {
@@ -190,7 +204,7 @@ final class ParlorFootball {
             say.accept("&7No games then.");
         }
         for (int i = 0; i < listed.size(); i++) {
-            say.accept(line(i + 1, listed.get(i)));
+            say.accept(line(i + 1, listed.get(i), club.games().clock().zone()));
         }
         if (!a.words().isEmpty()) {
             say.accept("&7" + a.words());
@@ -198,9 +212,9 @@ final class ParlorFootball {
     }
 
     /** One game; the score only of one that is on: a finished one's would spoil it. */
-    static String line(int n, Game g) {
+    static String line(int n, Game g, ZoneId zone) {
         String how = switch (g.state()) {
-            case BEFORE -> g.kickoff() > 0 ? "&7starts " + WHEN.format(Instant.ofEpochMilli(g.kickoff()).atZone(ZoneId.systemDefault())) : "&7not started";
+            case BEFORE -> g.kickoff() > 0 ? "&7starts " + WHEN.format(Instant.ofEpochMilli(g.kickoff()).atZone(zone)) : "&7not started";
             case ON -> "&aon now &7" + g.away().code() + " " + g.awayScore() + ", " + g.home().code() + " " + g.homeScore();
             case OVER -> "&7finished";
             case OFF -> "&7not played";

@@ -33,6 +33,8 @@ final class AngelPrint {
 
     /** A hair over the snow, so that the two don't fight for the same place. */
     static final double OVER = 0.012;
+    /** A heart lies a hair higher still: it and a wing never flicker into each other. */
+    private static final double HEART_OVER = 0.02;
     /** One slab of the plain one: right and up from the middle, how wide and long, and how far it is turned (radians). */
     private record Slab(double right, double up, double wide, double tall, double turn) {
     }
@@ -62,7 +64,7 @@ final class AngelPrint {
     }
 
     private Location at() {
-        return new Location(world, spot.x(), spot.y() + OVER, spot.z(), spot.yaw(), 0);
+        return new Location(world, spot.x(), spot.y() + (heart ? HEART_OVER : OVER), spot.z(), spot.yaw(), 0);
     }
 
     private static ItemStack item(String model) {
@@ -118,8 +120,13 @@ final class AngelPrint {
         }
     }
 
+    /** They are gone; the plain slabs go too when nobody is left who sees those. */
     void forget(UUID viewer) {
         shown.remove(viewer);
+        if (!slabs.isEmpty() && !shown.containsValue(false)) {
+            slabs.forEach(Entity::remove);
+            slabs.clear();
+        }
     }
 
     private void plain() {

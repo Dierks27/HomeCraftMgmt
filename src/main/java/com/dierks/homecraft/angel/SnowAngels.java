@@ -17,6 +17,7 @@ import com.dierks.homecraft.pack.PackModels;
 import com.dierks.homecraft.util.Bedrock;
 import com.dierks.homecraft.util.Whereabouts;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -56,6 +57,7 @@ import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
@@ -116,6 +118,11 @@ public final class SnowAngels implements Listener {
     private static final long UP_AGAIN_MS = 700;
     /** So many patches of the wand's snow lie at once. */
     private static final int MOST_PATCHES = 12;
+    /** Glitter that shows on white snow, and stays clean while it fades: pale blue, and rosy over a heart. */
+    private static final Particle.DustTransition GLITTER =
+            new Particle.DustTransition(Color.fromRGB(0x9CCBFF), Color.fromRGB(0xE6F4FF), 0.8f);
+    private static final Particle.DustTransition ROSY =
+            new Particle.DustTransition(Color.fromRGB(0xFF7FAE), Color.fromRGB(0xFFD9E8), 0.8f);
 
     private final HomeCraftManagement plugin;
     private final AngelDao dao;
@@ -383,10 +390,21 @@ public final class SnowAngels implements Listener {
                     gone(a);
                 }
             }
+            endIn(s);
             s.puff();
             s.remove();
             patches.remove(s);
             s.world.playSound(b.getLocation(), Sound.BLOCK_SNOW_BREAK, 0.9f, 0.9f);
+        }
+    }
+
+    /** This patch goes: whoever lies in it gets up, and their angel isn't kept (it would bring the snow back). */
+    private void endIn(LyingSnow s) {
+        for (Moment m : List.copyOf(moments.values())) {
+            if (s.words.equals(m.angel.snow())) {
+                m.lost = true;
+                end(m.player.getUniqueId());
+            }
         }
     }
 
@@ -449,7 +467,7 @@ public final class SnowAngels implements Listener {
         Spot s = AngelRules.find(ways, friends, snow, at -> {
             seen[0] = true;
             return room(p, at) > 0;
-        });
+        }, l.getX(), l.getZ());
         if (s == null) {
             return seen[0] ? No.NO_ROOM : No.NO_SNOW;
         }
@@ -513,8 +531,10 @@ public final class SnowAngels implements Listener {
         double bow = 1;
         ItemDisplay eyes;
         boolean away;
-        /** Whether they may see the figure now (not while their eyes are inside its head). */
-        boolean sees;
+        /** The snow under them was taken away: no angel stays. */
+        boolean lost;
+        /** Their own old angels under this one: out of sight, and gone once this one is kept. */
+        final Set<Long> under = new HashSet<>();
         AngelPrint print;
         int stage;
         int t;
@@ -627,15 +647,15 @@ public final class SnowAngels implements Listener {
                     }
                 }
                 case SEE -> {
-                    sees = true;
                     if (!away) { // from their own eyes, then: at least they look at it
                         player.setRotation(last.yaw(), last.pitch());
                     }
-                    figure.show(player, draws(player));
+                    if (!stout()) {
+                        figure.show(player, draws(player));
+                    }
                 }
                 case UNSEE -> {
-                    if (away) {
-                        sees = false;
+                    if (away || stout()) {
                         figure.hide(player);
                     }
                 }
@@ -648,9 +668,12 @@ public final class SnowAngels implements Listener {
                     figure.down(true);
                     figure.pose(0.9, 0.12, 3);
                     figure.move(between(1), up, -90, head, 3);
+                    if (stout()) {
+                        figure.show(player, draws(player));
+                    }
                 }
                 case THUMP -> {
-                    replaced();
+                    cover();
                     world.spawnParticle(Particle.SNOWFLAKE, mid.clone().add(0, 0.1, 0), 50, 0.5 * size, 0.05, 0.6 * size, 0.07);
                     world.playSound(mid, Sound.BLOCK_POWDER_SNOW_FALL, 1f, 0.8f);
                     stage = 1;
@@ -693,10 +716,22 @@ public final class SnowAngels implements Listener {
             }
         }
 
-        /** Their own angels that this one lies on go now, under them. */
-        private void replaced() {
+        /**
+         * Whether they are shown the stand-in: that is a body, and their client would push them out of it. So they see it only
+         * while it lies there, never close to where they stand.
+         */
+        private boolean stout() {
+            return !(figure.own() && draws(player));
+        }
+
+        /** Their own angels that this one lies on are out of sight now, under them. */
+        private void cover() {
             for (Angel a : AngelRules.making(angels, angel, Integer.MAX_VALUE, Integer.MAX_VALUE)) {
-                take(a);
+                under.add(a.id());
+                AngelPrint p = up.remove(a.id());
+                if (p != null) {
+                    p.remove();
+                }
             }
         }
 
@@ -718,14 +753,18 @@ public final class SnowAngels implements Listener {
             if (print != null) {
                 print.remove();
             }
-            if (stage >= 2) {
+            if (stage >= 2 && !lost && (!angel.onPatch() || patches.stream().anyMatch(s -> s.words.equals(angel.snow())))) {
                 keep(angel);
                 if (whole) {
                     Location mid = heart();
-                    world.spawnParticle(Particle.END_ROD, mid.add(0, 0.1, 0), 6, 0.7 * angel.spot().size(), 0.1,
-                            0.7 * angel.spot().size(), 0.01);
+                    world.spawnParticle(Particle.DUST_COLOR_TRANSITION, mid.add(0, 0.25, 0), 14, 0.55 * angel.spot().size(),
+                            0.12, 0.55 * angel.spot().size(), 0, GLITTER);
                     world.playSound(mid, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.5f, 1.5f);
                 }
+            } else if (!under.isEmpty()) { // no new one: the old one is still there
+                under.clear();
+                List.copyOf(angels).forEach(SnowAngels.this::look);
+                hearts(false);
             }
         }
     }
@@ -887,6 +926,12 @@ public final class SnowAngels implements Listener {
         still(e.getPlayer(), e);
     }
 
+    /** The hand they began with stays: another thing in it could be used. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onWheel(PlayerItemHeldEvent e) {
+        still(e.getPlayer(), e);
+    }
+
     @EventHandler(priority = EventPriority.LOWEST)
     public void onSwap(PlayerSwapHandItemsEvent e) {
         still(e.getPlayer(), e);
@@ -931,6 +976,13 @@ public final class SnowAngels implements Listener {
             dao.delete(a.id());
         } catch (SQLException e) {
             plugin.getLogger().log(Level.WARNING, "Snow angels: one couldn't be taken out of the database", e);
+        }
+        if (a.onPatch() && angels.stream().noneMatch(o -> a.snow().equals(o.snow()))) {
+            for (LyingSnow s : patches) { // the wand's snow it lay in melts as if it had never been there
+                if (s.words.equals(a.snow())) {
+                    s.until = Math.min(s.until, System.currentTimeMillis() + SnowPatch.MELTS_MS);
+                }
+            }
         }
     }
 
@@ -1000,6 +1052,11 @@ public final class SnowAngels implements Listener {
                 || a.onPatch() && System.currentTimeMillis() - a.made() > SnowPatch.WITH_ANGEL_MS) {
             gone(a);
             return;
+        }
+        for (Moment m : moments.values()) {
+            if (m.under.contains(a.id())) {
+                return; // somebody lies on it
+            }
         }
         World w = Bukkit.getWorld(a.world());
         AngelPrint print = up.get(a.id());
@@ -1133,8 +1190,8 @@ public final class SnowAngels implements Listener {
     /** A new heart between two friends. */
     private void love(Location at) {
         World w = at.getWorld();
-        w.spawnParticle(Particle.HEART, at.clone().add(0, 0.7, 0), 7, 0.5, 0.35, 0.5, 0);
-        w.spawnParticle(Particle.END_ROD, at.clone().add(0, 0.3, 0), 14, 0.35, 0.2, 0.35, 0.02);
+        w.spawnParticle(Particle.HEART, at.clone().add(0, 0.45, 0), 4, 0.45, 0.2, 0.45, 0);
+        w.spawnParticle(Particle.DUST_COLOR_TRANSITION, at.clone().add(0, 0.3, 0), 16, 0.4, 0.2, 0.4, 0, ROSY);
         float[] notes = {1f, 1.26f, 1.5f, 2f};
         for (int i = 0; i < notes.length; i++) {
             float note = notes[i];
@@ -1211,6 +1268,7 @@ public final class SnowAngels implements Listener {
         }
         for (LyingSnow s : List.copyOf(patches)) {
             if (s.world.equals(at.getWorld()) && s.middle().distance(at) <= near + SnowPatch.REACH) {
+                endIn(s);
                 patches.remove(s);
                 melt(s, true);
             }

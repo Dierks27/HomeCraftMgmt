@@ -20,7 +20,7 @@ class AngelClockTest {
             all.addAll(List.of(AngelClock.at(t)));
         }
         assertEquals(List.of(Do.EYES_AWAY, Do.TURN, Do.SEE, Do.LEAN, Do.DOWN, Do.THUMP, Do.OUT, Do.IN, Do.GROW, Do.OUT, Do.IN,
-                Do.WHOLE, Do.OUT, Do.IN, Do.SIT, Do.STAND, Do.UNSEE, Do.LOOK, Do.HOME), all);
+                Do.WHOLE, Do.OUT, Do.IN, Do.SIT, Do.UNSEE, Do.STAND, Do.LOOK, Do.HOME), all);
         assertTrue(AngelClock.HOME >= 80 && AngelClock.HOME <= 120, AngelClock.HOME + " ticks");
         assertTrue(AngelClock.HOME < AwayCamera.LONGEST, "and the watchdog never bites a good one");
     }

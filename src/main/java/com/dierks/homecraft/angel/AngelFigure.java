@@ -296,7 +296,8 @@ final class AngelFigure {
         double flat = down ? 1 : 0;
         put("spread", 0, 12.8, down ? -2.7 : 0, 0, wide * flat, flat, flat, ticks);
         put("waist", 0, 14, 0, 0, 1, 1, 1, ticks);
-        put("wings", 0, 17.5, down ? -0.6 : 3, 0, 2, 2, down ? 0.4 : 1, ticks);
+        // lying, her wings open and close a little with her arms, and leave the angel's own to be seen round them
+        put("wings", 0, 17.5, down ? -0.6 : 3, 0, down ? 1.2 + 0.2 * arm : 2, down ? 1.55 : 2, down ? 0.4 : 1, ticks);
         put("crown", 0, headUp, 0, 0, headScale, headScale, headScale, ticks);
     }
 

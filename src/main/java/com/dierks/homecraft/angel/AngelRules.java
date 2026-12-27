@@ -1,9 +1,12 @@
 package com.dierks.homecraft.angel;
 
+import com.dierks.homecraft.pack.AngelArt;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * The rules of the snow angels: when a tap means "lie down", where an angel fits, when two make a heart, and how long one
@@ -28,6 +31,8 @@ public final class AngelRules {
 
     /** A held button taps every 200 ms: this soon after the last one it is still the same press. */
     static final long HELD_MS = 300;
+    /** Once a press has had its answer the button counts as let go only after this long: a held one may stutter. */
+    static final long LET_GO_MS = 450;
     /** The second tap counts from this long after the first (a quick single click never makes two) ... */
     static final long SECOND_MS = 260;
     /** ... and up to this long after the last. */
@@ -45,7 +50,7 @@ public final class AngelRules {
         private boolean spent;
 
         Tap tap(long now, boolean oneIsEnough) {
-            boolean held = now - last <= HELD_MS;
+            boolean held = now - last <= (spent ? LET_GO_MS : HELD_MS);
             boolean over = now - last > AGAIN_MS;
             last = now;
             if (spent) {
@@ -192,12 +197,22 @@ public final class AngelRules {
         double far(Spot o) {
             return Math.hypot(x - o.x, z - o.z);
         }
+
+        /** How far outside the angel a place is (blocks; below 0: on it). */
+        double outside(double px, double pz) {
+            double dx = px - x;
+            double dz = pz - z;
+            return size * AngelArt.outside((dz * aheadX() - dx * aheadZ()) / size,
+                    (dx * aheadX() + dz * aheadZ()) / size + HEELS, AngelArt.STAGES, true);
+        }
     }
 
     /** From its middle down to the heels of whoever made it, at the usual size (blocks). */
     public static final double HEELS = 1.005;
-    /** So far before them their heels go: they lie down beside where they stand, and are never on it when they are up. */
+    /** So far before them their heels go: they lie down beside where they stand. */
     public static final double BEFORE = 0.45;
+    /** Whoever stands this near to an angel has a foot on it (blocks, at the usual size). */
+    static final double FEET = 0.22;
 
     /** The snow, as the rules ask about it. */
     public interface Snow {
@@ -299,44 +314,77 @@ public final class AngelRules {
         return Math.abs(a.y() - b.y()) < 1 && a.far(b) < WINGS * 0.85 * (a.size() + b.size()) / 2;
     }
 
-    /** Side by side with {@code b}, on both sides, the one nearer to {@code a} first; none when it is too far away. */
+    /** Moved up or down along a friend's angel by this much there is still a heart. */
+    private static final double[] ALONG = {0, 0.4, -0.4, 0.75, -0.75};
+
+    /**
+     * Side by side with {@code b}, the best first: on the side nearer to {@code a}, on the other, and a little further up or
+     * down; none when it is too far away.
+     */
     static List<Spot> beside(Spot a, Spot b) {
         double mean = (a.size() + b.size()) / 2;
         if (a.far(b) > NEAR * Math.max(1, mean) || Math.abs(a.y() - b.y()) > 0.6) {
             return List.of();
         }
+        Spot one = new Spot(b.x(), b.y(), b.z(), b.yaw(), 1);
+        double[] left = one.at(-BESIDE * mean, 0);
+        double[] right = one.at(BESIDE * mean, 0);
+        int near = Math.hypot(left[0] - a.x(), left[1] - a.z()) <= Math.hypot(right[0] - a.x(), right[1] - a.z()) ? -1 : 1;
         List<Spot> out = new ArrayList<>();
-        for (int side = -1; side <= 1; side += 2) {
-            double[] p = new Spot(b.x(), b.y(), b.z(), b.yaw(), 1).at(side * BESIDE * mean, 0);
-            out.add(new Spot(p[0], b.y(), p[1], b.yaw(), a.size()));
+        for (int side : new int[]{near, -near}) {
+            for (double up : ALONG) {
+                double[] p = one.at(side * BESIDE * mean, up * mean);
+                out.add(new Spot(p[0], b.y(), p[1], b.yaw(), a.size()));
+            }
         }
-        out.sort(Comparator.comparingDouble(a::far));
         return out;
     }
 
     /**
      * Where they lie down: beside a friend's angel if one is near, so that a heart comes; else the first way that fits
-     * and lies on nobody else's. Null: nowhere.
+     * and lies on nobody else's. A place that leaves them standing beside their angel comes before one that has them on it.
+     * Null: nowhere.
      *
      * @param ways    {@link #ways}
      * @param friends the angels of others near here
      * @param room    whether there is room over a place
+     * @param x       where they stand, and {@code z}
      */
-    static Spot find(List<Spot> ways, List<Spot> friends, Snow snow, java.util.function.Predicate<Spot> room) {
+    static Spot find(List<Spot> ways, List<Spot> friends, Snow snow, Predicate<Spot> room, double x, double z) {
         if (ways.isEmpty()) {
             return null;
         }
         List<Spot> near = new ArrayList<>(friends);
         near.sort(Comparator.comparingDouble(ways.getFirst()::far));
         for (Spot f : near) {
-            for (Spot s : beside(ways.getFirst(), f)) {
-                Spot fit = fits(s, friends, snow, room);
-                if (fit != null) {
-                    return fit;
-                }
+            Spot fit = best(beside(ways.getFirst(), f), friends, snow, room, x, z);
+            if (fit != null) {
+                return fit;
             }
         }
+        return best(ways, friends, snow, room, x, z);
+    }
+
+    /** Whether whoever stands there would have a foot on it. */
+    static boolean under(Spot s, double x, double z) {
+        return s.outside(x, z) < FEET * s.size();
+    }
+
+    /** The first that fits and isn't under their feet; if all are, the one that is least. */
+    private static Spot best(List<Spot> ways, List<Spot> friends, Snow snow, Predicate<Spot> room, double x, double z) {
+        List<Spot> under = new ArrayList<>();
         for (Spot s : ways) {
+            if (under(s, x, z)) {
+                under.add(s);
+                continue;
+            }
+            Spot fit = fits(s, friends, snow, room);
+            if (fit != null) {
+                return fit;
+            }
+        }
+        under.sort(Comparator.comparingDouble(s -> -s.outside(x, z)));
+        for (Spot s : under) {
             Spot fit = fits(s, friends, snow, room);
             if (fit != null) {
                 return fit;
@@ -345,7 +393,7 @@ public final class AngelRules {
         return null;
     }
 
-    private static Spot fits(Spot s, List<Spot> friends, Snow snow, java.util.function.Predicate<Spot> room) {
+    private static Spot fits(Spot s, List<Spot> friends, Snow snow, Predicate<Spot> room) {
         for (Spot f : friends) {
             if (overlap(s, f)) {
                 return null;
@@ -364,7 +412,10 @@ public final class AngelRules {
     /** How far up from the middle the heart is, towards the heads: between the wings' tips. */
     static final double HEART_UP = 0.98;
 
-    /** The heart between two angels of two makers side by side, or null. */
+    /** So far from its middle a heart reaches, at the usual size. */
+    private static final double HEART = 0.4;
+
+    /** The heart between two angels of two makers side by side, or null: where the wings meet, and on neither. */
     public static Spot heart(Angel a, Angel b) {
         if (a.owner().equals(b.owner()) || !a.world().equals(b.world())) {
             return null;
@@ -381,8 +432,26 @@ public final class AngelRules {
             return null;
         }
         double way = p.yaw() + (((q.yaw() - p.yaw()) % 360 + 540) % 360 - 180) / 2;
-        return new Spot((p.x() + q.x()) / 2, Math.max(p.y(), q.y()), (p.z() + q.z()) / 2, (float) way, mean)
-                .moved(0, HEART_UP);
+        double k = p.size() / (p.size() + q.size()); // the bigger one's wing reaches further
+        Spot mid = new Spot(p.x() + dx * k, Math.max(p.y(), q.y()), p.z() + dz * k, (float) way, mean);
+        for (double up = HEART_UP; up < 2; up += 0.05) {
+            Spot at = mid.moved(0, up);
+            if (off(at, p) && off(at, q)) {
+                return at;
+            }
+        }
+        return mid.moved(0, HEART_UP);
+    }
+
+    /** Whether a heart here is off that angel. */
+    private static boolean off(Spot heart, Spot angel) {
+        for (int a = 0; a < 360; a += 20) {
+            double[] p = heart.at(HEART * Math.cos(Math.toRadians(a)), HEART * Math.sin(Math.toRadians(a)));
+            if (angel.outside(p[0], p[1]) < 0.02) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // ---- how long and how many ---------------------------------------------------------------------------------------
@@ -423,7 +492,7 @@ public final class AngelRules {
         return out;
     }
 
-    private static void trim(List<Angel> left, List<Angel> out, java.util.function.Predicate<Angel> which, int most) {
+    private static void trim(List<Angel> left, List<Angel> out, Predicate<Angel> which, int most) {
         long n = left.stream().filter(which).count() + 1;
         for (var it = left.iterator(); it.hasNext() && n > most; ) {
             Angel a = it.next();

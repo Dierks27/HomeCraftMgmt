@@ -24,10 +24,12 @@ public final class AngelClock {
         OUT, IN,
         /** The print's second and third stage. */
         GROW, WHOLE,
-        /** Up again: sitting, standing. */
-        SIT, STAND,
+        /** Up again: sitting. */
+        SIT,
         /** They don't see the figure any more: the eyes come back into its head. */
         UNSEE,
+        /** Standing: that is for the others. */
+        STAND,
         /** It turns round to look at its angel. */
         LOOK,
         /** Home, and they are themselves. */
@@ -41,7 +43,7 @@ public final class AngelClock {
     static final int FIRST = 15;
     /** The last sweep is done. */
     static final int UP = FIRST + SWEEPS * SWEEP + 2;
-    static final int BACK = UP + 5;
+    static final int BACK = UP + 3;
     /** The eyes' way, there and back: this many steps of two ticks. */
     static final int STEPS = 7;
     static final int GLIDE = STEPS * 2;
@@ -67,9 +69,8 @@ public final class AngelClock {
             case 10 -> new Do[]{Do.DOWN};
             case THUMP -> new Do[]{Do.THUMP};
             case UP -> new Do[]{Do.SIT};
-            case UP + 4 -> new Do[]{Do.STAND};
-            case BACK + 1 -> new Do[]{Do.UNSEE};
-            case BACK + 3 -> new Do[]{Do.LOOK};
+            case UP + 4 -> new Do[]{Do.UNSEE, Do.STAND};
+            case UP + 8 -> new Do[]{Do.LOOK};
             case HOME -> new Do[]{Do.HOME};
             default -> NONE;
         };

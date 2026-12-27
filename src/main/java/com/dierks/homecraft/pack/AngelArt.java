@@ -214,7 +214,7 @@ public final class AngelArt {
      * @param x to the right of the middle line, seen from above with the head at the top
      * @param y up from the heels
      */
-    static double outside(double x, double y, int stage, boolean dress) {
+    public static double outside(double x, double y, int stage, boolean dress) {
         double d = Math.hypot(x, y - 1.63) - 0.25; // the head
         d = Math.min(d, Math.hypot(x, y - Math.max(0.72, Math.min(1.28, y))) - 0.245); // the body
         double ax = Math.abs(x);
@@ -480,12 +480,28 @@ public final class AngelArt {
         return b.append("]}\n").toString();
     }
 
-    /** The flat skirt: a picture facing to the front, the middle of the waist in the model's middle. */
+    /** The flat skirt's sides hang down from here (pixels from the middle), this steeply (degrees), to the snow beside the legs. */
+    private static final double FOLD = 7;
+    private static final int HANGS = 40;
+
+    /** The flat skirt: a picture facing to the front, the middle of the waist in the model's middle, its sides bent back. */
     static String skirt(String picture) {
         double w = SkirtArt.FLAT_W / SkirtArt.PER_UNIT / 2;
-        return "{\"textures\":{\"t\":\"" + texture(picture) + "\",\"particle\":\"" + texture(picture) + "\"},\"elements\":["
-                + "{\"from\":[" + num(8 - w) + "," + num(8 - SkirtArt.FLAT_H / SkirtArt.PER_UNIT) + ",8],\"to\":["
-                + num(8 + w) + ",8,8],\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#t\"}}}]}\n";
+        StringBuilder b = new StringBuilder("{\"textures\":{\"t\":\"" + texture(picture) + "\",\"particle\":\""
+                + texture(picture) + "\"},\"elements\":[");
+        for (int side = -1; side <= 1; side++) {
+            double from = side < 0 ? -w : side == 0 ? -FOLD : FOLD;
+            double to = side < 0 ? -FOLD : side == 0 ? FOLD : w;
+            b.append(side < 0 ? "" : ",").append("{\"from\":[").append(num(8 + from)).append(',')
+                    .append(num(8 - SkirtArt.FLAT_H / SkirtArt.PER_UNIT)).append(",8],\"to\":[").append(num(8 + to)).append(",8,8],");
+            if (side != 0) {
+                b.append("\"rotation\":{\"origin\":[").append(num(8 + side * FOLD)).append(",8,8],\"axis\":\"y\",\"angle\":")
+                        .append(-side * HANGS).append("},");
+            }
+            b.append("\"faces\":{\"north\":{\"uv\":[").append(num((w - to) / w * 8)).append(",0,").append(num((w - from) / w * 8))
+                    .append(",16],\"texture\":\"#t\"}}}");
+        }
+        return b.append("]}\n").toString();
     }
 
     private static byte[] utf8(String s) {

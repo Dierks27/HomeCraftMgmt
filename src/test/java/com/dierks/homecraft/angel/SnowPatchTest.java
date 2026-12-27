@@ -5,10 +5,14 @@ import com.dierks.homecraft.angel.AngelRules.Spot;
 import com.dierks.homecraft.angel.SnowPatch.Cell;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -59,14 +63,43 @@ class SnowPatchTest {
         Snow snow = in(cells);
         for (float yaw = -180; yaw < 180; yaw += 15) {
             for (double[] stands : new double[][]{{0.5, 0.5}, {3.5, 0.5}, {-2.5, -1.5}, {0.5, -4}}) {
-                Spot hers = AngelRules.find(SnowPatch.ways(cells, stands[0], 64, stands[1], yaw, 1), List.of(), snow, s -> true);
+                Spot hers = AngelRules.find(SnowPatch.ways(cells, stands[0], 64, stands[1], yaw, 1), List.of(), snow, s -> true,
+                        stands[0], stands[1]);
                 assertNotNull(hers, "she fits, looking " + yaw);
                 List<Spot> ways = SnowPatch.ways(cells, 0.5, 64, 2.5, yaw + 77, 1);
-                Spot his = AngelRules.find(ways, List.of(hers), snow, s -> true);
+                Spot his = AngelRules.find(ways, List.of(hers), snow, s -> true, 0.5, 2.5);
                 assertNotNull(his, "and so does he, " + yaw);
                 assertNotNull(AngelRules.heart(new Angel(1, "w", hers, new UUID(1, 1), false, 1, 0, null),
                         new Angel(2, "w", his, new UUID(2, 2), false, 2, 0, null)), "with a heart, " + yaw);
             }
         }
+    }
+
+    /** She stands anywhere in it, and is beside her angel when she is up. */
+    @Test
+    void theyGetUpBesideTheirAngel() {
+        List<Cell> cells = SnowPatch.lay(0, 0, (x, z) -> 64);
+        Snow snow = in(cells);
+        Random r = new Random(3);
+        for (double size : new double[]{0.35, 1}) {
+            for (int i = 0; i < 600; i++) {
+                double x = 0.5 + 6 * r.nextDouble() - 3;
+                double z = 0.5 + 6 * r.nextDouble() - 3;
+                float yaw = 360 * r.nextFloat();
+                List<Spot> ways = new ArrayList<>(SnowPatch.ways(cells, x, 64, z, yaw, size));
+                ways.addAll(AngelRules.ways(x, 64, z, yaw, size, null));
+                Spot s = AngelRules.find(ways, List.of(), snow, a -> true, x, z);
+                assertNotNull(s);
+                assertFalse(AngelRules.under(s, x, z), size + ": " + x + " " + z + " " + s);
+            }
+        }
+    }
+
+    @Test
+    void itIsThinAtItsEdge() {
+        List<Cell> cells = SnowPatch.lay(0, 0, (x, z) -> 64);
+        Set<Cell> rim = SnowPatch.rim(cells);
+        assertEquals(16, rim.size());
+        assertTrue(rim.contains(new Cell(3, 64, 0)) && !rim.contains(new Cell(0, 64, 0)));
     }
 }

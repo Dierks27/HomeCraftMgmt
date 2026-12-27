@@ -1067,7 +1067,7 @@ public final class CandyService implements Listener {
         }
         boolean bag = items.isToy(held);
         boolean edible = !bag && items.edibleOnTap(held);
-        if (!bag && !edible) {
+        if (!bag && !edible || plugin.angels() != null && plugin.angels().lies(p)) {
             return;
         }
         boolean tap = air;

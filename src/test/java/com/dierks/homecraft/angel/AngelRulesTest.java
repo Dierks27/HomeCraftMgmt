@@ -10,10 +10,12 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import java.util.UUID;
 import java.util.function.BiFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -61,6 +63,7 @@ class AngelRulesTest {
         t.other(T0 + 15_700); // up again at 15 seconds, and let be for a moment
         assertEquals(List.of(Tap.NOTHING, Tap.NOTHING, Tap.NOTHING), taps(t, false, 15_450, 15_650, 15_850), "still held");
         assertEquals(List.of(Tap.PUFF, Tap.FLOP), taps(t, false, 16_400, 16_800));
+        assertEquals(List.of(Tap.NOTHING, Tap.NOTHING, Tap.NOTHING), taps(t, false, 17_000, 17_400, 17_600), "it stutters");
     }
 
     @Test
@@ -136,7 +139,7 @@ class AngelRulesTest {
     @Test
     void theyLieDownRightBeforeThemAndNeverOnTheirOwnFeet() {
         for (double size : new double[]{0.35, 1, 2.5}) {
-            Spot s = AngelRules.find(AngelRules.ways(10, 64, 10, 40, size, null), List.of(), FIELD, x -> true);
+            Spot s = AngelRules.find(AngelRules.ways(10, 64, 10, 40, size, null), List.of(), FIELD, x -> true, 10, 10);
             assertNotNull(s);
             assertEquals(40, s.yaw());
             assertEquals(64.125, s.y());
@@ -148,11 +151,11 @@ class AngelRulesTest {
     @Test
     void besideAWallOrAtTheEdgeOfTheSnowTheyTurn() {
         Snow half = snow((x, z) -> z < 10.2 ? 64.125 : Double.NaN);
-        Spot s = AngelRules.find(AngelRules.ways(10, 64, 9, 0, 1, null), List.of(), half, x -> true);
+        Spot s = AngelRules.find(AngelRules.ways(10, 64, 9, 0, 1, null), List.of(), half, x -> true, 10, 9);
         assertNotNull(s, "there is snow behind them");
         assertTrue(!Double.isNaN(AngelRules.lies(s, half)));
-        assertNull(AngelRules.find(AngelRules.ways(10, 64, 20, 0, 1, null), List.of(), half, x -> true), "none anywhere near");
-        Spot tapped = AngelRules.find(AngelRules.ways(10, 64, 12.5, 180, 1, new double[]{10, 8.9}), List.of(), half, x -> true);
+        assertNull(AngelRules.find(AngelRules.ways(10, 64, 20, 0, 1, null), List.of(), half, x -> true, 10, 20), "none anywhere near");
+        Spot tapped = AngelRules.find(AngelRules.ways(10, 64, 12.5, 180, 1, new double[]{10, 8.9}), List.of(), half, x -> true, 10, 12.5);
         assertNotNull(tapped, "from the path beside it they lie down where they tapped");
     }
 
@@ -187,7 +190,8 @@ class AngelRulesTest {
         Spot first = new Spot(0, 64.125, 0, 25, 1);
         for (double size : new double[]{0.35, 1, 2.5}) {
             for (float yaw : new float[]{0, 90, 200, -70}) {
-                Spot s = AngelRules.find(AngelRules.ways(1.6, 64, 1.2, yaw, size, null), List.of(first), FIELD, x -> true);
+                Spot s = AngelRules.find(AngelRules.ways(1.6, 64, 1.2, yaw, size, null), List.of(first), FIELD, x -> true,
+                        1.6, 1.2);
                 assertNotNull(s);
                 assertEquals(25, s.yaw(), "the same way round, " + size + " " + yaw);
                 Spot heart = AngelRules.heart(angel(LILAH, first, 1), angel(DAD, s, 2));
@@ -201,11 +205,52 @@ class AngelRulesTest {
         assertNull(AngelRules.heart(angel(LILAH, first, 1), angel(DAD, first.moved(0, 2.35), 2)), "head to heels");
     }
 
+    /** Wherever she stands near his, she isn't on her own angel when she is up, and there is a heart. */
+    @Test
+    void besideAFriendsAngelTheyStandBesideTheirOwn() {
+        Random r = new Random(5);
+        Spot first = new Spot(0, 64.125, 0, 25, 1);
+        for (double size : new double[]{0.35, 1, 2.5}) {
+            for (int i = 0; i < 400; i++) {
+                double x = 5 * r.nextDouble() - 2.5;
+                double z = 5 * r.nextDouble() - 2.5;
+                Spot s = AngelRules.find(AngelRules.ways(x, 64, z, 360 * r.nextFloat(), size, null), List.of(first), FIELD,
+                        a -> true, x, z);
+                assertNotNull(s);
+                assertFalse(AngelRules.under(s, x, z), size + ": " + x + " " + z + " " + s);
+            }
+        }
+    }
+
+    /** She may be tiny and he not, or a giant: the heart is by both wings and under neither. */
+    @Test
+    void theHeartLiesOnNobodysWing() {
+        for (double[] two : new double[][]{{1, 1}, {0.35, 1}, {1, 0.35}, {0.35, 2.5}, {2.5, 1}}) {
+            for (double along : new double[]{0, 0.4, -0.75}) {
+                double mean = (two[0] + two[1]) / 2;
+                Spot p = new Spot(3, 64.125, 4, 25, two[0]);
+                double[] at = new Spot(3, 64.125, 4, 25, mean).at(AngelRules.BESIDE, along);
+                Spot q = new Spot(at[0], 64.125, at[1], 25, two[1]);
+                Spot h = AngelRules.heart(angel(LILAH, p, 1), angel(DAD, q, 2));
+                assertNotNull(h);
+                for (int a = 0; a < 360; a += 10) { // round as it is, about
+                    double[] o = h.at(0.37 * Math.cos(Math.toRadians(a)), 0.37 * Math.sin(Math.toRadians(a)));
+                    assertTrue(p.outside(o[0], o[1]) > 0 && q.outside(o[0], o[1]) > 0, two[0] + "+" + two[1] + " " + along);
+                }
+                double[] mid = new Spot(3, 64.125, 4, 25, 1).at(AngelRules.BESIDE * mean / 2, AngelRules.HEART_UP);
+                if (two[0] == 1 && two[1] == 1 && along == 0) {
+                    assertEquals(0, Math.hypot(h.x() - mid[0], h.z() - mid[1]), 1e-6, "between two of a size, where it always was");
+                }
+                assertTrue(p.outside(h.x(), h.z()) < 1.6 * mean && q.outside(h.x(), h.z()) < 1.6 * mean, "near both");
+            }
+        }
+    }
+
     @Test
     void nobodyLiesOnAFriendsAngel() {
         Spot first = new Spot(10, 64.125, 12, 0, 1);
         Snow lane = snow((x, z) -> Math.abs(x - 10) < 1.3 ? 64.125 : Double.NaN); // no room beside it
-        Spot s = AngelRules.find(AngelRules.ways(10, 64, 9.8, 0, 1, null), List.of(first), lane, x -> true);
+        Spot s = AngelRules.find(AngelRules.ways(10, 64, 9.8, 0, 1, null), List.of(first), lane, x -> true, 10, 9.8);
         if (s != null) {
             assertTrue(!AngelRules.overlap(first, s));
         }

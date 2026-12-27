@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -29,6 +30,8 @@ final class LyingSnow {
     final String words;
     long until;
     private final List<Cell> cells;
+    /** Its outermost cells: the snow is thinner there. */
+    private final Set<Cell> rim;
     private final Map<Cell, BlockDisplay> shown = new LinkedHashMap<>();
     private final Consumer<Entity> tag;
 
@@ -38,6 +41,7 @@ final class LyingSnow {
         this.words = words;
         this.until = until;
         this.cells = new ArrayList<>(SnowPatch.read(words));
+        this.rim = SnowPatch.rim(cells);
         this.tag = tag;
     }
 
@@ -100,24 +104,25 @@ final class LyingSnow {
                         tag.accept(e);
                         e.setPersistent(false);
                         e.setBlock(Material.SNOW.createBlockData());
-                        e.setTransformation(high(soft ? 0.02f : 1));
+                        e.setTransformation(high(c, soft ? 0.02f : 1));
                     }));
         }
     }
 
     /** It grows to its full height, or melts away, in so many ticks. */
     void grow(boolean up, int ticks) {
-        for (BlockDisplay d : shown.values()) {
+        shown.forEach((c, d) -> {
             if (d.isValid()) {
                 d.setInterpolationDelay(0);
                 d.setInterpolationDuration(ticks);
-                d.setTransformation(high(up ? 1 : 0.02f));
+                d.setTransformation(high(c, up ? 1 : 0.02f));
             }
-        }
+        });
     }
 
-    private static Transformation high(float h) {
-        return new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(1, h, 1), new Quaternionf());
+    private Transformation high(Cell c, float h) {
+        return new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(1, rim.contains(c) ? h * 0.5f : h, 1),
+                new Quaternionf());
     }
 
     void puff() {

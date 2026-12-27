@@ -30,6 +30,9 @@ public final class MiniInteractListener implements Listener {
             return;
         }
         Player player = event.getPlayer();
+        if (plugin.angels() != null && plugin.angels().lies(player)) {
+            return;
+        }
         MiniService.HeldMini held = plugin.miniService().getHeldMini(player);
         if (held == null) {
             return;

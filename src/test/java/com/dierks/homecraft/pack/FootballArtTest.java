@@ -32,7 +32,7 @@ class FootballArtTest {
         for (JsonElement e : font.getAsJsonArray("providers")) {
             JsonObject p = e.getAsJsonObject();
             if (p.get("type").getAsString().equals("space")) {
-                assertEquals(-FootballArt.CELL / 2 - 1, p.getAsJsonObject("advances").get(String.valueOf(FootballArt.BACK)).getAsInt());
+                p.getAsJsonObject("advances").keySet().forEach(k -> assertTrue(letters.add(k.codePointAt(0)), "a letter twice"));
                 continue;
             }
             byte[] png = FILES.get("assets/hcm/textures/" + p.get("file").getAsString().substring(4));
@@ -40,7 +40,9 @@ class FootballArtTest {
             JsonArray rows = p.getAsJsonArray("chars");
             assertEquals(0, im.getHeight() % rows.size());
             int high = im.getHeight() / rows.size();
-            assertEquals(high / 2, p.get("height").getAsInt());
+            boolean fine = p.get("file").getAsString().matches(".*_(shadow|man_.*|tall_.*|low_.*|bench|head_.*|numbers|referee|ball|ring)\\.png");
+            assertEquals(high / (fine ? FootballArt.FINE : 2), p.get("height").getAsInt());
+            assertTrue(p.get("ascent").getAsInt() <= p.get("height").getAsInt(), "the game takes no letter that hangs so high");
             assertTrue(p.get("ascent").getAsInt() <= p.get("height").getAsInt(), "the game refuses such a font");
             for (int r = 0; r < rows.size(); r++) {
                 int[] row = rows.get(r).getAsString().codePoints().toArray();
@@ -60,108 +62,143 @@ class FootballArtTest {
                             last |= dot && x == wide - 1;
                         }
                     }
-                    assertTrue(empty || row[c] >= 0xE900 && row[c] < 0xEB60 || last, "letter " + Integer.toHexString(row[c]) + " ends too soon, so it would be narrower");
-                }
-            }
-        }
-        for (int l = 0; l < FootballArt.LAYERS; l++) {
-            for (FootballArt.Pose p : FootballArt.PLAYER) {
-                for (int d = 0; d < FootballArt.DIRS; d++) {
-                    assertTrue(letters.contains((int) FootballArt.man(l, p, d)));
+                    assertTrue(empty || last, "letter " + Integer.toHexString(row[c]) + " ends too soon, so it would be narrower");
                 }
             }
         }
         for (int yard = -20; yard < 120; yard++) {
             assertTrue(letters.contains((int) FootballArt.grass(yard)) && letters.contains((int) FootballArt.bare(yard)) && letters.contains((int) FootballArt.crowd(yard, yard % 2 == 0)));
         }
-        for (char c : new char[]{FootballArt.SHADOW, FootballArt.RING, FootballArt.GOAL_LEFT, FootballArt.GOAL_RIGHT, FootballArt.ball(0), FootballArt.ball(2), FootballArt.MARKER,
+        for (char c : new char[]{FootballArt.SHADOW, FootballArt.RING, FootballArt.GOAL_LEFT, FootballArt.GOAL_RIGHT, FootballArt.ball(0), FootballArt.ball(-3), FootballArt.HELD, FootballArt.trail(9), FootballArt.MARKER,
                 FootballArt.flag(3, true), FootballArt.falling(true, 15), FootballArt.fallingLow(true, 15), FootballArt.falling(false, 3), FootballArt.fallingLow(false, 3),
                 FootballArt.fans(3, true), FootballArt.bench(5, true, 2), FootballArt.referee(FootballArt.Pose.CROSS, 15)}) {
             assertTrue(letters.contains((int) c));
         }
     }
 
+    private static int count(int[] px, java.util.function.IntPredicate what) {
+        return (int) java.util.Arrays.stream(px).filter(c -> c != 0 && what.test(c & 0xFFFFFF)).count();
+    }
+
+    private static boolean brown(int c) {
+        int r = c >> 16;
+        return r > 80 && (c >> 8 & 255) < r * 0.52 && (c & 255) < r * 0.25;
+    }
+
     @Test
     void everyManIsWholeInHisPicture() {
-        int[][] men = FootballArt.men();
-        int wide = FootballArt.CELL * FootballArt.DIRS;
+        int side = FootballMan.CELL;
         for (FootballArt.Pose p : FootballArt.PLAYER) {
+            int ball = 0;
             for (int d = 0; d < FootballArt.DIRS; d++) {
-                int[] seen = new int[FootballArt.LAYERS];
-                for (int y = 0; y < FootballArt.CELL; y++) {
-                    for (int x = 0; x < FootballArt.CELL; x++) {
-                        int here = 0;
-                        for (int l = 0; l < FootballArt.LAYERS; l++) {
-                            if (men[l][(p.ordinal() * FootballArt.CELL + y) * wide + d * FootballArt.CELL + x] >>> 24 > 25) {
-                                here++;
-                                seen[l]++;
-                            }
-                        }
-                        assertTrue(here <= 1, "two colours on one spot");
-                        boolean edge = x == 0 || y == 0 || x == FootballArt.CELL - 1 || y == FootballArt.CELL - 1;
-                        assertFalse(edge && here > 0, p + " " + d + " is cut off");
+                int[][] m = FootballMan.man(p, d).layers();
+                for (int i = 0; i < side * side; i++) {
+                    int here = 0;
+                    for (int[] l : m) {
+                        here += l[i] != 0 ? 1 : 0;
                     }
+                    assertTrue(here <= 1, "two colours on one spot");
+                    boolean edge = i % side == 0 || i / side == 0 || i % side == side - 1 || i / side == side - 1;
+                    assertFalse(edge && here > 0, p + " " + d + " is cut off");
                 }
-                int needs = p == FootballArt.Pose.DOWN ? 1 : 12; // lying toward the camera his trousers are behind him
-                assertTrue(seen[FootballArt.SHIRT] > needs && seen[FootballArt.HELMET] > needs && (needs == 1 || seen[FootballArt.TROUSERS] > 4), p + " " + d);
+                assertTrue(count(m[FootballMan.SHIRT], c -> true) > 40, p + " " + d);
+                int seen = count(m[FootballMan.FIXED], FootballArtTest::brown);
+                assertTrue(p.hasBall() || seen == 0, p + " " + d + " has a ball");
+                ball = Math.max(ball, seen);
+            }
+            assertTrue(!p.hasBall() || ball > 12, p + " has no ball to be seen");
+        }
+    }
+
+    /** One knows at once whether a man comes or goes: his face behind the bars, or the bare helmet; and where his number is. */
+    @Test
+    void frontAndBackAreNeverAlike() {
+        java.util.function.IntPredicate skin = c -> (c >> 16) > 90 && (c >> 16) - (c & 255) > 40;
+        java.util.function.IntPredicate bars = c -> (c >> 16) > 100 && (c >> 16) - (c & 255) < 30;
+        for (int d = 0; d < FootballArt.DIRS; d++) {
+            int[] face = FootballMan.helmet(d)[FootballMan.FIXED];
+            boolean comes = d >= 1 && d <= 7;
+            boolean goes = d >= 11 && d <= 13;
+            assertTrue(!comes || count(face, skin) > 8 && count(face, bars) > 25, "no face " + d);
+            assertTrue(!goes || count(face, skin) < 3 && count(face, bars) < 22, "a face at the back " + d);
+        }
+        for (FootballArt.Pose p : List.of(FootballArt.Pose.STAND, FootballArt.Pose.RUN0, FootballArt.Pose.RUN3, FootballArt.Pose.RUN6, FootballArt.Pose.BACK1)) {
+            for (int d = 0; d < FootballArt.DIRS; d++) {
+                boolean number = FootballMan.man(p, d).number() != null;
+                assertTrue(d % 8 > 1 && d % 8 < 7 || !number, p + " " + d + " a number seen from the side");
+                assertTrue(d % 8 != 4 || number, p + " " + d + " no number");
             }
         }
     }
 
-    /** Whatever stands on the shirt, the picture is as wide as without it and stays where it is; and it stands on him. */
+    /** Whatever is written for him, it is all in the font, stays on him and ends at the same place. */
     @Test
-    void aNumberEndsWhereItBegan() throws Exception {
+    void aManIsWrittenOnOneSpot() throws Exception {
         JsonObject font = JsonParser.parseString(new String(FILES.get("assets/hcm/font/football.json"), StandardCharsets.UTF_8)).getAsJsonObject();
         Map<Integer, Double> goes = new java.util.HashMap<>();
         for (JsonElement e : font.getAsJsonArray("providers")) {
             JsonObject p = e.getAsJsonObject();
             if (p.get("type").getAsString().equals("space")) {
                 p.getAsJsonObject("advances").entrySet().forEach(a -> goes.put(a.getKey().codePointAt(0), a.getValue().getAsDouble()));
-            } else if (p.get("file").getAsString().endsWith("numbers.png")) {
-                BufferedImage im = ImageIO.read(new ByteArrayInputStream(FILES.get(FootballArt.texturePath("numbers"))));
-                JsonArray rows = p.getAsJsonArray("chars");
-                int high = im.getHeight() / rows.size();
-                for (int r = 0; r < rows.size(); r++) {
-                    int[] row = rows.get(r).getAsString().codePoints().toArray();
-                    int wide = im.getWidth() / row.length;
-                    for (int c = 0; c < row.length; c++) {
-                        int last = 0;
-                        for (int i = 0; i < wide * high; i++) {
-                            last = im.getRGB(c * wide + i % wide, r * high + i / wide) >>> 24 != 0 ? Math.max(last, i % wide + 1) : last;
-                        }
-                        goes.put(row[c], (int) (0.5 + last / 2.0) + 1.0); // as the game does it
-                    }
+                continue;
+            }
+            BufferedImage im = ImageIO.read(new ByteArrayInputStream(FILES.get("assets/hcm/textures/" + p.get("file").getAsString().substring(4))));
+            JsonArray rows = p.getAsJsonArray("chars");
+            double scale = p.get("height").getAsDouble() * rows.size() / im.getHeight();
+            for (JsonElement row : rows) {
+                int[] all = row.getAsString().codePoints().toArray();
+                for (int c : all) {
+                    goes.put(c, (int) (0.5 + im.getWidth() / all.length * scale) + 1.0); // as the game does it
                 }
             }
         }
         for (FootballArt.Pose p : FootballArt.PLAYER) {
             for (int d = 0; d < FootballArt.DIRS; d++) {
-                for (String n : List.of("7", "11", "88")) {
-                    for (boolean patch : new boolean[]{false, true}) {
-                        double x = 21;
-                        for (int c : FootballArt.number(n, p, d, patch).codePoints().toArray()) {
+                for (int head = 0; head < FootballArt.HEADS; head++) {
+                    for (String n : List.of("", "7", "88", "123", "x")) {
+                        StringBuilder all = new StringBuilder();
+                        FootballArt.footballer(p, d, head, n).forEach(s -> all.append(s.letters()));
+                        double x = 0;
+                        String[] rows = all.toString().split("\n");
+                        assertEquals(3, rows.length);
+                        for (int c : rows[0].codePoints().toArray()) {
                             x += goes.get(c);
-                            assertTrue(x > 0 && x < 30, "off him");
+                            assertTrue(x > -4 && x < FootballArt.MAN_WIDE + 6, "off him");
                         }
-                        assertEquals(21, x, 1e-9, p + " " + d + " " + n);
+                        assertEquals(FootballArt.MAN_WIDE + 1, x, 1e-9, p + " " + d + " " + n);
+                        assertEquals(0, goes.get(rows[1].codePointAt(0)) + goes.get(rows[2].codePointAt(0)));
                     }
                 }
             }
         }
-        assertEquals("", FootballArt.number("", FootballArt.Pose.STAND, 0, false));
+    }
+
+    @Test
+    void theLegsGoRoundAndTheBallGoesAlong() {
+        java.util.Set<FootballArt.Pose> seen = java.util.EnumSet.noneOf(FootballArt.Pose.class);
+        for (double yards = -10; yards < 10; yards += 0.1) {
+            FootballArt.Pose p = FootballArt.Pose.run(yards);
+            seen.add(p);
+            assertEquals("CARRY" + p.name().substring(3), p.withBall().name());
+            assertEquals("DROP" + FootballArt.Pose.back(yards).name().substring(4), FootballArt.Pose.back(yards).withBall().name());
+        }
+        assertEquals(8, seen.size());
+        for (FootballArt.Pose p : List.of(FootballArt.Pose.STAND, FootballArt.Pose.FALL, FootballArt.Pose.DOWN, FootballArt.Pose.KNEE, FootballArt.Pose.JOY0, FootballArt.Pose.CATCH)) {
+            assertTrue(p.withBall().hasBall() && !p.hasBall(), p.name());
+        }
     }
 
     @Test
     void itIsInThePackAndADropInRepaintsASheet() {
         Map<String, byte[]> all = PackModels.files(Set.of(), Set.of());
         assertTrue(all.keySet().containsAll(FILES.keySet()));
-        String shirt = FootballArt.texturePath("shirt");
+        String shirt = FootballArt.texturePath("man_shirt");
         assertEquals(Set.of(shirt), FootballArt.repaintedBy(List.of("my-pack/" + shirt, "assets/hcm/textures/item/x.png")));
         assertFalse(PackModels.files(Set.of(), Set.of(shirt)).containsKey(shirt));
         assertEquals(Set.of(shirt), FootballArt.leftOut(Set.of(shirt, "card_ace_spades")));
         assertArrayEquals(all.get(shirt), FootballArt.files(Set.of()).get(shirt));
         assertEquals("%1$s", JsonParser.parseString(new String(all.get(PackModels.LANG_PATH), StandardCharsets.UTF_8)).getAsJsonObject().get(FootballArt.EITHER).getAsString());
         long bytes = FILES.values().stream().mapToLong(b -> b.length).sum();
-        assertTrue(bytes < 260_000, bytes + " bytes in the pack");
+        assertTrue(bytes < 850_000, bytes + " bytes in the pack");
     }
 }

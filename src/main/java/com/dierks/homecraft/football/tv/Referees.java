@@ -105,7 +105,7 @@ final class Referees {
                 ways.put(i, k, face[i], face[i]);
                 tells[i][k] = -1;
                 pose[i][k] = (byte) (ours && f.officialBody[i] == Body.THROWING ? Pose.THROW
-                        : runs ? Pose.values()[Pose.RUN0.ordinal() + Math.floorMod((int) (run[i] / 0.9), 4)] : Pose.STAND).ordinal();
+                        : runs ? Pose.run(run[i]) : Pose.STAND).ordinal();
             }
             for (int c = 0; c < teller.length; c++) {
                 tell(show.cues().get(c), c, k, t, teller);

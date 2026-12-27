@@ -48,6 +48,8 @@ public final class Picture {
 
     private static final int BLUE = 0x2F6BFF;
     private static final int YELLOW = 0xFFE030;
+    /** The mark under the one with the ball. */
+    private static final int SOFT = 0xF4E27A;
     private static final int DARK = 0x14171C;
     private static final int PANEL = 0x23282F;
 
@@ -55,9 +57,9 @@ public final class Picture {
     private static final int LINES = 15;
     private static final int TENS = 8;
     /** A footballer's letters to a yard of the picture: a good quarter bigger than life, or nobody would see him. */
-    private static final double MAN = 8;
+    private static final double MAN = 7.2;
     /** His height on the screen in yards. */
-    private static final double TALL = 2.75;
+    private static final double TALL = 2.95;
     /** The wave in the stands: yards a second, yards from one to the next, and how many of them are up. */
     private static final double WAVE = 27;
     private static final int WAVE_LONG = 85;
@@ -287,7 +289,7 @@ public final class Picture {
         mid = lens.middle(t);
         s = lens.yard(t);
         shownMid = lens.middle(t, LAG);
-        across = Lens.ACROSS * (1 - room(t) / (Lens.FAR - STRIP));
+        across = lens.across(t) * (1 - room(t) / (Lens.FAR - STRIP));
         field(t);
         marks(t);
         men(t);
@@ -347,14 +349,15 @@ public final class Picture {
             if (there > 0) {
                 // read from the field's middle: the left one turned to the right, the right one to the left
                 double points = Fonts.wide(name);
-                double long_ = Math.min(47, points * 1.05);
+                double foot = Math.max(STRIP, near); // the near line may lie under the strip
+                double long_ = Math.min((Lens.FAR - foot) * 0.9, points * 1.05 * across);
                 o.on = true;
                 o.which = 0;
                 o.turn = e == 0 ? 90 : -90;
                 o.x = middle + (e == 0 ? 1 : -1) * 2.2 * s; // the foot of its letters
-                o.y = sy(0);
+                o.y = (Lens.FAR + foot) / 2;
                 o.w = 4.4 * s / 7 * 40;
-                o.h = long_ * across / points * 40;
+                o.h = long_ / points * 40;
                 o.deep = deep(3);
                 int in = Kit.apart(homeKit.second(), homeKit.shirt()) > 200 ? homeKit.second() : Kit.ink(homeKit.shirt());
                 int rgb = blend(homeKit.shirt(), in, Math.ceil(there * 8) / 8);
@@ -405,7 +408,7 @@ public final class Picture {
         StringBuilder over = new StringBuilder(crowd ? String.valueOf(FootballArt.BACK_TEN) : "");
         int seen = 0;
         int jump = crowd && kind != PEOPLE && party.cheers(kind == HOSTS ? Side.HOME : Side.AWAY, t) ? 1 + ((int) (t * 3.4) + ten & 1) : 0;
-        double half = WIDE / 2 / s + 0.8;
+        double half = (WIDE / 2 + 0.125) / s;
         for (int yard = from; yard < from + 10; yard++) {
             boolean there = Math.abs(yard + 0.5 - shownMid) < half
                     && (crowd || yard >= -10 && yard < 110);
@@ -431,8 +434,8 @@ public final class Picture {
         o.x = sx(ten * 10);
         o.w = s * 40 / (FootballArt.YARD / 2.0);
         if (kind == HOSTS || kind == GUESTS) {
-            o.y = Lens.FAR + 0.09;
-            o.h = 2;
+            o.y = Lens.FAR + 0.05;
+            o.h = o.w;
             o.deep = deep(3);
         } else if (crowd) {
             o.y = CROWD;
@@ -520,12 +523,12 @@ public final class Picture {
         }
         for (int i = 0; i < 2; i++) { // the orange stakes beside it, at the far side line and at ours
             Slot o = markers[i];
-            o.on = first.on && inside(sx(to));
+            o.on = first.on && inside(sx(to)) && !under(near);
             o.x = sx(to);
             o.y = i == 0 ? Lens.FAR + 0.03 : near - 0.02;
             o.w = o.h = 5 * s;
             o.deep = i == 0 ? MEN - LAYER / 2 : MEN + MEN_DEEP + LAYER;
-            o.look = drawn(FootballArt.MARKER, FootballArt.MARKER_W, "\u25CF", 0xFF8A1E);
+            o.look = drawn(FootballArt.MARKER, FootballArt.MARKER_W / 2.0, "\u25CF", 0xFF8A1E);
         }
         for (int e = 0; e < 2; e++) {
             Slot o = goals[e];
@@ -550,6 +553,27 @@ public final class Picture {
         return MEN + MEN_DEEP * Math.max(0, Math.min(1, (z + 30) / 60));
     }
 
+    /** Nobody's head or hands over the screen's upper edge. */
+    private static double below(Slot o, double y, Pose pose) {
+        double high = switch (pose) {
+            case CROSS -> 20.5;
+            case JOY0, JOY1, JOY_BALL0, JOY_BALL1, CATCH, DANCE0, DANCE1 -> 19.5;
+            default -> 16;
+        };
+        return Math.min(y, HIGH + 0.08 - high / 40 * o.h);
+    }
+
+    /** Does a man standing there have even his helmet under the score strip? */
+    private static boolean under(double y) {
+        return y < -0.04;
+    }
+
+    /** The colour of a shadow there: darker grass, or darker paint. */
+    private int shade(double x) {
+        boolean zone = x > -10 && x < 0 || x > 100 && x < 110;
+        return zone ? blend(0, homeKit.shirt(), 0.7) : sky.shade;
+    }
+
     private boolean inside(double x) {
         return Math.abs(x - WIDE / 2) < WIDE / 2 + 0.12;
     }
@@ -560,12 +584,15 @@ public final class Picture {
         for (int i = 0; i < Show.MEN; i++) {
             Slot o = men[i];
             double x = sx(frame.x[i]);
-            if (!inside(x)) {
+            if (!inside(x) || under(sy(frame.z[i]))) {
                 o.off();
                 continue;
             }
             int dir = ways.dir(i, step(i, t));
+            int head = ways.head(i, step(i, t));
             Pose pose = pose(i, t);
+            // the ball is in the picture of who has it, and in nobody else's
+            pose = i == frame.holder ? pose.withBall() : pose == Pose.AIM ? Pose.THROW : pose == Pose.GIVE ? Pose.STAND : pose;
             o.on = true;
             o.x = x;
             o.y = sy(frame.z[i]);
@@ -576,20 +603,23 @@ public final class Picture {
             double[] build = Cast.build(who, frame.role[i]);
             o.w = MAN * s * build[0];
             o.h = MAN * s * build[1];
-            o.deep = deepOf(frame.z[i]) + i * 1e-5;
+            // who has the ball is before whoever stands about as near as he: one wants to see him go down
+            o.y = below(o, o.y, pose);
+            o.deep = deepOf(frame.z[i] + (i == frame.holder ? 1.5 : 0)) + i * 1e-5;
             Kit kit = i < Show.MEN / 2 ? homeKit : awayKit;
+            int shade = shade(frame.x[i]);
             String number = who.number();
-            if (!(o.look instanceof Look.Man m) || m.pose() != pose || m.dir() != dir || !m.number().equals(number)) {
-                o.look = new Look.Man(kit, pose, dir, number);
+            if (!(o.look instanceof Look.Man m) || m.pose() != pose || m.dir() != dir || m.head() != head || !m.number().equals(number) || m.shade() != shade) {
+                o.look = new Look.Man(kit, pose, dir, head, number, shade);
             }
             if ((i == frame.holder || i == party.dancer(t)) && (t >= show.snapAt() || !play.kind().acted())) {
                 ring.on = true;
                 ring.which = i;
                 ring.x = o.x;
-                ring.y = sy(frame.z[i]) - 0.32 * s;
-                ring.w = ring.h = 4.6 * s;
+                ring.w = ring.h = MAN * s;
+                put(ring, sy(frame.z[i]));
                 ring.deep = deep(8);
-                ring.look = new Look.Drawn(String.valueOf(FootballArt.RING), YELLOW, FootballArt.RING_W / 2.0, "", 0);
+                ring.look = new Look.Drawn(String.valueOf(FootballArt.RING), SOFT, FootballArt.RING_W / 4.0, "", 0);
                 if (!frame.name.isEmpty()) {
                     double size = 1.15;
                     String name = number.isEmpty() ? frame.name : number + " " + frame.name;
@@ -610,7 +640,7 @@ public final class Picture {
         for (int i = 0; i < referees.length; i++) {
             Slot o = referees[i];
             double x = sx(judges.x(i, t));
-            if (!inside(x)) {
+            if (!inside(x) || under(sy(judges.z(i, t)))) {
                 o.off();
                 continue;
             }
@@ -619,10 +649,11 @@ public final class Picture {
             o.on = true;
             o.x = x;
             o.w = o.h = MAN * s;
-            o.y = sy(z) - (pose == Pose.JOY0 ? 0.75 / 40 * o.h : 0); // painted in the air, but he stands
-            o.deep = deepOf(z) + 5e-4;
+            // painted in the air, but he stands; at the far line he comes in a little rather than stick out over the screen
+            o.y = below(o, sy(z) - (pose == Pose.JOY0 ? 1.5 / 40 * o.h : 0), pose);
+            o.deep = MEN - 1e-3 + z * 1e-5; // never before a player: it is them one wants to see
             o.which = 0;
-            o.look = new Look.Drawn(String.valueOf(FootballArt.referee(pose, judges.dir(i, t))), 0xFFFFFF, FootballArt.CELL / 2.0, "\u265F", 0x1C1C20);
+            o.look = new Look.Drawn(String.valueOf(FootballArt.referee(pose, judges.dir(i, t))), 0xDADADA, FootballArt.refereeWide(), "\u265F", 0x1C1C20);
         }
     }
 
@@ -632,7 +663,7 @@ public final class Picture {
         flag.off();
         flagMan.off();
         double x = sx(Party.FLAG_AT);
-        if (Double.isNaN(along) || !inside(x + 0.1)) {
+        if (Double.isNaN(along) || !inside(x + 0.1) || under(sy(along))) {
             return;
         }
         flagMan.on = true;
@@ -640,8 +671,8 @@ public final class Picture {
         flagMan.y = sy(along);
         flagMan.w = flagMan.h = MAN * s;
         flagMan.deep = deepOf(along) + 7e-4;
-        flagMan.look = new Look.Man(homeKit, Pose.values()[Pose.RUN0.ordinal() + Math.floorMod((int) (along / 0.9), 4)],
-                party.flagUp(t) ? FootballArt.DIRS * 3 / 4 : FootballArt.DIRS / 4, "");
+        flagMan.look = new Look.Man(homeKit, Pose.run(along),
+                party.flagUp(t) ? FootballArt.DIRS * 3 / 4 : FootballArt.DIRS / 4, 0, "", sky.shade);
         flag.on = true;
         flag.x = x;
         flag.y = sy(along) + 0.75 * s;
@@ -691,26 +722,45 @@ public final class Picture {
         double speed = (run[man][k + 1] - run[man][back]) / ((k + 1 - back) * STEP);
         return switch (b) {
             case STANDING -> speed > 1 ? running(man, k) : Pose.STAND;
-            case SET -> speed > 1 ? running(man, k) : Pose.SET;
-            case BACKING -> Pose.values()[Pose.RUN0.ordinal() + Math.floorMod(-(int) (run[man][k] / 0.9), 4)];
+            case SET -> speed > 1 ? running(man, k) : waiting(man);
             case RUNNING -> speed > 0.8 ? running(man, k) : Pose.STAND;
-            case BLOCKING, WRAPPING, GIVING -> Pose.BLOCK;
+            case BACKING -> speed > 0.6 ? Pose.back(run[man][k]) : Pose.READY;
+            case BLOCKING -> Pose.block(run[man][k]);
+            case WRAPPING -> Pose.WRAP;
             case THROWING -> thrown(t) ? Pose.THROW : Pose.AIM;
-            case KICKING -> Pose.KICK;
+            case GIVING -> Pose.GIVE;
+            case KICKING -> happened(Cue.What.KICK, t) ? Pose.KICK : Pose.SWING;
             case CATCHING -> Pose.CATCH;
-            case FALLING, DIVING, DOWN -> Pose.DOWN;
-            case RISING -> Pose.SET;
+            case FALLING -> Pose.FALL;
+            case DIVING -> Pose.DIVE;
+            case DOWN -> Pose.DOWN;
+            case RISING -> Pose.KNEE;
             case JOY -> Math.floorMod((int) (t * 3.2 + man * 0.37), 2) == 0 ? Pose.JOY0 : Pose.JOY1;
         };
     }
 
+    /** How he waits for the snap: only the big men in the line have a hand on the ground. */
+    private Pose waiting(int man) {
+        return switch (frame.role[man]) {
+            case CENTER -> Pose.SNAP;
+            case GUARD, TACKLE, TIGHT_END, DEFENSIVE_TACKLE, DEFENSIVE_END, RUSHER -> Pose.SET;
+            case HOLDER -> Pose.KNEE;
+            default -> Pose.READY;
+        };
+    }
+
     private Pose running(int man, int k) {
-        return Pose.values()[Pose.RUN0.ordinal() + Math.floorMod((int) (run[man][k] / 0.9), 4)];
+        return Pose.run(run[man][k]);
     }
 
     private boolean thrown(double t) {
+        return happened(Cue.What.THROW, t);
+    }
+
+    /** Was that a moment ago? */
+    private boolean happened(Cue.What what, double t) {
         for (Cue c : show.cues()) {
-            if (c.what() == Cue.What.THROW && t >= c.t() - 0.05 && t < c.t() + 3) {
+            if (c.what() == what && t >= c.t() - 0.05 && t < c.t() + 3) {
                 return true;
             }
         }
@@ -727,55 +777,85 @@ public final class Picture {
         return sy(z) + up / Math.hypot(1, up / room);
     }
 
+    /**
+     * The ball by itself: in the air, bouncing or on the grass, with its shadow and a short trail. Who has it has it in his arm, in
+     * his own picture; an official holds a small one before him.
+     */
     private void ball(double t) {
-        boolean held = frame.holder >= 0 || frame.officialBall >= 0;
+        boolean official = frame.officialBall >= 0;
         double x = sx(frame.ballX);
-        double y = sy(frame.ballZ, frame.ballY * (held ? 1.2 : 1));
-        ball.on = inside(x);
+        ball.on = frame.holder < 0 && inside(x);
+        shadow.on = ball.on && !official;
+        for (Slot o : trail) {
+            o.off();
+        }
+        if (!ball.on) {
+            return;
+        }
+        double size = MAN * s;
+        boolean flies = !official && frame.ballY > 0.4;
         ball.which = 0;
         ball.x = x;
-        ball.w = ball.h = (held ? 4.2 : 5.6 * (1 + 0.03 * Math.min(14, frame.ballY))) * s; // nearer to us when it is high
-        ball.y = y - 0.1 * ball.h;
-        ball.deep = held ? deepOf(frame.ballZ + 1.2) + 2e-4 : BALL;
-        int tilt = 0;
-        boolean flies = !held && frame.ballY > 0.4;
+        ball.w = ball.h = size * (flies ? 1 + 0.02 * Math.min(14, frame.ballY) : 1); // nearer to us when it is high
+        put(ball, official ? sy(frame.ballZ, frame.ballY * 1.2) : Math.max(sy(frame.ballZ) + 0.13 * s, sy(frame.ballZ, frame.ballY)));
+        ball.deep = official ? deepOf(frame.ballZ + 1.2) + 2e-4 : flies ? BALL : deepOf(frame.ballZ);
+        int turn = 0;
         if (flies) {
             look(t - 0.08, early);
-            double dx = frame.ballX - early.ballX;
-            double dy = frame.ballY - early.ballY;
-            tilt = Math.abs(dy) < Math.abs(dx) * 0.25 ? 0 : dx * dy > 0 ? 1 : 2;
+            double dx = sx(frame.ballX) - sx(early.ballX);
+            double dy = sy(frame.ballZ, frame.ballY) - sy(early.ballZ, early.ballY);
+            // a thrown one flies point first, a kicked or bouncing one turns over and over
+            turn = tumbles(t) ? (int) Math.floor(t * 11) : (int) Math.round(Math.atan2(dy, dx) / Math.PI * FootballArt.BALLS);
         }
-        ball.look = drawn(FootballArt.ball(tilt), FootballArt.BALL_W, "\u25CF", 0xB5652F);
-        shadow.on = !held && inside(x);
+        ball.look = drawn(official ? FootballArt.HELD : FootballArt.ball(turn), FootballArt.BALL / 4.0, "\u25CF", 0xB5652F);
         shadow.x = x;
-        shadow.y = sy(frame.ballZ) - 0.1 * 5 * s;
-        shadow.w = shadow.h = 5 * s;
+        shadow.w = shadow.h = size;
+        put(shadow, sy(frame.ballZ));
         shadow.deep = deep(8);
-        shadow.look = drawn(FootballArt.SHADOW, FootballArt.BALL_W, "", 0);
-        for (int i = 0; i < trail.length; i++) {
+        shadow.look = new Look.Drawn(String.valueOf(FootballArt.SHADOW), shade(frame.ballX), FootballArt.BALL / 4.0, "", 0);
+        for (int i = 0; flies && i < trail.length; i++) {
             Slot o = trail[i];
-            o.off();
-            double was = t - 0.07 * (i + 1);
-            if (!flies || was < 0) {
+            double was = t - 0.06 * (i + 1);
+            if (was < 0) {
                 continue;
             }
             look(was, early);
             double bx = sx(early.ballX);
-            double by = sy(early.ballZ, early.ballY);
             if (early.holder >= 0 || early.officialBall >= 0 || Math.abs(early.ballX - frame.ballX) > 6 * (i + 1) || !inside(bx)) {
                 continue;
             }
             o.on = true;
             o.x = bx;
-            o.w = o.h = (3.4 - 0.6 * i) * s;
-            o.y = by - 0.15 * o.h;
+            o.w = o.h = size;
+            put(o, sy(early.ballZ, early.ballY));
             o.deep = BALL - 0.002;
-            o.look = new Look.Words("\u25CF", i < 2 ? 0xF1E6D2 : 0xCFC9B0, 0, false);
+            o.look = new Look.Drawn(String.valueOf(FootballArt.trail(i)), i < 2 ? 0xF1E6D2 : 0xCFC9B0, FootballArt.BALL / 4.0, "", 0);
         }
     }
 
-    private static Look drawn(char letter, int wide, String instead, int rgb) {
-        return new Look.Drawn(String.valueOf(letter), 0xFFFFFF, wide / 2.0, instead, rgb);
+    /** The middle of a ball's letter at that height of the screen: it is two points over its foot. */
+    private static void put(Slot o, double y) {
+        o.y = y - 2 / 40.0 * o.h;
+    }
+
+    /** Does the ball turn over in the air: after a kick and when it was dropped, not when it is thrown? */
+    private boolean tumbles(double t) {
+        boolean over = false;
+        for (Cue c : show.cues()) {
+            if (c.t() > t) {
+                break;
+            }
+            over = switch (c.what()) {
+                case KICK, BLOCKED, FUMBLE, INCOMPLETE, TOUCHDOWN -> true;
+                case SNAP, THROW, TOSS -> false;
+                default -> over;
+            };
+        }
+        return over;
+    }
+
+    private static Look drawn(char letter, double wide, String instead, int rgb) {
+        return new Look.Drawn(String.valueOf(letter), 0xFFFFFF, wide, instead, rgb);
     }
 
     // ---- the score strip and the sentence ----------------------------------------------------------------------------

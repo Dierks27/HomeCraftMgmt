@@ -13,21 +13,28 @@ public sealed interface Look {
     record Plain(int rgb) implements Look {
     }
 
-    /** One footballer in a moment of his way of moving; {@code number} is what stands on his shirt, or empty. */
-    record Man(Kit kit, Pose pose, int dir, String number) implements Look {
+    /**
+     * One footballer in a moment of his way of moving.
+     *
+     * @param dir    the way his body looks, {@code head} how his head is turned against it ({@link FootballArt#footballer})
+     * @param number what stands on his shirt, or empty
+     * @param shade  the colour of his shadow on the grass
+     */
+    record Man(Kit kit, Pose pose, int dir, int head, String number, int shade) implements Look {
 
-        /** What is written over each other, bottom to top, each in its own colour; it ends where the first one ends. */
+        /** What is written over each other, bottom to top, each in its own colour. */
         List<Part> parts() {
-            int[] tint = {0xFFFFFF, kit.shirt(), kit.trousers(), kit.helmet(), kit.second()};
             List<Part> out = new ArrayList<>();
-            for (int l = 0; l < FootballArt.LAYERS; l++) {
-                String letter = String.valueOf(FootballArt.man(l, pose, dir));
-                out.add(new Part(l == 0 ? letter : FootballArt.BACK + letter, tint[l]));
-            }
-            String on = FootballArt.number(number, pose, dir, false);
-            if (!on.isEmpty()) {
-                out.add(new Part(FootballArt.number(number, pose, dir, true), kit.shirt()));
-                out.add(new Part(on, kit.number()));
+            for (FootballArt.Stroke s : FootballArt.footballer(pose, dir, head, number)) {
+                out.add(new Part(s.letters(), switch (s.ink()) {
+                    case SHADOW -> shade;
+                    case FIXED -> 0xFFFFFF;
+                    case SHIRT -> kit.shirt();
+                    case NUMBER -> kit.number();
+                    case TROUSERS -> kit.trousers();
+                    case TRIM -> kit.second();
+                    case HELMET -> kit.helmet();
+                }));
             }
             return out;
         }

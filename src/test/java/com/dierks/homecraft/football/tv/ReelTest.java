@@ -109,6 +109,12 @@ class ReelTest {
         assertTrue(seen > 300, seen + "");
     }
 
+    /** Where the ball is on the screen: by itself, or in the picture of who has it. */
+    private static double ball(Picture p) {
+        return p.slots().stream().filter(s -> s.on() && (s.name().equals("ball") || s.look() instanceof Look.Man m && m.pose().hasBall()))
+                .mapToDouble(Slot::x).findFirst().orElse(-1);
+    }
+
     /** Between two plays: the men, their numbers, the ball and the camera are where they were, unless there is a cut. */
     @Test
     void aPlayBeginsWhereTheLastOneEnded() {
@@ -127,7 +133,8 @@ class ReelTest {
             for (int m = 0; m < Show.MEN; m++) {
                 assertEquals(number(a, m), number(b, m), "man " + m + " is somebody else at once in " + is.play().text());
             }
-            for (String name : List.of("ball", "man 3", "man 17", "referee 0", "referee 4", "line 2")) {
+            assertEquals(ball(a), ball(b), 0.45, "the ball jumps in " + is.play().text());
+            for (String name : List.of("man 3", "man 17", "referee 0", "referee 4", "line 2")) {
                 Slot x = slot(a, name);
                 Slot y = slot(b, name);
                 assertEquals(x.on(), y.on(), name);

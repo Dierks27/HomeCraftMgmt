@@ -9,6 +9,7 @@ import com.dierks.homecraft.football.feed.Roster;
 import com.dierks.homecraft.football.feed.Tape;
 import com.dierks.homecraft.football.feed.Team;
 import com.dierks.homecraft.football.show.Cue;
+import com.dierks.homecraft.pack.FootballArt;
 import org.bukkit.entity.Player;
 
 import java.io.IOException;
@@ -385,6 +386,7 @@ public final class FootballTv {
             if ((home == null || away == null) && !late) {
                 return Made.nothing(w, t, "", false);
             }
+            FootballArt.prepare();
             Picture.Ready r = reel.at(t, i, home == null ? Roster.NOBODY : home, away == null ? Roster.NOBODY : away);
             return new Made(w, t, i, new Picture(t.home(), t.away()), r, home != null && away != null, "", false);
         } catch (Throwable e) { // whatever it was: something must come back, or nobody ever looks again

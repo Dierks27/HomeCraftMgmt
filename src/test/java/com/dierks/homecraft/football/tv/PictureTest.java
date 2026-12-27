@@ -61,7 +61,9 @@ class PictureTest {
                     if (p.kind().acted()) {
                         looked++;
                         Slot ball = slot(picture, "ball");
-                        unseen += ball.on() ? 0 : 1;
+                        long carried = picture.slots().stream().filter(s -> s.on() && s.look() instanceof Look.Man m && m.pose().hasBall()).count();
+                        unseen += ball.on() || carried == 1 ? 0 : 1;
+                        assertTrue(carried + (ball.on() ? 1 : 0) <= 1, "two balls at " + at + " in " + p.text());
                         assertTrue(!ball.on() || ball.y() + 0.25 < Picture.HIGH, "the ball is over the top at " + at + " in " + p.text());
                         Slot band = slot(picture, "band");
                         assertTrue(!band.on() || band.y() == Picture.STRIP, "the sentence is at the foot");
@@ -100,7 +102,9 @@ class PictureTest {
         } else if (s.name().equals("weather")) {
             assertTrue(s.y() > Picture.STRIP && s.y() < Picture.HIGH, what);
         } else if (s.look() instanceof Look.Man || s.name().equals("ball")) {
-            assertTrue(s.x() > -0.2 && s.x() < Picture.WIDE + 0.2 && s.y() > 0.4 && s.y() < Picture.HIGH, what);
+            assertTrue(s.x() > -0.2 && s.x() < Picture.WIDE + 0.2 && s.y() > -0.1 && s.y() < Picture.HIGH, what);
+            boolean tall = s.look() instanceof Look.Man m && m.pose().name().startsWith("JOY");
+            assertTrue(s.y() + (tall ? 19 : 15.5) / 40 * s.h() < Picture.HIGH + 0.12 || s.name().equals("ball"), "over the frame: " + what);
         } else if (s.look() instanceof Look.Words w && !w.text().isEmpty() && s.turn() == 0) {
             double half = 0;
             for (String row : w.text().split("\n")) {
@@ -282,7 +286,7 @@ class PictureTest {
         }
         // the frame hides 0.36 and a little more; behind a gap there is plain grass, for a tick
         assertTrue(worst < 0.4, "out by " + worst + ": " + where);
-        assertTrue(gap < 0.25, "the crowd ends " + gap + " before the edge");
+        assertTrue(gap < 0.3, "the crowd ends " + gap + " before the edge");
     }
 
     @Test

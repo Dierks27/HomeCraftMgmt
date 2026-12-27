@@ -9,6 +9,22 @@ import java.util.List;
  * <p>Places along the field are yards from the <b>home</b> team's goal line, 0 to 100; the end zones are -10 to 0 and 100 to
  * 110. The home team always attacks toward 100, the away team toward 0.
  *
+ * <p>What the feed puts in, where it could be read in two ways:
+ * <ul>
+ *   <li>A touchdown ends inside the end zone (x1 past 100 or below 0), a safety inside the offense's own; so does a kick
+ *       that is a touchback.</li>
+ *   <li>FUMBLE is a play from the line of scrimmage whose ball came loose, whoever got it: xc is where it came loose, x1
+ *       where it ended after the recovery and any run with it. {@code who} is runner or passer, then the catcher when there
+ *       was one, and last who picked it up (only when {@link #recovered} is known). The text says "sacked" or " pass ".</li>
+ *   <li>INTERCEPTION: xc is where it was picked off, x1 where that run ended; {@code who} is passer, who caught it.</li>
+ *   <li>PUNT and KICKOFF: xc is where it came down, x1 the end of the return; the text says fair catch, downed, out of
+ *       bounds, muffs, onside, BLOCKED, touchback. {@code recovered} is who had it at the end, usually the receivers.</li>
+ *   <li>FIELD_GOAL: x0 is the line of scrimmage, xc NaN, x1 the goal posts (100 or 0 and 10 more), or for a blocked one
+ *       where it was picked up.</li>
+ *   <li>A flag after the play is not in x1: the runner is stopped where he was stopped, the next play starts elsewhere.
+ *       PENALTY is a play that did not count: only the walk from x0 to x1.</li>
+ * </ul>
+ *
  * @param id        the feed's own, the only way to find a play again (never by its place in the list)
  * @param quarter   1 to 4, 5 and more in overtime
  * @param clock     what the clock says, "12:34"

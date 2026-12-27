@@ -258,7 +258,9 @@ public final class Picture {
             String name = home.name().toUpperCase(java.util.Locale.ROOT);
             Slot o = zoneNames[e];
             double middle = sx(x + 5);
-            if (Math.abs(middle - WIDE / 2) < WIDE / 2 - 2.0 * s) {
+            // it can't be cut at the screen's edge: a little of it hides behind the frame, and it comes up out of the paint
+            double there = Math.min(1, (WIDE / 2 + 0.28 - 2.2 * s - Math.abs(middle - WIDE / 2)) / 0.7);
+            if (there > 0) {
                 // read from the field's middle: the left one turned to the right, the right one to the left
                 double points = Fonts.wide(name);
                 double long_ = Math.min(47, points * 1.05);
@@ -271,7 +273,10 @@ public final class Picture {
                 o.h = long_ * Lens.ACROSS / points * 40;
                 o.deep = deep(3);
                 int in = Kit.apart(homeKit.second(), homeKit.shirt()) > 200 ? homeKit.second() : Kit.ink(homeKit.shirt());
-                o.look = new Look.Words(name, in, 0, false);
+                int rgb = blend(homeKit.shirt(), in, Math.ceil(there * 8) / 8);
+                if (!(o.look instanceof Look.Words w) || w.rgb() != rgb) {
+                    o.look = new Look.Words(name, rgb, 0, false);
+                }
             } else {
                 o.off();
             }
@@ -288,6 +293,15 @@ public final class Picture {
             benches[i].off();
             letters(benches[i], i < 2 ? 3 + i : 4 + i, left, right, i < 2 ? HOSTS : GUESTS);
         }
+    }
+
+    private static int blend(int from, int to, double much) {
+        int out = 0;
+        for (int by = 0; by <= 16; by += 8) {
+            int a = from >> by & 255;
+            out |= (int) Math.round(a + ((to >> by & 255) - a) * much) << by;
+        }
+        return out;
     }
 
     // what a row of letters is

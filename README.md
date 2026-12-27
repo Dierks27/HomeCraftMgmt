@@ -5638,6 +5638,27 @@ and keeps nothing. Tap the table (or `/hcm play holdem`) for three tables:
   broken) anyone still in gets nothing. Where it goes off is drawn before it is lit, so cashing out anywhere gives back
   `rtp` (94) of every 100 on average. A restart mid-fuse gives back the stake of everyone still in.
 
+##### Real football on the big screen (owner only, Parlor only)
+
+One play of a real NFL game, acted out on the big wall over the sports bar by little blocky footballers, again and again
+until you ask for another. This is the first look; replays of whole games, live games, celebrations and sound come later.
+
+- **Who sees it.** Only players who are in the Parlor and allowed there: nobody outside is ever sent any of it, and with
+  nobody in there it is taken down. The command needs `hcm.football` (ops) as well as `hcm.games.admin` and
+  `hcm.clubhouse.parlor`; anybody else gets the answer any unknown word gets, and no help or tab key tells of it.
+- **Commands**, all after `/hcm games clubhouse football`: `list [yyyymmdd]` (this week's games or a day's, without the
+  scores of finished ones), `show <game> [play number or a word like touchdown]`, `plays [from]`, `next`, `previous`,
+  `stop`. `<game>` is its number in the list or ESPN's id. A game saved as `<id>.json.gz` in the plugin's `football`
+  folder needs no internet.
+- **What is real.** Where the ball was snapped, caught and stopped, who had it, the score, clock and down. How the
+  twenty-two men move is acted out.
+- **No spoilers.** The score changes only when the play is over, and while a game is on the big screen the ticker and the
+  score TVs leave it out.
+- **The wall** is not changed: no blocks, nothing saved. The picture stands just in front of it (made to cover a
+  Collins screen that hangs there; not tried with one yet) and is gone after `stop`. Team names and colours, never a logo.
+- **Where it comes from.** ESPN's public address, read in the background, once every 8 seconds at most while a game is on.
+  It is unofficial and may stop one day.
+
 ##### The Sports Board (0.55.0)
 
 Picks on tonight's real games, in dollars, in the Game Parlor. Behind the same doors as all money play: the Parlor,

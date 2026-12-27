@@ -25,6 +25,8 @@ final class TapeMaker {
     /** How far into the end zone a touchdown is carried, a touchback comes down. */
     static final double IN = 3;
     static final double DEEP = 5;
+    /** Nobody is likely to have thrown it farther than this, yards: the rest of the gain he ran. */
+    private static final double FARTHEST = 55;
 
     private static final int COMMERCIAL = 74;
     private static final int TWO_MINUTES = 75;
@@ -376,9 +378,21 @@ final class TapeMaker {
                 return note(r, i);
             }
             double n = next(i);
-            x1 = !Double.isNaN(n) ? n : r.end >= 0 && r.end <= 100 ? r.end : x0;
+            // without a down after it (a flag on an extra point) the feed's own end is only a 0
+            x1 = !Double.isNaN(n) ? n : r.end >= 0 && r.end <= 100 && r.endDown > 0 ? r.end : walked();
             safety = "safety".equals(r.scoring);
             return done();
+        }
+
+        /** Where the flags alone would put the ball. */
+        double walked() {
+            double x = x0;
+            for (Sentence.Flag f : s.flags) {
+                if (!f.declined() && !f.offsetting()) {
+                    x += f.yards() * (side(f.team()) == offense ? -offense.way() : offense.way());
+                }
+            }
+            return Math.max(1, Math.min(99, x));
         }
 
         boolean kicks() {
@@ -699,7 +713,7 @@ final class TapeMaker {
         /** Nobody tells how far it flew: a guess inside what "short" and "deep" mean, never past the end of the gain. */
         double caught(double gain) {
             boolean deep = Pattern.compile("pass deep").matcher(a).find();
-            double air = gain <= 1 ? gain - 1 - 2 * luck() : deep && gain > 16 ? gain - (gain - 16) * 0.5 * luck()
+            double air = gain <= 1 ? gain - 1 - 2 * luck() : deep && gain > 16 ? Math.min(FARTHEST, gain - (gain - 16) * 0.5 * luck())
                     : Math.min(15, Math.max(1, gain * (0.45 + 0.5 * luck())));
             return within(x0 + offense.way() * Math.min(gain, air));
         }

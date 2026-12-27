@@ -70,7 +70,7 @@ final class Sentence {
         all = INJURY.matcher(all).replaceAll(" ");
         all = REVIEW.matcher(all).replaceAll(" ");
         all = REPORTED.matcher(all).replaceAll(" ");
-        all = all.replaceAll("Fumble Forced by \\d+-" + NAME + "\\.?", " ").replaceAll("\\d+-second runoff\\.?", " ")
+        all = all.replaceAll("Fumble Forced by \\d+-" + NAME + "\\.?", " ").replaceAll("\\d+-second runoff(?: avoided| declined)?\\.?", " ")
                 .replaceAll("[A-Z][a-z ]* was assisted by replay\\.?", " ").replaceAll(", impetus ends at " + SPOT, "");
 
         // the try first: a flag may stand before or after it

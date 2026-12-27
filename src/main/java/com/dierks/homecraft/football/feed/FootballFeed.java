@@ -206,7 +206,7 @@ public final class FootballFeed implements AutoCloseable {
             a.error = "";
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        } catch (Exception e) {
+        } catch (Throwable e) { // whatever it was, it must be told of and tried again
             if (!closed) {
                 a.failures++;
                 a.error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();

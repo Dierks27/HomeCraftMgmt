@@ -29,7 +29,8 @@ public record Team(String id, String code, String name, String full, int colour,
         return OTHER_NAMES.getOrDefault(c, c);
     }
 
-    boolean is(String written) {
+    /** Is it the team that somebody, somewhere, calls that? */
+    public boolean is(String written) {
         return !code.isEmpty() && code(written).equals(code(code));
     }
 }

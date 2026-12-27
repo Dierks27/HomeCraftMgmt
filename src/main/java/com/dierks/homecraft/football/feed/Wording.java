@@ -139,7 +139,7 @@ final class Wording {
         Team t = tape.team(tape.side(f.team()));
         String out = "Penalty on " + (t == null ? f.team() : "the " + t.name())
                 + (f.player().isEmpty() ? "" : " (" + Sentence.shortName(f.player()) + ")") + ": " + f.foul().toLowerCase(Locale.ROOT);
-        return out + (f.declined() ? ", declined." : f.offsetting() ? ", offsetting." : f.yards() > 0 ? ", " + f.yards() + " yards." : ".");
+        return out + (f.declined() ? ", declined." : f.offsetting() ? ", offsetting." : f.yards() > 0 ? ", " + f.yards() + (f.yards() == 1 ? " yard." : " yards.") : ".");
     }
 
     static String extra(Sentence s, Extra x) {

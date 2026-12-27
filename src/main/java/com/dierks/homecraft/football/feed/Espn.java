@@ -30,11 +30,23 @@ final class Espn implements FootballFeed.Fetcher {
     static final int MAX_BYTES = 12 * 1024 * 1024;
     private static final int HOPS = 2;
 
-    private final HttpClient client = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(SECONDS))
-            .proxy(ProxySelector.getDefault())
-            .followRedirects(HttpClient.Redirect.NEVER) // see next()
-            .build();
+    /** Made by the first read, in the background: making it takes a good while the first time. */
+    private HttpClient client;
+    private boolean closed;
+
+    private synchronized HttpClient client() throws IOException {
+        if (closed) {
+            throw new IOException("closed");
+        }
+        if (client == null) {
+            client = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(SECONDS))
+                    .proxy(ProxySelector.getDefault())
+                    .followRedirects(HttpClient.Redirect.NEVER) // see next()
+                    .build();
+        }
+        return client;
+    }
 
     @Override
     public String get(String path) throws IOException, InterruptedException {
@@ -62,7 +74,7 @@ final class Espn implements FootballFeed.Fetcher {
                 .GET().build();
         // the request's own timeout ends with the first byte; this one holds for the whole answer
         CompletableFuture<HttpResponse<byte[]>> f =
-                client.sendAsync(q, HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(), MAX_PACKED));
+                client().sendAsync(q, HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(), MAX_PACKED));
         try {
             return f.get(Math.max(1, nanos), TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {
@@ -103,7 +115,10 @@ final class Espn implements FootballFeed.Fetcher {
     }
 
     @Override
-    public void close() {
-        client.shutdownNow();
+    public synchronized void close() {
+        closed = true;
+        if (client != null) {
+            client.shutdownNow();
+        }
     }
 }

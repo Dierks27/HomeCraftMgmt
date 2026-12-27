@@ -338,6 +338,24 @@ class FootballTapeTest {
                 late.text());
     }
 
+    /** After it the feed has no down, and says 0 for where the ball is. */
+    @Test
+    void aFlagOnAnExtraPointIsAFewYardsAndNotTheWholeField() {
+        Play p = TapeMaker.make(COLTS, TEXANS, List.of(new TapeMaker.Row("9", 8, "Penalty", "PENALTY on HST, Defensive Too Many Men on Field, 1 yard, enforced at HST 15 - No Play.",
+                1, "2:09", 6, 0, 0, 0, 85, "11", -1, 0, "11", "")), 6, 0).getFirst();
+        assertEquals(Kind.PENALTY, p.kind());
+        assertEquals(86, p.x1());
+        assertEquals("Penalty on the Texans: defensive too many men on field, 1 yard. No play.", p.text());
+    }
+
+    @Test
+    void aRunoffLeavesNoWordBehind() {
+        for (String how : List.of(".", " avoided.", " declined.")) {
+            Play p = one(3, Side.HOME, 20, 2, 10, "(Shotgun) B.Purdy pass incomplete short left. 10-second runoff" + how, 0, 0);
+            assertEquals("(Shotgun) Purdy pass incomplete short left.", p.text());
+        }
+    }
+
     @Test
     void theTryThatIsRunBack() {
         Play p = one(67, Side.HOME, 95, 3, 5, "(Shotgun) B.Mayfield pass short left to T.Hurst for 5 yards, TOUCHDOWN. C.McLaughlin extra point is Blocked (E.Burke),"

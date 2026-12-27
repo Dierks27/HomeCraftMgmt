@@ -70,6 +70,24 @@ class FootballFeedTest {
         assertEquals("", feed.game(ID).words());
     }
 
+    /** A sentence without end once ran the reading out of its stack, and nobody was ever told. */
+    @Test
+    void aSentenceWithoutEndIsCutAndAnythingElseIsToldOf() {
+        com.google.gson.JsonObject root = FootballFiles.until(FootballFiles.CLOSE, 40, "in");
+        FootballFiles.rows(root).get(10).addProperty("text", "E.Ff ".repeat(20_000));
+        answer = root.toString();
+        feed.game(ID);
+        run();
+        assertEquals(FootballFeed.Mood.GOOD, feed.game(ID).mood());
+        FootballFeed broken = new FootballFeed(path -> {
+            throw new StackOverflowError();
+        }, waiting::add, () -> now);
+        broken.game(ID);
+        run();
+        assertEquals(FootballFeed.Mood.NONE, broken.game(ID).mood());
+        assertFalse(broken.trouble().isEmpty());
+    }
+
     @Test
     void howOften() {
         feed.game(ID);

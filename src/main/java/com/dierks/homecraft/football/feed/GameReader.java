@@ -90,6 +90,14 @@ public final class GameReader {
         return byId.values().stream().sorted(Comparator.comparingLong(Copy::order)).map(Copy::row).toList();
     }
 
+    /** Longer than any real sentence, even the last play's with all its laterals. */
+    private static final int LONGEST = 2000;
+
+    private static String sentence(JsonObject p) {
+        String s = text(p, "text");
+        return s.length() > LONGEST ? s.substring(0, LONGEST) : s;
+    }
+
     private static long order(JsonObject p) {
         try {
             return Long.parseLong(text(p, "sequenceNumber").trim());
@@ -103,7 +111,7 @@ public final class GameReader {
         JsonObject start = child(p, "start");
         JsonObject end = child(p, "end");
         String from = text(child(start, "team"), "id");
-        return new TapeMaker.Row(id, number(type, "id", 0), text(type, "text"), text(p, "text"), number(child(p, "period"), "number", 1),
+        return new TapeMaker.Row(id, number(type, "id", 0), text(type, "text"), sentence(p), number(child(p, "period"), "number", 1),
                 text(child(p, "clock"), "displayValue"), number(p, "homeScore", 0), number(p, "awayScore", 0), number(start, "down", -1),
                 number(start, "distance", 0), number(start, "yardLine", -1), from.isEmpty() ? driving : from, number(end, "down", -1),
                 number(end, "yardLine", -1), text(child(end, "team"), "id"), text(child(p, "scoringType"), "name"));

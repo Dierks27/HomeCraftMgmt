@@ -110,10 +110,6 @@ public final class TvStage {
         return true;
     }
 
-    public int count() {
-        return box.size() + ups.size();
-    }
-
     /** Puts the box, the frame and one empty display for each thing of the picture there, seen by nobody yet. */
     public void raise(Picture picture) {
         remove();

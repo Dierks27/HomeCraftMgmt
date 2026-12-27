@@ -236,9 +236,4 @@ final class ParlorFootball {
         from.removeIf(s -> !s.startsWith(last));
         return from;
     }
-
-    /** For the status: what is on. */
-    String status() {
-        return tv.on() ? tv.tape().away().name() + " at " + tv.tape().home().name() + ", play " + tv.number() + ", " + tv.entities() + " displays" : "off";
-    }
 }

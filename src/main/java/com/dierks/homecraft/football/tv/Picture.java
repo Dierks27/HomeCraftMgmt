@@ -113,7 +113,13 @@ public final class Picture {
     private int awayBefore;
     /** How far each man has run by every {@link #STEP}, yards: his legs go by it. */
     private float[][] run;
+    /** Who has the ball, or had it last, by every {@link #STEP}. */
+    private Side[] having;
+    /** Does it end so near to the camera that the sentence belongs over the picture and not under it? */
+    private boolean over;
     private static final double STEP = 0.05;
+    /** Nearer to the camera than this the sentence at the foot would hide it, yards from the middle. */
+    private static final double LOW = 13;
     private final Frame frame = new Frame();
     private final Frame early = new Frame();
 
@@ -145,7 +151,8 @@ public final class Picture {
     }
 
     /** What {@link #play(Ready)} needs, worked out beforehand (a thing for the background). */
-    public record Ready(Play play, Show show, int homeBefore, int awayBefore, Lens lens, float[][] run, Referees referees) {
+    public record Ready(Play play, Show show, int homeBefore, int awayBefore, Lens lens, float[][] run, Referees referees, Side[] having,
+            boolean over) {
     }
 
     /** Makes a play ready for the screen. The score before it is what the strip says until it is over. */
@@ -155,8 +162,14 @@ public final class Picture {
         Frame f = new Frame();
         double[] x = new double[Show.MEN];
         double[] z = new double[Show.MEN];
+        Side[] having = new Side[n];
+        boolean over = false;
         for (int k = 0; k < n; k++) {
             show.at(k * STEP, f);
+            boolean held = k * STEP >= show.snapAt() && f.holder >= 0;
+            having[k] = held ? f.holder < Show.MEN / 2 ? Side.HOME : Side.AWAY : k == 0 ? play.offense() : having[k - 1];
+            boolean tells = k * STEP >= show.overAt() && (show.extraAt() < 0 || k * STEP < show.extraAt());
+            over |= tells && f.ballZ > LOW;
             for (int i = 0; i < Show.MEN; i++) {
                 double step = k == 0 ? 0 : Math.hypot(f.x[i] - x[i], f.z[i] - z[i]);
                 run[i][k] = (k == 0 ? i * 0.7f : run[i][k - 1]) + (float) (step > 1.5 ? 0 : step);
@@ -164,7 +177,7 @@ public final class Picture {
                 z[i] = f.z[i];
             }
         }
-        return new Ready(play, show, homeBefore, awayBefore, new Lens(play, show), run, new Referees(play, show));
+        return new Ready(play, show, homeBefore, awayBefore, new Lens(play, show), run, new Referees(play, show), having, over);
     }
 
     public void play(Ready r) {
@@ -173,6 +186,8 @@ public final class Picture {
         lens = r.lens;
         run = r.run;
         judges = r.referees;
+        having = r.having;
+        over = r.over;
         homeBefore = r.homeBefore;
         awayBefore = r.awayBefore;
     }
@@ -243,16 +258,16 @@ public final class Picture {
             String name = home.name().toUpperCase(java.util.Locale.ROOT);
             Slot o = zoneNames[e];
             double middle = sx(x + 5);
-            if (Math.abs(middle - WIDE / 2) < WIDE / 2 - 2.5 * s) {
+            if (Math.abs(middle - WIDE / 2) < WIDE / 2 - 2.0 * s) {
                 // read from the field's middle: the left one turned to the right, the right one to the left
                 double points = Fonts.wide(name);
-                double long_ = Math.min(40, points * 0.85);
+                double long_ = Math.min(47, points * 1.05);
                 o.on = true;
                 o.which = 0;
                 o.turn = e == 0 ? 90 : -90;
-                o.x = middle + (e == 0 ? 1 : -1) * 2.9 * s; // the foot of its letters
+                o.x = middle + (e == 0 ? 1 : -1) * 2.2 * s; // the foot of its letters
                 o.y = sy(0);
-                o.w = 5.8 * s / 7 * 40;
+                o.w = 4.4 * s / 7 * 40;
                 o.h = long_ * Lens.ACROSS / points * 40;
                 o.deep = deep(3);
                 int in = Kit.apart(homeKit.second(), homeKit.shirt()) > 200 ? homeKit.second() : Kit.ink(homeKit.shirt());
@@ -608,7 +623,7 @@ public final class Picture {
             write(names[i], x0 + 0.3 + 0.95, (y0 + y1) / 2, size, new Look.Words(name, ink, 0, false));
             write(scores[i], x0 + 2.55, (y0 + y1) / 2, 2.3, new Look.Words(String.valueOf(score(side, t)), ink, 0, false));
             write(has[i], x0 + 0.17, (y0 + y1) / 2, 1.1, new Look.Words("\u25B6", ink, 0, false));
-            has[i].on = play.offense() == side && play.kind().acted();
+            has[i].on = having[(int) Math.max(0, Math.min(having.length - 1, t / STEP))] == side && play.kind().acted();
         }
         write(clock, 7.2, (y0 + y1) / 2, 1.5, new Look.Words((play.quarter() < 5 ? "Q" + play.quarter() : quarter(play.quarter())) + "  " + play.clock(), 0xFFFFFF, 0, false));
         String said = downs(t);
@@ -694,11 +709,12 @@ public final class Picture {
             rows = Fonts.rows(text, (WIDE - 0.5) * 40 / size);
         }
         double high = rows.size() * Fonts.ROW / 40 * size + 0.14;
-        plain(band, -0.02, WIDE + 0.02, STRIP, STRIP + high, BAND, DARK, 0);
+        double foot = over ? HIGH + 0.02 - high : STRIP;
+        plain(band, -0.02, WIDE + 0.02, foot, foot + high, BAND, DARK, 0);
         words.on = true;
         words.which = 0;
         words.x = WIDE / 2;
-        words.y = STRIP + 0.07;
+        words.y = foot + 0.07;
         words.w = words.h = size;
         words.deep = BAND + 2 * LAYER;
         words.look = new Look.Words(String.join("\n", rows), 0xFFFFFF, 0, false);

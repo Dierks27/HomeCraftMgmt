@@ -162,11 +162,6 @@ public final class FootballTv {
         }
     }
 
-    /** How many entities it takes just now. */
-    public int entities() {
-        return stage == null ? 0 : stage.count();
-    }
-
     // ---- every tick --------------------------------------------------------------------------------------------------
 
     /** A stage on a wall. */

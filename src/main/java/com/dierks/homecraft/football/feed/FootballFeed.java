@@ -1,0 +1,230 @@
+package com.dierks.homecraft.football.feed;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
+import java.util.function.LongSupplier;
+
+/**
+ * The real games, one shared copy for the whole server however many watch. Asking never waits: it hands back what is known
+ * now and, when that is due, has it read again in the background. So nobody asking means nothing read.
+ *
+ * <p>One address is read every {@link #ON} ms at the most while a game is on, once a minute otherwise, and a finished game no
+ * more after a while. When a read fails the last good answer stays and it is tried again by itself, a little later each time.
+ */
+public final class FootballFeed implements AutoCloseable {
+
+    public static final long ON = 8_000;
+    public static final long QUIET = 60_000;
+    /** How long a finished game is still looked at: a last correction may come. */
+    static final long SETTLES = 10 * 60_000;
+    /** With nothing to show yet, the second try comes sooner. */
+    static final long FIRST_AGAIN = 10_000;
+    /** A game past its kickoff that the feed still calls "not started" counts as on for this long. */
+    static final long LATE = 60 * 60_000;
+    static final int GAMES_KEPT = 8;
+
+    /** One GET under the address: the text, or an exception saying why not. */
+    public interface Fetcher extends AutoCloseable {
+        String get(String path) throws IOException, InterruptedException;
+
+        @Override
+        default void close() {
+        }
+    }
+
+    public enum Mood {
+        /** Never read so far; the first answer is on its way. */
+        WAITING,
+        /** The newest there is. */
+        GOOD,
+        /** The last good answer; reading it again has failed since. */
+        OLD,
+        /** Could not be read at all so far. */
+        NONE
+    }
+
+    /**
+     * What is known now.
+     *
+     * @param value null while WAITING or NONE. As long as nothing changed it is the very same object
+     * @param words  something friendly to show, empty when GOOD
+     * @param readAt since when it is the way it is, milliseconds
+     */
+    public record Answer<T>(T value, Mood mood, String words, long readAt) {
+    }
+
+    private static final class Address<T> {
+        final String path;
+        final Function<String, T> reader;
+        final AtomicBoolean busy = new AtomicBoolean();
+        volatile Answer<T> answer = new Answer<>(null, Mood.WAITING, "Looking for the game...", 0);
+        /** When it was last asked for on the internet, and last wanted by somebody here. */
+        volatile long asked = Long.MIN_VALUE;
+        volatile long wanted;
+        volatile int failures;
+        volatile String error = "";
+
+        Address(String path, Function<String, T> reader) {
+            this.path = path;
+            this.reader = reader;
+        }
+    }
+
+    private final Fetcher fetcher;
+    private final Executor background;
+    private final LongSupplier clock;
+    private final Map<String, Address<Tape>> tapes = new ConcurrentHashMap<>();
+    private final Map<String, Address<List<Game>>> days = new ConcurrentHashMap<>();
+    private volatile boolean closed;
+
+    /** @param background runs the reads; anything but the main thread */
+    public FootballFeed(Executor background) {
+        this(new Espn(), background, System::currentTimeMillis);
+    }
+
+    FootballFeed(Fetcher fetcher, Executor background, LongSupplier clock) {
+        this.fetcher = fetcher;
+        this.background = background;
+        this.clock = clock;
+    }
+
+    /** This week's games. Where a game was read on its own page, that page is right: the two disagree now and then. */
+    public Answer<List<Game>> games() {
+        return games("");
+    }
+
+    /** The games of one day, "20261227", or of this week, "". */
+    public Answer<List<Game>> games(String day) {
+        if (!day.matches("|\\d{8}")) {
+            throw new IllegalArgumentException("not a day: " + day);
+        }
+        Address<List<Game>> a = days.computeIfAbsent(day, d -> new Address<>(d.isEmpty() ? "scoreboard" : "scoreboard?dates=" + d, GameReader::games));
+        trim(days, a);
+        Answer<List<Game>> known = want(a, g -> g.stream().anyMatch(x -> on(x.state(), x.kickoff())), g -> !day.isEmpty()
+                && !g.isEmpty() && g.stream().allMatch(x -> x.state() == Tape.State.OVER || x.state() == Tape.State.OFF));
+        if (known.value() == null || tapes.isEmpty()) {
+            return known;
+        }
+        return new Answer<>(known.value().stream().map(this::settle).toList(), known.mood(), known.words(), known.readAt());
+    }
+
+    /** One game with all its plays. */
+    public Answer<Tape> game(String id) {
+        if (!id.matches("\\d{1,15}")) {
+            throw new IllegalArgumentException("not a game: " + id);
+        }
+        Address<Tape> a = tapes.computeIfAbsent(id, i -> new Address<>("summary?event=" + i, GameReader::game));
+        trim(tapes, a);
+        return want(a, t -> on(t.state(), t.kickoff()), t -> t.state() == Tape.State.OVER || t.state() == Tape.State.OFF);
+    }
+
+    /** Why the last read of a game failed, for the log and the grown-ups' command; empty when it did not. */
+    public String trouble() {
+        for (Address<?> a : tapes.values()) {
+            if (!a.error.isEmpty()) {
+                return a.error;
+            }
+        }
+        return days.values().stream().map(a -> a.error).filter(e -> !e.isEmpty()).findFirst().orElse("");
+    }
+
+    private Game settle(Game g) {
+        Address<Tape> a = tapes.get(g.id());
+        Tape t = a == null ? null : a.answer.value();
+        if (t == null || t.state().ordinal() < g.state().ordinal() && a.answer.mood() != Mood.GOOD) {
+            return g;
+        }
+        return new Game(g.id(), g.kickoff(), t.state(), t.detail(), g.home(), g.away(), t.quarter(), t.clock(), t.homeScore(), t.awayScore());
+    }
+
+    private boolean on(Tape.State state, long kickoff) {
+        long now = clock.getAsLong();
+        return state == Tape.State.ON || state == Tape.State.BEFORE && kickoff > 0 && now >= kickoff && now < kickoff + LATE;
+    }
+
+    private static <T> void trim(Map<String, Address<T>> all, Address<T> keep) {
+        while (all.size() > GAMES_KEPT) {
+            Map.Entry<String, Address<T>> oldest = null;
+            for (Map.Entry<String, Address<T>> e : all.entrySet()) {
+                if (e.getValue() != keep && (oldest == null || e.getValue().wanted < oldest.getValue().wanted)) {
+                    oldest = e;
+                }
+            }
+            if (oldest == null) {
+                return;
+            }
+            all.remove(oldest.getKey());
+        }
+    }
+
+    private <T> Answer<T> want(Address<T> a, Function<T, Boolean> on, Function<T, Boolean> done) {
+        long now = clock.getAsLong();
+        a.wanted = now;
+        if (!closed && due(a, now, on, done) && a.busy.compareAndSet(false, true)) {
+            a.asked = now;
+            try {
+                background.execute(() -> read(a));
+            } catch (RejectedExecutionException | IllegalStateException e) {
+                a.busy.set(false); // the server is going down
+            }
+        }
+        return a.answer;
+    }
+
+    private static <T> boolean due(Address<T> a, long now, Function<T, Boolean> on, Function<T, Boolean> done) {
+        if (a.asked == Long.MIN_VALUE) {
+            return true;
+        }
+        T v = a.answer.value();
+        long wait = v == null ? FIRST_AGAIN : on.apply(v) ? ON : QUIET;
+        if (v != null && done.apply(v) && a.asked - a.answer.readAt() >= SETTLES) {
+            return false; // over, and the same for long enough
+        }
+        for (int i = v == null ? 1 : 0; i < a.failures && wait < QUIET; i++) {
+            wait *= 2;
+        }
+        return now - a.asked >= Math.min(wait, QUIET) || now < a.asked; // or somebody set the clock back
+    }
+
+    private <T> void read(Address<T> a) {
+        try {
+            T fresh = a.reader.apply(fetcher.get(a.path));
+            Answer<T> old = a.answer;
+            if (old.value() instanceof Tape was && fresh instanceof Tape now && !was.plays().isEmpty() && now.plays().isEmpty()) {
+                throw new IOException("a game that had plays came back without them");
+            }
+            boolean same = fresh.equals(old.value());
+            // readAt tells since when it is this way
+            a.answer = same && old.mood() == Mood.GOOD ? old : new Answer<>(same ? old.value() : fresh, Mood.GOOD, "", same ? old.readAt() : clock.getAsLong());
+            a.failures = 0;
+            a.error = "";
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            if (!closed) {
+                a.failures++;
+                a.error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                Answer<T> old = a.answer;
+                a.answer = old.value() == null
+                        ? new Answer<>(null, Mood.NONE, "The game can't be reached just now. It is tried again by itself.", 0)
+                        : new Answer<>(old.value(), Mood.OLD, "No news from the stadium just now. It is tried again by itself.", old.readAt());
+            }
+        } finally {
+            a.busy.set(false);
+        }
+    }
+
+    @Override
+    public void close() {
+        closed = true;
+        fetcher.close();
+        tapes.clear();
+        days.clear();
+    }
+}

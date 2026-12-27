@@ -18,7 +18,8 @@ import java.util.List;
  *       was one, and last who picked it up (only when {@link #recovered} is known). The text says "sacked" or " pass ".</li>
  *   <li>INTERCEPTION: xc is where it was picked off, x1 where that run ended; {@code who} is passer, who caught it.</li>
  *   <li>PUNT and KICKOFF: xc is where it came down, x1 the end of the return; the text says fair catch, downed, out of
- *       bounds, muffs, onside, BLOCKED, touchback. {@code recovered} is who had it at the end, usually the receivers.</li>
+ *       bounds, muffs, onside, BLOCKED, touchback. {@code recovered} is who had it at the end, usually the receivers. A
+ *       BLOCKED punt has no xc.</li>
  *   <li>FIELD_GOAL: x0 is the line of scrimmage, xc NaN, x1 the goal posts (100 or 0 and 10 more), or for a blocked one
  *       where it was picked up.</li>
  *   <li>A flag after the play is not in x1: the runner is stopped where he was stopped, the next play starts elsewhere.

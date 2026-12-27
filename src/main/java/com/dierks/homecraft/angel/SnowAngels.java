@@ -17,7 +17,6 @@ import com.dierks.homecraft.pack.PackModels;
 import com.dierks.homecraft.util.Bedrock;
 import com.dierks.homecraft.util.Whereabouts;
 import org.bukkit.Bukkit;
-import org.bukkit.Color;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -118,11 +117,6 @@ public final class SnowAngels implements Listener {
     private static final long UP_AGAIN_MS = 700;
     /** So many patches of the wand's snow lie at once. */
     private static final int MOST_PATCHES = 12;
-    /** Glitter that shows on white snow, and stays clean while it fades: pale blue, and rosy over a heart. */
-    private static final Particle.DustTransition GLITTER =
-            new Particle.DustTransition(Color.fromRGB(0x9CCBFF), Color.fromRGB(0xE6F4FF), 0.8f);
-    private static final Particle.DustTransition ROSY =
-            new Particle.DustTransition(Color.fromRGB(0xFF7FAE), Color.fromRGB(0xFFD9E8), 0.8f);
 
     private final HomeCraftManagement plugin;
     private final AngelDao dao;
@@ -655,7 +649,7 @@ public final class SnowAngels implements Listener {
                     }
                 }
                 case UNSEE -> {
-                    if (away || stout()) {
+                    if (away) {
                         figure.hide(player);
                     }
                 }
@@ -701,6 +695,9 @@ public final class SnowAngels implements Listener {
                     print.model(AngelArt.print(stage, angel.dress()));
                 }
                 case SIT -> {
+                    if (stout()) {
+                        figure.hide(player);
+                    }
                     figure.pose(0.6, 0.05, 5);
                     figure.move(between(0.8), up, -40, head, 4);
                 }
@@ -757,8 +754,9 @@ public final class SnowAngels implements Listener {
                 keep(angel);
                 if (whole) {
                     Location mid = heart();
-                    world.spawnParticle(Particle.DUST_COLOR_TRANSITION, mid.add(0, 0.25, 0), 14, 0.55 * angel.spot().size(),
-                            0.12, 0.55 * angel.spot().size(), 0, GLITTER);
+                    // white glitter over the blue (an end rod's turns brown on white snow, and looks like crumbs)
+                    world.spawnParticle(Particle.FIREWORK, mid.add(0, 0.15, 0), 12, 0.4 * angel.spot().size(), 0.05,
+                            0.4 * angel.spot().size(), 0.01);
                     world.playSound(mid, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.5f, 1.5f);
                 }
             } else if (!under.isEmpty()) { // no new one: the old one is still there
@@ -1191,7 +1189,7 @@ public final class SnowAngels implements Listener {
     private void love(Location at) {
         World w = at.getWorld();
         w.spawnParticle(Particle.HEART, at.clone().add(0, 0.45, 0), 4, 0.45, 0.2, 0.45, 0);
-        w.spawnParticle(Particle.DUST_COLOR_TRANSITION, at.clone().add(0, 0.3, 0), 16, 0.4, 0.2, 0.4, 0, ROSY);
+        w.spawnParticle(Particle.FIREWORK, at.clone().add(0, 0.2, 0), 10, 0.25, 0.1, 0.25, 0.02);
         float[] notes = {1f, 1.26f, 1.5f, 2f};
         for (int i = 0; i < notes.length; i++) {
             float note = notes[i];

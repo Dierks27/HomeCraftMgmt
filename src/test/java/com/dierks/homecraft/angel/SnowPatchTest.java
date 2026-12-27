@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -93,13 +92,5 @@ class SnowPatchTest {
                 assertFalse(AngelRules.under(s, x, z), size + ": " + x + " " + z + " " + s);
             }
         }
-    }
-
-    @Test
-    void itIsThinAtItsEdge() {
-        List<Cell> cells = SnowPatch.lay(0, 0, (x, z) -> 64);
-        Set<Cell> rim = SnowPatch.rim(cells);
-        assertEquals(16, rim.size());
-        assertTrue(rim.contains(new Cell(3, 64, 0)) && !rim.contains(new Cell(0, 64, 0)));
     }
 }

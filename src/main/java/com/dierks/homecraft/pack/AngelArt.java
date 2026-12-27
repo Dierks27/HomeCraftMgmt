@@ -535,7 +535,7 @@ public final class AngelArt {
         out.add(new PackFile(texturePath("white"), DressArt.png(solid, 16, 16), null, What.PATH));
         out.add(new PackFile(texturePath("rim"), DressArt.png(white(), 16, 16), null, What.PATH));
         int[] pale = new int[16 * 16];
-        java.util.Arrays.fill(pale, 0xFFB4D8FF);
+        java.util.Arrays.fill(pale, 0xFFCDE4FF);
         out.add(new PackFile(texturePath("rim_side"), DressArt.png(pale, 16, 16), null, What.PATH));
         for (Limb l : Limb.values()) {
             add(out, l.model, limbItem(l), limb(l));

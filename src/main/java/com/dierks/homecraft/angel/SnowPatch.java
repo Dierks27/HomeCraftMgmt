@@ -1,10 +1,8 @@
 package com.dierks.homecraft.angel;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 /**
  * The little snow the wand's Snow spell leaves on a lawn: a round patch of cells, each a thin layer of snow lying on its own
@@ -52,24 +50,6 @@ public final class SnowPatch {
             }
         }
         return out.size() < FEWEST ? List.of() : out;
-    }
-
-    /** The cells at its edge: they lack a neighbour. */
-    static Set<Cell> rim(List<Cell> cells) {
-        Set<Long> all = new HashSet<>();
-        cells.forEach(c -> all.add(key(c.x(), c.z())));
-        Set<Cell> out = new HashSet<>();
-        for (Cell c : cells) {
-            if (!all.contains(key(c.x() + 1, c.z())) || !all.contains(key(c.x() - 1, c.z()))
-                    || !all.contains(key(c.x(), c.z() + 1)) || !all.contains(key(c.x(), c.z() - 1))) {
-                out.add(c);
-            }
-        }
-        return out;
-    }
-
-    private static long key(int x, int z) {
-        return (long) x << 32 | z & 0xFFFFFFFFL;
     }
 
     /** {@code x,y,z;x,y,z;...} */

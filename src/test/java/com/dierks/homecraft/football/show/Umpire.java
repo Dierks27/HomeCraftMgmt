@@ -42,8 +42,8 @@ final class Umpire {
                 if (!cut) {
                     double v = Math.hypot(f.x[i] - last.x[i], f.z[i] - last.z[i]) / LOOK;
                     quickestMan = Math.max(quickestMan, v);
-                    // Shoved aside by a runner now and then: a yard in a twentieth of a second, no more.
-                    if (v > 23) {
+                    // Now and then a runner shoves somebody aside: quicker than running, but never a jump.
+                    if (v > 18) {
                         say(wrong, p, t, "man " + i + " " + f.role[i] + " jumps: " + v);
                     }
                 }

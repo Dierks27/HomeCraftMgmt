@@ -78,8 +78,6 @@ final class Drill {
     int carrier = -1;
     double t;
     double over = LONGEST;
-    /** The roughest the men were ever pushed together (for the tests): the smallest gap a step ended with. */
-    double tightest = Double.MAX_VALUE;
 
     private final List<Leg> legs = new ArrayList<>();
     final List<Mark> marks = new ArrayList<>();
@@ -295,7 +293,7 @@ final class Drill {
             u[i] += vu[i] * DT;
             r[i] += vr[i] * DT;
         }
-        tightest = Math.min(tightest, settle(120, 0.03));
+        settle(120, 0.03);
         for (int i = 0; i < MEN; i++) {
             vu[i] = (u[i] - fromU[i]) / DT;
             vr[i] = (r[i] - fromR[i]) / DT;
@@ -313,11 +311,10 @@ final class Drill {
         }
     }
 
-    /** Nobody inside anybody: shoves pairs apart until all have their room; the smallest room left. */
-    private double settle(int rounds, double slack) {
-        double least = 0;
+    /** Nobody inside anybody: shoves pairs apart until all have their room. */
+    private void settle(int rounds, double slack) {
         for (int round = 0; round < rounds; round++) {
-            least = Double.MAX_VALUE;
+            double least = Double.MAX_VALUE;
             for (int a = 0; a < MEN; a++) {
                 for (int b = a + 1; b < MEN; b++) {
                     double du = u[b] - u[a];
@@ -353,10 +350,9 @@ final class Drill {
                 r[i] = Math.max(-SIDE, Math.min(SIDE, r[i]));
             }
             if (least > GAP - slack) {
-                break;
+                return;
             }
         }
-        return least;
     }
 
     private void save(int k) {

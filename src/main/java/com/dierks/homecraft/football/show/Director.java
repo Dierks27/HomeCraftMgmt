@@ -748,8 +748,8 @@ final class Director {
         if (end != End.KNEE) {
             flow(man, line, when);
         }
-        if (end == End.SCORE && when - d.t > 2.5) {
-            // On a long way some run along, so that nobody has to be glad alone.
+        if ((end == End.SCORE || end == End.FUMBLE && mine == oursLast) && when - d.t > 2.5) {
+            // On a long way some run along, so that nobody has to be glad (or pick it up) alone.
             int our = mine ? 0 : 11;
             for (int k = 0; k < 4; k++) {
                 int best = -1;
@@ -1077,7 +1077,7 @@ final class Director {
             }
         }
         int man = best;
-        double time = clamp(least / 7.6, 0.9, 4);
+        double time = clamp(least / 7.6, 0.9, 7);
         double when = d.t + time;
         d.leg(Ball.LOOSE, -1, gu, gr, 0.15, 0.9, "");
         d.offRail(lastDowned);

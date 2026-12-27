@@ -7,6 +7,7 @@ import com.dierks.homecraft.football.Play.Side;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Makes a {@link Show} of a play. Nobody gives away where the players of a real game run: only where the ball was snapped,
@@ -174,7 +175,7 @@ public final class Choreographer {
     }
 
     private static boolean said(Play play, String after, String word) {
-        String s = play.text() == null ? "" : play.text().toLowerCase(java.util.Locale.ROOT);
+        String s = play.text() == null ? "" : play.text().toLowerCase(Locale.ROOT);
         int at = s.indexOf(after);
         return at >= 0 && s.indexOf(word, at) > 0;
     }

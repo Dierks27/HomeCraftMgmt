@@ -8,6 +8,11 @@ final class Moves {
     private Moves() {
     }
 
+    /** How fast a man goes back with his face to the play: a corner at his quickest, a passer, and the big men. */
+    private static final double BACKPEDAL = 4.3;
+    private static final double DROP = 4.2;
+    private static final double SET_BACK = 2.4;
+
     /** In his stance until the snap. */
     static final Move SET = (d, i, t) -> {
         d.stop(i);
@@ -19,15 +24,44 @@ final class Moves {
         return (d, i, t) -> d.stop(i);
     }
 
-    /** The play is over: out of the sprint, a few steps toward the ball, and stand. */
-    static Move rest(double ballU, double ballR, double ring) {
+    /**
+     * The play is over: out of the sprint, each in his own time, then he turns and walks to his own side of the next spot, where
+     * his team comes together; who has it far jogs. Some look on for a while first.
+     *
+     * @param nextU where the ball goes next
+     */
+    static Move rest(double ballU, double ballR, double nextU, double spread) {
+        double[] began = {-1};
         return (d, i, t) -> {
-            double far = Math.hypot(ballU - d.u[i], ballR - d.r[i]);
-            if (far > ring) {
-                d.run(i, ballU, ballR, 1.7);
-            } else {
-                d.stop(i);
+            if (began[0] < 0) {
+                began[0] = t;
             }
+            d.stop(i);
+            d.pushOff(i, 7);
+            double after = t - began[0];
+            double looks = 0.35 + (i * 7 % 11) * 0.12;
+            if (after > looks) {
+                double gu = Math.max(-9, Math.min(109, nextU + (i < Drill.MEN / 2 ? -6 : 5) + ((i * 5 % 11) - 5) * 0.28 * spread));
+                double gr = Math.max(-24, Math.min(24, ballR * 0.7 + ((i * 7 % 11) - 5) * 0.5 * spread));
+                double far = Math.hypot(gu - d.u[i], gr - d.r[i]);
+                if (far > 1.5) {
+                    d.run(i, gu, gr, far > 16 ? 4.6 + (i % 3) * 0.5 : 1.7 + (i * 3 % 7) * 0.2);
+                    d.around(i);
+                    return;
+                }
+            }
+            if (d.speed(i) < 1) {
+                d.look(i, ballU, ballR);
+            } else {
+                d.glance(i, ballU, ballR);
+            }
+        };
+    }
+
+    /** Stands and looks after the ball. */
+    static Move watchIt(double ballU, double ballR) {
+        return (d, i, t) -> {
+            d.stop(i);
             d.look(i, ballU, ballR);
             d.pushOff(i, 7);
         };
@@ -51,13 +85,65 @@ final class Moves {
             double most = v > 9.8 ? 9.8 / v : 1;
             d.stop(i);
             d.lean(i, du / Drill.DT * most, dr / Drill.DT * most);
-            if (v > 1.2) {
-                d.look(i, way.u(t + 0.2), way.r(t + 0.2));
-            }
             d.pushOff(i, 45);
             d.give(i, 0.12);
             if (last != null && t >= from) {
                 d.body[i] = last;
+            }
+        };
+    }
+
+    /** The same, and from {@code from} on he looks back for the ball, or for him who throws it. */
+    static Move looksBack(Move way, double from, int at) {
+        return (d, i, t) -> {
+            way.steer(d, i, t);
+            if (t >= from) {
+                if (d.speed(i) < 1.2) {
+                    d.look(i, d.u[at], d.r[at]);
+                } else {
+                    d.glance(i, d.u[at], d.r[at]);
+                }
+            }
+        };
+    }
+
+    /**
+     * Gets under a kick and waits for it there: runs to the place as he runs anywhere, then small steps with his face up the
+     * field to those who come.
+     */
+    static Move under(double u, double r, double when, double upField) {
+        return (d, i, t) -> {
+            double far = Math.hypot(u - d.u[i], r - d.r[i]);
+            double left = when - t;
+            d.stop(i);
+            if (far > 0.05 && left > 0.04) {
+                double v = Math.min(8.4, far / Math.max(0.05, far > 1.6 ? left - 1 : left));
+                v = Math.max(v, Math.min(far * 2.5, 2.2));
+                d.lean(i, (u - d.u[i]) / far * v, (r - d.r[i]) / far * v);
+            }
+            if (far < 1.6) {
+                d.look(i, d.u[i] + upField * 9, d.r[i]);
+                d.facing(i, 2.6);
+            }
+            d.pushOff(i, 18);
+            d.give(i, 0.3);
+            if (left < 0.5) {
+                d.body[i] = Body.CATCHING;
+            }
+        };
+    }
+
+    /**
+     * The passer goes back from the line, his chest half open to his throwing side and his eyes down the field.
+     */
+    static Move drop(double u, double r, double speed) {
+        return (d, i, t) -> {
+            d.run(i, u, r, Math.min(DROP, speed));
+            d.look(i, d.u[i] + 9, d.r[i] + 3);
+            d.glance(i, d.u[i] + 9, d.r[i]);
+            d.facing(i, DROP);
+            if (d.speed(i) < 1) {
+                d.body[i] = Body.THROWING;
             }
         };
     }
@@ -106,18 +192,20 @@ final class Moves {
             nu /= far;
             nr /= far;
             double close = Drill.CHEST;
+            if (far > 20 && d.carrier == keep && d.apart(i, other) > 2.8) {
+                // The runner is still far off, after a kick: he turns and runs back before him, and only then sets up.
+                d.run(i, d.u[i] + nu * 6, d.r[i] + nr * 6 + (d.r[other] - d.r[i]) * 0.5, 7);
+                d.glance(i, d.u[other], d.r[other]);
+                return;
+            }
             double gu = d.u[other] + nu * Math.min(close, far * 0.7);
             double gr = d.r[other] + nr * Math.min(close, far * 0.7);
             d.run(i, gu, gr, speed);
             double apart = d.apart(i, other);
             if (apart < 2.3) {
                 d.lean(i, -nu * drive, -nr * drive);
-                if (far > 12 && d.carrier != keep) {
-                    // The kick is still in the air: both run back under it.
-                    d.stop(i);
-                    d.lean(i, nu * 6, nr * 6);
-                }
                 d.look(i, d.u[other], d.r[other]);
+                d.facing(i, Drill.PUSH);
                 d.body[i] = Body.BLOCKING;
                 d.blocks(i, other);
             }
@@ -127,8 +215,9 @@ final class Moves {
     /** The big man nobody comes at: he stays a step behind his line, looks who needs him, and touches nobody. */
     static Move help(double back, double r, int watch) {
         return (d, i, t) -> {
-            d.run(i, back, r, 3);
+            d.run(i, back, r, SET_BACK);
             d.look(i, d.u[watch], d.r[watch]);
+            d.facing(i, SET_BACK);
             d.give(i, 1);
         };
     }
@@ -153,6 +242,7 @@ final class Moves {
                 d.stop(i);
                 d.lean(i, du * held - dr * side, dr * held + du * side);
                 d.look(i, d.u[b], d.r[b]);
+                d.facing(i, Drill.PUSH);
                 d.body[i] = Body.BLOCKING;
                 return;
             }
@@ -179,12 +269,24 @@ final class Moves {
         return (d, i, t) -> {
             double c = Math.max(close, deeper - quick * t);
             double lag = 0.18;
+            if (d.vu[man] > 3 && d.apart(i, man) < 3 && d.u[i] > d.u[man] - 0.4 && c < 1.5) {
+                // Level with him: shoulder to shoulder down the field, never in his way.
+                double side = d.r[i] >= d.r[man] ? 1 : -1;
+                d.run(i, d.u[i] + 5, d.r[man] + d.vr[man] * 0.5 + side * 1.7, Math.max(3, d.vu[man] * 0.92 + close * 0.3));
+                d.glance(i, d.u[man], d.r[man]);
+                return;
+            }
             double gu = d.u[man] - d.vu[man] * lag + c;
             double gr = d.r[man] - d.vr[man] * lag + (Math.abs(c) < 1.3 ? inside * 1.3 : inside * 0.6);
             d.run(i, Math.min(gu, 109), gr, 8.6);
-            if (d.vu[i] > 0.5 && d.u[i] > d.u[man] + 2.5) {
-                // Backing up: his eyes stay on his man.
+            if (t < d.snap + 1.3 && d.u[i] > d.u[man] + 2.4 + Math.max(0, d.vu[man] - d.vu[i]) * 0.45 && gu > d.u[i] - 0.5) {
+                // His first yards go backwards, his face to his man; when that one is near him he turns and runs with him.
                 d.look(i, d.u[man], d.r[man]);
+                d.facing(i, BACKPEDAL);
+            } else if (d.speed(i) < 1.5) {
+                d.look(i, d.u[man], d.r[man]);
+            } else {
+                d.glance(i, d.u[man], d.r[man]);
             }
         };
     }
@@ -198,16 +300,27 @@ final class Moves {
                 far = Math.max(far, d.u[m]);
             }
             double gu = Math.min(107, Math.max(u, far + 5));
-            d.run(i, gu, lane, 6.2);
+            boolean first = t < d.snap + 1.3;
+            d.run(i, first ? Math.max(gu, u + 2) : gu, lane, first ? 4 : 7.8);
             d.look(i, far - 5, lane * 0.5);
+            if (first || Math.hypot(gu - u, lane - d.r[i]) < 1.5) {
+                // Backwards at first, everything before him; whoever gets deep makes him turn and run.
+                d.facing(i, first ? 4 : 2.4);
+            }
         };
     }
 
     /** Drops back to his zone and waits there, watching the thrower. */
     static Move zone(double u, double r, int watch) {
         return (d, i, t) -> {
-            d.run(i, u, r, 4.8);
+            double far = Math.hypot(u - d.u[i], r - d.r[i]);
+            boolean first = t < d.snap + 0.9;
+            d.run(i, u, r, first ? 3.4 : 6);
             d.look(i, d.u[watch], d.r[watch]);
+            if (first || far < 1.5) {
+                // A few steps back, his eyes on the passer; then he turns and runs there.
+                d.facing(i, 3.4);
+            }
         };
     }
 
@@ -225,6 +338,9 @@ final class Moves {
             int c = d.carrier;
             if (c < 0 || t - began[0] < wait) {
                 d.stop(i);
+                if (t < d.snap + 1.2 && !d.big[i]) {
+                    d.body[i] = Body.SET; // still reading the play, on his toes
+                }
                 return;
             }
             int b = d.blockedBy[i];
@@ -237,9 +353,12 @@ final class Moves {
                 trot(d, i, d.u[c], d.r[c]);
                 return;
             }
-            double ahead = Math.min(0.9, far / 14);
-            double gu = d.u[c] + d.vu[c] * ahead;
-            double gr = d.r[c] + d.vr[c] * ahead;
+            // Not after him, but to where he will be when they meet.
+            double ahead = Math.min(1.7, far / 9);
+            double gu = Math.max(-9, Math.min(109, d.u[c] + d.vu[c] * ahead));
+            double gr = Math.max(-25.5, Math.min(25.5, d.r[c] + d.vr[c] * ahead));
+            // From far off he runs down the field in his own lane; only near him they all come together.
+            gr = d.r[i] + (gr - d.r[i]) * Math.max(0.12, Math.min(1, 1.25 - far / 26));
             boolean tries = mayDive != null && mayDive[0];
             if (far < (tries ? 2.1 : near) + 0.4) {
                 double nu = (d.u[i] - d.u[c]) / Math.max(0.1, far);
@@ -247,18 +366,20 @@ final class Moves {
                 boolean past = nu * d.vu[c] + nr * d.vr[c] > 0;
                 if (tries && far < 2.4 && past && d.speed(c) > 5 && d.shy[i]) {
                     mayDive[0] = false;
-                    d.downUntil[i] = t + 1.3;
+                    d.dive(i, t + 1.3);
                     return;
                 }
                 d.stop(i);
                 d.lean(i, d.vu[c] * 0.8 + nu * (near + 0.4 - far) * 3, d.vr[c] * 0.8 + nr * (near + 0.4 - far) * 3);
                 d.look(i, d.u[c], d.r[c]);
+                d.reaches(i);
                 return;
             }
             // Each on his own line, not in a row behind him.
             double lane = ((i * 37) % 11 - 5) * 1.5 * Math.min(1, (far - near) / 4);
             double c1 = Math.max(0.5, d.speed(c));
             d.run(i, gu - d.vr[c] / c1 * lane, gr + d.vu[c] / c1 * lane, held ? speed * 0.4 : speed);
+            d.glance(i, d.u[c], d.r[c]);
         };
     }
 
@@ -282,6 +403,7 @@ final class Moves {
      * where he goes down).
      */
     static Move tackle(int at, double u, double r, double when, double down, double angle) {
+        boolean[] lies = new boolean[1];
         double gu = u + Math.cos(angle) * (Drill.GRIP + 0.02);
         double gr = r + Math.sin(angle) * (Drill.GRIP + 0.02);
         return (d, i, t) -> {
@@ -295,10 +417,18 @@ final class Moves {
                 d.lean(i, (gu - d.u[i]) / far * v, (gr - d.r[i]) / far * v);
             }
             d.look(i, d.u[at], d.r[at]);
+            d.reaches(i);
             d.pushOff(i, 30);
             d.give(i, 0.12);
-            if (left < 0.25 && d.apart(i, at) < 1.8 && t < when + down) {
-                d.body[i] = left > 0 ? Body.BLOCKING : Body.DOWN;
+            if (left < 0.25 && d.apart(i, at) < 1.8 && !lies[0]) {
+                d.body[i] = Body.WRAPPING;
+                if (left <= 0) {
+                    lies[0] = true;
+                    d.down(i, when + down);
+                }
+            }
+            if (lies[0]) {
+                d.stop(i);
             }
         };
     }
@@ -319,6 +449,7 @@ final class Moves {
                 d.lean(i, (gu - d.u[i]) / far * v, (gr - d.r[i]) / far * v);
             }
             d.look(i, d.u[at], d.r[at]);
+            d.reaches(i);
             d.pushOff(i, 30);
             d.give(i, 0.12);
             if (left < 0.3 && left > -0.5) {
@@ -365,8 +496,10 @@ final class Moves {
             } else {
                 d.stop(i);
             }
-            if (d.speed(i) < 1.5 || far < 6) {
+            if (d.speed(i) < 1.5) {
                 d.look(i, bu, br);
+            } else {
+                d.glance(i, bu, br);
             }
             d.give(i, 6);
         };

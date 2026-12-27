@@ -20,6 +20,8 @@ final class Referees {
     static final int MEN = 7;
     private static final double STEP = 0.05;
     private static final double FAST = 7.2;
+    /** Radians a second. */
+    private static final double TURNS = 8;
     /** Nobody comes nearer than this, yards. */
     private static final double ROOM = 2.2;
     /** So far from it one still tells what he saw. */
@@ -27,7 +29,9 @@ final class Referees {
 
     private final float[][] x;
     private final float[][] z;
-    private final byte[][] dir;
+    private final Ways ways;
+    /** While his arms tell something: the way he is drawn, for then he turns to us; else -1. */
+    private final byte[][] tells;
     private final byte[][] pose;
     /** The first step of the extra point's scene, and when that begins. */
     private final int next;
@@ -38,10 +42,13 @@ final class Referees {
         int n = (int) Math.ceil(show.length() / STEP) + 1;
         x = new float[MEN][n];
         z = new float[MEN][n];
-        dir = new byte[MEN][n];
+        ways = new Ways(MEN, n);
+        tells = new byte[MEN][n];
         pose = new byte[MEN][n];
         Frame f = new Frame();
         double[] run = new double[MEN];
+        double[] quick = new double[MEN];
+        double[] face = new double[MEN];
         nextAt = show.extraAt() >= 0 ? show.extraAt() : Double.MAX_VALUE;
         next = show.extraAt() >= 0 ? (int) Math.ceil(show.extraAt() / STEP - 1e-6) : n;
         boolean acted = play.kind().acted();
@@ -69,7 +76,10 @@ final class Referees {
                     double dx = to[0] - px;
                     double dz = to[1] - pz;
                     double far = Math.hypot(dx, dz);
-                    double go = cut || scored(show, t) ? 0 : Math.min(far > 1 ? FAST * STEP * Math.min(1, far / 4) : 0, far);
+                    // He sets out when it is worth it, gets up to speed and slows down again.
+                    double most = cut || scored(show, t) || far < (quick[i] > 1 ? 0.6 : 2.2) ? 0 : FAST * Math.min(1, far / 4);
+                    quick[i] = cut ? 0 : quick[i] + Math.max(-14 * STEP, Math.min(10 * STEP, most - quick[i]));
+                    double go = Math.min(quick[i] * STEP, far);
                     nx = px + (far > 0 ? dx / far * go : 0);
                     nz = pz + (far > 0 ? dz / far * go : 0);
                     for (int m = 0; acted && m < Show.MEN; m++) { // out of everybody's way
@@ -89,7 +99,11 @@ final class Referees {
                 z[i][k] = (float) nz;
                 boolean runs = speed > 1.6;
                 double way = ours ? f.officialHeading[i] : runs ? Math.atan2(nz - pz, nx - px) : Math.atan2(f.ballZ - nz, f.ballX - nx);
-                dir[i][k] = (byte) Math.floorMod((int) Math.round(way / (2 * Math.PI) * FootballArt.DIRS), FootballArt.DIRS);
+                // He runs facing his way and turns back to the play when he is there, never at once.
+                double turn = Math.IEEEremainder(way - face[i], 2 * Math.PI);
+                face[i] += ours || cut || k == 0 ? turn : Math.max(-TURNS * STEP, Math.min(TURNS * STEP, turn * 0.5));
+                ways.put(i, k, face[i], face[i]);
+                tells[i][k] = -1;
                 pose[i][k] = (byte) (ours && f.officialBody[i] == Body.THROWING ? Pose.THROW
                         : runs ? Pose.values()[Pose.RUN0.ordinal() + Math.floorMod((int) (run[i] / 0.9), 4)] : Pose.STAND).ordinal();
             }
@@ -152,7 +166,7 @@ final class Referees {
     /** Arms out are only seen from the front or from behind. */
     private void arms(int man, int k, Pose p) {
         pose[man][k] = (byte) p.ordinal();
-        dir[man][k] = (byte) (z[man][k] > 20 ? FootballArt.DIRS * 3 / 4 : FootballArt.DIRS / 4);
+        tells[man][k] = (byte) (z[man][k] > 20 ? FootballArt.DIRS * 3 / 4 : FootballArt.DIRS / 4);
     }
 
     /** Where one of the last five belongs, with the ball at {@code ball}. */
@@ -210,7 +224,8 @@ final class Referees {
     }
 
     int dir(int man, double t) {
-        return dir[man][step(t)];
+        int k = step(t);
+        return tells[man][k] >= 0 ? tells[man][k] : ways.dir(man, k);
     }
 
     Pose pose(int man, double t) {

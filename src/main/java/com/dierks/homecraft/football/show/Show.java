@@ -30,7 +30,7 @@ public final class Show {
      * One scene: rows of all men and the officials after them, one every {@link Drill#DT} seconds, by man and not by place in the
      * line-up. {@code place}: which place each man has there; {@code named}: his name, as far as it is known.
      */
-    record Act(double from, int steps, float[] x, float[] z, float[] heading, byte[] body, Role[] role, int[] place, String[] named, Drill.Balls ball) {
+    record Act(double from, int steps, float[] x, float[] z, float[] heading, float[] head, byte[] body, Role[] role, int[] place, String[] named, Drill.Balls ball) {
 
         double length() {
             return (steps - 1) * Drill.DT;
@@ -112,6 +112,7 @@ public final class Show {
             into.x[i] = act.x[a + i] + (act.x[b + i] - act.x[a + i]) * s;
             into.z[i] = act.z[a + i] + (act.z[b + i] - act.z[a + i]) * s;
             into.heading[i] = act.heading[a + i] + (act.heading[b + i] - act.heading[a + i]) * s;
+            into.head[i] = act.head[a + i] + (act.head[b + i] - act.head[a + i]) * s;
             into.body[i] = BODIES[act.body[a + i]];
             into.role[i] = act.role[i];
             into.place[i] = act.place[i];

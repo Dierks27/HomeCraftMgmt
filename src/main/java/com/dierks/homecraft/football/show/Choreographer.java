@@ -141,21 +141,45 @@ public final class Choreographer {
     /** The officials may still be on their way when the play begins: they go on from where they are. */
     private static void goOn(Show.Act walk, Show.Act play) {
         int last = (walk.steps() - 1) * Drill.ALL;
+        for (int i = 0; i < Show.MEN; i++) {
+            // Who hadn't quite turned to his place yet goes on turning.
+            double off = Math.IEEEremainder(walk.heading()[last + i] - play.heading()[i], 2 * Math.PI);
+            double head = Math.IEEEremainder(walk.head()[last + i] - play.head()[i], 2 * Math.PI);
+            for (int k = 0; k < play.steps() && k * Drill.DT < 0.5; k++) {
+                double left = 1 - k * Drill.DT / 0.5;
+                play.heading()[k * Drill.ALL + i] += (float) (off * left);
+                play.head()[k * Drill.ALL + i] += (float) (head * left);
+            }
+        }
         for (int i = Show.MEN; i < Drill.ALL; i++) {
             float offX = walk.x()[last + i] - play.x()[i];
             float offZ = walk.z()[last + i] - play.z()[i];
-            double turn = Math.IEEEremainder(walk.heading()[last + i] - play.heading()[i], 2 * Math.PI);
-            double round = Math.rint((walk.heading()[last + i] - play.heading()[i] - turn) / (2 * Math.PI)) * 2 * Math.PI;
             double time = Math.max(0.3, Math.hypot(offX, offZ) / 4);
             for (int k = 0; k < play.steps(); k++) {
                 double left = Math.max(0, 1 - k * Drill.DT / time);
                 int at = k * Drill.ALL + i;
                 play.x()[at] += (float) (offX * left);
                 play.z()[at] += (float) (offZ * left);
-                play.heading()[at] += (float) (round + turn * left);
                 if (left > 0 && time > 0.6) {
                     play.body()[at] = (byte) Body.RUNNING.ordinal();
                 }
+            }
+            // He faces where that takes him, and turns to what he does there when he is there.
+            double face = walk.heading()[last + i];
+            for (int k = 0; k < play.steps(); k++) {
+                int at = k * Drill.ALL + i;
+                double to = play.heading()[at];
+                int n = Math.min(play.steps() - 1, k + 1) * Drill.ALL + i;
+                double dx = play.x()[n] - play.x()[at];
+                double dz = play.z()[n] - play.z()[at];
+                if (k * Drill.DT < time && Math.hypot(dx, dz) > 1.5 * Drill.DT) {
+                    to = Math.atan2(dz, dx);
+                }
+                double turn = Math.IEEEremainder(to - face, 2 * Math.PI);
+                double most = k * Drill.DT < time + 0.6 ? 0.4 : Math.PI;
+                face += Math.max(-most, Math.min(most, turn));
+                play.heading()[at] = (float) face;
+                play.head()[at] = (float) face;
             }
         }
     }
@@ -166,6 +190,7 @@ public final class Choreographer {
         float[] x = new float[n * Drill.ALL];
         float[] z = new float[n * Drill.ALL];
         float[] heading = new float[n * Drill.ALL];
+        float[] head = new float[n * Drill.ALL];
         byte[] body = new byte[n * Drill.ALL];
         Role[] role = new Role[Show.MEN];
         int[] place = new int[Show.MEN];
@@ -181,6 +206,7 @@ public final class Choreographer {
                 x[at + m] = (float) Gather.x(ours, d.us[at + i]);
                 z[at + m] = (float) Gather.z(ours, d.rs[at + i]);
                 heading[at + m] = d.faces[at + i] + turned;
+                head[at + m] = d.heads[at + i] + turned;
                 body[at + m] = d.bodies[at + i];
             }
         }
@@ -193,7 +219,7 @@ public final class Choreographer {
             bz[k] = (float) Gather.z(ours, seen.r()[k]);
             holder[k] = seen.holder()[k] < 0 ? -1 : (byte) man[seen.holder()[k]];
         }
-        return new Show.Act(from, n, x, z, heading, body, role, place, named, new Drill.Balls(bx, bz, seen.h(), holder, seen.name()));
+        return new Show.Act(from, n, x, z, heading, head, body, role, place, named, new Drill.Balls(bx, bz, seen.h(), holder, seen.name()));
     }
 
     private static void cues(Director director, int[] man, Side ours, double from, List<Cue> into) {
@@ -264,7 +290,7 @@ public final class Choreographer {
             ball.holder()[k] = (byte) before.holder;
             ball.name()[k] = before.name;
         }
-        Show.Act act = new Show.Act(0, n, x, z, heading, body, before.role.clone(), before.place.clone(), before.named.clone(), ball);
+        Show.Act act = new Show.Act(0, n, x, z, heading, heading, body, before.role.clone(), before.place.clone(), before.named.clone(), ball);
         return new Show(List.of(act), List.of(), (n - 1) * Drill.DT, -1, before.offense);
     }
 

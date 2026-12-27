@@ -276,6 +276,7 @@ final class Gather {
         float[] px = new float[n * Drill.ALL];
         float[] pz = new float[n * Drill.ALL];
         float[] heading = new float[n * Drill.ALL];
+        float[] head = new float[n * Drill.ALL];
         byte[] body = new byte[n * Drill.ALL];
         Role[] role = new Role[Show.MEN];
         int[] place = new int[Show.MEN];
@@ -293,6 +294,7 @@ final class Gather {
                 px[at + m] = (float) x(ours, d.us[at + i] + offU[i] * s);
                 pz[at + m] = (float) z(ours, d.rs[at + i] + offR[i] * s);
                 heading[at + m] = (float) (d.faces[at + i] + turns + (ours == Side.AWAY ? Math.PI : 0));
+                head[at + m] = (float) (d.heads[at + i] + turns + (ours == Side.AWAY ? Math.PI : 0));
                 body[at + m] = d.bodies[at + i];
             }
         }
@@ -308,7 +310,7 @@ final class Gather {
             bz[k] = (float) z(ours, seen.r()[k]);
             holder[k] = seen.holder()[k] < 0 ? -1 : (byte) man[seen.holder()[k]];
         }
-        return new Show.Act(0, n, px, pz, heading, body, role, place, named, new Drill.Balls(bx, bz, seen.h(), holder, seen.name()));
+        return new Show.Act(0, n, px, pz, heading, head, body, role, place, named, new Drill.Balls(bx, bz, seen.h(), holder, seen.name()));
     }
 
     private static void done(Drill d, Director to, Toss toss) {

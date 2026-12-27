@@ -12,6 +12,8 @@ public final class Frame {
     public final double[] x = new double[Show.MEN];
     public final double[] z = new double[Show.MEN];
     public final double[] heading = new double[Show.MEN];
+    /** The way his head looks, an angle like his heading: never far round from it. */
+    public final double[] head = new double[Show.MEN];
     public final Body[] body = new Body[Show.MEN];
     /** What each plays. Changes only when he sets out for his place in another line-up, or at a cut. */
     public final Role[] role = new Role[Show.MEN];

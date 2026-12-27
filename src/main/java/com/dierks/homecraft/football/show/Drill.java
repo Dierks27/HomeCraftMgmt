@@ -75,7 +75,10 @@ final class Drill {
     final double[] r = new double[ALL];
     final double[] vu = new double[ALL];
     final double[] vr = new double[ALL];
+    /** The way his body looks: where he goes, as soon as he goes anywhere (see {@link #turn}). */
     final double[] face = new double[ALL];
+    /** How far his head is turned from his body, to the right when more than nothing. */
+    final double[] neck = new double[ALL];
     final Move[] move = new Move[ALL];
     final Body[] body = new Body[ALL];
     /** One of the big men in the line. */
@@ -85,6 +88,13 @@ final class Drill {
     /** After him on a long way, and nobody holds these two up any more. */
     final boolean[] hunts = new boolean[ALL];
     final double[] downUntil = new double[ALL];
+    private final double[] downFrom = new double[ALL];
+    /** He dived for somebody, and didn't fall. */
+    private final boolean[] dived = new boolean[ALL];
+    /** Nobody starts in the same moment as everybody else: until then he is still in his stance. */
+    final double[] wakes = new double[ALL];
+    /** When the ball is snapped. */
+    double snap;
     /** Who blocked this man in the last step, or -1. */
     final int[] blockedBy = new int[ALL];
     private final int[] blocking = new int[ALL];
@@ -94,6 +104,12 @@ final class Drill {
     private final double[] look = new double[ALL];
     private final double[] push = new double[ALL];
     private final double[] give = new double[ALL];
+    /** Where his eyes are, or NaN: straight ahead. */
+    private final double[] eyes = new double[ALL];
+    /** Up to that speed he may go backwards or sideways with his face to what he watches; 0: he faces where he goes. */
+    private final double[] square = new double[ALL];
+    /** He reaches for somebody beside him: half turned to him. */
+    private final boolean[] reach = new boolean[ALL];
     /** Where a man goes down, and from when on the others keep away from it; NaN when nowhere. */
     private double clearU = Double.NaN;
     private double clearR;
@@ -112,6 +128,7 @@ final class Drill {
     float[] us = new float[ALL * 256];
     float[] rs = new float[ALL * 256];
     float[] faces = new float[ALL * 256];
+    float[] heads = new float[ALL * 256];
     byte[] bodies = new byte[ALL * 256];
 
     // ---- what the director says ----
@@ -160,7 +177,26 @@ final class Drill {
     /** From now on this man goes exactly this way. */
     void rail(int man, Path way) {
         rail[man] = way;
+        double du = way.u(t + 0.6) - u[man];
+        double dr = way.r(t + 0.6) - r[man];
+        if (Math.hypot(du, dr) > 0.3) {
+            look[man] = Math.atan2(dr, du);
+        }
         downUntil[man] = 0;
+        downFrom[man] = 0;
+    }
+
+    /** From now on he is on the ground, until then. */
+    void down(int man, double until) {
+        downUntil[man] = until;
+        downFrom[man] = t;
+        dived[man] = false;
+    }
+
+    /** He throws himself at somebody and misses him. */
+    void dive(int man, double until) {
+        down(man, until);
+        dived[man] = true;
     }
 
     void offRail(int man) {
@@ -171,6 +207,12 @@ final class Drill {
         return rail[man];
     }
 
+    /** So long a man who stands (or nearly) needs to turn that way before he can run there. */
+    double turning(int man, double toU, double toR) {
+        double off = Math.abs(Math.IEEEremainder(Math.atan2(toR - r[man], toU - u[man]) - face[man], 2 * Math.PI));
+        return speed(man) > 2.5 ? 0 : Math.max(0, off - 0.7) * 0.14;
+    }
+
     // ---- what a man's move says ----
 
     void run(int man, double toU, double toR, double speed) {
@@ -178,6 +220,7 @@ final class Drill {
         double dr = toR - r[man];
         double far = Math.hypot(du, dr);
         double v = Math.min(speed, far * 3.2);
+        eyes[man] = Double.NaN;
         if (far < 1e-6) {
             wantU[man] = 0;
             wantR[man] = 0;
@@ -222,10 +265,37 @@ final class Drill {
         lean(man, -dr * aside, du * aside);
     }
 
+    /** What he watches: his eyes always, his body only when he stands (or may go {@link #facing} it). */
     void look(int man, double atU, double atR) {
         if (Math.hypot(atU - u[man], atR - r[man]) > 0.3) {
             look[man] = Math.atan2(atR - r[man], atU - u[man]);
+            eyes[man] = look[man];
         }
+    }
+
+    /** He turns that way and stays so. */
+    void face(int man, double angle) {
+        look[man] = angle;
+    }
+
+    /** Only his head turns there, as far as it goes. */
+    void glance(int man, double atU, double atR) {
+        if (Math.hypot(atU - u[man], atR - r[man]) > 0.3) {
+            eyes[man] = Math.atan2(atR - r[man], atU - u[man]);
+        }
+    }
+
+    /**
+     * One of the few who don't turn round to go: a blocker giving ground, a corner's first steps back, a passer. Never faster
+     * than {@code most}: whoever must be quicker turns and runs.
+     */
+    void facing(int man, double most) {
+        square[man] = most;
+    }
+
+    /** Runs beside somebody and reaches for him: his shoulders are half turned to what he looks at. */
+    void reaches(int man) {
+        reach[man] = true;
     }
 
     /** How quickly he gets up to speed, yards a second each second. */
@@ -266,6 +336,7 @@ final class Drill {
         Arrays.fill(vr, 0);
         for (int i = 0; i < ALL; i++) {
             look[i] = face[i];
+            eyes[i] = Double.NaN;
         }
         for (int k = 0; ; k++) {
             t = k * DT;
@@ -302,16 +373,29 @@ final class Drill {
             push[i] = 13;
             give[i] = 1;
             body[i] = null;
+            eyes[i] = Double.NaN;
+            square[i] = 0;
+            reach[i] = false;
+            if (t < wakes[i]) {
+                stop(i);
+                body[i] = Body.SET;
+                continue;
+            }
             if (move[i] != null) {
                 move[i].steer(this, i, t);
             } else {
                 stop(i);
             }
             if (t < downUntil[i]) {
-                body[i] = Body.DOWN;
+                body[i] = t - downFrom[i] > (dived[i] ? 0.4 : FALLS) ? Body.DOWN : dived[i] ? Body.DIVING : Body.FALLING;
                 stop(i);
                 push[i] = 16;
                 give[i] = 0.15;
+                look[i] = face[i];
+                square[i] = FASTEST;
+            } else if (downUntil[i] > 0 && t < downUntil[i] + RISES) {
+                body[i] = Body.RISING;
+                stop(i);
                 look[i] = face[i];
             }
         }
@@ -319,7 +403,78 @@ final class Drill {
         System.arraycopy(blocking, 0, blockedBy, 0, ALL);
         keepAway();
         makeRoom();
+        for (int i = 0; i < ALL; i++) {
+            turnFirst(i);
+        }
     }
+
+    /** So long it takes to go down, and to get up. */
+    static final double FALLS = 0.2;
+    static final double RISES = 0.5;
+    /** Nobody goes faster than this but the way he looks. */
+    private static final double SIDEWAYS = 3;
+
+    /** Whoever wants to go another way than he looks turns before he runs. */
+    private void turnFirst(int i) {
+        double v = Math.hypot(wantU[i], wantR[i]);
+        double most = square[i];
+        if (rail[i] != null) {
+            return;
+        }
+        if (most <= 0) {
+            double off = Math.abs(Math.IEEEremainder(Math.atan2(wantR[i], wantU[i]) - face[i], 2 * Math.PI));
+            most = off < 0.7 ? FASTEST : SIDEWAYS + Math.max(0, 1.05 - off) / 0.35 * (FAST - SIDEWAYS);
+        }
+        if (v > most) {
+            wantU[i] *= most / v;
+            wantR[i] *= most / v;
+        }
+    }
+
+    /** Radians a second: half a turn takes a good third of a second. */
+    private static final double TURNS = 8;
+
+    /**
+     * Which way he looks after this step. He faces where he runs, a little ahead into his curve, and turns there in a moment,
+     * never at once. His head goes to what he watches, as far as a neck turns.
+     */
+    private void turn(int i) {
+        double to = look[i];
+        double v = Math.hypot(vu[i], vr[i]);
+        if (rail[i] != null) {
+            double du = rail[i].u(t + DT + 0.15) - u[i];
+            double dr = rail[i].r(t + DT + 0.15) - r[i];
+            if (Math.hypot(du, dr) > 0.15 * Math.max(1, square[i]) && !(t < downUntil[i])) {
+                to = Math.atan2(dr, du);
+            }
+        } else if (v > square[i] + (square[i] > 0 ? 1.2 : 0)) { // still too quick to stop facing his way
+            // Whoever is run over can want what he likes: he turns and goes along.
+            double much = v < 2.5 ? 0.4 : Math.min(0.4, 0.5 * v / Math.max(0.1, Math.hypot(wantU[i], wantR[i])));
+            double du = vu[i] + much * wantU[i];
+            double dr = vr[i] + much * wantR[i];
+            if (v > 2.8 || Math.hypot(du, dr) > 1.5) {
+                to = Math.atan2(dr, du);
+                if (reach[i]) {
+                    to += Math.max(-0.8, Math.min(0.8, Math.IEEEremainder(look[i] - to, 2 * Math.PI)));
+                }
+            }
+        }
+        double most = TURNS * DT;
+        face[i] += Math.max(-most, Math.min(most, Math.IEEEremainder(to - face[i], 2 * Math.PI) * 0.5));
+        double head = Double.isNaN(eyes[i]) ? 0 : Math.IEEEremainder(eyes[i] - face[i], 2 * Math.PI);
+        if (Math.abs(head) > 2.5) {
+            // Right behind him: over the shoulder he looks over already.
+            head = Math.abs(head) * (neck[i] < 0 ? -1 : 1);
+        }
+        head = Math.max(-NECK, Math.min(NECK, head));
+        neck[i] += Math.max(-1.3 * most, Math.min(1.3 * most, (head - neck[i]) * 0.4));
+    }
+
+    /** As far as a head turns in a helmet. */
+    private static final double NECK = 1.3;
+
+    /** Two who push each other never go faster than this. */
+    static final double PUSH = 2.5;
 
     /** A blocker and his man are one thing: they go the same way at the same speed, chest to chest, and turn slowly. */
     private void together() {
@@ -344,6 +499,9 @@ final class Drill {
             wantR[e] = mr - du * round - dr * near;
             look(b, u[e], r[e]);
             look(e, u[b], r[b]);
+            facing(b, PUSH);
+            facing(e, PUSH);
+            body[e] = Body.BLOCKING;
         }
     }
 
@@ -459,13 +617,7 @@ final class Drill {
         for (int i = 0; i < ALL; i++) {
             vu[i] = (u[i] - fromU[i]) / DT;
             vr[i] = (r[i] - fromR[i]) / DT;
-            double v = Math.hypot(vu[i], vr[i]);
-            if (rail[i] != null && v > 0.8 && !(t < downUntil[i])) {
-                look[i] = Math.atan2(vr[i], vu[i]);
-            }
-            double turn = Math.IEEEremainder(look[i] - face[i], 2 * Math.PI);
-            double most = 9.0 * DT;
-            face[i] += Math.max(-most, Math.min(most, turn * 0.45));
+            turn(i);
         }
     }
 
@@ -622,15 +774,18 @@ final class Drill {
             us = Arrays.copyOf(us, us.length * 2);
             rs = Arrays.copyOf(rs, rs.length * 2);
             faces = Arrays.copyOf(faces, faces.length * 2);
+            heads = Arrays.copyOf(heads, heads.length * 2);
             bodies = Arrays.copyOf(bodies, bodies.length * 2);
         }
         for (int i = 0; i < ALL; i++) {
             us[at + i] = (float) u[i];
             rs[at + i] = (float) r[i];
             faces[at + i] = (float) face[i];
+            heads[at + i] = (float) (face[i] + neck[i]);
             Body b = body[i];
             if (b == null) {
-                b = speed(i) > 0.9 ? Body.RUNNING : Body.STANDING;
+                boolean back = vu[i] * Math.cos(face[i]) + vr[i] * Math.sin(face[i]) < -0.2 * speed(i);
+                b = speed(i) <= 0.9 ? Body.STANDING : back ? Body.BACKING : Body.RUNNING;
             }
             bodies[at + i] = (byte) b.ordinal();
         }
@@ -739,7 +894,8 @@ final class Drill {
             case THROWING -> 1.9;
             case CATCHING -> 1.6;
             case JOY -> 2.0;
-            case DOWN -> 0.35;
+            case FALLING, DIVING -> 0.8;
+            case DOWN, RISING -> 0.35;
             default -> 1.15;
         };
     }

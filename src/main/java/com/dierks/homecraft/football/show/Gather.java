@@ -243,6 +243,9 @@ final class Gather {
                 dr.run(k, gu + off, gr, speed);
                 if (left < 1.2) {
                     dr.look(k, dr.u[k] + 5 * Math.cos(last), dr.r[k] + 5 * Math.sin(last));
+                    if (left < 0.25 && t > toss.down + 0.2 + wait && to.d.bodies[k] == Body.SET.ordinal()) {
+                        dr.body[k] = Body.SET; // the ball is there: down into his stance
+                    }
                 } else {
                     dr.around(k);
                     dr.give(k, 0.5);

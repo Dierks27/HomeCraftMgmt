@@ -143,7 +143,7 @@ final class Moves {
             d.glance(i, d.u[i] + 9, d.r[i]);
             d.facing(i, DROP);
             if (d.speed(i) < 1) {
-                d.body[i] = Body.THROWING;
+                d.body[i] = Body.SET; // on his toes, the ball before his chest, until he throws
             }
         };
     }

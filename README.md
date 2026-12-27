@@ -139,6 +139,27 @@ where it was, armor on and hotbar in order. A player with `hcm.graves.keep` simp
 Only you (and admins) can open it, and nothing can break, blow up, flood or duplicate it. HCM's own, in
 place of GravesX. See [Graves](#graves-0390).
 
+### Snow angels — flop down, wave, leave an angel
+Tap snow twice with empty hands (or hold the button) and you flop down on your back. For five seconds you see
+yourself from above, in your own skin and whatever you wear from the Wardrobe, sweeping your arms and legs; then
+you get up beside your angel. Everybody near sees it too.
+- **The print** is pressed into the snow, as big as whoever made it (tiny and giant too), with a wider skirt when it was
+  made in a dress. It stays up to seven days, also over a restart, until its snow is gone or a long snowfall has covered it.
+- **Two side by side:** whoever lies down near somebody else's angel lands right beside it, the same way round, and a
+  **pink heart** appears between the two. Nobody has to aim.
+- **Where:** snow layers and snow blocks outside with a little room above, and the Hub's snowy square while no Snowball
+  Fight is on. **No snow at home?** The Magic Wand's **Snow** spell now leaves a round patch of it on a lawn, big enough
+  for two; in it one tap is enough, and the wand may stay in the hand. It melts after 3 minutes, or 3 days with an
+  angel in it. Hitting it with a shovel sweeps it away.
+- **Building in the snow?** One click does nothing but a little puff; nor does any click with something in your hands,
+  while crouching, or within 5 seconds of placing or breaking a block. `snow_angels.tap: false` leaves only the command.
+- **Nobody can get stuck.** Crouching ends it at once; so does being hurt, a monster coming near, being moved, a
+  menu, leaving, or the server stopping. It is a camera on the player's own screen: their place, game mode, health and
+  things are never touched, and no block is changed.
+- `/hcm angel` lies down too (`hcm.angel.use`, everybody). Admins: `/hcm angel clear [blocks]`, `/hcm angel status`.
+  Settings: `snow_angels:` in config.yml. Without the resource pack an angel is five slabs of ice, and whoever makes it
+  lies there with still arms. In the front view (F5 twice) you see the sky for the five seconds.
+
 ### The Copper Golem Brush — tell a Copper Golem which chests are its
 A special brush. Tap a Copper Golem with it, tap the chests it may use, tap the golem again.
 From then on that golem still takes from any copper chest but puts things only into its own

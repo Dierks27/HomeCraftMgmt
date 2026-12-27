@@ -39,6 +39,9 @@ final class ThimbleArt {
 
     private static final Face FACE = new Face(SKIN, 0xC07A34, 0x2A1614, 0xE0707A, 0.75, true, false, 2, 1, Mouth.GRIN);
 
+    /** The face she wears; {@link ThimbleFace} has three kinder ones to choose from. */
+    static final ThimbleFace LOOK = ThimbleFace.TODAY;
+
     /** Her skirts, for a client that draws them: her gown's name after {@code dress_}. */
     static final String SKIRT = "skirt_thimble";
 
@@ -74,7 +77,11 @@ final class ThimbleArt {
 
     private static SkinCanvas skin() {
         SkinCanvas c = new SkinCanvas(true);
-        FaceArt.paint(c, FACE);
+        if (LOOK == ThimbleFace.TODAY) {
+            FaceArt.paint(c, FACE);
+        } else {
+            LOOK.paint(c);
+        }
         for (Side s : new Side[]{Side.RIGHT, Side.LEFT, Side.BACK, Side.TOP}) {
             Panel p = c.panel(Part.HEAD, s);
             boolean side = s == Side.RIGHT || s == Side.LEFT;
@@ -283,20 +290,25 @@ final class ThimbleArt {
         int light = s.hair(0x54303A, 1.5, 52);
         int shine = s.hair(SHINE, 1.0, 53);
         int gold = s.metal(GOLD);
-        s.face(FaceArt.front(skin())).lids(FaceArt.lids(FACE), 74, 58, 96);
+        s.face(FaceArt.front(skin())).lids(LOOK == ThimbleFace.TODAY ? FaceArt.lids(FACE) : LOOK.lids(), 74, 58, 96);
 
         // what is seen from before is in full light: her nose, her cheeks, the fringe, the locks that frame her face
         s.lit(true);
-        int nose = s.plain(shade(SKIN, 1.1));
-        s.nose(2.75, 1.4, 0.7, 0.4, nose);
-        // the fringe: parted at her left, swept over in three fat waves, the last tucked behind her right temple
-        s.block(0, 7.9, -4.4, 8.6, 1.2, 0.9, hair);
-        s.turned(0, 0, -11, 0.6, 7.7, -4.5);
-        s.block(0.8, 7.6, -4.6, 6.0, 1.3, 1.0, hair).block(0.7, 7.8, -4.75, 5.0, 0.45, 1.0, shine);
-        s.turned(0, 0, -34, 3.4, 6.9, -4.5);
-        s.block(3.6, 6.7, -4.55, 2.4, 1.3, 1.0, light).block(3.6, 6.95, -4.7, 1.8, 0.4, 1.0, shine);
-        s.turned(0, 0, 32, -3.1, 7.4, -4.4);
-        s.block(-3.3, 7.2, -4.5, 2.8, 1.3, 0.9, light).block(-3.3, 7.4, -4.65, 2.0, 0.4, 0.9, shine).straight();
+        if (LOOK == ThimbleFace.TODAY) {
+            int nose = s.plain(shade(SKIN, 1.1));
+            s.nose(2.75, 1.4, 0.7, 0.4, nose);
+            // the fringe: parted at her left, swept over in three fat waves, the last tucked behind her right temple
+            s.block(0, 7.9, -4.4, 8.6, 1.2, 0.9, hair);
+            s.turned(0, 0, -11, 0.6, 7.7, -4.5);
+            s.block(0.8, 7.6, -4.6, 6.0, 1.3, 1.0, hair).block(0.7, 7.8, -4.75, 5.0, 0.45, 1.0, shine);
+            s.turned(0, 0, -34, 3.4, 6.9, -4.5);
+            s.block(3.6, 6.7, -4.55, 2.4, 1.3, 1.0, light).block(3.6, 6.95, -4.7, 1.8, 0.4, 1.0, shine);
+            s.turned(0, 0, 32, -3.1, 7.4, -4.4);
+            s.block(-3.3, 7.2, -4.5, 2.8, 1.3, 0.9, light).block(-3.3, 7.4, -4.65, 2.0, 0.4, 0.9, shine).straight();
+        } else {
+            s.nose(2.75, 1.1, 0.5, 0.3, s.plain(shade(SKIN, 1.06)));
+            fringe(s, hair);
+        }
         for (int side = -1; side <= 1; side += 2) { // down beside her cheeks, curling in under them
             s.lobe(side * 4.35, 7.2, 1.2, -3.8, 1.35, 1.3, side * -0.25, side > 0 ? hair : light);
         }
@@ -326,6 +338,22 @@ final class ThimbleArt {
 
         hat(s, gold);
         return s;
+    }
+
+    /** The kinder faces' fringe: the same parting at her left, but two round locks that fall to her temples in a bow, no hard planks. */
+    private static void fringe(Sculpt s, int hair) {
+        s.block(0, 7.9, -4.4, 8.6, 1.2, 0.9, hair);
+        int soft = s.hair(0x4A2832, 0.7, 54);
+        int glow = s.hair(0x6B3B47, 0.6, 55);
+        s.tube(-4.35, soft, new double[]{1.6, 8.3, 0.6}, new double[]{0.2, 7.9, 0.75}, new double[]{-1.4, 7.6, 0.8},
+                new double[]{-2.8, 7.0, 0.8}, new double[]{-3.8, 6.1, 0.7}, new double[]{-4.3, 5.2, 0.5});
+        s.tube(-4.35, soft, new double[]{1.6, 8.3, 0.6}, new double[]{2.7, 7.6, 0.7}, new double[]{3.6, 6.7, 0.7},
+                new double[]{4.2, 5.7, 0.5});
+        // one soft light along each
+        s.tube(-5.0, glow, new double[]{-0.2, 8.0, 0.16}, new double[]{-1.4, 7.75, 0.2}, new double[]{-2.8, 7.15, 0.2},
+                new double[]{-3.7, 6.35, 0.14});
+        s.tube(-4.95, glow, new double[]{2.6, 7.75, 0.16}, new double[]{3.5, 6.85, 0.18}, new double[]{3.95, 6.2, 0.12});
+        s.straight();
     }
 
     /** The hat she has always worn: the tall pink cone leaning back, its gold band with the red stone, the veil from the tip. */

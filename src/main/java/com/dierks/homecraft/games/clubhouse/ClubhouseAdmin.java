@@ -42,6 +42,8 @@ import java.util.Locale;
  *   <li>{@code tv add [size]|remove|list} (0.60.0): the owner's own score TVs ({@link ClubTvs}): the live scores on
  *       the block face the admin looks at, inside the Clubhouse, kept through restarts and rebuilds; {@code tv list}
  *       also gives the Parlor video wall's corner blocks for a Collins screen.</li>
+ *   <li>{@code football ...} ({@link ParlorFootball}): real football games on the Parlor's big screen; only for the owner,
+ *       and in no list of words here.</li>
  *   <li>{@code generated}: back to the generated room (built and checked first).</li>
  *   <li>{@code rebuild confirm}: build the generated room again now and check it, claiming the box
  *       even with blocks in it (they are cleared).</li>
@@ -175,6 +177,15 @@ final class ClubhouseAdmin implements GameAdmin {
             }
             case "models" -> out.addAll(models(game.plugin() == null ? null : game.plugin().packModels()));
             case "tv" -> out.addAll(tv(sender, room, args));
+            case ParlorFootball.WORD -> { // the Parlor's: whoever may not know of it reads what any unknown word gets
+                if (!ParlorFootball.may(sender)) {
+                    out.addAll(HELP);
+                } else if (game.football() == null) {
+                    out.add(notRunning(closedWhy()));
+                } else {
+                    game.football().command(sender, args, room);
+                }
+            }
             case "spot" -> {
                 if (!(sender instanceof Player p)) {
                     out.add("&cOnly a player can do that - stand where it goes first.");
@@ -482,6 +493,13 @@ final class ClubhouseAdmin implements GameAdmin {
                 if (s.startsWith(last)) {
                     out.add(s);
                 }
+            }
+            if (!last.isEmpty() && ParlorFootball.WORD.startsWith(last) && ParlorFootball.may(sender)) {
+                out.add(ParlorFootball.WORD);
+            }
+        } else if (args[0].equalsIgnoreCase(ParlorFootball.WORD)) {
+            if (ParlorFootball.may(sender) && game.football() != null) {
+                out.addAll(game.football().tab(args));
             }
         } else if (args.length == 2 && args[0].equalsIgnoreCase("rebuild") && "confirm".startsWith(last)) {
             out.add("confirm");

@@ -1,0 +1,120 @@
+package com.dierks.homecraft.pack;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import org.junit.jupiter.api.Test;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The letters of the big screen's font: whole, all different, and as wide as the stage thinks they are. */
+class FootballArtTest {
+
+    private static final Map<String, byte[]> FILES = FootballArt.files(Set.of());
+
+    @Test
+    void theFontNamesItsPicturesAndEveryLetterOnce() throws Exception {
+        JsonObject font = JsonParser.parseString(new String(FILES.get("assets/hcm/font/football.json"), StandardCharsets.UTF_8)).getAsJsonObject();
+        Set<Integer> letters = new HashSet<>();
+        for (JsonElement e : font.getAsJsonArray("providers")) {
+            JsonObject p = e.getAsJsonObject();
+            if (p.get("type").getAsString().equals("space")) {
+                assertEquals(-FootballArt.CELL / 2 - 1, p.getAsJsonObject("advances").get(String.valueOf(FootballArt.BACK)).getAsInt());
+                continue;
+            }
+            byte[] png = FILES.get("assets/hcm/textures/" + p.get("file").getAsString().substring(4));
+            BufferedImage im = ImageIO.read(new ByteArrayInputStream(png));
+            JsonArray rows = p.getAsJsonArray("chars");
+            assertEquals(0, im.getHeight() % rows.size());
+            int high = im.getHeight() / rows.size();
+            assertEquals(high / 2, p.get("height").getAsInt());
+            assertTrue(p.get("ascent").getAsInt() <= p.get("height").getAsInt(), "the game refuses such a font");
+            for (int r = 0; r < rows.size(); r++) {
+                int[] row = rows.get(r).getAsString().codePoints().toArray();
+                assertEquals(0, im.getWidth() % row.length);
+                int wide = im.getWidth() / row.length;
+                assertTrue(wide <= 256 && high <= 256);
+                for (int c = 0; c < row.length; c++) {
+                    assertTrue(letters.add(row[c]), "a letter twice");
+                    boolean empty = true;
+                    boolean last = false;
+                    for (int y = 0; y < high; y++) {
+                        for (int x = 0; x < wide; x++) {
+                            boolean dot = im.getRGB(c * wide + x, r * high + y) >>> 24 != 0;
+                            empty &= !dot;
+                            last |= dot && x == wide - 1;
+                        }
+                    }
+                    assertTrue(empty && row[c] >= 0xE600 && row[c] < 0xE700 || last, "letter " + Integer.toHexString(row[c]) + " ends too soon, so it would be narrower");
+                }
+            }
+        }
+        for (int l = 0; l < FootballArt.LAYERS; l++) {
+            for (FootballArt.Pose p : FootballArt.Pose.values()) {
+                for (int d = 0; d < FootballArt.DIRS; d++) {
+                    assertTrue(letters.contains((int) FootballArt.man(l, p, d)));
+                }
+            }
+        }
+        for (int yard = -20; yard < 120; yard++) {
+            assertTrue(letters.contains((int) FootballArt.grass(yard)) && letters.contains((int) FootballArt.bare(yard)) && letters.contains((int) FootballArt.crowd(yard)));
+        }
+        for (char c : new char[]{FootballArt.SHADOW, FootballArt.RING, FootballArt.GOAL_LEFT, FootballArt.GOAL_RIGHT, FootballArt.ball(0), FootballArt.ball(2)}) {
+            assertTrue(letters.contains((int) c));
+        }
+    }
+
+    @Test
+    void everyManIsWholeInHisPicture() {
+        int[][] men = FootballArt.men();
+        int wide = FootballArt.CELL * FootballArt.DIRS;
+        for (FootballArt.Pose p : FootballArt.Pose.values()) {
+            for (int d = 0; d < FootballArt.DIRS; d++) {
+                int[] seen = new int[FootballArt.LAYERS];
+                for (int y = 0; y < FootballArt.CELL; y++) {
+                    for (int x = 0; x < FootballArt.CELL; x++) {
+                        int here = 0;
+                        for (int l = 0; l < FootballArt.LAYERS; l++) {
+                            if (men[l][(p.ordinal() * FootballArt.CELL + y) * wide + d * FootballArt.CELL + x] >>> 24 > 25) {
+                                here++;
+                                seen[l]++;
+                            }
+                        }
+                        assertTrue(here <= 1, "two colours on one spot");
+                        boolean edge = x == 0 || y == 0 || x == FootballArt.CELL - 1 || y == FootballArt.CELL - 1;
+                        assertFalse(edge && here > 0, p + " " + d + " is cut off");
+                    }
+                }
+                int needs = p == FootballArt.Pose.DOWN ? 1 : 12; // lying toward the camera his trousers are behind him
+                assertTrue(seen[FootballArt.SHIRT] > needs && seen[FootballArt.HELMET] > needs && (needs == 1 || seen[FootballArt.TROUSERS] > 4), p + " " + d);
+            }
+        }
+    }
+
+    @Test
+    void itIsInThePackAndADropInRepaintsASheet() {
+        Map<String, byte[]> all = PackModels.files(Set.of(), Set.of());
+        assertTrue(all.keySet().containsAll(FILES.keySet()));
+        String shirt = FootballArt.texturePath("shirt");
+        assertEquals(Set.of(shirt), FootballArt.repaintedBy(List.of("my-pack/" + shirt, "assets/hcm/textures/item/x.png")));
+        assertFalse(PackModels.files(Set.of(), Set.of(shirt)).containsKey(shirt));
+        assertEquals(Set.of(shirt), FootballArt.leftOut(Set.of(shirt, "card_ace_spades")));
+        assertArrayEquals(all.get(shirt), FootballArt.files(Set.of()).get(shirt));
+        assertEquals("%1$s", JsonParser.parseString(new String(all.get(PackModels.LANG_PATH), StandardCharsets.UTF_8)).getAsJsonObject().get(FootballArt.EITHER).getAsString());
+        long bytes = FILES.values().stream().mapToLong(b -> b.length).sum();
+        assertTrue(bytes < 200_000, bytes + " bytes in the pack");
+    }
+}

@@ -1,0 +1,209 @@
+package com.dierks.homecraft.football.tv;
+
+import com.dierks.homecraft.football.Play;
+import com.dierks.homecraft.football.Play.Side;
+import com.dierks.homecraft.football.feed.GameReader;
+import com.dierks.homecraft.football.feed.Tape;
+import com.dierks.homecraft.football.feed.Team;
+import com.dierks.homecraft.football.show.Choreographer;
+import com.dierks.homecraft.football.show.Show;
+import org.junit.jupiter.api.Test;
+
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.zip.GZIPInputStream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The television picture of real plays: nothing leaves the screen, the ball stays on it, and no end is told too early. */
+class PictureTest {
+
+    private static Tape tape(String name) throws Exception {
+        try (InputStream in = new GZIPInputStream(PictureTest.class.getResourceAsStream("/football/" + name + ".json.gz"))) {
+            return GameReader.game(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        }
+    }
+
+    private static Slot slot(Picture p, String name) {
+        return p.slots().stream().filter(s -> s.name().equals(name)).findFirst().orElseThrow();
+    }
+
+    private static String words(Picture p, String name) {
+        Slot s = slot(p, name);
+        return s.on() && s.look() instanceof Look.Words w ? w.text() : "";
+    }
+
+    @Test
+    void awholeGameStaysOnTheScreenAndSpoilsNothing() throws Exception {
+        for (String game : List.of("eagles_cardinals", "titans_bengals_overtime")) {
+            Tape t = tape(game);
+            Picture picture = new Picture(t.home(), t.away());
+            int slots = picture.slots().size();
+            int home = 0;
+            int away = 0;
+            long looked = 0;
+            long unseen = 0;
+            for (Play p : t.plays()) {
+                Show show = Choreographer.show(p, null);
+                picture.play(Picture.ready(p, show, home, away));
+                for (double at = 0; at < show.length() + 1; at += 0.1) {
+                    picture.at(at);
+                    for (Slot s : picture.slots()) {
+                        if (s.on()) {
+                            inside(p, s);
+                        }
+                    }
+                    if (p.kind().acted()) {
+                        looked++;
+                        Slot ball = slot(picture, "ball");
+                        // high in the air it may leave the picture over the top, as on television
+                        unseen += ball.on() || slot(picture, "shadow").on() ? 0 : 1;
+                        if (at < show.overAt()) {
+                            assertEquals(String.valueOf(home), words(picture, "score 1"), p.text());
+                            assertEquals(String.valueOf(away), words(picture, "score 0"), p.text());
+                            assertEquals("", words(picture, "words"), p.text());
+                        }
+                    }
+                }
+                assertTrue(p.text().endsWith(words(picture, "words").replace('\n', ' ')) && !words(picture, "words").isEmpty(), p.text());
+                assertEquals(String.valueOf(p.homeScore()), words(picture, "score 1"), p.text());
+                assertEquals(String.valueOf(p.awayScore()), words(picture, "score 0"), p.text());
+                home = p.homeScore();
+                away = p.awayScore();
+            }
+            assertEquals(slots, picture.slots().size());
+            assertTrue(slots <= 110, slots + " things to draw");
+            assertTrue(unseen < looked / 100, "the ball is off the screen " + unseen + " of " + looked);
+        }
+    }
+
+    private static void inside(Play p, Slot s) {
+        String what = s.name() + " in " + p.text() + ": " + s.x() + " " + s.y() + " " + s.w() + " " + s.h();
+        assertTrue(Double.isFinite(s.x() + s.y() + s.w() + s.h() + s.deep()), what);
+        assertTrue(s.w() > 0 && s.h() > 0 && s.w() < 100 && s.h() < 100, what);
+        assertTrue(s.deep() > 0.1 && s.deep() < 0.2, what);
+        if (s.look() instanceof Look.Plain) {
+            assertTrue(s.x() >= -0.11 && s.x() + s.w() <= Picture.WIDE + 0.11, what);
+            assertTrue(s.y() >= -0.05 && s.y() + s.h() <= Picture.HIGH + 0.05, what);
+        } else if (s.look() instanceof Look.Man || s.name().equals("ball")) {
+            assertTrue(s.x() > -0.2 && s.x() < Picture.WIDE + 0.2 && s.y() > 0.4 && s.y() < Picture.HIGH, what);
+        } else if (s.look() instanceof Look.Words w && !w.text().isEmpty() && s.turn() == 0) {
+            double half = 0;
+            for (String row : w.text().split("\n")) {
+                half = Math.max(half, Fonts.wide(row) / 80 * s.w());
+            }
+            assertTrue(s.x() - half > -0.15 && s.x() + half < Picture.WIDE + 0.15, what);
+        }
+    }
+
+    @Test
+    void theExtraPointIsNotToldBeforeItIsKicked() throws Exception {
+        assertEquals("Burrow pass deep middle to Chase for 30 yards, TOUCHDOWN.",
+                Picture.beforeThePoint("Burrow pass deep middle to Chase for 30 yards, TOUCHDOWN. The extra point is good."));
+        assertEquals("Ward, TOUCHDOWN.", Picture.beforeThePoint("Ward, TOUCHDOWN. Two-point try by a pass: good!"));
+        assertEquals("Ward, TOUCHDOWN. Penalty on the Bengals.",
+                Picture.beforeThePoint("Ward, TOUCHDOWN. Two-point try by a run: no good. Penalty on the Bengals."));
+        int seen = 0;
+        Tape t = tape("eagles_cardinals");
+        for (Play p : t.plays()) {
+            Show show = Choreographer.show(p, null);
+            if (show.extraAt() < 0) {
+                continue;
+            }
+            seen++;
+            Picture picture = new Picture(t.home(), t.away());
+            boolean home = p.td() == Side.HOME;
+            picture.play(Picture.ready(p, show, p.homeScore() - (home ? 7 : 0), p.awayScore() - (home ? 0 : 7)));
+            picture.at(show.extraAt() - 0.1);
+            assertFalse(words(picture, "words").contains("extra point"), p.text());
+            if (p.xp() == Play.Extra.GOOD) {
+                assertEquals(String.valueOf((home ? p.homeScore() : p.awayScore()) - 1), words(picture, home ? "score 1" : "score 0"));
+            }
+        }
+        assertTrue(seen > 5);
+    }
+
+    @Test
+    void whoGetsTheBallIsNotNamedBeforeHeHasIt() throws Exception {
+        Tape t = tape("titans_bengals_overtime");
+        int passes = 0;
+        for (Play p : t.plays()) {
+            if (p.kind() != Play.Kind.PASS || p.who().size() < 2) {
+                continue;
+            }
+            passes++;
+            Show show = Choreographer.show(p, null);
+            double caught = show.cues().stream().filter(c -> c.what() == com.dierks.homecraft.football.show.Cue.What.CATCH && c.t() > show.snapAt() + 0.6)
+                    .mapToDouble(com.dierks.homecraft.football.show.Cue::t).findFirst().orElse(0);
+            Picture picture = new Picture(t.home(), t.away());
+            picture.play(Picture.ready(p, show, 0, 0));
+            for (double at = 0; at < caught - 0.05; at += 0.1) {
+                picture.at(at);
+                assertFalse(words(picture, "name").equals(p.who().get(1)) && !p.who().get(0).equals(p.who().get(1)), p.text());
+            }
+        }
+        assertTrue(passes > 20);
+    }
+
+    /** The far side of a glide is right only when a stripe that went out on one side isn't the one coming in on the other. */
+    @Test
+    void whatSlidesOutIsNotWhatGlidesInOnTheOtherSide() throws Exception {
+        Tape t = tape("eagles_cardinals");
+        Picture picture = new Picture(t.home(), t.away());
+        for (Play p : t.plays().subList(0, 60)) {
+            Show show = Choreographer.show(p, null);
+            picture.play(Picture.ready(p, show, 0, 0));
+            Map<String, double[]> was = new java.util.HashMap<>();
+            for (double at = 0; at < show.length(); at += 0.1) {
+                double now = at;
+                picture.at(at);
+                boolean cut = show.cues().stream().anyMatch(c -> c.what() == com.dierks.homecraft.football.show.Cue.What.CUT && c.t() > now - 0.11 && c.t() <= now + 1e-9);
+                for (Slot s : picture.slots()) {
+                    double[] old = was.get(s.name());
+                    boolean slides = s.name().startsWith("line") || s.name().startsWith("ten yards") || s.name().startsWith("crowd") || s.name().startsWith("man");
+                    if (!cut && s.on() && old != null && old[1] == s.which() && slides) {
+                        assertTrue(Math.abs(s.x() - old[0]) < 1.4, s.name() + " jumps from " + old[0] + " to " + s.x() + " at " + at + " in " + p.text());
+                    }
+                    was.put(s.name(), s.on() ? new double[]{s.x(), s.which()} : null);
+                }
+            }
+        }
+    }
+
+    @Test
+    void everyTeamCanBeToldFromEveryOther() {
+        Map<String, Kit> all = Kit.all();
+        assertEquals(32, all.size());
+        List<String> alike = new ArrayList<>();
+        for (Map.Entry<String, Kit> home : all.entrySet()) {
+            Kit h = home.getValue();
+            assertTrue(Kit.apart(h.shirt(), Kit.WHITE) > 200, home.getKey() + "'s shirt is hardly a colour beside the visitors' white");
+            assertTrue(Kit.apart(h.shirt(), h.second()) > 120, home.getKey() + "'s numbers can't be seen on the shirt");
+            assertTrue(Kit.apart(h.shirt(), 0x3F7A34) > 80 && Kit.apart(h.shirt(), 0x4A8A3D) > 80, home.getKey() + "'s shirt is lost in the grass");
+            for (Map.Entry<String, Kit> away : all.entrySet()) {
+                if (!home.getKey().equals(away.getKey()) && Kit.apart(Kit.strip(away.getValue(), h), h.shirt()) < Kit.ALIKE) {
+                    alike.add(away.getKey() + " at " + home.getKey());
+                }
+            }
+        }
+        assertEquals(List.of(), alike);
+        Team odd = new Team("1", "XYZ", "Oddballs", "The Oddballs", 0x123456, 0x123457);
+        assertEquals(0xFFFFFF, Kit.home(odd).second());
+    }
+
+    @Test
+    void aPlayIsFoundByNumberOrByAWord() throws Exception {
+        Tape t = tape("eagles_cardinals");
+        assertTrue(t.plays().get(FootballTv.find(t, -1, "")).kind().acted());
+        assertEquals(4, FootballTv.find(t, 4, ""));
+        assertEquals(-1, FootballTv.find(t, t.plays().size(), ""));
+        assertTrue(t.plays().get(FootballTv.find(t, -1, "touchdown")).text().contains("TOUCHDOWN"));
+        assertEquals(Play.Kind.KICKOFF, t.plays().get(FootballTv.find(t, -1, "kickoff")).kind());
+        assertEquals(-1, FootballTv.find(t, -1, "unicorn"));
+    }
+}

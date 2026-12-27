@@ -180,6 +180,7 @@ permissions:
       hcm.clubhouse.secretroom: true
       hcm.clubhouse.parlor: true
       hcm.games.money: true
+      hcm.football: true
       hcm.graves.admin: true
       hcm.market.order: true
       hcm.market.buy: true
@@ -296,6 +297,10 @@ permissions:
       It also needs hcm.games.chance and the way into the Parlor. The day's limit, the chips and the
       switch are set with /hcm games parlor.
     default: false
+  hcm.football:
+    description: >-
+      For the owner: /hcm games clubhouse football. It also needs hcm.games.admin and hcm.clubhouse.parlor.
+    default: op
   hcm.games.admin:
     description: >-
       Run the Games (/hcm games): status, time-trial and golf courses, the featured game, a

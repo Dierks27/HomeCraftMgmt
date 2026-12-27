@@ -90,6 +90,9 @@ import java.util.zip.ZipFile;
  * pictures, {@code assets/hcm/textures/block/machine/<name>_<n>.png}, under the same rules (a PNG at the same pack path
  * repaints one; a drop-in item definition replaces the whole machine).
  *
+ * <p><b>The Parlor's big screen</b> ({@link FootballArt}): a font of little footballers, grass and a crowd,
+ * {@code assets/hcm/font/football.json} with its pictures (a PNG at the same path repaints a sheet).
+ *
  * <p>All on the main thread; a few hundred small files, the pictures painted once.
  */
 public final class PackModels {
@@ -165,6 +168,7 @@ public final class PackModels {
         out.putAll(PlayArt.files(owners, repainted)); // 0.68.1
         out.putAll(CastleArt.files(owners, repainted)); // Rosebell Castle
         out.putAll(PeopleArt.files(owners, repainted)); // Santa, Lady Thimble and the others
+        out.putAll(FootballArt.files(repainted)); // the letters of the Parlor's big screen
         return out;
     }
 
@@ -184,9 +188,11 @@ public final class PackModels {
      * {@code jade.modName.<namespace>} before it falls back to that. English is every language's fallback, so one
      * file serves them all. (Jade's tooltip only: an item HCM makes from a vanilla one is still "Minecraft" to Jade
      * and to JEI, which go by the item's own id.)
+     *
+     * <p>And {@link FootballArt#EITHER}: "the first of two", written so that whoever has not got this file reads the second.
      */
     static byte[] lang() {
-        return ("{\"jade.modName." + MOD_NAMESPACE + "\":\"" + MOD_NAME + "\"}\n").getBytes(StandardCharsets.UTF_8);
+        return ("{\"jade.modName." + MOD_NAMESPACE + "\":\"" + MOD_NAME + "\",\"" + FootballArt.EITHER + "\":\"%1$s\"}\n").getBytes(StandardCharsets.UTF_8);
     }
 
     /**
@@ -508,6 +514,9 @@ public final class PackModels {
             for (String path : PeopleArt.leftOut(owners, repainted)) { // the people's
                 Files.deleteIfExists(folder.resolve(path));
             }
+            for (String path : FootballArt.leftOut(repainted)) { // the big screen's letters
+                Files.deleteIfExists(folder.resolve(path));
+            }
         } catch (IOException e) {
             throw new IllegalStateException("writing " + folder + ": " + e.getMessage(), e);
         }
@@ -619,6 +628,7 @@ public final class PackModels {
                 pictures.addAll(CastleArt.repaintedBy(paths)); // Rosebell Castle (the same)
                 pictures.addAll(PeopleArt.repaintedBy(paths)); // the people (the same)
                 pictures.addAll(MachineArt.repaintedBy(paths)); // the machines (keyed by the pack path)
+                pictures.addAll(FootballArt.repaintedBy(paths)); // the big screen's letters (the same)
                 seen.put(name, new Seen(stamp, good, pictures));
                 out.addAll(good);
                 repaints.addAll(pictures);

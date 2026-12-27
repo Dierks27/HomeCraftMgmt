@@ -55,7 +55,8 @@ public final class FootballArt {
     /** A digit on a shirt, pixels. */
     static final int DIGIT_W = 3;
     static final int DIGIT_H = 5;
-    private static final int DIGIT_CELL = 10;
+    private static final int DIGIT_CELL = 5;
+    private static final int SIGNS = 32;
 
     /** Pixels to a yard in the grass and the crowd, and how high their pictures are. */
     public static final int YARD = 8;
@@ -126,7 +127,8 @@ public final class FootballArt {
     /**
      * A number on a footballer's shirt, to be written after his last letter and to be tinted: it ends where it began. It always
      * lies flat toward us, on his back, his breast or his shoulder, or nobody could read it. At most two digits; {@code patch}
-     * is the piece of shirt under them, for the arms and the helmet are often in the way.
+     * is the piece of shirt round them, for the arms and the helmet are often in the way. The digits are cut out of the patch:
+     * the game writes letters in any order it likes, and nothing may lie on something else.
      */
     public static String number(String digits, Pose pose, int dir, boolean patch) {
         int n = digits.length();
@@ -134,21 +136,17 @@ public final class FootballArt {
             return "";
         }
         int[] at = CHEST[pose.ordinal()][Math.floorMod(dir, DIRS)];
-        int row = NUMBERS + (at[1] - TOP) * 16;
-        int x = at[0] - (n * (DIGIT_W + 1)) / 2 - (patch ? 1 : 0); // pixels; the cursor stands behind his last letter, 21 points on
-        StringBuilder b = new StringBuilder().append(step(x - CELL - 2));
-        int gone = 0;
+        int row = NUMBERS + (at[1] - TOP) * SIGNS;
+        int wide = DIGIT_W + 1;
+        int x = at[0] - n * wide / 2; // pixels; the cursor stands behind his last letter, 21 points on
+        StringBuilder b = new StringBuilder().append(step(x - CELL - 2 - (patch ? 1 : 0)));
         if (patch) {
-            b.append((char) (row + 9 + n));
-            gone = after(n * (DIGIT_W + 1) + 1);
-        } else {
-            for (int i = 0; i < n; i++) {
-                b.append((char) (row + digits.charAt(i) - '0'));
-                gone += DIGIT_W + 1;
-                b.append(step(DIGIT_W + 1 - after(DIGIT_W + 1)));
-            }
+            b.append((char) (row + 20)).append(step(1 - after(1)));
         }
-        return b.append(step(CELL + 2 - x - gone)).toString();
+        for (int i = 0; i < n; i++) {
+            b.append((char) (row + digits.charAt(i) - '0' + (patch ? 10 : 0))).append(step(wide - after(wide)));
+        }
+        return b.append(step(CELL + 2 - x - n * wide)).toString();
     }
 
     /** How far the game goes on after a letter so many pixels wide, in half points. */
@@ -275,8 +273,8 @@ public final class FootballArt {
             out.put(texturePath(sheet), DressArt.png(men[l], CELL * DIRS, CELL * PLAYER.size()));
             provider(font, sheet, FEET / 2 - 2, CELL / 2, MEN + l * 0x100, DIRS, PLAYER.size());
         }
-        out.put(texturePath("numbers"), DressArt.png(numbers(), 16 * DIGIT_CELL, CELL * TOPS));
-        provider(font, "numbers", FEET / 2 - 2, CELL / 2, NUMBERS, 16, TOPS);
+        out.put(texturePath("numbers"), DressArt.png(numbers(), SIGNS * DIGIT_CELL, CELL * TOPS));
+        provider(font, "numbers", FEET / 2 - 2, CELL / 2, NUMBERS, SIGNS, TOPS);
         out.put(texturePath("grass"), DressArt.png(grassSheet(), YARD * 16, GRASS_HIGH * 3));
         provider(font, "grass", GRASS_HIGH / 2, GRASS_HIGH / 2, GRASS, 16, 3);
         int[][] crowd = crowdSheets();
@@ -765,28 +763,28 @@ public final class FootballArt {
     private static final String[] SMALL = {"####.##.##.####", ".#.##..#..#.###", "###..#####..###", "###..#.##..####", "#.##.####..#..#",
             "####..###..####", "####..####.####", "###..#..#.#..#.", "####.#####.####", "####.####..####"};
 
+    /** In every row: the ten digits, the ten pieces of shirt they are cut out of (with the gap behind them), and its left edge. */
     private static int[] numbers() {
-        int w = 16 * DIGIT_CELL;
+        int w = SIGNS * DIGIT_CELL;
         int[] px = new int[w * CELL * TOPS];
         for (int row = 0; row < TOPS; row++) {
             int top = row * CELL + TOP + row;
             for (int d = 0; d < 10; d++) {
-                for (int i = 0; i < DIGIT_W * DIGIT_H; i++) {
-                    if (SMALL[d].charAt(i) == '#') {
-                        dot(px, w, d * DIGIT_CELL + i % DIGIT_W, top + i / DIGIT_W, 0xFFFFFFFF);
+                for (int y = -1; y <= DIGIT_H; y++) {
+                    for (int x = 0; x <= DIGIT_W; x++) {
+                        boolean inside = y >= 0 && y < DIGIT_H;
+                        boolean on = inside && x < DIGIT_W && SMALL[d].charAt(y * DIGIT_W + x) == '#';
+                        if (on) {
+                            dot(px, w, d * DIGIT_CELL + x, top + y, 0xFFFFFFFF);
+                        } else if (inside || x < DIGIT_W) {
+                            dot(px, w, (10 + d) * DIGIT_CELL + x, top + y, 0xFFF6F6F6);
+                        }
                     }
                 }
                 px[(row * CELL + CELL - 1) * w + d * DIGIT_CELL + DIGIT_W] = 0x01000000;
             }
-            for (int n = 1; n <= 2; n++) { // the patches, their corners off
-                int wide = n * (DIGIT_W + 1) + 1;
-                for (int y = -1; y <= DIGIT_H; y++) {
-                    for (int x = 0; x < wide; x++) {
-                        if ((y >= 0 && y < DIGIT_H) || x > 0 && x < wide - 1) {
-                            dot(px, w, (9 + n) * DIGIT_CELL + x, top + y, y < 1 ? 0xFFFFFFFF : 0xFFF0F0F0);
-                        }
-                    }
-                }
+            for (int y = 0; y < DIGIT_H; y++) {
+                dot(px, w, 20 * DIGIT_CELL, top + y, 0xFFF6F6F6);
             }
         }
         return px;

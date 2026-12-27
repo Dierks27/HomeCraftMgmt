@@ -22,18 +22,19 @@ public sealed interface Look {
             List<Part> out = new ArrayList<>();
             for (int l = 0; l < FootballArt.LAYERS; l++) {
                 String letter = String.valueOf(FootballArt.man(l, pose, dir));
-                out.add(new Part(l == 0 ? letter : FootballArt.BACK + letter, tint[l]));
+                out.add(new Part(l == 0 ? letter : FootballArt.BACK + letter, tint[l], false));
             }
             String on = FootballArt.number(number, pose, dir, false);
             if (!on.isEmpty()) {
-                out.add(new Part(FootballArt.number(number, pose, dir, true), kit.shirt()));
-                out.add(new Part(on, kit.number()));
+                out.add(new Part(FootballArt.number(number, pose, dir, true), kit.shirt(), true));
+                out.add(new Part(on, kit.number(), true));
             }
             return out;
         }
     }
 
-    record Part(String letters, int rgb) {
+    /** @param before nearer to us than the others, whatever is written first */
+    record Part(String letters, int rgb, boolean before) {
     }
 
     /** Written words; {@code ground} is the colour behind them, 0xAARRGGBB, or 0 for none. */

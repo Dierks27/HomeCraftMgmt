@@ -3641,3 +3641,24 @@ unicorn:
   # six blocks, hurt beyond that), so it is no free way down a cliff in survival. true: a rider on
   # it never takes fall damage at all, which is kinder to a small child and an advantage to anyone else.
   soft_landing: false
+
+# ---------------------------------------------------------------------
+#  Snow angels
+#  Tap snow twice (or hold the button) with empty hands and you flop down
+#  on your back, wave your arms and legs, and get up beside your angel. Its
+#  print stays until its snow is gone, new snow has covered it or its days
+#  are up. Lying down near somebody else's angel puts yours beside it, with
+#  a heart between the two. Also /hcm angel. Works on snow layers and snow
+#  blocks outside, in the snow the wand's Snow spell leaves on a lawn, and
+#  in the Hub's snowy square; not in other HCM games. No block is changed
+#  and nobody's things are touched. One click with empty hands does nothing.
+#  Hitting the wand's snow with a shovel sweeps it away.
+#  Admins: /hcm angel clear [blocks] | status.
+# ---------------------------------------------------------------------
+snow_angels:
+  enabled: true                 # false: none can be made, and the ones there are not shown
+  tap: true                     # false: only /hcm angel lies down, a tap on snow never does
+  wand_snow: true               # the wand's Snow spell leaves a little snow to lie in (a picture; it melts after 3 minutes, or 3 days with an angel in it)
+  days: 7                       # how long an angel stays at most (1-60)
+  per_player: 12                # how many one player has at most (1-100); the oldest goes first
+  per_chunk: 6                  # how many lie in one chunk at most (1-40); the oldest goes first

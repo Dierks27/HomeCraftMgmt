@@ -1131,6 +1131,25 @@ public final class Database {
                 planted_at INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY (world, x, y, z)
             )
+            """,
+            // v45 — snow angels: one row per angel. x/y/z is its middle on the snow, yaw the way its head points, size how
+            //   big its maker was; made in epoch millis, snowed how many seconds snow has fallen on it since. snow is what
+            //   it lies in: NULL for real snow, 'square' for the Hub's snowy square, else the cells of the wand's snow.
+            """
+            CREATE TABLE IF NOT EXISTS snow_angels (
+                id     INTEGER PRIMARY KEY AUTOINCREMENT,
+                world  TEXT    NOT NULL,
+                x      REAL    NOT NULL,
+                y      REAL    NOT NULL,
+                z      REAL    NOT NULL,
+                yaw    REAL    NOT NULL,
+                size   REAL    NOT NULL DEFAULT 1,
+                owner  TEXT    NOT NULL,
+                dress  INTEGER NOT NULL DEFAULT 0,
+                made   INTEGER NOT NULL,
+                snowed INTEGER NOT NULL DEFAULT 0,
+                snow   TEXT
+            )
             """
     };
 

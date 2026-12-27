@@ -17,11 +17,12 @@ import java.util.List;
  * @param stoppers  who made the tackle or the sack, broke up the pass, pushed him out; the first did most of it. May be empty
  * @param snapper   who snapped a kick, or null
  * @param holder    who held it, or null
+ * @param trying    who made the try after the touchdown, or null when there was none or nobody says
  */
 public record Facts(String action, Out out, boolean blocked, boolean keeps, boolean scrambles, List<Named> men, List<Named> stoppers,
-                    Named snapper, Named holder) {
+                    Named snapper, Named holder, Try trying) {
 
-    public static final Facts NONE = new Facts("", Out.NO, false, false, false, List.of(), List.of(), null, null);
+    public static final Facts NONE = new Facts("", Out.NO, false, false, false, List.of(), List.of(), null, null, null);
 
     public enum Out {
         NO,
@@ -37,6 +38,20 @@ public record Facts(String action, Out out, boolean blocked, boolean keeps, bool
     public record Named(String name, Side side) {
     }
 
+    /**
+     * The try after a touchdown.
+     *
+     * @param men     the kicker; or the runner; or passer and catcher
+     * @param pass    a two-point try through the air
+     * @param keeps   the quarterback ran it in himself
+     * @param blocked the kick was blocked
+     */
+    public record Try(List<Named> men, boolean pass, boolean keeps, boolean blocked, Named snapper, Named holder) {
+        public Try {
+            men = List.copyOf(men);
+        }
+    }
+
     public Facts {
         men = List.copyOf(men);
         stoppers = List.copyOf(stoppers);
@@ -44,10 +59,14 @@ public record Facts(String action, Out out, boolean blocked, boolean keeps, bool
 
     /** With only what a play made up by hand may want to say. */
     public static Facts of(Out out, boolean keeps) {
-        return new Facts("", out, false, keeps, false, List.of(), List.of(), null, null);
+        return new Facts("", out, false, keeps, false, List.of(), List.of(), null, null, null);
     }
 
     public Facts keeping(boolean himself) {
-        return himself == keeps ? this : new Facts(action, out, blocked, himself, scrambles, men, stoppers, snapper, holder);
+        return himself == keeps ? this : new Facts(action, out, blocked, himself, scrambles, men, stoppers, snapper, holder, trying);
+    }
+
+    public Facts trying(Try after) {
+        return new Facts(action, out, blocked, keeps, scrambles, men, stoppers, snapper, holder, after);
     }
 }

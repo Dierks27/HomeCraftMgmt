@@ -11,11 +11,14 @@ import java.util.regex.Pattern;
 /**
  * The scorers' sentence about one play, taken apart: what happened, the flags, the try after a touchdown. The part about
  * reviews and injuries is dropped, and when a call was REVERSED only what comes after that word counts.
+ *
+ * <p>The play itself ends where the first flag or the try begins, and with the word touchdown: a flag may be called "Illegal
+ * Block", "Fair Catch Interference" or "Player Out of Bounds on Kick" without anything of the kind in the play.
  */
 final class Sentence {
 
     /** "J.Burrow", "A.St. Brown", "L.Van Ness", "Ji.Horn", "J.Smith-Njigba". */
-    static final String NAME = "(?<![A-Za-z.])[A-Z][A-Za-z']{0,3}\\.(?:St\\. ?|Van |Vander |Von |De |La )?[A-Z][A-Za-z'\u2019]*(?:-[A-Z][A-Za-z'\u2019]*)*";
+    static final String NAME = "(?<![A-Za-z.])[A-Z][A-Za-z']{0,3}\\.(?:St\\. ?|Van |Vander |Von |De |La |van (?:den |der )?|de |da )?[A-Z][A-Za-z'\u2019]*(?:-[A-Z][A-Za-z'\u2019]*)*";
     /** "IND 35", "KC -1" or just "50". */
     static final String SPOT = "(?:[A-Z]{2,3} -?\\d{1,3}|50\\b)";
 
@@ -37,7 +40,7 @@ final class Sentence {
     record Flag(String team, String player, String foul, int yards, String from, boolean declined, boolean offsetting, boolean noPlay) {
     }
 
-    /** What happened, names and places as they were written; empty when only a flag was. */
+    /** What happened, names and places as they were written, and no word of flags or the try; empty when only a flag was. */
     final String action;
     final List<Flag> flags = new ArrayList<>();
     /** The play does not count. */
@@ -46,6 +49,8 @@ final class Sentence {
     final Extra extra;
     /** The two-point try in the scorers' words, or empty. */
     final String twoTry;
+    /** All that is said about the try, a kick or not. */
+    final String wholeTry;
     /** The try was run back for two points the other way. */
     final boolean runBack;
 
@@ -77,6 +82,7 @@ final class Sentence {
         String tries = tryOnly.isEmpty() ? all : tryOnly;
         Extra x = Extra.NONE;
         String two = "";
+        String whole = "";
         Matcher other = OTHER_WAY.matcher(tries);
         runBack = other.find() && "SUCCEEDS".equals(other.group(2));
         tries = OTHER_WAY.matcher(tries).replaceAll(" ");
@@ -84,23 +90,28 @@ final class Sentence {
         Matcher m = TWO_TRY.matcher(tries);
         if (m.find()) {
             two = m.group(1).trim();
+            whole = m.group();
             boolean done = "SUCCEEDS".equals(m.group(2)) || m.group(2) == null && two.contains(" is complete");
             x = done ? Extra.TWO : m.group(2) == null && two.isEmpty() ? Extra.NONE : Extra.TWO_MISS;
         } else {
             m = KICK_TRY.matcher(tries);
             if (m.find()) {
                 x = m.group(2).trim().toUpperCase(Locale.ROOT).startsWith("GOOD") ? Extra.GOOD : Extra.MISS;
+                whole = m.group();
             }
         }
         extra = x;
         twoTry = two;
+        wholeTry = whole;
         all = KICK_TRY.matcher(TWO_TRY.matcher(all).replaceAll(" ")).replaceAll(" ");
 
         StringBuilder rest = new StringBuilder();
         boolean off = false;
         Matcher f = FLAG.matcher(all);
         int at = 0;
+        int first = -1;
         while (f.find(at)) {
+            first = first < 0 ? f.start() : first;
             rest.append(all, at, f.start()).append(' ');
             Matcher stop = STOP.matcher(all).region(f.end(), all.length()); // a flag is one sentence
             int end = stop.find() ? stop.end() : all.length();
@@ -111,8 +122,14 @@ final class Sentence {
         }
         rest.append(all.substring(at));
         noPlay = off;
-        action = tidy(rest.toString());
+        String play = flags.isEmpty() ? all : all.substring(0, first);
+        if (play.replaceAll("\\([^)]*\\)", "").isBlank()) {
+            play = rest.toString(); // told after its flag
+        }
+        action = tidy(TO_THE_TOUCHDOWN.matcher(play).replaceFirst("$1"));
     }
+
+    private static final Pattern TO_THE_TOUCHDOWN = Pattern.compile("(TOUCHDOWN(?: NULLIFIED(?: by Penalty)?)?\\.?).*", Pattern.DOTALL);
 
     private static boolean isTry(String s) {
         return s.contains("TWO-POINT") || s.contains("extra point") || s.contains("ATTEMPT SUCCEEDS") || s.contains("ATTEMPT FAILS");

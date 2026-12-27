@@ -63,7 +63,7 @@ final class Wording {
     }
 
     /** The scorers' words, made readable. */
-    private static String told(String action, Kind kind, TapeMaker tape) {
+    static String told(String action, Kind kind, TapeMaker tape) {
         Matcher brief = Pattern.compile("^(.+) Safety\\.?$").matcher(action);
         if (brief.find()) {
             return "SAFETY (" + Sentence.shortName(brief.group(1)) + ").";
@@ -73,7 +73,7 @@ final class Wording {
                 .replace("to end zone", "into the end zone").replace(", Touchback", ", touchback");
         t = t.replaceAll("(" + Sentence.NAME + ") \\(didn't try to advance\\) to (" + Sentence.SPOT + ")(?: for no gain)?", "$1 falls on it at $2");
         // "X to GB 14 for no gain" after he picked it off there says nothing new
-        t = t.replaceAll("(?<=\\.) " + Sentence.NAME + " (?:to|(?:pushed|ran) ob at) " + Sentence.SPOT + " for no gain(?: \\([^)]*\\))?\\.?", "");
+        t = t.replaceAll("(?<=\\.) " + Sentence.NAME + " to " + Sentence.SPOT + " for no gain(?: \\([^)]*\\))?\\.?", "");
         t = t.replaceAll("(?<=\\. )(" + Sentence.NAME + ") for (-?\\d+) yards?, TOUCHDOWN", "$1 runs it back $2 yards, TOUCHDOWN");
         // who broke up the pass or sacked him is worth a word, who made the tackle is not
         if (kind == Kind.INCOMPLETE) {
@@ -84,7 +84,10 @@ final class Wording {
         }
         t = t.replaceAll(" ?\\((?!Shotgun|No Huddle)[^)]*\\)", "").replaceAll(" ?\\[[^\\]]*\\]", "");
         t = t.replaceAll(",? (?:Center|Holder)-" + Sentence.NAME, "");
-        t = t.replaceAll("(?:pushed|ran) ob at (" + Sentence.SPOT + ")( for (?:-?\\d+ yards?|no gain))?", "to $1$2, out of bounds");
+        t = t.replaceAll("pushed ob at (" + Sentence.SPOT + ")( for (?:-?\\d+ yards?|no gain))?", "to $1$2, pushed out of bounds")
+                .replaceAll("ran ob at (" + Sentence.SPOT + ")( for (?:-?\\d+ yards?|no gain))?", "to $1$2, out of bounds")
+                .replaceAll("sacked( by [^ ]+)? ob at (" + Sentence.SPOT + ")( for (?:-?\\d+ yards?|no gain))?", "sacked$1 at $2$3, out of bounds")
+                .replaceAll("\\bob\\b", "out of bounds");
         t = t.replace("ball out of bounds", "the ball goes out of bounds");
         t = t.replace("RECOVERED", "recovered").replaceAll("(?<=\\. )FUMBLES", "Fumbles").replace("FUMBLES", "fumbles")
                 .replace("MUFFS catch", "muffs the catch").replace("(Aborted) ", "")

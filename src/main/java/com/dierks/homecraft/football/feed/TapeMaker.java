@@ -1,5 +1,8 @@
 package com.dierks.homecraft.football.feed;
 
+import com.dierks.homecraft.football.Facts;
+import com.dierks.homecraft.football.Facts.Named;
+import com.dierks.homecraft.football.Facts.Out;
 import com.dierks.homecraft.football.Play;
 import com.dierks.homecraft.football.Play.Extra;
 import com.dierks.homecraft.football.Play.Kind;
@@ -40,20 +43,20 @@ final class TapeMaker {
     /** The kinds of row whose ball went to the other side: a fumble, one after a sack, one carried in. */
     private static final Set<Integer> LOST = Set.of(29, 80, 39);
 
-    private static final String N = "(" + Sentence.NAME + ")";
-    private static final Pattern PASS = Pattern.compile(N + " pass(?: (incomplete))?(?: (short|deep))?(?: (left|right|middle))?"
+    static final String N = "(" + Sentence.NAME + ")";
+    static final Pattern PASS = Pattern.compile(N + " pass(?: (incomplete))?(?: (short|deep))?(?: (left|right|middle))?"
             + "(?: intended for " + N + ")?(?: to " + N + ")?");
-    private static final Pattern SACK = Pattern.compile(N + " (?:is |was )?sacked");
-    private static final Pattern RUN = Pattern.compile(N + " (scrambles |rushes )?(?:(left|right) (end|tackle|guard)|(up the middle))");
+    static final Pattern SACK = Pattern.compile(N + " (?:is |was )?sacked");
+    static final Pattern RUN = Pattern.compile(N + " (scrambles |rushes )?(?:(left|right) (end|tackle|guard)|(up the middle))");
     private static final Pattern PLAIN_RUN = Pattern.compile(N + " (?:scrambles |rushes )?(?:to |pushed ob |ran ob |for )");
-    private static final Pattern KNEEL = Pattern.compile(N + " (?:kneels|takes a knee)");
-    private static final Pattern SPIKE = Pattern.compile(N + " spiked the ball");
+    static final Pattern KNEEL = Pattern.compile(N + " (?:kneels|takes a knee)");
+    static final Pattern SPIKE = Pattern.compile(N + " spiked the ball");
     private static final Pattern KICK = Pattern.compile(N + " kicks (onside )?(-?\\d+) yards?(?: from (" + Sentence.SPOT + "))?");
     private static final Pattern PUNT = Pattern.compile(N + " punts (-?\\d+) yards?");
     private static final Pattern BLOCKED_PUNT = Pattern.compile("(?:" + N + " )?punt is BLOCKED");
     private static final Pattern GOAL = Pattern.compile(N + " (\\d+) yard (?:fair catch free kick )?field goal is ([A-Za-z ]+)");
     private static final Pattern LATERAL = Pattern.compile("Lateral to " + N);
-    private static final Pattern PICKED = Pattern.compile("INTERCEPTED by " + N + ".*? at (" + Sentence.SPOT + ")");
+    static final Pattern PICKED = Pattern.compile("INTERCEPTED by " + N + ".*? at (" + Sentence.SPOT + ")");
     private static final Pattern PICKER = Pattern.compile("INTERCEPTED by " + N);
     /** Where the ball changed hands or came loose, in the order it is told. */
     private static final Pattern HANDS = Pattern.compile("INTERCEPTED by|(?:RECOVERED|recovered) by (?:([A-Z]{2,3})-)?" + N
@@ -68,6 +71,8 @@ final class TapeMaker {
     private final Team home;
     private final Team away;
     private final List<Row> rows;
+    private final Sentence[] read;
+    private final Passers passers = new Passers();
     private final int[] homes;
     private final int[] aways;
 
@@ -75,6 +80,7 @@ final class TapeMaker {
         this.home = home;
         this.away = away;
         rows = all.stream().filter(r -> r.type != COMMERCIAL).toList();
+        read = new Sentence[rows.size()];
         homes = steady(rows.stream().mapToInt(Row::home).toArray(), homeScore);
         aways = steady(rows.stream().mapToInt(Row::away).toArray(), awayScore);
     }
@@ -111,6 +117,13 @@ final class TapeMaker {
     private List<Play> all() {
         List<Play> out = new ArrayList<>();
         for (int i = 0; i < rows.size(); i++) {
+            try {
+                passers.count(sentence(i).action, byId(rows.get(i).startTeam));
+            } catch (RuntimeException strange) {
+                // it is told below
+            }
+        }
+        for (int i = 0; i < rows.size(); i++) {
             Row r = rows.get(i);
             try {
                 if (ownTry(r) && scoredLast(out)) {
@@ -123,7 +136,30 @@ final class TapeMaker {
                 out.add(note(r, i)); // one strange play must never break the show
             }
         }
+        lie(out);
         return out;
+    }
+
+    /** During a timeout the ball lies where it lay, and the team that had it has it. */
+    private static void lie(List<Play> out) {
+        for (int i = 1; i < out.size(); i++) {
+            Play p = out.get(i);
+            Play was = out.get(i - 1);
+            if (p.kind().acted() || p.kind() == Kind.PENALTY || !Double.isNaN(p.x0()) && p.offense() != Side.NONE) {
+                continue;
+            }
+            double x = Double.isNaN(p.x0()) ? was.x1() : p.x0();
+            Side has = p.offense() != Side.NONE ? p.offense() : was.recovered() != Side.NONE ? was.recovered() : was.offense();
+            out.set(i, new Play(p.id(), p.quarter(), p.clock(), has, p.kind(), x, Double.NaN, x, 0, p.down(), p.togo(), p.good(), p.td(), p.safety(),
+                    p.turnover(), p.recovered(), p.xp(), p.who(), p.text(), p.homeScore(), p.awayScore(), p.facts()));
+        }
+    }
+
+    private Sentence sentence(int i) {
+        if (read[i] == null) {
+            read[i] = new Sentence(byHand(rows.get(i).text));
+        }
+        return read[i];
     }
 
     // ---- the try after a touchdown, when it comes as a row of its own ----
@@ -153,13 +189,13 @@ final class TapeMaker {
     }
 
     private Play withTry(Play p, Row r, int i) {
-        Sentence s = new Sentence(r.text);
+        Sentence s = sentence(i);
         if (s.extra == Extra.NONE) {
             return p;
         }
         return new Play(p.id(), p.quarter(), p.clock(), p.offense(), p.kind(), p.x0(), p.xc(), p.x1(), p.side(), p.down(), p.togo(),
                 p.good(), p.td(), p.safety(), p.turnover(), p.recovered(), s.extra, p.who(),
-                p.text() + " " + Wording.extra(s, s.extra), homes[i], aways[i]);
+                p.text() + " " + Wording.extra(s, s.extra), homes[i], aways[i], p.facts().trying(Telling.tried(s, p.td(), passers)));
     }
 
     // ---- one play ----
@@ -194,7 +230,7 @@ final class TapeMaker {
         if (r.text.isBlank()) {
             return note(r, i);
         }
-        Sentence s = new Sentence(byHand(r.text));
+        Sentence s = sentence(i);
         Matcher brief = SHORT.matcher(s.action);
         if (brief.find() && (scorer(i) != Side.NONE || !r.scoring.isEmpty())) {
             return brief(r, i, s, brief);
@@ -291,7 +327,7 @@ final class TapeMaker {
     }
 
     private Play line(Row r, int i, Kind kind, String text) {
-        double x = r.start >= 0 && r.start <= 100 ? r.start : 50;
+        double x = r.start >= 0 && r.start <= 100 ? r.start : Double.NaN;
         int down = r.down >= 1 && r.down <= 4 && kind != Kind.END ? r.down : 0;
         return new Play(r.id, r.quarter, r.clock, byId(r.startTeam), kind, x, Double.NaN, x, 0, down, down == 0 ? 0 : Math.max(0, r.togo),
                 false, Side.NONE, false, false, Side.NONE, Extra.NONE, List.of(), text, homes[i], aways[i]);
@@ -746,8 +782,10 @@ final class TapeMaker {
                     && byId(r.endTeam) == offense.other();
             return new Play(r.id, r.quarter, r.clock, offense, kind, x0, xc, x1, side, down, down == 0 ? 0 : Math.max(0, r.togo), good,
                     td, safety, lost, recovered, x, who.stream().map(Sentence::shortName).toList(),
-                    Wording.line(s, kind, td, x, downs, TapeMaker.this, r.text), homes[i], aways[i]);
+                    Wording.line(s, kind, td, x, downs, TapeMaker.this, r.text), homes[i], aways[i], kind == Kind.PENALTY ? Facts.NONE
+                    : new Telling(TapeMaker.this, passers, s, kind, offense, recovered, td, good, who).facts());
         }
+
     }
 
     /** The short words that stand in for a sentence on a score. */
@@ -798,7 +836,21 @@ final class TapeMaker {
         return new Play(r.id, r.quarter, r.clock, offense, kind, x0(r), xc, x1, 0, down, down == 0 ? 0 : Math.max(0, r.togo),
                 kind == Kind.FIELD_GOAL && td == Side.NONE, td, false,
                 td == offense.other() && (kind == Kind.INTERCEPTION || kind == Kind.FUMBLE), has, x,
-                who.stream().filter(w -> !w.isEmpty()).toList(), Wording.brief(who, kind, yards, td, x), homes[i], aways[i]);
+                who.stream().filter(w -> !w.isEmpty()).toList(), Wording.brief(who, kind, yards, td, x), homes[i], aways[i],
+                briefly(m, kind, offense, has, td));
+    }
+
+    /** The short words give full names: "Joe Burrow" is J.Burrow in a sentence. */
+    private Facts briefly(Matcher m, Kind kind, Side offense, Side has, Side td) {
+        List<Named> men = new ArrayList<>();
+        if (m.group(4) != null) {
+            men.add(new Named(initial(m.group(4)), offense));
+        }
+        men.add(new Named(initial(m.group(1)), has == Side.NONE ? offense : has));
+        boolean keeps = kind == Kind.RUN && passers.has(men.getFirst());
+        String said = Wording.brief(List.of(Sentence.shortName(m.group(4) == null ? m.group(1) : m.group(4)), Sentence.shortName(m.group(1))), kind,
+                Integer.parseInt(m.group(2)), td, Extra.NONE);
+        return new Facts(said, Out.NO, m.group(3).toLowerCase(java.util.Locale.ROOT).contains("blocked"), keeps, false, men, List.of(), null, null, null);
     }
 
     private static double x0(Row r) {

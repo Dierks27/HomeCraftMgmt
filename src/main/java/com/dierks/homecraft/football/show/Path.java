@@ -1,0 +1,90 @@
+package com.dierks.homecraft.football.show;
+
+import java.util.Arrays;
+
+/**
+ * A way through timed points: a smooth glide that never swings past a point (a monotone cubic between each two). Before the
+ * first point it stands there, after the last one too.
+ */
+final class Path {
+
+    private final double[] t;
+    private final double[] u;
+    private final double[] r;
+    private final double[] du;
+    private final double[] dr;
+
+    /** Through the first {@code n} points, leaving the first one at the speed ({@code vu}, {@code vr}). */
+    Path(double[] t, double[] u, double[] r, int n, double vu, double vr) {
+        this.t = Arrays.copyOf(t, n);
+        this.u = Arrays.copyOf(u, n);
+        this.r = Arrays.copyOf(r, n);
+        for (int i = 1; i < n; i++) {
+            this.t[i] = Math.max(this.t[i], this.t[i - 1] + 0.05);
+        }
+        this.du = slopes(this.t, this.u, vu);
+        this.dr = slopes(this.t, this.r, vr);
+    }
+
+    /** The same way in more time. */
+    Path slower(double times) {
+        double[] later = t.clone();
+        for (int i = 1; i < later.length; i++) {
+            later[i] = t[0] + (t[i] - t[0]) * times;
+        }
+        return new Path(later, u, r, t.length, du[0] / times, dr[0] / times);
+    }
+
+    private static double[] slopes(double[] t, double[] p, double first) {
+        int n = t.length;
+        double[] d = new double[n];
+        if (n < 2) {
+            return d;
+        }
+        double before = (p[1] - p[0]) / (t[1] - t[0]);
+        d[0] = first * before <= 0 ? 0 : Math.signum(before) * Math.min(Math.abs(first), 3 * Math.abs(before));
+        for (int i = 1; i < n - 1; i++) {
+            double after = (p[i + 1] - p[i]) / (t[i + 1] - t[i]);
+            if (before * after > 0) {
+                double h0 = t[i] - t[i - 1];
+                double h1 = t[i + 1] - t[i];
+                double a = 2 * h1 + h0;
+                double b = h1 + 2 * h0;
+                d[i] = (a + b) / (a / before + b / after);
+            }
+            before = after;
+        }
+        return d;
+    }
+
+    double end() {
+        return t[t.length - 1];
+    }
+
+    double u(double at) {
+        return value(u, du, at);
+    }
+
+    double r(double at) {
+        return value(r, dr, at);
+    }
+
+    private double value(double[] p, double[] d, double at) {
+        int n = t.length;
+        if (at <= t[0]) {
+            return p[0];
+        }
+        if (at >= t[n - 1]) {
+            return p[n - 1];
+        }
+        int i = 0;
+        while (at > t[i + 1]) {
+            i++;
+        }
+        double h = t[i + 1] - t[i];
+        double s = (at - t[i]) / h;
+        double s2 = s * s;
+        double s3 = s2 * s;
+        return (2 * s3 - 3 * s2 + 1) * p[i] + (s3 - 2 * s2 + s) * h * d[i] + (3 * s2 - 2 * s3) * p[i + 1] + (s3 - s2) * h * d[i + 1];
+    }
+}

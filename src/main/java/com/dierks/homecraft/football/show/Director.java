@@ -896,11 +896,13 @@ final class Director {
         if (end != End.KNEE) {
             flow(man, line, when);
         }
-        if ((end == End.SCORE || end == End.FUMBLE && mine == oursLast) && when - d.t > 2.5) {
+        boolean far = when - d.t > 2.5;
+        boolean glad = end == End.SCORE || end == End.FUMBLE && mine == oursLast;
+        if (far && (glad || !line && end != End.KNEE)) {
             // On a long way some run along, so that nobody has to be glad (or pick it up) alone.
             int our = mine ? 0 : 11;
             double[][] beside = {{3.5, -2.6}, {2, 3.4}, {-1.5, -4.5}, {-3, 5.5}};
-            for (int k = 0; k < 4; k++) {
+            for (int k = 0; k < (glad ? 4 : 2); k++) {
                 int best = -1;
                 for (int f = our; f < our + 11; f++) {
                     if (f != man && !(d.move[f] instanceof Busy) && role[f].build > 1
@@ -1028,19 +1030,26 @@ final class Director {
             d.move[21] = Moves.chase(4, 7.4, 0.3, null);
         }
         if (!line) {
-            int stubborn = 0;
+            boolean[] taken = new boolean[Drill.MEN];
+            for (int k = 0; k < 3 && when - d.t > 2.5; k++) {
+                // Three of the quicker ones never give up, and nobody holds them.
+                int best = -1;
+                for (int e = theirs; e < theirs + 11; e++) {
+                    if (!taken[e] && (best < 0 || d.apart(e, man) - role[e].build * 6 < d.apart(best, man) - role[best].build * 6)) {
+                        best = e;
+                    }
+                }
+                taken[best] = true;
+                d.move[best] = Moves.chase(Drill.AWAY + k * 1.2, 8.4, 0.1, null);
+            }
             for (int e = theirs; e < theirs + 11; e++) {
-                if (role[e].build >= 4 && when - d.t > 2.5 && stubborn < 3) {
-                    // Two or three never give up.
-                    stubborn++;
-                    d.move[e] = Moves.chase(Drill.AWAY - 0.6 + stubborn * 0.7, 8.4, 0.1, null);
+                if (taken[e]) {
                     continue;
                 }
                 double quick = role[e].build == 1 ? 5.6 : 7.3;
                 d.move[e] = Moves.chase(Drill.AWAY + rng.nextDouble() * 1.2, quick + rng.nextDouble() * 0.8, rng.nextDouble() * 0.3,
                         e == diver ? dive : new boolean[1]);
             }
-            boolean[] taken = new boolean[Drill.MEN];
             for (int f = our; f < our + 11; f++) {
                 if (f == man) {
                     continue;

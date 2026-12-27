@@ -11,10 +11,12 @@ import java.util.List;
  * @param kickoff   when it starts, milliseconds, 0 when that was not told
  * @param detail    the feed's own words for where it is: "7:51 - 4th Quarter", "Final/OT"
  * @param quarter   0 before the kickoff
+ * @param homeMen   who of the home team has done something in this game by the page's own lists, with the number he wears, the
+ *                  one who threw most first; positions only where the list tells. May be empty
  * @param homeScore as the game's page says it stands; in a replay this gives the end away, use the plays' own scores there
  */
 public record Tape(String gameId, Team home, Team away, State state, long kickoff, String detail, int quarter, String clock,
-                   int homeScore, int awayScore, List<Play> plays) {
+                   int homeScore, int awayScore, List<Play> plays, List<Man> homeMen, List<Man> awayMen) {
 
     public enum State {
         /** Before the kickoff. */
@@ -35,6 +37,8 @@ public record Tape(String gameId, Team home, Team away, State state, long kickof
 
     public Tape {
         plays = List.copyOf(plays);
+        homeMen = List.copyOf(homeMen);
+        awayMen = List.copyOf(awayMen);
     }
 
     public Team team(Play.Side side) {

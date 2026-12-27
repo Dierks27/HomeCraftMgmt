@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Reads ESPN's two public answers: the list of games and one game with every play. Pure: text in, records out. The address
+ * Reads ESPN's public answers: the list of games, one game with every play, and a team's roster. Pure: text in, records out. The address
  * is unofficial and may change without a word, so anything missing is left out rather than trusted to be there; only an
  * answer without two teams is refused.
  */
@@ -57,7 +57,76 @@ public final class GameReader {
         List<TapeMaker.Row> rows = rows(child(root, "drives"));
         return new Tape(text(header, "id"), s.home, s.away, state, when(text(c, "date")), text(child(status, "type"), "detail"),
                 state == Tape.State.BEFORE ? 0 : number(status, "period", 0), text(status, "displayClock"), s.homeScore, s.awayScore,
-                TapeMaker.make(s.home, s.away, rows, s.homeScore, s.awayScore));
+                TapeMaker.make(s.home, s.away, rows, s.homeScore, s.awayScore), sheet(root, s.home), sheet(root, s.away));
+    }
+
+    /** Whom the game's own page has in its lists for a team. */
+    private static List<Man> sheet(JsonObject root, Team team) {
+        Map<String, Man> out = new LinkedHashMap<>();
+        for (JsonElement e : list(child(root, "boxscore"), "players")) {
+            if (!e.isJsonObject() || !text(child(e.getAsJsonObject(), "team"), "id").equals(team.id())) {
+                continue;
+            }
+            for (JsonElement l : list(e.getAsJsonObject(), "statistics")) {
+                JsonObject what = l.isJsonObject() ? l.getAsJsonObject() : new JsonObject();
+                for (JsonElement a : list(what, "athletes")) {
+                    JsonObject o = a.isJsonObject() ? a.getAsJsonObject() : new JsonObject();
+                    Man m = man(child(o, "athlete"), switch (text(what, "name")) {
+                        case "passing" -> threw(list(o, "stats")) >= 3 ? "QB" : "";
+                        case "kicking" -> "PK";
+                        case "punting" -> "P";
+                        default -> "";
+                    });
+                    if (m != null) {
+                        out.putIfAbsent(m.id(), m);
+                    }
+                }
+            }
+        }
+        return List.copyOf(out.values());
+    }
+
+    /** "17/23": twenty-three passes. */
+    private static int threw(JsonArray stats) {
+        try {
+            String s = stats.isEmpty() ? "" : stats.get(0).getAsString();
+            return Integer.parseInt(s.substring(s.indexOf('/') + 1));
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    /** A team's roster. A man who cannot be read is left out; one without anybody in it is refused. */
+    public static Roster roster(String json) {
+        List<List<Man>> benches = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        for (JsonElement e : list(object(json), "athletes")) {
+            JsonObject group = e.isJsonObject() ? e.getAsJsonObject() : new JsonObject();
+            String name = text(group, "position");
+            List<Man> bench = benches.get(name.startsWith("practice") ? 1 : name.startsWith("injured") || name.startsWith("suspended") ? 2 : 0);
+            for (JsonElement i : list(group, "items")) {
+                Man m = i.isJsonObject() ? man(i.getAsJsonObject(), "") : null;
+                if (m != null) {
+                    bench.add(m);
+                }
+            }
+        }
+        List<Man> all = benches.stream().flatMap(List::stream).toList();
+        if (all.isEmpty()) {
+            throw new IllegalArgumentException("a roster with nobody in it");
+        }
+        return new Roster(all);
+    }
+
+    private static Man man(JsonObject o, String position) {
+        String id = text(o, "id");
+        String last = Roster.withoutJunior(text(o, "lastName"));
+        if (id.isEmpty() || last.isEmpty()) {
+            return null;
+        }
+        String where = text(child(o, "position"), "abbreviation");
+        int jersey = number(o, "jersey", Man.NO_NUMBER);
+        return new Man(id, text(o, "firstName"), last, jersey < 0 || jersey > 99 ? Man.NO_NUMBER : jersey, where.isEmpty() ? position : where,
+                Math.max(0, number(o, "height", 0)), Math.max(0, number(o, "weight", 0)));
     }
 
     /** The rows of all drives. The drive in progress is told twice: one copy of each play, the one changed last, in order. */

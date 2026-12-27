@@ -14,6 +14,9 @@ import java.util.Set;
 /**
  * One's place on a tape that keeps changing. Every answer brings the whole list anew; plays are reworded, put in between,
  * taken away. The place is the id of the play shown last, never a number in the list, and what was shown is not shown again.
+ *
+ * <p>A tape of another game starts everything over: nothing of the old one is left, and {@link Change#other} says so to whoever
+ * keeps something of his own (titles, names, a replay). An answer without any plays for a game that had some is not one.
  */
 public final class Follow {
 
@@ -24,18 +27,21 @@ public final class Follow {
      * @param gone    ids of plays taken away
      * @param tries   touchdowns already shown whose extra point came only now: a little scene that is still owed
      * @param whistle this answer says for the first time that the game is over
+     * @param other   it is the first of another game: forget everything about the last one
      */
-    public record Change(List<Play> added, List<Play> changed, List<String> gone, List<Play> tries, boolean whistle) {
-        static final Change NOTHING = new Change(List.of(), List.of(), List.of(), List.of(), false);
+    public record Change(List<Play> added, List<Play> changed, List<String> gone, List<Play> tries, boolean whistle, boolean other) {
+        static final Change NOTHING = new Change(List.of(), List.of(), List.of(), List.of(), false, false);
 
         public boolean nothing() {
-            return added.isEmpty() && changed.isEmpty() && gone.isEmpty() && !whistle;
+            return added.isEmpty() && changed.isEmpty() && gone.isEmpty() && !whistle && !other;
         }
     }
 
     private Tape tape;
     /** The play shown last, null before the first. */
     private String place;
+    /** The play we really stood at when it was taken away: now and then it comes back. */
+    private String missed;
     private final Set<String> shown = new HashSet<>();
 
     /** The newest answer (the same one again changes nothing). */
@@ -44,10 +50,19 @@ public final class Follow {
         if (fresh == old || fresh.equals(old)) {
             return Change.NOTHING;
         }
+        if (old != null && !old.gameId().equals(fresh.gameId())) {
+            old = null;
+            rewind();
+            tape = fresh;
+            return new Change(fresh.plays(), List.of(), List.of(), List.of(), fresh.state() == Tape.State.OVER, true);
+        }
+        if (old != null && fresh.plays().isEmpty() && !old.plays().isEmpty()) {
+            return Change.NOTHING;
+        }
         tape = fresh;
         boolean whistle = fresh.state() == Tape.State.OVER && (old == null || old.state() != Tape.State.OVER);
         if (old == null) {
-            return new Change(fresh.plays(), List.of(), List.of(), List.of(), whistle);
+            return new Change(fresh.plays(), List.of(), List.of(), List.of(), whistle, false);
         }
         Map<String, Play> before = new HashMap<>();
         old.plays().forEach(p -> before.put(p.id(), p));
@@ -65,7 +80,12 @@ public final class Follow {
                 }
             }
         }
+        if (missed != null && fresh.plays().stream().anyMatch(p -> p.id().equals(missed))) {
+            place = missed;
+            missed = null;
+        }
         if (place != null && before.containsKey(place)) { // the very play we stand at was taken away: back to the last one left
+            missed = missed == null ? place : missed;
             List<Play> were = old.plays();
             int i = were.size() - 1;
             while (i >= 0 && !were.get(i).id().equals(place)) {
@@ -76,7 +96,7 @@ public final class Follow {
             }
             place = i < 0 ? null : were.get(i).id();
         }
-        return new Change(added, changed, List.copyOf(before.keySet()), tries, whistle);
+        return new Change(added, changed, List.copyOf(before.keySet()), tries, whistle, false);
     }
 
     /** Joins a game that is on: the last {@code back} acted plays come first, everything before counts as seen. */
@@ -87,7 +107,7 @@ public final class Follow {
             i--;
             left -= plays.get(i).kind().acted() ? 1 : 0;
         }
-        shown.clear();
+        rewind();
         plays.subList(0, i).forEach(p -> shown.add(p.id()));
         place = i == 0 ? null : plays.get(i - 1).id();
     }
@@ -96,6 +116,7 @@ public final class Follow {
     public void rewind() {
         shown.clear();
         place = null;
+        missed = null;
     }
 
     /** The play to show next, or null: nothing new yet. Asking does not move the place. */
@@ -113,12 +134,26 @@ public final class Follow {
     public void at(Play p) {
         shown.add(p.id());
         place = p.id();
+        missed = null;
     }
 
     /** The play shown last as the newest answer tells it, or null. */
     public Play current() {
         int i = index();
         return i < 0 ? null : plays().get(i);
+    }
+
+    /** Points of both teams. */
+    public record Score(int home, int away) {
+    }
+
+    /**
+     * The score to show: after the play shown last, as the newest answer tells it, so that a touchdown taken back takes its
+     * points along. Never the page's own, which may be a play ahead.
+     */
+    public Score score() {
+        Play p = current();
+        return p == null ? new Score(0, 0) : new Score(p.homeScore(), p.awayScore());
     }
 
     /** How many plays are waiting. */

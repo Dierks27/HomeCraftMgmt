@@ -115,7 +115,7 @@ final class Moves {
 
     /** After the play at half speed, each at his own. */
     private static void trot(Drill d, int i, double u, double r) {
-        d.run(i, u, r + (i * 7 % 11 - 5) * 1.5, 2.2 + (i * 5 % 7) * 0.45);
+        d.run(i, u, Math.max(-24, Math.min(24, r + (i * 7 % 11 - 5) * 3.2)), 2.2 + (i * 5 % 7) * 0.45);
     }
 
     /** After whoever has the ball, through the man in front: slow while he is blocked, quick when he is free. */
@@ -197,6 +197,7 @@ final class Moves {
      */
     static Move chase(double near, double speed, double wait, boolean[] mayDive) {
         double[] began = {-1};
+        boolean[] gone = new boolean[1];
         return (d, i, t) -> {
             if (began[0] < 0) {
                 began[0] = t;
@@ -209,6 +210,13 @@ final class Moves {
             int b = d.blockedBy[i];
             boolean held = b >= 0 && d.apart(i, b) < 1.4;
             double far = d.apart(i, c);
+            // Somebody he will never catch: he slows down, each a little sooner or later, and the runner is alone with a few.
+            gone[0] |= mayDive != null && d.shy[i] && t - began[0] > 1.5 + (i * 5) % 7 * 0.3 && d.speed(c) > 6 && far > 2
+                    && (d.u[i] - d.u[c]) * d.vu[c] < 0;
+            if (gone[0]) {
+                trot(d, i, d.u[c], d.r[c]);
+                return;
+            }
             double ahead = Math.min(0.9, far / 14);
             double gu = d.u[c] + d.vu[c] * ahead;
             double gr = d.r[c] + d.vr[c] * ahead;
@@ -226,11 +234,25 @@ final class Moves {
                 d.look(i, d.u[c], d.r[c]);
                 return;
             }
-            // Each on his own line, not in a row behind him; who is far behind for long gives up.
-            double lane = ((i * 37) % 11 - 5) * 1.1 * Math.min(1, (far - near) / 6);
+            // Each on his own line, not in a row behind him.
+            double lane = ((i * 37) % 11 - 5) * 1.5 * Math.min(1, (far - near) / 4);
             double c1 = Math.max(0.5, d.speed(c));
-            boolean lost = t - began[0] > 2.2 && (d.u[i] - d.u[c]) * d.vu[c] < 0 && far > 7 + (i * 5) % 7;
-            d.run(i, gu - d.vr[c] / c1 * lane, gr + d.vu[c] / c1 * lane, held ? speed * 0.4 : lost && d.shy[i] && mayDive != null ? 3.5 : speed);
+            d.run(i, gu - d.vr[c] / c1 * lane, gr + d.vu[c] / c1 * lane, held ? speed * 0.4 : speed);
+        };
+    }
+
+    /** Runs along with the man who has the ball, on one side of him, before him when he can: to block, and to be glad with him. */
+    static Move escort(double ahead, double side) {
+        return (d, i, t) -> {
+            int c = d.carrier;
+            double v = c < 0 ? 0 : d.speed(c);
+            if (v < 1) {
+                d.stop(i);
+                return;
+            }
+            double nu = d.vu[c] / v;
+            double nr = d.vr[c] / v;
+            d.run(i, d.u[c] + d.vu[c] * 0.4 + nu * ahead - nr * side, d.r[c] + d.vr[c] * 0.4 + nr * ahead + nu * side, 8.9);
         };
     }
 

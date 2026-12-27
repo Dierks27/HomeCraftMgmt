@@ -63,6 +63,21 @@ final class Umpire {
             }
             s.at(t, last);
         }
+        for (Cue c : s.cues()) {
+            if (c.what() == Cue.What.INTERCEPTION && c.t() > s.snapAt() && !Double.isNaN(p.xc())) {
+                s.at(c.t(), f);
+                if (Math.abs(f.ballX - Math.max(-8, Math.min(108, p.xc()))) > 1.5) {
+                    say(wrong, p, c.t(), "picked off at " + f.ballX + " and not at " + p.xc());
+                }
+            }
+        }
+        if (s.extraAt() >= 0) {
+            List<Cue.What> point = s.cues().stream().filter(c -> c.t() > s.extraAt()).map(Cue::what)
+                    .filter(w -> w == Cue.What.GOOD || w == Cue.What.NO_GOOD).toList();
+            if (!point.equals(List.of(p.xp() == Play.Extra.GOOD || p.xp() == Play.Extra.TWO ? Cue.What.GOOD : Cue.What.NO_GOOD))) {
+                say(wrong, p, s.extraAt(), "the extra point " + p.xp() + " is called " + point);
+            }
+        }
         double end = s.extraAt() >= 0 ? s.extraAt() - 0.01 : s.length();
         s.at(end, f);
         if (p.td() != Side.NONE) {

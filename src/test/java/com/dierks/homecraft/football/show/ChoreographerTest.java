@@ -154,6 +154,57 @@ class ChoreographerTest {
         assertTrue(f.holder >= 11);
     }
 
+    /** Run back and only then lost: the returner has it between the two, and it comes loose where the sentence says. */
+    @Test
+    void aReturnerHasTheBallUntilHeLosesIt() {
+        for (Object[] w : new Object[][]{{"kickoff-lost", 98 - 34, 63, true}, {"kickoff-kept", 99 - 27, 37, false}, {"punt-lost", 77 + 3, 81, true}}) {
+            Play p = named((String) w[0]);
+            Show s = Choreographer.show(p, null);
+            Frame f = new Frame();
+            double caught = at(s, Cue.What.CATCH);
+            double lost = at(s, Cue.What.FUMBLE);
+            assertTrue(lost > caught + 0.5, p.id());
+            s.at((caught + lost) / 2, f);
+            assertEquals("Returner", f.name, p.id());
+            assertTrue(f.holder >= 11, p.id());
+            s.at(lost, f);
+            assertEquals((int) w[1], f.ballX, 1, p.id());
+            s.at(s.length(), f);
+            assertEquals("Finder", f.name, p.id());
+            assertEquals(w[3], f.holder < 11, p.id());
+            assertEquals((int) w[2], f.ballX, 0.5, p.id());
+        }
+    }
+
+    @Test
+    void afterALateralNoWrongNameStandsOverTheBall() {
+        Show s = Choreographer.show(named("pass-lateral"), null);
+        Frame f = new Frame();
+        s.at(at(s, Cue.What.CATCH) + 0.02, f);
+        assertEquals("End", f.name);
+        for (double t = s.snapAt() + 1; t < s.length(); t += 0.05) {
+            s.at(t, f);
+            assertTrue(f.ballX < 46.5 || f.name.isEmpty(), f.name + " at " + f.ballX);
+        }
+    }
+
+    /** On a long way to the end zone a few go along; the others don't follow in a row. */
+    @Test
+    void nobodyRunsInAQueueBehindALongReturn() {
+        Show s = Choreographer.show(named("punt-score"), null);
+        Frame f = new Frame();
+        s.at(at(s, Cue.What.TOUCHDOWN), f);
+        int near = 0;
+        for (int i = 0; i < Show.MEN; i++) {
+            near += i != f.holder && Math.hypot(f.x[i] - f.x[f.holder], f.z[i] - f.z[f.holder]) < 12 ? 1 : 0;
+        }
+        assertTrue(near >= 2 && near <= 9, near + " are with him");
+    }
+
+    private static double at(Show s, Cue.What what) {
+        return s.cues().stream().filter(c -> c.what() == what).mapToDouble(Cue::t).findFirst().orElseThrow();
+    }
+
     @Test
     void afterATouchdownComesTheExtraPointAsItsOwnScene() {
         Show s = Choreographer.show(named("run-goal"), null);

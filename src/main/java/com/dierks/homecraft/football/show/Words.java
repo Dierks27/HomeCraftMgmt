@@ -3,6 +3,8 @@ package com.dierks.homecraft.football.show;
 import com.dierks.homecraft.football.Play;
 
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * What the play's sentence tells beyond the numbers: hints only, every play can be shown without them. After REVERSED only
@@ -34,6 +36,11 @@ final class Words {
     final boolean wideRight;
     final boolean kickShort;
     final boolean deep;
+    /** How far the returner of a kick came before he lost it, yards; NaN when he did not or nobody says. */
+    final double beforeTheFumble;
+    /** How far a play had come when the ball was given on to somebody else, yards; NaN when it was not or nobody says. */
+    final double beforeTheLateral;
+    final boolean lateral;
     /** Which gap a run goes to: 0 the middle, 1 guard, 2 tackle, 3 end; -1 not said. */
     final int gap;
 
@@ -72,7 +79,25 @@ final class Words {
         wideRight = s.contains("wide right");
         kickShort = s.contains("no good, short") || s.contains("is short");
         deep = s.contains(" deep ");
+        lateral = s.contains("lateral to ");
+        beforeTheFumble = punt || kickoff ? yards(s, "fumble") : Double.NaN;
+        beforeTheLateral = yards(s, "lateral to ");
         gap = s.contains("up the middle") ? 0 : s.contains(" guard") ? 1 : s.contains(" tackle") ? 2 : s.contains(" end ") ? 3 : -1;
+    }
+
+    private static final Pattern YARDS = Pattern.compile("for (?:(a loss of )?(\\d+)(?: yards?)?|(no gain))[.,;]");
+
+    /** The last "for 34 yards" before that word. */
+    private static double yards(String s, String word) {
+        int at = s.indexOf(word);
+        double far = Double.NaN;
+        if (at > 0) {
+            Matcher m = YARDS.matcher(s.substring(0, at));
+            while (m.find()) {
+                far = m.group(3) != null ? 0 : (m.group(1) != null ? -1 : 1) * Double.parseDouble(m.group(2));
+            }
+        }
+        return far;
     }
 
     private static String until(String s, String word) {

@@ -130,6 +130,15 @@ final class Gather {
                 body[at + m] = d.bodies[at + i];
             }
         }
+        for (int k = n - 1 - ease; k < n; k++) { // pushed into each other by that last bit? Then rather a cut
+            for (int i = 0; i < Show.MEN; i++) {
+                for (int j = 0; j < i; j++) {
+                    if (Math.hypot(px[k * Show.MEN + i] - px[k * Show.MEN + j], pz[k * Show.MEN + i] - pz[k * Show.MEN + j]) < Show.BODY + 0.01) {
+                        return null;
+                    }
+                }
+            }
+        }
         Drill.Balls seen = d.ball();
         float[] bx = new float[n];
         float[] bz = new float[n];

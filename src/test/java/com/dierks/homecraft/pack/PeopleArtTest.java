@@ -129,6 +129,46 @@ class PeopleArtTest {
         }
     }
 
+    /** At the waist no display does it: the item's own transformation stands each lit part up, about the model's middle. */
+    @Test
+    void aLitPartAtTheWaistIsStoodUpByItsItem() {
+        String name = People.THIMBLE.legs().replace("dress_", "skirt_");
+        for (String model : new String[]{name, name + SkirtArt.BAND}) {
+            for (JsonElement one : json(ClubModels.itemPath(model)).getAsJsonObject("model").getAsJsonArray("models")) {
+                JsonObject part = one.getAsJsonObject();
+                String tail = part.get("model").getAsString().substring(("hcm:item/people/" + model).length());
+                if (tail.isEmpty()) {
+                    assertFalse(part.has("transformation"));
+                    continue;
+                }
+                Sculpt.Light light = java.util.Arrays.stream(Sculpt.Light.values()).filter(l -> l.tail.equals(tail)).findFirst()
+                        .orElseThrow();
+                JsonObject t = part.getAsJsonObject("transformation");
+                double[] q = MachineView.vec(t.getAsJsonArray("left_rotation"));
+                double[] at = MachineView.vec(t.getAsJsonArray("translation"));
+                double[] laid = Sculpt.turns(light.over()[0], 0, light.over()[1]);
+                for (double[] p : new double[][]{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}) {
+                    double[] over = new double[3];
+                    for (int i = 0; i < 3; i++) {
+                        over[i] = laid[i * 3] * p[0] + laid[i * 3 + 1] * p[1] + laid[i * 3 + 2] * p[2];
+                    }
+                    assertArrayEquals(p, turned(q, over), 1e-5, model + tail + ": upright again");
+                }
+                double[] middle = turned(q, new double[]{0.5, 0.5, 0.5});
+                for (int i = 0; i < 3; i++) {
+                    assertEquals(0.5, middle[i] + at[i], 1e-5, model + tail + ": and where it was");
+                }
+            }
+        }
+    }
+
+    private static double[] turned(double[] q, double[] p) {
+        double[] c = {q[1] * p[2] - q[2] * p[1] + q[3] * p[0], q[2] * p[0] - q[0] * p[2] + q[3] * p[1],
+                q[0] * p[1] - q[1] * p[0] + q[3] * p[2]};
+        return new double[]{p[0] + 2 * (q[1] * c[2] - q[2] * c[1]), p[1] + 2 * (q[2] * c[0] - q[0] * c[2]),
+                p[2] + 2 * (q[0] * c[1] - q[1] * c[0])};
+    }
+
     /** One model: its textures are there, its boxes are few and where the game takes them. */
     private static void check(String name) throws IOException {
         JsonObject model = json(PeopleArt.modelPath(name));

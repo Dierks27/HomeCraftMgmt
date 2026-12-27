@@ -53,7 +53,8 @@ public final class PeopleArt {
      * @param hand   what is in the hand, or null
      * @param layers the clothes: {@code humanoid/<asset>} (body, arms, feet) or {@code humanoid_leggings/<asset>} (hips, legs)
      *               to the picture, twice as wide as high
-     * @param more   box models of their own beside these, by name ({@code skirt_thimble}): the JSON and its sheet
+     * @param more   box models of their own beside these, by name ({@code skirt_thimble}): the JSON and its sheet; one called
+     *               after another with a {@link Sculpt.Light}'s tail is that one's part in full light
      */
     record Made(SkinCanvas skin, Sculpt head, Sculpt body, Sculpt hand, Map<String, Tex> layers, Map<String, String> more,
                 Map<String, byte[]> sheets) {
@@ -129,6 +130,31 @@ public final class PeopleArt {
         return "{\"type\":\"minecraft:model\",\"model\":\"" + NS + ":item/" + DIR + "/" + name + "\"}";
     }
 
+    /** A model beside the people's own, and its lit parts in the same item: each is stood up by the item itself. */
+    private static void more(List<PackFile> out, Map<String, String> all, String name, String json) {
+        StringBuilder parts = new StringBuilder();
+        for (Sculpt.Light l : Sculpt.Light.values()) {
+            if (l == Sculpt.Light.SHADE) {
+                continue;
+            }
+            if (name.endsWith(l.tail) && all.containsKey(name.substring(0, name.length() - l.tail.length()))) {
+                out.add(new PackFile(modelPath(name), utf8(json), name.substring(0, name.length() - l.tail.length()), What.PATH));
+                return;
+            }
+            if (all.containsKey(name + l.tail)) {
+                String one = one(name + l.tail);
+                parts.append(',').append(one, 0, one.length() - 1).append(",\"transformation\":").append(Sculpt.upright(l)).append('}');
+            }
+        }
+        if (parts.isEmpty()) {
+            item(out, name, json);
+            return;
+        }
+        out.add(new PackFile(ClubModels.itemPath(name), utf8("{\"model\":{\"type\":\"minecraft:composite\",\"models\":["
+                + one(name) + parts + "]}}\n"), name, What.NAME));
+        out.add(new PackFile(modelPath(name), utf8(json), name, What.PATH));
+    }
+
     private static void item(List<PackFile> out, String name, String json) {
         out.add(new PackFile(ClubModels.itemPath(name), utf8("{\"model\":" + one(name) + "}\n"), name, What.NAME));
         out.add(new PackFile(modelPath(name), utf8(json), name, What.PATH));
@@ -158,7 +184,7 @@ public final class PeopleArt {
             }
             assets.forEach((asset, layers) -> out.add(new PackFile(DressArt.equipmentPath(asset),
                     utf8("{\"layers\":{" + String.join(",", layers) + "}}\n"), null, What.PATH)));
-            m.more().forEach((name, json) -> item(out, name, json));
+            m.more().forEach((name, json) -> more(out, m.more(), name, json));
             m.sheets().forEach((name, png) -> out.add(new PackFile(sheetPath(name), png, null, What.PATH)));
         }
         a = Collections.unmodifiableList(out);

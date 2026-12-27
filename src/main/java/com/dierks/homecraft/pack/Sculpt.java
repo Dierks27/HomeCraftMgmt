@@ -46,9 +46,12 @@ final class Sculpt {
         int at(int x, int y);
     }
 
-    /** One box: its corners, the turn (degrees about x, then y, then z) about a point, its stuff, and that of its top and bottom. */
+    /**
+     * One box: its corners, the turn (degrees about x, then y, then z) about a point, its stuff, and that of its top and bottom;
+     * {@code sides}, {@code under}: whether its narrow sides are drawn ({@link #seamless}), and what looks down.
+     */
     record Box(double x0, double y0, double z0, double x1, double y1, double z1, double rx, double ry, double rz, double px,
-               double py, double pz, int stuff, int ends, Light light) {
+               double py, double pz, int stuff, int ends, Light light, boolean sides, boolean under) {
         boolean lit() {
             return light != Light.SHADE;
         }
@@ -110,6 +113,9 @@ final class Sculpt {
     /** The face that lies on the head's front, in full light; none when null. */
     private int[] face;
     private Light light = Light.SHADE;
+    private boolean seamless;
+    /** What is added now goes on in a next piece below: it has no underside, which would be a dark line. */
+    private boolean joined;
     /** The stuff of the tops and bottoms of what is added now, or -1: the same as its sides. */
     private int ends = -1;
     /** The lids are drawn in the head's own light, for a face that is only on the skin. */
@@ -211,24 +217,24 @@ final class Sculpt {
         return turned(0, 0, 0, 0, 0, 0);
     }
 
-    /** On the head or in the hand: what is added from now on is in full light from the front ({@link #LEAN}), or not any more. */
+    /** On the head, at the waist or in the hand: what is added from now on is in full light from the front ({@link #LEAN}), or not any more. */
     Sculpt lit(boolean on) {
-        if (on && this.on != On.HEAD && this.on != On.HAND) {
-            throw new IllegalStateException("only the head's and the hand's display can stand it up again");
+        if (on && this.on == On.BODY) {
+            throw new IllegalStateException("what rides on the body has nothing that stands it up again");
         }
         light = on ? Light.FRONT : Light.SHADE;
         return this;
     }
 
     /**
-     * On the head: what is added from now on and looks {@code to} there (degrees round the person, 0 before them, 90 to their
+     * On the head or at the waist: what is added from now on and looks {@code to} there (degrees round the person, 0 before them, 90 to their
      * right) is in full light from there, behind and at the sides too.
      *
      * @return where it is to look, as near to {@code to} as the light goes: a side reaches {@value #REACH} degrees to both sides
      */
     double lit(double to) {
-        if (on != On.HEAD) {
-            throw new IllegalStateException("only the head's display can stand it up again");
+        if (on != On.HEAD && on != On.WAIST) {
+            throw new IllegalStateException("only the head's display and the waist's item can stand it up again");
         }
         int quarter = Math.floorMod((int) Math.round(to / 90), 4);
         light = new Light[]{Light.FRONT, Light.RIGHT, Light.BACK, Light.LEFT}[quarter];
@@ -236,12 +242,75 @@ final class Sculpt {
         return quarter * 90 + Math.max(-REACH, Math.min(REACH, off));
     }
 
+    /**
+     * What is added now has no narrow sides, or has them again. In full light a side is a dark line down the edge; where the next
+     * piece lies right behind, as in the folds of a skirt, that is seen instead.
+     */
+    Sculpt seamless(boolean on) {
+        seamless = on;
+        return this;
+    }
+
     private static final double REACH = 33;
+
+    /**
+     * Long hair, a piece of it: from place to place (x, y, z and how wide it is there, from the top), one round box from each to
+     * the next, all of them looking {@code to} (degrees round the person) in full light. They turn with the way in their own
+     * plane and lean back where it goes out; where it goes in they are steps, for a front that looks down is dark.
+     *
+     * @param d     how thick
+     * @param stuff the stuff of each piece, over again from the first when there are more pieces
+     */
+    Sculpt strand(double to, double d, int[] stuff, double[]... way) {
+        double[] keep = turn;
+        Light was = light;
+        double looks = Math.toRadians(lit(to));
+        double[] side = {Math.cos(looks), Math.sin(looks)}; // to the piece's own right, x and z
+        double[] out = {Math.sin(looks), -Math.cos(looks)};
+        for (int i = 0; i + 1 < way.length; i++) {
+            double[] a = way[i];
+            double[] b = way[i + 1];
+            double across = (b[0] - a[0]) * side[0] + (b[2] - a[2]) * side[1];
+            double proud = Math.max(0, (b[0] - a[0]) * out[0] + (b[2] - a[2]) * out[1]);
+            double down = a[1] - b[1];
+            double high = Math.hypot(down, proud);
+            double lean = Math.toDegrees(Math.atan2(proud, down));
+            double roll = Math.toDegrees(Math.atan2(across, high));
+            double w = (a[3] + b[3]) / 2;
+            double len = Math.hypot(across, high);
+            double[] ry = turns(0, -Math.toDegrees(looks), 0);
+            double[] angles = angles(times(ry, times(turns(lean, 0, 0), turns(0, 0, roll))));
+            double x = (a[0] + b[0]) / 2;
+            double y = (a[1] + b[1]) / 2;
+            double z = (a[2] + b[2]) / 2;
+            turn = new double[]{angles[0], angles[1], angles[2], x, y, z};
+            int s = stuff[i % stuff.length];
+            double up = y + Math.min(0.4, w * 0.25); // round the bend with no gap: over it, where it is light
+            joined = i + 2 < way.length;
+            box(x - w / 2, y - len * 0.48, z - d / 2, x + w / 2, up + len * 0.48, z + d / 2, s);
+            boolean had = seamless;
+            seamless = true; // the piece itself is behind its ridge
+            box(x - w * 0.31, y - len / 2, z - d / 2 - 0.07, x + w * 0.31, up + len / 2, z + d / 2 + 0.07, s);
+            seamless = had;
+            joined = false;
+        }
+        turn = keep;
+        light = was;
+        return this;
+    }
+
+    private static double[] times(double[] a, double[] b) {
+        double[] m = new double[9];
+        for (int k = 0; k < 9; k++) {
+            m[k] = a[k / 3 * 3] * b[k % 3] + a[k / 3 * 3 + 1] * b[3 + k % 3] + a[k / 3 * 3 + 2] * b[6 + k % 3];
+        }
+        return m;
+    }
 
     /** A box from corner to corner. */
     Sculpt box(double x0, double y0, double z0, double x1, double y1, double z1, int stuff) {
         boxes.add(new Box(Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1), Math.max(x0, x1), Math.max(y0, y1),
-                Math.max(z0, z1), turn[0], turn[1], turn[2], turn[3], turn[4], turn[5], stuff, ends < 0 ? stuff : ends, light));
+                Math.max(z0, z1), turn[0], turn[1], turn[2], turn[3], turn[4], turn[5], stuff, ends < 0 ? stuff : ends, light, !seamless, !joined));
         return this;
     }
 
@@ -600,7 +669,7 @@ final class Sculpt {
     /** One of its models; the front's has the face and the lids too, at {@code tex + "_face"} and {@code tex + "_lids"}. */
     String json(String tex, Light which) {
         boolean light = which == Light.FRONT;
-        double up = on == On.HEAD ? 4 : on == On.BODY ? 8 : light ? -GRIP : 0; // from the measures' own zero to the model's middle
+        double up = on == On.HEAD ? 4 : on == On.BODY ? 8 : on == On.HAND && light ? -GRIP : 0; // from the measures' own zero to the model's middle
         double back = on == On.HAND && light ? 0.7 : 0;
         StringBuilder el = new StringBuilder();
         for (Box b : boxes) {
@@ -613,20 +682,24 @@ final class Sculpt {
             double d = b.z1 - b.z0;
             face(faces, "north", b.stuff, -b.x1, -b.y1, w, h);
             face(faces, "south", b.stuff, b.x0, -b.y1, w, h);
-            face(faces, "east", b.stuff, -b.z1, -b.y1, d, h);
-            face(faces, "west", b.stuff, b.z0, -b.y1, d, h);
+            if (b.sides) {
+                face(faces, "east", b.stuff, -b.z1, -b.y1, d, h);
+                face(faces, "west", b.stuff, b.z0, -b.y1, d, h);
+            }
             face(faces, "up", b.ends, b.x0, b.z0, w, d);
-            face(faces, "down", b.ends, b.x0, -b.z1, w, d);
+            if (b.under) {
+                face(faces, "down", b.ends, b.x0, -b.z1, w, d);
+            }
             element(el, b, up, back, faces, bright.getOrDefault(b.stuff, 0));
         }
         int glow = bright.isEmpty() ? 0 : bright.values().iterator().next();
         if (light && face != null) {
-            element(el, new Box(-4, 0, -4.06, 4, 8, -4.06, 0, 0, 0, 0, 0, 0, 0, 0, Light.FRONT), up, back,
+            element(el, new Box(-4, 0, -4.06, 4, 8, -4.06, 0, 0, 0, 0, 0, 0, 0, 0, Light.FRONT, true, true), up, back,
                     new StringBuilder("\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#f\"}"), glow);
         }
         boolean blinksHere = lids != null && which == (plainLids ? Light.SHADE : Light.FRONT);
         if (blinksHere) {
-            element(el, new Box(-4, 0, -4.12, 4, 8, -4.12, 0, 0, 0, 0, 0, 0, 0, 0, which), up, back,
+            element(el, new Box(-4, 0, -4.12, 4, 8, -4.12, 0, 0, 0, 0, 0, 0, 0, 0, which, true, true), up, back,
                     new StringBuilder("\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#l\"}"), glow);
         }
         double[] over = which.over();
@@ -697,6 +770,27 @@ final class Sculpt {
     private static double[] angles(double[] r) {
         double y = Math.asin(Math.max(-1, Math.min(1, -r[6])));
         return new double[]{Math.toDegrees(Math.atan2(r[7], r[8])), Math.toDegrees(y), Math.toDegrees(Math.atan2(r[3], r[0]))};
+    }
+
+    /**
+     * What stands the lit part of a model at the waist up again, as the item's own {@code transformation}: there it has no
+     * display of its own. About the model's middle.
+     */
+    static String upright(Light l) {
+        double[] over = l.over();
+        double[] m = turns(-over[0], 0, -over[1]);
+        double[] t = new double[3];
+        for (int i = 0; i < 3; i++) {
+            t[i] = 0.5 - 0.5 * (m[i * 3] + m[i * 3 + 1] + m[i * 3 + 2]);
+        }
+        double x = Math.toRadians(-over[0] / 2); // one of the two is 0
+        double z = Math.toRadians(-over[1] / 2);
+        return "{\"translation\":[" + six(t[0]) + "," + six(t[1]) + "," + six(t[2]) + "],\"left_rotation\":[" + six(Math.sin(x))
+                + ",0," + six(Math.sin(z)) + "," + six(Math.cos(x) * Math.cos(z)) + "],\"scale\":[1,1,1],\"right_rotation\":[0,0,0,1]}";
+    }
+
+    private static String six(double d) {
+        return String.format(Locale.ROOT, "%.6f", d);
     }
 
     /** The matrix of a turn about x, then y, then z, row by row. */

@@ -166,6 +166,90 @@ class FootballFeedTest {
         assertSame(t, feed.game(ID).value());
     }
 
+    /** "Ours froze." It blinks once and goes on; when it stays empty we say so, and still keep what we have. */
+    @Test
+    void anEmptyAnswerDoesNotFreezeAnything() {
+        feed.game(ID);
+        run();
+        Tape t = feed.game(ID).value();
+        answer = FootballFiles.until(FootballFiles.CLOSE, 0, "in").toString();
+        asksIn(9_000);
+        assertEquals(FootballFeed.Mood.GOOD, feed.game(ID).mood(), "one slip is nothing to talk about");
+        assertSame(t, feed.game(ID).value());
+        answer = FootballFiles.until(FootballFiles.CLOSE, 44, "in").toString();
+        asksIn(9_000);
+        assertTrue(feed.game(ID).value().plays().size() > t.plays().size(), "eight seconds later it goes on");
+        Tape more = feed.game(ID).value();
+        answer = FootballFiles.until(FootballFiles.CLOSE, 0, "post").toString();
+        asksIn(600_000);
+        assertSame(more, feed.game(ID).value());
+        assertEquals(FootballFeed.Mood.OLD, feed.game(ID).mood());
+        answer = FootballFiles.read(FootballFiles.CLOSE);
+        asksIn(61_000);
+        assertEquals(Tape.State.OVER, feed.game(ID).value().state());
+    }
+
+    @Test
+    void mostOfTheGameGoneIsBelievedOnlyTheThirdTime() {
+        feed.game(ID);
+        run();
+        Tape t = feed.game(ID).value();
+        answer = FootballFiles.until(FootballFiles.CLOSE, 5, "in").toString();
+        asksIn(16_000);
+        assertSame(t, feed.game(ID).value());
+        asksIn(9_000);
+        assertTrue(feed.game(ID).value().plays().size() < 6);
+        assertFalse(FootballFeed.lost(t, GameReader.game(FootballFiles.until(FootballFiles.CLOSE, 38, "in").toString())), "two plays taken back are two plays taken back");
+        Tape nothing = GameReader.game(FootballFiles.until(FootballFiles.CLOSE, 0, "pre").toString());
+        assertFalse(FootballFeed.lost(nothing, nothing));
+    }
+
+    // ---- rosters ----
+
+    private static final Team CARDINALS = GameReader.game(FootballFiles.read(FootballFiles.CLOSE)).home();
+
+    private int rosterAsksIn(long millis) {
+        int before = asked.size();
+        for (long end = now + millis; now < end; now += 5_000) {
+            feed.roster(CARDINALS);
+            run();
+        }
+        return asked.size() - before;
+    }
+
+    @Test
+    void aRosterIsReadOnceInTheBackground() {
+        answer = FootballFiles.read("roster_cardinals");
+        assertNull(feed.roster(CARDINALS).value());
+        assertTrue(asked.isEmpty(), "asking never waits");
+        run();
+        assertEquals(List.of("teams/22/roster"), asked);
+        assertEquals("15", feed.roster(CARDINALS).value().find("K.Slovis", null).number());
+        assertEquals(0, rosterAsksIn(4 * 3_600_000), "once a game");
+        assertEquals(1, rosterAsksIn(9 * 3_600_000), "and again for the next day's");
+    }
+
+    @Test
+    void aRosterThatDoesNotCome() {
+        answer = null;
+        int tries = rosterAsksIn(600_000);
+        assertTrue(tries >= 8 && tries <= 13, "less and less often: " + tries);
+        assertNull(feed.roster(CARDINALS).value());
+        assertEquals("", feed.trouble(), "a game without numbers is no trouble");
+        answer = "{\"athletes\":[]}";
+        rosterAsksIn(61_000);
+        assertNull(feed.roster(CARDINALS).value(), "nobody in it");
+        answer = FootballFiles.read("roster_cardinals");
+        rosterAsksIn(61_000);
+        Roster r = feed.roster(CARDINALS).value();
+        assertNotNull(r);
+        answer = null; // the next day it can't be read: the old one is still good
+        assertTrue(rosterAsksIn(13 * 3_600_000) <= 2);
+        assertSame(r, feed.roster(CARDINALS).value());
+        assertNull(feed.roster(new Team("../x", "X", "X", "X", 0, 0)).value());
+        assertFalse(asked.stream().anyMatch(a -> a.contains("..")));
+    }
+
     @Test
     void theGamesOwnPageIsRight() {
         answer = FootballFiles.live().getLast(); // over, on its own page

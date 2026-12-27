@@ -106,6 +106,93 @@ class FootballFollowTest {
     }
 
     @Test
+    void anEmptyAnswerIsNone() {
+        Follow f = new Follow();
+        f.take(cut(40, "in"));
+        f.join(1);
+        Play last = f.next();
+        f.at(last);
+        Tape had = f.tape();
+        assertTrue(f.take(cut(0, "in")).nothing());
+        assertEquals(had, f.tape());
+        assertEquals(last, f.current());
+        f.take(cut(60, "in"));
+        assertNotNull(f.next(), "and it goes on");
+        assertFalse(f.next().id().equals(last.id()));
+    }
+
+    @Test
+    void anotherGameLeavesNothingOfTheOldOne() {
+        Follow f = new Follow();
+        assertFalse(f.take(cut(80, "in")).other());
+        f.join(1);
+        f.at(f.next());
+        assertFalse(f.score().equals(new Follow.Score(0, 0)));
+        Tape other = GameReader.game(FootballFiles.until(FootballFiles.OVERTIME, 30, "in").toString());
+        Follow.Change c = f.take(other);
+        assertTrue(c.other());
+        assertFalse(c.nothing());
+        assertEquals(other.plays(), c.added());
+        assertTrue(c.gone().isEmpty() && c.changed().isEmpty() && c.tries().isEmpty() && !c.whistle());
+        assertNull(f.current());
+        assertEquals(new Follow.Score(0, 0), f.score());
+        assertEquals(other.plays().getFirst(), f.next());
+        assertEquals(other.plays().size(), f.left());
+        // and back again: the first game is as new, also when it has no plays yet
+        c = f.take(cut(0, "pre"));
+        assertTrue(c.other());
+        assertTrue(f.tape().plays().isEmpty());
+        assertNull(f.next());
+        assertFalse(f.take(cut(1, "in")).other());
+        assertNotNull(f.next(), "the first play starts by itself");
+    }
+
+    /** A touchdown that is taken back takes its points along; one that only blinks out of the list is not shown again. */
+    @Test
+    void theCorrectedScore() {
+        List<Play> all = cut(999, "post").plays();
+        int td = 0;
+        while (all.get(td).td() == Play.Side.NONE) {
+            td++;
+        }
+        String id = all.get(td).id();
+        int rows = 1;
+        while (cut(rows, "in").plays().stream().noneMatch(p -> p.id().equals(id))) {
+            rows++;
+        }
+        Follow f = new Follow();
+        f.take(cut(rows, "in"));
+        List<String> seen = new ArrayList<>();
+        drain(f, seen);
+        assertEquals(id, f.current().id());
+        Play p = f.current();
+        assertEquals(new Follow.Score(p.homeScore(), p.awayScore()), f.score());
+        assertTrue(f.score().home() + f.score().away() >= 6);
+
+        f.take(cut(rows - 1, "in"));
+        assertEquals(new Follow.Score(0, 0), f.score());
+        assertNull(f.next());
+        f.take(cut(rows, "in"));
+        assertEquals(id, f.current().id(), "it is back, and so are we");
+        assertNull(f.next(), "not a second time");
+        assertTrue(f.score().home() + f.score().away() >= 6);
+
+        // the same play, but no touchdown any more
+        JsonObject changed = FootballFiles.until(FootballFiles.CLOSE, rows, "in");
+        JsonObject row = FootballFiles.rows(changed).stream().filter(r -> r.get("id").getAsString().equals(id)).findFirst().orElseThrow();
+        row.addProperty("text", "A.Somebody up the middle to PHI 1 for 3 yards.");
+        row.addProperty("homeScore", 0);
+        row.addProperty("awayScore", 0);
+        row.remove("scoringType");
+        changed.getAsJsonObject("header").getAsJsonArray("competitions").get(0).getAsJsonObject().getAsJsonArray("competitors")
+                .forEach(t -> t.getAsJsonObject().addProperty("score", "0"));
+        Follow.Change c = f.take(GameReader.game(changed.toString()));
+        assertTrue(c.changed().stream().anyMatch(x -> x.id().equals(id)));
+        assertEquals(id, f.current().id());
+        assertEquals(new Follow.Score(0, 0), f.score());
+    }
+
+    @Test
     void aRealGameAsItsAnswersCameIn() {
         List<String> answers = FootballFiles.live();
         Follow f = new Follow();

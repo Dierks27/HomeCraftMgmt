@@ -178,15 +178,15 @@ class FootballTapeTest {
 
     // ---- sentences: Colts at home (toward 100), Bengals away ----
 
-    private static final Team COLTS = new Team("11", "IND", "Colts", "Indianapolis Colts", 0, 0);
-    private static final Team TEXANS = new Team("34", "HOU", "Texans", "Houston Texans", 0, 0);
+    static final Team COLTS = new Team("11", "IND", "Colts", "Indianapolis Colts", 0, 0);
+    static final Team TEXANS = new Team("34", "HOU", "Texans", "Houston Texans", 0, 0);
 
-    private static TapeMaker.Row row(int type, Side ball, int at, int down, int togo, String text, int home, int away) {
+    static TapeMaker.Row row(int type, Side ball, int at, int down, int togo, String text, int home, int away) {
         return new TapeMaker.Row("id" + text.hashCode(), type, "", text, 2, "5:00", home, away, down, togo, at, ball == Side.HOME ? "11" : "34",
                 -1, -1, "", text.contains("TOUCHDOWN") && !text.contains("NULLIFIED") ? "touchdown" : "");
     }
 
-    private static Play one(int type, Side ball, int at, int down, int togo, String text, int home, int away) {
+    static Play one(int type, Side ball, int at, int down, int togo, String text, int home, int away) {
         return TapeMaker.make(COLTS, TEXANS, List.of(row(type, ball, at, down, togo, text, home, away)), home, away).getFirst();
     }
 
@@ -280,7 +280,7 @@ class FootballTapeTest {
         assertTrue(Double.isNaN(back.xc()));
         assertEquals(29, back.x1());
         assertEquals(List.of("Stout", "Charles"), back.who());
-        assertEquals("Stout punt is BLOCKED by Charles, recovered by the Texans' Charles at the IND 32. Charles goes to the IND 29 for 3 yards, out of bounds.", back.text());
+        assertEquals("Stout punt is BLOCKED by Charles, recovered by the Texans' Charles at the IND 32. Charles goes to the IND 29 for 3 yards, pushed out of bounds.", back.text());
         // the same one, had he run on
         Play punt = one(37, Side.HOME, 47, 4, 15, "J.Stout punt is BLOCKED by I.Charles, Center-B.Mann, RECOVERED by HST-I.Charles at IND 32. I.Charles for 32 yards, TOUCHDOWN.", 0, 6);
         assertEquals(Kind.PUNT, punt.kind());

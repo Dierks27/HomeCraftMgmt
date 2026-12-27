@@ -198,7 +198,7 @@ public final class TvStage {
         for (int i = 0; i < ups.size(); i++) {
             draw(slots.get(i), ups.get(i), glide);
         }
-        if (known.size() > 1500) {
+        if (known.size() > 6000) {
             known.clear();
         }
     }
@@ -279,13 +279,11 @@ public final class TvStage {
         }
     }
 
-    /** Five letters over each other, each in its colour; without the pack a pawn in the shirt's colour. */
+    /** Five letters over each other, each in its colour, and his number; without the pack a pawn in the shirt's colour. */
     static Component man(Look.Man m) {
-        int[] tint = {0xFFFFFF, m.kit().shirt(), m.kit().trousers(), m.kit().helmet(), m.kit().second()};
         TextComponent.Builder b = Component.text();
-        for (int l = 0; l < FootballArt.LAYERS; l++) {
-            String letter = String.valueOf(FootballArt.man(l, m.pose(), m.dir()));
-            b.append(Component.text(l == 0 ? letter : FootballArt.BACK + letter, TextColor.color(tint[l])));
+        for (Look.Part p : m.parts()) {
+            b.append(Component.text(p.letters(), TextColor.color(p.rgb())));
         }
         return either(b.build(), Component.text("\u265F", TextColor.color(m.kit().shirt())));
     }

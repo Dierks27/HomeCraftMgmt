@@ -1,6 +1,10 @@
 package com.dierks.homecraft.football.tv;
 
+import com.dierks.homecraft.pack.FootballArt;
 import com.dierks.homecraft.pack.FootballArt.Pose;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** What a {@link Slot} of the picture looks like, however big it is and wherever it goes. Equal looks are the same picture. */
 public sealed interface Look {
@@ -9,8 +13,27 @@ public sealed interface Look {
     record Plain(int rgb) implements Look {
     }
 
-    /** One footballer in a moment of his way of moving. */
-    record Man(Kit kit, Pose pose, int dir) implements Look {
+    /** One footballer in a moment of his way of moving; {@code number} is what stands on his shirt, or empty. */
+    record Man(Kit kit, Pose pose, int dir, String number) implements Look {
+
+        /** What is written over each other, bottom to top, each in its own colour; it ends where the first one ends. */
+        List<Part> parts() {
+            int[] tint = {0xFFFFFF, kit.shirt(), kit.trousers(), kit.helmet(), kit.second()};
+            List<Part> out = new ArrayList<>();
+            for (int l = 0; l < FootballArt.LAYERS; l++) {
+                String letter = String.valueOf(FootballArt.man(l, pose, dir));
+                out.add(new Part(l == 0 ? letter : FootballArt.BACK + letter, tint[l]));
+            }
+            String on = FootballArt.number(number, pose, dir, false);
+            if (!on.isEmpty()) {
+                out.add(new Part(FootballArt.number(number, pose, dir, true), kit.shirt()));
+                out.add(new Part(on, kit.number()));
+            }
+            return out;
+        }
+    }
+
+    record Part(String letters, int rgb) {
     }
 
     /** Written words; {@code ground} is the colour behind them, 0xAARRGGBB, or 0 for none. */

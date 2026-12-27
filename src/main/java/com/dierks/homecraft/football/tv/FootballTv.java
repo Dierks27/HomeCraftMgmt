@@ -4,8 +4,10 @@ import com.dierks.homecraft.football.Play;
 import com.dierks.homecraft.football.feed.FootballFeed;
 import com.dierks.homecraft.football.feed.Game;
 import com.dierks.homecraft.football.feed.GameReader;
+import com.dierks.homecraft.football.feed.Moment;
+import com.dierks.homecraft.football.feed.Roster;
 import com.dierks.homecraft.football.feed.Tape;
-import com.dierks.homecraft.football.show.Choreographer;
+import com.dierks.homecraft.football.feed.Team;
 import com.dierks.homecraft.football.show.Cue;
 import org.bukkit.entity.Player;
 
@@ -17,6 +19,8 @@ import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import java.util.logging.Level;
@@ -37,8 +41,11 @@ public final class FootballTv {
     static final int GLIDE = 3;
     /** Seconds the last picture stays before the play begins again. */
     static final double REST = 4;
-    /** Seconds everybody stands at the line before it begins, to see who is where and read the down. */
+    /** And in a timeout: the wave goes round. */
+    private static final double BREAK = 10;
+    /** Seconds everybody stands still before it begins, to see who is where and read the down: at the line, or where they were. */
     static final double LEAD = 1.2;
+    private static final double LEAD_WALK = 0.4;
     /** How long a play may be looked for before we say so, ticks. */
     static final int PATIENCE = 20 * 25;
     /** How long a newer play of a game that is on may be looked for: one read of the feed. */
@@ -47,9 +54,10 @@ public final class FootballTv {
     /**
      * What was asked for.
      *
+     * @param when when not null: the play nearest to that moment of the game
      * @param from when not empty: the play (its id) to go on from, {@code by} plays on or back
      */
-    private record Wish(String game, int play, String word, String from, int by) {
+    private record Wish(String game, int play, String word, Moment when, String from, int by) {
     }
 
     /**
@@ -57,14 +65,27 @@ public final class FootballTv {
      *
      * @param trouble what to say when there is nothing to show; empty: the game is still on its way
      * @param maybe   there may be more in a moment: say it only when there is not
+     * @param whole   both teams' rosters were there; else the men have no numbers yet
      */
-    private record Made(Wish wish, Tape tape, int index, Picture picture, Picture.Ready ready, String trouble, boolean maybe) {
+    private record Made(Wish wish, Tape tape, int index, Picture picture, Picture.Ready ready, boolean whole, String trouble, boolean maybe) {
+        static Made nothing(Wish wish, Tape tape, String trouble, boolean maybe) {
+            return new Made(wish, tape, 0, null, null, false, trouble, maybe);
+        }
+    }
+
+    /** Who plays for a team; the answer's value is null while it is on its way. */
+    interface Rosters {
+        FootballFeed.Answer<Roster> of(FootballFeed feed, Team team);
     }
 
     private final Executor background;
     private final Logger log;
     private final Path saved;
+    private final Rosters rosters;
+    private final Reel reel = new Reel();
     private FootballFeed feed;
+    /** The light and weather asked for, or null: as it was when the game began. */
+    private Sky sky;
 
     private Wish wish;
     private Consumer<String> tell = s -> {
@@ -80,6 +101,7 @@ public final class FootballTv {
     private int index;
     private Picture picture;
     private Picture.Ready ready;
+    private boolean whole;
     private double at;
     private double next;
     private int ticks;
@@ -91,9 +113,15 @@ public final class FootballTv {
      * @param saved      a folder with games kept as files, {@code <id>.json} or {@code .json.gz}; need not be there
      */
     public FootballTv(Executor background, Logger log, Path saved) {
+        this(background, log, saved, null);
+    }
+
+    /** @param rosters null: the feed's */
+    FootballTv(Executor background, Logger log, Path saved, Rosters rosters) {
         this.background = background;
         this.log = log;
         this.saved = saved;
+        this.rosters = rosters != null ? rosters : FootballFeed::roster;
     }
 
     private FootballFeed feed() {
@@ -118,7 +146,24 @@ public final class FootballTv {
      * @param tell what to say to whoever asked, now and when it is there
      */
     public void show(String game, int play, String word, Consumer<String> tell) {
-        want(new Wish(game, play, word.toLowerCase(Locale.ROOT), "", 0), tell);
+        want(new Wish(game, play, word.toLowerCase(Locale.ROOT), null, "", 0), tell);
+    }
+
+    /** Show the play that was on at that moment of the game, again and again. */
+    public void show(String game, Moment when, Consumer<String> tell) {
+        want(new Wish(game, 0, "", when, "", 0), tell);
+    }
+
+    /** The light and the weather from now on; null for the hour the game was played at. */
+    public void sky(Sky wanted) {
+        sky = wanted;
+        light();
+    }
+
+    private void light() {
+        if (picture != null && tape != null) {
+            picture.sky(sky != null ? sky : Sky.at(tape.kickoff()));
+        }
     }
 
     /** What is still being made for an older wish is thrown away by {@link #look}, which must see it come back. */
@@ -128,12 +173,12 @@ public final class FootballTv {
         this.waited = 0;
     }
 
-    /** The play after (1) or before (-1) the one that is on; only those with players in it. */
+    /** The play after (1) or before (-1) the one that is on; only those with players in it, and timeouts and quarter breaks. */
     public boolean step(int by, Consumer<String> tell) {
         if (tape == null) {
             return false;
         }
-        want(new Wish(game, index + 1, "", tape.plays().get(index).id(), by), tell);
+        want(new Wish(game, index + 1, "", null, tape.plays().get(index).id(), by), tell);
         return true;
     }
 
@@ -215,14 +260,15 @@ public final class FootballTv {
             return;
         }
         ticks = 0;
-        if (fresh) {
-            at = -LEAD;
-        } else {
+        if (!fresh) {
             at += EVERY / 20.0;
-            if (at > ready.show().length() + REST) {
-                at = -LEAD;
+            if (at > ready.show().length() + (rests() ? BREAK : REST)) {
                 fresh = true;
+                numbers();
             }
+        }
+        if (fresh) {
+            at = ready.walks() ? -LEAD_WALK : -LEAD;
         }
         boolean cut = fresh;
         for (Cue c : ready.show().cues()) {
@@ -231,6 +277,22 @@ public final class FootballTv {
         picture.at(at);
         stage.draw(picture, cut ? 0 : GLIDE);
         fresh = false;
+    }
+
+    private boolean rests() {
+        return isBreak(ready.play());
+    }
+
+    static boolean isBreak(Play p) {
+        return p.kind() == Play.Kind.TIMEOUT || p.kind() == Play.Kind.PERIOD;
+    }
+
+    /** The play is on without numbers, and by now both teams' rosters are there: the same play again, whole. */
+    private void numbers() {
+        if (!whole && wish == null && !working && rosters.of(feed(), tape.home()).value() != null && rosters.of(feed(), tape.away()).value() != null) {
+            want(new Wish(game, index + 1, "", null, tape.plays().get(index).id(), 0), s -> {
+            });
+        }
     }
 
     /** Picks up what the background made, and keeps it looking while a game is still on its way. */
@@ -249,7 +311,9 @@ public final class FootballTv {
                         picture = m.picture;
                         down();
                     }
+                    light();
                     picture.play(m.ready);
+                    whole = m.whole;
                     ready = m.ready;
                     fresh = true;
                     wish = null;
@@ -275,9 +339,10 @@ public final class FootballTv {
         }
         Wish w = wish;
         FootballFeed from = feed();
+        boolean late = waited > A_MOMENT;
         working = true;
         try {
-            background.execute(() -> made = make(w, from));
+            background.execute(() -> made = make(w, from, late));
         } catch (RuntimeException e) { // the server is going down
             working = false;
         }
@@ -289,37 +354,58 @@ public final class FootballTv {
                 + Picture.quarter(p.quarter()) + " " + p.clock() + ")";
     }
 
-    /** In the background: the game from its file or from the feed, the play in it, its show and its picture. */
-    private Made make(Wish w, FootballFeed from) {
+    /**
+     * In the background: the game from its file or from the feed, the play in it, its show and its picture.
+     *
+     * @param late don't wait for the rosters any more
+     */
+    private Made make(Wish w, FootballFeed from, boolean late) {
         try {
             Tape t = kept(w.game);
             if (t == null) {
                 FootballFeed.Answer<Tape> a = from.game(w.game);
                 if (a.value() == null) {
-                    return new Made(w, null, 0, null, null, "", false);
+                    return Made.nothing(w, null, "", false);
                 }
                 t = a.value();
             }
-            int i = w.by == 0 ? find(t, w.play - 1, w.word) : beside(t, w.from, w.play - 1, w.by);
+            int i = w.when != null ? w.when.nearest(t) : w.by != 0 ? beside(t, w.from, w.play - 1, w.by)
+                    : w.from.isEmpty() ? find(t, w.play - 1, w.word) : place(t, w.from, w.play - 1);
             if (i < 0 && w.by != 0) {
                 boolean on = w.by > 0 && t.state() == Tape.State.ON;
-                return new Made(w, t, 0, null, null, on ? "&7No newer play yet. Try again in a little while."
+                return Made.nothing(w, t, on ? "&7No newer play yet. Try again in a little while."
                         : w.by > 0 ? "&7That was the last play of this game." : "&7That is the first play of this game.", on);
             }
             if (i < 0) {
-                return new Made(w, t, 0, null, null, t.plays().isEmpty() ? "&7That game has no plays yet." : "&7No such play in that game (it has "
-                        + t.plays().size() + ").", false);
+                return Made.nothing(w, t, t.plays().isEmpty() ? "&7That game has no plays yet." : w.when != null
+                        ? "&7That game has no plays in that quarter." : "&7No such play in that game (it has " + t.plays().size() + ").", false);
             }
-            Play p = t.plays().get(i);
-            Play before = i == 0 ? null : t.plays().get(i - 1);
-            Picture.Ready r = Picture.ready(p, Choreographer.show(p, null), before == null ? 0 : before.homeScore(),
-                    before == null ? 0 : before.awayScore(), firstDown(t, i));
-            return new Made(w, t, i, new Picture(t.home(), t.away()), r, "", false);
+            Roster home = roster(from, t.home());
+            Roster away = roster(from, t.away());
+            if ((home == null || away == null) && !late) {
+                return Made.nothing(w, t, "", false);
+            }
+            Picture.Ready r = reel.at(t, i, home == null ? Roster.NOBODY : home, away == null ? Roster.NOBODY : away);
+            return new Made(w, t, i, new Picture(t.home(), t.away()), r, home != null && away != null, "", false);
         } catch (Throwable e) { // whatever it was: something must come back, or nobody ever looks again
             log.log(Level.WARNING, "Football: could not show a play of game " + w.game, e);
-            return new Made(w, null, 0, null, null, "&cThat play can't be shown (the server's log says why).", false);
+            return Made.nothing(w, null, "&cThat play can't be shown (the server's log says why).", false);
         }
     }
+
+    /** From its file, {@code roster_<team>.json}, or from the feed; null while it is on its way or can't be read. */
+    private Roster roster(FootballFeed from, Team team) throws IOException {
+        String file = team.id().matches("\\d{1,6}") ? file("roster_" + team.id()) : null;
+        if (file == null) {
+            return rosters.of(from, team).value();
+        }
+        if (!read.containsKey(team.id())) {
+            read.put(team.id(), GameReader.roster(file));
+        }
+        return read.get(team.id());
+    }
+
+    private final Map<String, Roster> read = new ConcurrentHashMap<>();
 
     /** From {@code from} on the first play with players in it, or with the word in its sentence; -1 when there is none. */
     static int find(Tape t, int from, String word) {
@@ -328,7 +414,7 @@ public final class FootballTv {
         }
         for (int i = Math.max(0, from); i < t.plays().size(); i++) {
             Play p = t.plays().get(i);
-            if (p.kind().acted() && (word.isEmpty() || p.text().toLowerCase(Locale.ROOT).contains(word)
+            if ((p.kind().acted() || !word.isEmpty() && isBreak(p)) && (word.isEmpty() || p.text().toLowerCase(Locale.ROOT).contains(word)
                     || p.kind().name().toLowerCase(Locale.ROOT).replace('_', ' ').equals(word))) {
                 return i;
             }
@@ -341,19 +427,23 @@ public final class FootballTv {
      * have changed; when that play was taken back, from its old place on.
      */
     static int beside(Tape t, String id, int place, int by) {
-        int at = Math.min(by > 0 ? place - 1 : place, t.plays().size()); // what stands there now is new
-        for (int i = 0; i < t.plays().size(); i++) {
-            if (t.plays().get(i).id().equals(id)) {
-                at = i;
-                break;
-            }
-        }
+        int at = place(t, id, Math.min(by > 0 ? place - 1 : place, t.plays().size())); // what stands there now is new
         for (int i = at + by; i >= 0 && i < t.plays().size(); i += by) {
-            if (t.plays().get(i).kind().acted()) {
+            if (t.plays().get(i).kind().acted() || isBreak(t.plays().get(i))) {
                 return i;
             }
         }
         return -1;
+    }
+
+    /** Where the play with that id is, or {@code otherwise}. */
+    private static int place(Tape t, String id, int otherwise) {
+        for (int i = 0; i < t.plays().size(); i++) {
+            if (t.plays().get(i).id().equals(id)) {
+                return i;
+            }
+        }
+        return otherwise;
     }
 
     /** Did that play win a new first down? The next play knows best; when there is none yet, the yards do. */
@@ -373,11 +463,16 @@ public final class FootballTv {
     }
 
     private Tape kept(String id) throws IOException {
+        String file = file(id);
+        return file == null ? null : GameReader.game(file);
+    }
+
+    private String file(String id) throws IOException {
         for (String end : new String[]{".json.gz", ".json"}) {
             Path p = saved.resolve(id + end);
             if (Files.isRegularFile(p)) {
                 try (InputStream raw = Files.newInputStream(p); InputStream in = end.endsWith("gz") ? new GZIPInputStream(raw) : raw) {
-                    return GameReader.game(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                    return new String(in.readAllBytes(), StandardCharsets.UTF_8);
                 }
             }
         }

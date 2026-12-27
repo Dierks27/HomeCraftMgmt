@@ -3,9 +3,12 @@ package com.dierks.homecraft.games.clubhouse;
 import com.dierks.homecraft.football.Play;
 import com.dierks.homecraft.football.feed.FootballFeed;
 import com.dierks.homecraft.football.feed.Game;
+import com.dierks.homecraft.football.feed.Moment;
 import com.dierks.homecraft.football.feed.Tape;
+import com.dierks.homecraft.football.feed.Team;
 import com.dierks.homecraft.football.show.Choreographer;
 import com.dierks.homecraft.football.tv.FootballTv;
+import com.dierks.homecraft.football.tv.Sky;
 import com.dierks.homecraft.football.tv.TvStage;
 import com.dierks.homecraft.games.chance.sportsbook.ScoreScreens;
 import com.dierks.homecraft.games.world.WorldEntities;
@@ -37,7 +40,8 @@ final class ParlorFootball {
 
     static final String WORD = "football";
     static final String PERMISSION = "hcm.football";
-    static final List<String> VERBS = List.of("list", "show", "plays", "next", "previous", "stop");
+    static final List<String> VERBS = List.of("list", "show", "plays", "next", "previous", "sky", "stop");
+    static final List<String> SKIES = List.of("auto", "day", "sunset", "night", "rain", "snow");
     /** How many plays {@code plays} tells at a time. */
     private static final int PAGE = 12;
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("EEE h:mm a", Locale.US);
@@ -45,10 +49,13 @@ final class ParlorFootball {
     static final List<String> USAGE = List.of(
             "&6Football on the big screen &7(only you and whoever is in the Parlor)",
             "&e/hcm games clubhouse football list [yyyymmdd] &7- this week's games, or a day's",
-            "&e/hcm games clubhouse football show <game> [play|word] &7- one play, again and again (a word: the first play that"
-                    + " has it, like touchdown or kickoff)",
+            "&e/hcm games clubhouse football show <game> q3 7:51 &7- the play at that quarter and clock, again and again. A game is"
+                    + " its number on the list, a team of this week, or ESPN's id",
+            "&e/hcm games clubhouse football show <game> [play|word] &7- a play by its number, or the first one with that word, like"
+                    + " touchdown, punt or timeout",
             "&e/hcm games clubhouse football plays [from] &7- the plays of that game",
             "&e/hcm games clubhouse football next|previous|stop",
+            "&e/hcm games clubhouse football sky auto|day|sunset|night|rain|snow &7- auto: as late as it was when they played",
             "&8" + Choreographer.HONEST);
 
     private final Clubhouse club;
@@ -148,19 +155,30 @@ final class ParlorFootball {
                 waiting = () -> list(a, say);
             }
             case "show" -> {
-                String id = game(a);
-                if (id == null) {
-                    say.accept("&cWhich game? &7Its number from &efootball list&7, or its id.");
-                    return;
-                }
                 if (room == null || room.videoWall() == null) {
                     say.accept("&cThere is no big screen: that needs the Parlor HCM builds.");
                     return;
                 }
                 String rest = args.length > 3 ? String.join(" ", java.util.Arrays.copyOfRange(args, 3, args.length)) : "";
-                boolean number = rest.matches("\\d{1,4}");
-                say.accept("&7Getting the game...");
-                tv.show(id, number ? Integer.parseInt(rest) : 0, number ? "" : rest, say);
+                if (a.matches("[a-z].*")) { // a team: which game is it this week?
+                    patience = 20 * 20;
+                    waiting = () -> byTeam(a, rest, say);
+                    return;
+                }
+                String id = game(a);
+                if (id == null) {
+                    say.accept("&cWhich game? &7Its number from &efootball list&7, a team, or the game's id.");
+                    return;
+                }
+                show(id, rest, say);
+            }
+            case "sky" -> {
+                if (!SKIES.contains(a)) {
+                    say.accept("&cWhich sky? &7" + String.join(", ", SKIES));
+                    return;
+                }
+                tv.sky(a.equals("auto") ? null : Sky.valueOf(a.toUpperCase(Locale.ROOT)));
+                say.accept("&aThe sky over the stadium: " + a + ".");
             }
             case "next", "previous" -> {
                 if (!tv.step(verb.equals("next") ? 1 : -1, say)) {
@@ -175,6 +193,45 @@ final class ParlorFootball {
             }
             default -> USAGE.forEach(say);
         }
+    }
+
+    private void show(String id, String rest, Consumer<String> say) {
+        say.accept("&7Getting the game...");
+        Moment when = Moment.parse(rest);
+        boolean number = rest.matches("\\d{1,4}");
+        if (when != null) {
+            tv.show(id, when, say);
+        } else {
+            tv.show(id, number ? Integer.parseInt(rest) : 0, number ? "" : rest, say);
+        }
+    }
+
+    /** The game of that team on this week's list, or on the one last shown. */
+    private void byTeam(String team, String rest, Consumer<String> say) {
+        Game g = of(listed, team);
+        FootballFeed.Answer<List<Game>> a = g != null ? null : tv.games("");
+        if (g == null && a.value() == null && patience > 0) {
+            return;
+        }
+        waiting = null;
+        g = g != null ? g : a.value() == null ? null : of(a.value(), team);
+        if (g == null) {
+            say.accept(a.value() == null ? "&cThe games can't be reached just now." : "&cNo game of theirs this week. &7See &efootball list&7.");
+            return;
+        }
+        show(g.id(), rest, say);
+    }
+
+    /** By a team's short code or its name, "cin" or "bengals"; null when there is none. */
+    static Game of(List<Game> games, String team) {
+        for (Game g : games) {
+            for (Team t : List.of(g.away(), g.home())) {
+                if (t.is(team) || t.name().replace(" ", "").equalsIgnoreCase(team)) {
+                    return g;
+                }
+            }
+        }
+        return null;
     }
 
     /** A number from the list last shown, or the feed's own id. */
@@ -245,7 +302,9 @@ final class ParlorFootball {
                 from.add(String.valueOf(i));
             }
         } else if (args.length == 4 && args[1].equalsIgnoreCase("show")) {
-            from.addAll(List.of("touchdown", "kickoff", "punt", "field goal", "sacked", "intercepted"));
+            from.addAll(List.of("q1", "q2", "q3", "q4", "touchdown", "kickoff", "punt", "field goal", "sacked", "intercepted", "timeout"));
+        } else if (args.length == 3 && args[1].equalsIgnoreCase("sky")) {
+            from.addAll(SKIES);
         }
         from.removeIf(s -> !s.startsWith(last));
         return from;

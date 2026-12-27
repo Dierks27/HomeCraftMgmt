@@ -1,6 +1,10 @@
 package com.dierks.homecraft.football.tv;
 
+import com.dierks.homecraft.football.Play;
+import com.dierks.homecraft.football.feed.FootballFeed;
 import com.dierks.homecraft.football.feed.GameReader;
+import com.dierks.homecraft.football.feed.Moment;
+import com.dierks.homecraft.football.feed.Roster;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,8 +45,11 @@ class FootballTvTest {
         try (InputStream in = getClass().getResourceAsStream("/football/eagles_cardinals.json.gz")) {
             Files.write(folder.resolve(ID + ".json.gz"), in.readAllBytes());
         }
-        tv = new FootballTv(waiting::add, Logger.getLogger("football test"), folder);
+        tv = new FootballTv(waiting::add, Logger.getLogger("football test"), folder, (feed, team) -> rosters);
     }
+
+    /** No test asks the internet. */
+    private FootballFeed.Answer<Roster> rosters = new FootballFeed.Answer<>(Roster.NOBODY, FootballFeed.Mood.GOOD, "", 0);
 
     private void tick() {
         tv.tick(List.of(), () -> null);
@@ -124,7 +131,7 @@ class FootballTvTest {
                 throw new RejectedExecutionException();
             }
             waiting.add(r);
-        }, Logger.getLogger("football test"), folder);
+        }, Logger.getLogger("football test"), folder, (feed, team) -> rosters);
         tv.show(ID, 3, "", said::add);
         tick();
         closed[0] = false;
@@ -184,6 +191,48 @@ class FootballTvTest {
 
     private long shown() {
         return Long.parseLong(tv.tape().plays().get(tv.number() - 1).id());
+    }
+
+    /** "Q3 7:51", as he tells it: the play nearest to it. */
+    @Test
+    void aPlayIsFoundByQuarterAndClock() {
+        tv.show(ID, 1, "", said::add);
+        aWhile(3);
+        Play there = tv.tape().plays().stream().filter(p -> p.quarter() == 3 && p.kind().acted()).skip(9).findFirst().orElseThrow();
+        tv.show(ID, Moment.parse("Q3 " + there.clock()), said::add);
+        aWhile(3);
+        Play shown = tv.tape().plays().get(tv.number() - 1);
+        assertEquals(3, shown.quarter());
+        assertEquals(there.clock(), shown.clock());
+        tv.show(ID, Moment.parse("ot 5:00"), said::add);
+        aWhile(3);
+        assertTrue(said.getLast().contains("no plays in that quarter"), said.getLast());
+        assertEquals(shown, tv.tape().plays().get(tv.number() - 1), "and the other one stays on");
+    }
+
+    @Test
+    void timeoutsCanBeSeenToo() {
+        tv.show(ID, 0, "timeout", said::add);
+        aWhile(3);
+        int at = tv.number();
+        assertEquals(Play.Kind.TIMEOUT, tv.tape().plays().get(at - 1).kind());
+        tv.step(-1, said::add);
+        aWhile(3);
+        tv.step(1, said::add);
+        aWhile(3);
+        assertEquals(at, tv.number());
+    }
+
+    /** Rosters that are slow hold nothing up for long. */
+    @Test
+    void withoutRostersThePlayComesAMomentLater() {
+        rosters = new FootballFeed.Answer<>(null, FootballFeed.Mood.WAITING, "", 0);
+        tv.show(ID, 5, "", said::add);
+        aWhile(30);
+        assertFalse(tv.on());
+        aWhile(80);
+        assertTrue(tv.on());
+        assertEquals(5, tv.number());
     }
 
     @Test

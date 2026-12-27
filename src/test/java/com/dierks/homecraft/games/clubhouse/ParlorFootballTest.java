@@ -76,6 +76,17 @@ class ParlorFootballTest {
         assertTrue(ParlorFootball.line(1, new Game("401", 0, Tape.State.ON, "", colts, bengals, 4, "2:00", 31, 17), CHICAGO).contains("IND 31"));
     }
 
+    @Test
+    void aGameIsFoundByEitherTeam() {
+        Team colts = new Team("11", "IND", "Colts", "Indianapolis Colts", 1, 2);
+        Team commanders = new Team("28", "WSH", "Commanders", "Washington Commanders", 1, 2);
+        List<Game> games = List.of(new Game("401", 0, Tape.State.OVER, "Final", colts, commanders, 4, "0:00", 31, 17));
+        for (String team : List.of("ind", "colts", "wsh", "was", "commanders")) {
+            assertEquals("401", ParlorFootball.of(games, team).id());
+        }
+        assertEquals(null, ParlorFootball.of(games, "bengals"));
+    }
+
     private static final ZoneId CHICAGO = ZoneId.of("America/Chicago");
 
     @Test

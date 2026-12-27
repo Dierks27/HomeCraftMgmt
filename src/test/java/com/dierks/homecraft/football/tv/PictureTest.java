@@ -81,7 +81,7 @@ class PictureTest {
                 away = p.awayScore();
             }
             assertEquals(slots, picture.slots().size());
-            assertTrue(slots <= 110, slots + " things to draw");
+            assertTrue(slots <= 118, slots + " things to draw");
             assertTrue(unseen < looked / 100, "the ball is off the screen " + unseen + " of " + looked);
         }
     }
@@ -94,6 +94,11 @@ class PictureTest {
         if (s.look() instanceof Look.Plain) {
             assertTrue(s.x() >= -0.11 && s.x() + s.w() <= Picture.WIDE + 0.11, what);
             assertTrue(s.y() >= -0.05 && s.y() + s.h() <= Picture.HIGH + 0.05, what);
+        } else if (s.name().startsWith("flag")) {
+            double high = s.name().equals("flag") ? com.dierks.homecraft.pack.FootballArt.FLAG_H / 80.0 * s.h() : 0.7 * s.h() / 1.9;
+            assertTrue(s.y() > 0 && s.y() + high < Picture.HIGH, what);
+        } else if (s.name().equals("weather")) {
+            assertTrue(s.y() > Picture.STRIP && s.y() < Picture.HIGH, what);
         } else if (s.look() instanceof Look.Man || s.name().equals("ball")) {
             assertTrue(s.x() > -0.2 && s.x() < Picture.WIDE + 0.2 && s.y() > 0.4 && s.y() < Picture.HIGH, what);
         } else if (s.look() instanceof Look.Words w && !w.text().isEmpty() && s.turn() == 0) {
@@ -289,7 +294,11 @@ class PictureTest {
             Kit h = home.getValue();
             assertTrue(Kit.apart(h.shirt(), Kit.WHITE) > 200, home.getKey() + "'s shirt is hardly a colour beside the visitors' white");
             assertTrue(Kit.apart(h.shirt(), h.second()) > 120, home.getKey() + "'s numbers can't be seen on the shirt");
-            assertTrue(Kit.apart(h.shirt(), 0x3F7A34) > 80 && Kit.apart(h.shirt(), 0x4A8A3D) > 80, home.getKey() + "'s shirt is lost in the grass");
+            for (Sky sky : Sky.values()) {
+                assertTrue(Kit.apart(h.shirt(), sky.green) > 70 && Kit.apart(h.shirt(), sky.lightGreen) > 70, home.getKey() + "'s shirt is lost in the grass: " + sky);
+            }
+            assertTrue(Kit.contrast(h.shirt(), h.number()) >= 2.8, home.getKey() + "'s numbers can't be read at home");
+            assertTrue(Kit.contrast(Kit.WHITE, h.visiting().number()) >= Kit.READ, home.getKey() + "'s numbers can't be read on white");
             for (Map.Entry<String, Kit> away : all.entrySet()) {
                 if (!home.getKey().equals(away.getKey()) && Kit.apart(Kit.strip(away.getValue(), h), h.shirt()) < Kit.ALIKE) {
                     alike.add(away.getKey() + " at " + home.getKey());

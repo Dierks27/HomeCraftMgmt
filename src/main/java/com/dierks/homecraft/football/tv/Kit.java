@@ -13,11 +13,16 @@ import java.util.Map;
  * @param second   its second colour: stripes and numbers
  * @param helmet   its helmet
  * @param trousers what goes with the home shirt
+ * @param number   the numbers on the shirt, always a colour one can read on it
  */
-public record Kit(int shirt, int second, int helmet, int trousers) {
+public record Kit(int shirt, int second, int helmet, int trousers, int number) {
 
     static final int WHITE = 0xF4F4F4;
     private static final int SILVER = 0xB4BBC0;
+    private static final int BLACK = 0x1A1B1F;
+    /** What a number needs, as light beside dark: under it the digits swim (1 is the same, 21 white on black). */
+    static final double READ = 4.5;
+    private static final double READ_WHITE = 2.8;
     /** Two colours nearer than this look the same across the room (see {@link #apart}). */
     static final double ALIKE = 125;
 
@@ -59,7 +64,7 @@ public record Kit(int shirt, int second, int helmet, int trousers) {
     }
 
     private static void team(String code, int shirt, int second, int helmet, int trousers) {
-        TEAMS.put(code, new Kit(shirt, second, helmet, trousers));
+        TEAMS.put(code, new Kit(shirt, second, helmet, trousers, contrast(shirt, WHITE) >= READ_WHITE ? WHITE : BLACK));
     }
 
     static Map<String, Kit> all() {
@@ -69,12 +74,44 @@ public record Kit(int shirt, int second, int helmet, int trousers) {
     /** At home: the coloured shirt. A team the table doesn't know wears the feed's own colours. */
     public static Kit home(Team team) {
         Kit k = TEAMS.get(team.code());
-        return k != null ? k : new Kit(team.colour(), apart(team.colour(), team.second()) < ALIKE ? 0xFFFFFF : team.second(), team.colour(), WHITE);
+        return k != null ? k : new Kit(team.colour(), apart(team.colour(), team.second()) < ALIKE ? 0xFFFFFF : team.second(), team.colour(), WHITE,
+                contrast(team.colour(), WHITE) >= READ_WHITE ? WHITE : BLACK);
     }
 
-    /** What the visitors wear: a white shirt with their colour on it and coloured trousers, whoever they play. */
+    /**
+     * What the visitors wear: a white shirt with their colour on it and coloured trousers, whoever they play. When their colour
+     * is too pale to read on white, the numbers are in their darker one, or in their own made darker.
+     */
     public Kit visiting() {
-        return new Kit(WHITE, shirt, helmet, shirt);
+        int number = shirt;
+        if (contrast(shirt, WHITE) < READ) {
+            number = contrast(second, WHITE) >= READ ? second : darker(shirt);
+        }
+        return new Kit(WHITE, shirt, helmet, shirt, number);
+    }
+
+    private static int darker(int rgb) {
+        for (int i = 0; i < 20 && contrast(rgb, WHITE) < READ; i++) {
+            rgb = (rgb >> 16 & 255) * 9 / 10 << 16 | (rgb >> 8 & 255) * 9 / 10 << 8 | (rgb & 255) * 9 / 10;
+        }
+        return rgb;
+    }
+
+    /** How well one colour is read on the other, 1 to 21: light against dark, as web pages count it. */
+    static double contrast(int a, int b) {
+        double x = light(a);
+        double y = light(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+
+    private static double light(int rgb) {
+        double sum = 0;
+        double[] weigh = {0.0722, 0.7152, 0.2126};
+        for (int i = 0; i < 3; i++) {
+            double c = (rgb >> 8 * i & 255) / 255.0;
+            sum += weigh[i] * (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+        }
+        return sum;
     }
 
     /** The visitors' colour on the score strip: their first, or their second (or white) when it looks like the hosts'. */

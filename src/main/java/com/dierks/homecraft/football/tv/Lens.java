@@ -42,7 +42,11 @@ final class Lens {
     private final int next;
     private final double nextAt;
 
-    Lens(Play play, Show show) {
+    /** How long it takes to come over from where it looked last, seconds. */
+    private static final double OVER = 2.2;
+
+    /** @param last where the camera looked when the play before was over: the middle and the blocks to a yard; or null */
+    Lens(Play play, Show show, double[] last) {
         int n = (int) Math.ceil(show.length() / STEP) + 1;
         double[] x = new double[n];
         double[] s = new double[n];
@@ -83,6 +87,12 @@ final class Lens {
             double half = WIDE / 2 / yard[i];
             middle[i] = Math.max(half - PAST, Math.min(100 + PAST - half, middle[i]));
         }
+        for (int i = 0; last != null && i < (play.kind().acted() ? Math.min(next, OVER / STEP) : n); i++) {
+            double part = play.kind().acted() ? i * STEP / OVER : 0; // in a break it stands still too
+            part = part * part * (3 - 2 * part);
+            middle[i] = last[0] + (middle[i] - last[0]) * part;
+            yard[i] = last[1] + (yard[i] - last[1]) * part;
+        }
     }
 
     /** A bell of {@code wide} seconds to both sides, so that the camera starts before the ball does. */
@@ -112,6 +122,11 @@ final class Lens {
     /** Where the middle was {@code lag} seconds ago; after a jump, where it is now. */
     double middle(double t, double lag) {
         return at(middle, t >= nextAt ? Math.max(nextAt, t - lag) : t - lag);
+    }
+
+    /** Where it looks when it is over. */
+    double[] end() {
+        return new double[]{middle[middle.length - 1], yard[yard.length - 1]};
     }
 
     /** The yard line in the middle of the screen. */

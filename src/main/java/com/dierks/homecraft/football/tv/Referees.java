@@ -1,6 +1,7 @@
 package com.dierks.homecraft.football.tv;
 
 import com.dierks.homecraft.football.Play;
+import com.dierks.homecraft.football.show.Body;
 import com.dierks.homecraft.football.show.Cue;
 import com.dierks.homecraft.football.show.Frame;
 import com.dierks.homecraft.football.show.Show;
@@ -8,17 +9,21 @@ import com.dierks.homecraft.pack.FootballArt;
 import com.dierks.homecraft.pack.FootballArt.Pose;
 
 /**
- * Four men in stripes, only to look at: one behind the offense, one on each side line, one deep down the field. They look at
- * the ball, walk after it, keep out of everybody's way, and put both arms up when it is a touchdown or a good kick. Pure,
- * worked out once for a show.
+ * The seven men in stripes. The first two are the show's own, who fetch the ball between two plays and stand under the posts at a
+ * kick; the others are only to look at: two on each side line, where the play begins and farther down, and one deep in the
+ * middle. They look at the ball, walk after it, keep out of everybody's way, and tell with their arms what it was: both up for a
+ * touchdown or a good kick, crossed over the head for out of bounds, straight out for a pass that fell or a kick that missed.
+ * Pure, worked out once for a show.
  */
 final class Referees {
 
-    static final int MEN = 4;
+    static final int MEN = 7;
     private static final double STEP = 0.05;
-    private static final double FAST = 6.5;
+    private static final double FAST = 7.2;
     /** Nobody comes nearer than this, yards. */
     private static final double ROOM = 2.2;
+    /** So far from it one still tells what he saw. */
+    private static final double SEES = 26;
 
     private final float[][] x;
     private final float[][] z;
@@ -28,7 +33,8 @@ final class Referees {
     private final int next;
     private final double nextAt;
 
-    Referees(Play play, Show show) {
+    /** @param last where they stood when the play before was over ({x, z} of each), or null */
+    Referees(Play play, Show show, double[][] last) {
         int n = (int) Math.ceil(show.length() / STEP) + 1;
         x = new float[MEN][n];
         z = new float[MEN][n];
@@ -38,80 +44,161 @@ final class Referees {
         double[] run = new double[MEN];
         nextAt = show.extraAt() >= 0 ? show.extraAt() : Double.MAX_VALUE;
         next = show.extraAt() >= 0 ? (int) Math.ceil(show.extraAt() / STEP - 1e-6) : n;
+        boolean acted = play.kind().acted();
+        double[] teller = new double[show.cues().size()];
+        java.util.Arrays.fill(teller, -1);
         for (int k = 0; k < n; k++) {
             double t = k * STEP;
             show.at(k == next ? Math.max(t, nextAt) : t, f);
             boolean point = k >= next;
-            boolean cut = k == 0 || k == next;
-            boolean up = arms(show, t);
+            boolean cut = k == 0 && last == null || k == next;
             for (int i = 0; i < MEN; i++) {
-                double[] to = post(play, i, point, t < show.snapAt() ? play.x0() : f.ballX);
-                double px = cut ? to[0] : x[i][k - 1];
-                double pz = cut ? to[1] : z[i][k - 1];
-                double dx = to[0] - px;
-                double dz = to[1] - pz;
-                double far = Math.hypot(dx, dz);
-                double go = cut ? 0 : Math.min(far > 1 ? FAST * STEP * Math.min(1, far / 4) : 0, far);
-                double nx = px + (far > 0 ? dx / far * go : 0);
-                double nz = pz + (far > 0 ? dz / far * go : 0);
-                for (int m = 0; m < Show.MEN; m++) { // out of everybody's way
-                    double ax = nx - f.x[m];
-                    double az = nz - f.z[m];
-                    double near = Math.hypot(ax, az);
-                    if (near < ROOM) {
-                        nz += (az < 0 ? -1 : 1) * (ROOM - near) * (cut ? 1 : 0.25);
+                boolean ours = i < Show.OFFICIALS;
+                double px = k == 0 && last != null ? last[i][0] : cut ? 0 : x[i][k - 1];
+                double pz = k == 0 && last != null ? last[i][1] : cut ? 0 : z[i][k - 1];
+                double nx;
+                double nz;
+                if (ours) {
+                    nx = f.officialX[i];
+                    nz = f.officialZ[i];
+                } else {
+                    double[] to = acted ? post(play, i, point, t < show.snapAt() ? play.x0() : f.ballX, f.ballZ) : cut
+                            ? post(play, i, false, f.ballX, 0) : new double[]{px, pz};
+                    px = cut ? to[0] : px;
+                    pz = cut ? to[1] : pz;
+                    double dx = to[0] - px;
+                    double dz = to[1] - pz;
+                    double far = Math.hypot(dx, dz);
+                    double go = cut || scored(show, t) ? 0 : Math.min(far > 1 ? FAST * STEP * Math.min(1, far / 4) : 0, far);
+                    nx = px + (far > 0 ? dx / far * go : 0);
+                    nz = pz + (far > 0 ? dz / far * go : 0);
+                    for (int m = 0; acted && m < Show.MEN; m++) { // out of everybody's way
+                        double ax = nx - f.x[m];
+                        double az = nz - f.z[m];
+                        double near = Math.hypot(ax, az);
+                        if (near < ROOM && i < 6) { // along his side line
+                            nx += (ax < 0 ? -1 : 1) * (ROOM - near) * (cut ? 1 : 0.25);
+                        } else if (near < ROOM) {
+                            nz += (az < 0 ? -1 : 1) * (ROOM - near) * (cut ? 1 : 0.25);
+                        }
                     }
                 }
-                double speed = cut ? 0 : Math.hypot(nx - px, nz - pz) / STEP;
+                double speed = cut || k == 0 ? 0 : Math.hypot(nx - px, nz - pz) / STEP;
                 run[i] += speed * STEP;
                 x[i][k] = (float) nx;
                 z[i][k] = (float) nz;
                 boolean runs = speed > 1.6;
-                double way = runs ? Math.atan2(nz - pz, nx - px) : Math.atan2(f.ballZ - nz, f.ballX - nx);
+                double way = ours ? f.officialHeading[i] : runs ? Math.atan2(nz - pz, nx - px) : Math.atan2(f.ballZ - nz, f.ballX - nx);
                 dir[i][k] = (byte) Math.floorMod((int) Math.round(way / (2 * Math.PI) * FootballArt.DIRS), FootballArt.DIRS);
-                boolean sees = up && Math.abs(nx - f.ballX) < 22;
-                pose[i][k] = (byte) (sees ? Pose.JOY0 : runs ? Pose.values()[Pose.RUN0.ordinal() + Math.floorMod((int) (run[i] / 0.9), 4)] : Pose.STAND).ordinal();
+                pose[i][k] = (byte) (ours && f.officialBody[i] == Body.THROWING ? Pose.THROW
+                        : runs ? Pose.values()[Pose.RUN0.ordinal() + Math.floorMod((int) (run[i] / 0.9), 4)] : Pose.STAND).ordinal();
+            }
+            for (int c = 0; c < teller.length; c++) {
+                tell(show.cues().get(c), c, k, t, teller);
             }
         }
     }
 
-    /** Where one of them belongs, with the ball at {@code ball}. */
-    private static double[] post(Play play, int man, boolean point, double ball) {
+    /** Just now they stand and tell of a score. */
+    private boolean scored(Show show, double t) {
+        for (Cue c : show.cues()) {
+            if ((c.what() == Cue.What.TOUCHDOWN || c.what() == Cue.What.GOOD) && t >= c.t() + 0.2 && t < c.t() + 4) {
+                return t < nextAt || c.t() >= nextAt;
+            }
+        }
+        return false;
+    }
+
+    /** What their arms say about something that happened a moment ago. */
+    private void tell(Cue c, int which, int k, double t, double[] teller) {
+        double since = t - c.t() - 0.2;
+        if (since < 0 || c.t() < nextAt == k >= next) {
+            return;
+        }
+        switch (c.what()) {
+            case TOUCHDOWN, GOOD -> {
+                for (int i = 0; since < 3.8 && i < MEN; i++) {
+                    if (Math.abs(x[i][k] - c.x()) < SEES) {
+                        arms(i, k, Pose.JOY0);
+                    }
+                }
+            }
+            case NO_GOOD -> {
+                for (int i = 0; since < 2.4 && i < Show.OFFICIALS; i++) {
+                    arms(i, k, Pose.WIDE);
+                }
+            }
+            case OUT_OF_BOUNDS, INCOMPLETE -> {
+                boolean out = c.what() == Cue.What.OUT_OF_BOUNDS;
+                if (teller[which] < 0) { // the nearest one, at the line the one who stands at it
+                    double best = Double.MAX_VALUE;
+                    for (int i = Show.OFFICIALS; i < MEN; i++) {
+                        double far = Math.hypot(x[i][k] - c.x(), z[i][k] - c.z()) + (out && z[i][k] * c.z() < 0 ? 60 : 0);
+                        if (far < best) {
+                            best = far;
+                            teller[which] = i;
+                        }
+                    }
+                }
+                if (since < (out ? 2.7 : 1.7)) {
+                    arms((int) teller[which], k, out && (int) (since / 0.45) % 2 == 0 ? Pose.CROSS : Pose.WIDE);
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    /** Arms out are only seen from the front or from behind. */
+    private void arms(int man, int k, Pose p) {
+        pose[man][k] = (byte) p.ordinal();
+        dir[man][k] = (byte) (z[man][k] > 20 ? FootballArt.DIRS * 3 / 4 : FootballArt.DIRS / 4);
+    }
+
+    /** Where one of the last five belongs, with the ball at {@code ball}. */
+    private static double[] post(Play play, int man, boolean point, double ball, double aside) {
         int way = point ? play.td().way() : play.offense().way();
         double goal = way > 0 ? 100 : 0;
         boolean kick = play.kind() == Play.Kind.KICKOFF && !point;
         boolean posts = point || play.kind() == Play.Kind.FIELD_GOAL;
         double at = point ? goal - 15 * way : ball;
+        if (man < 4 && !point && (man == 2 ? -aside : aside) > 14) {
+            at -= 5 * way; // who comes along his line has the way free, and he sees where the foot goes out
+        }
         double px = switch (man) {
-            case 0 -> posts ? goal + 11.5 * way : kick ? play.x0() + 57 * way : at - 12 * way;
-            case 3 -> posts ? goal + 11.5 * way : kick ? play.x0() - 6 * way : at + 24 * way;
-            default -> kick ? play.x0() + (man == 1 ? 20 : 32) * way : at;
+            case 2, 3 -> kick ? play.x0() + (man == 2 ? 20 : 32) * way : at;
+            case 4, 5 -> kick ? goal : before(goal, at + (play.kind() == Play.Kind.PUNT ? 36 : man == 4 ? 21 : 18) * way, way);
+            default -> kick ? goal + 5 * way : posts ? at - 14 * way : before(goal + 9 * way, at + (play.kind() == Play.Kind.PUNT ? 50 : 28) * way, way);
         };
-        if (kick && way * (ball - play.x0()) < 45) { // the ball comes back: all go along
-            px = man == 0 ? Math.max(Math.min(px, ball + 14), ball - 14) : px;
+        if (kick && way * (ball - play.x0()) < 45 && man > 3) { // the ball comes back: they go along
+            px = Math.max(Math.min(px, ball + 16), ball - 16);
         }
         double pz = switch (man) {
-            case 0 -> posts ? -6 : -14;
-            case 1 -> -28.4;
-            case 2 -> 27;
-            default -> posts ? 6 : 15;
+            case 2, 4 -> -28.4;
+            case 3, 5 -> 27;
+            default -> posts ? 11 : 6;
         };
         return new double[]{Math.max(-12, Math.min(112, px)), pz};
     }
 
-    private static boolean arms(Show show, double t) {
-        for (Cue c : show.cues()) {
-            if ((c.what() == Cue.What.TOUCHDOWN || c.what() == Cue.What.GOOD) && t >= c.t() + 0.2 && t < c.t() + 4) {
-                return true;
-            }
-        }
-        return false;
+    /** No farther that way than {@code end}. */
+    private static double before(double end, double at, int way) {
+        return way > 0 ? Math.min(end, at) : Math.max(end, at);
     }
 
     /** Never a step into the extra point's scene before everybody else is there, nor one back. */
     private int step(double t) {
         int k = (int) Math.max(0, Math.min(x[0].length - 1, Math.floor(t / STEP + 1e-6)));
         return t >= nextAt ? Math.max(k, next) : Math.min(k, next - 1);
+    }
+
+    /** Where they stand when it is over. */
+    double[][] end() {
+        double[][] out = new double[MEN][];
+        for (int i = 0; i < MEN; i++) {
+            out[i] = new double[]{x[i][x[i].length - 1], z[i][z[i].length - 1]};
+        }
+        return out;
     }
 
     double x(int man, double t) {

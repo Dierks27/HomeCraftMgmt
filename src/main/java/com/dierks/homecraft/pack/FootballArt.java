@@ -44,9 +44,18 @@ public final class FootballArt {
     /** How far down the camera looks, degrees. */
     static final double LOOK_DOWN = 21;
 
+    /** The last two are the officials' alone: arms straight out to both sides, and crossed over the head. */
     public enum Pose {
-        STAND, SET, RUN0, RUN1, RUN2, RUN3, BLOCK, AIM, THROW, KICK, CATCH, DOWN, JOY0, JOY1
+        STAND, SET, RUN0, RUN1, RUN2, RUN3, BLOCK, AIM, THROW, KICK, CATCH, DOWN, JOY0, JOY1, DANCE0, DANCE1, WIDE, CROSS
     }
+
+    /** What a footballer does: the first of them all. */
+    public static final java.util.List<Pose> PLAYER = java.util.List.of(Pose.values()).subList(0, Pose.WIDE.ordinal());
+
+    /** A digit on a shirt, pixels. */
+    static final int DIGIT_W = 3;
+    static final int DIGIT_H = 5;
+    private static final int DIGIT_CELL = 10;
 
     /** Pixels to a yard in the grass and the crowd, and how high their pictures are. */
     public static final int YARD = 8;
@@ -63,23 +72,39 @@ public final class FootballArt {
 
     private static final int MEN = 0xE000;
     private static final int GRASS = 0xE600;
-    private static final int CROWD = 0xE700;
-    private static final int FANS = 0xE720;
-    private static final int BENCH = 0xE740;
-    private static final int BENCH_SHIRTS = BENCH + 8;
+    private static final int CROWD = 0xEC00;
+    private static final int FANS = 0xEC40;
+    private static final int BENCH = 0xEC80;
     private static final int THINGS = 0xE780;
     private static final int REFEREES = 0xE800;
+    /** The digits, a row for each height they stand at in the picture; and steps of half a point to either side. */
+    private static final int NUMBERS = 0xE900;
+    private static final int STEPS = 0xEB60;
+    private static final int FALLING = 0xED00;
     /** Back over a footballer's letter; back over the gap after any letter; one empty yard. */
     public static final char BACK = '\uE7F0';
     public static final char CLOSE = '\uE7F1';
     public static final char EMPTY_YARD = '\uE7F2';
     /** Back over ten yards of letters. */
     public static final char BACK_TEN = '\uE7F3';
-    /** What a referee ever does; the last is both arms up: a touchdown, or a good kick. */
-    public static final java.util.List<Pose> REFEREE = java.util.List.of(Pose.STAND, Pose.RUN0, Pose.RUN1, Pose.RUN2, Pose.RUN3, Pose.JOY0);
+    /** Back over the flag, and over a row of the rain or the snow. */
+    public static final char BACK_FLAG = '\uE7F4';
+    public static final char BACK_SKY = '\uE7F5';
+    /** What a referee ever does; both arms up is a touchdown, or a good kick. */
+    public static final java.util.List<Pose> REFEREE = java.util.List.of(Pose.STAND, Pose.RUN0, Pose.RUN1, Pose.RUN2, Pose.RUN3, Pose.JOY0,
+            Pose.THROW, Pose.WIDE, Pose.CROSS);
     /** The bench's letters are this many pixels high. */
-    public static final int BENCH_HIGH = 12;
+    public static final int BENCH_HIGH = 14;
     public static final int BENCHES = 8;
+    /** Rain and snow: square letters this many pixels wide, side by side and two rows of them, in so many steps of falling. */
+    public static final int SKY = 128;
+    public static final int RAIN_STEPS = 4;
+    public static final int SNOW_STEPS = 16;
+    public static final int MARKER_W = 10;
+    public static final int MARKER_H = 26;
+    public static final int FLAG_W = 40;
+    public static final int FLAG_H = 48;
+    public static final int FLAGS = 4;
 
     private static final Pattern TEXTURE = Pattern.compile("(?:^|.*/)(assets/" + ClubModels.NS + "/textures/font/football_[a-z]+\\.png)$");
 
@@ -98,15 +123,71 @@ public final class FootballArt {
         return (char) (REFEREES + Math.max(0, REFEREE.indexOf(pose)) * DIRS + Math.floorMod(dir, DIRS));
     }
 
-    /** The people in the crowd who wear the home team's colour, to be written over {@link #crowd}. */
-    public static char fans(int yard) {
-        return (char) (FANS + Math.floorMod(yard * 11, CROWDS));
+    /**
+     * A number on a footballer's shirt, to be written after his last letter and to be tinted: it ends where it began. It always
+     * lies flat toward us, on his back, his breast or his shoulder, or nobody could read it. At most two digits; {@code patch}
+     * is the piece of shirt under them, for the arms and the helmet are often in the way.
+     */
+    public static String number(String digits, Pose pose, int dir, boolean patch) {
+        int n = digits.length();
+        if (n == 0 || n > 2) {
+            return "";
+        }
+        int[] at = CHEST[pose.ordinal()][Math.floorMod(dir, DIRS)];
+        int row = NUMBERS + (at[1] - TOP) * 16;
+        int x = at[0] - (n * (DIGIT_W + 1)) / 2 - (patch ? 1 : 0); // pixels; the cursor stands behind his last letter, 21 points on
+        StringBuilder b = new StringBuilder().append(step(x - CELL - 2));
+        int gone = 0;
+        if (patch) {
+            b.append((char) (row + 9 + n));
+            gone = after(n * (DIGIT_W + 1) + 1);
+        } else {
+            for (int i = 0; i < n; i++) {
+                b.append((char) (row + digits.charAt(i) - '0'));
+                gone += DIGIT_W + 1;
+                b.append(step(DIGIT_W + 1 - after(DIGIT_W + 1)));
+            }
+        }
+        return b.append(step(CELL + 2 - x - gone)).toString();
     }
 
-    /** The men on the bench at the far side line, and over them their shirts. */
-    public static char bench(int yard, boolean shirts) {
-        return (char) ((shirts ? BENCH_SHIRTS : BENCH) + Math.floorMod(yard * 3, BENCHES));
+    /** How far the game goes on after a letter so many pixels wide, in half points. */
+    private static int after(int wide) {
+        return 2 * ((int) (0.5 + wide / 2.0) + 1);
     }
+
+    /** Half a point to the right for each step, or to the left. */
+    private static char step(int halves) {
+        return (char) (STEPS + 60 + halves);
+    }
+
+    /** The people in the crowd who wear the home team's colour, to be written over {@link #crowd}. */
+    public static char fans(int yard, boolean up) {
+        return (char) (FANS + (up ? CROWDS : 0) + Math.floorMod(yard * 11, CROWDS));
+    }
+
+    /** The men on the bench at the far side line, and over them their shirts; {@code jump} 0 sitting, 1 and 2 jumping by turns. */
+    public static char bench(int yard, boolean shirts, int jump) {
+        return (char) (BENCH + (jump * 2 + (shirts ? 1 : 0)) * BENCHES + Math.floorMod(yard * 3, BENCHES));
+    }
+
+    /** One letter of the rain or the snow. */
+    public static char falling(boolean snow, int step) {
+        return (char) (FALLING + (snow ? 16 + Math.floorMod(step, SNOW_STEPS) : Math.floorMod(step, RAIN_STEPS)));
+    }
+
+    /** The same a row lower. */
+    public static char fallingLow(boolean snow, int step) {
+        return (char) (falling(snow, step) + 64);
+    }
+
+    /** A big flag in the wind, its staff's foot in the middle of the picture's foot; and over it its stripe. */
+    public static char flag(int wind, boolean stripe) {
+        return (char) (THINGS + 32 + Math.floorMod(wind, FLAGS) + (stripe ? FLAGS : 0));
+    }
+
+    /** The orange stake at the side line where the first down is. */
+    public static final char MARKER = (char) (THINGS + 24);
 
     /** What the grass shows in the yard from {@code yard} to the next: small marks, or a piece of a number. */
     public static char grass(int yard) {
@@ -130,8 +211,9 @@ public final class FootballArt {
         return (char) (GRASS + 8 + Math.floorMod(yard * 5, 6));
     }
 
-    public static char crowd(int yard) {
-        return (char) (CROWD + Math.floorMod(yard * 11, CROWDS));
+    /** The crowd over a yard, sitting or up with its arms in the air. */
+    public static char crowd(int yard, boolean up) {
+        return (char) (CROWD + (up ? CROWDS : 0) + Math.floorMod(yard * 11, CROWDS));
     }
 
     /** The ball: 0 level, 1 rising to the right, 2 falling to the right. */
@@ -190,18 +272,30 @@ public final class FootballArt {
         provider(font, "referee", FEET / 2 - 2, CELL / 2, REFEREES, DIRS, REFEREE.size());
         for (int l = 0; l < LAYERS; l++) {
             String sheet = new String[]{"plain", "shirt", "trousers", "helmet", "trim"}[l];
-            out.put(texturePath(sheet), DressArt.png(men[l], CELL * DIRS, CELL * Pose.values().length));
-            provider(font, sheet, FEET / 2 - 2, CELL / 2, MEN + l * 0x100, DIRS, Pose.values().length);
+            out.put(texturePath(sheet), DressArt.png(men[l], CELL * DIRS, CELL * PLAYER.size()));
+            provider(font, sheet, FEET / 2 - 2, CELL / 2, MEN + l * 0x100, DIRS, PLAYER.size());
         }
+        out.put(texturePath("numbers"), DressArt.png(numbers(), 16 * DIGIT_CELL, CELL * TOPS));
+        provider(font, "numbers", FEET / 2 - 2, CELL / 2, NUMBERS, 16, TOPS);
         out.put(texturePath("grass"), DressArt.png(grassSheet(), YARD * 16, GRASS_HIGH * 3));
         provider(font, "grass", GRASS_HIGH / 2, GRASS_HIGH / 2, GRASS, 16, 3);
         int[][] crowd = crowdSheets();
-        out.put(texturePath("crowd"), DressArt.png(crowd[0], YARD * CROWDS, CROWD_HIGH));
-        provider(font, "crowd", CROWD_HIGH / 2, CROWD_HIGH / 2, CROWD, CROWDS, 1);
-        out.put(texturePath("fans"), DressArt.png(crowd[1], YARD * CROWDS, CROWD_HIGH));
-        provider(font, "fans", CROWD_HIGH / 2, CROWD_HIGH / 2, FANS, CROWDS, 1);
-        out.put(texturePath("bench"), DressArt.png(bench(), YARD * BENCHES, BENCH_HIGH * 2));
-        provider(font, "bench", BENCH_HIGH / 2, BENCH_HIGH / 2, BENCH, BENCHES, 2);
+        out.put(texturePath("crowd"), DressArt.png(crowd[0], YARD * CROWDS, CROWD_HIGH * 2));
+        provider(font, "crowd", CROWD_HIGH / 2, CROWD_HIGH / 2, CROWD, CROWDS, 2);
+        out.put(texturePath("fans"), DressArt.png(crowd[1], YARD * CROWDS, CROWD_HIGH * 2));
+        provider(font, "fans", CROWD_HIGH / 2, CROWD_HIGH / 2, FANS, CROWDS, 2);
+        out.put(texturePath("bench"), DressArt.png(bench(), YARD * BENCHES, BENCH_HIGH * 6));
+        provider(font, "bench", BENCH_HIGH / 2, BENCH_HIGH / 2, BENCH, BENCHES, 6);
+        out.put(texturePath("rain"), DressArt.png(rain(), SKY * RAIN_STEPS, SKY));
+        provider(font, "rain", SKY / 2, SKY / 2, FALLING, RAIN_STEPS, 1);
+        provider(font, "rain", 0, SKY / 2, FALLING + 64, RAIN_STEPS, 1);
+        out.put(texturePath("snow"), DressArt.png(snow(), SKY * SNOW_STEPS / 2, SKY * 2));
+        provider(font, "snow", SKY / 2, SKY / 2, FALLING + 16, SNOW_STEPS / 2, 2);
+        provider(font, "snow", 0, SKY / 2, FALLING + 80, SNOW_STEPS / 2, 2);
+        out.put(texturePath("marker"), DressArt.png(marker(), MARKER_W, MARKER_H));
+        provider(font, "marker", MARKER_H / 2, MARKER_H / 2, MARKER, 1, 1);
+        out.put(texturePath("flag"), DressArt.png(flags(), FLAG_W * FLAGS, FLAG_H * 2));
+        provider(font, "flag", FLAG_H / 2, FLAG_H / 2, THINGS + 32, FLAGS, 2);
         out.put(texturePath("ball"), DressArt.png(balls(), BALL_W * 4, BALL_H));
         provider(font, "ball", BALL_H / 2, BALL_H / 2, THINGS, 4, 1);
         out.put(texturePath("ring"), DressArt.png(ring(), RING_W, RING_H));
@@ -210,7 +304,12 @@ public final class FootballArt {
         provider(font, "goal", GOAL_H / 2, GOAL_H / 2, THINGS + 12, 2, 1);
         font.append("{\"type\":\"space\",\"advances\":{\"").append(BACK).append("\":").append(-CELL / 2 - 1).append(",\"").append(CLOSE)
                 .append("\":-1,\"").append(EMPTY_YARD).append("\":").append(YARD / 2)
-                .append(",\"").append(BACK_TEN).append("\":").append(-10 * YARD / 2).append("}}\n]}\n");
+                .append(",\"").append(BACK_TEN).append("\":").append(-10 * YARD / 2)
+                .append(",\"").append(BACK_FLAG).append("\":").append(-FLAG_W / 2 - 1).append(",\"").append(BACK_SKY).append("\":").append(-4 * SKY / 2);
+        for (int h = -60; h <= 60; h++) {
+            font.append(",\"").append(step(h)).append("\":").append(h / 2.0);
+        }
+        font.append("}}\n]}\n");
         out.put("assets/" + ClubModels.NS + "/font/" + FONT + ".json", font.toString().getBytes(StandardCharsets.UTF_8));
         return out;
     }
@@ -355,6 +454,26 @@ public final class FootballArt {
                 arm = new double[]{172, 14, 172, 14};
                 wide = -40;
             }
+            case DANCE0 -> { // one knee up, one fist to the sky
+                lean = 5;
+                leg = new double[]{74, -92, -6, -8};
+                arm = new double[]{158, 18, 46, 104};
+                wide = 14;
+            }
+            case DANCE1 -> {
+                lean = 5;
+                leg = new double[]{-6, -8, 74, -92};
+                arm = new double[]{46, 104, 158, 18};
+                wide = 14;
+            }
+            case WIDE -> {
+                arm = new double[]{0, 0, 0, 0};
+                wide = 86;
+            }
+            case CROSS -> {
+                arm = new double[]{170, 6, 170, 6};
+                wide = 24;
+            }
             default -> {
             }
         }
@@ -391,14 +510,43 @@ public final class FootballArt {
         return out;
     }
 
+    /** The middle of his shirt in his picture by pose and way, and there the top row of a number's pixels. */
+    private static final int[][][] CHEST = new int[Pose.values().length][DIRS][];
+    private static final int TOP;
+    private static final int TOPS;
+
+    static {
+        double down = Math.toRadians(LOOK_DOWN);
+        int top = CELL;
+        int low = 0;
+        for (Pose p : PLAYER) {
+            double[] m = body(p).getFirst().turn.m;
+            double up = p == Pose.DOWN ? 4 : 5.8;
+            double r = m[1] * up + m[3];
+            double u = m[5] * up + m[7];
+            double f = m[9] * up + m[11];
+            for (int d = 0; d < DIRS; d++) {
+                double way = 2 * Math.PI * d / DIRS;
+                double along = -Math.sin(way) * r + Math.cos(way) * f;
+                double near = Math.cos(way) * r + Math.sin(way) * f;
+                int y = (int) Math.round(FEET - (u * Math.cos(down) - near * Math.sin(down)) - DIGIT_H / 2.0);
+                CHEST[p.ordinal()][d] = new int[]{(int) Math.round(CELL / 2.0 + along), y};
+                top = Math.min(top, y);
+                low = Math.max(low, y);
+            }
+        }
+        TOP = top;
+        TOPS = low - top + 1;
+    }
+
     private static final int SKIN = 0x9A6A48;
     private static final int RIM = 0xFF14171B;
 
     /** All sheets, each {@link #DIRS} pictures wide and one row a pose. */
     static int[][] men() {
         int wide = CELL * DIRS;
-        int[][] sheets = new int[LAYERS][wide * CELL * Pose.values().length];
-        for (Pose p : Pose.values()) {
+        int[][] sheets = new int[LAYERS][wide * CELL * PLAYER.size()];
+        for (Pose p : PLAYER) {
             java.util.List<Box> body = body(p);
             for (int d = 0; d < DIRS; d++) {
                 int[][] one = man(body, 2 * Math.PI * d / DIRS, false);
@@ -554,11 +702,8 @@ public final class FootballArt {
         int layer;
         int rgb = 0xFFFFFF;
         switch (b.part) {
-            case CHEST -> {
-                boolean flat = Math.abs(h[6]) > 0.5;
-                layer = u < 0.9 ? TRIM : flat && u < 5.4 && u > 1.6 && digit(r, u) ? TRIM : SHIRT;
-            }
-            case SHOULDERS -> layer = Math.abs(h[6]) > 0.5 && u < 6.6 && digit(r, u) ? TRIM : SHIRT;
+            case CHEST -> layer = u < 0.9 ? TRIM : SHIRT;
+            case SHOULDERS -> layer = SHIRT;
             case HEAD -> {
                 boolean front = h[6] > 0.5 && u < 5 && Math.abs(r) < 3 || Math.abs(h[4]) > 0.5 && f > 1.9 && u < 4.4;
                 boolean ear = Math.abs(h[4]) > 0.5 && u > 2 && u < 3.4 && f > -1 && f < 0.6;
@@ -609,17 +754,42 @@ public final class FootballArt {
         };
     }
 
-    /** A number on the back and the breast: too small to read, just the look of one. */
-    private static boolean digit(double r, double u) {
-        double x = Math.abs(r);
-        return x > 0.5 && x < 3 && (x > 1.9 || u > 5.6 || u < 2.6 || u > 3.5 && u < 4.4);
-    }
-
     private static int shade(int argb, double by) {
         int r = (int) Math.min(255, (argb >> 16 & 255) * by);
         int g = (int) Math.min(255, (argb >> 8 & 255) * by);
         int b = (int) Math.min(255, (argb & 255) * by);
         return argb & 0xFF000000 | r << 16 | g << 8 | b;
+    }
+
+    /** The digits of the shirts, narrow, in white; one row of pictures for each height they are ever at. */
+    private static final String[] SMALL = {"####.##.##.####", ".#.##..#..#.###", "###..#####..###", "###..#.##..####", "#.##.####..#..#",
+            "####..###..####", "####..####.####", "###..#..#.#..#.", "####.#####.####", "####.####..####"};
+
+    private static int[] numbers() {
+        int w = 16 * DIGIT_CELL;
+        int[] px = new int[w * CELL * TOPS];
+        for (int row = 0; row < TOPS; row++) {
+            int top = row * CELL + TOP + row;
+            for (int d = 0; d < 10; d++) {
+                for (int i = 0; i < DIGIT_W * DIGIT_H; i++) {
+                    if (SMALL[d].charAt(i) == '#') {
+                        dot(px, w, d * DIGIT_CELL + i % DIGIT_W, top + i / DIGIT_W, 0xFFFFFFFF);
+                    }
+                }
+                px[(row * CELL + CELL - 1) * w + d * DIGIT_CELL + DIGIT_W] = 0x01000000;
+            }
+            for (int n = 1; n <= 2; n++) { // the patches, their corners off
+                int wide = n * (DIGIT_W + 1) + 1;
+                for (int y = -1; y <= DIGIT_H; y++) {
+                    for (int x = 0; x < wide; x++) {
+                        if ((y >= 0 && y < DIGIT_H) || x > 0 && x < wide - 1) {
+                            dot(px, w, (9 + n) * DIGIT_CELL + x, top + y, y < 1 ? 0xFFFFFFFF : 0xFFF0F0F0);
+                        }
+                    }
+                }
+            }
+        }
+        return px;
     }
 
     // ---- the grass, the crowd, the ball ------------------------------------------------------------------------------
@@ -713,88 +883,234 @@ public final class FootballArt {
 
     private static final int[] SHIRTS = {0x8E2F36, 0x2F4B86, 0xB9B9BE, 0x55595F, 0xA8792E, 0x3B3F46, 0x6D4B82, 0x9C9FA6, 0x2F6E5E};
 
-    /** Three rows of people, only dots of colour; and apart from them everybody in the home team's colour, to be tinted. */
+    /**
+     * Three rows of people, only dots of colour, sitting and (the second half) on their feet with their arms up; and apart from
+     * them everybody in the home team's colour, to be tinted.
+     */
     private static int[][] crowdSheets() {
         int w = YARD * CROWDS;
-        int[] px = new int[w * CROWD_HIGH];
-        int[] fans = new int[w * CROWD_HIGH];
-        Random r = new Random(1920);
-        for (int y = 0; y < CROWD_HIGH; y++) {
-            for (int x = 0; x < w; x++) {
-                px[y * w + x] = y % 6 == 5 ? 0xFF1B1E26 : 0xFF23272F;
-            }
-        }
-        for (int row = 0; row < 3; row++) {
-            for (int seat = 0; seat < w / 4; seat++) {
-                if (r.nextInt(12) == 0) {
-                    continue;
-                }
-                int x = seat * 4 + (row & 1);
-                int y = row * 6;
-                boolean fan = r.nextInt(5) < 2;
-                int shirt = fan ? 0xFFFFFF : SHIRTS[r.nextInt(SHIRTS.length)];
-                double dim = 0.6 + 0.13 * row;
-                int skin = shade(0xFF000000 | (r.nextInt(3) == 0 ? 0x7A5138 : 0xC79A78), dim);
-                int[] on = fan ? fans : px;
-                for (int dx = 0; dx < 3; dx++) {
-                    dot(on, w, Math.min(w - 1, x + dx), y + 3, shade(0xFF000000 | shirt, dim));
-                    dot(on, w, Math.min(w - 1, x + dx), y + 4, shade(0xFF000000 | shirt, dim * 0.85));
-                }
-                dot(px, w, x + 1, y + 1, skin);
-                dot(px, w, x + 1, y + 2, skin);
-                if (fan && r.nextInt(4) == 0) { // a waving one, arms up
-                    dot(fans, w, x, y + 1, shade(0xFFFFFFFF, dim));
-                    dot(fans, w, Math.min(w - 1, x + 2), y + 1, shade(0xFFFFFFFF, dim));
+        int[] px = new int[w * CROWD_HIGH * 2];
+        int[] fans = new int[w * CROWD_HIGH * 2];
+        for (int up = 0; up < 2; up++) {
+            Random r = new Random(1920); // the same people
+            int y0 = up * CROWD_HIGH;
+            for (int y = 0; y < CROWD_HIGH; y++) {
+                for (int x = 0; x < w; x++) {
+                    px[(y0 + y) * w + x] = y % 6 == 5 ? 0xFF1B1E26 : 0xFF23272F;
                 }
             }
+            for (int row = 0; row < 3; row++) {
+                for (int seat = 0; seat < w / 4; seat++) {
+                    if (r.nextInt(12) == 0) {
+                        continue;
+                    }
+                    int x = seat * 4 + (row & 1);
+                    int y = row * 6 - up;
+                    boolean fan = r.nextInt(5) < 2;
+                    int shirt = fan ? 0xFFFFFF : SHIRTS[r.nextInt(SHIRTS.length)];
+                    double dim = 0.6 + 0.13 * row + 0.12 * up;
+                    int skin = shade(0xFF000000 | (r.nextInt(3) == 0 ? 0x7A5138 : 0xC79A78), dim);
+                    int[] on = fan ? fans : px;
+                    for (int dx = 0; dx < 3; dx++) {
+                        for (int dy = 3; dy < 5 + up; dy++) {
+                            dot(on, w, Math.min(w - 1, x + dx), y0 + y + dy, shade(0xFF000000 | shirt, dy > 3 ? dim * 0.85 : dim));
+                        }
+                    }
+                    dot(px, w, x + 1, y0 + y + 1, skin);
+                    dot(px, w, x + 1, y0 + y + 2, skin);
+                    if (fan && r.nextInt(4) == 0 && up == 0) { // a waving one, arms up
+                        dot(fans, w, x, y0 + y + 1, shade(0xFFFFFFFF, dim));
+                        dot(fans, w, Math.min(w - 1, x + 2), y0 + y + 1, shade(0xFFFFFFFF, dim));
+                    }
+                    for (int arm = 0; up == 1 && arm < 3; arm += 2) {
+                        for (int dy = Math.max(0, -y); dy < 3; dy++) {
+                            dot(on, w, Math.min(w - 1, x + arm), y0 + y + dy, dy == 0 ? skin : shade(0xFF000000 | shirt, dim));
+                        }
+                    }
+                }
+            }
         }
-        for (int c = 1; c <= CROWDS; c++) {
-            if (fans[c * YARD - 1] == 0) {
-                fans[c * YARD - 1] = 0x01000000;
+        for (int c = 1; c <= CROWDS * 2; c++) {
+            int at = (c > CROWDS ? CROWD_HIGH * w : 0) + ((c - 1) % CROWDS + 1) * YARD - 1;
+            if (fans[at] == 0) {
+                fans[at] = 0x01000000;
             }
         }
         return new int[][]{px, fans};
     }
 
-    /** The men waiting at the side line: first their heads, legs and the bench, under them their shirts and helmets in white. */
+    /**
+     * The men waiting at the side line: a row with their heads, legs and the bench, under it one with their shirts and helmets in
+     * white; first sitting, then jumping with their arms up, every second one, and then the others.
+     */
     private static int[] bench() {
         int w = YARD * BENCHES;
-        int[] px = new int[w * BENCH_HIGH * 2];
-        for (int n = 0; n < BENCHES; n++) {
-            int x = n * YARD;
-            int tall = n % 3;
-            if (n == 6) { // a drinks barrel
-                for (int y = 5; y < BENCH_HIGH; y++) {
+        int[] px = new int[w * BENCH_HIGH * 6];
+        for (int jump = 0; jump < 3; jump++) {
+            int y0 = jump * 2 * BENCH_HIGH + 2;
+            for (int n = 0; n < BENCHES; n++) {
+                int x = n * YARD;
+                boolean up = jump > 0 && n % 2 == jump - 1;
+                int tall = up ? -2 : n % 3;
+                if (n == 6) { // a drinks barrel
+                    for (int y = 5; y < 12; y++) {
+                        for (int dx = 2; dx < 6; dx++) {
+                            dot(px, w, x + dx, y0 + y, y < 7 ? 0xFFF2F2F2 : dx == 5 ? 0xFFD9660A : 0xFFFF8A1E);
+                        }
+                    }
+                } else if (n != 3) {
                     for (int dx = 2; dx < 6; dx++) {
-                        dot(px, w, x + dx, y, y < 7 ? 0xFFF2F2F2 : dx == 5 ? 0xFFD9660A : 0xFFFF8A1E);
+                        dot(px, w, x + dx, y0 + 3 + tall, 0xFF9A6A48);
+                        for (int y = 0; y < 3; y++) {
+                            dot(px, w, x + dx, y0 + BENCH_HIGH + y + tall, y == 0 ? 0xFFFFFFFF : 0xFFE0E0E0);
+                        }
+                    }
+                    for (int dx = 1; dx < 7; dx++) {
+                        for (int y = 4 + tall; y < (up ? 8 : 9); y++) {
+                            dot(px, w, x + dx, y0 + BENCH_HIGH + y, dx == 1 || dx == 6 ? 0xFFC8C8C8 : 0xFFF4F4F4);
+                        }
+                    }
+                    for (int y = 9; y < 12; y++) {
+                        for (int dx : new int[]{2, 3, 4, 5}) {
+                            dot(px, w, x + dx, y0 + y - (up ? 1 : 0), y == 11 ? 0xFF1C1C20 : 0xFFB9BCC2);
+                        }
+                    }
+                    if (jump > 0) { // arms up
+                        for (int dx = 1; dx < 7; dx += 5) {
+                            for (int y = 0; y < 4; y++) {
+                                dot(px, w, x + dx, y0 + BENCH_HIGH * (y == 0 ? 0 : 1) + y + tall, y == 0 ? 0xFF9A6A48 : 0xFFE0E0E0);
+                            }
+                        }
                     }
                 }
-            } else if (n != 3) {
-                for (int dx = 2; dx < 6; dx++) {
-                    dot(px, w, x + dx, 3 + tall, 0xFF9A6A48);
-                    for (int y = 0; y < 3; y++) {
-                        dot(px, w, x + dx, BENCH_HIGH * 2 - BENCH_HIGH + y + tall, y == 0 ? 0xFFFFFFFF : 0xFFE0E0E0);
+                for (int row = 1; row <= 2; row++) {
+                    int at = ((jump * 2 + row) * BENCH_HIGH - 1) * w + x + YARD - 1;
+                    if (px[at] == 0) {
+                        px[at] = 0x01000000;
                     }
-                }
-                for (int dx = 1; dx < 7; dx++) {
-                    for (int y = 4 + tall; y < 9; y++) {
-                        dot(px, w, x + dx, BENCH_HIGH + y, dx == 1 || dx == 6 ? 0xFFC8C8C8 : 0xFFF4F4F4);
-                    }
-                }
-                for (int y = 9; y < BENCH_HIGH; y++) {
-                    for (int dx : new int[]{2, 3, 4, 5}) {
-                        dot(px, w, x + dx, y, y == BENCH_HIGH - 1 ? 0xFF1C1C20 : 0xFFB9BCC2);
-                    }
-                }
-            }
-            for (int row = 1; row <= 2; row++) {
-                int at = (row * BENCH_HIGH - 1) * w + x + YARD - 1;
-                if (px[at] == 0) {
-                    px[at] = 0x01000000;
                 }
             }
         }
         return px;
+    }
+
+    // ---- rain and snow, the marker, the flag ----------------------------------------------------------------------------
+
+    /** Short slanting strokes; each step a quarter of the picture lower, and after four it is the first again. */
+    private static int[] rain() {
+        int w = SKY * RAIN_STEPS;
+        int[] px = new int[w * SKY];
+        Random r = new Random(77);
+        for (int i = 0; i < 26; i++) {
+            int x = r.nextInt(SKY);
+            int y = r.nextInt(SKY);
+            int c = r.nextInt(3) == 0 ? 0xFFB9CCDD : 0xFF93A9BE;
+            for (int step = 0; step < RAIN_STEPS; step++) {
+                for (int d = 0; d < 7; d++) {
+                    dot(px, w, step * SKY + Math.floorMod(x - d / 3 - step * 8, SKY), Math.floorMod(y + d + step * SKY / RAIN_STEPS, SKY), c);
+                }
+            }
+        }
+        return whole(px, w, SKY, SKY);
+    }
+
+    /** Flakes, big ones before and small ones behind, drifting down; the small ones half as fast. */
+    private static int[] snow() {
+        int across = SNOW_STEPS / 2;
+        int w = SKY * across;
+        int[] px = new int[w * SKY * 2];
+        Random r = new Random(1225);
+        for (int i = 0; i < 26; i++) {
+            boolean big = i < 9;
+            int x = r.nextInt(SKY);
+            int y = r.nextInt(SKY);
+            double sway = r.nextDouble() * 2 * Math.PI;
+            for (int step = 0; step < SNOW_STEPS; step++) {
+                int fall = step * SKY / SNOW_STEPS / (big ? 1 : 2);
+                int gx = x + (int) Math.round(3 * Math.sin(sway + 2 * Math.PI * step / SNOW_STEPS));
+                for (int half = 0; half < (big ? 1 : 2); half++) { // a small one is where another one was when it starts anew
+                    int gy = y + fall + half * SKY / 2;
+                    for (int d = 0; d < (big ? 9 : 4); d++) {
+                        int n = big ? 3 : 2;
+                        if (big && (d == 0 || d == 2 || d == 6 || d == 8)) {
+                            continue;
+                        }
+                        dot(px, w, step % across * SKY + Math.floorMod(gx + d % n, SKY), step / across * SKY + Math.floorMod(gy + d / n, SKY), big ? 0xFFFFFFFF : 0xFFE3EAF0);
+                    }
+                }
+            }
+        }
+        return whole(px, w, SKY, SKY);
+    }
+
+    /** Makes every letter of a sheet as wide as its cell: a dot at its last corner nobody sees. */
+    private static int[] whole(int[] px, int w, int wide, int high) {
+        for (int y = high - 1; y < px.length / w; y += high) {
+            for (int x = wide - 1; x < w; x += wide) {
+                if (px[y * w + x] == 0) {
+                    px[y * w + x] = 0x01000000;
+                }
+            }
+        }
+        return px;
+    }
+
+    /** An orange stake with a round head and white rings, dark round the edge. */
+    private static int[] marker() {
+        int[] px = new int[MARKER_W * MARKER_H];
+        boolean[] in = new boolean[px.length];
+        for (int y = 1; y < MARKER_H; y++) {
+            for (int x = 1; x < MARKER_W - 1; x++) {
+                double dx = x + 0.5 - MARKER_W / 2.0;
+                in[y * MARKER_W + x] = y < 9 ? dx * dx + (y - 4.5) * (y - 4.5) < 15 : Math.abs(dx) < 2;
+            }
+        }
+        for (int y = 0; y < MARKER_H; y++) {
+            for (int x = 0; x < MARKER_W; x++) {
+                int i = y * MARKER_W + x;
+                boolean beside = x > 0 && in[i - 1] || x < MARKER_W - 1 && in[i + 1] || y > 0 && in[i - MARKER_W] || y < MARKER_H - 1 && in[i + MARKER_W];
+                double dx = x + 0.5 - MARKER_W / 2.0;
+                boolean ring = y >= 9 && (y / 4) % 2 == 1;
+                px[i] = in[i] ? ring || y < 9 && dx * dx + (y - 4.5) * (y - 4.5) < 3 ? 0xFFFFFFFF : x >= MARKER_W / 2 + 1 ? 0xFFD9660A : 0xFFFF8A1E : beside ? RIM : 0;
+            }
+        }
+        return whole(px, MARKER_W, MARKER_W, MARKER_H);
+    }
+
+    /** The flag's cloth and staff in white, four times in the wind; in the second row the stripe over it. */
+    private static int[] flags() {
+        int w = FLAG_W * FLAGS;
+        int[] px = new int[w * FLAG_H * 2];
+        for (int n = 0; n < FLAGS; n++) {
+            boolean[] in = new boolean[FLAG_W * FLAG_H];
+            int[] c = new int[FLAG_W * FLAG_H];
+            int staff = FLAG_W / 2;
+            for (int y = 1; y < FLAG_H - 1; y++) {
+                in[y * FLAG_W + staff] = true;
+                c[y * FLAG_W + staff] = 0xFFE4E4E4;
+            }
+            for (int x = 1; x < staff; x++) { // the cloth streams out behind the staff
+                double phase = 2 * Math.PI * ((staff - x) / 13.0 - n / (double) FLAGS);
+                double far = Math.min(1, (staff - x) / 6.0);
+                int top = 4 + (int) Math.round(1.8 * Math.sin(phase) * far);
+                double light = 0.88 + 0.12 * Math.cos(phase) * far;
+                for (int y = top; y < top + 17; y++) {
+                    in[y * FLAG_W + x] = true;
+                    c[y * FLAG_W + x] = shade(0xFFFFFFFF, light);
+                    if (y - top >= 6 && y - top < 11) {
+                        px[(FLAG_H + y) * w + n * FLAG_W + x] = c[y * FLAG_W + x];
+                    }
+                }
+            }
+            for (int y = 0; y < FLAG_H; y++) {
+                for (int x = 0; x < FLAG_W; x++) {
+                    int i = y * FLAG_W + x;
+                    boolean beside = x > 0 && in[i - 1] || x < FLAG_W - 1 && in[i + 1] || y > 0 && in[i - FLAG_W] || y < FLAG_H - 1 && in[i + FLAG_W];
+                    px[y * w + n * FLAG_W + x] = in[i] ? c[i] : beside ? RIM : 0;
+                }
+            }
+        }
+        return whole(px, w, FLAG_W, FLAG_H);
     }
 
     private static int[] balls() {

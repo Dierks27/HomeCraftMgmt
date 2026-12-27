@@ -43,10 +43,13 @@ import java.util.List;
  * @param text      one readable line
  * @param homeScore after the play
  * @param awayScore after the play
+ * @param keeper    whoever runs with it is a quarterback: nobody hands him the ball
+ * @param pushed    a defender shoved the last man with the ball over the side line; when the text only says "out of bounds"
+ *                  he ran out by himself
  */
 public record Play(String id, int quarter, String clock, Side offense, Kind kind, double x0, double xc, double x1, int side,
                    int down, int togo, boolean good, Side td, boolean safety, boolean turnover, Side recovered, Extra xp,
-                   List<String> who, String text, int homeScore, int awayScore) {
+                   List<String> who, String text, int homeScore, int awayScore, boolean keeper, boolean pushed) {
 
     public enum Side {
         HOME, AWAY, NONE;
@@ -78,5 +81,13 @@ public record Play(String id, int quarter, String clock, Side offense, Kind kind
 
     public Play {
         who = List.copyOf(who);
+    }
+
+    /** Nothing known of a quarterback who keeps it, nor of a shove. */
+    public Play(String id, int quarter, String clock, Side offense, Kind kind, double x0, double xc, double x1, int side, int down, int togo,
+                boolean good, Side td, boolean safety, boolean turnover, Side recovered, Extra xp, List<String> who, String text,
+                int homeScore, int awayScore) {
+        this(id, quarter, clock, offense, kind, x0, xc, x1, side, down, togo, good, td, safety, turnover, recovered, xp, who, text, homeScore,
+                awayScore, false, false);
     }
 }

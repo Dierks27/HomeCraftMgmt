@@ -10,9 +10,10 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 class ThimbleFaceTest {
 
     private static final int WHITE = 0xFFF8EE;
+    private static final int LIGHT = 0xFFFFFF;
 
-    private static boolean white(int[] face, int x, int y) {
-        return (face[y * 16 + x] & 0xFFFFFF) == WHITE;
+    private static int dot(int[] face, int x, int y) {
+        return face[y * 16 + x] & 0xFFFFFF;
     }
 
     @ParameterizedTest
@@ -22,19 +23,21 @@ class ThimbleFaceTest {
         f.paint(c);
         int[] face = FaceArt.front(c);
         int[] lids = f.lids();
-        for (int y = 6; y < 11; y++) {
+        int lights = 0;
+        for (int y = 6; y < 10; y++) {
             for (int x = 0; x < 16; x++) {
-                assertEquals(white(face, x, y), white(face, 15 - x, y), f + ": one eye is the other's mirror, " + x + ", " + y);
-                if (white(face, x, y)) {
-                    assertNotEquals(0, lids[y * 16 + x] >>> 24, f + ": the lid covers the white, " + x + ", " + y);
+                String at = f + ", " + x + ", " + y;
+                boolean white = dot(face, x, y) == WHITE;
+                assertEquals(white, dot(face, 15 - x, y) == WHITE, at + ": one eye is the other's mirror");
+                if (x < 7) { // as much white outside the iris as inside it
+                    assertEquals(white, dot(face, 6 - x, y) == WHITE, at + ": the iris is in the middle of the eye");
                 }
-            }
-            for (int x = 0; x < 8; x++) { // as much white outside the iris as inside it
-                if (white(face, x, y)) {
-                    int mirror = (f == ThimbleFace.C ? 7 : 6) - x;
-                    assertEquals(true, white(face, mirror, y), f + ": the iris is in the middle of the eye, " + x + ", " + y);
+                if (white || dot(face, x, y) == LIGHT) {
+                    assertNotEquals(0, lids[y * 16 + x] >>> 24, at + ": the lid covers it");
                 }
+                lights += dot(face, x, y) == LIGHT ? 1 : 0;
             }
         }
+        assertEquals(2, lights, f + ": one light in each eye");
     }
 }

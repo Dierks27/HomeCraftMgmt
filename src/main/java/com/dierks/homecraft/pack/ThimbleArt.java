@@ -40,7 +40,7 @@ final class ThimbleArt {
     private static final Face FACE = new Face(SKIN, 0xC07A34, 0x2A1614, 0xE0707A, 0.75, true, false, 2, 1, Mouth.GRIN);
 
     /** The face she wears; {@link ThimbleFace} has three kinder ones to choose from. */
-    static final ThimbleFace LOOK = ThimbleFace.TODAY;
+    static final ThimbleFace LOOK = ThimbleFace.A;
 
     /** Her skirts, for a client that draws them: her gown's name after {@code dress_}. */
     static final String SKIRT = "skirt_thimble";
@@ -345,14 +345,28 @@ final class ThimbleArt {
         s.block(0, 7.9, -4.4, 8.6, 1.2, 0.9, hair);
         int soft = s.hair(0x4A2832, 0.7, 54);
         int glow = s.hair(0x6B3B47, 0.6, 55);
-        s.tube(-4.35, soft, new double[]{1.6, 8.3, 0.6}, new double[]{0.2, 7.9, 0.75}, new double[]{-1.4, 7.6, 0.8},
-                new double[]{-2.8, 7.0, 0.8}, new double[]{-3.8, 6.1, 0.7}, new double[]{-4.3, 5.2, 0.5});
-        s.tube(-4.35, soft, new double[]{1.6, 8.3, 0.6}, new double[]{2.7, 7.6, 0.7}, new double[]{3.6, 6.7, 0.7},
-                new double[]{4.2, 5.7, 0.5});
+        double[][] right = {{1.7, 8.3, 0.75}, {0.2, 7.95, 0.8}, {-1.4, 7.6, 0.8}, {-2.8, 6.95, 0.75}, {-3.8, 6.0, 0.65}, {-4.35, 5.0, 0.5}};
+        double[][] left = {{1.2, 8.35, 0.75}, {2.7, 7.6, 0.75}, {3.7, 6.6, 0.65}, {4.3, 5.4, 0.5}};
+        swept(s, -4.95, soft, right);
+        swept(s, -4.9, soft, left);
         // one soft light along each
-        s.tube(-5.0, glow, new double[]{-0.2, 8.0, 0.16}, new double[]{-1.4, 7.75, 0.2}, new double[]{-2.8, 7.15, 0.2},
-                new double[]{-3.7, 6.35, 0.14});
-        s.tube(-4.95, glow, new double[]{2.6, 7.75, 0.16}, new double[]{3.5, 6.85, 0.18}, new double[]{3.95, 6.2, 0.12});
+        swept(s, -5.12, glow, new double[]{-0.2, 8.1, 0.2}, new double[]{-1.5, 7.8, 0.22}, new double[]{-2.8, 7.2, 0.18});
+        swept(s, -5.07, glow, new double[]{2.3, 7.95, 0.2}, new double[]{3.2, 7.25, 0.18});
+    }
+
+    /** One smooth lock along a line, x, y and half its width at each place: one box a piece, each a hair behind the one before. */
+    private static void swept(Sculpt s, double front, int stuff, double[]... way) {
+        for (int i = 0; i + 1 < way.length; i++) {
+            double[] a = way[i];
+            double[] b = way[i + 1];
+            double x = (a[0] + b[0]) / 2;
+            double y = (a[1] + b[1]) / 2;
+            double r = (a[2] + b[2]) / 2;
+            double z = front + i * 0.04;
+            double half = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 + r * 0.3;
+            s.turned(0, 0, Math.toDegrees(Math.atan2(a[0] - b[0], b[1] - a[1])), x, y, z);
+            s.box(x - r, y - half, z, x + r, y + half, z + 0.9, stuff);
+        }
         s.straight();
     }
 

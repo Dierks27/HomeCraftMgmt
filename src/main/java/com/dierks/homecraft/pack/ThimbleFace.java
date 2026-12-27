@@ -9,35 +9,34 @@ import static com.dierks.homecraft.pack.Paint.shade;
 
 /**
  * Three kinder faces for {@link ThimbleArt Lady Thimble}, to choose one from: Lilah finds hers "a little weird". The one she
- * wears is {@link ThimbleArt#LOOK}. In all three she looks straight ahead, as much white on one side of the iris as on the
- * other, the cheeks are round and nothing pale lies under the eyes.
+ * wears is {@link ThimbleArt#LOOK}. In all three she looks straight ahead, one light high in each eye, the brows are
+ * high and thin, the cheeks are clear of eyes and mouth, and nothing pale lies under the eyes.
  *
  * <p>Drawn dot by dot, sixteen across, for her alone: nobody else's face is made here.
  */
 enum ThimbleFace {
     /** Hers since 0.77.0: {@link FaceArt}'s. */
-    TODAY(0),
-    /** Big round eyes, one soft light high in the middle of each, and a small closed smile. */
-    A(10,
+    TODAY,
+    /** Storybook eyes: warm brown, a bow of lashes, one light high in each and a little white on both sides; a small closed smile. */
+    A(
             "................",
             "................",
             "................",
+            "...bb......bb...",
+            "..b..........b..",
             "................",
-            "..bbb......bbb..",
-            ".b............b.",
             "..LLL......LLL..",
             ".LD*DL....LD*DL.",
-            ".WDDDW....WDDDW.",
             ".WoDoW....WoDoW.",
-            "..DDD......DDD..",
-            ".cc....nn....cc.",
-            ".cCc........cCc.",
-            ".....m....m.....",
-            "......MMMM......",
-            "................"),
-    /** Eyes that smile: her cheeks push the lower lids up, and she laughs a little with them. */
-    B(9,
+            "..iIi......iIi..",
             "................",
+            ".cC....nn....Cc.",
+            ".cc..M....M..cc.",
+            "......MMMM......",
+            "................",
+            "................"),
+    /** She laughs: round brown eyes with the light in them, no white and no long lashes, and a glimpse of teeth in a small smile. */
+    B(
             "................",
             "................",
             "................",
@@ -45,46 +44,50 @@ enum ThimbleFace {
             "..b..........b..",
             "................",
             "..LLL......LLL..",
-            ".Lo*oL....Lo*oL.",
-            ".LiDiL....LiDiL.",
-            "..ccc......ccc..",
-            ".cCCc..nn..cCCc.",
-            "....m......m....",
-            ".....MTTTTM.....",
-            "......qqqq......",
-            "................"),
-    /** As simple as {@link PipArt Pip's}: dark, white on both sides, no lashes and no light, and a gentle smile. */
-    C(9,
+            "..D*D......D*D..",
+            "..oDo......oDo..",
+            "..iIi......iIi..",
             "................",
+            ".cC....nn....Cc.",
+            ".cc..MTTTTM..cc.",
+            "......MMMM......",
+            "................",
+            "................"),
+    /** As simple as {@link PipArt Pip's}: two small dark eyes with a light in them, and a small closed smile. */
+    C(
             "................",
             "................",
             "................",
             "...bb......bb...",
             "..b..........b..",
             "................",
-            "...DD......DD...",
-            "..WDDW....WDDW..",
-            "..WDDW....WDDW..",
             "................",
-            ".cc....nn....cc.",
-            ".cc..m....m..cc.",
+            "...*D......*D...",
+            "...DD......DD...",
+            "...DD......DD...",
+            "................",
+            ".cC....nn....Cc.",
+            ".cc..M....M..cc.",
             "......MMMM......",
             "................",
             "................");
 
     private static final int SKIN = ThimbleArt.SKIN;
     private static final int LASH = 0x20120F;
+    private static final int DARK = 0x2A1712;
     private static final int WHITE = 0xFFF8EE;
     private static final int IRIS = 0xB87434;
-    private static final int LIPS = 0xC8645F;
-    private static final int ROSE = mix(SKIN, 0xF0605A, 0.36);
+    private static final int LIPS = 0xD9706C;
+    private static final int ROSE = 0xE8606C;
 
-    /** The row where the lashes lie when the eyes are shut. */
-    private final int shut;
+    /** Where the eyes begin and the row below them, and the one where the lashes lie when it is shut. */
+    private static final int EYES = 6;
+    private static final int SHUT = 8;
+    private static final int BELOW = 10;
+
     private final String[] rows;
 
-    ThimbleFace(int shut, String... rows) {
-        this.shut = shut;
+    ThimbleFace(String... rows) {
         this.rows = rows;
     }
 
@@ -106,17 +109,17 @@ enum ThimbleFace {
         return switch (dot) {
             case 'b' -> mix(0x2A1614, SKIN, 0.2); // brows
             case 'L' -> LASH;
-            case 'W', 'T' -> WHITE; // the eye's, and her teeth
+            case 'W' -> WHITE;
             case '*' -> 0xFFFFFF; // the light
-            case 'D' -> 0x2A1712;
-            case 'o' -> mix(IRIS, 0x2A1712, 0.35);
+            case 'D' -> DARK;
+            case 'o' -> mix(IRIS, DARK, 0.35);
             case 'i' -> IRIS;
+            case 'I' -> 0xD08C44;
             case 'n' -> shade(SKIN, 0.82); // under her nose
-            case 'c' -> mix(SKIN, ROSE, 0.55);
-            case 'C' -> ROSE;
-            case 'M' -> mix(LIPS, SKIN, 0.05);
-            case 'm' -> mix(LIPS, SKIN, 0.4);
-            case 'q' -> mix(LIPS, SKIN, 0.55);
+            case 'c' -> mix(SKIN, ROSE, 0.24);
+            case 'C' -> mix(SKIN, ROSE, 0.42);
+            case 'M' -> LIPS;
+            case 'T' -> 0xF2E2D4; // her teeth: no whiter, or they are all one sees
             default -> throw new IllegalArgumentException("no dot: " + dot);
         };
     }
@@ -127,10 +130,10 @@ enum ThimbleFace {
      */
     int[] lids() {
         DressArt.Tex t = new DressArt.Tex(16, 16);
-        for (int y = 6; y <= shut; y++) {
+        for (int y = EYES; y < BELOW; y++) {
             for (int x = 0; x < 16; x++) {
                 if (rows[y].charAt(x) != '.') {
-                    t.set(x, y, y == shut ? LASH : shade(SKIN, 0.94));
+                    t.set(x, y, y == SHUT ? LASH : shade(SKIN, 0.94));
                 } else if (x > 0 && rows[y].charAt(x - 1) != '.' || x < 15 && rows[y].charAt(x + 1) != '.') {
                     t.set(x, y, shade(SKIN, 0.97));
                 }

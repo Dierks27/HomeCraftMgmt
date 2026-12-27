@@ -711,8 +711,8 @@ final class SkirtArt {
      * {@code h} along {@code up}, its outer face, the box's north one, towards {@code out}: written unturned, with the
      * turn about its foot that puts it there.
      */
-    private static void box(StringBuilder el, P foot, P across, P up, P out, double w, double h, double thick,
-                            String[] faces) {
+    static void box(StringBuilder el, P foot, P across, P up, P out, double w, double h, double thick,
+                    String[] faces) {
         // The box's own x, y and z go to -across, up and -out: columns of the turn. The format turns about x, then y,
         // then z.
         P cx = new P(-across.x(), -across.y(), -across.z());

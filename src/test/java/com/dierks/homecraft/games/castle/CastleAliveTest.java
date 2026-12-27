@@ -23,8 +23,7 @@ class CastleAliveTest {
 
     private Spot lady() {
         for (FakeStage.Standing s : stage.standing.values()) {
-            if (s.body != null && s.body.type() == EntityType.MANNEQUIN && s.body.outfit().contains("hat_princess")
-                    && "makena".equals(s.body.face())) {
+            if (s.body != null && s.body.type() == EntityType.MANNEQUIN && "thimble".equals(s.body.who())) {
                 return s.at;
             }
         }
@@ -306,13 +305,11 @@ class CastleAliveTest {
 
     /** The owner, of 0.70.0: "it looks like the teacup is part of her hat because it's not actually floating above" it. */
     @Test
-    void herThoughtFloatsClearOfTheTallestHat() {
-        double tip = com.dierks.homecraft.dressup.DressCatalog.ALL.stream()
-                .map(p -> com.dierks.homecraft.pack.DressArt.boxes(p.id())).flatMap(List::stream).mapToDouble(b -> b[4]).max()
-                .orElseThrow();
-        // a worn head model: 0.625 of an item, a player's own 15/16, its point (8, 8, 8) on the middle of the head
-        double top = (24 + 4) / 16.0 * 0.9375 + (tip - 8) / 16 * 0.625 * 0.9375;
-        assertTrue(top <= LadyThimble.HAT_TOP + 0.02, "the tallest thing on a head ends at " + top);
-        assertTrue(LadyThimble.OVER_HAT > top + 0.1, "her thought begins at " + LadyThimble.OVER_HAT);
+    void herThoughtFloatsClearOfHerBow() {
+        // her neck is 24 of the player's pixels up, each 15/16 of a sixteenth of a block; PeopleArtTest holds the bow to its height
+        double top = (24 + 12) / 16.0 * 0.9375;
+        assertTrue(top <= LadyThimble.BOW_TOP, "the tallest thing on her head ends at " + top);
+        assertTrue(LadyThimble.OVER_BOW > top + 0.1, "her thought begins at " + LadyThimble.OVER_BOW);
+        assertTrue(LadyThimble.body().outfit().stream().noneMatch(p -> p.startsWith("hat_")), "and she wears no hat without the pack");
     }
 }

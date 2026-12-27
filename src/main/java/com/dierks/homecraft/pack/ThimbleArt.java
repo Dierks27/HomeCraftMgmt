@@ -1,43 +1,43 @@
 package com.dierks.homecraft.pack;
 
-import com.dierks.homecraft.dressup.DressCatalog;
-import com.dierks.homecraft.dressup.Piece;
 import com.dierks.homecraft.pack.DressArt.Tex;
-import com.dierks.homecraft.pack.FaceArt.Face;
-import com.dierks.homecraft.pack.FaceArt.Mouth;
 import com.dierks.homecraft.pack.SkinCanvas.Panel;
 import com.dierks.homecraft.pack.SkinCanvas.Part;
+import com.dierks.homecraft.pack.SkinCanvas.RoundInk;
 import com.dierks.homecraft.pack.SkinCanvas.Side;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import static com.dierks.homecraft.pack.DressArt.speck;
 import static com.dierks.homecraft.pack.Paint.shade;
 
 /**
- * Lady Thimble as she has always been, better made: the dark brown skin and the plum-dark hair of the game's own Makena, the
- * purple gown with its gold sash and star, gold sleeves, the tall pink hat with its veil. Her own now are a warm face with a
- * wide smile, shining hair swept over her brow, a thick braid over her shoulder with a pink bow, gold earrings, a silver
- * thimble on her finger, and what a dressmaker has about her: the measuring tape round her neck, big scissors and a little
- * strawberry of a pincushion at her belt.
+ * Lady Thimble, the castle's young princess: golden hair down to the small of her back, half of it swept up behind and tied
+ * with a big soft rose bow; blue-green eyes and a laugh; a violet gown with long sleeves and a small puff at the shoulder, its
+ * skirt open before her over a rose one, cream lace at the collar, the cuffs and the hem. Still the hostess who sews: the
+ * bow's knot is held by a cream button with four holes, for whoever walks behind her.
+ *
+ * <p><b>Her hair is in two parts.</b> What is on her head ends at her neck; the long fall hangs on her body, on the waistband
+ * CraftBridge Client draws ({@link #waist}), so that it lies on her back when she turns, nods or curtseys. Without the mod the
+ * same hair is painted on her back ({@link #fallen}).
+ *
+ * <p>Her face is her own, dot by dot ({@link #FACE}): {@link FaceArt}'s eyes have white at their outer side.
  */
 final class ThimbleArt {
 
-    static final int SKIN = 0x64442F;
-    static final int HAIR = 0x3E2028;
-    /** Where the light falls on it. */
-    private static final int SHINE = 0x8A4C58;
-    private static final int SLEEVE = 0xFFD050;
-    private static final int GOLD = DressArt.GOLD;
-    private static final int TAPE = 0xFFE05A;
-    private static final Piece GOWN = DressCatalog.get("dress_purple");
-    private static final Piece HAT = DressCatalog.get("hat_princess");
-
-    private static final Face FACE = new Face(SKIN, 0xC07A34, 0x2A1614, 0xE0707A, 0.75, true, false, 2, 1, Mouth.GRIN);
+    static final int SKIN = 0xFBD3B4;
+    /** Her hands and her neck, in the shade of the game's own light: a step lighter, or they are grey beside her face. */
+    private static final int HAND = 0xFFDABB;
+    /** Her hair: where the light falls, all of it, and further in. */
+    private static final int LIGHT = 0xF6D27A;
+    static final int HAIR = 0xE3AE45;
+    private static final int DEEP = 0xB9822C;
+    private static final int VIOLET = 0xCDA6FA;
+    private static final int ROSE = 0xF59AC0;
+    /** The rose of her underskirt, which stands in the shade: a step lighter. */
+    private static final int FULL_ROSE = 0xFFA9CC;
+    private static final int CREAM = 0xFFF6EA;
+    private static final int GOLD = 0xF5C95A;
 
     /** Her skirts, for a client that draws them: her gown's name after {@code dress_}. */
     static final String SKIRT = "skirt_thimble";
@@ -46,328 +46,500 @@ final class ThimbleArt {
     }
 
     static PeopleArt.Made made() {
-        Map<String, String> skirts = new LinkedHashMap<>();
+        Map<String, String> more = new LinkedHashMap<>();
         String sheet = ClubModels.NS + ":block/" + PeopleArt.DIR + "/" + SKIRT;
-        String old = ClubModels.NS + ":block/" + DressArt.DIR + "/" + SkirtArt.name(GOWN.id());
-        for (String part : SkirtArt.PARTS) {
-            String json = SkirtArt.json(GOWN.id(), part).replace(old, sheet);
-            skirts.put(SKIRT + part, part.equals(SkirtArt.BAND) ? with(json, belt(), sheet + "_belt") : json);
-        }
-        Tex dress = clothes(false);
-        return new PeopleArt.Made(skin(), head(), null, null, Map.of("humanoid/dress_thimble", dress,
-                "humanoid_leggings/dress_thimble", clothes(true)), skirts, Map.of(SKIRT, DressArt.png(SkirtArt.sheet(GOWN),
-                SkirtArt.SHEET, SkirtArt.SHEET), SKIRT + "_belt", belt().png()));
+        Sculpt waist = waist();
+        more.put(SKIRT, ThimbleSkirt.json(sheet, false));
+        more.put(SKIRT + SkirtArt.SEATED, ThimbleSkirt.json(sheet, true));
+        more.put(SKIRT + SkirtArt.BAND, waist.json(sheet + SkirtArt.BAND));
+        Map<String, Tex> gown = new LinkedHashMap<>(); // in the same order every time, or the pack is another one after each start
+        gown.put("humanoid/dress_thimble", clothes(false));
+        gown.put("humanoid_leggings/dress_thimble", clothes(true));
+        Map<String, byte[]> sheets = new LinkedHashMap<>();
+        sheets.put(SKIRT, ThimbleSkirt.png(VIOLET, FULL_ROSE, CREAM));
+        sheets.put(SKIRT + SkirtArt.BAND, waist.png());
+        return new PeopleArt.Made(skin(), head(), null, null, gown, more, sheets);
     }
 
-    /** A model with another's boxes added, those with a sheet of their own. */
-    private static String with(String json, Sculpt more, String sheet) {
-        JsonObject m = JsonParser.parseString(json).getAsJsonObject();
-        m.getAsJsonObject("textures").addProperty("t", sheet);
-        for (JsonElement e : JsonParser.parseString(more.json(sheet).replace("\"#s\"", "\"#t\"")).getAsJsonObject()
-                .getAsJsonArray("elements")) {
-            m.getAsJsonArray("elements").add(e);
+    // ---- the face --------------------------------------------------------------------------------------------------------
+
+    /** Her face, sixteen dots a row; what each letter is says {@link #ink}. */
+    private static final String[] FACE = {
+            "2121221221221212",
+            "2222222222222222",
+            "3333322222333333",
+            "2ssssssssssssss2",
+            "2ssbbbssssbbbss2",
+            "ssBssssssssssBss",
+            "sssllLssssLllsss",
+            "slddddssssddddls",
+            "ssdWddssssdWddss",
+            "ssidigssssidigss",
+            "ssiggissssiggiss",
+            "sCCuussssssuuCCs",
+            "CcCqsssNnsssqCcC",
+            "sCssmttttttmssCs",
+            "ssssssrrrrssssss",
+            "ssssssssssssssss"};
+
+    private static int ink(char c) {
+        int lash = 0x6B4030;
+        int brow = 0xB07C3A;
+        int blush = 0xF2756C;
+        return switch (c) {
+            case '1' -> LIGHT;
+            case '2' -> HAIR;
+            case '3' -> DEEP;
+            case 'l' -> lash;
+            case 'L' -> FaceArt.mix(lash, SKIN, 0.5);
+            case 'd' -> 0x143C46;
+            case 'i' -> 0x2E9A98;
+            case 'g' -> 0x63CDBD;
+            case 'W' -> 0xFFFFFF;
+            case 'b' -> brow;
+            case 'B' -> FaceArt.mix(brow, SKIN, 0.45);
+            case 'c' -> FaceArt.mix(SKIN, blush, 0.5);
+            case 'C' -> FaceArt.mix(SKIN, blush, 0.28);
+            case 'N' -> 0xFFE2CC;
+            case 'n' -> 0xF1BE9E;
+            case 'u' -> 0xF0C2A2;
+            case 'm' -> 0xB9524F;
+            case 'q' -> FaceArt.mix(0xB9524F, SKIN, 0.5);
+            case 't' -> 0xFFFDF8;
+            case 'r' -> 0xDB6A6A;
+            default -> SKIN;
+        };
+    }
+
+    /** Her closed eyes, clear everywhere else: two bows of lashes. */
+    private static int[] lids() {
+        Tex t = new Tex(16, 16);
+        for (int side = 0; side < 2; side++) {
+            for (int i = 0; i < 5; i++) { // from beside the eye's outer corner to its inner one
+                int x = side == 0 ? 1 + i : 14 - i;
+                for (int y = 6; y <= 10; y++) {
+                    t.set(x, y, y == 7 && i > 0 ? shade(SKIN, 0.94) : SKIN);
+                }
+                t.set(x, i < 2 || i == 4 ? 9 : 10, i == 4 ? ink('L') : ink('l'));
+            }
         }
-        return m + "\n";
+        return t.px;
     }
 
     // ---- the skin --------------------------------------------------------------------------------------------------------
 
     private static SkinCanvas skin() {
         SkinCanvas c = new SkinCanvas(true);
-        FaceArt.paint(c, FACE);
-        for (Side s : new Side[]{Side.RIGHT, Side.LEFT, Side.BACK, Side.TOP}) {
-            Panel p = c.panel(Part.HEAD, s);
-            boolean side = s == Side.RIGHT || s == Side.LEFT;
-            p.ink((x, y) -> side && y > 3.5 && (s == Side.RIGHT ? x > 6 : x < 2) ? SkinCanvas.KEEP // the cheek before the ear
-                    : SkinCanvas.hair(HAIR, 5).at(p, x, y));
-        }
-        // her own hairline: swept from her left over the brow
+        RoundInk bare = SkinCanvas.skin(SKIN);
+        RoundInk hair = SkinCanvas.hair(DEEP, 5);
+        c.cover(Part.HEAD, false, (p, x, y) -> p.side == Side.BOTTOM ? bare.at(p, x, y) : hair.at(p, x, y));
         Panel front = c.panel(Part.HEAD, Side.FRONT);
-        front.ink((x, y) -> y < 1
-                ? SkinCanvas.hair(HAIR, 5).at(front, x, y) : SkinCanvas.KEEP);
-        c.cover(Part.BODY, false, SkinCanvas.cloth(GOWN.colour(), 1.5, 3));
-        Panel neck = c.panel(Part.BODY, Side.FRONT);
-        neck.fill((x, y) -> Math.abs(x - 4) < 2.2 - y * 0.8, SKIN); // the scoop neck
-        neck.fill((x, y) -> Math.abs(x - 4) >= 2.2 - y * 0.8 && Math.abs(x - 4) < 2.8 - y * 0.8 && y < 2.5, GOLD);
-        c.panel(Part.BODY, Side.TOP).fill((x, y) -> Math.abs(x - 4) < 2, SKIN);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                front.dot(x, y, ink(FACE[y].charAt(x)));
+            }
+        }
+        RoundInk silk = SkinCanvas.cloth(VIOLET, 1.5, 3);
+        c.cover(Part.BODY, false, silk);
+        c.panel(Part.BODY, Side.TOP).fill((x, y) -> Math.abs(x - 4) < 2.6, HAND);
+        c.cover(Part.BODY, true, ThimbleArt::bodice);
+        RoundInk hand = SkinCanvas.skin(HAND);
+        RoundInk sleeve = SkinCanvas.cloth(VIOLET, 1.2, 5);
         for (Part arm : new Part[]{Part.RIGHT_ARM, Part.LEFT_ARM}) {
-            SkinCanvas.RoundInk skin = SkinCanvas.skin(SKIN);
-            SkinCanvas.RoundInk silk = SkinCanvas.cloth(SLEEVE, 1.4, 5);
-            c.cover(arm, false, (p, x, y) -> p.side == Side.BOTTOM || p.side != Side.TOP && y > 9 ? skin.at(p, x, y)
-                    : silk.at(p, x, y));
-            c.round(arm, true, 0, 3, SkinCanvas.cloth(shade(GOWN.colour(), 1.34), 2, 6)); // the top of the puff
-            c.over(arm, Side.TOP).ink((x, y) -> SkinCanvas.cloth(shade(GOWN.colour(), 1.34), 2, 6).at(c.over(arm, Side.TOP), x, y));
-            // a cuff that opens over the hand, laced in white and gold
-            c.round(arm, true, 7.5, 9.5, (p, x, y) -> y < 8 ? shade(GOLD, 0.95) : y < 9 ? 0xFFF6EA
-                    : (int) (x * 2) % 2 == 0 ? 0xF3E2D2 : SkinCanvas.CLEAR);
-            // fingers: a shade between them
-            c.panel(arm, Side.FRONT).tone((x, y) -> y > 10.5 && Math.abs(x - 1.75) < 0.26, 0.82);
+            c.cover(arm, false, (p, x, y) -> p.side == Side.BOTTOM || p.side != Side.TOP && y > 9.5 ? hand.at(p, x, y)
+                    : sleeve.at(p, x, y));
+            c.panel(arm, Side.FRONT).tone((x, y) -> y > 10.5 && Math.abs(x - 1.75) < 0.26, 0.9); // fingers
+            // the top of the puff, close to the shoulder; and a cuff of lace that opens over the hand
+            c.round(arm, true, 0, 2, ThimbleArt::puff);
+            Panel top = c.over(arm, Side.TOP);
+            top.ink((x, y) -> puff(top, x, 1));
+            c.round(arm, true, 8.5, 10, (p, x, y) -> y < 9 ? shade(CREAM, 0.9) : y < 9.5 || (int) (x * 2) % 2 == 0 ? CREAM
+                    : SkinCanvas.CLEAR);
         }
-        for (Part leg : new Part[]{Part.RIGHT_LEG, Part.LEFT_LEG}) { // stockings under the gown
-            c.cover(leg, false, SkinCanvas.cloth(0xF1E3F6, 1, 11));
+        RoundInk stocking = SkinCanvas.cloth(0xFBEFF6, 1, 11);
+        for (Part leg : new Part[]{Part.RIGHT_LEG, Part.LEFT_LEG}) { // stockings, and rose slippers cut out over the foot
+            c.cover(leg, false, (p, x, y) -> p.side == Side.BOTTOM ? shade(ROSE, 0.6) : p.side != Side.TOP && y > 10.5
+                    ? shade(ROSE, y > 11.5 ? 0.8 : 1.06) : stocking.at(p, x, y));
+            c.cover(leg, true, (p, x, y) -> p.side == Side.BOTTOM ? shade(ROSE, 0.6) : p.side == Side.TOP || y < 10
+                    || y < 11 && p.side == Side.FRONT && Math.abs(x - 2) < 1 ? SkinCanvas.CLEAR : shade(ROSE, y > 11.5 ? 0.8 : 1.06));
         }
-        // the thimble: a bright silver cap on the end of her right hand's first finger
-        SkinCanvas.RoundInk silver = (p, x, y) -> p.side == Side.BOTTOM ? 0xC9D4E0 : y < 10.5 ? 0x8896A8
-                : p.side == Side.FRONT && x < 0.5 ? 0xFFFFFF : (int) (x * 2) % 2 == 0 ? 0xE9F0F7 : 0xC3CEDB;
-        c.over(Part.RIGHT_ARM, Side.FRONT).ink((x, y) -> x < 1.5 && y > 10
-                ? silver.at(c.over(Part.RIGHT_ARM, Side.FRONT), x, y) : SkinCanvas.KEEP);
-        c.over(Part.RIGHT_ARM, Side.RIGHT).ink((x, y) -> x > 2.5 && y > 10
-                ? silver.at(c.over(Part.RIGHT_ARM, Side.RIGHT), x, y) : SkinCanvas.KEEP);
-        c.over(Part.RIGHT_ARM, Side.BOTTOM).ink((x, y) -> x < 1.5 && y < 1.5 ? 0xC9D4E0 : SkinCanvas.KEEP);
         return c;
     }
 
     // ---- the gown --------------------------------------------------------------------------------------------------------
 
-    /** The gown over the skin: the bodice with its puff sleeves, or the skirt as the game itself can draw it. */
-    private static Tex clothes(boolean skirt) {
-        int purple = GOWN.colour();
-        SkinCanvas.RoundInk silk = SkinCanvas.cloth(purple, 1.6, 4);
-        SkinCanvas.RoundInk folds = SkinCanvas.cloth(shade(purple, 0.94), 2, 8);
-        SkinCanvas.RoundInk puff = SkinCanvas.cloth(shade(purple, 1.28), 2, 6);
-        if (skirt) {
-            return Clothes.humanoid((p, x, y) -> switch (p.part) {
-                case BODY -> p.side.ordinal() > 3 || y < 7 ? SkinCanvas.CLEAR : y < 9.5 ? GOLD : folds.at(p, x, y);
-                case RIGHT_LEG -> {
-                    if (p.side == Side.TOP || p.side == Side.BOTTOM) {
-                        yield p.side == Side.TOP ? folds.at(p, x, y) : shade(purple, 0.6);
-                    }
-                    if (y > 11.5) {
-                        yield (int) (x * 2) % 2 == 0 ? 0xFFFFFF : 0xE9DDF0;
-                    }
-                    if (y > 10) {
-                        yield y > 10.5 && y < 11 ? shade(GOLD, 0.8) : GOLD;
-                    }
-                    int cx = (int) (x * 2) % 8;
-                    int cy = (int) (y * 2) % 8;
-                    boolean star = cx == 4 && cy > 2 && cy < 6 || cy == 4 && cx > 2 && cx < 6;
-                    yield star && speck((int) (x / 4), (int) (y / 4), 3 + p.side.ordinal()) % 3 > 0 ? DressArt.GOLD_LIGHT
-                            : folds.at(p, x, y);
-                }
-                default -> SkinCanvas.CLEAR;
-            });
+    /** The puff at her shoulder, in small gathers. */
+    private static int puff(Panel p, double x, double y) {
+        double gather = (int) (x * 2) % 3 == 0 ? 0.93 : 1.03;
+        return shade(FaceArt.mix(VIOLET, 0xFFFFFF, 0.16), gather * (y > 3 ? 0.92 : 1));
+    }
+
+    /** The bodice, close to her on the skin's outer layer: a round lace collar, soft seams, her hair down her back. */
+    private static int bodice(Panel p, double x, double y) {
+        if (p.side == Side.TOP || p.side == Side.BOTTOM) {
+            return SkinCanvas.CLEAR;
         }
-        return Clothes.humanoid((p, x, y) -> switch (p.part) {
-            case BODY -> bodice(p, x, y, silk);
-            // the puff begins under the shoulder, the skin's own sleeve is seen over it: a step, so that no shoulder is square
-            case RIGHT_ARM -> p.side == Side.BOTTOM || p.side == Side.TOP || y < 1.5 ? SkinCanvas.CLEAR
-                    : y < 4 ? shade(puff.at(p, x, y), y < 2 ? 1.14 : 1) : y < 4.5 ? 0xFFF6EA : y < 5 ? GOLD
-                    : SkinCanvas.CLEAR;
-            default -> SkinCanvas.CLEAR;
+        if (p.side == Side.BACK && fallen(x, y) != SkinCanvas.CLEAR) {
+            return fallen(x, y);
+        }
+        if (p.side == Side.FRONT && before(x - 4, y) != SkinCanvas.CLEAR) {
+            return before(x - 4, y);
+        }
+        double m = Math.abs(x - p.w / 2.0);
+        if (y < 1.5 && !(p.side == Side.FRONT && m < 0.3 && y > 0.5)) { // the collar, two round halves
+            double edge = p.side == Side.FRONT ? 1.5 - Math.max(0, 1 - m) * 0.5 : 1;
+            if (y < edge) {
+                return shade(CREAM, y > edge - 0.5 && (int) (x * 2) % 2 == 0 ? 0.88 : 1);
+            }
+        }
+        if (y > 7.5 && y < 8) {
+            return GOLD;
+        }
+        double seam = p.side == Side.FRONT || p.side == Side.BACK ? Math.abs(m - (2.6 - y * 0.1)) : 9;
+        return shade(SkinCanvas.cloth(VIOLET, 1, 4).at(p, x, y), seam < 0.26 ? 0.9 : m < 2 ? 1.05 : 1);
+    }
+
+    /** Her long hair as it is painted on her back, for who sees no more than that: strands in three tones, curled ends. */
+    private static int fallen(double x, double y) {
+        double m = Math.abs(x - 4);
+        int lock = (int) ((x + 0.2 * Math.sin(y * 0.9)) / 1.15);
+        double end = 10.4 + (lock % 2 == 0 ? 0.6 : 0) - m * 0.12;
+        if (m > 3.5 - (y > end - 1 ? 0.5 : 0) || y > end) {
+            return SkinCanvas.CLEAR;
+        }
+        double in = (x + 0.2 * Math.sin(y * 0.9)) / 1.15 - lock;
+        return painted(in, lock, (y > end - 1.2 ? 0.92 : 1) + 0.04 * Math.sin(y * 2 + lock));
+    }
+
+    /** A dot of a painted lock, {@code in} of the way across it: lighter than on her head, as the game shades her body. */
+    private static int painted(double in, int lock, double f) {
+        return shade(in < 0.3 ? 0xE0A03C : lock % 2 == 0 ? 0xFFC757 : 0xFFD978, f);
+    }
+
+    /** The two locks before her shoulders, painted; {@code x} from the middle of her chest. */
+    private static int before(double x, double y) {
+        double m = Math.abs(x) + 0.2 * Math.sin(y * 0.9);
+        double end = x < 0 ? 6.6 : 7.4;
+        double thin = Math.max(0, y - end + 2) * 0.35;
+        return y > end || m < 2.4 + thin || m > 3.8 ? SkinCanvas.CLEAR : painted((m - 2.4) / 1.4, x < 0 ? 1 : 0, y > end - 1 ? 0.92 : 1);
+    }
+
+    /** What the armour's plan is for: the puffs at the shoulders; and the skirt as the game itself can draw it. */
+    private static Tex clothes(boolean skirt) {
+        RoundInk folds = SkinCanvas.cloth(VIOLET, 2, 8);
+        if (!skirt) {
+            return Clothes.humanoid((p, x, y) -> !p.part.arm() || p.side == Side.BOTTOM || p.side == Side.TOP || y < 1.5
+                    || y > 4 || (y < 2 || y > 3.5) && Math.min(x, p.w - x) < 0.5 ? SkinCanvas.CLEAR : puff(p, x, y));
+        }
+        return Clothes.humanoid((p, x, y) -> {
+            if (p.side == Side.TOP || p.side == Side.BOTTOM || p.part.arm()) {
+                return SkinCanvas.CLEAR;
+            }
+            if (p.part == Part.BODY) {
+                return y < 7.5 ? SkinCanvas.CLEAR : p.side == Side.BACK && fallen(x, y) != SkinCanvas.CLEAR ? fallen(x, y)
+                        : y < 8 ? GOLD : folds.at(p, x, y);
+            }
+            if (y > 9.5) {
+                return y < 10 || y < 10.5 && (int) (x * 2) % 2 == 0 ? CREAM : SkinCanvas.CLEAR; // over her slippers
+            }
+            if (p.side == Side.FRONT) { // open before her over the rose one: the plan's leg is her right one, its inner side at 4
+                double open = 0.4 + y * 0.2 + Math.max(0, y - 8) * 0.25;
+                double past = 4 - x - open;
+                if (past < 0) {
+                    return shade(SkinCanvas.cloth(ROSE, 1, 6).at(p, x, y), 1.06);
+                }
+                if (past < 0.5) {
+                    return CREAM;
+                }
+            }
+            return folds.at(p, x, y);
         });
     }
 
-    private static int bodice(Panel p, double x, double y, SkinCanvas.RoundInk silk) {
-        if (p.side == Side.TOP) {
-            return Math.abs(x - 4) < 2.5 ? SkinCanvas.CLEAR : silk.at(p, x, y);
-        }
-        if (p.side == Side.BOTTOM) {
-            return SkinCanvas.CLEAR;
-        }
-        if (y > 10 || y < 5.5 && (p.side == Side.FRONT || p.side == Side.BACK ? Math.abs(x - 4) > 2.6 : true)) {
-            return SkinCanvas.CLEAR; // the skirt's, and where a puff sleeve lies over it
-        }
-        if (y > 7.5) { // the sash
-            return shade(GOLD, y > 9.5 ? 0.78 : y < 8 ? 1.2 : 1 - 0.05 * Math.sin(x * 4));
-        }
-        double m = Math.abs(x - 4);
-        if (p.side == Side.FRONT) {
-            double neck = 2.4 - y * 0.85;
-            if (y < 2.4 && m < neck) {
-                return SkinCanvas.CLEAR;
+    // ---- on her body -----------------------------------------------------------------------------------------------------
+
+    /**
+     * What goes with her skirt and sits firmly on her body: the thin golden line at her waist, the lace collar, and her long
+     * hair, from her neck to the small of her back. The game draws a back at three quarters of its colour, but in full what
+     * leans back by more than half a right angle: so each lock is a row of small scales, close enough to be one smooth fall.
+     */
+    private static Sculpt waist() {
+        Sculpt s = new Sculpt(Sculpt.On.WAIST);
+        int violet = s.cloth(FaceArt.mix(VIOLET, 0xFFFFFF, 0.05), 31);
+        int hip = s.cloth(shade(VIOLET, 0.8), 32); // it is seen in full light, the rest of the gown is not
+        int fold = s.cloth(shade(VIOLET, 0.74), 33);
+        int gold = s.plain(GOLD);
+        int cream = s.plain(CREAM);
+        int light = s.hair(LIGHT, 0.6, 51);
+        int hair = s.hair(HAIR, 0.7, 52);
+        int warm = s.hair(FaceArt.mix(HAIR, LIGHT, 0.45), 0.7, 53);
+        int deep = s.hair(FaceArt.mix(HAIR, DEEP, 0.6), 0.7, 54);
+        int rim = s.hair(0xF5BC4E, 0.7, 55); // in the shade: lighter paint
+        // the waist
+        double[][] round = {{-4.75, 0}, {-4.75, -1.9}, {-3.9, -2.8}, {3.9, -2.8}, {4.75, -1.9}, {4.75, 1.9}, {3.9, 2.8}, {-3.9, 2.8},
+                {-4.75, 1.9}, {-4.75, 0}};
+        s.belt(-1.9, 2.0, 0.5, 0, violet, round);
+        s.belt(1.75, 2.3, 0.62, 0, gold, round);
+        s.ruffle(-1.7, 6.0, -4.5, 4.0, 16, 2.6, 0.12, 49, 49, 0, hip, fold); // gathered over her hips
+        // the collar: two round halves of lace that lie on her shoulders, in full light under her chin
+        double[] low = {8.75, 8.45, 8.4, 8.65};
+        for (int side = -1; side <= 1; side += 2) {
+            for (int i = 0; i < 4; i++) {
+                s.plate(0, side * (0.7 + i * 0.95), low[i], -3.3, 1.02, 1.7, 0.1, 48, 0, cream);
+                s.plate(0, side * (0.7 + i * 0.95), low[i] - 0.16, -3.4, 0.5, 0.5, 0.1, 48, 0, cream);
             }
-            if (y < 2.9 && m < neck + 0.6) {
-                return GOLD;
-            }
-            // a panel of a paler silk, laced with gold, and the star she has always worn
-            if (m < 1.6 - (y - 3) * 0.12 + 0.5) {
-                boolean rim = m >= 1.6 - (y - 3) * 0.12;
-                double star = Math.max(Math.abs(x - 4), Math.abs(y - 5)) ;
-                if (Math.abs(x - 4) + Math.abs(y - 5) < 1.6 && (Math.abs(x - 4) < 0.5 || Math.abs(y - 5) < 0.5)) {
-                    return star < 0.5 ? DressArt.GOLD_LIGHT : GOLD;
-                }
-                return rim ? shade(GOLD, 0.92) : shade(GOWN.colour(), 1.22);
-            }
-        } else if (y < 1) {
-            return y < 0.5 ? GOLD : shade(GOWN.colour(), 1.3);
         }
-        if (p.side == Side.BACK && m < 0.8) { // buttons down her back
-            return m < 0.5 && (int) (y * 2) % 3 == 1 ? GOLD : shade(GOWN.colour(), 1.16);
+
+        // her hair: what is furthest in, then locks side by side, no two alike
+        s.box(-3.4, 0.8, 2.3, 3.4, 10.6, 3.4, deep);
+        s.box(-3.0, 9.8, 2.6, 3.0, 11.6, 4.0, deep);
+        double[][] locks = { // where, how wide, its end, how proud, how it sways
+                {-2.35, 1.5, -0.2, 0.05, 1.0}, {2.35, 1.5, 0.2, 0.0, 3.0}, {-1.15, 1.5, -0.8, 0.2, 2.2}, {1.2, 1.55, -0.5, 0.25, 4.1},
+                {0, 1.5, -1.1, 0.4, 5.0}};
+        int[] tones = {hair, deep, warm, hair, light};
+        for (int i = 0; i < locks.length; i++) {
+            double[] l = locks[i];
+            fall(s, 180, l[0], l[1], 11.2 - Math.abs(l[0]) * 0.25, l[2], 3.5 + l[3], l[4], tones[i], rim);
         }
-        return silk.at(p, x, y);
+        // to both sides a smooth one in the shade, and what is seen of it from the side
+        for (int side = -1; side <= 1; side += 2) {
+            double end = side < 0 ? 0.9 : 0.5;
+            for (int i = 0; i < 3; i++) {
+                double y = end + 1 + i * 3.2;
+                s.turned(0, 0, side * (i % 2 == 0 ? 3 : -3), side * 3.3, y, 3.4).block(side * 3.3, y + 1.6, 2.95, 1.4, 3.6, 1.1, rim)
+                        .block(side * 3.68, y + 1.6, 4.0, 1.35, 3.6, 0.25, rim).straight();
+            }
+            s.curl(side * 3.45, end + 0.7, 3.5, 0.95, side * 10, rim);
+            for (int i = 0; i < 22; i++) {
+                s.plate(side * 90, side * 4.3, end + 1 + i * 0.41, 3.0, 1.8, 0.64, 0, 47, 0, hair);
+            }
+            s.block(side * 3.5, 7.7, -2.85, 1.0, 3.8, 0.6, rim);
+            // and one lock lies before her shoulder, from the curl at her cheek down to her heart
+            fall(s, 0, side * 3.05, 1.2, 10.1, side < 0 ? 4.4 : 3.7, 3.15, side * 1.5, deep, -1);
+            fall(s, 0, side * 3.95, 1.4, 10.1, side < 0 ? 2.9 : 3.5, 3.3, side * 1.5 + 0.6, side < 0 ? hair : warm, -1);
+        }
+        return s;
     }
 
     /**
-     * A dressmaker's things, on her body: the measuring tape round her neck, its ends down her front; at her belt the big
-     * scissors with golden handles, and a pincushion like a strawberry with two bright pins; and her braid, which
-     * lies on her shoulder and stays there when she turns her head.
+     * One long lock down her back: thin scales, each leaning back just far enough to be lit as a top is, one so close under the
+     * other that they are one smooth fall; at its end a round curl.
+     *
+     * @param to   180: down her back; 0: before her shoulder
+     * @param curl the stuff of the curl; below 0 none, a soft point
      */
-    private static Sculpt belt() {
-        Sculpt s = new Sculpt(Sculpt.On.WAIST);
-        int tape = s.stuff((x, y) -> y % 6 == 0 || y % 6 == 3 && x % 2 == 0 ? 0xA06A28 : TAPE); // marks right across: a measure, no scarf
-        int cushion = s.stuff((x, y) -> y % 4 == 1 && (x + y / 4 * 2) % 4 == 0 ? 0xFFF0C0 : 0xF0384E);
-        int leaf = s.plain(0x4FA24A);
-        int silver = s.plain(0xF2F6FB);
-        int handle = s.plain(0x35C2CC);
-        // the tape: from behind her neck over both shoulders and down, one end longer
-        for (int side = -1; side <= 1; side += 2) {
-            double end = side > 0 ? 1.4 : 3.2;
-            s.block(side * 2.5, 10.25, 0, 1.6, 0.4, 6.8, tape);
-            s.block(side * 2.5, (10.4 + end) / 2, -3.35, 1.6, 10.4 - end, 0.4, tape);
-            s.block(side * 2.5, end - 0.2, -3.4, 1.75, 0.6, 0.55, silver);
+    private static void fall(Sculpt s, double to, double x, double w, double top, double end, double z, double sway, int stuff,
+                             int curl) {
+        double back = to == 0 ? -1 : 1;
+        double rise = 0.3;
+        int n = (int) Math.round((top - end - 1.5) / rise);
+        for (int i = 0; i < n; i++) {
+            double y = end + 1.5 + i * rise;
+            double out = z + 0.3 * Math.sin(Math.PI * Math.min(1, (y - end) / (top - end))) - Math.max(0, y - 9) * 0.1;
+            s.plate(to, x + 0.25 * Math.sin(y * 0.62 + sway), y, back * (out + 0.4), w, 0.5, 0, 47, 0, stuff);
         }
-        s.block(0, 10.25, 3.2, 6.6, 0.4, 1.6, tape);
-        // the scissors at her right hip, big ones: two rings to put her fingers in, a screw, two bright blades a little open
-        double x = 3.3; // before her skirt, clear of her hand
-        double sz = -5.1;
-        for (int side = -1; side <= 1; side += 2) {
-            double r = x + side * 1.25;
-            for (int k = 0; k < 8; k++) { // round rings, a hole in each
-                double a = Math.toRadians(45 * k);
-                double rx = r + Math.sin(a) * 1.05;
-                double ry = 0.35 + Math.cos(a) * 1.05;
-                s.turned(0, 0, -45 * k, rx, ry, sz).block(rx, ry, sz + 0.5 - k * 0.004, 1.0, 0.5, 0.6, handle);
+        double tip = end + 1.5;
+        double cx = x + 0.25 * Math.sin(tip * 0.62 + sway);
+        if (curl < 0) { // it ends in a point that turns out
+            double[] narrow = {0.95, 0.85, 0.7, 0.5, 0.3};
+            for (int i = 0; i < narrow.length; i++) {
+                s.plate(to, cx + Math.signum(x) * 0.05 * i * i, tip - (i + 1) * rise, back * (z + 0.4 + 0.06 * i), w * narrow[i], 0.5, 0,
+                        47, 0, stuff);
             }
-            s.turned(28, 0, side * 15, x, -1.7, sz);
-            s.block(x, -1.2, sz + side * 0.1, 0.7, 1.4, 0.4, handle);
-            s.block(x, -4.6, sz + side * 0.14, 0.95, 5.6, 0.3, silver).block(x, -7.7, sz + side * 0.14, 0.5, 0.9, 0.3, silver);
+            return;
         }
-        s.turned(28, 0, 0, x, -1.7, sz).block(x, -1.8, sz - 0.1, 0.7, 0.7, 0.9, s.plain(0x6E7C8C)).straight();
-        s.block(x, 1.5, -3.75, 0.5, 1.4, 0.4, handle); // the ribbon they hang by from her belt
-        // the braid, over her left shoulder and down before it: each link two strands that cross. It is in the shade of her
-        // face, so its colours are lighter than her hair's
-        int hair = s.hair(0x5A303A, 1.3, 55);
-        int light = s.hair(0x7A4450, 1.3, 56);
-        int shine = s.hair(0xB06A78, 0.8, 57);
-        int pink = s.cloth(0xFF8EC2, 54);
-        double y = 9.6;
-        for (int i = 0; i < 6; i++) {
-            double w = 1.75 - 0.13 * i;
-            double at = -4.9 + 0.1 * i;
-            for (int side = -1; side <= 1; side += 2) {
-                double z = -3.9 - 0.12 * (side + 1);
-                s.turned(0, 0, side * -38, at + side * w * 0.42, y, z);
-                s.block(at + side * w * 0.42, y, z, w, w * 1.15, 1.7, (i & 1) == 0 ? hair : light);
-                s.block(at + side * w * 0.42, y + w * 0.3, z - 0.12, w * 0.6, w * 0.25, 1.7, shine);
-            }
-            s.straight();
-            y -= w * 0.86;
-        }
-        // tied with a big pink bow, and its end like a brush
-        double b = -4.4;
-        s.lobe(b, y + 0.6, y - 2.2, -3.9, 1.6, 1.4, 0.2, light);
-        for (int side = -1; side <= 1; side += 2) {
-            s.turned(0, 0, side * 20, b, y + 0.4, -4.8);
-            s.block(b + side * 1.35, y + 0.4, -4.8, 1.8, 1.7, 0.8, pink).block(b + side * 0.6, y + 0.4, -4.8, 0.9, 1.0, 0.9, pink);
-            s.turned(0, 0, side * 24, b, y + 0.2, -4.7).block(b + side * 0.5, y - 1.0, -4.65, 0.8, 1.9, 0.4, pink).straight();
-        }
-        s.block(b, y + 0.4, -5.0, 0.8, 1.0, 0.9, s.plain(0xFFD0E6));
-        // the pincushion on her left
-        s.block(-5.0, 0.6, -3.7, 0.4, 2.4, 0.4, leaf); // its string, from the belt
-        s.block(-5.4, -1.5, -4.2, 2.9, 1.5, 2.0, cushion).block(-5.4, -2.5, -4.2, 2.2, 1.2, 1.7, cushion).block(-5.4, -3.3, -4.2, 1.2, 1.0, 1.2, cushion);
-        s.block(-5.4, -0.6, -4.2, 2.6, 0.5, 1.9, leaf);
-        int[] heads = {0xFFE14A, 0xFFFFFF};
-        for (int i = 0; i < 2; i++) { // two pins, their heads clear of each other
-            s.turned(-10, 0, 38 - 76 * i, -5.4, -0.9, -4.6);
-            s.block(-5.4, 0.0, -4.6, 0.22, 1.4, 0.22, silver).block(-5.4, 0.9, -4.6, 0.7, 0.7, 0.7, s.plain(heads[i]));
-        }
-        s.straight();
-        return s;
+        cx += Math.signum(x) * 0.12;
+        s.block(cx, end + 0.9, back * z, w, 1.2, 1.4, curl).block(cx, end + 0.75, back * z, w * 0.75, 1.5, 1.0, curl);
+        s.plate(to, cx, end + 0.6, back * (z + 0.75), w * 1.02, 1.2, 0, 47, 0, stuff);
     }
 
     // ---- the head --------------------------------------------------------------------------------------------------------
 
     private static Sculpt head() {
         Sculpt s = new Sculpt(Sculpt.On.HEAD);
-        int hair = s.hair(HAIR, 1.5, 51);
-        int light = s.hair(0x54303A, 1.5, 52);
-        int shine = s.hair(SHINE, 1.0, 53);
-        int gold = s.metal(GOLD);
-        s.face(FaceArt.front(skin())).lids(FaceArt.lids(FACE), 74, 58, 96);
+        s.face(FaceArt.front(skin())).lids(lids(), 74, 58, 96);
+        int light = s.hair(LIGHT, 0.7, 51);
+        int hair = s.hair(HAIR, 0.8, 52);
+        int warm = s.hair(FaceArt.mix(HAIR, LIGHT, 0.45), 0.8, 53);
+        int deep = s.hair(DEEP, 0.9, 54);
 
-        // what is seen from before is in full light: her nose, her cheeks, the fringe, the locks that frame her face
-        s.lit(true);
-        int nose = s.plain(shade(SKIN, 1.1));
-        s.nose(2.75, 1.4, 0.7, 0.4, nose);
-        // the fringe: parted at her left, swept over in three fat waves, the last tucked behind her right temple
-        s.block(0, 7.9, -4.4, 8.6, 1.2, 0.9, hair);
-        s.turned(0, 0, -11, 0.6, 7.7, -4.5);
-        s.block(0.8, 7.6, -4.6, 6.0, 1.3, 1.0, hair).block(0.7, 7.8, -4.75, 5.0, 0.45, 1.0, shine);
-        s.turned(0, 0, -34, 3.4, 6.9, -4.5);
-        s.block(3.6, 6.7, -4.55, 2.4, 1.3, 1.0, light).block(3.6, 6.95, -4.7, 1.8, 0.4, 1.0, shine);
-        s.turned(0, 0, 32, -3.1, 7.4, -4.4);
-        s.block(-3.3, 7.2, -4.5, 2.8, 1.3, 0.9, light).block(-3.3, 7.4, -4.65, 2.0, 0.4, 0.9, shine).straight();
-        for (int side = -1; side <= 1; side += 2) { // down beside her cheeks, curling in under them
-            s.lobe(side * 4.35, 7.2, 1.2, -3.8, 1.35, 1.3, side * -0.25, side > 0 ? hair : light);
-        }
-        s.lit(false);
+        // what is furthest in: her head's shape
+        s.box(-4.2, 5.4, -4.05, 4.2, 8.25, 4.3, hair);
+        s.box(-3.7, 8.0, -3.7, 3.7, 8.7, 3.9, hair);
+        s.box(-4.3, 0.6, 0.6, 4.3, 5.6, 4.5, deep);
+        s.lit(true).block(0, 7.6, -4.1, 8.4, 1.3, 0.3, hair).lit(false);
 
-        // hair with volume: the crown, the sides over her ears, the back in long locks
-        s.box(-4.6, 5.2, -3.6, 4.6, 8.6, 4.8, hair);
-        s.box(-4.0, 7.6, -4.2, 4.0, 9.0, 4.2, light);
         for (int side = -1; side <= 1; side += 2) {
-            s.lock(side * 4.5, 7.6, -1.6, 1.3, 7.0, 2.6, 2, 0, side * 2, light);
-            s.lock(side * 4.6, 7.6, 1.0, 1.5, 8.8, 2.9, 2, 0, side * 3, hair);
-            s.lock(side * 4.4, 7.6, 3.4, 1.7, 9.8, 2.4, 5, 0, side * 3, light);
+            boolean left = side < 0;
+            // half of it swept back from her parting and her temples to the bow: around the head, and how high (degrees)
+            sweep(s, side, 0.9, 0.6, 0.0, deep, 1, 37, 20, 34, 36, 27, 50, 14, 62, 4);
+            sweep(s, side, 1.3, 0.7, 0.0, left ? hair : deep, 50, 10, 88, 6, 130, 12, 168, 24);
+            sweep(s, side, 1.35, 0.8, 0.1, left ? warm : hair, 50, 21, 88, 17, 130, 23, 170, 34);
+            sweep(s, side, 1.35, 0.9, 0.25, left ? hair : warm, 2, 44, 20, 42, 44, 33, 88, 27, 135, 33, 172, 45);
+            sweep(s, side, 1.3, 0.8, 0.15, left ? light : hair, 3, 55, 26, 52, 52, 44, 92, 38, 138, 43, 173, 54);
+            sweep(s, side, 1.4, 0.8, 0.1, left ? hair : warm, 6, 68, 45, 62, 90, 51, 138, 53, 174, 62);
+            for (int i = 0; i < 3; i++) { // and over the crown from the parting straight back
+                double x = side * (0.55 + 1.15 * i);
+                double y = 8.95 - 0.16 * i * i;
+                int stuff = i == 0 ? hair : i == 1 ? left ? light : warm : left ? warm : hair;
+                strip(s, 1.3, 0.6, stuff, Double.NaN, new double[]{x, y - 0.35, -3.9 + i * 0.15}, new double[]{x * 1.05, y + 0.05, -1.4},
+                        new double[]{x, y + 0.05, 1.4}, new double[]{x * 0.75, y - 0.2, 4.0});
+            }
+            // a small round fringe to each side, one fuller than the other: it bends with her brow, no bar across it
+            sweep(s, side, 0.95, 0.7, 0.4, left ? warm : hair, 1, 45, 9, 42, 18, 38, 27, 33, 35, 26, 40, 19);
+            if (left) {
+                sweep(s, side, 0.8, 0.6, 0.5, light, 5, 48, 13, 45, 22, 41, 31, 35, 38, 28);
+            } else {
+                sweep(s, side, 0.7, 0.6, 0.5, warm, 3, 49, 12, 46, 21, 42, 29, 37);
+            }
+            // one slim curl before each ear, to her chin
+            double x = side * 4.75;
+            strip(s, 0.85, 0.7, left ? warm : hair, side * 26, new double[]{x - side * 0.1, 6.0, -3.6}, new double[]{x + side * 0.15, 4.7, -3.65},
+                    new double[]{x + side * 0.05, 3.4, -3.7}, new double[]{x - side * 0.12, 2.1, -3.75}, new double[]{x + side * 0.05, 1.0, -3.8});
+            s.lit(true).puff(x - side * 0.1, 0.6, -3.7, 0.6, 0.9, side * -20, left ? hair : warm).lit(false);
         }
-        double[][] back = {{-3.1, 9.8}, {-1.1, 11.2}, {1.1, 11.4}, {3.1, 10.2}};
-        for (int i = 0; i < back.length; i++) {
-            s.lock(back[i][0], 7.8, 4.7, 2.3, back[i][1], 1.7, 3 + i % 2 * 2, 0, back[i][0] * 1.2, i % 2 == 0 ? hair : light);
-        }
-        // her braid begins here: gathered from behind her left ear; the rest hangs on her body, not on her head (belt())
-        s.ball(-5.0, 2.6, -0.4, 1.7, hair).ball(-5.1, 0.7, -1.8, 1.6, light);
-
-        // a hoop in each ear
+        // below it the rest hangs loose, no two locks alike, down to her neck
+        double[][] locks = { // around her head, where it ends, how wide, how proud
+                {60, 0.9, 1.3, 0.0}, {75, 0.5, 1.4, 0.15}, {90, 0.1, 1.45, 0.25}, {106, 0.5, 1.4, 0.1}, {122, -0.1, 1.5, 0.35}, {138, 0.2, 1.45, 0.15},
+                {152, -0.8, 1.5, 0.4}, {166, -1.3, 1.5, 0.3}, {180, -1.7, 1.6, 0.6}};
+        int[] right = {deep, warm, hair, deep, warm, hair, deep, hair, light};
+        int[] left = {deep, hair, warm, hair, deep, warm, hair, deep, light};
         for (int side = -1; side <= 1; side += 2) {
-            double e = side * 5.35;
-            s.block(e, 2.9, -1.4, 0.45, 0.5, 0.5, gold).block(e, 2.2, -2.1, 0.4, 1.2, 0.45, gold)
-                    .block(e, 2.2, -0.7, 0.4, 1.2, 0.45, gold).block(e, 1.5, -1.4, 0.4, 0.45, 1.5, gold);
+            for (int i = 0; i < (side < 0 ? locks.length : locks.length - 1); i++) {
+                double to = side * locks[i][0];
+                double end = locks[i][1] + (side < 0 ? 0.3 * (i % 2) : 0);
+                double[][] way = new double[5][];
+                for (int k = 0; k < way.length; k++) {
+                    double turn = Math.toRadians(to + 2.5 * Math.sin(k * 1.5 + i * 2));
+                    double r = Math.pow(Math.pow(Math.abs(Math.sin(turn)) / 4.6, 4) + Math.pow(Math.abs(Math.cos(turn)) / 4.55, 4), -0.25)
+                            + locks[i][3] + 0.13 * k;
+                    way[k] = new double[]{r * Math.sin(turn), 6.0 + (end - 6.0) * k / 4, 0.25 - r * Math.cos(turn)};
+                }
+                strip(s, locks[i][2], 0.9, (side < 0 ? left : right)[i], to, way);
+            }
         }
-
-        hat(s, gold);
+        bow(s);
         return s;
     }
 
-    /** The hat she has always worn: the tall pink cone leaning back, its gold band with the red stone, the veil from the tip. */
-    private static void hat(Sculpt s, int gold) {
-        int pink = HAT.colour();
-        int felt = s.stuff((x, y) -> { // satin, with a pale ribbon that winds up it
-            int d = Math.floorMod(x + y * 2, 32);
-            return d < 3 ? shade(pink, 1.55) : d == 3 ? shade(pink, 0.86) : shade(pink, 1 + (speck(x, y, 7) % 5 - 2) * 0.012
-                    + 0.03 * Math.sin(x * 0.8));
-        });
-        int veil = s.stuff((x, y) -> speck(x, y, 9) % 23 == 0 ? 0xFFE9A8 : shade(0xFBDCEE, 1 + 0.05 * Math.sin(x * 0.9)
-                + (speck(x, y, 3) % 3 - 1) * 0.02));
-        int gem = s.plain(0xE5233A);
-        // the Wardrobe's own measures: its cone of 1.6 units to a pixel, rounder and in more steps
-        int n = 11;
+    /** Where something lies on her head: {@code to} degrees round it from her face, {@code up} degrees up, {@code out} proud of it. */
+    private static double[] on(double to, double up, double out) {
+        double c = Math.cos(Math.toRadians(up));
+        double[] v = {c * Math.sin(Math.toRadians(to)), Math.sin(Math.toRadians(up)), -c * Math.cos(Math.toRadians(to))};
+        double round = Math.pow(Math.abs(v[0]) / 4.6, 6) + Math.pow(Math.abs(v[2]) / 4.5, 6);
+        double r = Math.pow(Math.sqrt(round) + Math.pow(Math.abs(v[1]) / 4.85, 3), -1 / 3.0) + out;
+        return new double[]{v[0] * r, 4 + v[1] * r, 0.1 + v[2] * r};
+    }
+
+    /** A strand that lies on her head through these places (round it and up, in degrees), in short pieces: one soft bend. */
+    private static void sweep(Sculpt s, int side, double w, double d, double out, int stuff, double... way) {
+        int n = way.length / 2 - 1;
+        double far = 0;
         for (int i = 0; i < n; i++) {
-            double o = i / (double) n;
-            double half = 4.3 * (1 - o) + 0.45 * o;
-            double y = 8.6 + 9.0 * o;
-            double z = 1.15 * o;
-            s.drum(y, y + 9.0 / n + 0.05, half, z - half, z + half, felt);
+            far += Math.hypot(way[2 * i + 2] - way[2 * i], way[2 * i + 3] - way[2 * i + 1]);
         }
-        s.drum(8.1, 9.9, 4.85, -4.95, 4.85, gold); // worn, not perched: the band goes round her whole head
-        s.drum(9.85, 10.1, 4.6, -4.7, 4.6, s.plain(0xB8861B));
-        s.lit(true).block(0, 9.0, -5.05, 1.5, 1.4, 0.7, gem).block(0.3, 9.3, -5.12, 0.4, 0.4, 0.7, s.plain(0xFFC2C8));
-        s.block(2.2, 9.0, -4.95, 0.8, 0.8, 0.5, veil).block(-2.2, 9.0, -4.95, 0.8, 0.8, 0.5, veil).lit(false);
-        s.ball(0, 17.8, 1.15, 0.8, gold);
-        // and to both sides, so that it is seen from before as well: out past her shoulders
+        int steps = (int) Math.max(2, Math.round(far / (w < 1 ? 9 : 19))); // some two pixels each, a fine one shorter: rounder
+        double[][] at = new double[steps + 1][];
+        for (int k = 0; k <= steps; k++) {
+            double part = (double) k / steps * n;
+            int i = Math.min(n - 1, (int) part);
+            double o = part - i;
+            at[k] = on(side * (way[2 * i] + (way[2 * i + 2] - way[2 * i]) * o), way[2 * i + 1] + (way[2 * i + 3] - way[2 * i + 1]) * o, out);
+        }
+        strip(s, w, d, stuff, Double.NaN, at);
+    }
+
+    /**
+     * Hair along a way: for each part of it a rounded box as wide as {@code w} that looks away from her head, or, when
+     * {@code to} is a number, {@code to} there (degrees round her); each in the light of the side it looks to most.
+     */
+    private static void strip(Sculpt s, double w, double d, int stuff, double to, double[]... way) {
+        for (int k = 0; k + 1 < way.length; k++) {
+            double[] a = way[k];
+            double[] b = way[k + 1];
+            double[] m = {(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2};
+            SkirtArt.P up = new SkirtArt.P(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+            double len = up.length() + 0.35;
+            up = up.unit();
+            double around = to;
+            double high = 2;
+            if (Double.isNaN(to)) { // away from her head
+                double x = Math.pow(m[0] / 4.6, 3);
+                double y = Math.pow(Math.max(0, m[1] - 4) / 4.8, 3);
+                double z = Math.pow((m[2] - 0.1) / 4.5, 3);
+                around = Math.toDegrees(Math.atan2(x, -z));
+                high = Math.max(2, Math.toDegrees(Math.atan2(y, Math.hypot(x, z))));
+            }
+            double looks = s.lit(around); // what looks between two sides, or down, would be in the dark: it is turned to the nearer one
+            if (high > 48) {
+                s.lit(false); // on top it is in full light by itself
+                looks = around;
+            }
+            double c = Math.cos(Math.toRadians(high));
+            SkirtArt.P out = new SkirtArt.P(c * Math.sin(Math.toRadians(looks)), Math.sin(Math.toRadians(high)), -c * Math.cos(Math.toRadians(looks)));
+            up = up.plus(out, -up.dot(out)).unit();
+            SkirtArt.P x = up.cross(new SkirtArt.P(-out.x(), -out.y(), -out.z())); // the box's own x, y, z: across, up, in
+            double[] turn = Sculpt.angles(new double[]{x.x(), up.x(), -out.x(), x.y(), up.y(), -out.y(), x.z(), up.z(), -out.z()});
+            s.turned(turn[0], turn[1], turn[2], m[0], m[1], m[2]);
+            // its face a hair wider than the rest: a strand's own sides are dark, and dark lines between strands look like wood
+            s.block(m[0], m[1], m[2], w - 0.3, len - 0.1, d * 0.8, stuff).block(m[0], m[1], m[2] - d * 0.5, w, len, 0, stuff);
+        }
+        s.straight().lit(false);
+    }
+
+    /**
+     * The bow, high behind on her head: a knot, two fat round loops that hang a little, wider than high, and two short tails on
+     * her hair. For who walks behind her its knot is held by a round button with four holes.
+     */
+    private static void bow(Sculpt s) {
+        int rose = s.cloth(ROSE, 61);
+        int pale = s.cloth(0xFFB6D3, 62);
+        int fold = s.cloth(0xDD7BA5, 63);
+        int knot = s.cloth(0xE27FAA, 64);
+        int cream = s.plain(CREAM);
+        int hole = s.plain(0x9C6F5C);
+        double y = 9.35;
+        double z = 5.0;
+        double[][] loop = { // each slice: from where, how wide, half as high, how far it hangs (degrees)
+                {0.5, 0.7, 0.75, 0}, {1.1, 0.8, 1.2, 1}, {1.8, 0.9, 1.6, 2}, {2.6, 1.0, 1.95, 4}, {3.5, 1.1, 2.1, 6}, {4.5, 1.0, 2.1, 9},
+                {5.4, 0.9, 1.85, 12}, {6.2, 0.6, 1.4, 14}};
+        int[] tones = {fold, rose, rose, pale, pale, rose, rose, rose};
         for (int side = -1; side <= 1; side += 2) {
-            s.turned(0, 0, side * -21, 0, 17.4, 1.6);
-            s.block(side * 0.6, 12.6, 3.4, 1.8, 9.6, 0.3, veil).straight();
-            s.turned(0, side * -14, side * -13, side * 4.0, 8.4, 4.4);
-            s.block(side * 4.6, 3.4, 5.0, 2.6, 11.0, 0.3, veil).block(side * 6.4, 2.8, 4.6, 1.8, 9.4, 0.3, veil).straight();
+            for (int i = 0; i < loop.length; i++) {
+                double[] l = loop[i];
+                double x = side * (l[0] + l[1] / 2);
+                double deep = i < 2 ? 0.8 + i * 0.15 : 1.1;
+                s.turned(0, 0, -side * l[3], 0, y, z).lit(false).block(x, y, z, l[1] + 0.2, 2 * l[2], 1.7 * deep, tones[i]);
+                for (int face = 0; face < 2; face++) {
+                    double out = face == 0 ? -1 : 1;
+                    s.lit(face * 180);
+                    s.block(x, y, z + out * (deep - 0.3), l[1] + 0.2, 1.85 * l[2], 0.6, tones[i]);
+                    if (i > 0 && i < 5) { // one looks into the loop: a shade that opens from the knot
+                        s.block(x, y, z + out * (deep + 0.02), l[1] + 0.02, i == 4 ? 0.8 : 0.3 + i * 0.4, 0.1, fold);
+                    }
+                }
+                if (i > 2) { // its round end: upright, or the light would not reach it
+                    double a = Math.toRadians(l[3]);
+                    s.lit(side * 90);
+                    s.straight().block(x * Math.cos(a) + side * 0.12, y - Math.abs(x) * Math.sin(a), z, l[1], 1.75 * l[2],
+                            1.7 * deep, tones[i]);
+                }
+            }
         }
-        // the veil: from the tip out behind her in one fall, wider and wider, in folds
-        s.ribbon(0, 1.6, 0.3, veil, 17.4, 1.3, 13.2, 3.9, 9.6, 5.5);
-        for (int i = -1; i <= 1; i++) {
-            s.ribbon(i * 1.3, 1.5, 0.3, veil, 13.6, 3.7 + i * i * 0.2, 9.4, 5.6 + i * i * 0.2, 4.6, 6.8 + i * i * 0.25, -0.4, 7.1);
+        s.straight().lit(false).block(0, y, z, 1.4, 2.1, 2.6, knot).block(0, y, z, 1.7, 1.5, 2.4, knot);
+        s.lit(true).block(0, y, z - 1.25, 1.4, 1.95, 0.5, knot);
+        s.lit(180);
+        s.block(0, y, z + 1.25, 1.4, 1.95, 0.5, knot);
+        for (int side = -1; side <= 1; side += 2) { // the tails
+            s.turned(0, 0, side * 15, 0, y - 0.6, 5.7);
+            int stuff = side > 0 ? rose : pale;
+            s.block(side * 0.7, y - 2.6, 5.9, 1.6, 3.4, 0.4, stuff).block(side * 0.7, y - 5.1, 5.95, 1.9, 2.0, 0.4, stuff);
+            s.straight();
         }
-        for (int i = -2; i <= 2; i++) {
-            double in = i % 2 == 0 ? 0.3 : 0;
-            s.ribbon(i * 1.6, 1.75, 0.3, veil, 6.4, 6.3 + in, 1.6, 7.0 + in, -3.4 + Math.abs(i) * 0.4, 7.3 + in);
+        s.puff(0, y - 0.1, z + 1.6, 1.1, 0.5, 0, cream);
+        for (int i = 0; i < 4; i++) {
+            s.block(i % 2 * 0.7 - 0.35, y - 0.1 + i / 2 * 0.7 - 0.35, z + 1.75, 0.36, 0.36, 0.4, hole);
         }
+        s.lit(false);
     }
 }

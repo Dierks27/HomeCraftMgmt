@@ -209,4 +209,59 @@ class PeopleArtTest {
         assertTrue(PeopleArt.leftOut(Set.of(), mine).contains(skin));
         assertFalse(PeopleArt.files(Set.of("person_santa_head"), Set.of()).containsKey(PeopleArt.modelPath("person_santa_head")));
     }
+
+    /** The owner asked for a new princess: what made the old face hard to read was light dots on a face without a dark eye. */
+    @Test
+    void ladyThimblesEyesAreAPairAndTheDarkestThingInHerFace() {
+        int[] face = FaceArt.front(PeopleArt.made(People.THIMBLE).skin());
+        double skin = bright(ThimbleArt.SKIN);
+        for (int x : new int[]{2, 10}) {
+            int dark = 0;
+            for (int y = 7; y <= 10; y++) {
+                for (int i = 0; i < 4; i++) {
+                    dark += (skin + 0.05) / (bright(face[y * 16 + x + i]) + 0.05) >= 7 ? 1 : 0;
+                    assertEquals(face[y * 16 + 2 + i], face[y * 16 + 10 + i], "both look the same way: " + i + " " + y);
+                }
+            }
+            assertTrue(dark >= 6, "a dark eye on a light face: " + dark);
+        }
+    }
+
+    /** Her long hair is on her body, not on her head, or it would stand out behind her in each curtsey; painted for who has no mod. */
+    @Test
+    void ladyThimblesHairHangsDownHerBack() {
+        PeopleArt.Made made = PeopleArt.made(People.THIMBLE);
+        for (Sculpt.Box b : made.head().boxes()) {
+            double[] m = Sculpt.turns(b.rx(), b.ry(), b.rz());
+            for (int i = 0; i < 8; i++) {
+                double y = m[3] * (((i & 1) == 0 ? b.x0() : b.x1()) - b.px()) + m[4] * (((i & 2) == 0 ? b.y0() : b.y1()) - b.py())
+                        + m[5] * (((i & 4) == 0 ? b.z0() : b.z1()) - b.pz()) + b.py();
+                assertTrue(y > -2.6 && y < 12, "from her neck to the top of her bow: " + b); // LadyThimble.BOW_TOP
+            }
+        }
+        double low = 9;
+        for (JsonElement e : json(PeopleArt.modelPath(ThimbleArt.SKIRT + SkirtArt.BAND)).getAsJsonArray("elements")) {
+            double[] a = MachineView.vec(e.getAsJsonObject().getAsJsonArray("from"));
+            low = a[2] > 8 + 3 ? Math.min(low, a[1] - 8) : low; // behind her
+        }
+        assertTrue(low < 0 && low > -2, "to the small of her back: " + low);
+        SkinCanvas.Panel back = made.skin().over(SkinCanvas.Part.BODY, SkinCanvas.Side.BACK);
+        int gold = 0;
+        for (int y = 0; y < 20; y++) {
+            int dot = back.seen(8, y);
+            gold += (dot >> 16 & 255) > (dot & 255) + 60 ? 1 : 0;
+        }
+        assertTrue(gold >= 19, "and painted there for who sees no more: " + gold);
+    }
+
+    /** How light a colour is to the eye, 0 to 1. */
+    private static double bright(int rgb) {
+        double sum = 0;
+        double[] of = {0.2126, 0.7152, 0.0722};
+        for (int i = 0; i < 3; i++) {
+            double c = (rgb >> 16 - 8 * i & 255) / 255.0;
+            sum += of[i] * (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+        }
+        return sum;
+    }
 }

@@ -350,6 +350,7 @@ final class Sculpt {
      * @param to   where it looks: degrees round the person, 0 before them, 90 to their right
      * @param lean how far it leans back: 46 at least, for the light
      * @param roll tilted to a side (up to 20 or so)
+     * @param d    how thick; 0: nothing but its face
      */
     Sculpt plate(double to, double x, double y, double z, double w, double h, double d, double lean, double roll, int stuff) {
         double[] keep = turn;
@@ -612,11 +613,13 @@ final class Sculpt {
             double h = b.y1 - b.y0;
             double d = b.z1 - b.z0;
             face(faces, "north", b.stuff, -b.x1, -b.y1, w, h);
-            face(faces, "south", b.stuff, b.x0, -b.y1, w, h);
-            face(faces, "east", b.stuff, -b.z1, -b.y1, d, h);
-            face(faces, "west", b.stuff, b.z0, -b.y1, d, h);
-            face(faces, "up", b.ends, b.x0, b.z0, w, d);
-            face(faces, "down", b.ends, b.x0, -b.z1, w, d);
+            if (d > 0) { // a scale without thickness has its front alone: no edges, no back in the same plane
+                face(faces, "south", b.stuff, b.x0, -b.y1, w, h);
+                face(faces, "east", b.stuff, -b.z1, -b.y1, d, h);
+                face(faces, "west", b.stuff, b.z0, -b.y1, d, h);
+                face(faces, "up", b.ends, b.x0, b.z0, w, d);
+                face(faces, "down", b.ends, b.x0, -b.z1, w, d);
+            }
             element(el, b, up, back, faces, bright.getOrDefault(b.stuff, 0));
         }
         int glow = bright.isEmpty() ? 0 : bright.values().iterator().next();
@@ -694,7 +697,7 @@ final class Sculpt {
     }
 
     /** A turn's matrix ({@link #turns}) as degrees about x, then y, then z again. */
-    private static double[] angles(double[] r) {
+    static double[] angles(double[] r) {
         double y = Math.asin(Math.max(-1, Math.min(1, -r[6])));
         return new double[]{Math.toDegrees(Math.atan2(r[7], r[8])), Math.toDegrees(y), Math.toDegrees(Math.atan2(r[3], r[0]))};
     }

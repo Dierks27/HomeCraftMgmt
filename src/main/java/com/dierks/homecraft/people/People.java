@@ -16,7 +16,7 @@ public final class People {
     public static final Person SANTA = new Person("santa", false, true, true, true, "person_santa", null, "person_santa");
     /** Lady Thimble, the castle's hostess. Her gown's name begins with {@code dress_}: CraftBridge Client gives it a skirt. */
     public static final Person THIMBLE = new Person("thimble", true, true, false, false, "dress_thimble", "dress_thimble",
-            "shoes_glass");
+            null);
 
     public static final List<Person> ALL = Stream.of(List.of(SANTA, THIMBLE), Regulars.ALL, CastlePeople.ALL)
             .flatMap(List::stream).toList();

@@ -1,5 +1,6 @@
 package com.dierks.homecraft.football.show;
 
+import com.dierks.homecraft.football.Facts;
 import com.dierks.homecraft.football.Play;
 import com.dierks.homecraft.football.Play.Extra;
 import com.dierks.homecraft.football.Play.Kind;
@@ -22,10 +23,10 @@ public final class Choreographer {
     /** Words for wherever it is told how this is made. */
     public static final String HONEST = "Where the ball goes is real. How the players move is acted out.";
 
-    /** Farther than this nobody jogs: cut. Yards, the farthest man, all of them on average, and the ball. */
-    private static final double FARTHEST = 30;
-    private static final double AVERAGE = 13;
-    private static final double BALL = 24;
+    /** Farther than this nobody walks: cut. Yards, the farthest man, all of them on average, and the ball. */
+    private static final double FARTHEST = 48;
+    private static final double AVERAGE = 24;
+    private static final double BALL = 62;
     private static final double IDLE = 2.0;
 
     private Choreographer() {
@@ -49,31 +50,58 @@ public final class Choreographer {
         Play next = bare("waiting" + Math.round(x), offense, Kind.RUN, x, x, Side.NONE, 0, false, "");
         Director director = new Director(next, seed(next.id()), false);
         director.lineUp();
-        director.d.play();
+        director.d.play(false);
         return scenes(next, director, before, false);
     }
 
     private static Show acted(Play play, Stance before) {
-        Director director = new Director(play, seed(play.id()), false);
-        director.direct();
-        director.d.play();
-        return scenes(play, director, before, true);
+        return scenes(play, rehearsed(play, play.id(), false), before, true);
     }
+
+    /**
+     * The scene as it is played. When something went wrong in it (nobody near enough for the tackle, somebody too close or too
+     * quick) it is played again a little differently, and the best one is shown: always the same one, for the chances of the
+     * later takes come from the play's id too.
+     */
+    private static Director rehearsed(Play play, String id, boolean extra) {
+        Director best = null;
+        double least = 0;
+        for (int take = 0; take < TAKES; take++) {
+            Director director = new Director(play, seed(take == 0 ? id : id + "#" + take), extra);
+            director.direct();
+            director.d.play(false);
+            double wrong = director.d.wrong();
+            if (best == null || wrong < least) {
+                best = director;
+                least = wrong;
+            }
+            if (least <= 0) {
+                break;
+            }
+        }
+        return best;
+    }
+
+    private static final int TAKES = 6;
 
     private static Show scenes(Play play, Director director, Stance before, boolean snaps) {
         Side ours = play.offense() == Side.NONE ? Side.HOME : play.offense();
         int[] man = Gather.places(director, ours, before);
+        String[] named = Gather.named(director, man, before);
         List<Show.Act> acts = new ArrayList<>();
         List<Cue> cues = new ArrayList<>();
         double from = 0;
-        Show.Act jog = before == null ? null : jog(before, director, man, ours);
+        Show.Act jog = before == null ? null : jog(before, director, man, named, ours, cues);
         if (jog != null) {
             acts.add(jog);
             from = jog.length();
         } else {
             cues.add(new Cue(0, Cue.What.CUT, -1, play.x0(), 0));
         }
-        Show.Act main = act(director, man, ours, from);
+        Show.Act main = act(director, man, named, ours, from);
+        if (jog != null) {
+            goOn(jog, main);
+        }
         acts.add(main);
         cues(director, man, ours, from, cues);
         double snapAt = snaps ? from + director.snap : from + main.length();
@@ -84,19 +112,17 @@ public final class Choreographer {
             extraAt = from + main.length();
             Stance left = new Show(acts, cues, snapAt, -1, ours).end();
             int[] who = Gather.places(point, scorer, left);
+            named = Gather.named(point, who, left);
             cues.add(new Cue(extraAt, Cue.What.CUT, -1, scorer == Side.HOME ? 85 : 15, 0));
-            acts.add(act(point, who, scorer, extraAt));
+            acts.add(act(point, who, named, scorer, extraAt));
             cues(point, who, scorer, extraAt, cues);
             ours = scorer;
         }
         return new Show(acts, cues, snapAt, extraAt, ours);
     }
 
-    /** The jog from where they stood to the line-up, or null when that is too far (or the other team has the ball now). */
-    private static Show.Act jog(Stance before, Director to, int[] man, Side ours) {
-        if (before.offense != Side.NONE && before.offense != ours) {
-            return null;
-        }
+    /** The walk from where they stood to the line-up while the officials bring the ball there, or null when that is too far. */
+    private static Show.Act jog(Stance before, Director to, int[] man, String[] named, Side ours, List<Cue> cues) {
         double most = 0;
         double sum = 0;
         for (int i = 0; i < Show.MEN; i++) {
@@ -105,27 +131,53 @@ public final class Choreographer {
             sum += far;
         }
         Drill.Balls ball = to.ballTrack();
-        double carried = Math.abs(before.ballX - Gather.x(ours, ball.u()[0]));
+        double carried = Math.hypot(before.ballX - Gather.x(ours, ball.u()[0]), before.ballZ - Gather.z(ours, ball.r()[0]));
         if (most > FARTHEST || sum / Show.MEN > AVERAGE || carried > BALL) {
             return null;
         }
-        return Gather.jog(before, to, man, ours, Math.max(most, carried * 0.7));
+        return Gather.jog(before, to, man, ours, most, named, cues);
     }
 
-    private static Show.Act act(Director director, int[] man, Side ours, double from) {
+    /** The officials may still be on their way when the play begins: they go on from where they are. */
+    private static void goOn(Show.Act walk, Show.Act play) {
+        int last = (walk.steps() - 1) * Drill.ALL;
+        for (int i = Show.MEN; i < Drill.ALL; i++) {
+            float offX = walk.x()[last + i] - play.x()[i];
+            float offZ = walk.z()[last + i] - play.z()[i];
+            double turn = Math.IEEEremainder(walk.heading()[last + i] - play.heading()[i], 2 * Math.PI);
+            double round = Math.rint((walk.heading()[last + i] - play.heading()[i] - turn) / (2 * Math.PI)) * 2 * Math.PI;
+            double time = Math.max(0.3, Math.hypot(offX, offZ) / 4);
+            for (int k = 0; k < play.steps(); k++) {
+                double left = Math.max(0, 1 - k * Drill.DT / time);
+                int at = k * Drill.ALL + i;
+                play.x()[at] += (float) (offX * left);
+                play.z()[at] += (float) (offZ * left);
+                play.heading()[at] += (float) (round + turn * left);
+                if (left > 0 && time > 0.6) {
+                    play.body()[at] = (byte) Body.RUNNING.ordinal();
+                }
+            }
+        }
+    }
+
+    private static Show.Act act(Director director, int[] man, String[] named, Side ours, double from) {
         Drill d = director.d;
         int n = d.steps;
-        float[] x = new float[n * Show.MEN];
-        float[] z = new float[n * Show.MEN];
-        float[] heading = new float[n * Show.MEN];
-        byte[] body = new byte[n * Show.MEN];
+        float[] x = new float[n * Drill.ALL];
+        float[] z = new float[n * Drill.ALL];
+        float[] heading = new float[n * Drill.ALL];
+        byte[] body = new byte[n * Drill.ALL];
         Role[] role = new Role[Show.MEN];
+        int[] place = new int[Show.MEN];
         float turned = ours == Side.AWAY ? (float) Math.PI : 0;
-        for (int i = 0; i < Show.MEN; i++) {
+        for (int i = 0; i < Drill.ALL; i++) {
             int m = man[i];
-            role[m] = director.role[i];
+            if (i < Show.MEN) {
+                role[m] = director.role[i];
+                place[m] = i % 11;
+            }
             for (int k = 0; k < n; k++) {
-                int at = k * Show.MEN;
+                int at = k * Drill.ALL;
                 x[at + m] = (float) Gather.x(ours, d.us[at + i]);
                 z[at + m] = (float) Gather.z(ours, d.rs[at + i]);
                 heading[at + m] = d.faces[at + i] + turned;
@@ -141,7 +193,7 @@ public final class Choreographer {
             bz[k] = (float) Gather.z(ours, seen.r()[k]);
             holder[k] = seen.holder()[k] < 0 ? -1 : (byte) man[seen.holder()[k]];
         }
-        return new Show.Act(from, n, x, z, heading, body, role, new Drill.Balls(bx, bz, seen.h(), holder, seen.name()));
+        return new Show.Act(from, n, x, z, heading, body, role, place, named, new Drill.Balls(bx, bz, seen.h(), holder, seen.name()));
     }
 
     private static void cues(Director director, int[] man, Side ours, double from, List<Cue> into) {
@@ -168,10 +220,11 @@ public final class Choreographer {
                         : bare(id, scorer, Kind.RUN, from, good ? goal : from + way, good ? scorer : Side.NONE, 0, false, "");
             }
         };
-        Director d = new Director(p, seed(id), true);
-        d.direct();
-        d.d.play();
-        return d;
+        Facts.Try by = play.facts().trying();
+        if (by != null) {
+            p = p.with(new Facts("", Facts.Out.NO, by.blocked(), by.keeps(), false, by.men(), List.of(), by.snapper(), by.holder(), null));
+        }
+        return rehearsed(p, id, true);
     }
 
     private static boolean said(Play play, String after, String word) {
@@ -191,32 +244,28 @@ public final class Choreographer {
             double x = Double.isNaN(play.x0()) ? 50 : Math.max(5, Math.min(95, play.x0()));
             return waiting(play.offense() == Side.NONE ? Side.HOME : play.offense(), x, null);
         }
-        Side ours = before.offense;
+        // All as it was: also who holds the ball, and who still lies there.
         int n = (int) Math.round(IDLE / Drill.DT) + 1;
-        float[] x = new float[n * Show.MEN];
-        float[] z = new float[n * Show.MEN];
-        float[] heading = new float[n * Show.MEN];
-        byte[] body = new byte[n * Show.MEN];
-        float[] bx = new float[n];
-        float[] bz = new float[n];
-        float[] by = new float[n];
-        byte[] holder = new byte[n];
-        String[] name = new String[n];
+        float[] x = new float[n * Drill.ALL];
+        float[] z = new float[n * Drill.ALL];
+        float[] heading = new float[n * Drill.ALL];
+        byte[] body = new byte[n * Drill.ALL];
+        Drill.Balls ball = new Drill.Balls(new float[n], new float[n], new float[n], new byte[n], new String[n]);
         for (int k = 0; k < n; k++) {
-            for (int i = 0; i < Show.MEN; i++) {
-                x[k * Show.MEN + i] = (float) before.x[i];
-                z[k * Show.MEN + i] = (float) before.z[i];
-                heading[k * Show.MEN + i] = (float) before.heading[i];
-                body[k * Show.MEN + i] = (byte) Body.STANDING.ordinal();
+            for (int i = 0; i < Drill.ALL; i++) {
+                x[k * Drill.ALL + i] = (float) before.x[i];
+                z[k * Drill.ALL + i] = (float) before.z[i];
+                heading[k * Drill.ALL + i] = (float) before.heading[i];
+                body[k * Drill.ALL + i] = (byte) before.body[i].ordinal();
             }
-            bx[k] = (float) before.ballX;
-            bz[k] = (float) before.ballZ;
-            by[k] = (float) Math.max(0.15, before.ballY - k * 0.1);
-            holder[k] = -1;
-            name[k] = "";
+            ball.u()[k] = (float) before.ballX;
+            ball.r()[k] = (float) before.ballZ;
+            ball.h()[k] = (float) before.ballY;
+            ball.holder()[k] = (byte) before.holder;
+            ball.name()[k] = before.name;
         }
-        Show.Act act = new Show.Act(0, n, x, z, heading, body, before.role.clone(), new Drill.Balls(bx, bz, by, holder, name));
-        return new Show(List.of(act), List.of(), (n - 1) * Drill.DT, -1, ours);
+        Show.Act act = new Show.Act(0, n, x, z, heading, body, before.role.clone(), before.place.clone(), before.named.clone(), ball);
+        return new Show(List.of(act), List.of(), (n - 1) * Drill.DT, -1, before.offense);
     }
 
     /** Chances out of the play's id, the same everywhere and always. */

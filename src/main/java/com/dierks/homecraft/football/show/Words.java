@@ -1,15 +1,13 @@
 package com.dierks.homecraft.football.show;
 
+import com.dierks.homecraft.football.Facts;
 import com.dierks.homecraft.football.Play;
 
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * What the play's sentence tells beyond the numbers: hints only, every play can be shown without them. After REVERSED only
- * the rest counts, and what a flag or a review says is no part of the play.
- */
+/** What the play's sentence tells beyond the numbers: hints only, every play can be shown without them. */
 final class Words {
 
     final boolean scramble;
@@ -18,7 +16,10 @@ final class Words {
     final boolean touchback;
     final boolean fairCatch;
     final boolean downed;
+    /** It went over the side line somehow; {@link #over}: in the hands of a man; {@link #rolls}: the ball alone. */
     final boolean out;
+    final boolean over;
+    final boolean rolls;
     final boolean blocked;
     final boolean muffed;
     final boolean fumbled;
@@ -45,22 +46,21 @@ final class Words {
     final int gap;
 
     Words(Play play) {
-        String all = play.text() == null ? "" : play.text().toLowerCase(Locale.ROOT);
-        int back = all.lastIndexOf("reversed");
-        if (back >= 0 && back + 9 < all.length()) {
-            all = all.substring(back + 8);
-        }
-        int two = all.indexOf("two-point");
-        twoByPass = two >= 0 && all.indexOf("pass", two) > 0;
-        String s = until(until(until(until(all, "two-point"), "extra point"), "penalty on"), "the replay official");
-        scramble = s.contains("scrambl");
+        String text = play.text() == null ? "" : play.text().toLowerCase(Locale.ROOT);
+        Facts facts = play.facts();
+        boolean told = !facts.action().isEmpty();
+        twoByPass = facts.trying() != null ? facts.trying().pass() : text.contains("two-point") && text.indexOf("pass", text.indexOf("two-point")) > 0;
+        String s = told ? facts.action().toLowerCase(Locale.ROOT) : only(text, play.td() != Play.Side.NONE);
+        scramble = facts.scrambles() || s.contains("scrambl");
         direct = s.contains("direct snap");
         shotgun = s.contains("shotgun");
         touchback = s.contains("touchback");
         fairCatch = s.contains("fair catch");
         downed = s.contains("downed");
-        out = s.contains(" ob ") || s.contains("out of bounds");
-        blocked = s.contains("blocked");
+        out = facts.out() != Facts.Out.NO || !told && (s.contains(" ob ") || s.contains("out of bounds"));
+        over = told ? facts.out() == Facts.Out.RAN || facts.out() == Facts.Out.PUSHED : out;
+        rolls = told ? facts.out() == Facts.Out.BALL : out;
+        blocked = facts.blocked() || !told && s.contains("blocked");
         muffed = s.contains("muff");
         fumbled = s.contains("fumble");
         onside = s.contains("onside");
@@ -83,6 +83,20 @@ final class Words {
         beforeTheFumble = punt || kickoff ? yards(s, "fumble") : Double.NaN;
         beforeTheLateral = yards(s, "lateral to ");
         gap = s.contains("up the middle") ? 0 : s.contains(" guard") ? 1 : s.contains(" tackle") ? 2 : s.contains(" end ") ? 3 : -1;
+    }
+
+    /**
+     * What a play made up by hand says about itself. A flag, the try after a touchdown and a review are other stories: "blocked"
+     * and "out of bounds" in them mean nothing here. (The feed cuts its own sentences: {@link Facts#action}.)
+     */
+    private static String only(String all, boolean score) {
+        int back = all.lastIndexOf("reversed");
+        if (back >= 0 && back + 9 < all.length()) {
+            all = all.substring(back + 8);
+        }
+        String s = until(until(until(until(all, "two-point"), "extra point"), "penalty on"), "the replay official");
+        int touchdown = s.indexOf("touchdown");
+        return touchdown > 0 && score ? s.substring(0, touchdown + 9) : s;
     }
 
     private static final Pattern YARDS = Pattern.compile("for (?:(a loss of )?(\\d+)(?: yards?)?|(no gain))[.,;]");

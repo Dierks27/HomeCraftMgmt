@@ -13,6 +13,8 @@ public record Cue(double t, What what, int man, double x, double z) {
     public enum What {
         /** Everybody is somewhere else from this moment on: put them there, don't glide. */
         CUT,
+        /** An official throws the ball to where the next play begins. */
+        TOSS,
         SNAP, HANDOFF, THROW, CATCH, INCOMPLETE, INTERCEPTION, KICK, BLOCKED, FUMBLE, RECOVERY, TACKLE, SACK, OUT_OF_BOUNDS,
         TOUCHBACK, FAIR_CATCH,
         /** The ball is over the goal line in the right hands. */

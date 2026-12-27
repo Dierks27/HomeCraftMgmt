@@ -5,20 +5,37 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * The practice field: twenty-two men who each want to be somewhere, moved in small steps, and never two in one place. Seen
- * as the team that snaps or kicks sees it: u yards from its own goal line, always toward 100, and r yards to its right of the
- * middle of the field. Men 0 to 10 are that team, 11 to 21 the other.
+ * The practice field: twenty-two men and two officials who each want to be somewhere, moved in small steps, and never two in
+ * one place. Seen as the team that snaps or kicks sees it: u yards from its own goal line, always toward 100, and r yards to
+ * its right of the middle of the field. Men 0 to 10 are that team, 11 to 21 the other, 22 stands behind the first and 23
+ * behind the second in stripes.
  *
  * <p>Who carries the ball is on rails ({@link #rail}): he is exactly where the tape needs him, and everybody else makes room.
  * The ball's own way is a list of legs, worked out when all the men have moved ({@link #ball}).
+ *
+ * <p>A man has one {@link #move} at a time, and it knows its whole plan ({@link Moves#then}): with a new one nothing of the old
+ * one is left over.
  */
 final class Drill {
 
     static final int MEN = Show.MEN;
+    /** The players and the two officials: so many are in every row of the steps. */
+    static final int ALL = MEN + Show.OFFICIALS;
     /** One step, seconds. */
     static final double DT = 0.05;
-    /** What the steps keep between two men's middles; a little more than {@link Show#BODY}, for the moments between steps. */
-    static final double GAP = 1.15;
+    /** What the steps keep between two men's middles. */
+    static final double GAP = 1.5;
+    /** Between two of the big men, and between a blocker and his man: chest to chest. */
+    static final double CHEST = 1.7;
+    /** Between two who pass each other on the way to the next line-up. */
+    static final double PASSING = 1.3;
+    /** Between the man with the ball and those who take hold of him. */
+    static final double GRIP = 1.22;
+    /** Yards a second: nobody is quicker, but for the man with the ball and those who bring him down. */
+    static final double FAST = 9.4;
+    static final double FASTEST = 13;
+    /** Everybody who has no part in a tackle stops this far from it. */
+    static final double AWAY = 3;
     /** No scene lasts longer, whatever the tape says. */
     static final double LONGEST = 32;
     static final double SIDE = 28.6;
@@ -41,8 +58,8 @@ final class Drill {
         FLY,
         /** Bounces along the grass to a place. */
         LOOSE,
-        /** Carried back for the next play. */
-        SLIDE
+        /** Put down at a place. */
+        DOWN
     }
 
     private record Leg(Ball kind, double t, int man, double u, double r, double h, double top, String name) {
@@ -54,25 +71,33 @@ final class Drill {
     private record Later(double t, Runnable what) {
     }
 
-    final double[] u = new double[MEN];
-    final double[] r = new double[MEN];
-    final double[] vu = new double[MEN];
-    final double[] vr = new double[MEN];
-    final double[] face = new double[MEN];
-    final Move[] move = new Move[MEN];
-    final Body[] body = new Body[MEN];
+    final double[] u = new double[ALL];
+    final double[] r = new double[ALL];
+    final double[] vu = new double[ALL];
+    final double[] vr = new double[ALL];
+    final double[] face = new double[ALL];
+    final Move[] move = new Move[ALL];
+    final Body[] body = new Body[ALL];
+    /** One of the big men in the line. */
+    final boolean[] big = new boolean[ALL];
     /** Hands off the runner: everybody but the men who bring him down. */
-    final boolean[] shy = new boolean[MEN];
-    final double[] downUntil = new double[MEN];
+    final boolean[] shy = new boolean[ALL];
+    /** After him on a long way, and nobody holds these two up any more. */
+    final boolean[] hunts = new boolean[ALL];
+    final double[] downUntil = new double[ALL];
     /** Who blocked this man in the last step, or -1. */
-    final int[] blockedBy = new int[MEN];
-    private final int[] blocking = new int[MEN];
-    private final Path[] rail = new Path[MEN];
-    private final double[] wantU = new double[MEN];
-    private final double[] wantR = new double[MEN];
-    private final double[] look = new double[MEN];
-    private final double[] push = new double[MEN];
-    private final double[] give = new double[MEN];
+    final int[] blockedBy = new int[ALL];
+    private final int[] blocking = new int[ALL];
+    private final Path[] rail = new Path[ALL];
+    private final double[] wantU = new double[ALL];
+    private final double[] wantR = new double[ALL];
+    private final double[] look = new double[ALL];
+    private final double[] push = new double[ALL];
+    private final double[] give = new double[ALL];
+    /** Where a man goes down, and from when on the others keep away from it; NaN when nowhere. */
+    private double clearU = Double.NaN;
+    private double clearR;
+    private double clearFrom;
 
     /** Who has the ball, or -1. */
     int carrier = -1;
@@ -84,10 +109,10 @@ final class Drill {
     private final List<Later> later = new ArrayList<>();
 
     int steps;
-    float[] us = new float[MEN * 256];
-    float[] rs = new float[MEN * 256];
-    float[] faces = new float[MEN * 256];
-    byte[] bodies = new byte[MEN * 256];
+    float[] us = new float[ALL * 256];
+    float[] rs = new float[ALL * 256];
+    float[] faces = new float[ALL * 256];
+    byte[] bodies = new byte[ALL * 256];
 
     // ---- what the director says ----
 
@@ -103,6 +128,33 @@ final class Drill {
     void leg(Ball kind, int man, double toU, double toR, double toH, double top, String name) {
         legs.add(new Leg(kind, t, man, toU, toR, toH, top, name));
         carrier = kind == Ball.HELD || kind == Ball.PINNED ? man : -1;
+        goalMan = man;
+        goalU = toU;
+        goalR = toR;
+    }
+
+    private int goalMan = -1;
+    private double goalU;
+    private double goalR;
+
+    /** Where everybody's eyes are: at the ball, or where it is flying to. */
+    double ballU() {
+        return goalMan >= 0 ? u[goalMan] : goalU;
+    }
+
+    double ballR() {
+        return goalMan >= 0 ? r[goalMan] : goalR;
+    }
+
+    /** From that time on nobody but those who bring him down is near this place. */
+    void clear(double atU, double atR, double from) {
+        clearU = atU;
+        clearR = atR;
+        clearFrom = from;
+    }
+
+    void clearNothing() {
+        clearU = Double.NaN;
     }
 
     /** From now on this man goes exactly this way. */
@@ -149,6 +201,27 @@ final class Drill {
         wantR[man] += dr;
     }
 
+    /** On his way he goes around whoever stands before him: past him on the nearer side, on the right when two meet head on. */
+    void around(int man) {
+        double v = Math.hypot(wantU[man], wantR[man]);
+        if (v < 1) {
+            return;
+        }
+        double du = wantU[man] / v;
+        double dr = wantR[man] / v;
+        double aside = 0;
+        for (int i = 0; i < ALL; i++) {
+            double ahead = (u[i] - u[man]) * du + (r[i] - r[man]) * dr;
+            double right = (r[i] - r[man]) * du - (u[i] - u[man]) * dr;
+            if (i == man || ahead < 0.1 || ahead > 3.4 || Math.abs(right) > 1.45 || vu[i] * du + vr[i] * dr > v * 0.8) {
+                continue;
+            }
+            aside += (right > 0.15 ? -1 : 1) * (1.6 - Math.abs(right)) * (1 - ahead / 4);
+        }
+        aside = Math.max(-1.1, Math.min(1.1, aside)) * v;
+        lean(man, -dr * aside, du * aside);
+    }
+
     void look(int man, double atU, double atR) {
         if (Math.hypot(atU - u[man], atR - r[man]) > 0.3) {
             look[man] = Math.atan2(atR - r[man], atU - u[man]);
@@ -179,13 +252,19 @@ final class Drill {
 
     // ---- the steps ----
 
+    /** Between two plays: they stand where the last scene left them, and go past each other a little closer. */
+    private boolean walking;
+
     /** Plays it out until it is over. */
-    void play() {
+    void play(boolean betweenPlays) {
+        walking = betweenPlays;
         Arrays.fill(blockedBy, -1);
-        settle(400, 0.02);
+        if (!walking) {
+            settle(400, 0.01, null, null);
+        }
         Arrays.fill(vu, 0);
         Arrays.fill(vr, 0);
-        for (int i = 0; i < MEN; i++) {
+        for (int i = 0; i < ALL; i++) {
             look[i] = face[i];
         }
         for (int k = 0; ; k++) {
@@ -219,7 +298,7 @@ final class Drill {
 
     private void think() {
         Arrays.fill(blocking, -1);
-        for (int i = 0; i < MEN; i++) {
+        for (int i = 0; i < ALL; i++) {
             push[i] = 13;
             give[i] = 1;
             body[i] = null;
@@ -232,11 +311,64 @@ final class Drill {
                 body[i] = Body.DOWN;
                 stop(i);
                 push[i] = 16;
+                give[i] = 0.15;
                 look[i] = face[i];
             }
         }
-        System.arraycopy(blocking, 0, blockedBy, 0, MEN);
+        together();
+        System.arraycopy(blocking, 0, blockedBy, 0, ALL);
+        keepAway();
         makeRoom();
+    }
+
+    /** A blocker and his man are one thing: they go the same way at the same speed, chest to chest, and turn slowly. */
+    private void together() {
+        for (int e = 0; e < MEN; e++) {
+            int b = blocking[e];
+            if (b < 0 || t < downUntil[e] || t < downUntil[b] || rail[e] != null || rail[b] != null) {
+                continue;
+            }
+            double du = u[e] - u[b];
+            double dr = r[e] - r[b];
+            double far = Math.max(0.01, Math.hypot(du, dr));
+            du /= far;
+            dr /= far;
+            double mu = (wantU[b] + wantU[e]) / 2;
+            double mr = (wantR[b] + wantR[e]) / 2;
+            double round = (wantU[b] - wantU[e]) * -dr + (wantR[b] - wantR[e]) * du;
+            round = Math.max(-1.6, Math.min(1.6, round)) / 2;
+            double near = Math.max(-1.5, Math.min(1.5, (far - CHEST - 0.02) * 4));
+            wantU[b] = mu - dr * round + du * near;
+            wantR[b] = mr + du * round + dr * near;
+            wantU[e] = mu + dr * round - du * near;
+            wantR[e] = mr - du * round - dr * near;
+            look(b, u[e], r[e]);
+            look(e, u[b], r[b]);
+        }
+    }
+
+    /** Two men make a tackle, the others stop a little way off. */
+    private void keepAway() {
+        if (Double.isNaN(clearU) || t < clearFrom) {
+            return;
+        }
+        for (int i = 0; i < MEN; i++) {
+            if (i == carrier || !shy[i] || rail[i] != null || t < downUntil[i]) {
+                continue;
+            }
+            double du = u[i] - clearU;
+            double dr = r[i] - clearR;
+            double far = Math.max(0.05, Math.hypot(du, dr));
+            if (far < AWAY + 0.4) {
+                du /= far;
+                dr /= far;
+                double in = wantU[i] * du + wantR[i] * dr;
+                double out = Math.max(0, Math.min(3.4, (AWAY - far) * 3));
+                if (in < out) {
+                    lean(i, du * (out - in), dr * (out - in));
+                }
+            }
+        }
     }
 
     /** Everybody who isn't tackling him leaves the runner's next steps free. */
@@ -245,17 +377,18 @@ final class Drill {
             return;
         }
         Path way = rail[carrier];
-        for (int i = 0; i < MEN; i++) {
+        double wide = GAP + 0.35;
+        for (int i = 0; i < ALL; i++) {
             if (i == carrier || !shy[i] || rail[i] != null) {
                 continue;
             }
-            for (double ahead = 0.1; ahead < 0.75; ahead += 0.15) {
+            for (double ahead = 0.1; ahead < 0.95; ahead += 0.12) {
                 double pu = way.u(t + ahead);
                 double pr = way.r(t + ahead);
                 double du = u[i] - pu;
                 double dr = r[i] - pr;
                 double far = Math.hypot(du, dr);
-                if (far < 1.7) {
+                if (far < wide) {
                     double mu = way.u(t + ahead + 0.1) - way.u(t + ahead - 0.1);
                     double mr = way.r(t + ahead + 0.1) - way.r(t + ahead - 0.1);
                     double len = Math.hypot(mu, mr);
@@ -264,23 +397,42 @@ final class Drill {
                     }
                     // Aside, to the side he is on already.
                     double aside = (-mr * du + mu * dr) >= 0 ? 1 : -1;
-                    double much = 5.5 * (1.7 - far) / 1.7 + 1.5;
+                    double much = 5.5 * (wide - far) / wide + 1.8;
                     lean(i, -mr / len * aside * much, mu / len * aside * much);
-                    push[i] = Math.max(push[i], 20);
+                    push[i] = Math.max(push[i], 24);
                     break;
                 }
             }
         }
     }
 
+    /** How near these two may come to each other just now. */
+    private double gap(int a, int b) {
+        if (a == carrier || b == carrier) {
+            return shy[a] && shy[b] ? GAP - 0.1 : GRIP;
+        }
+        if (!shy[a] && a < MEN && !shy[b] && b < MEN) {
+            return GAP - 0.1;
+        }
+        return walking ? PASSING : big[a] && big[b] ? CHEST : GAP;
+    }
+
+    private double limit(int i) {
+        return i == carrier || i < MEN && !shy[i] ? FASTEST : FAST;
+    }
+
+    /** How much of a shove this man takes. */
+    private double share(int i) {
+        return rail[i] != null ? 0 : Math.max(0.02, give[i]);
+    }
+
     private void step() {
         double[] fromU = u.clone();
         double[] fromR = r.clone();
-        for (int i = 0; i < MEN; i++) {
+        for (int i = 0; i < ALL; i++) {
             if (rail[i] != null) {
-                u[i] = rail[i].u(t + DT);
-                r[i] = rail[i].r(t + DT);
-                give[i] = 0;
+                vu[i] = (rail[i].u(t + DT) - u[i]) / DT;
+                vr[i] = (rail[i].r(t + DT) - r[i]) / DT;
                 continue;
             }
             double du = wantU[i] - vu[i];
@@ -290,18 +442,24 @@ final class Drill {
             double part = change > most ? most / change : 1;
             vu[i] += du * part;
             vr[i] += dr * part;
-            u[i] += vu[i] * DT;
-            r[i] += vr[i] * DT;
         }
-        settle(120, 0.03);
-        for (int i = 0; i < MEN; i++) {
+        lookAround(CHEST + 1.7);
+        slowDown();
+        for (int i = 0; i < ALL; i++) {
+            double v = Math.hypot(vu[i], vr[i]);
+            double most = rail[i] == null && v > limit(i) ? limit(i) / v : 1;
+            u[i] += vu[i] * most * DT;
+            r[i] += vr[i] * most * DT;
+        }
+        settle(32, 0.03, fromU, fromR);
+        for (int k = 0; k < nears; k += 2) {
+            double far = Math.abs(u[near[k]] - u[near[k + 1]]) > 1.1 ? 9 : apart(near[k], near[k + 1]);
+            wrong += far < 0.8 ? 1 : far < 1.1 ? 0.02 : 0;
+        }
+        for (int i = 0; i < ALL; i++) {
             vu[i] = (u[i] - fromU[i]) / DT;
             vr[i] = (r[i] - fromR[i]) / DT;
             double v = Math.hypot(vu[i], vr[i]);
-            if (v > 9.5) {
-                vu[i] *= 9.5 / v;
-                vr[i] *= 9.5 / v;
-            }
             if (rail[i] != null && v > 0.8 && !(t < downUntil[i])) {
                 look[i] = Math.atan2(vr[i], vu[i]);
             }
@@ -311,59 +469,162 @@ final class Drill {
         }
     }
 
-    /** Nobody inside anybody: shoves pairs apart until all have their room. */
-    private void settle(int rounds, double slack) {
-        for (int round = 0; round < rounds; round++) {
-            double least = Double.MAX_VALUE;
-            for (int a = 0; a < MEN; a++) {
-                for (int b = a + 1; b < MEN; b++) {
-                    double du = u[b] - u[a];
-                    double dr = r[b] - r[a];
-                    if (du > GAP || du < -GAP || dr > GAP || dr < -GAP) {
-                        continue;
-                    }
-                    double far = Math.hypot(du, dr);
-                    if (far >= GAP) {
-                        continue;
-                    }
-                    least = Math.min(least, far);
-                    double ga = rail[a] != null ? 0 : give[a] <= 0 ? 1 : give[a];
-                    double gb = rail[b] != null ? 0 : give[b] <= 0 ? 1 : give[b];
-                    if (ga + gb <= 0) {
-                        ga = 1;
-                        gb = 1;
-                    }
-                    if (far < 1e-4) {
-                        du = (a % 2 == 0 ? 1 : -1) * 1e-3;
-                        dr = 1e-3 * (1 + b);
-                        far = Math.hypot(du, dr);
-                    }
-                    double much = (GAP + 0.004 - far) / far / (ga + gb);
-                    u[a] -= du * much * ga;
-                    r[a] -= dr * much * ga;
-                    u[b] += du * much * gb;
-                    r[b] += dr * much * gb;
+    /** Those who are near enough to each other to matter in this step, two and two. */
+    private final int[] near = new int[ALL * ALL];
+    private int nears;
+
+    private void lookAround(double within) {
+        nears = 0;
+        for (int a = 0; a < ALL; a++) {
+            for (int b = a + 1; b < ALL; b++) {
+                double du = u[b] - u[a];
+                double dr = r[b] - r[a];
+                if (du * du + dr * dr < within * within) {
+                    near[nears++] = a;
+                    near[nears++] = b;
                 }
             }
-            for (int i = 0; i < MEN; i++) {
+        }
+    }
+
+    /** Two who come near each other slow down before they touch, so that nobody has to be shoved hard. */
+    private void slowDown() {
+        for (int round = 0; round < 3; round++) {
+            for (int k = 0; k < nears; k += 2) {
+                int a = near[k];
+                int b = near[k + 1];
+                double du = u[b] - u[a];
+                double dr = r[b] - r[a];
+                double gap = gap(a, b);
+                double far = Math.sqrt(du * du + dr * dr);
+                if (far > gap + 1.6 || far < 1e-4) {
+                    continue;
+                }
+                du /= far;
+                dr /= far;
+                double closing = (vu[a] - vu[b]) * du + (vr[a] - vr[b]) * dr;
+                double may = Math.max(0, far - gap) / 0.16;
+                double ga = share(a);
+                double gb = share(b);
+                if (closing > may && ga + gb > 0) {
+                    double much = (closing - may) / (ga + gb);
+                    vu[a] -= du * much * ga;
+                    vr[a] -= dr * much * ga;
+                    vu[b] += du * much * gb;
+                    vr[b] += dr * much * gb;
+                }
+            }
+        }
+    }
+
+    /**
+     * Nobody inside anybody: moves pairs apart until all have their room. From one step to the next nobody is moved farther
+     * than he can run ({@code fromU} null: before the beginning, when nobody sees it).
+     */
+    private void settle(int rounds, double slack, double[] fromU, double[] fromR) {
+        for (int round = 0; round < rounds; round++) {
+            double worst = 0;
+            if (fromU == null || round % 8 == 0) {
+                lookAround(CHEST + 1);
+            }
+            for (int k = 0; k < nears; k += 2) {
+                int a = near[k];
+                int b = near[k + 1];
+                double du = u[b] - u[a];
+                double dr = r[b] - r[a];
+                double far = Math.sqrt(du * du + dr * dr);
+                double gap = gap(a, b);
+                if (far >= gap) {
+                    continue;
+                }
+                worst = Math.max(worst, gap - far);
+                double ga = share(a);
+                double gb = share(b);
+                if (ga + gb <= 0) {
+                    ga = 1;
+                    gb = 1;
+                }
+                if (far < 1e-4) {
+                    du = (a % 2 == 0 ? 1 : -1) * 1e-3;
+                    dr = 1e-3 * (1 + b);
+                    far = Math.hypot(du, dr);
+                }
+                // A gap that grew (he has no part in the play any more) is made up for in a few steps, not in one.
+                double wants = fromU == null ? gap - far : Math.min(gap - far, far < 1.3 ? 0.35 : 0.12);
+                double much = (wants + 0.002) / far / (ga + gb);
+                u[a] -= du * much * ga;
+                r[a] -= dr * much * ga;
+                u[b] += du * much * gb;
+                r[b] += dr * much * gb;
+            }
+            for (int i = 0; i < ALL; i++) {
                 u[i] = Math.max(BACK, Math.min(FRONT, u[i]));
                 r[i] = Math.max(-SIDE, Math.min(SIDE, r[i]));
+                if (fromU != null && rail[i] == null) {
+                    double du = u[i] - fromU[i];
+                    double dr = r[i] - fromR[i];
+                    double far = Math.hypot(du, dr);
+                    double most = limit(i) * DT;
+                    if (far > most) {
+                        u[i] = fromU[i] + du / far * most;
+                        r[i] = fromR[i] + dr / far * most;
+                    }
+                }
             }
-            if (least > GAP - slack) {
+            if (worst < slack) {
                 return;
             }
         }
     }
 
+    /** Whether the man who goes over the side line is shoved (1) or does it alone (-1); 0: nobody goes. */
+    int shoved;
+    /** Moments with somebody too close to somebody else. */
+    private double wrong;
+
+    /** How much went wrong in the scene, 0 when nothing did: men too close to each other, too quick, a tackle without a man. */
+    double wrong() {
+        double all = wrong;
+        for (Mark m : marks) {
+            if (m.what == Cue.What.OUT_OF_BOUNDS && m.man >= 0 && shoved != 0) {
+                double near = 99;
+                for (int k = Math.max(0, (int) (m.t / DT) - 12); k < m.t / DT && k < steps; k++) {
+                    for (int e = m.man < 11 ? 11 : 0, last = e + 11; e < last; e++) {
+                        near = Math.min(near, Math.hypot(us[k * ALL + e] - us[k * ALL + m.man], rs[k * ALL + e] - rs[k * ALL + m.man]));
+                    }
+                }
+                all += shoved > 0 ? near > 1.65 ? near : 0 : near < 2.2 ? 1 : 0;
+            }
+        }
+        for (Mark m : marks) {
+            if ((m.what == Cue.What.TACKLE || m.what == Cue.What.SACK) && m.man >= 0) {
+                int k = Math.min(steps - 1, (int) Math.round(m.t / DT)) * ALL;
+                double near = 99;
+                double second = 99;
+                for (int e = m.man < 11 ? 11 : 0, last = e + 11; e < last; e++) {
+                    double far = Math.hypot(us[k + e] - us[k + m.man], rs[k + e] - rs[k + m.man]);
+                    if (far < near) {
+                        second = near;
+                        near = far;
+                    } else {
+                        second = Math.min(second, far);
+                    }
+                }
+                all += near > 1.9 ? 10 + near : second > 2.2 ? 0.4 : 0;
+            }
+        }
+        return all;
+    }
+
     private void save(int k) {
-        int at = k * MEN;
-        if (at + MEN > us.length) {
+        int at = k * ALL;
+        if (at + ALL > us.length) {
             us = Arrays.copyOf(us, us.length * 2);
             rs = Arrays.copyOf(rs, rs.length * 2);
             faces = Arrays.copyOf(faces, faces.length * 2);
             bodies = Arrays.copyOf(bodies, bodies.length * 2);
         }
-        for (int i = 0; i < MEN; i++) {
+        for (int i = 0; i < ALL; i++) {
             us[at + i] = (float) u[i];
             rs[at + i] = (float) r[i];
             faces[at + i] = (float) face[i];
@@ -430,7 +691,7 @@ final class Drill {
                 case PINNED -> {
                     double s = Math.min(1, since / 0.3);
                     bu = startU + (l.u - startU) * s;
-                    br = startR + (rs[k * MEN + l.man] - startR) * s;
+                    br = startR + (rs[k * ALL + l.man] - startR) * s;
                     bh = startH + (l.h - startH) * s;
                 }
                 case FLY -> {
@@ -449,12 +710,11 @@ final class Drill {
                     double hop = Math.abs(Math.sin(part * Math.PI * 3)) * l.top * (1 - part) * (1 - part);
                     bh = Math.max(0.15, startH + (0.15 - startH) * Math.min(1, since / 0.25)) + hop;
                 }
-                case SLIDE -> {
-                    double s = part * part * (3 - 2 * part);
+                case DOWN -> {
+                    double s = Math.min(1, since / 0.35);
                     bu = startU + (l.u - startU) * s;
                     br = startR + (l.r - startR) * s;
-                    double up = Math.min(1, Math.min(since / 0.4, (end - now) / 0.4));
-                    bh = 0.15 + 0.85 * Math.max(0, up) * Math.min(1, Math.hypot(l.u - startU, l.r - startR));
+                    bh = startH + (0.15 - startH) * s * s;
                 }
             }
             b.u[k] = (float) bu;
@@ -467,15 +727,15 @@ final class Drill {
     }
 
     private double handU(int man, int k) {
-        return us[k * MEN + man] + 0.35 * Math.cos(faces[k * MEN + man]);
+        return us[k * ALL + man] + 0.35 * Math.cos(faces[k * ALL + man]);
     }
 
     private double handR(int man, int k) {
-        return rs[k * MEN + man] + 0.35 * Math.sin(faces[k * MEN + man]);
+        return rs[k * ALL + man] + 0.35 * Math.sin(faces[k * ALL + man]);
     }
 
     private double handH(int man, int k) {
-        return switch (Body.values()[bodies[k * MEN + man]]) {
+        return switch (Body.values()[bodies[k * ALL + man]]) {
             case THROWING -> 1.9;
             case CATCHING -> 1.6;
             case JOY -> 2.0;

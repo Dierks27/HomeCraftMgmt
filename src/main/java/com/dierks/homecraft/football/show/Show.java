@@ -18,14 +18,19 @@ import java.util.List;
 public final class Show {
 
     public static final int MEN = 22;
-    /** A body's width in yards: nobody's middle is ever closer to somebody else's. */
-    public static final double BODY = 1.0;
+    /** Men in stripes: one behind the offense, one behind the defense. They fetch the ball between two plays. */
+    public static final int OFFICIALS = 2;
+    /** A body's width in yards: nobody's middle is closer to somebody else's, but for a moment now and then. */
+    public static final double BODY = 1.1;
     /** The edge of what anybody or the ball ever reaches: yards past the goal lines and from the middle of the field. */
     public static final double BEYOND = 13.5;
     public static final double ASIDE = 29;
 
-    /** One scene: rows of all men, one every {@link Drill#DT} seconds, by man and not by place in the line-up. */
-    record Act(double from, int steps, float[] x, float[] z, float[] heading, byte[] body, Role[] role, Drill.Balls ball) {
+    /**
+     * One scene: rows of all men and the officials after them, one every {@link Drill#DT} seconds, by man and not by place in the
+     * line-up. {@code place}: which place each man has there; {@code named}: his name, as far as it is known.
+     */
+    record Act(double from, int steps, float[] x, float[] z, float[] heading, byte[] body, Role[] role, int[] place, String[] named, Drill.Balls ball) {
 
         double length() {
             return (steps - 1) * Drill.DT;
@@ -33,6 +38,7 @@ public final class Show {
     }
 
     private static final Body[] BODIES = Body.values();
+    private static final int ROW = Drill.ALL;
 
     private final List<Act> acts;
     private final List<Cue> cues;
@@ -100,20 +106,31 @@ public final class Show {
         int k = Math.min(act.steps - 1, (int) at);
         int n = Math.min(act.steps - 1, k + 1);
         double s = at - k;
-        int a = k * MEN;
-        int b = n * MEN;
+        int a = k * ROW;
+        int b = n * ROW;
         for (int i = 0; i < MEN; i++) {
             into.x[i] = act.x[a + i] + (act.x[b + i] - act.x[a + i]) * s;
             into.z[i] = act.z[a + i] + (act.z[b + i] - act.z[a + i]) * s;
             into.heading[i] = act.heading[a + i] + (act.heading[b + i] - act.heading[a + i]) * s;
             into.body[i] = BODIES[act.body[a + i]];
             into.role[i] = act.role[i];
+            into.place[i] = act.place[i];
+            into.named[i] = act.named[i];
+        }
+        for (int i = 0; i < OFFICIALS; i++) {
+            int m = MEN + i;
+            into.officialX[i] = act.x[a + m] + (act.x[b + m] - act.x[a + m]) * s;
+            into.officialZ[i] = act.z[a + m] + (act.z[b + m] - act.z[a + m]) * s;
+            into.officialHeading[i] = act.heading[a + m] + (act.heading[b + m] - act.heading[a + m]) * s;
+            into.officialBody[i] = BODIES[act.body[a + m]];
         }
         Drill.Balls o = act.ball;
         into.ballX = o.u()[k] + (o.u()[n] - o.u()[k]) * s;
         into.ballZ = o.r()[k] + (o.r()[n] - o.r()[k]) * s;
         into.ballY = o.h()[k] + (o.h()[n] - o.h()[k]) * s;
-        into.holder = o.holder()[k];
+        int has = o.holder()[k];
+        into.holder = has < MEN ? has : -1;
+        into.officialBall = has < MEN ? -1 : has - MEN;
         into.name = o.name()[k];
     }
 
@@ -126,11 +143,22 @@ public final class Show {
             s.x[i] = f.x[i];
             s.z[i] = f.z[i];
             s.heading[i] = f.heading[i];
+            s.body[i] = f.body[i];
             s.role[i] = f.role[i];
+            s.place[i] = f.place[i];
+            s.named[i] = f.named[i];
+        }
+        for (int i = 0; i < OFFICIALS; i++) {
+            s.x[MEN + i] = f.officialX[i];
+            s.z[MEN + i] = f.officialZ[i];
+            s.heading[MEN + i] = f.officialHeading[i];
+            s.body[MEN + i] = Body.STANDING;
         }
         s.ballX = f.ballX;
         s.ballZ = f.ballZ;
         s.ballY = f.ballY;
+        s.holder = f.holder;
+        s.name = f.name;
         s.offense = offense;
         return s;
     }

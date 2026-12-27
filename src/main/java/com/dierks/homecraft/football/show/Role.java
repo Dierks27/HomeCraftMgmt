@@ -12,4 +12,14 @@ public enum Role {
     Role(int build) {
         this.build = build;
     }
+
+    /** Which of his team's three crews he belongs to: 0 has the ball, 1 is against it, 2 kicks. */
+    int crew() {
+        return ordinal() <= RECEIVER.ordinal() ? 0 : ordinal() <= SAFETY.ordinal() ? 1 : 2;
+    }
+
+    /** One of the big men in the line. */
+    boolean big() {
+        return build == 1;
+    }
 }

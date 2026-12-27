@@ -13,7 +13,24 @@ public final class Frame {
     public final double[] z = new double[Show.MEN];
     public final double[] heading = new double[Show.MEN];
     public final Body[] body = new Body[Show.MEN];
+    /** What each plays. Changes only when he sets out for his place in another line-up, or at a cut. */
     public final Role[] role = new Role[Show.MEN];
+    /** Which place of his team's line-up is his, 0 to 10: tells two men of the same role apart when a line-up is put there. */
+    public final int[] place = new int[Show.MEN];
+    /**
+     * The name of each man as the scorers write it, or empty when they don't mention him. Known from the line-up on and his until
+     * he sets out for a place where he is somebody else: for the number on his shirt. Whoever writes it anywhere before he has
+     * the ball tells what comes; what may be written is {@link #name}.
+     */
+    public final String[] named = new String[Show.MEN];
+
+    /** The two men in stripes: behind the offense, behind the defense. */
+    public final double[] officialX = new double[Show.OFFICIALS];
+    public final double[] officialZ = new double[Show.OFFICIALS];
+    public final double[] officialHeading = new double[Show.OFFICIALS];
+    public final Body[] officialBody = new Body[Show.OFFICIALS];
+    /** Which of them has the ball just now, between two plays, or -1. */
+    public int officialBall = -1;
 
     public double ballX;
     public double ballZ;

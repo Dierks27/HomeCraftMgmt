@@ -8,10 +8,17 @@ import com.dierks.homecraft.football.Play.Side;
  */
 public final class Stance {
 
-    final double[] x = new double[Show.MEN];
-    final double[] z = new double[Show.MEN];
-    final double[] heading = new double[Show.MEN];
+    /** The officials stand after the men. */
+    final double[] x = new double[Drill.ALL];
+    final double[] z = new double[Drill.ALL];
+    final double[] heading = new double[Drill.ALL];
+    final Body[] body = new Body[Drill.ALL];
     final Role[] role = new Role[Show.MEN];
+    final int[] place = new int[Show.MEN];
+    final String[] named = new String[Show.MEN];
+    /** Who still has the ball in his hands, or -1, and the name over him. */
+    int holder = -1;
+    String name = "";
     double ballX;
     double ballZ;
     double ballY;

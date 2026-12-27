@@ -66,7 +66,7 @@ class ChoreographerTest {
             if (p.kind().acted()) {
                 Director d = new Director(p, Choreographer.seed(p.id()), false);
                 d.direct();
-                d.d.play();
+                d.d.play(false);
                 assertTrue(d.d.over < Drill.LONGEST, p.id() + " never ends");
             }
         }

@@ -307,6 +307,54 @@ final class SkirtArt {
         return t.px;
     }
 
+    // ---- spread on the snow --------------------------------------------------------------------------------------------
+
+    /** The skirt spread flat, as it lies under somebody in the snow ({@code angel}): so many texels, three to a model unit. */
+    static final int FLAT_W = 80;
+    static final int FLAT_H = 48;
+    static final double PER_UNIT = 3;
+    /** Its panels side by side: the front one in the middle, and two and a half to each side. */
+    private static final double FLAT_PANELS = 5;
+    /** The rows seen from the waist to the hem: the whole overskirt, the edge of the underskirt, the lace. */
+    private static final int[][] FLAT_ROWS = {{0, OVER, OVER_ROWS}, {1, UNDER + UNDER_ROWS - 6, 6}, {2, LACE + LACE_ROWS - 4, 4}};
+
+    /** {@code dress}'s skirt spread flat, its waist at the top: the panels of its sheet in a fan with a round hem. */
+    static int[] spread(Piece dress) {
+        int[] from = sheet(dress);
+        int[] px = new int[FLAT_W * FLAT_H];
+        int rows = 0;
+        for (int[] r : FLAT_ROWS) {
+            rows += r[2];
+        }
+        for (int j = 0; j < FLAT_H; j++) {
+            for (int i = 0; i < FLAT_W; i++) {
+                double x = (i + 0.5 - FLAT_W / 2.0) / PER_UNIT;
+                double down = (j + 0.5) / PER_UNIT + 0.022 * x * x; // the sides hang from the hips as far as the front does
+                double t = down / 10.4;
+                double wide = mix(5.2, 11.6, Math.pow(Math.min(1, t), 0.8));
+                if (t >= 1 || Math.abs(x) >= wide) {
+                    continue;
+                }
+                double along = x / wide * FLAT_PANELS / 2 + 0.5;
+                int panel = (int) Math.floor(along);
+                int u = Math.min(COL - 1, (int) ((along - panel) * COL));
+                int row = (int) (t * rows);
+                int k = 0;
+                while (row >= FLAT_ROWS[k][2]) {
+                    row -= FLAT_ROWS[k++][2];
+                }
+                int v = FLAT_ROWS[k][1] + row;
+                int col = (Math.floorMod(panel, 2) == 0 ? PROUD : BACK) * COL;
+                int c = from[v * SHEET + col + u];
+                for (int in = 1; c >>> 24 == 0 && in < COL / 2; in++) { // a panel is narrow at the waist: its own edge there
+                    c = from[v * SHEET + col + u + (u < COL / 2 ? Math.min(in, COL / 2 - u) : -Math.min(in, u - COL / 2 + 1))];
+                }
+                px[j * FLAT_W + i] = c;
+            }
+        }
+        return px;
+    }
+
     /** Whether texel {@code x} of row {@code y} of {@code layer} is on the panel: narrow at the top, all 16 below. */
     private static boolean on(Layer layer, int y, int x) {
         return Math.abs(x + 0.5 - COL / 2.0) < half(layer, y + 1) + 0.01;

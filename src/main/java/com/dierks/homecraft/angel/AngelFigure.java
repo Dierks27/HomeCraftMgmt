@@ -5,6 +5,7 @@ import com.dierks.homecraft.angel.SkinTints.Outer;
 import com.dierks.homecraft.angel.SkinTints.Picture;
 import com.dierks.homecraft.angel.SkinTints.Skin;
 import com.dierks.homecraft.dressup.Worn;
+import com.dierks.homecraft.pack.AngelArt;
 import com.dierks.homecraft.pack.AngelArt.Limb;
 import com.dierks.homecraft.pack.DressArt;
 import com.dierks.homecraft.util.LookName;
@@ -15,6 +16,7 @@ import io.papermc.paper.datacomponent.item.CustomModelData;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -37,6 +39,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -68,6 +71,8 @@ final class AngelFigure {
     private float headScale = 0.625f;
     private double headUp = 28;
     private Mannequin plain;
+    /** Who sees that one, and whether they have the pack. */
+    private final Map<UUID, Boolean> watch = new HashMap<>();
     private final Function<Boolean, Map<EquipmentSlot, ItemStack>> worn;
     private Location at;
     private float sleepYaw;
@@ -99,6 +104,7 @@ final class AngelFigure {
             limb("legL", Limb.LEG, SkinTints.leg(skin, o, c, false));
             if (wearing.skirt() != null) {
                 part("skirt", item(wearing.skirt()), ItemDisplay.ItemDisplayTransform.NONE);
+                part("spread", item(AngelArt.spread(wearing.skirt())), ItemDisplay.ItemDisplayTransform.NONE);
                 part("waist", item(wearing.skirt() + "_waist"), ItemDisplay.ItemDisplayTransform.NONE);
             }
             if (wearing.wings() != null) {
@@ -177,6 +183,11 @@ final class AngelFigure {
         if (plain == null || !plain.isValid()) {
             plain = mannequin();
         }
+        watch.put(viewer.getUniqueId(), draws);
+        showPlain(viewer, draws);
+    }
+
+    private void showPlain(Player viewer, boolean draws) {
         viewer.showEntity(plugin, plain);
         if (draws) { // no skin to paint with: at least in their crown and dress
             viewer.sendEquipmentChange(plain, worn.apply(true));
@@ -185,7 +196,7 @@ final class AngelFigure {
 
     void hide(Player viewer) {
         parts.values().forEach(d -> viewer.hideEntity(plugin, d));
-        if (plain != null) {
+        if (watch.remove(viewer.getUniqueId()) != null && plain != null) {
             viewer.hideEntity(plugin, plain);
         }
     }
@@ -246,11 +257,19 @@ final class AngelFigure {
         }
         sleepYaw = 90 - head;
         if (plain != null && plain.isValid()) {
-            Location l = asleep();
-            plain.setPose(down ? Pose.SLEEPING : Pose.STANDING, true);
-            plain.teleport(l);
-            plain.setRotation(l.getYaw(), 0);
-            plain.setBodyYaw(l.getYaw());
+            if (plain.getPose() != (down ? Pose.SLEEPING : Pose.STANDING)) {
+                // a new one: a client turns the body of one it knows after its head, slowly, and it would lie askew
+                plain.remove();
+                plain = mannequin();
+                watch.forEach((id, draws) -> {
+                    Player p = Bukkit.getPlayer(id);
+                    if (p != null) {
+                        showPlain(p, draws);
+                    }
+                });
+            } else {
+                plain.teleport(asleep());
+            }
         }
     }
 
@@ -272,7 +291,10 @@ final class AngelFigure {
         put("legR", 2, 12, 0.03, leg, 1, 1, 1, ticks);
         put("legL", -2, 12, 0.06, -leg, 1, 1, 1, ticks);
         double wide = 1 + leg * 0.9;
-        put("skirt", 0, 14, down ? -0.7 : 0, 0, down ? wide * 1.08 : wide, 1, down ? 0.5 : 1, ticks);
+        // lying, a flat one is spread over it: the round one's sides are in the dark then, as the game lights them
+        put("skirt", 0, 14, down ? -0.4 : 0, 0, down ? wide * 0.85 : wide, 1, down ? 0.2 : 1, ticks);
+        double flat = down ? 1 : 0;
+        put("spread", 0, 12.8, down ? -2.7 : 0, 0, wide * flat, flat, flat, ticks);
         put("waist", 0, 14, 0, 0, 1, 1, 1, ticks);
         put("wings", 0, 17.5, down ? -0.6 : 3, 0, 2, 2, down ? 0.4 : 1, ticks);
         put("crown", 0, headUp, 0, 0, headScale, headScale, headScale, ticks);

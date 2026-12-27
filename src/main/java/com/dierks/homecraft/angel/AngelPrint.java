@@ -33,9 +33,6 @@ final class AngelPrint {
 
     /** A hair over the snow, so that the two don't fight for the same place. */
     static final double OVER = 0.012;
-    /** The heart's size beside an angel's. */
-    private static final double HEART = 0.36;
-
     /** One slab of the plain one: right and up from the middle, how wide and long, and how far it is turned (radians). */
     private record Slab(double right, double up, double wide, double tall, double turn) {
     }
@@ -81,7 +78,7 @@ final class AngelPrint {
 
     void raise() {
         remove();
-        float k = (float) (spot.size() * AngelArt.WIDE * (heart ? HEART : 1));
+        float k = (float) (spot.size() * (heart ? AngelArt.HEART_WIDE : AngelArt.WIDE));
         picture = world.spawn(at(), ItemDisplay.class, d -> {
             tag.accept(d);
             d.setPersistent(false);

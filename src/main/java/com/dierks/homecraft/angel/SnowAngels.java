@@ -112,6 +112,8 @@ public final class SnowAngels implements Listener {
     private static final double WATCH = 96;
     /** No monster may be this near. */
     private static final double MONSTER = 6;
+    /** Whoever just got up is let be for a moment (ms). */
+    private static final long UP_AGAIN_MS = 700;
     /** So many patches of the wand's snow lie at once. */
     private static final int MOST_PATCHES = 12;
 
@@ -539,6 +541,7 @@ public final class SnowAngels implements Listener {
             figure = new AngelFigure(plugin, p, stands, s.size(), skin(p), worn,
                     draws -> dress == null ? Map.of() : dress.asSeen(p, draws), SnowAngels::mark);
             if (!Bedrock.is(p) && camera.works()) {
+                Reach.none(p); // before their eyes go, and until they are back
                 eyes = world.spawn(e, ItemDisplay.class, d -> {
                     mark(d);
                     d.setPersistent(false);
@@ -675,11 +678,11 @@ public final class SnowAngels implements Listener {
                     print.model(AngelArt.print(stage, angel.dress()));
                 }
                 case SIT -> {
-                    figure.down(false);
                     figure.pose(0.6, 0.05, 5);
                     figure.move(between(0.8), up, -40, head, 4);
                 }
                 case STAND -> {
+                    figure.down(false);
                     figure.pose(0.1, 0.02, 5);
                     figure.move(between(0.2), up, 0, head, 4);
                 }
@@ -719,7 +722,7 @@ public final class SnowAngels implements Listener {
                 keep(angel);
                 if (whole) {
                     Location mid = heart();
-                    world.spawnParticle(Particle.END_ROD, mid.add(0, 0.1, 0), 10, 0.7 * angel.spot().size(), 0.1,
+                    world.spawnParticle(Particle.END_ROD, mid.add(0, 0.1, 0), 6, 0.7 * angel.spot().size(), 0.1,
                             0.7 * angel.spot().size(), 0.01);
                     world.playSound(mid, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.5f, 1.5f);
                 }
@@ -742,6 +745,13 @@ public final class SnowAngels implements Listener {
             }
         }
         camera.home(who); // whatever went wrong above
+        Player p = Bukkit.getPlayer(who);
+        if (p != null) {
+            if (m != null) { // a finger that is still on the button doesn't lie down again
+                taps(p).other(System.currentTimeMillis() + UP_AGAIN_MS);
+            }
+            Reach.own(p); // after the word home: the client has its own eyes again when it hears of it
+        }
     }
 
     private void tick() {
@@ -937,10 +947,10 @@ public final class SnowAngels implements Listener {
 
     /** Every two seconds: whatever is near somebody is up, and whatever lost its snow goes. */
     private void lookAfter() {
+        long now = System.currentTimeMillis();
         if (!settings.enabled()) {
             return;
         }
-        long now = System.currentTimeMillis();
         for (Iterator<LyingSnow> it = patches.iterator(); it.hasNext(); ) {
             LyingSnow s = it.next();
             boolean here = Bukkit.getWorld(s.world.getUID()) != null;
@@ -959,6 +969,11 @@ public final class SnowAngels implements Listener {
             }
         }
         hearts(false);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (!lies(p)) {
+                Reach.own(p); // whatever went wrong, nobody's hand stays short
+            }
+        }
         built.values().removeIf(t -> now - t > AngelRules.BUILDING_MS);
     }
 

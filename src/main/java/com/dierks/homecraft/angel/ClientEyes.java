@@ -2,13 +2,17 @@ package com.dierks.homecraft.angel;
 
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
+import org.bukkit.Material;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -88,6 +92,14 @@ final class ClientEyes implements AwayCamera.Client<Entity> {
         byte flags = flags(handle.invoke(p));
         Object told = value.newInstance(0, bytes, shown ? flags : (byte) (flags | UNSEEN));
         send(p, data.newInstance(p.getEntityId(), List.of(told)));
+        // what they hold is drawn without the hand as well. Their client alone is told that it is empty, and then all of it
+        // again; a creative client would make it real, so there it stays in the picture
+        if (shown) {
+            p.updateInventory();
+        } else if (p.getGameMode() != GameMode.CREATIVE) {
+            ItemStack none = new ItemStack(Material.AIR);
+            p.sendEquipmentChange(p, Map.of(EquipmentSlot.HAND, none, EquipmentSlot.OFF_HAND, none));
+        }
     }
 
     /** The player's own flags now (on fire, sneaking, ...): the first of what the server tells about any entity. */

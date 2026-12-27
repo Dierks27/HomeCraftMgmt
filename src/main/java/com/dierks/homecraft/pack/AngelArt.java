@@ -1,5 +1,8 @@
 package com.dierks.homecraft.pack;
 
+import com.dierks.homecraft.dressup.DressCatalog;
+import com.dierks.homecraft.dressup.Piece;
+import com.dierks.homecraft.dressup.WardrobePage;
 import com.dierks.homecraft.pack.DressArt.PackFile;
 import com.dierks.homecraft.pack.DressArt.What;
 
@@ -25,6 +28,7 @@ import java.util.TreeSet;
  *   <li><b>The print</b>: a half-clear blue picture, so it takes the light the snow has, and a low white rim round it. It
  *   grows in three stages while the arms sweep; a dress leaves a wider skirt; an old one, snowed on, is fainter.</li>
  *   <li><b>The heart</b> between two of them.</li>
+ *   <li><b>A dress's skirt spread flat</b> over the figure's legs: the round one's sides are dark on somebody who lies.</li>
  * </ul>
  *
  * <p>An owner's file at the same path, or an item definition of the same name, replaces any of it. Pure: no server.
@@ -100,12 +104,15 @@ public final class AngelArt {
     /** The stages it grows in: the lying place, half swept, and whole. */
     public static final int STAGES = 3;
     public static final String HEART = "angel_heart";
-    /** A picture is this many dots square, 32 to a block at the usual size, and so this many blocks wide. */
-    static final int DOTS = 72;
+    /**
+     * A picture is this many dots square, 32 to a block at the usual size, and so this many blocks wide. (Sixteens only: a
+     * picture of any other size takes the far-off sharpness of every block in the game down with it.)
+     */
+    static final int DOTS = 80;
     private static final double PER_BLOCK = 32;
     public static final double WIDE = DOTS / PER_BLOCK;
     /** How far up from the picture's lower edge the heels are (blocks). */
-    public static final double HEELS = 0.12;
+    public static final double HEELS = 0.245;
 
     /** The print's model at a stage; a dress is wider only once it is whole. */
     public static String print(int stage, boolean dress) {
@@ -118,9 +125,21 @@ public final class AngelArt {
         return "angel_print_old" + (dress ? "_dress" : "");
     }
 
+    /** The flat skirt over the legs of somebody who lies there in a dress ({@code skirt_blue} standing). */
+    public static String spread(String skirt) {
+        return "angel_" + skirt;
+    }
+
+    private static List<Piece> dresses() {
+        return DressCatalog.of(Piece.Kind.DRESS, WardrobePage.PRINCESS);
+    }
+
     /** Every model name here. */
     public static List<String> names() {
         List<String> out = new ArrayList<>();
+        for (Piece p : dresses()) {
+            out.add(spread(SkirtArt.name(p.id())));
+        }
         for (Limb l : Limb.values()) {
             out.add(l.model);
         }
@@ -250,7 +269,7 @@ public final class AngelArt {
         return (int) Math.round(255 * Math.max(0, Math.min(1, alpha))) << 24 | rgb;
     }
 
-    private static final int[][] SPARKLES = {{20, 30}, {52, 22}, {36, 52}, {12, 22}, {60, 34}, {30, 62}, {46, 60}};
+    private static final int[][] SPARKLES = {{24, 34}, {56, 26}, {40, 56}, {16, 26}, {64, 38}, {34, 66}, {50, 64}};
 
     /** The print's picture: blue and half clear over the snow itself; {@code strong} is how deep it looks (1 is soft). */
     static int[] picture(int stage, boolean dress, double strong, boolean sparkles) {
@@ -322,7 +341,7 @@ public final class AngelArt {
     }
 
     /** The snow pushed up along the edge: low boxes, white on top and pale blue at the sides. */
-    private static final double RIM = 0.2;
+    private static final double RIM = 0.13;
 
     /** One box of the rim: {x0, z0, x1, z1} in dots, and how high (model units). */
     record Lump(int x0, int z0, int x1, int z1, double high) {
@@ -379,7 +398,9 @@ public final class AngelArt {
         return px;
     }
 
-    private static final int HEART_DOTS = 20;
+    private static final int HEART_DOTS = 32;
+    /** How wide the heart's picture is beside two angels of the usual size (blocks). */
+    public static final double HEART_WIDE = 1.0;
 
     /** The heart: pink, pressed into the snow as the angels are. */
     static int[] heart() {
@@ -389,8 +410,8 @@ public final class AngelArt {
             for (int i = 0; i < n; i++) {
                 int c = 0;
                 if (heart(i, j, 1)) {
-                    c = !heart(Math.max(0, i - 2), Math.max(0, j - 2), 1) ? argb(0xD65482, 0.84)
-                            : !heart(Math.min(n - 1, i + 2), Math.min(n - 1, j + 2), 1) ? argb(0xFFB0CC, 0.67)
+                    c = !heart(Math.max(0, i - 3), Math.max(0, j - 3), 1) ? argb(0xD65482, 0.84)
+                            : !heart(Math.min(n - 1, i + 3), Math.min(n - 1, j + 3), 1) ? argb(0xFFB0CC, 0.67)
                             : argb(0xF078A0, 0.75);
                 } else if (heart(i, j, 1.16)) {
                     c = argb(0xFFFFFF, 0.92);
@@ -400,14 +421,14 @@ public final class AngelArt {
                 px[j * n + i] = c;
             }
         }
-        for (int[] s : new int[][]{{6, 7}, {7, 6}, {6, 6}}) {
+        for (int[] s : new int[][]{{9, 11}, {10, 10}, {9, 10}, {11, 9}, {10, 9}, {10, 11}}) {
             px[s[1] * n + s[0]] = argb(0xFFFFFF, 0.92); // a glint
         }
         return px;
     }
 
     private static boolean heart(int i, int j, double grown) {
-        double r = HEART_DOTS * 0.36 * grown;
+        double r = HEART_DOTS * 0.325 * grown;
         double x = (i + 0.5 - HEART_DOTS / 2.0) / r;
         double y = -(j + 0.5 - HEART_DOTS * 0.54) / r;
         double k = x * x + y * y - 1;
@@ -459,6 +480,14 @@ public final class AngelArt {
         return b.append("]}\n").toString();
     }
 
+    /** The flat skirt: a picture facing to the front, the middle of the waist in the model's middle. */
+    static String skirt(String picture) {
+        double w = SkirtArt.FLAT_W / SkirtArt.PER_UNIT / 2;
+        return "{\"textures\":{\"t\":\"" + texture(picture) + "\",\"particle\":\"" + texture(picture) + "\"},\"elements\":["
+                + "{\"from\":[" + num(8 - w) + "," + num(8 - SkirtArt.FLAT_H / SkirtArt.PER_UNIT) + ",8],\"to\":["
+                + num(8 + w) + ",8,8],\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#t\"}}}]}\n";
+    }
+
     private static byte[] utf8(String s) {
         return s.getBytes(StandardCharsets.UTF_8);
     }
@@ -490,7 +519,7 @@ public final class AngelArt {
         out.add(new PackFile(texturePath("white"), DressArt.png(solid, 16, 16), null, What.PATH));
         out.add(new PackFile(texturePath("rim"), DressArt.png(white(), 16, 16), null, What.PATH));
         int[] pale = new int[16 * 16];
-        java.util.Arrays.fill(pale, 0xFFC4DEFF);
+        java.util.Arrays.fill(pale, 0xFFB4D8FF);
         out.add(new PackFile(texturePath("rim_side"), DressArt.png(pale, 16, 16), null, What.PATH));
         for (Limb l : Limb.values()) {
             add(out, l.model, limbItem(l), limb(l));
@@ -503,6 +532,12 @@ public final class AngelArt {
             add(out, faint(dress), picture(STAGES, dress, FAINT, false), DOTS, List.of());
         }
         add(out, HEART, heart(), HEART_DOTS, List.of());
+        for (Piece p : dresses()) {
+            String name = spread(SkirtArt.name(p.id()));
+            add(out, name, "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"" + model(name) + "\"}}\n", skirt(name));
+            out.add(new PackFile(texturePath(name), DressArt.png(SkirtArt.spread(p), SkirtArt.FLAT_W, SkirtArt.FLAT_H), name,
+                    What.PATH));
+        }
         a = Collections.unmodifiableList(out);
         all = a;
         return a;

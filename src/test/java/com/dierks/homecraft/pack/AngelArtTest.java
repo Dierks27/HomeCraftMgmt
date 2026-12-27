@@ -106,14 +106,39 @@ class AngelArtTest {
         assertTrue(one < two && two < three && three < dress, one + " " + two + " " + three + " " + dress);
         BufferedImage whole = picture(AngelArt.print(3, true));
         BufferedImage old = picture(AngelArt.faint(true));
-        assertEquals(72, whole.getWidth());
-        for (int[] in : new int[][]{{36, 40}, {36, 16}, {14, 28}, {58, 28}}) {
+        assertEquals(80, whole.getWidth());
+        for (int[] in : new int[][]{{40, 44}, {40, 20}, {18, 32}, {62, 32}}) {
             int a = whole.getRGB(in[0], in[1]) >>> 24;
             assertTrue(a > 90 && a < 230, "the snow's own light comes through: " + a);
             assertTrue(old.getRGB(in[0], in[1]) >>> 24 < a, "and an old one is fainter");
         }
-        for (int[] out : new int[][]{{0, 0}, {71, 0}, {0, 71}, {71, 71}, {24, 8}}) {
+        for (int[] out : new int[][]{{0, 0}, {79, 0}, {0, 79}, {79, 79}, {28, 12}}) {
             assertEquals(0, whole.getRGB(out[0], out[1]) >>> 24, "nothing beside it");
+        }
+    }
+
+    /** One picture of another size, and the game draws every far-off block of every world less finely. */
+    @Test
+    void noPictureSpoilsTheOthers() throws IOException {
+        for (String path : FILES.keySet()) {
+            if (path.contains("/textures/block/angel/")) {
+                BufferedImage i = ImageIO.read(new ByteArrayInputStream(FILES.get(path)));
+                assertEquals(0, i.getWidth() % 16, path);
+                assertEquals(0, i.getHeight() % 16, path);
+            }
+        }
+    }
+
+    @Test
+    void aDressIsSpreadInItsOwnColours() throws IOException {
+        for (String dress : List.of("pink", "blue", "rainbow")) {
+            BufferedImage i = picture(AngelArt.spread("skirt_" + dress));
+            for (int y = 1; y < 30; y++) {
+                for (int x = 26; x < 54; x++) {
+                    assertEquals(255, i.getRGB(x, y) >>> 24, "no hole in it: " + dress + " " + x + " " + y);
+                }
+            }
+            assertEquals(0, i.getRGB(0, 0) >>> 24, "narrow at the waist");
         }
     }
 

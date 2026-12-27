@@ -58,6 +58,9 @@ class AngelRulesTest {
             assertEquals(Tap.NOTHING, t.tap(T0 + a, false));
         }
         assertEquals(List.of(Tap.PUFF, Tap.FLOP), taps(t, false, 9_500, 9_900), "let go, and again");
+        t.other(T0 + 15_700); // up again at 15 seconds, and let be for a moment
+        assertEquals(List.of(Tap.NOTHING, Tap.NOTHING, Tap.NOTHING), taps(t, false, 15_450, 15_650, 15_850), "still held");
+        assertEquals(List.of(Tap.PUFF, Tap.FLOP), taps(t, false, 16_400, 16_800));
     }
 
     @Test

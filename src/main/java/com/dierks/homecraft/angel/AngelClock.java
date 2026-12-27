@@ -24,10 +24,12 @@ public final class AngelClock {
         OUT, IN,
         /** The print's second and third stage. */
         GROW, WHOLE,
-        /** Up again: sitting, standing, turned to look at it. */
-        SIT, STAND, LOOK,
+        /** Up again: sitting, standing. */
+        SIT, STAND,
         /** They don't see the figure any more: the eyes come back into its head. */
         UNSEE,
+        /** It turns round to look at its angel. */
+        LOOK,
         /** Home, and they are themselves. */
         HOME
     }
@@ -66,8 +68,8 @@ public final class AngelClock {
             case THUMP -> new Do[]{Do.THUMP};
             case UP -> new Do[]{Do.SIT};
             case UP + 4 -> new Do[]{Do.STAND};
-            case UP + 8 -> new Do[]{Do.LOOK};
-            case BACK + GLIDE - 6 -> new Do[]{Do.UNSEE};
+            case BACK + 1 -> new Do[]{Do.UNSEE};
+            case BACK + 3 -> new Do[]{Do.LOOK};
             case HOME -> new Do[]{Do.HOME};
             default -> NONE;
         };

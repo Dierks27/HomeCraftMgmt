@@ -18,7 +18,8 @@ import java.util.regex.Pattern;
  * <p>A footballer is built of blocks, seen from the high seats at the side line ({@link #LOOK_DOWN}), {@link #DIRS} ways round
  * in {@link Pose}, and cut into {@link #LAYERS} sheets: what always has the same colour (skin, face mask, shoes, a dark
  * rim), and in shades of grey, to be tinted, shirt, trousers, helmet and trimmings. The five letters are written over each
- * other, a step back after each ({@link #BACK}). No team's logo anywhere.
+ * other, a step back after each ({@link #BACK}). No team's logo anywhere. Nothing is painted half see-through: the game lets a
+ * letter hide what is behind it even where it is glass, and the black wall would show.
  *
  * <p>In the pack: {@code assets/hcm/font/football.json} and {@code textures/font/football_<sheet>.png}; the owner's drop-in
  * may bring a PNG at the same path. Pure: no server.
@@ -647,10 +648,10 @@ public final class FootballArt {
             int x0 = n % 16 * YARD;
             int y0 = n / 16 * GRASS_HIGH;
             Random r = new Random(n * 7919L + 5);
-            for (int i = 0; i < 34; i++) {
+            for (int i = 0; i < (n >= 8 && n < 16 ? 0 : 34); i++) { // the painted end zones are plain
                 int x = r.nextInt(YARD - 1);
                 int y = r.nextInt(GRASS_HIGH);
-                int c = r.nextInt(3) == 0 ? 0x30FFFFC8 : 0x38103008;
+                int c = r.nextInt(3) == 0 ? 0xFF37702E : 0xFF458339;
                 px[(y0 + y) * w + x0 + x] = c;
                 px[(y0 + y) * w + x0 + x + 1] = c;
             }
@@ -669,7 +670,7 @@ public final class FootballArt {
                 for (double z : new double[]{-26, -3.08, 3.08, 26}) {
                     int y = row(z);
                     for (int h = Math.abs(z) > 20 ? -2 : -1; h <= 1; h++) {
-                        dot(px, w, x0, y0 + Math.max(0, Math.min(GRASS_HIGH - 1, y + h)), 0xE6FFFFFF);
+                        dot(px, w, x0, y0 + Math.max(0, Math.min(GRASS_HIGH - 1, y + h)), 0xFFE9EFE6);
                     }
                 }
             }
@@ -687,7 +688,7 @@ public final class FootballArt {
                             int cx = gx < 0 ? gx + 12 : gx - 2;
                             int cy = gy * 7 / 11;
                             if (cx >= 0 && cx < 10 && DIGITS[d][cy].charAt(cx * 7 / 10) == '#') {
-                                dot(px, w, x0 + x, y0 + row(side * 16.5) - 5 + y, 0xE6FFFFFF);
+                                dot(px, w, x0 + x, y0 + row(side * 16.5) - 5 + y, 0xFFE9EFE6);
                             }
                         }
                     }
@@ -695,7 +696,7 @@ public final class FootballArt {
             }
             for (int y = 0; y < GRASS_HIGH; y += GRASS_HIGH - 1) {
                 if (px[(y0 + y) * w + x0 + YARD - 1] == 0) {
-                    px[(y0 + y) * w + x0 + YARD - 1] = 0x01000000;
+                    px[(y0 + y) * w + x0 + YARD - 1] = 0x01000000; // not seen, only there to make the letter this wide
                 }
             }
         }
@@ -809,7 +810,7 @@ public final class FootballArt {
                     double b = -dx * Math.sin(turn) + dy * Math.cos(turn);
                     int c = 0;
                     if (n == 3) {
-                        c = dx * dx / 30 + dy * dy / 4 < 1 ? 0x70081008 : 0; // its shadow
+                        c = dx * dx / 30 + dy * dy / 4 < 1 ? 0xFF2B5324 : 0; // its shadow
                     } else {
                         double rim = lens(a, b, 7.6, 4.8);
                         double in = lens(a, b, 6.4, 3.7);
@@ -840,7 +841,7 @@ public final class FootballArt {
                 double dx = (x + 0.5 - RING_W / 2.0) / (RING_W / 2.0);
                 double dy = (y + 0.5 - RING_H / 2.0) / (RING_H / 2.0);
                 double d = Math.sqrt(dx * dx + dy * dy);
-                px[y * RING_W + x] = d < 1 && d > 0.74 ? 0xFFFFFFFF : d <= 0.74 ? 0x40FFFFFF : 0;
+                px[y * RING_W + x] = d < 1 && d > 0.74 ? 0xFFFFFFFF : 0;
             }
         }
         px[RING_W * RING_H - 1] = 0x01000000;

@@ -57,9 +57,9 @@ public final class Picture {
     private static final int LINES = 15;
     private static final int TENS = 8;
     /** A footballer's letters to a yard of the picture: a good quarter bigger than life, or nobody would see him. */
-    private static final double MAN = 7.4;
+    private static final double MAN = 8;
     /** His height on the screen in yards. */
-    private static final double TALL = 2.55;
+    private static final double TALL = 2.75;
 
     private final List<Slot> all = new ArrayList<>();
     private final Slot grass = slot("grass");
@@ -469,7 +469,7 @@ public final class Picture {
                     tag.y = Math.min(HIGH - 0.3, sy(frame.z[i]) + (pose == Pose.DOWN ? 1.7 : TALL + 0.35) * s);
                     tag.w = tag.h = size;
                     tag.deep = TAG;
-                    tag.look = new Look.Words(frame.name, YELLOW, 0xC0101318, false);
+                    tag.look = new Look.Words(frame.name, YELLOW, 0xFF101318, false);
                 }
             }
         }

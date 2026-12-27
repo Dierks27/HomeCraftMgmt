@@ -55,6 +55,8 @@ class FootballArtTest {
                         for (int x = 0; x < wide; x++) {
                             boolean dot = im.getRGB(c * wide + x, r * high + y) >>> 24 != 0;
                             empty &= !dot;
+                            int clear = im.getRGB(c * wide + x, r * high + y) >>> 24;
+                            assertTrue(clear <= 1 || clear == 255, "half see-through: the game shows the black wall there");
                             last |= dot && x == wide - 1;
                         }
                     }

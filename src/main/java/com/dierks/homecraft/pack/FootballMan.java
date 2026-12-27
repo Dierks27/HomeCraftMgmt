@@ -209,13 +209,13 @@ final class FootballMan {
             }
             case SET -> { // three points on the ground, the back flat
                 b.lean = 74;
-                b.ahead = -6;
+                b.ahead = -10; // his feet behind the spot, or the two lines would stand head in head
                 b.legs(46, 0, -44, 0).arms(40, 0, 78, 0).off(0);
                 b.apart = 4;
             }
             case SNAP -> {
                 b.lean = 74;
-                b.ahead = -6;
+                b.ahead = -10;
                 b.legs(20, 0, 20, 0).arms(78, 0, 78, 0).off(-8);
                 b.apart = 32;
             }

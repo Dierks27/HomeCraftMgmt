@@ -9,6 +9,9 @@ import java.util.List;
  * <p>Places along the field are yards from the <b>home</b> team's goal line, 0 to 100; the end zones are -10 to 0 and 100 to
  * 110. The home team always attacks toward 100, the away team toward 0.
  *
+ * <p>A play without players in it (a timeout, the end of a quarter) lies where the ball lay before it, with the team that had
+ * it: NaN and NONE only when nothing was played yet.
+ *
  * <p>What the feed puts in, where it could be read in two ways:
  * <ul>
  *   <li>A touchdown ends inside the end zone (x1 past 100 or below 0), a safety inside the offense's own; so does a kick
@@ -43,13 +46,11 @@ import java.util.List;
  * @param text      one readable line
  * @param homeScore after the play
  * @param awayScore after the play
- * @param keeper    whoever runs with it is a quarterback: nobody hands him the ball
- * @param pushed    a defender shoved the last man with the ball over the side line; when the text only says "out of bounds"
- *                  he ran out by himself
+ * @param facts     what the sentence tells beyond all this, never null
  */
 public record Play(String id, int quarter, String clock, Side offense, Kind kind, double x0, double xc, double x1, int side,
                    int down, int togo, boolean good, Side td, boolean safety, boolean turnover, Side recovered, Extra xp,
-                   List<String> who, String text, int homeScore, int awayScore, boolean keeper, boolean pushed) {
+                   List<String> who, String text, int homeScore, int awayScore, Facts facts) {
 
     public enum Side {
         HOME, AWAY, NONE;
@@ -81,13 +82,29 @@ public record Play(String id, int quarter, String clock, Side offense, Kind kind
 
     public Play {
         who = List.copyOf(who);
+        facts = facts == null ? Facts.NONE : facts;
     }
 
-    /** Nothing known of a quarterback who keeps it, nor of a shove. */
-    public Play(String id, int quarter, String clock, Side offense, Kind kind, double x0, double xc, double x1, int side, int down, int togo,
-                boolean good, Side td, boolean safety, boolean turnover, Side recovered, Extra xp, List<String> who, String text,
-                int homeScore, int awayScore) {
-        this(id, quarter, clock, offense, kind, x0, xc, x1, side, down, togo, good, td, safety, turnover, recovered, xp, who, text, homeScore,
-                awayScore, false, false);
+    /** A play nobody read out of a sentence. */
+    public Play(String id, int quarter, String clock, Side offense, Kind kind, double x0, double xc, double x1, int side, int down,
+                int togo, boolean good, Side td, boolean safety, boolean turnover, Side recovered, Extra xp, List<String> who,
+                String text, int homeScore, int awayScore) {
+        this(id, quarter, clock, offense, kind, x0, xc, x1, side, down, togo, good, td, safety, turnover, recovered, xp, who, text,
+                homeScore, awayScore, Facts.NONE);
+    }
+
+    public Play with(Facts other) {
+        return new Play(id, quarter, clock, offense, kind, x0, xc, x1, side, down, togo, good, td, safety, turnover, recovered, xp, who,
+                text, homeScore, awayScore, other);
+    }
+
+    /** Whoever runs with it is the quarterback: nobody hands him the ball. */
+    public boolean keeper() {
+        return facts.keeps();
+    }
+
+    /** A defender shoved the last man with the ball over the side line; otherwise he ran out by himself. */
+    public boolean pushed() {
+        return facts.out() == Facts.Out.PUSHED;
     }
 }

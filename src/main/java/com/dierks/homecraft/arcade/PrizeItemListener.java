@@ -100,6 +100,9 @@ public final class PrizeItemListener implements Listener {
             return;
         }
         Player player = event.getPlayer();
+        if (plugin.angels() != null && plugin.angels().lies(player)) {
+            return; // they lie in the snow: nothing is used up
+        }
         EquipmentSlot hand = event.getHand() == null ? EquipmentSlot.HAND : event.getHand();
         if (hand == EquipmentSlot.OFF_HAND && PrizeItems.kindOf(player.getInventory().getItemInMainHand()) != null) {
             // The client sends an off-hand use right after the main-hand one; with a prize in

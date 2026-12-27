@@ -986,7 +986,7 @@ public final class DressService implements Listener {
      * reflection's clothes. At home that is what is really there, in the viewer's look; where an outfit is only shown by
      * packets, that outfit over the slots that are empty. An empty slot is air, never left out.
      */
-    Map<EquipmentSlot, ItemStack> asSeen(Player p, boolean viewerDraws) {
+    public Map<EquipmentSlot, ItemStack> asSeen(Player p, boolean viewerDraws) {
         Map<EquipmentSlot, ItemStack> out = real(p);
         Loaded l = loaded(p.getUniqueId());
         if (l == null) {
@@ -999,6 +999,11 @@ public final class DressService implements Listener {
             out.putAll(seenBy(p, DressRules.looks(l.outfit), viewerDraws));
         }
         return out;
+    }
+
+    /** What {@code p} has on as whoever draws the pack sees it, for a figure made like them (a snow angel's). */
+    public Worn worn(Player p) {
+        return Worn.of(asSeen(p, true));
     }
 
     /** Send {@code viewer} what {@code subject} wears in these slots. @return whether anything was sent */

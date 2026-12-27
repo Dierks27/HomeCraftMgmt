@@ -1087,7 +1087,7 @@ public final class UnicornService implements Listener {
      */
     @EventHandler(priority = EventPriority.HIGH)
     public void onUse(PlayerInteractEvent e) {
-        if (!UnicornItems.isCall(e.getItem())) {
+        if (!UnicornItems.isCall(e.getItem()) || plugin.angels() != null && plugin.angels().lies(e.getPlayer())) {
             return;
         }
         if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) {

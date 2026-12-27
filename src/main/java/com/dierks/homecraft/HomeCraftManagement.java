@@ -258,6 +258,8 @@ public final class HomeCraftManagement extends JavaPlugin {
     private com.dierks.homecraft.arcade.feast.FeastService feast;
     /** The Magic Wand: the item, its spells and the Spell School. Null before enable / after disable. */
     private com.dierks.homecraft.wand.WandService wand;
+    /** Snow angels. Null before enable / after disable. */
+    private com.dierks.homecraft.angel.SnowAngels angels;
     /** The Kitchen's farm (0.63.0): six new crops on farmland. Null before enable / after disable. */
     private com.dierks.homecraft.food.farm.FarmService farm;
     /** 0.41.0: HCM's models in CraftBridge's pack (the Clubhouse's side rooms); never null after enable. */
@@ -630,6 +632,10 @@ public final class HomeCraftManagement extends JavaPlugin {
         this.unicorns = new com.dierks.homecraft.unicorn.UnicornService(this, wardrobe);
         getServer().getPluginManager().registerEvents(unicorns, this);
         unicorns.start();
+        // Snow angels: two taps on snow, five seconds on your back, and an angel that stays
+        this.angels = new com.dierks.homecraft.angel.SnowAngels(this, new com.dierks.homecraft.angel.AngelDao(database));
+        getServer().getPluginManager().registerEvents(angels, this);
+        angels.start();
         // The +1 Home perk. LuckPerms and Essentials load before us (softdepend), so both the
         // tiers and the API are there to read now.
         this.homes = new com.dierks.homecraft.arcade.homes.HomeService(this);
@@ -889,6 +895,10 @@ public final class HomeCraftManagement extends JavaPlugin {
             unicorns.stop(); // every unicorn goes
             unicorns = null;
         }
+        if (angels != null) {
+            angels.stop(); // everybody sees through their own eyes again; the prints come down (they are remembered)
+            angels = null;
+        }
         if (people != null) {
             people.stop(); // what rides on them goes with them
         }
@@ -1019,6 +1029,9 @@ public final class HomeCraftManagement extends JavaPlugin {
         }
         if (unicorns != null) {
             unicorns.reload(); // the unicorn's switch, price and pace
+        }
+        if (angels != null) {
+            angels.reload();
         }
         warnUnknownEconomyWorlds();
         if (packModels != null) {
@@ -2988,6 +3001,11 @@ public final class HomeCraftManagement extends JavaPlugin {
     /** The Kitchen's farm (0.63.0), or null before enable / after disable. */
     public com.dierks.homecraft.food.farm.FarmService farm() {
         return farm;
+    }
+
+    /** Snow angels, or null before enable / after disable. */
+    public com.dierks.homecraft.angel.SnowAngels angels() {
+        return angels;
     }
 
     /** The Magic Wand, or null before enable / after disable. */

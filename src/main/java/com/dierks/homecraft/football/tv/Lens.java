@@ -40,6 +40,8 @@ final class Lens {
 
     private final double[] middle;
     private final double[] yard;
+    /** The steps where the picture jumps. */
+    private final boolean[] jump;
 
     Lens(Play play, Show show) {
         int n = (int) Math.ceil(show.length() / STEP) + 1;
@@ -72,6 +74,7 @@ final class Lens {
         }
         middle = new double[n];
         yard = new double[n];
+        jump = new boolean[n];
         List<Cue> cues = show.cues();
         int from = 0;
         for (int i = 1; i <= n; i++) {
@@ -79,6 +82,9 @@ final class Lens {
                 smooth(x, middle, from, i, 0.75);
                 smooth(s, yard, from, i, 0.9);
                 from = i;
+                if (i < n) {
+                    jump[i] = true;
+                }
             }
         }
         for (int i = 0; i < n; i++) {
@@ -112,11 +118,22 @@ final class Lens {
         }
     }
 
-    private static double at(double[] a, double t) {
+    private double at(double[] a, double t) {
         double i = Math.max(0, Math.min(a.length - 1, t / STEP));
         int k = (int) i;
         int n = Math.min(a.length - 1, k + 1);
-        return Math.abs(a[n] - a[k]) > 4 ? a[k] : a[k] + (a[n] - a[k]) * (i - k); // a jump stays a jump
+        return jump[n] ? a[k] : a[k] + (a[n] - a[k]) * (i - k);
+    }
+
+    /** Where the middle was {@code lag} seconds ago; after a jump, where it is now. */
+    double middle(double t, double lag) {
+        int now = (int) Math.max(0, Math.min(middle.length - 1, t / STEP));
+        for (int k = (int) Math.max(0, Math.min(middle.length - 1, (t - lag) / STEP)) + 1; k <= now; k++) {
+            if (jump[k]) {
+                return at(middle, t);
+            }
+        }
+        return at(middle, t - lag);
     }
 
     /** The yard line in the middle of the screen. */

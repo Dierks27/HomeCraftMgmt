@@ -196,6 +196,12 @@ public final class Picture {
 
     private double mid;
     private double s;
+    /**
+     * Everything glides after the camera by about this, seconds. Letters change at once, though: which yards there are is
+     * asked of the picture as it is seen, or a new one would flash up outside the frame.
+     */
+    private static final double LAG = 0.08;
+    private double shownMid;
 
     /** Along the screen, for a yard line. */
     private double sx(double x) {
@@ -212,6 +218,7 @@ public final class Picture {
         show.at(t, frame);
         mid = lens.middle(t);
         s = lens.yard(t);
+        shownMid = lens.middle(t, LAG);
         field();
         marks(t);
         men(t);
@@ -285,13 +292,13 @@ public final class Picture {
             tens[i].off();
             crowds[i].off();
         }
-        for (int ten = (int) Math.floor((left - 5) / 10); ten * 10 - 5 < right; ten++) {
-            letters(tens[Math.floorMod(ten, TENS)], ten, left, right, GRASSES);
-            letters(crowds[Math.floorMod(ten, TENS)], ten, left, right, PEOPLE);
+        for (int ten = (int) Math.floor((left - 7) / 10); ten * 10 - 7 < right; ten++) {
+            letters(tens[Math.floorMod(ten, TENS)], ten, GRASSES);
+            letters(crowds[Math.floorMod(ten, TENS)], ten, PEOPLE);
         }
         for (int i = 0; i < benches.length; i++) { // the hosts' bench, and the visitors'
             benches[i].off();
-            letters(benches[i], i < 2 ? 3 + i : 4 + i, left, right, i < 2 ? HOSTS : GUESTS);
+            letters(benches[i], i < 2 ? 3 + i : 4 + i, i < 2 ? HOSTS : GUESTS);
         }
     }
 
@@ -311,7 +318,7 @@ public final class Picture {
     private static final int GUESTS = 3;
 
     /** Ten yards of small marks (or of the crowd, or a bench) round a yard line, each yard a letter, none past the screen's edge. */
-    private void letters(Slot o, int ten, double left, double right, int kind) {
+    private void letters(Slot o, int ten, int kind) {
         boolean crowd = kind != GRASSES;
         int from = ten * 10 - 5;
         if (!crowd && (from >= 110 || from + 10 <= -10)) {
@@ -320,8 +327,9 @@ public final class Picture {
         StringBuilder b = new StringBuilder();
         StringBuilder over = new StringBuilder(crowd ? String.valueOf(FootballArt.BACK_TEN) : "");
         int seen = 0;
+        double half = WIDE / 2 / s + 0.8;
         for (int yard = from; yard < from + 10; yard++) {
-            boolean there = yard + 1 > left - 0.2 && yard < right + 0.2 && yard + 0.5 > left - 0.9 && yard + 0.5 < right + 0.9
+            boolean there = Math.abs(yard + 0.5 - shownMid) < half
                     && (crowd || yard >= -10 && yard < 110);
             if (there) {
                 b.append(kind == PEOPLE ? FootballArt.crowd(yard) : crowd ? FootballArt.bench(yard, false) : yard < 0 || yard >= 100 ? FootballArt.bare(yard) : FootballArt.grass(yard)).append(FootballArt.CLOSE);

@@ -175,6 +175,59 @@ class PictureTest {
         }
     }
 
+    /** New letters are there at once, but where they stand is still gliding: they must not come up outside the frame. */
+    @Test
+    void noYardFlashesUpOutsideTheFrame() throws Exception {
+        Tape t = tape("eagles_cardinals");
+        Picture picture = new Picture(t.home(), t.away());
+        double worst = 0;
+        String where = "";
+        double gap = 0;
+        for (Play p : t.plays()) {
+            Show show = Choreographer.show(p, null);
+            picture.play(Picture.ready(p, show, 0, 0));
+            Map<String, double[]> was = new java.util.HashMap<>();
+            for (double at = 0; at < show.length(); at += 0.1) {
+                double now = at;
+                picture.at(at);
+                if (show.cues().stream().anyMatch(c -> c.what() == com.dierks.homecraft.football.show.Cue.What.CUT && c.t() > now - 0.11 && c.t() <= now + 1e-9)) {
+                    was.clear(); // everything is there at once
+                }
+                double from = Picture.WIDE;
+                double to = 0;
+                for (Slot s : picture.slots()) {
+                    if (!s.on() || !(s.look() instanceof Look.Drawn d) || !s.name().startsWith("ten yards") && !s.name().startsWith("crowd") && !s.name().startsWith("bench")) {
+                        was.remove(s.name());
+                        continue;
+                    }
+                    double[] old = was.get(s.name());
+                    boolean glides = old != null && old[1] == s.which() && Math.abs(old[0] - s.x()) < 1.4;
+                    double x = glides ? old[0] : s.x();
+                    String yards = d.letters().replace(String.valueOf(com.dierks.homecraft.pack.FootballArt.CLOSE), "");
+                    double yard = s.w() * com.dierks.homecraft.pack.FootballArt.YARD / 2 / 40;
+                    for (int i = 0; i < yards.length(); i++) {
+                        if (yards.charAt(i) != com.dierks.homecraft.pack.FootballArt.EMPTY_YARD) {
+                            double out = Math.max(-(x + (i - 5) * yard), x + (i - 4) * yard - Picture.WIDE);
+                            if (out > worst) {
+                                worst = out;
+                                where = s.name() + " at " + at + " in " + p.text();
+                            }
+                            if (s.name().startsWith("crowd")) {
+                                from = Math.min(from, x + (i - 5) * yard);
+                                to = Math.max(to, x + (i - 4) * yard);
+                            }
+                        }
+                    }
+                    was.put(s.name(), new double[]{s.x(), s.which()});
+                }
+                gap = Math.max(gap, Math.max(from, Picture.WIDE - to));
+            }
+        }
+        // the frame hides 0.36 and a little more; behind a gap there is plain grass, for a tick
+        assertTrue(worst < 0.4, "out by " + worst + ": " + where);
+        assertTrue(gap < 0.25, "the crowd ends " + gap + " before the edge");
+    }
+
     @Test
     void everyTeamCanBeToldFromEveryOther() {
         Map<String, Kit> all = Kit.all();

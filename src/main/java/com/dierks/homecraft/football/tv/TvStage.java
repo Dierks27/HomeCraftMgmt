@@ -52,7 +52,7 @@ public final class TvStage {
     /** The picture's middle is this far before the wall when nothing says otherwise ({@link Slot#deep}). */
     private static final double BACK = 0.1;
     private static final double FRAME = 0.2;
-    private static final double FRAME_OUT = 0.3;
+    private static final double FRAME_OUT = 0.36;
     private static final double FRAME_IN = 0.08;
     private static final double POINT = 0.025;
 
@@ -125,7 +125,7 @@ public final class TvStage {
         block(at, Material.POLISHED_BLACKSTONE, w - i, -h + 0.06, 0.002, w + o, h - 0.06, FRAME, 9);
         // a thin bright lip under the picture and the little green light that says it is on
         block(at, Material.LIGHT_GRAY_CONCRETE, -w - o, -h - 0.2, FRAME, w + o, -h - 0.17, FRAME + 0.006, 12);
-        block(at, Material.LIME_CONCRETE, w + 0.08, -h - 0.1, FRAME, w + 0.14, -h - 0.04, FRAME + 0.008, 15);
+        block(at, Material.LIME_CONCRETE, w + 0.12, -h - 0.1, FRAME, w + 0.18, -h - 0.04, FRAME + 0.008, 15);
         for (Slot s : picture.slots()) {
             Up u = new Up();
             u.entity = wall.world.spawn(at, TextDisplay.class, e -> {

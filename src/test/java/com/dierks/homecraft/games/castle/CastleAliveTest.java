@@ -23,8 +23,7 @@ class CastleAliveTest {
 
     private Spot lady() {
         for (FakeStage.Standing s : stage.standing.values()) {
-            if (s.body != null && s.body.type() == EntityType.MANNEQUIN && s.body.outfit().contains("hat_princess")
-                    && "makena".equals(s.body.face())) {
+            if (s.body != null && s.body.type() == EntityType.MANNEQUIN && "thimble".equals(s.body.who())) {
                 return s.at;
             }
         }
@@ -306,13 +305,44 @@ class CastleAliveTest {
 
     /** The owner, of 0.70.0: "it looks like the teacup is part of her hat because it's not actually floating above" it. */
     @Test
-    void herThoughtFloatsClearOfTheTallestHat() {
-        double tip = com.dierks.homecraft.dressup.DressCatalog.ALL.stream()
-                .map(p -> com.dierks.homecraft.pack.DressArt.boxes(p.id())).flatMap(List::stream).mapToDouble(b -> b[4]).max()
-                .orElseThrow();
-        // a worn head model: 0.625 of an item, a player's own 15/16, its point (8, 8, 8) on the middle of the head
-        double top = (24 + 4) / 16.0 * 0.9375 + (tip - 8) / 16 * 0.625 * 0.9375;
-        assertTrue(top <= LadyThimble.HAT_TOP + 0.02, "the tallest thing on a head ends at " + top);
-        assertTrue(LadyThimble.OVER_HAT > top + 0.1, "her thought begins at " + LadyThimble.OVER_HAT);
+    void herThoughtFloatsClearOfHerHead() {
+        byte[] model = com.dierks.homecraft.pack.PeopleArt.files(java.util.Set.of(), java.util.Set.of())
+                .get("assets/hcm/models/item/people/person_thimble_head.json");
+        double top = 0;
+        for (com.google.gson.JsonElement e : com.google.gson.JsonParser.parseString(new String(model,
+                java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("elements")) {
+            top = Math.max(top, top(e.getAsJsonObject()));
+        }
+        top = (24 + 4 + top - 8) / 16 * 0.9375; // the model's middle is the head's, a figure is 15/16 of its pixels
+        assertTrue(top <= LadyThimble.TOP + 0.01 && top > LadyThimble.TOP - 0.1, "her hair and the wreath end at " + top);
+        assertTrue(LadyThimble.OVER_HEAD > top + 0.1, "her thought begins at " + LadyThimble.OVER_HEAD);
+        assertTrue(LadyThimble.body().outfit().stream().noneMatch(p -> com.dierks.homecraft.dressup.DressCatalog.get(p).kind()
+                == com.dierks.homecraft.dressup.Piece.Kind.HEAD), "and without the pack there is no hat to float over either");
+    }
+
+    /** How high a turned box of a model reaches. */
+    private static double top(com.google.gson.JsonObject box) {
+        double best = -99;
+        for (int i = 0; i < 8; i++) {
+            double[] v = new double[3];
+            double[] o = {8, 8, 8};
+            double[] turn = new double[3];
+            com.google.gson.JsonObject r = box.getAsJsonObject("rotation");
+            for (int k = 0; k < 3; k++) {
+                v[k] = box.getAsJsonArray((i >> k & 1) == 0 ? "from" : "to").get(k).getAsDouble();
+                if (r != null) {
+                    o[k] = r.getAsJsonArray("origin").get(k).getAsDouble();
+                    turn[k] = Math.toRadians(r.get("xyz".substring(k, k + 1)).getAsDouble());
+                }
+            }
+            double x = v[0] - o[0];
+            double y = v[1] - o[1];
+            double z = v[2] - o[2];
+            double y1 = y * Math.cos(turn[0]) - z * Math.sin(turn[0]);
+            double z1 = y * Math.sin(turn[0]) + z * Math.cos(turn[0]);
+            double x1 = x * Math.cos(turn[1]) + z1 * Math.sin(turn[1]);
+            best = Math.max(best, o[1] + x1 * Math.sin(turn[2]) + y1 * Math.cos(turn[2]));
+        }
+        return best;
     }
 }

@@ -598,6 +598,45 @@ final class SkirtArt {
         return "{\"textures\":{\"particle\":\"" + tex + "\",\"s\":\"" + tex + "\"},\"elements\":[" + el + "]}\n";
     }
 
+    // ---- a plain skirt -------------------------------------------------------------------------------------------------
+
+    /** A plain skirt's cloth and its hem on the sheet: where their rows begin, and how many there are. */
+    static final int CLOTH_ROWS = 34;
+    static final int HEM = LACE;
+    static final int HEM_ROWS = LACE_ROWS;
+    /** Less wide than the dresses', and down to the ankles. */
+    private static final Bell SLENDER = bell(level(4.7, 2.7, 3.6, -1.5), level(5.5, 3.7, 3.2, -3.2),
+            level(6.3, 4.8, 2.8, -5.3), level(7.6, 6.5, 2.5, -9.1), level(8.4, 7.5, 2.4, -11.9));
+    private static final Layer[] SIMPLE = {
+            new Layer(0.3, 0.2, new double[]{0, T[1], T[2], EDGE, 0.97}, new int[]{0, 5, 11, 25, CLOTH_ROWS}),
+            new Layer(-0.3, 0.12, new double[]{0.86, 1.06}, new int[]{HEM, HEM + HEM_ROWS})};
+
+    /**
+     * A plain skirt: one cloth from the waist to the ankles and a hem under it, no bow and no tails, for a sheet of its own at
+     * {@code tex}. Its four columns there are as the dresses' ({@link #COL}): a proud panel, one standing back, the {@code own}
+     * panel's, and the lining.
+     *
+     * @param own the one panel that has something of its own on it: 0 is before her, 3 at her right
+     */
+    static String plain(String tex, boolean seated, int own) {
+        StringBuilder el = new StringBuilder();
+        for (Layer layer : SIMPLE) {
+            for (int i = 0; i < SIDES; i++) {
+                int column = i == own ? PLAIN : i % 2 == 0 ? PROUD : BACK;
+                for (int k = 1; k < layer.t.length; k++) {
+                    panel(el, seated ? SEATED_BELL : SLENDER, layer, i, k, column);
+                }
+            }
+        }
+        String under = uv(LINING * COL + 6, 2, LINING * COL + 10, 6);
+        plain(el, 5, -2.8, -1.55, -3, 3, under);
+        if (seated) {
+            plain(el, 6.7, -5.2, -2.95, -4, 7, under);
+            plain(el, 6.6, -4.6, -0.4, -8.4, -3.5, under);
+        }
+        return "{\"textures\":{\"particle\":\"" + tex + "\",\"s\":\"" + tex + "\"},\"elements\":[" + el + "]}\n";
+    }
+
     /** A box of plain cloth under a skirt: {@code halfX} to either side, from low to high, from front to back. */
     private static void plain(StringBuilder el, double halfX, double low, double high, double front, double back, String cloth) {
         String[] all = sides(cloth, 2);
@@ -608,6 +647,10 @@ final class SkirtArt {
     }
 
     private static void panel(StringBuilder el, Bell bell, Layer layer, int i, int k) {
+        panel(el, bell, layer, i, k, i % 2 != 0 ? BACK : i == SIDES / 2 ? PLAIN : PROUD); // no motif under the bow
+    }
+
+    private static void panel(StringBuilder el, Bell bell, Layer layer, int i, int k, int column) {
         boolean proud = i % 2 == 0;
         double shift = layer.out + (proud ? layer.pleat : -layer.pleat);
         P top = bell.middle(i, layer.t[k - 1], shift);
@@ -623,7 +666,7 @@ final class SkirtArt {
         if (out.x() * low.x() + out.z() * low.z() < 0 && out.y() < 0.7) { // over a lap it may look straight up
             throw new IllegalStateException("a panel inside out");
         }
-        int u = (!proud ? BACK : i == SIDES / 2 ? PLAIN : PROUD) * COL; // no motif under the bow
+        int u = column * COL;
         double half = half(layer, layer.v[k] - layer.v[0]);
         double u0 = COL / 2.0 - half;
         double u1 = COL / 2.0 + half;

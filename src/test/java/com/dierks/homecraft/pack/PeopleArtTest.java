@@ -209,4 +209,64 @@ class PeopleArtTest {
         assertTrue(PeopleArt.leftOut(Set.of(), mine).contains(skin));
         assertFalse(PeopleArt.files(Set.of("person_santa_head"), Set.of()).containsKey(PeopleArt.modelPath("person_santa_head")));
     }
+
+    private static double light(int rgb) {
+        double[] c = {rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255};
+        for (int i = 0; i < 3; i++) {
+            c[i] = c[i] / 255 <= 0.03928 ? c[i] / 255 / 12.92 : Math.pow((c[i] / 255 + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    }
+
+    private static double contrast(int a, int b) {
+        double x = light(a);
+        double y = light(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+
+    /** Lady Thimble's face is drawn as every face one likes is: dark eyes on a light face, and both look the same way. */
+    @Test
+    void ladyThimblesEyesAreTheDarkThingInHerFace() {
+        int[] face = FaceArt.front(PeopleArt.made(People.THIMBLE).skin());
+        int dark = 0;
+        for (int y = 6; y <= 10; y++) {
+            for (int x = 1; x <= 6; x++) {
+                int left = face[y * 16 + x] & 0xFFFFFF;
+                int right = face[y * 16 + 15 - x] & 0xFFFFFF;
+                boolean light = left == 0xFFFFFF || right == 0xFFFFFF;
+                assertTrue(light || y == 9 || left == right, "both eyes are alike at " + x + ", " + y);
+                dark += contrast(left, ThimbleArt.SKIN) >= 7 ? 1 : 0;
+            }
+        }
+        assertTrue(dark >= 8, "dark enough to be seen across the hall: " + dark);
+        assertEquals(face[8 * 16 + 3], face[8 * 16 + 11], "the light in both is in the same place");
+        assertEquals(0xFFFFFF, face[8 * 16 + 3] & 0xFFFFFF);
+    }
+
+    /** Two braids, the same on both sides, before her and clear of her arms, and long hair behind: on her body, not her head. */
+    @Test
+    void ladyThimblesHairHangsOnHerBody() {
+        JsonArray boxes = json(PeopleArt.modelPath(ThimbleArt.SKIRT + SkirtArt.BAND)).getAsJsonArray("elements");
+        int right = 0;
+        int left = 0;
+        double low = 99;
+        for (JsonElement e : boxes) {
+            double[] a = MachineView.vec(e.getAsJsonObject().getAsJsonArray("from"));
+            double[] b = MachineView.vec(e.getAsJsonObject().getAsJsonArray("to"));
+            double x = (a[0] + b[0]) / 2 - 8;
+            double z = (a[2] + b[2]) / 2 - 8;
+            if (z < -3) {
+                assertTrue(Math.abs(x) < 4.4, "a braid is before her, not before her arm: " + e);
+                right += x > 0 ? 1 : 0;
+                left += x < 0 ? 1 : 0;
+            } else if (z > 3) {
+                low = Math.min(low, a[1] - 8);
+            }
+        }
+        assertTrue(right > 20 && right == left, right + " and " + left);
+        assertTrue(low < -1 && low > -3, "down to the lower back, not over the skirt: " + low);
+        for (Sculpt.Box b : PeopleArt.made(People.THIMBLE).head().boxes()) {
+            assertTrue(b.y0() > -3, "what turns with her head ends at the neck: " + b);
+        }
+    }
 }

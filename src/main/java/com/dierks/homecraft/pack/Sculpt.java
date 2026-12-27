@@ -238,6 +238,11 @@ final class Sculpt {
 
     private static final double REACH = 33;
 
+    /** Where what is added now is in full light from. */
+    Light shines() {
+        return light;
+    }
+
     /** A box from corner to corner. */
     Sculpt box(double x0, double y0, double z0, double x1, double y1, double z1, int stuff) {
         boxes.add(new Box(Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1), Math.max(x0, x1), Math.max(y0, y1),
@@ -408,6 +413,15 @@ final class Sculpt {
         box(x - w / 2, y1 + h * 0.36, z - d / 2, x + w / 2, y0, z + d / 2, stuff);
         box(x + out * 0.4 - w * 0.43, y1 + h * 0.14, z - d * 0.42, x + out * 0.4 + w * 0.43, y1 + h * 0.38, z + d / 2, stuff);
         return box(x + out - w * 0.28, y1, z - d * 0.32, x + out + w * 0.28, y1 + h * 0.16, z + d / 2, stuff);
+    }
+
+    /**
+     * What is added from now on has tops and undersides of this stuff, or, below 0, of its own again. On a box that leans back by
+     * more than half a right angle the underside is what looks to the front, in the shade: a lighter stuff there is the same hair.
+     */
+    Sculpt ends(int stuff) {
+        ends = stuff;
+        return this;
     }
 
     /** Something round that goes along a line: x, y and half its width at each place. A hat's soft tip, a braid's rope. */

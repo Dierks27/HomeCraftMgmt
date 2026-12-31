@@ -717,7 +717,7 @@ public final class Picture {
     private boolean holds(int man) {
         Body b = frame.body[man];
         return frame.holder >= 0 && (b == Body.WRAPPING || b == Body.FALLING || b == Body.DOWN || b == Body.RISING)
-                && Math.hypot(frame.x[man] - frame.x[frame.holder], frame.z[man] - frame.z[frame.holder]) < 2.4;
+                && Math.hypot(frame.x[man] - frame.x[frame.holder], frame.z[man] - frame.z[frame.holder]) < FIRST - 0.3; // farther off he would come before him again
     }
 
     private void referees(double t) {

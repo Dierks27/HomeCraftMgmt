@@ -552,7 +552,7 @@ final class Moves {
         double dr = d.r[i] - d.r[at];
         double apart = Math.max(0.1, Math.hypot(du, dr));
         boolean behind = du * d.vu[at] + dr * d.vr[at] < -0.4 * d.speed(at);
-        double most = Drill.GRIP + 0.1 + Math.max(0, Math.min(behind ? 1 : 3.1, (left - 0.1) * 4.4));
+        double most = left < 0.4 ? 0 : Math.min(behind ? 2.3 : 4.4, 1.75 + (left - 0.4) * 4.6);
         if (apart < most) {
             double out = Math.min(4.5, (most - apart) * 5);
             d.stop(i);
@@ -576,11 +576,19 @@ final class Moves {
                 d.lean(i, (gu - d.u[i]) / far * v, (gr - d.r[i]) / far * v);
                 keepsOff(d, i, at, left);
             }
+            if (left < 0.55 && left > -0.45) {
+                // Beside him now, on the inside, going the way he goes, and nearer and nearer.
+                double off = Drill.GRIP + 0.08 + Math.max(0, left - 0.2) * 2;
+                double to = Math.max(-26.4, Math.min(26.4, d.r[at] + d.vr[at] * 0.05 - Math.signum(r) * off)); // no farther than the line himself
+                d.stop(i);
+                d.lean(i, d.vu[at] + (d.u[at] - d.u[i]) * 6, d.vr[at] * (Math.abs(to) > 26.3 ? 0 : 1) + (to - d.r[i]) * 6);
+                far = 0;
+            }
             d.look(i, d.u[at], d.r[at]);
             d.reaches(i);
-            d.pushOff(i, 30);
+            d.pushOff(i, far > 0 ? 30 : 45);
             d.give(i, 0.12);
-            if (left < 0.3 && left > -0.5) {
+            if (t > when - 0.3 && t < when + 0.5) {
                 d.body[i] = Body.BLOCKING;
             }
         };

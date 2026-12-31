@@ -889,7 +889,9 @@ final class Director {
             carry(thief, f[0], d.r[thief] * 0.7, End.FUMBLE, null, false, RUN);
             return;
         }
-        carry(thief, x1, clamp(d.r[thief] * 0.6 + (rng.nextDouble() - 0.5) * 16, -23, 23), w.over, null, false, RUN);
+        // Nothing gained: he goes down where he has it, and doesn't run across the field first.
+        double across = 2.5 + Math.abs(x1 - d.u[thief]) * 1.6;
+        carry(thief, x1, clamp(clamp(d.r[thief] * 0.6 + (rng.nextDouble() - 0.5) * 16, d.r[thief] - across, d.r[thief] + across), -23, 23), w.over, null, false, RUN);
     }
 
     private void sack() {

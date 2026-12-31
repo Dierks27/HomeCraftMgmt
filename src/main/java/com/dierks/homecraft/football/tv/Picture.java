@@ -399,6 +399,10 @@ public final class Picture {
                 }
             }
         }
+        if (card != null) { // no name looks out from behind it
+            tag.off();
+            arrow.off();
+        }
         strip(t);
         sentence(t);
         card();

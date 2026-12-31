@@ -28,7 +28,7 @@ public final class Choreographer {
     private static final double AVERAGE = 24;
     private static final double BALL = 62;
     private static final double IDLE = 2.0;
-    /** So long they stroll about while nobody knows the next play, seconds; after that they only stand there. */
+    /** So long they stroll about while nobody knows the next play, seconds; then it takes another {@link #strolling}. */
     private static final double LINGERS = 100;
 
     private Choreographer() {
@@ -67,6 +67,12 @@ public final class Choreographer {
             director.d.play(false);
         }
         return scenes(next, director, before, false);
+    }
+
+    /** They have come together already and the break goes on: the huddle stays, the others stroll about from where they are. */
+    public static Show strolling(Stance before, String id) {
+        Show.Act walk = Between.linger(standing(before, 1), LINGERS, seed(id));
+        return new Show(List.of(walk), List.of(), Drill.DT, walk.length(), -1, before.offense, false);
     }
 
     private static Show acted(Play play, Stance before) {
@@ -339,6 +345,10 @@ public final class Choreographer {
         }
         // All as it was: also who holds the ball, and who still lies there.
         int n = (int) Math.round(IDLE / Drill.DT) + 1;
+        return new Show(List.of(standing(before, n)), List.of(), (n - 1) * Drill.DT, -1, before.offense);
+    }
+
+    private static Show.Act standing(Stance before, int n) {
         float[] x = new float[n * Drill.ALL];
         float[] z = new float[n * Drill.ALL];
         float[] heading = new float[n * Drill.ALL];
@@ -357,8 +367,7 @@ public final class Choreographer {
             ball.holder()[k] = (byte) before.holder;
             ball.name()[k] = before.name;
         }
-        Show.Act act = new Show.Act(0, n, x, z, heading, heading, body, before.role.clone(), before.place.clone(), before.named.clone(), ball);
-        return new Show(List.of(act), List.of(), (n - 1) * Drill.DT, -1, before.offense);
+        return new Show.Act(0, n, x, z, heading, heading, body, before.role.clone(), before.place.clone(), before.named.clone(), ball);
     }
 
     /** Chances out of the play's id, the same everywhere and always. */

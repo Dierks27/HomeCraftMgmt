@@ -525,10 +525,13 @@ final class EmoteAct {
      * from the front fills the picture from there.
      */
     private boolean lingers(Particle what, Location at) {
-        int lives = what == Particle.END_ROD ? 60 : what == Particle.NOTE ? 10 : 36;
+        int lives = what == Particle.END_ROD ? 60 : what == Particle.FIREWORK ? 48 : what == Particle.NOTE ? 10 : 36;
+        if (body.length() + GLIDE - m >= lives) {
+            return false;
+        }
         Vector way = at.toVector().subtract(player.getEyeLocation().toVector());
-        return body.length() + GLIDE - m < lives && way.lengthSquared() < 9
-                && way.angle(player.getLocation().getDirection()) < Math.toRadians(65);
+        return way.lengthSquared() < 9 && (what == Particle.FIREWORK // it sinks from over the head
+                || way.angle(player.getLocation().getDirection()) < Math.toRadians(65));
     }
 
     void sound(Sound what, double volume, double pitch) {

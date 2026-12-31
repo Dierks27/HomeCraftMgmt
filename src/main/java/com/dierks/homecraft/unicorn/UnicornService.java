@@ -1028,7 +1028,7 @@ public final class UnicornService implements Listener {
         UnicornGlide.Now now = o.glide.tick(h, rider, settings);
         if (rider != null) {
             throughFire(o, h, rider);
-            if (settings.glide() && o.glide.heldUp() && !o.glide.gliding() && h.isOnGround() && ticks % 4 == 0) {
+            if (settings.glide() && o.glide.heldUp() && !o.glide.gliding() && h.isOnGround() && ticks % 6 == 0) {
                 throughLeaves(o, h, rider);
             }
         }

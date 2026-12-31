@@ -20,6 +20,9 @@ final class LeafHop {
         Is at(int x, int y, int z);
     }
 
+    /** Straight on first, then more and more to a side (degrees): a trunk stands in the middle of its leaves. */
+    private static final int[] ASIDE = {0, 25, -25, 50, -50, 70, -70};
+
     record Place(double x, double y, double z) {
     }
 
@@ -36,9 +39,25 @@ final class LeafHop {
 
     /**
      * The first free place behind the leaves before a unicorn that stands at {@code x}, {@code y}, {@code z} and wants to go
-     * along {@code dx}, {@code dz} (of length 1), up to {@code climb} blocks higher than here; or null.
+     * along {@code dx}, {@code dz} (of length 1), up to {@code climb} blocks higher than here; or null. Best one with room for
+     * its rider's head too, or else one where they duck.
      */
     static Place behind(Wood wood, double x, double y, double z, double dx, double dz, int climb) {
+        for (int high : new int[]{HIGH, LOW}) {
+            for (int aside : ASIDE) {
+                double a = Math.toRadians(aside);
+                double cos = Math.cos(a);
+                double sin = Math.sin(a);
+                Place p = straight(wood, x, y, z, dx * cos - dz * sin, dx * sin + dz * cos, climb, high);
+                if (p != null) {
+                    return p;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static Place straight(Wood wood, double x, double y, double z, double dx, double dz, int climb, int high) {
         int feet = (int) Math.floor(y + 0.05);
         Place best = null;
         double least = FAR + 1;
@@ -52,7 +71,7 @@ final class LeafHop {
                 double px = x + dx * far;
                 double pz = z + dz * far;
                 leaves = add(leaves, room(wood, px, at, pz, LOW));
-                if (leaves > 0 && room(wood, px, at, pz, HIGH) == 0 && wood.at(floor(px), at - 1, floor(pz)) != Is.FREE) {
+                if (leaves > 0 && room(wood, px, at, pz, high) == 0 && wood.at(floor(px), at - 1, floor(pz)) != Is.FREE) {
                     least = far;
                     best = new Place(px, at, pz);
                 }

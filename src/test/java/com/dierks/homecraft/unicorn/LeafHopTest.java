@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A slope or a flat wood as rows of letters from above to below, one letter a block along x: '#' ground, 'l' leaves, ' ' air. */
 class LeafHopTest {
@@ -52,6 +53,17 @@ class LeafHopTest {
                 "###########"));
         assertNotNull(p);
         assertEquals(3, p.y());
+    }
+
+    /** The trunk in the middle of the leaves is gone round. */
+    @Test
+    void pastATrunk() {
+        LeafHop.Wood w = (x, y, z) -> y <= 0 ? Is.STOPS : x >= 4 && x <= 6 && z >= -2 && z <= 3
+                ? x == 5 && z == 0 ? Is.STOPS : Is.LEAVES : Is.FREE;
+        LeafHop.Place p = LeafHop.behind(w, 2.5, 1, 0.5, 1, 0, 2);
+        assertNotNull(p);
+        assertEquals(1, p.y());
+        assertTrue(p.x() > 3.5 && Math.abs(p.z() - 0.5) > 1, "on, and past it: " + p);
     }
 
     @Test

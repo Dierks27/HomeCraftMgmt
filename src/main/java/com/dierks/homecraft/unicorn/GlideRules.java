@@ -46,7 +46,7 @@ public final class GlideRules {
     static final double LEAST = 0.0032;
     /** Falling slower than this much of its pace it weighs this much more, until it falls properly again. */
     static final double SLOW = 0.4;
-    static final double HEAVIER = 4;
+    static final double HEAVIER = 3;
     /** Nearer to the ground than this (blocks) for so many ticks it has landed, whatever its rider's game says. */
     static final double DOWN = 0.1;
     static final int DOWN_FOR = 3;
@@ -56,6 +56,8 @@ public final class GlideRules {
     /** Who has stood on something for this long (ticks) has come down, and falls as anybody does from then on. */
     static final int RESTS = 40;
 
+    /** Falling this much quicker than its pace the wings catch the air once more. */
+    static final double QUICK = 1.8;
     /** The wings catch the air in this many steps. */
     static final int STEPS = 3;
 
@@ -86,7 +88,8 @@ public final class GlideRules {
      * What hardly falls falls sooner, and what is thrown up (by a blast, a gust) is as heavy as any horse.
      *
      * @param wall it is held up by something before it
-     * @param fall how fast it falls now (blocks a tick; a rise is less than 0)
+     * @param fall how fast it has been falling (blocks a tick; a rise is less than 0): over half a second or so, because now
+     *             and then a server hears nothing of it for some ticks and then of all of them at once
      */
     static double gravity(double down, boolean forward, boolean wall, double fall) {
         if (fall < -0.01) {

@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
@@ -177,7 +178,7 @@ public final class PeopleArt {
             model(out, p.bodyModel(), m.body());
             model(out, p.handModel(), m.hand());
             Map<String, List<String>> assets = new LinkedHashMap<>();
-            for (Map.Entry<String, Tex> l : m.layers().entrySet()) {
+            for (Map.Entry<String, Tex> l : new TreeMap<>(m.layers()).entrySet()) { // (Map.of has another order after every start)
                 int cut = l.getKey().indexOf('/');
                 String asset = l.getKey().substring(cut + 1);
                 out.add(new PackFile(DressArt.layerPath(l.getKey().substring(0, cut), asset),
@@ -187,8 +188,8 @@ public final class PeopleArt {
             }
             assets.forEach((asset, layers) -> out.add(new PackFile(DressArt.equipmentPath(asset),
                     utf8("{\"layers\":{" + String.join(",", layers) + "}}\n"), null, What.PATH)));
-            m.more().forEach((name, json) -> more(out, m.more(), name, json));
-            m.sheets().forEach((name, png) -> out.add(new PackFile(sheetPath(name), png, null, What.PATH)));
+            new TreeMap<>(m.more()).forEach((name, json) -> more(out, m.more(), name, json));
+            new TreeMap<>(m.sheets()).forEach((name, png) -> out.add(new PackFile(sheetPath(name), png, null, What.PATH)));
         }
         a = Collections.unmodifiableList(out);
         all = a;

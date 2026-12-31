@@ -23,9 +23,11 @@ public enum Emote {
     LAUGH("laugh", "Laugh", Material.SLIME_BALL),
     FIVE("highfive", "High Five", Material.RABBIT_FOOT),
     HUG("hug", "Hug", Material.CAKE),
-    // not to be picked: what a skirt makes of a bow, and how a kiss is caught
+    // not to be picked: what a skirt makes of a bow, how a kiss is caught, and a hug alone
     CURTSY("curtsy", "Curtsy", Material.GOLDEN_HELMET),
-    CATCH("catch", "Catch", Material.POPPY);
+    CATCH("catch", "Catch", Material.POPPY),
+    /** A hug nobody came for: the arms close round oneself. */
+    SNUG("snug", "Hug Yourself", Material.CAKE);
 
     private final String id;
     private final String title;
@@ -54,7 +56,7 @@ public enum Emote {
 
     /** Whether it is on the screen and in the command. */
     public boolean picked() {
-        return this != CURTSY && this != CATCH;
+        return this != CURTSY && this != CATCH && this != SNUG;
     }
 
     /** Whether it takes two: it is held out until somebody comes. */
@@ -63,7 +65,7 @@ public enum Emote {
     }
 
     /** What it is for somebody in a skirt, or not. */
-    Emote dressed(boolean skirt) {
+    public Emote dressed(boolean skirt) {
         return this == BOW && skirt ? CURTSY : this;
     }
 

@@ -31,7 +31,9 @@ public final class Pose {
         R_LEG("Ra"), R_LEG_OUT("Rs"), R_KNEE("Rk"),
         L_LEG("La"), L_LEG_OUT("Ls"), L_KNEE("Lk"),
         /** How much bigger an upper arm is: a muscle. */
-        R_BIG("Rb"), L_BIG("Lb");
+        R_BIG("Rb"), L_BIG("Lb"),
+        /** How far a wide skirt swings out: 0 to 1. */
+        FLARE("fl");
 
         final String word;
 
@@ -55,6 +57,10 @@ public final class Pose {
 
         boolean right() {
             return name().endsWith("_R");
+        }
+
+        boolean arm() {
+            return this == ARM_R || this == ARM_L || this == FORE_R || this == FORE_L;
         }
     }
 

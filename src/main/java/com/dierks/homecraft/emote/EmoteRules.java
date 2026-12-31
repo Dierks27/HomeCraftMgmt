@@ -5,6 +5,15 @@ public final class EmoteRules {
 
     /** So long after one ended the next may begin (ms): enough that nobody hammers it, too short to notice. */
     public static final long PAUSE_MS = 1_000;
+    /** Two swaps within so many ticks are one word: the pictures, please. */
+    static final int TWICE = 12;
+    /**
+     * A key to crouch or walk counts only after so many ticks: a client lets go of every key when a screen opens, and presses
+     * those that are still held again when it closes. (Whoever really walks off is noticed by where they are.)
+     */
+    static final int SETTLED = 10;
+    /** Whoever was drawn into a high five or a hug by standing there is let be for so many ticks: a tap still counts. */
+    static final int LET_BE = 100;
 
     /** Why not. */
     public enum No {
@@ -45,6 +54,11 @@ public final class EmoteRules {
      */
     record Now(boolean here, boolean game, boolean hides, boolean riding, boolean wet, boolean flying, boolean ground,
                boolean window, boolean monster, boolean busy, long sinceEnd) {
+
+        /** The same without the pause: whoever just waved may be hugged at once. */
+        Now rested() {
+            return new Now(here, game, hides, riding, wet, flying, ground, window, monster, busy, Long.MAX_VALUE);
+        }
     }
 
     private EmoteRules() {
@@ -80,5 +94,15 @@ public final class EmoteRules {
      */
     static boolean opens(boolean emptyHands, boolean sneaking, boolean visit) {
         return visit || sneaking || emptyHands;
+    }
+
+    /**
+     * Whether this swap and the last one are one word. Two swaps leave everything in the hand it was in, so whoever holds
+     * something gets the pictures by pressing the key twice, and nothing has changed its place.
+     *
+     * @param last when they swapped last, or null; both on the same clock
+     */
+    static boolean twice(Long last, long now) {
+        return last != null && now - last <= TWICE;
     }
 }

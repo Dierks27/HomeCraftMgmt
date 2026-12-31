@@ -19,9 +19,9 @@ final class EmoteBeats {
                 if (m == 11 || m == 19 || m == 27) {
                     a.sound(Sound.ENTITY_ARMOR_STAND_HIT, 0.4, 0.7);
                     a.sound(Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 0.6, m == 11 ? 1.0 : m == 19 ? 1.2 : 1.5);
-                    for (int side = -1; side <= 1; side += 2) {
-                        a.glitter(Particle.WAX_OFF, a.at(side * 0.62, 1.55, 0.05), 5, 0.12, 0.14, 0.12, 0);
-                    }
+                    // one glint, beside the fist and never on it: the muscle is what there is to see
+                    int side = m == 27 ? -1 : 1;
+                    a.glitter(Particle.WAX_OFF, a.at(side * 0.95, 2.0, 0), 2, 0.07, 0.12, 0.05, 0);
                     a.swing(true);
                 }
             }
@@ -54,10 +54,10 @@ final class EmoteBeats {
                 }
             }
             case CLAP -> {
-                if (m >= 8 && m <= 38 && (m - 8) % 6 == 0) {
+                if (m >= 10 && m <= 42 && (m - 10) % 8 == 0) { // a tick later than the hands are told to: so they are seen to meet
                     a.sound(Sound.ENTITY_PLAYER_ATTACK_NODAMAGE, 0.4, 1.9);
                     a.sound(Sound.BLOCK_WOODEN_BUTTON_CLICK_ON, 0.3, 1.5);
-                    a.glitter(Particle.WAX_OFF, a.at(0, 1.25, 0.55), 2, 0.1, 0.1, 0.1, 0);
+                    a.glitter(Particle.WAX_OFF, a.at(m % 16 == 2 ? 0.45 : -0.45, 1.5, 0.5), 1, 0.06, 0.1, 0.05, 0); // it flies off
                     a.swing(true);
                 }
             }
@@ -80,8 +80,8 @@ final class EmoteBeats {
                 }
             }
             case DANCE -> {
-                if (m >= 5 && m <= 52 && m % 5 == 0) {
-                    int beat = m / 5;
+                if (m >= 6 && m <= 66 && m % 6 == 0) {
+                    int beat = m / 6;
                     a.sound(Sound.BLOCK_NOTE_BLOCK_BASS, 0.5, beat % 2 == 0 ? 0.8 : 1.2);
                     a.sound(Sound.BLOCK_NOTE_BLOCK_HAT, 0.35, 1.2);
                     if (beat % 2 == 1) {
@@ -92,9 +92,12 @@ final class EmoteBeats {
                 }
             }
             case LAUGH -> {
-                if (m == 9 || m == 15 || m == 28 || m == 34 || m == 40) {
+                if (m == 7 || m == 13 || m == 19 || m == 28 || m == 34 || m == 40) {
                     a.sound(Sound.ENTITY_VILLAGER_YES, 0.5, m < 20 ? 1.6 : 1.8);
-                    a.glitter(Particle.HAPPY_VILLAGER, a.at(0, 2.05, 0.1), 2, 0.3, 0.1, 0.2, 0);
+                    a.swing(false);
+                }
+                if (m == 29 || m == 35 || m == 41) { // a hand on the knee
+                    a.sound(Sound.ENTITY_PLAYER_ATTACK_NODAMAGE, 0.3, 1.3);
                 }
             }
             case FIVE -> {
@@ -114,8 +117,16 @@ final class EmoteBeats {
                     a.sound(Sound.BLOCK_NOTE_BLOCK_CHIME, 0.4, 1.4);
                 }
                 if ((m == 18 || m == 26) && first(a)) {
-                    all.everybody(a, Particle.HEART, middle(a, 2.15), a.pair == null ? 1 : 2, 0.25, 0.1, 0.25, 0);
+                    all.everybody(a, Particle.HEART, middle(a, 2.15), 2, 0.25, 0.1, 0.25, 0);
                     a.swing(true);
+                }
+            }
+            case SNUG -> {
+                if (m == 17) {
+                    a.sound(Sound.ENTITY_CAT_PURR, 0.5, 1.3);
+                }
+                if (m == 17 || m == 27) {
+                    a.glitter(Particle.HEART, a.at(m == 17 ? 0.35 : -0.35, 2.25, 0), 1, 0.05, 0.05, 0.05, 0);
                 }
             }
             case CATCH -> {

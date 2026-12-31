@@ -89,6 +89,9 @@ final class EmoteAct {
     /** Oneself for the view from behind (F5), out of the picture otherwise. */
     private Body behind;
     final Unseen unseen;
+    private final EmoteTold told;
+    /** At this tick what they have in their hands and on is taken out of the picture once more. */
+    private int bare = -1;
     /** Who sees the figure, and since when; and who has no pack: they see the real one swing an arm. */
     private final Map<UUID, Integer> watch = new HashMap<>();
     private final Map<UUID, Integer> plain = new HashMap<>();
@@ -101,6 +104,8 @@ final class EmoteAct {
     private int waited;
     /** Nobody came. */
     boolean alone;
+    /** They didn't ask: they stood there when somebody held it out. */
+    boolean drawnIn;
     Pair pair;
     /** Who has stood close and face to face, for how long. */
     UUID near;
@@ -126,7 +131,8 @@ final class EmoteAct {
         this.own = player == null ? Own.NONE : own;
         this.start = stance(0);
         this.now = start;
-        this.unseen = new Unseen(new EmoteTold(all, who));
+        this.told = new EmoteTold(all, who);
+        this.unseen = new Unseen(told);
         if (look != null) {
             Location feet = stands.clone();
             feet.setYaw(turned);
@@ -189,6 +195,15 @@ final class EmoteAct {
                 unseen.gone(e.getKey());
             }
         }
+        if (told.changed()) { // they picked something up: it would hang in the air
+            bare = t + 3; // when the server has told everybody of it
+        }
+        if (t == bare) {
+            unseen.bare();
+            if (player != null && (away || handless())) {
+                all.hand(player, false);
+            }
+        }
         if (t == START) {
             view();
         } else if (player != null && away && !all.camera().isAway(player.getUniqueId())) {
@@ -203,9 +218,12 @@ final class EmoteAct {
             int glide = t == START ? 0 : GLIDE;
             if (figure != null) {
                 figure.pose(now, glide);
+                figure.face(EmoteMoves.face(emote, m));
             }
             if (arms != null) {
-                arms.pose(EmoteMoves.hands(emote).at(m), glide);
+                Pose own = EmoteMoves.hands(emote).at(m);
+                arms.pose(waits() ? EmoteMoves.asking(emote, own, waited) : own, glide);
+                arms.eyes(player.getEyeLocation()); // they may crouch now, or not any more
                 behind.move(back(), STEP);
                 behind.pose(now.plus(Joint.YAW, Pairs.turn(turned, player.getLocation().getYaw())), glide);
             }
@@ -237,13 +255,11 @@ final class EmoteAct {
     /** Nobody came: the hand that is up waves, and the open arms close round themselves. */
     private void nobody() {
         alone = true;
-        if (emote == Emote.FIVE) {
-            before = now;
-            since = t;
-            emote = Emote.WAVE;
-            body = EmoteMoves.body(emote);
-            m = 6;
-        }
+        before = now;
+        since = t;
+        m = emote == Emote.FIVE ? 6 : EmoteMoves.offer(Emote.HUG);
+        emote = emote == Emote.FIVE ? Emote.WAVE : Emote.SNUG;
+        body = EmoteMoves.body(emote);
     }
 
     /** They do it together from now on. */
@@ -255,8 +271,7 @@ final class EmoteAct {
     private Pose pose(long clock) {
         Pose p = body.at(m).sitting(sits);
         if (waits()) { // they don't stand like a statue
-            p = p.plus(Joint.SIDE, 3 * Math.sin(waited * 0.22)).plus(Joint.HEAD_TILT, 5 * Math.sin(waited * 0.22))
-                    .plus(Joint.HOP, 0.5 * Math.abs(Math.sin(waited * 0.3)));
+            p = EmoteMoves.asking(emote, p, waited);
         }
         if (before != null) {
             double k = EmoteMoves.soft((t - since) / 5.0);
@@ -328,7 +343,7 @@ final class EmoteAct {
     void forget(UUID viewer) {
         watch.remove(viewer);
         plain.remove(viewer);
-        unseen.anew(viewer);
+        unseen.left(viewer);
     }
 
     /** Their own view of it begins. */
@@ -500,9 +515,20 @@ final class EmoteAct {
         for (Player p : others()) {
             p.spawnParticle(what, at, n, dx, dy, dz, speed);
         }
-        if (away) {
+        if (away && !lingers(what, at)) {
             player.spawnParticle(what, at, n, dx, dy, dz, speed);
         }
+    }
+
+    /**
+     * Whether it would still hang there when their eyes are back in their head, and right before them: a sparkle that is small
+     * from the front fills the picture from there.
+     */
+    private boolean lingers(Particle what, Location at) {
+        int lives = what == Particle.END_ROD ? 60 : what == Particle.NOTE ? 10 : 36;
+        Vector way = at.toVector().subtract(player.getEyeLocation().toVector());
+        return body.length() + GLIDE - m < lives && way.lengthSquared() < 9
+                && way.angle(player.getLocation().getDirection()) < Math.toRadians(65);
     }
 
     void sound(Sound what, double volume, double pitch) {
@@ -547,16 +573,17 @@ final class EmoteAct {
                 if (away) {
                     all.camera().home(player.getUniqueId());
                     away = false;
-                } else {
+                } else if (!all.camera().isAway(player.getUniqueId())) { // else their eyes are away for something else by now
                     if (own == Own.EYES && on()) {
                         all.hand(player, true);
                     }
-                    if (camera != null && !all.camera().isAway(player.getUniqueId())) {
-                        // it never got to look through it
-                        camera.remove();
+                    if (camera != null) {
+                        camera.remove(); // it never got to look through it
                     }
                 }
-                all.reach(player, true);
+                if (!all.camera().isAway(player.getUniqueId())) {
+                    all.reach(player, true);
+                }
             }
             if (figure != null) {
                 figure.remove();

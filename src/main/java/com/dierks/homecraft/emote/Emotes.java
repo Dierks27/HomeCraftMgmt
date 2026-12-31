@@ -28,6 +28,8 @@ import com.dierks.homecraft.util.Bedrock;
 import com.dierks.homecraft.util.Whereabouts;
 import com.dierks.homecraft.wand.WandItem;
 import io.papermc.paper.event.player.PlayerTrackEntityEvent;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
@@ -91,8 +93,9 @@ import java.util.logging.Level;
  * Emotes (the owner: "if I could have flexed my muscles or raised my arms up like that, that would have been just so fun"):
  * flex, cheer, blow a kiss, wave, clap, bow, twirl, a silly dance, laugh; and for two, a high five and a hug.
  *
- * <p><b>Picking one</b>: the swap-hands key opens a screen of pictures ({@link EmoteRules#opens}, {@code gui.emote.EmoteMenu});
- * a tap does it. The same key twice does the last one again. Also {@code /hcm emote [name]}, and a tile in the wand's wheel.
+ * <p><b>Picking one</b>: the swap-hands key opens a screen of pictures ({@link EmoteRules#opens}, {@code gui.emote.EmoteMenu}),
+ * twice with something in the hand; a tap does it. The same key once more does the last one again. Also
+ * {@code /hcm emote [name]}, and a tile in the wand's wheel.
  *
  * <p><b>Doing it</b> is {@link EmoteAct}. <b>Two together:</b> a high five and a hug are held out for some seconds, and happen
  * when the other holds out the same, taps them, or stands close and face to face for a moment. Nobody is moved; whoever didn't
@@ -127,6 +130,11 @@ public final class Emotes implements Listener {
     /** What each did last, and when it ended (ms). */
     private final Map<UUID, Emote> last = new HashMap<>();
     private final Map<UUID, Long> ended = new HashMap<>();
+    /** When each swapped hands last, and until when nobody's open arms are for them; on this clock. */
+    private final Map<UUID, Long> swapped = new HashMap<>();
+    private final Map<UUID, Long> letBe = new HashMap<>();
+    /** Who has been told about the key. */
+    private final Set<UUID> told = new HashSet<>();
     /** When each of ours answered last, on this clock. */
     private final Map<UUID, Long> answered = new HashMap<>();
     /** Who of ours is about to answer. */
@@ -356,8 +364,11 @@ public final class Emotes implements Listener {
         PlayerInventory inv = p.getInventory();
         boolean empty = inv.getItemInMainHand().isEmpty() && inv.getItemInOffHand().isEmpty();
         boolean visit = visits(p);
-        if (!EmoteRules.opens(empty, p.isSneaking(), visit)
-                || !p.isSneaking() && !visit && WandItem.is(inv.getItemInMainHand())) {
+        if (!p.isSneaking() && !visit && WandItem.is(inv.getItemInMainHand())) {
+            return;
+        }
+        if (!EmoteRules.opens(empty, p.isSneaking(), visit)) {
+            twice(p, e.isCancelled());
             return;
         }
         Now now = now(p);
@@ -371,6 +382,28 @@ public final class Emotes implements Listener {
         } else if (no != No.BUSY) {
             no(p);
         }
+    }
+
+    /** They swap what they hold, as always; and if it is the second time at once, everything is where it was: the pictures. */
+    private void twice(Player p, boolean cancelled) {
+        UUID id = p.getUniqueId();
+        if (cancelled || refusal(p) != null) {
+            swapped.remove(id);
+            return;
+        }
+        if (!EmoteRules.twice(swapped.put(id, clock), clock)) {
+            if (told.add(id)) { // once, for whoever reads
+                p.sendActionBar(Component.text("Twice ", NamedTextColor.YELLOW).append(Component.keybind("key.swapOffhand"))
+                        .append(Component.text(": emotes")));
+            }
+            return;
+        }
+        swapped.remove(id);
+        Bukkit.getScheduler().runTask(plugin, () -> { // when the hands have swapped back
+            if (p.isOnline()) {
+                open(p);
+            }
+        });
     }
 
     /** A picture was tapped: the screen closes, and off they go. */
@@ -494,7 +527,12 @@ public final class Emotes implements Listener {
         if (a == null) {
             return;
         }
-        ended.put(who, System.currentTimeMillis());
+        if (a.t >= EmoteAct.START) { // else nobody saw anything
+            ended.put(who, System.currentTimeMillis());
+        }
+        if (a.drawnIn) {
+            letBe.put(who, clock + EmoteRules.LET_BE);
+        }
         try {
             a.end();
         } catch (RuntimeException e) {
@@ -529,7 +567,7 @@ public final class Emotes implements Listener {
                 }
                 continue;
             }
-            if (Pairs.face(l.getYaw(), at.getYaw(), dx, dy, dz, near) && may(o)) {
+            if (Pairs.face(l.getYaw(), at.getYaw(), dx, dy, dz, near) && !busy(o) && may(o)) {
                 found = o;
             }
         }
@@ -540,14 +578,18 @@ public final class Emotes implements Listener {
             a.near = found.getUniqueId();
             a.nearFor = 1;
         } else if (++a.nearFor >= CLOSE) {
-            join(a, found);
+            join(a, found).drawnIn = true;
         }
     }
 
+    /** Whether somebody has their hands full, or had a hug they didn't ask for a moment ago: standing there is no yes. */
+    private boolean busy(Player p) {
+        return p.isHandRaised() || letBe.getOrDefault(p.getUniqueId(), 0L) > clock;
+    }
+
+    /** Whether {@code p} can be one of two now. Their own pause doesn't matter for that. */
     private boolean may(Player p) {
-        No no = refusal(p);
-        return no == null || no == No.BUSY && !acts.containsKey(p.getUniqueId())
-                && (plugin.angels() == null || !plugin.angels().lies(p)); // whoever just waved may be hugged at once
+        return settings.enabled() && p.hasPermission(USE) && EmoteRules.refusal(now(p).rested()) == null;
     }
 
     /** Both hold it out already. */
@@ -560,13 +602,14 @@ public final class Emotes implements Listener {
     }
 
     /** Somebody comes to whoever holds it out, by standing there or by a tap: from their own eyes they see the other. */
-    private void join(EmoteAct a, Player o) {
+    private EmoteAct join(EmoteAct a, Player o) {
         DressService dress = plugin.wardrobe();
         Worn worn = dress == null ? new Worn(null, null, null, null, null, null) : dress.worn(o);
         EmoteAct b = new EmoteAct(this, o, look(o, worn), a.emote, o.getLocation().getYaw(),
                 Bedrock.is(o) || !draws(o) ? Own.NONE : Own.EYES);
         acts.put(o.getUniqueId(), b);
         together(a, b);
+        return b;
     }
 
     private void together(EmoteAct a, EmoteAct b) {
@@ -761,10 +804,14 @@ public final class Emotes implements Listener {
         }
     }
 
-    /** A key to walk, jump or crouch that is pressed anew; one that was down already when it began doesn't count. */
+    /**
+     * A key to walk, jump or crouch that is pressed anew; one that was down already when it began doesn't count
+     * ({@link EmoteRules#SETTLED}).
+     */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onKey(PlayerInputEvent e) {
-        if (!acts.containsKey(e.getPlayer().getUniqueId())) {
+        EmoteAct a = acts.get(e.getPlayer().getUniqueId());
+        if (a == null || a.t < EmoteRules.SETTLED) {
             return;
         }
         Input was = e.getPlayer().getCurrentInput();
@@ -777,7 +824,8 @@ public final class Emotes implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onSneak(PlayerToggleSneakEvent e) {
-        if (e.isSneaking()) {
+        EmoteAct a = acts.get(e.getPlayer().getUniqueId());
+        if (a != null && e.isSneaking() && a.t >= EmoteRules.SETTLED) {
             stop(e.getPlayer());
         }
     }
@@ -871,6 +919,8 @@ public final class Emotes implements Listener {
         end(id);
         acts.values().forEach(a -> a.forget(id));
         ended.remove(id);
+        swapped.remove(id);
+        letBe.remove(id);
         // what they did last is kept while the server runs: it is one word
     }
 

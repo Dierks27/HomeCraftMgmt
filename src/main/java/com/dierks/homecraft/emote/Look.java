@@ -33,11 +33,13 @@ import java.util.Set;
  *
  * @param slim  three-pixel arms
  * @param parts each part's item
+ * @param arms  the arms alone, as one sees them oneself: a dress's puffed sleeves would be two walls before one's own eyes
+ * @param faces the head with every face it can make; none for ours, who smile anyway
  * @param skirt a dress's wide skirt ({@code skirt_blue}), or null
  * @param wings wings or a cape, or null
  * @param crown what is on the head, or null; {@code helmet}: it is a head itself and sits round theirs
  */
-record Look(boolean slim, Map<Part, ItemStack> parts, String skirt, String wings, ItemStack crown, boolean helmet) {
+record Look(boolean slim, Map<Part, ItemStack> parts, Map<Part, ItemStack> arms, Map<Face, ItemStack> faces, String skirt, String wings, ItemStack crown, boolean helmet) {
 
     /** A player, in their own skin. {@code pieces} are the Wardrobe's on chest, legs and feet ({@link Worn#ids}). */
     static Look of(Player p, Skin skin, Worn worn, String[] pieces) {
@@ -51,6 +53,8 @@ record Look(boolean slim, Map<Part, ItemStack> parts, String skirt, String wings
         int[] right = SkinTints.arm(skin, o, none, true);
         int[] left = SkinTints.arm(skin, o, none, false);
         Map<Part, ItemStack> parts = new EnumMap<>(Part.class);
+        Map<Part, ItemStack> arms = new EnumMap<>(Part.class);
+        Map<Face, ItemStack> faces = new EnumMap<>(Face.class);
         for (Part part : Part.values()) {
             Limb l = EmoteArt.limb(part, slim);
             int[] tints = switch (part) {
@@ -61,18 +65,29 @@ record Look(boolean slim, Map<Part, ItemStack> parts, String skirt, String wings
                 case LEG_R, SHIN_R -> SkinTints.half(l, SkinTints.leg(skin, o, none, true));
                 case LEG_L, SHIN_L -> SkinTints.half(l, SkinTints.leg(skin, o, none, false));
             };
-            List<Color> colours = new ArrayList<>(tints.length);
-            for (int c : tints) {
-                colours.add(Color.fromRGB(c));
+            parts.put(part, tinted(part, slim, tints, words));
+            if (part.arm()) {
+                arms.put(part, worn.skirt() == null ? parts.get(part) : tinted(part, slim, tints, List.of("", "", "")));
+            } else if (part == Part.HEAD) {
+                for (Face f : Face.values()) {
+                    faces.put(f, tinted(part, slim, f.on(tints), words));
+                }
             }
-            ItemStack it = item(EmoteArt.part(part, slim));
-            it.setData(DataComponentTypes.CUSTOM_MODEL_DATA,
-                    CustomModelData.customModelData().addColors(colours).addStrings(words).build());
-            parts.put(part, it);
         }
         ItemStack head = worn.head();
         String type = head == null ? "" : head.getType().name();
-        return new Look(slim, parts, worn.skirt(), worn.wings(), head, type.endsWith("_HEAD") || type.endsWith("_SKULL"));
+        return new Look(slim, parts, arms, faces, worn.skirt(), worn.wings(), head, type.endsWith("_HEAD") || type.endsWith("_SKULL"));
+    }
+
+    private static ItemStack tinted(Part part, boolean slim, int[] tints, List<String> words) {
+        List<Color> colours = new ArrayList<>(tints.length);
+        for (int c : tints) {
+            colours.add(Color.fromRGB(c));
+        }
+        ItemStack it = item(EmoteArt.part(part, slim));
+        it.setData(DataComponentTypes.CUSTOM_MODEL_DATA,
+                CustomModelData.customModelData().addColors(colours).addStrings(words).build());
+        return it;
     }
 
     /** One of ours, in their painted skin. */
@@ -82,7 +97,7 @@ record Look(boolean slim, Map<Part, ItemStack> parts, String skirt, String wings
             parts.put(part, item(EmoteArt.part(part, who)));
         }
         String dress = skirted(who) ? "skirt_" + who.chest().substring(6) : null;
-        return new Look(who.slim(), parts, dress != null && names().contains(dress) ? dress : null, null,
+        return new Look(who.slim(), parts, Map.of(), Map.of(), dress != null && names().contains(dress) ? dress : null, null,
                 who.head() ? item(who.headModel()) : null, false);
     }
 

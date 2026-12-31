@@ -3667,15 +3667,16 @@ snow_angels:
 #  Emotes
 #  Flex, cheer, blow a kiss, wave, clap, bow (a curtsy in a dress), twirl,
 #  a silly dance, laugh; and for two, a high five and a hug. The swap-hands
-#  key (F) with empty hands, or crouching with anything in them, opens a
-#  screen of pictures; one tap does it, and F twice does the last one again.
+#  key (F) with empty hands, twice quickly with something in the hand, or
+#  while crouching, opens a screen of pictures; one tap does it, and F once
+#  more does the last one again.
 #  In the Clubhouse, the castle and the Hub F always opens it. Also a tile in
 #  the wand's spell wheel, and /hcm emote [name]. Everybody near sees it in
 #  the player's own skin and Wardrobe clothes (with the resource pack).
 #  A high five or a hug is held out for four seconds, and happens when the
 #  other does the same, taps, or stands close and face to face.
 #  Never in a game (a wave would give a hider away); a step, a jump, a
-#  crouch, a hurt, a teleport or a click ends it at once. Nobody is moved
+#  crouch, a hurt or a teleport ends it at once. Nobody is moved
 #  and nobody's things are touched.
 # ---------------------------------------------------------------------
 emotes:

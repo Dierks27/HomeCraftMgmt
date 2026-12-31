@@ -483,6 +483,9 @@ public final class SnowAngels implements Listener {
         }
         DressService dress = plugin.wardrobe();
         Worn worn = dress == null ? new Worn(null, null, null, null, null, null) : dress.worn(p);
+        if (plugin.emotes() != null) {
+            plugin.emotes().end(p.getUniqueId()); // one thing at a time: two figures of somebody are one too many
+        }
         Angel a = new Angel(0, w.getName(), s, p.getUniqueId(), worn.dressed(), System.currentTimeMillis(), 0, kind);
         Moment m = new Moment(p, a, worn, room(p, s));
         moments.put(p.getUniqueId(), m);

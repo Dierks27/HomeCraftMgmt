@@ -53,16 +53,18 @@ public final class EmoteMenu extends Menu implements GameScreen {
         for (int slot : EmoteLayout.gap()) {
             set(slot, Menus.FILLER, null);
         }
+        // in a skirt a bow is a curtsy, on its picture as well
+        boolean skirt = plugin.wardrobe() != null && plugin.wardrobe().worn(player).dressed();
         for (Emote e : Emote.all()) {
             int[] slots = EmoteLayout.slots(e);
             for (int i = 0; i < slots.length; i++) {
-                ItemStack it = i == 0 ? picture(e, EmoteArt.tile(e), draws)
+                ItemStack it = i == 0 ? picture(e, EmoteArt.tile(e.dressed(skirt)), draws)
                         : draws ? picture(e, EmoteArt.NONE, true) : null;
                 set(slots[i], it, x -> plugin.emotes().picked(player, e));
             }
         }
         Emote again = plugin.emotes().again(player);
-        set(EmoteLayout.AGAIN, picture(again, EmoteArt.small(again), draws), x -> plugin.emotes().picked(player, again));
+        set(EmoteLayout.AGAIN, picture(again, EmoteArt.small(again.dressed(skirt)), draws), x -> plugin.emotes().picked(player, again));
         set(EmoteLayout.EXIT, Menus.exit(plugin, player, false), x -> x.getWhoClicked().closeInventory());
     }
 }

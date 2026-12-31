@@ -94,7 +94,7 @@ commands:
       /hcm unicorn give|take <player>  - admin: the unicorn (dismiss [player|all], status)
       /hcm angel             - lie down in the snow before you and make a snow angel (or tap snow twice with empty hands)
       /hcm angel clear [blocks]  - admin: sweep away the snow angels near you (status)
-      /hcm emote             - the emotes: flex, cheer, blow a kiss, wave, dance... (or swap hands with empty hands)
+      /hcm emote             - the emotes: flex, cheer, blow a kiss, wave, dance... (or swap hands with empty hands, or twice quickly)
       /hcm emote <name>      - do that one: flex cheer kiss wave clap bow twirl dance laugh highfive hug
       /hcm castle rules [dance|tea|crown|...]  - how to play in Rosebell Castle: a book to read aloud
       /hcm tokens            - show your Arcade token balance

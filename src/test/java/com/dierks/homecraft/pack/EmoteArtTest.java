@@ -18,6 +18,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -126,7 +127,9 @@ class EmoteArtTest {
     @Test
     void everyMoveHasAPictureOfItsOwn() throws IOException {
         Set<Integer> grounds = new HashSet<>();
-        for (Emote e : Emote.all()) {
+        List<Emote> shown = new ArrayList<>(Emote.all());
+        shown.add(Emote.CURTSY); // whoever wears a skirt sees her
+        for (Emote e : shown) {
             BufferedImage i = picture(EmoteArt.tile(e));
             assertEquals(64, i.getWidth());
             assertEquals(64, i.getHeight());

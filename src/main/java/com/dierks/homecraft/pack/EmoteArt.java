@@ -33,7 +33,7 @@ import java.util.TreeSet;
  *   the body as the game draws them; which ones is a word in the item ({@code custom_model_data}: {@link #CHEST}, {@link #LEGS},
  *   {@link #FEET}).</li>
  *   <li><b>HCM's own people who answer</b> ({@link #PEOPLE}), cut the same way, with their painted skin as it is.</li>
- *   <li><b>The screen's pictures</b>: Pip doing each move, drawn by {@link EmotePainter} from the same poses as in the game, so
+ *   <li><b>The screen's pictures</b>: Pip doing each move (and Lady Thimble the curtsy), drawn by {@link EmotePainter} from the same poses as in the game, so
  *   a picture can never show another move.</li>
  * </ul>
  *
@@ -292,6 +292,7 @@ public final class EmoteArt {
         for (Emote e : Emote.all()) {
             picture(f, e);
         }
+        picture(f, Emote.CURTSY); // for whoever wears a skirt
         f.model(NONE, "{\"textures\":{\"particle\":\"" + texture(tile(Emote.WAVE)) + "\"},\"elements\":[]}\n");
         f.item(NONE, "\"model\":" + one(NONE));
         f.picture(HEART, EmotePainter.heart(), EmotePainter.DOTS / 2, EmotePainter.DOTS / 2);

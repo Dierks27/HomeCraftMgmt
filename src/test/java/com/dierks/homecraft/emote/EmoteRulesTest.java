@@ -44,6 +44,26 @@ class EmoteRulesTest {
         assertEquals(No.MONSTER, no(true, false, false, false, false, false, true, false, true, false, LONG));
     }
 
+    /** Whoever just waved may be hugged at once; but not on a chair, in the water or in a game. */
+    @Test
+    void onlyThePauseIsForgivenForAHug() {
+        Now waved = new Now(true, false, false, false, false, false, true, false, false, false, 100);
+        assertEquals(No.BUSY, EmoteRules.refusal(waved));
+        assertNull(EmoteRules.refusal(waved.rested()));
+        Now sits = new Now(true, false, false, true, false, false, true, false, false, false, 100);
+        assertEquals(No.RIDING, EmoteRules.refusal(sits.rested()));
+        Now lies = new Now(true, false, false, false, false, false, true, false, false, true, 100);
+        assertEquals(No.BUSY, EmoteRules.refusal(lies.rested()));
+    }
+
+    /** With something in the hand: twice at once, and everything is in the hand it was in. */
+    @Test
+    void twiceAtOnceIsOneWord() {
+        assertFalse(EmoteRules.twice(null, 50));
+        assertTrue(EmoteRules.twice(50L, 50 + EmoteRules.TWICE));
+        assertFalse(EmoteRules.twice(50L, 51 + EmoteRules.TWICE), "an ordinary swap, and later another");
+    }
+
     @Test
     void theKey() {
         assertTrue(EmoteRules.opens(true, false, false), "at home with nothing in the hands");

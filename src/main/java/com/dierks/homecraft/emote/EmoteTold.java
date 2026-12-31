@@ -88,6 +88,18 @@ final class EmoteTold implements Unseen.Told {
         return out;
     }
 
+    /** What they had on and in their hands when this was asked last. */
+    private Map<EquipmentSlot, ItemStack> had;
+
+    /** Whether that is something else now. */
+    boolean changed() {
+        Map<EquipmentSlot, ItemStack> now = held();
+        now.replaceAll((s, it) -> it.clone());
+        boolean other = had != null && !had.equals(now);
+        had = now;
+        return other;
+    }
+
     @Override
     public void seen(UUID viewer, boolean seen) {
         Player p = Bukkit.getPlayer(viewer);
@@ -95,17 +107,30 @@ final class EmoteTold implements Unseen.Told {
             return;
         }
         if (seen) {
-            if (hidden.remove(viewer)) {
-                p.showEntity(all.plugin, who);
-                if (all.plugin.people() != null) {
-                    all.plugin.people().back(p, who.getUniqueId());
-                }
+            if (hidden.contains(viewer)) {
+                free(viewer);
             } else {
                 all.seen(p, who, true);
             }
         } else if (friends(p) || !all.seen(p, who, false)) {
             hidden.add(viewer);
             p.hideEntity(all.plugin, who);
+        }
+    }
+
+    /** Whoever they are hidden from altogether sees them again, wherever either of the two is now. */
+    @Override
+    public void free(UUID viewer) {
+        if (!hidden.remove(viewer)) {
+            return;
+        }
+        Player p = Bukkit.getPlayer(viewer);
+        if (p == null) {
+            return; // gone from the server, and with them what was kept from them
+        }
+        p.showEntity(all.plugin, who);
+        if (all.plugin.people() != null) {
+            all.plugin.people().back(p, who.getUniqueId());
         }
     }
 

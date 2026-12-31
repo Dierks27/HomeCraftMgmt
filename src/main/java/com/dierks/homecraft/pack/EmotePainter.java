@@ -10,6 +10,7 @@ import com.dierks.homecraft.pack.AngelArt.Side;
 import com.dierks.homecraft.pack.DressArt.Tex;
 import com.dierks.homecraft.pack.EmoteArt.Wrap;
 import com.dierks.homecraft.pack.Paint.Shape;
+import com.dierks.homecraft.people.People;
 import com.dierks.homecraft.people.Person;
 import com.dierks.homecraft.people.Regulars;
 import org.joml.Quaternionf;
@@ -21,7 +22,7 @@ import java.util.List;
 
 /**
  * Draws somebody of ours in a pose, without the game: the pictures of the emotes' screen. Every dot of the skin is a little
- * square, the far ones first. Pip does each move; Wren holds up the other hand.
+ * square, the far ones first. Pip does each move; Wren holds up the other hand, and Lady Thimble curtsies.
  */
 final class EmotePainter {
 
@@ -51,11 +52,12 @@ final class EmotePainter {
             case CHEER -> new Shot(13, 0, 6.8, -10, 0, 0, 0xF27C5E);
             case KISS -> new Shot(24, 38, 9, 84, -34, 0, 0xF49AC2);
             case WAVE -> new Shot(12, 0, 9, 75, 0, 0, 0x7FC4F0);
-            case CLAP -> new Shot(14, 35, 9.5, 85, 0, 0, 0xB5D86B);
-            case BOW -> new Shot(16, 38, 8, -14, 0, 0, 0xC7A4E8);
+            case CLAP -> new Shot(10, 0, 9.5, 85, 0, 0, 0xB5D86B);
+            case BOW -> new Shot(15, 42, 7, -22, -8, 0, 0xC7A4E8);
+            case CURTSY -> new Shot(26, 0, 6.9, -18, 0, 0, 0xC7A4E8);
             case TWIRL -> new Shot(14, -125, 6.4, -30, 0, 0, 0xF7A8D8);
-            case DANCE -> new Shot(26, 0, 7.2, -14, 0, 0, 0x8ED6C4);
-            case LAUGH -> new Shot(12, 40, 9.5, 85, 0, 0, 0xF6D56A);
+            case DANCE -> new Shot(51, 0, 7.2, -14, 0, 0, 0x8ED6C4);
+            case LAUGH -> new Shot(8, 16, 10.5, 118, -6, 0, 0xF6D56A);
             case FIVE -> new Shot(12, 80, 8, 50, 0, 20, 0xF29E4C);
             case HUG -> new Shot(26, 75, 8.4, 66, 0, 9, 0xF58FA0);
             default -> throw new IllegalArgumentException(e + " has no picture");
@@ -78,9 +80,13 @@ final class EmotePainter {
         List<Square> all = new ArrayList<>();
         Pose pose = EmoteStills.at(e, s.tick());
         double feet = N + s.under();
-        put(all, Regulars.PIP, pose, s.yaw(), 8, N / 2.0 + s.aside(), feet, s.scale(), s.apart() / 2, 0);
+        put(all, e == Emote.CURTSY ? People.THIMBLE : Regulars.PIP, pose, s.yaw(), 8, N / 2.0 + s.aside(), feet, s.scale(),
+                s.apart() / 2, 0, e == Emote.LAUGH || e == Emote.CHEER || e == Emote.DANCE);
+        if (e == Emote.CURTSY) {
+            skirt(all, pose, 8, N / 2.0, feet, s.scale());
+        }
         if (s.apart() > 0) {
-            put(all, Regulars.WREN, pose, s.yaw(), 8, N / 2.0 + s.aside(), feet, s.scale(), -s.apart() / 2, 180);
+            put(all, Regulars.WREN, pose, s.yaw(), 8, N / 2.0 + s.aside(), feet, s.scale(), -s.apart() / 2, 180, false);
         }
         if (e == Emote.TWIRL) {
             swirl(fine, card, N / 2.0, 206, 98, 28);
@@ -114,9 +120,10 @@ final class EmotePainter {
      * Put every dot of somebody into the picture.
      *
      * @param back how far back they stand (pixels), {@code turn} which way round
+     * @param glad with their eyes shut and their mouth open for laughing
      */
     static void put(List<Square> all, Person who, Pose pose, double yaw, double pitch, double cx, double cy, double scale,
-                    double back, double turn) {
+                    double back, double turn, boolean glad) {
         PeopleArt.Made made = PeopleArt.made(who);
         Quaternionf own = new Quaternionf().rotateY((float) Math.toRadians(turn));
         Quaternionf view = new Quaternionf().rotateX((float) Math.toRadians(pitch)).rotateY((float) Math.toRadians(180 + yaw));
@@ -146,12 +153,64 @@ final class EmotePainter {
                             case TOP -> new double[][]{{x1 - u, y1, z1 - v}, {x1 - a, y1, z1 - v}, {x1 - a, y1, z1 - b}, {x1 - u, y1, z1 - b}};
                             case BOTTOM -> new double[][]{{x1 - u, y0, z1 - v}, {x1 - a, y0, z1 - v}, {x1 - a, y0, z1 - b}, {x1 - u, y0, z1 - b}};
                         };
-                        all.add(square(c, place, own, back, view, sun, cx, cy, scale,
-                                colour(made, who, part, l, side, u + h / 2, v + h / 2)));
+                        int rgb = colour(made, who, part, l, side, u + h / 2, v + h / 2);
+                        if (glad && part == Part.HEAD && side == Side.FRONT) {
+                            rgb = glad(rgb, made.skin().t, (int) (u * SkinCanvas.K), (int) (v * SkinCanvas.K));
+                        }
+                        all.add(square(c, place, own, back, view, sun, cx, cy, scale, rgb));
                     }
                 }
             }
         });
+    }
+
+    /** Pip's face when he laughs, on the finer dots it is painted with: two arches for eyes, and a big mouth. */
+    private static final String[] GLAD = {
+            "................", "................", "................", "................",
+            "................", "................", "................", "................",
+            "...##......##...", "..#ss#....#ss#..", "................", "....mwwwwwwm....",
+            "....mmmmmmmm....", "....smmttmms....", ".....smttms.....", "................"};
+
+    private static int glad(int rgb, Tex skin, int x, int y) {
+        int cheek = skin.px[(8 + 5) * SkinCanvas.K * skin.w + (8 + 1) * SkinCanvas.K + 1] & 0xFFFFFF;
+        boolean eye = (y == 8 || y == 9) && (x >= 2 && x <= 5 || x >= 10 && x <= 13);
+        return switch (GLAD[y].charAt(x)) {
+            case '#' -> 0x2A1A14;
+            case 'm' -> 0x5E1620;
+            case 'w' -> 0xFFFFFF;
+            case 't' -> 0xE0606C;
+            case 's' -> cheek;
+            default -> eye ? cheek : rgb;
+        };
+    }
+
+    /** Lady Thimble's skirt, held out: a bell with folds. In the game it is a model of its own. */
+    private static void skirt(List<Square> all, Pose pose, double pitch, double cx, double cy, double scale) {
+        Place body = pose.parts(true).get(Part.BODY);
+        Vector3f hip = body.turn().transform(new Vector3f(0, -11, 0)).add(body.at());
+        Quaternionf view = new Quaternionf().rotateX((float) Math.toRadians(pitch)).rotateY((float) Math.PI);
+        int folds = 28;
+        int rows = 11;
+        for (int i = 0; i < folds; i++) {
+            for (int j = 0; j < rows; j++) {
+                double[] x = new double[4];
+                double[] y = new double[4];
+                double near = 0;
+                for (int c = 0; c < 4; c++) {
+                    double a = 2 * Math.PI * (i + (c == 1 || c == 2 ? 1 : 0)) / folds;
+                    double k = (j + (c > 1 ? 1 : 0)) / (double) rows;
+                    double r = 4.6 + 8.4 * Math.sqrt(k);
+                    Vector3f p = new Vector3f((float) (hip.x + r * 1.15 * Math.cos(a)), (float) (hip.y * (1 - k) + 0.6 * k),
+                            (float) (hip.z + r * 0.9 * Math.sin(a)));
+                    view.transform(p);
+                    x[c] = cx + p.x * scale;
+                    y[c] = cy - p.y * scale;
+                    near += p.z;
+                }
+                int rgb = j == rows - 1 ? 0xF6E3F2 : i % 2 == 0 ? 0xB06FD0 : 0xC58AE0;
+                all.add(new Square(x, y, near, rgb));
+            }
+        }
     }
 
     private static Square square(double[][] corners, Place place, Quaternionf own, double back, Quaternionf view, Vector3f sun,
@@ -319,7 +378,15 @@ final class EmotePainter {
                 heart(f, card, 222, 34, 18);
             }
             case HUG -> heart(f, card, 128, 36, 26);
-            case CLAP -> burst(f, card, 204, 74, 1);
+            case CLAP -> { // the hands come together, and it bangs
+                burst(f, card, 38, 212, 0.9);
+                burst(f, card, 218, 212, 0.9);
+            }
+            case BOW -> curtain(f, card); // on a stage
+            case CURTSY -> {
+                burst(f, card, 42, 60, 0.8);
+                burst(f, card, 214, 60, 0.8);
+            }
             case FIVE -> burst(f, card, 128, 42, 1.3);
             case DANCE -> {
                 note(f, card, 26, 70);
@@ -334,13 +401,31 @@ final class EmotePainter {
                 burst(f, card, 226, 110, 0.8);
             }
             case LAUGH -> { // ha, ha: three strokes from the mouth
-                Shape s = Paint.line(196, 60, 226, 44, 9).or(Paint.line(202, 84, 238, 82, 9)).or(Paint.line(198, 108, 228, 122, 9));
-                fill(f, card, s, WHITE);
+                for (int side = -1; side <= 1; side += 2) {
+                    double x = 122 + side * 82;
+                    fill(f, card, Paint.line(x, 60, x + side * 26, 46, 9).or(Paint.line(x + side * 4, 86, x + side * 34, 84, 9))
+                            .or(Paint.line(x, 112, x + side * 28, 124, 9)), WHITE);
+                }
             }
             default -> {
                 // nothing
             }
         }
+    }
+
+    private static void curtain(int[] f, Shape card) {
+        for (int side = 0; side < 2; side++) {
+            for (int i = 0; i < 4; i++) {
+                double wide = 13;
+                double x = side == 0 ? i * wide : N - (i + 1) * wide;
+                double low = 250 - 26 * i;
+                fill(f, card, (px, py) -> px >= x && px < x + wide && py < low, i % 2 == 0 ? 0xB8203A : 0xD83A52);
+            }
+        }
+        for (int i = 0; i < 5; i++) {
+            fill(f, card, Paint.ellipse(26 + i * 51, 0, 27, 34), i % 2 == 0 ? 0xD83A52 : 0xB8203A);
+        }
+        fill(f, card, (px, py) -> py < 9, 0xF2C14E);
     }
 
     private static Shape heart(double cx, double cy, double r) {

@@ -40,6 +40,8 @@ final class Body {
     private final boolean arms;
     private final float up;
     private final float crown;
+    private final Map<Face, ItemStack> faces;
+    private Face face = Face.OWN;
     private final Map<String, ItemDisplay> parts = new LinkedHashMap<>();
     private final Map<String, Transformation> last = new HashMap<>();
     /** How each part begins: a client that is shown one in the tick it was made is told only that. */
@@ -60,13 +62,11 @@ final class Body {
         this.arms = arms;
         this.up = arms ? 0 : (float) lift(at, size);
         this.crown = look.helmet() ? 1.1875f : 0.625f;
+        this.faces = look.faces();
         this.at = stand(at);
         this.first = places(begin);
-        look.parts().forEach((part, it) -> {
-            boolean arm = part == Part.ARM_R || part == Part.ARM_L || part == Part.FORE_R || part == Part.FORE_L;
-            if (arm || !arms) {
-                part(part.name(), it, ItemDisplay.ItemDisplayTransform.NONE);
-            }
+        (arms ? look.arms() : look.parts()).forEach((part, it) -> {
+            part(part.name(), it, ItemDisplay.ItemDisplayTransform.NONE);
         });
         if (!arms) {
             if (look.skirt() != null) {
@@ -124,6 +124,13 @@ final class Body {
         parts.values().forEach(d -> viewer.hideEntity(plugin, d));
     }
 
+    /** The eyes the arms hang before are higher or lower now. */
+    void eyes(Location now) {
+        if (Math.abs(now.getY() - at.getY()) > 0.01) {
+            move(now, 1);
+        }
+    }
+
     /** Its feet are somewhere else, and it looks another way, in so many ticks. */
     void move(Location feet, int ticks) {
         at = stand(feet);
@@ -147,6 +154,16 @@ final class Body {
         });
     }
 
+    /** Another face, for whoever's look has one. */
+    void face(Face f) {
+        ItemDisplay head = parts.get(Part.HEAD.name());
+        ItemStack it = faces.get(f);
+        if (f != face && head != null && it != null) {
+            head.setItemStack(it);
+        }
+        face = f;
+    }
+
     private Map<String, Transformation> places(Pose p) {
         Map<String, Transformation> out = new HashMap<>();
         if (arms) {
@@ -161,8 +178,9 @@ final class Body {
         Quaternionf root = p.root();
         // the skirt hangs from the hips and gives way to the legs
         float wide = 1 + (float) (Math.max(p.get(Joint.R_LEG_OUT), p.get(Joint.L_LEG_OUT)) * 0.012
-                + Math.abs(p.get(Joint.R_LEG) - p.get(Joint.L_LEG)) * 0.004);
-        out.put("skirt", place(root.transform(new Vector3f(0, 2, 0)).add(down(body, 12, 0)), root, new Vector3f(wide, 1, wide)));
+                + Math.abs(p.get(Joint.R_LEG) - p.get(Joint.L_LEG)) * 0.004 + p.get(Joint.FLARE) * 0.3);
+        float high = 1 - (float) (p.get(Joint.FLARE) * 0.16); // and its hem rises as it swings out
+        out.put("skirt", place(root.transform(new Vector3f(0, 2, 0)).add(down(body, 12, 0)), root, new Vector3f(wide, high, wide)));
         out.put("waist", place(down(body, 10, 0), body.turn(), one));
         out.put("wings", place(down(body, 6.5f, 3), body.turn(), new Vector3f(2, 2, 1)));
         out.put("crown", place(head.turn().transform(new Vector3f(0, 4, 0)).add(head.at()), head.turn(), new Vector3f(crown)));

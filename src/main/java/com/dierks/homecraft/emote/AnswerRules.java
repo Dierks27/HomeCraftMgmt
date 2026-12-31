@@ -38,7 +38,7 @@ final class AnswerRules {
             case TWIRL -> Emote.CLAP;
             case DANCE -> sits ? Emote.CLAP : Emote.DANCE;
             case LAUGH -> Emote.LAUGH;
-            case FIVE, HUG -> sits ? Emote.WAVE : asked;
+            case FIVE, HUG, SNUG -> sits ? Emote.WAVE : asked;
         };
     }
 

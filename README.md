@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.83.0-big-hug`
+- **Version:** `0.84.0-live-football`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -334,6 +334,8 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.84.0: live football.** The big screen of the Parlor follows a real game by itself. The owner: "If it doesn't follow along by itself, then it's not worth doing." Say once which game (`/hcm games clubhouse football watch bengals`) and never press anything again: before the kickoff it waits, then every play is acted out in full, one after the other. It never jumps ahead; the breaks of the real game let it catch up, and while it waits the men stand in their huddle. A finished game is played whole, from its kickoff. After the model of the owner's own GridSim. No database change.
 
 **0.83.0: big hug.** Emotes. The owner: "flex my muscles" and "blow a kiss". Press F with empty hands (F twice with something in them) and pick from eleven big pictures, nothing to read: flex, cheer, blow a kiss, wave, clap, bow or curtsy, twirl, silly dance, laugh, high five, hug. You do it in your own skin and Wardrobe clothes, with a face that laughs. High five and hug are for two: hold out your arms and somebody who comes close is hugged. Pip, the regulars and Lady Thimble answer. Not in the middle of a game. See "Emotes" above. No database change.
 
@@ -5761,14 +5763,35 @@ and keeps nothing. Tap the table (or `/hcm play holdem`) for three tables:
 
 ##### Real football on the big screen (owner only, Parlor only)
 
-One play of a real NFL game, acted out on the big wall over the sports bar by Minecraft players in football gear, again and
-again until you ask for another. Replays of whole games, live games, instant replay and sound come later.
+A real NFL game, acted out on the big wall over the sports bar by Minecraft players in football gear: **you say once which game,
+and from then on it runs by itself**, from before the kickoff to the final whistle. `/hcm games clubhouse football watch` is
+all there is to type.
+
+- **Following a game** (`football/tv/LiveShow`, after the live page of the owner's own GridSim). Opened early it shows the
+  empty field, both teams and when it starts, and the first play begins by itself. Opened in the middle it begins two plays
+  back. Every play is shown whole, one after the other, with what belongs between two: the ball is brought, they come together,
+  break the huddle and walk to the line. Is there no newer play yet, they wait in the huddle where it will go on (or lined up
+  for the kickoff), shift about a little, and the next play begins out of it. It is never played twice.
+- **It may fall behind, and nothing is hurried or left out then**: the breaks of the real game catch up. The feed itself is
+  about a minute behind the stadium. Halftime is a big card with the score and about how long it still lasts.
+- **The officials.** A play reworded, taken back or put in, a flag that turns out to be a play, an extra point that comes
+  later: the place is found by the play's id, the score is put right and "Changed by the officials" is said.
+- **When the internet is away** they wait, it says so, and all plays of that time are shown after it. After the final whistle
+  the score stays, and what is on next.
+- **Nobody in the room:** after half a minute it is not read any more; whoever comes back joins the game as it is then, two
+  plays back. After a restart of the server the game goes on by itself (`gen.clubhouse.football_live` in `hcm_meta`).
+- **A finished game** plays from its kickoff the same way, waits while nobody is there, and knows `pause`, `resume`, `faster`,
+  `slower` and `next`.
+- **To try it out** without a game: a finished game as `football/live/<id>.json.gz` (or a folder `football/live/<id>` of
+  answers recorded that evening) comes in as if it were on now, from `football/live/begin.txt` seconds after its kickoff.
+
+`show` is for a single play, again and again until you ask for another.
 
 - **Who sees it.** Only players who are in the Parlor and allowed there: nobody outside is ever sent any of it, and with
   nobody in there it is taken down. The command needs `hcm.football` (ops) as well as `hcm.games.admin` and
   `hcm.clubhouse.parlor`; anybody else gets the answer any unknown word gets, and no help or tab key tells of it.
-- **Commands**, all after `/hcm games clubhouse football`: `list [yyyymmdd]` (this week's games or a day's, without the
-  scores of finished ones), `show <game> q3 7:51` (the play at that quarter and clock; when a second one has the same clock, as a kickoff after a touchdown, he says so), `show <game> [play number or a word
+- **Commands**, all after `/hcm games clubhouse football`: `watch [team|number]` (no word: the game that is on now, or the
+  next one), `list [yyyymmdd]` (this week's games or a day's, without the scores of finished ones; click one to watch it), `show <game> q3 7:51` (the play at that quarter and clock; when a second one has the same clock, as a kickoff after a touchdown, he says so), `show <game> [play number or a word
   like touchdown, punt or timeout]`, `plays [from]`, `next`, `previous`, `sky <auto|day|sunset|night|rain|snow>`, `stop`.
   `<game>` is its number in the list, a team that plays this week (`bengals` or `cin`) or ESPN's id. A game saved as
   `<id>.json.gz` in the plugin's `football` folder needs no internet, nor does a roster saved as `roster_<team id>.json`.

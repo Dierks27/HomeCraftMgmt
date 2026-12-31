@@ -17,6 +17,8 @@ final class Gather {
     private static final double JOG = 6.8;
     private static final double HURRY = 8.6;
     private static final double LONGEST = 14;
+    /** So long they take to come together at the most when the next play is not known yet, seconds. */
+    private static final double STROLL = 10;
     /** So far from his place an official may still be at the snap: he goes on while the play begins. */
     static final double LATE = 5;
     /** The big men stand back so far until the ball is down before them, when there is no huddle; and who comes on for a kick. */
@@ -372,7 +374,8 @@ final class Gather {
             d.face[i] = before.heading[m] - (ours == Side.AWAY ? Math.PI : 0);
             farthest = i < Show.MEN ? Math.max(farthest, Math.hypot(mu[i] - d.u[i], mr[i] - d.r[i])) : farthest;
         }
-        double time = Math.max(2.2, Math.min(7, farthest / JOG + 0.6));
+        // Nobody waits for them yet: they walk.
+        double time = way == Way.WAIT ? Math.max(3, Math.min(STROLL, farthest / WALK + 1)) : Math.max(2.2, Math.min(7, farthest / JOG + 0.6));
         Toss toss = new Toss(d, to, before == null ? spotU : x(ours, before.ballX), before == null ? spotR : z(ours, before.ballZ));
         if (before == null) {
             toss.lies();

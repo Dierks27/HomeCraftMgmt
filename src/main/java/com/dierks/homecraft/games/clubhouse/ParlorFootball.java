@@ -8,11 +8,14 @@ import com.dierks.homecraft.football.feed.Tape;
 import com.dierks.homecraft.football.feed.Team;
 import com.dierks.homecraft.football.show.Choreographer;
 import com.dierks.homecraft.football.tv.FootballTv;
+import com.dierks.homecraft.football.tv.LiveShow;
 import com.dierks.homecraft.football.tv.Sky;
 import com.dierks.homecraft.football.tv.TvStage;
 import com.dierks.homecraft.games.chance.sportsbook.ScoreScreens;
 import com.dierks.homecraft.games.world.WorldEntities;
 import com.dierks.homecraft.util.Text;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -40,15 +43,20 @@ final class ParlorFootball {
 
     static final String WORD = "football";
     static final String PERMISSION = "hcm.football";
-    static final List<String> VERBS = List.of("list", "show", "plays", "next", "previous", "sky", "stop");
+    static final List<String> VERBS = List.of("list", "watch", "pause", "resume", "faster", "slower", "show", "plays", "next", "previous", "sky", "stop");
     static final List<String> SKIES = List.of("auto", "day", "sunset", "night", "rain", "snow");
+    /** In the games' own little table: the game that is on by itself, to take it up again after a restart. */
+    static final String LIVE_KEY = ClubhouseRoom.META_PREFIX + "football_live";
     /** How many plays {@code plays} tells at a time. */
     private static final int PAGE = 12;
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("EEE h:mm a", Locale.US);
 
     static final List<String> USAGE = List.of(
             "&6Football on the big screen &7(only you and whoever is in the Parlor)",
-            "&e/hcm games clubhouse football list [yyyymmdd] &7- this week's games, or a day's",
+            "&e/hcm games clubhouse football watch [team|number] &7- a game by itself, from before its kickoff to the end; without a"
+                    + " word the one that is on now, or the next one. A finished one is played from its kickoff, and only that one"
+                    + " knows &epause&7, &eresume&7, &efaster&7, &eslower&7 and &enext",
+            "&e/hcm games clubhouse football list [yyyymmdd] &7- this week's games, or a day's; click one to watch it",
             "&e/hcm games clubhouse football show <game> q3 7:51 &7- the play at that quarter and clock, again and again. A game is"
                     + " its number on the list, a team of this week, or ESPN's id",
             "&e/hcm games clubhouse football show <game> [play|word] &7- a play by its number, or the first one with that word, like"
@@ -65,6 +73,8 @@ final class ParlorFootball {
     /** Somebody waits for a list that was still on its way: until when it is looked for, in ticks. */
     private Runnable waiting;
     private int patience;
+    /** What is written in {@link #LIVE_KEY}; null: not looked up since the room is open. */
+    private String kept;
 
     ParlorFootball(Clubhouse club) {
         this.club = club;
@@ -99,7 +109,43 @@ final class ParlorFootball {
                 }
             }
         }
+        if (w != null) {
+            keep(room);
+        }
         tv.tick(in, () -> stage(w, room.videoWall()));
+    }
+
+    /** The game that is on is written down, and after a restart it is taken up again. */
+    private void keep(ClubhouseRoom room) {
+        try {
+            if (kept == null) {
+                String was = room.meta(LIVE_KEY);
+                kept = was == null ? "" : was;
+                String[] words = kept.split(" ", 2);
+                if (!tv.on() && words[0].matches("\\d{1,15}")) {
+                    tv.watch(words[0], club.games().clock().zone(), true, words.length > 1 ? words[1] : "", s -> {
+                    });
+                    watched = words[0];
+                }
+            }
+            LiveShow live = tv.live();
+            String now = live == null || live.over() ? "" : live.replay() ? watched + " " + (live.place().isEmpty() ? "kickoff" : live.place()) : watched;
+            if (!now.equals(kept) && (live == null || live.tape() != null)) {
+                kept = now;
+                room.meta(LIVE_KEY, now);
+            }
+        } catch (Exception e) {
+            kept = kept == null ? "" : kept;
+            club.log().log(java.util.logging.Level.WARNING, "Football: could not keep which game is on", e);
+        }
+    }
+
+    private String watched = "";
+
+    private void watch(String id, Consumer<String> say) {
+        say.accept("&7Getting the game...");
+        watched = id;
+        tv.watch(id, club.games().clock().zone(), false, "", say);
     }
 
     private TvStage stage(World w, int[] v) {
@@ -128,6 +174,7 @@ final class ParlorFootball {
 
     void stop() {
         waiting = null;
+        kept = null;
         tv.stop();
     }
 
@@ -152,7 +199,33 @@ final class ParlorFootball {
                 }
                 patience = 20 * 20;
                 say.accept("&7Looking for the games...");
-                waiting = () -> list(a, say);
+                waiting = () -> list(a, who, say);
+            }
+            case "watch" -> {
+                if (room == null || room.videoWall() == null) {
+                    say.accept("&cThere is no big screen: that needs the Parlor HCM builds.");
+                    return;
+                }
+                String id = game(a);
+                if (id != null) {
+                    watch(id, say);
+                } else if (a.isEmpty() || a.matches("[a-z].*|49ers")) {
+                    patience = 20 * 20;
+                    waiting = () -> byTeam(a, g -> watch(g.id(), say), say);
+                } else {
+                    say.accept("&cWhich game? &7Its number from &efootball list&7, a team, or nothing for the one that is on.");
+                }
+            }
+            case "pause", "resume", "faster", "slower" -> {
+                LiveShow live = tv.live();
+                if (live == null || !live.replay()) {
+                    say.accept(live == null ? "&7Nothing is on. &e/hcm games clubhouse football watch" : "&7Only a finished game can do that.");
+                } else if (verb.equals("pause") || verb.equals("resume")) {
+                    live.pause(verb.equals("pause"));
+                    say.accept(live.paused() ? "&aIt stands still. &e/hcm games clubhouse football resume" : "&aIt goes on.");
+                } else {
+                    say.accept("&a" + (int) live.pace(verb.equals("faster")) + " times as fast.");
+                }
             }
             case "show" -> {
                 if (room == null || room.videoWall() == null) {
@@ -162,7 +235,7 @@ final class ParlorFootball {
                 String rest = args.length > 3 ? String.join(" ", java.util.Arrays.copyOfRange(args, 3, args.length)) : "";
                 if (a.matches("[a-z].*")) { // a team: which game is it this week?
                     patience = 20 * 20;
-                    waiting = () -> byTeam(a, rest, say);
+                    waiting = () -> byTeam(a, g -> show(g.id(), rest, say), say);
                     return;
                 }
                 String id = game(a);
@@ -189,6 +262,7 @@ final class ParlorFootball {
             case "stop" -> {
                 boolean was = tv.on();
                 stop();
+                kept = "?"; // whatever is written there: nothing any more
                 say.accept(was ? "&aThe big screen is off." : "&7It is off already.");
             }
             default -> USAGE.forEach(say);
@@ -207,19 +281,36 @@ final class ParlorFootball {
     }
 
     /** The game of that team on this week's list, or on the one last shown. */
-    private void byTeam(String team, String rest, Consumer<String> say) {
-        Game g = of(listed, team);
+    private void byTeam(String team, Consumer<Game> then, Consumer<String> say) {
+        Game g = team.isEmpty() ? null : of(listed, team);
         FootballFeed.Answer<List<Game>> a = g != null ? null : tv.games("");
         if (g == null && a.value() == null && patience > 0) {
             return;
         }
         waiting = null;
-        g = g != null ? g : a.value() == null ? null : of(a.value(), team);
+        g = g != null ? g : a.value() == null ? null : team.isEmpty() ? now(a.value(), System.currentTimeMillis()) : of(a.value(), team);
         if (g == null) {
-            say.accept(a.value() == null ? "&cThe games can't be reached just now." : "&cNo game of theirs this week. &7See &efootball list&7.");
+            say.accept(a.value() == null ? "&cThe games can't be reached just now." : team.isEmpty() ? "&7No game is on, and none is coming this week."
+                    : "&cNo game of theirs this week. &7See &efootball list&7.");
             return;
         }
-        show(g.id(), rest, say);
+        then.accept(g);
+    }
+
+    /** The game that is on now (the one that began last), else the next one; null when there is none. */
+    static Game now(List<Game> games, long now) {
+        Game best = null;
+        for (Game g : games) {
+            boolean on = g.state() == Tape.State.ON;
+            if (!on && (g.state() != Tape.State.BEFORE || g.kickoff() < now - 6 * 3_600_000L)) {
+                continue;
+            }
+            boolean was = best != null && best.state() == Tape.State.ON;
+            if (best == null || on && !was || on == was && (on ? g.kickoff() > best.kickoff() : g.kickoff() < best.kickoff())) {
+                best = g;
+            }
+        }
+        return best;
     }
 
     /** By a team's short code or its name, "cin" or "bengals"; null when there is none. */
@@ -246,7 +337,7 @@ final class ParlorFootball {
         return a;
     }
 
-    private void list(String day, Consumer<String> say) {
+    private void list(String day, CommandSender who, Consumer<String> say) {
         FootballFeed.Answer<List<Game>> a = tv.games(day);
         if (a.value() == null) {
             if (patience <= 0) {
@@ -261,18 +352,25 @@ final class ParlorFootball {
             say.accept("&7No games then.");
         }
         for (int i = 0; i < listed.size(); i++) {
-            say.accept(line(i + 1, listed.get(i), club.games().clock().zone()));
+            Game g = listed.get(i);
+            who.sendMessage(Text.of(line(i + 1, g, tv.shows(g.away().code(), g.home().code()), club.games().clock().zone()))
+                    .hoverEvent(HoverEvent.showText(Text.of("&eClick to watch it")))
+                    .clickEvent(ClickEvent.runCommand("/hcm games clubhouse football watch " + g.id())));
         }
         if (!a.words().isEmpty()) {
             say.accept("&7" + a.words());
         }
     }
 
-    /** One game; the score only of one that is on: a finished one's would spoil it. */
-    static String line(int n, Game g, ZoneId zone) {
+    /**
+     * One game; the score only of one that is on: a finished one's would spoil it.
+     *
+     * @param shown it is on the big screen, which may not be there yet
+     */
+    static String line(int n, Game g, boolean shown, ZoneId zone) {
         String how = switch (g.state()) {
             case BEFORE -> g.kickoff() > 0 ? "&7starts " + WHEN.format(Instant.ofEpochMilli(g.kickoff()).atZone(zone)) : "&7not started";
-            case ON -> "&aon now &7" + g.away().code() + " " + g.awayScore() + ", " + g.home().code() + " " + g.homeScore();
+            case ON -> shown ? "&aon the big screen" : "&aon now &7" + g.away().code() + " " + g.awayScore() + ", " + g.home().code() + " " + g.homeScore();
             case OVER -> "&7finished";
             case OFF -> "&7not played";
         };
@@ -297,7 +395,7 @@ final class ParlorFootball {
         List<String> from = new ArrayList<>();
         if (args.length == 2) {
             from.addAll(VERBS);
-        } else if (args.length == 3 && args[1].equalsIgnoreCase("show")) {
+        } else if (args.length == 3 && (args[1].equalsIgnoreCase("show") || args[1].equalsIgnoreCase("watch"))) {
             for (int i = 1; i <= listed.size(); i++) {
                 from.add(String.valueOf(i));
             }

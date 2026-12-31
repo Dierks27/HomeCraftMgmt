@@ -78,6 +78,8 @@ public final class FootballFeed implements AutoCloseable {
         /** How many answers in a row were not believed. */
         volatile int doubts;
         volatile String error = "";
+        /** When it was last read well. */
+        volatile long good;
 
         Address(String path, Function<String, T> reader) {
             this.path = path;
@@ -98,7 +100,7 @@ public final class FootballFeed implements AutoCloseable {
         this(new Espn(), background, System::currentTimeMillis);
     }
 
-    FootballFeed(Fetcher fetcher, Executor background, LongSupplier clock) {
+    public FootballFeed(Fetcher fetcher, Executor background, LongSupplier clock) {
         this.fetcher = fetcher;
         this.background = background;
         this.clock = clock;
@@ -134,6 +136,12 @@ public final class FootballFeed implements AutoCloseable {
         trim(tapes, a, GAMES_KEPT);
         long now = clock.getAsLong();
         return want(a, now, due(a, now, t -> on(t.state(), t.kickoff()), t -> t.state() == Tape.State.OVER || t.state() == Tape.State.OFF));
+    }
+
+    /** When that game was last read well, changed or not; 0 when never. */
+    public long read(String id) {
+        Address<Tape> a = tapes.get(id);
+        return a == null ? 0 : a.good;
     }
 
     /**
@@ -245,6 +253,7 @@ public final class FootballFeed implements AutoCloseable {
             // readAt tells since when it is this way
             a.answer = same && old.mood() == Mood.GOOD ? old : new Answer<>(same ? old.value() : fresh, Mood.GOOD, "", same ? old.readAt() : clock.getAsLong());
             a.failures = 0;
+            a.good = clock.getAsLong();
             a.error = "";
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

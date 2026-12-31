@@ -403,8 +403,13 @@ public final class Picture {
         show.at(t, into);
         party.spike(t, into);
         if (lively) {
-            idle(t - show.length() - (play.kind().acted() ? 0.5 : 0), !play.kind().acted(), into);
+            idle(t - waitsFrom(), !play.kind().acted(), into);
         }
+    }
+
+    /** From when on nothing happens any more but waiting. */
+    private double waitsFrom() {
+        return play.kind().acted() ? show.length() + 0.5 : show.breaksAt() > 0 ? show.breaksAt() : show.length();
     }
 
     /** Whoever waits shifts his weight, takes half a step, and looks round now and then: nobody ever stands like a stone. */
@@ -428,7 +433,7 @@ public final class Picture {
 
     /** How far he has turned his head by then: he looks at somebody else for a while, then back. */
     private int looks(int man, double t) {
-        double waits = t - show.length() - 1;
+        double waits = t - waitsFrom() - 1;
         if (!lively || waits <= 0 || frame.body[man] != Body.STANDING && frame.body[man] != Body.RUNNING) {
             return Ways.AHEAD;
         }

@@ -332,6 +332,35 @@ class LiveShowTest {
     }
 
     @Test
+    void theLongBreakTellsWhatItIs() {
+        state = "in";
+        int n = 0;
+        for (JsonElement d : GAME.getAsJsonObject("drives").getAsJsonArray("previous")) {
+            for (JsonElement p : d.getAsJsonObject().getAsJsonArray("plays")) {
+                n++;
+                if (p.getAsJsonObject().getAsJsonObject("type").get("text").getAsString().equals("End of Half")) {
+                    rows = n;
+                }
+            }
+        }
+        rows--;
+        aWhile(60);
+        rows++;
+        aWhile(180);
+        assertTrue(card().startsWith("Halftime") && card().contains("minutes"), card());
+        assertTrue(show.empty());
+        assertEquals("", says());
+        aWhile(600);
+        assertTrue(card().startsWith("Halftime"), card());
+        int before = played.size();
+        rows += 2;
+        aWhile(15);
+        assertEquals(before + 1, played.size());
+        assertNull(show.card());
+        assertFalse(show.empty());
+    }
+
+    @Test
     void whoComesBackAfterAWhileJoinsTheGameAsItIsThen() {
         state = "in";
         rows = 4;

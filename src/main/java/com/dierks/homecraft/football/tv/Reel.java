@@ -133,7 +133,7 @@ final class Reel {
      */
     static Scene waiting(Play told, boolean kick, Left before) {
         boolean walk = told.offense() != Play.Side.NONE;
-        Play p = new Play(told.id(), told.quarter(), told.clock(), told.offense(), walk ? Play.Kind.RUN : told.kind(), told.x0(), Double.NaN,
+        Play p = new Play(told.id(), told.quarter(), told.clock(), told.offense(), !walk ? told.kind() : kick ? Play.Kind.KICKOFF : Play.Kind.RUN, told.x0(), Double.NaN,
                 told.x0(), 0, 0, 0, false, Play.Side.NONE, false, false, Play.Side.NONE, Play.Extra.NONE, List.of(), told.text(), told.homeScore(),
                 told.awayScore());
         Stance stance = before == null ? null : before.stance;

@@ -40,7 +40,7 @@ class FootballArtTest {
             JsonArray rows = p.getAsJsonArray("chars");
             assertEquals(0, im.getHeight() % rows.size());
             int high = im.getHeight() / rows.size();
-            boolean fine = p.get("file").getAsString().matches(".*_(shadow|man_.*|tall_.*|low_.*|bench|head_.*|numbers|referee|ball|ring)\\.png");
+            boolean fine = p.get("file").getAsString().matches(".*_(man_.*|tall_.*|low_.*|bench|head_.*|numbers|referee|ball|ring)\\.png");
             assertEquals(high / (fine ? FootballArt.FINE : 2), p.get("height").getAsInt());
             assertTrue(p.get("ascent").getAsInt() <= p.get("height").getAsInt(), "the game takes no letter that hangs so high");
             assertTrue(p.get("ascent").getAsInt() <= p.get("height").getAsInt(), "the game refuses such a font");

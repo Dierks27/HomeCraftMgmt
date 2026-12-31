@@ -34,13 +34,14 @@ public sealed interface Look {
                     case TROUSERS -> kit.trousers();
                     case TRIM -> kit.second();
                     case HELMET -> kit.helmet();
-                }));
+                }, s.before()));
             }
             return out;
         }
     }
 
-    record Part(String letters, int rgb) {
+    /** @param before nearer to us than the others, whatever is written first */
+    record Part(String letters, int rgb, boolean before) {
     }
 
     /** Written words; {@code ground} is the colour behind them, 0xAARRGGBB, or 0 for none. */

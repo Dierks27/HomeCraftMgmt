@@ -5,6 +5,7 @@ import com.dierks.homecraft.pack.FootballArt;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.format.ShadowColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
@@ -248,7 +249,7 @@ public final class TvStage {
         Quaternionf turn = new Quaternionf().rotateZ((float) Math.toRadians(s.turn));
         Vector3f off = turn.transform(new Vector3f((float) (aside * POINT), (float) (foot(s.look) * POINT), 0));
         return new Transformation(new Vector3f((float) ((x - off.x * s.w) * size), (float) ((y - off.y * s.h) * size), (float) s.deep),
-                new Quaternionf(), new Vector3f((float) (s.w * size), (float) (s.h * size), 1f), turn);
+                new Quaternionf(), new Vector3f((float) (s.w * size), (float) (s.h * size), 0.5f), turn);
     }
 
     /** Our own letters end two points over the foot of the row they stand in; words are counted from the row's foot. */
@@ -272,7 +273,7 @@ public final class TvStage {
             case Look.Drawn d -> {
                 Component ours = Component.text(d.letters(), TextColor.color(d.rgb()));
                 if (!d.over().isEmpty()) {
-                    ours = Component.text().append(ours).append(Component.text(d.over(), TextColor.color(d.overRgb()))).build();
+                    ours = Component.text().append(ours).append(before(Component.text(d.over(), TextColor.color(d.overRgb())))).build();
                 }
                 e.text(either(ours, Component.text(d.instead(), TextColor.color(d.insteadRgb()))));
             }
@@ -283,9 +284,18 @@ public final class TvStage {
     static Component man(Look.Man m) {
         TextComponent.Builder b = Component.text();
         for (Look.Part p : m.parts()) {
-            b.append(Component.text(p.letters(), TextColor.color(p.rgb())));
+            Component c = Component.text(p.letters(), TextColor.color(p.rgb()));
+            b.append(p.before() ? before(c) : c);
         }
         return either(b.build(), Component.text("\u265F", TextColor.color(m.kit().shirt())));
+    }
+
+    /**
+     * Letters that lie on others of the same text. Which of them the game draws first nobody can say (it goes by the sheet it
+     * keeps them on), but one with a shadow it holds a hair nearer to us; the shadow itself is so thin that it is never seen.
+     */
+    private static Component before(Component letters) {
+        return letters.shadowColor(ShadowColor.shadowColor(0x01000000));
     }
 
     /**

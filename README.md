@@ -5641,17 +5641,25 @@ and keeps nothing. Tap the table (or `/hcm play holdem`) for three tables:
 ##### Real football on the big screen (owner only, Parlor only)
 
 One play of a real NFL game, acted out on the big wall over the sports bar by little blocky footballers, again and again
-until you ask for another. This is the first look; replays of whole games, live games, celebrations and sound come later.
+until you ask for another. Replays of whole games, live games, instant replay and sound come later.
 
 - **Who sees it.** Only players who are in the Parlor and allowed there: nobody outside is ever sent any of it, and with
   nobody in there it is taken down. The command needs `hcm.football` (ops) as well as `hcm.games.admin` and
   `hcm.clubhouse.parlor`; anybody else gets the answer any unknown word gets, and no help or tab key tells of it.
 - **Commands**, all after `/hcm games clubhouse football`: `list [yyyymmdd]` (this week's games or a day's, without the
-  scores of finished ones), `show <game> [play number or a word like touchdown]`, `plays [from]`, `next`, `previous`,
-  `stop`. `<game>` is its number in the list or ESPN's id. A game saved as `<id>.json.gz` in the plugin's `football`
-  folder needs no internet.
+  scores of finished ones), `show <game> q3 7:51` (the play at that quarter and clock), `show <game> [play number or a word
+  like touchdown, punt or timeout]`, `plays [from]`, `next`, `previous`, `sky <auto|day|sunset|night|rain|snow>`, `stop`.
+  `<game>` is its number in the list, a team that plays this week (`bengals` or `cin`) or ESPN's id. A game saved as
+  `<id>.json.gz` in the plugin's `football` folder needs no internet, nor does a roster saved as `roster_<team id>.json`.
+- **What one sees.** The last play's end, the officials bringing the ball, everybody walking to his place, then the play.
+  Real numbers on the shirts and names from the teams' rosters (read once per team in the background; without them the
+  men have no numbers at first), linemen broad, receivers lean, runners short and stocky by their real height and weight.
+  Seven officials (arms up: touchdown or good kick; arms crossed: out of bounds; arms out: incomplete or missed), benches
+  and crowd that jump when their side scores, orange stakes at the first down, a spike and a dance, the home team's flag
+  after its touchdown, the wave in timeouts. The light is that of the hour the game was played at, unless you choose.
 - **What is real.** Where the ball was snapped, caught and stopped, who had it, the score, clock and down. How the
-  twenty-two men move is acted out.
+  twenty-two men move is acted out, and for the men the scorers don't name, so is who they are: men of that team who play
+  such a place.
 - **No spoilers.** The score changes only when the play is over, and while a game is on the big screen the ticker and the
   score TVs leave it out.
 - **The wall** is not changed: no blocks, nothing saved. The picture stands just in front of it (made to cover a

@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  *
  * <p>A footballer ({@link FootballMan}) comes {@link #DIRS} ways round in each {@link Pose}. What is written for him, one over
  * the other and each part in its own colour, is told by {@link #footballer}: his shadow, what always has the same colour (skin,
- * gloves, shoes, a dark rim, the ball when he has it), shirt, number, trousers, trimmings, and his head as letters of its own, so
+ * gloves, shoes, a dark rim, the ball when he has it), shirt, trousers, trimmings, his number, and his head as letters of its own, so
  * that he can look where he doesn't run. No team's logo anywhere. Nothing is painted half see-through: the game lets a letter
  * hide what is behind it even where it is glass, and the black wall would show.
  *
@@ -162,8 +162,13 @@ public final class FootballArt {
         SHADOW, FIXED, SHIRT, NUMBER, TROUSERS, TRIM, HELMET
     }
 
-    /** Letters all in one ink. */
-    public record Stroke(String letters, Ink ink) {
+    /**
+     * Letters all in one ink.
+     *
+     * @param before to be drawn nearer to us than the others: only these ever lie on something else, for which of its letters
+     *               the game draws first nobody can say
+     */
+    public record Stroke(String letters, Ink ink, boolean before) {
     }
 
     /**
@@ -179,13 +184,13 @@ public final class FootballArt {
         Men men = Men.ALL;
         Pen pen = new Pen();
         boolean low = FootballMan.low(pose);
-        pen.write(men.shadow, 0, low ? 1 + d % (DIRS / 2) : 0, Ink.SHADOW);
         FootballMan.Man m = men.painted[pose.ordinal()][d];
         for (Sheet s : low ? men.low : FootballMan.tall(pose) ? men.tall : men.upright) {
-            pen.write(s, s.poses.indexOf(pose), d, s.ink);
-            if (s.ink == Ink.SHIRT && m.number() != null) {
-                pen.number(men.numbers, number, m);
-            }
+            pen.at(s, s.poses.indexOf(pose), d, s.x, s.ink);
+        }
+        pen.before = true;
+        if (m.number() != null) {
+            pen.number(men.numbers, number, m);
         }
         if (!low) {
             int way = Math.floorMod(d + (head == 1 ? TURNED : head == 2 ? -TURNED : 0), DIRS);
@@ -203,18 +208,18 @@ public final class FootballArt {
         private final StringBuilder b = new StringBuilder();
         private Ink ink = Ink.SHADOW;
         private int x;
-
-        void write(Sheet s, int row, int column, Ink with) {
-            at(s, row, column, s.x, with);
-        }
+        /** Do the letters lie on others? */
+        private boolean before;
+        private boolean was;
 
         void at(Sheet s, int row, int column, int left, Ink with) {
             if (s.empty[row * s.columns + column]) {
                 return;
             }
-            if (with != ink) {
+            if (with != ink || before != was) {
                 flush();
                 ink = with;
+                was = before;
             }
             to(left);
             b.append((char) (s.first + row * s.columns + column));
@@ -244,7 +249,7 @@ public final class FootballArt {
 
         private void flush() {
             if (!b.isEmpty()) {
-                out.add(new Stroke(b.toString(), ink));
+                out.add(new Stroke(b.toString(), ink, was));
                 b.setLength(0);
             }
         }
@@ -469,7 +474,6 @@ public final class FootballArt {
 
         final FootballMan.Man[][] painted = new FootballMan.Man[Pose.values().length][DIRS];
         final List<Sheet> all = new ArrayList<>();
-        final Sheet shadow;
         final List<Sheet> upright;
         final List<Sheet> tall;
         final List<Sheet> low;
@@ -499,8 +503,6 @@ public final class FootballArt {
                     }
                 }
             }
-            shadow = add("shadow", List.of(), Ink.SHADOW, FootballMan.CELL, 1 + DIRS / 2, List.of(shadows()));
-            // the trimmings last: those on the head can follow in the same ink
             upright = layers("man", poses.stream().filter(p -> !FootballMan.low(p) && !FootballMan.tall(p)).toList(), 4);
             tall = layers("tall", poses.stream().filter(FootballMan::tall).toList(), 4);
             low = layers("low", poses.stream().filter(FootballMan::low).toList(), 5);
@@ -522,6 +524,13 @@ public final class FootballArt {
 
         private List<Sheet> layers(String name, List<Pose> poses, int layers) {
             List<Sheet> out = new ArrayList<>();
+            List<int[]> shadows = new ArrayList<>();
+            for (Pose p : poses) {
+                for (int d = 0; d < DIRS; d++) {
+                    shadows.add(shadow(painted[p.ordinal()][d].layers(), FootballMan.low(p) ? 1 + d % (DIRS / 2) : 0));
+                }
+            }
+            out.add(add(name + "_shadow", poses, Ink.SHADOW, FootballMan.CELL, DIRS, shadows));
             int[] order = {FootballMan.FIXED, FootballMan.SHIRT, FootballMan.TROUSERS, FootballMan.TRIM, FootballMan.HELMET};
             Ink[] inks = {Ink.FIXED, Ink.SHIRT, Ink.TROUSERS, Ink.TRIM, Ink.HELMET};
             for (int l = 0; l < layers; l++) {
@@ -657,22 +666,27 @@ public final class FootballArt {
         return Men.ALL.referees.w / (double) FINE;
     }
 
-    /** What lies on the grass under a man: round when he stands, long the way he lies. */
-    private static int[][] shadows() {
+    /**
+     * What lies on the grass under a man, but not where he is himself: round when he stands (0), long the way he lies (1 to half
+     * of {@link #DIRS}).
+     */
+    private static int[] shadow(int[][] man, int lies) {
         int size = FootballMan.CELL;
-        int[][] out = new int[1 + DIRS / 2][size * size];
-        for (int n = 0; n < out.length; n++) {
-            double way = 2 * Math.PI * (n - 1) / DIRS;
-            double flat = Math.sin(Math.toRadians(FootballMan.LOOK_DOWN));
-            for (int y = 0; y < size; y++) {
-                for (int x = 0; x < size; x++) {
-                    double along = (x + 0.5 - size / 2.0) / FootballMan.PX;
-                    double near = (y + 0.5 - FootballMan.FEET + (n == 0 ? 1 : 2)) / FootballMan.PX / flat;
-                    double a = n == 0 ? along : along * Math.cos(way) + near * Math.sin(way);
-                    double b = n == 0 ? near : -along * Math.sin(way) + near * Math.cos(way);
-                    double r = n == 0 ? a * a / 46 + b * b / 42 : a * a / 170 + b * b / 40;
-                    out[n][y * size + x] = r < 1 ? 0xFFFFFFFF : 0;
+        int[] out = new int[size * size];
+        double way = 2 * Math.PI * (lies - 1) / DIRS;
+        double flat = Math.sin(Math.toRadians(FootballMan.LOOK_DOWN));
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                double along = (x + 0.5 - size / 2.0) / FootballMan.PX;
+                double near = (y + 0.5 - FootballMan.FEET + (lies == 0 ? 1 : 2)) / FootballMan.PX / flat;
+                double a = lies == 0 ? along : along * Math.cos(way) + near * Math.sin(way);
+                double b = lies == 0 ? near : -along * Math.sin(way) + near * Math.cos(way);
+                boolean on = (lies == 0 ? a * a / 46 + b * b / 42 : a * a / 170 + b * b / 40) < 1;
+                int i = y * size + x;
+                for (int[] l : man) {
+                    on &= l[i] == 0;
                 }
+                out[i] = on ? 0xFFFFFFFF : 0;
             }
         }
         return out;

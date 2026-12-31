@@ -923,7 +923,24 @@ final class Director {
             double inside = 3.2 + rng.nextDouble() * 3;
             toU = mine ? clamp(Math.max(100, d.u[man]) + inside, 101.5, 107.5) : clamp(Math.min(0, d.u[man]) - inside, -7.5, -1.5);
         }
+        // With the line in front of him he goes where the play is meant to go; in the open field where the fewest are.
+        boolean open = !line && end != End.KNEE;
         Path way = way(man, toU, toR, via, speed, end != End.SCORE);
+        if (open && Math.abs(toU - d.u[man]) > 8) {
+            double least = Pursuit.trouble(d, role, man, way);
+            double wide = Math.min(11, Math.abs(toU - d.u[man]) * 0.45);
+            double middle = toR;
+            for (int k = 0; k < 5; k++) {
+                double other = end == End.OUT ? toR : clamp(middle + wide * (k - 2) * 0.6, -23, 23);
+                Path next = way(man, toU, other, via, speed, end != End.SCORE);
+                double trouble = Pursuit.trouble(d, role, man, next);
+                if (trouble < least) {
+                    least = trouble;
+                    way = next;
+                    toR = other;
+                }
+            }
+        }
         if (end == End.DOWN || end == End.FUMBLE || end == End.OUT && p.pushed()) {
             // Two must be able to be there, or at least one: he runs no faster than that.
             double one = 9;
@@ -963,31 +980,26 @@ final class Director {
         }
         double u = toU;
         double r = toR;
-        if (end != End.KNEE) {
-            flow(man, line, when);
-        }
-        boolean far = when - d.t > 2.5;
-        boolean glad = end == End.SCORE || end == End.FUMBLE && mine == oursLast;
-        if (far && (glad || !line && end != End.KNEE)) {
-            // On a long way some run along, so that nobody has to be glad (or pick it up) alone.
-            int our = mine ? 0 : 11;
-            double[][] beside = {{3.5, -2.6}, {2, 3.4}, {-1.5, -4.5}, {-3, 5.5}};
-            for (int k = 0; k < (glad ? 4 : 2); k++) {
-                int best = -1;
-                for (int f = our; f < our + 11; f++) {
-                    if (f != man && !(d.move[f] instanceof Busy) && role[f].build > 1
-                            && (best < 0 || Math.abs(d.u[f] - u) + d.apart(f, man) < Math.abs(d.u[best] - u) + d.apart(best, man))) {
-                        best = f;
-                    }
-                }
-                if (best >= 0) {
-                    d.move[best] = new Busy(Moves.escort(beside[k][0], beside[k][1]));
-                }
-            }
-        }
+        boolean falls = end == End.DOWN || end == End.FUMBLE || end == End.SACK || end == End.OUT && p.pushed();
+        boolean alone = end == End.OUT && !p.pushed();
         int first = mine ? 11 : 0;
-        if (when - d.t > 2.2 && (end == End.DOWN || end == End.FUMBLE || end == End.OUT && p.pushed())) {
-            // A long way: two of them set out at once for where they will catch him.
+        // Through the line and still a long way to go: from there on it is a race too.
+        double through = d.t;
+        while (line && through < when && way.u(through) < los + 4) {
+            through += Drill.DT;
+        }
+        boolean race = line && end != End.KNEE && when - through > RACE && toU - los > 12;
+        if (open || race) {
+            d.at(through, () -> {
+                chase = new Pursuit(d, role, rng, man, d.way(man), when, falls, alone);
+                chase.plan(early, after);
+            });
+        }
+        if (line && end != End.KNEE) {
+            flow(man, when, race);
+        }
+        if (line && !race && when - d.t > 2.2 && falls) {
+            // Two of them set out at once for where they will catch him.
             double back = Math.signum(d.u[man] - toU) * 3;
             int one = soonest(u, r, first, first + 11, -1);
             int two = soonest(u, r, first, first + 11, one);
@@ -999,7 +1011,7 @@ final class Director {
             }
         }
         if (end == End.DOWN || end == End.FUMBLE || end == End.SACK) {
-            d.at(when - 2.0, () -> tacklers(man, u, r, when, first, first + 11));
+            d.at(Math.max(d.t, when - (open || race ? Pursuit.LAST : 2.0)), () -> tacklers(man, u, r, when, first, first + 11));
         } else if (end == End.OUT) {
             double edge = Math.signum(toR) * EDGE;
             double over = when;
@@ -1012,7 +1024,7 @@ final class Director {
             d.clear(u, edge, over - 0.7);
             d.shoved = p.pushed() ? 1 : -1;
             if (p.pushed()) {
-                d.at(over - 1.7, () -> {
+                d.at(Math.max(race ? through : d.t, over - 1.7), () -> {
                     int by = soonest(u, edge * 0.94, first, first + 11, -1);
                     if (by >= 0) {
                         d.shy[by] = false;
@@ -1086,62 +1098,36 @@ final class Director {
         return new Path(ts, us, rs, n, d.vu[man], d.vr[man]);
     }
 
-    /** Around a man with the ball: his team blocks for him, the other one hunts him. */
-    private void flow(int man, boolean line, double when) {
-        boolean mine = man < 11;
-        int theirs = mine ? 11 : 0;
-        int our = mine ? 0 : 11;
-        // On a longer way one of them has a try at him, and misses.
-        boolean[] dive = {when - d.t > 1.9};
-        int diver = theirs + rng.nextInt(11);
-        if (line && score && mine == oursLast) {
-            // The two safeties run after him to the end.
-            d.move[20] = Moves.chase(3, 7.4, 0.3, null);
-            d.move[21] = Moves.chase(4, 7.4, 0.3, null);
-        }
-        if (!line) {
-            boolean[] taken = new boolean[Drill.MEN];
-            for (int k = 0; k < 3 && when - d.t > 2.5; k++) {
-                // Three of the quicker ones never give up, and nobody holds them.
+    /** So many seconds of open field before a man who came through the line: then it is no ordinary run any more. */
+    private static final double RACE = 1.5;
+    /** Who runs after a man in the open field, and who for him; null as long as nobody is there. */
+    private Pursuit chase;
+    /** Those of the kicking team who should have the returner in the end, and one who is at him too soon and misses, or -1. */
+    private int[] after = {};
+    private int early = -1;
+    /** The side on which a returner's men open the way for him. */
+    private double lane;
+
+    /** Behind the line he is blocked for man by man; when nobody holds the two safeties they run after him to the end. */
+    private void flow(int man, double when, boolean race) {
+        if (!race && when - d.t > 2.5 && score && man < 11 == oursLast) {
+            // On a long way some run along, so that nobody has to be glad alone.
+            double[][] beside = {{3.5, -2.6}, {2, 3.4}, {-1.5, -4.5}, {-3, 5.5}};
+            for (double[] place : beside) {
                 int best = -1;
-                for (int e = theirs; e < theirs + 11; e++) {
-                    if (!taken[e] && (best < 0 || d.apart(e, man) - role[e].build * 6 < d.apart(best, man) - role[best].build * 6)) {
-                        best = e;
-                    }
-                }
-                taken[best] = true;
-                d.move[best] = Moves.chase(Drill.AWAY + k * 1.2, 8.4, 0.1, null);
-            }
-            for (int e = theirs; e < theirs + 11; e++) {
-                if (taken[e]) {
-                    continue;
-                }
-                double quick = role[e].build == 1 ? 5.6 : 7.3;
-                // Each stops somewhere else round him, or they all stand in a heap and nobody sees him go down.
-                d.move[e] = Moves.chase(Drill.AWAY + (when - d.t > 2.5 ? 3 + rng.nextDouble() * 5 : rng.nextDouble() * 1.2), quick + rng.nextDouble() * 0.8, rng.nextDouble() * 0.3,
-                        e == diver ? dive : new boolean[1]);
-            }
-            for (int f = our; f < our + 11; f++) {
-                if (f == man) {
-                    continue;
-                }
-                int best = -1;
-                double least = 16;
-                for (int e = theirs; e < theirs + 11; e++) {
-                    double cost = d.apart(f, e) + d.apart(e, man) * 0.25;
-                    if (!taken[e] && cost < least) {
-                        least = cost;
-                        best = e;
+                for (int f = 0; f < 11; f++) {
+                    if (f != man && !(d.move[f] instanceof Busy) && role[f].build > 1 && (best < 0 || d.apart(f, man) < d.apart(best, man))) {
+                        best = f;
                     }
                 }
                 if (best >= 0) {
-                    taken[best] = true;
-                    d.move[f] = Moves.block(best, man, 0, 0.3, 6.4);
-                } else {
-                    // Nobody left to block: he jogs after it, the farther off the less he hurries.
-                    d.move[f] = Moves.chase(5 + rng.nextDouble() * 3, 2.6 + rng.nextDouble() * 2.4, 0.3 + rng.nextDouble() * 0.8, null);
+                    d.move[best] = new Busy(Moves.escort(place[0], place[1]));
                 }
             }
+        }
+        if (score && man < 11 == oursLast) {
+            d.move[20] = Moves.chase(3, 7.4, 0.3, null);
+            d.move[21] = Moves.chase(4, 7.4, 0.3, null);
         }
     }
 
@@ -1189,7 +1175,7 @@ final class Director {
         int best = -1;
         double least = 1e9;
         for (int e = from; e < to; e++) {
-            double far = Math.hypot(d.u[e] - u, d.r[e] - r) + (d.blockedBy[e] >= 0 ? 1.2 : 0);
+            double far = Math.hypot(d.u[e] - u, d.r[e] - r) + (d.blockedBy[e] >= 0 ? 1.2 : 0) - (chase != null && chase.last(e) ? 1.5 : 0);
             if (e != not && t(e) && far < least) {
                 least = far;
                 best = e;
@@ -1495,10 +1481,14 @@ final class Director {
         boolean outKick = w.rolls && !caught;
         double kick = block ? 2.35 : 2.0;
         // It hangs so long that the two outside men can be there when it comes down.
-        boolean soon = caught && !w.fairCatch && !score && Math.abs(x1 - landU) < 7;
         double fly = clamp((landU - from) / 14.5, 0.9, 4.3);
         double up = Math.max(fly, Math.hypot(landU - from, outKick ? 28 + Math.abs(hash) : landR - hash) / 24); // a short one far to the side
         named(QB, who(0));
+        double back = !caught || w.fairCatch || w.muffed ? 0 : score && !oursLast ? 99 : Math.max(0.6, landU - x1);
+        lane = p.side() != 0 ? -p.side() : rng.nextBoolean() ? 1 : -1;
+        Gunners outside = new Gunners(d, rng, landU, outKick ? landR * 0.7 : landR, snap, snap + kick + up, back, lane);
+        after = outside.first;
+        early = outside.early;
         snapTo(QB, 0.7, () -> {
             for (int k = 0; k < 6; k++) {
                 d.move[11 + k] = Moves.rush(QB, 5.4, block ? 1.8 : 1.0, block ? 2.0 : 3.6, k == 0 ? -2 : k == 5 ? 2 : 0);
@@ -1509,11 +1499,7 @@ final class Director {
             }
             d.move[0] = Moves.help(los - 3, hash, 13);
             d.move[RB] = Moves.hold();
-            // The two outside run all the way down the field, each with a man at his side who can't quite hold him up.
-            for (int g : new int[]{7, 8}) {
-                d.move[g] = Moves.go(landU - (soon ? 3 : 4), landR + (g == 7 ? -3 : 3), 9.2);
-                d.move[g + 10] = Moves.cover(g, 0.5, -1.4, g == 7 ? 1.3 : -1.3, 1);
-            }
+            outside.go();
         });
         d.at(snap + 0.7, () -> {
             next(QB);
@@ -1561,15 +1547,16 @@ final class Director {
                     continue;
                 }
                 double lane = (d.r[c] - hash) * 3.4; // each in his own lane, across the whole field
-                d.move[c] = Moves.go(landU - 9 - rng.nextDouble() * 4, clamp(landR + lane, -24, 24), 7.2);
+                d.move[c] = Moves.go(landU - 9 - rng.nextDouble() * 5, clamp(landR + lane, -24, 24), 6.6 + rng.nextDouble() * 1.3);
             }
-            // The others turn and run back beside them.
+            // The others turn and run back before them, each a moment later or sooner.
             int[] with = {5, 3, 1, 2, 4, 6};
             for (int k = 0; k < 6; k++) {
-                d.move[11 + k] = Moves.cover(with[k], 2, -1.2 - rng.nextDouble(), k < 3 ? 1.4 : -1.4, 0.9);
+                int e = 11 + k;
+                Move set = outside.setUp(with[k], 0, 0);
+                d.at(d.t + rng.nextDouble() * 0.35, () -> d.move[e] = set);
             }
-            d.move[19] = Moves.go(landU - 14, landR - 5, 6.6);
-            d.move[20] = Moves.go(landU - 14, landR + 5, 6.6);
+            outside.kicked();
             d.at(when, () -> landed(21, landU, r, hands, outKick));
         });
     }
@@ -1598,7 +1585,7 @@ final class Director {
             } else {
                 // Run back and then lost: he has it as far as the sentence says, and only there it comes loose.
                 double to = !w.fumbled ? x1 : Double.isNaN(w.beforeTheFumble) ? x1 + (oursLast ? 1.5 : -1.5) : u - w.beforeTheFumble;
-                carry(man, clamp(to, -8, 108), clamp(d.r[man] * 0.7 + (rng.nextDouble() - 0.5) * 22, -23, 23), w.over && !w.fumbled, null, false, RUN);
+                carry(man, clamp(to, -8, 108), clamp(d.r[man] * 0.8 + lane * 7 + (rng.nextDouble() - 0.5) * 9, -23, 23), w.over && !w.fumbled, null, false, RUN);
             }
             return;
         }

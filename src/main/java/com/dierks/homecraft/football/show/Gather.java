@@ -188,7 +188,7 @@ final class Gather {
                 d.stop(i);
                 d.look(i, d.u[spots], d.r[spots]);
                 d.body[i] = t > picked + 0.2 ? Body.THROWING : null;
-                double fly = Math.max(0.4, far(d, i, spotU, spotR) / 19);
+                double fly = Math.max(0.4, Math.max(far(d, i, spotU, spotR), d.apart(i, spots)) / 19);
                 // Not before the other one can be there when it comes down.
                 if (t > picked + 0.45 && (far(d, spots, spotU, spotR) - 1.2) / 7.5 < fly || t > picked + 2.5) {
                     thrown = t;

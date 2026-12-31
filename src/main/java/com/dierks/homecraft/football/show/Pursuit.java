@@ -347,9 +347,9 @@ final class Pursuit {
         for (int k = 1; k < samples; k++) {
             double s = k * SAMPLE;
             double part = needs < 0.1 ? 1 : sets ? Math.max(0, 1 - (time - s) * 8 / needs) : Math.min(1, Math.max(0, s - late) / Math.max(0.1, time - late));
-            double then = Math.max(0, (s - time) / LAST); // and then from there to him
-            double eu = d.u[e] + (gu - d.u[e]) * part + (way.u(when) - gu) * then - su[k];
-            double er = d.r[e] + (gr - d.r[e]) * part + (way.r(when) - gr) * then - sr[k];
+            double onward = Math.max(0, (s - time) / LAST); // and then from there to him
+            double eu = d.u[e] + (gu - d.u[e]) * part + (way.u(when) - gu) * onward - su[k];
+            double er = d.r[e] + (gr - d.r[e]) * part + (way.r(when) - gr) * onward - sr[k];
             double far = Math.hypot(eu, er);
             double ahead = eu * sdu[k] + er * sdr[k];
             double goes = (gu - d.u[e]) * sdu[k] + (gr - d.r[e]) * sdr[k];
@@ -594,7 +594,7 @@ final class Pursuit {
     private double opens(int e, double t) {
         double v = d.vu[man];
         double s = Math.abs(v) < 2 ? 99 : t + (d.u[e] - d.u[man]) / v;
-        if (s < t - 0.1 || s > t + 3.5) {
+        if (s < t - 0.1 || s > t + 5) {
             return 0;
         }
         double off = d.r[e] - way.r(Math.min(s, when));
@@ -603,7 +603,7 @@ final class Pursuit {
     }
 
     /** So far to each side of the runner's way the blocked are shoved, yards. */
-    private static final double LANE = 9;
+    private static final double LANE = 11;
 
     /** Nobody to block yet, and the runner comes from behind: he goes before him, a little to one side, his eyes up the field. */
     private void leads(int i, double t) {
@@ -763,8 +763,8 @@ final class Pursuit {
             meets[i] = missed[i] ? 99 : meets(d, way, i, t, 0, quick(role[i]) + 0.4, when);
         }
         double m = missed[i] ? 99 : meets[i];
-        boolean near_ = !falls && when - t < 3 && back > 0 && back < 13; // so near the end nobody gives up
-        if (m > 90 && (back > 5 && !near_ && t > from + 0.9 + (i * 5) % 7 * 0.15 || missed[i])) {
+        boolean close = !falls && when - t < 3 && back > 0 && back < 13; // so near the end nobody gives up
+        if (m > 90 && (back > 5 && !close && t > from + 0.9 + (i * 5) % 7 * 0.15 || missed[i])) {
             jogs[i] = true;
         }
         if (jogs[i]) {
@@ -978,7 +978,7 @@ final class Pursuit {
         double left = when - LAST - t;
         d.shy[i] = true;
         if (Double.isNaN(waitU[i])) {
-            behindHim(i, t, far, HEELS + Math.max(0, left) * 0.7);
+            behindHim(i, t, far, HEELS + Math.max(0, left) * 1.1);
             return;
         }
         double needs = Math.hypot(waitU[i] - d.u[i], waitR[i] - d.r[i]);

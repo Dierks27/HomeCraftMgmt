@@ -414,7 +414,7 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
     // ---- the Hub's calls ----------------------------------------------------------------------------------------
 
     /** The running Snowball Fight, or {@code null}. */
-    static SnowballFight running(GamesService games) {
+    public static SnowballFight running(GamesService games) {
         if (games == null) {
             return null;
         }
@@ -812,6 +812,30 @@ public final class SnowballFight implements Game, WorldNpcs.Host {
             }
         }
         return Double.NaN;
+    }
+
+    /**
+     * The top of the square's snow at a place, for somebody who wants to lie in it (a snow angel); NaN where there is none:
+     * off the square, in a hole, at a fort or a pile, or while it isn't drawn.
+     */
+    public double snowTop(World w, double x, double z) {
+        SnowArena a = arena;
+        if (a == null || !a.world().equals(w.getName()) || !a.inside(x, z, -0.2)) {
+            return Double.NaN;
+        }
+        for (SnowArena.Piece p : a.pieces()) {
+            if (p.box().grow(0.15).contains(x, p.box().minY(), z)) {
+                return Double.NaN;
+            }
+        }
+        // as build() lays it: a tile lies on the floor under its middle
+        double side = 2 * a.r() + 1;
+        double tile = side / (int) Math.ceil(side / 3.0);
+        double x0 = a.x() - a.r() - 0.5;
+        double z0 = a.z() - a.r() - 0.5;
+        double fy = floorTop(w, x0 + (Math.floor((x - x0) / tile) + 0.5) * tile, a.y(),
+                z0 + (Math.floor((z - z0) / tile) + 0.5) * tile);
+        return Double.isNaN(fy) ? Double.NaN : fy + 0.002 + 0.125;
     }
 
     private BlockDisplay block(World w, double x, double y, double z, BlockData data, float sx, float sy, float sz,

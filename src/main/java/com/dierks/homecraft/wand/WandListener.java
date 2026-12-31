@@ -134,9 +134,9 @@ public final class WandListener implements Listener {
                 : p.getInventory().getItemInMainHand();
     }
 
-    /** The wand is just an item here: switched off, or an HCM game's business. */
+    /** The wand is just an item here: switched off, an HCM game's business, or its holder lies in the snow. */
     private boolean idle(Player p) {
-        return !wand.settings().enabled() || wand.inGame(p);
+        return !wand.settings().enabled() || wand.inGame(p) || plugin.angels() != null && plugin.angels().lies(p);
     }
 
     /** Something else answered {@code p}'s click: the rest of this press isn't the wand's either. */
@@ -233,6 +233,11 @@ public final class WandListener implements Listener {
         if (click != WandRules.Click.CAST) {
             answered(p);
             return; // the block's own tap
+        }
+        if (plugin.angels() != null && plugin.angels().wand(p, clicked)) { // in the snow it made itself: a snow angel
+            event.setCancelled(true);
+            answered(p);
+            return;
         }
         WandRules.Press press = WandRules.press(click, denied, stillPressed(p));
         event.setCancelled(true); // never shelved, never potted, never used on the block

@@ -770,6 +770,9 @@ final class WandSpells {
 
     // ---- Snow --------------------------------------------------------------------------------------------------------
 
+    /** So many ticks after the first flakes there is snow on the ground. */
+    private static final int SNOW_LIES = 24;
+
     private Outcome snow(Player p, Aim aim) {
         World w = p.getWorld();
         Location over = (aim.eye().distance(aim.point()) < 10 ? aim.point().clone() : aim.eye().clone()
@@ -782,6 +785,9 @@ final class WandSpells {
                 if (beat % 2 == 0) {
                     w.spawnParticle(Particle.SNOWFLAKE, over, 9, 2.0, 0.25, 2.0, 0.01);
                     w.spawnParticle(Particle.WHITE_ASH, over, 6, 2.0, 0.6, 2.0, 0.0);
+                }
+                if (beat == SNOW_LIES && plugin.angels() != null && p.isOnline()) {
+                    plugin.angels().snowFell(p, over); // a little of it stays, to lie down in
                 }
                 if (beat % 20 == 0) {
                     w.spawnParticle(Particle.END_ROD, over, 3, 1.8, 0.2, 1.8, 0.0);

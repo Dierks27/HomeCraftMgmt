@@ -216,6 +216,11 @@ public final class DressItems {
         return shown != null && shown.namespace().equals("hcm") ? shown.value() : null;
     }
 
+    /** The equipment asset {@code worn} is drawn from, or null. */
+    static String assetOf(ItemStack worn) {
+        return asset(worn);
+    }
+
     private static String asset(ItemStack worn) {
         if (worn == null || worn.getType().isAir()) {
             return null;

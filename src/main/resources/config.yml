@@ -3643,8 +3643,8 @@ unicorn:
   # floats the rest of the way, jumps are softer, and it climbs steps and swims by itself.
   # false: a horse like any other, whose rider is hurt by a fall of more than six blocks.
   glide: true
-  glide_down: 2.8               # how fast it comes down in a glide, blocks a second (1.5-10)
-  glide_forward: 8.5            # how fast it goes forward in one, blocks a second (2-14): 3 blocks on for each one down
+  glide_down: 3.2               # how fast it comes down in a glide, blocks a second (3.2-10; slower, it would hang in the air)
+  glide_forward: 9.5            # how fast it goes forward in one, blocks a second (2-14): 3 blocks on for each one down
   climb: 2                      # how high a step it just walks up, in blocks (1-3)
   wings: true                   # its wings: folded at its sides, open when it glides, dyed by clicking it with a dye
   # The Rainbow Dye for rainbow wings: one red, orange, yellow, lime, light blue and purple dye in a crafting table.

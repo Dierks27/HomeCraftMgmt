@@ -44,13 +44,13 @@ public record UnicornSettings(boolean enabled, int price, Set<String> worlds, do
 
     /**
      * The shipped settings: a gentle trot (a slow vanilla horse), a high soft jump, two blocks up in a step, and down
-     * from anywhere on its wings.
+     * from anywhere on its wings (no slower than 3.2 blocks a second: {@link GlideRules#LEAST}).
      */
     public static final UnicornSettings DEFAULTS = new UnicornSettings(true, 150, Set.of(), 0.2, 0.6, true, 1.1, 0.64,
-            true, true, true, 24, true, 2.8, 8.5, 2.0, true, true, false);
+            true, true, true, 24, true, 3.2, 9.5, 2.0, true, true, false);
     /** Until config.yml has been read: switched off. */
     public static final UnicornSettings OFF = new UnicornSettings(false, 0, Set.of(), 0.2, 0.6, true, 1.1, 0.64, true,
-            true, true, 24, false, 2.8, 8.5, 2.0, true, false, false);
+            true, true, 24, false, 3.2, 9.5, 2.0, true, false, false);
 
     public UnicornSettings {
         worlds = Collections.unmodifiableSet(new TreeSet<>(worlds == null ? Set.of() : worlds));
@@ -78,7 +78,7 @@ public record UnicornSettings(boolean enabled, int price, Set<String> worlds, do
                 bool(root, PATH + ".follow", d.follow(), w),
                 whole(root, PATH + ".come_distance", d.comeDistance(), 6, 128, w),
                 bool(root, PATH + ".glide", d.glide(), w),
-                decimal(root, PATH + ".glide_down", d.glideDown(), 1.5, 10.0, w),
+                decimal(root, PATH + ".glide_down", d.glideDown(), 3.2, 10.0, w),
                 decimal(root, PATH + ".glide_forward", d.glideForward(), 2.0, 14.0, w),
                 decimal(root, PATH + ".climb", d.climb(), 1.0, 3.0, w),
                 bool(root, PATH + ".wings", d.wings(), w),

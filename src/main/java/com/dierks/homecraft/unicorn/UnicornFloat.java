@@ -22,15 +22,17 @@ import java.util.function.Predicate;
  * game's own slow falling, a couple of seconds at a time and renewed while they are up there, and a lighter weight that is
  * never saved with anybody ({@link #LIGHT}), so nothing stays on them: both are taken off as they land, and after a crash the
  * one runs out by itself and the other is gone. Somebody's own potion of slow falling is left alone.
+ *
+ * <p>Only down: whoever goes up (a spell, a gust of wind, a jump) weighs what they always do, or the least push would carry
+ * them to the clouds. And a waterfall, a vine or a ledge on the way is no landing: they are looked after until they have
+ * stood somewhere for a while ({@link GlideRules#RESTS}), and float on when there is air under them again.
  */
 final class UnicornFloat {
 
     /** What is given at a time, and how much of it may be left when it is renewed (ticks). */
     private static final int GIVEN = 50;
     private static final int RENEWED = 30;
-    /** Landed, a fall still doesn't hurt for this long (ticks): the news of it may come after. */
-    private static final int AFTER = 6;
-    /** They have surely come down after this long (ticks), whatever holds them up. */
+    /** After this long (ticks) nobody is held up any more; the fall that is left still doesn't hurt. */
     private static final int LONGEST = 20 * 120;
 
     /** Under their unicorn's gentle fall somebody by themselves weighs this much less: about four blocks a second. */
@@ -39,7 +41,9 @@ final class UnicornFloat {
 
     private static final class Falling {
         int age;
-        int landed;
+        /** For how long they have stood (ticks), 1 while they swim or climb; 0: they are in the air. */
+        int rests;
+        double y = Double.NaN;
         final WingColour colour;
 
         Falling(WingColour colour) {
@@ -60,9 +64,19 @@ final class UnicornFloat {
         p.setFallDistance(0f);
         falling.put(p.getUniqueId(), new Falling(colour));
         renew(p);
+        light(p, true);
+    }
+
+    /** {@code p} is as light as a feather, or not. */
+    private static void light(Player p, boolean on) {
         AttributeInstance weight = p.getAttribute(Attribute.GRAVITY);
-        if (weight != null && weight.getModifier(LIGHT) == null) {
+        if (weight == null || on == (weight.getModifier(LIGHT) != null)) {
+            return;
+        }
+        if (on) {
             weight.addTransientModifier(new AttributeModifier(LIGHT, LIGHTER, AttributeModifier.Operation.MULTIPLY_SCALAR_1));
+        } else {
+            weight.removeModifier(LIGHT);
         }
     }
 
@@ -81,19 +95,29 @@ final class UnicornFloat {
                 it.remove();
                 continue;
             }
-            boolean ends = p.isDead() || p.isFlying() || p.isGliding() || p.isInsideVehicle() || f.age > LONGEST
-                    || !home.test(p);
-            if (ends || f.landed > 0 || f.age > 3 && (down(p) || p.isInWater() || p.isInLava() || p.isClimbing())) {
-                if (f.landed++ == 0) {
+            if (p.isDead() || p.isFlying() || p.isGliding() || p.isInsideVehicle() || !home.test(p)) {
+                takeOff(p);
+                it.remove();
+                continue;
+            }
+            p.setFallDistance(0f);
+            double rises = Double.isNaN(f.y) ? 0 : p.getY() - f.y;
+            f.y = p.getY();
+            boolean stands = f.age > 3 && down(p);
+            boolean held = f.age > 3 && (p.isInWater() || p.isInLava() || p.isClimbing());
+            int rested = f.rests;
+            f.rests = GlideRules.rests(rested, stands, held, UnicornGlide.air(p.getLocation()));
+            if (f.rests > 0 || f.age > LONGEST) {
+                if (rested == 0 || f.age == LONGEST + 1) {
                     takeOff(p);
                 }
-                if (ends || f.landed > AFTER) {
+                if (f.rests > GlideRules.RESTS) {
                     it.remove();
                 }
                 continue;
             }
-            p.setFallDistance(0f);
             renew(p);
+            light(p, rises <= 0.01); // (up they go as heavy as ever)
             if (f.age % 2 == 0) {
                 p.getWorld().spawnParticle(Particle.DUST, p.getLocation().add(0, 0.6, 0), 2, 0.3, 0.4, 0.3, 0,
                         new Particle.DustOptions(Color.fromRGB(f.colour.sparkle(f.age / 2)), 1.1f));
@@ -115,10 +139,7 @@ final class UnicornFloat {
 
     /** Only what was given here: a longer one is their own. */
     private static void takeOff(Player p) {
-        AttributeInstance weight = p.getAttribute(Attribute.GRAVITY);
-        if (weight != null) {
-            weight.removeModifier(LIGHT);
-        }
+        light(p, false);
         PotionEffect has = p.getPotionEffect(PotionEffectType.SLOW_FALLING);
         if (has != null && !has.isInfinite() && has.getDuration() <= GIVEN && has.isAmbient()) {
             p.removePotionEffect(PotionEffectType.SLOW_FALLING);

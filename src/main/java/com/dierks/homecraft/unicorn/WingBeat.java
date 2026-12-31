@@ -44,11 +44,26 @@ final class WingBeat {
         }
     }
 
+    /** Where somebody looks at it from. */
+    enum From {
+        FRONT, BEHIND, LEFT, RIGHT;
+
+        /** Who stands {@code ahead} of it and {@code left} of it (blocks, its own way round); on its back: from behind. */
+        static From at(double ahead, double left) {
+            if (Math.abs(left) > Math.abs(ahead)) {
+                return left > 0 ? LEFT : RIGHT;
+            }
+            return ahead > 0 ? FRONT : BEHIND;
+        }
+    }
+
     private boolean wide;
     /** How far open: 0 folded, 1 wide. */
     private double open;
     /** How far they are shown off (0 to 1): stood up to be looked at, not laid on the air. */
     private double proud;
+    /** ... to somebody who stands there. */
+    private From from = From.FRONT;
     /** Ticks since they began to open. */
     private int since;
 
@@ -74,9 +89,10 @@ final class WingBeat {
     }
 
     /** They are opened to be looked at, from before and behind: at once, if they lay folded. */
-    void showOff() {
+    void showOff(From from) {
         if (open <= 0) {
             proud = 1;
+            this.from = from;
         }
     }
 
@@ -98,9 +114,10 @@ final class WingBeat {
         proud = open <= 0 ? 0 : flies ? Math.max(0, proud - EVERY / 12.0) : proud;
     }
 
-    /** The left wing's place now, as its rider is shown it or everybody else. */
-    Pose now(boolean riders) {
-        return pose(open, lift(since), riders, proud);
+    /** A wing's place now, as its rider is shown it or everybody else. */
+    Pose now(boolean riders, boolean left) {
+        Pose p = pose(open, lift(since), riders, proud, riders ? From.BEHIND : from, left);
+        return left ? p : p.mirrored();
     }
 
     /** How far the tips are up (degrees), {@code t} ticks after the wings opened: a beat at once, and then one a while. */
@@ -119,18 +136,31 @@ final class WingBeat {
 
     /** Between folded ({@code open} 0) and wide open (1), the tips {@code lift} up. */
     static Pose pose(double open, double lift, boolean riders) {
-        return pose(open, lift, riders, 0);
+        return pose(open, lift, riders, 0, From.FRONT, true);
     }
 
-    /** The same, shown off ({@code proud} 1) as a swan does: the tips high and the feathers hanging, broadside to who looks. */
-    static Pose pose(double open, double lift, boolean riders, double proud) {
+    /**
+     * The same, shown off ({@code proud} 1) to who looks {@code from} there: their upper side, which has the light, leans to
+     * them. From before the feathers stand up like a fan, from behind they hang as a swan's, and to who stands beside it it
+     * holds the near wing low and the far one high. A client draws what faces the ground or the horizon at half its
+     * brightness, and the colour is what is to be seen. (The right wing's is told as if it were a left one.)
+     */
+    static Pose pose(double open, double lift, boolean riders, double proud, From from, boolean left) {
         double s = open * open * (3 - 2 * open);
         Quaternionf folded = turn(82, 7, -80);
         Quaternionf out = turn(riders ? -FORWARD : -3, riders ? HELD - 3 + (lift - HELD) * 0.5 : lift, (lift - HELD) * 0.25)
-                .slerp(turn(8, 34 + (lift - HELD) * 0.5, -85), (float) proud);
+                .slerp(shown(from, left, (lift - HELD) * 0.5), (float) proud);
         Vector3f shoulder = riders ? new Vector3f(SHOULDER).add(0, 0, NEARER) : SHOULDER;
         return new Pose(new Vector3f(FOLDED).lerp(shoulder, (float) s), folded.slerp(out, (float) s),
                 (float) (SMALL + (1 - SMALL) * s));
+    }
+
+    private static Quaternionf shown(From from, boolean left, double beat) {
+        return switch (from) {
+            case FRONT -> turn(8, 34 + beat, 50);
+            case BEHIND -> turn(8, 34 + beat, -50);
+            case LEFT, RIGHT -> turn(8, (left == (from == From.LEFT) ? -28 : 44) + beat, 0);
+        };
     }
 
     private static Quaternionf turn(double sweep, double lift, double roll) {

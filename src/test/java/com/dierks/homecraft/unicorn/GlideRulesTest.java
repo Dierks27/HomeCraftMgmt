@@ -21,11 +21,21 @@ class GlideRulesTest {
         double y;
         double vx;
         double vy;
+        /** The ground under it, and whether its rider's game says that it stands there. */
+        double floor = -1e9;
+        boolean stands;
 
         void tick(double gravity, double speed, boolean forward) {
+            vx = Math.abs(vx) < 0.003 ? 0 : vx; // (LivingEntity.aiStep: less than that is no movement at all)
+            vy = Math.abs(vy) < 0.003 ? 0 : vy;
             vx += forward ? speed * 0.1 * 0.98 : 0;
             x += vx;
+            stands = vy < 0 && y + vy <= floor;
             y += vy;
+            if (stands) {
+                y = floor;
+                vy = 0;
+            }
             vy = (vy - gravity) * 0.98;
             vx *= 0.91;
         }
@@ -50,7 +60,7 @@ class GlideRulesTest {
         h.vy = -DOWN / 20;
         int ticks = 0;
         while (h.y > -60) {
-            h.tick(GlideRules.gravity(DOWN, true), GlideRules.speed(FORWARD), true);
+            h.tick(GlideRules.gravity(DOWN, true, false, -h.vy), GlideRules.speed(FORWARD), true);
             ticks++;
         }
         assertEquals(DOWN, 60 / (ticks / 20.0), 0.15, "blocks down a second");
@@ -65,7 +75,7 @@ class GlideRulesTest {
         h.vx = 0.42;
         h.vy = -DOWN / 20;
         for (int i = 0; i < 200; i++) {
-            h.tick(GlideRules.gravity(DOWN, false), GlideRules.speed(FORWARD), false);
+            h.tick(GlideRules.gravity(DOWN, false, false, -h.vy), GlideRules.speed(FORWARD), false);
         }
         assertTrue(h.x < 5, "it has stopped: " + h.x);
         assertEquals(DOWN * GlideRules.LETS_GO, -h.vy * 20, 0.3);
@@ -80,10 +90,74 @@ class GlideRulesTest {
         h.vy = -GlideRules.caught(0.5, DOWN, 1);
         double y = 0;
         for (int i = 0; i < 500; i++) {
-            h.tick(GlideRules.gravity(DOWN, i % 7 < 3), GlideRules.speed(FORWARD), i % 7 < 3);
+            h.tick(GlideRules.gravity(DOWN, i % 7 < 3, false, -h.vy), GlideRules.speed(FORWARD), i % 7 < 3);
             assertTrue(h.y < y);
             y = h.y;
         }
+    }
+
+    /**
+     * Its fall may be stopped for a moment while its wings are open: it has landed and the news of it was missed, a cobweb held
+     * it, a blast threw it up. Whatever the config says and however late the server hears of it, it falls again at once, and
+     * on the ground its rider's game goes on saying that it stands.
+     */
+    @Test
+    void itNeverHangsInTheAir() {
+        for (double down = 1; down <= 10; down += 0.5) {
+            double pace = Math.max(down, 3.1) / 20;
+            for (int late = 0; late <= 8; late += 4) {
+                for (double from : new double[]{0, 0.6, -0.002}) { // (upward)
+                    Horse h = new Horse();
+                    h.vy = from;
+                    java.util.ArrayDeque<Double> heard = new java.util.ArrayDeque<>();
+                    double y = 0;
+                    double top = 0;
+                    for (int i = 0; i < 100; i++) {
+                        heard.add(-h.vy);
+                        double fall = heard.size() > late ? heard.poll() : 0.14;
+                        y = h.y;
+                        h.tick(GlideRules.gravity(down, true, false, fall), GlideRules.speed(FORWARD), true);
+                        top = Math.max(top, h.y);
+                    }
+                    assertTrue(h.y - y < -pace * 0.7, down + " down, " + late + " late, from " + from + ": " + (h.y - y));
+                    assertTrue(top < 7, "and a blast is no lift: " + top);
+                }
+            }
+            Horse h = new Horse();
+            h.floor = 0;
+            for (int i = 0; i < 100; i++) {
+                h.tick(GlideRules.gravity(down, true, false, 0.14), GlideRules.speed(FORWARD), true); // (the feather's weight stays on)
+                assertTrue(i < 1 || h.stands, "it stands there, tick " + i);
+            }
+        }
+    }
+
+    /** With a wall before it there is nothing to look at: down along it more than twice as quick, and no quicker than is gentle. */
+    @Test
+    void alongAWallItIsQuicker() {
+        double wall = 49 * GlideRules.gravity(DOWN, true, true, 0.3) * 20;
+        assertTrue(wall > DOWN * 2 && wall < 10, "blocks a second: " + wall);
+    }
+
+    /** A waterfall, a vine or a ledge on the way down is no landing; standing somewhere for two seconds is. */
+    @Test
+    void whoFloatsFloatsOnBehindAWaterfall() {
+        int rests = 0;
+        for (int i = 0; i < 5; i++) {
+            rests = GlideRules.rests(rests, true, false, 0); // on a ledge
+        }
+        assertEquals(5, rests);
+        assertEquals(0, GlideRules.rests(rests, false, false, 40), "off it again, high up: they float on");
+        assertEquals(6, GlideRules.rests(rests, false, false, 0.8), "a hop is no way off");
+        assertEquals(0, GlideRules.rests(0, false, false, 0.8), "not down yet");
+        for (int i = 0; i < 500; i++) {
+            rests = GlideRules.rests(rests, false, true, 40); // up and down a vine, for as long as they like
+        }
+        assertEquals(1, rests, "they hang there still");
+        for (int i = 0; i < GlideRules.RESTS; i++) {
+            rests = GlideRules.rests(rests, true, true, 0);
+        }
+        assertTrue(rests > GlideRules.RESTS, "down for good");
     }
 
     /**
@@ -92,8 +166,8 @@ class GlideRulesTest {
      */
     @Test
     void itIsNeverTakenForFlying() {
-        assertTrue(1.5 / 20 > 0.03125 * 2);
-        assertTrue(UnicornSettings.DEFAULTS.glideDown() / 20 > 0.03125 * 4);
+        assertTrue(49 * GlideRules.LEAST > 0.03125 * 4);
+        assertTrue(UnicornSettings.DEFAULTS.glideDown() / 20 > 0.03125 * 5);
     }
 
     @Test

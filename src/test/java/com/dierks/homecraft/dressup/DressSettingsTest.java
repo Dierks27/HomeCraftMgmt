@@ -160,7 +160,7 @@ class DressSettingsTest {
         bad.set("unicorn.glide_down", 0); // it would hang in the air, and be thrown out for flying
         UnicornSettings t = UnicornSettings.parse(bad, warns::add);
         assertEquals(6, warns.size(), warns.toString());
-        assertEquals(1.5, t.glideDown());
+        assertEquals(3.2, t.glideDown());
         assertEquals(0.4, t.speed(), "never faster than the fastest vanilla horse or so");
         assertEquals(UnicornSettings.DEFAULTS.jump(), t.jump());
         assertEquals(0, t.price());

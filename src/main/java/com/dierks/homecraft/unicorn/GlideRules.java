@@ -33,9 +33,31 @@ public final class GlideRules {
     static final double FLARE = 1.1;
     /** Nobody at the reins, it comes down this much quicker. */
     static final double LETS_GO = 1.6;
+    /** ... and with a wall right before it this much: there is nothing to be seen but the wall. */
+    static final double WALL = 2.5;
+    /** Its rider holds on and it moves on less than this (blocks a tick) for so many ticks: something is in its way. */
+    static final double HARDLY = 0.05;
+    static final int HELD_UP = 8;
+    /**
+     * The least a unicorn may weigh. A game takes any movement of less than 0.003 blocks a tick for none at all: lighter than
+     * this, one whose fall is stopped for a moment (it has landed, or brushed a ledge) would never begin to fall again, and go on
+     * level through the air for as long as its rider holds on.
+     */
+    static final double LEAST = 0.0032;
+    /** Falling slower than this much of its pace it weighs this much more, until it falls properly again. */
+    static final double SLOW = 0.4;
+    static final double HEAVIER = 3;
+    /** Nearer to the ground than this (blocks) for so many ticks it has landed, whatever its rider's game says. */
+    static final double DOWN = 0.1;
+    static final int DOWN_FOR = 3;
     /** A rider who is thrown or steps off in the air floats down when there is more air than this under them (blocks). */
     static final double HIGH = 1.6;
 
+    /** Who has stood on something for this long (ticks) has come down, and falls as anybody does from then on. */
+    static final int RESTS = 40;
+
+    /** Falling this much quicker than its pace the wings catch the air once more. */
+    static final double QUICK = 1.8;
     /** The wings catch the air in this many steps. */
     static final int STEPS = 3;
 
@@ -55,17 +77,26 @@ public final class GlideRules {
         return on && !grounded && !wet && fall >= FALLING && air > AIR;
     }
 
-    /** The weight that ends in a steady fall of {@code down} blocks a second. */
+    /** The weight that ends in a steady fall of {@code down} blocks a second, and never less than {@link #LEAST}. */
     static double gravity(double down) {
-        return down / 20 * (1 - FALL_KEPT) / FALL_KEPT;
+        return Math.max(LEAST, down / 20 * (1 - FALL_KEPT) / FALL_KEPT);
     }
 
     /**
      * The weight while gliding, whose steady fall is {@code down} blocks a second with the reins held forward and
-     * {@link #LETS_GO} times that without: let go of the key and it comes down where it is.
+     * {@link #LETS_GO} times that without: let go of the key and it comes down where it is. Along a wall it is quicker still.
+     * What hardly falls falls sooner, and what is thrown up (by a blast, a gust) is as heavy as any horse.
+     *
+     * @param wall it is held up by something before it
+     * @param fall how fast it has been falling (blocks a tick; a rise is less than 0): over half a second or so, because now
+     *             and then a server hears nothing of it for some ticks and then of all of them at once
      */
-    static double gravity(double down, boolean forward) {
-        return gravity(forward ? down : down * LETS_GO);
+    static double gravity(double down, boolean forward, boolean wall, double fall) {
+        if (fall < -0.01) {
+            return HORSE_GRAVITY;
+        }
+        double w = gravity(wall ? down * WALL : forward ? down : down * LETS_GO);
+        return fall < SLOW * down / 20 ? w * HEAVIER : w;
     }
 
     /**
@@ -88,5 +119,14 @@ public final class GlideRules {
     /** Whether someone who has just left a unicorn, {@code air} blocks up, floats the rest. */
     static boolean floats(boolean on, boolean grounded, double air) {
         return on && !grounded && air > HIGH;
+    }
+
+    /**
+     * For how long somebody floating down has stood somewhere (ticks), one tick later. A hop there counts too. Water or a vine
+     * ({@code held}) holds them as well, but nobody has come down who still hangs there: 1 for however long. And with more than
+     * a hop of {@code air} under them they float on: 0.
+     */
+    static int rests(int rests, boolean stands, boolean held, double air) {
+        return stands ? rests + 1 : held ? 1 : rests > 0 && air <= HIGH ? rests + 1 : 0;
     }
 }

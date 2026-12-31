@@ -273,6 +273,23 @@ launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for go
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
 
+**The unicorn has wings.** The owner: "She could kind of jump off the edge on the horse and kind of float down into town."
+And his daughter: could she dye them?
+- **It floats.** When it falls more than a block or two its wings open and it glides down, about three blocks forward for each
+  one down, steered as on the ground. It can't fly up or stay up. Let go of the key and it comes down where it is; along a wall
+  it goes down quicker. No fall, fire or lava hurts its rider. Before, a long fall hurt the rider and not the unicorn.
+- **Whoever gets off in the air floats the rest of the way**, also past a waterfall, a vine or a ledge, and after coming back
+  from a lost connection. Somebody whose connection goes in the middle of lava comes back beside it.
+- **Up the mountains** it walks up steps of two blocks, swims, and slips through a tree's low leaves instead of standing there
+  (never through a hedge somebody has planted; no block changes). The jump is high and soft: three to five blocks.
+- **Dye the wings.** Right-click the unicorn with any dye, or click into the air or on the ground while you ride. One dye is
+  used, none if the wings have that colour already. The colour stays for good. Only its own rider can dye it.
+- **Rainbow Dye:** one red, orange, yellow, lime, light blue and purple dye in a crafting table. It gives rainbow wings and does
+  nothing else.
+- **A water bucket or a wet sponge** clicked on the unicorn washes the wings white again. The rainbow takes two clicks.
+- Settings under `unicorn:` (`glide`, `glide_down`, `glide_forward`, `climb`, `wings`, `rainbow_dye`), added by themselves. No
+  new table: the colour is one more row beside the unicorn's own. Going back to an older jar is harmless.
+
 **0.78.0: snow angels.** The owner: "is there any way we can make snow angels?" Tap snow twice with empty hands (or hold the button), flop
 down, see yourself wave from above, and get up beside your angel; two side by side get a heart. The wand's Snow spell leaves a little snow to
 lie in on any lawn. See [Snow angels](#snow-angels--flop-down-wave-leave-an-angel). **Schema v45** (a `snow_angels` table, added at the first
@@ -510,8 +527,9 @@ spell or costume hurts anyone, breaks a block or helps in a game.
 - **Real armour stays on and keeps working** under a costume; it is only drawn as the dress. A costume is never dropped
   or lost. Players without the server's pack see gold and dyed leather instead.
 - **The unicorn** costs 150 tokens in the Wardrobe. Right-click the Unicorn Horn (0.76.0: the Unicorn Flute; never used up) or type `/hcm unicorn`:
-  it appears beside you, saddled, and only you can ride it. It can't be hurt. Its rider falls as on any horse: nothing up
-  to six blocks, hurt beyond that (`unicorn.soft_landing: true` takes falls away altogether; since its wings, `unicorn.glide`, nobody falls off a unicorn any more). It trots off when you log
+  it appears beside you, saddled, and only you can ride it. It can't be hurt, and since it has wings no fall hurts its
+  rider either. (With `unicorn.glide: false` it is a horse again: a fall of more than six blocks hurts whoever sits on it,
+  unless `unicorn.soft_landing` is true.) It trots off when you log
   off or go into a game, and doesn't come into the Clubhouse or the Hub.
 - **Admins:** `/hcm wand give <player>`, `unlock <player> <spell|all>`, `reset`, `status`; `/hcm wardrobe give|take <player>
   <piece|all>`, `list`, `status`; `/hcm unicorn give|take <player>`, `dismiss [player|all]`, `status`. Switches, prices

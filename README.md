@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.78.0-snow-angels`
+- **Version:** `0.79.0-lady-thimble`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -272,6 +272,8 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.79.0: Lady Thimble.** The hostess of Rosebell Castle is made anew, as her toughest critic chose from three drafts: a young face with blue-green eyes, long golden hair with two braids, a wreath of white and purple flowers, and a violet gown open over a rose one. And from the drafts, for the Wardrobe: a big pink bow with a button on it (30 tokens). The people's part of the resource pack is now the same file after every start, so nobody downloads the pack again for nothing. No database change.
 
 **0.78.0: snow angels.** The owner: "is there any way we can make snow angels?" Tap snow twice with empty hands (or hold the button), flop
 down, see yourself wave from above, and get up beside your angel; two side by side get a heart. The wand's Snow spell leaves a little snow to

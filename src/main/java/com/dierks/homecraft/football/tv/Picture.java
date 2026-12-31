@@ -351,7 +351,7 @@ public final class Picture {
             Slot o = zoneNames[e];
             double middle = sx(x + 5);
             // it can't be cut at the screen's edge: a little of it hides behind the frame, and it comes up out of the paint
-            double there = Math.min(1, (WIDE / 2 + 0.28 - 2.2 * s - Math.abs(middle - WIDE / 2)) / 0.7);
+            double there = Math.min(1, (WIDE / 2 + 0.22 - 2.2 * s - Math.abs(middle - WIDE / 2)) / 0.7);
             if (there > 0) {
                 // read from the field's middle: the left one turned to the right, the right one to the left
                 double points = Fonts.wide(name);
@@ -360,7 +360,7 @@ public final class Picture {
                 o.on = true;
                 o.which = 0;
                 o.turn = e == 0 ? 90 : -90;
-                o.x = middle + (e == 0 ? 1 : -1) * 2.2 * s; // the foot of its letters
+                o.x = middle + (e == 0 ? 1 : -1) * 4.4 / 7 * 5.5 * s; // the foot of the row: its letters stand two points over it, seven high
                 o.y = (Lens.FAR + foot) / 2;
                 o.w = 4.4 * s / 7 * 40;
                 o.h = long_ / points * 40;

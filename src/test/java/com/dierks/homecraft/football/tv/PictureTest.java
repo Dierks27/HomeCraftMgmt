@@ -118,6 +118,12 @@ class PictureTest {
             assertTrue(s.x() > -0.2 && s.x() < Picture.WIDE + 0.2 && s.y() > -0.1 && s.y() < Picture.HIGH, what);
             boolean tall = s.look() instanceof Look.Man m && m.pose().name().startsWith("JOY");
             assertTrue(s.y() + (tall ? 19 : 15.5) / 40 * s.h() < Picture.HIGH + 0.12 || s.name().equals("ball"), "over the frame: " + what);
+        } else if (s.name().startsWith("end zone name")) { // its letters stand from two to nine points over the foot of their row
+            double way = s.turn() > 0 ? -1 : 1;
+            for (int point : new int[]{2, 9}) {
+                double x = s.x() + way * point / 40.0 * s.w();
+                assertTrue(x > -0.25 && x < Picture.WIDE + 0.25, "seen beside the screen's frame: " + what);
+            }
         } else if (s.look() instanceof Look.Words w && !w.text().isEmpty() && s.turn() == 0) {
             double half = 0;
             for (String row : w.text().split("\n")) {

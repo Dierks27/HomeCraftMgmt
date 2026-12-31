@@ -452,7 +452,7 @@ final class Moves {
         double dr = d.r[i] - d.r[at];
         double apart = Math.max(0.1, Math.hypot(du, dr));
         boolean behind = du * d.vu[at] + dr * d.vr[at] < -0.4 * d.speed(at);
-        double most = Drill.GRIP + 0.1 + Math.max(0, Math.min(behind ? 1 : 3.1, (left - 0.12) * 3.9));
+        double most = Drill.GRIP + 0.1 + Math.max(0, Math.min(behind ? 1 : 3.1, (left - 0.1) * 4.4));
         if (apart < most) {
             double out = Math.min(4.5, (most - apart) * 5);
             d.stop(i);
@@ -518,6 +518,26 @@ final class Moves {
             boolean over = !Double.isNaN(dead[0]) && t > dead[0];
             double gu = Math.max(-11, Math.min(110.5, bu + (over ? Math.signum(off) * 4.6 : off)));
             double gr = Math.max(-25, Math.min(25, br * (over ? 0.8 : 0.5) + aside));
+            int c = d.carrier;
+            if (c >= 0 && Math.abs(d.vu[c]) > 5) {
+                double way = Math.signum(d.vu[c]);
+                double ahead = (d.u[i] - d.u[c]) * way;
+                double side = d.r[i] >= d.r[c] ? 1 : -1;
+                double beside = d.r[c] + side * 9.5;
+                beside = Math.abs(beside) > 25.5 ? d.r[c] - side * 9.5 : beside;
+                if (ahead > -1 && ahead < 14 && Math.abs(d.r[i] - d.r[c]) < 8) {
+                    // The runner comes his way: out of it, to the side.
+                    d.run(i, d.u[i] + d.vu[c] * 0.6, beside, 7.4);
+                    d.glance(i, bu, br);
+                    d.give(i, 6);
+                    return;
+                }
+                if (ahead <= 0 && ahead > -20) {
+                    // He is past him: after him, a good way behind.
+                    gu = d.u[c] - way * 10;
+                    gr = beside;
+                }
+            }
             double far = Math.hypot(gu - d.u[i], gr - d.r[i]);
             if (far > (d.speed(i) > 1 ? 0.6 : 2.2)) {
                 d.run(i, gu, gr, Math.min(7.4, 1.5 + far * 0.6));

@@ -21,6 +21,8 @@ final class Pursuit {
     private static final double OFF = 4.7;
     /** The two who bring him down get to work so long before it, seconds. */
     static final double LAST = 1.2;
+    /** And only so long before it when they are near him already: until then they are held. */
+    static final double NEAR = 0.75;
 
     private final Drill d;
     private final Role[] role;
@@ -50,6 +52,7 @@ final class Pursuit {
     private final boolean[] missed = new boolean[Drill.MEN];
     private final double[] near = new double[Drill.MEN];
     private final double[] along = new double[Drill.MEN];
+    private final double[] heels = new double[Drill.MEN];
     private final boolean[] jogs = new boolean[Drill.MEN];
 
     Pursuit(Drill d, Role[] role, Random rng, int man, Path way, double when, boolean falls, boolean alone) {
@@ -119,6 +122,12 @@ final class Pursuit {
         for (int i = 0; i < Drill.MEN; i++) {
             double far = Math.hypot(d.u[i] - u, d.r[i] - r);
             all += i != man && far < 8 ? (8 - far) * 0.11 : 0;
+            // Nor through the middle of them all on the way there.
+            for (double part = 0.3; part < 0.9 && i != man; part += 0.2) {
+                double s = d.t + (end - d.t) * part;
+                far = Math.hypot(d.u[i] - way.u(s), d.r[i] - way.r(s));
+                all += far < 5 ? (5 - far) * 0.05 : 0;
+            }
         }
         return all;
     }
@@ -227,6 +236,13 @@ final class Pursuit {
                 boolean before = (d.u[e] - u) * toU + (d.r[e] - r) * toR > 0;
                 cost += round == 0 == before ? 0 : 0.8;
                 cost += role[e].big() ? 0.8 : 0;
+                // Whom the runner comes past long before that has his try there, and doesn't run along with him.
+                for (double s = from + 0.2; s < when - 1.1; s += 0.3) {
+                    if (Math.hypot(d.u[e] - way.u(s), d.r[e] - way.r(s)) < 4.5) {
+                        cost += 2.5;
+                        break;
+                    }
+                }
                 for (int k = 0; k < first.length; k++) {
                     cost -= first[k] == e ? 1.6 : 0;
                 }
@@ -352,11 +368,31 @@ final class Pursuit {
                 d.move[best] = (dr, i, t) -> guard(with, i, t);
             }
         }
+        boolean[] glad = new boolean[Drill.MEN];
+        for (int k = 0; k < 2 && !falls && !alone && when - from > 2.5; k++) {
+            // All the way to the end zone: two of the quick ones come along when they have done their part, to be glad with him.
+            int best = -1;
+            for (int f = our; f < our + 11; f++) {
+                if (f != man && !glad[f] && !role[f].big() && (target[f] >= 0 || !busy[f]) && (best < 0 || comes(f) < comes(best))) {
+                    best = f;
+                }
+            }
+            if (best >= 0) {
+                glad[best] = true;
+                Move with = Moves.escort(-3.5 - k * 2.5, k == 0 ? -4.2 : 4.6);
+                d.move[best] = (dr, i, t) -> guard(with, i, t);
+            }
+        }
         for (int f = our; f < our + 11; f++) {
-            if (f != man && (target[f] >= 0 || !busy[f])) {
+            if (f != man && !glad[f] && (target[f] >= 0 || !busy[f])) {
                 d.move[f] = (dr, i, t) -> guard(null, i, t);
             }
         }
+    }
+
+    /** How far this one is from the runner's way. */
+    private double comes(int f) {
+        return d.apart(f, man) + Math.hypot(d.u[f] - way.u(when), d.r[f] - way.r(when)) + (role[f].build < 4 ? 8 : 0);
     }
 
     // ---- what they do ----
@@ -369,7 +405,7 @@ final class Pursuit {
             return;
         }
         int e = target[i];
-        boolean free = e < 0 || t > until[i] || t < d.downUntil[e] || !d.shy[e] || t > grabbed[e];
+        boolean free = e < 0 || t > until[i] && (t > when - NEAR || d.apart(e, man) > 4.5) || t < d.downUntil[e] || !d.shy[e] || t > grabbed[e];
         if (!free) {
             double back = behind(e);
             free = back > 6 && d.apart(e, man) > 7;
@@ -480,10 +516,16 @@ final class Pursuit {
             along[i] = 0;
             return;
         }
+        if (!falls && !alone && !missed[i] && t > when - 0.95 && back > 0 && far < 4.4 && v > 5) {
+            // The last one after him: a step short, he throws himself at his heels.
+            throwsHimself(i, t);
+            return;
+        }
         boolean open = v > 3 && !(alone && t > when - 1.5) && !(falls && t > when - 0.55);
         near[i] = open && far < REACH ? near[i] + Drill.DT : 0;
         along[i] = open && far < 4.1 && back < 0.6 ? along[i] + Drill.DT : 0;
-        if (open && (near[i] > 0.12 || along[i] > 0.6 && far < 3) && !missed[i]) {
+        heels[i] = open && far < 3.5 && back >= 0.6 && !last[i] ? heels[i] + Drill.DT : 0;
+        if (open && (near[i] > 0.12 || heels[i] > 0.9 || along[i] > 0.6 && far < 3) && !missed[i]) {
             throwsHimself(i, t);
             return;
         }
@@ -511,6 +553,10 @@ final class Pursuit {
             jog(i, back > 0 ? 5 : 3);
             return;
         }
+        if (m > 90 && back > 0) {
+            trails(i, t, far);
+            return;
+        }
         double ahead = m < 90 ? m : t + Math.min(1.5, far / 9);
         double gu = way.u(ahead);
         double gr = way.r(ahead);
@@ -525,8 +571,45 @@ final class Pursuit {
         }
         d.shy[i] = true;
         double lane = ((i * 37) % 11 - 5) * 0.9 * Math.max(0, Math.min(1, (far - 6) / 6));
-        d.run(i, gu, Math.max(-25.5, Math.min(25.5, gr + lane)), quick(role[i]) + (back > 0 ? -0.6 : 0.2));
+        d.run(i, gu, Math.max(-25.5, Math.min(25.5, gr + lane)), quick(role[i]) + 0.2);
         d.pushOff(i, 16);
+        d.glance(i, d.u[man], d.r[man]);
+    }
+
+    /** Whether two others are nearer to the runner's heels already: then he needn't run any more. */
+    private boolean crowded(int i, double far) {
+        int nearer = 0;
+        for (int e = theirs; e < theirs + 11; e++) {
+            nearer += e != i && !jogs[e] && !missed[e] && t(e) && d.blockedBy[e] < 0 && d.apart(e, man) < far ? 1 : 0;
+        }
+        return nearer > 1;
+    }
+
+    private boolean t(int e) {
+        return d.downUntil[e] <= d.t;
+    }
+
+    /** Behind him, and too late: he gains on him until the end, but never enough. */
+    private void trails(int i, double t, double far) {
+        if (crowded(i, far)) {
+            jogs[i] = true;
+            jog(i, 5);
+            return;
+        }
+        behindHim(i, t, far, 3.2 + (when - t) * 0.9);
+    }
+
+    /** So far behind him: as fast as it takes, not in his footsteps. */
+    private void behindHim(int i, double t, double far, double want) {
+        double side = i % 2 == 0 ? 1 : -1;
+        double du = way.u(t + 0.3) - way.u(t);
+        double dr = way.r(t + 0.3) - way.r(t);
+        double len = Math.max(0.05, Math.hypot(du, dr));
+        double off = Math.min(2.6, 1 + far * 0.2) * side;
+        d.shy[i] = true;
+        double v = Math.max(3.5, Math.min(9.2, d.speed(man) + (far - want) * 1.6));
+        d.run(i, d.u[man] + du - dr / len * off, d.r[man] + dr + du / len * off, v);
+        d.pushOff(i, 14);
         d.glance(i, d.u[man], d.r[man]);
     }
 
@@ -643,15 +726,16 @@ final class Pursuit {
                 d.facing(i, 2.8);
             }
         } else {
-            // Behind him, a little to the side.
-            d.run(i, way.u(t + 0.25) - du * 3 - dr * side * 1.4, way.r(t + 0.25) - dr * 3 + du * side * 1.4, 9.2);
+            // Behind him, and nearer and nearer.
+            behindHim(i, t, far, 3 + Math.max(0, end - t) * 1.1 + (i % 3) * 0.6);
         }
         d.pushOff(i, 17);
         d.glance(i, d.u[man], d.r[man]);
     }
 
-    /** Whether he is one of the two for the end. */
-    boolean last(int e) {
-        return last[e];
+    /** Rather him than another one to bring the runner down, yards: the two kept for it; not one who would run along with him until then. */
+    double spare(int e) {
+        boolean along = when - d.t > 0.85 && d.apart(e, man) < 4.3 && behind(e) < 0.6 && d.speed(man) > 3;
+        return along && d.blockedBy[e] < 0 ? 6 : last[e] ? -1.5 : 0;
     }
 }

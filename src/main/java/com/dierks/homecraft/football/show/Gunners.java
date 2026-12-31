@@ -98,7 +98,7 @@ final class Gunners {
         double begins = snap + 0.12;
         double time = down - 0.1 - begins;
         double far = Math.hypot(toU - u, toR - r);
-        double spare = Math.max(0.35, (time - 0.45 - far / FREE) / (1 - FIGHT / FREE));
+        double spare = Math.max(on || !beaten[g] ? 0.3 : 0.2, (time - 0.45 - far / FREE) / (1 - FIGHT / FREE));
         double[] part = spare < 0.9 ? new double[]{spare} : spare < 2.2 ? new double[]{spare * 0.55, spare * 0.45}
                 : new double[]{spare * 0.4, spare * 0.32, spare * 0.28};
         int n = 0;
@@ -134,7 +134,7 @@ final class Gunners {
             us[n] = u;
             rs[n++] = r;
         }
-        ts[n] = Math.max(t + Math.hypot(toU - u, toR - r) / 9.1, down - 0.1);
+        ts[n] = Math.max(t + Math.hypot(toU - u, toR - r) / 9.3, down - 0.1);
         us[n] = toU;
         rs[n++] = toR;
         if (on) {

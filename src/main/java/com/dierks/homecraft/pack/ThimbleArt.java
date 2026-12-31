@@ -32,7 +32,7 @@ final class ThimbleArt {
     private static final int DEEP = 0xBD842F;
     /** What the game draws at two thirds of its colour is painted a step lighter than it is to be seen: her neck, the gown on her, her legs. */
     private static final int NECK = 0xFFD6B4;
-    private static final int CLOTH = 0xC183F2;
+    private static final int CLOTH = 0xB377FF;
     private static final int ROSE = 0xFF9FBE;
     private static final int SHOE = 0xFF86B4;
     private static final int CUFF = 0xFFDCF0;

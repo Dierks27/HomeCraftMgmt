@@ -205,7 +205,9 @@ final class HideTags {
             if (t == null) {
                 t = s.registerNewTeam(team);
             }
-            t.setCanSeeFriendlyInvisibles(false);
+            if (t.canSeeFriendlyInvisibles()) {
+                t.setCanSeeFriendlyInvisibles(false);
+            }
             if (t.getOption(Team.Option.NAME_TAG_VISIBILITY) != Team.OptionStatus.NEVER) {
                 t.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
             }

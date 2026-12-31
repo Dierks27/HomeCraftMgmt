@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Follows one game by itself, from before its kickoff to the final whistle; nobody ever has to press anything. What comes
@@ -173,6 +175,35 @@ public final class LiveShow {
     public boolean replay() {
         return replay;
     }
+
+    /**
+     * How many timeouts the home team and the visitors have left at the play that is on; the sentences number them, so one that
+     * is missing does no harm. Three in each half, two in an overtime.
+     */
+    public int[] timeouts() {
+        if (tape == null || over > 0) {
+            return null;
+        }
+        int at = index();
+        int half = 0;
+        int[] left = {3, 3};
+        for (int i = 0; i <= at; i++) {
+            Play p = tape.plays().get(i);
+            int now = p.quarter() <= 4 ? (p.quarter() + 1) / 2 : 3;
+            if (now != half) {
+                half = now;
+                left = now < 3 ? new int[]{3, 3} : new int[]{2, 2};
+            }
+            Matcher m = p.kind() == Kind.TIMEOUT ? TIMEOUT.matcher(p.text()) : null;
+            if (m != null && m.find()) {
+                int side = m.group(1).equals(tape.home().name()) ? 0 : 1;
+                left[side] = Math.max(0, Math.min(left[side] - 1, (now < 3 ? 3 : 2) - Integer.parseInt(m.group(2))));
+            }
+        }
+        return left;
+    }
+
+    private static final Pattern TIMEOUT = Pattern.compile("^Timeout, (.+?) \\(number (\\d)\\)");
 
     /** The game is over, and so it has been told for a while: nobody needs to take it up again. */
     public boolean over() {

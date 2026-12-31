@@ -1118,7 +1118,7 @@ final class Director {
                 }
                 double quick = role[e].build == 1 ? 5.6 : 7.3;
                 // Each stops somewhere else round him, or they all stand in a heap and nobody sees him go down.
-                d.move[e] = Moves.chase(Drill.AWAY + (when - d.t > 2.5 ? 1 + rng.nextDouble() * 4 : rng.nextDouble() * 1.2), quick + rng.nextDouble() * 0.8, rng.nextDouble() * 0.3,
+                d.move[e] = Moves.chase(Drill.AWAY + (when - d.t > 2.5 ? 3 + rng.nextDouble() * 5 : rng.nextDouble() * 1.2), quick + rng.nextDouble() * 0.8, rng.nextDouble() * 0.3,
                         e == diver ? dive : new boolean[1]);
             }
             for (int f = our; f < our + 11; f++) {

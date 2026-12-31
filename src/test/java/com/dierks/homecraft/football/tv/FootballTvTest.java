@@ -210,6 +210,21 @@ class FootballTvTest {
         assertEquals(shown, tv.tape().plays().get(tv.number() - 1), "and the other one stays on");
     }
 
+    /** A touchdown and the kickoff after it have the same clock: he is told that there is a second one. */
+    @Test
+    void twoPlaysAtTheSameMomentAreSaid() {
+        tv.show(ID, 1, "", said::add);
+        aWhile(3);
+        List<Play> plays = tv.tape().plays();
+        int both = java.util.stream.IntStream.range(0, plays.size() - 1).filter(i -> plays.get(i).td() != Play.Side.NONE && plays.get(i + 1).kind() == Play.Kind.KICKOFF
+                && plays.get(i).clock().equals(plays.get(i + 1).clock())).findFirst().orElseThrow();
+        assertTrue(FootballTv.sameClock(tv.tape(), both));
+        assertTrue(!FootballTv.sameClock(tv.tape(), plays.size() - 1));
+        tv.show(ID, Moment.parse("q" + plays.get(both).quarter() + " " + plays.get(both).clock()), said::add);
+        aWhile(3);
+        assertTrue(said.getLast().contains("same clock"), said.toString());
+    }
+
     @Test
     void timeoutsCanBeSeenToo() {
         tv.show(ID, 0, "timeout", said::add);

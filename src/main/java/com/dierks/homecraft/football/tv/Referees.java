@@ -98,6 +98,11 @@ final class Referees {
                         double ax = nx - f.x[m];
                         double az = nz - f.z[m];
                         double near = Math.hypot(ax, az);
+                        if (m == f.holder && t > show.snapAt() && !cut && Math.abs(ax) < 2.8 && Math.abs(az) < 9 && !(says[i] >= 0 && tells[i][k - 1] >= 0)) {
+                            // Seen from the side line he would stand inside the one with the ball: a step along the field.
+                            nx += (ax < 0 ? -1 : 1) * Math.min(0.3, (2.8 - Math.abs(ax)) * 0.3);
+                            continue;
+                        }
                         double room = says[i] >= 0 && tells[i][k - 1] >= 0 ? 1.2 : ROOM; // whose arms are up stands his ground
                         double aside = cut ? room - near : Math.min(0.3, (room - near) * 0.25);
                         if (near < room && i < 6) { // along his side line

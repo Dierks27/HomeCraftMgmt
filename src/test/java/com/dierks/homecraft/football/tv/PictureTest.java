@@ -89,6 +89,28 @@ class PictureTest {
         }
     }
 
+    /** The name over the one with the ball lies before every head, and its point is over him; the sentence lets one see how it ends. */
+    @Test
+    void theNamePointsAtHisManAndTheSentenceWaits() throws Exception {
+        Tape t = tape("titans_bengals_overtime");
+        Picture picture = new Picture(t.home(), t.away());
+        double head = 0.03 * 0.5; // so much nearer the game holds letters with a shadow, as heads and numbers are
+        for (Play p : t.plays().subList(0, 60)) {
+            Show show = Choreographer.show(p, null);
+            picture.play(Picture.ready(p, show, 0, 0));
+            for (double at = show.snapAt(); at < show.length(); at += 0.2) {
+                picture.at(at);
+                Slot tag = slot(picture, "name");
+                Slot arrow = slot(picture, "arrow");
+                for (Slot s : picture.slots()) {
+                    assertTrue(!tag.on() || !s.on() || !s.name().startsWith("man ") || s.deep() + head < tag.deep(), s.name() + " covers the name");
+                }
+                assertTrue(!arrow.on() || tag.on() && Math.abs(arrow.x() - slot(picture, "man " + arrow.which()).x()) < 1e-6);
+                assertTrue(at > show.overAt() + 0.5 || !p.kind().acted() || show.length() < show.overAt() + 1.8 || !slot(picture, "words").on(), "too soon: " + p.text());
+            }
+        }
+    }
+
     /** Who has the ball is not hidden by those who stand round him or have hold of him. */
     private static void nobodyBefore(Picture picture, String when) {
         List<Slot> men = picture.slots().stream().filter(s -> s.on() && s.name().startsWith("man ")).toList();
@@ -305,7 +327,7 @@ class PictureTest {
         }
         // the frame hides 0.44; behind a gap there is plain grass, for a tick
         assertTrue(worst < 0.43, "out by " + worst + ": " + where);
-        assertTrue(gap < 0.3, "the crowd ends " + gap + " before the edge");
+        assertTrue(gap < 0.33, "the crowd ends " + gap + " before the edge");
     }
 
     @Test

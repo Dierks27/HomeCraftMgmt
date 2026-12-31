@@ -313,8 +313,8 @@ final class Director {
             case CENTER -> 0;
             case GUARD, TACKLE, TIGHT_END, COVER, HOLDER -> 0.1;
             case RECEIVER, GUNNER, DEFENSIVE_END, DEFENSIVE_TACKLE, RUSHER -> 0.18;
-            case CORNERBACK -> 0.28;
-            default -> 0.46;
+            case CORNERBACK -> 0.32;
+            default -> 0.5;
         };
     }
 
@@ -665,11 +665,11 @@ final class Director {
             d.move[QB] = Moves.then((dr, i, t) -> {
                 if (t < from + 0.2) {
                     dr.run(i, pocket + 1.3, stands, 2);
-                    dr.facing(i, 3);
                 } else {
                     dr.stop(i); // his feet are down when he throws
                 }
                 dr.look(i, point[0], point[1]);
+                dr.facing(i, 3);
                 if (t > from + 0.3) {
                     dr.body[i] = Body.THROWING;
                 }
@@ -1767,7 +1767,9 @@ final class Director {
                     d.mark(What.FUMBLE, man, u, r);
                 }
                 lastDowned = man;
-                if (w.muffed && !p.facts().men().isEmpty()) { // who dropped it is the first of his team the scorers name
+                if (w.muffed && p.facts().men().isEmpty()) {
+                    named(man, who(1));
+                } else if (w.muffed) { // who dropped it is the first of his team the scorers name
                     for (var one : p.facts().men()) {
                         if (one.side() == ours.other()) {
                             named(man, one.name());

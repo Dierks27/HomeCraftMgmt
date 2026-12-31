@@ -16,18 +16,41 @@ import java.util.List;
  */
 final class TrailRules {
 
-    /** A piece hangs in the sky this long, and then fades and thins for so long (ticks). */
+    /** A piece hangs in the sky this long, and then grows thinner and thinner for so long (ticks). */
     static final int HANGS = 20 * 12;
     static final int FADES = 60;
     /** Down again, the band goes on behind the gallop for this long (ticks). */
     static final int AFTER = 40;
     /** Its last steps on the ground belong to the leap (ticks), and what of a leap is remembered at most. */
     static final int RUN_UP = 6;
-    static final int REMEMBERED = 60;
+    static final int REMEMBERED = 100;
+    /**
+     * A band is for a flight, not for every hop on the village green: it begins once the unicorn has come down so far from
+     * where it leapt, or has so much air under it (blocks). The highest jump on the flat is five.
+     */
+    static final double COMES_DOWN = 5;
+    static final double HIGH = 7;
 
-    /** How wide the band is, and how much of that is left when it is gone (blocks, share). */
+    /** Whatever moves further than this in a tick (blocks) hasn't walked there ... */
+    static final double JUMPS = 8;
+    /**
+     * ... unless the server has stood still meanwhile and its rider's game flew on: so fast at most (blocks a second; the
+     * quickest glide that can be set is 14), and never further than this.
+     */
+    static final double FASTEST = 16;
+    static final double FURTHEST = 40;
+    /** Less than this is no step (blocks), and a longer one than that is told as several. */
+    static final double STILL = 0.05;
+    static final double STEP = 0.8;
+    /** The band goes along the mean of each place and so many before and after it. */
+    static final int EVENS = 2;
+
+    /**
+     * How wide the band is, and how much of that is left when it goes (blocks, share). It stays solid to the end: the pieces
+     * lie under each other and each letter on its neighbour's shadow, and half gone all that would show twice, as a ladder.
+     */
     static final double WIDE = 2.6;
-    static final double THIN = 0.12;
+    static final double THIN = 0.02;
     /**
      * How far it leans over (degrees; 0 lies flat, 90 stands up) when nobody looks on, how much that counts beside each
      * who does, and how far it turns at most from piece to piece ({@link #lean}).
@@ -35,6 +58,11 @@ final class TrailRules {
     static final double LEANS = 65;
     static final double OF_ITSELF = 0.05;
     static final double TURNS = 5;
+    /**
+     * A ribbon can't be bent along its flat side without a crease: where it bends as sharply as this (degrees a block), to
+     * stand upright, which goes round any bend, counts as much as all who look on, and far more in a sharper one.
+     */
+    static final double UPRIGHT = 14;
     /** The middle of it is this high over the hooves, and it ends this far behind the saddle (blocks). */
     static final double UP = 0.85;
     static final double BEHIND = 1.0;
@@ -47,9 +75,11 @@ final class TrailRules {
     /**
      * ... and it begins this far back under the one before it (blocks): a line of letters lacks a dot in two corners of
      * each letter, a ninth of its length, which show as holes where the pieces meet. And
-     * a client may hear of the next piece a tick before the last one has grown to its end.
+     * a client may hear of the next piece a tick before the last one has grown to its end. In a sharp bend it is this much
+     * less: what reaches back straight there sticks out of the round.
      */
     static final double UNDER = 0.6;
+    static final double UNDER_BENT = 0.2;
 
     /** So many pieces hang behind one unicorn at most, and behind all of them: past that the oldest fade early. */
     static final int MOST_EACH = 92;
@@ -57,9 +87,13 @@ final class TrailRules {
 
     /**
      * Whoever rides a unicorn isn't shown what is nearer to them than this (blocks), of any band: neither they nor the eye
-     * behind their back, four blocks away, ever look through one.
+     * behind their back, four blocks away, ever look through one. It is shown again a good step further on, so that nothing
+     * jumps there and back at the limit. (It is measured from {@link #SEAT} over the unicorn's own hooves: a rider's own height
+     * is told now with the seat and now without.)
      */
     static final double CLEAR = 6;
+    static final double CLEAR_AGAIN = 7.5;
+    static final double SEAT = 1.85;
 
     /** The stripes, side by side. */
     static final int STRIPES = 6;
@@ -69,17 +103,32 @@ final class TrailRules {
 
     // ---- when ------------------------------------------------------------------------------------------------------
 
+    /** Whether a glide is a flight: {@code down} blocks lower than its leap, {@code air} blocks over the ground. */
+    static boolean flight(double down, double air) {
+        return down > COMES_DOWN || air > HIGH;
+    }
+
     /**
-     * Whether the band goes on being laid. The glide's own word begins it; it ends some steps after the unicorn has come
-     * down, whether or not the glide has noticed.
+     * Whether the band goes on being laid. A flight begins it; it ends some steps after the unicorn has come down, whether
+     * or not the glide has noticed, and hops after the landing don't draw it out.
      *
      * @param laying   it was, a tick ago
-     * @param gliding  what the glide says
+     * @param flies    it glides, and that is a {@link #flight}
      * @param grounded for how long it has stood on something (ticks; 0: it is in the air)
-     * @param since    for how long it hasn't glided (ticks)
+     * @param since    for how long it hasn't flown (ticks)
      */
-    static boolean lays(boolean laying, boolean gliding, int grounded, int since) {
-        return laying ? grounded < AFTER && since < AFTER : gliding && grounded == 0;
+    static boolean lays(boolean laying, boolean flies, int grounded, int since) {
+        return laying ? grounded < AFTER && since < AFTER : flies && grounded == 0;
+    }
+
+    /** Whether {@code step} blocks can have been flown in {@code seconds}. */
+    static boolean flown(double step, double seconds) {
+        return step <= Math.min(FURTHEST, JUMPS + FASTEST * seconds);
+    }
+
+    /** Whether a rider isn't shown a piece {@code away} blocks from them. {@code hidden}: they weren't, a tick ago. */
+    static boolean hides(boolean hidden, double away) {
+        return away < (hidden ? CLEAR_AGAIN : CLEAR);
     }
 
     /** Whether the band is cut here: {@code length} blocks after the last cut, {@code turned} degrees off the piece before. */
@@ -93,6 +142,16 @@ final class TrailRules {
     }
 
     // ---- how it lies -----------------------------------------------------------------------------------------------
+
+    /** The mean of {@code at} and as many places right before it as right after it, so that it is never drawn to one side. */
+    static Vector3d mean(List<Vector3d> before, Vector3d at, List<Vector3d> after) {
+        int each = Math.min(before.size(), after.size());
+        Vector3d sum = new Vector3d(at);
+        for (int i = 0; i < each; i++) {
+            sum.add(before.get(before.size() - 1 - i)).add(after.get(i));
+        }
+        return sum.div(1 + 2 * each);
+    }
 
     /** The angle between two ways (degrees); 0 when one of them is no way at all. */
     static double turned(Vector3d a, Vector3d b) {
@@ -119,10 +178,8 @@ final class TrailRules {
      */
     static Sheet sheet(Vector3d a, Vector3d b, Vector3d before, Vector3d across, double leans, boolean front) {
         Vector3d along = new Vector3d(b).sub(a);
-        double bend = Math.toRadians(turned(before, along));
         double length = along.length();
         along.normalize();
-        double back = WIDE / 2 * Math.sin(Math.min(bend, Math.PI / 2)) + UNDER;
         Vector3d right = right(along, across);
         Vector3d over = new Vector3d(right).cross(along); // up from the way
         double lean = Math.toRadians(leans);
@@ -131,6 +188,10 @@ final class TrailRules {
         if (!front) {
             x.negate();
         }
+        // only what bends along its flat side gapes at the outer edge
+        double back = UNDER - UNDER_BENT * Math.min(1, turned(before, along) / 20)
+                + (before == null || before.lengthSquared() < 1e-9 ? 0
+                : WIDE / 2 * Math.abs(new Vector3d(before).normalize().dot(x)));
         Vector3d z = new Vector3d(x).cross(along);
         Quaternionf turn = new Quaternionf().setFromNormalized(new org.joml.Matrix3f(new Vector3f(x), new Vector3f(along),
                 new Vector3f(z)));
@@ -146,12 +207,13 @@ final class TrailRules {
      * @param along  its way
      * @param right  level and to the right of it
      * @param sights from it to each who looks on, one block long each
+     * @param bends  how sharply it bends here (degrees a block): {@link #UPRIGHT}
      */
-    static double lean(double last, Vector3d along, Vector3d right, List<Vector3d> sights) {
+    static double lean(double last, Vector3d along, Vector3d right, List<Vector3d> sights, double bends) {
         Vector3d way = new Vector3d(along).normalize();
         Vector3d over = new Vector3d(right).cross(way);
         double own = Math.toRadians(2 * LEANS);
-        double cos = OF_ITSELF * Math.cos(own);
+        double cos = OF_ITSELF * Math.cos(own) - Math.pow(bends / UPRIGHT, 4) * Math.max(1, sights.size());
         double sin = OF_ITSELF * Math.sin(own);
         for (Vector3d s : sights) {
             double x = s.dot(right);

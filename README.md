@@ -278,6 +278,10 @@ And his daughter: could she dye them?
 - **It floats.** When it falls more than a block or two its wings open and it glides down, about three blocks forward for each
   one down, steered as on the ground. It can't fly up or stay up. Let go of the key and it comes down where it is; along a wall
   it goes down quicker. No fall, fire or lava hurts its rider. Before, a long fall hurt the rider and not the unicorn.
+- **It draws a long band through the sky**, from the leap to a few steps past the landing: six stripes behind rainbow wings, a
+  shining ribbon in its shades behind any other colour. It hangs there for twelve seconds, bends where she turned and is seen
+  from 128 blocks away, by day and by night. Only a real flight draws one, not a jump or a hop off a wall. It needs no pack; on
+  Bedrock it is dust. `unicorn.trail: false` switches it off (and the sparkles).
 - **Whoever gets off in the air floats the rest of the way**, also past a waterfall, a vine or a ledge, and after coming back
   from a lost connection. Somebody whose connection goes in the middle of lava comes back beside it.
 - **Up the mountains** it walks up steps of two blocks, swims, and slips through a tree's low leaves instead of standing there

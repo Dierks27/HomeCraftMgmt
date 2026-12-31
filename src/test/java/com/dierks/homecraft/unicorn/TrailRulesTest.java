@@ -7,7 +7,10 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.IntToDoubleFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -61,49 +64,139 @@ class TrailRulesTest {
         }
     }
 
-    /** Along any way, at any speed, the next piece begins where the last one ended, on its outer side as well. */
+    /** Laid as in the game: {@code way} is where the server hears of the unicorn, tick by tick, {@code eyes} who looks on. */
+    private static List<TrailRules.Sheet> laid(List<Vector3d> way, Function<Integer, List<Vector3d>> eyes) {
+        TrailLine line = new TrailLine();
+        List<TrailRules.Sheet> band = new ArrayList<>();
+        for (int t = 0; t < way.size(); t++) {
+            assertTrue(line.goesTo(way.get(t), 0.05, true));
+            for (int i = line.steps(); i > 0; i--) {
+                Vector3d to = line.next(way.get(t));
+                if (to == null) {
+                    break;
+                }
+                if (line.cuts(to)) {
+                    band.add(line.lay(to, eyes.apply(t).stream().map(e -> new Vector3d(e).sub(to).normalize()).toList())[0]);
+                }
+            }
+        }
+        return band;
+    }
+
+    /** The next piece begins under the end of the last one, on both edges, and its stripes go on where they were. */
+    private static void isWhole(List<TrailRules.Sheet> band) {
+        for (int i = 1; i < band.size(); i++) {
+            TrailRules.Sheet last = band.get(i - 1);
+            TrailRules.Sheet next = band.get(i);
+            Vector3d on = next.turn().transform(new Vector3d(0, 1, 0));
+            for (double across : new double[]{-0.5, 0, 0.5}) {
+                Vector3d step = new Vector3d(on(next, across, 0)).sub(on(last, across, 1));
+                double gap = step.dot(on);
+                // (each letter of the last one lacks a dot at its end, a ninth of its length, which the next has to cover)
+                assertTrue(gap < -last.length() / 9 || across != 0 && gap < 0, "a gap of " + gap + " at piece " + i);
+                double aside = Math.abs(step.dot(next.turn().transform(new Vector3d(1, 0, 0))));
+                assertTrue(aside < TrailRules.WIDE / TrailRules.STRIPES / 6, "a stripe jumps by " + aside + " at piece " + i);
+                double off = step.sub(new Vector3d(on).mul(gap)).length();
+                assertTrue(off < TrailRules.WIDE / 7, "a step of " + off + " at piece " + i);
+            }
+        }
+    }
+
+    /** A flight that turns {@code turns} degrees a tick, heard of by fits and starts when {@code halting}. */
+    private static List<Vector3d> flight(double speed, IntToDoubleFunction turns, int ticks, boolean halting) {
+        Random r = new Random(5);
+        List<Vector3d> way = new ArrayList<>();
+        Vector3d at = new Vector3d();
+        double yaw = 0;
+        for (int t = 0; t < ticks; t++) {
+            yaw += turns.applyAsDouble(t);
+            at.add(Math.cos(Math.toRadians(yaw)) * speed, -0.16, Math.sin(Math.toRadians(yaw)) * speed);
+            way.add(new Vector3d(at));
+            if (halting && t > 0 && r.nextInt(5) == 0) {
+                way.set(t, new Vector3d(way.get(t - 1))); // nothing was heard: two steps at once the next time
+            }
+        }
+        return way;
+    }
+
+    /** At any speed and in every bend a horse in the air can take, and fewer pieces than there may be. */
     @Test
     void theBandHasNoGap() {
-        for (double speed : new double[]{0.3, 0.425, 0.7}) {
-            List<TrailRules.Sheet> band = new ArrayList<>();
-            Vector3d at = new Vector3d();
-            Vector3d end = new Vector3d();
-            Vector3d before = null;
-            double yaw = 0;
-            int longest = 0;
-            int since = 0;
-            for (int t = 0; t < 300; t++) {
-                yaw += t % 90 > 60 ? 6 : t % 90 > 30 ? -4 : 0; // as sharp as a horse in the air can turn
-                at.add(Math.cos(Math.toRadians(yaw)) * speed, -0.14, Math.sin(Math.toRadians(yaw)) * speed);
-                Vector3d way = new Vector3d(at).sub(end);
-                since++;
-                if (!TrailRules.cuts(way.length(), TrailRules.turned(before, way))) {
-                    continue;
-                }
-                band.add(TrailRules.sheet(end, at, before, EAST, 30, true));
-                longest = Math.max(longest, since);
-                since = 0;
-                before = way;
-                end = new Vector3d(at);
+        for (double speed : new double[]{0.3, 0.475, 0.7}) {
+            for (boolean halting : new boolean[]{false, true}) {
+                List<TrailRules.Sheet> band = laid(flight(speed, t -> t % 90 > 60 ? 6 : t % 90 > 30 ? -4 : 0, 300, halting),
+                        t -> List.of());
+                isWhole(band);
+                double perSecond = band.size() / 15.0;
+                assertTrue(perSecond * TrailRules.HANGS / 20 <= TrailRules.MOST_EACH, perSecond + " pieces a second");
             }
-            assertTrue(longest <= 6, "it never waits long for the next piece");
-            for (int i = 1; i < band.size(); i++) {
-                TrailRules.Sheet last = band.get(i - 1);
-                TrailRules.Sheet next = band.get(i);
-                Vector3d on = next.turn().transform(new Vector3d(0, 1, 0));
-                for (double across : new double[]{-0.5, 0, 0.5}) {
-                    Vector3d step = new Vector3d(on(next, across, 0)).sub(on(last, across, 1));
-                    double gap = step.dot(on);
-                    // (each letter of the last one lacks a dot at its end, a ninth of its length, which the next has to cover)
-                    assertTrue(gap < -last.length() / 9 || across != 0 && gap < 0, "a gap of " + gap + " at piece " + i);
-                    double aside = step.sub(new Vector3d(on).mul(gap)).length();
-                    assertTrue(aside < TrailRules.WIDE / 10, "a step of " + aside + " at piece " + i);
-                }
-            }
-            // eight seconds of it are the length of a street, and fewer pieces than there may be
-            double perSecond = band.size() / 15.0;
-            assertTrue(perSecond * TrailRules.HANGS / 20 <= TrailRules.MOST_EACH, perSecond + " pieces a second");
         }
+    }
+
+    /** A wild pull at the mouse, right round and round, with people walking about who look on: a loop, and no knot. */
+    @Test
+    void aSpinIsARoundLoop() {
+        for (double turns : new double[]{9, 14}) {
+            for (boolean halting : new boolean[]{false, true}) {
+                List<TrailRules.Sheet> band = laid(flight(0.475, t -> t > 40 && t < 120 ? turns : 0, 170, halting),
+                        t -> List.of(new Vector3d(40, -30, 25),
+                                new Vector3d(20 + 20 * Math.sin(t * 0.1), -20, 20 * Math.cos(t * 0.1) - 15)));
+                isWhole(band);
+                // in the middle of it the band stands up, and so goes round without a crease
+                TrailRules.Sheet s = band.get(band.size() / 2);
+                assertTrue(on(s, -0.5, 0.5).y - on(s, 0.5, 0.5).y > 0.85 * TrailRules.WIDE);
+            }
+        }
+    }
+
+    /** The server stood still for two seconds and her game flew on: the band is whole all the same. */
+    @Test
+    void aHitchLeavesNoHole() {
+        List<Vector3d> way = flight(0.475, t -> 0, 40, false);
+        Vector3d last = way.getLast();
+        TrailLine line = new TrailLine();
+        List<TrailRules.Sheet> band = new ArrayList<>();
+        way.add(new Vector3d(last).add(20, -7, 0));
+        for (int t = 1; t < 60; t++) {
+            way.add(new Vector3d(way.get(40)).add(0.475 * t, -0.16 * t, 0));
+        }
+        int most = 0;
+        for (int t = 0; t < way.size(); t++) {
+            assertTrue(line.goesTo(way.get(t), t == 40 ? 2.4 : 0.05, true), "at " + t);
+            int cut = band.size();
+            for (int i = line.steps(); i > 0; i--) {
+                Vector3d to = line.next(way.get(t));
+                if (to != null && line.cuts(to)) {
+                    band.add(line.lay(to, List.of())[0]);
+                }
+            }
+            most = Math.max(most, band.size() - cut);
+        }
+        isWhole(band);
+        assertTrue(on(band.getLast(), 0, 1).x > way.getLast().x - 4, "it has caught up");
+        assertTrue(most <= 4, "and not all at once");
+
+        assertFalse(line.goesTo(new Vector3d(way.getLast()).add(20, 0, 0), 0.05, true), "nobody flies there in a tick");
+        assertFalse(line.goesTo(new Vector3d(way.getLast()).add(20, 0, 0), 2.4, false), "nor on foot");
+        assertFalse(line.goesTo(new Vector3d(way.getLast()).add(60, 0, 0), 30, true), "called to the other end of the world");
+    }
+
+    /** Hanging in a web it remembers nothing new, and what it remembers of a leap has an end. */
+    @Test
+    void itRemembersNoMoreThanItNeeds() {
+        TrailLine line = new TrailLine();
+        for (int t = 0; t < 1000; t++) {
+            line.goesTo(new Vector3d(3, 4 - t * 1e-3, 5), 0.05, true);
+        }
+        assertTrue(line.steps() <= 4);
+        line.keeps(TrailRules.RUN_UP);
+        assertEquals(2, line.steps());
+        line = new TrailLine();
+        line.goesTo(new Vector3d(), 0.05, true);
+        for (int t = 0; t < 40; t++) {
+            line.goesTo(new Vector3d(0.01, 0, 0), 0.05, true);
+        }
+        assertEquals(1, line.steps());
     }
 
     /** Whoever looks on sees it broad, wherever they stand; it turns there gently, and the first stripe begins on top. */
@@ -115,7 +208,7 @@ class TrailRulesTest {
         for (Vector3d sight : List.of(new Vector3d(0.3, -0.5, 1), new Vector3d(0.3, -0.5, -1), new Vector3d(1, -1, 0),
                 new Vector3d(0, 1, 0), new Vector3d(0, 0, 1))) {
             sight.normalize();
-            double leans = TrailRules.lean(Double.NaN, way, right, List.of(sight));
+            double leans = TrailRules.lean(Double.NaN, way, right, List.of(sight), 0);
             assertTrue(leans >= 0 && leans <= 180);
             TrailRules.Sheet s = TrailRules.sheet(new Vector3d(), way, null, right, leans, true);
             double seen = Math.abs(new Vector3d(s.turn().transform(new Vector3f(0, 0, 1))).dot(sight));
@@ -123,14 +216,46 @@ class TrailRulesTest {
             assertTrue(seen > 0.93 * most, sight + " sees " + seen + " of " + most);
             assertTrue(on(s, -0.5, 0.5).y >= on(s, 0.5, 0.5).y - 1e-3);
         }
-        assertEquals(TrailRules.LEANS, TrailRules.lean(Double.NaN, way, right, List.of()), 1e-6);
+        assertEquals(TrailRules.LEANS, TrailRules.lean(Double.NaN, way, right, List.of(), 0), 1e-6);
         double last = 170;
         for (int i = 0; i < 40; i++) {
-            double next = TrailRules.lean(last, way, right, List.of());
+            double next = TrailRules.lean(last, way, right, List.of(), 0);
             assertTrue(Math.abs(next - last) <= TrailRules.TURNS + 1e-9);
             last = next;
         }
         assertEquals(180 + TrailRules.LEANS, last, 1e-6, "the short way round: both sides are alike");
+        Vector3d below = new Vector3d(0, -1, 0);
+        assertTrue(TrailRules.lean(Double.NaN, way, right, List.of(below), 0) < 20, "flat for who stands under it");
+        assertTrue(TrailRules.lean(Double.NaN, way, right, List.of(below), 8) < 30, "in a wide bend too");
+        assertEquals(90, TrailRules.lean(Double.NaN, way, right, List.of(below), 20), 10, "but upright in a sharp one");
+    }
+
+    /** Not for a jump on the village green, nor off a wall or a roof: only for a flight. */
+    @Test
+    void aHopDrawsNone() {
+        for (double air = 0; air <= 5; air += 0.5) {
+            assertFalse(TrailRules.flight(-air, air), "a jump on the flat, " + air + " blocks up");
+        }
+        for (int drop = 1; drop <= 4; drop++) {
+            assertFalse(TrailRules.flight(drop, 0.2), "off a wall of " + drop);
+        }
+        assertTrue(TrailRules.flight(0.5, 8), "off a cliff");
+        assertTrue(TrailRules.flight(5.5, 3), "down along a slope");
+    }
+
+    /** What is hidden from her stays so until it is well away, however her height is told; and it is shown again. */
+    @Test
+    void nothingFlickersBeforeHerEyes() {
+        boolean hidden = true;
+        int changes = 0;
+        for (int t = 0; t < 400; t++) {
+            boolean now = TrailRules.hides(hidden, 4 + t * 0.02 + (t % 2 == 0 ? 0.5 : -0.5));
+            changes += now == hidden ? 0 : 1;
+            hidden = now;
+        }
+        assertEquals(1, changes);
+        assertFalse(hidden);
+        assertTrue(TrailRules.hides(false, 5.9));
     }
 
     @Test
@@ -142,7 +267,7 @@ class TrailRulesTest {
         assertTrue(TrailRules.lays(true, false, TrailRules.AFTER - 1, TrailRules.AFTER - 1));
         assertFalse(TrailRules.lays(true, false, TrailRules.AFTER, TrailRules.AFTER));
         assertFalse(TrailRules.lays(true, true, TrailRules.AFTER, 0), "even if the glide has missed its landing");
-        assertFalse(TrailRules.lays(true, false, 0, TrailRules.AFTER), "even if it never comes down");
+        assertFalse(TrailRules.lays(true, false, 0, TrailRules.AFTER), "even if it never comes down, or hops on and on");
     }
 
     @Test

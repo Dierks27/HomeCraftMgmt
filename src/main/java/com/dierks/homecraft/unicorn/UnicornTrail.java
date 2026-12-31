@@ -21,9 +21,7 @@ import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
 import org.joml.Vector3d;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -35,54 +33,47 @@ import java.util.UUID;
 
 /**
  * The long band behind a gliding unicorn, in the colours of its wings: from its leap to some steps after it has come down
- * it lies in the sky where the unicorn went, and fades from its far end ({@link TrailRules}).
+ * it lies in the sky where the unicorn went, and thins away from its far end ({@link TrailRules}, {@link TrailLine}).
  *
  * <p><b>Why displays.</b> The game's own trail and dust are single dots: at the far end of a village nothing is left of the
  * one, and the other flickers and has to be sent again and again. A piece of the band is two sheets of coloured letters (one
- * is seen from its front alone), sent once, which each client lets grow, hang and fade by itself: ten small messages for a
- * block and a half of band. They need no pack.
+ * is seen from its front alone), sent once, which each client lets grow, hang and thin away by itself: ten small messages for
+ * two blocks of band. They need no pack.
  * Only a Bedrock player can't draw them (a text display is a name tag there): they are sent dust instead.
  *
  * <p><b>Nothing stays.</b> They are never saved, are parts of a unicorn like its horn (what nobody here knows is swept away
  * with those), hang for a quarter of a minute at most, and are gone at once with {@link #clear}. A band whose unicorn is gone
- * fades by itself. Main thread only.
+ * goes by itself. Main thread only.
  */
 final class UnicornTrail {
-
-    /** Half gone: a text's opacity is a signed byte to the clients, which count from 255 down to here evenly, and no further. */
-    private static final byte HALF = (byte) -128;
 
     /** The band is seen from as far as this (blocks). */
     private static final double SEEN = 128;
 
-    /** One unicorn's end of its band. */
+    /** One unicorn and the band behind it. */
     private static final class Head {
         final String world;
-        /** Where it has been and the band hasn't yet. */
-        final Deque<Vector3d> ahead = new ArrayDeque<>();
+        TrailLine line = new TrailLine();
         boolean laying;
         int grounded;
         int since;
-        /** The tick it was last told of. */
+        /** How high it was when it last stood on something, and whether it has been in a real flight since. */
+        double leapt = Double.NaN;
+        boolean high;
+        boolean glided;
+        /** The tick it was last told of, and when that was (nanoseconds). */
         int seen;
-        /** Where the band ends, the way its last piece went, what is to its right, and when it was cut there. */
-        Vector3d end;
-        Vector3d way;
-        Vector3d right = new Vector3d(1, 0, 0);
+        long at = System.nanoTime();
+        /** When the last piece was cut. */
         int cut;
-        double leans = Double.NaN;
 
         Head(String world) {
             this.world = world;
         }
+    }
 
-        void endsHere() {
-            laying = false;
-            ahead.clear();
-            end = null;
-            way = null;
-            leans = Double.NaN;
-        }
+    /** Somebody on a unicorn: where they sit is told by that, evenly ({@link TrailRules#CLEAR}). */
+    private record Rider(Player player, Vector3d seat) {
     }
 
     private static final class Piece {
@@ -96,7 +87,7 @@ final class UnicornTrail {
         final Vector3d at;
         /** Riders who are too near to be shown it. */
         final Set<UUID> hiddenFrom = new HashSet<>(2);
-        /** When it began to fade; -1: it doesn't yet. */
+        /** When it began to thin; -1: it doesn't yet. */
         int fades = -1;
 
         Piece(UUID horse, TextDisplay[] sides, TrailRules.Sheet[] sheets, int born, int grows) {
@@ -114,7 +105,7 @@ final class UnicornTrail {
     /** The oldest first. */
     private final List<Piece> pieces = new ArrayList<>();
     /** Who has ridden a unicorn this tick, but nobody on Bedrock. */
-    private final Map<UUID, Player> riders = new HashMap<>();
+    private final Map<UUID, Rider> riders = new HashMap<>();
     private final Map<WingColour, Component[]> letters = new EnumMap<>(WingColour.class);
     private int ticks;
 
@@ -133,48 +124,57 @@ final class UnicornTrail {
             return;
         }
         String world = h.getWorld().getName();
-        Head head = heads.computeIfAbsent(h.getUniqueId(), id -> new Head(world));
+        Head head = heads.get(h.getUniqueId());
         Vector3d now = new Vector3d(h.getX(), h.getY() + TrailRules.UP, h.getZ());
-        if (!head.world.equals(world) || !head.ahead.isEmpty() && head.ahead.peekLast().distanceSquared(now) > 64) {
+        long time = System.nanoTime();
+        if (head == null || !head.world.equals(world)
+                || !head.line.goesTo(now, (time - head.at) / 1e9, gliding || head.laying)) {
             heads.put(h.getUniqueId(), head = new Head(world)); // it was put somewhere else: no band leads there
+            head.line.goesTo(now, 0, false);
         }
         head.seen = ticks;
+        head.at = time;
         for (Entity e : h.getPassengers()) {
             if (e instanceof Player p && !Bedrock.is(p)) {
-                riders.put(p.getUniqueId(), p);
+                riders.put(p.getUniqueId(), new Rider(p, new Vector3d(h.getX(), h.getY() + TrailRules.SEAT, h.getZ())));
             }
         }
-        head.grounded = h.isOnGround() || h.isInWater() ? head.grounded + 1 : 0;
-        head.since = gliding ? 0 : head.since + 1;
-        head.ahead.addLast(now);
+        boolean down = h.isOnGround() || h.isInWater();
+        head.grounded = down ? head.grounded + 1 : 0;
+        if (down || head.glided && !gliding || Double.isNaN(head.leapt)) { // (a landing may be missed, but not by its glide)
+            head.leapt = h.getY();
+            head.high = false;
+        } else if (!head.high && gliding) {
+            head.high = TrailRules.flight(head.leapt - h.getY(), UnicornGlide.air(h.getLocation()));
+        }
+        head.glided = gliding;
+        boolean flies = gliding && head.high;
+        head.since = flies ? 0 : head.since + 1;
         boolean laid = head.laying;
-        head.laying = TrailRules.lays(laid, gliding, head.grounded, head.since);
+        head.laying = TrailRules.lays(laid, flies, head.grounded, head.since);
         if (laid && !head.laying) {
-            head.endsHere();
+            head.line = new TrailLine(); // the band ends here
+            head.line.goesTo(now, 0, false);
             return;
         }
         if (!head.laying) { // it may leap at any moment
-            int keeps = head.grounded > 0 ? TrailRules.RUN_UP : TrailRules.REMEMBERED;
-            while (head.ahead.size() > keeps) {
-                head.ahead.removeFirst();
-            }
+            head.line.keeps(head.grounded > 0 ? TrailRules.RUN_UP : TrailRules.REMEMBERED);
             return;
         }
-        // one step a tick, or two while it catches up with the leap; and never up to the saddle
-        for (int i = 0; i < 2 && !head.ahead.isEmpty()
-                && head.ahead.peekFirst().distance(now) > TrailRules.BEHIND; i++) {
-            goesOn(h, head, head.ahead.removeFirst(), colour);
+        for (int i = head.line.steps(); i > 0; i--) { // and never up to the saddle
+            Vector3d to = head.line.next(now);
+            if (to == null) {
+                break;
+            }
+            goesOn(h, head, to, colour);
         }
     }
 
     private void goesOn(AbstractHorse h, Head head, Vector3d to, WingColour colour) {
-        if (head.end == null) {
-            head.end = to;
+        if (!head.line.begun()) {
             head.cut = ticks;
-            return;
         }
-        Vector3d way = new Vector3d(to).sub(head.end);
-        if (!TrailRules.cuts(way.length(), TrailRules.turned(head.way, way))) {
+        if (!head.line.cuts(to)) {
             return;
         }
         List<Vector3d> sights = new ArrayList<>();
@@ -192,18 +192,13 @@ final class UnicornTrail {
                 notShown.add(p);
             }
         }
-        head.right = TrailRules.right(new Vector3d(way).normalize(), head.right);
-        head.leans = TrailRules.lean(head.leans, way, head.right, sights);
-        TrailRules.Sheet[] sheets = {TrailRules.sheet(head.end, to, head.way, head.right, head.leans, true),
-                TrailRules.sheet(head.end, to, head.way, head.right, head.leans, false)};
+        TrailRules.Sheet[] sheets = head.line.lay(to, sights);
         TextDisplay[] sides = {hang(h.getWorld(), sheets[0], colour, notShown),
                 hang(h.getWorld(), sheets[1], colour, notShown)};
         dust(bedrock, sheets[0], colour);
         Piece made = new Piece(h.getUniqueId(), sides, sheets, ticks, Math.clamp(ticks - head.cut, 1, 8));
         notShown.stream().filter(p -> !bedrock.contains(p)).forEach(p -> made.hiddenFrom.add(p.getUniqueId()));
         pieces.add(made);
-        head.way = way;
-        head.end = to;
         head.cut = ticks;
         int each = 0;
         int all = 0;
@@ -280,7 +275,7 @@ final class UnicornTrail {
 
     // ---- every tick ------------------------------------------------------------------------------------------------
 
-    /** One tick of every piece: it grows in the tick after it was made, hangs, fades and goes. */
+    /** One tick of every piece: it grows in the tick after it was made, hangs, thins and goes. */
     void tick() {
         heads.values().removeIf(head -> ticks - head.seen > 2);
         for (Iterator<Piece> it = pieces.iterator(); it.hasNext();) {
@@ -306,15 +301,17 @@ final class UnicornTrail {
 
     /** Out of the eyes of a rider who is near it, and shown again when they are gone on ({@link TrailRules#CLEAR}). */
     private void clear(Piece p) {
-        for (Player rider : riders.values()) {
-            boolean near = p.at.distanceSquared(rider.getX(), rider.getY() + 1, rider.getZ())
-                    < TrailRules.CLEAR * TrailRules.CLEAR;
-            if (near && p.hiddenFrom.add(rider.getUniqueId())) {
+        for (Map.Entry<UUID, Rider> e : riders.entrySet()) {
+            boolean was = p.hiddenFrom.contains(e.getKey());
+            boolean hides = TrailRules.hides(was, p.at.distance(e.getValue().seat()));
+            if (hides && !was) {
+                p.hiddenFrom.add(e.getKey());
                 for (TextDisplay d : p.sides) {
-                    rider.hideEntity(plugin, d);
+                    e.getValue().player().hideEntity(plugin, d);
                 }
-            } else if (!near && p.hiddenFrom.remove(rider.getUniqueId())) {
-                show(p, rider);
+            } else if (was && !hides) {
+                p.hiddenFrom.remove(e.getKey());
+                show(p, e.getValue().player());
             }
         }
         for (Iterator<UUID> it = p.hiddenFrom.iterator(); it.hasNext();) {
@@ -336,9 +333,6 @@ final class UnicornTrail {
 
     private void fade(Piece p) {
         p.fades = ticks;
-        for (TextDisplay d : p.sides) {
-            d.setTextOpacity(HALF);
-        }
         move(p, TrailRules.FADES, TrailRules.WIDE * TrailRules.THIN);
     }
 

@@ -66,6 +66,31 @@ class PursuitTest {
         assertTrue(bad <= plays * 0.02, bad + " of " + plays + ": " + which);
     }
 
+    /** As one sees it on the TV: nobody runs along beside him, at his heels or away before him, and only looks on. */
+    @Test
+    void nobodyEscortsHimOnTheTv() {
+        int plays = 0;
+        List<String> bad = new ArrayList<>();
+        for (Scene s : GAMES) {
+            Play p = s.play;
+            boolean carried = switch (p.kind()) {
+                case RUN, PASS, PUNT, KICKOFF, INTERCEPTION, FUMBLE -> true;
+                default -> false;
+            };
+            double from = p.kind() == Kind.RUN || Double.isNaN(p.xc()) ? p.x0() : p.xc();
+            if (carried && Math.abs(p.x1() - from) >= 12) {
+                plays++;
+                new Escort().watch(s.show).found.forEach(x -> bad.add(p.id() + " " + p.kind() + " " + x));
+            }
+        }
+        for (Play p : longOnes()) {
+            plays++;
+            new Escort().watch(Choreographer.show(p, null)).found.forEach(x -> bad.add(p.id() + " " + x));
+        }
+        assertTrue(plays > 90, "long plays: " + plays);
+        assertTrue(bad.size() <= plays * 0.03, bad.size() + " of " + plays + ": " + bad);
+    }
+
     private static List<Play> longOnes() {
         List<Play> out = new ArrayList<>();
         for (int k = 0; k < 14; k++) {

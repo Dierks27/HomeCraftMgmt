@@ -17,8 +17,14 @@ final class Pursuit {
 
     /** So near a man is within reach of the runner: then he tries. */
     private static final double REACH = 1.9;
-    /** Nobody who has nothing to do there comes nearer to the runner's side or front than this. */
-    private static final double OFF = 4.7;
+    /**
+     * How the big TV draws the field: a yard along it is so many blocks wide, a yard across it so many high. Whoever is eight
+     * yards to the side of the runner stands on top of him there, and what one sees there counts, not the yards.
+     */
+    private static final double WIDE = 0.28;
+    private static final double HIGH = 0.085;
+    /** Nearer than this on the TV, blocks, somebody looks like beside him. */
+    private static final double BESIDE = 1;
     /** The two who bring him down get to work so long before it, seconds. */
     static final double LAST = 1.2;
     /** And only so long before it when they are near him already: until then they are held. */
@@ -53,6 +59,12 @@ final class Pursuit {
     private final double[] near = new double[Drill.MEN];
     private final double[] along = new double[Drill.MEN];
     private final double[] heels = new double[Drill.MEN];
+    /** So long he has been beside or before the runner on the TV, and nobody held him. */
+    private final double[] seen = new double[Drill.MEN];
+    /** Where one of the two for the end waits for his moment, or NaN: some way behind the runner; and whether he sets out late. */
+    private final double[] waitU = new double[Drill.MEN];
+    private final double[] waitR = new double[Drill.MEN];
+    private final boolean[] sets = new boolean[Drill.MEN];
     private final boolean[] jogs = new boolean[Drill.MEN];
 
     Pursuit(Drill d, Role[] role, Random rng, int man, Path way, double when, boolean falls, boolean alone) {
@@ -106,6 +118,10 @@ final class Pursuit {
         return 0.2 + wrong * 0.07 + d.turning(e, toU, toR) + (d.blockedBy[e] >= 0 ? 0.7 : 0) + Math.max(0, d.downUntil[e] + Drill.RISES - d.t);
     }
 
+    /** How much he minds somebody on his way, and somebody where he goes down. */
+    private static final double THROUGH = 0.25;
+    private static final double CROWD = 0.7;
+
     /** How many are in his way: the fewer, the better the way for him. */
     static double trouble(Drill d, Role[] role, int man, Path way) {
         double all = 0;
@@ -116,18 +132,21 @@ final class Pursuit {
                 all += 0.3 + (end - m) / Math.max(1, end - d.t);
             }
         }
-        // Rather not where a crowd is: nobody would see him go down.
+        // Rather not where a crowd is on the TV: nobody would see him go down. Nor through the middle of them on the way there.
         double u = way.u(end);
         double r = way.r(end);
-        for (int i = 0; i < Drill.MEN; i++) {
-            double far = Math.hypot(d.u[i] - u, d.r[i] - r);
-            all += i != man && far < 8 ? (8 - far) * 0.11 : 0;
-            // Nor through the middle of them all on the way there.
-            for (double part = 0.3; part < 0.9 && i != man; part += 0.2) {
-                double s = d.t + (end - d.t) * part;
-                far = Math.hypot(d.u[i] - way.u(s), d.r[i] - way.r(s));
-                all += far < 5 ? (5 - far) * 0.05 : 0;
+        for (int part = 1; part < 5; part++) {
+            double s = d.t + (end - d.t) * part * 0.2;
+            double pu = way.u(s);
+            double pr = way.r(s);
+            for (int i = 0; i < Drill.MEN; i++) {
+                double far = (d.u[i] - pu) * WIDE * (d.u[i] - pu) * WIDE + (d.r[i] - pr) * HIGH * (d.r[i] - pr) * HIGH;
+                all += i != man && far < 1 ? (1 - far) * THROUGH : 0;
             }
+        }
+        for (int i = 0; i < Drill.MEN; i++) {
+            double far = Math.hypot((d.u[i] - u) * WIDE, (d.r[i] - r) * HIGH);
+            all += i != man && far < 1.3 ? (1.3 - far) * CROWD : 0;
         }
         return all;
     }
@@ -215,44 +234,145 @@ final class Pursuit {
         return order;
     }
 
-    /** The two who have him in the end: whoever can just be there, one from before him when there is one. */
+    /** The two who have him in the end, one from before him when there is one. */
     private void choose(int early, int... first) {
+        sample(from);
+        for (int round = 0; round < 2; round++) {
+            int best = finisher(round == 0, early, first);
+            if (best >= 0) {
+                last[best] = true;
+            }
+        }
+    }
+
+    /** The runner's way from now on in steps of {@link #SAMPLE}: where he is, and which way he goes. */
+    private static final double SAMPLE = 0.2;
+    private double[] su = {};
+    private double[] sr = {};
+    private double[] sdu = {};
+    private double[] sdr = {};
+    private int samples;
+
+    private void sample(double at) {
+        samples = Math.max(0, (int) ((when - 0.55 - at) / SAMPLE)) + 1;
+        if (su.length < samples) {
+            su = new double[samples];
+            sr = new double[samples];
+            sdu = new double[samples];
+            sdr = new double[samples];
+        }
+        for (int k = 0; k < samples; k++) {
+            double s = at + k * SAMPLE;
+            su[k] = way.u(s);
+            sr[k] = way.r(s);
+            double du = way.u(s + 0.2) - su[k];
+            double dr = way.r(s + 0.2) - sr[k];
+            double len = Math.max(0.01, Math.hypot(du, dr));
+            sdu[k] = du / len;
+            sdr[k] = dr / len;
+        }
+    }
+
+    /**
+     * Who may best bring him down, or -1: he can be near the place when it is time, and until then he is nowhere beside the
+     * runner, at his heels or running away before him. Also says where he waits for his moment.
+     */
+    private int finisher(boolean before, int not, int... first) {
+        double now = d.t;
         double u = way.u(when);
         double r = way.r(when);
         double toU = u - way.u(when - 0.5);
         double toR = r - way.r(when - 0.5);
-        for (int round = 0; round < 2; round++) {
-            int best = -1;
-            double least = 1e9;
-            for (int e = theirs; e < theirs + 11; e++) {
-                if (last[e] || e == early) {
-                    continue;
+        double time = Math.max(0.05, when - LAST - now);
+        int best = -1;
+        double least = 1e9;
+        for (int e = theirs; e < theirs + 11; e++) {
+            if (last[e] || e == not || missed[e] || jogs[e] || d.downUntil[e] + Drill.RISES > now + 0.5 && d.downUntil[e] > 0) {
+                continue;
+            }
+            double late = late(d, e, u, r);
+            double quick = quick(role[e]);
+            double fu = d.u[e] - u;
+            double fr = d.r[e] - r;
+            double far = Math.max(0.1, Math.hypot(fu, fr));
+            double cost = role[e].big() ? 0.8 : 0;
+            cost += before == fu * toU + fr * toR > 0 ? 0 : 0.8;
+            for (int f : first) {
+                cost -= f == e ? 1.6 : 0;
+            }
+            if (cost >= least) {
+                continue;
+            }
+            for (int how = 0; how < 5; how++) {
+                // Near the place, or a little way off it; at once or at the last moment; or after him.
+                double gu;
+                double gr;
+                double more = 0;
+                if (how == 4) {
+                    int k = Math.min(samples - 1, (int) (time / SAMPLE));
+                    gu = su[k] - sdu[k] * HEELS;
+                    gr = sr[k] - sdr[k] * HEELS;
+                    more = 1.2;
+                } else {
+                    double off = Math.min(far, how < 2 ? 4.2 : 8);
+                    gu = u + fu / far * off;
+                    gr = clamp(r + fr / far * off, 25);
                 }
-                double far = Math.hypot(d.u[e] - u, d.r[e] - r);
-                double needs = far / quick(role[e]) + late(d, e, u, r);
-                double spare = when - from - needs;
-                // Too late is bad, much too early means waiting for him.
-                double cost = spare < 0 ? 2 - spare * 6 : spare * 0.7;
-                boolean before = (d.u[e] - u) * toU + (d.r[e] - r) * toR > 0;
-                cost += round == 0 == before ? 0 : 0.8;
-                cost += role[e].big() ? 0.8 : 0;
-                // Whom the runner comes past long before that has his try there, and doesn't run along with him.
-                for (double s = from + 0.2; s < when - 1.1; s += 0.3) {
-                    if (Math.hypot(d.u[e] - way.u(s), d.r[e] - way.r(s)) < 4.5) {
-                        cost += 2.5;
-                        break;
-                    }
-                }
-                for (int k = 0; k < first.length; k++) {
-                    cost -= first[k] == e ? 1.6 : 0;
-                }
-                if (cost < least) {
-                    least = cost;
+                double needs = Math.hypot(gu - d.u[e], gr - d.r[e]);
+                double can = quick * Math.max(0.05, time - late);
+                more += needs > can ? 1 + (needs - can) * 0.8 : 0;
+                boolean sets = how % 2 == 1;
+                double all = cost + more + (cost + more < least ? 4 * Math.max(0, shows(e, gu, gr, sets, time, late) - 0.3) : 0);
+                if (all < least) {
+                    least = all;
                     best = e;
+                    waitU[e] = how == 4 ? Double.NaN : gu;
+                    waitR[e] = gr;
+                    this.sets[e] = sets;
                 }
             }
-            last[best] = true;
         }
+        return least < 40 ? best : -1;
+    }
+
+    /** So far behind the runner a man may be until it is time. */
+    private static final double HEELS = 5.6;
+
+    /** So long one would see him beside the runner, at his heels or running away before him, seconds, if he went there that way. */
+    private double shows(int e, double gu, double gr, boolean sets, double time, double late) {
+        double needs = Math.hypot(gu - d.u[e], gr - d.r[e]);
+        double all = 0;
+        double was = d.apart(e, man);
+        double partWas = 0;
+        for (int k = 1; k < samples; k++) {
+            double s = k * SAMPLE;
+            double part = needs < 0.1 ? 1 : sets ? Math.max(0, 1 - (time - s) * 8 / needs) : Math.min(1, Math.max(0, s - late) / Math.max(0.1, time - late));
+            double then = Math.max(0, (s - time) / LAST); // and then from there to him
+            double eu = d.u[e] + (gu - d.u[e]) * part + (way.u(when) - gu) * then - su[k];
+            double er = d.r[e] + (gr - d.r[e]) * part + (way.r(when) - gr) * then - sr[k];
+            double far = Math.hypot(eu, er);
+            double ahead = eu * sdu[k] + er * sdr[k];
+            double goes = (gu - d.u[e]) * sdu[k] + (gr - d.r[e]) * sdr[k];
+            boolean along = goes * (part - partWas) > 3 * SAMPLE && was - far < 3 * SAMPLE;
+            boolean bad = drawnBeside(eu * Math.signum(sdu[k]), er, along) || far < 4.4 && ahead < -1.2;
+            if (!bad && ahead > 1.5 && far < 15 && part > partWas) {
+                // The same way as he, and not across to him.
+                bad = goes * (part - partWas) > 2.5 * SAMPLE && (goes > needs * 0.75 || was - far < 2 * SAMPLE);
+            }
+            all += bad ? SAMPLE : 0;
+            was = far;
+            partWas = part;
+        }
+        return all;
+    }
+
+    /** Whether somebody so far before the runner (along the field) and to his side is beside or before him on the TV; {@code along}: he goes the same way. */
+    private static boolean drawnBeside(double ahead, double aside, boolean along) {
+        return ahead > -2.4 && Math.hypot(ahead * WIDE, aside * HIGH) < (along ? BESIDE * 1.6 : BESIDE);
+    }
+
+    private static double clamp(double v, double most) {
+        return Math.max(-most, Math.min(most, v));
     }
 
     /** Whoever of the runner's side is between that one and him first, or -1. */
@@ -425,6 +545,10 @@ final class Pursuit {
             if (e >= 0 && t > until[i] + 0.2) {
                 target[i] = -1;
             }
+            if (!alone && falls && t > when - 1.4 && d.apart(i, man) < 11) {
+                givesWay(i);
+                return;
+            }
             look(i, t);
             if (with == null && behind(i) < -3 && !role[i].big()) {
                 leads(i, t);
@@ -437,8 +561,12 @@ final class Pursuit {
         }
         double ku = way.u(t + 0.5);
         double kr = way.r(t + 0.5);
+        double open = opens(e, t);
         double nu = ku - d.u[e];
         double nr = kr - d.r[e];
+        if (open != 0 && Math.abs(nr) > 0.5) {
+            nu *= 0.45; // more between him and the lane than between him and the runner
+        }
         double far = Math.max(0.01, Math.hypot(nu, nr));
         nu /= far;
         nr /= far;
@@ -449,7 +577,7 @@ final class Pursuit {
         d.run(i, gu, gr, role[i].big() ? 6.6 : 8.6);
         d.pushOff(i, 18);
         if (apart < 2.3) {
-            d.lean(i, -nu * 0.4, -nr * 0.4);
+            d.lean(i, -nu * 0.4, -nr * 0.4 + open);
             d.look(i, d.u[e], d.r[e]);
             d.facing(i, Drill.PUSH);
             d.body[i] = Body.BLOCKING;
@@ -458,6 +586,24 @@ final class Pursuit {
             d.glance(i, d.u[e], d.r[e]);
         }
     }
+
+    /**
+     * Which way across the field, and how fast, a blocked man is shoved so that the runner has a lane there and one sees him in
+     * it: away from the runner's way, as long as that one still comes; 0 when they are far enough from it.
+     */
+    private double opens(int e, double t) {
+        double v = d.vu[man];
+        double s = Math.abs(v) < 2 ? 99 : t + (d.u[e] - d.u[man]) / v;
+        if (s < t - 0.1 || s > t + 3.5) {
+            return 0;
+        }
+        double off = d.r[e] - way.r(Math.min(s, when));
+        double far = Math.abs(off);
+        return far > LANE ? 0 : (off >= 0 ? 1 : -1) * Math.min(1, (LANE - far) / 3) * 2.4;
+    }
+
+    /** So far to each side of the runner's way the blocked are shoved, yards. */
+    private static final double LANE = 9;
 
     /** Nobody to block yet, and the runner comes from behind: he goes before him, a little to one side, his eyes up the field. */
     private void leads(int i, double t) {
@@ -471,6 +617,18 @@ final class Pursuit {
         boolean early = (gu - d.u[i]) * du + (gr - d.r[i]) * dr < 0; // he waits for him, and comes over to his way
         d.run(i, early ? d.u[i] + du / len * 2 : gu, gr, early ? 3.8 : 8.2);
         d.pushOff(i, 14);
+    }
+
+    /** He is about to go down, and one wants to see who has him: whoever was with him runs on, or stays behind. */
+    private void givesWay(int i) {
+        double dir = Math.signum(way.u(when) - way.u(when - 0.5));
+        if (behind(i) < 1) {
+            d.run(i, d.u[i] + dir * 6, d.r[i] + (d.r[i] >= d.r[man] ? 2 : -2), 8);
+        } else {
+            d.run(i, d.u[i] + dir * 3, d.r[i], 2.4);
+            d.glance(i, d.u[man], d.r[man]);
+        }
+        d.pushOff(i, 15);
     }
 
     /** Looks for somebody to block: whoever comes from before and has nobody on him. */
@@ -535,7 +693,9 @@ final class Pursuit {
             double dr = (d.r[man] - d.r[i]) / Math.max(0.1, far);
             double side = Math.sin(t * 2.2 + i * 1.7) * 0.8;
             d.stop(i);
-            d.lean(i, du * 1.6 - dr * side, dr * 1.6 + du * side);
+            double open = opens(i, t);
+            double pull = back > 0 ? 0.6 : open != 0 ? 0.9 : 1.6;
+            d.lean(i, du * pull - dr * side, dr * pull + du * side + open);
             d.look(i, d.u[b], d.r[b]);
             d.facing(i, Drill.PUSH);
             d.body[i] = Body.BLOCKING;
@@ -551,9 +711,39 @@ final class Pursuit {
         boolean open = v > 3 && !(alone && t > when - 1.5) && !(falls && t > when - 0.55);
         near[i] = open && far < REACH ? near[i] + Drill.DT : 0;
         along[i] = open && far < 4.1 && back < 0.6 ? along[i] + Drill.DT : 0;
-        heels[i] = open && far < 3.5 && back >= 0.6 && !last[i] ? heels[i] + Drill.DT : 0;
-        if (open && (near[i] > 0.12 || heels[i] > 0.9 || along[i] > 0.4 && far < 3.2) && !missed[i]) {
+        heels[i] = open && far < 4.1 && back >= 0.6 ? heels[i] + Drill.DT : 0;
+        if (open && (near[i] > 0.12 || heels[i] > 0.9 && far < 3.4 && (!last[i] || another(i, t)) || along[i] > 0.4 && far < 3.2) && !missed[i]) {
             throwsHimself(i, t);
+            return;
+        }
+        boolean beside = open && t < when - 0.8 && drawnBeside((d.u[i] - d.u[man]) * Math.signum(d.vu[man]), d.r[i] - d.r[man], d.vu[i] * Math.signum(d.vu[man]) > 4);
+        seen[i] = beside && v > 4 ? seen[i] + Drill.DT : 0;
+        if (last[i] && seen[i] > 0.1 && far < 3.8 && back < 1 && t < when - LAST && !missed[i]) {
+            another(i, t); // the runner comes past him long before the end
+        }
+        if (seen[i] > 0.25 && !missed[i] && far < 3.8 && back > -1.2 && !last[i]) {
+            throwsHimself(i, t); // level with him: now or never
+            return;
+        }
+        if (seen[i] > 0.4 && !missed[i] && !jogs[i]) {
+            if (last[i] && !another(i, t)) {
+                waitU[i] = Double.NaN; // he loses a step
+            } else if (far < 6.5 && seen[i] < 1.3) {
+                closes(i, t, far);
+                return;
+            } else {
+                jogs[i] = true;
+            }
+        }
+        if (falls && !last[i] && t > when - 1.1 && Math.hypot((d.u[i] - way.u(when)) * WIDE, (d.r[i] - way.r(when)) * HIGH) < 1.1) {
+            // Others have him in a moment: he comes to a stop some way off.
+            d.stop(i);
+            d.pushOff(i, 10);
+            if (d.speed(i) < 2) {
+                d.look(i, d.u[man], d.r[man]);
+            } else {
+                d.glance(i, d.u[man], d.r[man]);
+            }
             return;
         }
         if (t < starts[i] && far > 2.4) {
@@ -565,7 +755,7 @@ final class Pursuit {
             return;
         }
         if (last[i]) {
-            stalks(i, t, far, back);
+            stalks(i, t, far);
             return;
         }
         // Not after him, but to where he will be when they meet; without hope he slows down.
@@ -573,7 +763,8 @@ final class Pursuit {
             meets[i] = missed[i] ? 99 : meets(d, way, i, t, 0, quick(role[i]) + 0.4, when);
         }
         double m = missed[i] ? 99 : meets[i];
-        if (m > 90 && (back > 5 && t > from + 0.9 + (i * 5) % 7 * 0.15 || missed[i])) {
+        boolean near_ = !falls && when - t < 3 && back > 0 && back < 13; // so near the end nobody gives up
+        if (m > 90 && (back > 5 && !near_ && t > from + 0.9 + (i * 5) % 7 * 0.15 || missed[i])) {
             jogs[i] = true;
         }
         if (jogs[i]) {
@@ -582,6 +773,9 @@ final class Pursuit {
         }
         if (m > 90 && back > 0) {
             trails(i, t, far);
+            return;
+        }
+        if (back < -1.5 && far < 15 && standsFirm(i, t)) {
             return;
         }
         double ahead = m < 90 ? m : t + Math.min(1.5, far / 9);
@@ -598,9 +792,50 @@ final class Pursuit {
         }
         d.shy[i] = true;
         double lane = ((i * 37) % 11 - 5) * 0.9 * Math.max(0, Math.min(1, (far - 6) / 6));
+        if (far > 9 && back < 0 && blocked(i)) {
+            gr = d.r[i] + (gr - d.r[i]) * 0.3; // in his own lane down the field until his man has him: no heap in the middle
+        }
         d.run(i, gu, Math.max(-25.5, Math.min(25.5, gr + lane)), quick(role[i]) + 0.2);
         d.pushOff(i, 16);
         d.glance(i, d.u[man], d.r[man]);
+    }
+
+    /** Near him and nobody holds him: at him, as fast as he can, and then he throws himself at him. */
+    private void closes(int i, double t, double far) {
+        d.shy[i] = false;
+        double lead = Math.max(0.3, Math.min(0.75, far / 7)); // a little ahead of him: straight at him he would have to turn first
+        d.run(i, way.u(t + lead), way.r(t + lead), 11);
+        d.pushOff(i, 28);
+        d.look(i, d.u[man], d.r[man]);
+        d.reaches(i);
+        if (far < 3.3) {
+            throwsHimself(i, t);
+        }
+    }
+
+    /**
+     * The runner comes toward him: he doesn't turn round and run away before him, but gets into his way, his face to him, and
+     * lets him come. Whether the runner comes past him at all.
+     */
+    private boolean standsFirm(int i, double t) {
+        double v = d.vu[man];
+        double s = Math.abs(v) < 2 ? 99 : t + (d.u[i] - d.u[man]) / v;
+        if (s < t || s > when - 0.3) {
+            return false;
+        }
+        double off = way.r(s) - d.r[i];
+        if (Math.abs(off) > 7) {
+            return false; // he comes from the side anyway
+        }
+        d.shy[i] = true;
+        d.run(i, d.u[i] - Math.signum(v) * Math.min(2, Math.abs(off)), d.r[i] + off, Math.min(8, Math.abs(off) / Math.max(0.2, s - t) * 1.2));
+        d.pushOff(i, 16);
+        if (d.speed(i) < 3) {
+            d.look(i, d.u[man], d.r[man]);
+            d.facing(i, 3);
+        }
+        d.glance(i, d.u[man], d.r[man]);
+        return true;
     }
 
     /** Whether two others are nearer to the runner's heels already: then he needn't run any more. */
@@ -618,19 +853,20 @@ final class Pursuit {
 
     /** Behind him, and too late: he gains on him until the end, but never enough. */
     private void trails(int i, double t, double far) {
-        if (crowded(i, far)) {
+        if (crowded(i, far) && (falls || when - t > 3 || far > 15)) {
             jogs[i] = true;
             jog(i, 5);
             return;
         }
-        behindHim(i, t, far, 3.2 + (when - t) * 0.9);
+        behindHim(i, t, far, falls ? HEELS + 0.6 + (when - t) * 0.6 : 3 + Math.max(0, when - 1.4 - t) * 1.6);
     }
 
     /** So far behind him: as fast as it takes, not in his footsteps. */
     private void behindHim(int i, double t, double far, double want) {
         double side = i % 2 == 0 ? 1 : -1;
-        double du = way.u(t + 0.3) - way.u(t);
-        double dr = way.r(t + 0.3) - way.r(t);
+        double lead = Math.max(0.3, Math.min(1.3, (far - want) / 8)); // from far off he cuts the corner
+        double du = way.u(t + lead) - way.u(t);
+        double dr = way.r(t + lead) - way.r(t);
         double len = Math.max(0.05, Math.hypot(du, dr));
         double off = Math.min(2.6, 1 + far * 0.2) * side;
         d.shy[i] = true;
@@ -656,6 +892,20 @@ final class Pursuit {
     private void goesFor(int i, double t, double far) {
         double at = tries[i];
         double left = at - t;
+        if (left > 1.3 && behind(i) > 0.5 && far < HEELS + 6) {
+            behindHim(i, t, far, HEELS + (left - 1.3)); // until then not at his heels
+            return;
+        }
+        if (left < 1.3 && behind(i) > 1.5) {
+            closes(i, t, far); // from behind: straight at him, not to a place he is past already
+            if (left < -0.4 && !missed[i]) {
+                tries[i] = Double.NaN;
+                if (far < 4.4) {
+                    throwsHimself(i, t);
+                }
+            }
+            return;
+        }
         double side = side(i, at);
         double du = way.u(at + 0.1) - way.u(at - 0.1);
         double dr = way.r(at + 0.1) - way.r(at - 0.1);
@@ -665,7 +915,7 @@ final class Pursuit {
         double gr = way.r(at) + du / len * side * off;
         double way_ = Math.hypot(gu - d.u[i], gr - d.r[i]);
         double v = Math.max(left > 1 ? 2.2 : 4, Math.min(9.3, way_ / Math.max(0.1, left)));
-        if (left > 0.75 && far < OFF && behind(i) < 0.5) {
+        if (left > 0.75 && far < 4.7 && behind(i) < 0.5) {
             v = Math.min(v, 3); // not yet: he lets him come
         }
         d.run(i, gu, gr, v);
@@ -723,41 +973,47 @@ final class Pursuit {
         d.body[i] = Body.WRAPPING;
     }
 
-    /** One of the two for the end: gets in front of him and lets him come, or stays right behind him when he can't. */
-    private void stalks(int i, double t, double far, double back) {
-        double end = when - LAST;
-        double du = way.u(when) - way.u(when - 0.6);
-        double dr = way.r(when) - way.r(when - 0.6);
-        double len = Math.max(0.01, Math.hypot(du, dr));
-        du /= len;
-        dr /= len;
-        double u = way.u(when);
-        double r = way.r(when);
-        double side = (d.r[i] - r) * du - (d.u[i] - u) * dr >= 0 ? 1 : -1;
-        double gu = u + du * 4 - dr * side * 2.6;
-        double gr = Math.max(-25, Math.min(25, r + dr * 4 + du * side * 2.6));
-        double needs = Math.hypot(gu - d.u[i], gr - d.r[i]);
-        double left = Math.max(0.1, end - t);
+    /** One of the two for the end: to where he waits for his moment, his face to him; or some way behind him, and nearer at last. */
+    private void stalks(int i, double t, double far) {
+        double left = when - LAST - t;
         d.shy[i] = true;
-        if (needs / left < 9.2 || back < -OFF) {
-            double v = Math.min(9.2, Math.max(needs / left, 2.4));
-            if (far < OFF + 1 && back < 1) {
-                // Too near before it is time: he gives ground, his face to him.
-                gu = d.u[i] + du * 4;
-                gr = d.r[i] + dr * 4;
-                v = Math.min(8.6, d.speed(man));
-            }
-            d.run(i, gu, gr, v);
-            if (needs < 1.5) {
-                d.look(i, d.u[man], d.r[man]);
-                d.facing(i, 2.8);
-            }
-        } else {
-            // Behind him, and nearer and nearer.
-            behindHim(i, t, far, 3 + Math.max(0, end - t) * 1.1 + (i % 3) * 0.6);
+        if (Double.isNaN(waitU[i])) {
+            behindHim(i, t, far, HEELS + Math.max(0, left) * 0.7);
+            return;
+        }
+        double needs = Math.hypot(waitU[i] - d.u[i], waitR[i] - d.r[i]);
+        double v = sets[i] && needs < Math.max(0, left - 0.25) * 8 ? 0 : needs / Math.max(0.15, left);
+        if (needs < 0.6 || v < 0.6) {
+            // He waits for him: small steps to his side, his face to him.
+            d.stop(i);
+            d.look(i, d.u[man], d.r[man]);
+            d.facing(i, 3);
+            return;
+        }
+        d.run(i, waitU[i], waitR[i], Math.min(9.2, Math.max(2.4, v)));
+        if (v < 3) {
+            d.look(i, d.u[man], d.r[man]);
+            d.facing(i, 3);
         }
         d.pushOff(i, 17);
         d.glance(i, d.u[man], d.r[man]);
+    }
+
+    /** Somebody else has to bring him down: this one is too near too early. Whether there is one. */
+    private boolean another(int i, double t) {
+        if (t > when - LAST) {
+            return false;
+        }
+        sample(t);
+        last[i] = false;
+        int e = finisher(false, i);
+        if (e < 0) {
+            last[i] = true;
+            return false;
+        }
+        last[e] = true;
+        tries[e] = Double.NaN;
+        return true;
     }
 
     /** Rather him than another one to bring the runner down, yards: the two kept for it; not one who would run along with him until then. */

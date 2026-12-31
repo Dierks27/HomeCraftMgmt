@@ -5677,8 +5677,8 @@ again until you ask for another. Replays of whole games, live games, instant rep
   like touchdown, punt or timeout]`, `plays [from]`, `next`, `previous`, `sky <auto|day|sunset|night|rain|snow>`, `stop`.
   `<game>` is its number in the list, a team that plays this week (`bengals` or `cin`) or ESPN's id. A game saved as
   `<id>.json.gz` in the plugin's `football` folder needs no internet, nor does a roster saved as `roster_<team id>.json`.
-- **What one sees.** The ball lies there, the huddle breaks, they walk to the line, a quiet moment, then the play (with `next`
-  first the last play's end and the officials bringing the ball).
+- **What one sees.** The ball lies there, the huddle breaks, they walk to the line, a quiet moment, then the play (with
+  `next` in a game that is on now, first the officials bringing the ball).
   They face where they run; the ball is a small block in the arm of whoever has it, a yellow ring under him and his name over
   him, its point on his helmet, and nobody ever hides him. Whoever could reach him goes for him: he brings him down, dives past
   him or is blocked. The pocket gets narrow and now and then somebody nearly has the passer. After a touchdown the beaten team

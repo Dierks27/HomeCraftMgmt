@@ -35,6 +35,42 @@ final class Path {
         return new Path(later, u, r, t.length, du[0] / times, dr[0] / times);
     }
 
+    /**
+     * The same way with a step aside: {@code by} yards to the right of where he runs (left when less than nothing) at the moment
+     * {@code at}, begun and over again within about two and a half times {@code wide} seconds. Never before {@code from} or at
+     * the very end.
+     */
+    Path aside(double at, double by, double wide, double from, double end) {
+        double du0 = u(at + 0.1) - u(at - 0.1);
+        double dr0 = r(at + 0.1) - r(at - 0.1);
+        double len = Math.hypot(du0, dr0);
+        if (len < 0.2 || at - wide * 1.3 < from || at + wide * 1.3 > end) {
+            return this;
+        }
+        Path next = new Path(t, u, r, t.length, 0, 0);
+        System.arraycopy(du, 0, next.du, 0, du.length);
+        System.arraycopy(dr, 0, next.dr, 0, dr.length);
+        int n = steps.length;
+        next.steps = Arrays.copyOf(steps, n + 1);
+        next.steps[n] = new double[]{at, -dr0 / len * by, du0 / len * by, wide};
+        return next;
+    }
+
+    /** Steps aside on the way: when, how far along and across the field, how long. */
+    private double[][] steps = {};
+
+    private double aside(int which, double at) {
+        double all = 0;
+        for (double[] s : steps) {
+            double x = Math.abs(at - s[0]) / (s[3] * 1.3);
+            if (x < 1) {
+                double part = 1 - x * x;
+                all += s[which] * part * part;
+            }
+        }
+        return all;
+    }
+
     private static double[] slopes(double[] t, double[] p, double first) {
         int n = t.length;
         double[] d = new double[n];
@@ -62,11 +98,11 @@ final class Path {
     }
 
     double u(double at) {
-        return value(u, du, at);
+        return value(u, du, at) + (steps.length == 0 ? 0 : aside(1, at));
     }
 
     double r(double at) {
-        return value(r, dr, at);
+        return value(r, dr, at) + (steps.length == 0 ? 0 : aside(2, at));
     }
 
     private double value(double[] p, double[] d, double at) {

@@ -215,7 +215,7 @@ final class Gather {
                 boolean stands = d.speed(i) < 0.5;
                 d.pushOff(i, 22);
                 d.body[i] = stands ? Body.THROWING : null;
-                double fly = Math.max(0.4, far(d, i, spotU, spotR) / 19);
+                double fly = Math.max(0.4, Math.max(far(d, i, spotU, spotR), d.apart(i, spots)) / 19);
                 // Not before the other one can be there when it comes down.
                 if (stands && t > picked + 0.45 && (far(d, spots, spotU, spotR) - 1.2) / 7.5 < fly || t > picked + 2.5) {
                     thrown = t;

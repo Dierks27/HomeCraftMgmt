@@ -362,6 +362,7 @@ final class Moves {
     static Move chase(double near, double speed, double wait, boolean[] mayDive) {
         double[] began = {-1};
         boolean[] gone = new boolean[1];
+        double[] beside = new double[1];
         return (d, i, t) -> {
             if (began[0] < 0) {
                 began[0] = t;
@@ -391,6 +392,14 @@ final class Moves {
             // From far off he runs down the field in his own lane; only near him they all come together.
             gr = d.r[i] + (gr - d.r[i]) * Math.max(0.12, Math.min(1, 1.25 - far / 26));
             boolean tries = mayDive != null && mayDive[0];
+            // Nobody just runs along: beside or before him for a while, he throws himself at him, near enough or not.
+            boolean along = d.shy[i] && !held && far < 4.1 && d.speed(c) > 3 && (d.u[i] - d.u[c]) * d.vu[c] + (d.r[i] - d.r[c]) * d.vr[c] > -0.6 * d.speed(c);
+            beside[0] = along ? beside[0] + Drill.DT : 0;
+            if (beside[0] > 0.7 && far < 3.4 && d.way(c) != null && d.way(c).end() > t + 0.7) {
+                beside[0] = 0;
+                d.dive(i, t + 1.3);
+                return;
+            }
             if (far < (tries ? 2.1 : near) + 0.4) {
                 double nu = (d.u[i] - d.u[c]) / Math.max(0.1, far);
                 double nr = (d.r[i] - d.r[c]) / Math.max(0.1, far);
@@ -446,6 +455,7 @@ final class Moves {
             if (left > 0.05 && far > 0.3) {
                 d.stop(i);
                 d.lean(i, (gu - d.u[i]) / far * v, (gr - d.r[i]) / far * v);
+                keepsOff(d, i, at, left);
             }
             d.look(i, d.u[at], d.r[at]);
             d.reaches(i);
@@ -465,6 +475,23 @@ final class Moves {
     }
 
     /**
+     * Whoever will have him in a moment doesn't run beside him until then: he comes at him from outside, and is within reach
+     * only in the last half second.
+     */
+    private static void keepsOff(Drill d, int i, int at, double left) {
+        double du = d.u[i] - d.u[at];
+        double dr = d.r[i] - d.r[at];
+        double apart = Math.max(0.1, Math.hypot(du, dr));
+        boolean behind = du * d.vu[at] + dr * d.vr[at] < -0.4 * d.speed(at);
+        double most = Drill.GRIP + 0.1 + Math.max(0, Math.min(behind ? 1 : 3.1, (left - 0.1) * 4.4));
+        if (apart < most) {
+            double out = Math.min(4.5, (most - apart) * 5);
+            d.stop(i);
+            d.lean(i, d.vu[at] + du / apart * out, d.vr[at] + dr / apart * out);
+        }
+    }
+
+    /**
      * Shoves him over the side line at the place ({@code u}, {@code r}) where he crosses it, from the inside, and stops before it
      * himself.
      */
@@ -478,6 +505,7 @@ final class Moves {
             if (left > 0.04 && far > 0.05) {
                 double v = Math.min(12.5, far / left);
                 d.lean(i, (gu - d.u[i]) / far * v, (gr - d.r[i]) / far * v);
+                keepsOff(d, i, at, left);
             }
             d.look(i, d.u[at], d.r[at]);
             d.reaches(i);
@@ -523,6 +551,26 @@ final class Moves {
             boolean over = !Double.isNaN(dead[0]) && t > dead[0];
             double gu = Math.max(-11, Math.min(110.5, bu + (over ? Math.signum(off) * 4.6 : off)));
             double gr = Math.max(-25, Math.min(25, br * (over ? 0.8 : 0.5) + aside));
+            int c = d.carrier;
+            if (c >= 0 && Math.abs(d.vu[c]) > 5) {
+                double way = Math.signum(d.vu[c]);
+                double ahead = (d.u[i] - d.u[c]) * way;
+                double side = d.r[i] >= d.r[c] ? 1 : -1;
+                double beside = d.r[c] + side * 9.5;
+                beside = Math.abs(beside) > 25.5 ? d.r[c] - side * 9.5 : beside;
+                if (ahead > -1 && ahead < 14 && Math.abs(d.r[i] - d.r[c]) < 8) {
+                    // The runner comes his way: out of it, to the side.
+                    d.run(i, d.u[i] + d.vu[c] * 0.6, beside, 7.4);
+                    d.glance(i, bu, br);
+                    d.give(i, 6);
+                    return;
+                }
+                if (ahead <= 0 && ahead > -20) {
+                    // He is past him: after him, a good way behind.
+                    gu = d.u[c] - way * 10;
+                    gr = beside;
+                }
+            }
             double far = Math.hypot(gu - d.u[i], gr - d.r[i]);
             if (d.tells(i)) {
                 d.stop(i);

@@ -49,7 +49,7 @@ public final class Crowd {
         }
         double left = p.offense() == Side.AWAY ? p.x0() : 100 - p.x0();
         double stake = stake(t, i);
-        return Hank.bigDown(t, i) || p.down() == 4 && p.kind() != Kind.FIELD_GOAL || p.down() == 3 && (stake >= 0.5 || left <= 5) || p.kind() == Kind.FIELD_GOAL && stake >= 0.6;
+        return p.down() == 4 && p.kind() != Kind.FIELD_GOAL || p.down() == 3 && (stake >= 0.5 || left <= 5) || p.kind() == Kind.FIELD_GOAL && stake >= 0.6;
     }
 
     /** When the whole house roars for the home team, or NaN: Hank waits until the worst of it is over. */
@@ -156,7 +156,7 @@ public final class Crowd {
         if (home && Math.abs(p.xc() - p.x0()) >= DEEP && (p.kind() == Kind.PASS || p.kind() == Kind.INCOMPLETE || p.kind() == Kind.INTERCEPTION)) {
             put(out, Hank.cue(show, Cue.What.THROW) + 0.4, Noise.What.SWELL, 0.6 * heat); // up with the ball, whatever comes of it
         }
-        double gain = Hank.gain(p, show);
+        double gain = Hank.gain(p);
         boolean ours = switch (p.kind()) {
             case KICKOFF, PUNT, INTERCEPTION -> !home;
             case FUMBLE -> p.turnover() != home;
@@ -227,7 +227,7 @@ public final class Crowd {
             put(out, over + 0.4, Noise.What.FEW, 0.7);
             return;
         }
-        boolean first = p.down() > 0 && Hank.gain(p, show) >= p.togo();
+        boolean first = p.down() > 0 && Hank.gain(p) >= p.togo();
         boolean stopped = p.down() >= 3 && !first && p.kind() != Kind.FIELD_GOAL && p.kind() != Kind.PUNT && p.kind() != Kind.KNEEL && p.kind() != Kind.SPIKE;
         switch (p.kind()) {
             case FIELD_GOAL -> {
@@ -251,7 +251,7 @@ public final class Crowd {
                     put(out, over + 0.15, Noise.What.SWELL, 0.9 * heat);
                 } else if (home && stopped) {
                     put(out, over + 0.15, Noise.What.OHH, 0.7 * heat);
-                } else if (home && first && Hank.gain(p, show) >= 4) {
+                } else if (home && first && Hank.gain(p) >= 4) {
                     put(out, over + 0.3, Noise.What.CLAP, 0.6 * heat);
                 }
             }

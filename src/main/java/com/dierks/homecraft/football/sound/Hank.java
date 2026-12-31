@@ -14,19 +14,27 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * When Hank "Whistle" Dugan opens his mouth, and what comes out. Seldom: he takes breathers, says nothing twice an evening, and
- * never tells what the picture has not shown. Pure.
+ * When Hank "Whistle" Dugan opens his mouth, and what comes out. Only on big plays, when they come into the red zone, on
+ * touchdowns and turnovers, and now and then a thought of his own when nothing happens. He takes breathers, never repeats
+ * himself so that one would notice, and never tells what the picture has not shown. Pure.
  */
 public final class Hank {
 
-    /** How talkative he is: so many quiet plays before an ordinary remark, at the beginning of an evening. */
+    /**
+     * How talkative he is: so many quiet plays before a word on a big play, so many before a thought at the beginning of an
+     * evening, and from how many yards on a play is big.
+     */
     public enum Talk {
-        LESS(7), NORMAL(3), MORE(2);
+        LESS(5, 15, 25), NORMAL(2, 6, 15), MORE(1, 4, 15);
 
         final int breather;
+        final int stretch;
+        final double big;
 
-        Talk(int breather) {
+        Talk(int breather, int stretch, double big) {
             this.breather = breather;
+            this.stretch = stretch;
+            this.big = big;
         }
 
         public Talk more() {
@@ -68,18 +76,19 @@ public final class Hank {
     static final double CALL = 0.15;
     /** A whistle is for the really big ones, and not again for so many plays. */
     private static final int WHISTLES_APART = 12;
-    /** From so far on it is worth a whistle, and a remark. */
-    static final double BIG = 40;
-    static final double NICE = 25;
-    static final double WELL = 12;
+    /** From so far on it is worth a whistle; a kickoff brought back is only then worth a word at all. */
+    static final double HUGE = 40;
+    /** Inside so many yards of the goal line they are in the red zone. */
+    static final double RED = 20;
 
-    /** The same line not again in one evening, however long it is. */
+    /** A thought is not said twice in an evening, however long that is; what he says of a play not twice in a game, and more. */
     private static final int TONIGHT = Integer.MAX_VALUE;
+    static final int LONG_AGO = 200;
 
-    /** How much something is worth a word. */
-    private enum Worth { SMALL, FAIR, STRONG, HUGE }
+    /** How much something is worth a word: a thought when it is quiet, a big play, and what he may not miss. */
+    private enum Worth { THOUGHT, BIG, ALWAYS }
 
-    private record Idea(Clip.Kind kind, Worth worth, boolean whistle) {
+    private record Idea(Clip.Kind kind, Worth worth, boolean whistle, boolean far) {
     }
 
     private final Map<Clip.Kind, List<Clip>> clips = new EnumMap<>(Clip.Kind.class);
@@ -98,48 +107,43 @@ public final class Hank {
      */
     public List<Say> says(Evening e, Talk talk, Tape t, int i, Show show, double from) {
         Play p = t.plays().get(i);
-        boolean other = !e.game().isEmpty() && !e.game().equals(t.gameId());
         boolean first = e.shows(t.gameId(), p.id());
-        e.game(t.gameId());
         List<Say> out = new ArrayList<>();
         if (!first) {
             return out;
         }
         int quiet = e.quiet();
-        int breather = talk.breather + Math.min(5, e.plays() / 60) + e.dice(p.id(), "breather", 2);
         if (e.fresh()) {
             open(out, signOn(e, p), p, show, from);
-        } else if (other && e.sinceGreeting() >= 25 && e.dice(p.id(), "greets", 2) == 0) {
-            open(out, e.pick(clips.get(Clip.Kind.NEW_GAME), p.id(), TONIGHT), p, show, from);
-        } else if (bigDown(t, i) && quiet >= Math.max(3, breather / 2) && show.snapAt() - from > 4.4) {
-            add(out, e.pick(clips.get(Clip.Kind.BIG_DOWN), p.id(), TONIGHT), from + 0.6, false);
         }
         boolean opened = !out.isEmpty();
         double line = cue(show, Cue.What.TOUCHDOWN);
         if (p.td() != Side.NONE && !Double.isNaN(line)) {
             String team = t.team(p.td()).code();
-            int n = e.touchdown(team);
-            if (quiet >= 1 || opened || huge(t, i)) {
-                add(out, call(e, p, team, n), line + CALL, false);
-            }
+            add(out, call(e, p, team, e.touchdown(team)), line + CALL, false);
         }
-        Idea idea = p.facts().hurt() || i > 0 && t.plays().get(i - 1).facts().hurt() ? null : idea(t, i, show); // somebody lies on the grass: nobody jokes
-        if (idea != null && !(opened && idea.worth.ordinal() < Worth.STRONG.ordinal())) {
+        Idea idea = hurt(t, i, 1) ? null : idea(t, i, talk);
+        if (idea != null && !(opened && idea.worth != Worth.ALWAYS)) {
             boolean may = switch (idea.worth) {
-                case HUGE -> true;
-                case STRONG -> quiet >= (talk == Talk.LESS ? 4 : 2);
-                case FAIR -> quiet >= breather && !better(t, i);
-                case SMALL -> talk != Talk.LESS && quiet >= breather && !better(t, i) && e.dice(p.id(), "dry", talk == Talk.MORE ? 4 : 3) > 0;
+                case ALWAYS -> true;
+                case BIG -> quiet >= talk.breather;
+                case THOUGHT -> quiet >= talk.stretch + Math.min(3, e.plays() / 100) + e.dice(p.id(), "thought", 5) && !better(t, i, talk);
             };
             if (may) {
                 boolean whistle = idea.whistle && e.sinceWhistle() >= WHISTLES_APART;
                 double over = p.kind().acted() ? over(show) + AFTER : from + 0.6;
                 double roar = last(t, i) && p.homeScore() > p.awayScore() ? over(show) + Crowd.WON : p.td() != Side.NONE ? Double.NaN : Crowd.roarAt(t, i, show);
                 over = Double.isNaN(roar) ? over : Math.max(over, roar + ROAR);
-                add(out, e.pick(kind(idea, p, e), p.id(), TONIGHT), over, whistle);
+                add(out, word(e, idea, p), over, whistle);
             }
         }
         return out;
+    }
+
+    /** So close to the goal there are few lines: when they are used up, a long way there is a big play all the same. */
+    private Clip word(Evening e, Idea idea, Play p) {
+        Clip c = e.pick(clips.get(idea.kind), p.id(), idea.worth == Worth.THOUGHT ? TONIGHT : LONG_AGO);
+        return c == null && idea.far ? e.pick(clips.get(Clip.Kind.GAIN), p.id(), LONG_AGO) : c;
     }
 
     /** The first one of the list is the one they love: every other evening it is that. */
@@ -180,119 +184,105 @@ public final class Hank {
         return any != null ? any : named;
     }
 
-    /** A dry one is about what was seen, or now and then about nothing at all. */
-    private List<Clip> kind(Idea idea, Play p, Evening e) {
-        return clips.get(idea.worth == Worth.SMALL && idea.kind != Clip.Kind.TIMEOUT && idea.kind != Clip.Kind.NICE && e.dice(p.id(), "any", 4) == 0 ? Clip.Kind.DRY_ANY : idea.kind);
-    }
-
     // ---- what is worth a word ----------------------------------------------------------------------------------------
 
-    private static Idea idea(Tape t, int i, Show show) {
+    /** What there is to say about it, or the chance for a thought; null when nothing fits. */
+    private static Idea idea(Tape t, int i, Talk talk) {
         Play p = t.plays().get(i);
-        boolean q4 = p.quarter() >= 4;
-        int gap = gap(p);
-        int home = i == 0 ? 0 : t.plays().get(i - 1).homeScore();
-        int away = i == 0 ? 0 : t.plays().get(i - 1).awayScore();
         if (last(t, i)) {
-            return new Idea(gap <= 8 ? Clip.Kind.FINAL_CLOSE : gap >= 21 ? Clip.Kind.FINAL_ROUT : Clip.Kind.FINAL, Worth.HUGE, false);
+            int gap = gap(p);
+            return always(gap <= 8 ? Clip.Kind.FINAL_CLOSE : gap >= 21 ? Clip.Kind.FINAL_ROUT : Clip.Kind.FINAL);
         }
-        if (!p.kind().acted()) {
-            return pause(p, gap);
+        Idea big = p.kind().acted() ? big(t, i, talk) : null;
+        if (big != null) {
+            return big;
         }
-        double gain = gain(p, show);
-        if (p.td() != Side.NONE && gain >= BIG) {
-            return new Idea(Clip.Kind.TD_BIG, Worth.HUGE, true);
+        boolean tense = p.quarter() > 4 || p.quarter() == 4 && seconds(p) <= 120 && gap(p) <= 8;
+        return p.td() != Side.NONE || tense || p.kind() == Kind.PERIOD || Crowd.big(t, i) || hurt(t, i, 4) ? null : new Idea(Clip.Kind.DRY_ANY, Worth.THOUGHT, false, false);
+    }
+
+    /** Somebody lies on the grass, or did so a moment ago: nobody jokes. */
+    private static boolean hurt(Tape t, int i, int back) {
+        for (int j = i; j >= Math.max(0, i - back); j--) {
+            if (t.plays().get(j).facts().hurt()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Idea always(Clip.Kind kind) {
+        return new Idea(kind, Worth.ALWAYS, false, false);
+    }
+
+    /** Turnovers and such, a long way, and into the red zone. */
+    private static Idea big(Tape t, int i, Talk talk) {
+        Play p = t.plays().get(i);
+        double gain = gain(p);
+        if (p.td() != Side.NONE) {
+            return gain >= HUGE ? new Idea(Clip.Kind.TD_BIG, Worth.ALWAYS, true, false) : null; // he called it
         }
         if (p.safety()) {
-            return new Idea(Clip.Kind.SAFETY, Worth.HUGE, false);
+            return always(Clip.Kind.SAFETY);
         }
         if (p.facts().blocked()) {
-            return new Idea(Clip.Kind.BLOCKED, Worth.HUGE, false);
-        }
-        int was = Integer.signum(home - away);
-        int is = Integer.signum(p.homeScore() - p.awayScore());
-        if (was != 0 && was != is && p.quarter() >= 2) {
-            boolean late = q4 && seconds(p) <= 300 || p.quarter() > 4;
-            return new Idea(is == 0 ? Clip.Kind.TIE : Clip.Kind.LEAD, late ? Worth.HUGE : q4 ? Worth.STRONG : Worth.FAIR, false);
-        }
-        if (p.td() != Side.NONE) {
-            return null; // he called it
+            return always(Clip.Kind.BLOCKED);
         }
         if (p.turnover() && p.kind() == Kind.INTERCEPTION) {
-            return new Idea(Clip.Kind.PICK, Worth.STRONG, false);
+            return always(Clip.Kind.PICK);
         }
-        if (p.turnover() && p.text().toLowerCase(Locale.ROOT).contains("fumble")) {
-            return new Idea(Clip.Kind.FUMBLE, Worth.STRONG, false);
+        String text = p.text().toLowerCase(Locale.ROOT);
+        if (p.turnover() && (text.contains("fumble") || text.contains("muff"))) {
+            return always(Clip.Kind.FUMBLE);
         }
-        if (p.text().contains("Turnover on downs")) {
-            return new Idea(Clip.Kind.DOWNS, Worth.STRONG, false);
+        if (text.contains("turnover on downs")) {
+            return always(Clip.Kind.DOWNS);
         }
-        if (gain >= (p.kind() == Kind.KICKOFF ? 50 : BIG)) {
-            return new Idea(Clip.Kind.LONG, Worth.STRONG, true);
+        if (p.kind() == Kind.FUMBLE) {
+            return null; // lost for a moment, and got it back
         }
-        if (p.kind() == Kind.FIELD_GOAL) {
-            return !p.good() ? new Idea(Clip.Kind.MISSED, q4 && gap <= 8 ? Worth.STRONG : Worth.FAIR, false)
-                    : 100 - ahead(p, p.x0()) >= 34 ? new Idea(Clip.Kind.LONG_KICK, Worth.FAIR, false) : null; // 34 and 18 more: 52 yards
+        if (gain >= HUGE) {
+            return new Idea(Clip.Kind.LONG, Worth.BIG, true, false);
         }
-        if (gain >= NICE && p.kind() != Kind.KICKOFF && p.kind() != Kind.PUNT) {
-            return new Idea(Clip.Kind.GAIN, Worth.FAIR, false);
-        }
-        if (p.kind() == Kind.SACK && (gain <= -9 || p.down() >= 3)) {
-            return new Idea(Clip.Kind.SACK, Worth.FAIR, false);
-        }
-        if (p.kind() == Kind.RUN && p.down() >= 3 && p.togo() <= 2 && gain <= 0) {
-            return new Idea(Clip.Kind.STUFF, Worth.FAIR, false);
-        }
-        if (gain >= WELL && (p.kind() == Kind.RUN || p.kind() == Kind.PASS)) {
-            return new Idea(Clip.Kind.NICE, Worth.SMALL, false);
-        }
-        return switch (p.kind()) {
-            case RUN -> gain <= 1 ? new Idea(Clip.Kind.DRY_RUN, Worth.SMALL, false) : null;
-            case INCOMPLETE -> new Idea(Clip.Kind.DRY_MISS, Worth.SMALL, false);
-            case PUNT -> new Idea(Clip.Kind.DRY_PUNT, Worth.SMALL, false);
-            default -> null;
-        };
+        boolean far = gain >= talk.big && p.kind() != Kind.KICKOFF; // every kickoff is brought back some twenty yards
+        return redZone(t, i) ? new Idea(Clip.Kind.RED_ZONE, Worth.BIG, false, far) : far ? new Idea(Clip.Kind.GAIN, Worth.BIG, false, false) : null;
     }
 
-    private static Idea pause(Play p, int gap) {
-        String s = p.text();
-        if (p.kind() == Kind.PERIOD) {
-            return new Idea(s.contains("Overtime") ? Clip.Kind.OVERTIME : s.startsWith("Half") ? Clip.Kind.HALF : p.quarter() == 1 ? Clip.Kind.QUARTER_1
-                    : Clip.Kind.QUARTER_3, s.contains("Overtime") ? Worth.HUGE : Worth.FAIR, false);
-        }
-        return s.startsWith("Two-minute") ? p.quarter() >= 4 && gap <= 8 ? new Idea(Clip.Kind.TWO_MINUTES, Worth.STRONG, false) : null
-                : p.quarter() % 2 == 0 && p.quarter() < 5 && seconds(p) < 60 ? null : new Idea(Clip.Kind.TIMEOUT, Worth.SMALL, false);
-    }
-
-    /** A touchdown nobody would forgive him for missing. */
-    private static boolean huge(Tape t, int i) {
+    /** With this play they come inside the other side's twenty, for the first time since they have the ball. */
+    static boolean redZone(Tape t, int i) {
         Play p = t.plays().get(i);
-        return p.quarter() >= 4 && gap(p) <= 8 || p.turnover() || p.kind() == Kind.PUNT || p.kind() == Kind.KICKOFF || Math.abs(p.x1() - p.x0()) >= BIG;
+        if (p.kind() != Kind.RUN && p.kind() != Kind.PASS || p.turnover() || left(p, p.x0()) < RED || left(p, p.x1()) >= RED) {
+            return false;
+        }
+        for (int j = i - 1; j >= 0; j--) {
+            Play b = t.plays().get(j);
+            if (b.offense() == p.offense().other() || b.kind() == Kind.KICKOFF || b.kind() == Kind.PUNT || b.kind() == Kind.FIELD_GOAL || b.kind() == Kind.PERIOD && b.quarter() % 2 == 0) {
+                return true;
+            }
+            if (b.kind().acted() && left(b, b.x0()) < RED) {
+                return false;
+            }
+        }
+        return true;
     }
 
-    /** Something better comes right after it: he saves his breath. (Only of a game that is over does anybody know.) */
-    private static boolean better(Tape t, int i) {
+    /** Yards from there to the goal line they want to cross. */
+    private static double left(Play p, double x) {
+        return p.offense() == Side.AWAY ? x : 100 - x;
+    }
+
+    /** Something better comes right after it: he keeps the thought to himself. (Only of a game that is over does anybody know.) */
+    private static boolean better(Tape t, int i, Talk talk) {
         if (t.state() != Tape.State.OVER) {
             return false;
         }
         for (int j = i + 1; j < t.plays().size(); j++) {
             Play n = t.plays().get(j);
             if (n.kind().acted()) {
-                return n.td() != Side.NONE || n.turnover() || n.safety() || last(t, j);
+                return n.td() != Side.NONE || last(t, j) || big(t, j, talk) != null;
             }
         }
         return false;
-    }
-
-    /** One that everybody holds his breath for: late, close, and the fourth down is played, or the kick decides. */
-    static boolean bigDown(Tape t, int i) {
-        Play p = t.plays().get(i);
-        if (p.quarter() < 4 || !p.kind().acted() || p.kind() == Kind.PUNT || p.kind() == Kind.KICKOFF || p.kind() == Kind.KNEEL || p.kind() == Kind.SPIKE) {
-            return false;
-        }
-        int ahead = i == 0 ? 0 : (t.plays().get(i - 1).homeScore() - t.plays().get(i - 1).awayScore()) * p.offense().way();
-        boolean clock = p.quarter() > 4 || seconds(p) <= 300;
-        return clock && ahead <= 0 && ahead >= -8 && (p.kind() == Kind.FIELD_GOAL ? ahead >= -3 : p.down() == 4);
     }
 
     /** The last one there is to see of a game that is over. */
@@ -310,17 +300,13 @@ public final class Hank {
     }
 
     /** Yards won by whoever ran with it at the end, as far as one saw him run: from the snap, the catch of a kick or the pick. */
-    static double gain(Play p, Show show) {
+    static double gain(Play p) {
         return switch (p.kind()) {
             case RUN, PASS, SACK -> (p.x1() - p.x0()) * p.offense().way();
             case KICKOFF, PUNT, INTERCEPTION -> Double.isNaN(p.xc()) || p.recovered() == p.offense() ? 0 : (p.x1() - p.xc()) * -p.offense().way();
             case FUMBLE -> p.turnover() ? (p.x1() - (Double.isNaN(p.xc()) ? p.x0() : p.xc())) * -p.offense().way() : (p.x1() - p.x0()) * p.offense().way();
             default -> 0;
         };
-    }
-
-    private static double ahead(Play p, double x) {
-        return p.offense() == Side.AWAY ? 100 - x : x;
     }
 
     static int gap(Play p) {

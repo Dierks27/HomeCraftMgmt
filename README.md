@@ -5763,11 +5763,18 @@ games, live games and instant replay come later.
   groan for the guests', a few fans who came with them, boots, pads and the officials' whistles, all when one sees it and never
   before. On the downs that matter the house holds its breath while its own team has the ball, and is as loud as it can be
   against the guests. When a play is shown again the crowd gets smaller each time.
-- **Sound: Hank "Whistle" Dugan**, the announcer, on an old microphone. He says good evening, calls the touchdowns, and
-  otherwise takes breathers: about one play in six in the first game of an evening, one in eight in the second, one in ten in
-  the third. No line twice in an evening (only the short touchdown calls come back), never over the snap, never what one has
-  not seen yet, nothing when a play is shown again, and no jokes when somebody was hurt. A low whistle comes before his word only on the
-  really big ones. What he says stands under the picture while he says it.
+- **Sound: Hank "Whistle" Dugan**, the announcer, on an old microphone. He says good evening once, and from then on speaks only
+  - on **big plays**: runs, passes and returned punts of 15 yards and more, any play of 40 and more, and every touchdown;
+  - when a drive comes **inside the twenty** for the first time;
+  - on **turnovers**: interceptions, lost fumbles, fourth downs that fail, blocked kicks, and a safety;
+  - now and then a **thought of his own** after a long quiet stretch, three to five a game;
+  - and goodbye when a game is over.
+
+  That is about one play in six. At least two quiet plays lie between, except for touchdowns and turnovers. He says none of his
+  thoughts twice in an evening and nothing else twice in a game (only the short touchdown calls come back): rather than repeat himself
+  he keeps quiet. He is never heard over the snap, never tells what one has not seen yet, says nothing when a play is shown again,
+  and no jokes when somebody was hurt. A low whistle comes before his word only when it was 40 yards or more. What he says
+  stands under the picture while he says it.
 - **Louder, softer, off.** `sound 40` for everybody (it starts at 70), `sound off` for silence, `hank less` or `hank off` for him
   alone. Everybody can also turn it down for himself in the game's own sound options: the stadium is on the *Jukebox/Note
   Blocks* slider, Hank on *Voice/Speech*. It comes from the screen, so it is louder on the bar stools than by the door.
@@ -8304,13 +8311,14 @@ src/main/resources/
 
 The sounds of the Parlor's big screen:
 
-- The crowd: recordings by Joseph Sardin, [BigSoundBank](https://bigsoundbank.com), CC0 1.0 (public domain), cut, layered and
-  faded anew.
+- The stadium: recordings by Joseph Sardin, [BigSoundBank](https://bigsoundbank.com/licenses.html), CC0 1.0 (public domain),
+  cut, layered and faded anew. Crowds and applause: numbers 0019, 0020, 0021, 0108, 0236, 0237, 0825, 2481, 2482, 2483, 3515, 3516,
+  3518, 3520 and 3524; the officials' whistles: 1017 and 1142; the ball being kicked: 1044. The rest, the pads, the catches and
+  Hank's low whistle, is made by us, and in the crowd's "ohh" and groan there are some artificial voices too.
 - The announcer Hank "Whistle" Dugan: an artificial voice, made with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
   (Apache License 2.0) and [Chatterbox](https://github.com/resemble-ai/chatterbox) by Resemble AI (MIT License). He is nobody
-  real, and nobody's voice was copied; his lines are our own. A recording from 1934 was measured for the colour of its
+  real, and nobody's voice was copied; his lines are our own. An old radio recording was measured for the colour of its
   microphone; nothing of it is in any file.
-- The whistles, the pads, the kicks and the catches are made by us.
 
 ## License
 

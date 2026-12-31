@@ -10,12 +10,14 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -24,9 +26,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Hank speaks seldom, never twice the same, and never of what one has not seen. */
 class HankTest {
 
-    /** These he always says: the calls, the greetings, and what nobody would forgive him for missing. */
-    private static final Set<Kind> ALWAYS = EnumSet.of(Kind.TEAM, Kind.TD_ANY, Kind.SIGN_ON, Kind.NEW_GAME, Kind.TD_BIG, Kind.SAFETY, Kind.BLOCKED,
-            Kind.LEAD, Kind.TIE, Kind.OVERTIME, Kind.FINAL, Kind.FINAL_CLOSE, Kind.FINAL_ROUT);
+    /** These he always says, also right after another: touchdowns and turnovers, hello and goodbye. */
+    private static final Set<Kind> ALWAYS = EnumSet.of(Kind.TEAM, Kind.TD_ANY, Kind.SIGN_ON, Kind.TD_BIG, Kind.PICK, Kind.FUMBLE, Kind.DOWNS, Kind.BLOCKED,
+            Kind.SAFETY, Kind.FINAL, Kind.FINAL_CLOSE, Kind.FINAL_ROUT);
+    private static final Set<Kind> GOODBYE = EnumSet.of(Kind.FINAL, Kind.FINAL_CLOSE, Kind.FINAL_ROUT);
 
     private static List<List<Heard>> evenings(Talk talk) {
         List<List<Heard>> out = new ArrayList<>();
@@ -49,7 +52,7 @@ class HankTest {
                 for (Heard h : evening) {
                     plays++;
                     spoken += h.says().isEmpty() ? 0 : 1;
-                    if (quiet < 2) {
+                    if (quiet < (talk == Talk.MORE ? 1 : 2)) {
                         assertTrue(h.says().stream().allMatch(s -> ALWAYS.contains(s.clip().kind())), h.says() + " so soon");
                     }
                     assertTrue(h.says().size() <= 2);
@@ -58,19 +61,101 @@ class HankTest {
             }
             often.put(talk, (double) plays / spoken);
         }
-        assertTrue(often.get(Talk.NORMAL) > 5.5 && often.get(Talk.NORMAL) < 11, often.toString());
+        assertTrue(often.get(Talk.NORMAL) > 5 && often.get(Talk.NORMAL) < 9, often.toString());
         assertTrue(often.get(Talk.LESS) > often.get(Talk.NORMAL) * 1.2 && often.get(Talk.MORE) < often.get(Talk.NORMAL), often.toString());
     }
 
+    /** What the owner asked for: big plays, the red zone, turnovers, a funny thought when it is quiet, and nothing else. */
     @Test
-    void nothingTwiceAnEvening() {
+    void heSpeaksOnlyOnWhatIsWorthIt() {
+        Map<Kind, Integer> n = new EnumMap<>(Kind.class);
+        int missed = 0;
+        for (List<Heard> evening : evenings(Talk.NORMAL)) {
+            int quiet = 0;
+            for (Heard h : evening) {
+                Play p = h.play();
+                double gain = Hank.gain(p);
+                for (Hank.Say s : h.says()) {
+                    n.merge(s.clip().kind(), 1, Integer::sum);
+                    assertTrue(switch (s.clip().kind()) {
+                        case SIGN_ON -> h == evening.getFirst();
+                        case TEAM, TD_ANY -> p.td() != Play.Side.NONE;
+                        case TD_BIG -> p.td() != Play.Side.NONE && gain >= 40;
+                        case LONG -> gain >= 40;
+                        case GAIN -> gain >= 15 && p.kind() != Play.Kind.KICKOFF;
+                        case RED_ZONE -> Hank.redZone(h.game().tape(), h.i()) && p.td() == Play.Side.NONE;
+                        case PICK -> p.kind() == Play.Kind.INTERCEPTION;
+                        case FUMBLE, DOWNS -> p.turnover() || p.text().contains("downs");
+                        case BLOCKED -> p.facts().blocked();
+                        case SAFETY -> p.safety();
+                        case DRY_ANY -> quiet >= 6 && (gain < 15 || p.kind() == Play.Kind.KICKOFF) && !p.turnover() && p.td() == Play.Side.NONE && p.kind() != Play.Kind.PERIOD;
+                        case FINAL_CLOSE, FINAL, FINAL_ROUT -> Hank.last(h.game().tape(), h.i());
+                    }, s + " in " + p.text());
+                }
+                boolean wanted = gain >= 15 && (p.kind() == Play.Kind.RUN || p.kind() == Play.Kind.PASS) || p.turnover();
+                missed += wanted && h.says().isEmpty() && quiet >= 2 && !hurt(h) ? 1 : 0;
+                quiet = h.says().isEmpty() ? quiet + 1 : 0;
+            }
+        }
+        assertTrue(n.keySet().containsAll(Set.of(Kind.TD_BIG, Kind.GAIN, Kind.RED_ZONE, Kind.PICK, Kind.FUMBLE, Kind.DOWNS, Kind.DRY_ANY)), n.toString());
+        assertTrue(n.get(Kind.DRY_ANY) >= 24 && n.get(Kind.DRY_ANY) <= 12 * 25, n.toString());
+        assertTrue(missed < 12, "big plays without a word after two quiet ones: " + missed);
+    }
+
+    private static boolean hurt(Heard h) {
+        return h.play().facts().hurt() || h.i() > 0 && h.game().play(h.i() - 1).facts().hurt();
+    }
+
+    /** Once a drive, and only the play that brings them there. */
+    @Test
+    void theRedZoneIsReachedOnceADrive() {
+        int n = 0;
+        for (Game g : Evenings.GAMES) {
+            int before = -1;
+            for (int i = 0; i < g.shows().size(); i++) {
+                if (!Hank.redZone(g.tape(), i)) {
+                    continue;
+                }
+                Play p = g.play(i);
+                double to = p.offense() == Play.Side.HOME ? 100 - p.x1() : p.x1();
+                assertTrue(to < 20 && Math.abs(p.x1() - p.x0()) > 0, p.text());
+                if (before >= 0) {
+                    boolean other = false;
+                    for (int j = before; j <= i; j++) {
+                        other |= g.play(j).offense() != p.offense() || !Set.of(Play.Kind.RUN, Play.Kind.PASS, Play.Kind.INCOMPLETE).contains(g.play(j).kind());
+                    }
+                    assertTrue(other, "twice in one drive: " + p.text());
+                }
+                before = i;
+                n++;
+            }
+        }
+        assertTrue(n >= 12 && n <= 40, "into the red zone " + n);
+    }
+
+    @Test
+    void oneGoodbyeAGame() {
+        for (List<Heard> evening : evenings(Talk.NORMAL)) {
+            Map<String, Long> n = evening.stream().filter(h -> h.says().stream().anyMatch(s -> GOODBYE.contains(s.clip().kind())))
+                    .collect(Collectors.groupingBy(h -> h.game().tape().gameId(), Collectors.counting()));
+            assertTrue(n.size() >= 2 && n.values().stream().allMatch(k -> k == 1), n.toString());
+        }
+    }
+
+    @Test
+    void notTheSameAgainForALongTime() {
         for (List<Heard> evening : evenings(Talk.MORE)) {
             Map<String, Integer> when = new HashMap<>();
             for (int i = 0; i < evening.size(); i++) {
                 for (Hank.Say s : evening.get(i).says()) {
                     Integer before = when.put(s.clip().id(), i);
                     if (before != null) {
-                        assertTrue(s.clip().kind() == Kind.TEAM || s.clip().kind() == Kind.TD_ANY && i - before >= 100, s.clip().id());
+                        assertTrue(switch (s.clip().kind()) {
+                            case TEAM -> true;
+                            case TD_ANY -> i - before >= 100;
+                            case SIGN_ON, DRY_ANY -> false;
+                            default -> i - before >= Hank.LONG_AGO;
+                        }, s.clip().id());
                         assertTrue(i - before > 8, s.clip().id() + " after " + (i - before));
                     }
                 }
@@ -92,7 +177,7 @@ class HankTest {
                     Kind k = s.clip().kind();
                     if (s.at() < h.show().snapAt()) {
                         assertTrue(s.end() <= h.show().snapAt() - 0.59, "over the snap: " + s);
-                        assertTrue(Set.of(Kind.SIGN_ON, Kind.NEW_GAME, Kind.BIG_DOWN).contains(k), s.toString());
+                        assertEquals(Kind.SIGN_ON, k);
                     } else if (k == Kind.TEAM || k == Kind.TD_ANY) {
                         assertEquals(Evenings.cue(h.show(), Cue.What.TOUCHDOWN) + 0.15, s.at(), 1e-9);
                     } else {
@@ -126,10 +211,9 @@ class HankTest {
     void nobodyJokesWhenSomebodyIsHurt() {
         int hurt = 0;
         for (Heard h : evenings(Talk.MORE).get(0)) {
-            boolean before = h.i() > 0 && h.game().play(h.i() - 1).facts().hurt();
-            if (h.play().facts().hurt() || before) {
+            if (hurt(h)) {
                 hurt++;
-                assertTrue(h.says().stream().allMatch(s -> EnumSet.of(Kind.TEAM, Kind.TD_ANY, Kind.BIG_DOWN, Kind.NEW_GAME, Kind.SIGN_ON).contains(s.clip().kind())),
+                assertTrue(h.says().stream().allMatch(s -> EnumSet.of(Kind.TEAM, Kind.TD_ANY, Kind.SIGN_ON).contains(s.clip().kind())),
                         h.says() + " in " + h.play().text());
             }
         }
@@ -146,7 +230,7 @@ class HankTest {
                 for (Hank.Say s : evening.get(i).says()) {
                     if (s.whistle()) {
                         assertTrue(s.clip().kind() == Kind.TD_BIG || s.clip().kind() == Kind.LONG);
-                        assertTrue(Hank.gain(evening.get(i).play(), evening.get(i).show()) >= 40);
+                        assertTrue(Hank.gain(evening.get(i).play()) >= 40);
                         assertTrue(i - last >= 12);
                         assertEquals(s.at() + Hank.WHISTLE, s.speaks());
                         last = i;
@@ -188,7 +272,7 @@ class HankTest {
         double snap = g.shows().get(5).snapAt();
         assertEquals(2, Hank.begins(2, List.of(), g.shows().get(5), 0));
         assertEquals(snap - 4 - Hank.BREATH, Hank.begins(snap - 3, List.of(), g.shows().get(5), 4));
-        Hank.Say big = new Hank.Say(new Clip("x", Kind.BIG_DOWN, "x", 2), snap - 3, false);
+        Hank.Say big = new Hank.Say(new Clip("x", Kind.SIGN_ON, "x", 2), snap - 3, false);
         assertEquals(snap - 3 - 2 - Hank.BREATH, Hank.begins(snap - 4, List.of(big), g.shows().get(5), 2));
     }
 

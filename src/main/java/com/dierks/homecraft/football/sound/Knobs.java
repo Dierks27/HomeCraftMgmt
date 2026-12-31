@@ -61,9 +61,9 @@ public record Knobs(boolean on, int volume, boolean hank, Hank.Talk talk) {
     /** Hank in words. */
     public String talks() {
         return !hank ? "Hank is quiet." : "Hank speaks in about 1 play of " + switch (talk) {
-            case LESS -> 10;
+            case LESS -> 9;
             case NORMAL -> 6;
             case MORE -> 5;
-        } + ", and less as the evening goes on.";
+        } + ": big plays, turnovers, touchdowns, close to the goal line, and now and then a thought of his own.";
     }
 }

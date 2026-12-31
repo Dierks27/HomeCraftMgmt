@@ -56,6 +56,7 @@ public final class Evening {
     boolean shows(String gameId, String play) {
         if (!gameId.equals(game)) {
             scored.clear();
+            game = gameId;
         }
         boolean first = seen.add(gameId + "/" + play);
         if (first) {
@@ -66,14 +67,6 @@ public final class Evening {
             }
         }
         return first;
-    }
-
-    void game(String id) {
-        game = id;
-    }
-
-    String game() {
-        return game;
     }
 
     /** Plays seen tonight, this one too. */
@@ -90,10 +83,6 @@ public final class Evening {
         return greeted < began;
     }
 
-    int sinceGreeting() {
-        return count - greeted;
-    }
-
     int sinceWhistle() {
         return count - whistled;
     }
@@ -103,7 +92,7 @@ public final class Evening {
         quiet = 0;
         said.remove(clip.id());
         said.put(clip.id(), count);
-        if (clip.kind() == Clip.Kind.SIGN_ON || clip.kind() == Clip.Kind.NEW_GAME) {
+        if (clip.kind() == Clip.Kind.SIGN_ON) {
             greeted = count;
         }
         if (whistle) {

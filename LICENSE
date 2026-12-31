@@ -13,7 +13,7 @@ right to use it.
 
 Third-party components bundled in the plugin jar remain under their own licenses:
   - SQLite JDBC (org.xerial:sqlite-jdbc) - Apache License 2.0
-  - Crowd recordings by Joseph Sardin, BigSoundBank (https://bigsoundbank.com) - CC0 1.0,
+  - Recordings of crowds, whistles and a ball by Joseph Sardin, BigSoundBank (https://bigsoundbank.com) - CC0 1.0,
     mixed anew for the stadium's sounds
 The announcer's voice was made with Kokoro-82M (Apache License 2.0) and Chatterbox by
 Resemble AI (MIT License). Neither program nor its model is part of the plugin.

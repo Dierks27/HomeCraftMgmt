@@ -60,7 +60,7 @@ class EveningTest {
     }
 
     private static Clip clip(String id) {
-        return new Clip(id, Clip.Kind.GAIN, id, 1);
+        return new Clip(id, Clip.Kind.DRY_ANY, id, 1);
     }
 
     @Test

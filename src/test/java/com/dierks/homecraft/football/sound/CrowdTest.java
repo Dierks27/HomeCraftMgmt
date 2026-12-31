@@ -159,7 +159,8 @@ class CrowdTest {
                 assertTrue(has(h, What.REF));
             }
             if (h.play().kind() == Kind.TIMEOUT) {
-                assertEquals(3, h.noises().stream().filter(n -> n.what() == What.SWELL).count(), "the wave: " + h.play().text());
+                long wave = h.noises().stream().filter(n -> n.what() == What.SWELL).count();
+                assertTrue(wave == 3 || wave == 2 && !h.says().isEmpty(), "the wave, once he has said his thought: " + h.play().text());
             }
         }
         Play p = Evenings.GAMES.getFirst().play(0);

@@ -11,8 +11,12 @@ package com.dierks.homecraft.football.sound;
 public record Clip(String id, Kind kind, String words, double seconds) {
 
     public enum Kind {
-        SIGN_ON, NEW_GAME, TEAM, TD_ANY, TD_BIG, LONG, GAIN, NICE, PICK, FUMBLE, DOWNS, BLOCKED, SAFETY, LEAD, TIE, LONG_KICK, MISSED, SACK,
-        STUFF, BIG_DOWN, QUARTER_1, HALF, QUARTER_3, OVERTIME, TWO_MINUTES, FINAL_CLOSE, FINAL, FINAL_ROUT, DRY_RUN, DRY_MISS,
-        DRY_PUNT, DRY_ANY, TIMEOUT
+        SIGN_ON, TEAM, TD_ANY, TD_BIG,
+        /** Forty yards and more; from fifteen on. */
+        LONG, GAIN,
+        RED_ZONE, PICK, FUMBLE, DOWNS, BLOCKED, SAFETY,
+        /** A thought of his own, true whatever has just happened. */
+        DRY_ANY,
+        FINAL_CLOSE, FINAL, FINAL_ROUT
     }
 }

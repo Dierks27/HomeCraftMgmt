@@ -29,8 +29,11 @@ final class LeafHop {
     /** No further than this (blocks), looked for in steps of so much. */
     static final double FAR = 6;
     private static final double STEP = 0.25;
-    /** Half its width, and how much room it needs on its way and, with its rider's head, where it comes out (blocks). */
-    private static final double HALF = 0.7;
+    /**
+     * Half its width (a hair less, for the wall it leans on), and how much room it needs on its way and, with its rider's head,
+     * where it comes out (blocks).
+     */
+    private static final double HALF = 0.69;
     private static final int LOW = 2;
     private static final int HIGH = 3;
 

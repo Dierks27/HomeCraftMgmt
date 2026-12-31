@@ -597,7 +597,7 @@ public final class UnicornService implements Listener {
         greet(h, false);
         h.setEatingGrass(true); // it lifts it again by itself after two seconds and a half
         if (o.wings != null) {
-            o.wings.open(HELLO, true);
+            o.wings.open(HELLO, WingBeat.From.FRONT);
         }
     }
 
@@ -1295,15 +1295,17 @@ public final class UnicornService implements Listener {
         World w = h.getWorld();
         Location at = h.getLocation().add(0, 1.3, 0);
         boolean changes = o.wings.colour() != colour;
-        boolean front = p.getLocation().toVector().subtract(h.getLocation().toVector())
-                .dot(new Vector(-Math.sin(Math.toRadians(h.getBodyYaw())), 0, Math.cos(Math.toRadians(h.getBodyYaw())))) >= 0;
+        Vector to = p.getLocation().toVector().subtract(h.getLocation().toVector());
+        double yaw = Math.toRadians(h.getBodyYaw());
+        WingBeat.From from = WingBeat.From.at(to.getZ() * Math.cos(yaw) - to.getX() * Math.sin(yaw),
+                to.getX() * Math.cos(yaw) + to.getZ() * Math.sin(yaw));
         if (changes && washes(item) && o.wings.colour() == WingColour.RAINBOW) {
             int since = ticks - o.washed;
             o.washed = ticks;
             if (since < HELD_BUTTON || since > ASKED) {
                 p.sendActionBar(Text.of("&bClick again to wash the rainbow off."));
                 w.playSound(at, Sound.ENTITY_GENERIC_SPLASH, 0.4f, 1.4f);
-                o.wings.open(LOOK, front);
+                o.wings.open(LOOK, from);
                 return;
             }
         }
@@ -1327,7 +1329,7 @@ public final class UnicornService implements Listener {
             w.spawnParticle(colour == WingColour.PEARL ? Particle.SPLASH : Particle.END_ROD, at, 16, 0.8, 0.5, 0.8, 0.02);
         }
         w.playSound(at, Sound.ENTITY_PHANTOM_FLAP, 0.4f, 1.5f);
-        o.wings.open(LOOK, front);
+        o.wings.open(LOOK, from);
     }
 
     /**

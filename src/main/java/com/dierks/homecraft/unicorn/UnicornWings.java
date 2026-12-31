@@ -114,7 +114,7 @@ final class UnicornWings {
             made.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
             made.setVisibleByDefault(false);
             made.setTeleportDuration(HornTurn.HORSE_SENDS_EVERY);
-            made.setTransformation(at(beat.now(seen.riders()), seen.pack(), left));
+            made.setTransformation(at(beat.now(seen.riders(), left), seen.pack(), left));
             made.setRotation(h.getBodyYaw(), 0f);
         });
         h.addPassenger(d);
@@ -154,10 +154,10 @@ final class UnicornWings {
         }
     }
 
-    /** Held open for {@code ticks}, with a beat, wherever it stands: look at them, from before it ({@code front}) or behind. */
-    void open(int ticks, boolean front) {
+    /** Held open for {@code ticks}, with a beat, wherever it stands: look at them, {@code from} there. */
+    void open(int ticks, WingBeat.From from) {
         shown = Math.max(shown, age + ticks);
-        beat.showOff(front);
+        beat.showOff(from);
         beat.open();
         beat.beat();
     }
@@ -184,7 +184,7 @@ final class UnicornWings {
             if (Bukkit.getEntity(w.id()) instanceof ItemDisplay d) {
                 d.setInterpolationDelay(0);
                 d.setInterpolationDuration(WingBeat.EVERY);
-                d.setTransformation(at(beat.now(w.seen().riders()), w.seen().pack(), w.left()));
+                d.setTransformation(at(beat.now(w.seen().riders(), w.left()), w.seen().pack(), w.left()));
             }
         }
         return began && beat.wide();
@@ -206,8 +206,7 @@ final class UnicornWings {
         }
     }
 
-    private static Transformation at(WingBeat.Pose left, boolean pack, boolean isLeft) {
-        WingBeat.Pose p = isLeft ? left : left.mirrored();
+    private static Transformation at(WingBeat.Pose p, boolean pack, boolean isLeft) {
         if (pack) {
             float s = p.size() * com.dierks.homecraft.pack.WingArt.SCALE;
             return new Transformation(p.place(), p.turn(), new Vector3f(s, s, s), new Quaternionf());
@@ -222,7 +221,7 @@ final class UnicornWings {
 
     /** Where the tip of a wing is now, from the seat of a horse at {@code seat} that looks along {@code yaw}. */
     Location tip(Location seat, float yaw, boolean left) {
-        WingBeat.Pose p = left ? beat.now(false) : beat.now(false).mirrored();
+        WingBeat.Pose p = beat.now(false, left);
         Vector3f out = new Vector3f(left ? 1.9f : -1.9f, 0.35f, 0.1f).mul(p.size()).rotate(p.turn()).add(p.place());
         double a = Math.toRadians(yaw);
         double cos = Math.cos(a);

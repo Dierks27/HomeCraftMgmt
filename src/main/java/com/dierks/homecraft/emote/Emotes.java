@@ -393,8 +393,8 @@ public final class Emotes implements Listener {
         }
         if (!EmoteRules.twice(swapped.put(id, clock), clock)) {
             if (told.add(id)) { // once, for whoever reads
-                p.sendActionBar(Component.text("Twice ", NamedTextColor.YELLOW).append(Component.keybind("key.swapOffhand"))
-                        .append(Component.text(": emotes")));
+                p.sendActionBar(Component.text("", NamedTextColor.YELLOW).append(Component.keybind("key.swapOffhand"))
+                        .append(Component.text(" twice: emotes")));
             }
             return;
         }

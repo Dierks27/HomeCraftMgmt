@@ -44,7 +44,7 @@ public final class FootballTv {
     static final double REST = 4;
     /** And in a timeout: the wave goes round. */
     private static final double BREAK = 10;
-    /** Seconds everybody stands still before it begins, to see who is where and read the down: at the line, or where they were. */
+    /** Seconds everybody stands still before it begins: in a break, and before they walk. */
     static final double LEAD = 1.2;
     private static final double LEAD_WALK = 0.4;
     /** How long a play may be looked for before we say so, ticks. */
@@ -107,6 +107,8 @@ public final class FootballTv {
     private double next;
     private int ticks;
     private boolean fresh;
+    /** It goes on from the play before in a game that is on: then one sees all of it, how the ball is brought and they gather. */
+    private boolean goesOn;
     private TvStage stage;
 
     /**
@@ -265,11 +267,14 @@ public final class FootballTv {
             at += EVERY / 20.0;
             if (at > ready.show().length() + (rests() ? BREAK : REST)) {
                 fresh = true;
+                goesOn = false;
                 numbers();
             }
         }
         if (fresh) {
-            at = ready.walks() ? -LEAD_WALK : -LEAD;
+            // A play alone, or once more, begins where they break the huddle.
+            double breaks = ready.show().breaksAt();
+            at = !ready.play().kind().acted() ? -LEAD : goesOn || breaks <= 0 ? -LEAD_WALK : breaks;
         }
         boolean cut = fresh;
         for (Cue c : ready.show().cues()) {
@@ -317,6 +322,7 @@ public final class FootballTv {
                     whole = m.whole;
                     ready = m.ready;
                     fresh = true;
+                    goesOn = m.wish.by > 0 && m.tape.state() == Tape.State.ON;
                     wish = null;
                     tell.accept(line());
                 } else if (!m.trouble.isEmpty() && (!m.maybe || waited > A_MOMENT)) {

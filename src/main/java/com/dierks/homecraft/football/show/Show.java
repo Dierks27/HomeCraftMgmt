@@ -12,8 +12,8 @@ import java.util.List;
  * thread may look.
  *
  * <p>Men 0 to 10 are the home team, 11 to 21 the away team, the same men from play to play; what each of them plays
- * ({@link Frame#role}) changes. First they jog to the line (or are there at once, after a {@link Cue.What#CUT}), then comes
- * the play, and after a touchdown the extra point as a second little scene ({@link #extraAt()}).
+ * ({@link Frame#role}) changes. First they come together while the ball is brought (or are together at once, after a
+ * {@link Cue.What#CUT}), walk to the line and wait there; then comes the play, and after a touchdown the extra point as a second little scene ({@link #extraAt()}).
  */
 public final class Show {
 
@@ -35,6 +35,11 @@ public final class Show {
         double length() {
             return (steps - 1) * Drill.DT;
         }
+
+        /** The same, beginning at that time. */
+        Act at(double when) {
+            return new Act(when, steps, x, z, heading, head, body, role, place, named, ball);
+        }
     }
 
     private static final Body[] BODIES = Body.values();
@@ -45,9 +50,18 @@ public final class Show {
     private final double snapAt;
     private final double overAt;
     private final double extraAt;
+    private final double breaksAt;
     private final Side offense;
+    /** Whether the clock of the game goes on after it. */
+    private final boolean clockRuns;
 
     Show(List<Act> acts, List<Cue> cues, double snapAt, double extraAt, Side offense) {
+        this(acts, cues, 0, snapAt, extraAt, offense, false);
+    }
+
+    Show(List<Act> acts, List<Cue> cues, double breaksAt, double snapAt, double extraAt, Side offense, boolean clockRuns) {
+        this.clockRuns = clockRuns;
+        this.breaksAt = breaksAt;
         this.acts = List.copyOf(acts);
         List<Cue> sorted = new ArrayList<>(cues);
         sorted.sort((a, b) -> Double.compare(a.t(), b.t()));
@@ -69,6 +83,15 @@ public final class Show {
     public double length() {
         Act last = acts.get(acts.size() - 1);
         return last.from + last.length();
+    }
+
+    /**
+     * When they break the huddle, or come on for a kick: from here on the ball lies at its spot, and it is five or six seconds to
+     * the snap. Who shows a play alone, or once more, begins here; before it they only come together while the ball is brought.
+     * 0 when the show begins with it.
+     */
+    public double breaksAt() {
+        return breaksAt;
     }
 
     /** When the ball is snapped or the kicker starts to run; before it they line up. */
@@ -161,6 +184,7 @@ public final class Show {
         s.holder = f.holder;
         s.name = f.name;
         s.offense = offense;
+        s.clockRuns = clockRuns;
         return s;
     }
 }

@@ -245,7 +245,7 @@ class ChoreographerTest {
             Play p = SomePlays.any(r, "t" + i);
             Show s = Choreographer.show(p, null);
             if (p.kind() == Kind.RUN || p.kind() == Kind.PASS || p.kind() == Kind.INCOMPLETE || p.kind() == Kind.SACK) {
-                lengths.add(s.extraAt() > 0 ? s.extraAt() : s.length());
+                lengths.add((s.extraAt() > 0 ? s.extraAt() : s.length()) - s.snapAt() + Director.LINED_UP);
             }
             for (Cue c : s.cues()) {
                 if (c.what() == Cue.What.TACKLE || c.what() == Cue.What.SACK) {

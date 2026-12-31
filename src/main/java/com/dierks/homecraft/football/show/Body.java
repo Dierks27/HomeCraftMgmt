@@ -26,5 +26,7 @@ public enum Body {
     /** Getting up again. */
     RISING,
     /** Jumping for joy. */
-    JOY
+    JOY,
+    /** Claps his hands: the huddle breaks. */
+    CLAPPING
 }

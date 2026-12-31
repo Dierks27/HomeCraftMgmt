@@ -78,7 +78,7 @@ class EmoteMovesTest {
     void handsThatMeetDoMeet() {
         Pose clap = EmoteMoves.body(Emote.CLAP).at(14);
         assertTrue(clap.hand(true, false).distance(clap.hand(false, false)) < 5.5, "palm to palm: a hand is four wide");
-        Pose open = EmoteMoves.body(Emote.CLAP).at(11);
+        Pose open = EmoteMoves.body(Emote.CLAP).at(12);
         assertTrue(open.hand(true, false).distance(open.hand(false, false)) > 9, "and apart before");
         // a high five: the two figures stand so far apart, one turned to the other
         Vector3f one = EmoteMoves.body(Emote.FIVE).at(9).hand(true, false);

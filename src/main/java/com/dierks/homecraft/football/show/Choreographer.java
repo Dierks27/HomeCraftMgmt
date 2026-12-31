@@ -28,6 +28,8 @@ public final class Choreographer {
     private static final double AVERAGE = 24;
     private static final double BALL = 62;
     private static final double IDLE = 2.0;
+    /** So long they stroll about while nobody knows the next play, seconds; after that they only stand there. */
+    private static final double LINGERS = 100;
 
     private Choreographer() {
     }
@@ -150,8 +152,8 @@ public final class Choreographer {
         }
         double from = 0;
         if (walk != null) {
-            acts.add(walk.act());
-            from = walk.act().length();
+            acts.add(way == Gather.Way.WAIT ? Between.linger(walk.act(), LINGERS, seed(play.id() + "stroll")) : walk.act());
+            from = acts.getLast().length();
         }
         if (walk == null || snaps) {
             Show.Act main = act(director, man, named, ours, from);

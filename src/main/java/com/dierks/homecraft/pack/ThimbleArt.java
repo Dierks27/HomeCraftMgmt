@@ -33,7 +33,8 @@ final class ThimbleArt {
     /** What the game draws at two thirds of its colour is painted a step lighter than it is to be seen: her neck, the gown on her, her legs. */
     private static final int NECK = 0xFFD6B4;
     private static final int CLOTH = 0xC183F2;
-    private static final int ROSE = 0xFFB0D0;
+    private static final int ROSE = 0xFF9FBE;
+    private static final int SHOE = 0xFF86B4;
     private static final int CUFF = 0xFFDCF0;
 
     /** Her skirts, for a client that draws them: her gown's name after {@code dress_}. */
@@ -71,26 +72,26 @@ final class ThimbleArt {
     // ---- the face --------------------------------------------------------------------------------------------------------
 
     /**
-     * Her face, dot by dot. {@code s} skin; {@code 1 2 3} her hair from light to deep; {@code l L} her lashes; {@code d i g R}
-     * the pupil, the iris, the light low down in it, its dark rim; {@code W} the one bright light, from the same side in both; {@code e E}
+     * Her face, dot by dot. {@code s} skin; {@code 1 2 3} her hair from light to deep; {@code l L} her lashes; {@code d i g j R}
+     * the pupil, the iris, the light low down in it, and where it fades to her nose, its dark rim; {@code W} the one bright light, from the same side in both; {@code e E}
      * white, at the outer side alone: both look at who stands before her; {@code b B} brows;
-     * {@code c C} cheeks; {@code N n} the nose; {@code u} under the eye; {@code m} the corners of her mouth, {@code t} teeth in a
-     * bow, {@code U V} her upper lip, {@code q r} the lower one.
+     * {@code c C} cheeks; {@code N n} the nose; {@code u} under the eye; {@code m M} the corners of her mouth and where they go into
+     * her cheeks: rosy and light, for dark ones are a painted grin; {@code t} teeth in a bow, {@code q r} her lower lip.
      */
     private static final String[] FACE = {
             "3222123332122223",
             "2222233ss3322222",
             "33333ssssss33333",
-            "3ssssssssssssss3",
-            "3ssbbBssssBbbss3",
-            "ssbssssssssssbss",
+            "3sssssssssssssss",
+            "3ssbbssssssbbsss",
+            "ssBssBssssBssBss",
             "sssllLssssLllsss",
-            "sldWddssssdWddls",
-            "sseddRssssRddess",
-            "sseidissssidiess",
-            "ssEggisNnsiggEss",
+            "sldWdRssssRWddls",
+            "sseddissssiddess",
+            "sseiiissssiiiess",
+            "ssEggjsNnsjggEss",
             "sCCuussssssuuCCs",
-            "CcCsmVUUUUVmsCcC",
+            "CcCsMssssssMsCcC",
             "sCsssmttttmsssCs",
             "ssssssqrrqssssss",
             "ssssssssssssssss"};
@@ -118,9 +119,9 @@ final class ThimbleArt {
             case 'N' -> 0xFFE2CC;
             case 'n' -> 0xF1BE9E;
             case 'u' -> 0xF0C2A2;
-            case 'm' -> 0xB9524F;
-            case 'U' -> mix(SKIN, 0xDB6A6A, 0.26);
-            case 'V' -> mix(SKIN, 0xDB6A6A, 0.6);
+            case 'm' -> mix(0xD86F6C, SKIN, 0.12);
+            case 'M' -> mix(0xD86F6C, SKIN, 0.5);
+            case 'j' -> 0x8ED6CB;
             case 'q' -> mix(0xDB6A6A, SKIN, 0.35);
             case 't' -> 0xFFFDF8;
             case 'r' -> 0xDB6A6A;
@@ -170,8 +171,8 @@ final class ThimbleArt {
             RoundInk shoe = (p, x, y) -> {
                 double in = p.side == Side.FRONT ? right ? 4 - x : x : p.side == Side.BACK ? right ? x : 4 - x : p.side == Side.BOTTOM ? 2 : 9;
                 double out = p.side == Side.FRONT || p.side == Side.BACK ? 4 - in : 9;
-                return p.side == Side.BOTTOM ? shade(ROSE, 0.6) : in < 0.5 || Math.min(in, out) < 1 && y < 11 ? 0x7A3F63
-                        : y > 11.5 ? shade(ROSE, 0.78) : p.side == Side.FRONT && y > 10.5 && Math.abs(in - 2.25) < 0.5 ? CUFF : ROSE;
+                return p.side == Side.BOTTOM ? shade(SHOE, 0.6) : in < 0.5 || Math.min(in, out) < 1 && y < 11 ? 0x7A3F63
+                        : y > 11.5 ? shade(SHOE, 0.78) : p.side == Side.FRONT && y > 10.5 && Math.abs(in - 2.25) < 0.5 ? CUFF : SHOE;
             };
             c.cover(leg, false, (p, x, y) -> p.side == Side.BOTTOM || p.side != Side.TOP && y > 10.5 ? shoe.at(p, x, y) : stocking.at(p, x, y));
         }
@@ -193,7 +194,7 @@ final class ThimbleArt {
             }
         }
         if (p.side == Side.FRONT && m > 1.9 && m < 3.6 && y < 9) {
-            return y > 7.5 && y < 8 ? ROSE : ThimbleHair.shaded(ThimbleHair.plait((m - 2.75) / 0.85, y));
+            return y > 7.5 && y < 8 ? ThimbleHair.RIBBON : ThimbleHair.shaded(ThimbleHair.plait((m - 2.75) / 0.85, y));
         }
         double edge = p.side == Side.FRONT ? 1.5 + Math.min(0.5, m * 0.5) : 1.5;
         if (y < edge && !(p.side == Side.FRONT && m < 0.3 && y > 0.5)) {
@@ -243,21 +244,16 @@ final class ThimbleArt {
         return s;
     }
 
-    /** Her wreath: white daisies and small purple flowers on a twine of leaves, lower behind than before. */
+    /** Her wreath: white daisies and small purple flowers on a twine of leaves, lower behind than before, close to her hair all round. */
     private static void wreath(Sculpt s) {
-        int leaf = s.plain(0x6DAF4B);
-        int deep = s.plain(0x4A8A3A);
         int white = s.plain(0xF3ECF6);
         int violet = s.plain(0xA878E0);
-        for (int i = 0; i < 24; i++) { // the leaves
+        for (int i = 0; i < 24; i++) {
             double to = Math.IEEEremainder(15.0 * i + 7.5, 360);
-            double[] at = ring(to, 5.3 - 0.45 * Math.abs(Math.sin(Math.toRadians(2 * to))));
-            double looks = s.lit(to);
-            int green = i % 2 == 0 ? leaf : deep;
-            s.turned(0, -looks, i % 2 == 0 ? 24 : -20, at[0], at[1], at[2]);
-            s.block(at[0], at[1], at[2], 1.7, 0.55, 0.4, green).block(at[0], at[1], at[2], 1.1, 0.95, 0.36, green);
+            int salt = i;
+            double[] at = off(to, 0.12, 0);
+            s.card((x, y) -> leaf(x, y, salt % 2 == 0 ? 1 : -1), looks(to), 0, at[0], at[1], at[2], 2.6, 1.8);
         }
-        s.straight().lit(false);
         for (double[] f : FLOWERS) {
             for (int side = f[0] == 0 || f[0] == 180 ? 1 : -1; side <= 1; side += 2) {
                 flower(s, side * f[0], f[1], f[2] == 0, f[2] == 0 ? white : violet);
@@ -265,34 +261,64 @@ final class ThimbleArt {
         }
     }
 
-    /** Where they are to both sides (degrees from the front), how big, white (0) or purple: none right at her temples, edge on. */
-    private static final double[][] FLOWERS = {{0, 1.5, 0}, {31, 1.1, 1}, {60, 1.15, 0}, {90, 0.8, 1}, {120, 1.15, 0}, {149, 1.1, 1}, {180, 1.35, 0}};
+    /** Where they are to both sides (degrees from the front), how big, white (0) or purple. */
+    private static final double[][] FLOWERS = {{0, 1.5, 0}, {27, 1.1, 1}, {51, 1.1, 0}, {78, 0.85, 1}, {103, 1.05, 0}, {129, 0.95, 1}, {153, 1.1, 0},
+            {180, 1.2, 1}};
 
-    /** One flower, as thick as one: a round body of petals, and before it two pictures of them and its golden middle. */
+    /** One flower, as thick as one, flat on her hair: a round body of petals whose rim is painted too, and before it two pictures of them and its golden middle. */
     private static void flower(Sculpt s, double to, double r, boolean daisy, int stuff) {
-        double in = Math.abs(Math.sin(Math.toRadians(2 * to))) * 0.45; // close to her head where it is wide
-        double[] at = ring(to, 5.65 - in);
-        double y = at[1] + (daisy ? 0.1 : -0.1);
-        double looks = s.lit(to);
-        s.turned(8, -looks, 0, at[0], y, at[2]);
-        s.block(at[0], y, at[2], 1.7 * r, 0.9 * r, 0.34, stuff).block(at[0], y, at[2], 0.9 * r, 1.7 * r, 0.34, stuff)
-                .block(at[0], y, at[2], 1.38 * r, 1.38 * r, 0.3, stuff);
-        s.straight().lit(false);
-        double[] first = ring(to, 5.87 - in);
-        s.card((x, up) -> petals(x, up, r, to, daisy), to, 8, first[0], y, first[2], 2 * r + 0.5, 2 * r + 0.5);
-        s.card((x, up) -> petals(x, up, r, to, daisy), to + 180, 0, ring(to, 5.22 - in)[0], y, ring(to, 5.22 - in)[2], 2 * r + 0.5, 2 * r + 0.5);
-        double[] next = ring(to, 6.02 - in);
-        s.card((x, up) -> petals(x, up, r * 0.68, to + 0.35, daisy), to, 8, next[0], y, next[2], 2 * r, 2 * r);
-        double[] mid = ring(to, 6.17 - in);
-        s.card((x, up) -> Math.hypot(x, up) > r * 0.34 ? -1 : x - up > r * 0.18 ? daisy ? 0xF0A81E : 0xF6C94E : daisy ? 0xFFCE42 : 0xFFE99A, to, 8,
-                mid[0], y, mid[2], r, r);
+        double looks = looks(to);
+        double up = daisy ? 0.1 : -0.1;
+        double[][] body = {{1.7, 0.9}, {1.38, 1.38}, {0.9, 1.7}};
+        double[] at = off(to, 0.2, 0);
+        s.seamless(true).turned(0, -s.lit(looks), 0, at[0], at[1] + up, at[2]);
+        for (double[] b : body) {
+            s.block(at[0], at[1] + up, at[2], b[0] * r, b[1] * r, 0.34, stuff);
+        }
+        s.seamless(false).straight().lit(false);
+        int rim = daisy ? 0xF3ECF6 : 0xA878E0; // looked at from its edge the game would draw it grey
+        for (int side = -1; side <= 1; side += 2) {
+            for (double[] b : body) {
+                double[] e = off(to, 0.2, side * b[0] * r / 2);
+                s.card((x, y) -> rim, looks + side * 90, 0, e[0], e[1] + up, e[2], 0.5, b[1] * r);
+            }
+        }
+        card(s, (x, y) -> petals(x, y, r, to, daisy), to, 0.42, up, 2 * r + 0.5);
+        if (Math.abs(to) < 60 || Math.abs(to) == 180) { // over her head one sees these from behind
+            double[] back = off(to, 0, 0);
+            s.card((x, y) -> petals(x, y, r, to, daisy), looks + 180, 0, back[0], back[1] + up, back[2], 2 * r + 0.5, 2 * r + 0.5);
+        }
+        card(s, (x, y) -> petals(x, y, r * 0.68, to + 0.35, daisy), to, 0.57, up, 2 * r);
+        card(s, (x, y) -> Math.hypot(x, y) > r * 0.34 ? -1 : x - y > r * 0.18 ? daisy ? 0xF0A81E : 0xF6C94E : daisy ? 0xFFCE42 : 0xFFE99A, to, 0.72, up, r);
     }
 
-    /** A place on the wreath: {@code to} degrees round her head, {@code r} from its middle. */
-    private static double[] ring(double to, double r) {
+    private static void card(Sculpt s, Sculpt.Flat ink, double to, double out, double up, double wide) {
+        double[] at = off(to, out, 0);
+        s.card(ink, looks(to), 0, at[0], at[1] + up, at[2], wide, wide);
+    }
+
+    /** Where the wreath looks {@code to} degrees round her head: straight off her hair there, which is squarer than round. */
+    private static double looks(double to) {
         double a = Math.toRadians(to);
-        double wide = Math.pow(Math.pow(Math.abs(Math.sin(a)), 3) + Math.pow(Math.abs(Math.cos(a)), 3), -1 / 3.0); // her head is not quite round
-        return new double[]{Math.sin(a) * r * wide, 7.85 + 0.7 * Math.cos(a), 0.1 - Math.cos(a) * r * wide};
+        return Math.toDegrees(Math.atan2(Math.sin(a) * Math.abs(Math.sin(a)), Math.cos(a) * Math.abs(Math.cos(a))));
+    }
+
+    /** A place on the wreath: {@code to} degrees round her head, {@code out} off her hair, {@code along} to that place's own right. */
+    private static double[] off(double to, double out, double along) {
+        double a = Math.toRadians(to);
+        double wide = 5.0 * Math.pow(Math.pow(Math.abs(Math.sin(a)), 3) + Math.pow(Math.abs(Math.cos(a)), 3), -1 / 3.0);
+        double n = Math.toRadians(looks(to));
+        return new double[]{Math.sin(a) * wide + Math.sin(n) * out + Math.cos(n) * along, 7.85 + 0.7 * Math.cos(a),
+                0.1 - Math.cos(a) * wide - Math.cos(n) * out + Math.sin(n) * along};
+    }
+
+    /** Two leaves of the twine, one up and one down, each with a light vein. */
+    private static int leaf(double x, double y, int side) {
+        double t = side * y - 0.32 * x;
+        double u = side * y + 0.42 * x;
+        boolean one = Math.abs(t) < 0.42 * (1 - Math.pow((x + 0.35) / 0.95, 2));
+        boolean two = Math.abs(u) < 0.36 * (1 - Math.pow((x - 0.45) / 0.8, 2));
+        return one ? Math.abs(t) < 0.1 ? 0x9CD26E : 0x67AE48 : two ? 0x4C9040 : Math.abs(y) < 0.13 ? 0x4C9040 : -1;
     }
 
     private static int petals(double x, double y, double r, double turn, boolean daisy) {

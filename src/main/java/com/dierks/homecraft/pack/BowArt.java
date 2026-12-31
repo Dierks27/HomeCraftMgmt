@@ -103,9 +103,21 @@ final class BowArt {
             s.block(0, Y, Z + out * 1.6, 1.4, 1.4, 0.4, cream);
             s.card((x, y) -> {
                 double r = Math.hypot(x, y);
-                boolean hole = Math.abs(Math.abs(x) - 0.38) < 0.17 && Math.abs(Math.abs(y) - 0.38) < 0.17;
-                return r > 1.2 ? -1 : hole ? HOLE : r > 0.95 ? mix(CREAM, 0xE2B98C, 0.55) : r > 0.8 ? 0xFFFFFF : CREAM;
-            }, face * 180, 0, 0, Y, Z + out * 1.85, 2.8, 2.8);
+                boolean hole = Math.abs(Math.abs(x) - 0.38) < 0.14 && Math.abs(Math.abs(y) - 0.38) < 0.14; // one dot each: bigger ones are a window
+                return r > 1.2 ? -1 : hole ? HOLE : r > 0.95 ? mix(CREAM, 0xE2B98C, 0.55) : x - y > 0.9 ? 0xFFFFFF : CREAM;
+            }, face * 180, 0, 0, Y, Z + out * 1.85, 3, 3);
+        }
+        // under the loops, down to the hair: it is tied there and does not hover. The loops' own undersides would be dark lines
+        for (int face = 0; face < 2; face++) {
+            s.card((x, y) -> {
+                double m = Math.abs(x);
+                double v = 8.65 + y - Y;
+                if (loops(x, v - 0.2, 0.84) >= 0 || m > 4.3 - 0.9 * Math.max(0, -y)) {
+                    return -1;
+                }
+                int loop = loops(x, v, 1);
+                return loop >= 0 ? loop : silk(0.44 + 0.12 * y - (Math.abs(m - 1.6 - y * 0.6) < 0.15 ? 0.1 : 0));
+            }, face * 180, 0, 0, 8.65, Z + (face == 0 ? -1.29 : 1.29), 9, 1.5);
         }
         // two tails, over the edge of the head and down it, cut in at their ends; from the front the head hides them
         s.block(0, 8.7, 3.95, 1.8, 0.3, 1.8, rose);
@@ -202,10 +214,10 @@ final class BowArt {
             p.over(poly(m + 2 * k, 11.5, m + 7.4 * k, 10.6, m + 7.4 * k, 12.6, m + 2 * k, 13), 0xD25C97);
         }
         p.fill(poly(12.5, 7.5, 19.5, 7.5, 19.5, 17.5, 12.5, 17.5), 0xF27FB7); // the knot
-        p.over(circle(16, 12.5, 4.4), CREAM);
-        p.over(circle(16, 12.5, 4.4).minus(circle(16, 12.5, 3.4)), 0xEBCFAE);
+        p.over(circle(16, 13, 4.4), CREAM);
+        p.over(circle(16, 13, 4.4).minus(circle(16, 13, 3.4)), 0xEBCFAE);
         for (int i = 0; i < 4; i++) {
-            p.over(Paint.rect(14 + i % 2 * 3, 10.5 + i / 2 * 3, 15 + i % 2 * 3, 11.5 + i / 2 * 3), HOLE);
+            p.over(Paint.rect(14 + i % 2 * 3, 11 + i / 2 * 3, 15 + i % 2 * 3, 12 + i / 2 * 3), HOLE);
         }
     }
 }

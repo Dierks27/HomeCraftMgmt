@@ -4,18 +4,20 @@ import static com.dierks.homecraft.pack.FaceArt.mix;
 import static com.dierks.homecraft.pack.Paint.shade;
 
 /**
- * Lady Thimble's gown, for a client with CraftBridge Client: a plum overgown, daisies stitched on it and a golden braid along
- * its lace, that opens before her in a soft curve over a rose one, whose long sleeves come out of its short puffed ones; an open
- * lace collar, a golden belt. Shells round her body ({@link Sculpt#shell}), each painted in one piece and in full light, so its
+ * Lady Thimble's gown, for a client with CraftBridge Client: a royal violet overgown, daisies stitched on it and a golden braid along
+ * its lace, that opens before her in a soft curve over a rose one; short puffed sleeves over long ones; an open lace
+ * collar tied with a blue-green ribbon, a golden belt. Shells round her body ({@link Sculpt#shell}), each painted in one piece and in full light, so its
  * white is white. Her arms ({@link #arm}) everybody with the pack sees.
  */
 final class ThimbleGown {
 
-    static final int VIOLET = 0x8D4DBB;
-    static final int ROSE = 0xF490B2;
+    static final int VIOLET = 0x7A4CC4;
+    static final int ROSE = 0xF0809F;
     static final int CREAM = 0xFFF9EF;
     private static final int LACE = 0xE3BFDA;
     static final int GOLD = 0xF2BE3C;
+    /** Her long sleeves, a tone lighter than the gown. */
+    private static final int SLEEVE = 0x8B62D2;
 
     private ThimbleGown() {
     }
@@ -88,7 +90,7 @@ final class ThimbleGown {
     }
 
     /** The little posy down the middle of her bodice. */
-    private static final double[][] POSY = {{0, 6.8}, {-0.5, 4.95}, {0.45, 3.25}};
+    private static final double[][] POSY = {{-0.4, 5.6}, {0.4, 3.6}};
 
     static Sculpt skirt() {
         Sculpt s = new Sculpt(Sculpt.On.WAIST).hollow(true);
@@ -173,7 +175,7 @@ final class ThimbleGown {
             double r = Math.hypot(x, y);
             boolean hole = Math.abs(Math.abs(x) - 0.27) < 0.13 && Math.abs(Math.abs(y) - 0.27) < 0.13;
             return r > 1.02 ? -1 : hole ? 0x9A6B1C : r > 0.8 ? 0xD8A22E : x - y > 0.45 ? 0xFFDF7E : 0xFFEDB0;
-        }, 0, 0, 0, 1.45, -3.0, 2.2, 2.2);
+        }, 0, 0, 0, 1.45, -3.0, 2.25, 2.25);
         // the collar: two round halves of lace that lie on her shoulders, open before her neck
         s.shell((x, y, z) -> {
             double m = Math.abs(x);
@@ -184,6 +186,7 @@ final class ThimbleGown {
             int l = lace((y - 8.35) * 1.25, Math.toRadians(round(x, z)) * 4.55);
             return z < 0 && m < open + 0.22 && l == CREAM ? 0xF0DCE4 : l;
         }, -5, 6, new double[]{10.0, 0, 0, 2.6, 2.3, 1.7}, new double[]{9.45, 0, 0, 3.5, 2.85, 1.9}, new double[]{8.35, 0, -0.05, 4.15, 3.2, 2.1});
+        s.card(ThimbleHair::bow, 0, 0, 0, 8.05, -3.45, 3.25, 2.25); // and tied with a ribbon
         s.hollow(true);
         for (int side = -1; side <= 1; side += 2) {
             double x0 = side * 5.55;
@@ -202,7 +205,7 @@ final class ThimbleGown {
     }
 
     /**
-     * One of her arms from the puff down: a long rose sleeve, a cuff of lace, her hand. Round the arm itself ({@link Sculpt.On#ARM}),
+     * One of her arms from the puff down: a long sleeve, a cuff of lace, her hand. Round the arm itself ({@link Sculpt.On#ARM}),
      * for the game draws a figure's own arms in the shade whatever is painted on them: beside her face they would be somebody
      * else's.
      */
@@ -216,7 +219,7 @@ final class ThimbleGown {
         s.shell((x, y, z) -> {
             double a = Math.atan2(x, -z);
             double fold = 0.62 + 0.2 * Math.cos(a * 5 + 0.5 * Math.sin(y * 1.1)) - (y > 7.8 ? 0.25 : y < 4.4 ? 0.12 : 0);
-            return silk(ROSE, fold);
+            return silk(SLEEVE, fold);
         }, -5, 6, new double[]{9.1, 0, 0, 1.86, 2.32, 0.8}, new double[]{6, 0, 0, 1.92, 2.38, 0.8}, new double[]{3.7, 0, 0, 1.94, 2.4, 0.8});
         // the puff, for who is drawn no gown: that one's own is round it
         s.shell((x, y, z) -> silk(VIOLET, 0.6 + 0.24 * Math.cos(Math.atan2(x, -z) * 7) + (y > 11 ? 0.12 : 0)), -5, 6, new double[]{12.35, 0, 0, 0.3, 0.6, 0.2},

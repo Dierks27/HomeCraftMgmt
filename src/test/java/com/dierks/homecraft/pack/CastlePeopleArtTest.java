@@ -64,7 +64,7 @@ class CastlePeopleArtTest {
         for (Sculpt.Box b : PeopleArt.made(People.THIMBLE).head().boxes()) {
             for (double[] c : corners(b)) {
                 top = Math.max(top, c[1]);
-                assertTrue(c[1] > -2.5 && Math.hypot(c[0], c[2]) < 9, "close to her head: " + b);
+                assertTrue(c[1] > (c[2] > 2 ? -3.5 : -2.5) && Math.hypot(c[0], c[2]) < 7.5, "close to her head: " + b);
             }
         }
         assertTrue(top > 9.5 && top <= 11, "her wreath ends at " + top);

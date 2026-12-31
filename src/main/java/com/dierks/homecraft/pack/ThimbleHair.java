@@ -3,6 +3,8 @@ package com.dierks.homecraft.pack;
 import java.util.ArrayList;
 import java.util.List;
 
+import static com.dierks.homecraft.pack.Paint.shade;
+
 /**
  * Lady Thimble's hair: honey gold, loose down to the small of her back, two long braids before. It is a few big soft locks,
  * painted: each is one brush stroke along a bending line ({@link Lock}), round across, with its strands going along it, and
@@ -19,8 +21,8 @@ final class ThimbleHair {
     /** The same as paint for what the game draws in the shade, warmer: a light yellow is khaki there. */
     private static final int[] PAINT = {0xC98A2E, 0xE0A03C, 0xF6B04A, 0xFFBF55, 0xFFCA64, 0xFFD67E, 0xFFE39C};
     private static final int PARTING = 0xC58D38;
-    /** The ribbon at the end of each braid: the rose of her underskirt. */
-    private static final int RIBBON = 0xEE7FAC;
+    /** Her ribbons, a bow at the end of each braid and one at her collar: the blue-green of her eyes. */
+    static final int RIBBON = 0x34B3AC;
 
     private ThimbleHair() {
     }
@@ -111,7 +113,7 @@ final class ThimbleHair {
     // ---- on her head -----------------------------------------------------------------------------------------------------
 
     /** How deep the front hair is: from its own front to the middle of her head. */
-    private static final double FRONT = 5.15;
+    private static final double FRONT = 4.75;
 
     /** To one side, from the parting to the braid: across is how far round her head from the middle of her brow. */
     private static List<Lock> before(boolean right) {
@@ -131,13 +133,13 @@ final class ThimbleHair {
     /** Behind, from the crown down: across is how far round from the middle of her back, to her right above 0. */
     private static List<Lock> behind(boolean over) {
         List<Lock> out = new ArrayList<>();
-        double[] end = {-0.4, -1.1, -0.7, -1.5, -0.9, -1.4, -0.8, -1.2, -0.3};
+        double[] end = {-0.5, -1.1, -1.5, -2.6, -2.9, -2.4, -1.6, -1.2, -0.4}; // longest in the middle: no line across her back
         for (int i = -2; i < 11; i++) { // the outermost two are seen from above only
             double x = (i - 4) * 2.35;
             double b = 0.42 + 0.12 * Math.sin(i * 2.4);
             if (over == (Math.floorMod(i, 2) == 1)) {
                 out.add(Lock.of(over ? 0.07 : i == 4 ? 0.02 : -0.05, i + 11, x, 21, 2.6, x, 12, 2.7, x, 9.5, over ? 2.7 : 3.0, x + b, 6.5,
-                        over ? 2.7 : 3.1, x - b, 3, over ? 2.6 : 3.1, x + b * 0.7, 0.6, over ? 2.5 : 2.9, x + b * 0.4, end[Math.floorMod(i, 9)], 1.9));
+                        over ? 2.7 : 3.1, x - b, 3, over ? 2.6 : 3.1, x + b * 0.7, 0.6, over ? 2.5 : 2.9, x + b * 0.4, end[Math.floorMod(i, 9)], 0.7));
             }
         }
         return out;
@@ -174,11 +176,11 @@ final class ThimbleHair {
 
     static void head(Sculpt s) {
         double[][] cap = {{9.6, 0, 0.1, 0.1, 1.5, 0.1}, {9.25, 0, 0.1, 2.9, 3.3, 2}, {8.5, 0, 0.1, 4.35, 4.45, 2.5},
-                {7.2, 0, 0.1, 4.8, 4.75, 2.5}, {3, 0, 0.1, 4.95, 4.9, 2.6}, {-1.6, 0, 0.1, 5.05, 5.0, 2.6}};
+                {7.2, 0, 0.1, 4.8, 4.75, 2.5}, {3, 0, 0.1, 4.9, 4.85, 2.6}, {-3.0, 0, 0.1, 4.92, 4.87, 2.6}};
         // what is deepest, close to her face and round her neck
         s.shell((x, y, z) -> {
             double m = Math.abs(x);
-            if (z > -3.9 || m > 3.6 + 0.12 * Math.sin(y * 1.1) || y > 7.3 - 0.075 * m * m) {
+            if (z > -3.3 || y > 7.3 - 0.075 * m * m) { // nothing at the corners of her face: they stand out of it, and it would be a line there
                 return gold(0.2 + 0.05 * Math.sin((z + x) * 2.5));
             }
             return -1;
@@ -188,14 +190,15 @@ final class ThimbleHair {
                 -1, 1, cap[0], cap[1], cap[2], cap[3]);
         // behind again, a few locks that lie over it
         s.shell((x, y, z) -> z < 0.8 ? -1 : crown(OVER, x, y, z), 3, 9, new double[]{9.4, 0, 0.15, 3.0, 3.4, 2}, new double[]{8.6, 0, 0.15, 4.45, 4.6, 2.5},
-                new double[]{7.2, 0, 0.15, 4.92, 4.92, 2.5}, new double[]{2.5, 0, 0.15, 5.08, 5.08, 2.6}, new double[]{-1.7, 0, 0.15, 5.2, 5.2, 2.6});
+                new double[]{7.2, 0, 0.15, 4.92, 4.88, 2.5}, new double[]{2.5, 0, 0.15, 5.02, 4.96, 2.6}, new double[]{-3.4, 0, 0.15, 5.05, 4.98, 2.6});
         // before: from the parting to both sides, past her temples, to where her braids begin
         s.shell((x, y, z) -> {
             double round = Math.abs(x) + z + FRONT;
             double sheen = 0.10 * Math.exp(-Math.pow((y - 7.9 + round * 0.12) / 0.9, 2));
-            return Math.abs(x) < 0.12 && y > 7.4 ? PARTING : paint(x > 0 ? RIGHT : LEFT, round, y, sheen);
-        }, -4, 4, new double[]{9.45, 0, 0, 3.0, 3.6, 2.2}, new double[]{8.7, 0, 0, 4.6, 4.65, 2.5}, new double[]{7.4, 0, 0, 5.15, 5.0, 2.5},
-                new double[]{4, 0, 0, 5.3, 5.1, 2.6}, new double[]{-0.7, 0, 0, 5.35, FRONT, 2.6});
+            int rgb = Math.abs(x) < 0.12 && y > 7.4 ? PARTING : paint(x > 0 ? RIGHT : LEFT, round, y, sheen);
+            return rgb < 0 && round > 5.6 && round < 9.5 && y > 1 ? gold(0.3) : rgb; // no sky between two locks at her temples
+        }, -4, 4, new double[]{9.45, 0, 0, 3.0, 3.5, 2.2}, new double[]{8.7, 0, 0, 4.6, 4.5, 2.5}, new double[]{7.4, 0, 0, 5.1, 4.68, 2.5},
+                new double[]{4, 0, 0, 5.2, 4.72, 2.6}, new double[]{-0.7, 0, 0, 5.22, FRONT, 2.6});
     }
 
     // ---- on her body -----------------------------------------------------------------------------------------------------
@@ -224,9 +227,9 @@ final class ThimbleHair {
 
     static void body(Sculpt s) {
         s.shell((x, y, z) -> z < 2.1 ? -1 : down(BACK, x, y, z, 4.9) < 0 ? y > 0.6 ? gold(0.2) : -1 : down(BACK, x, y, z, 4.9), 3, 9,
-                new double[]{11, 0, 2, 4.1, 2.5, 1.8}, new double[]{6, 0, 2, 4.4, 2.75, 1.9}, new double[]{-2.6, 0, 2, 4.6, 2.95, 1.9});
+                new double[]{11, 0, 2, 4.6, 2.68, 1.8}, new double[]{6, 0, 2, 4.66, 2.82, 1.9}, new double[]{-2.6, 0, 2, 4.7, 2.98, 1.9});
         s.shell((x, y, z) -> z < 2.4 ? -1 : down(BACK_OVER, x, y, z, 5.3), 3, 9,
-                new double[]{11, 0, 2, 4.25, 2.65, 1.8}, new double[]{6, 0, 2, 4.55, 2.92, 1.9}, new double[]{-2.6, 0, 2, 4.8, 3.17, 1.9});
+                new double[]{11, 0, 2, 4.72, 2.8, 1.8}, new double[]{6, 0, 2, 4.8, 2.98, 1.9}, new double[]{-2.6, 0, 2, 4.88, 3.18, 1.9});
         for (int side = -1; side <= 1; side += 2) {
             braid(s, side);
         }
@@ -237,6 +240,9 @@ final class ThimbleHair {
 
     /** A braid's dot: {@code u} across it (-1 to 1, as one looks at its front), {@code y} down from its top. */
     static int plait(double u, double y) {
+        if (y < 0.9 + 0.5 * (1 - Math.abs(u))) { // it is gathered out of her loose hair, not hung on
+            return gold(0.8 - 0.2 * u * u - (Math.abs(Math.sin(u * 4.4 + 0.5)) < 0.22 ? 0.14 : 0) - (y > 0.7 + 0.5 * (1 - Math.abs(u)) ? 0.16 : 0));
+        }
         double k = (y - 0.95 * (1 - Math.abs(u))) / LINK + (u > 0 ? 0.5 : 0); // both strands come down to the middle
         double in = k - Math.floor(k);
         double v = 0.22 + 0.6 * Math.pow(Math.sin(Math.PI * (0.1 + 0.88 * in)), 0.9) - 0.12 * u * u;
@@ -250,7 +256,7 @@ final class ThimbleHair {
             double o = i / (double) LINKS;
             double r = (i == 0 ? 1.1 : i == 1 ? 1.24 : 1.36) - 0.34 * o; // out of her side hair, no thicker than that
             double x = side * (3.95 - 0.95 * o);
-            double z = -4.05 + 0.5 * Math.sin(Math.min(1, o * 1.3) * Math.PI);
+            double z = -3.8 + 0.4 * Math.sin(Math.min(1, o * 1.3) * Math.PI);
             double y = top - i * LINK;
             double in = i == 0 ? 0.6 : 0.8;
             s.shell((a, b, c) -> {
@@ -260,15 +266,29 @@ final class ThimbleHair {
                     new double[]{y - LINK * 1.08, x, z, r * 1.02, r * 1.02, r * 0.92});
         }
         double x = side * 3.0;
-        double z = -4.1;
+        double z = -3.9;
         double y = top - LINKS * LINK;
-        s.shell((a, b, c) -> b < y - 0.55 ? 0xCB5C8C : RIBBON, -5, 6, new double[]{y + 0.1, x, z, 0.75, 0.75, 0.65}, new double[]{y - 0.1, x, z, 0.95, 0.95, 0.85},
+        s.shell((a, b, c) -> b < y - 0.55 ? shade(RIBBON, 0.8) : RIBBON, -5, 6, new double[]{y + 0.1, x, z, 0.75, 0.75, 0.65}, new double[]{y - 0.1, x, z, 0.95, 0.95, 0.85},
                 new double[]{y - 0.75, x, z, 0.97, 0.97, 0.87});
         s.shell((a, b, c) -> { // and what is left of it, a soft brush
             double to = Math.atan2(a - x, z - c);
             double low = y - 2.35 + 0.5 * Math.abs(Math.sin(to * 1.5 + side));
             return b < low ? -1 : gold(0.42 + 0.26 * Math.abs(Math.cos(to * 1.5 + side)) + 0.12 * (b - low) / 2 + 0.03 * Math.sin(to * 9));
         }, -5, 6, new double[]{y - 0.6, x, z, 0.7, 0.7, 0.6}, new double[]{y - 1.5, x, z, 1.05, 1.05, 0.95}, new double[]{y - 2.5, x, z, 1.1, 1.1, 1.0});
+        s.card(ThimbleHair::bow, 0, 0, x, y - 0.35, z - 0.98, 3.25, 2.25);
+    }
+
+    /** One of her ribbon bows, 3 pixels wide: two loops, a knot, two short ends. */
+    static int bow(double x, double y) {
+        double m = Math.abs(x);
+        if (m < 0.32 && Math.abs(y) < 0.4) {
+            return shade(RIBBON, 1.22);
+        }
+        double half = 0.2 + 0.42 * Math.min(1, m / 1.1);
+        if (m < 1.5 && Math.abs(y - 0.12 * m) < half * (m > 1.25 ? 0.7 : 1)) {
+            return shade(RIBBON, m > 0.6 && m < 1.15 && Math.abs(y - 0.12 * m) < 0.2 ? 0.78 : y > 0.3 ? 1.16 : 1);
+        }
+        return y < 0 && y > -1.05 + 0.25 * m && Math.abs(m - 0.3 + 0.55 * y) < 0.26 ? shade(RIBBON, 0.9) : -1;
     }
 
     // ---- as it is painted, for who is drawn no more than that ------------------------------------------------------------

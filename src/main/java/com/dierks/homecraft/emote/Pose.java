@@ -1,5 +1,6 @@
 package com.dierks.homecraft.emote;
 
+import com.dierks.homecraft.pack.EmoteArt.Toward;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -178,6 +179,49 @@ public final class Pose {
             arm(out, side, shoulder, new Quaternionf(trunk).mul(arm(side)), slim);
         }
         return out;
+    }
+
+    /** Where the middle of a wide skirt's waist is: it hangs from the hips and gives way to the legs. */
+    public Place skirt(Place body) {
+        float wide = 1 + (float) (Math.max(get(Joint.R_LEG_OUT), get(Joint.L_LEG_OUT)) * 0.012
+                + Math.abs(get(Joint.R_LEG) - get(Joint.L_LEG)) * 0.004 + get(Joint.FLARE) * 0.3);
+        float high = 1 - (float) (get(Joint.FLARE) * 0.16); // and its hem rises as it swings out
+        Quaternionf root = root();
+        return new Place(root.transform(new Vector3f(0, 2, 0)).add(down(body, 12, 0)), root, new Vector3f(wide, high, wide));
+    }
+
+    /** What sits firmly on the trunk, its middle at the waist. */
+    public static Place waist(Place body) {
+        return new Place(down(body, 10, 0), body.turn(), new Vector3f(1));
+    }
+
+    /** A place on the trunk: so far down from the neck, and to the back. */
+    static Vector3f down(Place body, float down, float back) {
+        return body.turn().transform(new Vector3f(0, -down, back)).add(body.at());
+    }
+
+    /** The game's two lights: where they come from, in the world. */
+    private static final Vector3f[] LIGHTS = {new Vector3f(0.2f, 1, -0.7f).normalize(), new Vector3f(-0.2f, 1, 0.7f).normalize()};
+
+    /**
+     * How light an arm that is a model of its own is from before them, 0 to 1, in one of its four models.
+     *
+     * @param turn the arm's
+     * @param yaw  which way in the world 0 degrees of the pose look
+     */
+    float light(Quaternionf turn, Toward to, float yaw) {
+        Vector3f ahead = root().transform(new Vector3f(0, 0, -1));
+        Quaternionf world = new Quaternionf().rotateY(rad(180 - yaw)); // x to the right and z to the back, there
+        float sum = 0;
+        float all = 0;
+        for (int a = 0; a < 360; a += 90) {
+            float seen = turn.transform(new Vector3f((float) Math.sin(Math.toRadians(a)), 0, (float) -Math.cos(Math.toRadians(a)))).dot(ahead);
+            float much = 0.1f + Math.max(0, seen) * Math.max(0, seen); // a little for whoever stands aside
+            Vector3f as = world.transform(turn.transform(to.looks(a)));
+            sum += much * Math.min(1, 0.4f + 0.6f * (Math.max(0, as.dot(LIGHTS[0])) + Math.max(0, as.dot(LIGHTS[1]))));
+            all += much;
+        }
+        return sum / all;
     }
 
     /**

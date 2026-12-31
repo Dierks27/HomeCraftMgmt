@@ -147,7 +147,7 @@ final class EmoteAct {
     /** How they stand now, seen from the way their body looked when it began; round and round doesn't matter. */
     private Pose stance(double whole) {
         double body = Pairs.turn(turned, who.getBodyYaw());
-        return Pose.REST.sitting(sits).with(Joint.YAW, whole - body)
+        return (look == null ? Pose.REST : look.stands()).sitting(sits).with(Joint.YAW, whole - body)
                 .with(Joint.HEAD_TURN, Math.max(-75, Math.min(75, Pairs.turn(who.getBodyYaw(), who.getLocation().getYaw()))))
                 .with(Joint.HEAD_DOWN, who.getLocation().getPitch());
     }
@@ -205,6 +205,9 @@ final class EmoteAct {
             }
         }
         if (t == START) {
+            if (figure != null) {
+                figure.shadow();
+            }
             view();
         } else if (player != null && away && !all.camera().isAway(player.getUniqueId())) {
             return false; // their eyes were brought home by the watchdog
@@ -325,7 +328,7 @@ final class EmoteAct {
             }
             if (figure != null && all.draws(o)) {
                 watch.put(id, t);
-                figure.show(o);
+                figure.show(o, all.skirts(o));
             } else {
                 plain.put(id, t);
             }
@@ -371,8 +374,8 @@ final class EmoteAct {
             behind = new Body(all.plugin, back(), look, size, false, now, Emotes::mark);
         }
         all.hand(player, false);
-        arms.show(player);
-        behind.show(player);
+        arms.show(player, true);
+        behind.show(player, true);
     }
 
     /** Whether their own arms are drawn instead of the game's hand now. */
@@ -406,7 +409,7 @@ final class EmoteAct {
             all.reach(player, true);
             return false;
         }
-        figure.show(player);
+        figure.show(player, true);
         return true;
     }
 

@@ -208,6 +208,11 @@ public final class Emotes implements Listener {
 
     // ---- for the acts ----------------------------------------------------------------------------------------------------
 
+    /** Whether their client has CraftBridge Client, which draws a dress a real skirt: it has told the server that it listens to it. */
+    boolean skirts(Player p) {
+        return p.getListeningPluginChannels().stream().anyMatch(c -> c.startsWith("craftbridge:"));
+    }
+
     /** Whether {@code p} is drawn the pack's models now. */
     boolean draws(Player p) {
         PackModels pack = plugin.packModels();

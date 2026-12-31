@@ -3,9 +3,13 @@ package com.dierks.homecraft.emote;
 import com.dierks.homecraft.emote.Pose.Joint;
 import com.dierks.homecraft.emote.Pose.Part;
 import com.dierks.homecraft.emote.Pose.Place;
+import com.dierks.homecraft.pack.EmoteArt.Toward;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -78,5 +82,23 @@ class PoseTest {
         near(2, 12, 0, p.get(Part.LEG_R).at(), "the hip");
         assertTrue(p.get(Part.SHIN_R).at().z < -5, "the legs are to the front");
         assertTrue(Pose.REST.sitting(true).towards(Pose.REST, 0.5).sits());
+    }
+
+    /** An arm that is a model is light however it is held: hanging, up in the air, and held out before one. */
+    @Test
+    void anArmIsLightHoweverItIsHeld() {
+        for (int yaw = 0; yaw < 360; yaw += 45) {
+            assertEquals(Toward.TOP, lightest(Pose.REST, yaw));
+            assertEquals(Toward.END, lightest(Pose.REST.with(Joint.R_OUT, 175), yaw));
+            for (double[] out : new double[][]{{3, 0}, {90, 0}, {90, 60}, {130, 0}, {175, 0}}) {
+                Pose p = Pose.REST.with(Joint.R_OUT, out[0]).with(Joint.R_FRONT, out[1]);
+                assertTrue(p.light(p.parts(true).get(Part.FORE_R).turn(), lightest(p, yaw), yaw) > 0.65, out[0] + " " + out[1] + " " + yaw);
+            }
+        }
+    }
+
+    private static Toward lightest(Pose p, float yaw) {
+        Quaternionf arm = p.parts(true).get(Part.FORE_R).turn();
+        return Arrays.stream(Toward.values()).max(Comparator.comparingDouble(t -> p.light(arm, t, yaw))).orElseThrow();
     }
 }

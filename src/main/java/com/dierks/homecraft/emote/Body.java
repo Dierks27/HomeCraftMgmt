@@ -3,6 +3,7 @@ package com.dierks.homecraft.emote;
 import com.dierks.homecraft.emote.Pose.Joint;
 import com.dierks.homecraft.emote.Pose.Part;
 import com.dierks.homecraft.emote.Pose.Place;
+import com.dierks.homecraft.pack.EmoteArt.Toward;
 import org.bukkit.Location;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
@@ -14,9 +15,12 @@ import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -42,6 +46,14 @@ final class Body {
     private final float crown;
     private final Map<Face, ItemStack> faces;
     private Face face = Face.OWN;
+    private static final String PUFF = "puff_";
+    /** What only a client that draws skirts is shown. */
+    private final Set<String> skirts = new HashSet<>();
+    private final Map<Part, Map<Toward, ItemStack>> lifted;
+    private final Map<Part, Map<Toward, ItemStack>> puffs;
+    /** Which one of its models each of those arms is drawn from, and how it was turned last. */
+    private final Map<Part, Toward> toward = new EnumMap<>(Part.class);
+    private final Map<Part, Quaternionf> turns = new EnumMap<>(Part.class);
     private final Map<String, ItemDisplay> parts = new LinkedHashMap<>();
     private final Map<String, Transformation> last = new HashMap<>();
     /** How each part begins: a client that is shown one in the tick it was made is told only that. */
@@ -63,6 +75,8 @@ final class Body {
         this.up = arms ? 0 : (float) lift(at, size);
         this.crown = look.helmet() ? 1.1875f : 0.625f;
         this.faces = look.faces();
+        this.lifted = look.lifted();
+        this.puffs = look.puffs();
         this.at = stand(at);
         this.first = places(begin);
         (arms ? look.arms() : look.parts()).forEach((part, it) -> {
@@ -71,7 +85,11 @@ final class Body {
         if (!arms) {
             if (look.skirt() != null) {
                 part("skirt", Look.item(look.skirt()), ItemDisplay.ItemDisplayTransform.NONE);
-                part("waist", Look.item(look.skirt() + "_waist"), ItemDisplay.ItemDisplayTransform.NONE);
+                part("waist", Look.item(look.waist()), ItemDisplay.ItemDisplayTransform.NONE);
+                puffs.forEach((part, it) -> part(PUFF + part, it.get(Toward.TOP), ItemDisplay.ItemDisplayTransform.NONE));
+                if (look.ours()) {
+                    parts.keySet().stream().filter(n -> n.equals("skirt") || n.equals("waist") || n.startsWith(PUFF)).forEach(skirts::add);
+                }
             }
             if (look.wings() != null) {
                 part("wings", Look.item(look.wings()), ItemDisplay.ItemDisplayTransform.NONE);
@@ -79,7 +97,6 @@ final class Body {
             if (look.crown() != null) {
                 part("crown", look.crown(), ItemDisplay.ItemDisplayTransform.HEAD);
             }
-            parts.get(Part.BODY.name()).setShadowRadius(0.5f * this.size);
         }
         first = null;
     }
@@ -116,8 +133,20 @@ final class Body {
         }));
     }
 
-    void show(Player viewer) {
-        parts.values().forEach(d -> viewer.showEntity(plugin, d));
+    /** @param draws whether their client draws one of ours a skirt and what goes with it: on whom it doesn't, the figure has none either */
+    void show(Player viewer, boolean draws) {
+        parts.forEach((name, d) -> {
+            if (draws || !skirts.contains(name)) {
+                viewer.showEntity(plugin, d);
+            }
+        });
+    }
+
+    /** It has a shadow from now on: before, the real one's is there, and two are twice as dark. */
+    void shadow() {
+        ItemDisplay body = parts.get(Part.BODY.name());
+        body.setShadowRadius(0.5f * size);
+        body.setShadowStrength(1 + up / 2); // as dark as under somebody whose feet are on the ground
     }
 
     void hide(Player viewer) {
@@ -144,12 +173,43 @@ final class Body {
      * Take a pose, in so many ticks. A part that stays as it is isn't touched: the client would play its last move again.
      */
     void pose(Pose p, int ticks) {
+        if (!lifted.isEmpty()) {
+            turn(p);
+        }
         places(p).forEach((name, t) -> {
             ItemDisplay d = parts.get(name);
             if (d != null && !t.equals(last.put(name, t))) {
                 d.setInterpolationDelay(0);
                 d.setInterpolationDuration(ticks);
                 d.setTransformation(t);
+            }
+        });
+    }
+
+    /** An arm that is made of models is drawn from the lightest one of its four: held up, it would be in the shade otherwise. */
+    private void turn(Pose p) {
+        Map<Part, Place> all = p.parts(slim);
+        lifted.forEach((part, arm) -> {
+            Quaternionf now = all.get(part).turn();
+            Quaternionf last = turns.getOrDefault(part, now); // the client is still on its way from there
+            turns.put(part, now);
+            Toward is = toward.getOrDefault(part, Toward.TOP);
+            Toward best = is;
+            float most = 0.03f + p.light(last, is, at.getYaw()) + p.light(now, is, at.getYaw()); // no to and fro for nothing
+            for (Toward t : Toward.values()) {
+                float light = p.light(last, t, at.getYaw()) + p.light(now, t, at.getYaw());
+                if (light > most) {
+                    most = light;
+                    best = t;
+                }
+            }
+            if (best != is) {
+                toward.put(part, best);
+                parts.get(part.name()).setItemStack(arm.get(best));
+                ItemDisplay puff = parts.get(PUFF + part);
+                if (puff != null) {
+                    puff.setItemStack(puffs.get(part).get(best));
+                }
             }
         });
     }
@@ -175,21 +235,20 @@ final class Body {
         Place body = all.get(Part.BODY);
         Place head = all.get(Part.HEAD);
         Vector3f one = new Vector3f(1);
-        Quaternionf root = p.root();
-        // the skirt hangs from the hips and gives way to the legs
-        float wide = 1 + (float) (Math.max(p.get(Joint.R_LEG_OUT), p.get(Joint.L_LEG_OUT)) * 0.012
-                + Math.abs(p.get(Joint.R_LEG) - p.get(Joint.L_LEG)) * 0.004 + p.get(Joint.FLARE) * 0.3);
-        float high = 1 - (float) (p.get(Joint.FLARE) * 0.16); // and its hem rises as it swings out
-        out.put("skirt", place(root.transform(new Vector3f(0, 2, 0)).add(down(body, 12, 0)), root, new Vector3f(wide, high, wide)));
-        out.put("waist", place(down(body, 10, 0), body.turn(), one));
-        out.put("wings", place(down(body, 6.5f, 3), body.turn(), new Vector3f(2, 2, 1)));
+        Place skirt = p.skirt(body);
+        out.put("skirt", place(skirt.at(), skirt.turn(), skirt.big()));
+        Place waist = Pose.waist(body);
+        out.put("waist", place(waist.at(), waist.turn(), waist.big()));
+        for (Part part : new Part[]{Part.ARM_R, Part.ARM_L}) {
+            Place arm = all.get(part);
+            boolean r = part == Part.ARM_R;
+            double aside = p.get(r ? Joint.R_OUT : Joint.L_OUT);
+            double stays = Math.min(aside, Look.ASIDE) * Math.max(0, Math.min(1, 1.5 - aside / 40)); // it sits straight while the arm hangs, as on the real one
+            out.put(PUFF + part, place(arm.at(), new Quaternionf(arm.turn()).rotateZ((float) Math.toRadians(r ? -stays : stays)), one));
+        }
+        out.put("wings", place(Pose.down(body, 6.5f, 3), body.turn(), new Vector3f(2, 2, 1)));
         out.put("crown", place(head.turn().transform(new Vector3f(0, 4, 0)).add(head.at()), head.turn(), new Vector3f(crown)));
         return out;
-    }
-
-    /** A place on the trunk: so far down from the neck, and to the back. */
-    private static Vector3f down(Place body, float down, float back) {
-        return body.turn().transform(new Vector3f(0, -down, back)).add(body.at());
     }
 
     /** From the person's own right, up and back to the display's. */

@@ -5,10 +5,12 @@ import com.dierks.homecraft.angel.SkinTints.Clothes;
 import com.dierks.homecraft.angel.SkinTints.Outer;
 import com.dierks.homecraft.angel.SkinTints.Skin;
 import com.dierks.homecraft.dressup.Worn;
+import com.dierks.homecraft.emote.Pose.Joint;
 import com.dierks.homecraft.emote.Pose.Part;
 import com.dierks.homecraft.pack.AngelArt.Limb;
 import com.dierks.homecraft.pack.DressArt;
 import com.dierks.homecraft.pack.EmoteArt;
+import com.dierks.homecraft.pack.EmoteArt.Toward;
 import com.dierks.homecraft.pack.PackModels;
 import com.dierks.homecraft.people.Person;
 import com.destroystokyo.paper.ClientOption;
@@ -35,11 +37,15 @@ import java.util.Set;
  * @param parts each part's item
  * @param arms  the arms alone, as one sees them oneself: a dress's puffed sleeves would be two walls before one's own eyes
  * @param faces the head with every face it can make; none for ours, who smile anyway
- * @param skirt a dress's wide skirt ({@code skirt_blue}), or null
+ * @param skirt a dress's wide skirt ({@code skirt_blue}), or null; {@code waist}: the waistband that goes with it
+ * @param puffs the puffed sleeves of a gown that are models, on the upper arms, or none
+ * @param lifted the arms that are models of their own ({@link Toward}), or none
  * @param wings wings or a cape, or null
  * @param crown what is on the head, or null; {@code helmet}: it is a head itself and sits round theirs
+ * @param ours  one of HCM's own: what CraftBridge Client draws on them is only for who has it
  */
-record Look(boolean slim, Map<Part, ItemStack> parts, Map<Part, ItemStack> arms, Map<Face, ItemStack> faces, String skirt, String wings, ItemStack crown, boolean helmet) {
+record Look(boolean slim, Map<Part, ItemStack> parts, Map<Part, ItemStack> arms, Map<Face, ItemStack> faces, String skirt, String waist,
+            Map<Part, Map<Toward, ItemStack>> puffs, Map<Part, Map<Toward, ItemStack>> lifted, String wings, ItemStack crown, boolean helmet, boolean ours) {
 
     /** A player, in their own skin. {@code pieces} are the Wardrobe's on chest, legs and feet ({@link Worn#ids}). */
     static Look of(Player p, Skin skin, Worn worn, String[] pieces) {
@@ -76,7 +82,8 @@ record Look(boolean slim, Map<Part, ItemStack> parts, Map<Part, ItemStack> arms,
         }
         ItemStack head = worn.head();
         String type = head == null ? "" : head.getType().name();
-        return new Look(slim, parts, arms, faces, worn.skirt(), worn.wings(), head, type.endsWith("_HEAD") || type.endsWith("_SKULL"));
+        return new Look(slim, parts, arms, faces, worn.skirt(), worn.skirt() + "_waist", Map.of(), Map.of(),
+                worn.wings(), head, type.endsWith("_HEAD") || type.endsWith("_SKULL"), false);
     }
 
     private static ItemStack tinted(Part part, boolean slim, int[] tints, List<String> words) {
@@ -97,8 +104,37 @@ record Look(boolean slim, Map<Part, ItemStack> parts, Map<Part, ItemStack> arms,
             parts.put(part, item(EmoteArt.part(part, who)));
         }
         String dress = skirted(who) ? "skirt_" + who.chest().substring(6) : null;
-        return new Look(who.slim(), parts, Map.of(), Map.of(), dress != null && names().contains(dress) ? dress : null, null,
-                who.head() ? item(who.headModel()) : null, false);
+        Map<Part, Map<Toward, ItemStack>> puffs = new EnumMap<>(Part.class);
+        Map<Part, Map<Toward, ItemStack>> lifted = new EnumMap<>(Part.class);
+        boolean sculpted = who.both(); // her arms are models, and so is what hangs on her
+        if (sculpted) {
+            for (Part part : Part.values()) {
+                if (part.arm()) {
+                    lifted.put(part, each(EmoteArt.part(part, who)));
+                    if (part == Part.ARM_R || part == Part.ARM_L) {
+                        puffs.put(part, each(EmoteArt.puff(part, who)));
+                    }
+                }
+            }
+        }
+        return new Look(who.slim(), parts, Map.of(), Map.of(), dress != null && names().contains(dress) ? dress : null,
+                sculpted ? EmoteArt.waist(who) : dress + "_waist", puffs, lifted, null, who.head() ? item(who.headModel()) : null, false, true);
+    }
+
+    private static Map<Toward, ItemStack> each(String arm) {
+        Map<Toward, ItemStack> out = new EnumMap<>(Toward.class);
+        for (Toward t : Toward.values()) {
+            out.put(t, item(t.of(arm)));
+        }
+        return out;
+    }
+
+    /** How far out the arms hang of somebody whose sleeves are in their hands (degrees). */
+    static final double ASIDE = 8;
+
+    /** How they stand: whoever holds something, and be it their sleeves, has their arms a little further out. */
+    Pose stands() {
+        return lifted.isEmpty() ? Pose.REST : Pose.REST.with(Joint.R_OUT, ASIDE).with(Joint.L_OUT, ASIDE);
     }
 
     /** Whether this one wears a wide skirt: she curtsies. */

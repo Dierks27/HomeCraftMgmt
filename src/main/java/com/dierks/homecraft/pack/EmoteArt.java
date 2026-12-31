@@ -13,6 +13,8 @@ import com.dierks.homecraft.people.People;
 import com.dierks.homecraft.people.Person;
 import com.dierks.homecraft.people.Regulars;
 
+import org.joml.Vector3f;
+
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -89,6 +91,43 @@ public final class EmoteArt {
     /** A part of one of {@link #PEOPLE}. */
     public static String part(Part p, Person who) {
         return "emote_" + who.id() + "_" + word(p);
+    }
+
+    /** Her sleeve's puff, for {@link People#THIMBLE}: with the upper arm. */
+    public static String puff(Part p, Person who) {
+        return part(p, who) + "_puff";
+    }
+
+    /** What hangs on her body: her waistband without its puffs. */
+    public static String waist(Person who) {
+        return "emote_" + who.id() + "_waist";
+    }
+
+    /**
+     * The game lights each side of an item as the one of the six directions it looks to most. An arm that is a model is there four
+     * times, and its sides count as if they looked half to its top, to its end, or round to their left or right: whichever is
+     * lightest as it is held ({@link Sculpt#lays}).
+     */
+    public enum Toward {
+        TOP(""), END("_end"), LEFT("_left"), RIGHT("_right");
+
+        private final String tail;
+
+        Toward(String tail) {
+            this.tail = tail;
+        }
+
+        /** The name of {@code arm}'s model for this. */
+        public String of(String arm) {
+            return arm + tail;
+        }
+
+        /** Which way a side counts as looking that looks {@code degrees} round the arm: 0 before it, 90 to its right. */
+        public Vector3f looks(double degrees) {
+            double a = Math.toRadians(this == LEFT ? degrees - 43 : this == RIGHT ? degrees + 43 : degrees);
+            float out = this == TOP ? 0.72f : this == END ? 0.79f : 1;
+            return new Vector3f((float) Math.sin(a) * out, this == TOP ? 0.69f : this == END ? -0.61f : 0, (float) -Math.cos(a) * out);
+        }
     }
 
     private static String word(Part p) {
@@ -274,6 +313,23 @@ public final class EmoteArt {
             out.add(new PackFile(ClubModels.itemPath(name), utf8("{" + model + "}\n"), name, What.NAME));
         }
 
+        /** A painted model with its lit parts in one item, each stood up by the item itself. */
+        void sculpt(String name, String sheet, Sculpt s, Toward to) {
+            StringBuilder all = new StringBuilder(one(name));
+            model(name, s.json(texture(sheet), s.rest(to)));
+            for (Sculpt.Lay l : s.lays(to)) {
+                model(name + l.tail(), s.json(texture(sheet), l));
+                String one = one(name + l.tail());
+                all.append(',').append(one, 0, one.length() - 1).append(",\"transformation\":").append(Sculpt.upright(l.by())).append('}');
+            }
+            item(name, "\"model\":{\"type\":\"minecraft:composite\",\"models\":[" + all + "]}");
+        }
+
+        void sheet(String name, Sculpt s) {
+            out.add(new PackFile(texturePath(name), s.png(), null, What.PATH));
+            out.add(new PackFile(texturePath(name + "_paint"), s.paintPng(), null, What.PATH));
+        }
+
         void picture(String name, int[] px, int w, int h) {
             out.add(new PackFile(texturePath(name), DressArt.png(px, w, h), null, What.PATH));
         }
@@ -370,7 +426,13 @@ public final class EmoteArt {
         String chest = layer(f, there, made, "humanoid", who.chest());
         String legs = layer(f, there, made, "humanoid_leggings", who.legs());
         String feet = layer(f, there, made, "humanoid", who.feet());
+        if (who.both()) {
+            sculpted(f, who);
+        }
         for (Part p : Part.values()) {
+            if (who.both() && arm(p)) {
+                continue;
+            }
             Limb l = limb(p, who.slim());
             Model m = new Model().wrap(l, right(p), skin, skin(p, who.slim(), false), 0, true)
                     .wrap(l, right(p), skin, skin(p, who.slim(), true), p == Part.HEAD ? 0.5 : 0.25, false);
@@ -387,6 +449,32 @@ public final class EmoteArt {
             f.model(part(p, who), m.json());
             f.item(part(p, who), "\"model\":" + one(part(p, who)));
         }
+    }
+
+    /** Lady Thimble's arms, which are no part of her skin, and what CraftBridge Client draws on her body. */
+    private static void sculpted(Files f, Person who) {
+        Sculpt waist = ThimbleArt.body(false);
+        f.sheet(waist(who), waist);
+        f.sculpt(waist(who), waist(who), waist, Toward.TOP);
+        for (Part p : new Part[]{Part.ARM_R, Part.ARM_L, Part.FORE_R, Part.FORE_L}) {
+            boolean upper = p == Part.ARM_R || p == Part.ARM_L;
+            for (Toward to : Toward.values()) {
+                boolean end = to == Toward.END;
+                arm(f, part(p, who), who, upper ? "upper" : "fore", upper ? ThimbleGown.upper(right(p)) : ThimbleGown.fore(end), right(p), to);
+                if (upper) {
+                    arm(f, puff(p, who), who, "puff", ThimbleGown.puff(right(p), end), right(p), to);
+                }
+            }
+        }
+    }
+
+    /** One of them; both sides have one sheet, and all but the one with the narrower lace. */
+    private static void arm(Files f, String name, Person who, String what, Sculpt s, boolean right, Toward to) {
+        String sheet = "emote_" + who.id() + "_" + what + (to == Toward.END ? "_end" : "");
+        if (right && (to == Toward.TOP || to == Toward.END)) {
+            f.sheet(sheet, s);
+        }
+        f.sculpt(to.of(name), sheet, s, to);
     }
 
     /** A layer of somebody's clothes as a picture here; null when they have none. */

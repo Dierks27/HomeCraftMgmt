@@ -19,6 +19,7 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Draws somebody of ours in a pose, without the game: the pictures of the emotes' screen. Every dot of the skin is a little
@@ -54,7 +55,7 @@ final class EmotePainter {
             case WAVE -> new Shot(12, 0, 9, 75, 0, 0, 0x7FC4F0);
             case CLAP -> new Shot(10, 0, 9.5, 85, 0, 0, 0xB5D86B);
             case BOW -> new Shot(15, 42, 7, -22, -8, 0, 0xC7A4E8);
-            case CURTSY -> new Shot(26, 0, 6.9, -18, 0, 0, 0xC7A4E8);
+            case CURTSY -> new Shot(26, 0, 8, 14, 0, 0, 0xA9E3BE);
             case TWIRL -> new Shot(14, -125, 6.4, -30, 0, 0, 0xF7A8D8);
             case DANCE -> new Shot(51, 0, 7.2, -14, 0, 0, 0x8ED6C4);
             case LAUGH -> new Shot(8, 16, 10.5, 118, -6, 0, 0xF6D56A);
@@ -80,11 +81,9 @@ final class EmotePainter {
         List<Square> all = new ArrayList<>();
         Pose pose = EmoteStills.at(e, s.tick());
         double feet = N + s.under();
-        put(all, e == Emote.CURTSY ? People.THIMBLE : Regulars.PIP, pose, s.yaw(), 8, N / 2.0 + s.aside(), feet, s.scale(),
+        // looked at a little from above; but she bows her head, and it is her face one is to see
+        put(all, e == Emote.CURTSY ? People.THIMBLE : Regulars.PIP, pose, s.yaw(), e == Emote.CURTSY ? -8 : 8, N / 2.0 + s.aside(), feet, s.scale(),
                 s.apart() / 2, 0, e == Emote.LAUGH || e == Emote.CHEER || e == Emote.DANCE);
-        if (e == Emote.CURTSY) {
-            skirt(all, pose, 8, N / 2.0, feet, s.scale());
-        }
         if (s.apart() > 0) {
             put(all, Regulars.WREN, pose, s.yaw(), 8, N / 2.0 + s.aside(), feet, s.scale(), -s.apart() / 2, 180, false);
         }
@@ -128,7 +127,13 @@ final class EmotePainter {
         Quaternionf own = new Quaternionf().rotateY((float) Math.toRadians(turn));
         Quaternionf view = new Quaternionf().rotateX((float) Math.toRadians(pitch)).rotateY((float) Math.toRadians(180 + yaw));
         Vector3f sun = new Vector3f(0.25f, 0.75f, 0.6f);
+        if (who.both()) {
+            sculpted(all, made, pose, own, back, view, sun, cx, cy, scale);
+        }
         pose.parts(who.slim()).forEach((part, place) -> {
+            if (who.both() && part.name().matches("(ARM|FORE)_.")) {
+                return; // models, as above
+            }
             Limb l = EmoteArt.limb(part, who.slim());
             double x0 = l.x;
             double x1 = x0 + l.wide;
@@ -184,31 +189,29 @@ final class EmotePainter {
         };
     }
 
-    /** Lady Thimble's skirt, held out: a bell with folds. In the game it is a model of its own. */
-    private static void skirt(List<Square> all, Pose pose, double pitch, double cx, double cy, double scale) {
-        Place body = pose.parts(true).get(Part.BODY);
-        Vector3f hip = body.turn().transform(new Vector3f(0, -11, 0)).add(body.at());
-        Quaternionf view = new Quaternionf().rotateX((float) Math.toRadians(pitch)).rotateY((float) Math.PI);
-        int folds = 28;
-        int rows = 11;
-        for (int i = 0; i < folds; i++) {
-            for (int j = 0; j < rows; j++) {
-                double[] x = new double[4];
-                double[] y = new double[4];
-                double near = 0;
-                for (int c = 0; c < 4; c++) {
-                    double a = 2 * Math.PI * (i + (c == 1 || c == 2 ? 1 : 0)) / folds;
-                    double k = (j + (c > 1 ? 1 : 0)) / (double) rows;
-                    double r = 4.6 + 8.4 * Math.sqrt(k);
-                    Vector3f p = new Vector3f((float) (hip.x + r * 1.15 * Math.cos(a)), (float) (hip.y * (1 - k) + 0.6 * k),
-                            (float) (hip.z + r * 0.9 * Math.sin(a)));
-                    view.transform(p);
-                    x[c] = cx + p.x * scale;
-                    y[c] = cy - p.y * scale;
-                    near += p.z;
+    /** What of Lady Thimble is models: hair and wreath, gown, sleeves, hands; as {@code emote.Body} hangs them on her. */
+    private static void sculpted(List<Square> all, PeopleArt.Made made, Pose pose, Quaternionf own, double back, Quaternionf view,
+                                 Vector3f sun, double cx, double cy, double scale) {
+        Map<Part, Place> parts = pose.parts(true);
+        Place body = parts.get(Part.BODY);
+        List<Map.Entry<Sculpt, Place>> hung = new ArrayList<>(List.of(Map.entry(made.head(), parts.get(Part.HEAD)),
+                Map.entry(ThimbleArt.body(false), Pose.waist(body)), Map.entry(ThimbleGown.skirt(), pose.skirt(body))));
+        for (boolean right : new boolean[]{true, false}) {
+            Place arm = parts.get(right ? Part.ARM_R : Part.ARM_L);
+            hung.add(Map.entry(ThimbleGown.upper(right), arm));
+            hung.add(Map.entry(ThimbleGown.puff(right, false), arm));
+            hung.add(Map.entry(ThimbleGown.fore(false), parts.get(right ? Part.FORE_R : Part.FORE_L)));
+        }
+        for (Map.Entry<Sculpt, Place> h : hung) {
+            for (Sculpt.Dot d : h.getKey().dots()) {
+                Square q = square(d.at(), h.getValue(), own, back, view, sun, cx, cy, scale, d.rgb());
+                double round = 0; // its back isn't drawn
+                for (int i = 0; i < 4; i++) {
+                    round += q.x[i] * q.y[(i + 1) % 4] - q.x[(i + 1) % 4] * q.y[i];
                 }
-                int rgb = j == rows - 1 ? 0xF6E3F2 : i % 2 == 0 ? 0xB06FD0 : 0xC58AE0;
-                all.add(new Square(x, y, near, rgb));
+                if (round > 0) {
+                    all.add(d.lit() ? new Square(q.x, q.y, q.near, d.rgb()) : q);
+                }
             }
         }
     }

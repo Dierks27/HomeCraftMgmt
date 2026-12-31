@@ -1,0 +1,1163 @@
+package com.dierks.homecraft.football.tv;
+
+import com.dierks.homecraft.football.Play;
+import com.dierks.homecraft.football.Play.Extra;
+import com.dierks.homecraft.football.Play.Kind;
+import com.dierks.homecraft.football.Play.Side;
+import com.dierks.homecraft.football.feed.Man;
+import com.dierks.homecraft.football.feed.Team;
+import com.dierks.homecraft.football.show.Body;
+import com.dierks.homecraft.football.show.Cue;
+import com.dierks.homecraft.football.show.Frame;
+import com.dierks.homecraft.football.show.Show;
+import com.dierks.homecraft.pack.FootballArt;
+import com.dierks.homecraft.pack.FootballArt.Pose;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * The television picture of one play: what is where on the screen at any moment of its {@link Show}, as a broadcast shows it
+ * from the side line. Grass, lines and crowd slide by under the camera ({@link Lens}) and end at the screen's edges, the
+ * twenty-two stand before each other by who is nearer, the score runs along the foot, and the play's own sentence comes when
+ * the play is over. Nothing of how a play ends is on the screen before that: not the score, not a name.
+ *
+ * <p>Pure: no server, no entities. A fixed list of {@link Slot}s, so whoever draws it needs one thing for each and moves it.
+ */
+public final class Picture {
+
+    static final double WIDE = Lens.WIDE;
+    static final double HIGH = Lens.HIGH;
+    /** The top of the score strip. */
+    static final double STRIP = 0.76;
+    /** What slides goes this far under the screen's frame on either side. */
+    static final double UNDER = 0.1;
+    /** Behind the far side line: the foot of the wall before the crowd, and the crowd's. */
+    private static final double WALL = Lens.FAR + 0.17;
+    private static final double CROWD = Lens.FAR + 0.3;
+
+    // how far before the wall the layers are; a footballer nearer to the camera is before one farther off
+    private static final double GRASS = 0.112;
+    private static final double LAYER = 0.0025;
+    private static final double MEN = 0.13;
+    private static final double MEN_DEEP = 0.04;
+    // a head is held a hair nearer than its man: whatever must never be covered is before that
+    private static final double BALL = 0.187;
+    private static final double TAG = 0.19;
+    private static final double BAND = 0.193;
+
+    private static final int BLUE = 0x2F6BFF;
+    private static final int YELLOW = 0xFFE030;
+    /** The mark under the one with the ball. */
+    private static final int SOFT = 0xF4E27A;
+    private static final int DARK = 0x14171C;
+    private static final int PANEL = 0x23282F;
+
+    private static final int STRIPES = 8;
+    private static final int LINES = 15;
+    private static final int TENS = 8;
+    /** A footballer's letters to a yard of the picture: a good quarter bigger than life, or nobody would see him. */
+    private static final double MAN = 7.2;
+    /**
+     * The one with the ball, and who has hold of him, are drawn as if they stood so many yards nearer: a man hides whoever is
+     * less than nine yards behind him. Of these few he himself is the first.
+     */
+    private static final double STAR = 9;
+    private static final double FIRST = 2.4;
+    /** His height on the screen in yards. */
+    private static final double TALL = 2.95;
+    /** The wave in the stands: yards a second, yards from one to the next, and how many of them are up. */
+    private static final double WAVE = 27;
+    private static final int WAVE_LONG = 85;
+    private static final int WAVE_WIDE = 11;
+
+    private final List<Slot> all = new ArrayList<>();
+    private final Slot grass = slot("grass");
+    private final Slot nearEdge = slot("near edge");
+    private final Slot nearLine = slot("near line");
+    private final Slot farLine = slot("far line");
+    private final Slot farEdge = slot("far edge");
+    private final Slot wall = slot("wall");
+    private final Slot stand = slot("stand");
+    private final Slot[] stripes = slots("stripe", STRIPES);
+    private final Slot[] benches = slots("bench", 4);
+    private final Slot[] zones = slots("end zone", 2);
+    private final Slot[] zoneNames = slots("end zone name", 2);
+    private final Slot[] lines = slots("line", LINES);
+    private final Slot[] tens = slots("ten yards", TENS);
+    private final Slot[] crowds = slots("crowd", TENS);
+    private final Slot scrimmage = slot("scrimmage");
+    private final Slot first = slot("first down");
+    private final Slot[] markers = slots("marker", 2);
+    private final Slot[] goals = slots("goal", 2);
+    private final Slot ring = slot("ring");
+    private final Slot shadow = slot("shadow");
+    private final Slot[] men = slots("man", Show.MEN);
+    private final Slot[] referees = slots("referee", Referees.MEN);
+    private final Slot flag = slot("flag");
+    private final Slot flagMan = slot("flag runner");
+    private final Slot[] trail = slots("trail", 4);
+    private final Slot ball = slot("ball");
+    private final Slot tag = slot("name");
+    private final Slot arrow = slot("arrow");
+    private final Slot weather = slot("weather");
+
+    private final Slot strip = slot("strip");
+    private final Slot[] sides = slots("side", 2);
+    private final Slot[] names = slots("side name", 2);
+    private final Slot[] scores = slots("score", 2);
+    private final Slot[] has = slots("has the ball", 2);
+    private final Slot clock = slot("clock");
+    private final Slot downPlate = slot("down plate");
+    private final Slot down = slot("down");
+    private final Slot spot = slot("spot");
+    private final Slot band = slot("band");
+    private final Slot words = slot("words");
+
+    private final Team home;
+    private final Team away;
+    private final Kit homeKit;
+    private final Kit awayKit;
+    private final Kit visitors;
+
+    private Play play;
+    private Show show;
+    private Lens lens;
+    private Referees judges;
+    private Sky sky = Sky.DAY;
+    private Cast cast = Cast.NOBODY;
+    /** When each man sets out for his place and is who he is in this play; before it he is who he was. */
+    private double[] sets = new double[Show.MEN];
+    private Party party;
+    private int homeBefore;
+    private int awayBefore;
+    /** How far each man has run by every {@link #STEP}, yards: his legs go by it. */
+    private float[][] run;
+    /** How far his legs have gone by every {@link #STEP}, as {@link Pose#run} counts it, and whether he goes at all or stands. */
+    private float[][] legs;
+    private boolean[][] goes;
+    /** Which way his body and his head look by every {@link #STEP}. */
+    private Ways ways;
+    /** Who has the ball, or had it last, by every {@link #STEP}. */
+    private Side[] having;
+    /** Did they make it, and may start again from the first down? */
+    private boolean firstDown;
+    private static final double STEP = 0.05;
+    /** So long after the whistle the sentence comes, seconds. */
+    private static final double LOOKS = 0.6;
+    /** So long the camera takes to make room for the sentence, seconds. */
+    private static final double ROOM = 0.4;
+    private final Frame frame = new Frame();
+    private final Frame early = new Frame();
+
+    public Picture(Team home, Team away) {
+        this.home = home;
+        this.away = away;
+        this.homeKit = Kit.home(home);
+        this.visitors = Kit.home(away);
+        this.awayKit = visitors.visiting();
+    }
+
+    private Slot slot(String name) {
+        Slot s = new Slot(name);
+        all.add(s);
+        return s;
+    }
+
+    private Slot[] slots(String name, int n) {
+        Slot[] out = new Slot[n];
+        for (int i = 0; i < n; i++) {
+            out[i] = slot(name + " " + i);
+        }
+        return out;
+    }
+
+    /** Everything there ever is on the screen, always the same list. */
+    public List<Slot> slots() {
+        return Collections.unmodifiableList(all);
+    }
+
+    /** The light and the weather of the show. */
+    public void sky(Sky now) {
+        sky = now;
+    }
+
+    /** What {@link #play(Ready)} needs, worked out beforehand (a thing for the background). */
+    public record Ready(Play play, Show show, int homeBefore, int awayBefore, Lens lens, float[][] run, float[][] legs, boolean[][] goes, Ways ways, Referees referees, Side[] having,
+            boolean firstDown, Cast cast, double[] sets, Party party) {
+
+        /** Do they come from where the play before left them? */
+        boolean walks() {
+            return !cutAtOnce(show);
+        }
+    }
+
+    /** What stays from one play to the next: where the camera looks and where the referees stand. */
+    record End(double[] lens, double[][] referees) {
+
+        static End of(Play play, Show show, End last) {
+            boolean cut = last == null || cutAtOnce(show);
+            return new End(new Lens(play, show, cut ? null : last.lens).end(), new Referees(play, show, cut ? null : last.referees).end());
+        }
+    }
+
+    /** Is everybody somewhere else as soon as it begins, instead of walking there? */
+    private static boolean cutAtOnce(Show show) {
+        return !show.cues().isEmpty() && show.cues().getFirst().what() == Cue.What.CUT && show.cues().getFirst().t() <= 0;
+    }
+
+    public static Ready ready(Play play, Show show, int homeBefore, int awayBefore) {
+        return ready(play, show, homeBefore, awayBefore, false);
+    }
+
+    public static Ready ready(Play play, Show show, int homeBefore, int awayBefore, boolean firstDown) {
+        return ready(play, show, homeBefore, awayBefore, firstDown, Cast.NOBODY, null);
+    }
+
+    /**
+     * Makes a play ready for the screen. The score before it is what the strip says until it is over, and only then it tells
+     * of the first down.
+     *
+     * @param last how the play before left the screen, or null
+     */
+    static Ready ready(Play play, Show show, int homeBefore, int awayBefore, boolean firstDown, Cast cast, End last) {
+        int n = (int) Math.ceil(show.length() / STEP) + 1;
+        float[][] run = new float[Show.MEN][n];
+        float[][] legs = new float[Show.MEN][n];
+        Frame f = new Frame();
+        double[] x = new double[Show.MEN];
+        double[] z = new double[Show.MEN];
+        double[] fromX = new double[Show.MEN];
+        double[] fromZ = new double[Show.MEN];
+        double[] sets = new double[Show.MEN];
+        double[] most = new double[Show.MEN];
+        double[] goesMost = new double[Show.MEN];
+        Ways ways = new Ways(Show.MEN, n);
+        Side[] having = new Side[n];
+        for (int k = 0; k < n; k++) {
+            show.at(k * STEP, f);
+            boolean held = k * STEP >= show.snapAt() && f.holder >= 0;
+            having[k] = held ? f.holder < Show.MEN / 2 ? Side.HOME : Side.AWAY : k == 0 ? play.offense() : having[k - 1];
+            for (int i = 0; i < Show.MEN; i++) {
+                double step = k == 0 ? 0 : Math.hypot(f.x[i] - x[i], f.z[i] - z[i]);
+                step = step > 1.5 ? 0 : step;
+                run[i][k] = (k == 0 ? 0 : run[i][k - 1]) + (float) step;
+                legs[i][k] = (k == 0 ? i * 0.7f : legs[i][k - 1]) + (float) (step * pace(step / STEP));
+                ways.put(i, k, f.heading[i], f.head[i]);
+                x[i] = f.x[i];
+                z[i] = f.z[i];
+                if (k == 0) {
+                    fromX[i] = x[i];
+                    fromZ[i] = z[i];
+                }
+                if (step > most[i] && k * STEP < show.snapAt() && f.body[i] != Body.DOWN) {
+                    most[i] = step;
+                    goesMost[i] = k * STEP;
+                }
+                if (sets[i] == (k - 1) * STEP && k * STEP < show.snapAt() && !cutAtOnce(show)
+                        && (f.body[i] == Body.DOWN || Math.hypot(x[i] - fromX[i], z[i] - fromZ[i]) < 0.8)) {
+                    sets[i] = k * STEP;
+                }
+            }
+        }
+        for (int i = 0; i < Show.MEN; i++) {
+            if (sets[i] > show.snapAt() - 2 * STEP) { // he hardly has to move: then while he moves, not in his stance
+                sets[i] = goesMost[i];
+            }
+        }
+        boolean[][] goes = new boolean[Show.MEN][n];
+        for (int i = 0; i < Show.MEN; i++) {
+            for (int k = 0; k < n; k++) {
+                int from = Math.max(0, k - 2);
+                int to = Math.min(n - 1, k + 2);
+                double speed = to == from ? 0 : (run[i][to] - run[i][from]) / ((to - from) * STEP);
+                goes[i][k] = speed > (k > 0 && goes[i][k - 1] ? Referees.STANDS * 0.7 : Referees.STANDS);
+            }
+        }
+        boolean cut = last == null || cutAtOnce(show);
+        return new Ready(play, show, homeBefore, awayBefore, new Lens(play, show, cut ? null : last.lens), run, legs, goes, ways,
+                new Referees(play, show, cut ? null : last.referees), having, firstDown, cast, sets, new Party(play, show));
+    }
+
+    /** The slower a man goes the shorter his steps: so many times quicker do his legs move for a yard than in a run. */
+    static double pace(double speed) {
+        return 1 + 1.5 * Math.max(0, Math.min(1, (4.5 - speed) / 3.7));
+    }
+
+    public void play(Ready r) {
+        play = r.play;
+        show = r.show;
+        lens = r.lens;
+        run = r.run;
+        legs = r.legs;
+        goes = r.goes;
+        ways = r.ways;
+        judges = r.referees;
+        having = r.having;
+        firstDown = r.firstDown;
+        homeBefore = r.homeBefore;
+        awayBefore = r.awayBefore;
+        cast = r.cast;
+        sets = r.sets;
+        party = r.party;
+    }
+
+    // ---- a moment ----------------------------------------------------------------------------------------------------
+
+    private double mid;
+    private double s;
+    /**
+     * Everything glides after the camera by about this, seconds. Letters change at once, though: which yards there are is
+     * asked of the picture as it is seen, or a new one would flash up outside the frame.
+     */
+    private static final double LAG = 0.08;
+    private double shownMid;
+    /** Up the screen to a yard across the field, just now. */
+    private double across = Lens.ACROSS;
+
+    /** Along the screen, for a yard line. */
+    private double sx(double x) {
+        return WIDE / 2 + (x - mid) * s;
+    }
+
+    /** Up the screen, for a spot on the grass (yards from the middle of the field, the camera's side positive). */
+    private double sy(double z) {
+        return Lens.FAR - (z + Lens.HALF) * across;
+    }
+
+    /** Fills every slot with the moment {@code t} seconds into the show; after its end everything stays, the sentence too. */
+    public void at(double t) {
+        look(t, frame);
+        mid = lens.middle(t);
+        s = lens.yard(t);
+        shownMid = lens.middle(t, LAG);
+        across = lens.across(t) * (1 - room(t) / (Lens.FAR - STRIP));
+        field(t);
+        marks(t);
+        men(t);
+        flag(t);
+        referees(t);
+        ball(t);
+        weather(t);
+        strip(t);
+        sentence(t);
+    }
+
+    /** A moment of the show, and what the one who scored does with the ball after it. */
+    private void look(double t, Frame into) {
+        show.at(t, into);
+        party.spike(t, into);
+    }
+
+    private void field(double t) {
+        double near = sy(Lens.HALF);
+        across(grass, STRIP, Lens.FAR + 0.03, 0, sky.green); // a little under the line, or the black wall shows between them
+        across(nearEdge, Math.min(STRIP, near - 0.3), near, 5, sky.edge);
+        across(nearLine, near - 0.06, near, 6, sky.line);
+        across(farLine, Lens.FAR, Lens.FAR + 0.05, 6, sky.line);
+        across(farEdge, Lens.FAR + 0.05, WALL, 0, sky.edge);
+        across(wall, WALL, CROWD, 1, sky.wall);
+        across(stand, CROWD, HIGH + 0.02, 0, 0x23272F);
+        double left = mid - WIDE / 2 / s;
+        double right = mid + WIDE / 2 / s;
+        for (Slot o : stripes) {
+            o.off();
+        }
+        for (int i = (int) Math.floor(left / 10) - 1; i * 10 < right; i++) { // every second five yards is lighter
+            if (i >= 0 && i < 10) {
+                Slot o = stripes[Math.floorMod(i, STRIPES)];
+                rect(o, sx(i * 10), sx(i * 10 + 5), near, Lens.FAR, 1, sky.lightGreen, i);
+            }
+        }
+        for (Slot o : lines) {
+            o.off();
+        }
+        for (int i = Math.max(-2, (int) Math.floor(left / 5)); i <= 22 && i * 5 <= right + 1; i++) {
+            if (i == -1 || i == 21) {
+                continue;
+            }
+            boolean edge = i <= 0 || i >= 20; // the goal lines and the end lines
+            double half = edge ? 0.028 : 0.014;
+            rect(lines[Math.floorMod(i, LINES)], sx(i * 5) - half, sx(i * 5) + half, near, Lens.FAR, 4, sky.line, i);
+        }
+        for (int e = 0; e < 2; e++) {
+            double x = e == 0 ? -10 : 100;
+            rect(zones[e], sx(x), sx(x + 10), near, Lens.FAR, 2, homeKit.shirt(), 0);
+            String name = home.name().toUpperCase(java.util.Locale.ROOT);
+            Slot o = zoneNames[e];
+            double middle = sx(x + 5);
+            // it can't be cut at the screen's edge: a little of it hides behind the frame, and it comes up out of the paint
+            double there = Math.min(1, (WIDE / 2 + 0.22 - 2.2 * s - Math.abs(middle - WIDE / 2)) / 0.7);
+            if (there > 0) {
+                // read from the field's middle: the left one turned to the right, the right one to the left
+                double points = Fonts.wide(name);
+                double foot = Math.max(STRIP, near); // the near line may lie under the strip
+                double long_ = Math.min((Lens.FAR - foot) * 0.9, points * 1.05 * across);
+                o.on = true;
+                o.which = 0;
+                o.turn = e == 0 ? 90 : -90;
+                o.x = middle + (e == 0 ? 1 : -1) * 4.4 / 7 * 5.5 * s; // the foot of the row: its letters stand two points over it, seven high
+                o.y = (Lens.FAR + foot) / 2;
+                o.w = 4.4 * s / 7 * 40;
+                o.h = long_ / points * 40;
+                o.deep = deep(3);
+                int in = Kit.apart(homeKit.second(), homeKit.shirt()) > 200 ? homeKit.second() : Kit.ink(homeKit.shirt());
+                int rgb = blend(homeKit.shirt(), in, Math.ceil(there * 8) / 8);
+                if (!(o.look instanceof Look.Words w) || w.rgb() != rgb) {
+                    o.look = new Look.Words(name, rgb, 0, false);
+                }
+            } else {
+                o.off();
+            }
+        }
+        for (int i = 0; i < TENS; i++) {
+            tens[i].off();
+            crowds[i].off();
+        }
+        for (int ten = (int) Math.floor((left - 7) / 10); ten * 10 - 7 < right; ten++) {
+            letters(tens[Math.floorMod(ten, TENS)], ten, GRASSES, t);
+            letters(crowds[Math.floorMod(ten, TENS)], ten, PEOPLE, t);
+        }
+        for (int i = 0; i < benches.length; i++) { // the hosts' bench, and the visitors'
+            benches[i].off();
+            letters(benches[i], i < 2 ? 3 + i : 4 + i, i < 2 ? HOSTS : GUESTS, t);
+        }
+    }
+
+    private static int blend(int from, int to, double much) {
+        int out = 0;
+        for (int by = 0; by <= 16; by += 8) {
+            int a = from >> by & 255;
+            out |= (int) Math.round(a + ((to >> by & 255) - a) * much) << by;
+        }
+        return out;
+    }
+
+    // what a row of letters is
+    private static final int GRASSES = 0;
+    private static final int PEOPLE = 1;
+    private static final int HOSTS = 2;
+    private static final int GUESTS = 3;
+
+    /** Ten yards of small marks (or of the crowd, or a bench) round a yard line, each yard a letter, none past the screen's edge. */
+    private void letters(Slot o, int ten, int kind, double t) {
+        boolean crowd = kind != GRASSES;
+        int from = ten * 10 - 5;
+        if (!crowd && (from >= 110 || from + 10 <= -10)) {
+            return;
+        }
+        StringBuilder b = new StringBuilder();
+        StringBuilder over = new StringBuilder(crowd ? String.valueOf(FootballArt.BACK_TEN) : "");
+        int seen = 0;
+        int jump = crowd && kind != PEOPLE && party.cheers(kind == HOSTS ? Side.HOME : Side.AWAY, t) ? 1 + ((int) (t * 3.4) + ten & 1) : 0;
+        double half = (WIDE / 2 + 0.125) / s;
+        for (int yard = from; yard < from + 10; yard++) {
+            boolean there = Math.abs(yard + 0.5 - shownMid) < half
+                    && (crowd || yard >= -10 && yard < 110);
+            if (there) {
+                b.append(kind == PEOPLE ? FootballArt.crowd(yard, up(yard, t)) : crowd ? FootballArt.bench(yard, false, jump) : yard < 0 || yard >= 100 ? FootballArt.bare(yard) : FootballArt.grass(yard)).append(FootballArt.CLOSE);
+                if (crowd) {
+                    over.append(kind == PEOPLE ? FootballArt.fans(yard, up(yard, t)) : FootballArt.bench(yard, true, jump)).append(FootballArt.CLOSE);
+                }
+                seen++;
+            } else {
+                b.append(FootballArt.EMPTY_YARD);
+                over.append(crowd ? String.valueOf(FootballArt.EMPTY_YARD) : "");
+            }
+        }
+        if (seen == 0) {
+            return;
+        }
+        int number = Math.min(ten, 10 - ten);
+        boolean written = !crowd && number >= 1 && Math.abs(sx(ten * 10) - WIDE / 2) < WIDE / 2 - 0.3;
+        o.on = true;
+        o.which = ten;
+        o.turn = 0;
+        o.x = sx(ten * 10);
+        o.w = s * 40 / (FootballArt.YARD / 2.0);
+        if (kind == HOSTS || kind == GUESTS) {
+            o.y = Lens.FAR + 0.05;
+            o.h = o.w;
+            o.deep = deep(3);
+        } else if (crowd) {
+            o.y = CROWD;
+            o.h = (HIGH + 0.02 - o.y) * 40 / (FootballArt.CROWD_HIGH / 2.0);
+            o.deep = deep(2);
+        } else {
+            o.y = sy(Lens.HALF);
+            o.h = 2 * Lens.HALF * across * 40 / (FootballArt.GRASS_HIGH / 2.0);
+            o.deep = deep(5);
+        }
+        o.look = new Look.Drawn(b.toString(), kind == PEOPLE ? sky.stands : crowd ? 0xFFFFFF : sky.grass, over.toString(), kind == GUESTS ? awayKit.shirt() : kind == HOSTS ? homeKit.shirt() : dim(homeKit.shirt(), sky.stands), 40,
+                written ? number + " 0" : "", sky.line);
+    }
+
+    /** Is the crowd over that yard on its feet: for a score of the home team, or because the wave comes by in a break? */
+    private boolean up(int yard, double t) {
+        if (party.cheers(Side.HOME, t)) {
+            return ((int) (t * 3.2) + (yard * 7 >> 1) & 1) == 0 || (yard * 13 & 7) == 0;
+        }
+        boolean rests = play.kind() == Kind.TIMEOUT || play.kind() == Kind.PERIOD;
+        return rests && t > 0 && Math.floorMod((int) Math.floor(yard + 40 - t * WAVE), WAVE_LONG) < WAVE_WIDE;
+    }
+
+    private static int dim(int rgb, int by) {
+        int out = 0;
+        for (int s = 0; s <= 16; s += 8) {
+            out |= (rgb >> s & 255) * (by >> s & 255) / 255 << s;
+        }
+        return out;
+    }
+
+    private double deep(int layer) {
+        return GRASS + layer * LAYER;
+    }
+
+    private void across(Slot o, double y0, double y1, int layer, int rgb) {
+        rect(o, -UNDER, WIDE + UNDER, y0, y1, layer, rgb, 0);
+    }
+
+    /** A plain rectangle on the grass, ending at the screen's edges; none when nothing of it is seen. */
+    private void rect(Slot o, double x0, double x1, double y0, double y1, int layer, int rgb, int which) {
+        double a = Math.max(-UNDER, x0);
+        double b = Math.min(WIDE + UNDER, x1);
+        if (b - a < 0.004) {
+            o.off();
+            return;
+        }
+        plain(o, a, b, Math.max(y0, STRIP - 0.05), y1, deep(layer), rgb, which);
+    }
+
+    private static void plain(Slot o, double x0, double x1, double y0, double y1, double deep, int rgb, int which) {
+        o.on = y1 > y0;
+        o.which = which;
+        o.x = x0;
+        o.w = x1 - x0;
+        o.y = y0;
+        o.h = y1 - y0;
+        o.deep = deep;
+        if (!(o.look instanceof Look.Plain p) || p.rgb() != rgb) {
+            o.look = new Look.Plain(rgb);
+        }
+    }
+
+    /** Is a moment part of the extra point's own little scene? */
+    private boolean extra(double t) {
+        return show.extraAt() >= 0 && t >= show.extraAt();
+    }
+
+    /** The blue and the yellow line, and the goals. */
+    private void marks(double t) {
+        double near = sy(Lens.HALF);
+        int way = play.offense().way();
+        boolean downs = play.down() > 0 && play.kind().acted() && !extra(t);
+        double to = play.x0() + way * play.togo();
+        if (downs) {
+            rect(scrimmage, sx(play.x0()) - 0.022, sx(play.x0()) + 0.022, near, Lens.FAR, 7, BLUE, 0);
+        } else {
+            scrimmage.off();
+        }
+        boolean kick = play.kind() == Kind.PUNT || play.kind() == Kind.FIELD_GOAL; // nobody wants to come that far then
+        if (downs && !kick && play.togo() > 0 && to > 0.5 && to < 99.5) {
+            rect(first, sx(to) - 0.026, sx(to) + 0.026, near, Lens.FAR, 7, YELLOW, 0);
+        } else {
+            first.off();
+        }
+        for (int i = 0; i < 2; i++) { // the orange stakes beside it, at the far side line and at ours
+            Slot o = markers[i];
+            o.on = first.on && inside(sx(to)) && !under(near);
+            o.x = sx(to);
+            o.y = i == 0 ? Lens.FAR + 0.03 : near - 0.02;
+            o.w = o.h = 5 * s;
+            o.deep = i == 0 ? MEN - LAYER / 2 : MEN + MEN_DEEP + LAYER;
+            o.look = drawn(FootballArt.MARKER, FootballArt.MARKER_W / 2.0, "\u25CF", 0xFF8A1E);
+        }
+        for (int e = 0; e < 2; e++) {
+            Slot o = goals[e];
+            double x = sx(e == 0 ? -10 : 110);
+            if (Math.abs(x - WIDE / 2) > WIDE / 2 - 0.12) {
+                o.off();
+                continue;
+            }
+            o.on = true;
+            o.x = x;
+            o.w = s * 40 / (FootballArt.YARD / 2.0);
+            o.h = o.w * 0.86;
+            o.y = sy(0);
+            o.deep = MEN + MEN_DEEP / 2;
+            o.look = new Look.Drawn(String.valueOf(e == 0 ? FootballArt.GOAL_LEFT : FootballArt.GOAL_RIGHT), 0xFFFFFF, FootballArt.GOAL_W / 2.0, "Y", 0xFFD23C);
+        }
+    }
+
+    // ---- the players and the ball ------------------------------------------------------------------------------------
+
+    private static double deepOf(double z) {
+        return MEN + MEN_DEEP * Math.max(0, Math.min(1, (z + 28) / 68));
+    }
+
+    /** Nobody's head or hands over the screen's upper edge. */
+    private static double below(Slot o, double y, Pose pose) {
+        double high = switch (pose) {
+            case CROSS -> 20.5;
+            case UP0, UP1, UP2, UP3, UP4, UP5, UP6, UP7, JOY0, JOY1, JOY_BALL0, JOY_BALL1, CATCH, DANCE0, DANCE1 -> 19.5;
+            default -> 16;
+        };
+        return Math.min(y, HIGH + 0.08 - high / 40 * o.h);
+    }
+
+    /** Does a man standing there have even his helmet under the score strip? */
+    private static boolean under(double y) {
+        return y < -0.04;
+    }
+
+    /** The colour of a shadow there: darker grass, or darker paint. */
+    private int shade(double x) {
+        boolean zone = x > -10 && x < 0 || x > 100 && x < 110;
+        return zone ? blend(0, homeKit.shirt(), 0.7) : sky.shade;
+    }
+
+    private boolean inside(double x) {
+        return Math.abs(x - WIDE / 2) < WIDE / 2 + 0.12;
+    }
+
+    private void men(double t) {
+        ring.off();
+        tag.off();
+        arrow.off();
+        for (int i = 0; i < Show.MEN; i++) {
+            Slot o = men[i];
+            double x = sx(frame.x[i]);
+            if (!inside(x) || under(sy(frame.z[i]))) {
+                o.off();
+                continue;
+            }
+            int dir = ways.dir(i, step(i, t));
+            int head = ways.head(i, step(i, t));
+            Pose pose = pose(i, t);
+            // the ball is in the picture of who has it, and in nobody else's
+            pose = i == frame.holder ? pose.withBall() : pose == Pose.AIM ? Pose.THROW : pose == Pose.GIVE ? Pose.STAND : pose;
+            o.on = true;
+            o.x = x;
+            o.y = sy(frame.z[i]);
+            if (pose == Pose.JOY0) {
+                o.y += 0.3 * s; // up in the air
+            }
+            Man who = t < sets[i] ? cast.was()[i] : extra(t) ? cast.point()[i] : cast.now()[i];
+            double[] build = Cast.build(who, frame.role[i]);
+            o.w = MAN * s * build[0];
+            o.h = MAN * s * build[1];
+            if (pose == Pose.SNAP && frame.holder < 0) { // big or small, his hand is on the ball
+                double way = Math.cos(2 * Math.PI * dir / FootballArt.DIRS);
+                double off = sx(frame.ballX) - (x + Math.signum(way) * FootballArt.SNAP_REACH / 40 * o.w);
+                o.x += Math.abs(way) > 0.9 && Math.abs(off) < 0.7 * s ? off : 0;
+            }
+            // who has the ball is before whoever comes near him: it is him one wants to see
+            o.y = below(o, o.y, pose);
+            o.deep = deepOf(frame.z[i] + (i == frame.holder || i == party.dancer(t) ? STAR + FIRST : holds(i) ? STAR : 0)) + i * 1e-5;
+            Kit kit = i < Show.MEN / 2 ? homeKit : awayKit;
+            int shade = shade(frame.x[i]);
+            String number = who.number();
+            if (!(o.look instanceof Look.Man m) || m.pose() != pose || m.dir() != dir || m.head() != head || !m.number().equals(number) || m.shade() != shade) {
+                o.look = new Look.Man(kit, pose, dir, head, number, shade);
+            }
+            if ((i == frame.holder || i == party.dancer(t)) && (t >= show.snapAt() || !play.kind().acted())) {
+                ring.on = true;
+                ring.which = i;
+                ring.x = o.x;
+                ring.w = ring.h = MAN * s;
+                put(ring, sy(frame.z[i]));
+                ring.deep = o.deep - 4e-4; // with him before the others: in a heap one sees at once who has it
+                ring.look = new Look.Drawn(String.valueOf(FootballArt.RING), SOFT, FootballArt.RING_W / 4.0, "", 0);
+                late(t, i, ring);
+                if (!frame.name.isEmpty()) {
+                    double size = 1.15;
+                    String name = number.isEmpty() ? frame.name : number + " " + frame.name;
+                    double half = Fonts.wide(name) / 40 * size / 2 + 0.05;
+                    tag.on = true;
+                    tag.which = i;
+                    tag.x = Math.max(half, Math.min(WIDE - half, o.x));
+                    double crown = sy(frame.z[i]) + (pose == Pose.DOWN ? 2 : TALL * build[1]) * s;
+                    tag.y = Math.min(HIGH - 0.3, crown + 0.17);
+                    tag.w = tag.h = size;
+                    tag.deep = TAG;
+                    tag.look = new Look.Words(name, YELLOW, 0xFF101318, false);
+                    late(t, i, tag);
+                    // whose name it is, when somebody stands right behind him: its point is on his helmet
+                    arrow.on = tag.y > crown + 0.1;
+                    arrow.which = i;
+                    arrow.x = o.x;
+                    arrow.w = arrow.h = 2;
+                    put(arrow, tag.y - 0.08);
+                    arrow.deep = TAG - LAYER / 2;
+                    arrow.look = new Look.Drawn(String.valueOf(FootballArt.POINTER), YELLOW, FootballArt.BALL / 4.0, "", 0);
+                    late(t, i, arrow);
+                }
+            }
+        }
+    }
+
+    /**
+     * Where that man is seen just now, for something that comes up with him: he himself is still on his way to where he will be
+     * in a moment ({@link TvStage} glides), and what is new must not wait there for him.
+     */
+    private void late(double t, int man, Slot o) {
+        double was = Math.max(0, t - SEEN);
+        if (extra(t) != extra(was)) {
+            return;
+        }
+        look(was, early);
+        o.lateX = WIDE / 2 + (early.x[man] - lens.middle(was)) * lens.yard(was) - sx(frame.x[man]);
+        o.lateY = -(early.z[man] - frame.z[man]) * across;
+    }
+
+    private static final double SEEN = 0.1;
+
+    /** Has he hold of the one with the ball, or lies there with him? */
+    private boolean holds(int man) {
+        Body b = frame.body[man];
+        return frame.holder >= 0 && (b == Body.WRAPPING || b == Body.FALLING || b == Body.DOWN || b == Body.RISING)
+                && Math.hypot(frame.x[man] - frame.x[frame.holder], frame.z[man] - frame.z[frame.holder]) < FIRST - 0.3; // farther off he would come before him again
+    }
+
+    private void referees(double t) {
+        for (int i = 0; i < referees.length; i++) {
+            Slot o = referees[i];
+            double x = sx(judges.x(i, t));
+            if (!inside(x) || under(sy(judges.z(i, t)))) {
+                o.off();
+                continue;
+            }
+            double z = judges.z(i, t);
+            Pose pose = judges.pose(i, t);
+            o.on = true;
+            o.x = x;
+            o.w = o.h = MAN * s;
+            // painted in the air, but he stands; at the far line he comes in a little rather than stick out over the screen
+            o.y = below(o, sy(z) - (pose == Pose.JOY0 ? 1.5 / 40 * o.h : 0), pose);
+            o.deep = MEN - 1e-3 + z * 1e-5; // never before a player: it is them one wants to see
+            o.which = 0;
+            o.look = new Look.Drawn(String.valueOf(FootballArt.referee(pose, judges.dir(i, t))), 0xDADADA, FootballArt.refereeWide(), "\u265F", 0x1C1C20);
+        }
+    }
+
+    /** Somebody runs along the end line with the home team's big flag when they have scored a touchdown. */
+    private void flag(double t) {
+        double along = party.flag(t);
+        flag.off();
+        flagMan.off();
+        double x = sx(Party.FLAG_AT);
+        if (Double.isNaN(along) || !inside(x + 0.1) || sy(along) < 0.02) {
+            return;
+        }
+        flagMan.on = true;
+        flagMan.x = x;
+        flagMan.y = sy(along);
+        flagMan.w = flagMan.h = MAN * s;
+        flagMan.deep = deepOf(along) + 7e-4;
+        flagMan.look = new Look.Man(homeKit, Pose.run(along),
+                party.flagUp(t) ? FootballArt.DIRS * 3 / 4 : FootballArt.DIRS / 4, 0, "", sky.shade);
+        flag.on = true;
+        flag.x = x;
+        flag.y = sy(along) + 0.75 * s;
+        flag.w = 9.5 * s;
+        flag.h = 9.5 * s * party.unrolled(t);
+        flag.deep = deepOf(along) + 6e-4;
+        int wind = (int) (t * 9);
+        flag.look = new Look.Drawn(String.valueOf(FootballArt.flag(wind, false)), homeKit.shirt(),
+                FootballArt.BACK_FLAG + String.valueOf(FootballArt.flag(wind, true)), homeKit.second(), FootballArt.FLAG_W / 2.0, "\u2691", homeKit.shirt());
+    }
+
+    /** Rain and snow fall over all of the picture but the strip. They stand still and only their letters change: nothing sticks out. */
+    private void weather(double t) {
+        weather.on = sky.falls();
+        if (!weather.on) {
+            return;
+        }
+        boolean snow = sky == Sky.SNOW;
+        int step = (int) Math.floor((t + 100) * 10 + 0.01);
+        StringBuilder b = new StringBuilder();
+        for (int row = 0; row < 2; row++) {
+            for (int i = 0; i < 4; i++) {
+                b.append(row == 0 ? FootballArt.falling(snow, step + i * 5) : FootballArt.fallingLow(snow, step + i * 5 + 2)).append(FootballArt.CLOSE);
+            }
+            b.append(row == 0 ? FootballArt.BACK_SKY : "");
+        }
+        weather.x = WIDE / 2;
+        weather.w = WIDE * 40 / (4 * FootballArt.SKY / 2.0);
+        weather.h = (HIGH - STRIP) * 40 / FootballArt.SKY;
+        weather.y = (HIGH + STRIP) / 2;
+        weather.deep = TAG - LAYER / 2;
+        weather.look = new Look.Drawn(b.toString(), 0xFFFFFF, 4 * FootballArt.SKY / 2.0, "", 0);
+    }
+
+    private int step(int man, double t) {
+        return (int) Math.max(0, Math.min(run[man].length - 2, Math.floor(t / STEP + 1e-6)));
+    }
+
+    private Pose pose(int man, double t) {
+        Body b = frame.body[man];
+        Pose dance = party.pose(man, t);
+        if (dance != null) {
+            return dance;
+        }
+        int k = step(man, t);
+        double yards = legs[man][k];
+        if (goes[man][k] && t < show.length() + STEP) { // and when it is all over nobody is left in the middle of a step
+            // Whoever moves over the grass moves his legs, whatever his arms do: only who falls or lies there doesn't.
+            switch (b) {
+                case BLOCKING -> {
+                    return run[man][k + 1] - run[man][k] > 3.2 * STEP ? Pose.reach(yards) : Pose.block(run[man][k]);
+                }
+                case WRAPPING -> {
+                    return Pose.reach(yards);
+                }
+                case CATCHING -> {
+                    return Pose.up(yards);
+                }
+                case BACKING -> {
+                    return Pose.back(yards);
+                }
+                case FALLING, DIVING, DOWN -> {
+                }
+                default -> {
+                    return Pose.run(yards);
+                }
+            }
+        }
+        return switch (b) {
+            case STANDING, RUNNING -> Pose.STAND;
+            case SET -> waiting(man, t);
+            case BACKING -> Pose.READY;
+            case BLOCKING -> Pose.block(run[man][k]);
+            case WRAPPING -> Pose.WRAP;
+            case THROWING -> thrown(t) ? Pose.THROW : Pose.AIM;
+            case GIVING -> Pose.GIVE;
+            case CLAPPING -> Math.floorMod((int) (t * 6.5), 2) == 0 ? Pose.BLOCK0 : Pose.READY; // all of them at once
+            case KICKING -> happened(Cue.What.KICK, t) ? Pose.KICK : Pose.SWING;
+            case CATCHING -> Pose.CATCH;
+            case FALLING -> Pose.FALL;
+            case DIVING -> Pose.DIVE;
+            case DOWN -> Pose.DOWN;
+            case RISING -> Pose.KNEE;
+            case JOY -> Math.floorMod((int) (t * 3.2 + man * 0.37), 2) == 0 ? Pose.JOY0 : Pose.JOY1;
+        };
+    }
+
+    /** How he waits for the snap: only the big men in the line have a hand on the ground. */
+    private Pose waiting(int man, double t) {
+        if (play.kind() == Kind.KICKOFF && !extra(t)) {
+            return Pose.READY; // nobody pushes anybody there: they all wait on their feet
+        }
+        return switch (frame.role[man]) {
+            case CENTER -> Pose.SNAP;
+            case GUARD, TACKLE, TIGHT_END, DEFENSIVE_TACKLE, DEFENSIVE_END, RUSHER -> Pose.SET;
+            case HOLDER -> Pose.KNEE;
+            default -> Pose.READY;
+        };
+    }
+
+    private boolean thrown(double t) {
+        return happened(Cue.What.THROW, t);
+    }
+
+    /** Was that a moment ago? */
+    private boolean happened(Cue.What what, double t) {
+        for (Cue c : show.cues()) {
+            if (c.what() == what && t >= c.t() - 0.05 && t < c.t() + 3) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Up the screen, for something that high over the grass. The higher, the less a yard counts, so that no kick ever leaves
+     * the screen over the top: everybody wants to see where it is.
+     */
+    private double sy(double z, double high) {
+        double room = HIGH - 0.4 - sy(z);
+        double up = high * s * 0.93;
+        return sy(z) + up / Math.hypot(1, up / room);
+    }
+
+    /**
+     * The ball by itself: in the air, bouncing or on the grass, with its shadow and a short trail. Who has it has it in his arm, in
+     * his own picture; an official holds a small one before him.
+     */
+    private void ball(double t) {
+        boolean official = frame.officialBall >= 0;
+        double x = sx(frame.ballX);
+        ball.on = frame.holder < 0 && inside(x);
+        shadow.on = ball.on && !official;
+        for (Slot o : trail) {
+            o.off();
+        }
+        if (!ball.on) {
+            return;
+        }
+        double was = Math.max(0, t - SEEN);
+        if (extra(t) == extra(was)) {
+            look(was, early);
+            ball.lateX = WIDE / 2 + (early.ballX - lens.middle(was)) * lens.yard(was) - x;
+            ball.lateY = official ? 0 : sy(early.ballZ, early.ballY) - sy(frame.ballZ, frame.ballY);
+            shadow.lateX = ball.lateX;
+        }
+        double size = MAN * s;
+        boolean flies = !official && frame.ballY > 0.4;
+        ball.which = 0;
+        ball.x = x;
+        ball.w = ball.h = size * (flies ? 1 + 0.02 * Math.min(14, frame.ballY) : 1); // nearer to us when it is high
+        put(ball, official ? sy(frame.ballZ, frame.ballY * 1.2) : Math.max(sy(frame.ballZ) + 0.13 * s, sy(frame.ballZ, frame.ballY)));
+        ball.deep = official ? deepOf(frame.ballZ + 1.2) + 2e-4 : flies ? BALL : deepOf(frame.ballZ + STAR + FIRST);
+        if (flies && frame.ballZ < -3.5 && Math.abs(frame.ballX - 50) > 52 && (play.kind() == Kind.FIELD_GOAL || extra(t))) {
+            ball.deep = MEN + MEN_DEEP / 2 - LAYER; // past the posts on their far side: behind them
+        }
+        for (Slot o : men) { // before the snap it lies under his center's hand
+            if (!flies && o.on && o.look instanceof Look.Man m && m.pose() == Pose.SNAP) {
+                ball.deep = o.deep - 2e-4;
+            }
+        }
+        int turn = 0;
+        if (flies) {
+            look(t - 0.08, early);
+            double dx = sx(frame.ballX) - sx(early.ballX);
+            double dy = sy(frame.ballZ, frame.ballY) - sy(early.ballZ, early.ballY);
+            // a thrown one flies point first, a kicked or bouncing one turns over and over
+            turn = tumbles(t) ? (int) Math.floor(t * 11) : (int) Math.round(Math.atan2(dy, dx) / Math.PI * FootballArt.BALLS);
+        }
+        ball.look = drawn(official ? FootballArt.HELD : FootballArt.ball(turn), FootballArt.BALL / 4.0, "\u25CF", 0xB5652F);
+        shadow.x = x;
+        shadow.w = shadow.h = size;
+        put(shadow, sy(frame.ballZ));
+        shadow.deep = deep(8);
+        shadow.look = new Look.Drawn(String.valueOf(FootballArt.SHADOW), shade(frame.ballX), FootballArt.BALL / 4.0, "", 0);
+        for (int i = 0; flies && i < trail.length; i++) {
+            Slot o = trail[i];
+            double then = t - 0.06 * (i + 1);
+            if (then < 0) {
+                continue;
+            }
+            look(then, early);
+            double bx = sx(early.ballX);
+            if (early.holder >= 0 || early.officialBall >= 0 || Math.abs(early.ballX - frame.ballX) > 6 * (i + 1) || !inside(bx)) {
+                continue;
+            }
+            o.on = true;
+            o.x = bx;
+            o.w = o.h = size;
+            put(o, sy(early.ballZ, early.ballY));
+            o.deep = BALL - 0.002;
+            o.look = new Look.Drawn(String.valueOf(FootballArt.trail(i)), i < 2 ? 0xF1E6D2 : 0xCFC9B0, FootballArt.BALL / 4.0, "", 0);
+        }
+    }
+
+    /** The middle of a ball's letter at that height of the screen: it is two points over its foot. */
+    private static void put(Slot o, double y) {
+        o.y = y - 2 / 40.0 * o.h;
+    }
+
+    /** Does the ball turn over in the air: after a kick and when it was dropped, not when it is thrown? */
+    private boolean tumbles(double t) {
+        boolean over = false;
+        for (Cue c : show.cues()) {
+            if (c.t() > t) {
+                break;
+            }
+            over = switch (c.what()) {
+                case KICK, BLOCKED, FUMBLE, INCOMPLETE, TOUCHDOWN -> true;
+                case SNAP, THROW, TOSS -> false;
+                default -> over;
+            };
+        }
+        return over;
+    }
+
+    private static Look drawn(char letter, double wide, String instead, int rgb) {
+        return new Look.Drawn(String.valueOf(letter), 0xFFFFFF, wide, instead, rgb);
+    }
+
+    // ---- the score strip and the sentence ----------------------------------------------------------------------------
+
+    /** The score at a moment: a touchdown's six when it is over, its extra point only when that was shown. */
+    int score(Side side, double t) {
+        int before = side == Side.HOME ? homeBefore : awayBefore;
+        int after = side == Side.HOME ? play.homeScore() : play.awayScore();
+        if (t < show.overAt()) {
+            return before;
+        }
+        int more = play.xp() == Extra.GOOD ? 1 : play.xp() == Extra.TWO ? 2 : 0;
+        if (play.td() == side && more > 0 && show.extraAt() >= 0 && t < pointOver()) {
+            return Math.max(before, after - more);
+        }
+        return after;
+    }
+
+    private double pointOver() {
+        double at = show.length();
+        for (Cue c : show.cues()) {
+            if (c.t() > show.extraAt() && (c.what() == Cue.What.GOOD || c.what() == Cue.What.NO_GOOD || c.what() == Cue.What.WHISTLE)) {
+                return c.t();
+            }
+        }
+        return at;
+    }
+
+    private void strip(double t) {
+        plain(strip, -0.02, WIDE + 0.02, -0.02, STRIP, BAND, DARK, 0);
+        double y0 = 0.09;
+        double y1 = STRIP - 0.06;
+        for (int i = 0; i < 2; i++) {
+            Team team = i == 0 ? away : home;
+            Side side = i == 0 ? Side.AWAY : Side.HOME;
+            int rgb = i == 0 ? Kit.strip(visitors, homeKit) : homeKit.shirt();
+            int ink = Kit.ink(rgb);
+            double x0 = 0.1 + i * 3.05;
+            plain(sides[i], x0, x0 + 2.97, y0, y1, BAND + LAYER, rgb, 0);
+            String name = team.name().toUpperCase(java.util.Locale.ROOT);
+            double size = Math.min(1.5, 1.7 * 40 / Fonts.wide(name));
+            write(names[i], x0 + 0.3 + 0.88, (y0 + y1) / 2, size, new Look.Words(name, ink, 0, false));
+            write(scores[i], x0 + 2.55, (y0 + y1) / 2, 2.3, new Look.Words(String.valueOf(score(side, t)), ink, 0, false));
+            write(has[i], x0 + 0.17, (y0 + y1) / 2, 1.1, new Look.Words("\u25B6", ink, 0, false));
+            has[i].on = having[(int) Math.max(0, Math.min(having.length - 1, t / STEP))] == side && play.kind().acted();
+        }
+        write(clock, 7.2, (y0 + y1) / 2, 1.5, new Look.Words((play.quarter() < 5 ? "Q" + play.quarter() : quarter(play.quarter())) + "  " + play.clock(), 0xFFFFFF, 0, false));
+        String said = downs(t);
+        plain(downPlate, 8.22, WIDE - 0.1, y0, y1, BAND + LAYER, said.isEmpty() ? DARK : PANEL, 0);
+        write(down, spot().isEmpty() || extra(t) || made(t) ? 9.56 : 9.1, (y0 + y1) / 2, Math.min(1.5, 1.6 * 40 / Math.max(1, Fonts.wide(said))),
+                new Look.Words(said, YELLOW, 0, false));
+        write(spot, 10.4, (y0 + y1) / 2, 1.0, new Look.Words(spot(), 0xC9D2DC, 0, false));
+        spot.on = !spot().isEmpty() && !said.isEmpty() && !extra(t) && !made(t);
+    }
+
+    static String quarter(int q) {
+        return q <= 0 ? "" : q <= 4 ? new String[]{"1st", "2nd", "3rd", "4th"}[q - 1] : q == 5 ? "OT" : "OT" + (q - 4);
+    }
+
+    /** Is it over and a first down? */
+    private boolean made(double t) {
+        return firstDown && t >= show.overAt() + ROOM && !extra(t);
+    }
+
+    private String downs(double t) {
+        if (made(t)) {
+            return "First down!";
+        }
+        if (extra(t)) {
+            return play.xp() == Extra.GOOD || play.xp() == Extra.MISS ? "Extra point" : "Going for 2";
+        }
+        if (play.kind() == Kind.KICKOFF) {
+            return "Kickoff";
+        }
+        if (play.down() <= 0 || !play.kind().acted()) {
+            return "";
+        }
+        double left = play.offense() == Side.AWAY ? play.x0() : 100 - play.x0();
+        return quarter(play.down()) + " & " + (play.togo() >= left - 0.5 ? "Goal" : String.valueOf(play.togo()));
+    }
+
+    /** "IND 35", where it starts. */
+    private String spot() {
+        if (!play.kind().acted() || Double.isNaN(play.x0())) {
+            return "";
+        }
+        int x = (int) Math.round(play.x0());
+        return x == 50 ? "50" : x < 50 ? home.code() + " " + x : away.code() + " " + (100 - x);
+    }
+
+    private void write(Slot o, double x, double middle, double size, Look.Words look) {
+        o.on = true;
+        o.which = 0;
+        o.x = x;
+        o.w = o.h = size;
+        o.y = middle - Fonts.MIDDLE / 40 * size;
+        o.deep = BAND + 2 * LAYER;
+        if (!look.equals(o.look)) {
+            o.look = look;
+        }
+    }
+
+    /** The sentence without what became of the extra point: that is still to be seen. */
+    static String beforeThePoint(String text) {
+        for (String says : new String[]{" The extra point", " Two-point try"}) {
+            int at = text.indexOf(says);
+            if (at > 0) {
+                int end = text.indexOf(says.startsWith(" Two") ? "!" : ".", at);
+                int stop = text.indexOf('.', at);
+                end = end < 0 || stop >= 0 && stop < end ? stop : end;
+                return (text.substring(0, at) + (end < 0 ? "" : text.substring(end + 1))).trim();
+            }
+        }
+        return text;
+    }
+
+    /** The sentence as it stands at the foot of the picture. */
+    private record Said(String text, String rows, double size, double high) {
+    }
+
+    private Said said;
+
+    /** When it is told: when the play is over, and once more with the extra point at the very end. */
+    private double since(double t) {
+        // a moment after the whistle: first one sees how he goes down or out
+        return !play.kind().acted() ? Double.NEGATIVE_INFINITY : extra(t) ? show.length() - ROOM : Math.min(show.overAt() + LOOKS, Math.max(show.overAt(), shown() - 1.2));
+    }
+
+    private double shown() {
+        return show.extraAt() >= 0 ? show.extraAt() : show.length();
+    }
+
+    private Said said(double t) {
+        // "(Shotgun)" and the like say nothing to somebody who saw it
+        String text = play.text() == null ? "" : play.text().trim().replaceFirst("^\\([^)]*\\)\\s*(?=\\S)", "");
+        if (show.extraAt() >= 0 && t < pointOver()) {
+            text = beforeThePoint(text);
+        }
+        if (said == null || !said.text.equals(text)) {
+            double size = 1.45;
+            List<String> rows = Fonts.rows(text, (WIDE - 0.5) * 40 / size);
+            for (double smaller : new double[]{1.2, 1.0, 0.85}) {
+                if (rows.size() * size <= (size == 1.45 ? 1.45 : 2.4)) {
+                    break;
+                }
+                size = smaller;
+                rows = Fonts.rows(text, (WIDE - 0.5) * 40 / size);
+            }
+            for (double narrow = (WIDE - 1) * 40 / size; narrow > 100; narrow -= 20) { // rows of about the same length
+                List<String> even = Fonts.rows(text, narrow);
+                if (even.size() > rows.size()) {
+                    break;
+                }
+                rows = even;
+            }
+            said = new Said(text, String.join("\n", rows), size, rows.size() * Fonts.ROW / 40 * size + 0.14);
+        }
+        return said;
+    }
+
+    /**
+     * How much of the screen's foot the sentence takes (and a little for who went out over the line), blocks: the camera looks down on the field a little less then, and all
+     * of it, from side line to side line, is seen over the sentence.
+     */
+    private double room(double t) {
+        double part = Math.max(0, Math.min(1, (t - since(t)) / ROOM));
+        return part == 0 || said(t).text.isEmpty() ? 0 : (said(t).high + 0.16) * part * part * (3 - 2 * part);
+    }
+
+    private void sentence(double t) {
+        Said now = said(t);
+        if (t < since(t) + ROOM * 0.75 || now.text.isEmpty()) {
+            band.off();
+            words.off();
+            return;
+        }
+        plain(band, -0.02, WIDE + 0.02, STRIP, STRIP + now.high, BAND, DARK, 0);
+        words.on = true;
+        words.which = 0;
+        words.x = WIDE / 2;
+        words.y = STRIP + 0.07;
+        words.w = words.h = now.size;
+        words.deep = BAND + 2 * LAYER;
+        words.look = new Look.Words(now.rows, 0xFFFFFF, 0, false);
+    }
+}

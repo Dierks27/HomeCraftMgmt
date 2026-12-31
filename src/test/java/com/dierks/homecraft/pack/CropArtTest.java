@@ -232,7 +232,7 @@ class CropArtTest {
         JsonObject lang = JsonParser.parseString(new String(files.get(PackModels.LANG_PATH), StandardCharsets.UTF_8))
                 .getAsJsonObject();
         assertEquals("HomeCraft Management", lang.get("jade.modName.homecraft").getAsString());
-        assertEquals(1, lang.size(), "and nothing else: no vanilla word is changed");
+        assertEquals(java.util.Set.of("jade.modName.homecraft", FootballArt.EITHER), lang.keySet(), "and nothing else: no vanilla word is changed");
         assertEquals("homecraft", PackModels.MOD_NAMESPACE);
         assertArrayEquals(files.get(PackModels.LANG_PATH), PackModels.files(Set.of("pizza"), Set.of("donut"))
                 .get(PackModels.LANG_PATH), "whatever the owner's drop-ins replace");

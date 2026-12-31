@@ -1,0 +1,425 @@
+package com.dierks.homecraft.football.tv;
+
+import com.dierks.homecraft.football.Play;
+import com.dierks.homecraft.football.feed.FootballFeed;
+import com.dierks.homecraft.football.feed.Game;
+import com.dierks.homecraft.football.feed.Roster;
+import com.dierks.homecraft.football.feed.Tape;
+import com.dierks.homecraft.football.feed.Team;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.zip.GZIPInputStream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** An evening in front of the television in a few seconds: a real game comes in as the test wants it, and nobody presses anything. */
+class LiveShowTest {
+
+    private static final String ID = "401873104";
+    private static final long KICKOFF = Instant.parse("2026-12-06T21:05:00Z").toEpochMilli();
+
+    /** What the feed answers now. */
+    private int rows;
+    private String state = "pre";
+    private String detail = "";
+    private boolean away;
+    private boolean blank;
+    private final Set<Integer> gone = new HashSet<>();
+    private final Map<Integer, String> words = new HashMap<>();
+
+    private long now = KICKOFF - 60 * 60_000;
+    private boolean watched = true;
+    private final List<String> log = new ArrayList<>();
+    private final List<String> played = new ArrayList<>();
+    private LiveShow show = follow(false);
+    /** How long each play was on, seconds. */
+    private final Map<String, Double> lasted = new HashMap<>();
+    private Object scene;
+
+    private static final JsonObject GAME = game();
+
+    private static JsonObject game() {
+        try (InputStream in = new GZIPInputStream(LiveShowTest.class.getResourceAsStream("/football/eagles_cardinals.json.gz"))) {
+            return JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private String answer() throws IOException {
+        if (away) {
+            throw new IOException("no internet");
+        }
+        JsonObject root = GAME.deepCopy();
+        JsonArray left = new JsonArray();
+        JsonObject last = null;
+        int n = 0;
+        for (JsonElement d : root.getAsJsonObject("drives").getAsJsonArray("previous")) {
+            JsonArray plays = new JsonArray();
+            for (JsonElement p : d.getAsJsonObject().getAsJsonArray("plays")) {
+                if (n < rows && !gone.contains(n) && !blank) {
+                    if (words.containsKey(n)) {
+                        p.getAsJsonObject().addProperty("text", words.get(n));
+                        for (String side : List.of("homeScore", "awayScore")) { // six, and not seven yet
+                            int points = p.getAsJsonObject().get(side).getAsInt();
+                            p.getAsJsonObject().addProperty(side, points > (last == null ? 0 : last.get(side).getAsInt()) ? points - 1 : points);
+                        }
+                    }
+                    plays.add(p);
+                    last = p.getAsJsonObject();
+                }
+                n++;
+            }
+            d.getAsJsonObject().add("plays", plays);
+            if (!plays.isEmpty()) {
+                left.add(d);
+            }
+        }
+        root.getAsJsonObject("drives").add("previous", left);
+        JsonObject game = root.getAsJsonObject("header").getAsJsonArray("competitions").get(0).getAsJsonObject();
+        JsonObject type = game.getAsJsonObject("status").getAsJsonObject("type");
+        type.addProperty("state", state);
+        type.addProperty("name", "");
+        type.addProperty("detail", detail);
+        for (JsonElement c : game.getAsJsonArray("competitors")) {
+            String side = c.getAsJsonObject().get("homeAway").getAsString();
+            c.getAsJsonObject().addProperty("score", last == null ? "0" : last.get(side + "Score").getAsString());
+        }
+        return root.toString();
+    }
+
+    private LiveShow follow(boolean again) {
+        FootballFeed feed = new FootballFeed(path -> answer(), Runnable::run, () -> now);
+        return new LiveShow(new LiveShow.News() {
+            @Override
+            public FootballFeed.Answer<Tape> game() {
+                return feed.game(ID);
+            }
+
+            @Override
+            public long read() {
+                return feed.read(ID);
+            }
+
+            @Override
+            public Roster roster(Team team) {
+                return Roster.NOBODY;
+            }
+
+            @Override
+            public List<Game> games() {
+                return List.of();
+            }
+
+            @Override
+            public long now() {
+                return now;
+            }
+        }, Runnable::run, ZoneId.of("America/Chicago"), again, line -> log.add(line));
+    }
+
+    private void aWhile(double seconds) {
+        for (int i = 0; i < seconds * 10; i++) {
+            now += 100;
+            show.tick(0.1, watched);
+            if (show.begun(scene)) {
+                played.add(show.place());
+            }
+            if (show.ready() != null) {
+                scene = show.ready().show();
+                if (show.playing()) {
+                    lasted.merge(show.place(), 0.1, Double::sum);
+                }
+            }
+        }
+    }
+
+    /** Until every play that is there was shown; not longer than it can last. */
+    private void allOfIt() {
+        for (int i = 0; i < 2000 && !(show.badge() != null && says().contains("Waiting for")); i++) {
+            aWhile(1);
+        }
+        assertTrue(says().contains("Waiting for"), says());
+    }
+
+    private String says() {
+        return show.ready() == null ? "" : show.ready().play().text();
+    }
+
+    private String card() {
+        return show.card() == null ? "" : show.card().title() + " " + String.join(" ", show.card().rows());
+    }
+
+    private List<String> acted() {
+        return show.tape().plays().stream().filter(p -> p.kind().acted()).map(Play::id).toList();
+    }
+
+    @Test
+    void openedLongBeforeItWaitsForTheKickoffAndGoesOnByItself() {
+        aWhile(60);
+        assertTrue(card().contains("Eagles at Cardinals") && card().contains("Kickoff at 3:05 PM, in 59 minutes"), card());
+        assertEquals("COMING UP", show.badge().text());
+        assertTrue(show.empty(), "nobody is on the field yet");
+        assertTrue(played.isEmpty());
+        aWhile(60 * 60);
+        assertTrue(card().contains("any moment"), card());
+        state = "in";
+        rows = 1;
+        aWhile(75);
+        assertEquals(1, played.size(), "the kickoff begins by itself");
+        assertNull(show.card());
+        assertEquals("LIVE", show.badge().text());
+        aWhile(300);
+        assertEquals(1, played.size(), "and is not shown again and again");
+        assertTrue(says().contains("Waiting for the next play"), says());
+        rows = 2;
+        aWhile(12);
+        assertEquals(acted().size(), played.size());
+    }
+
+    /** The owner's rule: when it falls behind nothing is left out and nothing hurried. */
+    @Test
+    void aHeapOfPlaysAtOnceIsShownWholeOneAfterTheOther() {
+        state = "in";
+        rows = 1;
+        aWhile(120);
+        rows = 14;
+        allOfIt();
+        assertEquals(acted(), played);
+        for (String id : played.subList(1, played.size())) {
+            assertTrue(lasted.get(id) > 9, "in full, with what belongs before it: " + lasted.get(id));
+        }
+        double all = played.stream().mapToDouble(lasted::get).sum();
+        assertTrue(all / played.size() > 13, "seconds a play: " + all / played.size());
+    }
+
+    @Test
+    void openedInTheMiddleItBeginsTwoPlaysBack() {
+        state = "in";
+        rows = 40;
+        allOfIt();
+        assertEquals(acted().subList(acted().size() - 2, acted().size()), played);
+    }
+
+    @Test
+    void theScoreIsNeverAheadOfThePicture() {
+        state = "in";
+        rows = 1;
+        aWhile(40);
+        int touchdown = 0;
+        rows = 60;
+        for (int i = 0; i < 60; i++) {
+            aWhile(20);
+            Play p = show.ready().play();
+            Follow last = new Follow(show.tape(), show.place());
+            assertTrue(p.homeScore() <= last.home && p.awayScore() <= last.away, "the strip knows more than was shown");
+            touchdown = Math.max(touchdown, last.home + last.away);
+        }
+        assertTrue(touchdown > 0, "there was something to be told too early");
+    }
+
+    /** The score after the play with that id. */
+    private static final class Follow {
+        private int home;
+        private int away;
+
+        Follow(Tape t, String id) {
+            for (Play p : t.plays()) {
+                home = p.homeScore();
+                away = p.awayScore();
+                if (p.id().equals(id)) {
+                    return;
+                }
+            }
+        }
+    }
+
+    @Test
+    void theInternetIsAwayForMinutesAndThePlaysOfThatTimeComeAfterIt() {
+        state = "in";
+        rows = 5;
+        allOfIt();
+        away = true;
+        rows = 11;
+        aWhile(240);
+        int before = played.size();
+        assertTrue(says().contains("No news"), says());
+        away = false;
+        aWhile(70);
+        assertTrue(played.size() > before, "it goes on by itself");
+        allOfIt();
+        assertEquals(acted().subList(acted().indexOf(played.getFirst()), acted().size()), played, "none is missing and none twice");
+    }
+
+    @Test
+    void anAnswerWithoutPlaysIsNoAnswer() {
+        state = "in";
+        rows = 6;
+        allOfIt();
+        blank = true;
+        aWhile(60);
+        blank = false;
+        rows = 7;
+        aWhile(60);
+        assertEquals(new HashSet<>(played).size(), played.size(), "nothing twice");
+        assertEquals(acted().getLast(), played.getLast());
+    }
+
+    @Test
+    void aPlayTakenAwayAndOnePutInBetween() {
+        state = "in";
+        rows = 9;
+        gone.add(6);
+        allOfIt();
+        int was = played.size();
+        gone.clear();
+        gone.add(8); // the one shown last
+        aWhile(60);
+        assertTrue(log.stream().anyMatch(l -> l.startsWith("CORRECTED")), log.toString());
+        gone.clear();
+        rows = 11;
+        aWhile(120);
+        assertEquals(new HashSet<>(played).size(), played.size(), "nothing twice");
+        assertTrue(played.size() > was);
+        assertEquals(acted().getLast(), played.getLast());
+    }
+
+    /** Its extra point comes half a minute later: only that is shown then, and a point nobody saw is not on the strip. */
+    @Test
+    void theExtraPointComesLate() {
+        state = "in";
+        int td = -1;
+        String full = "";
+        int n = 0;
+        for (JsonElement d : GAME.getAsJsonObject("drives").getAsJsonArray("previous")) {
+            for (JsonElement p : d.getAsJsonObject().getAsJsonArray("plays")) {
+                String t = p.getAsJsonObject().get("text").getAsString();
+                if (td < 0 && t.contains("TOUCHDOWN.") && t.contains("extra point is GOOD")) {
+                    td = n;
+                    full = t;
+                }
+                n++;
+            }
+        }
+        rows = td + 1;
+        words.put(td, full.substring(0, full.indexOf("TOUCHDOWN.") + 10));
+        aWhile(80);
+        assertTrue(says().contains("extra point"), says());
+        int before = played.size();
+        words.clear();
+        aWhile(25);
+        assertEquals(before, played.size(), "not the touchdown once more");
+        assertTrue(log.stream().anyMatch(l -> l.startsWith("POINT")), log.toString());
+    }
+
+    @Test
+    void whoComesBackAfterAWhileJoinsTheGameAsItIsThen() {
+        state = "in";
+        rows = 4;
+        allOfIt();
+        watched = false;
+        aWhile(600);
+        rows = 40;
+        aWhile(600);
+        int before = played.size();
+        watched = true;
+        aWhile(10);
+        allOfIt();
+        assertEquals(acted().subList(acted().size() - 2, acted().size()), played.subList(before, played.size()));
+    }
+
+    @Test
+    void afterARestartItGoesOnByItself() {
+        state = "in";
+        rows = 20;
+        show = follow(true);
+        allOfIt();
+        assertEquals(2, played.size());
+        state = "post";
+        show = follow(true);
+        aWhile(30);
+        assertTrue(card().startsWith("Final"), "a game that ended meanwhile is told, not played: " + card());
+    }
+
+    @Test
+    void theEnd() {
+        state = "in";
+        rows = 177;
+        aWhile(5);
+        state = "post";
+        for (int i = 0; i < 300 && !card().startsWith("Final"); i++) {
+            assertEquals("LIVE", show.badge().text(), "the whistle is not told before the last play is over");
+            aWhile(1);
+        }
+        assertEquals("FINAL", show.badge().text());
+        Tape t = show.tape();
+        assertTrue(card().contains(t.home().name() + " " + t.homeScore()) && card().contains(t.away().name() + " " + t.awayScore()), card());
+        assertFalse(show.over());
+        aWhile(11 * 60);
+        assertTrue(show.over());
+        assertNotNull(show.ready(), "no blank wall");
+    }
+
+    @Test
+    void postponedIsNoResult() {
+        state = "post";
+        detail = "Postponed";
+        JsonObject type = GAME.getAsJsonObject("header").getAsJsonArray("competitions").get(0).getAsJsonObject().getAsJsonObject("status")
+                .getAsJsonObject("type");
+        type.addProperty("completed", false);
+        try {
+            aWhile(20);
+            assertFalse(card().startsWith("Final 0"), card());
+        } finally {
+            type.remove("completed");
+        }
+    }
+
+    @Test
+    void aFinishedGameIsPlayedFromItsKickoffAndCanBeStopped() {
+        state = "post";
+        rows = 177;
+        aWhile(60);
+        assertTrue(show.replay());
+        assertEquals("REPLAY", show.badge().text());
+        assertEquals(acted().subList(0, played.size()), played);
+        show.pause(true);
+        double at = show.at();
+        aWhile(30);
+        assertEquals(at, show.at());
+        show.pause(false);
+        show.skip();
+        int n = played.size();
+        aWhile(3);
+        assertEquals(n + 1, played.size());
+        watched = false;
+        at = show.at();
+        aWhile(600);
+        assertEquals(at, show.at(), "a replay waits for him");
+        watched = true;
+        String place = show.place();
+        show = follow(true); // the server was started anew
+        show.place(place);
+        aWhile(3);
+        assertEquals(acted().get(acted().indexOf(place) + 1), played.getLast());
+    }
+}

@@ -70,10 +70,10 @@ class ParlorFootballTest {
     void aFinishedGamesScoreIsNotToldInTheList() {
         Team colts = new Team("11", "IND", "Colts", "Indianapolis Colts", 1, 2);
         Team bengals = new Team("4", "CIN", "Bengals", "Cincinnati Bengals", 1, 2);
-        String over = ParlorFootball.line(1, new Game("401", 0, Tape.State.OVER, "Final", colts, bengals, 4, "0:00", 31, 17), CHICAGO);
+        String over = ParlorFootball.line(1, new Game("401", 0, Tape.State.OVER, "Final", colts, bengals, 4, "0:00", 31, 17), false, CHICAGO);
         assertTrue(over.contains("Bengals at Colts") && over.contains("401"));
         assertFalse(over.contains("31") || over.contains("17"), over);
-        assertTrue(ParlorFootball.line(1, new Game("401", 0, Tape.State.ON, "", colts, bengals, 4, "2:00", 31, 17), CHICAGO).contains("IND 31"));
+        assertTrue(ParlorFootball.line(1, new Game("401", 0, Tape.State.ON, "", colts, bengals, 4, "2:00", 31, 17), false, CHICAGO).contains("IND 31"));
     }
 
     @Test
@@ -93,7 +93,7 @@ class ParlorFootballTest {
     void theKickoffIsToldInTheFamilysTime() {
         Team colts = new Team("11", "IND", "Colts", "Indianapolis Colts", 1, 2);
         long noon = Instant.parse("2026-12-27T18:00:00Z").toEpochMilli();
-        String line = ParlorFootball.line(2, new Game("402", noon, Tape.State.BEFORE, "", colts, colts, 0, "", 0, 0), CHICAGO);
+        String line = ParlorFootball.line(2, new Game("402", noon, Tape.State.BEFORE, "", colts, colts, 0, "", 0, 0), false, CHICAGO);
         assertTrue(line.contains("starts Sun 12:00 PM"), line);
     }
 

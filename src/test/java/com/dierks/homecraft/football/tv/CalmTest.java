@@ -138,10 +138,12 @@ class CalmTest {
             }
             kneels++;
             s.show.at(s.show.snapAt(), f);
-            for (double t = 0; t < 1.5; t += 0.1) {
+            int way = s.play.offense().way();
+            for (double t = 0; t < s.show.overAt() - s.show.snapAt(); t += 0.05) { // after the whistle they walk about
                 s.show.at(s.show.snapAt() + t, g);
                 for (int i = 0; i < Show.MEN; i++) {
-                    assertTrue(far(f, g, i) < 0.8, f.role[i] + " goes " + far(f, g, i) + " " + at(s));
+                    double ahead = (g.x[i] - f.x[i]) * (i < 11 == way > 0 ? way : -way);
+                    assertTrue(ahead < 0.3, f.role[i] + " goes " + ahead + " toward the others " + at(s));
                 }
             }
             s.show.at(s.show.snapAt() + 0.8, g);

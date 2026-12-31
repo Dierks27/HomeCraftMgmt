@@ -131,7 +131,7 @@ final class ThimbleHair {
             double b = 0.42 + 0.12 * Math.sin(i * 2.4);
             if (over == (Math.floorMod(i, 2) == 1)) {
                 out.add(Lock.of(over ? 0.07 : i == 4 ? 0.02 : -0.05, i + 11, x, 21, 2.6, x, 12, 2.7, x, 9.5, over ? 2.7 : 3.0, x + b, 6.5,
-                        over ? 2.7 : 3.1, x - b, 3, over ? 2.6 : 3.1, x + b * 0.7, 0.6, over ? 2.2 : 2.9, x + b * 0.2, end[Math.floorMod(i, 9)], 0.9));
+                        over ? 2.7 : 3.1, x - b, 3, over ? 2.6 : 3.1, x + b * 0.7, 0.6, over ? 2.5 : 2.9, x + b * 0.4, end[Math.floorMod(i, 9)], 1.9));
             }
         }
         return out;
@@ -196,12 +196,12 @@ final class ThimbleHair {
     private static List<Lock> back(boolean over) {
         List<Lock> out = new ArrayList<>();
         double[] end = {-0.6, -1.7, -1.2, -2.3, -1.6, -2.1, -1.0, -1.8, -0.4};
-        for (int i = 0; i < 9; i++) {
-            double x = (i - 4) * 1.42;
-            double b = 0.5 + 0.12 * Math.sin(i * 2.1);
+        for (int i = 0; i < 9; i++) { // each goes on where one on her head ends
+            double x = (i - 4) * 2.35;
+            double b = 0.42 + 0.12 * Math.sin(i * 2.4);
             if (over == (i % 2 == 1)) {
-                out.add(Lock.of(over ? 0.07 : i == 4 ? 0.02 : -0.05, i + 31, x, 11.5, 1.9, x + b, 8.3, over ? 1.9 : 2.2, x - b, 5, over ? 1.9 : 2.2,
-                        x + b, 2, over ? 1.8 : 2.1, x - b * 0.4, end[i] + 1.4, 1.5, x + b * 0.5, end[i], 0.5));
+                out.add(Lock.of(over ? 0.07 : i == 4 ? 0.02 : -0.05, i + 11, x + b * 0.7, 11.5, over ? 2.5 : 2.9, x + b * 0.4, 8.6, over ? 2.5 : 2.9,
+                        x * 0.88 - b, 5.4, over ? 2.4 : 2.8, x * 0.78 + b, 2.2, over ? 2.3 : 2.7, x * 0.72 - b * 0.4, end[i] + 1.3, 1.8, x * 0.7 + b * 0.5, end[i], 0.5));
             }
         }
         return out;
@@ -224,8 +224,8 @@ final class ThimbleHair {
         }
     }
 
-    private static final int LINKS = 6;
-    private static final double LINK = 1.4;
+    private static final int LINKS = 6; // to her belt
+    private static final double LINK = 1.55;
 
     /** A braid's dot: {@code u} across it (-1 to 1, as one looks at its front), {@code y} down from its top. */
     static int plait(double u, double y) {
@@ -237,14 +237,14 @@ final class ThimbleHair {
     }
 
     private static void braid(Sculpt s, int side) {
-        double top = 9.75;
+        double top = 10.7;
         for (int i = 0; i < LINKS; i++) { // each link opens downwards over the next one
             double o = i / (double) LINKS;
-            double r = (i == 0 ? 1.25 : 1.38) - 0.38 * o;
-            double x = side * (3.75 - 0.75 * o);
-            double z = -4.05 - 0.15 * Math.sin(o * Math.PI);
+            double r = (i == 0 ? 1.1 : i == 1 ? 1.24 : 1.36) - 0.34 * o; // out of her side hair, no thicker than that
+            double x = side * (3.95 - 0.95 * o);
+            double z = -4.05 + 0.5 * Math.sin(Math.min(1, o * 1.3) * Math.PI);
             double y = top - i * LINK;
-            double in = i == 0 ? 0.4 : 0.8;
+            double in = i == 0 ? 0.6 : 0.8;
             s.shell((a, b, c) -> {
                 double to = Math.toDegrees(Math.atan2(a - x, z - c)) / 90;
                 return plait(Math.abs(to) > 1 ? to - Math.signum(to) * 2 : to, top - b);

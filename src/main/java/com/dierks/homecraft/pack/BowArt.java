@@ -13,8 +13,9 @@ import static com.dierks.homecraft.pack.Paint.poly;
 import static com.dierks.homecraft.pack.Paint.shade;
 
 /**
- * The Wardrobe's Big Pink Bow, for the back of a head: two fat round loops that stand out over it to both sides, two tails
- * down behind, and for who walks behind its wearer a cream button with four holes on its knot. Soft where the other head
+ * The Wardrobe's Big Pink Bow, tied on top of a head: two loops that open to both sides out of a knot, with a cream button of four
+ * holes on it before and behind, and two tails down the back. A bow from before too: the knot is over the hair, and the loops are
+ * cut like a ribbon's, wide at their ends, no two balls behind somebody's ears. Soft where the other head
  * pieces are boxes: it is made as the castle's people's hair is ({@link Sculpt}), its loops in full light from both sides.
  */
 final class BowArt {
@@ -24,10 +25,13 @@ final class BowArt {
     private static final int PINK = 0xFF8FC4;
     private static final int CREAM = 0xFFF6E6;
     private static final int HOLE = 0x9A6A58;
-    /** The knot's middle: over the back edge of the head. */
-    private static final double Y = 8.7;
-    private static final double Z = 4.1;
-    private static final double END = 6.4;
+    /** The knot's middle: on top of the head, behind its middle. */
+    private static final double Y = 9.8;
+    private static final double Z = 2.3;
+    /** How far a loop reaches, where it is highest, and half of that. */
+    private static final double END = 5.6;
+    private static final double FULL = 4.3;
+    private static final double HIGH = 2.15;
 
     private BowArt() {
     }
@@ -40,14 +44,14 @@ final class BowArt {
 
     /** Half as high as a loop is, {@code m} pixels from the knot. */
     private static double half(double m) {
-        double t = Math.max(0, Math.min(1, (m - 0.4) / 3.4));
-        double open = 0.75 + 1.75 * t * t * (3 - 2 * t);
-        return m < 3.9 ? open : m > END ? 0 : 2.5 * Math.sqrt(Math.max(0, 1 - Math.pow((m - 3.9) / (END - 3.9), 2)));
+        double t = Math.max(0, Math.min(1, (m - 0.5) / (FULL - 0.5)));
+        double open = 0.8 + (HIGH - 0.8) * Math.pow(t, 0.9);
+        return m < FULL ? open : m > END ? 0 : HIGH * Math.pow(Math.max(0, 1 - Math.pow((m - FULL) / (END - FULL), 2.6)), 0.55);
     }
 
     /** The loops' middle climbs a little to both ends. */
     private static double climb(double m) {
-        return 0.10 * m;
+        return 0.05 * m;
     }
 
     /** The front or the back of both loops, {@code grow} times as big as they are: gathers out of the knot, a shade into each loop. */
@@ -62,10 +66,10 @@ final class BowArt {
         double light = 0.60 + 0.24 * up - 0.10 * up * up;
         double from = Math.atan2(v, m - 0.2);
         light -= m < 4.4 && Math.abs(Math.abs(from) - 0.21) < 0.055 + 0.03 / Math.max(0.4, m) ? 0.24 : 0; // two gathers
-        double deep = Math.hypot((m - 3.6) / 1.5, v / 0.62); // where one looks into the loop
+        double deep = Math.hypot((m - 3.7) / 1.25, v / 0.75); // where one looks into the loop
         light -= deep < 1 ? 0.30 : 0;
         light -= Math.abs(up) > 0.9 || m > END - 0.35 ? 0.16 : 0;
-        light += Math.hypot((m - 4.4) / 1.5, (v - 1.35) / 0.5) < 1 ? 0.2 : 0;
+        light += Math.hypot((m - 3.6) / 1.4, (v - 1.42 + (4 - m) * 0.25) / 0.36) < 1 ? 0.2 : 0;
         return silk(light);
     }
 
@@ -83,7 +87,7 @@ final class BowArt {
         for (int face = 0; face < 2; face++) {
             int to = face * 180;
             double out = face == 0 ? -1 : 1;
-            s.card((x, y) -> loops(x, y, 1), to, 0, 0, Y, Z + out * 0.87, 2 * END + 0.2, 7);
+            s.card((x, y) -> loops(x, y, 1), to, 0, 0, Y, Z + out * 0.87, 2 * END + 0.2, 6);
             s.card((x, y) -> loops(x, y, 0.84), to, 0, 0, Y, Z + out * 1.27, 2 * END, 6);
         }
         // the knot
@@ -93,25 +97,30 @@ final class BowArt {
             s.card((x, y) -> Math.abs(x) > 1.05 - Math.max(0, Math.abs(y) - 0.9) * 0.6 || Math.abs(y) > 1.25 ? -1
                     : silk(0.55 + 0.2 * y - (Math.abs(Math.abs(x) - 0.45) < 0.13 ? 0.22 : 0)), face * 180, 0, 0, Y, Z + out * 1.48, 2.2, 2.6);
         }
-        // the button behind, as thick as a button is
-        s.block(0, Y, Z + 1.6, 1.5, 1.5, 0.5, cream);
-        s.card((x, y) -> {
-            double r = Math.hypot(x, y);
-            boolean hole = Math.abs(Math.abs(x) - 0.38) < 0.17 && Math.abs(Math.abs(y) - 0.38) < 0.17;
-            return r > 1.3 ? -1 : hole ? HOLE : r > 1.02 ? mix(CREAM, 0xE2B98C, 0.55) : r > 0.86 ? 0xFFFFFF : CREAM;
-        }, 180, 0, 0, Y, Z + 1.9, 2.8, 2.8);
-        // two tails, cut in at their ends; from the front the head hides them
+        // the button, before and behind, as thick as a button is
+        for (int face = 0; face < 2; face++) {
+            double out = face == 0 ? -1 : 1;
+            s.block(0, Y, Z + out * 1.6, 1.4, 1.4, 0.4, cream);
+            s.card((x, y) -> {
+                double r = Math.hypot(x, y);
+                boolean hole = Math.abs(Math.abs(x) - 0.38) < 0.17 && Math.abs(Math.abs(y) - 0.38) < 0.17;
+                return r > 1.2 ? -1 : hole ? HOLE : r > 0.95 ? mix(CREAM, 0xE2B98C, 0.55) : r > 0.8 ? 0xFFFFFF : CREAM;
+            }, face * 180, 0, 0, Y, Z + out * 1.85, 2.8, 2.8);
+        }
+        // two tails, over the edge of the head and down it, cut in at their ends; from the front the head hides them
+        s.block(0, 8.7, 3.95, 1.8, 0.3, 1.8, rose);
         for (int k = -1; k <= 1; k += 2) {
             int sign = k;
+            s.turned(0, 0, k * 21.8, k * 0.42, 9, 4.82).block(k * 0.42, 7.2, 4.82 + k * 0.06, 0.9, 3.4, 0.14, side).straight(); // what one sees of it from the side
             for (int face = 0; face < 2; face++) {
                 s.card((x, y) -> {
-                    double down = 2.6 - y; // from the knot
-                    double mid = sign * (0.35 + 0.40 * down);
+                    double down = 2.7 - y; // from the head's edge
+                    double mid = sign * (0.42 + 0.40 * down);
                     double half = 0.62 + 0.14 * down;
                     double in = Math.abs(x - mid) / half;
                     return down < 0 || in > 1 || down > 5.1 - 0.8 * (1 - in) ? -1
                             : silk(0.62 - 0.05 * down - (in > 0.8 ? 0.15 : 0) + (Math.abs(in - 0.3) < 0.18 ? 0.12 : 0));
-                }, face * 180, 0, sign * 0.2, Y - 3.4, Z + (face == 0 ? 0.35 : 0.6) + sign * 0.06, 7, 5.4);
+                }, face * 180, 0, sign * 0.2, 6.4, 4.72 + face * 0.2 + sign * 0.06, 7, 5.4);
             }
         }
         return s;
@@ -119,7 +128,7 @@ final class BowArt {
 
     /** The band round one loop, {@code grow} times as big as it is and {@code deep}: what looks to its side in the light from there. */
     private static void rim(Sculpt s, int k, double grow, double deep, int rose, int side) {
-        double[] far = {0.5, 1.6, 2.6, 3.6, 4.5, 5.3, 5.8, 6.18, END - 0.02};
+        double[] far = {0.5, 1.6, 2.6, 3.5, FULL, 4.8, 5.15, 5.4, END - 0.02};
         for (int up = -1; up <= 1; up += 2) {
             for (int i = 0; i + 1 < far.length; i++) {
                 double x0 = far[i] * grow;
@@ -192,7 +201,8 @@ final class BowArt {
             p.over(Paint.ellipse(m + 10.2 * k, 11.8, 3, 1.6), 0xD25C97);
             p.over(poly(m + 2 * k, 11.5, m + 7.4 * k, 10.6, m + 7.4 * k, 12.6, m + 2 * k, 13), 0xD25C97);
         }
-        p.fill(circle(16, 12.5, 4.4), CREAM);
+        p.fill(poly(12.5, 7.5, 19.5, 7.5, 19.5, 17.5, 12.5, 17.5), 0xF27FB7); // the knot
+        p.over(circle(16, 12.5, 4.4), CREAM);
         p.over(circle(16, 12.5, 4.4).minus(circle(16, 12.5, 3.4)), 0xEBCFAE);
         for (int i = 0; i < 4; i++) {
             p.over(Paint.rect(14 + i % 2 * 3, 10.5 + i / 2 * 3, 15 + i % 2 * 3, 11.5 + i / 2 * 3), HOLE);

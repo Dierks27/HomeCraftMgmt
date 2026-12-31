@@ -89,17 +89,19 @@ class CastlePeopleArtTest {
         }
     }
 
-    /** Her eyes are a pair, the same dot for dot, and each has one light. */
+    /** Her eyes are a pair, one the other's mirror but for the light in them, and look at who stands before her. */
     @Test
     void ladyThimblesEyesAreAPair() {
         int[] face = FaceArt.front(PeopleArt.made(People.THIMBLE).skin());
         for (int y = 8; y < 11; y++) {
             for (int x = 2; x < 6; x++) {
-                assertEquals(face[y * 16 + x], face[y * 16 + x + 8], "dot " + x + ", " + y);
+                if (face[y * 16 + x] != 0xFFFFFFFF && face[y * 16 + 15 - x] != 0xFFFFFFFF) {
+                    assertEquals(face[y * 16 + x], face[y * 16 + 15 - x], "dot " + x + ", " + y);
+                }
             }
         }
         long white = Arrays.stream(face, 6 * 16, 11 * 16).filter(c -> (c & 0xFFFFFF) == 0xFFFFFF).count();
-        assertEquals(2, white, "one light in each, and no white beside them");
+        assertEquals(2, white, "one light in each");
     }
 
     /** The owner: it is meant to be hard to find. It is no brighter than the room, and hardly higher than it was. */

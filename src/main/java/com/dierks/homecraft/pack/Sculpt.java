@@ -25,6 +25,8 @@ import static com.dierks.homecraft.pack.Paint.shade;
  *   <li>{@link On#WAIST}: (0, 0, 0) is the middle of the waist, 14 pixels over the ground: what goes with a skirt CraftBridge
  *   Client draws ({@link SkirtArt}).</li>
  *   <li>{@link On#HAND}: (0, 0, 0) is the end of the hand, the arm goes up from there; the item held in that hand.</li>
+ *   <li>{@link On#ARM}: the same place, for what is round the arm itself, a sleeve and the hand in it: it swings with the arm, and
+ *   has full light from every side. The arm goes to 12.</li>
  * </ul>
  *
  * <p><b>Stuffs.</b> {@link #stuff} paints one of sixteen tiles, 32 dots square (16 pixels): two dots to a pixel, as on the
@@ -33,7 +35,7 @@ import static com.dierks.homecraft.pack.Paint.shade;
 final class Sculpt {
 
     /** Where it is worn. */
-    enum On { HEAD, BODY, WAIST, HAND }
+    enum On { HEAD, BODY, WAIST, HAND, ARM }
 
     static final int SHEET = 128;
     private static final int TILE = 32;
@@ -228,14 +230,14 @@ final class Sculpt {
     }
 
     /**
-     * On the head or at the waist: what is added from now on and looks {@code to} there (degrees round the person, 0 before them, 90 to their
+     * On the head, at the waist or round an arm: what is added from now on and looks {@code to} there (degrees round the person, 0 before them, 90 to their
      * right) is in full light from there, behind and at the sides too.
      *
      * @return where it is to look, as near to {@code to} as the light goes: a side reaches {@value #REACH} degrees to both sides
      */
     double lit(double to) {
-        if (on != On.HEAD && on != On.WAIST) {
-            throw new IllegalStateException("only the head's display and the waist's item can stand it up again");
+        if (on == On.BODY || on == On.HAND) {
+            throw new IllegalStateException("only the head's and an arm's display and the waist's item can stand it up again");
         }
         int quarter = Math.floorMod((int) Math.round(to / 90), 4);
         light = new Light[]{Light.FRONT, Light.RIGHT, Light.BACK, Light.LEFT}[quarter];
@@ -916,6 +918,7 @@ final class Sculpt {
             case HEAD -> "\"head\":{" + (which != Light.SHADE ? "\"rotation\":[" + num(-over[0]) + ",0," + num(-over[1]) + "]," : "") + "\"scale\":[1.6,1.6,1.6]}";
             case BODY, WAIST -> "\"none\":{}";
             case HAND -> hand(light);
+            case ARM -> arm(over);
         };
         return "{\"display\":{" + shown + "},\"textures\":{\"particle\":\"" + tex + "\",\"s\":\"" + tex + "\""
                 + (light && face != null ? ",\"f\":\"" + tex + "_face\"" : "")
@@ -930,6 +933,27 @@ final class Sculpt {
     private static String hand(boolean light) {
         String at = "\":{\"rotation\":[" + num(light ? HELD - LEAN + HANGS : HELD) + ",0,0],\"translation\":[0,-2,0]}";
         return "\"thirdperson_righthand" + at + ",\"thirdperson_lefthand" + at;
+    }
+
+    /** How far from her side what is round an arm hangs (degrees): clear of a skirt. */
+    private static final double ASIDE = 5;
+
+    /**
+     * The same for what is round an arm. It hangs from the shoulder, ten pixels up: straight down, for the game holds the arm of
+     * who has something in their hand {@value #HANGS} degrees before them; and a little aside. The game itself mirrors the left one.
+     */
+    private static String arm(double[] over) {
+        StringBuilder out = new StringBuilder();
+        for (int side = 1; side >= -1; side -= 2) {
+            double[] hangs = times(turns(HELD, 0, 0), times(turns(HANGS, 0, 0), turns(0, 0, side * ASIDE)));
+            double[] m = times(hangs, turns(-over[0], 0, -over[1]));
+            double[] shoulder = {-10 * hangs[1], -10 * hangs[4], 10 - 10 * hangs[7]};
+            out.append(side > 0 ? "\"thirdperson_righthand" : ",\"thirdperson_lefthand").append("\":{\"rotation\":[")
+                    .append(num(Math.toDegrees(Math.atan2(-m[5], m[8])))).append(',').append(num(side * Math.toDegrees(Math.asin(m[2])))).append(',')
+                    .append(num(side * Math.toDegrees(Math.atan2(-m[1], m[0])))).append("],\"translation\":[").append(num(side * shoulder[0])).append(',')
+                    .append(num(shoulder[1] - 2)).append(',').append(num(shoulder[2])).append("]}");
+        }
+        return out.toString();
     }
 
     private static void element(StringBuilder el, Box b, double up, double back, StringBuilder faces, int glow) {

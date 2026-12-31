@@ -18,8 +18,9 @@ import static com.dierks.homecraft.pack.Paint.shade;
  * open over a rose one, with a lace collar and a golden belt ({@link ThimbleGown}). She still sews: the belt is closed with a
  * button.
  *
- * <p><b>In two.</b> What is on her head turns with it and ends at her neck. The long hair, the braids, the bodice and the sleeves'
- * puffs hang on her body, in the waistband's model of her skirt ({@link SkirtArt#BAND}), which CraftBridge Client draws. For who
+ * <p><b>In three.</b> What is on her head turns with it and ends at her neck. The long hair, the braids, the bodice and the sleeves'
+ * puffs hang on her body, in the waistband's model of her skirt ({@link SkirtArt#BAND}), which CraftBridge Client draws. Her arms
+ * are what she has in her hands ({@link ThimbleGown#arm}), and there are none on her skin. For who
  * has the pack without it, hair and gown are painted on her skin and her clothes as well.
  */
 final class ThimbleArt {
@@ -29,9 +30,9 @@ final class ThimbleArt {
     static final int HAIR = 0xE7B24A;
     private static final int LIGHT = 0xF1C35F;
     private static final int DEEP = 0xBD842F;
-    /** What the game draws at two thirds of its colour is painted a step lighter than it is to be seen: hands, sleeves, legs. */
-    private static final int HANDS = 0xFFD6B4;
-    private static final int SLEEVE = 0xCF99FF;
+    /** What the game draws at two thirds of its colour is painted a step lighter than it is to be seen: her neck, the gown on her, her legs. */
+    private static final int NECK = 0xFFD6B4;
+    private static final int CLOTH = 0xC183F2;
     private static final int ROSE = 0xFFB0D0;
     private static final int CUFF = 0xFFDCF0;
 
@@ -49,7 +50,7 @@ final class ThimbleArt {
         Map<String, Tex> layers = new LinkedHashMap<>();
         layers.put("humanoid/dress_thimble", clothes(false));
         layers.put("humanoid_leggings/dress_thimble", clothes(true));
-        return new PeopleArt.Made(skin(), head(), null, null, layers, models, sheets);
+        return new PeopleArt.Made(skin(), head(), null, ThimbleGown.arm(), layers, models, sheets);
     }
 
     private static void add(Map<String, String> models, Map<String, byte[]> sheets, String name, Sculpt s) {
@@ -70,27 +71,28 @@ final class ThimbleArt {
     // ---- the face --------------------------------------------------------------------------------------------------------
 
     /**
-     * Her face, dot by dot. {@code s} skin; {@code 1 2 3} her hair from light to deep; {@code l L} her lashes; {@code d i g} the
-     * pupil, the iris, the light low down in it, {@code W} the one bright light, the same dot in both eyes; {@code b B} brows;
-     * {@code c C} cheeks; {@code N n} the nose; {@code u} under the eye; {@code m M} the corners of her mouth, {@code t} teeth,
-     * {@code r} her lip. No white beside the iris: on fair skin it is lost, and what is dark is what looks at one.
+     * Her face, dot by dot. {@code s} skin; {@code 1 2 3} her hair from light to deep; {@code l L} her lashes; {@code d i g R}
+     * the pupil, the iris, the light low down in it, its dark rim; {@code W} the one bright light, from the same side in both; {@code e E}
+     * white, at the outer side alone: both look at who stands before her; {@code b B} brows;
+     * {@code c C} cheeks; {@code N n} the nose; {@code u} under the eye; {@code m} the corners of her mouth, {@code t} teeth in a
+     * bow, {@code U V} her upper lip, {@code q r} the lower one.
      */
     private static final String[] FACE = {
             "3222123332122223",
             "2222233ss3322222",
             "33333ssssss33333",
             "3ssssssssssssss3",
-            "3ssbbbssssbbbss3",
-            "ssBssssssssssBss",
+            "3ssbbBssssBbbss3",
+            "ssbssssssssssbss",
             "sssllLssssLllsss",
-            "slddddssssddddls",
-            "ssdWddssssdWddss",
-            "ssidigssssidigss",
-            "ssiggissssiggiss",
+            "sldWddssssdWddls",
+            "sseddRssssRddess",
+            "sseidissssidiess",
+            "ssEggisNnsiggEss",
             "sCCuussssssuuCCs",
-            "CcCsMssNnssMsCcC",
-            "sCssmttttttmssCs",
-            "sssssmrrrrmsssss",
+            "CcCsmVUUUUVmsCcC",
+            "sCsssmttttmsssCs",
+            "ssssssqrrqssssss",
             "ssssssssssssssss"};
 
     private static int ink(char c) {
@@ -105,8 +107,11 @@ final class ThimbleArt {
             case 'd' -> 0x143C46;
             case 'i' -> 0x2E9A98;
             case 'g' -> 0x63CDBD;
+            case 'R' -> 0x1D666C;
             case 'W' -> 0xFFFFFF;
-            case 'b' -> 0xB07C3A;
+            case 'e' -> 0xF6F4F4;
+            case 'E' -> mix(0xF6F4F4, SKIN, 0.5);
+            case 'b' -> 0xB8873F;
             case 'B' -> mix(0xB07C3A, SKIN, 0.45);
             case 'c' -> cheek;
             case 'C' -> mix(SKIN, 0xF2756C, 0.28);
@@ -114,7 +119,9 @@ final class ThimbleArt {
             case 'n' -> 0xF1BE9E;
             case 'u' -> 0xF0C2A2;
             case 'm' -> 0xB9524F;
-            case 'M' -> mix(0xB9524F, SKIN, 0.5);
+            case 'U' -> mix(SKIN, 0xDB6A6A, 0.26);
+            case 'V' -> mix(SKIN, 0xDB6A6A, 0.6);
+            case 'q' -> mix(0xDB6A6A, SKIN, 0.35);
             case 't' -> 0xFFFDF8;
             case 'r' -> 0xDB6A6A;
             default -> SKIN;
@@ -150,27 +157,23 @@ final class ThimbleArt {
             }
         }
         c.panel(Part.HEAD, Side.BOTTOM).fill(shade(SKIN, 0.9));
-        RoundInk silk = SkinCanvas.cloth(SLEEVE, 1.4, 4);
+        RoundInk silk = SkinCanvas.cloth(CLOTH, 1.4, 4);
         c.cover(Part.BODY, false, silk);
-        c.panel(Part.BODY, Side.TOP).fill((x, y) -> Math.abs(x - 4) < 2.4, HANDS);
+        c.panel(Part.BODY, Side.TOP).fill((x, y) -> Math.abs(x - 4) < 2.4, NECK);
         c.cover(Part.BODY, true, ThimbleArt::bodice);
-        RoundInk hand = SkinCanvas.skin(HANDS);
-        for (Part arm : new Part[]{Part.RIGHT_ARM, Part.LEFT_ARM}) {
-            // long sleeves, round: light down their middle; and a rose cuff. Nothing white in this light: it would be grey
-            c.cover(arm, false, (p, x, y) -> p.side == Side.BOTTOM || p.side != Side.TOP && y > 9.5 ? hand.at(p, x, y)
-                    : shade(SLEEVE, 1.02 - 0.09 * Math.pow(2 * x / p.w - 1, 2) - 0.03 * (y / 10)));
-            c.panel(arm, Side.FRONT).tone((x, y) -> y > 10.5 && Math.abs(x - 1.75) < 0.26, 0.92); // fingers
-            c.round(arm, true, 0, 4, (p, x, y) -> y > 3.5 ? CUFF : shade(SLEEVE, (y < 1.5 ? 1.08 : 1) - ((int) (x * 2) % 3 == 0 ? 0.08 : 0)));
-            c.over(arm, Side.TOP).fill(shade(SLEEVE, 1.05));
-            c.round(arm, true, 8, 10, (p, x, y) -> y > 9.5 && (int) (x * 2) % 2 == 0 ? SkinCanvas.CLEAR
-                    : y < 8.5 ? shade(ROSE, 0.86) : ROSE);
+        for (Part arm : new Part[]{Part.RIGHT_ARM, Part.LEFT_ARM}) { // her arms are ThimbleGown.arm's, in full light: here is nothing
+            c.cover(arm, false, (p, x, y) -> SkinCanvas.CLEAR);
         }
         RoundInk stocking = SkinCanvas.cloth(0xFFF0F8, 1, 11);
-        for (Part leg : new Part[]{Part.RIGHT_LEG, Part.LEFT_LEG}) { // stockings, and rose slippers cut out over the foot
-            c.cover(leg, false, (p, x, y) -> p.side == Side.BOTTOM ? shade(ROSE, 0.6) : p.side != Side.TOP && y > 10.5
-                    ? shade(ROSE, y > 11.5 ? 0.8 : 1) : stocking.at(p, x, y));
-            c.cover(leg, true, (p, x, y) -> p.side == Side.BOTTOM ? shade(ROSE, 0.6) : p.side == Side.TOP || y < 10
-                    || y < 11 && p.side == Side.FRONT && Math.abs(x - 2) < 1 ? SkinCanvas.CLEAR : shade(ROSE, y > 11.5 ? 0.8 : 1));
+        for (Part leg : new Part[]{Part.RIGHT_LEG, Part.LEFT_LEG}) { // stockings, and two rose slippers, dark where one stands by the other
+            boolean right = leg == Part.RIGHT_LEG;
+            RoundInk shoe = (p, x, y) -> {
+                double in = p.side == Side.FRONT ? right ? 4 - x : x : p.side == Side.BACK ? right ? x : 4 - x : p.side == Side.BOTTOM ? 2 : 9;
+                double out = p.side == Side.FRONT || p.side == Side.BACK ? 4 - in : 9;
+                return p.side == Side.BOTTOM ? shade(ROSE, 0.6) : in < 0.5 || Math.min(in, out) < 1 && y < 11 ? 0x7A3F63
+                        : y > 11.5 ? shade(ROSE, 0.78) : p.side == Side.FRONT && y > 10.5 && Math.abs(in - 2.25) < 0.5 ? CUFF : ROSE;
+            };
+            c.cover(leg, false, (p, x, y) -> p.side == Side.BOTTOM || p.side != Side.TOP && y > 10.5 ? shoe.at(p, x, y) : stocking.at(p, x, y));
         }
         return c;
     }
@@ -199,10 +202,10 @@ final class ThimbleArt {
         return y > 8 && y < 9 ? 0xFFD968 : SkinCanvas.KEEP;
     }
 
-    /** Over the skin: the puffs at her shoulders; and the skirt round her legs, open over the rose one. */
+    /** Over the skin: the skirt round her legs, open over the rose one. */
     private static Tex clothes(boolean skirt) {
-        RoundInk folds = SkinCanvas.cloth(SLEEVE, 2, 8);
-        if (!skirt) { // the armour's arms are two boxes: her puffs are on her skin
+        RoundInk folds = SkinCanvas.cloth(CLOTH, 2, 8);
+        if (!skirt) { // the armour's arms are two boxes: her sleeves are ThimbleGown.arm's
             return Clothes.humanoid((p, x, y) -> SkinCanvas.CLEAR);
         }
         return Clothes.humanoid((p, x, y) -> {
@@ -234,7 +237,7 @@ final class ThimbleArt {
     private static Sculpt head() {
         Sculpt s = new Sculpt(Sculpt.On.HEAD);
         s.face(FaceArt.front(skin())).lids(lids(), 74, 58, 96);
-        s.seamless(true).nose(2.0, 1.0, 0.5, 0.35, s.plain(0xFFDCC4)).seamless(false);
+        s.seamless(true).nose(2.75, 1.0, 0.45, 0.3, s.plain(0xFFDCC4)).seamless(false);
         ThimbleHair.head(s);
         wreath(s);
         return s;
@@ -244,34 +247,45 @@ final class ThimbleArt {
     private static void wreath(Sculpt s) {
         int leaf = s.plain(0x6DAF4B);
         int deep = s.plain(0x4A8A3A);
+        int white = s.plain(0xF3ECF6);
+        int violet = s.plain(0xA878E0);
         for (int i = 0; i < 24; i++) { // the leaves
             double to = Math.IEEEremainder(15.0 * i + 7.5, 360);
-            double[] at = ring(to, 5.55);
+            double[] at = ring(to, 5.3 - 0.45 * Math.abs(Math.sin(Math.toRadians(2 * to))));
             double looks = s.lit(to);
             int green = i % 2 == 0 ? leaf : deep;
             s.turned(0, -looks, i % 2 == 0 ? 24 : -20, at[0], at[1], at[2]);
             s.block(at[0], at[1], at[2], 1.7, 0.55, 0.4, green).block(at[0], at[1], at[2], 1.1, 0.95, 0.36, green);
         }
         s.straight().lit(false);
-        for (int i = 0; i < 12; i++) {
-            boolean daisy = i % 2 == 0;
-            int i0 = i;
-            double to = Math.IEEEremainder(30.0 * i, 360);
-            double r = daisy ? i == 0 ? 1.55 : 1.35 : 1.1;
-            double[] at = ring(to, 5.95);
-            at[1] += daisy ? 0.1 : -0.1;
-            for (int over = 0; over < 2; over++) { // two rounds of petals, one before the other
-                double in = over * 0.28;
-                double turn = over * 0.35 + i;
-                double[] here = ring(to, 5.95 + in);
-                double size = r * (1 - over * 0.32);
-                s.card((x, y) -> petals(x, y, size, turn, daisy), to, 12, here[0], at[1], here[2], 2 * r + 0.5, 2 * r + 0.5);
+        for (double[] f : FLOWERS) {
+            for (int side = f[0] == 0 || f[0] == 180 ? 1 : -1; side <= 1; side += 2) {
+                flower(s, side * f[0], f[1], f[2] == 0, f[2] == 0 ? white : violet);
             }
-            s.card((x, y) -> petals(x, y, r, i0, daisy), to + 180, 0, ring(to, 5.7)[0], at[1], ring(to, 5.7)[2], 2 * r + 0.5, 2 * r + 0.5);
-            double[] mid = ring(to, 6.4);
-            s.card((x, y) -> Math.hypot(x, y) > r * 0.34 ? -1 : x - y > r * 0.18 ? daisy ? 0xF0A81E : 0xF6C94E : daisy ? 0xFFCE42 : 0xFFE99A, to, 12,
-                    mid[0], at[1], mid[2], r, r);
         }
+    }
+
+    /** Where they are to both sides (degrees from the front), how big, white (0) or purple: none right at her temples, edge on. */
+    private static final double[][] FLOWERS = {{0, 1.5, 0}, {31, 1.1, 1}, {60, 1.15, 0}, {90, 0.8, 1}, {120, 1.15, 0}, {149, 1.1, 1}, {180, 1.35, 0}};
+
+    /** One flower, as thick as one: a round body of petals, and before it two pictures of them and its golden middle. */
+    private static void flower(Sculpt s, double to, double r, boolean daisy, int stuff) {
+        double in = Math.abs(Math.sin(Math.toRadians(2 * to))) * 0.45; // close to her head where it is wide
+        double[] at = ring(to, 5.65 - in);
+        double y = at[1] + (daisy ? 0.1 : -0.1);
+        double looks = s.lit(to);
+        s.turned(8, -looks, 0, at[0], y, at[2]);
+        s.block(at[0], y, at[2], 1.7 * r, 0.9 * r, 0.34, stuff).block(at[0], y, at[2], 0.9 * r, 1.7 * r, 0.34, stuff)
+                .block(at[0], y, at[2], 1.38 * r, 1.38 * r, 0.3, stuff);
+        s.straight().lit(false);
+        double[] first = ring(to, 5.87 - in);
+        s.card((x, up) -> petals(x, up, r, to, daisy), to, 8, first[0], y, first[2], 2 * r + 0.5, 2 * r + 0.5);
+        s.card((x, up) -> petals(x, up, r, to, daisy), to + 180, -8, ring(to, 5.38 - in)[0], y, ring(to, 5.38 - in)[2], 2 * r + 0.5, 2 * r + 0.5);
+        double[] next = ring(to, 6.02 - in);
+        s.card((x, up) -> petals(x, up, r * 0.68, to + 0.35, daisy), to, 8, next[0], y, next[2], 2 * r, 2 * r);
+        double[] mid = ring(to, 6.17 - in);
+        s.card((x, up) -> Math.hypot(x, up) > r * 0.34 ? -1 : x - up > r * 0.18 ? daisy ? 0xF0A81E : 0xF6C94E : daisy ? 0xFFCE42 : 0xFFE99A, to, 8,
+                mid[0], y, mid[2], r, r);
     }
 
     /** A place on the wreath: {@code to} degrees round her head, {@code r} from its middle. */

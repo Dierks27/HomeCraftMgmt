@@ -134,24 +134,39 @@ public final class PersonView {
 
     /** A box model of the pack, its middle at {@code at}, one unit {@code scale} pixels; {@code head}: with its head's scale. */
     private void model(List<Quad> out, String name, At at, double scale) throws IOException {
+        model(out, name, at, scale, false);
+    }
+
+    /** @param left in the left hand */
+    private void model(List<Quad> out, String name, At at, double scale, boolean left) throws IOException {
         byte[] b = pack.getOrDefault(PeopleArt.modelPath(name), pack.get("assets/hcm/models/item/" + DressArt.DIR + "/" + name + ".json")); // the Wardrobe's own skirts too
         if (b == null) {
             throw new IOException("no model " + name);
         }
         for (Sculpt.Light l : Sculpt.Light.values()) {
             if (l != Sculpt.Light.SHADE && pack.containsKey(PeopleArt.modelPath(name + l.tail))) {
-                model(out, name + l.tail, at, scale);
+                model(out, name + l.tail, at, scale, left);
             }
         }
         JsonObject m = JsonParser.parseString(new String(b, StandardCharsets.UTF_8)).getAsJsonObject();
         JsonObject display = m.getAsJsonObject("display");
         boolean hand = display != null && display.has("thirdperson_righthand");
-        JsonObject shown = display == null ? null : display.getAsJsonObject(hand ? "thirdperson_righthand" : "head");
-        double roll = shown != null && !hand && shown.has("rotation")
+        JsonObject shown = display == null || hand ? null : display.getAsJsonObject("head");
+        if (hand) { // the item's own turn, about the end of the hand; the game mirrors the left one's
+            JsonObject held = display.getAsJsonObject(left ? "thirdperson_lefthand" : "thirdperson_righthand");
+            double[] a = MachineView.vec(held.getAsJsonArray("rotation"));
+            double[] t = MachineView.vec(held.getAsJsonArray("translation"));
+            double k = left ? -1 : 1;
+            double[] back = turn('x', -Math.PI / 2);
+            double[] turned = times(times(back, turn('x', Math.toRadians(a[0]))), times(turn('y', k * Math.toRadians(a[1])), turn('z', k * Math.toRadians(a[2]))));
+            double[] to = at.on(k * t[0], back[4] * (t[1] + 2) + back[5] * t[2], back[7] * (t[1] + 2) + back[8] * t[2]);
+            at = new At(times(at.m, turned), to[0], to[1], to[2]);
+        }
+        double roll = shown != null && shown.has("rotation")
                 ? Math.toRadians(shown.getAsJsonArray("rotation").get(2).getAsDouble()) : 0;
         double stand = shown != null && shown.has("rotation")
-                ? Math.toRadians(shown.getAsJsonArray("rotation").get(0).getAsDouble() - (hand ? Sculpt.HELD : 0)) : 0;
-        if (shown == null) { // at the waist the item itself stands its lit parts up again
+                ? Math.toRadians(shown.getAsJsonArray("rotation").get(0).getAsDouble()) : 0;
+        if (shown == null && !hand) { // at the waist the item itself stands its lit parts up again
             for (Sculpt.Light l : Sculpt.Light.values()) {
                 if (l != Sculpt.Light.SHADE && name.endsWith(l.tail)) {
                     stand = Math.toRadians(-l.over()[0]);
@@ -222,7 +237,7 @@ public final class PersonView {
         At body = new At(none, 0, 0, 0);
         double held = who.hand() ? step * 0.5 - Math.PI / 10 : step; // an arm that holds something is a little before them
         At ra = new At(times(turn('z', 0.05), turn('x', held)), -5, 2, 0);
-        At la = new At(times(turn('z', -0.05), turn('x', -step)), 5, 2, 0);
+        At la = new At(times(turn('z', -0.05), turn('x', who.both() ? -step * 0.5 - Math.PI / 10 : -step)), 5, 2, 0);
         At rl = new At(turn('x', -step * 1.2 * small), -1.9, 12, 0);
         At ll = new At(turn('x', step * 1.2 * small), 1.9, 12, 0);
         for (int over = 0; over < 2; over++) {
@@ -266,8 +281,10 @@ public final class PersonView {
         }
         if (who.hand()) { // the end of the arm: ten down from its joint, in its middle
             double[] flip = {-1, 0, 0, 0, -1, 0, 0, 0, 1};
-            double[] end = ra.on(who.slim() ? -0.5 : -1, 10, 0);
-            model(out, who.handModel(), new At(times(times(flip, ra.m), flip), -end[0], 24 - end[1], end[2]), 1);
+            for (At arm : who.both() ? new At[]{ra, la} : new At[]{ra}) {
+                double[] end = arm.on((who.slim() ? 0.5 : 1) * Math.signum(arm.x), 10, 0);
+                model(out, who.handModel(), new At(times(times(flip, arm.m), flip), -end[0], 24 - end[1], end[2]), 1, arm == la);
+            }
         }
         if (skirts && who.legs() != null && who.legs().startsWith("dress_")) {
             String skirt = "skirt_" + who.legs().substring(6);

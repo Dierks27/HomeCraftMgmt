@@ -225,7 +225,7 @@ class DressArtTest {
             assertEquals(1, cases.size());
             JsonObject onHead = cases.get(0).getAsJsonObject();
             assertEquals("head", onHead.getAsJsonArray("when").get(0).getAsString());
-            if (id.equals(BowArt.ID)) { // soft and in full light, not of plain boxes: theBowIsSoftAndSitsBehind
+            if (id.equals(BowArt.ID)) { // soft and in full light, not of plain boxes: theBowIsSoftAndABowFromBothSides
                 continue;
             }
             assertEquals("hcm:item/dressup/" + id + "_worn", onHead.getAsJsonObject("model").get("model").getAsString());
@@ -236,7 +236,7 @@ class DressArtTest {
     }
 
     @Test
-    void theBowIsSoftAndSitsBehind() throws IOException {
+    void theBowIsSoftAndABowFromBothSides() throws IOException {
         JsonObject model = json(ClubModels.itemPath(BowArt.ID)).getAsJsonObject("model");
         assertEquals("hcm:item/placeholder/" + BowArt.ID, model.getAsJsonObject("fallback").get("model").getAsString());
         JsonObject onHead = model.getAsJsonArray("cases").get(0).getAsJsonObject();
@@ -260,11 +260,15 @@ class DressArtTest {
         }
         double wide = 0;
         for (double[] b : DressArt.boxes(BowArt.ID)) {
-            assertTrue(b[2] > 8, "behind the ears, never before a face");
+            assertTrue(b[2] > 8, "on top and behind, never before a face");
             wide = Math.max(wide, b[3] - 8);
         }
-        assertTrue(wide > 9, "seen from before to both sides of a head: " + wide);
-        assertTrue(BowArt.worn().boxes().stream().anyMatch(b -> b.z1() > 6), "its button is for who walks behind");
+        assertTrue(wide > 6.4 && wide < 10, "over both sides of a head, and no wider than half of it more: " + wide);
+        List<Sculpt.Box> buttons = BowArt.worn().boxes().stream().filter(b -> b.at() == null && b.stuff() == 3).toList();
+        assertEquals(2, buttons.size(), "a button before and one behind");
+        for (Sculpt.Box b : buttons) {
+            assertTrue(b.y0() > 8.5, "on the knot, over the hair, where it is seen from before: " + b);
+        }
     }
 
     /** A box model as the client reads it: boxes inside the allowed space, every face on a texture that is in the pack. */

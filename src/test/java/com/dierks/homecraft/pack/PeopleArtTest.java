@@ -50,7 +50,7 @@ class PeopleArtTest {
             for (int dot : px) {
                 assertTrue(dot >>> 24 == 0 || dot >>> 24 == 255, p.id() + ": a dot is there or it isn't");
             }
-            assertEquals(0, SkinCanvas.holes(px, p.slim()), p.id() + ": nobody has a hole in them");
+            assertEquals(0, SkinCanvas.holes(px, p.slim(), !p.both()), p.id() + ": nobody has a hole in them, but for arms that are a model of their own");
         }
     }
 
@@ -167,6 +167,47 @@ class PeopleArtTest {
                 q[0] * p[1] - q[1] * p[0] + q[3] * p[2]};
         return new double[]{p[0] + 2 * (q[1] * c[2] - q[2] * c[1]), p[1] + 2 * (q[2] * c[0] - q[0] * c[2]),
                 p[2] + 2 * (q[0] * c[1] - q[1] * c[0])};
+    }
+
+    /**
+     * What is round an arm hangs from the shoulder and straight down, a little aside, though the game holds the arm before her;
+     * the left one as the right one in a mirror, and each lit part stood up by its display.
+     */
+    @Test
+    void sleevesHangFromHerShoulders() {
+        assertTrue(People.THIMBLE.hand() && People.THIMBLE.both());
+        String name = People.THIMBLE.handModel();
+        double[] held = Sculpt.turns(-90, 0, 0); // the game's own way from an item to the arm that holds it: undone by HELD
+        double[] arm = Sculpt.turns(-Sculpt.HANGS, 0, 0); // that arm, before her
+        for (Sculpt.Light l : Sculpt.Light.values()) {
+            JsonObject display = json(PeopleArt.modelPath(name + l.tail)).getAsJsonObject("display");
+            double[] laid = Sculpt.turns(l.over()[0], 0, l.over()[1]);
+            for (int side = 1; side >= -1; side -= 2) {
+                JsonObject d = display.getAsJsonObject(side > 0 ? "thirdperson_righthand" : "thirdperson_lefthand");
+                double[] r = MachineView.vec(d.getAsJsonArray("rotation"));
+                double[] at = MachineView.vec(d.getAsJsonArray("translation"));
+                double[] shoulder = seen(held, arm, r, at, laid, side, new double[]{0, 10, 0});
+                double[] hand = seen(held, arm, r, at, laid, side, new double[]{0, 0, 0});
+                double[] before = seen(held, arm, r, at, laid, side, new double[]{0, 10, -1});
+                double[] joint = by(arm, new double[]{0, 10, 0});
+                assertArrayEquals(joint, shoulder, 0.02, name + l.tail + ": it goes round its joint");
+                assertEquals(joint[2], hand[2], 0.02, name + l.tail + ": and hangs straight down");
+                assertEquals(side, Math.signum(hand[0]), name + l.tail + ": a little away from her side");
+                assertTrue(Math.abs(hand[0]) < 1.2 && joint[1] - hand[1] > 9.9, name + l.tail);
+                assertEquals(joint[2] - 1, before[2], 0.02, name + l.tail + ": its front to the front");
+            }
+        }
+    }
+
+    private static double[] by(double[] m, double[] p) {
+        return new double[]{m[0] * p[0] + m[1] * p[1] + m[2] * p[2], m[3] * p[0] + m[4] * p[1] + m[5] * p[2], m[6] * p[0] + m[7] * p[1] + m[8] * p[2]};
+    }
+
+    /** Where the game draws a point of an item in a hand: from the end of that hand, as she stands. */
+    private static double[] seen(double[] held, double[] arm, double[] r, double[] at, double[] laid, int side, double[] p) {
+        double[] q = by(Sculpt.turns(0, 0, side * r[2]), by(laid, p)); // the display turns about z first
+        q = by(Sculpt.turns(r[0], 0, 0), by(Sculpt.turns(0, side * r[1], 0), q));
+        return by(arm, by(held, new double[]{q[0] + side * at[0], q[1] + at[1] + 2, q[2] + at[2]}));
     }
 
     /** A shell is painted in one piece on a sheet the game shrinks without a seam, and each side of it is in full light. */

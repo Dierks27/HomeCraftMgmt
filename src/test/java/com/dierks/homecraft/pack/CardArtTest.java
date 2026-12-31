@@ -211,7 +211,8 @@ class CardArtTest {
                 + PeopleArt.files(Set.of(), Set.of()).size() // and Santa, Lady Thimble and the others (PeopleArtTest)
                 + AngelArt.files(Set.of(), Set.of()).size() // and the snow angels (AngelArtTest)
                 + FootballArt.files(Set.of()).size() // and the letters of the Parlor's big screen (FootballArtTest)
-                + EmoteArt.files(Set.of(), Set.of()).size(), // and the emotes (EmoteArtTest)
+                + EmoteArt.files(Set.of(), Set.of()).size() // and the emotes (EmoteArtTest)
+                + FootballSound.files(Set.of()).size(), // and its sounds (FootballSoundTest)
                 files.size());
         assertTrue(files.containsKey("assets/hcm/items/cabinet_whack.json"));
         assertTrue(files.containsKey("assets/hcm/items/card_king_hearts.json"));

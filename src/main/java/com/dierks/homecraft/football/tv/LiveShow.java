@@ -72,6 +72,12 @@ public final class LiveShow {
     /** So long the men are still there when it is halftime or over. */
     private static final long LEAVES = 12_000;
 
+    /** So long a play waits for somebody who is still talking, seconds. */
+    static final double HOLDS = 2.2;
+    /** The stadium fills so long before the kickoff, and is empty so long after the whistle. */
+    private static final long COME = 60 * 60_000;
+    private static final long HOME = 150_000;
+
     private enum What { PLAY, POINT, WAIT }
 
     /** A scene to be made. {@code told}: only for a WAIT, the words and the place. {@code notice}: these words first. */
@@ -105,6 +111,9 @@ public final class LiveShow {
     private Picture.Ready ready;
     private double at;
     private double length;
+    private double began;
+    /** Has any play been on? */
+    private boolean acted;
     private boolean cut;
     /** A touchdown already shown whose extra point has come only now. */
     private String owed;
@@ -160,6 +169,47 @@ public final class LiveShow {
     public int index() {
         Play p = follow.current();
         return p == null ? -1 : place(tape, p.id());
+    }
+
+    // ---- for the loudspeaker ----
+
+    /** Does nobody play now, and nobody knows for how long? */
+    public boolean waits() {
+        return on == null || on.what == What.WAIT || empty();
+    }
+
+    /** Is the final score on the screen, and not only a game that was not played? */
+    public boolean ended() {
+        return over > 0 && tape.state() == Tape.State.OVER;
+    }
+
+    /** The second of its show the scene that is on came on at. */
+    public double began() {
+        return began;
+    }
+
+    /** The scene that has just come on begins so much later: somebody may finish his sentence, but not for long. */
+    public void hold(double seconds) {
+        at -= Math.max(0, Math.min(HOLDS, seconds));
+    }
+
+    /** How much of the stadium's murmur there is, 0 to 1: they come in an hour before it, and go home after it. */
+    public double murmur() {
+        long now = news.now();
+        if (tape == null || tape.state() == Tape.State.OFF) {
+            return 0;
+        }
+        if (over > 0) {
+            return acted ? Math.max(0, 1 - (now - over) / (double) HOME) : 0;
+        }
+        if (follow.current() == null) {
+            return now < tape.kickoff() - COME ? 0 : 0.5;
+        }
+        return empty() ? 0.6 : 1;
+    }
+
+    public double pace() {
+        return pace;
     }
 
     /** Is a play on, and not only a break or the time between two? */
@@ -594,6 +644,8 @@ public final class LiveShow {
             at = Math.max(0, show.extraAt());
             cut = true;
         }
+        began = at;
+        acted |= s.what == What.PLAY && s.play.kind().acted();
         log.accept(s.what + " " + (s.play == null || s.what == What.WAIT ? s.told.id() + " " + s.told.offense() + " " + Math.round(s.told.x0())
                 : s.play.id() + " " + s.play.kind() + " Q" + s.play.quarter() + " " + s.play.clock() + " | " + s.play.text())
                 + String.format(Locale.ROOT, " | from %.1f of %.1f s%s, %d more waiting", at, length, cut ? ", cut" : "", waiting()));

@@ -7,11 +7,14 @@ import com.dierks.homecraft.football.feed.Tape;
 import com.dierks.homecraft.football.feed.Team;
 import com.dierks.homecraft.football.show.Choreographer;
 import com.dierks.homecraft.football.show.Show;
+import com.dierks.homecraft.football.sound.Clip;
+import com.dierks.homecraft.football.sound.Clips;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
@@ -109,6 +112,45 @@ class PictureTest {
                 assertTrue(at > show.overAt() + 0.5 || !p.kind().acted() || show.length() < show.overAt() + 1.8 || !slot(picture, "words").on(), "too soon: " + p.text());
             }
         }
+    }
+
+    /** What the announcer says stands on the score strip, and on the sentence when that is there; nothing else moves for it. */
+    @Test
+    void theAnnouncersCaption() throws Exception {
+        Tape t = tape("titans_bengals_overtime");
+        Picture with = new Picture(t.home(), t.away());
+        Picture without = new Picture(t.home(), t.away());
+        String longest = Clips.written().stream().map(Clip::words).max(Comparator.comparingDouble(Fonts::wide)).orElseThrow();
+        int over = 0;
+        for (Play p : t.plays().subList(0, 40)) {
+            Show show = Choreographer.show(p, null);
+            Picture.Ready r = Picture.ready(p, show, 0, 0);
+            with.play(r);
+            without.play(r);
+            for (double at = 0; at < show.length(); at += 0.5) {
+                with.caption(longest);
+                with.at(at);
+                without.at(at);
+                Slot plate = slot(with, "caption plate");
+                Slot said = slot(with, "caption");
+                Slot band = slot(with, "band");
+                assertTrue(plate.on() && said.on());
+                assertEquals("Hank: \"" + longest + "\"", words(with, "caption").replace('\n', ' '));
+                assertTrue(words(with, "caption").lines().count() <= 2);
+                assertEquals(band.on() ? band.y() + band.h() : Picture.STRIP, plate.y(), 1e-9);
+                assertTrue(plate.x() > 0 && plate.x() + plate.w() < Picture.WIDE);
+                over += band.on() ? 1 : 0;
+                for (int i = 0; i < with.slots().size(); i++) {
+                    Slot a = with.slots().get(i);
+                    Slot b = without.slots().get(i);
+                    assertTrue(a.name().startsWith("caption") || a.on() == b.on() && a.x() == b.x() && a.y() == b.y(), a.name());
+                }
+                with.caption("");
+                with.at(at);
+                assertFalse(slot(with, "caption").on() || slot(with, "caption plate").on());
+            }
+        }
+        assertTrue(over > 10);
     }
 
     /** Who has the ball is not hidden by those who stand round him or have hold of him. */

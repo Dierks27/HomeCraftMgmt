@@ -332,4 +332,16 @@ class FootballFactsTest {
         assertTrue(p.with(Facts.of(Out.PUSHED, true)).pushed());
         assertTrue(p.with(Facts.of(Out.PUSHED, true)).keeper());
     }
+
+    /** Somebody lies on the grass: it is not told on the screen, but nobody may joke then. "Injury Update" is about an older play. */
+    @Test
+    void somebodyIsHurt() {
+        String run = "(Shotgun) J.Taylor right tackle to IND 45 for 5 yards (K.Smith).";
+        assertFalse(one(5, Side.HOME, 40, run).facts().hurt());
+        Play p = one(5, Side.HOME, 40, run + " HST-K.Smith was injured during the play.");
+        assertTrue(p.facts().hurt());
+        assertFalse(p.text().contains("injured"), p.text());
+        assertTrue(p.facts().keeping(true).trying(null).hurt());
+        assertFalse(one(5, Side.HOME, 40, run + " ** Injury Update: HST-K.Smith has returned to the game.").facts().hurt());
+    }
 }

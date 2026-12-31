@@ -5,19 +5,24 @@ import com.dierks.homecraft.football.feed.FootballFeed;
 import com.dierks.homecraft.football.feed.GameReader;
 import com.dierks.homecraft.football.feed.Moment;
 import com.dierks.homecraft.football.feed.Roster;
+import com.dierks.homecraft.football.feed.Tape;
+import com.dierks.homecraft.football.show.Show;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
+import org.bukkit.entity.Player;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.RejectedExecutionException;
@@ -29,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Asking for plays, at good moments and at bad ones. Nobody is watching, so nothing is ever drawn; games come from files. */
+/** Asking for plays, at good moments and at bad ones. Nothing is ever really drawn; games come from files. */
 class FootballTvTest {
 
     private static final String ID = "401873104";
@@ -39,13 +44,14 @@ class FootballTvTest {
     private final Deque<Runnable> waiting = new ArrayDeque<>();
     private final List<String> said = new ArrayList<>();
     private FootballTv tv;
+    private final Ears sounds = new Ears();
 
     @BeforeEach
     void aGameOnFile() throws IOException {
         try (InputStream in = getClass().getResourceAsStream("/football/eagles_cardinals.json.gz")) {
             Files.write(folder.resolve(ID + ".json.gz"), in.readAllBytes());
         }
-        tv = new FootballTv(waiting::add, Logger.getLogger("football test"), folder, (feed, team) -> rosters);
+        tv = new FootballTv(waiting::add, Logger.getLogger("football test"), folder, sounds, (feed, team) -> rosters);
     }
 
     /** No test asks the internet. */
@@ -85,6 +91,160 @@ class FootballTvTest {
         aWhile(3);
         assertEquals(5, tv.number());
         assertTrue(tv.shows("PHI", "ARZ") && !tv.shows("ARZ", "PHI"), "the board's spelling of a team");
+    }
+
+    // ---- what is told to the loudspeaker ---------------------------------------------------------------------------------
+
+    /** Writes down what the television tells: h heard, s silence, x cut, and the round of each showing that begins. */
+    private static final class Ears implements Sounds {
+        final StringBuilder told = new StringBuilder();
+        final List<String> plays = new ArrayList<>();
+        double early;
+        double begun;
+        double last = Double.NaN;
+        boolean backwards;
+
+        @Override
+        public void hear(Collection<? extends Player> now, TvStage.Wall wall) {
+            told.append(now.isEmpty() ? "s" : told.length() > 0 && told.charAt(told.length() - 1) == 'h' ? "" : "h");
+        }
+
+        @Override
+        public double begins(Tape tape, int index, Show show, double from, int round) {
+            told.append(round);
+            plays.add(tape.plays().get(index).id());
+            begun = from - early;
+            last = begun - 0.1;
+            return begun;
+        }
+
+        @Override
+        public void at(double t) {
+            backwards |= Math.abs(t - last - 0.1) > 1e-6;
+            last = t;
+        }
+
+        @Override
+        public void cut() {
+            told.append('x');
+        }
+
+        @Override
+        public String words() {
+            return "";
+        }
+    }
+
+    /** A screen of nothing. */
+    private static final Screen NOTHING = new Screen() {
+        @Override
+        public TvStage.Wall wall() {
+            return new TvStage.Wall(null, 0, 0, 0, 90f, 11, 6);
+        }
+
+        @Override
+        public boolean alive() {
+            return true;
+        }
+
+        @Override
+        public void raise(Picture picture) {
+        }
+
+        @Override
+        public void viewers(Collection<? extends Player> now) {
+        }
+
+        @Override
+        public void draw(Picture picture, int glide) {
+        }
+
+        @Override
+        public void remove() {
+        }
+    };
+
+    private static final Player DAD = (Player) Proxy.newProxyInstance(FootballTvTest.class.getClassLoader(), new Class<?>[]{Player.class}, (p, m, a) -> null);
+
+    private void watched(int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            tv.tick(List.of(DAD), () -> NOTHING);
+            background();
+        }
+    }
+
+    /** Ticks for one whole showing and the rest after it, with a second to spare. */
+    private int showing() {
+        return 20 * 45;
+    }
+
+    private String told() {
+        String s = sounds.told.toString().replace("h", "");
+        sounds.told.setLength(0);
+        return s;
+    }
+
+    @Test
+    void theRoundsAreCountedAndTheOldPlayIsCutButNotByTheNextOne() {
+        tv.show(ID, 5, "", said::add);
+        watched(showing());
+        assertTrue(told().matches("x123?4?"), "again and again");
+        tv.step(1, said::add);
+        watched(20);
+        assertEquals("1", told(), "the next one goes on without a cut");
+        tv.step(-1, said::add);
+        watched(20);
+        assertEquals("x1", told());
+        tv.show(ID, 9, "", said::add);
+        watched(20);
+        assertEquals("x1", told());
+        String nine = sounds.plays.getLast();
+        tv.show(ID, 9, "", said::add);
+        watched(20);
+        assertEquals("x2", told(), "the same one once more is not new");
+        assertEquals(nine, sounds.plays.getLast());
+        assertFalse(sounds.backwards, "every moment is told, in steps of a tenth");
+        tv.stop();
+        assertEquals("s", told(), "silence at once");
+    }
+
+    /** Nobody there: silence, once. Who comes back sees it again from its beginning. */
+    @Test
+    void withNobodyThereItIsSilent() {
+        tv.show(ID, 5, "", said::add);
+        aWhile(5);
+        assertEquals("x", told(), "nobody has seen it yet");
+        watched(60);
+        assertEquals("1", told());
+        aWhile(200);
+        assertEquals("s", told());
+        watched(5);
+        assertEquals("2", told());
+    }
+
+    /** The numbers come later: the same play again is not another round. */
+    @Test
+    void theSamePlayWithItsNumbersKeepsItsRound() {
+        rosters = new FootballFeed.Answer<>(null, FootballFeed.Mood.WAITING, "", 0);
+        tv.show(ID, 5, "", said::add);
+        watched(100);
+        assertEquals("x1", told());
+        rosters = new FootballFeed.Answer<>(Roster.NOBODY, FootballFeed.Mood.GOOD, "", 0);
+        for (int i = 0; i < 20 * 60 && sounds.told.indexOf("x") < 0; i++) {
+            watched(1);
+        }
+        watched(10);
+        assertEquals("2x2", told());
+    }
+
+    /** He needs a moment before the snap: then it begins earlier, and the picture with him. */
+    @Test
+    void theShowingBeginsWhenTheSoundSaysSo() {
+        sounds.early = 2;
+        tv.show(ID, 5, "", said::add);
+        watched(40);
+        assertFalse(sounds.backwards);
+        assertTrue(sounds.last > sounds.begun && sounds.last < sounds.begun + 2.5);
     }
 
     /** What was made for an older wish comes back between two ticks: once that switched the screen off for good. */
@@ -131,7 +291,7 @@ class FootballTvTest {
                 throw new RejectedExecutionException();
             }
             waiting.add(r);
-        }, Logger.getLogger("football test"), folder, (feed, team) -> rosters);
+        }, Logger.getLogger("football test"), folder, sounds, (feed, team) -> rosters);
         tv.show(ID, 3, "", said::add);
         tick();
         closed[0] = false;

@@ -226,7 +226,7 @@ final class Drill {
     void run(int man, double toU, double toR, double speed) {
         double du = toU - u[man];
         double dr = toR - r[man];
-        double far = Math.hypot(du, dr);
+        double far = far(du, dr);
         double v = Math.min(speed, far * 3.2);
         eyes[man] = Double.NaN;
         if (far < 1e-6) {
@@ -254,7 +254,7 @@ final class Drill {
 
     /** On his way he goes around whoever stands before him: past him on the nearer side, on the right when two meet head on. */
     void around(int man) {
-        double v = Math.hypot(wantU[man], wantR[man]);
+        double v = far(wantU[man], wantR[man]);
         if (v < 1) {
             return;
         }
@@ -275,7 +275,7 @@ final class Drill {
 
     /** What he watches: his eyes always, his body only when he stands (or may go {@link #facing} it). */
     void look(int man, double atU, double atR) {
-        if (Math.hypot(atU - u[man], atR - r[man]) > 0.3) {
+        if (far(atU - u[man], atR - r[man]) > 0.3) {
             look[man] = Math.atan2(atR - r[man], atU - u[man]);
             eyes[man] = look[man];
         }
@@ -288,7 +288,7 @@ final class Drill {
 
     /** Only his head turns there, as far as it goes. */
     void glance(int man, double atU, double atR) {
-        if (Math.hypot(atU - u[man], atR - r[man]) > 0.3) {
+        if (far(atU - u[man], atR - r[man]) > 0.3) {
             eyes[man] = Math.atan2(atR - r[man], atU - u[man]);
         }
     }
@@ -326,11 +326,16 @@ final class Drill {
     }
 
     double apart(int a, int b) {
-        return Math.hypot(u[a] - u[b], r[a] - r[b]);
+        return far(u[a] - u[b], r[a] - r[b]);
+    }
+
+    /** The same as Math.hypot for yards, and many times quicker: it is asked a thousand times in every step. */
+    private static double far(double du, double dr) {
+        return Math.sqrt(du * du + dr * dr);
     }
 
     double speed(int man) {
-        return Math.hypot(vu[man], vr[man]);
+        return far(vu[man], vr[man]);
     }
 
     // ---- the steps ----
@@ -435,7 +440,7 @@ final class Drill {
 
     /** Whoever wants to go another way than he looks turns before he runs. */
     private void turnFirst(int i) {
-        double v = Math.hypot(wantU[i], wantR[i]);
+        double v = far(wantU[i], wantR[i]);
         double most = square[i];
         if (rail[i] != null) {
             return;
@@ -459,19 +464,19 @@ final class Drill {
      */
     private void turn(int i) {
         double to = look[i];
-        double v = Math.hypot(vu[i], vr[i]);
+        double v = far(vu[i], vr[i]);
         if (rail[i] != null) {
             double du = rail[i].u(t + DT + 0.15) - u[i];
             double dr = rail[i].r(t + DT + 0.15) - r[i];
-            if (Math.hypot(du, dr) > 0.15 * Math.max(1, square[i]) && !(t < downUntil[i])) {
+            if (far(du, dr) > 0.15 * Math.max(1, square[i]) && !(t < downUntil[i])) {
                 to = Math.atan2(dr, du);
             }
         } else if (v > square[i] + (square[i] > 0 ? 1.2 : 0)) { // still too quick to stop facing his way
             // Whoever is run over can want what he likes: he turns and goes along.
-            double much = v < 2.5 ? 0.4 : Math.min(0.4, 0.5 * v / Math.max(0.1, Math.hypot(wantU[i], wantR[i])));
+            double much = v < 2.5 ? 0.4 : Math.min(0.4, 0.5 * v / Math.max(0.1, far(wantU[i], wantR[i])));
             double du = vu[i] + much * wantU[i];
             double dr = vr[i] + much * wantR[i];
-            if (v > 2.8 || Math.hypot(du, dr) > 1.5) {
+            if (v > 2.8 || far(du, dr) > 1.5) {
                 to = Math.atan2(dr, du);
                 if (reach[i]) {
                     to += Math.max(-0.8, Math.min(0.8, Math.IEEEremainder(look[i] - to, 2 * Math.PI)));
@@ -504,7 +509,7 @@ final class Drill {
             }
             double du = u[e] - u[b];
             double dr = r[e] - r[b];
-            double far = Math.max(0.01, Math.hypot(du, dr));
+            double far = Math.max(0.01, far(du, dr));
             du /= far;
             dr /= far;
             double mu = (wantU[b] + wantU[e]) / 2;
@@ -535,7 +540,7 @@ final class Drill {
             }
             double du = u[i] - clearU;
             double dr = r[i] - clearR;
-            double far = Math.max(0.05, Math.hypot(du, dr));
+            double far = Math.max(0.05, far(du, dr));
             if (far < AWAY + 0.4) {
                 du /= far;
                 dr /= far;
@@ -617,7 +622,7 @@ final class Drill {
             }
             double du = wantU[i] - vu[i];
             double dr = wantR[i] - vr[i];
-            double change = Math.hypot(du, dr);
+            double change = far(du, dr);
             double most = push[i] * DT;
             double part = change > most ? most / change : 1;
             vu[i] += du * part;
@@ -626,7 +631,7 @@ final class Drill {
         lookAround(CHEST + 1.7);
         slowDown();
         for (int i = 0; i < ALL; i++) {
-            double v = Math.hypot(vu[i], vr[i]);
+            double v = far(vu[i], vr[i]);
             double most = rail[i] == null && v > limit(i) ? limit(i) / v : 1;
             u[i] += vu[i] * most * DT;
             r[i] += vr[i] * most * DT;
@@ -737,7 +742,7 @@ final class Drill {
                 if (fromU != null && rail[i] == null) {
                     double du = u[i] - fromU[i];
                     double dr = r[i] - fromR[i];
-                    double far = Math.hypot(du, dr);
+                    double far = far(du, dr);
                     double most = limit(i) * DT;
                     if (far > most) {
                         u[i] = fromU[i] + du / far * most;

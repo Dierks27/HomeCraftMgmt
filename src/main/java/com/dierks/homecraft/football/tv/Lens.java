@@ -100,8 +100,11 @@ final class Lens {
             s[i] = kick && !point && t < down + 0.4 ? WHOLE
                     : Math.max(WHOLE, Math.min(point ? POINT : play.kind() == Play.Kind.FIELD_GOAL ? GOAL : NEAR_BY, WIDE / (to - from + 2 * SEEN)));
             if (kick && t < show.snapAt() + 1.2) {
-                x[i] = ball[i] + way * (play.kind() == Play.Kind.PUNT ? 9 : 17); // the kicker is to be seen while they line up
+                x[i] = ball[i] + way * (play.kind() == Play.Kind.PUNT ? 12 : 17);
             }
+        }
+        for (int i = 0; i < next && play.kind() == Play.Kind.PUNT && time(i) < show.snapAt(); i++) {
+            x[i] = ball[i] + play.offense().way() * 5; // while they line up the punter is to be seen too
         }
         middle = new double[n];
         yard = new double[n];

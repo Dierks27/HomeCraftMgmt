@@ -313,6 +313,7 @@ public final class FootballTv {
                     game = m.wish.game;
                     tape = m.tape;
                     index = m.index;
+                    goesOn = m.wish.by > 0 && m.tape.state() == Tape.State.ON;
                     if (other) {
                         picture = m.picture;
                         down();
@@ -322,7 +323,6 @@ public final class FootballTv {
                     whole = m.whole;
                     ready = m.ready;
                     fresh = true;
-                    goesOn = m.wish.by > 0 && m.tape.state() == Tape.State.ON;
                     wish = null;
                     tell.accept(line());
                 } else if (!m.trouble.isEmpty() && (!m.maybe || waited > A_MOMENT)) {

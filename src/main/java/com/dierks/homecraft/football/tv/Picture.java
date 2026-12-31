@@ -703,7 +703,7 @@ public final class Picture {
         flag.off();
         flagMan.off();
         double x = sx(Party.FLAG_AT);
-        if (Double.isNaN(along) || !inside(x + 0.1) || sy(along) <= 0) {
+        if (Double.isNaN(along) || !inside(x + 0.1) || sy(along) < 0.02) {
             return;
         }
         flagMan.on = true;

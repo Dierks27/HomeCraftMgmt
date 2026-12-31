@@ -82,15 +82,18 @@ class WingBeatTest {
         }
     }
 
-    /** Shown off on the ground they stand up, so that whoever looks from before or behind sees the feathers' whole breadth. */
+    /** Shown off on the ground they stand up, and turn their upper side, the one with the light on it, to who looks. */
     @Test
     void shownOffTheyStandUp() {
-        Vector3f broad = new Vector3f(0, 1, 0).rotate(WingBeat.pose(1, WingBeat.HELD, false, 1).turn());
-        assertTrue(Math.abs(broad.z) > 0.7, "their face to the front: " + broad);
-        Vector3f flat = new Vector3f(0, 1, 0).rotate(WingBeat.pose(1, WingBeat.HELD, false, 0).turn());
+        for (boolean front : new boolean[]{true, false}) {
+            Vector3f broad = new Vector3f(0, 1, 0).rotate(WingBeat.pose(1, WingBeat.HELD, false, 1, front).turn());
+            assertTrue((front ? broad.z : -broad.z) > 0.6, "their face to who looks: " + broad);
+            assertTrue(broad.y > 0.45, "and to the light: " + broad);
+        }
+        Vector3f flat = new Vector3f(0, 1, 0).rotate(WingBeat.pose(1, WingBeat.HELD, false, 0, true).turn());
         assertTrue(flat.y > 0.9, "in the air they lie on it: " + flat);
         WingBeat b = new WingBeat();
-        b.showOff();
+        b.showOff(true);
         b.open();
         for (int t = 0; t < 30; t += WingBeat.EVERY) {
             b.step(false);

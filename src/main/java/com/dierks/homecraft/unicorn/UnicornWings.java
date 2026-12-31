@@ -154,10 +154,10 @@ final class UnicornWings {
         }
     }
 
-    /** Held open for {@code ticks}, with a beat, wherever it stands: look at them. */
-    void open(int ticks) {
+    /** Held open for {@code ticks}, with a beat, wherever it stands: look at them, from before it ({@code front}) or behind. */
+    void open(int ticks, boolean front) {
         shown = Math.max(shown, age + ticks);
-        beat.showOff();
+        beat.showOff(front);
         beat.open();
         beat.beat();
     }

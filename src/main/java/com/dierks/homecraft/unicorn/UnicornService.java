@@ -144,6 +144,11 @@ public final class UnicornService implements Listener {
     static final int HELLO = 45;
     /** A step is this much higher than it says, for the snow or the carpet that lies on it (blocks). */
     static final double SNOW = 0.2;
+    /** A click and another one so many ticks later at the most wash the rainbow off; a button that is held doesn't. */
+    static final int ASKED = 100;
+    static final int HELD_BUTTON = 8;
+    /** On whoever rides through lava or fire: the last good place before it, for who comes back without their unicorn. */
+    private static final NamespacedKey BACK = new NamespacedKey("homecraftmanagement", "unicorn_back");
     /** The bells of a glide, one after the other. */
     private static final float[] BELLS = {1.5f, 1.26f, 1.12f, 1.34f, 1.0f, 1.26f};
     static final int[] SPARKLE = {0xFF8FC8, 0xC08BFF, 0x7CC4F2, 0x8EE0A0, 0xFFE25A};
@@ -190,7 +195,13 @@ public final class UnicornService implements Listener {
         UnicornWings wings;
         /** Whoever sat on it a tick ago, and whether it was in the air. */
         Player sat;
-        boolean aloft;
+        /** The last place it stood on out of the fire, and whether its rider has it on them ({@link #BACK}). */
+        Location safe;
+        boolean noted;
+        /** It is being sent away just now. */
+        boolean goes;
+        /** When it was last asked to wash its rainbow off. */
+        int washed = -ASKED;
 
         Out(UUID owner, UUID horse) {
             this.owner = owner;
@@ -586,7 +597,7 @@ public final class UnicornService implements Listener {
         greet(h, false);
         h.setEatingGrass(true); // it lifts it again by itself after two seconds and a half
         if (o.wings != null) {
-            o.wings.open(HELLO);
+            o.wings.open(HELLO, true);
         }
     }
 
@@ -862,6 +873,8 @@ public final class UnicornService implements Listener {
     /** The unicorn and all its parts are removed, and the book forgets it. */
     private void forget(Out o) {
         Entity e = Bukkit.getEntity(o.horse);
+        Player carried = o.sat;
+        o.goes = true;
         if (e != null) {
             for (Entity rider : new ArrayList<>(e.getPassengers())) {
                 e.removePassenger(rider);
@@ -879,6 +892,9 @@ public final class UnicornService implements Listener {
         }
         if (o.wings != null) {
             o.wings.clear(null);
+        }
+        if (carried != null && o.noted) {
+            backTo(carried, o.safe);
         }
         thrown(o); // whoever sat on it, if nothing has said so yet
         for (UUID id : o.flowers) {
@@ -1010,7 +1026,12 @@ public final class UnicornService implements Listener {
         }
         o.sat = rider;
         UnicornGlide.Now now = o.glide.tick(h, rider, settings);
-        o.aloft = !h.isOnGround() && !h.isInWater();
+        if (rider != null) {
+            throughFire(o, h, rider);
+            if (settings.glide() && o.glide.heldUp() && !o.glide.gliding() && h.isOnGround() && ticks % 4 == 0) {
+                throughLeaves(o, h, rider);
+            }
+        }
         if (settings.glide()) {
             if (h.isInLava()) {
                 outOfLava(h, rider);
@@ -1103,6 +1124,84 @@ public final class UnicornService implements Listener {
         }
     }
 
+    /** Held up by a tree's leaves, it slips through to the first free place behind them ({@link LeafHop}). */
+    private void throughLeaves(Out o, AbstractHorse h, Player rider) {
+        World w = h.getWorld();
+        Location at = h.getLocation();
+        double a = Math.toRadians(rider.getLocation().getYaw());
+        LeafHop.Place to = LeafHop.behind((x, y, z) -> wood(w, x, y, z), at.getX(), at.getY(), at.getZ(), -Math.sin(a),
+                Math.cos(a), (int) settings.climb());
+        if (to == null) {
+            return;
+        }
+        Location there = new Location(w, to.x(), to.y(), to.z(), at.getYaw(), at.getPitch());
+        if (h.teleport(there)) { // (with who sits on it)
+            o.glide.letOn();
+            w.playSound(there, Sound.BLOCK_AZALEA_LEAVES_BREAK, 0.8f, 1.1f);
+            puff(there.add(0, 1.2, 0), 10);
+        }
+    }
+
+    private static LeafHop.Is wood(World w, int x, int y, int z) {
+        if (y < w.getMinHeight() || y >= w.getMaxHeight() || !w.isChunkLoaded(x >> 4, z >> 4)) {
+            return LeafHop.Is.STOPS;
+        }
+        Block b = w.getBlockAt(x, y, z);
+        if (b.getBlockData() instanceof org.bukkit.block.data.type.Leaves leaves) {
+            return leaves.isPersistent() ? LeafHop.Is.STOPS : LeafHop.Is.LEAVES;
+        }
+        return b.isPassable() && !b.isLiquid() && !hot(b) ? LeafHop.Is.FREE : LeafHop.Is.STOPS;
+    }
+
+    /**
+     * It carries its rider through lava and fire. Should they be there without it all of a sudden (the connection drops, the
+     * server stops), they would come back in the middle of it: so meanwhile they have the last good place on them ({@link #BACK}).
+     */
+    private void throughFire(Out o, AbstractHorse h, Player rider) {
+        boolean in = settings.glide() && (h.isInLava() || hot(h.getLocation().getBlock()));
+        if (in && !o.noted && o.safe != null) {
+            o.noted = true;
+            rider.getPersistentDataContainer().set(BACK, PersistentDataType.STRING, o.safe.getWorld().getName() + ";"
+                    + o.safe.getX() + ";" + o.safe.getY() + ";" + o.safe.getZ());
+        } else if (!in) {
+            if (o.noted) {
+                o.noted = false;
+                rider.getPersistentDataContainer().remove(BACK);
+            }
+            if (ticks % 5 == 0 && h.isOnGround() && !h.isInWater() && UnicornGlide.air(h.getLocation()) < GlideRules.DOWN
+                    && !hot(h.getLocation().add(0, -0.5, 0).getBlock())) {
+                o.safe = h.getLocation();
+            }
+        }
+    }
+
+    /** {@code p} is put back where it was good to be, out of the lava. */
+    private static void backTo(Player p, Location safe) {
+        if (safe != null && !p.isDead() && p.getWorld().equals(safe.getWorld()) && p.teleport(safe)) {
+            p.setFireTicks(0);
+            p.setFallDistance(0f);
+            p.getPersistentDataContainer().remove(BACK);
+        }
+    }
+
+    /** Whoever went in the middle of the lava is back: beside it. */
+    private void backOnJoin(Player p) {
+        String s = p.getPersistentDataContainer().get(BACK, PersistentDataType.STRING);
+        if (s == null) {
+            return;
+        }
+        p.getPersistentDataContainer().remove(BACK);
+        String[] a = s.split(";");
+        try {
+            if (a.length == 4 && a[0].equals(p.getWorld().getName()) && atHome(p)) {
+                backTo(p, new Location(p.getWorld(), Double.parseDouble(a[1]), Double.parseDouble(a[2]),
+                        Double.parseDouble(a[3]), p.getYaw(), p.getPitch()));
+            }
+        } catch (NumberFormatException e) {
+            // somebody else wrote there
+        }
+    }
+
     /** Whoever sat on {@code o} sits there no more: in the air they float down. */
     private void thrown(Out o) {
         Player p = o.sat;
@@ -1129,8 +1228,9 @@ public final class UnicornService implements Listener {
     }
 
     /**
-     * Somebody gets off, or is thrown, or the unicorn goes from under them: in the air they float down. Out of lava and fire
-     * nobody gets off: it carries them out first.
+     * Somebody gets off, or is thrown, or the unicorn goes from under them: in the air they float down. In lava and fire
+     * nobody gets off by their own key: it carries them out first. Whatever else takes them off it (a teleport, a
+     * command) does.
      */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onOff(EntityDismountEvent e) {
@@ -1138,14 +1238,18 @@ public final class UnicornService implements Listener {
             return;
         }
         Entity h = e.getDismounted();
-        if (e.isCancellable() && p.isConnected() && !p.isDead() && h.isValid() && out.containsKey(UnicornItems.ownerOf(h))
-                && (h.isInLava() || hot(h.getLocation().getBlock()))) {
+        Out o = out.get(UnicornItems.ownerOf(h));
+        if (e.isCancellable() && p.isConnected() && !p.isDead() && h.isValid() && o != null && !o.goes
+                && (p.isSneaking() || p.getCurrentInput().isSneak()) && (h.isInLava() || hot(h.getLocation().getBlock()))) {
             e.setCancelled(true);
             return;
         }
-        Out o = out.get(UnicornItems.ownerOf(h));
         if (o != null) {
             o.sat = null;
+            if (o.noted && !o.goes) { // where they go now is where they are meant to be
+                o.noted = false;
+                p.getPersistentDataContainer().remove(BACK);
+            }
         }
         if (p.isConnected() && !p.isDead() && !h.isOnGround()) {
             floatDown(p, UnicornItems.ownerOf(h));
@@ -1167,18 +1271,22 @@ public final class UnicornService implements Listener {
         if (RainbowDye.is(item)) {
             return WingColour.RAINBOW;
         }
-        if (item.getType() == Material.WATER_BUCKET || item.getType() == Material.WET_SPONGE) {
-            return WingColour.PEARL; // washed
+        if (washes(item)) {
+            return WingColour.PEARL;
         }
         // one of the game's own dyes: a thing of ours or of somebody's else's made on one is none
         return KitchenItems.idOf(item) == null && item.getPersistentDataContainer().isEmpty()
                 ? WingColour.ofDye(item.getType().name()) : null;
     }
 
+    private static boolean washes(ItemStack item) {
+        return item.getType() == Material.WATER_BUCKET || item.getType() == Material.WET_SPONGE;
+    }
+
     /**
      * {@code p} clicks their unicorn {@code o} with {@code item} in the hand, which is {@code colour} for its wings: they
      * have that colour from now on, and open for a moment to be seen. One dye is used up, as on a sheep; none is when they
-     * have the colour already, and never the water.
+     * have the colour already, and never the water. The rainbow, which has cost six dyes, comes off only with a second click.
      */
     private void paint(Player p, Out o, AbstractHorse h, ItemStack item, WingColour colour) {
         if (o.wings == null) {
@@ -1187,13 +1295,24 @@ public final class UnicornService implements Listener {
         World w = h.getWorld();
         Location at = h.getLocation().add(0, 1.3, 0);
         boolean changes = o.wings.colour() != colour;
+        boolean front = p.getLocation().toVector().subtract(h.getLocation().toVector())
+                .dot(new Vector(-Math.sin(Math.toRadians(h.getBodyYaw())), 0, Math.cos(Math.toRadians(h.getBodyYaw())))) >= 0;
+        if (changes && washes(item) && o.wings.colour() == WingColour.RAINBOW) {
+            int since = ticks - o.washed;
+            o.washed = ticks;
+            if (since < HELD_BUTTON || since > ASKED) {
+                p.sendActionBar(Text.of("&bClick again to wash the rainbow off."));
+                w.playSound(at, Sound.ENTITY_GENERIC_SPLASH, 0.4f, 1.4f);
+                o.wings.open(LOOK, front);
+                return;
+            }
+        }
         if (changes) {
             if (!wardrobe.dyeWings(p, colour)) {
                 p.sendActionBar(Text.of("&dThat didn't work just now. Try again in a moment."));
                 return;
             }
-            if (item.getType() != Material.WATER_BUCKET && item.getType() != Material.WET_SPONGE
-                    && p.getGameMode() != GameMode.CREATIVE) {
+            if (!washes(item) && p.getGameMode() != GameMode.CREATIVE) {
                 item.subtract();
             }
             o.wings.colour(colour);
@@ -1208,17 +1327,21 @@ public final class UnicornService implements Listener {
             w.spawnParticle(colour == WingColour.PEARL ? Particle.SPLASH : Particle.END_ROD, at, 16, 0.8, 0.5, 0.8, 0.02);
         }
         w.playSound(at, Sound.ENTITY_PHANTOM_FLAP, 0.4f, 1.5f);
-        o.wings.open(LOOK);
+        o.wings.open(LOOK, front);
     }
 
-    /** With a dye in her hand on the unicorn's back she can't click it: a click into the air means it. */
+    /**
+     * With a dye in her hand on the unicorn's back she can't click it, however she tries: the game finds what is behind it. So
+     * a click into the air or on the ground means it. Only a dye: with a bucket such a click would mean something else.
+     */
     private boolean paintFromTheSaddle(Player p, ItemStack item) {
-        WingColour colour = p.getVehicle() instanceof AbstractHorse ? paint(item) : null;
+        WingColour colour = p.getVehicle() instanceof AbstractHorse && item != null && !washes(item) ? paint(item) : null;
         Out o = colour == null || !UnicornItems.isUnicorn(p.getVehicle()) ? null : out.get(p.getUniqueId());
         AbstractHorse h = o == null ? null : horse(o);
         if (h == null || !h.equals(p.getVehicle()) || refusal(p) != null) {
             return false;
         }
+        lastTap.put(p.getUniqueId(), ticks);
         paint(p, o, h, item, colour);
         return true;
     }
@@ -1445,7 +1568,10 @@ public final class UnicornService implements Listener {
             e.setCancelled(true); // the click that has just washed or dyed the unicorn: no water behind it
             return;
         }
-        if (e.getHand() == EquipmentSlot.HAND && e.getAction() == Action.RIGHT_CLICK_AIR
+        Block on = e.getAction() == Action.RIGHT_CLICK_BLOCK ? e.getClickedBlock() : null;
+        UnicornRules.FluteTap tap = UnicornRules.fluteTap(on != null, on != null && on.getType().isInteractable()
+                && !UnicornRules.idle(on.getType().name()), who.isSneaking());
+        if (e.getHand() == EquipmentSlot.HAND && e.getAction().isRightClick() && tap == UnicornRules.FluteTap.CALL
                 && paintFromTheSaddle(who, e.getItem())) {
             e.setCancelled(true);
             return;
@@ -1456,10 +1582,7 @@ public final class UnicornService implements Listener {
         if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) {
             return; // a left click is still a punch: she can pick a flower with the flute in her hand
         }
-        Block on = e.getAction() == Action.RIGHT_CLICK_BLOCK ? e.getClickedBlock() : null;
-        if (UnicornRules.fluteTap(on != null, on != null && on.getType().isInteractable()
-                && !UnicornRules.idle(on.getType().name()), e.getPlayer().isSneaking())
-                == UnicornRules.FluteTap.THE_BLOCKS) {
+        if (tap == UnicornRules.FluteTap.THE_BLOCKS) {
             e.setUseItemInHand(org.bukkit.event.Event.Result.DENY); // the block's click goes on, and nothing is played
             return;
         }
@@ -1712,6 +1835,7 @@ public final class UnicornService implements Listener {
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         unlockFor(p);
+        backOnJoin(p);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             upThere(p);
             Entity v = p.isOnline() ? p.getVehicle() : null;

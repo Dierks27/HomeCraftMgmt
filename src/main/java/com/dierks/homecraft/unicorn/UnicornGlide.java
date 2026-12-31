@@ -40,6 +40,9 @@ final class UnicornGlide {
     /** In how many more steps its fall is slowed ({@link GlideRules#caught}). */
     private int catching;
     private int since;
+    /** For how many ticks the ground has been right under it, and it has been held up while its rider holds on. */
+    private int near;
+    private int held;
     /** How high it was when the wings opened. */
     private double from;
 
@@ -50,6 +53,16 @@ final class UnicornGlide {
     /** For how long it has been gliding (ticks). */
     int since() {
         return since;
+    }
+
+    /** Whether its rider holds on and it gets no further. */
+    boolean heldUp() {
+        return held >= GlideRules.HELD_UP;
+    }
+
+    /** It starts afresh with that, somewhere else. */
+    void letOn() {
+        held = 0;
     }
 
     /** How far it has come down since the wings opened (blocks). */
@@ -67,6 +80,8 @@ final class UnicornGlide {
         been[OVER] = at;
         Vector moves = at.toVector().subtract(been[0].toVector()).multiply(1.0 / OVER);
         boolean wet = h.isInWater() || h.isInLava();
+        boolean forward = rider != null && rider.getCurrentInput().isForward();
+        held = forward && Math.hypot(moves.getX(), moves.getZ()) < GlideRules.HARDLY ? held + 1 : 0;
         if (!gliding) {
             double fall = -moves.getY();
             if (!GlideRules.opens(s.glide(), h.isOnGround(), wet, fall, LOOKS)
@@ -76,12 +91,16 @@ final class UnicornGlide {
             gliding = true;
             catching = GlideRules.STEPS;
             since = 0;
+            near = 0;
             from = at.getY();
-            feather(h, rider, s, LOOKS);
+            feather(h, forward, fall, s, LOOKS);
             return Now.BEGAN;
         }
         since++;
-        if (h.isOnGround() || wet || !s.glide()) {
+        double air = air(h);
+        // Its rider's game says that it stands: once at least, and it may be missed. So the ground itself is asked too.
+        near = air < GlideRules.DOWN ? near + 1 : 0;
+        if (h.isOnGround() || near >= GlideRules.DOWN_FOR || wet || !s.glide()) {
             gliding = false;
             walk(h, s);
             return Now.LANDED;
@@ -97,13 +116,12 @@ final class UnicornGlide {
                 h.setVelocity(moves.multiply(on * GlideRules.RUN_KEPT).setY(-slow));
             }
         }
-        feather(h, rider, s, air(h));
+        feather(h, forward, -moves.getY(), s, air);
         return Now.GLIDES;
     }
 
-    private static void feather(AbstractHorse h, Player rider, UnicornSettings s, double air) {
-        boolean forward = rider != null && rider.getCurrentInput().isForward();
-        UnicornService.set(h, Attribute.GRAVITY, GlideRules.gravity(s.glideDown(), forward));
+    private void feather(AbstractHorse h, boolean forward, double fall, UnicornSettings s, double air) {
+        UnicornService.set(h, Attribute.GRAVITY, GlideRules.gravity(s.glideDown(), forward, heldUp(), fall));
         UnicornService.set(h, Attribute.MOVEMENT_SPEED, air > GlideRules.FLARE
                 ? Math.max(s.speed(), GlideRules.speed(s.glideForward())) : s.speed());
     }

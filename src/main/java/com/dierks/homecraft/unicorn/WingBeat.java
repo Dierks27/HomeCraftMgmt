@@ -49,6 +49,8 @@ final class WingBeat {
     private double open;
     /** How far they are shown off (0 to 1): stood up to be looked at, not laid on the air. */
     private double proud;
+    /** ... to somebody before it, or behind. */
+    private boolean front = true;
     /** Ticks since they began to open. */
     private int since;
 
@@ -74,9 +76,10 @@ final class WingBeat {
     }
 
     /** They are opened to be looked at, from before and behind: at once, if they lay folded. */
-    void showOff() {
+    void showOff(boolean front) {
         if (open <= 0) {
             proud = 1;
+            this.front = front;
         }
     }
 
@@ -100,7 +103,7 @@ final class WingBeat {
 
     /** The left wing's place now, as its rider is shown it or everybody else. */
     Pose now(boolean riders) {
-        return pose(open, lift(since), riders, proud);
+        return pose(open, lift(since), riders, proud, front && !riders);
     }
 
     /** How far the tips are up (degrees), {@code t} ticks after the wings opened: a beat at once, and then one a while. */
@@ -119,15 +122,19 @@ final class WingBeat {
 
     /** Between folded ({@code open} 0) and wide open (1), the tips {@code lift} up. */
     static Pose pose(double open, double lift, boolean riders) {
-        return pose(open, lift, riders, 0);
+        return pose(open, lift, riders, 0, true);
     }
 
-    /** The same, shown off ({@code proud} 1) as a swan does: the tips high and the feathers hanging, broadside to who looks. */
-    static Pose pose(double open, double lift, boolean riders, double proud) {
+    /**
+     * The same, shown off ({@code proud} 1): the tips high, and their upper side, which has the light, leaning toward who looks
+     * from before ({@code front}: the feathers stand up like a fan) or from behind (they hang, as a swan's). A client draws what
+     * faces the ground or the horizon at half its brightness, and the colour is what is to be seen.
+     */
+    static Pose pose(double open, double lift, boolean riders, double proud, boolean front) {
         double s = open * open * (3 - 2 * open);
         Quaternionf folded = turn(82, 7, -80);
         Quaternionf out = turn(riders ? -FORWARD : -3, riders ? HELD - 3 + (lift - HELD) * 0.5 : lift, (lift - HELD) * 0.25)
-                .slerp(turn(8, 34 + (lift - HELD) * 0.5, -85), (float) proud);
+                .slerp(turn(8, 34 + (lift - HELD) * 0.5, front ? 50 : -50), (float) proud);
         Vector3f shoulder = riders ? new Vector3f(SHOULDER).add(0, 0, NEARER) : SHOULDER;
         return new Pose(new Vector3f(FOLDED).lerp(shoulder, (float) s), folded.slerp(out, (float) s),
                 (float) (SMALL + (1 - SMALL) * s));

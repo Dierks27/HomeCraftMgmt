@@ -356,6 +356,20 @@ class LiveSoundTest {
         assertEquals(Set.of(), still());
     }
 
+    /** Most of his lines may still be missing: then he keeps quiet, and everything else is as ever. */
+    @Test
+    void withoutHisLinesThereIsTheStadium() throws IOException {
+        Speaker quiet = new Speaker(() -> now, p -> true, List.of(), s -> {
+        });
+        tv = new FootballTv(waiting::add, Logger.getLogger("football test"), folder, quiet, (feed, team) -> new FootballFeed.Answer<>(Roster.NOBODY, FootballFeed.Mood.GOOD, "", 0));
+        tv.clock = () -> now;
+        live(1500);
+        aWhile(900);
+        allIsWell();
+        assertEquals(List.of(), of("hank."));
+        assertTrue(of("tackle").size() > 5);
+    }
+
     /** The touchdown is worded anew, and its point comes later: it is called once, and the house roars once. */
     @Test
     void aCorrectionIsNotTwoTouchdowns() throws IOException {

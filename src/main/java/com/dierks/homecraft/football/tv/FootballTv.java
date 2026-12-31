@@ -17,6 +17,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.ZoneId;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -29,7 +30,8 @@ import java.util.logging.Logger;
 import java.util.zip.GZIPInputStream;
 
 /**
- * What is on the big screen: one play of a real game, shown again and again until somebody asks for another. Sits between the
+ * What is on the big screen: a whole game, followed by itself ({@link LiveShow}), or one play of a real game, shown again and
+ * again until somebody asks for another. Sits between the
  * feed, the choreographer and the stage; the only one who knows all three. Reading and working out are done in the background,
  * and picked up here on the main thread.
  *
@@ -110,6 +112,9 @@ public final class FootballTv {
     /** It goes on from the play before in a game that is on: then one sees all of it, how the ball is brought and they gather. */
     private boolean goesOn;
     private TvStage stage;
+    /** Follows a whole game by itself; null while single plays are shown. */
+    private LiveShow live;
+    private FeedNews news;
 
     /**
      * @param background anything but the main thread
@@ -169,8 +174,57 @@ public final class FootballTv {
         }
     }
 
+    /**
+     * From now on that game, by itself: from before its kickoff to the final whistle, or a finished one from its kickoff.
+     *
+     * @param again it was on before the server went down
+     * @param place in a finished game: go on after the play with that id; empty: from the kickoff
+     */
+    public void watch(String game, ZoneId zone, boolean again, String place, Consumer<String> tell) {
+        try {
+            FeedNews from = FeedNews.of(game, saved, feed(), background, team -> {
+                try {
+                    return roster(feed(), team);
+                } catch (IOException e) {
+                    return Roster.NOBODY;
+                }
+            });
+            stop();
+            this.tell = tell;
+            this.game = game;
+            waited = 0;
+            news = from;
+            live = new LiveShow(from, background, zone, again, line -> log.fine("Football: " + line));
+            live.place(place);
+        } catch (IOException | RuntimeException e) {
+            log.log(Level.WARNING, "Football: could not follow game " + game, e);
+            tell.accept("&cThat game can't be shown (the server's log says why).");
+        }
+    }
+
+    /** What follows a game by itself, or null. */
+    public LiveShow live() {
+        return live;
+    }
+
+    private void leave() {
+        if (live == null) {
+            return;
+        }
+        live = null;
+        news.close();
+        news = null;
+        if (picture != null) {
+            picture.card(null);
+            picture.badge(null);
+            picture.empty(false);
+            picture.lively(false);
+        }
+    }
+
     /** What is still being made for an older wish is thrown away by {@link #look}, which must see it come back. */
     private void want(Wish what, Consumer<String> tell) {
+        leave();
         this.tell = tell;
         this.wish = what;
         this.waited = 0;
@@ -178,6 +232,10 @@ public final class FootballTv {
 
     /** The play after (1) or before (-1) the one that is on; only those with players in it, and timeouts and quarter breaks. */
     public boolean step(int by, Consumer<String> tell) {
+        if (live != null) {
+            tell.accept(by > 0 && live.skip() ? "&aOn to the next play." : "&7It goes on by itself, there is nothing to press.");
+            return true;
+        }
         if (tape == null) {
             return false;
         }
@@ -186,7 +244,7 @@ public final class FootballTv {
     }
 
     public boolean on() {
-        return ready != null;
+        return live != null || ready != null;
     }
 
     public Tape tape() {
@@ -195,7 +253,7 @@ public final class FootballTv {
 
     /** Is it that game (the short codes of its teams, however somebody spells them)? */
     public boolean shows(String away, String home) {
-        return ready != null && tape.away().is(away) && tape.home().is(home);
+        return tape != null && tape.away().is(away) && tape.home().is(home);
     }
 
     /** Which play is on, from 1. */
@@ -205,6 +263,7 @@ public final class FootballTv {
 
     /** Switched off: the wall is as it was. */
     public void stop() {
+        leave();
         wish = null;
         tape = null;
         picture = null;
@@ -242,7 +301,11 @@ public final class FootballTv {
      * @param watching who may see it and is there now
      */
     public void tick(Collection<? extends Player> watching, Stages stages) {
-        look();
+        if (live != null) {
+            follow(!watching.isEmpty());
+        } else {
+            look();
+        }
         if (ready == null || watching.isEmpty()) {
             down();
             return;
@@ -263,7 +326,15 @@ public final class FootballTv {
             return;
         }
         ticks = 0;
-        if (!fresh) {
+        boolean cut = fresh;
+        if (live != null) {
+            at = live.at();
+            cut |= live.cut();
+            picture.card(live.card());
+            picture.badge(live.badge());
+            picture.empty(live.empty());
+            picture.lively(true);
+        } else if (!fresh) {
             at += EVERY / 20.0;
             if (at > ready.show().length() + (rests() ? BREAK : REST)) {
                 fresh = true;
@@ -271,18 +342,45 @@ public final class FootballTv {
                 numbers();
             }
         }
-        if (fresh) {
+        if (fresh && live == null) {
             // A play alone, or once more, begins where they break the huddle.
             double breaks = ready.show().breaksAt();
             at = !ready.play().kind().acted() ? -LEAD : goesOn || breaks <= 0 ? -LEAD_WALK : breaks;
         }
-        boolean cut = fresh;
+        cut |= fresh;
         for (Cue c : ready.show().cues()) {
             cut |= c.what() == Cue.What.CUT && c.t() > at - EVERY / 20.0 && c.t() <= at;
         }
         picture.at(at);
         stage.draw(picture, cut ? 0 : GLIDE);
         fresh = false;
+    }
+
+    /** The game goes on, whether its picture is up or not. */
+    private void follow(boolean watched) {
+        live.tick(1 / 20.0, watched);
+        Picture.Ready now = live.ready();
+        if (now == null) {
+            if (++waited == PATIENCE) {
+                log.warning("Football: game " + game + " can't be reached so far: " + news.trouble());
+                tell.accept("&cThat game can't be reached just now. &7It is tried again by itself.");
+            }
+            return;
+        }
+        if (tape == null) {
+            tell.accept("&a" + live.tape().away().name() + " at " + live.tape().home().name() + ": "
+                    + (live.replay() ? "the whole game from its kickoff." : "from now on it runs by itself."));
+        }
+        tape = live.tape();
+        index = Math.max(0, live.index());
+        if (picture == null) {
+            picture = new Picture(tape.home(), tape.away());
+            light();
+        }
+        if (now != ready) {
+            ready = now;
+            picture.play(now);
+        }
     }
 
     private boolean rests() {

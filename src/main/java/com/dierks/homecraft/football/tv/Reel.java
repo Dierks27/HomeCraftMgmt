@@ -86,8 +86,11 @@ final class Reel {
     }
 
     private Made make(Tape t, int i, Play p, Kept before) {
-        Show show = Choreographer.show(p, before == null ? null : before.stance);
-        Man[] was = before == null ? null : before.men;
+        return make(t, i, p, before == null ? null : before.stance, before == null ? null : before.men, home, away);
+    }
+
+    private static Made make(Tape t, int i, Play p, Stance before, Man[] was, Roster home, Roster away) {
+        Show show = Choreographer.show(p, before);
         if (!p.kind().acted()) { // nobody moves, nobody changes
             return new Made(show, was == null ? Cast.NOBODY : Cast.of(was));
         }
@@ -100,5 +103,45 @@ final class Reel {
             point = Lineup.of(t, i, true, home, away, f.role, f.named, now);
         }
         return new Made(show, new Cast(was == null ? now : was, now, point));
+    }
+
+    // ---- one after the other, as they are really shown ----
+
+    /** How a scene leaves the screen: the next one begins there, whatever the feed has changed since. */
+    record Left(Stance stance, Man[] men, Picture.End end) {
+    }
+
+    record Scene(Picture.Ready ready, Left left) {
+    }
+
+    /** The play at that place of the tape, coming from what is on the screen; {@code before} null: all are there at once. */
+    static Scene scene(Tape t, int i, Roster home, Roster away, Left before) {
+        Play p = Roster.sure(t.plays().get(i), home, away);
+        Made m = make(t, i, p, before == null ? null : before.stance, before == null ? null : before.men, home, away);
+        Play was = i == 0 ? null : t.plays().get(i - 1);
+        Picture.End last = before == null ? null : before.end;
+        return new Scene(Picture.ready(p, m.show, was == null ? 0 : was.homeScore(), was == null ? 0 : was.awayScore(),
+                FootballTv.firstDown(t, i), m.cast, last), new Left(m.show.end(), m.last(), Picture.End.of(p, m.show, last)));
+    }
+
+    /**
+     * Nothing new yet: the ball is brought to where it will go on, and they come together there; or, without an offense in
+     * {@code told}, everybody stays as he is.
+     *
+     * @param told a play that is only words, a place and a score
+     * @param kick they line up for a kickoff
+     */
+    static Scene waiting(Play told, boolean kick, Left before) {
+        boolean walk = told.offense() != Play.Side.NONE;
+        Play p = new Play(told.id(), told.quarter(), told.clock(), told.offense(), walk ? Play.Kind.RUN : told.kind(), told.x0(), Double.NaN,
+                told.x0(), 0, 0, 0, false, Play.Side.NONE, false, false, Play.Side.NONE, Play.Extra.NONE, List.of(), told.text(), told.homeScore(),
+                told.awayScore());
+        Stance stance = before == null ? null : before.stance;
+        Show show = walk ? Choreographer.waiting(told.offense(), told.x0(), kick, stance) : Choreographer.show(told, stance);
+        Man[] men = before == null ? null : before.men;
+        Picture.End last = before == null ? null : before.end;
+        Cast cast = men == null ? Cast.NOBODY : Cast.of(men);
+        return new Scene(Picture.ready(p, show, told.homeScore(), told.awayScore(), false, cast, last).telling(told),
+                new Left(show.end(), men, Picture.End.of(p, show, last)));
     }
 }

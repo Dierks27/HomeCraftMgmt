@@ -50,10 +50,20 @@ public final class Choreographer {
      * The real play then begins with the huddle, and they break it.
      */
     public static Show waiting(Side offense, double x, Stance before) {
-        Play next = bare("waiting" + Math.round(x), offense, Kind.RUN, x, x, Side.NONE, 0, false, "");
-        Director director = new Director(next, seed(next.id()), false);
-        director.lineUp();
-        director.d.play(false);
+        return waiting(offense, x, false, before);
+    }
+
+    /** @param kick the next play is a kickoff: they line up for it, and nobody kicks */
+    public static Show waiting(Side offense, double x, boolean kick, Stance before) {
+        Play next = bare("waiting" + Math.round(x), offense, kick ? Kind.KICKOFF : Kind.RUN, x, kick ? x + 60 * offense.way() : x, Side.NONE, 0, false, "");
+        Director director;
+        if (kick) {
+            director = rehearsed(next, next.id(), false);
+        } else {
+            director = new Director(next, seed(next.id()), false);
+            director.lineUp();
+            director.d.play(false);
+        }
         return scenes(next, director, before, false);
     }
 
@@ -129,7 +139,7 @@ public final class Choreographer {
         String[] named = Gather.named(director, man, before);
         List<Show.Act> acts = new ArrayList<>();
         List<Cue> cues = new ArrayList<>();
-        Gather.Way way = snaps ? way(play, director, before) : Gather.Way.WAIT;
+        Gather.Way way = snaps ? way(play, director, before) : play.kind() == Kind.KICKOFF ? Gather.Way.ON : Gather.Way.WAIT;
         // (When one of them goes in motion the others are still for longer than that anyway.)
         double still = !snaps ? 0 : director.snap > Director.LINED_UP ? 0.3 : pause(play, way, false) - Director.LINED_UP;
         Gather.Walk walk = before == null || tooFar(before, director, man, ours) ? null

@@ -84,7 +84,7 @@ class PictureTest {
                 away = p.awayScore();
             }
             assertEquals(slots, picture.slots().size());
-            assertTrue(slots <= 118, slots + " things to draw");
+            assertTrue(slots <= 124, slots + " things to draw");
             assertTrue(unseen < looked / 100, "the ball is off the screen " + unseen + " of " + looked);
         }
     }

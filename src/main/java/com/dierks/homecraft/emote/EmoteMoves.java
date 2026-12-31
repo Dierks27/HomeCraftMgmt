@@ -141,13 +141,13 @@ final class EmoteMoves {
         BODY.put(Emote.FLEX, read(
                 "0: rest",
                 "6: Ao=62 At=-60 Ae=40 Af=10 lean=6 hp=8 Ba=12 Bk=22 Bs=6",
-                "11: Ao=88 At=-90 Ae=96 Af=6 lean=-6 hp=-8 Ba=0 Bk=0 Bs=9 Ab=0.34",
-                "15: Ao=84 Ae=80 Ab=0.12 lean=-3 hp=-4",
-                "19: Ao=90 Ae=112 Ab=0.42 lean=-7 hp=-6 hy=-32",
-                "23: Ao=86 Ae=84 Ab=0.14 lean=-3 hy=-32",
-                "27: Ao=90 Ae=112 Ab=0.42 lean=-7 hy=32",
-                "33: Ao=90 Ae=112 Ab=0.42 hy=32",
-                "40: Ao=48 At=20 Ae=70 Af=62 Ab=0.36 lean=14 hy=0 hp=6 Ba=8 Bk=16",
+                "11: Ao=102 At=-82 Ae=84 Af=10 lean=-4 hp=-6 Ba=0 Bk=0 Bs=9 Ab=0.26",
+                "15: Ao=92 Ae=46 Ab=0.08 lean=0 hp=-2",
+                "19: Ao=104 Ae=88 Ab=0.4 lean=-5 hp=-5 hy=-28",
+                "23: Ao=92 Ae=48 Ab=0.1 lean=0 hy=-28",
+                "27: Ao=104 Ae=88 Ab=0.4 lean=-5 hy=28",
+                "34: Ao=104 Ae=88 Ab=0.4 hy=28",
+                "41: Ao=48 At=20 Ae=70 Af=62 Ab=0.36 lean=14 hy=0 hp=4 Ba=8 Bk=16",
                 "50: Ao=46 At=20 Ae=76 Af=64 Ab=0.42 lean=16",
                 "58: rest"));
         BODY.put(Emote.CHEER, read(

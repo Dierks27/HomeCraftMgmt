@@ -89,6 +89,7 @@ class FootballSoundTest {
     @Test
     void theLinesAreAsLongAsTheyAreSaidToBe() {
         assertTrue(Clips.written().size() > 100, "lines " + Clips.written().size());
+        assertEquals(Clips.written(), Clips.all(), "a line without its recording is never said");
         assertEquals(Clips.written().size(), Clips.written().stream().map(Clip::id).distinct().count());
         for (Clip c : Clips.all()) {
             assertEquals(c.seconds(), seconds(FILES.get(DIR + "hank/" + c.id() + ".ogg")), 0.12, c.id());

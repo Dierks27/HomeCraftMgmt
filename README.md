@@ -5769,9 +5769,11 @@ all there is to type.
   empty field, both teams and when it starts, and the first play begins by itself. Opened in the middle it begins two plays
   back. Every play is shown whole, one after the other, with what belongs between two: the ball is brought, they come together,
   break the huddle and walk to the line. Is there no newer play yet, they wait in the huddle where it will go on (or lined up
-  for the kickoff), shift about a little, and the next play begins out of it. It is never played twice.
+  for the kickoff), stroll about, and the next play begins out of it. Only a touchdown, a ball lost or 30 yards and more are
+  shown once more in slow motion when there is a break anyway, with INSTANT REPLAY in the corner.
 - **It may fall behind, and nothing is hurried or left out then**: the breaks of the real game catch up. The feed itself is
-  about a minute behind the stadium. Halftime is a big card with the score and about how long it still lasts.
+  about a minute behind the stadium. Halftime is a big card with the score and about how long it still lasts, and in between
+  the best plays of the first half, one after the other.
 - **The officials.** A play reworded, taken back or put in, a flag that turns out to be a play, an extra point that comes
   later: the place is found by the play's id, the score is put right and "Changed by the officials" is said.
 - **When the internet is away** they wait, it says so, and all plays of that time are shown after it. After the final whistle
@@ -5811,8 +5813,8 @@ all there is to type.
   against the guests. When a play is shown again the crowd gets smaller each time.
 - **Sound in a game that runs by itself.** The murmur goes on through waiting, timeouts and halftime, and nothing else comes then:
   half as loud from an hour before the kickoff on, a little softer in the long break, and two and a half minutes after the final
-  whistle everybody has gone home. Nothing is heard before the picture has shown it, and no play twice, also when the officials
-  change it. `pause` is silent, and at `faster` there is only the crowd. Whoever comes in during a play hears the stadium, and Hank
+  whistle everybody has gone home. Nothing is heard before the picture has shown it, and no play twice: not when the officials
+  change it, and an instant replay has only the murmur. `pause` is silent, and at `faster` there is only the crowd. Whoever comes in during a play hears the stadium, and Hank
   from the next one on.
 - **Sound: Hank "Whistle" Dugan**, the announcer, on an old microphone. He says good evening once, and from then on speaks only
   - on **big plays**: runs, passes and returned punts of 15 yards and more, any play of 40 and more, and every touchdown;

@@ -409,7 +409,7 @@ public final class FootballTv {
         if (live.ended() && !late) {
             sounds.ends(tape);
         } else if (rests) {
-            sounds.waits(tape, live.ended() ? -1 : live.index(), from);
+            sounds.waits(tape, live.ended() || live.again() ? -1 : live.index(), from);
         } else if (late) {
             sounds.joins(tape, index, now, from);
         } else {

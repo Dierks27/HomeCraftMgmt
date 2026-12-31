@@ -280,7 +280,7 @@ final class ThimbleArt {
         s.straight().lit(false);
         double[] first = ring(to, 5.87 - in);
         s.card((x, up) -> petals(x, up, r, to, daisy), to, 8, first[0], y, first[2], 2 * r + 0.5, 2 * r + 0.5);
-        s.card((x, up) -> petals(x, up, r, to, daisy), to + 180, -8, ring(to, 5.38 - in)[0], y, ring(to, 5.38 - in)[2], 2 * r + 0.5, 2 * r + 0.5);
+        s.card((x, up) -> petals(x, up, r, to, daisy), to + 180, 0, ring(to, 5.22 - in)[0], y, ring(to, 5.22 - in)[2], 2 * r + 0.5, 2 * r + 0.5);
         double[] next = ring(to, 6.02 - in);
         s.card((x, up) -> petals(x, up, r * 0.68, to + 0.35, daisy), to, 8, next[0], y, next[2], 2 * r, 2 * r);
         double[] mid = ring(to, 6.17 - in);

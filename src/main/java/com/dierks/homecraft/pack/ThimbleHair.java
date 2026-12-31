@@ -16,9 +16,10 @@ final class ThimbleHair {
 
     /** From the gaps between the locks to where the light falls. */
     private static final int[] GOLD = {0x9C6722, 0xBD842F, 0xD59C3C, 0xE7B24A, 0xF1C35F, 0xF9D47B, 0xFFE39C};
-    /** The ribbon at the end of each braid: the rose of her underskirt. */
     /** The same as paint for what the game draws in the shade, warmer: a light yellow is khaki there. */
     private static final int[] PAINT = {0xC98A2E, 0xE0A03C, 0xF6B04A, 0xFFBF55, 0xFFCA64, 0xFFD67E, 0xFFE39C};
+    private static final int PARTING = 0xC58D38;
+    /** The ribbon at the end of each braid: the rose of her underskirt. */
     private static final int RIBBON = 0xEE7FAC;
 
     private ThimbleHair() {
@@ -93,10 +94,15 @@ final class ThimbleHair {
 
     /** The uppermost lock at (x, y); -1 where there is none. */
     static int paint(List<Lock> locks, double x, double y, double more) {
+        return paint(locks, x, y, more, 0);
+    }
+
+    /** @param flat how much less one lock stands out from the next, 0 to 1 */
+    private static int paint(List<Lock> locks, double x, double y, double more, double flat) {
         for (int i = locks.size() - 1; i >= 0; i--) {
             double v = locks.get(i).at(x, y);
             if (v >= 0) {
-                return gold(v + more);
+                return gold(v + (0.66 - v) * flat + more);
             }
         }
         return -1;
@@ -151,10 +157,12 @@ final class ThimbleHair {
         double pz = cz + dz * k;
         double round = pz > 4.8 ? px : Math.signum(x) * (5 + 5 - pz);
         if (Math.abs(x) < 0.16 && z < 1.4 && y > 8.6) {
-            return 0xA8772C; // the parting
+            return PARTING;
         }
         double sheen = 0.12 * Math.exp(-Math.pow((y + in * 0.5 - 8.2) / 1.1, 2)); // the light on her crown
-        return paint(locks, round, y + in, sheen);
+        double flat = Math.max(0, Math.min(1, (in - 0.6) / 1.6)); // combed smooth over the crown: she bows, and shows it
+        double strands = flat * 0.035 * (Math.sin(round * 5.3) + Math.sin(round * 2.1 + 1));
+        return paint(locks, round, y + in, sheen + strands, flat * 0.8);
     }
 
     /** All of it, with nothing to be seen between two locks; its ends are cut in. */
@@ -176,7 +184,7 @@ final class ThimbleHair {
             return -1;
         }, -2, 2, new double[]{8.1, 0, 0, 4.2, 4.25, 1.5}, new double[]{0, 0, 0, 4.25, 4.3, 1.5});
         s.shell((x, y, z) -> all(x, y, z), 2, 10, cap);
-        s.shell((x, y, z) -> y < 8 ? -1 : Math.abs(x) < 0.16 ? 0xA8772C : all(x, y, z),
+        s.shell((x, y, z) -> y < 8 ? -1 : Math.abs(x) < 0.16 ? PARTING : all(x, y, z),
                 -1, 1, cap[0], cap[1], cap[2], cap[3]);
         // behind again, a few locks that lie over it
         s.shell((x, y, z) -> z < 0.8 ? -1 : crown(OVER, x, y, z), 3, 9, new double[]{9.4, 0, 0.15, 3.0, 3.4, 2}, new double[]{8.6, 0, 0.15, 4.45, 4.6, 2.5},
@@ -185,7 +193,7 @@ final class ThimbleHair {
         s.shell((x, y, z) -> {
             double round = Math.abs(x) + z + FRONT;
             double sheen = 0.10 * Math.exp(-Math.pow((y - 7.9 + round * 0.12) / 0.9, 2));
-            return Math.abs(x) < 0.12 && y > 7.4 ? 0xA8772C : paint(x > 0 ? RIGHT : LEFT, round, y, sheen);
+            return Math.abs(x) < 0.12 && y > 7.4 ? PARTING : paint(x > 0 ? RIGHT : LEFT, round, y, sheen);
         }, -4, 4, new double[]{9.45, 0, 0, 3.0, 3.6, 2.2}, new double[]{8.7, 0, 0, 4.6, 4.65, 2.5}, new double[]{7.4, 0, 0, 5.15, 5.0, 2.5},
                 new double[]{4, 0, 0, 5.3, 5.1, 2.6}, new double[]{-0.7, 0, 0, 5.35, FRONT, 2.6});
     }

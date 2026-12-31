@@ -325,7 +325,8 @@ final class Pursuit {
                 done++;
                 double side = side(e, at);
                 grabs[e] = rng.nextInt(5) < 2 && at > from + 0.5;
-                way = way.aside(grabs[e] ? at + 0.42 : at + 0.02, -side * (grabs[e] ? 0.8 : 1 + rng.nextDouble() * 0.4), 0.34, from, when);
+                Path next = way.aside(grabs[e] ? at + 0.42 : at + 0.02, -side * (grabs[e] ? 0.8 : 1 + rng.nextDouble() * 0.4), 0.34, from, when);
+                way = tooQuick(next, at) ? way : next;
             }
         }
         for (int e : order) {
@@ -334,6 +335,16 @@ final class Pursuit {
             }
         }
         d.rail(man, way);
+    }
+
+    /** Whether a step aside there would take more than legs can do. */
+    private static boolean tooQuick(Path way, double at) {
+        for (double s = at - 0.5; s < at + 0.9; s += 0.05) {
+            if (Math.hypot(way.u(s + 0.05) - way.u(s), way.r(s + 0.05) - way.r(s)) > 11.5 * 0.05) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** On which side of the runner that one comes: 1 on his right, -1 on his left. */
@@ -415,7 +426,9 @@ final class Pursuit {
                 target[i] = -1;
             }
             look(i, t);
-            if (with == null) {
+            if (with == null && behind(i) < -3 && !role[i].big()) {
+                leads(i, t);
+            } else if (with == null) {
                 jog(i, 4.6);
             } else {
                 with.steer(d, i, t);
@@ -446,12 +459,26 @@ final class Pursuit {
         }
     }
 
+    /** Nobody to block yet, and the runner comes from behind: he goes before him, a little to one side, his eyes up the field. */
+    private void leads(int i, double t) {
+        double side = (i % 2 == 0 ? 1 : -1) * (2.2 + i % 3 * 1.6);
+        double at = Math.min(when, t + 1.1);
+        double du = way.u(at) - way.u(at - 0.3);
+        double dr = way.r(at) - way.r(at - 0.3);
+        double len = Math.max(0.05, Math.hypot(du, dr));
+        double gu = way.u(at) - dr / len * side;
+        double gr = Math.max(-25, Math.min(25, way.r(at) + du / len * side));
+        boolean early = (gu - d.u[i]) * du + (gr - d.r[i]) * dr < 0; // he waits for him, and comes over to his way
+        d.run(i, early ? d.u[i] + du / len * 2 : gu, gr, early ? 3.8 : 8.2);
+        d.pushOff(i, 14);
+    }
+
     /** Looks for somebody to block: whoever comes from before and has nobody on him. */
     private void look(int i, double t) {
         int best = -1;
         for (int e = theirs; e < theirs + 11; e++) {
             if (d.shy[e] && !last[e] && t >= d.downUntil[e] && d.blockedBy[e] < 0 && behind(e) < -1 && Double.isNaN(tries[e]) && !blocked(e)
-                    && d.apart(i, e) < 9 && d.apart(e, man) < 20 && (best < 0 || d.apart(i, e) < d.apart(i, best))) {
+                    && d.apart(i, e) < 11 && d.apart(e, man) < 24 && (best < 0 || d.apart(i, e) < d.apart(i, best))) {
                 best = e;
             }
         }
@@ -525,7 +552,7 @@ final class Pursuit {
         near[i] = open && far < REACH ? near[i] + Drill.DT : 0;
         along[i] = open && far < 4.1 && back < 0.6 ? along[i] + Drill.DT : 0;
         heels[i] = open && far < 3.5 && back >= 0.6 && !last[i] ? heels[i] + Drill.DT : 0;
-        if (open && (near[i] > 0.12 || heels[i] > 0.9 || along[i] > 0.6 && far < 3) && !missed[i]) {
+        if (open && (near[i] > 0.12 || heels[i] > 0.9 || along[i] > 0.4 && far < 3.2) && !missed[i]) {
             throwsHimself(i, t);
             return;
         }
@@ -735,7 +762,7 @@ final class Pursuit {
 
     /** Rather him than another one to bring the runner down, yards: the two kept for it; not one who would run along with him until then. */
     double spare(int e) {
-        boolean along = when - d.t > 0.85 && d.apart(e, man) < 4.3 && behind(e) < 0.6 && d.speed(man) > 3;
+        boolean along = when - from > 1.25 && when - d.t > 0.85 && d.apart(e, man) < 4.3 && behind(e) < 0.6 && d.speed(man) > 3;
         return along && d.blockedBy[e] < 0 ? 6 : last[e] ? -1.5 : 0;
     }
 }

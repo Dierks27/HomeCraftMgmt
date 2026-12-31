@@ -1,0 +1,315 @@
+package com.dierks.homecraft.football.tv;
+
+import com.dierks.homecraft.pack.ClubModels;
+import com.dierks.homecraft.pack.FootballArt;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.format.ShadowColor;
+import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.util.Transformation;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+/**
+ * The stage: draws a {@link Picture} on a wall. One text display for each {@link Slot}, all standing in the middle of the
+ * screen and only moved inside themselves, so the players' own computers glide them from one place to the next. A plain
+ * rectangle is a text display's coloured ground, everything else letters: no block is changed, and nothing needs the pack but
+ * our own pictures, for which whoever has not got it sees stand-ins (see {@link #either}).
+ *
+ * <p>A black box behind it and a frame round it cover whatever hangs on that wall while it is on. Everybody it is not shown
+ * to is never told of it, nothing of it is saved, and {@link #remove} takes all of it away.
+ */
+public final class TvStage {
+
+    /**
+     * Where the screen is: the middle of its face, the way it looks (a yaw), its size in blocks.
+     */
+    public record Wall(World world, double x, double y, double z, float yaw, double wide, double high) {
+    }
+
+    /** The picture's middle is this far before the wall when nothing says otherwise ({@link Slot#deep}). */
+    private static final double BACK = 0.1;
+    private static final double FRAME = 0.2;
+    private static final double FRAME_OUT = 0.36;
+    private static final double FRAME_IN = 0.08;
+    private static final double POINT = 0.025;
+
+    private static final Key FONT = Key.key(ClubModels.NS, FootballArt.FONT);
+
+    private static final class Up {
+        TextDisplay entity;
+        boolean on;
+        int which;
+        Look look;
+        double x;
+        double y;
+        double deep;
+        double w;
+        double h;
+        double turn;
+    }
+
+    private final Plugin plugin;
+    private final Consumer<Entity> tag;
+    private final Wall wall;
+    /** Blocks of the wall to a block of the picture, the picture whole. */
+    private final double size;
+    private final List<Entity> box = new ArrayList<>();
+    private final List<Up> ups = new ArrayList<>();
+    private final Set<UUID> shown = new HashSet<>();
+    private final Map<Look, Component> known = new HashMap<>();
+
+    public TvStage(Plugin plugin, Consumer<Entity> tag, Wall wall) {
+        this.plugin = plugin;
+        this.tag = tag;
+        this.wall = wall;
+        this.size = Math.min(wall.wide / Lens.WIDE, wall.high / Lens.HIGH);
+    }
+
+    public Wall wall() {
+        return wall;
+    }
+
+    /** Is all of it still there? */
+    public boolean alive() {
+        if (box.isEmpty()) {
+            return false;
+        }
+        for (Entity e : box) {
+            if (!e.isValid()) {
+                return false;
+            }
+        }
+        for (Up u : ups) {
+            if (!u.entity.isValid()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Puts the box, the frame and one empty display for each thing of the picture there, seen by nobody yet. */
+    public void raise(Picture picture) {
+        remove();
+        Location at = new Location(wall.world, wall.x, wall.y, wall.z, wall.yaw, 0f);
+        double w = wall.wide / 2;
+        double h = wall.high / 2;
+        block(at, Material.BLACK_CONCRETE, -w, -h, 0.004, w, h, BACK, 2);
+        double o = FRAME_OUT;
+        double i = FRAME_IN;
+        block(at, Material.POLISHED_BLACKSTONE, -w - o, -h - 0.2, 0.002, w + o, -h + 0.06, FRAME, 9);
+        block(at, Material.POLISHED_BLACKSTONE, -w - o, h - 0.06, 0.002, w + o, h + 0.12, FRAME, 9);
+        block(at, Material.POLISHED_BLACKSTONE, -w - o, -h + 0.06, 0.002, -w + i, h - 0.06, FRAME, 9);
+        block(at, Material.POLISHED_BLACKSTONE, w - i, -h + 0.06, 0.002, w + o, h - 0.06, FRAME, 9);
+        // a thin bright lip under the picture and the little green light that says it is on
+        block(at, Material.LIGHT_GRAY_CONCRETE, -w - o, -h - 0.2, FRAME, w + o, -h - 0.17, FRAME + 0.006, 12);
+        block(at, Material.LIME_CONCRETE, w + 0.12, -h - 0.1, FRAME, w + 0.18, -h - 0.04, FRAME + 0.008, 15);
+        for (Slot s : picture.slots()) {
+            Up u = new Up();
+            u.entity = wall.world.spawn(at, TextDisplay.class, e -> {
+                hide(e);
+                e.setBillboard(Display.Billboard.FIXED);
+                e.setBrightness(new Display.Brightness(15, 15));
+                e.setLineWidth(10_000);
+                e.setShadowed(false);
+                e.setDefaultBackground(false);
+                e.setBackgroundColor(Color.fromARGB(0));
+                e.setAlignment(TextDisplay.TextAlignment.CENTER);
+                e.setViewRange(0f);
+                e.setTeleportDuration(0);
+            });
+            ups.add(u);
+        }
+    }
+
+    private void hide(Entity e) {
+        e.setVisibleByDefault(false); // first: nobody ever hears of it but those it is shown to
+        tag.accept(e);
+        e.setPersistent(false);
+    }
+
+    private void block(Location at, Material m, double x0, double y0, double z0, double x1, double y1, double z1, int light) {
+        box.add(wall.world.spawn(at, BlockDisplay.class, e -> {
+            hide(e);
+            e.setBlock(m.createBlockData());
+            e.setBrightness(new Display.Brightness(light, light));
+            e.setTransformation(new Transformation(new Vector3f((float) x0, (float) y0, (float) z0), new Quaternionf(),
+                    new Vector3f((float) (x1 - x0), (float) (y1 - y0), (float) (z1 - z0)), new Quaternionf()));
+        }));
+    }
+
+    /** Shows it to these and nobody else. */
+    public void viewers(Collection<? extends Player> now) {
+        Set<UUID> ids = new HashSet<>();
+        for (Player p : now) {
+            ids.add(p.getUniqueId());
+            if (shown.add(p.getUniqueId())) {
+                each(e -> p.showEntity(plugin, e));
+            }
+        }
+        shown.removeIf(id -> {
+            if (ids.contains(id)) {
+                return false;
+            }
+            Player p = Bukkit.getPlayer(id);
+            if (p != null) {
+                each(e -> p.hideEntity(plugin, e));
+            }
+            return true;
+        });
+    }
+
+    private void each(Consumer<Entity> what) {
+        box.forEach(what);
+        for (Up u : ups) {
+            what.accept(u.entity);
+        }
+    }
+
+    /**
+     * Draws the picture as it is now; only what changed is sent.
+     *
+     * @param glide ticks to glide from where things are, or 0: everything is there at once
+     */
+    public void draw(Picture picture, int glide) {
+        List<Slot> slots = picture.slots();
+        for (int i = 0; i < ups.size(); i++) {
+            draw(slots.get(i), ups.get(i), glide);
+        }
+        if (known.size() > 6000) {
+            known.clear();
+        }
+    }
+
+    private void draw(Slot s, Up u, int glide) {
+        if (!s.on) {
+            if (u.on) {
+                u.on = false;
+                u.entity.setViewRange(0f);
+            }
+            return;
+        }
+        TextDisplay e = u.entity;
+        boolean jump = glide <= 0 || !u.on || u.which != s.which;
+        if (!s.look.equals(u.look)) {
+            dress(e, s.look, u.look == null);
+            u.look = s.look;
+        }
+        if (jump || Math.abs(s.x - u.x) > 4e-4 || Math.abs(s.y - u.y) > 4e-4 || Math.abs(s.deep - u.deep) > 1e-4 || Math.abs(s.w - u.w) > 4e-4
+                || Math.abs(s.h - u.h) > 4e-4 || s.turn != u.turn) {
+            e.setInterpolationDuration(jump ? 0 : glide);
+            e.setInterpolationDelay(0);
+            e.setTransformation(place(s, jump && glide > 0));
+            u.x = s.x + (jump && glide > 0 ? s.lateX : 0);
+            u.y = s.y + (jump && glide > 0 ? s.lateY : 0);
+            u.deep = s.deep;
+            u.w = s.w;
+            u.h = s.h;
+            u.turn = s.turn;
+        }
+        u.which = s.which;
+        if (!u.on) {
+            u.on = true;
+            e.setViewRange(1f);
+        }
+    }
+
+    private Transformation place(Slot s, boolean late) {
+        double x = s.x + (late ? s.lateX : 0) - Lens.WIDE / 2;
+        double y = s.y + (late ? s.lateY : 0) - Lens.HIGH / 2;
+        if (s.look instanceof Look.Plain) {
+            // the ground of a single blank is 5 points wide, 2 of them left of the middle, and 10 high
+            return new Transformation(new Vector3f((float) ((x + 0.4 * s.w) * size), (float) (y * size), (float) s.deep), new Quaternionf(),
+                    new Vector3f((float) (s.w * 8 * size), (float) (s.h * 4 * size), 1f), new Quaternionf());
+        }
+        double aside = s.look instanceof Look.Drawn d && d.letters().length() > 1 ? 1 : 0.5; // letters stand a little right of the middle
+        Quaternionf turn = new Quaternionf().rotateZ((float) Math.toRadians(s.turn));
+        Vector3f off = turn.transform(new Vector3f((float) (aside * POINT), (float) (foot(s.look) * POINT), 0));
+        return new Transformation(new Vector3f((float) ((x - off.x * s.w) * size), (float) ((y - off.y * s.h) * size), (float) s.deep),
+                new Quaternionf(), new Vector3f((float) (s.w * size), (float) (s.h * size), 0.5f), turn);
+    }
+
+    /** Our own letters end two points over the foot of the row they stand in; words are counted from the row's foot. */
+    private static double foot(Look look) {
+        return look instanceof Look.Man || look instanceof Look.Drawn ? 2 : 0;
+    }
+
+    private void dress(TextDisplay e, Look look, boolean first) {
+        switch (look) {
+            case Look.Plain p -> {
+                if (first) {
+                    e.text(Component.text(" "));
+                }
+                e.setBackgroundColor(Color.fromRGB(p.rgb()));
+            }
+            case Look.Words w -> {
+                e.text(Component.text(w.text(), TextColor.color(w.rgb())).decoration(TextDecoration.BOLD, w.bold()));
+                e.setBackgroundColor(Color.fromARGB(w.ground()));
+            }
+            case Look.Man m -> e.text(known.computeIfAbsent(m, k -> man(m)));
+            case Look.Drawn d -> {
+                Component ours = Component.text(d.letters(), TextColor.color(d.rgb()));
+                if (!d.over().isEmpty()) {
+                    ours = Component.text().append(ours).append(before(Component.text(d.over(), TextColor.color(d.overRgb())))).build();
+                }
+                e.text(either(ours, Component.text(d.instead(), TextColor.color(d.insteadRgb()))));
+            }
+        }
+    }
+
+    /** Five letters over each other, each in its colour, and his number; without the pack a pawn in the shirt's colour. */
+    static Component man(Look.Man m) {
+        TextComponent.Builder b = Component.text();
+        for (Look.Part p : m.parts()) {
+            Component c = Component.text(p.letters(), TextColor.color(p.rgb()));
+            b.append(p.before() ? before(c) : c);
+        }
+        return either(b.build(), Component.text("\u265F", TextColor.color(m.kit().shirt())));
+    }
+
+    /**
+     * Letters that lie on others of the same text. Which of them the game draws first nobody can say (it goes by the sheet it
+     * keeps them on), but one with a shadow it holds a hair nearer to us; the shadow itself is so thin that it is never seen.
+     */
+    private static Component before(Component letters) {
+        return letters.shadowColor(ShadowColor.shadowColor(0x01000000));
+    }
+
+    /**
+     * Our own letters for whoever has the pack, something plain for whoever has not. Nobody has to be asked: the pack's
+     * language file knows the key and takes the first, without it the second is written.
+     */
+    static Component either(Component ours, Component instead) {
+        return Component.translatable(FootballArt.EITHER, "%2$s").arguments(ours.font(FONT), instead);
+    }
+
+    public void remove() {
+        each(Entity::remove);
+        box.clear();
+        ups.clear();
+        shown.clear();
+    }
+}

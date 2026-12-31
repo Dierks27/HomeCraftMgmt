@@ -2050,7 +2050,7 @@ final class Director {
                 if (post) { // off it, and back onto the field
                     d.leg(Ball.LOOSE, -1, 104.5, toR + Math.signum(toR) * 4, 0.15, 1.6, "");
                 } else {
-                    d.leg(Ball.LOOSE, -1, Math.min(112.8, toU + (wide ? 3 : 1.5)), wide ? toR * 1.3 : toR, 0.15, wide ? 1.4 : 0.8, "");
+                    d.leg(Ball.LOOSE, -1, wide ? 105.5 : Math.min(112.8, toU + 1.5), wide ? toR * 1.45 : toR, 0.15, wide ? 1.4 : 0.8, "");
                 }
                 whistle(los, hash, 1.7);
                 if (p.good()) {

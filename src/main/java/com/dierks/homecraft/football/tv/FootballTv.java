@@ -194,7 +194,7 @@ public final class FootballTv {
             this.game = game;
             waited = 0;
             news = from;
-            live = new LiveShow(from, background, zone, again, line -> log.fine("Football: " + line));
+            live = new LiveShow(from, background, zone, again, line -> log.log(line.startsWith("TROUBLE") ? Level.WARNING : Level.FINE, "Football: " + line));
             live.place(place);
         } catch (IOException | RuntimeException e) {
             log.log(Level.WARNING, "Football: could not follow game " + game, e);

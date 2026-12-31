@@ -408,7 +408,10 @@ public final class LiveShow {
             return null; // it is as it is
         }
         Play told = waits(is);
-        return on != null && !on.play.kind().acted() && where(told).equals(gathered) ? null : step(What.WAIT, is, told, "");
+        if (on != null && !on.play.kind().acted() && (told.offense() == Side.NONE || where(told).equals(gathered))) {
+            return null; // they stand together already, or nobody knows where it will go on
+        }
+        return step(What.WAIT, is, told, "");
     }
 
     private Step step(What what, Play p, Play told, String notice) {

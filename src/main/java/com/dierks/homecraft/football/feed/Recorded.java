@@ -119,6 +119,7 @@ public final class Recorded implements FootballFeed.Fetcher {
         long latest = 0;
         boolean all = true;
         long before = kickoff;
+        long came = 0;
         int quarter = 1;
         for (JsonElement d : root.getAsJsonObject("drives").getAsJsonArray("previous")) {
             JsonArray plays = new JsonArray();
@@ -128,7 +129,8 @@ public final class Recorded implements FootballFeed.Fetcher {
                 long at = Math.max(before, millis(text(p, "wallclock"), before + APART + (q == 3 && quarter == 2 ? BREAK : 0)));
                 quarter = q;
                 before = at;
-                long comes = at + LATE + Math.floorMod(text(p, "id").hashCode() * 31, LATER);
+                long comes = Math.max(came, at + LATE + Math.floorMod(text(p, "id").hashCode() * 31, LATER));
+                came = comes; // one after the other, as the real ones do
                 if (comes > now) {
                     all = false;
                     continue;

@@ -417,7 +417,7 @@ final class Director {
             });
             d.at(snap + 0.35, () -> next(QB));
             d.at(snap + 1.7, () -> carry(QB, toU, clamp(toR + away, -24, 24), w.over && fumble == null,
-                    new double[][]{{los - 6.5, hash + way * 4.5}, {los - 0.5, hash + way * (7.5 + gap)}}, false, 7.4));
+                    new double[][]{{los - 6.5, hash + way * 4.5}, {los - 0.5, hash + way * (11 + gap)}}, false, 7.4));
             return;
         }
 
@@ -1066,6 +1066,17 @@ final class Director {
                     toR = other;
                 }
             }
+            for (int k = -1; k < 2 && via == null && Math.abs(toU - d.u[man]) > 14; k += 2) {
+                // Or in a bow around them.
+                double[][] bow = {{(d.u[man] + toU) / 2, clamp((d.r[man] + toR) / 2 + k * Math.min(12, Math.abs(toU - d.u[man]) * 0.35), -24, 24)}};
+                Path next = way(man, toU, toR, bow, speed, end != End.SCORE);
+                double trouble = Pursuit.trouble(d, role, man, next) + 0.3;
+                if (trouble < least) {
+                    least = trouble;
+                    way = next;
+                    via = bow;
+                }
+            }
         }
         if (end == End.DOWN || end == End.FUMBLE || end == End.OUT && p.pushed()) {
             // Two must be able to be there, or at least one: he runs no faster than that.
@@ -1279,7 +1290,7 @@ final class Director {
         stopper(one, 0);
         goesAt(one, man, when, Moves.tackle(man, u, r, when, 0.9 + rng.nextDouble() * 0.5, side));
         int two = soonest(u, r, from, to, one);
-        if (two < 0 || (Math.hypot(d.u[two] - u, d.r[two] - r) - Drill.GRIP) / left > 9.4) {
+        if (two < 0 || (Math.hypot(d.u[two] - u, d.r[two] - r) - Drill.GRIP) / left > (chase == null ? 9.4 : 11.8)) {
             return;
         }
         double other = nearest(Math.atan2(d.r[two] - r, d.u[two] - u), Math.PI - side, Math.PI + side);
@@ -1789,7 +1800,10 @@ final class Director {
                     continue;
                 }
                 double lane = (d.r[c] - hash) * 3.4; // each in his own lane, across the whole field
-                d.move[c] = Moves.go(landU - 9 - rng.nextDouble() * 5, clamp(landR + lane, -24, 24), 6.6 + rng.nextDouble() * 1.3);
+                double pace = 6.6 + rng.nextDouble() * 1.3;
+                // First they fan out, then down the field.
+                d.move[c] = Moves.then(Moves.go(d.u[c] + 10, clamp(landR * 0.4 + lane, -24, 24), pace), d.t + 2.4,
+                        Moves.go(landU - 9 - rng.nextDouble() * 5, clamp(landR + lane, -24, 24), pace));
             }
             // The others turn and run back before them, each a moment later or sooner.
             int[] with = {5, 3, 1, 2, 4, 6};

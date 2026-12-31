@@ -106,7 +106,8 @@ final class EmoteBeats {
                     if (first(a)) {
                         a.sound(Sound.ENTITY_PLAYER_ATTACK_NODAMAGE, 0.8, 1.6);
                         a.sound(Sound.BLOCK_NOTE_BLOCK_BELL, 0.6, 1.6);
-                        all.everybody(a, Particle.FIREWORK, mid, 6, 0.06, 0.06, 0.06, 0.09);
+                        // stars that are gone in half a second: it is right before the eyes of both
+                        all.everybody(a, Particle.CRIT, mid, 12, 0.08, 0.08, 0.08, 0.35);
                     }
                     a.swing(false);
                 }

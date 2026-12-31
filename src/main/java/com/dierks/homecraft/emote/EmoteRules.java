@@ -8,8 +8,9 @@ public final class EmoteRules {
     /** Two swaps within so many ticks are one word: the pictures, please. */
     static final int TWICE = 12;
     /**
-     * A key to crouch or walk counts only after so many ticks: a client lets go of every key when a screen opens, and presses
-     * those that are still held again when it closes. (Whoever really walks off is noticed by where they are.)
+     * A key to crouch or walk ends a move only after so many ticks: a client lets go of every key when a screen opens, and presses
+     * those that are still held again when it closes. (Whoever really walks off is noticed by where they are.) A click as well:
+     * the tap that began it is told more than once.
      */
     static final int SETTLED = 10;
     /** Whoever was drawn into a high five or a hug by standing there is let be for so many ticks: a tap still counts. */

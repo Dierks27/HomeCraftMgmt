@@ -875,7 +875,7 @@ public final class Emotes implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onClick(PlayerInteractEvent e) {
         EmoteAct a = acts.get(e.getPlayer().getUniqueId());
-        if (a != null && !a.outside()) {
+        if (a != null && !a.outside() && a.t >= EmoteRules.SETTLED) {
             end(e.getPlayer().getUniqueId());
         }
     }
@@ -892,7 +892,8 @@ public final class Emotes implements Listener {
         EmoteAct a = acts.get(e.getRightClicked().getUniqueId());
         if (a == null || a.player == null || !a.waits()) {
             EmoteAct own = acts.get(p.getUniqueId());
-            if (own != null && !own.outside()) {
+            // one tap is told twice, for each hand: the second is not another one, which would end what the first began
+            if (own != null && !own.outside() && own.t >= EmoteRules.SETTLED) {
                 end(p.getUniqueId());
             }
             return;

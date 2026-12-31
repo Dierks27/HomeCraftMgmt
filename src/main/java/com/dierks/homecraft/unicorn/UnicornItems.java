@@ -2,8 +2,10 @@ package com.dierks.homecraft.unicorn;
 
 import com.dierks.homecraft.pack.DressArt;
 import com.dierks.homecraft.pack.FluteArt;
+import com.dierks.homecraft.pack.WingArt;
 import com.dierks.homecraft.util.Text;
 import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.CustomModelData;
 import io.papermc.paper.datacomponent.item.DyedItemColor;
 import io.papermc.paper.datacomponent.item.Equippable;
 import io.papermc.paper.datacomponent.item.ItemAttributeModifiers;
@@ -35,6 +37,7 @@ import java.util.UUID;
  *   hooves). A viewer without the pack is drawn nothing for it: a plain white horse.</li>
  *   <li><b>The horn</b> on its head: an item display riding along, {@code hcm:unicorn_horn} for viewers with the pack
  *   and a vanilla end rod for everyone else ({@link #horn}).</li>
+ *   <li><b>Its wings</b>, displays too ({@link #wing}).</li>
  * </ul>
  */
 public final class UnicornItems {
@@ -43,7 +46,7 @@ public final class UnicornItems {
     public static final NamespacedKey CALL = key("unicorn_call");
     /** On a unicorn: its owner's UUID. Never saved; one that loads with a chunk is a leftover. */
     public static final NamespacedKey UNICORN = key("unicorn");
-    /** On a part of a unicorn (its horn, a flower behind it): what it is. */
+    /** On a part of a unicorn (its horn, a wing, a flower behind it): what it is. */
     public static final NamespacedKey PART = key("unicorn_part");
 
     private static final byte FLUTE = 2;
@@ -137,6 +140,36 @@ public final class UnicornItems {
         return item;
     }
 
+    /** What a plain wing's glass panes are, for the rainbow: one after the other. */
+    private static final Material[] PANES = {Material.RED_STAINED_GLASS_PANE, Material.ORANGE_STAINED_GLASS_PANE,
+            Material.YELLOW_STAINED_GLASS_PANE, Material.LIME_STAINED_GLASS_PANE, Material.LIGHT_BLUE_STAINED_GLASS_PANE,
+            Material.PURPLE_STAINED_GLASS_PANE};
+
+    /**
+     * A wing a display shows: the pack's model in {@code colour} (a dye's shades go on the item, {@link WingArt}), or for
+     * a viewer without the pack a feather, or a pane of glass in the dye's colour; the rainbow's is the {@code turn}-th
+     * of its colours.
+     */
+    static ItemStack wing(WingColour colour, boolean left, boolean pack, int turn) {
+        if (!pack) {
+            return new ItemStack(switch (colour) {
+                case PEARL -> Material.FEATHER;
+                case RAINBOW -> PANES[Math.floorMod(turn, PANES.length)];
+                default -> Material.valueOf(colour.name() + "_STAINED_GLASS_PANE");
+            });
+        }
+        ItemStack item = new ItemStack(Material.FEATHER);
+        item.setData(DataComponentTypes.ITEM_MODEL, Key.key(DressArt.modelId(colour.model(left))));
+        if (colour.dyed()) {
+            CustomModelData.Builder shades = CustomModelData.customModelData();
+            for (int rgb : colour.shades()) {
+                shades.addColor(Color.fromRGB(rgb));
+            }
+            item.setData(DataComponentTypes.CUSTOM_MODEL_DATA, shades.build());
+        }
+        return item;
+    }
+
     /** The owner a unicorn is tagged with, or null when {@code e} is no unicorn (or its tag can't be read). */
     public static UUID ownerOf(Entity e) {
         try {
@@ -156,7 +189,7 @@ public final class UnicornItems {
         }
     }
 
-    /** Whether {@code e} is a part of a unicorn: its horn, a flower behind it. */
+    /** Whether {@code e} is a part of a unicorn: its horn, a wing, a flower behind it. */
     public static boolean isPart(Entity e) {
         try {
             return e != null && e.getPersistentDataContainer().has(PART, PersistentDataType.STRING);

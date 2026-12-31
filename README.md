@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.79.0-lady-thimble`
+- **Version:** `0.80.0-rainbow-wings`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -273,6 +273,27 @@ launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for go
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
 
+**0.80.0: rainbow wings.** The unicorn has wings. The owner: "She could kind of jump off the edge on the horse and kind of float down into town."
+And his daughter: could she dye them?
+- **It floats.** When it falls more than a block or two its wings open and it glides down, about three blocks forward for each
+  one down, steered as on the ground. It can't fly up or stay up. Let go of the key and it comes down where it is; along a wall
+  it goes down quicker. No fall, fire or lava hurts its rider. Before, a long fall hurt the rider and not the unicorn.
+- **It draws a long band through the sky**, from the leap to a few steps past the landing: six stripes behind rainbow wings, a
+  shining ribbon in its shades behind any other colour. It hangs there for twelve seconds, bends where she turned and is seen
+  from 128 blocks away, by day and by night. Only a real flight draws one, not a jump or a hop off a wall. It needs no pack; on
+  Bedrock it is dust. `unicorn.trail: false` switches it off (and the sparkles).
+- **Whoever gets off in the air floats the rest of the way**, also past a waterfall, a vine or a ledge, and after coming back
+  from a lost connection. Somebody whose connection goes in the middle of lava comes back beside it.
+- **Up the mountains** it walks up steps of two blocks, swims, and slips through a tree's low leaves instead of standing there
+  (never through a hedge somebody has planted; no block changes). The jump is high and soft: three to five blocks.
+- **Dye the wings.** Right-click the unicorn with any dye, or click into the air or on the ground while you ride. One dye is
+  used, none if the wings have that colour already. The colour stays for good. Only its own rider can dye it.
+- **Rainbow Dye:** one red, orange, yellow, lime, light blue and purple dye in a crafting table. It gives rainbow wings and does
+  nothing else.
+- **A water bucket or a wet sponge** clicked on the unicorn washes the wings white again. The rainbow takes two clicks.
+- Settings under `unicorn:` (`glide`, `glide_down`, `glide_forward`, `climb`, `wings`, `rainbow_dye`), added by themselves. No
+  new table: the colour is one more row beside the unicorn's own. Going back to an older jar is harmless.
+
 **0.79.0: Lady Thimble.** The hostess of Rosebell Castle is made anew, as her toughest critic chose from three drafts: a young face with blue-green eyes, long golden hair with two braids, a wreath of white and purple flowers, and a violet gown open over a rose one. And from the drafts, for the Wardrobe: a big pink bow with a button on it (30 tokens). The people's part of the resource pack is now the same file after every start, so nobody downloads the pack again for nothing. No database change.
 
 **0.78.0: snow angels.** The owner: "is there any way we can make snow angels?" Tap snow twice with empty hands (or hold the button), flop
@@ -514,8 +535,9 @@ spell or costume hurts anyone, breaks a block or helps in a game.
 - **Real armour stays on and keeps working** under a costume; it is only drawn as the dress. A costume is never dropped
   or lost. Players without the server's pack see gold and dyed leather instead.
 - **The unicorn** costs 150 tokens in the Wardrobe. Right-click the Unicorn Horn (0.76.0: the Unicorn Flute; never used up) or type `/hcm unicorn`:
-  it appears beside you, saddled, and only you can ride it. It can't be hurt. Its rider falls as on any horse: nothing up
-  to six blocks, hurt beyond that (`unicorn.soft_landing: true` takes falls away altogether). It trots off when you log
+  it appears beside you, saddled, and only you can ride it. It can't be hurt, and since it has wings no fall hurts its
+  rider either. (With `unicorn.glide: false` it is a horse again: a fall of more than six blocks hurts whoever sits on it,
+  unless `unicorn.soft_landing` is true.) It trots off when you log
   off or go into a game, and doesn't come into the Clubhouse or the Hub.
 - **Admins:** `/hcm wand give <player>`, `unlock <player> <spell|all>`, `reset`, `status`; `/hcm wardrobe give|take <player>
   <piece|all>`, `list`, `status`; `/hcm unicorn give|take <player>`, `dismiss [player|all]`, `status`. Switches, prices

@@ -152,6 +152,27 @@ class DressDaoTest {
         assertFalse(dao.load(lilah).met(), "a new one would be a surprise again");
     }
 
+    /** The colour of its wings is one row more, each owner's own; the first white ones need none. */
+    @Test
+    void theColourOfItsWingsIsKept() throws Exception {
+        dao.unicorn(lilah, true);
+        dao.unicorn(other, true);
+        assertEquals(0, dao.load(lilah).wings(), "white, as they come");
+        dao.wings(lilah, 7);
+        dao.wings(lilah, 17);
+        assertEquals(17, dao.load(lilah).wings());
+        assertEquals(0, dao.load(other).wings(), "his are his own");
+        dao.met(lilah);
+        dao.wear(lilah, Outfit.NONE);
+        assertEquals(17, dao.load(lilah).wings(), "nothing else touches them");
+        dao.wings(lilah, 0);
+        assertEquals(0, dao.load(lilah).wings(), "washed");
+        dao.wings(lilah, 3);
+        dao.unicorn(lilah, false);
+        dao.unicorn(lilah, true);
+        assertEquals(0, dao.load(lilah).wings(), "a new unicorn comes in white");
+    }
+
     @Test
     void theirPageIsRemembered() throws Exception {
         assertEquals(WardrobePage.PRINCESS, dao.load(lilah).page(), "no row: the princess's page");

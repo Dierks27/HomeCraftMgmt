@@ -133,7 +133,7 @@ class DressArtTest {
         Set<String> seen = new HashSet<>();
         for (String name : DressArt.names()) {
             if (name.endsWith("_shadow") || name.equals(DressArt.HORN) || name.equals(MirrorArt.NAME)
-                    || name.startsWith("skirt_")) {
+                    || name.startsWith("skirt_") || WingArt.names().contains(name)) {
                 continue;
             }
             BufferedImage img = image(DressArt.iconPath(name));
@@ -160,7 +160,7 @@ class DressArtTest {
             assertEquals("minecraft:item/generated", model.get("parent").getAsString());
             assertEquals("hcm:item/dressup/" + name, model.getAsJsonObject("textures").get("layer0").getAsString());
         }
-        assertEquals(DressCatalog.ALL.size() + 6, seen.size(), "every piece, the unicorn's head, its flute, the mirror,"
+        assertEquals(DressCatalog.ALL.size() + 7, seen.size(), "every piece, the unicorn's head, its flute, its dye, the mirror,"
                 + " the hanger and the two pages");
     }
 
@@ -665,7 +665,7 @@ class DressArtTest {
         // every texture, equipment asset and box model can be replaced this way
         Set<String> replaceable = DressArt.replaceable();
         for (String path : FILES.keySet()) {
-            boolean art = path.endsWith(".png") || path.startsWith("assets/hcm/equipment/")
+            boolean art = path.endsWith(".png") || path.endsWith(".mcmeta") || path.startsWith("assets/hcm/equipment/")
                     || path.startsWith("assets/hcm/models/item/dressup/");
             assertEquals(art, replaceable.contains(path), path);
         }

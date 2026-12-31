@@ -31,7 +31,9 @@ class DressupBackfillTest {
                 "dressup.goals.jumps", "dressup.prices.suit_dinner", "dressup.prices.cape_starlight",
                 "dressup.goals.teas", "dressup.goals.dances", "dressup.goals.fish", "unicorn.enabled", "unicorn.price", "unicorn.worlds", "unicorn.speed",
                 "unicorn.jump", "unicorn.horn", "unicorn.horn_forward", "unicorn.horn_up", "unicorn.trail",
-                "unicorn.flowers", "unicorn.follow", "unicorn.come_distance", "unicorn.soft_landing")) {
+                "unicorn.flowers", "unicorn.follow", "unicorn.come_distance", "unicorn.soft_landing",
+                "unicorn.glide", "unicorn.glide_down", "unicorn.glide_forward", "unicorn.climb", "unicorn.wings",
+                "unicorn.rainbow_dye")) {
             assertTrue(added.contains(key), key + " in " + added);
         }
         YamlConfiguration after = LayoutFixtures.reread(old);

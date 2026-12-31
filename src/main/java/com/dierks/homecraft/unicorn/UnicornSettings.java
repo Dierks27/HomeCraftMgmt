@@ -21,28 +21,36 @@ import java.util.function.Consumer;
  * @param horn         whether the horn (a display entity that rides along) is shown
  * @param hornForward  how far in front of the saddle the horn stands (blocks)
  * @param hornUp       how far over the saddle (blocks)
- * @param trail        sparkles behind it when it moves
+ * @param trail        sparkles behind it when it moves, and the long band behind a glide ({@link UnicornTrail})
  * @param flowers      flowers that bloom behind it for a moment (display entities, never blocks)
  * @param follow       whether it walks after its owner on foot
  * @param comeDistance called from further away than this it is sent away and appears beside its rider again (blocks)
- * @param softLanding  whether a rider on it takes no fall damage at all (false: what a rider on any horse takes)
+ * @param glide        whether it floats down on its wings and no fall, fire or lava hurts its rider
+ * @param glideDown    how fast it comes down in a glide (blocks a second)
+ * @param glideForward how fast it goes forward in one (blocks a second)
+ * @param climb        how high a step it just walks up (blocks)
+ * @param wings        whether its wings (display entities that ride along) are shown
+ * @param rainbowDye   whether the Rainbow Dye can be crafted
+ * @param softLanding  with {@code glide} off: whether a rider on it takes no fall damage at all (false: what a rider on any
+ *                     horse takes)
  */
 public record UnicornSettings(boolean enabled, int price, Set<String> worlds, double speed, double jump, boolean horn,
                               double hornForward, double hornUp, boolean trail, boolean flowers, boolean follow,
-                              int comeDistance, boolean softLanding) {
+                              int comeDistance, boolean glide, double glideDown, double glideForward,
+                              double climb, boolean wings, boolean rainbowDye, boolean softLanding) {
 
     /** Where the section lives in config.yml. */
     public static final String PATH = "unicorn";
 
     /**
-     * The shipped settings: a gentle trot (a slow vanilla horse), a hop of a block and a half, and a fall that hurts
-     * its rider exactly as it would on any horse (so the unicorn is no way down a cliff in survival).
+     * The shipped settings: a gentle trot (a slow vanilla horse), a high soft jump, two blocks up in a step, and down
+     * from anywhere on its wings (no slower than 3.2 blocks a second: {@link GlideRules#LEAST}).
      */
     public static final UnicornSettings DEFAULTS = new UnicornSettings(true, 150, Set.of(), 0.2, 0.6, true, 1.1, 0.64,
-            true, true, true, 24, false);
+            true, true, true, 24, true, 3.2, 9.5, 2.0, true, true, false);
     /** Until config.yml has been read: switched off. */
     public static final UnicornSettings OFF = new UnicornSettings(false, 0, Set.of(), 0.2, 0.6, true, 1.1, 0.64, true,
-            true, true, 24, false);
+            true, true, 24, false, 3.2, 9.5, 2.0, true, false, false);
 
     public UnicornSettings {
         worlds = Collections.unmodifiableSet(new TreeSet<>(worlds == null ? Set.of() : worlds));
@@ -69,6 +77,12 @@ public record UnicornSettings(boolean enabled, int price, Set<String> worlds, do
                 bool(root, PATH + ".flowers", d.flowers(), w),
                 bool(root, PATH + ".follow", d.follow(), w),
                 whole(root, PATH + ".come_distance", d.comeDistance(), 6, 128, w),
+                bool(root, PATH + ".glide", d.glide(), w),
+                decimal(root, PATH + ".glide_down", d.glideDown(), 3.2, 10.0, w),
+                decimal(root, PATH + ".glide_forward", d.glideForward(), 2.0, 14.0, w),
+                decimal(root, PATH + ".climb", d.climb(), 1.0, 3.0, w),
+                bool(root, PATH + ".wings", d.wings(), w),
+                bool(root, PATH + ".rainbow_dye", d.rainbowDye(), w),
                 bool(root, PATH + ".soft_landing", d.softLanding(), w));
     }
 

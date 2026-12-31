@@ -414,6 +414,26 @@ class LiveShowTest {
     }
 
     @Test
+    void lightningOverTheStadium() {
+        detail = "Delayed";
+        now = KICKOFF + 60_000;
+        aWhile(60);
+        assertTrue(card().contains("The start is delayed"), card());
+        state = "in";
+        detail = "12:40 - 1st Quarter";
+        rows = 6;
+        allOfIt();
+        detail = "Delayed";
+        aWhile(20 * 60);
+        assertEquals("The game is delayed. It goes on by itself here.", says());
+        int before = played.size();
+        detail = "12:40 - 1st Quarter";
+        rows = 7;
+        aWhile(30);
+        assertEquals(before + 1, played.size());
+    }
+
+    @Test
     void whoComesBackAfterAWhileJoinsTheGameAsItIsThen() {
         state = "in";
         rows = 4;

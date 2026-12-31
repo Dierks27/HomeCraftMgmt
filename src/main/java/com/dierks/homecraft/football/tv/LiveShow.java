@@ -240,7 +240,7 @@ public final class LiveShow {
             return new Picture.Badge("FINAL", 0x3A4250);
         }
         if (replay || again()) {
-            return new Picture.Badge(replay || !halftime() ? "REPLAY" : "FIRST HALF", 0x3A4250);
+            return new Picture.Badge(replay ? "REPLAY" : halftime() ? "FIRST HALF" : "INSTANT REPLAY", 0x3A4250);
         }
         return tape.state() == Tape.State.BEFORE ? new Picture.Badge("COMING UP", 0x24508A)
                 : tape.state() == Tape.State.OFF ? null : new Picture.Badge("LIVE", 0xC8102E); // a whistle not shown yet is not told
@@ -674,7 +674,7 @@ public final class LiveShow {
         cut = was || s.before == null || !ready.walks();
         if (s.what == What.AGAIN) {
             at = Math.max(0, show.snapAt() - 1.5);
-            length = show.extraAt() > 0 ? show.extraAt() : show.length() + 1;
+            length = Math.min(show.overAt() + 3, show.extraAt() > 0 ? show.extraAt() : show.length() + 1);
         }
         if (s.what == What.POINT) {
             at = Math.max(0, show.extraAt());

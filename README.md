@@ -5770,7 +5770,7 @@ all there is to type.
   back. Every play is shown whole, one after the other, with what belongs between two: the ball is brought, they come together,
   break the huddle and walk to the line. Is there no newer play yet, they wait in the huddle where it will go on (or lined up
   for the kickoff), stroll about, and the next play begins out of it. Only a touchdown, a ball lost or 30 yards and more are
-  shown once more in slow motion when there is a break anyway, with REPLAY in the corner.
+  shown once more in slow motion when there is a break anyway, with INSTANT REPLAY in the corner.
 - **It may fall behind, and nothing is hurried or left out then**: the breaks of the real game catch up. The feed itself is
   about a minute behind the stadium. Halftime is a big card with the score and about how long it still lasts, and in between
   the best plays of the first half, one after the other.

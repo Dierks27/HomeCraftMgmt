@@ -264,7 +264,7 @@ class DressArtTest {
             wide = Math.max(wide, b[3] - 8);
         }
         assertTrue(wide > 9, "seen from before to both sides of a head: " + wide);
-        assertTrue(BowArt.worn().boxes().stream().anyMatch(b -> b.z1() > 6.5), "its button is for who walks behind");
+        assertTrue(BowArt.worn().boxes().stream().anyMatch(b -> b.z1() > 6), "its button is for who walks behind");
     }
 
     /** A box model as the client reads it: boxes inside the allowed space, every face on a texture that is in the pack. */

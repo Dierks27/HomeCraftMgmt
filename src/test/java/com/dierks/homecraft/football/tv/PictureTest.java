@@ -89,7 +89,7 @@ class PictureTest {
         }
     }
 
-    /** Who has the ball is not hidden by those who stand round him. */
+    /** Who has the ball is not hidden by those who stand round him or have hold of him. */
     private static void nobodyBefore(Picture picture, String when) {
         List<Slot> men = picture.slots().stream().filter(s -> s.on() && s.name().startsWith("man ")).toList();
         for (Slot him : men) {

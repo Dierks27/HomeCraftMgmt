@@ -1145,18 +1145,18 @@ final class Director {
         }
     }
 
-    /** Two of them bring him down: one from the side, one from before him or behind. The others stop a little way off. */
+    /**
+     * Two of them bring him down, one from before him and one from behind, each a little from the side: from right beside him a
+     * man would lie hidden behind him, seen from the side line. The others stop a little way off.
+     */
     private void tacklers(int man, double u, double r, double when, int from, int to) {
         double left = Math.max(0.05, when - d.t);
-        Path way = d.way(man);
-        double before = Math.max(d.t, when - 0.6);
-        double run = way == null ? 0 : Math.atan2(r - way.r(before), u - way.u(before));
         d.clear(u, r, when - 0.6);
         int one = soonest(u, r, from, to, -1);
         if (one < 0) {
             return;
         }
-        double side = nearest(Math.atan2(d.r[one] - r, d.u[one] - u), run + Math.PI / 2, run - Math.PI / 2);
+        double side = nearest(Math.atan2(d.r[one] - r, d.u[one] - u), ASLANT, -ASLANT, Math.PI - ASLANT, ASLANT - Math.PI);
         d.shy[one] = false;
         stopper(one, 0);
         d.move[one] = Moves.tackle(man, u, r, when, 0.9 + rng.nextDouble() * 0.5, side);
@@ -1164,11 +1164,14 @@ final class Director {
         if (two < 0 || (Math.hypot(d.u[two] - u, d.r[two] - r) - Drill.GRIP) / left > 9.4) {
             return;
         }
-        double other = nearest(Math.atan2(d.r[two] - r, d.u[two] - u), run, run + Math.PI, 2 * run - side);
+        double other = nearest(Math.atan2(d.r[two] - r, d.u[two] - u), Math.PI - side, Math.PI + side);
         d.shy[two] = false;
         stopper(two, 1);
         d.move[two] = Moves.tackle(man, u, r, when, 0.9 + rng.nextDouble() * 0.5, other);
     }
+
+    /** How far from straight along the field a tackler comes, radians. */
+    private static final double ASLANT = Math.toRadians(30);
 
     /** The one of these directions that is nearest to the first. */
     private static double nearest(double to, double... all) {

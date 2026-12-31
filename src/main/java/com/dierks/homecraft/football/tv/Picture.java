@@ -58,8 +58,12 @@ public final class Picture {
     private static final int TENS = 8;
     /** A footballer's letters to a yard of the picture: a good quarter bigger than life, or nobody would see him. */
     private static final double MAN = 7.2;
-    /** The one with the ball is drawn as if he stood so many yards nearer: a man hides whoever is less than nine yards behind him. */
+    /**
+     * The one with the ball, and who has hold of him, are drawn as if they stood so many yards nearer: a man hides whoever is
+     * less than nine yards behind him. Of these few he himself is the first.
+     */
     private static final double STAR = 9;
+    private static final double FIRST = 2.4;
     /** His height on the screen in yards. */
     private static final double TALL = 2.95;
     /** The wave in the stands: yards a second, yards from one to the next, and how many of them are up. */
@@ -552,7 +556,7 @@ public final class Picture {
     // ---- the players and the ball ------------------------------------------------------------------------------------
 
     private static double deepOf(double z) {
-        return MEN + MEN_DEEP * Math.max(0, Math.min(1, (z + 30) / 60));
+        return MEN + MEN_DEEP * Math.max(0, Math.min(1, (z + 28) / 68));
     }
 
     /** Nobody's head or hands over the screen's upper edge. */
@@ -607,7 +611,7 @@ public final class Picture {
             o.h = MAN * s * build[1];
             // who has the ball is before whoever comes near him: it is him one wants to see
             o.y = below(o, o.y, pose);
-            o.deep = deepOf(frame.z[i] + (i == frame.holder || i == party.dancer(t) ? STAR : 0)) + i * 1e-5;
+            o.deep = deepOf(frame.z[i] + (i == frame.holder || i == party.dancer(t) ? STAR + FIRST : holds(i) ? STAR : 0)) + i * 1e-5;
             Kit kit = i < Show.MEN / 2 ? homeKit : awayKit;
             int shade = shade(frame.x[i]);
             String number = who.number();
@@ -636,6 +640,13 @@ public final class Picture {
                 }
             }
         }
+    }
+
+    /** Has he hold of the one with the ball, or lies there with him? */
+    private boolean holds(int man) {
+        Body b = frame.body[man];
+        return frame.holder >= 0 && (b == Body.WRAPPING || b == Body.FALLING || b == Body.DOWN || b == Body.RISING)
+                && Math.hypot(frame.x[man] - frame.x[frame.holder], frame.z[man] - frame.z[frame.holder]) < 2.4;
     }
 
     private void referees(double t) {
@@ -724,7 +735,7 @@ public final class Picture {
         double speed = (run[man][k + 1] - run[man][back]) / ((k + 1 - back) * STEP);
         return switch (b) {
             case STANDING -> speed > 1 ? running(man, k) : Pose.STAND;
-            case SET -> speed > 1 ? running(man, k) : waiting(man);
+            case SET -> speed > 1 ? running(man, k) : waiting(man, t);
             case RUNNING -> speed > 0.8 ? running(man, k) : Pose.STAND;
             case BACKING -> speed > 0.6 ? Pose.back(run[man][k]) : Pose.READY;
             case BLOCKING -> Pose.block(run[man][k]);
@@ -742,7 +753,10 @@ public final class Picture {
     }
 
     /** How he waits for the snap: only the big men in the line have a hand on the ground. */
-    private Pose waiting(int man) {
+    private Pose waiting(int man, double t) {
+        if (play.kind() == Kind.KICKOFF && !extra(t)) {
+            return Pose.READY; // nobody pushes anybody there: they all wait on their feet
+        }
         return switch (frame.role[man]) {
             case CENTER -> Pose.SNAP;
             case GUARD, TACKLE, TIGHT_END, DEFENSIVE_TACKLE, DEFENSIVE_END, RUSHER -> Pose.SET;
@@ -800,7 +814,7 @@ public final class Picture {
         ball.x = x;
         ball.w = ball.h = size * (flies ? 1 + 0.02 * Math.min(14, frame.ballY) : 1); // nearer to us when it is high
         put(ball, official ? sy(frame.ballZ, frame.ballY * 1.2) : Math.max(sy(frame.ballZ) + 0.13 * s, sy(frame.ballZ, frame.ballY)));
-        ball.deep = official ? deepOf(frame.ballZ + 1.2) + 2e-4 : flies ? BALL : deepOf(frame.ballZ + STAR);
+        ball.deep = official ? deepOf(frame.ballZ + 1.2) + 2e-4 : flies ? BALL : deepOf(frame.ballZ + STAR + FIRST);
         int turn = 0;
         if (flies) {
             look(t - 0.08, early);

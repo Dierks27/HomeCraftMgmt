@@ -362,6 +362,8 @@ public final class FootballArt {
     }
 
     public static final char RING = (char) (THINGS + 16);
+    /** The point under a name, down to whom it belongs, to be tinted. */
+    public static final char POINTER = (char) (THINGS + 9);
     /** The goal at the right end, and at the left. */
     public static final char GOAL_RIGHT = (char) (THINGS + 18);
     public static final char GOAL_LEFT = (char) (THINGS + 19);
@@ -1077,6 +1079,8 @@ public final class FootballArt {
                         c = block[y * BALL + x];
                     } else if (n == SHADOW - THINGS) {
                         c = dx * dx / 60 + dy * dy / 9 < 1 ? 0xFFFFFFFF : 0;
+                    } else if (n == POINTER - THINGS) {
+                        c = dy <= 4 && dy >= -4 && Math.abs(dx) < dy + 5 ? 0xFFFFFFFF : 0;
                     } else if (n >= 12) {
                         c = Math.max(Math.abs(dx), Math.abs(dy)) < 4 - (n - 12) * 0.9 ? 0xFFFFFFFF : 0;
                     }

@@ -27,7 +27,13 @@ public final class Slot {
         this.name = name;
     }
 
+    /** Something new starts where the picture is just now: everything else is still gliding to where it will be. */
+    double lateX;
+    double lateY;
+
     void off() {
+        lateX = 0;
+        lateY = 0;
         on = false;
     }
 

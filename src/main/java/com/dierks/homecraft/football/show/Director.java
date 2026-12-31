@@ -71,6 +71,7 @@ final class Director {
         this.rng = new Random(seed);
         this.kind = p.kind();
         this.ours = p.offense() == Side.NONE ? Side.HOME : p.offense();
+        d.ours = ours.way();
         double start = u(p.x0());
         this.los = Double.isNaN(start) ? 50 : clamp(start, 1, 99.5);
         double[] marks = {-HASH, -1.2, 0, 1.2, HASH};
@@ -372,12 +373,14 @@ final class Director {
     private void protect(int at, boolean collapse) {
         int[] rush = {11, 12, 13, 14};
         int[] block = {3, 1, 2, 4};
-        double held = collapse ? 1.5 : 0.85;
         for (int k = 0; k < 4; k++) {
+            boolean end = k == 0 || k == 3;
+            // Step by step they push the pocket back, the ends round its outside quicker than the big two in the middle.
+            double held = collapse ? 1.9 : (end ? 1.7 : 1.1) + rng.nextDouble() * 0.5;
             d.move[block[k]] = Moves.block(rush[k], at, 0, 0.1, 5.2);
             d.move[rush[k]] = Moves.rush(at, 5.6, held, 2.5, k == 0 ? -2.2 : k == 3 ? 2.2 : 0);
         }
-        d.move[0] = Moves.help(los - 3.2, hash, rng.nextBoolean() ? 12 : 13);
+        d.move[0] = Moves.second(rng.nextBoolean() ? 12 : 13, at);
     }
 
     private void run() {
@@ -495,15 +498,15 @@ final class Director {
             }
             if (m == stay) {
                 // Stays in and helps, but every man of the rush has his blocker already.
-                double to = d.r[m] > hash ? 1 : -1;
-                d.move[m] = m == 5 ? Moves.help(los - 2.6, d.r[5] + to * 0.6, to > 0 ? 14 : 11) : Moves.help(los - 5.2, hash + to * 3, to > 0 ? 14 : 11);
+                d.move[m] = Moves.second(d.r[m] > hash ? 14 : 11, QB);
                 continue;
             }
             Path way = route(m);
             for (int again = 0; off != null && again < 5 && Math.hypot(way.u(when) - off[0], way.r(when) - off[1]) < 10; again++) {
                 way = route(m);
             }
-            d.move[m] = Moves.looksBack(Moves.follow(way, null, 0), way.end() - 0.2, QB);
+            // Nobody stops when his route is over: he works himself free until the ball is thrown.
+            d.move[m] = Moves.looksBack(Moves.then(Moves.follow(way, null, 0), way.end() - 0.1, Moves.open(way, hash)), way.end() - 0.2, QB);
         }
         coverage(target, false);
     }
@@ -574,6 +577,11 @@ final class Director {
         if (w.over && how == Kind.PASS && x1 - cu < 7 && p.side() != 0) {
             cr = p.side() * (20 + rng.nextDouble() * 3.5);
         }
+        if (depth < 3.5 && depth > -4 && Math.abs(cr - hash) < 8.5) {
+            // Not into the heap at the line, where nobody would see it: out beside it.
+            int to = p.side() != 0 ? p.side() : d.r[target] >= hash ? 1 : -1;
+            cr = hash + to * (8.5 + rng.nextDouble() * 3);
+        }
         double throwAt = clamp(1.35 + Math.max(0, depth) * 0.045 + rng.nextDouble() * 0.35, 1.4, 2.9);
         double pocket = clamp(los - 7.2, -8.5, 109);
         // The route decides whether he can be there: a little later, or a little nearer to where he lined up.
@@ -609,12 +617,18 @@ final class Director {
         int line = p.side() != 0 ? p.side() : d.r[target] >= 0 ? 1 : -1;
         double top = arc(fly);
         double fly_ = fly;
+        // Now and then he has all day; mostly the pocket gets narrow and he steps up and aside, and now and then one nearly has him.
+        int heat = rng.nextInt(10);
+        double leaves = throwAt;
+        int rusher = rng.nextBoolean() ? 11 : 14;
+        double slides = heat < 3 ? 0 : (rusher == 11 ? 1 : -1) * (1.3 + rng.nextDouble() * 0.9);
+        double stands = hash + slides;
 
         snapTo(QB, gun ? 0.32 : HANDED, () -> {
             protect(QB, false);
             routes(target, gone ? point : null, caught);
             coverage(target, beaten);
-            d.move[QB] = Moves.drop(pocket, hash, gun ? 3.4 : 5);
+            d.move[QB] = Moves.then(Moves.drop(pocket, hash, gun ? 3.4 : 5), snap + 1.15, Moves.drop(pocket + (slides == 0 ? 0.3 : 1), stands, 2.6));
             double short_ = how == Kind.INTERCEPTION ? 1.7 : 0;
             d.move[target] = Moves.looksBack(Moves.follow(routeTo(target, point[0] - short_, point[1], caught), Body.CATCHING, away ? 1e9 : caught - 0.3),
                     caught - Math.min(0.8, fly_), QB);
@@ -631,12 +645,27 @@ final class Director {
             }
         });
         d.at(snap + (gun ? 0.32 : HANDED), () -> next(QB));
+        if (heat > 6 && throwAt > 1.6) {
+            // This one gets past his man and is a step too late: he throws himself at the passer when the ball is gone.
+            d.at(snap + throwAt - 0.8, () -> {
+                d.hunts[rusher] = true;
+                double beside = rusher == 11 ? -1 : 1;
+                Move comes = Moves.arrive(pocket + 2.4, stands + beside * 1.5, snap + leaves + 0.12, 7.6, Body.CATCHING);
+                d.move[rusher] = new Busy(Moves.then(comes, snap + leaves + 0.12, Moves.hold()));
+                d.at(snap + leaves + 0.14, () -> {
+                    if (d.apart(rusher, QB) < 3.4) {
+                        d.dive(rusher, d.t + 1.2);
+                    }
+                });
+            });
+        }
         d.at(snap + throwAt - 0.55, () -> {
             // One step up, his eyes on his man, and the arm; then he looks after it.
             double from = d.t;
             d.move[QB] = Moves.then((dr, i, t) -> {
                 if (t < from + 0.2) {
-                    dr.run(i, pocket + 0.7, hash, 2);
+                    dr.run(i, pocket + 1.3, stands, 2);
+                    dr.facing(i, 3);
                 } else {
                     dr.stop(i); // his feet are down when he throws
                 }
@@ -681,6 +710,14 @@ final class Director {
                     if (e != busy(target) && !(d.move[e] instanceof Busy)) {
                         double far = gone && how == Kind.PASS ? 2.2 : 1;
                         d.move[e] = Moves.arrive(point[0] + (d.u[e] > point[0] ? 3 : -3) * far, point[1] + (d.r[e] > point[1] ? 2.5 : -2.5) * far, caught + 0.7, 7.2, null);
+                    }
+                }
+                // Those it isn't for turn round and run there too: a block, a loose ball, or only to see.
+                for (int m : new int[]{5, 6, 7, 8, RB}) {
+                    if (m != target && d.blocking(m) < 0) {
+                        double after = d.t + 0.25 * rng.nextDouble();
+                        Move was = d.move[m];
+                        d.move[m] = Moves.then(was, after, Moves.toward(point[0], point[1], gone ? 9 : 6.5));
                     }
                 }
             });
@@ -955,6 +992,14 @@ final class Director {
         boolean mine = man < 11;
         if (end == End.SCORE) {
             double inside = 3.2 + rng.nextDouble() * 3;
+            if (line && Math.abs(goalOf(mine) - los) < 12) {
+                // Out of the heap at the goal line to where he has room, or nobody would see him being glad.
+                double side = Math.abs(toR - hash) > 1 ? Math.signum(toR - hash) : rng.nextBoolean() ? 1 : -1;
+                inside = 6 + rng.nextDouble() * 1.4;
+                toR = clamp(hash + side * (9.5 + rng.nextDouble() * 3), -22, 22);
+                double over = hash + (via != null && via.length > 0 ? via[via.length - 1][1] - hash : side * 2);
+                via = new double[][]{{los - 0.4, over}, {goalOf(mine) + (mine ? 1 : -1) * 1.6, over + side * 1.2}};
+            }
             toU = mine ? clamp(Math.max(100, d.u[man]) + inside, 101.5, 107.5) : clamp(Math.min(0, d.u[man]) - inside, -7.5, -1.5);
         }
         // With the line in front of him he goes where the play is meant to go; in the open field where the fewest are.
@@ -1081,9 +1126,15 @@ final class Director {
                 d.told = d.t;
                 d.mark(extra ? What.GOOD : What.TOUCHDOWN, man, d.u[man], d.r[man]);
                 d.mark(What.WHISTLE, -1, d.u[man], d.r[man]);
+                beaten(man);
             });
         }
         d.at(when, () -> arrived(man, u, r, end));
+    }
+
+    /** Where that team wants to go with the ball. */
+    private static double goalOf(boolean mine) {
+        return mine ? 100 : 0;
     }
 
     /** The timed way of a man with the ball: up to speed, a swerve now and then, never faster than he can. */
@@ -1237,7 +1288,7 @@ final class Director {
                 double spotR = d.r[man];
                 stay(man);
                 d.move[man] = Moves.joy(man < 11 ? 90 : 10, spotR);
-                celebrate(man, extra ? 3 : 6);
+                celebrate(man, extra ? 3 : 5);
                 d.over = d.t + (extra ? 1.6 : 3.0);
             }
             case FUMBLE -> {
@@ -1329,31 +1380,50 @@ final class Director {
         d.over = d.t + after;
     }
 
+    /**
+     * His own come to him, but give him room for his dance: beside him and behind him as we see it, nobody between him and us,
+     * the first three near him, the others a few steps off.
+     */
     private void celebrate(int hero, int many) {
-        boolean mine = hero < 11;
-        int our = mine ? 0 : 11;
-        double turn = rng.nextDouble() * 6;
+        int our = hero < 11 ? 0 : 11;
+        double[][] places = {{2.7, -0.7}, {-2.7, -1}, {0.5, -3}, {5, -2.8}, {-5, -3.2}, {2.8, -5.6}, {-2.9, -6}, {7.4, -0.6}, {-7.4, -1}, {6.6, -6}};
         boolean[] in = new boolean[Drill.MEN];
-        for (int k = 0; k < 10; k++) {
+        for (int k = 0; k < places.length; k++) {
+            double gu = d.u[hero] + places[k][0];
+            double gr = d.r[hero] + places[k][1] * d.ours;
             int best = -1;
             double least = 1e9;
             for (int f = our; f < our + 11; f++) {
-                if (f != hero && !in[f] && d.apart(f, hero) < least) {
-                    least = d.apart(f, hero);
+                double far = Math.hypot(d.u[f] - gu, d.r[f] - gr);
+                if (f != hero && !in[f] && far < least) {
+                    least = far;
                     best = f;
                 }
             }
             in[best] = true;
-            d.move[best] = k < many ? Moves.party(hero, turn + k * 2 * Math.PI / many, many > 5 ? 1.8 : 1.65, 7.6)
-                    : least < 25 ? Moves.party(hero, turn + k * 1.6, 3.6 + rng.nextDouble() * 2, 5) : Moves.go(d.u[hero], d.r[hero], 3.6);
+            // The big men who opened the way for him are glad where they are.
+            d.move[best] = k < many ? Moves.glad(hero, places[k][0], places[k][1] * d.ours, k < 3 ? 7 : 5.6, true)
+                    : Moves.then(Moves.go(d.u[best] + 1.5 * (d.u[best] > d.u[hero] ? 1 : -1), d.r[best], 2), d.t + 0.8 + 0.1 * k, Moves.joy(d.u[hero], d.r[hero]));
         }
-        int other = mine ? 11 : 0;
-        for (int e = other; e < other + 11; e++) {
-            // Hands on their hips, away from it.
-            double du = d.u[e] - d.u[hero];
-            double dr = d.r[e] - d.r[hero];
-            double far = Math.max(1, Math.hypot(du, dr));
-            d.move[e] = far < 7 ? Moves.go(d.u[e] - (mine ? 4 : -4), d.r[e] + dr / far * 3, 1.8) : Moves.watchIt(d.u[hero], d.r[hero]);
+        beaten(hero);
+    }
+
+    /** Those who let him in turn away from it at once and walk off, everyone for himself: it is not their party. */
+    private void beaten(int hero) {
+        boolean mine = hero < 11;
+        for (int e = mine ? 11 : 0, last = e + 11; e < last; e++) {
+            if (!(d.move[e] instanceof Beaten)) {
+                double lane = ((e * 7) % 11 - 5) * 4.4;
+                d.shy[e] = true;
+                d.move[e] = new Beaten(Moves.walksOff(hero, goalOf(mine) - (mine ? 1 : -1) * (7 + e % 4 * 2.5), lane));
+            }
+        }
+    }
+
+    private record Beaten(Move move) implements Move {
+        @Override
+        public void steer(Drill d, int man, double t) {
+            move.steer(d, man, t);
         }
     }
 
@@ -1418,7 +1488,6 @@ final class Director {
                 gr = lies + (gr < lies && lies - least > -25 || lies + least > 25 ? -least : least);
             }
         }
-        double across = gr;
         int from = mine ? 0 : 11;
         int best = -1;
         double least = 1e9;
@@ -1429,20 +1498,39 @@ final class Director {
                 best = f;
             }
         }
-        // He who made it come loose may have it himself.
-        int known = called(who(p.who().size() - 1), from);
-        if (known >= 0 && known != lastDowned && t(known) && Math.hypot(d.u[known] - gu, d.r[known] - gr) < least + 8) {
+        // The scorers say who has it: he who lost it himself, or he who made it come loose. Else it is somebody without a name yet.
+        String has = p.who().size() > 1 || w.muffed ? who(p.who().size() - 1) : "";
+        int known = called(has, from);
+        boolean himself = known >= 0 && known == lastDowned;
+        if (known < 0 && !has.isEmpty()) {
+            for (int f = from; f < from + 11; f++) {
+                double far = Math.hypot(d.u[f] - gu, d.r[f] - gr);
+                if (f != lastDowned && t(f) && cast[f].isEmpty() && (!cast[best].isEmpty() || far < least)) {
+                    least = far;
+                    best = f;
+                }
+            }
+        }
+        if (known >= 0) {
             best = known;
+            if (himself) {
+                // It rolls only a step from him, and he throws himself on it before the others are there.
+                gu = stays ? x1 : d.u[known] + way * 1.6;
+                gr = clamp(d.r[known] + (rng.nextBoolean() ? 1.4 : -1.4), -25, 25);
+            }
             least = Math.hypot(d.u[known] - gu, d.r[known] - gr);
         }
         int man = best;
-        double turns = d.turning(man, gu, gr);
-        double time = clamp(least / 7.6, 0.9, 7) + turns;
+        double turns = himself ? 0.4 : Math.max(d.turning(man, gu, gr), d.downUntil[man] > d.t ? 0.6 : 0);
+        double across = gr;
+        double time = clamp(least / 7.6, himself ? 0.5 : 0.9, 7) + turns;
         Path to = roundHim(man, gu, gr, d.t + turns, d.t + time);
         double when = to.end();
         d.leg(Ball.LOOSE, -1, gu, gr, 0.15, 0.9, "");
-        d.offRail(lastDowned);
-        d.move[lastDowned] = Moves.watchIt(gu, gr);
+        if (!himself) {
+            d.offRail(lastDowned);
+            d.move[lastDowned] = Moves.watchIt(gu, gr);
+        }
         d.rail(man, to);
         d.move[man] = Moves.hold(); // and what he was about before is over: the one who made the tackle would throw himself down
         double finalU = gu;
@@ -1464,7 +1552,7 @@ final class Director {
         for (int i = 0; i < Drill.MEN; i++) {
             if (i != man && i != lastDowned) {
                 double far = Math.hypot(d.u[i] - gu, d.r[i] - gr);
-                boolean goes = divers[i];
+                boolean goes = divers[i] && !himself;
                 double ring = goes ? 1.65 : 3.5 + rng.nextDouble() * 2;
                 double a = Math.atan2(d.r[i] - gr, d.u[i] - gu);
                 d.shy[i] = true;
@@ -1482,7 +1570,13 @@ final class Director {
             if (score && (mine ? finalU >= 100 : finalU <= 0)) {
                 carry(man, finalU, across, End.SCORE, null, false, 5);
             } else if (stays && !score) {
-                arrived(man, finalU, across, End.FALL);
+                int next = nearest(11 - from, 22 - from, x1, across);
+                if (w.muffed && !p.facts().stoppers().isEmpty() && Math.hypot(d.u[next] - x1, d.r[next] - across) < 7) {
+                    // He has it again, and they are on him.
+                    carry(man, x1, clamp(across * 0.95, -24, 24), false, null, false, 5);
+                } else {
+                    arrived(man, finalU, across, End.FALL);
+                }
             } else {
                 carry(man, x1, clamp(across * 0.8 + (rng.nextDouble() - 0.5) * 12, -23, 23), w.over, null, false, RUN);
             }
@@ -1671,6 +1765,14 @@ final class Director {
                     d.mark(What.FUMBLE, man, u, r);
                 }
                 lastDowned = man;
+                if (w.muffed && !p.facts().men().isEmpty()) { // who dropped it is the first of his team the scorers name
+                    for (var one : p.facts().men()) {
+                        if (one.side() == ours.other()) {
+                            named(man, one.name());
+                            break;
+                        }
+                    }
+                }
                 d.down(man, d.t + 0.8);
                 looseBall(d.u[man], d.r[man]);
                 return;
@@ -1842,11 +1944,14 @@ final class Director {
         d.at(snap + 0.65, () -> d.leg(Ball.STILL, -1, tee, hash, 0.15, 0, ""));
         d.at(snap + 0.55, () -> d.move[RB] = Moves.kick(tee - 0.6, hash - 0.75, snap + kick, 7));
         double fly = clamp((111 - tee) / 24, 0.9, 3);
-        double miss = (w.wideLeft ? -1 : w.wideRight ? 1 : rng.nextBoolean() ? 1 : -1) * (4.6 + rng.nextDouble() * 2.5);
+        double miss = (w.wideLeft ? -1 : w.wideRight ? 1 : rng.nextBoolean() ? 1 : -1) * (13 + rng.nextDouble() * 3);
+        boolean post = !p.good() && !block && w.upright;
         boolean short_ = w.kickShort && !p.good();
         boolean back = !p.good() && !block && (score && !oursLast || w.returned);
-        double toR = p.good() ? (rng.nextDouble() - 0.5) * 3 : short_ ? rng.nextDouble() * 3 : back ? 1 : miss;
-        double toU = short_ ? 107 : 111.2;
+        double toR = p.good() ? (rng.nextDouble() - 0.5) * 3 : short_ ? rng.nextDouble() * 3 : back ? 1 : post ? Math.signum(miss) * 3.08 : miss;
+        // Seen from the side whatever flies past the goal looks good: a wide one comes down before it, near the corner.
+        boolean wide = !p.good() && !short_ && !post && !back;
+        double toU = short_ || wide ? 107 : post ? 110 : 111.2;
         d.at(snap + kick, () -> {
             d.mark(What.KICK, RB, tee, hash);
             if (block) {
@@ -1889,11 +1994,15 @@ final class Director {
                 });
                 return;
             }
-            d.leg(Ball.FLY, -1, toU, toR, short_ ? 0.15 : 4.4, arc(fly) - (short_ ? 0 : 0.6), "");
+            d.leg(Ball.FLY, -1, toU, toR, short_ || wide ? 0.15 : 4.4, arc(fly) - (short_ || wide ? 0 : 0.6), "");
             d.at(d.t + fly, () -> {
                 d.told = d.t;
                 d.mark(p.good() ? What.GOOD : What.NO_GOOD, RB, toU, toR);
-                d.leg(Ball.LOOSE, -1, Math.min(112.8, toU + 1.5), toR, 0.15, 0.8, "");
+                if (post) { // off it, and back onto the field
+                    d.leg(Ball.LOOSE, -1, 104.5, toR + Math.signum(toR) * 4, 0.15, 1.6, "");
+                } else {
+                    d.leg(Ball.LOOSE, -1, Math.min(112.8, toU + (wide ? 3 : 1.5)), wide ? toR * 1.3 : toR, 0.15, wide ? 1.4 : 0.8, "");
+                }
                 whistle(los, hash, 1.7);
                 if (p.good()) {
                     double u = d.u[QB];

@@ -303,8 +303,8 @@ class PictureTest {
                 gap = Math.max(gap, Math.max(from, Picture.WIDE - to));
             }
         }
-        // the frame hides 0.36 and a little more; behind a gap there is plain grass, for a tick
-        assertTrue(worst < 0.4, "out by " + worst + ": " + where);
+        // the frame hides 0.44; behind a gap there is plain grass, for a tick
+        assertTrue(worst < 0.43, "out by " + worst + ": " + where);
         assertTrue(gap < 0.3, "the crowd ends " + gap + " before the edge");
     }
 

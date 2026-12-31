@@ -31,6 +31,8 @@ final class Lens {
     private static final double GOAL = 0.26;
     private static final double POINT = 0.25;
     private static final double WHOLE = 0.2;
+    /** A kick is followed as near as a long pass is not: it is the ball one looks at, and the men are not to be specks. */
+    private static final double KICKED = 0.245;
     /** Yards to both sides of where the ball was a moment ago and will be in a moment. */
     private static final double SEEN = 11;
     private static final double PAST_TIME = 0.4;
@@ -83,7 +85,7 @@ final class Lens {
                     near = Math.max(near, f.z[m]);
                 }
             }
-            a[i] = Math.max(ACROSS, Math.min(STEEPEST, ACROSS * 2 * HALF / (HALF + near + 2)));
+            a[i] = Math.max(ACROSS * 0.93, Math.min(STEEPEST, ACROSS * 2 * HALF / (HALF + near + 2)));
         }
         for (int i = 0; i < n; i++) {
             boolean point = i >= next;
@@ -97,10 +99,10 @@ final class Lens {
             int way = play.offense().way();
             // a little more room ahead than behind; at a kick all of the way it will fly
             x[i] = kick && t < down && !point ? ball[i] : (from + to) / 2 + (point ? 6 * play.td().way() : 2.5 * way);
-            s[i] = kick && !point && t < down + 0.4 ? WHOLE
+            s[i] = kick && !point && t < down + 0.4 ? KICKED
                     : Math.max(WHOLE, Math.min(point ? POINT : play.kind() == Play.Kind.FIELD_GOAL ? GOAL : NEAR_BY, WIDE / (to - from + 2 * SEEN)));
             if (kick && t < show.snapAt() + 1.2) {
-                x[i] = ball[i] + way * 22;
+                x[i] = ball[i] + way * (play.kind() == Play.Kind.PUNT ? 12 : 17);
             }
         }
         middle = new double[n];

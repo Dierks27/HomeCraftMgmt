@@ -101,6 +101,8 @@ final class Drill {
     double told = Double.NaN;
     /** When the ball is snapped. */
     double snap;
+    /** On which side of the field we sit, who look on: 1 to the right of the team that snaps, -1 to its left. */
+    double ours = 1;
     /** Who blocked this man in the last step, or -1. */
     final int[] blockedBy = new int[ALL];
     private final int[] blocking = new int[ALL];
@@ -316,6 +318,16 @@ final class Drill {
         give[man] = easy;
     }
 
+    /** Whom he has hold of just now, or -1. */
+    int blocking(int man) {
+        for (int e = 0; e < MEN; e++) {
+            if (blockedBy[e] == man) {
+                return e;
+            }
+        }
+        return -1;
+    }
+
     void blocks(int man, int other) {
         blocking[other] = man;
     }
@@ -504,6 +516,13 @@ final class Drill {
             dr /= far;
             double mu = (wantU[b] + wantU[e]) / 2;
             double mr = (wantR[b] + wantR[e]) / 2;
+            // Two who push each other hardly get anywhere: the big men stay about where they met, they don't travel after the ball.
+            double much = Math.hypot(mu, mr);
+            double most = big[b] || big[e] ? 1.7 : 3.8;
+            if (much > most) {
+                mu *= most / much;
+                mr *= most / much;
+            }
             double round = (wantU[b] - wantU[e]) * -dr + (wantR[b] - wantR[e]) * du;
             round = Math.max(-1.6, Math.min(1.6, round)) / 2;
             double near = Math.max(-1.5, Math.min(1.5, (far - CHEST - 0.02) * 4));

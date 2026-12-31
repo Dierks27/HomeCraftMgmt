@@ -40,6 +40,13 @@ final class Moves {
             d.pushOff(i, 7);
             double after = t - began[0];
             double looks = 0.35 + (i * 7 % 11) * 0.12;
+            double before = (d.r[i] - ballR) * d.ours;
+            if (i < Drill.MEN && Math.abs(d.u[i] - ballU) < 2.4 && before > 0.5 && before < 8) {
+                // Between us and him who lies there: out of the picture.
+                d.run(i, d.u[i] + (d.u[i] >= ballU ? 4 : -4), d.r[i], 3);
+                d.around(i);
+                return;
+            }
             if (after > looks) {
                 double gu = Math.max(-9, Math.min(109, nextU + (i < Drill.MEN / 2 ? -6 : 5) + ((i * 5 % 11) - 5) * 0.28 * spread));
                 double gr = Math.max(-24, Math.min(24, ballR * 0.7 + ((i * 7 % 11) - 5) * 0.5 * spread));
@@ -250,6 +257,68 @@ final class Moves {
             d.look(i, d.u[watch], d.r[watch]);
             d.facing(i, SET_BACK);
             d.give(i, 1);
+        };
+    }
+
+    /** The second man on somebody of the rush: on the inner side of him who has him already, between him and whom they keep whole. */
+    static Move second(int other, int keep) {
+        return (d, i, t) -> {
+            double nu = d.u[keep] - d.u[other];
+            double nr = d.r[keep] - d.r[other];
+            double far = Math.max(0.1, Math.hypot(nu, nr));
+            double off = Math.min(2.2, far * 0.5);
+            double inside = d.r[keep] > d.r[other] ? 1 : -1;
+            if (!d.big[i] && t < d.snap + 0.4) {
+                d.stop(i); // first he looks who comes
+                d.look(i, d.u[other], d.r[other]);
+                return;
+            }
+            double gu = d.u[other] + nu / far * off;
+            double gr = d.r[other] + nr / far * off + inside * 0.9;
+            d.run(i, gu, gr, d.big[i] ? SET_BACK : 3.4);
+            d.look(i, d.u[other], d.r[other]);
+            d.facing(i, SET_BACK);
+            d.give(i, 1);
+            if (d.apart(i, other) < 2.7) {
+                d.body[i] = Body.BLOCKING;
+            }
+        };
+    }
+
+    /** His route is over and nobody has thrown yet: he goes on, deep or across to where it is open, never standing. */
+    static Move open(Path way, double middle) {
+        double end = way.end();
+        double du = way.u(end) - way.u(end - 0.3);
+        double dr = way.r(end) - way.r(end - 0.3);
+        double far = Math.max(0.05, Math.hypot(du, dr));
+        double[] to = {du / far, dr / far};
+        return (d, i, t) -> {
+            if (d.r[i] > 23.5 && to[1] > -0.5 || d.r[i] < -23.5 && to[1] < 0.5) {
+                to[1] = d.r[i] > 0 ? -1 : 1; // back in from the side line
+                to[0] = 0.35;
+            }
+            if (d.u[i] > 106 && to[0] > 0) {
+                to[0] = 0; // along the end line
+                to[1] = d.r[i] > middle ? -1 : 1;
+            }
+            d.run(i, d.u[i] + to[0] * 6, d.r[i] + to[1] * 6, 4.8);
+        };
+    }
+
+    /** The ball is in the air, and not for him: he turns and runs there, and stops a few yards from it. */
+    static Move toward(double u, double r, double near) {
+        return (d, i, t) -> {
+            double far = Math.hypot(u - d.u[i], r - d.r[i]);
+            if (far > near) {
+                d.run(i, u, r, Math.min(6.2, 2.4 + (far - near) * 0.8));
+                d.around(i);
+            } else {
+                d.stop(i);
+            }
+            d.pushOff(i, 11);
+            if (d.speed(i) < 1.5) {
+                d.look(i, u, r);
+            }
         };
     }
 
@@ -528,6 +597,48 @@ final class Moves {
                 d.stop(i);
                 d.body[i] = d.speed(i) < 0.5 ? Body.JOY : null; // he is there first, and then he jumps
             }
+        };
+    }
+
+    /** To his place in the ring round the man of the hour, so far along the field and across it from him; the first ones jump there. */
+    static Move glad(int hero, double du, double dr, double speed, boolean jumps) {
+        return (d, i, t) -> {
+            double gu = Math.max(-10.5, Math.min(110.5, d.u[hero] + du));
+            double gr = Math.max(-26, Math.min(26, d.r[hero] + dr));
+            double far = Math.hypot(gu - d.u[i], gr - d.r[i]);
+            if (far < 0.9) {
+                d.stop(i);
+                d.look(i, d.u[hero], d.r[hero]);
+                d.body[i] = jumps && d.speed(i) < 0.5 ? Body.JOY : null; // he is there first, and then he jumps
+                return;
+            }
+            d.run(i, gu, gr, speed);
+            d.around(i);
+            d.glance(i, d.u[hero], d.r[hero]);
+        };
+    }
+
+    /** He was beaten: he slows down, turns away from the man who scored, and walks off to a place in front of the goal. */
+    static Move walksOff(int hero, double u, double r) {
+        return (d, i, t) -> {
+            double du = d.u[i] - d.u[hero];
+            double dr = d.r[i] - d.r[hero];
+            double far = Math.max(0.1, Math.hypot(du, dr));
+            double gu = u - d.u[i];
+            double gr = r - d.r[i];
+            double left = Math.max(0.1, Math.hypot(gu, gr));
+            // First of all away from him, the more the nearer he is; then in a bend round him.
+            double away = Math.max(0, Math.min(1.6, (9.5 - far) / 4));
+            double toU = gu / left + du / far * away;
+            double toR = gr / left + dr / far * away;
+            d.pushOff(i, 9);
+            if (left < 1.5 && away == 0) {
+                d.stop(i);
+                d.look(i, u, r + 9);
+                return;
+            }
+            d.run(i, d.u[i] + toU * 5, d.r[i] + toR * 5, far < 6 ? 4.4 : far < 10 ? 3.4 : 2 + (i % 3) * 0.25);
+            d.around(i);
         };
     }
 

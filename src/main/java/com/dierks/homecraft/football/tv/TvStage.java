@@ -222,9 +222,9 @@ public final class TvStage {
                 || Math.abs(s.h - u.h) > 4e-4 || s.turn != u.turn) {
             e.setInterpolationDuration(jump ? 0 : glide);
             e.setInterpolationDelay(0);
-            e.setTransformation(place(s));
-            u.x = s.x;
-            u.y = s.y;
+            e.setTransformation(place(s, jump && glide > 0));
+            u.x = s.x + (jump && glide > 0 ? s.lateX : 0);
+            u.y = s.y + (jump && glide > 0 ? s.lateY : 0);
             u.deep = s.deep;
             u.w = s.w;
             u.h = s.h;
@@ -237,9 +237,9 @@ public final class TvStage {
         }
     }
 
-    private Transformation place(Slot s) {
-        double x = s.x - Lens.WIDE / 2;
-        double y = s.y - Lens.HIGH / 2;
+    private Transformation place(Slot s, boolean late) {
+        double x = s.x + (late ? s.lateX : 0) - Lens.WIDE / 2;
+        double y = s.y + (late ? s.lateY : 0) - Lens.HIGH / 2;
         if (s.look instanceof Look.Plain) {
             // the ground of a single blank is 5 points wide, 2 of them left of the middle, and 10 high
             return new Transformation(new Vector3f((float) ((x + 0.4 * s.w) * size), (float) (y * size), (float) s.deep), new Quaternionf(),

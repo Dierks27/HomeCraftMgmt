@@ -317,8 +317,12 @@ public final class FootballTv {
                     whole = m.whole;
                     ready = m.ready;
                     fresh = true;
+                    boolean byClock = wish.when != null;
                     wish = null;
                     tell.accept(line());
+                    if (byClock && sameClock(tape, index)) {
+                        tell.accept("&7The play after it has the same clock: &e/hcm games clubhouse football next");
+                    }
                 } else if (!m.trouble.isEmpty() && (!m.maybe || waited > A_MOMENT)) {
                     wish = null;
                     tell.accept(m.trouble);
@@ -347,6 +351,13 @@ public final class FootballTv {
         } catch (RuntimeException e) { // the server is going down
             working = false;
         }
+    }
+
+    /** Is there another play with players in it at the same moment of the game right after this one, as a kickoff after a touchdown? */
+    static boolean sameClock(Tape t, int i) {
+        Play p = t.plays().get(i);
+        int next = beside(t, p.id(), i, 1);
+        return next >= 0 && t.plays().get(next).kind().acted() && t.plays().get(next).quarter() == p.quarter() && t.plays().get(next).clock().equals(p.clock());
     }
 
     private String line() {

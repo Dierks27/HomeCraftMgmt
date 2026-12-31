@@ -42,9 +42,10 @@ public final class Picture {
     private static final double LAYER = 0.0025;
     private static final double MEN = 0.13;
     private static final double MEN_DEEP = 0.04;
-    private static final double BALL = 0.174;
-    private static final double TAG = 0.177;
-    private static final double BAND = 0.18;
+    // a head is held a hair nearer than its man: whatever must never be covered is before that
+    private static final double BALL = 0.187;
+    private static final double TAG = 0.19;
+    private static final double BAND = 0.193;
 
     private static final int BLUE = 0x2F6BFF;
     private static final int YELLOW = 0xFFE030;
@@ -99,6 +100,7 @@ public final class Picture {
     private final Slot[] trail = slots("trail", 4);
     private final Slot ball = slot("ball");
     private final Slot tag = slot("name");
+    private final Slot arrow = slot("arrow");
     private final Slot weather = slot("weather");
 
     private final Slot strip = slot("strip");
@@ -142,6 +144,8 @@ public final class Picture {
     /** Did they make it, and may start again from the first down? */
     private boolean firstDown;
     private static final double STEP = 0.05;
+    /** So long after the whistle the sentence comes, seconds. */
+    private static final double LOOKS = 0.6;
     /** So long the camera takes to make room for the sentence, seconds. */
     private static final double ROOM = 0.4;
     private final Frame frame = new Frame();
@@ -227,6 +231,8 @@ public final class Picture {
         double[] fromX = new double[Show.MEN];
         double[] fromZ = new double[Show.MEN];
         double[] sets = new double[Show.MEN];
+        double[] most = new double[Show.MEN];
+        double[] goesMost = new double[Show.MEN];
         Ways ways = new Ways(Show.MEN, n);
         Side[] having = new Side[n];
         for (int k = 0; k < n; k++) {
@@ -245,10 +251,19 @@ public final class Picture {
                     fromX[i] = x[i];
                     fromZ[i] = z[i];
                 }
+                if (step > most[i] && k * STEP < show.snapAt() && f.body[i] != Body.DOWN) {
+                    most[i] = step;
+                    goesMost[i] = k * STEP;
+                }
                 if (sets[i] == (k - 1) * STEP && k * STEP < show.snapAt() && !cutAtOnce(show)
                         && (f.body[i] == Body.DOWN || Math.hypot(x[i] - fromX[i], z[i] - fromZ[i]) < 0.8)) {
                     sets[i] = k * STEP;
                 }
+            }
+        }
+        for (int i = 0; i < Show.MEN; i++) {
+            if (sets[i] > show.snapAt() - 2 * STEP) { // he hardly has to move: then while he moves, not in his stance
+                sets[i] = goesMost[i];
             }
         }
         boolean[][] goes = new boolean[Show.MEN][n];
@@ -609,6 +624,7 @@ public final class Picture {
     private void men(double t) {
         ring.off();
         tag.off();
+        arrow.off();
         for (int i = 0; i < Show.MEN; i++) {
             Slot o = men[i];
             double x = sx(frame.x[i]);
@@ -653,6 +669,7 @@ public final class Picture {
                 put(ring, sy(frame.z[i]));
                 ring.deep = o.deep - 4e-4; // with him before the others: in a heap one sees at once who has it
                 ring.look = new Look.Drawn(String.valueOf(FootballArt.RING), SOFT, FootballArt.RING_W / 4.0, "", 0);
+                late(t, i, ring);
                 if (!frame.name.isEmpty()) {
                     double size = 1.15;
                     String name = number.isEmpty() ? frame.name : number + " " + frame.name;
@@ -660,14 +677,41 @@ public final class Picture {
                     tag.on = true;
                     tag.which = i;
                     tag.x = Math.max(half, Math.min(WIDE - half, o.x));
-                    tag.y = Math.min(HIGH - 0.3, sy(frame.z[i]) + (pose == Pose.DOWN ? 2.5 : TALL * build[1] + 0.35) * s);
+                    double crown = sy(frame.z[i]) + (pose == Pose.DOWN ? 2 : TALL * build[1]) * s;
+                    tag.y = Math.min(HIGH - 0.3, crown + 0.17);
                     tag.w = tag.h = size;
                     tag.deep = TAG;
                     tag.look = new Look.Words(name, YELLOW, 0xFF101318, false);
+                    late(t, i, tag);
+                    // whose name it is, when somebody stands right behind him: its point is on his helmet
+                    arrow.on = tag.y > crown + 0.1;
+                    arrow.which = i;
+                    arrow.x = o.x;
+                    arrow.w = arrow.h = 2;
+                    put(arrow, tag.y - 0.08);
+                    arrow.deep = TAG - LAYER / 2;
+                    arrow.look = new Look.Drawn(String.valueOf(FootballArt.POINTER), YELLOW, FootballArt.BALL / 4.0, "", 0);
+                    late(t, i, arrow);
                 }
             }
         }
     }
+
+    /**
+     * Where that man is seen just now, for something that comes up with him: he himself is still on his way to where he will be
+     * in a moment ({@link TvStage} glides), and what is new must not wait there for him.
+     */
+    private void late(double t, int man, Slot o) {
+        double was = Math.max(0, t - SEEN);
+        if (extra(t) != extra(was)) {
+            return;
+        }
+        look(was, early);
+        o.lateX = WIDE / 2 + (early.x[man] - lens.middle(was)) * lens.yard(was) - sx(frame.x[man]);
+        o.lateY = -(early.z[man] - frame.z[man]) * across;
+    }
+
+    private static final double SEEN = 0.1;
 
     /** Has he hold of the one with the ball, or lies there with him? */
     private boolean holds(int man) {
@@ -703,7 +747,7 @@ public final class Picture {
         flag.off();
         flagMan.off();
         double x = sx(Party.FLAG_AT);
-        if (Double.isNaN(along) || !inside(x + 0.1) || under(sy(along))) {
+        if (Double.isNaN(along) || !inside(x + 0.1) || sy(along) < 0.02) {
             return;
         }
         flagMan.on = true;
@@ -851,6 +895,13 @@ public final class Picture {
         if (!ball.on) {
             return;
         }
+        double was = Math.max(0, t - SEEN);
+        if (extra(t) == extra(was)) {
+            look(was, early);
+            ball.lateX = WIDE / 2 + (early.ballX - lens.middle(was)) * lens.yard(was) - x;
+            ball.lateY = official ? 0 : sy(early.ballZ, early.ballY) - sy(frame.ballZ, frame.ballY);
+            shadow.lateX = ball.lateX;
+        }
         double size = MAN * s;
         boolean flies = !official && frame.ballY > 0.4;
         ball.which = 0;
@@ -858,6 +909,9 @@ public final class Picture {
         ball.w = ball.h = size * (flies ? 1 + 0.02 * Math.min(14, frame.ballY) : 1); // nearer to us when it is high
         put(ball, official ? sy(frame.ballZ, frame.ballY * 1.2) : Math.max(sy(frame.ballZ) + 0.13 * s, sy(frame.ballZ, frame.ballY)));
         ball.deep = official ? deepOf(frame.ballZ + 1.2) + 2e-4 : flies ? BALL : deepOf(frame.ballZ + STAR + FIRST);
+        if (flies && frame.ballZ < -3.5 && Math.abs(frame.ballX - 50) > 52 && (play.kind() == Kind.FIELD_GOAL || extra(t))) {
+            ball.deep = MEN + MEN_DEEP / 2 - LAYER; // past the posts on their far side: behind them
+        }
         for (Slot o : men) { // before the snap it lies under his center's hand
             if (!flies && o.on && o.look instanceof Look.Man m && m.pose() == Pose.SNAP) {
                 ball.deep = o.deep - 2e-4;
@@ -879,11 +933,11 @@ public final class Picture {
         shadow.look = new Look.Drawn(String.valueOf(FootballArt.SHADOW), shade(frame.ballX), FootballArt.BALL / 4.0, "", 0);
         for (int i = 0; flies && i < trail.length; i++) {
             Slot o = trail[i];
-            double was = t - 0.06 * (i + 1);
-            if (was < 0) {
+            double then = t - 0.06 * (i + 1);
+            if (then < 0) {
                 continue;
             }
-            look(was, early);
+            look(then, early);
             double bx = sx(early.ballX);
             if (early.holder >= 0 || early.officialBall >= 0 || Math.abs(early.ballX - frame.ballX) > 6 * (i + 1) || !inside(bx)) {
                 continue;
@@ -1044,7 +1098,12 @@ public final class Picture {
 
     /** When it is told: when the play is over, and once more with the extra point at the very end. */
     private double since(double t) {
-        return !play.kind().acted() ? Double.NEGATIVE_INFINITY : extra(t) ? show.length() - ROOM : show.overAt();
+        // a moment after the whistle: first one sees how he goes down or out
+        return !play.kind().acted() ? Double.NEGATIVE_INFINITY : extra(t) ? show.length() - ROOM : Math.min(show.overAt() + LOOKS, Math.max(show.overAt(), shown() - 1.2));
+    }
+
+    private double shown() {
+        return show.extraAt() >= 0 ? show.extraAt() : show.length();
     }
 
     private Said said(double t) {

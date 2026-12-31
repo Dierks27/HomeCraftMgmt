@@ -85,7 +85,7 @@ final class Referees {
                             ? post(play, i, false, f.ballX, 0) : new double[]{px, pz};
                     px = cut ? to[0] : px;
                     pz = cut ? to[1] : pz;
-                    if (acted && t > show.snapAt() && f.holder >= 0 && Math.abs(px - f.x[f.holder]) < 2.8 && Math.abs(pz - f.z[f.holder] - 2) < 11) {
+                    if (says[i] == Pose.JOY0.ordinal() && acted && t > show.snapAt() && f.holder >= 0 && Math.abs(px - f.x[f.holder]) < 2.8 && Math.abs(pz - f.z[f.holder] - 2) < 11) {
                         says[i] = -1; // he stands before the man of the hour, or right behind him: first out of the picture, then the arms
                     }
                     double dx = to[0] - px;
@@ -101,7 +101,7 @@ final class Referees {
                         double ax = nx - f.x[m];
                         double az = nz - f.z[m];
                         double near = Math.hypot(ax, az);
-                        if (m == f.holder && t > show.snapAt() && !cut && Math.abs(ax) < 2.8 && Math.abs(az - 2) < 11) {
+                        if (m == f.holder && t > show.snapAt() && !cut && Math.abs(ax) < 2.8 && Math.abs(az - 2) < 11 && !(says[i] >= 0 && tells[i][k - 1] >= 0)) {
                             // Seen from the side line he would stand inside the one with the ball: a step along the field.
                             nx += (ax < 0 ? -1 : 1) * Math.min(0.3, (2.8 - Math.abs(ax)) * 0.3);
                             continue;

@@ -111,7 +111,7 @@ final class BowArt {
         s.block(0, 8.7, 3.95, 1.8, 0.3, 1.8, rose);
         for (int k = -1; k <= 1; k += 2) {
             int sign = k;
-            s.turned(0, 0, k * 21.8, k * 0.42, 9, 4.82).block(k * 0.42, 7.2, 4.82 + k * 0.06, 0.9, 3.4, 0.14, side).straight(); // what one sees of it from the side
+            s.turned(0, 0, k * 21.8, k * 0.42, 9, 4.82).block(k * 0.42, 7.2, 4.82 + k * 0.06, 0.8, 3.4, 0.08, side).straight(); // what one sees of it from the side
             for (int face = 0; face < 2; face++) {
                 s.card((x, y) -> {
                     double down = 2.7 - y; // from the head's edge

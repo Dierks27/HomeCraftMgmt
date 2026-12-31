@@ -56,6 +56,9 @@ final class Path {
         return next;
     }
 
+    /** Between which two points it was asked about last: mostly it is the same again. */
+    private int near;
+
     /** Steps aside on the way: when, how far along and across the field, how long. */
     private double[][] steps = {};
 
@@ -113,10 +116,14 @@ final class Path {
         if (at >= t[n - 1]) {
             return p[n - 1];
         }
-        int i = 0;
+        int i = near;
         while (at > t[i + 1]) {
             i++;
         }
+        while (at <= t[i]) {
+            i--;
+        }
+        near = i;
         double h = t[i + 1] - t[i];
         double s = (at - t[i]) / h;
         double s2 = s * s;

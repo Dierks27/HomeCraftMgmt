@@ -219,6 +219,7 @@ public final class FootballTv {
             picture.badge(null);
             picture.empty(false);
             picture.lively(false);
+            picture.timeouts(null);
         }
     }
 
@@ -334,6 +335,7 @@ public final class FootballTv {
             picture.badge(live.badge());
             picture.empty(live.empty());
             picture.lively(true);
+            picture.timeouts(live.timeouts());
         } else if (!fresh) {
             at += EVERY / 20.0;
             if (at > ready.show().length() + (rests() ? BREAK : REST)) {

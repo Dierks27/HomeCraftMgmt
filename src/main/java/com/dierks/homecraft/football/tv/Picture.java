@@ -107,6 +107,7 @@ public final class Picture {
     private final Slot[] sides = slots("side", 2);
     private final Slot[] names = slots("side name", 2);
     private final Slot[] scores = slots("score", 2);
+    private final Slot[] lights = slots("timeouts left", 2);
     private final Slot[] has = slots("has the ball", 2);
     private final Slot clock = slot("clock");
     private final Slot downPlate = slot("down plate");
@@ -160,6 +161,7 @@ public final class Picture {
     private Badge corner;
     private boolean empty;
     private boolean lively;
+    private int[] timeouts;
 
     public Picture(Team home, Team away) {
         this.home = home;
@@ -216,6 +218,11 @@ public final class Picture {
     /** Whoever waits after a scene moves a little, for as long as it takes: a game that is followed has long breaks. */
     public void lively(boolean now) {
         lively = now;
+    }
+
+    /** How many timeouts the home team and the visitors have left, a little light for each; null: not told. */
+    public void timeouts(int[] left) {
+        timeouts = left;
     }
 
     /** The light and the weather of the show. */
@@ -1110,6 +1117,9 @@ public final class Picture {
             double size = Math.min(1.5, 1.7 * 40 / Fonts.wide(name));
             write(names[i], x0 + 0.3 + 0.88, (y0 + y1) / 2, size, new Look.Words(name, ink, 0, false));
             write(scores[i], x0 + 2.55, (y0 + y1) / 2, 2.3, new Look.Words(String.valueOf(score(side, t)), ink, 0, false));
+            int left = timeouts == null ? 0 : timeouts[1 - i];
+            write(lights[i], x0 + 0.3 + 0.88, y0 + 0.19, 1.25, new Look.Words(String.join(" ", java.util.Collections.nCopies(left, "_")), ink, 0, false));
+            lights[i].on = left > 0;
             write(has[i], x0 + 0.17, (y0 + y1) / 2, 1.1, new Look.Words("\u25B6", ink, 0, false));
             has[i].on = having[(int) Math.max(0, Math.min(having.length - 1, t / STEP))] == side && play.kind().acted();
         }

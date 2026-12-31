@@ -108,18 +108,24 @@ class GlideRulesTest {
         assertEquals(0.05, GlideRules.caught(0.05, DOWN, 3), "never pushed down");
     }
 
-    /** The shipped jump with its lighter weight: about three blocks, in no more than a second or so. */
+    /**
+     * The shipped jump with its lighter weight. A key held as long as you like is a jump of 0.756 of the whole (the client's
+     * {@code LocalPlayer} and {@code getPlayerJumpPendingScale}): three blocks then, and about five let go at the right moment.
+     */
     @Test
     void theJumpIsHigherAndSofter() {
-        double height = 0;
-        int ticks = 0;
-        for (double v = UnicornSettings.DEFAULTS.jump(); v > 0; v = (v - GlideRules.GENTLE_GRAVITY) * 0.98) {
-            height += v;
-            ticks++;
-        }
-        assertTrue(height > 2.8 && height < 3.8, "blocks: " + height);
-        assertTrue(ticks < 16);
+        double strength = UnicornSettings.DEFAULTS.jump() * GlideRules.SPRING;
+        assertTrue(jump(strength * 0.756) > 3 && jump(strength * 0.756) < 3.6, "held: " + jump(strength * 0.756));
+        assertTrue(jump(strength) > 4.5 && jump(strength) < 5.5, "just right: " + jump(strength));
         assertTrue(GlideRules.GENTLE_GRAVITY < GlideRules.HORSE_GRAVITY);
+    }
+
+    private static double jump(double strength) {
+        double height = 0;
+        for (double v = strength; v > 0; v = (v - GlideRules.GENTLE_GRAVITY) * 0.98) {
+            height += v;
+        }
+        return height;
     }
 
     @Test

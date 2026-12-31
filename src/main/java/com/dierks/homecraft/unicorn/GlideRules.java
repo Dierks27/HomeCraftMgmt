@@ -21,6 +21,11 @@ public final class GlideRules {
     /** The weight of a horse in the air by itself, and of a unicorn that isn't gliding: a jump is higher and softer. */
     static final double HORSE_GRAVITY = 0.08;
     static final double GENTLE_GRAVITY = 0.05;
+    /**
+     * ... and it springs this much harder than {@code unicorn.jump}. The game lets go of a jump held too long: whoever keeps
+     * the key down, as a small child does, gets three quarters of it, and that has to be a good jump.
+     */
+    static final double SPRING = 1.25;
     /** What a tick of air leaves of a fall, and of a run (vanilla's own). */
     static final double FALL_KEPT = 0.98;
     static final double RUN_KEPT = 0.91;

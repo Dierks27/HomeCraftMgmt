@@ -1919,7 +1919,7 @@ A dance or a tea party that everybody has walked away from goes to sleep, and is
 
 - Ride it off a mountain. Its wings open by themselves and it floats down, about three blocks forward for each block down. Hold forward to glide on and look where you want to go; let go and it comes down where you are. It can't fly up.
 - Nothing about a fall hurts you: not on its back, not if you get off in the air (you float the rest of the way). Fire and lava don't hurt you on it either. Monsters still do.
-- It walks up steps two blocks high and swims. Hold jump and let go for a high, soft jump.
+- It walks up steps two blocks high and swims. Hold jump and let go for a high, soft jump over three to five blocks.
 - **Dye its wings.** Right-click your unicorn with any dye: the wings open and show the new colour. It takes one dye. The same colour again takes none. On its back, click into the air with the dye in your hand.
 - **Rainbow wings.** Put one red, orange, yellow, lime, light blue and purple dye into a crafting table, anywhere: that makes one Rainbow Dye. Click your unicorn with it.
 - A water bucket washes them white again. The bucket stays full.

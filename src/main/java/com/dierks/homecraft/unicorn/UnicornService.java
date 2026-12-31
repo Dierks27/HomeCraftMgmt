@@ -700,8 +700,8 @@ public final class UnicornService implements Listener {
      */
     private void tune(AbstractHorse h) {
         UnicornGlide.walk(h, settings);
-        set(h, Attribute.JUMP_STRENGTH, settings.jump());
         boolean kind = settings.glide();
+        set(h, Attribute.JUMP_STRENGTH, settings.jump() * (kind ? GlideRules.SPRING : 1));
         set(h, Attribute.STEP_HEIGHT, kind ? settings.climb() + SNOW : 1.0);
         set(h, Attribute.WATER_MOVEMENT_EFFICIENCY, kind ? 1.0 : 0.0);
         h.getEquipment().setBoots(kind ? new ItemStack(Material.LEATHER_BOOTS) : null);

@@ -68,7 +68,7 @@ public final class WingArt {
 
     /** A feather's or the arm's part of the sheet (pixels), and the shade it takes. */
     private enum Row {
-        ARM(24, 0, 30, 16, 0), FIRST(16, 16, 24, 24, 0), SECOND(16, 0, 24, 16, 1), THIRD(8, 0, 16, 22, 2),
+        ARM(24, 0, 30, 16, 1), FIRST(16, 16, 24, 24, 0), SECOND(16, 0, 24, 16, 1), THIRD(8, 0, 16, 22, 2),
         LONG(0, 0, 8, 22, 3), TIP(0, 22, 8, 32, 4);
 
         final int u0;

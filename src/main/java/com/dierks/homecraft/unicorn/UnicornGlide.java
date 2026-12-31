@@ -92,7 +92,9 @@ final class UnicornGlide {
             double fall = -moves.getY();
             double slow = GlideRules.caught(fall, s.glideDown(), catching--);
             if (slow < fall) {
-                h.setVelocity(new Vector(moves.getX() * GlideRules.RUN_KEPT, -slow, moves.getZ() * GlideRules.RUN_KEPT));
+                // (never quicker on than it glides: after a hitch several steps of its rider's come at once)
+                double on = Math.min(1, s.glideForward() / 20 / Math.max(1e-6, Math.hypot(moves.getX(), moves.getZ())));
+                h.setVelocity(moves.multiply(on * GlideRules.RUN_KEPT).setY(-slow));
             }
         }
         feather(h, rider, s, air(h));

@@ -157,6 +157,7 @@ final class UnicornWings {
     /** Held open for {@code ticks}, with a beat, wherever it stands: look at them. */
     void open(int ticks) {
         shown = Math.max(shown, age + ticks);
+        beat.showOff();
         beat.open();
         beat.beat();
     }
@@ -178,7 +179,7 @@ final class UnicornWings {
             return false;
         }
         boolean began = beat.begins();
-        beat.step();
+        beat.step(gliding);
         for (Wing w : wings) {
             if (Bukkit.getEntity(w.id()) instanceof ItemDisplay d) {
                 d.setInterpolationDelay(0);

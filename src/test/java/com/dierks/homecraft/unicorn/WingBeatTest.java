@@ -24,13 +24,13 @@ class WingBeatTest {
         b.open();
         for (int t = 0; t < WingBeat.OPENS; t += WingBeat.EVERY) {
             assertFalse(b.still());
-            b.step();
+            b.step(true);
         }
         assertEquals(1f, b.now(false).size(), 1e-6);
         b.fold();
         for (int t = 0; t < WingBeat.FOLDS; t += WingBeat.EVERY) {
             assertFalse(b.still());
-            b.step();
+            b.step(true);
         }
         assertTrue(b.still(), "folded: nobody is told anything any more");
         assertEquals(WingBeat.SMALL, b.now(false).size(), 1e-6);
@@ -75,11 +75,27 @@ class WingBeatTest {
             } else if (step == 60 || step == 93) {
                 b.fold();
             }
-            b.step();
+            b.step(true);
             Vector3f at = tip(b.now(true));
             assertTrue(at.distance(before) < 1.75, "step " + step + ": " + at.distance(before));
             before = at;
         }
+    }
+
+    /** Shown off on the ground they stand up, so that whoever looks from before or behind sees the feathers' whole breadth. */
+    @Test
+    void shownOffTheyStandUp() {
+        Vector3f broad = new Vector3f(0, 1, 0).rotate(WingBeat.pose(1, WingBeat.HELD, false, 1).turn());
+        assertTrue(Math.abs(broad.z) > 0.7, "their face to the front: " + broad);
+        Vector3f flat = new Vector3f(0, 1, 0).rotate(WingBeat.pose(1, WingBeat.HELD, false, 0).turn());
+        assertTrue(flat.y > 0.9, "in the air they lie on it: " + flat);
+        WingBeat b = new WingBeat();
+        b.showOff();
+        b.open();
+        for (int t = 0; t < 30; t += WingBeat.EVERY) {
+            b.step(false);
+        }
+        assertTrue(tip(b.now(false)).y > 1.0);
     }
 
     /** Whoever sits between them sees them: the tips stand ahead, near enough to the middle of the picture, never in it. */

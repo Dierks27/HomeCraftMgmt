@@ -15,7 +15,7 @@ final class WingBeat {
     /** A wing's place is said anew every this many ticks. */
     static final int EVERY = 3;
     /** From folded to wide open, and back (ticks). */
-    static final int OPENS = 9;
+    static final int OPENS = 12;
     static final int FOLDS = 15;
     /** One beat, and how long the wings are held still between beats (ticks). */
     static final int BEAT = 27;
@@ -28,7 +28,7 @@ final class WingBeat {
      * them held forward by this much (degrees; a bird does the same as it comes down) and a little nearer the neck: then the
      * feathers stand in both lower corners of what they see, and the way ahead is free.
      */
-    static final double FORWARD = 26;
+    static final double FORWARD = 20;
     static final float NEARER = 0.1f;
     /** The folded wing's, a little out and higher, so that it lies on the flank and not in it. */
     static final Vector3f FOLDED = new Vector3f(0.40f, 0.02f, 0.46f);
@@ -47,6 +47,8 @@ final class WingBeat {
     private boolean wide;
     /** How far open: 0 folded, 1 wide. */
     private double open;
+    /** How far they are shown off (0 to 1): stood up to be looked at, not laid on the air. */
+    private double proud;
     /** Ticks since they began to open. */
     private int since;
 
@@ -71,6 +73,13 @@ final class WingBeat {
         wide = false;
     }
 
+    /** They are opened to be looked at, from before and behind: at once, if they lay folded. */
+    void showOff() {
+        if (open <= 0) {
+            proud = 1;
+        }
+    }
+
     /** One strong beat now (a jump, a landing, a new colour). */
     void beat() {
         since = 0;
@@ -81,16 +90,17 @@ final class WingBeat {
         return Math.floorMod(since, BEAT + REST) == 0;
     }
 
-    /** {@link #EVERY} ticks go by. */
-    void step() {
+    /** {@link #EVERY} ticks go by. In the air ({@code flies}) nothing is shown off. */
+    void step(boolean flies) {
         since += EVERY;
         double to = open + (wide ? EVERY / (double) OPENS : -EVERY / (double) FOLDS);
         open = to < 1e-6 ? 0 : Math.min(1, to);
+        proud = open <= 0 ? 0 : flies ? Math.max(0, proud - EVERY / 12.0) : proud;
     }
 
     /** The left wing's place now, as its rider is shown it or everybody else. */
     Pose now(boolean riders) {
-        return pose(open, lift(since), riders);
+        return pose(open, lift(since), riders, proud);
     }
 
     /** How far the tips are up (degrees), {@code t} ticks after the wings opened: a beat at once, and then one a while. */
@@ -109,9 +119,15 @@ final class WingBeat {
 
     /** Between folded ({@code open} 0) and wide open (1), the tips {@code lift} up. */
     static Pose pose(double open, double lift, boolean riders) {
+        return pose(open, lift, riders, 0);
+    }
+
+    /** The same, shown off ({@code proud} 1) as a swan does: the tips high and the feathers hanging, broadside to who looks. */
+    static Pose pose(double open, double lift, boolean riders, double proud) {
         double s = open * open * (3 - 2 * open);
         Quaternionf folded = turn(82, 7, -80);
-        Quaternionf out = turn(riders ? -FORWARD : -3, lift, (lift - HELD) * 0.25);
+        Quaternionf out = turn(riders ? -FORWARD : -3, riders ? HELD - 3 + (lift - HELD) * 0.5 : lift, (lift - HELD) * 0.25)
+                .slerp(turn(8, 34 + (lift - HELD) * 0.5, -85), (float) proud);
         Vector3f shoulder = riders ? new Vector3f(SHOULDER).add(0, 0, NEARER) : SHOULDER;
         return new Pose(new Vector3f(FOLDED).lerp(shoulder, (float) s), folded.slerp(out, (float) s),
                 (float) (SMALL + (1 - SMALL) * s));

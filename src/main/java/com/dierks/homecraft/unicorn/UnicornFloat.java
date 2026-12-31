@@ -2,7 +2,11 @@ package com.dierks.homecraft.unicorn;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -15,8 +19,9 @@ import java.util.function.Predicate;
 
 /**
  * Whoever leaves a unicorn in the air floats down: got off, thrown, or the unicorn simply gone from under them. It is the
- * game's own slow falling, a couple of seconds at a time and renewed while they are up there, so nothing stays on anybody:
- * it is taken off as they land, and after a crash it runs out by itself. Somebody's own potion of it is left alone.
+ * game's own slow falling, a couple of seconds at a time and renewed while they are up there, and a lighter weight that is
+ * never saved with anybody ({@link #LIGHT}), so nothing stays on them: both are taken off as they land, and after a crash the
+ * one runs out by itself and the other is gone. Somebody's own potion of slow falling is left alone.
  */
 final class UnicornFloat {
 
@@ -27,6 +32,10 @@ final class UnicornFloat {
     private static final int AFTER = 6;
     /** They have surely come down after this long (ticks), whatever holds them up. */
     private static final int LONGEST = 20 * 120;
+
+    /** Under their unicorn's gentle fall somebody by themselves weighs this much less: about four blocks a second. */
+    private static final NamespacedKey LIGHT = new NamespacedKey("homecraftmanagement", "unicorn_float");
+    private static final double LIGHTER = -0.95;
 
     private static final class Falling {
         int age;
@@ -51,6 +60,10 @@ final class UnicornFloat {
         p.setFallDistance(0f);
         falling.put(p.getUniqueId(), new Falling(colour));
         renew(p);
+        AttributeInstance weight = p.getAttribute(Attribute.GRAVITY);
+        if (weight != null && weight.getModifier(LIGHT) == null) {
+            weight.addTransientModifier(new AttributeModifier(LIGHT, LIGHTER, AttributeModifier.Operation.MULTIPLY_SCALAR_1));
+        }
     }
 
     /** Whether no fall hurts {@code p} now. */
@@ -102,6 +115,10 @@ final class UnicornFloat {
 
     /** Only what was given here: a longer one is their own. */
     private static void takeOff(Player p) {
+        AttributeInstance weight = p.getAttribute(Attribute.GRAVITY);
+        if (weight != null) {
+            weight.removeModifier(LIGHT);
+        }
         PotionEffect has = p.getPotionEffect(PotionEffectType.SLOW_FALLING);
         if (has != null && !has.isInfinite() && has.getDuration() <= GIVEN && has.isAmbient()) {
             p.removePotionEffect(PotionEffectType.SLOW_FALLING);

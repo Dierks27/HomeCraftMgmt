@@ -87,7 +87,7 @@ public enum WingColour {
 
     /** The colours its model takes, from the shoulder to the tips ({@link WingArt#SHADES} of them). */
     public int[] shades() {
-        return new int[]{root, mix(root, main, 0.4), mix(root, main, 0.75), main, tip};
+        return new int[]{root, mix(root, main, 0.45), mix(root, main, 0.8), main, tip};
     }
 
     /** The {@code at}-th of its sparkles, round and round: in the wings' own colours. */

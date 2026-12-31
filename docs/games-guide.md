@@ -1918,6 +1918,7 @@ A dance or a tea party that everybody has walked away from goes to sleep, and is
 ### The unicorn's wings
 
 - Ride it off a mountain. Its wings open by themselves and it floats down, about three blocks forward for each block down. Hold forward to glide on and look where you want to go; let go and it comes down where you are. It can't fly up.
+- **It draws a rainbow.** From the leap to a few steps after it lands, a long band hangs in the sky where it flew, for about a quarter of a minute: six stripes for rainbow wings, and for any other colour a shining ribbon in its shades. Everybody within 128 blocks sees it. (`unicorn.trail: false` switches it off, and the sparkles with it. On Bedrock the band is made of dust.)
 - Nothing about a fall hurts you: not on its back, not if you get off in the air (you float the rest of the way). Fire and lava don't hurt you on it either. Monsters still do.
 - It walks up steps two blocks high and swims. Hold jump and let go for a high, soft jump over three to five blocks.
 - **Dye its wings.** Right-click your unicorn with any dye: the wings open and show the new colour. It takes one dye. The same colour again takes none. On its back, click into the air with the dye in your hand.

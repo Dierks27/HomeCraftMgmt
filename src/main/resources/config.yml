@@ -3633,7 +3633,8 @@ unicorn:
   horn: true                    # the 3D horn on its head (false: the coat and mane only)
   horn_forward: 1.1             # where the horn sits: blocks in front of the saddle (-2 to 3) ...
   horn_up: 0.64                 # ... and above it (-2 to 3). Nudge these if the horn floats or sinks.
-  trail: true                   # sparkles behind it while it runs
+  trail: true                   # sparkles behind it while it runs, and in a glide a long band in the colours of its wings
+                                # that hangs in the sky for a quarter of a minute and is seen from 128 blocks away
   flowers: true                 # flowers bloom behind it for a moment (pictures only; no blocks change)
   follow: true                  # it walks after its owner while they are on foot
   come_distance: 24             # called from further than this (6-128 blocks), it comes running from somewhere nearer

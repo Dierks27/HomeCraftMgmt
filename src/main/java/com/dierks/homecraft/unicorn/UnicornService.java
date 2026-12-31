@@ -211,6 +211,8 @@ public final class UnicornService implements Listener {
     private final Map<UUID, Integer> lastCall = new HashMap<>();
     /** Who floats down without their unicorn. */
     private final UnicornFloat floats = new UnicornFloat(this::atHome);
+    /** The long bands behind the ones that glide. */
+    private final UnicornTrail bands;
     /** The tick of each player's last tap on a unicorn: the same click pours no water out behind it. */
     private final Map<UUID, Integer> lastTap = new HashMap<>();
     /** From which tick on somebody's new unicorn may come by itself. */
@@ -220,6 +222,7 @@ public final class UnicornService implements Listener {
         this.plugin = plugin;
         this.wardrobe = wardrobe;
         this.flutes = new UnicornFlutes(plugin, wardrobe);
+        this.bands = new UnicornTrail(plugin);
     }
 
     // ---- life ----------------------------------------------------------------------------------------------------
@@ -348,6 +351,7 @@ public final class UnicornService implements Listener {
         tasks.clear();
         dismissAll("the server is stopping");
         floats.clear();
+        bands.clear();
         sweep();
         recipeOn = false;
         try {
@@ -910,6 +914,9 @@ public final class UnicornService implements Listener {
             return book.leftover(UnicornItems.ownerOf(e), e.getUniqueId());
         }
         if (UnicornItems.isPart(e)) {
+            if (bands.has(e.getUniqueId())) {
+                return false;
+            }
             for (Out o : out.values()) {
                 if (o.flowers.contains(e.getUniqueId()) || o.wings != null && o.wings.has(e.getUniqueId())
                         || o.horns.stream().anyMatch(horn -> horn.id.equals(e.getUniqueId()))) {
@@ -934,6 +941,7 @@ public final class UnicornService implements Listener {
                 forget(o);
             }
         }
+        bands.tick();
         try {
             floats.tick();
         } catch (RuntimeException e) {
@@ -997,6 +1005,7 @@ public final class UnicornService implements Listener {
         }
         turnHorns(o, h);
         air(o, h);
+        bands.follow(h, o.glide.gliding(), wardrobe.wings(o.owner), settings.trail());
         trail(o, h);
     }
 
@@ -1043,7 +1052,7 @@ public final class UnicornService implements Listener {
         }
     }
 
-    /** The glide's glitter: from the tips of the wings and behind, in their colours, with a bell now and then. */
+    /** The glide's glitter, from the tips of the wings in their colours, with a bell now and then (its band: {@link #bands}). */
     private void glitter(Out o, AbstractHorse h, Location at, boolean beats) {
         World w = h.getWorld();
         int since = o.glide.since();
@@ -1055,18 +1064,8 @@ public final class UnicornService implements Listener {
                 w.spawnParticle(Particle.DUST, tip, 2, 0.08, 0.05, 0.08, 0,
                         new Particle.DustOptions(Color.fromRGB(colour.sparkle(since / 2)), 1.3f));
             }
-            if (colour == WingColour.RAINBOW) { // a rainbow behind it: its six stripes side by side
-                double a = Math.toRadians(at.getYaw());
-                for (int i = 0; i < 6; i++) {
-                    double side = (i - 2.5) * 0.24;
-                    w.spawnParticle(Particle.DUST, at.clone().add(Math.cos(a) * side + Math.sin(a) * 1.1, 0.75,
-                                    Math.sin(a) * side - Math.cos(a) * 1.1), 1, 0.02, 0.02, 0.02, 0,
-                            new Particle.DustOptions(Color.fromRGB(colour.sparkle(i)), 1.5f));
-                }
-            } else {
-                w.spawnParticle(Particle.DUST, at.clone().add(0, 0.8, 0), 1, 0.35, 0.25, 0.35, 0,
-                        new Particle.DustOptions(Color.fromRGB(colour.sparkle(since)), 1.0f));
-            }
+            w.spawnParticle(Particle.DUST, at.clone().add(0, 0.8, 0), 1, 0.35, 0.25, 0.35, 0,
+                    new Particle.DustOptions(Color.fromRGB(colour.sparkle(since)), 1.0f));
             if (since % 6 == 0) {
                 w.spawnParticle(Particle.END_ROD, at.clone().add(0, 0.7, 0), 1, 0.5, 0.2, 0.5, 0.005);
             }

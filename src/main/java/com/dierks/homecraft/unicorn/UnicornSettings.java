@@ -21,7 +21,7 @@ import java.util.function.Consumer;
  * @param horn         whether the horn (a display entity that rides along) is shown
  * @param hornForward  how far in front of the saddle the horn stands (blocks)
  * @param hornUp       how far over the saddle (blocks)
- * @param trail        sparkles behind it when it moves
+ * @param trail        sparkles behind it when it moves, and the long band behind a glide ({@link UnicornTrail})
  * @param flowers      flowers that bloom behind it for a moment (display entities, never blocks)
  * @param follow       whether it walks after its owner on foot
  * @param comeDistance called from further away than this it is sent away and appears beside its rider again (blocks)

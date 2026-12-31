@@ -173,6 +173,24 @@ class FootballArtTest {
         }
     }
 
+    /** The game draws letters in any order it likes: whatever lies on something else says so, and the rest lies side by side. */
+    @Test
+    void whatLiesOnTheShirtIsHeldBefore() {
+        for (FootballArt.Pose p : FootballArt.PLAYER) {
+            for (int d = 0; d < FootballArt.DIRS; d++) {
+                List<FootballArt.Stroke> all = FootballArt.footballer(p, d, 1, "88");
+                boolean before = false;
+                for (FootballArt.Stroke s : all) {
+                    assertTrue(!before || s.before(), p + " " + d + ": what is held before is written last");
+                    before = s.before();
+                    assertTrue(before || s.ink() != FootballArt.Ink.NUMBER, p + " " + d);
+                    assertTrue(!before || s.ink() != FootballArt.Ink.SHIRT && s.ink() != FootballArt.Ink.SHADOW, p + " " + d);
+                }
+                assertTrue(FootballMan.low(p) || before, p + " " + d + " has no head");
+            }
+        }
+    }
+
     @Test
     void theLegsGoRoundAndTheBallGoesAlong() {
         java.util.Set<FootballArt.Pose> seen = java.util.EnumSet.noneOf(FootballArt.Pose.class);

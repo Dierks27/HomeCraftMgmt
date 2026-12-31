@@ -1034,51 +1034,34 @@ public final class FootballArt {
     }
 
     private static final int THING_COLUMNS = 8;
-    private static final int LEATHER = 0xFFA35A28;
 
     /**
-     * In pixels as big as the men's: the ball lying or flying in eight turns; its shadow, the small ball in an official's hands and
+     * In pixels as big as the men's: the ball by itself in eight turns, the same blocks as in a man's arm; its shadow, the small ball in an official's hands and
      * the puffs behind a flying one.
      */
     private static int[] balls() {
         int w = BALL * THING_COLUMNS;
         int[] px = new int[w * BALL * 2];
         for (int n = 0; n < 16; n++) {
-            boolean held = n == HELD - THINGS;
-            double turn = n < BALLS ? Math.PI * n / BALLS : 0;
-            double half = held ? 5 : 8.6;
-            double high = held ? 3.2 : 5.4;
+            boolean ball = n < BALLS || n == HELD - THINGS;
+            int[] block = ball ? FootballMan.ball(BALL, n < BALLS ? 180.0 * n / BALLS : 0, n < BALLS ? 2.5 : FootballMan.PX) : null;
             for (int y = 0; y < BALL; y++) {
                 for (int x = 0; x < BALL; x++) {
                     double dx = x + 0.5 - BALL / 2.0;
                     double dy = BALL / 2.0 - y - 0.5;
-                    double a = dx * Math.cos(turn) + dy * Math.sin(turn);
-                    double b = -dx * Math.sin(turn) + dy * Math.cos(turn);
                     int c = 0;
-                    if (n < BALLS || held) {
-                        if (lens(a, b, half, high) < 1) {
-                            boolean lace = Math.abs(b - 1.5) < 0.75 && Math.abs(a) < 2.6 && !held || Math.abs(Math.abs(a) - half * 0.62) < 0.6;
-                            c = lace ? 0xFFF6F2E8 : b > -0.6 ? LEATHER : 0xFF7C4119;
-                        } else if (lens(a, b, half + 1.4, high + 1.3) < 1) {
-                            c = FootballMan.RIM;
-                        }
+                    if (ball) {
+                        c = block[y * BALL + x];
                     } else if (n == SHADOW - THINGS) {
                         c = dx * dx / 60 + dy * dy / 9 < 1 ? 0xFFFFFFFF : 0;
                     } else if (n >= 12) {
-                        double r = 4.6 - (n - 12) * 0.9;
-                        c = dx * dx + dy * dy < r * r ? 0xFFFFFFFF : 0;
+                        c = Math.max(Math.abs(dx), Math.abs(dy)) < 4 - (n - 12) * 0.9 ? 0xFFFFFFFF : 0;
                     }
                     px[(n / THING_COLUMNS * BALL + y) * w + n % THING_COLUMNS * BALL + x] = c;
                 }
             }
         }
         return whole(px, w, BALL, BALL);
-    }
-
-    /** A ball's outline: a long round with pointed ends. */
-    private static double lens(double a, double b, double half, double high) {
-        double s = Math.abs(a) / half;
-        return s >= 1 ? 2 : Math.abs(b) / (high * (1 - s * s) + 0.001);
     }
 
     private static int[] ring() {

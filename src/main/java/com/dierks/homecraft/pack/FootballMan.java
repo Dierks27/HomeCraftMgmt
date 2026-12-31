@@ -439,8 +439,18 @@ final class FootballMan {
 
     /** The ball, blocks too, its length before and behind. */
     private static void ball(List<Box> out, Turn t) {
-        out.add(new Box(Part.BALL, t, -2, -2, -2, 2, 2, 2));
-        out.add(new Box(Part.BALL, t, -1, -1, -3.5, 1, 1, 3.5));
+        out.add(new Box(Part.BALL, t, -1.8, -1.8, -2.2, 1.8, 1.8, 2.2));
+        out.add(new Box(Part.BALL, t, -1, -1, -4, 1, 1, 4));
+    }
+
+    /** The ball by itself, level or its right end up by so many degrees, in the middle of a square picture. */
+    static int[] ball(int size, double up, double zoom) {
+        List<Box> boxes = new ArrayList<>();
+        ball(boxes, Turn.NONE.swing(up));
+        Canvas c = new Canvas(size, size / 2.0, size / 2.0, zoom);
+        c.paint(boxes, ahead(0), false);
+        c.rim();
+        return c.layers[FIXED];
     }
 
     /** The head, a cube with a face, and over it the helmet, open before it, with its bars; round the head's middle. */
@@ -586,7 +596,7 @@ final class FootballMan {
                 }
                 case FACE -> rgb = face(h, r, u);
                 case MASK -> rgb = 0xD9DDE2;
-                case BALL -> rgb = Math.abs(f) > 2 && Math.abs(f) < 2.6 || u > 1.5 && r < 0.6 && Math.abs(f) < 1.3 ? 0xFFFFFF : LEATHER; // stripes and laces
+                case BALL -> rgb = Math.abs(f) > 2.2 && Math.abs(f) < 3 || u > 1.3 && r < 0.6 && Math.abs(f) < 1.3 ? 0xFFFFFF : LEATHER; // stripes and laces
             }
             layers[layer][i] = shade(rgb, light);
         }

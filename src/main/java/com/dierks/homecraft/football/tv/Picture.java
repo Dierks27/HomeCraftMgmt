@@ -58,6 +58,8 @@ public final class Picture {
     private static final int TENS = 8;
     /** A footballer's letters to a yard of the picture: a good quarter bigger than life, or nobody would see him. */
     private static final double MAN = 7.2;
+    /** The one with the ball is drawn as if he stood so many yards nearer: a man hides whoever is less than nine yards behind him. */
+    private static final double STAR = 9;
     /** His height on the screen in yards. */
     private static final double TALL = 2.95;
     /** The wave in the stands: yards a second, yards from one to the next, and how many of them are up. */
@@ -309,7 +311,7 @@ public final class Picture {
 
     private void field(double t) {
         double near = sy(Lens.HALF);
-        across(grass, STRIP, Lens.FAR, 0, sky.green);
+        across(grass, STRIP, Lens.FAR + 0.03, 0, sky.green); // a little under the line, or the black wall shows between them
         across(nearEdge, Math.min(STRIP, near - 0.3), near, 5, sky.edge);
         across(nearLine, near - 0.06, near, 6, sky.line);
         across(farLine, Lens.FAR, Lens.FAR + 0.05, 6, sky.line);
@@ -603,9 +605,9 @@ public final class Picture {
             double[] build = Cast.build(who, frame.role[i]);
             o.w = MAN * s * build[0];
             o.h = MAN * s * build[1];
-            // who has the ball is before whoever stands about as near as he: one wants to see him go down
+            // who has the ball is before whoever comes near him: it is him one wants to see
             o.y = below(o, o.y, pose);
-            o.deep = deepOf(frame.z[i] + (i == frame.holder ? 1.5 : 0)) + i * 1e-5;
+            o.deep = deepOf(frame.z[i] + (i == frame.holder || i == party.dancer(t) ? STAR : 0)) + i * 1e-5;
             Kit kit = i < Show.MEN / 2 ? homeKit : awayKit;
             int shade = shade(frame.x[i]);
             String number = who.number();
@@ -618,7 +620,7 @@ public final class Picture {
                 ring.x = o.x;
                 ring.w = ring.h = MAN * s;
                 put(ring, sy(frame.z[i]));
-                ring.deep = deep(8);
+                ring.deep = o.deep - 4e-4; // with him before the others: in a heap one sees at once who has it
                 ring.look = new Look.Drawn(String.valueOf(FootballArt.RING), SOFT, FootballArt.RING_W / 4.0, "", 0);
                 if (!frame.name.isEmpty()) {
                     double size = 1.15;
@@ -798,7 +800,7 @@ public final class Picture {
         ball.x = x;
         ball.w = ball.h = size * (flies ? 1 + 0.02 * Math.min(14, frame.ballY) : 1); // nearer to us when it is high
         put(ball, official ? sy(frame.ballZ, frame.ballY * 1.2) : Math.max(sy(frame.ballZ) + 0.13 * s, sy(frame.ballZ, frame.ballY)));
-        ball.deep = official ? deepOf(frame.ballZ + 1.2) + 2e-4 : flies ? BALL : deepOf(frame.ballZ);
+        ball.deep = official ? deepOf(frame.ballZ + 1.2) + 2e-4 : flies ? BALL : deepOf(frame.ballZ + STAR);
         int turn = 0;
         if (flies) {
             look(t - 0.08, early);

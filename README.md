@@ -5640,8 +5640,8 @@ and keeps nothing. Tap the table (or `/hcm play holdem`) for three tables:
 
 ##### Real football on the big screen (owner only, Parlor only)
 
-One play of a real NFL game, acted out on the big wall over the sports bar by little blocky footballers, again and again
-until you ask for another. Replays of whole games, live games, instant replay and sound come later.
+One play of a real NFL game, acted out on the big wall over the sports bar by Minecraft players in football gear, again and
+again until you ask for another. Replays of whole games, live games, instant replay and sound come later.
 
 - **Who sees it.** Only players who are in the Parlor and allowed there: nobody outside is ever sent any of it, and with
   nobody in there it is taken down. The command needs `hcm.football` (ops) as well as `hcm.games.admin` and
@@ -5652,6 +5652,8 @@ until you ask for another. Replays of whole games, live games, instant replay an
   `<game>` is its number in the list, a team that plays this week (`bengals` or `cin`) or ESPN's id. A game saved as
   `<id>.json.gz` in the plugin's `football` folder needs no internet, nor does a roster saved as `roster_<team id>.json`.
 - **What one sees.** The last play's end, the officials bringing the ball, everybody walking to his place, then the play.
+  They face where they run; the ball is a small block in the arm of whoever has it, a yellow ring under him and his name over
+  him, and nobody ever hides him.
   Real numbers on the shirts and names from the teams' rosters (read once per team in the background; without them the
   men have no numbers at first), linemen broad, receivers lean, runners short and stocky by their real height and weight.
   Seven officials (arms up: touchdown or good kick; arms crossed: out of bounds; arms out: incomplete or missed), benches

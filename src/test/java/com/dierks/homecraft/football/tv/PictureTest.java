@@ -64,6 +64,7 @@ class PictureTest {
                         long carried = picture.slots().stream().filter(s -> s.on() && s.look() instanceof Look.Man m && m.pose().hasBall()).count();
                         unseen += ball.on() || carried == 1 ? 0 : 1;
                         assertTrue(carried + (ball.on() ? 1 : 0) <= 1, "two balls at " + at + " in " + p.text());
+                        nobodyBefore(picture, at + " in " + p.text());
                         assertTrue(!ball.on() || ball.y() + 0.25 < Picture.HIGH, "the ball is over the top at " + at + " in " + p.text());
                         Slot band = slot(picture, "band");
                         assertTrue(!band.on() || band.y() == Picture.STRIP, "the sentence is at the foot");
@@ -85,6 +86,18 @@ class PictureTest {
             assertEquals(slots, picture.slots().size());
             assertTrue(slots <= 118, slots + " things to draw");
             assertTrue(unseen < looked / 100, "the ball is off the screen " + unseen + " of " + looked);
+        }
+    }
+
+    /** Who has the ball is not hidden by those who stand round him. */
+    private static void nobodyBefore(Picture picture, String when) {
+        List<Slot> men = picture.slots().stream().filter(s -> s.on() && s.name().startsWith("man ")).toList();
+        for (Slot him : men) {
+            if (((Look.Man) him.look()).pose().hasBall()) {
+                for (Slot o : men) {
+                    assertTrue(o == him || him.y() - o.y() > 0.5 || o.deep() < him.deep(), o.name() + " hides the one with the ball at " + when);
+                }
+            }
         }
     }
 

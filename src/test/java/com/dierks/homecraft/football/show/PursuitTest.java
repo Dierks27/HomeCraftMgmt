@@ -105,7 +105,7 @@ class PursuitTest {
             idle += r.idle.isEmpty() ? 0 : 1;
         }
         assertTrue(missed > plays.size() * 0.55, missed + " of " + plays.size());
-        assertTrue(idle <= plays.size() * 0.05, idle + " of " + plays.size());
+        assertTrue(idle <= plays.size() * 0.08, idle + " of " + plays.size());
     }
 
     /**

@@ -98,11 +98,13 @@ final class Gunners {
         double begins = snap + 0.12;
         double time = down - 0.1 - begins;
         double far = Math.hypot(toU - u, toR - r);
-        double spare = Math.max(on || !beaten[g] ? 0.3 : 0.2, (time - 0.45 - far / FREE) / (1 - FIGHT / FREE));
+        // First the two come together over the ball's line, each halfway.
+        double gap = Math.max(0, d.u[man + 10] - u - 1.5) / 2;
+        double spare = Math.max(on || !beaten[g] ? 0.45 : 0.2, (time - 0.45 - gap / 9 - far / FREE) / (1 - FIGHT / FREE));
         double[] part = spare < 0.9 ? new double[]{spare} : spare < 2.2 ? new double[]{spare * 0.55, spare * 0.45}
                 : new double[]{spare * 0.4, spare * 0.32, spare * 0.28};
         int n = 0;
-        double[] ts = new double[3 + part.length * 2];
+        double[] ts = new double[4 + part.length * 2];
         double[] us = new double[ts.length];
         double[] rs = new double[ts.length];
         double[][] fight = new double[part.length][];
@@ -111,6 +113,13 @@ final class Gunners {
         ts[n] = t;
         us[n] = u;
         rs[n++] = r;
+        if (gap > 0.1) {
+            t += gap / 4 + 0.1;
+            u += gap;
+            ts[n] = t;
+            us[n] = u;
+            rs[n++] = r;
+        }
         for (int k = 0; k < part.length; k++) {
             if (k > 0) {
                 // Free of him, and down the field along the side line until he has him again.
@@ -201,7 +210,7 @@ final class Gunners {
         double in = (g == 0 ? 1 : -1) * inside;
         double[] end = fights[g][fights[g].length - 1];
         return (dr, i, t) -> {
-            boolean on = fights(g, t);
+            boolean on = fights(g, t) || t < fights[g][0][0];
             double gu;
             double gr;
             if (on) {

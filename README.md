@@ -433,7 +433,8 @@ the old trophy room: "it looks really rough still".
   ones tab, **Play together**, or `/hcm play castle`. **Home:** one tap on a pink door, the tower's bed or the Home item,
   then three seconds of petals. Your things wait at home, as in every game. Nobody can be hurt there; a long fall turns
   into a slow float.
-- **Lady Thimble**, the hostess, curtseys and walks you to what there is to do.
+- **Lady Thimble**, the hostess, curtseys and walks you to what there is to do. She is a storybook princess: long golden hair with
+  two braids, a wreath of white and purple flowers, a violet gown open over a rose one, blue-green ribbons, and a button on her belt.
 - **The tea party.** Tap the teapot and lay the table; animals in little crowns hop onto the stools, each with a cloud
   that shows what it would like. Take it from the sideboard and bring it. A wrong guess gets a giggle and nothing is lost.
   The turtle, rabbit and fox pictures choose how much there is to remember; everybody's first party is the turtle's. A
@@ -504,6 +505,7 @@ spell or costume hurts anyone, breaks a block or helps in a game.
 - **The Wardrobe.** `/hcm wardrobe`, or tap the tall gold mirror in the Clubhouse's Foyer. Every crown, dress, pair of
   shoes and set of wings is a picture: bright if it is yours, a dark shape if not yet. Tap a bright one to wear it, tap
   it again to take it off, tap the hanger to take everything off. Everyone starts with the Gold Crown and the Pink Dress.
+- **A big pink bow** with a button on it, tied on top of the head with two tails down the back: 30 tokens (`bow_pink`).
 - **Getting more.** Tap a dark shape to see how. Some cost tokens (20 to 80). Four are earned: pick 10 flowers for the
   Flower Crown, feed 6 animals for the Meadow Dress, jump 100 times for the Glass Slippers, and look in the Clubhouse's
   mirror once for the Star Tiara.

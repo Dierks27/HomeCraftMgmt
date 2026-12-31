@@ -50,7 +50,7 @@ class PeopleArtTest {
             for (int dot : px) {
                 assertTrue(dot >>> 24 == 0 || dot >>> 24 == 255, p.id() + ": a dot is there or it isn't");
             }
-            assertEquals(0, SkinCanvas.holes(px, p.slim()), p.id() + ": nobody has a hole in them");
+            assertEquals(0, SkinCanvas.holes(px, p.slim(), !p.both()), p.id() + ": nobody has a hole in them, but for arms that are a model of their own");
         }
     }
 
@@ -126,6 +126,112 @@ class PeopleArtTest {
             double[] m = Sculpt.turns(over[0], 0, over[1]);
             double up = m[3] * to[0] + m[4] * to[1] + m[5] * to[2];
             assertTrue(up > Math.sqrt(0.5), l + ": more up than anywhere else");
+        }
+    }
+
+    /** At the waist no display does it: the item's own transformation stands each lit part up, about the model's middle. */
+    @Test
+    void aLitPartAtTheWaistIsStoodUpByItsItem() {
+        String name = People.THIMBLE.legs().replace("dress_", "skirt_");
+        for (String model : new String[]{name, name + SkirtArt.BAND}) {
+            for (JsonElement one : json(ClubModels.itemPath(model)).getAsJsonObject("model").getAsJsonArray("models")) {
+                JsonObject part = one.getAsJsonObject();
+                String tail = part.get("model").getAsString().substring(("hcm:item/people/" + model).length());
+                if (tail.isEmpty()) {
+                    assertFalse(part.has("transformation"));
+                    continue;
+                }
+                Sculpt.Light light = java.util.Arrays.stream(Sculpt.Light.values()).filter(l -> l.tail.equals(tail)).findFirst()
+                        .orElseThrow();
+                JsonObject t = part.getAsJsonObject("transformation");
+                double[] q = MachineView.vec(t.getAsJsonArray("left_rotation"));
+                double[] at = MachineView.vec(t.getAsJsonArray("translation"));
+                double[] laid = Sculpt.turns(light.over()[0], 0, light.over()[1]);
+                for (double[] p : new double[][]{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}) {
+                    double[] over = new double[3];
+                    for (int i = 0; i < 3; i++) {
+                        over[i] = laid[i * 3] * p[0] + laid[i * 3 + 1] * p[1] + laid[i * 3 + 2] * p[2];
+                    }
+                    assertArrayEquals(p, turned(q, over), 1e-5, model + tail + ": upright again");
+                }
+                double[] middle = turned(q, new double[]{0.5, 0.5, 0.5});
+                for (int i = 0; i < 3; i++) {
+                    assertEquals(0.5, middle[i] + at[i], 1e-5, model + tail + ": and where it was");
+                }
+            }
+        }
+    }
+
+    private static double[] turned(double[] q, double[] p) {
+        double[] c = {q[1] * p[2] - q[2] * p[1] + q[3] * p[0], q[2] * p[0] - q[0] * p[2] + q[3] * p[1],
+                q[0] * p[1] - q[1] * p[0] + q[3] * p[2]};
+        return new double[]{p[0] + 2 * (q[1] * c[2] - q[2] * c[1]), p[1] + 2 * (q[2] * c[0] - q[0] * c[2]),
+                p[2] + 2 * (q[0] * c[1] - q[1] * c[0])};
+    }
+
+    /**
+     * What is round an arm hangs from the shoulder and straight down, a little aside, though the game holds the arm before her;
+     * the left one as the right one in a mirror, and each lit part stood up by its display.
+     */
+    @Test
+    void sleevesHangFromHerShoulders() {
+        assertTrue(People.THIMBLE.hand() && People.THIMBLE.both());
+        String name = People.THIMBLE.handModel();
+        double[] held = Sculpt.turns(-90, 0, 0); // the game's own way from an item to the arm that holds it: undone by HELD
+        double[] arm = Sculpt.turns(-Sculpt.HANGS, 0, 0); // that arm, before her
+        for (Sculpt.Light l : Sculpt.Light.values()) {
+            JsonObject display = json(PeopleArt.modelPath(name + l.tail)).getAsJsonObject("display");
+            double[] laid = Sculpt.turns(l.over()[0], 0, l.over()[1]);
+            for (int side = 1; side >= -1; side -= 2) {
+                JsonObject d = display.getAsJsonObject(side > 0 ? "thirdperson_righthand" : "thirdperson_lefthand");
+                double[] r = MachineView.vec(d.getAsJsonArray("rotation"));
+                double[] at = MachineView.vec(d.getAsJsonArray("translation"));
+                double[] shoulder = seen(held, arm, r, at, laid, side, new double[]{0, 10, 0});
+                double[] hand = seen(held, arm, r, at, laid, side, new double[]{0, 0, 0});
+                double[] before = seen(held, arm, r, at, laid, side, new double[]{0, 10, -1});
+                double[] joint = by(arm, new double[]{0, 10, 0});
+                assertArrayEquals(joint, shoulder, 0.02, name + l.tail + ": it goes round its joint");
+                assertEquals(joint[2], hand[2], 0.02, name + l.tail + ": and hangs straight down");
+                assertEquals(side, Math.signum(hand[0]), name + l.tail + ": a little away from her side");
+                assertTrue(Math.abs(hand[0]) < 1.2 && joint[1] - hand[1] > 9.9, name + l.tail);
+                assertEquals(joint[2] - 1, before[2], 0.02, name + l.tail + ": its front to the front");
+            }
+        }
+    }
+
+    private static double[] by(double[] m, double[] p) {
+        return new double[]{m[0] * p[0] + m[1] * p[1] + m[2] * p[2], m[3] * p[0] + m[4] * p[1] + m[5] * p[2], m[6] * p[0] + m[7] * p[1] + m[8] * p[2]};
+    }
+
+    /** Where the game draws a point of an item in a hand: from the end of that hand, as she stands. */
+    private static double[] seen(double[] held, double[] arm, double[] r, double[] at, double[] laid, int side, double[] p) {
+        double[] q = by(Sculpt.turns(0, 0, side * r[2]), by(laid, p)); // the display turns about z first
+        q = by(Sculpt.turns(r[0], 0, 0), by(Sculpt.turns(0, side * r[1], 0), q));
+        return by(arm, by(held, new double[]{q[0] + side * at[0], q[1] + at[1] + 2, q[2] + at[2]}));
+    }
+
+    /** A shell is painted in one piece on a sheet the game shrinks without a seam, and each side of it is in full light. */
+    @Test
+    void aPaintedShellLooksOutAllRoundInFullLight() throws IOException {
+        Sculpt s = new Sculpt(Sculpt.On.HEAD).shell((x, y, z) -> y > 1 ? 0x112233 : -1, -5, 6, new double[]{8, 0, 0, 3, 3, 1},
+                new double[]{4, 0, 0, 5, 4, 2}, new double[]{0, 0, 0, 5, 4, 2});
+        assertEquals(24, s.boxes().size(), "twelve sides, ring to ring");
+        for (Sculpt.Box b : s.boxes()) {
+            double[] m = Sculpt.turns(b.rx(), b.ry(), b.rz());
+            assertTrue(-m[2] * b.px() - m[8] * b.pz() > 0, "it looks out: " + b);
+            assertTrue(m[4] * (b.y0() - b.py()) + b.py() > 0.8, "nothing where nothing is painted");
+            double[] over = b.light().over();
+            double[] laid = Sculpt.turns(over[0], 0, over[1]);
+            double up = -(laid[3] * m[2] + laid[4] * m[5] + laid[5] * m[8]);
+            double front = -(laid[6] * m[2] + laid[7] * m[5] + laid[8] * m[8]);
+            double side = -(laid[0] * m[2] + laid[1] * m[5] + laid[2] * m[8]);
+            assertTrue(up > Math.abs(front) && up > Math.abs(side), "a top to the game: " + b);
+        }
+        for (Map.Entry<String, byte[]> f : FILES.entrySet()) {
+            if (f.getKey().endsWith("_paint.png")) {
+                BufferedImage img = image(f.getKey());
+                assertEquals(0, img.getWidth() % 16 + img.getHeight() % 16, f.getKey() + ": the block atlas keeps its smaller pictures");
+            }
         }
     }
 

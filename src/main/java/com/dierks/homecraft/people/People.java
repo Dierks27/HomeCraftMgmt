@@ -14,9 +14,12 @@ public final class People {
 
     /** Santa ({@code ClubSanta}). */
     public static final Person SANTA = new Person("santa", false, true, true, true, "person_santa", null, "person_santa");
-    /** Lady Thimble, the castle's hostess. Her gown's name begins with {@code dress_}: CraftBridge Client gives it a skirt. */
-    public static final Person THIMBLE = new Person("thimble", true, true, false, false, "dress_thimble", "dress_thimble",
-            "shoes_glass");
+    /**
+     * Lady Thimble, the castle's princess and hostess. Her gown's name begins with {@code dress_}: CraftBridge Client gives it a
+     * skirt, and with its waistband her long hair. Her sleeves and hands are in her hands, and her slippers on her skin.
+     */
+    public static final Person THIMBLE = new Person("thimble", true, true, false, true, true, "dress_thimble", "dress_thimble",
+            null);
 
     public static final List<Person> ALL = Stream.of(List.of(SANTA, THIMBLE), Regulars.ALL, CastlePeople.ALL)
             .flatMap(List::stream).toList();

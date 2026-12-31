@@ -160,8 +160,13 @@ public final class Show {
 
     /** Where everybody is left standing: the next play begins there. */
     public Stance end() {
+        return stance(length());
+    }
+
+    /** Where everybody is at that moment: the next play may begin there too. */
+    public Stance stance(double t) {
         Frame f = new Frame();
-        at(length(), f);
+        at(t, f);
         Stance s = new Stance();
         for (int i = 0; i < MEN; i++) {
             s.x[i] = f.x[i];

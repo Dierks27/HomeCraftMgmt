@@ -9,9 +9,7 @@ import com.dierks.homecraft.football.feed.Game;
 import com.dierks.homecraft.football.feed.Roster;
 import com.dierks.homecraft.football.feed.Tape;
 import com.dierks.homecraft.football.feed.Team;
-import com.dierks.homecraft.football.show.Frame;
 import com.dierks.homecraft.football.show.Show;
-import com.dierks.homecraft.football.show.Stance;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -21,6 +19,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Follows one game by itself, from before its kickoff to the final whistle; nobody ever has to press anything. What comes
@@ -175,6 +175,35 @@ public final class LiveShow {
     public boolean replay() {
         return replay;
     }
+
+    /**
+     * How many timeouts the home team and the visitors have left at the play that is on; the sentences number them, so one that
+     * is missing does no harm. Three in each half, two in an overtime.
+     */
+    public int[] timeouts() {
+        if (tape == null || over > 0) {
+            return null;
+        }
+        int at = index();
+        int half = 0;
+        int[] left = {3, 3};
+        for (int i = 0; i <= at; i++) {
+            Play p = tape.plays().get(i);
+            int now = p.quarter() <= 4 ? (p.quarter() + 1) / 2 : 3;
+            if (now != half) {
+                half = now;
+                left = now < 3 ? new int[]{3, 3} : new int[]{2, 2};
+            }
+            Matcher m = p.kind() == Kind.TIMEOUT ? TIMEOUT.matcher(p.text()) : null;
+            if (m != null && m.find()) {
+                int side = m.group(1).equals(tape.home().name()) ? 0 : 1;
+                left[side] = Math.max(0, Math.min(left[side] - 1, (now < 3 ? 3 : 2) - Integer.parseInt(m.group(2))));
+            }
+        }
+        return left;
+    }
+
+    private static final Pattern TIMEOUT = Pattern.compile("^Timeout, (.+?) \\(number (\\d)\\)");
 
     /** The game is over, and so it has been told for a while: nobody needs to take it up again. */
     public boolean over() {
@@ -354,13 +383,25 @@ public final class LiveShow {
         }
     }
 
+    /** When they have come together in a scene that waits. */
+    private double together() {
+        double breaks = ready.show().breaksAt();
+        return breaks > 0 ? breaks : length;
+    }
+
+    /** How it leaves the screen just now: a scene that waits may end at any moment. */
+    private Reel.Left leaves() {
+        return left == null || on == null || on.what != What.WAIT || at >= length ? left
+                : new Reel.Left(ready.show().stance(at), left.men(), left.end());
+    }
+
     /** May something else come on now? */
     private boolean free() {
         if (on == null) {
             return true;
         }
         if (on.what == What.WAIT) {
-            return at >= Math.max(on.told.offense() == Side.NONE ? 0 : length, on.notice.isEmpty() ? 0 : 5);
+            return at >= Math.max(on.told.offense() == Side.NONE ? 0 : together(), on.notice.isEmpty() ? 0 : 5);
         }
         if (on.what == What.PLAY && !on.play.kind().acted()) {
             return at >= (on.play.kind() == Kind.PERIOD ? on.play.quarter() == 2 ? 10 : 7 : 5);
@@ -416,7 +457,7 @@ public final class LiveShow {
 
     private Step step(What what, Play p, Play told, String notice) {
         correct = what == What.WAIT ? correct : null;
-        return new Step(what, tape, p == null ? -1 : place(tape, p.id()), p, told, notice, what == What.POINT || empty() ? null : left);
+        return new Step(what, tape, p == null ? -1 : place(tape, p.id()), p, told, notice, what == What.POINT || empty() ? null : leaves());
     }
 
     /** After a score there is a kickoff. */
@@ -552,27 +593,10 @@ public final class LiveShow {
         if (s.what == What.POINT) {
             at = Math.max(0, show.extraAt());
             cut = true;
-        } else if (s.what == What.PLAY && s.play.kind().acted()) {
-            double breaks = show.breaksAt();
-            if (breaks > 0 && was != null && !cut && there(was.stance(), show, breaks)) {
-                at = breaks; // they have waited in this very huddle
-            }
         }
         log.accept(s.what + " " + (s.play == null || s.what == What.WAIT ? s.told.id() + " " + s.told.offense() + " " + Math.round(s.told.x0())
                 : s.play.id() + " " + s.play.kind() + " Q" + s.play.quarter() + " " + s.play.clock() + " | " + s.play.text())
                 + String.format(Locale.ROOT, " | from %.1f of %.1f s%s, %d more waiting", at, length, cut ? ", cut" : "", waiting()));
-    }
-
-    /** Does everybody stand where he would then anyway? */
-    private static boolean there(Stance now, Show show, double t) {
-        Frame f = new Frame();
-        show.at(t, f);
-        for (int i = 0; i < Show.MEN; i++) {
-            if (Math.hypot(f.x[i] - now.x(i), f.z[i] - now.z(i)) > 1.6) {
-                return false;
-            }
-        }
-        return Math.hypot(f.ballX - now.ballX(), f.ballZ - now.ballZ()) < 1.6;
     }
 
     private static int place(Tape t, String id) {
@@ -593,7 +617,7 @@ public final class LiveShow {
         }
         Play p = ready.play();
         boolean walks = on.what == What.WAIT && on.told.offense() != Side.NONE;
-        double waited = at - (walks ? length : 4);
+        double waited = at - (walks ? together() : 4);
         String say;
         Play is = follow.current();
         if (over > 0 || is == null || is.kind() == Kind.PERIOD) {
@@ -676,7 +700,13 @@ public final class LiveShow {
         }
         String at = "Kickoff " + (left > 18 * 3_600_000L ? "on " : "at ") + clock(tape.kickoff(), left > 18 * 3_600_000L);
         long minutes = (left + 59_999) / 60_000;
-        return left > 18 * 3_600_000L ? at : at + ", in " + (minutes >= 120 ? minutes / 60 + " hours" : minutes > 1 ? minutes + " minutes" : "a minute");
+        return left > 18 * 3_600_000L ? at : at + ", in " + (minutes >= 120 ? hours(minutes) : minutes > 1 ? minutes + " minutes" : "a minute");
+    }
+
+    /** "2 hours", "2 and a half hours" */
+    private static String hours(long minutes) {
+        long halves = Math.round(minutes / 30.0);
+        return halves / 2 + (halves % 2 == 1 ? " and a half" : "") + " hours";
     }
 
     private String clock(long when, boolean day) {

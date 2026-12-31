@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.zip.GZIPInputStream;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -358,6 +359,12 @@ class LiveShowTest {
         assertEquals(before + 1, played.size());
         assertNull(show.card());
         assertFalse(show.empty());
+        assertArrayEquals(new int[]{3, 3}, show.timeouts(), "new ones for the second half");
+        rows = 177;
+        for (int i = 0; i < 9000 && !show.ready().play().text().startsWith("Timeout, "); i++) {
+            aWhile(1);
+        }
+        assertEquals(5, show.timeouts()[0] + show.timeouts()[1], says());
     }
 
     @Test

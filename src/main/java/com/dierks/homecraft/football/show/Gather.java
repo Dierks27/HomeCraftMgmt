@@ -380,6 +380,16 @@ final class Gather {
         if (before == null) {
             toss.lies();
             d.spread();
+        } else if (before.holder < 0 && before.ballY < 0.4 && Math.hypot(toss.ballU - spotU, toss.ballR - spotR) < 0.3) {
+            toss.lies(); // they have waited for this play: it was put down there already
+            double off = 0;
+            for (int i = 0; i < Show.MEN; i++) {
+                off = Math.max(off, Math.hypot(to.d.us[i] - d.u[i], to.d.rs[i] - d.r[i]));
+            }
+            for (int i = 0; i < Show.MEN && way == Way.ON && off < 4; i++) { // and lined up for the kick
+                mu[i] = to.d.us[i];
+                mr[i] = to.d.rs[i];
+            }
         }
         for (int i = Show.MEN; i < Drill.ALL; i++) {
             d.move[i] = toss::steer;

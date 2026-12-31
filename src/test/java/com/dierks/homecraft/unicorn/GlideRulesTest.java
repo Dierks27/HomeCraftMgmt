@@ -75,9 +75,9 @@ class GlideRulesTest {
     @Test
     void itNeverRises() {
         assertTrue(GlideRules.gravity(1.5) > 0);
-        assertTrue(GlideRules.caught(0.6, DOWN) > 0);
+        assertTrue(GlideRules.caught(0.6, DOWN, 1) > 0);
         Horse h = new Horse();
-        h.vy = -GlideRules.caught(0.5, DOWN);
+        h.vy = -GlideRules.caught(0.5, DOWN, 1);
         double y = 0;
         for (int i = 0; i < 500; i++) {
             h.tick(GlideRules.gravity(DOWN, i % 7 < 3), GlideRules.speed(FORWARD), i % 7 < 3);
@@ -98,8 +98,14 @@ class GlideRulesTest {
 
     @Test
     void theWingsCatchTheAirOnlyWhenItFallsFast() {
-        assertEquals(DOWN / 20 * 1.15, GlideRules.caught(0.7, DOWN), 1e-9);
-        assertEquals(0.05, GlideRules.caught(0.05, DOWN), "never pushed down");
+        double fall = 0.5;
+        for (int steps = GlideRules.STEPS; steps > 0; steps--) { // no step is a jolt
+            double next = GlideRules.caught(fall, DOWN, steps);
+            assertTrue(next < fall && fall - next < 0.13, "from " + fall + " to " + next);
+            fall = next;
+        }
+        assertEquals(DOWN / 20 * 1.1, fall, 1e-9);
+        assertEquals(0.05, GlideRules.caught(0.05, DOWN, 3), "never pushed down");
     }
 
     /** The shipped jump with its lighter weight: about three blocks, in no more than a second or so. */

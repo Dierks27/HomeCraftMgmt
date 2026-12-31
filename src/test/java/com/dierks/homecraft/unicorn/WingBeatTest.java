@@ -24,25 +24,25 @@ class WingBeatTest {
         b.open();
         for (int t = 0; t < WingBeat.OPENS; t += WingBeat.EVERY) {
             assertFalse(b.still());
-            b.next();
+            b.step();
         }
-        assertEquals(1f, b.now().size(), 1e-6);
+        assertEquals(1f, b.now(false).size(), 1e-6);
         b.fold();
         for (int t = 0; t < WingBeat.FOLDS; t += WingBeat.EVERY) {
             assertFalse(b.still());
-            b.next();
+            b.step();
         }
         assertTrue(b.still(), "folded: nobody is told anything any more");
-        assertEquals(WingBeat.SMALL, b.now().size(), 1e-6);
+        assertEquals(WingBeat.SMALL, b.now(false).size(), 1e-6);
     }
 
     /** Open they reach out to the side; folded they lie along the body, behind the shoulder and no higher than her. */
     @Test
     void whereTheyAre() {
-        Vector3f open = tip(WingBeat.pose(1, WingBeat.HELD, 0));
+        Vector3f open = tip(WingBeat.pose(1, WingBeat.HELD, false));
         assertTrue(open.x > 2.3, "out: " + open);
         assertTrue(open.y > 0.4 && open.y < 1.4, "a little up: " + open);
-        Vector3f folded = tip(WingBeat.pose(0, WingBeat.HELD, 0));
+        Vector3f folded = tip(WingBeat.pose(0, WingBeat.HELD, false));
         assertTrue(folded.x < 0.8 && folded.x > 0.3, "at the flank: " + folded);
         assertTrue(folded.z < -0.7, "back along the body: " + folded);
         assertTrue(folded.y < 0.6, "she sees over them: " + folded);
@@ -68,22 +68,36 @@ class WingBeatTest {
     @Test
     void noJerks() {
         WingBeat b = new WingBeat();
-        Vector3f before = tip(b.now());
+        Vector3f before = tip(b.now(true));
         for (int step = 0; step < 200; step++) {
             if (step == 3 || step == 90) {
                 b.open();
             } else if (step == 60 || step == 93) {
                 b.fold();
             }
-            Vector3f at = tip(b.next());
+            b.step();
+            Vector3f at = tip(b.now(true));
             assertTrue(at.distance(before) < 1.75, "step " + step + ": " + at.distance(before));
             before = at;
         }
     }
 
+    /** Whoever sits between them sees them: the tips stand ahead, near enough to the middle of the picture, never in it. */
+    @Test
+    void herRiderSeesThem() {
+        for (double lift = -10; lift <= 40; lift += 10) {
+            Vector3f tip = tip(WingBeat.pose(1, lift, true));
+            double aside = Math.toDegrees(Math.atan2(tip.x, tip.z));
+            assertTrue(aside > 30 && aside < 65, "degrees from straight ahead: " + aside);
+        }
+        double straight = Math.toDegrees(Math.atan2(tip(WingBeat.pose(1, WingBeat.HELD, false)).x,
+                tip(WingBeat.pose(1, WingBeat.HELD, false)).z));
+        assertTrue(straight > 70, "for everybody else they are held out: " + straight);
+    }
+
     @Test
     void theRightOneIsTheReflection() {
-        WingBeat.Pose left = WingBeat.pose(0.4, 25, 0);
+        WingBeat.Pose left = WingBeat.pose(0.4, 25, false);
         WingBeat.Pose right = left.mirrored();
         Vector3f l = new Vector3f(1.3f, 0.2f, -0.6f).rotate(left.turn()).add(left.place());
         Vector3f r = new Vector3f(-1.3f, 0.2f, -0.6f).rotate(new Quaternionf(right.turn())).add(right.place());

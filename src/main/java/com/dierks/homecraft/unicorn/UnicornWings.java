@@ -114,7 +114,7 @@ final class UnicornWings {
             made.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
             made.setVisibleByDefault(false);
             made.setTeleportDuration(HornTurn.HORSE_SENDS_EVERY);
-            made.setTransformation(at(beat.now(), seen.pack(), left));
+            made.setTransformation(at(beat.now(seen.riders()), seen.pack(), left));
             made.setRotation(h.getBodyYaw(), 0f);
         });
         h.addPassenger(d);
@@ -178,12 +178,12 @@ final class UnicornWings {
             return false;
         }
         boolean began = beat.begins();
-        WingBeat.Pose left = beat.next();
+        beat.step();
         for (Wing w : wings) {
             if (Bukkit.getEntity(w.id()) instanceof ItemDisplay d) {
                 d.setInterpolationDelay(0);
                 d.setInterpolationDuration(WingBeat.EVERY);
-                d.setTransformation(at(left, w.seen().pack(), w.left()));
+                d.setTransformation(at(beat.now(w.seen().riders()), w.seen().pack(), w.left()));
             }
         }
         return began && beat.wide();
@@ -221,7 +221,7 @@ final class UnicornWings {
 
     /** Where the tip of a wing is now, from the seat of a horse at {@code seat} that looks along {@code yaw}. */
     Location tip(Location seat, float yaw, boolean left) {
-        WingBeat.Pose p = left ? beat.now() : beat.now().mirrored();
+        WingBeat.Pose p = left ? beat.now(false) : beat.now(false).mirrored();
         Vector3f out = new Vector3f(left ? 1.9f : -1.9f, 0.35f, 0.1f).mul(p.size()).rotate(p.turn()).add(p.place());
         double a = Math.toRadians(yaw);
         double cos = Math.cos(a);

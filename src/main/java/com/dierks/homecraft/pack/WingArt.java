@@ -127,9 +127,9 @@ public final class WingArt {
             plane(b, side, f, 0, 1 - tip, lift, 1, Row.LONG);
             plane(b, side, f, 1 - tip, 1, lift, 1, Row.TIP);
             for (int face : new int[]{1, -1}) { // the rows over them, on the back of the wing and under it
-                plane(b, side, f, -0.02, 0.56, lift * 0.5 + face * 0.045, 1.04, Row.THIRD);
-                plane(b, side, f, -0.04, 0.34, lift * 0.3 + face * 0.075, 1.04, Row.SECOND);
-                plane(b, side, f, -0.05, 0.18, lift * 0.2 + face * 0.10, 1.04, Row.FIRST);
+                plane(b, side, f, 0.10, 0.56, lift * 0.5 + face * 0.045, 1.04, Row.THIRD);
+                plane(b, side, f, 0.10, 0.36, lift * 0.3 + face * 0.075, 1.04, Row.SECOND);
+                plane(b, side, f, 0.10, 0.23, lift * 0.2 + face * 0.10, 1.04, Row.FIRST);
             }
         }
         bone(b, side, SHOULDER, WRIST, 0.13);

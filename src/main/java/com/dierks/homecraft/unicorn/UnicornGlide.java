@@ -37,7 +37,8 @@ final class UnicornGlide {
 
     private final Location[] been = new Location[OVER + 1];
     private boolean gliding;
-    private boolean caught;
+    /** In how many more steps its fall is slowed ({@link GlideRules#caught}). */
+    private int catching;
     private int since;
     /** How high it was when the wings opened. */
     private double from;
@@ -73,7 +74,7 @@ final class UnicornGlide {
                 return Now.NOTHING; // (the ground is looked for only while it falls)
             }
             gliding = true;
-            caught = false;
+            catching = GlideRules.STEPS;
             since = 0;
             from = at.getY();
             feather(h, rider, s, LOOKS);
@@ -85,12 +86,11 @@ final class UnicornGlide {
             walk(h, s);
             return Now.LANDED;
         }
-        if (!caught && since >= 1 && !HornTurn.toldNow(h.getTicksLived())) {
+        if (catching > 0 && !HornTurn.toldNow(h.getTicksLived())) {
             // Never in a tick the clients are told of it anyway: the server knows nothing of a ridden horse's own way
             // and would tell the rider's game a moment later that it stands still.
-            caught = true;
             double fall = -moves.getY();
-            double slow = GlideRules.caught(fall, s.glideDown());
+            double slow = GlideRules.caught(fall, s.glideDown(), catching--);
             if (slow < fall) {
                 h.setVelocity(new Vector(moves.getX() * GlideRules.RUN_KEPT, -slow, moves.getZ() * GlideRules.RUN_KEPT));
             }

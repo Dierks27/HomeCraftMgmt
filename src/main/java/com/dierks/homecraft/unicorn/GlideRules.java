@@ -6,8 +6,8 @@ package com.dierks.homecraft.unicorn;
  *
  * <p><b>Who moves it.</b> A ridden horse is moved by its rider's own game; the server only hears where it is. So nothing is
  * pushed from here tick by tick (that stutters): the horse is given a feather's {@link #gravity} and quicker air
- * ({@link #speed}), which its rider's game reckons with by itself, evenly, every tick. Only once, as the wings catch
- * the air, is its fall slowed by hand ({@link #caught}).
+ * ({@link #speed}), which its rider's game reckons with by itself, evenly, every tick. Only as the wings catch
+ * the air is its fall slowed by hand ({@link #caught}).
  *
  * <p><b>No flight.</b> From the moment it glides it only ever goes down. It begins in the air alone, and a jump begins on
  * the ground alone.
@@ -30,6 +30,9 @@ public final class GlideRules {
     static final double LETS_GO = 1.6;
     /** A rider who is thrown or steps off in the air floats down when there is more air than this under them (blocks). */
     static final double HIGH = 1.6;
+
+    /** The wings catch the air in this many steps. */
+    static final int STEPS = 3;
 
     private GlideRules() {
     }
@@ -69,11 +72,12 @@ public final class GlideRules {
     }
 
     /**
-     * How fast it falls (blocks a tick) once the wings have caught the air: no faster than the glide's own pace, and
-     * as slow as it was when it is slower.
+     * How fast it falls (blocks a tick) as the wings catch the air, {@code steps} steps before they have: from step to step
+     * nearer to the glide's own pace, and as slow as it was when it is slower.
      */
-    static double caught(double fall, double down) {
-        return Math.min(fall, down / 20 * 1.15);
+    static double caught(double fall, double down, int steps) {
+        double glide = down / 20 * 1.1;
+        return fall <= glide ? fall : glide + (fall - glide) * (steps - 1) / steps;
     }
 
     /** Whether someone who has just left a unicorn, {@code air} blocks up, floats the rest. */

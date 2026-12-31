@@ -23,6 +23,13 @@ final class WingBeat {
 
     /** The shoulder of the left wing, from the rider's seat: outward, up, forward (blocks). */
     static final Vector3f SHOULDER = new Vector3f(0.31f, -0.10f, 0.44f);
+    /**
+     * Held out straight, their wings are beside and under whoever sits between them, where nobody looks. So the rider is shown
+     * them held forward by this much (degrees; a bird does the same as it comes down) and a little nearer the neck: then the
+     * feathers stand in both lower corners of what they see, and the way ahead is free.
+     */
+    static final double FORWARD = 26;
+    static final float NEARER = 0.1f;
     /** The folded wing's, a little out and higher, so that it lies on the flank and not in it. */
     static final Vector3f FOLDED = new Vector3f(0.40f, 0.02f, 0.46f);
     /** How large a folded wing is beside an open one. */
@@ -74,16 +81,16 @@ final class WingBeat {
         return Math.floorMod(since, BEAT + REST) == 0;
     }
 
-    /** {@link #EVERY} ticks later. @return the left wing's place */
-    Pose next() {
+    /** {@link #EVERY} ticks go by. */
+    void step() {
         since += EVERY;
         double to = open + (wide ? EVERY / (double) OPENS : -EVERY / (double) FOLDS);
         open = to < 1e-6 ? 0 : Math.min(1, to);
-        return pose(open, lift(since), 0);
     }
 
-    Pose now() {
-        return pose(open, lift(since), 0);
+    /** The left wing's place now, as its rider is shown it or everybody else. */
+    Pose now(boolean riders) {
+        return pose(open, lift(since), riders);
     }
 
     /** How far the tips are up (degrees), {@code t} ticks after the wings opened: a beat at once, and then one a while. */
@@ -101,11 +108,12 @@ final class WingBeat {
     static final double HELD = 13;
 
     /** Between folded ({@code open} 0) and wide open (1), the tips {@code lift} up. */
-    static Pose pose(double open, double lift, double roll) {
+    static Pose pose(double open, double lift, boolean riders) {
         double s = open * open * (3 - 2 * open);
         Quaternionf folded = turn(82, 7, -80);
-        Quaternionf out = turn(-3, lift, roll + (lift - HELD) * 0.25);
-        return new Pose(new Vector3f(FOLDED).lerp(SHOULDER, (float) s), folded.slerp(out, (float) s),
+        Quaternionf out = turn(riders ? -FORWARD : -3, lift, (lift - HELD) * 0.25);
+        Vector3f shoulder = riders ? new Vector3f(SHOULDER).add(0, 0, NEARER) : SHOULDER;
+        return new Pose(new Vector3f(FOLDED).lerp(shoulder, (float) s), folded.slerp(out, (float) s),
                 (float) (SMALL + (1 - SMALL) * s));
     }
 

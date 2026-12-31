@@ -578,7 +578,7 @@ final class Drill {
                 double pr = way.r(t + ahead);
                 double du = u[i] - pu;
                 double dr = r[i] - pr;
-                double far = Math.hypot(du, dr);
+                double far = Math.abs(du) > wide || Math.abs(dr) > wide ? 9 : Math.hypot(du, dr);
                 if (far < wide) {
                     double mu = way.u(t + ahead + 0.1) - way.u(t + ahead - 0.1);
                     double mr = way.r(t + ahead + 0.1) - way.r(t + ahead - 0.1);

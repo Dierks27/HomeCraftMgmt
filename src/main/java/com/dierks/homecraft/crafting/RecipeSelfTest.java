@@ -56,6 +56,9 @@ public final class RecipeSelfTest {
         if (plugin.golems() != null) {
             plugin.golems().recipeAgain();
         }
+        if (plugin.unicorns() != null) {
+            plugin.unicorns().registerRecipe();
+        }
     }
 
     /**

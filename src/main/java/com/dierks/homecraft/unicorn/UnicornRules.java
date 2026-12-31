@@ -199,7 +199,7 @@ public final class UnicornRules {
     /** A vanilla horse's own fall attributes: it falls this far unhurt, and takes this share of the rest. */
     public static final double HORSE_SAFE_FALL = 6.0;
     public static final double HORSE_FALL_MULTIPLIER = 0.5;
-    /** With {@code unicorn.soft_landing}: no fall is far enough, and none counts. */
+    /** With {@code unicorn.glide} or {@code unicorn.soft_landing}: no fall is far enough, and none counts. */
     public static final double SOFT_SAFE_FALL = 1024.0;
 
     /**
@@ -212,9 +212,22 @@ public final class UnicornRules {
         return softLanding ? new double[]{SOFT_SAFE_FALL, 0.0} : new double[]{HORSE_SAFE_FALL, HORSE_FALL_MULTIPLIER};
     }
 
-    /** Whether a rider's own fall damage is cancelled: only on a unicorn, and only with the soft landing. */
-    public static boolean sparesRider(boolean softLanding, boolean fallDamage, boolean ridingUnicorn) {
-        return softLanding && fallDamage && ridingUnicorn;
+    /** What the world itself does to somebody: none of it reaches them on a unicorn that glides. What bites or shoots does. */
+    static final Set<String> WORLD = Set.of("FALL", "FIRE", "FIRE_TICK", "LAVA", "HOT_FLOOR", "CAMPFIRE", "CONTACT",
+            "FREEZE", "SUFFOCATION", "FLY_INTO_WALL");
+
+    /**
+     * Whether a damage to a player is spared them.
+     *
+     * @param glide       {@code unicorn.glide}
+     * @param softLanding {@code unicorn.soft_landing}: with the glide off, a rider's falls
+     * @param cause       the damage's cause, by its name
+     * @param riding      they sit on a unicorn
+     * @param floating    they have just left one in the air
+     */
+    public static boolean spares(boolean glide, boolean softLanding, String cause, boolean riding, boolean floating) {
+        boolean fall = cause.equals("FALL");
+        return riding && (glide && WORLD.contains(cause) || softLanding && fall) || floating && glide && fall;
     }
 
     // ---- a call ----------------------------------------------------------------------------------------------------

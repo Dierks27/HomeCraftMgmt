@@ -138,12 +138,18 @@ class DressSettingsTest {
         c.set("unicorn.flowers", false);
         c.set("unicorn.follow", false);
         c.set("unicorn.come_distance", 40);
+        c.set("unicorn.glide", false);
+        c.set("unicorn.glide_down", 4);
+        c.set("unicorn.glide_forward", 6.5);
+        c.set("unicorn.climb", 1.5);
+        c.set("unicorn.wings", false);
+        c.set("unicorn.rainbow_dye", false);
         c.set("unicorn.soft_landing", true);
         List<String> warns = new ArrayList<>();
         UnicornSettings s = UnicornSettings.parse(c, warns::add);
         assertEquals(List.of(), warns);
         assertEquals(new UnicornSettings(false, 0, Set.of("world"), 0.25, 0.5, false, 1.3, 0.5, false, false, false,
-                40, true), s);
+                40, false, 4.0, 6.5, 1.5, false, false, true), s);
 
         YamlConfiguration bad = new YamlConfiguration();
         bad.set("unicorn.speed", 3.0); // a rocket
@@ -151,8 +157,10 @@ class DressSettingsTest {
         bad.set("unicorn.price", -1);
         bad.set("unicorn.come_distance", 1);
         bad.set("unicorn.trail", "sometimes");
+        bad.set("unicorn.glide_down", 0); // it would hang in the air, and be thrown out for flying
         UnicornSettings t = UnicornSettings.parse(bad, warns::add);
-        assertEquals(5, warns.size(), warns.toString());
+        assertEquals(6, warns.size(), warns.toString());
+        assertEquals(1.5, t.glideDown());
         assertEquals(0.4, t.speed(), "never faster than the fastest vanilla horse or so");
         assertEquals(UnicornSettings.DEFAULTS.jump(), t.jump());
         assertEquals(0, t.price());
@@ -162,9 +170,11 @@ class DressSettingsTest {
         assertTrue(UnicornSettings.DEFAULTS.speed() <= 0.225 && UnicornSettings.DEFAULTS.speed() >= 0.15);
         assertTrue(UnicornSettings.DEFAULTS.jump() <= 0.7);
         assertTrue(UnicornSettings.DEFAULTS.price() > 0);
-        // as shipped a rider falls as on any horse: the unicorn is no free way down a cliff in survival
+        // as shipped it floats down on its wings, also for an owner whose file still says soft_landing: false
+        assertTrue(UnicornSettings.DEFAULTS.glide());
+        assertTrue(UnicornSettings.DEFAULTS.wings());
         assertFalse(UnicornSettings.DEFAULTS.softLanding());
-        assertFalse(UnicornSettings.OFF.softLanding());
-        assertFalse(t.softLanding(), "a file without the key is the shipped value");
+        assertTrue(t.glide(), "a file without the key is the shipped value");
+        assertFalse(UnicornSettings.OFF.glide());
     }
 }

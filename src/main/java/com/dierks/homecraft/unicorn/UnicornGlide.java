@@ -1,0 +1,146 @@
+package com.dierks.homecraft.unicorn;
+
+import org.bukkit.FluidCollisionMode;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.entity.AbstractHorse;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
+
+/**
+ * One unicorn in the air: told by where it has been each tick whether it falls, it is made a feather while it does
+ * ({@link GlideRules}) and a horse again when it lands. Only the horse's own attributes are ever changed, and a unicorn is
+ * never saved, so nothing of a glide outlives it.
+ */
+final class UnicornGlide {
+
+    /** What a tick brought. */
+    enum Now {
+        /** It stands, walks, jumps or swims. */
+        NOTHING,
+        /** The wings have just caught the air. */
+        BEGAN,
+        GLIDES,
+        /** It has just come down out of a glide. */
+        LANDED
+    }
+
+    /** How far down the ground is looked for (blocks). */
+    private static final double LOOKS = 8;
+    /** Its feet, from its middle (blocks): the ground is looked for under each, so that an edge holds it. */
+    private static final double FOOT = 0.66;
+    /** It moves as it did on average over this many ticks: a rider's game is heard of now twice in a tick and now not at all. */
+    private static final int OVER = 3;
+
+    private final Location[] been = new Location[OVER + 1];
+    private boolean gliding;
+    private boolean caught;
+    private int since;
+    /** How high it was when the wings opened. */
+    private double from;
+
+    boolean gliding() {
+        return gliding;
+    }
+
+    /** For how long it has been gliding (ticks). */
+    int since() {
+        return since;
+    }
+
+    /** How far it has come down since the wings opened (blocks). */
+    double fallen(AbstractHorse h) {
+        return from - h.getY();
+    }
+
+    /** One tick. {@code rider}: who holds the reins, or null. */
+    Now tick(AbstractHorse h, Player rider, UnicornSettings s) {
+        Location at = h.getLocation();
+        if (been[OVER] == null || !been[OVER].getWorld().equals(at.getWorld()) || been[OVER].distanceSquared(at) > 100) {
+            java.util.Arrays.fill(been, at);
+        }
+        System.arraycopy(been, 1, been, 0, OVER);
+        been[OVER] = at;
+        Vector moves = at.toVector().subtract(been[0].toVector()).multiply(1.0 / OVER);
+        boolean wet = h.isInWater() || h.isInLava();
+        if (!gliding) {
+            double fall = -moves.getY();
+            if (!GlideRules.opens(s.glide(), h.isOnGround(), wet, fall, LOOKS)
+                    || !GlideRules.opens(s.glide(), false, false, fall, air(h))) {
+                return Now.NOTHING; // (the ground is looked for only while it falls)
+            }
+            gliding = true;
+            caught = false;
+            since = 0;
+            from = at.getY();
+            feather(h, rider, s, LOOKS);
+            return Now.BEGAN;
+        }
+        since++;
+        if (h.isOnGround() || wet || !s.glide()) {
+            gliding = false;
+            walk(h, s);
+            return Now.LANDED;
+        }
+        if (!caught && since >= 1 && !HornTurn.toldNow(h.getTicksLived())) {
+            // Never in a tick the clients are told of it anyway: the server knows nothing of a ridden horse's own way
+            // and would tell the rider's game a moment later that it stands still.
+            caught = true;
+            double fall = -moves.getY();
+            double slow = GlideRules.caught(fall, s.glideDown());
+            if (slow < fall) {
+                h.setVelocity(new Vector(moves.getX() * GlideRules.RUN_KEPT, -slow, moves.getZ() * GlideRules.RUN_KEPT));
+            }
+        }
+        feather(h, rider, s, air(h));
+        return Now.GLIDES;
+    }
+
+    private static void feather(AbstractHorse h, Player rider, UnicornSettings s, double air) {
+        boolean forward = rider != null && rider.getCurrentInput().isForward();
+        UnicornService.set(h, Attribute.GRAVITY, GlideRules.gravity(s.glideDown(), forward));
+        UnicornService.set(h, Attribute.MOVEMENT_SPEED, air > GlideRules.FLARE
+                ? Math.max(s.speed(), GlideRules.speed(s.glideForward())) : s.speed());
+    }
+
+    /** Its legs again: the weight and the pace it has on the ground. */
+    static void walk(AbstractHorse h, UnicornSettings s) {
+        UnicornService.set(h, Attribute.GRAVITY, s.glide() ? GlideRules.GENTLE_GRAVITY : GlideRules.HORSE_GRAVITY);
+        UnicornService.set(h, Attribute.MOVEMENT_SPEED, s.speed());
+    }
+
+    /** How much air is under {@code h}: from its feet to the first thing or water under any of them, {@link #LOOKS} at most. */
+    private static double air(AbstractHorse h) {
+        double least = LOOKS;
+        for (int foot = 0; foot < 5; foot++) {
+            double dx = foot == 4 ? 0 : (foot & 1) == 0 ? FOOT : -FOOT;
+            double dz = foot == 4 ? 0 : (foot & 2) == 0 ? FOOT : -FOOT;
+            least = Math.min(least, air(h.getLocation().add(dx, 0, dz)));
+        }
+        return least;
+    }
+
+    /** How much air is under a place, {@link #LOOKS} at most. */
+    static double air(Location at) {
+        World w = at.getWorld();
+        if (!w.isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) {
+            return LOOKS;
+        }
+        RayTraceResult hit = w.rayTraceBlocks(at.clone().add(0, 0.05, 0), new Vector(0, -1, 0), LOOKS,
+                FluidCollisionMode.ALWAYS, true);
+        return hit == null ? LOOKS : Math.max(0, at.getY() - hit.getHitPosition().getY());
+    }
+
+    /** Who holds the reins of {@code h}, or null. */
+    static Player rider(AbstractHorse h) {
+        for (Entity e : h.getPassengers()) {
+            if (e instanceof Player p) {
+                return p;
+            }
+        }
+        return null;
+    }
+}

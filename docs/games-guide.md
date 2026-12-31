@@ -1915,6 +1915,16 @@ A dance or a tea party that everybody has walked away from goes to sleep, and is
 - Indoors or in a cave it waits outside, and a glittering trail leads you to it. If there is no way out close by, a picture says to go outside.
 - In the castle, the Clubhouse and the games it can't come: a picture shows it waiting at home.
 
+### The unicorn's wings
+
+- Ride it off a mountain. Its wings open by themselves and it floats down, about three blocks forward for each block down. Hold forward to glide on and look where you want to go; let go and it comes down where you are. It can't fly up.
+- Nothing about a fall hurts you: not on its back, not if you get off in the air (you float the rest of the way). Fire and lava don't hurt you on it either. Monsters still do.
+- It walks up steps two blocks high and swims. Hold jump and let go for a high, soft jump.
+- **Dye its wings.** Right-click your unicorn with any dye: the wings open and show the new colour. It takes one dye. The same colour again takes none. On its back, click into the air with the dye in your hand.
+- **Rainbow wings.** Put one red, orange, yellow, lime, light blue and purple dye into a crafting table, anywhere: that makes one Rainbow Dye. Click your unicorn with it.
+- A water bucket washes them white again. The bucket stays full.
+- The colour stays for good. Only a unicorn's own rider can dye its wings; somebody else can hand them the dye.
+
 ### For the grown-up who runs it
 
 `/hcm games castle story [player]` (admin) tells how it went: the last six visits in plain lines (which games were begun, which were finished, and where the others stopped), and then for each game how often it was begun and finished and where most stop. It remembers the last 40 visits. Players never see it. `/hcm games castle status` has the last visit in one line, and `/hcm games castle level <player> <tea|ball|tiara> [easy|normal|hard]` sets how hard a game is.

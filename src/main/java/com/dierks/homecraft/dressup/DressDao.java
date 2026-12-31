@@ -22,7 +22,8 @@ import java.util.UUID;
  *   <li>{@code dressup:goal:<goal>}: how far a picture goal is;</li>
  *   <li>{@code dressup:page}: the Wardrobe's page they used last ({@link WardrobePage}; no row: the princess's);</li>
  *   <li>{@code unicorn:own} = 1: the unicorn is theirs;</li>
- *   <li>{@code unicorn:met} = 1: it has come to them once (until then it comes by itself, as a surprise).</li>
+ *   <li>{@code unicorn:met} = 1: it has come to them once (until then it comes by itself, as a surprise);</li>
+ *   <li>{@code unicorn:wings}: the colour of its wings ({@code unicorn.WingColour#number}; no row: the first white ones).</li>
  * </ul>
  * A buy writes the piece's row and takes the tokens in one transaction ({@link #buy}), so a second click finds the row
  * and is refused before any charge. Runs on the main thread against the plugin's one connection, like every DAO.
@@ -37,6 +38,8 @@ public final class DressDao {
     public static final String UNICORN = "unicorn:own";
     /** The row of a player whose unicorn has come to them. */
     public static final String MET = "unicorn:met";
+    /** The row of its wings' colour. */
+    public static final String WINGS = "unicorn:wings";
 
     private final Database database;
     private final TokenDao tokens;
@@ -48,7 +51,7 @@ public final class DressDao {
 
     /** One player's rows. */
     public record Rows(Set<String> owned, Set<String> worn, Map<Goal, Long> goals, boolean unicorn,
-                       boolean met, WardrobePage page) {
+                       boolean met, WardrobePage page, long wings) {
     }
 
     /** Everything of {@code player}'s. */
@@ -60,13 +63,15 @@ public final class DressDao {
             Map<Goal, Long> goals = new LinkedHashMap<>();
             boolean unicorn = false;
             boolean met = false;
+            long wings = 0;
             WardrobePage page = WardrobePage.PRINCESS;
             try (PreparedStatement ps = c.prepareStatement(
                     "SELECT counter, value FROM player_counters WHERE player = ? AND (counter LIKE 'dressup:%'"
-                            + " OR counter IN (?, ?))")) {
+                            + " OR counter IN (?, ?, ?))")) {
                 ps.setString(1, player.toString());
                 ps.setString(2, UNICORN);
                 ps.setString(3, MET);
+                ps.setString(4, WINGS);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         String key = rs.getString(1);
@@ -75,6 +80,8 @@ public final class DressDao {
                             unicorn = value > 0;
                         } else if (key.equals(MET)) {
                             met = value > 0;
+                        } else if (key.equals(WINGS)) {
+                            wings = value;
                         } else if (key.equals(PAGE)) {
                             page = WardrobePage.of(value);
                         } else if (key.startsWith(OWN) && value > 0) {
@@ -90,7 +97,7 @@ public final class DressDao {
                     }
                 }
             }
-            return new Rows(owned, worn, goals, unicorn, met, page);
+            return new Rows(owned, worn, goals, unicorn, met, page, wings);
         }
     }
 
@@ -154,6 +161,7 @@ public final class DressDao {
             } else {
                 delete(c, player, UNICORN);
                 delete(c, player, MET); // a new one is a surprise again
+                delete(c, player, WINGS); // and white
             }
             return true;
         });
@@ -163,6 +171,18 @@ public final class DressDao {
     public void met(UUID player) throws SQLException {
         database.transaction(c -> {
             set(c, player, MET, 1);
+            return null;
+        });
+    }
+
+    /** The colour of {@code player}'s unicorn's wings from now on (0: the first white ones, which need no row). */
+    public void wings(UUID player, long colour) throws SQLException {
+        database.transaction(c -> {
+            if (colour == 0) {
+                delete(c, player, WINGS);
+            } else {
+                set(c, player, WINGS, colour);
+            }
             return null;
         });
     }

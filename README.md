@@ -511,7 +511,7 @@ spell or costume hurts anyone, breaks a block or helps in a game.
   or lost. Players without the server's pack see gold and dyed leather instead.
 - **The unicorn** costs 150 tokens in the Wardrobe. Right-click the Unicorn Horn (0.76.0: the Unicorn Flute; never used up) or type `/hcm unicorn`:
   it appears beside you, saddled, and only you can ride it. It can't be hurt. Its rider falls as on any horse: nothing up
-  to six blocks, hurt beyond that (`unicorn.soft_landing: true` takes falls away altogether). It trots off when you log
+  to six blocks, hurt beyond that (`unicorn.soft_landing: true` takes falls away altogether; since its wings, `unicorn.glide`, nobody falls off a unicorn any more). It trots off when you log
   off or go into a game, and doesn't come into the Clubhouse or the Hub.
 - **Admins:** `/hcm wand give <player>`, `unlock <player> <spell|all>`, `reset`, `status`; `/hcm wardrobe give|take <player>
   <piece|all>`, `list`, `status`; `/hcm unicorn give|take <player>`, `dismiss [player|all]`, `status`. Switches, prices

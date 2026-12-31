@@ -33,7 +33,7 @@ import java.util.zip.GZIPInputStream;
  * feed, the choreographer and the stage; the only one who knows all three. Reading and working out are done in the background,
  * and picked up here on the main thread.
  *
- * <p>Nobody watching: the clock stands still and the screen is taken down.
+ * <p>Nobody watching: the clock stands still, the screen is taken down and it is silent.
  */
 public final class FootballTv {
 
@@ -83,6 +83,7 @@ public final class FootballTv {
     private final Logger log;
     private final Path saved;
     private final Rosters rosters;
+    private final Sounds sounds;
     private final Reel reel = new Reel();
     private FootballFeed feed;
     /** The light and weather asked for, or null: as it was when the game began. */
@@ -109,21 +110,27 @@ public final class FootballTv {
     private boolean fresh;
     /** It goes on from the play before in a game that is on: then one sees all of it, how the ball is brought and they gather. */
     private boolean goesOn;
-    private TvStage stage;
+    private Screen stage;
+    /** How many times this play was begun, and whether it is only made anew with its numbers. */
+    private int round;
+    private boolean again;
+    /** Somebody has heard something of it: he must be told when it is over. */
+    private boolean heard;
 
     /**
      * @param background anything but the main thread
      * @param saved      a folder with games kept as files, {@code <id>.json} or {@code .json.gz}; need not be there
      */
-    public FootballTv(Executor background, Logger log, Path saved) {
-        this(background, log, saved, null);
+    public FootballTv(Executor background, Logger log, Path saved, Sounds sounds) {
+        this(background, log, saved, sounds, null);
     }
 
     /** @param rosters null: the feed's */
-    FootballTv(Executor background, Logger log, Path saved, Rosters rosters) {
+    FootballTv(Executor background, Logger log, Path saved, Sounds sounds, Rosters rosters) {
         this.background = background;
         this.log = log;
         this.saved = saved;
+        this.sounds = sounds;
         this.rosters = rosters != null ? rosters : FootballFeed::roster;
     }
 
@@ -210,6 +217,7 @@ public final class FootballTv {
         picture = null;
         ready = null;
         down();
+        silence();
     }
 
     /** The plugin or the room stops. */
@@ -228,12 +236,19 @@ public final class FootballTv {
         }
     }
 
+    private void silence() {
+        if (heard) {
+            sounds.hear(List.of(), null);
+            heard = false;
+        }
+    }
+
     // ---- every tick --------------------------------------------------------------------------------------------------
 
     /** A stage on a wall. */
     public interface Stages {
         /** @return null while it can't be put up (its chunk is not loaded) */
-        TvStage make();
+        Screen make();
     }
 
     /**
@@ -245,6 +260,7 @@ public final class FootballTv {
         look();
         if (ready == null || watching.isEmpty()) {
             down();
+            silence();
             return;
         }
         if (stage != null && !stage.alive()) {
@@ -253,12 +269,15 @@ public final class FootballTv {
         if (stage == null) {
             stage = stages.make();
             if (stage == null) {
+                silence();
                 return;
             }
             stage.raise(picture);
             fresh = true;
         }
         stage.viewers(watching);
+        heard = true;
+        sounds.hear(watching, stage.wall());
         if (!fresh && ++ticks < EVERY) {
             return;
         }
@@ -275,11 +294,16 @@ public final class FootballTv {
             // A play alone, or once more, begins where they break the huddle.
             double breaks = ready.show().breaksAt();
             at = !ready.play().kind().acted() ? -LEAD : goesOn || breaks <= 0 ? -LEAD_WALK : breaks;
+            round += again ? 0 : 1;
+            again = false;
+            at = sounds.begins(tape, index, ready.show(), at, round); // a little earlier when he needs the time before the snap
         }
         boolean cut = fresh;
         for (Cue c : ready.show().cues()) {
             cut |= c.what() == Cue.What.CUT && c.t() > at - EVERY / 20.0 && c.t() <= at;
         }
+        sounds.at(at);
+        picture.caption(sounds.words());
         picture.at(at);
         stage.draw(picture, cut ? 0 : GLIDE);
         fresh = false;
@@ -309,6 +333,15 @@ public final class FootballTv {
             working = false;
             if (m.wish == wish) {
                 if (m.ready != null) {
+                    boolean numbers = m.wish.by == 0 && !m.wish.from.isEmpty();
+                    boolean same = tape != null && tape.gameId().equals(m.tape.gameId()) && tape.plays().get(index).id().equals(m.tape.plays().get(m.index).id());
+                    if (!same) {
+                        round = 0;
+                    }
+                    again = numbers && same && round > 0;
+                    if (m.wish.by <= 0) {
+                        sounds.cut();
+                    }
                     boolean other = picture == null || tape == null || !tape.home().equals(m.tape.home()) || !tape.away().equals(m.tape.away());
                     game = m.wish.game;
                     tape = m.tape;

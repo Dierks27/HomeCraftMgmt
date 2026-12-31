@@ -303,7 +303,7 @@ public final class Choreographer {
         };
         Facts.Try by = play.facts().trying();
         if (by != null) {
-            p = p.with(new Facts("", Facts.Out.NO, by.blocked(), by.keeps(), false, by.men(), List.of(), by.snapper(), by.holder(), null));
+            p = p.with(new Facts("", Facts.Out.NO, by.blocked(), by.keeps(), false, by.men(), List.of(), by.snapper(), by.holder(), null, false));
         }
         return rehearsed(p, id, true);
     }

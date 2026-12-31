@@ -91,7 +91,8 @@ import java.util.zip.ZipFile;
  * repaints one; a drop-in item definition replaces the whole machine).
  *
  * <p><b>The Parlor's big screen</b> ({@link FootballArt}): a font of little footballers, grass and a crowd,
- * {@code assets/hcm/font/football.json} with its pictures (a PNG at the same path repaints a sheet).
+ * {@code assets/hcm/font/football.json} with its pictures (a PNG at the same path repaints a sheet), and the stadium with its
+ * announcer ({@link FootballSound}): {@code assets/hcm/sounds.json} and {@code assets/hcm/sounds/football} (an OGG does the same).
  *
  * <p>All on the main thread; a few hundred small files, the pictures painted once.
  */
@@ -170,6 +171,7 @@ public final class PackModels {
         out.putAll(CastleArt.files(owners, repainted)); // Rosebell Castle
         out.putAll(PeopleArt.files(owners, repainted)); // Santa, Lady Thimble and the others
         out.putAll(FootballArt.files(repainted)); // the letters of the Parlor's big screen
+        out.putAll(FootballSound.files(repainted)); // and what is to be heard there
         out.putAll(AngelArt.files(owners, repainted)); // snow angels
         return out;
     }
@@ -519,6 +521,9 @@ public final class PackModels {
             for (String path : FootballArt.leftOut(repainted)) { // the big screen's letters
                 Files.deleteIfExists(folder.resolve(path));
             }
+            for (String path : FootballSound.leftOut(repainted)) { // and its sounds
+                Files.deleteIfExists(folder.resolve(path));
+            }
             for (String path : AngelArt.leftOut(owners, repainted)) { // the snow angels'
                 Files.deleteIfExists(folder.resolve(path));
             }
@@ -635,6 +640,7 @@ public final class PackModels {
                 pictures.addAll(AngelArt.repaintedBy(paths)); // the snow angels (the same)
                 pictures.addAll(MachineArt.repaintedBy(paths)); // the machines (keyed by the pack path)
                 pictures.addAll(FootballArt.repaintedBy(paths)); // the big screen's letters (the same)
+                pictures.addAll(FootballSound.repaintedBy(paths)); // and its sounds
                 seen.put(name, new Seen(stamp, good, pictures));
                 out.addAll(good);
                 repaints.addAll(pictures);

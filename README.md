@@ -5736,14 +5736,16 @@ and keeps nothing. Tap the table (or `/hcm play holdem`) for three tables:
 ##### Real football on the big screen (owner only, Parlor only)
 
 One play of a real NFL game, acted out on the big wall over the sports bar by Minecraft players in football gear, again and
-again until you ask for another. Replays of whole games, live games, instant replay and sound come later.
+again until you ask for another, with the sound of the stadium and now and then a word from its announcer. Replays of whole
+games, live games and instant replay come later.
 
 - **Who sees it.** Only players who are in the Parlor and allowed there: nobody outside is ever sent any of it, and with
   nobody in there it is taken down. The command needs `hcm.football` (ops) as well as `hcm.games.admin` and
   `hcm.clubhouse.parlor`; anybody else gets the answer any unknown word gets, and no help or tab key tells of it.
 - **Commands**, all after `/hcm games clubhouse football`: `list [yyyymmdd]` (this week's games or a day's, without the
   scores of finished ones), `show <game> q3 7:51` (the play at that quarter and clock; when a second one has the same clock, as a kickoff after a touchdown, he says so), `show <game> [play number or a word
-  like touchdown, punt or timeout]`, `plays [from]`, `next`, `previous`, `sky <auto|day|sunset|night|rain|snow>`, `stop`.
+  like touchdown, punt or timeout]`, `plays [from]`, `next`, `previous`, `sky <auto|day|sunset|night|rain|snow>`,
+  `sound <on|off|0-100|test>`, `hank <on|off|more|less|normal>`, `stop`.
   `<game>` is its number in the list, a team that plays this week (`bengals` or `cin`) or ESPN's id. A game saved as
   `<id>.json.gz` in the plugin's `football` folder needs no internet, nor does a roster saved as `roster_<team id>.json`.
 - **What one sees.** The ball lies there, the huddle breaks, they walk to the line, a quiet moment, then the play (with
@@ -5757,6 +5759,26 @@ again until you ask for another. Replays of whole games, live games, instant rep
   Seven officials (arms up: touchdown or good kick; arms crossed: out of bounds; arms out: incomplete or missed), benches
   and crowd that jump when their side scores, orange stakes at the first down, a spike and a dance, the home team's flag
   after its touchdown, the wave in timeouts. The light is that of the hour the game was played at, unless you choose.
+- **Sound: the stadium.** A murmur under everything, restless before the snap, a roar for the home team's touchdown and a
+  groan for the guests', a few fans who came with them, boots, pads and the officials' whistles, all when one sees it and never
+  before. On the downs that matter the house holds its breath while its own team has the ball, and is as loud as it can be
+  against the guests. When a play is shown again the crowd gets smaller each time.
+- **Sound: Hank "Whistle" Dugan**, the announcer, on an old microphone. He says good evening, calls the touchdowns, and
+  otherwise takes breathers: about one play in six in the first game of an evening, one in eight in the second, one in ten in
+  the third. No line twice in an evening (only the short touchdown calls come back), never over the snap, never what one has
+  not seen yet, nothing when a play is shown again, and no jokes when somebody was hurt. A low whistle comes before his word only on the
+  really big ones. What he says stands under the picture while he says it.
+- **Louder, softer, off.** `sound 40` for everybody (it starts at 70), `sound off` for silence, `hank less` or `hank off` for him
+  alone. Everybody can also turn it down for himself in the game's own sound options: the stadium is on the *Jukebox/Note
+  Blocks* slider, Hank on *Voice/Speech*. It comes from the screen, so it is louder on the bar stools than by the door.
+  `sound test` lets whoever is in the Parlor hear the crowd and a touchdown without a play. It needs the server's resource
+  pack; without it (and on Bedrock) one only reads him. How it is set, and what he has said, outlives a restart; an evening
+  ends when nobody has watched for three hours.
+- **Who hears it.** The same as see it: it is sent to each player in the Parlor by himself and stops at once when he leaves, with
+  `stop`, and when the room closes.
+- **Where the sounds come from.** Hank is an artificial voice: nobody real speaks or was copied, and his lines are our own.
+  See [the credits](#credits). An `.ogg` of your own at `assets/hcm/sounds/football/<name>.ogg` in a drop-in of CraftBridge's
+  pack replaces ours.
 - **What is real.** Where the ball was snapped, caught and stopped, who had it, the score, clock and down. How the
   twenty-two men move is acted out, and for the men the scorers don't name, so is who they are: men of that team who play
   such a place.
@@ -8277,6 +8299,18 @@ src/main/resources/
   config.yml
   web/index.html               the dashboard page (asks for the feed token on a 401)
 ```
+
+## Credits
+
+The sounds of the Parlor's big screen:
+
+- The crowd: recordings by Joseph Sardin, [BigSoundBank](https://bigsoundbank.com), CC0 1.0 (public domain), cut, layered and
+  faded anew.
+- The announcer Hank "Whistle" Dugan: an artificial voice, made with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
+  (Apache License 2.0) and [Chatterbox](https://github.com/resemble-ai/chatterbox) by Resemble AI (MIT License). He is nobody
+  real, and nobody's voice was copied; his lines are our own. A recording from 1934 was measured for the colour of its
+  microphone; nothing of it is in any file.
+- The whistles, the pads, the kicks and the catches are made by us.
 
 ## License
 

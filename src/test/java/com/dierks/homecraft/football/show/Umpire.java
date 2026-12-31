@@ -89,7 +89,8 @@ final class Umpire {
                 say(wrong, p, end, "not one touchdown is called");
             }
         } else if (told(p)) {
-            double off = p.safety() ? 1.2 : 0.35;
+            // Who kneels goes down right where he has got the ball, a little behind the spot they give him.
+            double off = p.kind() == Play.Kind.KNEEL ? 4 : p.safety() ? 1.2 : 0.35;
             if (Math.abs(f.ballX - p.x1()) > off) {
                 say(wrong, p, end, "the ball ends at " + f.ballX + " and not at " + p.x1());
             }

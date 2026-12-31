@@ -833,6 +833,7 @@ public final class Picture {
             case WRAPPING -> Pose.WRAP;
             case THROWING -> thrown(t) ? Pose.THROW : Pose.AIM;
             case GIVING -> Pose.GIVE;
+            case CLAPPING -> Math.floorMod((int) (t * 6.5), 2) == 0 ? Pose.BLOCK0 : Pose.READY; // all of them at once
             case KICKING -> happened(Cue.What.KICK, t) ? Pose.KICK : Pose.SWING;
             case CATCHING -> Pose.CATCH;
             case FALLING -> Pose.FALL;

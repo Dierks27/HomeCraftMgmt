@@ -157,7 +157,7 @@ public final class FootballArt {
     public static final char BACK_SKY = '\uE7F5';
     /** What a referee ever does; both arms up is a touchdown, or a good kick. */
     public static final List<Pose> REFEREE = List.of(Pose.STAND, Pose.RUN0, Pose.RUN1, Pose.RUN2, Pose.RUN3, Pose.RUN4,
-            Pose.BACK0, Pose.BACK1, Pose.BACK2, Pose.JOY0, Pose.THROW, Pose.WIDE, Pose.CROSS, Pose.POINT);
+            Pose.BACK0, Pose.BACK1, Pose.BACK2, Pose.JOY0, Pose.THROW, Pose.WIDE, Pose.CROSS, Pose.POINT, Pose.KNEE);
     /** The bench's letters are this many pixels high. */
     public static final int BENCH_HIGH = 36;
     /** And this many wide: a yard. */

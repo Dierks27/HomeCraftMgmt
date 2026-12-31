@@ -130,7 +130,9 @@ final class Referees {
                 face[i] += ours || cut || k == 0 ? turn : Math.max(-TURNS * STEP, Math.min(TURNS * STEP, turn * 0.5));
                 ways.put(i, k, face[i], face[i]);
                 tells[i][k] = -1;
-                pose[i][k] = (byte) (runs ? Pose.run(run[i]) : ours && f.officialBody[i] == Body.THROWING ? Pose.THROW : Pose.STAND).ordinal();
+                boolean back = runs && ours && Math.cos(way - Math.atan2(nz - pz, nx - px)) < -0.2; // away from the ball he has put down
+                pose[i][k] = (byte) (back ? Pose.back(run[i]) : runs ? Pose.run(run[i]) : !ours ? Pose.STAND : f.officialBody[i] == Body.THROWING ? Pose.THROW
+                        : f.officialBody[i] == Body.RISING ? Pose.KNEE : Pose.STAND).ordinal();
                 if (says[i] >= 0 && !runs) {
                     arms(i, k, Pose.values()[says[i]]);
                 }

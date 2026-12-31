@@ -350,12 +350,17 @@ final class Drill {
     /** Between two plays: they stand where the last scene left them, and go past each other a little closer. */
     private boolean walking;
 
+    /** Nobody inside anybody where they stand now. */
+    void spread() {
+        settle(400, 0.01, null, null);
+    }
+
     /** Plays it out until it is over. */
     void play(boolean betweenPlays) {
         walking = betweenPlays;
         Arrays.fill(blockedBy, -1);
         if (!walking) {
-            settle(400, 0.01, null, null);
+            spread();
         }
         Arrays.fill(vu, 0);
         Arrays.fill(vr, 0);

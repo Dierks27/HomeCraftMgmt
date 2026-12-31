@@ -45,7 +45,10 @@ public final class Choreographer {
         return idle(play, before);
     }
 
-    /** Everybody lines up for the next play and waits, before it is known: at x, with this team having the ball. */
+    /**
+     * The next play is not known yet: the ball is brought to x, the team that has it comes together in its huddle and stays there.
+     * The real play then begins with the huddle, and they break it.
+     */
     public static Show waiting(Side offense, double x, Stance before) {
         Play next = bare("waiting" + Math.round(x), offense, Kind.RUN, x, x, Side.NONE, 0, false, "");
         Director director = new Director(next, seed(next.id()), false);
@@ -84,45 +87,100 @@ public final class Choreographer {
 
     private static final int TAKES = 6;
 
+    /** From the last man set to the snap, seconds: so long at least, and up to so much more. In a hurry it is less. */
+    private static final double PAUSE = 1.25;
+    private static final double LONGER = 1.2;
+    private static final double SHORT_PAUSE = 0.85;
+
+    /** So long nobody moves before the ball is snapped: long enough to see who stands where, and to read the down. */
+    private static double pause(Play play, Gather.Way way, boolean point) {
+        double chance = (seed(play.id() + "pause") >>> 40) / (double) (1 << 24);
+        return way == Gather.Way.HURRY ? SHORT_PAUSE + 0.25 * chance : PAUSE + LONGER * (point ? 0.3 : 1) * chance * chance;
+    }
+
+    private static Gather.Way way(Play play, Director to, Stance before) {
+        if (to.role[9].crew() == 2 || to.role[10].crew() == 2) {
+            return Gather.Way.ON;
+        }
+        String text = play.text() == null ? "" : play.text().toLowerCase(Locale.ROOT);
+        return play.kind() == Kind.SPIKE || text.contains("no huddle") || before != null && before.clockRuns && late(play) ? Gather.Way.HURRY
+                : Gather.Way.HUDDLE;
+    }
+
+    /** The last two minutes of a half, and whoever has the ball has no time to lose. */
+    private static boolean late(Play play) {
+        if (play.kind() == Kind.KNEEL || play.quarter() != 2 && play.quarter() != 4 || play.clock() == null
+                || !play.clock().matches("(0?[01]:|:)\\d\\d|0?2:00")) {
+            return false;
+        }
+        int ahead = (play.homeScore() - play.awayScore()) * play.offense().way();
+        return play.quarter() == 2 || ahead <= (play.td() == play.offense() ? 8 : 0);
+    }
+
+    /** Does the clock go on after it? */
+    private static boolean clockRuns(Play play) {
+        return (play.kind() == Kind.RUN || play.kind() == Kind.PASS || play.kind() == Kind.SACK) && play.td() == Side.NONE && !play.turnover()
+                && !play.safety() && !new Words(play).out;
+    }
+
     private static Show scenes(Play play, Director director, Stance before, boolean snaps) {
         Side ours = play.offense() == Side.NONE ? Side.HOME : play.offense();
         int[] man = Gather.places(director, ours, before);
         String[] named = Gather.named(director, man, before);
         List<Show.Act> acts = new ArrayList<>();
         List<Cue> cues = new ArrayList<>();
-        double from = 0;
-        Show.Act jog = before == null ? null : jog(before, director, man, named, ours, cues);
-        if (jog != null) {
-            acts.add(jog);
-            from = jog.length();
-        } else {
+        Gather.Way way = snaps ? way(play, director, before) : Gather.Way.WAIT;
+        // (When one of them goes in motion the others are still for longer than that anyway.)
+        double still = !snaps ? 0 : director.snap > Director.LINED_UP ? 0.3 : pause(play, way, false) - Director.LINED_UP;
+        Gather.Walk walk = before == null || tooFar(before, director, man, ours) ? null
+                : Gather.walk(before, director, man, ours, way, still, named, cues);
+        if (walk == null) {
             cues.add(new Cue(0, Cue.What.CUT, -1, play.x0(), 0));
+            walk = Gather.walk(null, director, man, ours, way, still, named, cues);
         }
-        Show.Act main = act(director, man, named, ours, from);
-        if (jog != null) {
-            goOn(jog, main);
+        double from = 0;
+        if (walk != null) {
+            acts.add(walk.act());
+            from = walk.act().length();
         }
-        acts.add(main);
-        cues(director, man, ours, from, cues);
-        double snapAt = snaps ? from + director.snap : from + main.length();
+        if (walk == null || snaps) {
+            Show.Act main = act(director, man, named, ours, from);
+            if (walk != null) {
+                goOn(walk.act(), main);
+            }
+            acts.add(main);
+            cues(director, man, ours, from, cues);
+        }
+        double breaks = walk == null ? 0 : walk.breaks();
+        double over = acts.getLast().from() + acts.getLast().length();
+        double snapAt = snaps ? from + director.snap : over;
         double extraAt = -1;
         if (snaps && play.xp() != null && play.xp() != Extra.NONE && play.td() != Side.NONE) {
             Side scorer = play.td();
             Director point = extra(play, scorer);
-            extraAt = from + main.length();
+            extraAt = over;
             Stance left = new Show(acts, cues, snapAt, -1, ours).end();
             int[] who = Gather.places(point, scorer, left);
             named = Gather.named(point, who, left);
             cues.add(new Cue(extraAt, Cue.What.CUT, -1, scorer == Side.HOME ? 85 : 15, 0));
-            acts.add(act(point, who, named, scorer, extraAt));
-            cues(point, who, scorer, extraAt, cues);
+            // They come on from a few steps off, and it has its moment of quiet too.
+            Gather.Walk on = Gather.walk(null, point, who, scorer, Gather.Way.ON, pause(play, Gather.Way.ON, true) - Director.LINED_UP, named, cues);
+            double starts = extraAt;
+            Show.Act kick = act(point, who, named, scorer, starts + (on == null ? 0 : on.act().length()));
+            if (on != null) {
+                goOn(on.act(), kick);
+                acts.add(on.act().at(starts));
+                starts = kick.from();
+            }
+            acts.add(kick);
+            cues(point, who, scorer, starts, cues);
             ours = scorer;
         }
-        return new Show(acts, cues, snapAt, extraAt, ours);
+        return new Show(acts, cues, breaks, snapAt, extraAt, ours, snaps && clockRuns(play));
     }
 
-    /** The walk from where they stood to the line-up while the officials bring the ball there, or null when that is too far. */
-    private static Show.Act jog(Stance before, Director to, int[] man, String[] named, Side ours, List<Cue> cues) {
+    /** Is it too far to walk from where they stood to the line-up, or for the officials to bring the ball? */
+    private static boolean tooFar(Stance before, Director to, int[] man, Side ours) {
         double most = 0;
         double sum = 0;
         for (int i = 0; i < Show.MEN; i++) {
@@ -132,10 +190,7 @@ public final class Choreographer {
         }
         Drill.Balls ball = to.ballTrack();
         double carried = Math.hypot(before.ballX - Gather.x(ours, ball.u()[0]), before.ballZ - Gather.z(ours, ball.r()[0]));
-        if (most > FARTHEST || sum / Show.MEN > AVERAGE || carried > BALL) {
-            return null;
-        }
-        return Gather.jog(before, to, man, ours, most, named, cues);
+        return most > FARTHEST || sum / Show.MEN > AVERAGE || carried > BALL;
     }
 
     /** The officials may still be on their way when the play begins: they go on from where they are. */

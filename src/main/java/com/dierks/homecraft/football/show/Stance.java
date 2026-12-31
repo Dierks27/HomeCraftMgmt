@@ -23,6 +23,8 @@ public final class Stance {
     double ballZ;
     double ballY;
     Side offense = Side.NONE;
+    /** Does the clock of the game go on? Then in the last minutes nobody has time for a huddle. */
+    boolean clockRuns;
 
     Stance() {
     }

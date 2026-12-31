@@ -33,10 +33,13 @@ final class Director {
     private static final double HASH = 3.08;
     private static final double RUN = 8.0;
 
+    /** So long every scene begins with everybody at the line, seconds. */
+    static final double LINED_UP = 0.8;
+
     final Drill d = new Drill();
     final Role[] role = new Role[Drill.MEN];
     /** When the ball is snapped or kicked off, from the scene's beginning. */
-    double snap = 0.8;
+    double snap = LINED_UP;
 
     private final Play p;
     private final Words w;
@@ -836,6 +839,9 @@ final class Director {
             br = r0 + side * 0.35;
             len = Math.hypot(bu - u0, br - r0) + Math.hypot(cu - bu, cr - br);
         }
+        if (m == RB && Math.abs(r0 - hash) < 1) {
+            return aroundHim(u0, r0, bu, br, cu, cr, when);
+        }
         double wait = clamp(time - len / 5.0, 0, 1.3);
         double t0 = snap + 0.05 + wait;
         double t1 = t0 + (when - t0) * clamp((Math.hypot(bu - u0, br - r0) + 1) / (len + 1), 0.12, 0.9);
@@ -846,6 +852,25 @@ final class Director {
         double on = Math.min(3, f * 0.6);
         return new Path(new double[]{t0, t1, when, when + 0.45}, new double[]{u0, bu, cu, clamp(cu + fu / f * on, -9, 109)},
                 new double[]{r0, br, cr, clamp(cr + fr / f * on, -26, 26)}, 4, 0, 0);
+    }
+
+    /** The back stands right behind a passer who comes back from his center: first aside, or he would run him down. */
+    private Path aroundHim(double u0, double r0, double bu, double br, double cu, double cr, double when) {
+        double side = cr >= hash ? 1 : -1;
+        double au = u0 + 1.4;
+        double ar = r0 + side * 2.6;
+        double[] us = {u0, au, Math.max(bu, los - 2), cu};
+        double[] rs = {r0, ar, Math.abs(br - hash) < 3 ? hash + side * 3 : br, cr};
+        double[] ts = {snap + 0.05, 0, 0, when};
+        double len = 0;
+        for (int k = 1; k < 4; k++) {
+            len += Math.hypot(us[k] - us[k - 1], rs[k] - rs[k - 1]);
+            ts[k] = len;
+        }
+        for (int k = 1; k < 4; k++) {
+            ts[k] = ts[0] + (when - ts[0]) * ts[k] / len;
+        }
+        return new Path(ts, us, rs, 4, 0, 0);
     }
 
     /** Lines him up so deep that he can be at that spot in so many seconds, and the other safety not far from as deep. */
@@ -935,13 +960,12 @@ final class Director {
         put(8, -UNDER - 0.9, -2, Role.RUNNING_BACK);
         put(RB, -UNDER - 0.9, 2, Role.RUNNING_BACK);
         wide(7, -11, hash, Role.RECEIVER);
-        double spot = Math.min(x1, los - 0.6);
+        // Down right there, where he has got it, and nobody runs at anybody. (Only before his own goal line he goes to the spot,
+        // or it would look like a safety.)
+        double spot = d.u[QB] < 1 ? Math.min(x1, los - 0.6) : d.u[QB];
         snapTo(QB, HANDED, () -> {
             for (int i = 0; i < 22; i++) {
                 d.move[i] = Moves.hold();
-            }
-            for (int i = 0; i < 5; i++) {
-                d.move[i] = Moves.go(los + 0.6, d.r[i], 2.6);
             }
         });
         d.at(snap + HANDED + 0.03, () -> {
@@ -952,24 +976,45 @@ final class Director {
 
     private void spike() {
         scrimmage(false, false, 1);
+        // One quick step back, he stands, the arm goes up, and down with it before his feet. His line stays where it is, up from
+        // its stance, and nobody comes near him.
+        double feet = los - 5.1;
+        double up = snap + 0.55;
+        double down = snap + 1;
+        Move him = (dr, i, t) -> {
+            if (t < up) {
+                dr.run(i, feet, hash, 4);
+            } else {
+                dr.stop(i);
+            }
+            dr.look(i, los, hash);
+            dr.facing(i, 4);
+            dr.pushOff(i, 26);
+            dr.give(i, 0.03);
+            dr.body[i] = t > up - 0.05 && t < down + 0.55 ? Body.THROWING : null;
+        };
         snapTo(QB, HANDED, () -> {
-            protect(QB, false);
             routes(-1, null, 0);
-            d.move[QB] = (dr, i, t) -> {
-                dr.run(i, los - 4.6, hash, 3);
-                dr.look(i, los, hash);
-                dr.body[i] = t > snap + 0.5 ? Body.THROWING : null;
-            };
+            int[] rush = {11, 12, 13, 14};
+            int[] block = {3, 1, 2, 4};
+            for (int k = 0; k < 4; k++) {
+                d.move[block[k]] = Moves.block(rush[k], QB, 0, 0.8, 1.5);
+                d.move[rush[k]] = Moves.rush(QB, 3, 0.4, 3.5, 0);
+            }
+            d.move[0] = Moves.hold();
+            d.move[RB] = Moves.hold();
+            d.move[QB] = him;
         });
         d.at(snap + HANDED, () -> next(QB));
-        d.at(snap + 0.75, () -> {
+        d.at(down, () -> {
             d.mark(What.THROW, QB, d.u[QB], d.r[QB]);
-            d.leg(Ball.FLY, -1, d.u[QB] + 1, hash, 0.15, 0, "");
+            d.leg(Ball.FLY, -1, los - 4.1, hash, 0.15, 0, "");
         });
-        d.at(snap + 0.95, () -> {
-            d.mark(What.INCOMPLETE, QB, los - 3.2, hash);
-            d.leg(Ball.LOOSE, -1, los - 2.4, hash + 1.2, 0.15, 1.1, "");
-            whistle(los - 2, hash, 1.5);
+        d.at(down + 0.15, () -> {
+            d.mark(What.INCOMPLETE, QB, los - 4.1, hash);
+            d.leg(Ball.LOOSE, -1, los - 3.7, hash + 1.9, 0.15, 2.2, "");
+            whistle(los - 3.7, hash, 1.5);
+            d.move[QB] = Moves.then(him, down + 0.55, d.move[QB]);
         });
     }
 

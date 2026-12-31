@@ -118,7 +118,7 @@ final class ThimbleArt {
             case 'C' -> mix(SKIN, 0xF2756C, 0.28);
             case 'N' -> 0xFFE2CC;
             case 'n' -> 0xF1BE9E;
-            case 'u' -> 0xF0C2A2;
+            case 'u' -> mix(SKIN, 0xF2756C, 0.12); // a breath of rose: anything brown there is a bag under her eye
             case 'm' -> mix(0xD86F6C, SKIN, 0.12);
             case 'M' -> mix(0xD86F6C, SKIN, 0.5);
             case 'j' -> 0x8ED6CB;

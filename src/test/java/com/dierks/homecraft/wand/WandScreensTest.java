@@ -39,7 +39,8 @@ class WandScreensTest {
             assertTrue(used.add(extra), "nothing sits on anything else: " + extra);
         }
         assertEquals(WandScreens.RING.length, new HashSet<>(List.of(box(WandScreens.RING))).size());
-        assertEquals(Spell.values().length + 1, WandScreens.RING.length, "the spells and the School's door");
+        assertEquals(Spell.values().length, WandScreens.RING.length, "the ring is full of spells");
+        assertEquals(WandScreens.HEAD, WandScreens.schoolSlot(), "and the School's door is where its picture is");
         assertEquals(11, WandScreens.ringSlot(Spell.SPARKLE), "the first spell is top left, where she looks first");
         assertEquals(12, WandScreens.ringSlot(Spell.BUBBLES));
         // a ring: each tile is next to the one before (clockwise), and the last is next to the first

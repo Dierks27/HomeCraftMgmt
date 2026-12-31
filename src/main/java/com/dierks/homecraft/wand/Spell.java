@@ -12,8 +12,8 @@ import java.util.Locale;
  * None places a block, hurts anything, helps in a fight or works in an HCM game.
  *
  * <p>Lilah is four and can't read, so a spell is its picture ({@code pack.WandArt}: {@code hcm:wand_<id>}), its colour
- * and its one symbol on the action bar. The order here is the order of the Spell School: the first two are known from
- * the start, each of the others is learned by its little picture quest ({@link Quest}), one at a time.
+ * and its one symbol on the action bar. The order here is the order of the Spell School: three are known from the start
+ * (Sparkle, Bubbles and Dance), each of the others is learned by its little picture quest ({@link Quest}), one at a time.
  *
  * <p>A spell is stored by its {@link #id()} (what a player has learned) and its {@link #number()} (the one chosen); both
  * stay as they are for good. A new spell goes at the end with the next number.
@@ -56,7 +56,12 @@ public enum Spell {
             Quest.cast("happy_hop", 5)),
     /** An animal, or she herself, is a giant for a little while. */
     GIANT("giant", 13, "Giant", "\u25B2", "&4", 0xE0453A, Touch.SIZE, 5.0, Material.RED_MUSHROOM,
-            Quest.cast("tiny", 5));
+            Quest.cast("tiny", 5)),
+    /**
+     * One animal, any animal, dances for a little while, a dance of its own kind ({@link Dance}). Known from the start
+     * although it came last: whoever has a wand has it at once, wherever they are in the School.
+     */
+    DANCE("dance", 14, "Dance", "\u266A", "&3", 0x2FC9BC, Touch.ANIMAL, 1.5, Material.NOTE_BLOCK, null);
 
     /** What a spell changes, which decides what it has to ask first ({@link WandRules}). */
     public enum Touch {
@@ -64,7 +69,7 @@ public enum Spell {
         NOTHING,
         /** The caster only (a hop, a slow fall). */
         SELF,
-        /** An animal, for a little while (a sheep's colour): only where the caster could build. */
+        /** An animal, for a little while (a sheep's colour, a dance): only where the caster could build. */
         ANIMAL,
         /** An animal's or the caster's size, for a little while: an animal only where the caster could build. */
         SIZE,

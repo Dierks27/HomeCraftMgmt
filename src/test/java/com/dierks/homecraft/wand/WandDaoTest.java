@@ -69,7 +69,7 @@ class WandDaoTest {
     @Test
     void aPlayerWithNothingStoredHasANewBook() throws Exception {
         WandBook book = dao.book(UUID.randomUUID());
-        assertEquals(List.of(Spell.SPARKLE, Spell.BUBBLES), book.known(ALL));
+        assertEquals(List.of(Spell.SPARKLE, Spell.BUBBLES, Spell.DANCE), book.known(ALL));
         assertSame(Spell.BLOOM, book.next(ALL));
         assertEquals(Map.of(), dao.load(UUID.randomUUID()));
     }
@@ -130,7 +130,8 @@ class WandDaoTest {
         assertEquals(Map.of(), dao.load(lilah));
         assertEquals(3, count(lilah), "the rest of her counters are untouched");
         WandBook book = dao.book(lilah);
-        assertEquals(List.of(Spell.SPARKLE, Spell.BUBBLES), book.known(ALL), "back to the two starting spells");
+        assertEquals(List.of(Spell.SPARKLE, Spell.BUBBLES, Spell.DANCE), book.known(ALL),
+                "back to the starting spells");
         assertTrue(dao.book(dad).knows(Spell.FLOAT), "and nobody else's book changed");
         assertEquals(0, dao.reset(lilah), "nothing left to forget");
     }

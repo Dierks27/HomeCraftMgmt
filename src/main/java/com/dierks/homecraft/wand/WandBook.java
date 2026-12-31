@@ -14,6 +14,10 @@ import java.util.function.Predicate;
  * spell their wand casts. Pure: {@link WandDao} keeps it ({@code player_counters}, under {@value #PREFIX}), and
  * {@link WandService} holds one for each player who has a wand in their hands.
  *
+ * <p><b>A spell known from the start that came later</b> ({@link #ADDED}) is everybody's at once, so nothing would ever
+ * tell a player that it is there: it is shown to each of them one time ({@link #surprise}), and its learned mark is
+ * what says that it was.
+ *
  * <p><b>The Spell School</b> is one quest at a time, in the catalog's order ({@link Spell}): the {@link #next} spell is
  * the first one not learned yet (leaving out any switched off), and only its quest counts. A spell learned out of turn
  * (an admin's {@code /hcm wand unlock}) just stops being next. A quest that asks for a spell that is switched off can't
@@ -25,6 +29,9 @@ public final class WandBook {
     public static final String PREFIX = "wand:";
     /** The chosen spell's {@link Spell#number()}. */
     public static final String SELECTED = PREFIX + "spell";
+
+    /** The spells known from the start that weren't there from the start of the wand. */
+    static final List<Spell> ADDED = List.of(Spell.DANCE);
 
     /** A learned spell's mark (1). */
     public static String learnedKey(Spell spell) {
@@ -47,6 +54,8 @@ public final class WandBook {
     }
 
     private final EnumSet<Spell> learned = EnumSet.noneOf(Spell.class);
+    /** The {@link #ADDED} spells this player has met. */
+    private final EnumSet<Spell> met = EnumSet.noneOf(Spell.class);
     private final EnumMap<Spell, Integer> progress = new EnumMap<>(Spell.class);
     private Spell selected;
 
@@ -65,6 +74,7 @@ public final class WandBook {
             Long mark = counters.get(learnedKey(s));
             if (mark != null && mark > 0) {
                 book.learned.add(s);
+                book.met.add(s);
             }
             Long done = counters.get(questKey(s));
             if (done != null && done > 0 && s.quest() != null) {
@@ -74,6 +84,21 @@ public final class WandBook {
         Long chosen = counters.get(SELECTED);
         book.selected = chosen == null ? null : Spell.byNumber(chosen);
         return book;
+    }
+
+    /** A spell that is this player's and that they have never been shown, or null. */
+    public Spell surprise(Predicate<Spell> on) {
+        for (Spell s : ADDED) {
+            if (!met.contains(s) && on.test(s)) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    /** {@code spell} was shown to them, or they found it themselves; true the first time. */
+    public boolean meet(Spell spell) {
+        return ADDED.contains(spell) && met.add(spell);
     }
 
     /** Whether {@code spell} is learned (a starting spell always is). */

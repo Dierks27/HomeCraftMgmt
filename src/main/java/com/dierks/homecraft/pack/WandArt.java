@@ -98,6 +98,7 @@ public final class WandArt {
         put(Spell.RAINBOW.picture(), WandArt::rainbow, null);
         put(Spell.TINY.picture(), WandArt::tiny, null);
         put(Spell.GIANT.picture(), WandArt::giant, null);
+        put(Spell.DANCE.picture(), WandArt::dance, WandArt::danceGlitter);
         for (Spell s : Spell.values()) {
             if (!PAINTERS.containsKey(s.picture())) {
                 throw new IllegalStateException("no picture for the spell " + s.id());
@@ -497,6 +498,38 @@ public final class WandArt {
 
     private static void giant(Paint p) {
         mushroom(p, 16, 30, 14.5, 28, 0xE0453A);
+    }
+
+    /** A baby chick on one leg, wings out and one foot kicked up, and a note to each side of it. */
+    private static void dance(Paint p) {
+        int down = 0xFFDD4A;
+        int beak = 0xFF9430;
+        p.fill(line(14.5, 25, 13, 30, 1.9), beak); // the leg it stands on
+        p.fill(line(11, 30, 15.5, 30, 1.7), beak);
+        p.fill(line(20, 24, 25.5, 25.5, 1.9), beak); // the leg it kicks
+        p.fill(line(25.5, 23.2, 26, 27, 1.7), beak);
+        p.fill(ellipse(7.6, 17.4, 4.6, 2.3), shade(down, 0.84)); // the wings, out
+        p.fill(ellipse(25.2, 14.8, 4.6, 2.3), shade(down, 0.84));
+        p.fill(ellipse(16.5, 19, 8, 7), down); // the body
+        p.fill(ellipse(17, 21, 5, 4), 0xFFEFA0);
+        p.fill(circle(15, 9.6, 6.2), down); // the head, on one side
+        p.fill(line(14.6, 4, 13.2, 1.6, 1.5), down); // a tuft
+        p.fill(poly(10.6, 9.6, 10.6, 13, 6.8, 11.4), beak);
+        p.fill(rect(11, 7, 13, 10), 0x3A2A2A); // big eyes
+        p.fill(rect(16, 7, 18, 10), 0x3A2A2A);
+        p.fill(rect(17, 11, 19, 13), 0xFFB08A); // a cheek
+        int note = 0x2FC9BC;
+        p.fill(circle(25, 8.6, 2.1), note); // a note to its right
+        p.fill(line(26.6, 8.6, 26.6, 1.8, 1.5), note);
+        p.fill(line(26.6, 2.2, 30, 4.2, 1.7), note);
+        p.fill(circle(3.6, 27, 2.1), 0xFF6FA8); // and one to its left
+        p.fill(line(5.2, 27, 5.2, 20.6, 1.5), 0xFF6FA8);
+        p.fill(line(5.2, 21, 8.2, 22.6, 1.7), 0xFF6FA8);
+    }
+
+    private static void danceGlitter(Paint p) {
+        p.dot(11, 7, WHITE); // a glint in each eye
+        p.dot(16, 7, WHITE);
     }
 
     // ---- the Spell School's own ----------------------------------------------------------------------------------

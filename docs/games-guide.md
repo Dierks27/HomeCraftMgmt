@@ -1926,6 +1926,14 @@ A dance or a tea party that everybody has walked away from goes to sleep, and is
 - A water bucket washes them white again. The bucket stays full. Rainbow wings take two clicks, so that one by mistake does nothing. Get off first: from its back a bucket is only a bucket.
 - The colour stays for good. Only a unicorn's own rider can dye its wings; somebody else can hand them the dye.
 
+### The Magic Wand
+
+- Made at a crafting table from a stick, an amethyst shard and glow berries. It is for home: in the castle, the Clubhouse and the games it rests.
+- Point and right-click to cast the chosen spell. **F** (swap hands) opens the spell wheel, all pictures: tap one to choose it.
+- There are 14 spells. Sparkle, Bubbles and Dance are known from the start; the Spell School (the purple book in the wheel) teaches the other 11, each for a small task shown in pictures.
+- **Dance** (the picture of the chick on one leg): point at an animal and it dances for about 16 seconds, to one of seven short silly tunes. It turns round to you first. Every kind has 17 to 25 moves of its own, the little ones too, and each cast mixes a new dance out of them, so no two are alike; keep the button down and it dances on and on; about one in ten has a surprise in it (a chick that says moo, a pig that floats). Several at once keep time with each other, and now and then all do the same move together. Then it is an ordinary animal again, on its own spot. Nothing about it can hurt an animal.
+- With Dance on the wand a click on your own horse makes it dance. To ride, take another hot bar slot, then click the horse.
+
 ### For the grown-up who runs it
 
 `/hcm games castle story [player]` (admin) tells how it went: the last six visits in plain lines (which games were begun, which were finished, and where the others stopped), and then for each game how often it was begun and finished and where most stop. It remembers the last 40 visits. Players never see it. `/hcm games castle status` has the last visit in one line, and `/hcm games castle level <player> <tea|ball|tiara> [easy|normal|hard]` sets how hard a game is.

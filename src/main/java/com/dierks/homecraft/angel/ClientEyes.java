@@ -19,8 +19,9 @@ import java.util.UUID;
  * The two packets of {@link AwayCamera}, made by name because Bukkit has neither for somebody who isn't a spectator: "look
  * through this entity", and the byte of an entity's flags with the "invisible" one set, about the player to the player alone,
  * so that their own hand isn't in the picture. Only their own client ever hears it; the server's player stays as they are.
+ * (An emote's figure stands in somebody's place the same way, for each viewer alone: {@link #seen}.)
  */
-final class ClientEyes implements AwayCamera.Client<Entity> {
+public final class ClientEyes implements AwayCamera.Client<Entity> {
 
     private static final String GAME = "net.minecraft.network.protocol.game.";
     private static final byte UNSEEN = 0x20;
@@ -88,10 +89,7 @@ final class ClientEyes implements AwayCamera.Client<Entity> {
         if (p == null) {
             return;
         }
-        find(p);
-        byte flags = flags(handle.invoke(p));
-        Object told = value.newInstance(0, bytes, shown ? flags : (byte) (flags | UNSEEN));
-        send(p, data.newInstance(p.getEntityId(), List.of(told)));
+        seen(p, p, shown);
         // what they hold is drawn without the hand as well. Their client alone is told that it is empty, and then all of it
         // again; a creative client would make it real, so there it stays in the picture
         if (shown) {
@@ -102,9 +100,17 @@ final class ClientEyes implements AwayCamera.Client<Entity> {
         }
     }
 
-    /** The player's own flags now (on fire, sneaking, ...): the first of what the server tells about any entity. */
-    private static byte flags(Object player) throws ReflectiveOperationException {
-        Object all = player.getClass().getMethod("getEntityData").invoke(player);
+    /** Tell {@code viewer} alone that {@code who} is invisible, or as they really are. */
+    public void seen(Player viewer, Entity who, boolean shown) throws ReflectiveOperationException {
+        find(viewer);
+        byte flags = flags(who.getClass().getMethod("getHandle").invoke(who));
+        Object told = value.newInstance(0, bytes, shown ? flags : (byte) (flags | UNSEEN));
+        send(viewer, data.newInstance(who.getEntityId(), List.of(told)));
+    }
+
+    /** An entity's own flags now (on fire, sneaking, ...): the first of what the server tells about any entity. */
+    private static byte flags(Object entity) throws ReflectiveOperationException {
+        Object all = entity.getClass().getMethod("getEntityData").invoke(entity);
         Method values;
         try {
             values = all.getClass().getMethod("packAll");

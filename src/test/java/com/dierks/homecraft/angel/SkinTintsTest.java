@@ -103,4 +103,26 @@ class SkinTintsTest {
         assertFalse(Skin.fits(clear(64, 63)));
         assertFalse(Skin.fits(new Picture(new int[5], 64, 64)));
     }
+
+    /** An arm cut at the elbow is the same arm: each half has its own rows, and the cut never shows a hand. */
+    @Test
+    void halvesAreTheWholeCutInTwo() {
+        Skin skin = new Skin(plan(64, 64, 0), false);
+        for (boolean leg : new boolean[]{false, true}) {
+            int[] whole = leg ? SkinTints.leg(skin, Outer.ALL, Clothes.NONE, true) : SkinTints.arm(skin, Outer.ALL, Clothes.NONE, true);
+            Limb all = leg ? Limb.LEG : Limb.ARM_RIGHT;
+            for (Limb half : leg ? new Limb[]{Limb.THIGH, Limb.SHIN} : new Limb[]{Limb.UPPER_RIGHT, Limb.LOWER_ARM}) {
+                int[] tints = SkinTints.half(half, whole);
+                java.util.List<Cell> cells = AngelArt.cells(half);
+                assertEquals(cells.size(), tints.length);
+                for (int i = 0; i < tints.length; i++) {
+                    Cell c = cells.get(i);
+                    boolean lid = c.side() == Side.TOP || c.side() == Side.BOTTOM;
+                    boolean cut = c.side() == (half.from == 0 ? Side.BOTTOM : Side.TOP);
+                    Cell from = cut ? new Cell(Side.FRONT, c.u(), 5) : lid ? c : new Cell(c.side(), c.u(), c.v() + half.from);
+                    assertEquals(whole[AngelArt.cells(all).indexOf(from)], tints[i], half + " " + c);
+                }
+            }
+        }
+    }
 }

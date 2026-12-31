@@ -6,7 +6,9 @@ import com.dierks.homecraft.pack.AngelArt.Limb;
 import com.dierks.homecraft.pack.AngelArt.Side;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The colours of the figure that lies in the snow: a skin and what is painted over it (a dress, a suit, shoes), pixel by
@@ -90,6 +92,28 @@ public final class SkinTints {
         Coat skin = right || s.old() ? new Coat(s.picture(), 0, 16, !right, 4, true) : coat(s.picture(), 16, 48, 4);
         Coat trousers = s.old() ? NOTHING : right ? second(s, o.rightLeg(), 0, 32, 4) : second(s, o.leftLeg(), 0, 48, 4);
         return paint(Limb.LEG, List.of(skin, trousers, over(c.legs(), 0, 16, !right, 4), over(c.feet(), 0, 16, !right, 4)));
+    }
+
+    /**
+     * The colours of one half of a limb ({@link Limb#whole}) out of the whole one's. The end where it is cut has the colours of
+     * the front's row beside it, never the hand's or the sole's.
+     */
+    public static int[] half(Limb half, int[] whole) {
+        List<Cell> all = AngelArt.cells(half.whole);
+        Map<Cell, Integer> at = new HashMap<>();
+        for (int i = 0; i < all.size(); i++) {
+            at.put(all.get(i), i);
+        }
+        Side cut = half.from == 0 ? Side.BOTTOM : Side.TOP;
+        List<Cell> cells = AngelArt.cells(half);
+        int[] out = new int[cells.size()];
+        for (int i = 0; i < out.length; i++) {
+            Cell c = cells.get(i);
+            boolean lid = c.side() == Side.TOP || c.side() == Side.BOTTOM;
+            out[i] = whole[at.get(c.side() == cut ? new Cell(Side.FRONT, c.u(), 5)
+                    : lid ? c : new Cell(c.side(), c.u(), c.v() + half.from))];
+        }
+        return out;
     }
 
     private static final Coat NOTHING = new Coat(null, 0, 0, false, 4, false);

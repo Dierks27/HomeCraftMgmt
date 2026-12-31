@@ -1,9 +1,13 @@
 package com.dierks.homecraft.gui.wand;
 
 import com.dierks.homecraft.HomeCraftManagement;
+import com.dierks.homecraft.emote.Emote;
+import com.dierks.homecraft.emote.Emotes;
 import com.dierks.homecraft.gui.Menu;
 import com.dierks.homecraft.gui.MenuStyle;
 import com.dierks.homecraft.gui.Menus;
+import com.dierks.homecraft.gui.emote.EmoteMenu;
+import com.dierks.homecraft.pack.EmoteArt;
 import com.dierks.homecraft.pack.WandArt;
 import com.dierks.homecraft.util.Text;
 import com.dierks.homecraft.wand.Spell;
@@ -97,6 +101,10 @@ public final class SpellWheelMenu extends Menu {
                 "&dMagic Wand", !draws), null);
         set(WandScreens.schoolSlot(), picture(WandArt.SCHOOL, Material.ENCHANTED_BOOK, draws, "&dSpell School",
                 false), e -> SpellSchoolMenu.open(plugin, player));
+        if (plugin.emotes() != null && plugin.emotes().settings().enabled() && player.hasPermission(Emotes.USE)) {
+            set(WandScreens.EMOTES, EmoteMenu.picture(Emote.WAVE, EmoteArt.small(Emote.WAVE), draws),
+                    e -> EmoteMenu.open(plugin, player));
+        }
         set(WandScreens.EXIT, Menus.exit(plugin, player, false), e -> e.getWhoClicked().closeInventory());
     }
 }

@@ -1,5 +1,8 @@
 package com.dierks.homecraft.pack;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import static com.dierks.homecraft.pack.FaceArt.mix;
 import static com.dierks.homecraft.pack.Paint.shade;
 
@@ -149,7 +152,7 @@ final class ThimbleGown {
         return s;
     }
 
-    /** What sits firmly on her body: the bodice, the belt, the collar, her puffed sleeves. */
+    /** What sits firmly on her body: the bodice, the belt, the collar. */
     static void body(Sculpt s) {
         s.shell((x, y, z) -> {
             double m = Math.abs(x);
@@ -187,21 +190,41 @@ final class ThimbleGown {
             return z < 0 && m < open + 0.22 && l == CREAM ? 0xF0DCE4 : l;
         }, -5, 6, new double[]{10.0, 0, 0, 2.6, 2.3, 1.7}, new double[]{9.45, 0, 0, 3.5, 2.85, 1.9}, new double[]{8.35, 0, -0.05, 4.15, 3.2, 2.1});
         s.card(ThimbleHair::bow, 0, 0, 0, 8.05, -3.45, 3.25, 2.25); // and tied with a ribbon
-        s.hollow(true);
+    }
+
+    /** Her puffed sleeves, round where her arms begin. */
+    static void puffs(Sculpt s) {
         for (int side = -1; side <= 1; side += 2) {
-            double x0 = side * 5.55;
-            Sculpt.Solid puff = (x, y, z) -> { // gathered at her shoulder and into the lace
-                double a = Math.atan2(x - x0, -z);
-                double fold = 0.62 + 0.3 * Math.cos(a * 9) * (y > 9.6 || y < 8.4 ? 1 : 0.55) + (y > 9 ? 0.1 : y < 7.9 ? -0.16 : 0);
-                return y < 7.62 ? GOLD : silk(VIOLET, fold);
-            };
-            s.hollow(false).shell(puff, -5, 6, new double[]{11.05, x0, 0, 0.1, 0.4, 0.1}, new double[]{10.85, x0, 0, 1.5, 1.9, 0.9},
-                    new double[]{10.3, x0, 0, 2.3, 2.65, 1.2}, new double[]{9.3, x0, 0, 2.6, 2.95, 1.7});
-            s.hollow(true).shell(puff, -5, 6, new double[]{9.3, x0, 0, 2.6, 2.95, 1.7}, new double[]{8.3, x0, 0, 2.72, 3.05, 1.9}, new double[]{7.3, x0, 0, 2.74, 3.07, 1.9});
-            s.shell((x, y, z) -> lace((y - 6.4) * 1.2, Math.atan2(x - x0, -z) * 2.87), -5, 6, new double[]{7.5, x0, 0, 2.1, 2.45, 1.4},
-                    new double[]{6.4, x0, 0, 2.4, 2.72, 1.6});
+            puff(s, side, false);
         }
+    }
+
+    private static void puff(Sculpt s, int side, boolean end) {
+        double x0 = side * 5.55;
+        Sculpt.Solid puff = (x, y, z) -> { // gathered at her shoulder and into the lace
+            double a = Math.atan2(x - x0, -z);
+            double fold = 0.62 + 0.3 * Math.cos(a * 9) * (y > 9.6 || y < 8.4 ? 1 : 0.55) + (y > 9 ? 0.1 : y < 7.9 ? -0.16 : 0);
+            return y < 7.62 ? GOLD : silk(VIOLET, fold);
+        };
+        s.hollow(false).shell(puff, -5, 6, new double[]{11.05, x0, 0, 0.1, 0.4, 0.1}, new double[]{10.85, x0, 0, 1.5, 1.9, 0.9},
+                new double[]{10.3, x0, 0, 2.3, 2.65, 1.2}, new double[]{9.3, x0, 0, 2.6, 2.95, 1.7});
+        s.hollow(true).shell(puff, -5, 6, new double[]{9.3, x0, 0, 2.6, 2.95, 1.7}, new double[]{8.3, x0, 0, 2.72, 3.05, 1.9}, new double[]{7.3, x0, 0, 2.74, 3.07, 1.9});
+        s.shell((x, y, z) -> lace((y - 6.4) * 1.2, Math.atan2(x - x0, -z) * 2.87), -5, 6, new double[]{7.5, x0, 0, 2.1, 2.45, 1.4},
+                new double[]{6.4, x0, 0, end ? 2.22 : 2.4, end ? 2.57 : 2.72, 1.6});
         s.hollow(false);
+    }
+
+    /**
+     * One of them alone, for an emote's figure: it goes with the arm. The joint is eight over her waist.
+     *
+     * @param end for {@link EmoteArt.Toward#END}: its lace is not so wide, or it would be in the shade ({@link Sculpt#RAISED})
+     */
+    static Sculpt puff(boolean right, boolean end) {
+        int side = right ? 1 : -1;
+        Sculpt s = new Sculpt(Sculpt.On.LIMB).joint(side * 5, 8);
+        puff(s, side, end);
+        lid(s, side * 5.55, 6.75, 2.6, 2.95, s.plain(shade(VIOLET, 0.92)));
+        return s;
     }
 
     /**
@@ -211,23 +234,10 @@ final class ThimbleGown {
      */
     static Sculpt arm() {
         Sculpt s = new Sculpt(Sculpt.On.ARM);
-        s.shell((x, y, z) -> {
-            double a = Math.atan2(x, -z);
-            boolean finger = y < 1.25 && Math.abs(z) < 1.5 && Math.abs(Math.abs(z) - 0.62) < 0.13 || y < 1.25 && Math.abs(z) < 1.5 && Math.abs(z) < 0.07;
-            return finger ? 0xEDB492 : y < 0.3 || Math.abs(Math.cos(a)) > 0.985 && y < 1 ? 0xF7C6A5 : ThimbleArt.SKIN;
-        }, -5, 6, new double[]{3.6, 0, 0, 1.66, 2.14, 0.5}, new double[]{0, 0, 0, 1.68, 2.16, 0.5});
-        s.shell((x, y, z) -> {
-            double a = Math.atan2(x, -z);
-            double fold = 0.62 + 0.2 * Math.cos(a * 5 + 0.5 * Math.sin(y * 1.1)) - (y > 7.8 ? 0.25 : y < 4.4 ? 0.12 : 0);
-            return silk(SLEEVE, fold);
-        }, -5, 6, new double[]{9.1, 0, 0, 1.86, 2.32, 0.8}, new double[]{6, 0, 0, 1.92, 2.38, 0.8}, new double[]{3.7, 0, 0, 1.94, 2.4, 0.8});
-        // the puff, for who is drawn no gown: that one's own is round it
-        s.shell((x, y, z) -> silk(VIOLET, 0.6 + 0.24 * Math.cos(Math.atan2(x, -z) * 7) + (y > 11 ? 0.12 : 0)), -5, 6, new double[]{12.35, 0, 0, 0.3, 0.6, 0.2},
-                new double[]{12.1, 0, 0, 1.3, 1.7, 0.7}, new double[]{11.4, 0, 0, 1.95, 2.35, 0.9}, new double[]{9.3, 0, 0, 2.1, 2.5, 1});
-        s.shell((x, y, z) -> y > 9.15 ? GOLD : lace((y - 8.4) * 1.3, Math.atan2(x, -z) * 2.387), -5, 6, new double[]{9.4, 0, 0, 2.11, 2.51, 1}, new double[]{8.4, 0, 0, 2.16, 2.56, 1});
-        s.hollow(true).shell((x, y, z) -> y > 3.55 ? GOLD : lace((y - 2.35) * 1.15, Math.atan2(x, -z) * 2.387), -5, 6,
-                new double[]{3.95, 0, 0, 2.0, 2.46, 0.8}, new double[]{3.5, 0, 0, 2.04, 2.5, 0.8}, new double[]{2.35, 0, 0, 2.35, 2.8, 0.9});
-        s.hollow(false);
+        hand(s);
+        sleeve(s, 0, 9.1, 3.7);
+        shoulder(s);
+        cuff(s, false);
         // what one sees when she lifts her hand is not its end, which would be the game's darkest brown, but its far side from within
         for (int i = 0; i < 4; i++) {
             boolean broad = i % 2 == 1;
@@ -236,5 +246,81 @@ final class ThimbleGown {
             s.card((x, y) -> 0xF0BD9B, 90 * i, 0, -Math.sin(a) * far, 1.8, Math.cos(a) * far, broad ? 4.1 : 3.2, 3.5);
         }
         return s;
+    }
+
+    /** How high over the end of the hand the elbow is, on an emote's figure ({@code emote.Pose}). */
+    private static final double ELBOW = 6;
+
+    /** The same arm for an emote's figure, which has elbows: from the shoulder to there. The arm's middle is half a pixel out from its joint. */
+    static Sculpt upper(boolean right) {
+        Sculpt s = new Sculpt(Sculpt.On.LIMB).joint(right ? -0.5 : 0.5, 10);
+        sleeve(s, 0.05, 9.1, ELBOW - 0.6); // a hair wider than the other half, which begins within it
+        shoulder(s);
+        lid(s, 0, 8.75, 2.05, 2.45, s.plain(shade(VIOLET, 0.92)));
+        return s;
+    }
+
+    /** What is seen past a hand that is held out to somebody: a sleeve is closed there, and no empty ring. */
+    private static void lid(Sculpt s, double x, double y, double hx, double hz, int stuff) {
+        s.seamless(true);
+        for (double[] k : new double[][]{{1, 0.55}, {0.8, 0.82}, {0.55, 1}}) { // round
+            s.box(x - hx * k[0], y, -hz * k[1], x + hx * k[0], y + 0.02 * k[0], hz * k[1], stuff);
+        }
+        s.seamless(false);
+    }
+
+    /** And from the elbow to the hand; round at the elbow, which is seen when it is bent, and closed at the hand's end. */
+    static Sculpt fore(boolean end) {
+        Sculpt s = new Sculpt(Sculpt.On.LIMB).joint(0, ELBOW);
+        int skin = s.plain(0xFFDCC0); // no more than its end is seen, mostly in the shade
+        s.box(-1.55, 0.04, -2.05, 1.55, 3.4, 2.05, skin);
+        hand(s);
+        s.shell((x, y, z) -> silk(SLEEVE, 0.62), -5, 6, new double[]{ELBOW + 2.5, 0, 0, 0.3, 0.6, 0.2}, new double[]{ELBOW + 2.2, 0, 0, 1.3, 1.7, 0.6},
+                new double[]{ELBOW + 1.5, 0, 0, 1.88, 2.34, 0.8});
+        sleeve(s, 0, ELBOW + 1.5, 3.7);
+        cuff(s, end);
+        lid(s, 0, 3.6, 1.93, 2.38, s.plain(shade(SLEEVE, 0.92)));
+        return s;
+    }
+
+    private static void hand(Sculpt s) {
+        s.shell((x, y, z) -> {
+            double a = Math.atan2(x, -z);
+            boolean finger = y < 1.25 && Math.abs(z) < 1.5 && Math.abs(Math.abs(z) - 0.62) < 0.13 || y < 1.25 && Math.abs(z) < 1.5 && Math.abs(z) < 0.07;
+            return finger ? 0xEDB492 : y < 0.3 || Math.abs(Math.cos(a)) > 0.985 && y < 1 ? 0xF7C6A5 : ThimbleArt.SKIN;
+        }, -5, 6, new double[]{3.6, 0, 0, 1.66, 2.14, 0.5}, new double[]{0, 0, 0, 1.68, 2.16, 0.5});
+    }
+
+    private static final double[][] SLEEVES = {{9.1, 1.86, 2.32}, {6, 1.92, 2.38}, {3.7, 1.94, 2.4}};
+
+    /** Her long sleeve from one height to another, {@code out} further out. */
+    private static void sleeve(Sculpt s, double out, double top, double low) {
+        List<double[]> rings = new ArrayList<>();
+        for (double y : new double[]{top, 6, low}) {
+            if (y <= top && y >= low && (rings.isEmpty() || y < rings.getLast()[0])) {
+                double[] a = y > 6 ? SLEEVES[0] : SLEEVES[1];
+                double[] b = y > 6 ? SLEEVES[1] : SLEEVES[2];
+                double k = (a[0] - y) / (a[0] - b[0]);
+                rings.add(new double[]{y, 0, 0, a[1] + (b[1] - a[1]) * k + out, a[2] + (b[2] - a[2]) * k + out, 0.8});
+            }
+        }
+        s.shell((x, y, z) -> {
+            double a = Math.atan2(x, -z);
+            double fold = 0.62 + 0.2 * Math.cos(a * 5 + 0.5 * Math.sin(y * 1.1)) - (y > 7.8 ? 0.25 : y < 4.4 ? 0.12 : 0);
+            return silk(SLEEVE, fold);
+        }, -5, 6, rings.toArray(new double[0][]));
+    }
+
+    /** The puff, for who is drawn no gown: that one's own is round it. */
+    private static void shoulder(Sculpt s) {
+        s.shell((x, y, z) -> silk(VIOLET, 0.6 + 0.24 * Math.cos(Math.atan2(x, -z) * 7) + (y > 11 ? 0.12 : 0)), -5, 6, new double[]{12.35, 0, 0, 0.3, 0.6, 0.2},
+                new double[]{12.1, 0, 0, 1.3, 1.7, 0.7}, new double[]{11.4, 0, 0, 1.95, 2.35, 0.9}, new double[]{9.3, 0, 0, 2.1, 2.5, 1});
+        s.shell((x, y, z) -> y > 9.15 ? GOLD : lace((y - 8.4) * 1.3, Math.atan2(x, -z) * 2.387), -5, 6, new double[]{9.4, 0, 0, 2.11, 2.51, 1}, new double[]{8.4, 0, 0, 2.16, 2.56, 1});
+    }
+
+    private static void cuff(Sculpt s, boolean end) {
+        s.hollow(true).shell((x, y, z) -> y > 3.55 ? GOLD : lace((y - 2.35) * 1.15, Math.atan2(x, -z) * 2.387), -5, 6,
+                new double[]{3.95, 0, 0, 2.0, 2.46, 0.8}, new double[]{3.5, 0, 0, 2.04, 2.5, 0.8}, new double[]{2.35, 0, 0, end ? 2.17 : 2.35, end ? 2.63 : 2.8, 0.9});
+        s.hollow(false);
     }
 }

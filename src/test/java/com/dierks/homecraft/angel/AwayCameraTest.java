@@ -158,4 +158,23 @@ class AwayCameraTest {
         assertFalse(clients.world.contains("a"));
         assertEquals(1, warned.size());
     }
+
+    /** An emote draws somebody's own two arms before their own eyes: the game's hand doesn't come back with the eyes. */
+    @Test
+    void whoeverHasOtherArmsKeepsTheirHandAway() {
+        Clients c = new Clients();
+        AwayCamera<String> away = new AwayCamera<>(c, w -> {
+        });
+        Set<UUID> other = new HashSet<>(Set.of(LILAH));
+        away.handless(other::contains);
+        away.go(LILAH, "a");
+        c.said.clear();
+        away.home(LILAH);
+        assertEquals(List.of("own", "no hand"), c.said);
+        other.clear();
+        for (int i = 0; i < 30; i++) {
+            away.tick();
+        }
+        assertEquals("hand", c.said.getLast(), "and when that is over it is there");
+    }
 }

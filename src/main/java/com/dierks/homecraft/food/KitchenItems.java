@@ -2,6 +2,7 @@ package com.dierks.homecraft.food;
 
 import com.dierks.homecraft.dressup.MirrorItem;
 import com.dierks.homecraft.pack.FoodArt;
+import com.dierks.homecraft.unicorn.RainbowDye;
 import com.dierks.homecraft.util.Keys;
 import com.dierks.homecraft.util.Text;
 import io.papermc.paper.datacomponent.DataComponentTypes;
@@ -56,6 +57,9 @@ public final class KitchenItems {
             }
             if (MirrorItem.ID.equals(id)) {
                 return MirrorItem.item(amount); // no food, but looked after like one: see MirrorItem
+            }
+            if (RainbowDye.ID.equals(id)) {
+                return RainbowDye.item(amount); // the same
             }
             com.dierks.homecraft.food.farm.Crop seeds = com.dierks.homecraft.food.farm.Crop.bySeeds(id);
             if (seeds != null) {
@@ -168,6 +172,9 @@ public final class KitchenItems {
         if (MirrorItem.ID.equals(id)) {
             return Text.plain(MirrorItem.NAME);
         }
+        if (RainbowDye.ID.equals(id)) {
+            return Text.plain(RainbowDye.NAME);
+        }
         String words = id.replace('_', ' ').trim();
         return words.isEmpty() ? null : Character.toUpperCase(words.charAt(0)) + words.substring(1);
     }
@@ -197,7 +204,8 @@ public final class KitchenItems {
 
     /** What the pack draws {@code id} as, or {@code null} for an id it has no picture for. */
     private static String packModel(String id) {
-        return MirrorItem.ID.equals(id) ? MirrorItem.MODEL : FoodArt.draws(id) ? FoodArt.modelId(id) : null;
+        return MirrorItem.ID.equals(id) ? MirrorItem.MODEL : RainbowDye.ID.equals(id) ? RainbowDye.MODEL
+                : FoodArt.draws(id) ? FoodArt.modelId(id) : null;
     }
 
     /**

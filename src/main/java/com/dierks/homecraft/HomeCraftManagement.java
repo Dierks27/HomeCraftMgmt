@@ -770,6 +770,9 @@ public final class HomeCraftManagement extends JavaPlugin {
         if (wand != null) {
             wand.start(); // after the pack as well: its recipe is registered once, with its picture
         }
+        if (unicorns != null) {
+            unicorns.registerRecipe(); // the Rainbow Dye's
+        }
         // Every recipe, built a second time, must come out the same: a /hcm reload leaves alone only those that do.
         com.dierks.homecraft.crafting.RecipeSelfTest.run(this);
         getServer().getScheduler().runTaskTimer(this, () -> {
@@ -1029,6 +1032,9 @@ public final class HomeCraftManagement extends JavaPlugin {
             if (golems != null) {
                 golems.reload(); // the switch and the brush's recipe
             }
+            if (unicorns != null) {
+                unicorns.reload(); // the unicorn's switch, price and pace, and the Rainbow Dye's recipe
+            }
         });
         getLogger().info(recipesDone.line());
         if (recipesDone.changed() && !getServer().getOnlinePlayers().isEmpty()) {
@@ -1036,9 +1042,6 @@ public final class HomeCraftManagement extends JavaPlugin {
         }
         if (wardrobe != null) {
             wardrobe.reload(); // dress-up's switch, prices and goals
-        }
-        if (unicorns != null) {
-            unicorns.reload(); // the unicorn's switch, price and pace
         }
         if (angels != null) {
             angels.reload();

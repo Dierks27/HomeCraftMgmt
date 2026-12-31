@@ -8,6 +8,7 @@ import com.dierks.homecraft.dressup.DressRules.Mode;
 import com.dierks.homecraft.dressup.DressRules.State;
 import com.dierks.homecraft.dressup.Piece.Kind;
 import com.dierks.homecraft.games.world.Session;
+import com.dierks.homecraft.unicorn.WingColour;
 import com.dierks.homecraft.util.Keys;
 import com.dierks.homecraft.util.Text;
 import com.dierks.homecraft.util.Whereabouts;
@@ -141,6 +142,8 @@ public final class DressService implements Listener {
         boolean unicorn;
         /** Whether it has come to them once. */
         boolean met;
+        /** The colour of its wings. */
+        WingColour wings = WingColour.PEARL;
         /** The Wardrobe's page they used last. */
         WardrobePage page = WardrobePage.PRINCESS;
         /** Whether packets of ours stand in for this player's real equipment for someone. */
@@ -318,6 +321,29 @@ public final class DressService implements Listener {
         }
     }
 
+    /** The colour of an online player's unicorn's wings. */
+    public WingColour wings(UUID id) {
+        Loaded l = loaded(id);
+        return l == null ? WingColour.PEARL : l.wings;
+    }
+
+    /** {@code p}'s unicorn's wings are {@code colour} from now on. @return whether that is written (nothing changes if not) */
+    public boolean dyeWings(Player p, WingColour colour) {
+        Loaded l = loaded(p.getUniqueId());
+        if (l == null || !l.unicorn) {
+            return false;
+        }
+        try {
+            dao.wings(p.getUniqueId(), colour.number());
+            l.wings = colour;
+            return true;
+        } catch (SQLException | RuntimeException e) {
+            plugin.getLogger().warning("Unicorn: couldn't write the colour of " + p.getName() + "'s unicorn's wings: "
+                    + e.getMessage());
+            return false;
+        }
+    }
+
     /** The Wardrobe's page an online player used last. */
     public WardrobePage page(UUID id) {
         Loaded l = loaded(id);
@@ -374,6 +400,7 @@ public final class DressService implements Listener {
             l.goals.putAll(rows.goals());
             l.unicorn = rows.unicorn();
             l.met = rows.met();
+            l.wings = WingColour.of(rows.wings());
             l.page = rows.page();
             Set<String> worn = new TreeSet<>();
             for (String id : rows.worn()) { // only what is still theirs is on
@@ -775,6 +802,9 @@ public final class DressService implements Listener {
         if (l != null) {
             l.unicorn = owned;
             l.met &= owned;
+            if (!owned) {
+                l.wings = WingColour.PEARL;
+            }
         }
         return changed;
     }

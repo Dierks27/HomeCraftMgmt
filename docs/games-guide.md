@@ -1915,6 +1915,17 @@ A dance or a tea party that everybody has walked away from goes to sleep, and is
 - Indoors or in a cave it waits outside, and a glittering trail leads you to it. If there is no way out close by, a picture says to go outside.
 - In the castle, the Clubhouse and the games it can't come: a picture shows it waiting at home.
 
+### The unicorn's wings
+
+- Ride it off a mountain. Its wings open by themselves and it floats down, about three blocks forward for each block down. Hold forward to glide on and look where you want to go; let go and it comes down where you are. Against a wall it goes down quicker: turn away from it to glide on. It can't fly up.
+- **It draws a rainbow.** From the leap to a few steps after it lands, a long band hangs in the sky where it flew, for about a quarter of a minute: six stripes for rainbow wings, and for any other colour a shining ribbon in its shades. Everybody within 128 blocks sees it. A jump on the green or a hop off a wall draws none: she has to go down five blocks or more. (`unicorn.trail: false` switches it off, and the sparkles with it. On Bedrock the band is made of dust.)
+- Nothing about a fall hurts you: not on its back, not if you get off in the air (you float the rest of the way). Fire and lava don't hurt you on it either. Monsters still do.
+- It walks up steps two blocks high, swims, and slips through the low leaves of a wood. Hold jump and let go for a high, soft jump over three to five blocks.
+- **Dye its wings.** Right-click your unicorn with any dye: the wings open and show the new colour. It takes one dye. The same colour again takes none. On its back, click into the air or on the ground with the dye in your hand.
+- **Rainbow wings.** Put one red, orange, yellow, lime, light blue and purple dye into a crafting table, anywhere: that makes one Rainbow Dye. Click your unicorn with it.
+- A water bucket washes them white again. The bucket stays full. Rainbow wings take two clicks, so that one by mistake does nothing. Get off first: from its back a bucket is only a bucket.
+- The colour stays for good. Only a unicorn's own rider can dye its wings; somebody else can hand them the dye.
+
 ### For the grown-up who runs it
 
 `/hcm games castle story [player]` (admin) tells how it went: the last six visits in plain lines (which games were begun, which were finished, and where the others stopped), and then for each game how often it was begun and finished and where most stop. It remembers the last 40 visits. Players never see it. `/hcm games castle status` has the last visit in one line, and `/hcm games castle level <player> <tea|ball|tiara> [easy|normal|hard]` sets how hard a game is.

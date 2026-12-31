@@ -3630,17 +3630,27 @@ unicorn:
   # The worlds a unicorn can be called in. Empty = the economy's worlds (worlds.economy_enabled).
   worlds: []
   speed: 0.2                    # how fast it runs (0.05-0.4; a vanilla horse is 0.11-0.34, a player walks at 0.1)
-  jump: 0.6                     # how high it jumps (0.3-1.0; 0.6 clears about two blocks)
+  jump: 0.6                     # how high it jumps (0.3-1.0; 0.6 clears three to five blocks, two with glide: false)
   horn: true                    # the 3D horn on its head (false: the coat and mane only)
   horn_forward: 1.1             # where the horn sits: blocks in front of the saddle (-2 to 3) ...
   horn_up: 0.64                 # ... and above it (-2 to 3). Nudge these if the horn floats or sinks.
-  trail: true                   # sparkles behind it while it runs
+  trail: true                   # sparkles behind it while it runs, and in a glide a long band in the colours of its wings
+                                # that hangs in the sky for a quarter of a minute and is seen from 128 blocks away
   flowers: true                 # flowers bloom behind it for a moment (pictures only; no blocks change)
   follow: true                  # it walks after its owner while they are on foot
   come_distance: 24             # called from further than this (6-128 blocks), it comes running from somewhere nearer
-  # Falls. The unicorn itself is never hurt. false: its rider falls as on any horse (nothing up to
-  # six blocks, hurt beyond that), so it is no free way down a cliff in survival. true: a rider on
-  # it never takes fall damage at all, which is kinder to a small child and an advantage to anyone else.
+  # It floats. When it falls more than a block or two its wings open and it glides down, steered as on the ground
+  # (never up: it can't fly). No fall, fire or lava hurts whoever sits on it, somebody who gets off in the air
+  # floats the rest of the way, jumps are softer, and it climbs steps and swims by itself.
+  # false: a horse like any other, whose rider is hurt by a fall of more than six blocks.
+  glide: true
+  glide_down: 3.2               # how fast it comes down in a glide, blocks a second (3.2-10; slower, it would hang in the air)
+  glide_forward: 9.5            # how fast it goes forward in one, blocks a second (2-14): 3 blocks on for each one down
+  climb: 2                      # how high a step it just walks up, in blocks (1-3)
+  wings: true                   # its wings: folded at its sides, open when it glides, dyed by clicking it with a dye
+  # The Rainbow Dye for rainbow wings: one red, orange, yellow, lime, light blue and purple dye in a crafting table.
+  rainbow_dye: true             # false: it can't be crafted (wings that have it keep it)
+  # Only with glide: false. The unicorn itself is never hurt. true: a rider on it takes no fall damage either.
   soft_landing: false
 
 # ---------------------------------------------------------------------

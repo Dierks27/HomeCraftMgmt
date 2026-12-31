@@ -41,7 +41,7 @@ final class Moves {
             double after = t - began[0];
             double looks = 0.35 + (i * 7 % 11) * 0.12;
             double before = (d.r[i] - ballR) * d.ours;
-            if (i < Drill.MEN && Math.abs(d.u[i] - ballU) < 2.4 && before > 0.5 && before < 8) {
+            if (i < Drill.MEN && d.carrier >= 0 && t < d.downUntil[d.carrier] && Math.abs(d.u[i] - ballU) < 2.4 && before > 0.5 && before < 8) {
                 // Between us and him who lies there: out of the picture.
                 d.run(i, d.u[i] + (d.u[i] >= ballU ? 4 : -4), d.r[i], 3);
                 d.around(i);

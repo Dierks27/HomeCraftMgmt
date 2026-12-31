@@ -491,10 +491,13 @@ final class LadyThimble implements CastleRoom {
     /** {@link Castle#holdHostess}. */
     boolean hold(UUID body, int ticks) {
         Figure lady = set.figures().get(NAME);
-        if (lady == null || !lady.is(body) || walking || lady.going()) {
+        if (lady == null || !lady.is(body)) {
             return false;
         }
         if (ticks > 0) {
+            if (walking) {
+                lady.pause(true); // she stops on her way, and goes on when she isn't wanted any more
+            }
             busy = Math.max(busy, ticks / 20 + 1);
         }
         return true;

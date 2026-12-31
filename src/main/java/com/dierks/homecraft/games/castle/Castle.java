@@ -807,8 +807,8 @@ public final class Castle implements Game {
     }
 
     /**
-     * Whether {@code body} is Lady Thimble and she stands somewhere with nothing to walk to; and if so she stays there for so
-     * many ticks more: somebody waves at her, and she waves back ({@code emote.Emotes}).
+     * Whether {@code body} is Lady Thimble; and if so she stays where she is for so many ticks, also in the middle of a walk:
+     * somebody waves at her, and she waves back ({@code emote.Emotes}).
      */
     public static boolean holdHostess(GamesService games, UUID body, int ticks) {
         Castle c = running(games);

@@ -107,22 +107,42 @@ class UnicornRulesTest {
     }
 
     /**
-     * No advantage in survival: as shipped, the unicorn has a vanilla horse's own fall attributes (the values of
-     * {@code AbstractHorse.createBaseHorseAttributes} in the 26.2 server), so a long fall is passed on to its rider
-     * exactly as on any horse, and the rider's fall damage is never cancelled. Only {@code unicorn.soft_landing}
-     * makes both go away, and the two always go together (the server spares the rider whenever the mount's own fall
-     * damage is nothing, so one without the other would change nothing).
+     * The fault of 0.68 to 0.78, seen in the real game: ridden off a mountain of 48 blocks the unicorn, which nothing
+     * hurts, landed well and its rider died. The server passes a horse's fall on to its rider whenever the horse's own damage
+     * would be above nothing, whether or not that damage then reaches the horse. So both go together: a horse that takes
+     * none by its attributes, and a rider who is spared.
      */
     @Test
-    void aRiderFallsAsOnAnyHorseUnlessTheSoftLandingIsOn() {
-        assertEquals(6.0, UnicornRules.fall(false)[0]);
-        assertEquals(0.5, UnicornRules.fall(false)[1]);
-        assertFalse(UnicornRules.sparesRider(false, true, true), "riding it off a cliff hurts");
+    void noFallHurtsHerNorWhatTheWorldDoes() {
         assertTrue(UnicornRules.fall(true)[0] >= 1024.0);
         assertEquals(0.0, UnicornRules.fall(true)[1]);
-        assertTrue(UnicornRules.sparesRider(true, true, true));
-        assertFalse(UnicornRules.sparesRider(true, true, false), "on foot, or on another horse");
-        assertFalse(UnicornRules.sparesRider(true, false, true), "only a fall: lava and a zombie still hurt her");
+        for (String cause : List.of("FALL", "FIRE", "FIRE_TICK", "LAVA", "HOT_FLOOR", "CAMPFIRE", "CONTACT", "FREEZE",
+                "SUFFOCATION")) {
+            assertTrue(UnicornRules.spares(true, false, cause, true, false), cause);
+            assertFalse(UnicornRules.spares(true, false, cause, false, false), "on foot, or on another horse: " + cause);
+        }
+        assertTrue(UnicornRules.spares(true, false, "FALL", false, true), "nor who has just left it in the air");
+        assertFalse(UnicornRules.spares(true, false, "LAVA", false, true), "but it carries them nowhere any more");
+        for (String cause : List.of("ENTITY_ATTACK", "PROJECTILE", "ENTITY_EXPLOSION", "VOID", "KILL", "STARVATION", "MAGIC")) {
+            assertFalse(UnicornRules.spares(true, true, cause, true, true), "no armour against anybody: " + cause);
+        }
+        for (String cause : UnicornRules.WORLD) { // (a cause by another name would spare nobody)
+            assertEquals(cause, org.bukkit.event.entity.EntityDamageEvent.DamageCause.valueOf(cause).name());
+        }
+    }
+
+    /**
+     * With the glide off it is a vanilla horse to its rider (the values of {@code AbstractHorse.createBaseHorseAttributes} in
+     * the 26.2 server): a long fall hurts as on any horse, unless {@code unicorn.soft_landing} is on.
+     */
+    @Test
+    void withTheGlideOffARiderFallsAsOnAnyHorse() {
+        assertEquals(6.0, UnicornRules.fall(false)[0]);
+        assertEquals(0.5, UnicornRules.fall(false)[1]);
+        assertFalse(UnicornRules.spares(false, false, "FALL", true, true), "riding it off a cliff hurts");
+        assertTrue(UnicornRules.spares(false, true, "FALL", true, false));
+        assertFalse(UnicornRules.spares(false, true, "FALL", false, false), "on foot, or on another horse");
+        assertFalse(UnicornRules.spares(false, true, "LAVA", true, false), "only a fall");
     }
 
     /** Without her permission the unicorns are off for her: no call, no ride, and one that is out goes. */
@@ -206,7 +226,7 @@ class UnicornRulesTest {
     /** A hop never hurts: even the highest the config allows (jump 1.0) is under what a horse falls unhurt. */
     @Test
     void aHopIsNoFall() {
-        assertTrue(hop(UnicornSettings.DEFAULTS.jump()) < 2.5, "shipped: about two blocks");
+        assertTrue(hop(UnicornSettings.DEFAULTS.jump()) < 2.5, "shipped, and without its wings: about two blocks");
         assertTrue(hop(1.0) < UnicornRules.fall(false)[0], "the most the config allows: " + hop(1.0));
         assertTrue(hop(UnicornSettings.DEFAULTS.jump()) + 3 < UnicornRules.fall(false)[0], "off a roof with a hop on top");
     }

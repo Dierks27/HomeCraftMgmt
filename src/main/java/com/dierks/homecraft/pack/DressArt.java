@@ -51,7 +51,7 @@ import static com.dierks.homecraft.pack.Paint.shade;
  *   <li><b>The unicorn</b>: a {@code horse_body} layer ({@code .../horse_body/unicorn.png}, 64 x 64) worn as the horse's
  *   armour (a rainbow mane and tail, golden hooves, a star and sparkles over a white horse), the horn's box model
  *   ({@code hcm:unicorn_horn}), the Wardrobe's picture of it ({@code hcm:unicorn_call}) and the flute that calls it
- *   ({@link FluteArt}).</li>
+ *   ({@link FluteArt}). Its wings, and the Rainbow Dye that gives them every colour, are {@link WingArt}'s.</li>
  *   <li><b>The dresses' real skirts</b> ({@link SkirtArt}): a flared box model for each dress ({@code hcm:skirt_pink}),
  *   one spread over a lap ({@code hcm:skirt_pink_seated}) and a waistband with a bow ({@code hcm:skirt_pink_waist}), for
  *   a client with CraftBridge Client, which draws them on the wearer's body. Nobody else ever sees them, and the painted dress is the same for everyone.</li>
@@ -108,7 +108,7 @@ public final class DressArt {
 
     /**
      * Every model name here ({@code hcm:<name>}, an item definition each): each piece and its silhouette, the
-     * extra pictures, the unicorn's flute and its horn, the mirror for a house, and the dresses' skirts.
+     * extra pictures, the unicorn's flute, horn and wings, the Rainbow Dye, the mirror for a house, and the dresses' skirts.
      */
     public static List<String> names() {
         List<String> out = new ArrayList<>();
@@ -120,6 +120,8 @@ public final class DressArt {
         out.add(CALL + "_shadow");
         out.add(FluteArt.FLUTE);
         out.add(HORN);
+        out.addAll(WingArt.names());
+        out.add(WingArt.DYE);
         out.add(MirrorArt.NAME);
         out.addAll(SkirtArt.names());
         return out;
@@ -265,6 +267,8 @@ public final class DressArt {
             unicornIcon(p);
         } else if (FluteArt.FLUTE.equals(name)) {
             FluteArt.icon(p);
+        } else if (WingArt.DYE.equals(name)) {
+            WingArt.dyeIcon(p);
         } else if (MIRROR.equals(name)) {
             mirrorIcon(p);
         } else if (OFF.equals(name)) {
@@ -1259,6 +1263,10 @@ public final class DressArt {
                 + NS + ":item/" + DIR + "/" + HORN + "\"}}\n"), HORN, What.NAME));
         out.add(new PackFile(wornModelPath(HORN), utf8(modelJson(HORN, horn)), HORN, What.PATH));
         out.add(new PackFile(sheetPath(HORN), png(sheet(horn.swatches()), 16, 16), HORN, What.PATH));
+        WingArt.files(out); // its wings, and the dye that makes them a rainbow
+        out.add(new PackFile(ClubModels.itemPath(WingArt.DYE), utf8("{\"model\":" + flatDefinition(WingArt.DYE) + "}\n"),
+                WingArt.DYE, What.NAME));
+        flat(out, WingArt.DYE);
         // the mirror for a house: its model and its three sheets (drawn by an item display)
         String mirror = MirrorArt.NAME;
         out.add(new PackFile(ClubModels.itemPath(mirror), utf8("{\"model\":{\"type\":\"minecraft:model\",\"model\":\""

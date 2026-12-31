@@ -347,12 +347,23 @@ class LiveShowTest {
         rows--;
         aWhile(60);
         rows++;
-        aWhile(180);
+        for (int i = 0; i < 180 && !card().startsWith("Halftime"); i++) {
+            aWhile(1);
+        }
+        aWhile(20);
         assertTrue(card().startsWith("Halftime") && card().contains("minutes"), card());
         assertTrue(show.empty());
         assertEquals("", says());
-        aWhile(600);
+        List<String> best = show.tape().plays().stream().filter(p -> p.kind() == Play.Kind.FIELD_GOAL && p.good() || LiveShow.big(p)).map(Play::id).toList();
+        aWhile(700);
+        for (int i = 0; i < 40 && show.card() == null; i++) {
+            aWhile(1);
+        }
+        assertEquals(best, log.stream().skip(log.indexOf(log.stream().filter(l -> l.contains(" PERIOD Q2")).findFirst().orElseThrow()))
+                .filter(l -> l.startsWith("AGAIN")).map(l -> l.split(" ")[1]).toList(), "the best of the first half, each once");
+        assertFalse(best.isEmpty());
         assertTrue(card().startsWith("Halftime"), card());
+        assertTrue(show.empty(), "nobody comes back for the card");
         int before = played.size();
         rows += 2;
         aWhile(15);
@@ -365,6 +376,61 @@ class LiveShowTest {
             aWhile(1);
         }
         assertEquals(5, show.timeouts()[0] + show.timeouts()[1], says());
+    }
+
+    @Test
+    void aLongBreakShowsATouchdownOnceMoreAndNobodyStandsStill() {
+        state = "in";
+        int td = 0;
+        aWhile(5);
+        rows = 400;
+        aWhile(10); // all of them, only to look
+        List<Play> all = show.tape().plays();
+        while (all.get(td).td() == Play.Side.NONE) {
+            td++;
+        }
+        rows = td + 1;
+        now += 1000;
+        show = follow(false);
+        log.clear();
+        aWhile(40);
+        String id = show.place();
+        assertEquals(all.get(td).id(), id);
+        aWhile(15);
+        assertEquals("REPLAY", log.stream().anyMatch(l -> l.startsWith("AGAIN " + id)) ? "REPLAY" : log.toString());
+        int score = show.ready().play().homeScore() + show.ready().play().awayScore();
+        aWhile(300);
+        assertEquals(1, log.stream().filter(l -> l.startsWith("AGAIN " + id)).count(), "once, and never again");
+        assertTrue(log.stream().filter(l -> l.startsWith("WAIT")).count() >= 3, "they go on strolling: " + log);
+        assertEquals(score, show.ready().play().homeScore() + show.ready().play().awayScore());
+        assertEquals("LIVE", show.badge().text());
+        int before = played.size();
+        for (int i = 0; i < 6 && played.size() == before; i++) { // a row or two that isn't a play
+            rows++;
+            aWhile(15);
+        }
+        assertEquals(before + 1, played.size(), "and the next play begins as ever");
+        assertFalse(played.getLast().equals(id));
+    }
+
+    @Test
+    void lightningOverTheStadium() {
+        detail = "Delayed";
+        now = KICKOFF + 60_000;
+        aWhile(60);
+        assertTrue(card().contains("The start is delayed"), card());
+        state = "in";
+        detail = "12:40 - 1st Quarter";
+        rows = 6;
+        allOfIt();
+        detail = "Delayed";
+        aWhile(20 * 60);
+        assertEquals("The game is delayed. It goes on by itself here.", says());
+        int before = played.size();
+        detail = "12:40 - 1st Quarter";
+        rows = 7;
+        aWhile(30);
+        assertEquals(before + 1, played.size());
     }
 
     @Test

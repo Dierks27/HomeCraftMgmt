@@ -15,8 +15,10 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
@@ -72,10 +74,25 @@ public final class LiveShow {
     /** So long the men are still there when it is halftime or over. */
     private static final long LEAVES = 12_000;
 
-    private enum What { PLAY, POINT, WAIT }
+    /** So long a play waits for somebody who is still talking, seconds. */
+    static final double HOLDS = 2.2;
+    /** The stadium fills so long before the kickoff, and is empty so long after the whistle. */
+    private static final long COME = 60 * 60_000;
+    private static final long HOME = 150_000;
+    /** A play worth seeing once more while there is nothing new: so many yards, and so long everybody has waited by then. */
+    private static final double FAR = 30;
+    private static final double AGAIN_AFTER = 5;
+    private static final double SLOW = 0.5;
+    /** In the long break the best of the first half is shown, one play after the other; so long the card stays between two. */
+    private static final double CARD = 45;
 
-    /** A scene to be made. {@code told}: only for a WAIT, the words and the place. {@code notice}: these words first. */
-    private record Step(What what, Tape tape, int index, Play play, Play told, String notice, Reel.Left before) {
+    private enum What { PLAY, POINT, WAIT, AGAIN }
+
+    /**
+     * A scene to be made. {@code told}: only for a WAIT, the words and the place. {@code notice}: these words first.
+     * {@code same}: they stand together there already (WAIT), it was on just now (AGAIN), the card comes back (PLAY).
+     */
+    private record Step(What what, Tape tape, int index, Play play, Play told, String notice, Reel.Left before, boolean same) {
     }
 
     private record Made(Step step, Reel.Scene scene, boolean failed) {
@@ -105,6 +122,9 @@ public final class LiveShow {
     private Picture.Ready ready;
     private double at;
     private double length;
+    private double began;
+    /** Has any play been on? */
+    private boolean acted;
     private boolean cut;
     /** A touchdown already shown whose extra point has come only now. */
     private String owed;
@@ -118,6 +138,8 @@ public final class LiveShow {
     /** Where they stand together already, in a word, since the last play. */
     private String gathered = "";
     private boolean paused;
+    /** Plays shown a second time already; with "half " before it: between the halves. */
+    private final Set<String> twice = new HashSet<>();
 
     /**
      * @param again it goes on after a restart: a game that is over by now is only told, not played through
@@ -162,9 +184,55 @@ public final class LiveShow {
         return p == null ? -1 : place(tape, p.id());
     }
 
+    // ---- for the loudspeaker ----
+
+    /** Is nothing new on now, and nobody knows for how long? What is shown once more was heard already. */
+    public boolean waits() {
+        return on == null || on.what == What.WAIT || again() || empty();
+    }
+
+    /** Is the final score on the screen, and not only a game that was not played? */
+    public boolean ended() {
+        return over > 0 && tape.state() == Tape.State.OVER;
+    }
+
+    /** The second of its show the scene that is on came on at. */
+    public double began() {
+        return began;
+    }
+
+    /** The scene that has just come on begins so much later: somebody may finish his sentence, but not for long. */
+    public void hold(double seconds) {
+        at -= Math.max(0, Math.min(HOLDS, seconds));
+    }
+
+    /** How much of the stadium's murmur there is, 0 to 1: they come in an hour before it, and go home after it. */
+    public double murmur() {
+        long now = news.now();
+        if (tape == null || tape.state() == Tape.State.OFF) {
+            return 0;
+        }
+        if (over > 0) {
+            return acted ? Math.max(0, 1 - (now - over) / (double) HOME) : 0;
+        }
+        if (follow.current() == null) {
+            return now < tape.kickoff() - COME ? 0 : 0.5;
+        }
+        return empty() || halftime() ? 0.6 : 1;
+    }
+
+    public double pace() {
+        return pace;
+    }
+
     /** Is a play on, and not only a break or the time between two? */
     public boolean playing() {
-        return on != null && on.what != What.WAIT && on.play.kind().acted();
+        return on != null && (on.what == What.PLAY || on.what == What.POINT) && on.play.kind().acted();
+    }
+
+    /** Is something shown for the second time: an instant replay, or the best of the first half? */
+    public boolean again() {
+        return on != null && on.what == What.AGAIN;
     }
 
     /** For whoever counts: has another play begun since that show was on, one with players in it and not an extra point? */
@@ -181,7 +249,7 @@ public final class LiveShow {
      * is missing does no harm. Three in each half, two in an overtime.
      */
     public int[] timeouts() {
-        if (tape == null || over > 0) {
+        if (tape == null || over > 0 || again()) {
             return null;
         }
         int at = index();
@@ -220,8 +288,8 @@ public final class LiveShow {
         if (over > 0) {
             return new Picture.Badge("FINAL", 0x3A4250);
         }
-        if (replay) {
-            return new Picture.Badge("REPLAY", 0x3A4250);
+        if (replay || again()) {
+            return new Picture.Badge(replay ? "REPLAY" : halftime() ? "FIRST HALF" : "INSTANT REPLAY", 0x3A4250);
         }
         return tape.state() == Tape.State.BEFORE ? new Picture.Badge("COMING UP", 0x24508A)
                 : tape.state() == Tape.State.OFF ? null : new Picture.Badge("LIVE", 0xC8102E); // a whistle not shown yet is not told
@@ -379,7 +447,7 @@ public final class LiveShow {
 
     private void move(double dt) {
         if (on != null && !paused) {
-            at += dt * pace;
+            at += dt * (again() && !halftime() ? SLOW : pace);
         }
     }
 
@@ -402,6 +470,9 @@ public final class LiveShow {
         }
         if (on.what == What.WAIT) {
             return at >= Math.max(on.told.offense() == Side.NONE ? 0 : together(), on.notice.isEmpty() ? 0 : 5);
+        }
+        if (on.what == What.AGAIN) {
+            return at >= length;
         }
         if (on.what == What.PLAY && !on.play.kind().acted()) {
             return at >= (on.play.kind() == Kind.PERIOD ? on.play.quarter() == 2 ? 10 : 7 : 5);
@@ -438,26 +509,83 @@ public final class LiveShow {
         if (is == null) {
             return on != null && on.told != null && on.told.id().equals("before") ? null
                     : new Step(What.WAIT, tape, -1, null, new Play("before", 0, "Soon", Side.HOME, Kind.NOTE, 50, Double.NaN, 50, 0, 0, 0, false, Side.NONE,
-                    false, false, Side.NONE, Play.Extra.NONE, List.of(), "", 0, 0), "", null);
+                    false, false, Side.NONE, Play.Extra.NONE, List.of(), "", 0, 0), "", null, false);
         }
         if (correct != null) {
             String what = correct;
             correct = null;
             return step(What.WAIT, is, waits(is), what);
         }
-        if (on != null && on.what == What.WAIT) {
-            return null; // it is as it is
+        boolean was = again();
+        if (halftime()) {
+            if (was || on != null && on.what == What.WAIT && at > 6) {
+                return new Step(What.PLAY, tape, place(tape, is.id()), is, null, "", null, true); // the card
+            }
+            Play best = at < CARD ? null : best();
+            return best == null ? null : again(best, false);
         }
         Play told = waits(is);
-        if (on != null && !on.play.kind().acted() && (told.offense() == Side.NONE || where(told).equals(gathered))) {
-            return null; // they stand together already, or nobody knows where it will go on
+        boolean together = told.offense() != Side.NONE && where(told).equals(gathered);
+        if (on != null && on.what == What.WAIT) {
+            if (at > together() + AGAIN_AFTER && worth(last())) {
+                return again(last(), true);
+            }
+            if (at < length || !together) {
+                return null; // it is as it is
+            }
         }
-        return step(What.WAIT, is, told, "");
+        if (on != null && on.what != What.WAIT && !was && !on.play.kind().acted() && told.offense() == Side.NONE) {
+            return null;
+        }
+        return together ? new Step(What.WAIT, tape, place(tape, is.id()), is, told, "", leaves(), true) : step(What.WAIT, is, told, "");
+    }
+
+    /** Is it the break between the halves? */
+    private boolean halftime() {
+        Play is = follow.current();
+        return !replay && over == 0 && is != null && is.kind() == Kind.PERIOD && is.quarter() == 2;
+    }
+
+    private Step again(Play p, boolean now) {
+        twice.add(p.id());
+        return new Step(What.AGAIN, tape, place(tape, p.id()), p, null, "", null, now);
+    }
+
+    /** The last play with players in it that was shown. */
+    private Play last() {
+        for (int i = index(); i >= 0; i--) {
+            if (tape.plays().get(i).kind().acted()) {
+                return tape.plays().get(i);
+            }
+        }
+        return null;
+    }
+
+    /** Would they show it once more on TV? A touchdown, the ball lost, or a long way. */
+    private boolean worth(Play p) {
+        return p != null && !replay && !twice.contains(p.id()) && big(p);
+    }
+
+    static boolean big(Play p) {
+        return p.kind().acted() && (p.td() != Side.NONE || p.safety() || p.turnover() || p.kind() == Kind.INTERCEPTION
+                || (p.kind() == Kind.RUN || p.kind() == Kind.PASS) && Math.abs(p.x1() - p.x0()) >= FAR);
+    }
+
+    /** The next of the first half's best that was not on again in this break: what brought points, and what was worth it then. */
+    private Play best() {
+        for (int i = 0; i < index(); i++) {
+            Play p = tape.plays().get(i);
+            if (!twice.contains("half " + p.id()) && (big(p) || p.kind() == Kind.FIELD_GOAL && p.good())) {
+                twice.add("half " + p.id());
+                return p;
+            }
+        }
+        return null;
     }
 
     private Step step(What what, Play p, Play told, String notice) {
         correct = what == What.WAIT ? correct : null;
-        return new Step(what, tape, p == null ? -1 : place(tape, p.id()), p, told, notice, what == What.POINT || empty() ? null : leaves());
+        return new Step(what, tape, p == null ? -1 : place(tape, p.id()), p, told, notice, what == What.POINT || empty() || halftime() ? null : leaves(), false);
     }
 
     /** After a score there is a kickoff. */
@@ -546,7 +674,10 @@ public final class LiveShow {
                         out = new Made(s, null, false);
                     } else {
                         com.dierks.homecraft.pack.FootballArt.prepare();
-                        out = new Made(s, s.what == What.WAIT ? Reel.waiting(s.told, kicks(s.told, s.play), s.before) : Reel.scene(s.tape, s.index,
+                        out = new Made(s, s.what == What.AGAIN ? Reel.again(s.tape, s.index, s.same, home == null ? Roster.NOBODY : home,
+                                away == null ? Roster.NOBODY : away) : s.what == What.WAIT && s.same
+                                ? Reel.strolling(s.told, s.before, s.told.id() + now)
+                                : s.what == What.WAIT ? Reel.waiting(s.told, kicks(s.told, s.play), s.before) : Reel.scene(s.tape, s.index,
                                 home == null ? Roster.NOBODY : home, away == null ? Roster.NOBODY : away, s.before), false);
                     }
                 } catch (Throwable e) { // one strange play must not stop the evening
@@ -577,23 +708,29 @@ public final class LiveShow {
         if (s.what == What.PLAY) {
             follow.at(s.play);
         }
+        boolean was = again();
         if (s.what == What.WAIT) {
             gathered = where(s.told);
-        } else if (s.play.kind().acted()) {
+        } else if (s.what != What.AGAIN && s.play.kind().acted()) {
             gathered = "";
         }
         Show show = m.scene.ready().show();
-        Reel.Left was = s.before;
+        left = s.what == What.AGAIN ? leaves() : m.scene.left();
         on = s;
         ready = m.scene.ready();
-        left = m.scene.left();
         length = show.length();
-        at = 0;
-        cut = was == null || !ready.walks();
+        at = s.what == What.PLAY && s.same ? LEAVES / 1000.0 + 1 : 0; // nobody comes back onto the field for it
+        cut = was || s.before == null || !ready.walks();
+        if (s.what == What.AGAIN) {
+            at = Math.max(0, show.snapAt() - 1.5);
+            length = Math.min(show.overAt() + 3, show.extraAt() > 0 ? show.extraAt() : show.length() + 1);
+        }
         if (s.what == What.POINT) {
             at = Math.max(0, show.extraAt());
             cut = true;
         }
+        began = at;
+        acted |= s.what == What.PLAY && s.play.kind().acted();
         log.accept(s.what + " " + (s.play == null || s.what == What.WAIT ? s.told.id() + " " + s.told.offense() + " " + Math.round(s.told.x0())
                 : s.play.id() + " " + s.play.kind() + " Q" + s.play.quarter() + " " + s.play.clock() + " | " + s.play.text())
                 + String.format(Locale.ROOT, " | from %.1f of %.1f s%s, %d more waiting", at, length, cut ? ", cut" : "", waiting()));
@@ -612,7 +749,7 @@ public final class LiveShow {
 
     /** While nothing happens the words change, and the wave goes round now and then. */
     private void words(long now) {
-        if (on == null || on.what == What.POINT || on.what == What.PLAY && (on.play.kind().acted() || on.play.kind() == Kind.PENALTY)) {
+        if (on == null || on.what == What.POINT || on.what == What.AGAIN || on.what == What.PLAY && (on.play.kind().acted() || on.play.kind() == Kind.PENALTY)) {
             return;
         }
         Play p = ready.play();
@@ -620,7 +757,7 @@ public final class LiveShow {
         double waited = at - (walks ? together() : 4);
         String say;
         Play is = follow.current();
-        if (over > 0 || is == null || is.kind() == Kind.PERIOD) {
+        if (over > 0 || is == null || is.kind() == Kind.PERIOD && on.what == What.PLAY) {
             say = "";
         } else if (at < 4 && !on.notice.isEmpty()) {
             say = on.notice;
@@ -629,7 +766,7 @@ public final class LiveShow {
         } else {
             String until = old && news.now() - news.read() > 30_000 ? oldWords : delayed() ? "The game is delayed. It goes on by itself here."
                     : is.td() != Side.NONE && is.xp() == Play.Extra.NONE ? "Waiting for the extra point..." : "Waiting for the next play...";
-            say = is.kind() == Kind.TIMEOUT ? is.text() + " " + until : until;
+            say = is.kind() == Kind.TIMEOUT || is.kind() == Kind.PERIOD ? is.text() + " " + until : until;
         }
         Kind kind = on.what == What.PLAY ? on.play.kind() : waited > WAVE_EVERY / 2 && waited % WAVE_EVERY < WAVE_FOR ? Kind.TIMEOUT : Kind.NOTE;
         if (!say.equals(p.text()) || kind != p.kind()) {

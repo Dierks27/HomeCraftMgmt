@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.84.1-natural-huddle`
+- **Version:** `0.85.0-on-the-air`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -334,6 +334,8 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.85.0: on the air.** The football has sound, for whoever is in the Parlor. A stadium that follows the play: a murmur, a hush before a big down, a swell, a roar for the home side, whistle, hits and kicks. And Hank "Whistle" Dugan, an announcer out of an old radio, who speaks seldom, as the owner wanted: on plays of 15 yards or more, touchdowns, turnovers, when a drive gets into the red zone, and now and then a funny thought. The stadium is on the Jukebox slider, Hank on the Voice slider, so each can turn him down alone. Touchdowns come once more in slow motion, and the best plays of the half at halftime. No database change.
 
 **0.84.1: natural huddle.** Live football looks alive while it waits: the defense strolls about, one after the other, instead of standing frozen, and the next play begins right where everybody is. And three lights under each team show the timeouts it has left. No database change.
 
@@ -5773,9 +5775,11 @@ all there is to type.
   empty field, both teams and when it starts, and the first play begins by itself. Opened in the middle it begins two plays
   back. Every play is shown whole, one after the other, with what belongs between two: the ball is brought, they come together,
   break the huddle and walk to the line. Is there no newer play yet, they wait in the huddle where it will go on (or lined up
-  for the kickoff), shift about a little, and the next play begins out of it. It is never played twice.
+  for the kickoff), stroll about, and the next play begins out of it. Only a touchdown, a ball lost or 30 yards and more are
+  shown once more in slow motion when there is a break anyway, with INSTANT REPLAY in the corner.
 - **It may fall behind, and nothing is hurried or left out then**: the breaks of the real game catch up. The feed itself is
-  about a minute behind the stadium. Halftime is a big card with the score and about how long it still lasts.
+  about a minute behind the stadium. Halftime is a big card with the score and about how long it still lasts, and in between
+  the best plays of the first half, one after the other.
 - **The officials.** A play reworded, taken back or put in, a flag that turns out to be a play, an extra point that comes
   later: the place is found by the play's id, the score is put right and "Changed by the officials" is said.
 - **When the internet is away** they wait, it says so, and all plays of that time are shown after it. After the final whistle
@@ -5794,7 +5798,8 @@ all there is to type.
   `hcm.clubhouse.parlor`; anybody else gets the answer any unknown word gets, and no help or tab key tells of it.
 - **Commands**, all after `/hcm games clubhouse football`: `watch [team|number]` (no word: the game that is on now, or the
   next one), `list [yyyymmdd]` (this week's games or a day's, without the scores of finished ones; click one to watch it), `show <game> q3 7:51` (the play at that quarter and clock; when a second one has the same clock, as a kickoff after a touchdown, he says so), `show <game> [play number or a word
-  like touchdown, punt or timeout]`, `plays [from]`, `next`, `previous`, `sky <auto|day|sunset|night|rain|snow>`, `stop`.
+  like touchdown, punt or timeout]`, `plays [from]`, `next`, `previous`, `sky <auto|day|sunset|night|rain|snow>`,
+  `sound <on|off|0-100|test>`, `hank <on|off|more|less|normal>`, `stop`.
   `<game>` is its number in the list, a team that plays this week (`bengals` or `cin`) or ESPN's id. A game saved as
   `<id>.json.gz` in the plugin's `football` folder needs no internet, nor does a roster saved as `roster_<team id>.json`.
 - **What one sees.** The ball lies there, the huddle breaks, they walk to the line, a quiet moment, then the play (with
@@ -5808,6 +5813,41 @@ all there is to type.
   Seven officials (arms up: touchdown or good kick; arms crossed: out of bounds; arms out: incomplete or missed), benches
   and crowd that jump when their side scores, orange stakes at the first down, a spike and a dance, the home team's flag
   after its touchdown, the wave in timeouts. The light is that of the hour the game was played at, unless you choose.
+- **Sound: the stadium.** A murmur under everything, restless before the snap, a roar for the home team's touchdown and a
+  groan for the guests', a few fans who came with them, boots, pads and the officials' whistles, all when one sees it and never
+  before. On the downs that matter the house holds its breath while its own team has the ball, and is as loud as it can be
+  against the guests. When a play is shown again the crowd gets smaller each time.
+- **Sound in a game that runs by itself.** The murmur goes on through waiting, timeouts and halftime, and nothing else comes then:
+  half as loud from an hour before the kickoff on, a little softer in the long break, and two and a half minutes after the final
+  whistle everybody has gone home. Nothing is heard before the picture has shown it, and no play twice: not when the officials
+  change it, and an instant replay has only the murmur. `pause` is silent, and at `faster` there is only the crowd. Whoever comes in during a play hears the stadium, and Hank
+  from the next one on.
+- **Sound: Hank "Whistle" Dugan**, the announcer, on an old microphone. He says good evening once, and from then on speaks only
+  - on **big plays**: runs, passes and returned punts of 15 yards and more, any play of 40 and more, and every touchdown;
+  - when a drive comes **inside the twenty** for the first time;
+  - on **turnovers**: interceptions, lost fumbles, fourth downs that fail, blocked kicks, and a safety;
+  - now and then a **thought of his own** after a long quiet stretch, three to five a game;
+  - and goodbye when a game is over.
+
+  While a game that is on makes one wait he now and then has such a thought too, but seldom. Is there a new play while he still
+  talks, it waits for him two seconds at the most. A line that was never recorded is left out.
+
+  That is about one play in six. At least two quiet plays lie between, except for touchdowns and turnovers. He says none of his
+  thoughts twice in an evening and nothing else twice in a game (only the short touchdown calls come back): rather than repeat himself
+  he keeps quiet. He is never heard over the snap, never tells what one has not seen yet, says nothing when a play is shown again,
+  and no jokes when somebody was hurt. A low whistle comes before his word only when it was 40 yards or more. What he says
+  stands under the picture while he says it.
+- **Louder, softer, off.** `sound 40` for everybody (it starts at 70), `sound off` for silence, `hank less` or `hank off` for him
+  alone. Everybody can also turn it down for himself in the game's own sound options: the stadium is on the *Jukebox/Note
+  Blocks* slider, Hank on *Voice/Speech*. It comes from the screen, so it is louder on the bar stools than by the door.
+  `sound test` lets whoever is in the Parlor hear the crowd and a touchdown without a play. It needs the server's resource
+  pack; without it (and on Bedrock) one only reads him. How it is set, and what he has said, outlives a restart; an evening
+  ends when nobody has watched for three hours.
+- **Who hears it.** The same as see it: it is sent to each player in the Parlor by himself and stops at once when he leaves, with
+  `stop`, and when the room closes.
+- **Where the sounds come from.** Hank is an artificial voice: nobody real speaks or was copied, and his lines are our own.
+  See [the credits](#credits). An `.ogg` of your own at `assets/hcm/sounds/football/<name>.ogg` in a drop-in of CraftBridge's
+  pack replaces ours.
 - **What is real.** Where the ball was snapped, caught and stopped, who had it, the score, clock and down. How the
   twenty-two men move is acted out, and for the men the scorers don't name, so is who they are: men of that team who play
   such a place.
@@ -8328,6 +8368,19 @@ src/main/resources/
   config.yml
   web/index.html               the dashboard page (asks for the feed token on a 401)
 ```
+
+## Credits
+
+The sounds of the Parlor's big screen:
+
+- The stadium: recordings by Joseph Sardin, [BigSoundBank](https://bigsoundbank.com/licenses.html), CC0 1.0 (public domain),
+  cut, layered and faded anew. Crowds and applause: numbers 0019, 0020, 0021, 0108, 0236, 0237, 0825, 2481, 2482, 2483, 3515, 3516,
+  3518, 3520 and 3524; the officials' whistles: 1017 and 1142; the ball being kicked: 1044. The rest, the pads, the catches and
+  Hank's low whistle, is made by us, and in the crowd's "ohh" and groan there are some artificial voices too.
+- The announcer Hank "Whistle" Dugan: an artificial voice, made with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
+  (Apache License 2.0) and [Chatterbox](https://github.com/resemble-ai/chatterbox) by Resemble AI (MIT License). He is nobody
+  real, and nobody's voice was copied; his lines are our own. An old radio recording was measured for the colour of its
+  microphone; nothing of it is in any file.
 
 ## License
 

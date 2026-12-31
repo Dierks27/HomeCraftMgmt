@@ -73,7 +73,7 @@ public final class Follow {
             Play was = before.remove(p.id());
             if (was == null) {
                 added.add(p);
-            } else if (!was.equals(p)) {
+            } else if (!same(was, p)) {
                 changed.add(p);
                 if (shown.contains(p.id()) && was.td() != Side.NONE && was.xp() == Extra.NONE && p.xp() != Extra.NONE) {
                     tries.add(p);
@@ -100,6 +100,11 @@ public final class Follow {
             place = i < 0 ? null : were.get(i).id();
         }
         return new Change(added, changed, List.copyOf(before.keySet()), tries, whistle, false);
+    }
+
+    /** The same but for somebody who was hurt in it, which is often told a little later. */
+    private static boolean same(Play was, Play is) {
+        return was.equals(is) || was.with(was.facts().hurting()).equals(is.with(is.facts().hurting()));
     }
 
     /** Joins a game that is on: the last {@code back} acted plays come first, everything before counts as seen. */

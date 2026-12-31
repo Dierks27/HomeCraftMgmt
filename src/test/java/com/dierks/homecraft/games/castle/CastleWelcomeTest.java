@@ -36,7 +36,7 @@ class CastleWelcomeTest {
     }
 
     private FakeStage.Standing thimble() {
-        return stage.standing.values().stream().filter(s -> s.body != null && "makena".equals(s.body.face())).findFirst()
+        return stage.standing.values().stream().filter(s -> s.body != null && "thimble".equals(s.body.who())).findFirst()
                 .orElseThrow();
     }
 

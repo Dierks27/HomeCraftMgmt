@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.78.0-snow-angels`
+- **Version:** `0.79.0-lady-thimble`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -297,6 +297,8 @@ launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for go
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
 
+**0.79.0: Lady Thimble.** The hostess of Rosebell Castle is made anew, as her toughest critic chose from three drafts: a young face with blue-green eyes, long golden hair with two braids, a wreath of white and purple flowers, and a violet gown open over a rose one. And from the drafts, for the Wardrobe: a big pink bow with a button on it (30 tokens). The people's part of the resource pack is now the same file after every start, so nobody downloads the pack again for nothing. No database change.
+
 **0.78.0: snow angels.** The owner: "is there any way we can make snow angels?" Tap snow twice with empty hands (or hold the button), flop
 down, see yourself wave from above, and get up beside your angel; two side by side get a heart. The wand's Snow spell leaves a little snow to
 lie in on any lawn. See [Snow angels](#snow-angels--flop-down-wave-leave-an-angel). **Schema v45** (a `snow_angels` table, added at the first
@@ -457,7 +459,8 @@ the old trophy room: "it looks really rough still".
   ones tab, **Play together**, or `/hcm play castle`. **Home:** one tap on a pink door, the tower's bed or the Home item,
   then three seconds of petals. Your things wait at home, as in every game. Nobody can be hurt there; a long fall turns
   into a slow float.
-- **Lady Thimble**, the hostess, curtseys and walks you to what there is to do.
+- **Lady Thimble**, the hostess, curtseys and walks you to what there is to do. She is a storybook princess: long golden hair with
+  two braids, a wreath of white and purple flowers, a violet gown open over a rose one, blue-green ribbons, and a button on her belt.
 - **The tea party.** Tap the teapot and lay the table; animals in little crowns hop onto the stools, each with a cloud
   that shows what it would like. Take it from the sideboard and bring it. A wrong guess gets a giggle and nothing is lost.
   The turtle, rabbit and fox pictures choose how much there is to remember; everybody's first party is the turtle's. A
@@ -528,6 +531,7 @@ spell or costume hurts anyone, breaks a block or helps in a game.
 - **The Wardrobe.** `/hcm wardrobe`, or tap the tall gold mirror in the Clubhouse's Foyer. Every crown, dress, pair of
   shoes and set of wings is a picture: bright if it is yours, a dark shape if not yet. Tap a bright one to wear it, tap
   it again to take it off, tap the hanger to take everything off. Everyone starts with the Gold Crown and the Pink Dress.
+- **A big pink bow** with a button on it, tied on top of the head with two tails down the back: 30 tokens (`bow_pink`).
 - **Getting more.** Tap a dark shape to see how. Some cost tokens (20 to 80). Four are earned: pick 10 flowers for the
   Flower Crown, feed 6 animals for the Meadow Dress, jump 100 times for the Glass Slippers, and look in the Clubhouse's
   mirror once for the Star Tiara.

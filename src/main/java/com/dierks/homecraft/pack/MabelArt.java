@@ -14,8 +14,7 @@ import static com.dierks.homecraft.pack.Paint.shade;
  * Mabel, who goes by her nose and laughs when it was wrong: the game's own Makena as she has always been here, with her very
  * dark skin, the plum-dark hair swept over her brow and down over one shoulder, the mustard jumper and the dusty rose
  * trousers. Her own now: a big daisy over her ear, dimples, a jumper so thick one wants to be hugged by it, its collar rolled
- * up to her chin. (Lady Thimble has the same skin in the game: Mabel is young, has loose curls
- * and no plait, and nothing pink or gold about her.)
+ * up to her chin.
  */
 final class MabelArt {
 

@@ -391,7 +391,7 @@ public final class PeopleLooks implements Listener {
         }
         if (who.hand()) {
             out.put(EquipmentSlot.HAND, item(who.handModel(), null, null));
-            out.put(EquipmentSlot.OFF_HAND, new ItemStack(Material.AIR));
+            out.put(EquipmentSlot.OFF_HAND, who.both() ? item(who.handModel(), null, null) : new ItemStack(Material.AIR));
         }
         return out;
     }

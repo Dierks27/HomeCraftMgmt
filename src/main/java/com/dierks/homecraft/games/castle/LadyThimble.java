@@ -58,12 +58,12 @@ final class LadyThimble implements CastleRoom {
     private static final String CLOUD = "cloud";
     private static final String HAND = "hand";
     private static final double WIDE = 1.15;
-    /** Where the cloud begins, over her feet: clear of the tip of the princess hat ({@link #HAT_TOP}). */
-    static final double OVER_HAT = 2.62;
-    /** The top of a princess hat on somebody's head, in blocks over their feet. */
-    static final double HAT_TOP = 2.48;
+    /** The top of the flowers in her hair, in blocks over her feet. */
+    static final double WREATH_TOP = 2.05;
+    /** Where the cloud begins, over her feet: clear of it. */
+    static final double OVER_HEAD = 2.24;
     /** A tap on her thought is a tap on her. */
-    static final double TAP_HIGH = OVER_HAT + CastleTeaArt.CLOUD_HIGH * WIDE;
+    static final double TAP_HIGH = OVER_HEAD + CastleTeaArt.CLOUD_HIGH * WIDE;
 
     /** What she thinks of for a gentleman, and for somebody in plain clothes. */
     static final String BOW_TIE = "castle_bow_tie";
@@ -119,11 +119,11 @@ final class LadyThimble implements CastleRoom {
     }
 
     /**
-     * What she wears: a purple gown and a princess's hat. With the pack she is herself ({@code people.People#THIMBLE}): the
-     * same, with a face and hair of her own.
+     * A fair one in a purple gown, bareheaded, for a helmet would hide her long hair. With the pack she is herself ({@code
+     * people.People#THIMBLE}): a princess with golden hair and flowers in it.
      */
     static Body body() {
-        return Body.person("makena", "dress_purple", "hat_princess", "shoes_glass").known("thimble");
+        return Body.person("alex", "dress_purple", "shoes_glass").known("thimble");
     }
 
     @Override
@@ -324,7 +324,7 @@ final class LadyThimble implements CastleRoom {
         offers = OFFERS;
         lady.bow();
         show(lady, offer.art());
-        lady.wear(HAND, Prop.art("castle_tap", post).scale(0.6).shift(0.42, -0.12, 0.8).upright().light(15), OVER_HAT, 0);
+        lady.wear(HAND, Prop.art("castle_tap", post).scale(0.6).shift(0.42, -0.12, 0.8).upright().light(15), OVER_HEAD, 0);
         kit.stage().sound(post, "block.note_block.chime", 0.9, 1.2);
         kit.stage().sound(post, "block.note_block.bell", 0.8, 1.5);
         return true;
@@ -431,7 +431,7 @@ final class LadyThimble implements CastleRoom {
         });
     }
 
-    /** She thinks of this: its picture in a little cloud over her tall hat (the owner: it looked like part of the hat). */
+    /** She thinks of this: its picture in a little cloud clear of her head (the owner, once: it looked like part of the hat). */
     private void show(Figure lady, String art) {
         picture = art;
         lady.takeOff(HAND);
@@ -439,12 +439,12 @@ final class LadyThimble implements CastleRoom {
             lady.takeOff(PICTURE);
             lady.takeOff(CLOUD);
         } else {
-            lady.wear(CLOUD, Prop.art("castle_wish", lady.at()).scale(WIDE).upright().light(15), OVER_HAT, 0);
+            lady.wear(CLOUD, Prop.art("castle_wish", lady.at()).scale(WIDE).upright().light(15), OVER_HEAD, 0);
             Prop it = art.startsWith("hcm:") ? Prop.model(art, org.bukkit.Material.PINK_DYE, lady.at())
                     : Prop.art(art, lady.at());
             // well before the cloud: a white teapot half inside a white cloud was hard to make out
             lady.wear(PICTURE, it.scale(0.7).shift(0, 0.62 * WIDE - 0.26, 0.46).upright()
-                    .light(15), OVER_HAT, 0);
+                    .light(15), OVER_HEAD, 0);
         }
     }
 

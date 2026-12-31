@@ -636,8 +636,7 @@ final class Director {
             d.move[target] = Moves.looksBack(Moves.follow(routeTo(target, point[0] - short_, point[1], caught), Body.CATCHING, away ? 1e9 : caught - 0.3),
                     caught - Math.min(0.8, fly_), QB);
             if (thief >= 0) {
-                double needs = Math.hypot(d.u[thief] - point[0], d.r[thief] - point[1]) / 5.6 + 0.5;
-                d.at(Math.max(d.t, caught - needs), () -> {
+                breaksOnIt(thief, point, caught, () -> {
                     d.rail(thief, new Path(new double[]{d.t, caught}, new double[]{d.u[thief], point[0]}, new double[]{d.r[thief], point[1]}, 2,
                             d.vu[thief], d.vr[thief]));
                     d.move[thief] = new Busy((dr, i, t) -> {
@@ -760,6 +759,16 @@ final class Director {
                 d.leg(Ball.LOOSE, -1, clamp(last[0], -11, 111), clamp(last[1], -28.4, 28.4), 0.15, 0.7, "");
                 whistle(last[0], last[1], 1.7);
             });
+        }
+    }
+
+    /** Whoever picks it off does what his place asks for until he must set out to be there with the ball. */
+    private void breaksOnIt(int thief, double[] point, double caught, Runnable go) {
+        double needs = Math.hypot(d.u[thief] - point[0], d.r[thief] - point[1]) / 5.6 + 0.5;
+        if (caught - d.t <= needs + 0.05) {
+            go.run();
+        } else {
+            d.at(d.t + Drill.DT, () -> breaksOnIt(thief, point, caught, go)); // he may be farther from it by then than he is now
         }
     }
 

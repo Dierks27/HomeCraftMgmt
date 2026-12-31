@@ -25,9 +25,9 @@ final class BowArt {
     private static final int CREAM = 0xFFF6E6;
     private static final int HOLE = 0x9A6A58;
     /** The knot's middle: over the back edge of the head. */
-    private static final double Y = 7.7;
-    private static final double Z = 4.5;
-    private static final double END = 6.5;
+    private static final double Y = 8.7;
+    private static final double Z = 4.1;
+    private static final double END = 6.4;
 
     private BowArt() {
     }
@@ -111,7 +111,7 @@ final class BowArt {
                     double in = Math.abs(x - mid) / half;
                     return down < 0 || in > 1 || down > 5.1 - 0.8 * (1 - in) ? -1
                             : silk(0.62 - 0.05 * down - (in > 0.8 ? 0.15 : 0) + (Math.abs(in - 0.3) < 0.18 ? 0.12 : 0));
-                }, face * 180, 0, sign * 0.2, Y - 3.4, Z + (face == 0 ? 0.2 : 0.45) + sign * 0.06, 7, 5.4);
+                }, face * 180, 0, sign * 0.2, Y - 3.4, Z + (face == 0 ? 0.35 : 0.6) + sign * 0.06, 7, 5.4);
             }
         }
         return s;
@@ -119,7 +119,7 @@ final class BowArt {
 
     /** The band round one loop, {@code grow} times as big as it is and {@code deep}: what looks to its side in the light from there. */
     private static void rim(Sculpt s, int k, double grow, double deep, int rose, int side) {
-        double[] far = {0.5, 1.6, 2.6, 3.6, 4.5, 5.3, 5.85, 6.25, END - 0.02};
+        double[] far = {0.5, 1.6, 2.6, 3.6, 4.5, 5.3, 5.8, 6.18, END - 0.02};
         for (int up = -1; up <= 1; up += 2) {
             for (int i = 0; i + 1 < far.length; i++) {
                 double x0 = far[i] * grow;

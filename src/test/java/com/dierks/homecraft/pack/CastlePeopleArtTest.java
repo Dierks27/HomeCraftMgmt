@@ -1,6 +1,7 @@
 package com.dierks.homecraft.pack;
 
 import com.dierks.homecraft.people.CastlePeople;
+import com.dierks.homecraft.people.People;
 import com.dierks.homecraft.people.Person;
 import org.junit.jupiter.api.Test;
 
@@ -54,6 +55,51 @@ class CastlePeopleArtTest {
             tones.add(face[8 * 16 + 7] >> 4 & 0x0F0F0F);
         }
         assertEquals(CastlePeople.DANCERS.size(), tones.size(), "eight tones of skin");
+    }
+
+    /** Her thought floats just over her wreath ({@code LadyThimble}), and long hair on her head would sink into her in a curtsey. */
+    @Test
+    void herWreathLiesOnHerHairAndHerLongHairHangsOnHerBody() {
+        double top = 0;
+        for (Sculpt.Box b : PeopleArt.made(People.THIMBLE).head().boxes()) {
+            for (double[] c : corners(b)) {
+                top = Math.max(top, c[1]);
+                assertTrue(c[1] > -2.5 && Math.hypot(c[0], c[2]) < 9, "close to her head: " + b);
+            }
+        }
+        assertTrue(top > 9.5 && top <= 11, "her wreath ends at " + top);
+        double low = 9;
+        for (com.google.gson.JsonElement e : com.google.gson.JsonParser.parseString(PeopleArt.made(People.THIMBLE).more()
+                .get(ThimbleArt.SKIRT + SkirtArt.BAND + Sculpt.Light.BACK.tail)).getAsJsonObject().getAsJsonArray("elements")) {
+            // laid over to the front by LEAN: stood up again, what is behind her and how low it goes
+            double[] a = MachineView.vec(e.getAsJsonObject().getAsJsonArray("from"));
+            double[] b = MachineView.vec(e.getAsJsonObject().getAsJsonArray("to"));
+            double[] m = Sculpt.turns(Sculpt.LEAN, 0, 0);
+            double y = (a[1] + b[1]) / 2 - 8;
+            double z = (a[2] + b[2]) / 2 - 8;
+            if (m[7] * y + m[8] * z > 3.5) {
+                low = Math.min(low, m[4] * y + m[5] * z - (b[1] - a[1]) / 2);
+            }
+        }
+        assertTrue(low < 0 && low > -3.5, "to the small of her back: " + low);
+        SkinCanvas.Panel back = PeopleArt.made(People.THIMBLE).skin().over(SkinCanvas.Part.BODY, SkinCanvas.Side.BACK);
+        for (int y = 0; y < 20; y++) {
+            int dot = back.seen(8, y);
+            assertTrue((dot >> 16 & 255) > (dot & 255) + 60, "and golden on her back for who has no mod, " + y);
+        }
+    }
+
+    /** Her eyes are a pair, the same dot for dot, and each has one light. */
+    @Test
+    void ladyThimblesEyesAreAPair() {
+        int[] face = FaceArt.front(PeopleArt.made(People.THIMBLE).skin());
+        for (int y = 8; y < 11; y++) {
+            for (int x = 2; x < 6; x++) {
+                assertEquals(face[y * 16 + x], face[y * 16 + x + 8], "dot " + x + ", " + y);
+            }
+        }
+        long white = Arrays.stream(face, 6 * 16, 11 * 16).filter(c -> (c & 0xFFFFFF) == 0xFFFFFF).count();
+        assertEquals(2, white, "one light in each, and no white beside them");
     }
 
     /** The owner: it is meant to be hard to find. It is no brighter than the room, and hardly higher than it was. */

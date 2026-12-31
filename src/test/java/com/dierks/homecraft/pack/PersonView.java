@@ -151,6 +151,14 @@ public final class PersonView {
                 ? Math.toRadians(shown.getAsJsonArray("rotation").get(2).getAsDouble()) : 0;
         double stand = shown != null && shown.has("rotation")
                 ? Math.toRadians(shown.getAsJsonArray("rotation").get(0).getAsDouble() - (hand ? Sculpt.HELD : 0)) : 0;
+        if (shown == null) { // at the waist the item itself stands its lit parts up again
+            for (Sculpt.Light l : Sculpt.Light.values()) {
+                if (l != Sculpt.Light.SHADE && name.endsWith(l.tail)) {
+                    stand = Math.toRadians(-l.over()[0]);
+                    roll = Math.toRadians(-l.over()[1]);
+                }
+            }
+        }
         for (JsonElement el : m.getAsJsonArray("elements")) {
             JsonObject e = el.getAsJsonObject();
             double[] a = MachineView.vec(e.getAsJsonArray("from"));

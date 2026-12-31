@@ -225,11 +225,46 @@ class DressArtTest {
             assertEquals(1, cases.size());
             JsonObject onHead = cases.get(0).getAsJsonObject();
             assertEquals("head", onHead.getAsJsonArray("when").get(0).getAsString());
+            if (id.equals(BowArt.ID)) { // soft and in full light, not of plain boxes: theBowIsSoftAndSitsBehind
+                continue;
+            }
             assertEquals("hcm:item/dressup/" + id + "_worn", onHead.getAsJsonObject("model").get("model").getAsString());
             assertEquals("hcm:item/placeholder/" + id, model.getAsJsonObject("fallback").get("model").getAsString(),
                     "in a hand, a menu, on the ground: the picture");
             boxModel(DressArt.wornModelPath(id + "_worn"), id, !FACE.contains(id));
         }
+    }
+
+    @Test
+    void theBowIsSoftAndSitsBehind() throws IOException {
+        JsonObject model = json(ClubModels.itemPath(BowArt.ID)).getAsJsonObject("model");
+        assertEquals("hcm:item/placeholder/" + BowArt.ID, model.getAsJsonObject("fallback").get("model").getAsString());
+        JsonObject onHead = model.getAsJsonArray("cases").get(0).getAsJsonObject();
+        assertEquals("head", onHead.getAsJsonArray("when").get(0).getAsString());
+        JsonArray parts = onHead.getAsJsonObject("model").getAsJsonArray("models");
+        assertEquals(Sculpt.Light.values().length, parts.size(), "in full light from every side");
+        for (JsonElement part : parts) {
+            String name = part.getAsJsonObject().get("model").getAsString().substring("hcm:item/dressup/".length());
+            JsonObject m = json(DressArt.wornModelPath(name));
+            for (Map.Entry<String, JsonElement> t : m.getAsJsonObject("textures").entrySet()) {
+                BufferedImage img = image("assets/hcm/textures/" + t.getValue().getAsString().substring(4) + ".png");
+                assertEquals(0, img.getWidth() % 16 + img.getHeight() % 16, "the block atlas keeps its smaller pictures");
+            }
+            for (JsonElement e : m.getAsJsonArray("elements")) {
+                for (String end : List.of("from", "to")) {
+                    for (JsonElement c : e.getAsJsonObject().getAsJsonArray(end)) {
+                        assertTrue(c.getAsDouble() >= -16 && c.getAsDouble() <= 32, name + ": " + e);
+                    }
+                }
+            }
+        }
+        double wide = 0;
+        for (double[] b : DressArt.boxes(BowArt.ID)) {
+            assertTrue(b[2] > 8, "behind the ears, never before a face");
+            wide = Math.max(wide, b[3] - 8);
+        }
+        assertTrue(wide > 9, "seen from before to both sides of a head: " + wide);
+        assertTrue(BowArt.worn().boxes().stream().anyMatch(b -> b.z1() > 6.5), "its button is for who walks behind");
     }
 
     /** A box model as the client reads it: boxes inside the allowed space, every face on a texture that is in the pack. */

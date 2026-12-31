@@ -46,9 +46,13 @@ final class Sculpt {
         int at(int x, int y);
     }
 
-    /** One box: its corners, the turn (degrees about x, then y, then z) about a point, its stuff, and that of its top and bottom. */
+    /**
+     * One box: its corners, the turn (degrees about x, then y, then z) about a point, its stuff, and that of its top and bottom;
+     * {@code sides}, {@code under}: whether its narrow sides are drawn ({@link #seamless}), and what looks down. With
+     * {@code at} it has no edges, only a front and, {@code under}, its inside: that part (from, to, in dots) of the painted sheet ({@link #shell}).
+     */
     record Box(double x0, double y0, double z0, double x1, double y1, double z1, double rx, double ry, double rz, double px,
-               double py, double pz, int stuff, int ends, Light light) {
+               double py, double pz, int stuff, int ends, Light light, boolean sides, boolean under, double[] at) {
         boolean lit() {
             return light != Light.SHADE;
         }
@@ -110,6 +114,9 @@ final class Sculpt {
     /** The face that lies on the head's front, in full light; none when null. */
     private int[] face;
     private Light light = Light.SHADE;
+    private boolean seamless;
+    /** What is added now goes on in a next piece below: it has no underside, which would be a dark line. */
+    private boolean joined;
     /** The stuff of the tops and bottoms of what is added now, or -1: the same as its sides. */
     private int ends = -1;
     /** The lids are drawn in the head's own light, for a face that is only on the skin. */
@@ -211,24 +218,24 @@ final class Sculpt {
         return turned(0, 0, 0, 0, 0, 0);
     }
 
-    /** On the head or in the hand: what is added from now on is in full light from the front ({@link #LEAN}), or not any more. */
+    /** On the head, at the waist or in the hand: what is added from now on is in full light from the front ({@link #LEAN}), or not any more. */
     Sculpt lit(boolean on) {
-        if (on && this.on != On.HEAD && this.on != On.HAND) {
-            throw new IllegalStateException("only the head's and the hand's display can stand it up again");
+        if (on && this.on == On.BODY) {
+            throw new IllegalStateException("what rides on the body has nothing that stands it up again");
         }
         light = on ? Light.FRONT : Light.SHADE;
         return this;
     }
 
     /**
-     * On the head: what is added from now on and looks {@code to} there (degrees round the person, 0 before them, 90 to their
+     * On the head or at the waist: what is added from now on and looks {@code to} there (degrees round the person, 0 before them, 90 to their
      * right) is in full light from there, behind and at the sides too.
      *
      * @return where it is to look, as near to {@code to} as the light goes: a side reaches {@value #REACH} degrees to both sides
      */
     double lit(double to) {
-        if (on != On.HEAD) {
-            throw new IllegalStateException("only the head's display can stand it up again");
+        if (on != On.HEAD && on != On.WAIST) {
+            throw new IllegalStateException("only the head's display and the waist's item can stand it up again");
         }
         int quarter = Math.floorMod((int) Math.round(to / 90), 4);
         light = new Light[]{Light.FRONT, Light.RIGHT, Light.BACK, Light.LEFT}[quarter];
@@ -236,12 +243,75 @@ final class Sculpt {
         return quarter * 90 + Math.max(-REACH, Math.min(REACH, off));
     }
 
+    /**
+     * What is added now has no narrow sides, or has them again. In full light a side is a dark line down the edge; where the next
+     * piece lies right behind, as in the folds of a skirt, that is seen instead.
+     */
+    Sculpt seamless(boolean on) {
+        seamless = on;
+        return this;
+    }
+
     private static final double REACH = 33;
+
+    /**
+     * Long hair, a piece of it: from place to place (x, y, z and how wide it is there, from the top), one round box from each to
+     * the next, all of them looking {@code to} (degrees round the person) in full light. They turn with the way in their own
+     * plane and lean back where it goes out; where it goes in they are steps, for a front that looks down is dark.
+     *
+     * @param d     how thick
+     * @param stuff the stuff of each piece, over again from the first when there are more pieces
+     */
+    Sculpt strand(double to, double d, int[] stuff, double[]... way) {
+        double[] keep = turn;
+        Light was = light;
+        double looks = Math.toRadians(lit(to));
+        double[] side = {Math.cos(looks), Math.sin(looks)}; // to the piece's own right, x and z
+        double[] out = {Math.sin(looks), -Math.cos(looks)};
+        for (int i = 0; i + 1 < way.length; i++) {
+            double[] a = way[i];
+            double[] b = way[i + 1];
+            double across = (b[0] - a[0]) * side[0] + (b[2] - a[2]) * side[1];
+            double proud = Math.max(0, (b[0] - a[0]) * out[0] + (b[2] - a[2]) * out[1]);
+            double down = a[1] - b[1];
+            double high = Math.hypot(down, proud);
+            double lean = Math.toDegrees(Math.atan2(proud, down));
+            double roll = Math.toDegrees(Math.atan2(across, high));
+            double w = (a[3] + b[3]) / 2;
+            double len = Math.hypot(across, high);
+            double[] ry = turns(0, -Math.toDegrees(looks), 0);
+            double[] angles = angles(times(ry, times(turns(lean, 0, 0), turns(0, 0, roll))));
+            double x = (a[0] + b[0]) / 2;
+            double y = (a[1] + b[1]) / 2;
+            double z = (a[2] + b[2]) / 2;
+            turn = new double[]{angles[0], angles[1], angles[2], x, y, z};
+            int s = stuff[i % stuff.length];
+            double up = y + Math.min(0.4, w * 0.25); // round the bend with no gap: over it, where it is light
+            joined = i + 2 < way.length;
+            box(x - w / 2, y - len * 0.48, z - d / 2, x + w / 2, up + len * 0.48, z + d / 2, s);
+            boolean had = seamless;
+            seamless = true; // the piece itself is behind its ridge
+            box(x - w * 0.31, y - len / 2, z - d / 2 - 0.07, x + w * 0.31, up + len / 2, z + d / 2 + 0.07, s);
+            seamless = had;
+            joined = false;
+        }
+        turn = keep;
+        light = was;
+        return this;
+    }
+
+    private static double[] times(double[] a, double[] b) {
+        double[] m = new double[9];
+        for (int k = 0; k < 9; k++) {
+            m[k] = a[k / 3 * 3] * b[k % 3] + a[k / 3 * 3 + 1] * b[3 + k % 3] + a[k / 3 * 3 + 2] * b[6 + k % 3];
+        }
+        return m;
+    }
 
     /** A box from corner to corner. */
     Sculpt box(double x0, double y0, double z0, double x1, double y1, double z1, int stuff) {
         boxes.add(new Box(Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1), Math.max(x0, x1), Math.max(y0, y1),
-                Math.max(z0, z1), turn[0], turn[1], turn[2], turn[3], turn[4], turn[5], stuff, ends < 0 ? stuff : ends, light));
+                Math.max(z0, z1), turn[0], turn[1], turn[2], turn[3], turn[4], turn[5], stuff, ends < 0 ? stuff : ends, light, !seamless, !joined, null));
         return this;
     }
 
@@ -525,6 +595,200 @@ final class Sculpt {
         return this;
     }
 
+    // ---- painted shells --------------------------------------------------------------------------------------------------
+
+    /** What a shell looks like at a place (in the model's own measures): its colour, or -1 where there is nothing. */
+    @FunctionalInterface
+    interface Solid {
+        int at(double x, double y, double z);
+    }
+
+    /** The painted sheet's width in dots, and how many of them go to a pixel: finer than the stuffs, for soft lines. */
+    static final int PAINT = 256;
+    static final int FINE = 4;
+
+    private Tex paint;
+    /** What is painted now has an inside as well: a skirt or a sleeve one can look into. */
+    private boolean hollow;
+    private int shelfX = 1;
+    private int shelfY = 1;
+    private int shelfHigh;
+
+    /**
+     * A thin skin round something: hair that falls, a skirt, a bodice. Twelve sides, 30 degrees each, from ring to ring, in full
+     * light wherever they look. It is painted as one piece: {@code ink} is asked for each dot where that dot is, so a lock
+     * or a hem runs on over all of its sides, and what is not there is a hole.
+     *
+     * @param from  the first side: 0 looks before the person, 3 to their right, 6 behind, -3 to their left
+     * @param to    the last one
+     * @param rings from the top: how high, its middle (x and z), half as wide, half as deep, how round its corners are. The
+     *              next ring is never narrower, or what looks down there is dark
+     */
+    Sculpt shell(Solid ink, int from, int to, double[]... rings) {
+        double[] keep = turn;
+        Light was = light;
+        for (int k = 0; k + 1 < rings.length; k++) {
+            for (int i = from; i <= to; i++) {
+                panel(ink, i, rings[k], rings[k + 1]);
+            }
+        }
+        turn = keep;
+        light = was;
+        return this;
+    }
+
+    /** Shells made from now on have an inside too, in the shade: a skirt, a sleeve; or not any more. */
+    Sculpt hollow(boolean on) {
+        hollow = on;
+        return this;
+    }
+
+    /** How far a ring reaches to side {@code i}, from its middle. */
+    private static double reach(double[] ring, int i) {
+        double a = Math.toRadians(30 * i);
+        double r = ring[5];
+        return (ring[3] - r) * Math.abs(Math.sin(a)) + (ring[4] - r) * Math.abs(Math.cos(a)) + r;
+    }
+
+    /** Where side {@code i} of a ring ends, along it from the foot of its middle: to its own right and left. */
+    private static double end(double[] ring, int i, int next) {
+        double c = Math.cos(Math.toRadians(30));
+        double s = Math.sin(Math.toRadians(30));
+        return (reach(ring, i + next) - reach(ring, i) * c) / s;
+    }
+
+    private void panel(Solid ink, int i, double[] top, double[] low) {
+        double a = Math.toRadians(30 * i);
+        double[] out = {Math.sin(a), -Math.cos(a)};
+        double[] across = {Math.cos(a), Math.sin(a)}; // to the panel's own right
+        double[][] at = new double[2][]; // each end: how far out, up, and from where to where along it
+        double[][] rings = {low, top};
+        for (int e = 0; e < 2; e++) {
+            double[] g = rings[e];
+            double along = g[1] * across[0] + g[2] * across[1];
+            at[e] = new double[]{g[1] * out[0] + g[2] * out[1] + reach(g, i), g[0], along - end(g, i, -1), along + end(g, i, 1)};
+        }
+        double x0 = Math.min(at[0][2], at[1][2]) - 0.1;
+        double x1 = Math.max(at[0][3], at[1][3]) + 0.1;
+        double rise = at[1][1] - at[0][1];
+        double in = at[0][0] - at[1][0];
+        double high = Math.hypot(rise, in);
+        if (x1 - x0 < 0.25 || high < 0.05) {
+            return;
+        }
+        double[] up = {-in / high * out[0], rise / high, -in / high * out[1]};
+        double[] n = {rise / high * out[0], in / high, rise / high * out[1]};
+        double lap = 0.5 / FINE;
+        double[] foot = {out[0] * at[0][0], at[0][1], out[1] * at[0][0]};
+        light = n[1] > 0.72 || on == On.BODY ? Light.SHADE // a top by itself
+                : new Light[]{Light.FRONT, Light.RIGHT, Light.BACK, Light.LEFT}[Math.floorMod((int) Math.round(i / 3.0), 4)];
+        picture((s, y) -> {
+            double o = y / high;
+            return s > at[0][2] + (at[1][2] - at[0][2]) * o - lap && s < at[0][3] + (at[1][3] - at[0][3]) * o + lap
+                    ? ink.at(foot[0] + across[0] * s + up[0] * y, foot[1] + up[1] * y, foot[2] + across[1] * s + up[2] * y) : -1;
+        }, x0, x1, 0, high, foot, new double[]{across[0], 0, across[1]}, up, n);
+    }
+
+    /** What a {@link #card} shows: the dot {@code x} to the person's right of its middle (as they would turn to look there), {@code y} up. */
+    @FunctionalInterface
+    interface Flat {
+        int at(double x, double y);
+    }
+
+    /**
+     * A flat cut-out picture that stands at (x, y, z), {@code w} wide and {@code h} high about it, and looks {@code to} there, in full
+     * light: a flower. It leans back by {@code lean} degrees.
+     */
+    Sculpt card(Flat ink, double to, double lean, double x, double y, double z, double w, double h) {
+        double[] keep = turn;
+        Light was = light;
+        double a = Math.toRadians(lit(to));
+        double b = Math.toRadians(lean);
+        double[] out = {Math.sin(a), -Math.cos(a)};
+        picture(ink, -w / 2, w / 2, -h / 2, h / 2, new double[]{x, y, z}, new double[]{Math.cos(a), 0, Math.sin(a)},
+                new double[]{-Math.sin(b) * out[0], Math.cos(b), -Math.sin(b) * out[1]},
+                new double[]{Math.cos(b) * out[0], Math.sin(b), Math.cos(b) * out[1]});
+        turn = keep;
+        light = was;
+        return this;
+    }
+
+    /** {@code ink} from x0 to x1 and y0 to y1 on the plane through {@code o} with these three directions: across, up, out. */
+    private void picture(Flat ink, double x0, double x1, double y0, double y1, double[] o, double[] across, double[] up, double[] n) {
+        int w = (int) Math.ceil((x1 - x0) * FINE - 1e-6);
+        int h = (int) Math.max(1, Math.round((y1 - y0) * FINE));
+        int[][] dots = new int[h][w];
+        int u0 = w;
+        int u1 = -1;
+        int v0 = h;
+        int v1 = -1;
+        for (int v = 0; v < h; v++) {
+            for (int u = 0; u < w; u++) { // what one sees at the left is at its own right
+                dots[v][u] = ink.at(x1 - (u + 0.5) / FINE, y1 - (v + 0.5) / h * (y1 - y0));
+                if (dots[v][u] >= 0) {
+                    u0 = Math.min(u0, u);
+                    u1 = Math.max(u1, u);
+                    v0 = Math.min(v0, v);
+                    v1 = Math.max(v1, v);
+                }
+            }
+        }
+        if (u1 < 0) {
+            return; // nothing of it here
+        }
+        int[] sheet = shelf(u1 - u0 + 1, v1 - v0 + 1);
+        for (int v = v0 - 1; v <= v1 + 1; v++) { // and its rim once more all round, or a smaller picture of it has clear seams
+            for (int u = u0 - 1; u <= u1 + 1; u++) {
+                int c = dots[Math.max(v0, Math.min(v1, v))][Math.max(u0, Math.min(u1, u))];
+                if (c >= 0) {
+                    paint.set(sheet[0] + u - u0, sheet[1] + v - v0, c);
+                }
+            }
+        }
+        double x = x1 - (u0 + u1 + 1) / 2.0 / FINE;
+        double y = y1 - (v0 + v1 + 1) / 2.0 / h * (y1 - y0);
+        double wide = (u1 - u0 + 1.0) / FINE;
+        double high = (v1 - v0 + 1.0) / h * (y1 - y0);
+        double[] c = new double[3];
+        for (int i = 0; i < 3; i++) {
+            c[i] = o[i] + across[i] * x + up[i] * y;
+        }
+        // the turn that lays the box's x, y and z along across, up and in
+        double[] t = angles(new double[]{across[0], up[0], -n[0], across[1], up[1], -n[1], across[2], up[2], -n[2]});
+        boxes.add(new Box(c[0] - wide / 2, c[1] - high / 2, c[2], c[0] + wide / 2, c[1] + high / 2, c[2] + 0.2, t[0], t[1], t[2],
+                c[0], c[1], c[2], 0, 0, light, false, hollow,
+                new double[]{sheet[0], sheet[1], sheet[0] + u1 - u0 + 1, sheet[1] + v1 - v0 + 1}));
+    }
+
+    /** Room for so many dots on the painted sheet: side by side on shelves. */
+    private int[] shelf(int w, int h) {
+        if (paint == null) {
+            paint = new Tex(PAINT, PAINT * 2);
+        }
+        if (shelfX + w + 1 > PAINT) {
+            shelfX = 1;
+            shelfY += shelfHigh + 2;
+            shelfHigh = 0;
+        }
+        if (w + 2 > PAINT || shelfY + h + 1 > paint.h) {
+            throw new IllegalStateException("the painted sheet is full");
+        }
+        int[] at = {shelfX, shelfY};
+        shelfX += w + 2;
+        shelfHigh = Math.max(shelfHigh, h);
+        return at;
+    }
+
+    private int paintHigh() {
+        int all = shelfY + shelfHigh + 1;
+        return all > PAINT ? 2 * PAINT : all > PAINT / 2 ? PAINT : PAINT / 2;
+    }
+
+    /** The painted sheet, for {@code tex + "_paint"}; null without a {@link #shell}. */
+    byte[] paintPng() {
+        return paint == null ? null : DressArt.png(java.util.Arrays.copyOf(paint.px, PAINT * paintHigh()), PAINT, paintHigh());
+    }
+
     /** The head's front in full light: the skin's own face, laid a hair before it ({@link FaceArt#front}). */
     Sculpt face(int[] picture) {
         face = picture;
@@ -600,7 +864,7 @@ final class Sculpt {
     /** One of its models; the front's has the face and the lids too, at {@code tex + "_face"} and {@code tex + "_lids"}. */
     String json(String tex, Light which) {
         boolean light = which == Light.FRONT;
-        double up = on == On.HEAD ? 4 : on == On.BODY ? 8 : light ? -GRIP : 0; // from the measures' own zero to the model's middle
+        double up = on == On.HEAD ? 4 : on == On.BODY ? 8 : on == On.HAND && light ? -GRIP : 0; // from the measures' own zero to the model's middle
         double back = on == On.HAND && light ? 0.7 : 0;
         StringBuilder el = new StringBuilder();
         for (Box b : boxes) {
@@ -611,22 +875,40 @@ final class Sculpt {
             double w = b.x1 - b.x0;
             double h = b.y1 - b.y0;
             double d = b.z1 - b.z0;
+            if (b.at != null) {
+                double kx = 16.0 / PAINT;
+                double ky = 16.0 / paintHigh();
+                String v = six(b.at[1] * ky);
+                String low = six(b.at[3] * ky);
+                faces.append("\"north\":{\"uv\":[").append(six(b.at[0] * kx)).append(',').append(v).append(',').append(six(b.at[2] * kx))
+                        .append(',').append(low).append("],\"texture\":\"#p\"}");
+                if (b.under) {
+                    faces.append(",\"south\":{\"uv\":[").append(six(b.at[2] * kx)).append(',').append(v).append(',')
+                            .append(six(b.at[0] * kx)).append(',').append(low).append("],\"texture\":\"#p\"}");
+                }
+                element(el, b, up, back, faces, 0);
+                continue;
+            }
             face(faces, "north", b.stuff, -b.x1, -b.y1, w, h);
             face(faces, "south", b.stuff, b.x0, -b.y1, w, h);
-            face(faces, "east", b.stuff, -b.z1, -b.y1, d, h);
-            face(faces, "west", b.stuff, b.z0, -b.y1, d, h);
+            if (b.sides) {
+                face(faces, "east", b.stuff, -b.z1, -b.y1, d, h);
+                face(faces, "west", b.stuff, b.z0, -b.y1, d, h);
+            }
             face(faces, "up", b.ends, b.x0, b.z0, w, d);
-            face(faces, "down", b.ends, b.x0, -b.z1, w, d);
+            if (b.under) {
+                face(faces, "down", b.ends, b.x0, -b.z1, w, d);
+            }
             element(el, b, up, back, faces, bright.getOrDefault(b.stuff, 0));
         }
         int glow = bright.isEmpty() ? 0 : bright.values().iterator().next();
         if (light && face != null) {
-            element(el, new Box(-4, 0, -4.06, 4, 8, -4.06, 0, 0, 0, 0, 0, 0, 0, 0, Light.FRONT), up, back,
+            element(el, new Box(-4, 0, -4.06, 4, 8, -4.06, 0, 0, 0, 0, 0, 0, 0, 0, Light.FRONT, true, true, null), up, back,
                     new StringBuilder("\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#f\"}"), glow);
         }
         boolean blinksHere = lids != null && which == (plainLids ? Light.SHADE : Light.FRONT);
         if (blinksHere) {
-            element(el, new Box(-4, 0, -4.12, 4, 8, -4.12, 0, 0, 0, 0, 0, 0, 0, 0, which), up, back,
+            element(el, new Box(-4, 0, -4.12, 4, 8, -4.12, 0, 0, 0, 0, 0, 0, 0, 0, which, true, true, null), up, back,
                     new StringBuilder("\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#l\"}"), glow);
         }
         double[] over = which.over();
@@ -637,6 +919,7 @@ final class Sculpt {
         };
         return "{\"display\":{" + shown + "},\"textures\":{\"particle\":\"" + tex + "\",\"s\":\"" + tex + "\""
                 + (light && face != null ? ",\"f\":\"" + tex + "_face\"" : "")
+                + (boxes.stream().anyMatch(b -> b.at != null && b.light == which) ? ",\"p\":\"" + tex + "_paint\"" : "")
                 + (blinksHere ? ",\"l\":\"" + tex + "_lids\"" : "") + "},\"elements\":[" + el + "]}\n";
     }
 
@@ -697,6 +980,27 @@ final class Sculpt {
     private static double[] angles(double[] r) {
         double y = Math.asin(Math.max(-1, Math.min(1, -r[6])));
         return new double[]{Math.toDegrees(Math.atan2(r[7], r[8])), Math.toDegrees(y), Math.toDegrees(Math.atan2(r[3], r[0]))};
+    }
+
+    /**
+     * What stands the lit part of a model at the waist up again, as the item's own {@code transformation}: there it has no
+     * display of its own. About the model's middle.
+     */
+    static String upright(Light l) {
+        double[] over = l.over();
+        double[] m = turns(-over[0], 0, -over[1]);
+        double[] t = new double[3];
+        for (int i = 0; i < 3; i++) {
+            t[i] = 0.5 - 0.5 * (m[i * 3] + m[i * 3 + 1] + m[i * 3 + 2]);
+        }
+        double x = Math.toRadians(-over[0] / 2); // one of the two is 0
+        double z = Math.toRadians(-over[1] / 2);
+        return "{\"translation\":[" + six(t[0]) + "," + six(t[1]) + "," + six(t[2]) + "],\"left_rotation\":[" + six(Math.sin(x))
+                + ",0," + six(Math.sin(z)) + "," + six(Math.cos(x) * Math.cos(z)) + "],\"scale\":[1,1,1],\"right_rotation\":[0,0,0,1]}";
+    }
+
+    private static String six(double d) {
+        return String.format(Locale.ROOT, "%.6f", d);
     }
 
     /** The matrix of a turn about x, then y, then z, row by row. */

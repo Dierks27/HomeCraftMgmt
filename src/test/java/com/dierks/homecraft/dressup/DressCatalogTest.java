@@ -48,12 +48,12 @@ class DressCatalogTest {
     @Test
     void whatWasAskedForIsThere() {
         // crowns and tiaras: gold, silver, flower, star, the tall princess hat; dresses in several colours; shoes; wings
-        for (String id : List.of("crown_gold", "tiara_silver", "crown_flower", "tiara_star", "hat_princess", "tiara_rose",
+        for (String id : List.of("crown_gold", "tiara_silver", "crown_flower", "tiara_star", "hat_princess", "tiara_rose", "bow_pink",
                 "dress_pink", "dress_purple", "dress_blue", "dress_yellow", "dress_green", "dress_rainbow",
                 "shoes_ruby", "shoes_glass", "shoes_gold", "wings_fairy", "wings_butterfly")) {
             assertNotNull(DressCatalog.get(id), id);
         }
-        for (int[] n : new int[][]{{6, 6, 3, 2}, {6, 8, 4, 3}}) {
+        for (int[] n : new int[][]{{7, 6, 3, 2}, {6, 8, 4, 3}}) {
             WardrobePage page = n[1] == 6 ? WardrobePage.PRINCESS : WardrobePage.GENTLEMAN;
             for (Kind k : Kind.values()) {
                 assertEquals(n[k.ordinal()], DressCatalog.of(k, page).size(), page + " " + k);
@@ -239,7 +239,7 @@ class DressCatalogTest {
     void herPageIsExactlyWhereItWas() {
         Map<String, Integer> was = Map.ofEntries(Map.entry("crown_gold", 1), Map.entry("tiara_silver", 2),
                 Map.entry("crown_flower", 3), Map.entry("tiara_star", 4), Map.entry("hat_princess", 5),
-                Map.entry("tiara_rose", 6), Map.entry("dress_pink", 10), Map.entry("dress_purple", 11),
+                Map.entry("tiara_rose", 6), Map.entry("bow_pink", 7), Map.entry("dress_pink", 10), Map.entry("dress_purple", 11),
                 Map.entry("dress_blue", 12), Map.entry("dress_yellow", 13), Map.entry("dress_green", 14),
                 Map.entry("dress_rainbow", 15), Map.entry("shoes_ruby", 19), Map.entry("shoes_glass", 20),
                 Map.entry("shoes_gold", 21), Map.entry("wings_fairy", 28), Map.entry("wings_butterfly", 29));

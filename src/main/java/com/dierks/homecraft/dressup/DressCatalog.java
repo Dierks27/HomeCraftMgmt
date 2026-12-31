@@ -10,7 +10,7 @@ import java.util.stream.Stream;
 
 /**
  * The Wardrobe's catalog (the owner: "She is going into her princess phase ... She takes her little magic wand
- * everywhere!!"): six things for the head, six dresses, three pairs of shoes and two pairs of wings; and, since her castle
+ * everywhere!!"): seven things for the head, six dresses, three pairs of shoes and two pairs of wings; and, since her castle
  * has a rule that nobody comes in without dressing up, a second page for a gentleman ("Dad isn't going to wear a dress"):
  * six hats and funny faces, eight suits, four pairs of shoes and three capes. Anybody may wear anything of either.
  *
@@ -54,6 +54,7 @@ public final class DressCatalog {
                     0xF5C431),
             new Piece(ROSE_TIARA, Kind.HEAD, "Rose Tiara", 0, Goal.TIARA, false, Material.GOLDEN_HELMET, 0xF7B0A0,
                     0xF2447F),
+            new Piece("bow_pink", Kind.HEAD, "Big Pink Bow", 30, null, false, Material.LEATHER_HELMET, 0xFF8FC4, 0xFFF6E6),
             // ---- dresses ----
             new Piece(STARTER_DRESS, Kind.DRESS, "Pink Dress", 0, null, true, Material.LEATHER_CHESTPLATE, 0xFF8FC8,
                     0xFFFFFF),

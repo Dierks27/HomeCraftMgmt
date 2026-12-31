@@ -214,7 +214,11 @@ final class Moves {
                 return;
             }
             if (!d.shy[other] || d.hunts[other] || t < d.downUntil[other]) {
-                // His man got away from him, or lies there: he looks after him.
+                // His man got away from him, or lies there: he looks after him, or goes after the play when that is somewhere else.
+                if (d.carrier == keep && d.apart(i, keep) > 6 && Math.abs(d.vu[keep]) > 3) {
+                    trot(d, i, ku, kr);
+                    return;
+                }
                 d.stop(i);
                 d.look(i, ku, kr);
                 return;

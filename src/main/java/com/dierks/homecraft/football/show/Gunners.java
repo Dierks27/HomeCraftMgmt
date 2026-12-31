@@ -58,8 +58,8 @@ final class Gunners {
                 r = landR + side * (g == free ? 2.9 : 3.4);
                 beaten[g] = true;
             } else if (back < 4 && g == free) {
-                u = landU - 3.2;
-                r = landR + side * 2;
+                u = landU - 2.3;
+                r = landR + side * 1.4;
                 beaten[g] = true;
             } else if (back < 11 && g == free) {
                 // He comes down where the returner will be stopped.

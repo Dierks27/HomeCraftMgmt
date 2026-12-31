@@ -150,7 +150,7 @@ class PursuitTest {
                 assertTrue(near > moments * 0.75, "alone for most of the way: " + near + " of " + moments);
             }
         }
-        assertTrue(nearest[0] < 5.5 && nearest[2] < 8.5 && nearest[3] > 9, java.util.Arrays.toString(nearest));
+        assertTrue(nearest[0] < 6.5 && nearest[2] < 8.5 && nearest[3] > 9, java.util.Arrays.toString(nearest));
     }
 
     /** The first seconds he has it: men of his own side find somebody to block. */

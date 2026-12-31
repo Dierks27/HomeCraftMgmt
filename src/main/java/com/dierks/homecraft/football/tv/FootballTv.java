@@ -313,6 +313,7 @@ public final class FootballTv {
                     game = m.wish.game;
                     tape = m.tape;
                     index = m.index;
+                    goesOn = m.wish.by > 0 && m.tape.state() == Tape.State.ON;
                     if (other) {
                         picture = m.picture;
                         down();
@@ -323,7 +324,6 @@ public final class FootballTv {
                     ready = m.ready;
                     fresh = true;
                     boolean byClock = wish.when != null;
-                    goesOn = m.wish.by > 0 && m.tape.state() == Tape.State.ON;
                     wish = null;
                     tell.accept(line());
                     if (byClock && sameClock(tape, index)) {

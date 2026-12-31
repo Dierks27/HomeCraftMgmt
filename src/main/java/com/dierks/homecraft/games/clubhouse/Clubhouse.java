@@ -174,8 +174,6 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     });
     /** 0.60.0: the sports corner's TVs and score ticker, and the owner's own score TVs. */
     private SportsBar sportsBar;
-    /** Real football games on the Parlor's big screen. */
-    private ParlorFootball football;
     /** 0.42.0: the decoration that isn't blocks (the Feast Pot, the bar, the jukebox's records, the green, prizes). */
     private ClubDecor decor;
     /** Plan 20: the hiding places' curtains and doors. */
@@ -489,7 +487,6 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
                     + " team (a crash) - taken off it");
         }
         sportsBar = new SportsBar(this);
-        football = new ParlorFootball(this);
         decor = new ClubDecor(this);
         hides = new ClubHides(this, decor);
         christmas = new ClubChristmas(this, decor); // 0.62.0
@@ -860,9 +857,6 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         }
         if (sportsBar != null) {
             sportsBar.remove(); // 0.60.0
-        }
-        if (football != null) {
-            football.close();
         }
         if (decor != null) {
             hides.remove();
@@ -1342,9 +1336,6 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (sportsBar != null && r != null && r.open()) {
             sportsBar.tick(); // 0.60.0: the score ticker moves along
         }
-        if (football != null) {
-            football.tick(r);
-        }
         sweepArrivals();
         if (raceShow != null) {
             raceShow.tick(); // Mob Races' racers move every tick
@@ -1642,9 +1633,6 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         }
         if (sportsBar != null) {
             sportsBar.remove(); // 0.60.0
-        }
-        if (football != null) {
-            football.stop();
         }
         if (decor != null) {
             hides.remove();
@@ -2689,11 +2677,6 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     }
 
     /** The running room, or {@code null} while the Clubhouse is off. */
-    /** Football on the Parlor's big screen, or {@code null} before the start. */
-    ParlorFootball football() {
-        return football;
-    }
-
     /** 0.60.0: the score TVs and ticker, or {@code null} before the start. */
     SportsBar sportsBar() {
         return sportsBar;

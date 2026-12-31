@@ -209,8 +209,7 @@ class CardArtTest {
                 + PlayArt.files(Set.of(), Set.of()).size() // Rudolph's nose, golf, the dimmed snowball (PlayArtTest)
                 + 3 * CastleArt.names().size() // and Rosebell Castle's models, three files each (CastleArtTest)
                 + PeopleArt.files(Set.of(), Set.of()).size() // and Santa, Lady Thimble and the others (PeopleArtTest)
-                + AngelArt.files(Set.of(), Set.of()).size() // and the snow angels (AngelArtTest)
-                + FootballArt.files(Set.of()).size(), // and the letters of the Parlor's big screen (FootballArtTest)
+                + AngelArt.files(Set.of(), Set.of()).size(), // and the snow angels (AngelArtTest)
                 files.size());
         assertTrue(files.containsKey("assets/hcm/items/cabinet_whack.json"));
         assertTrue(files.containsKey("assets/hcm/items/card_king_hearts.json"));

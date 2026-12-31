@@ -1,8 +1,10 @@
 package com.dierks.homecraft.football.feed;
 
 import java.io.IOException;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
@@ -232,6 +234,13 @@ public final class FootballFeed implements AutoCloseable {
         return before > 0 && now.plays().isEmpty() || before - now.plays().size() > Math.max(5, before / 2);
     }
 
+    /** Is a play not there any more? */
+    static boolean lacks(Tape was, Tape now) {
+        Set<String> there = new HashSet<>();
+        now.plays().forEach(p -> there.add(p.id()));
+        return was.plays().stream().anyMatch(p -> !there.contains(p.id()));
+    }
+
     private <T> void read(Address<T> a) {
         try {
             T fresh = a.reader.apply(fetcher.get(a.path));
@@ -247,6 +256,9 @@ public final class FootballFeed implements AutoCloseable {
                 if (a.doubts < BELIEVED) {
                     return;
                 }
+            } else if (a.doubts == 0 && old.value() instanceof Tape was && fresh instanceof Tape now && lacks(was, now)) {
+                a.doubts++; // an older answer out of some store on the way; when the officials took a play back the next one says so too
+                return;
             }
             a.doubts = 0;
             boolean same = fresh.equals(old.value());

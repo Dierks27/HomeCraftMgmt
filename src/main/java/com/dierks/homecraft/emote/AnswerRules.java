@@ -13,6 +13,10 @@ final class AnswerRules {
     /** The heart of a kiss is there after so many ticks of the move; a catching hand is up a little later than it begins. */
     static final int HEART_THERE = 42;
 
+    /** Whoever asks while another is answered comes next; but not after so many ticks, and a kiss that has long flown by is waved at. */
+    static final int NEXT = 100;
+    static final int CAUGHT = 20;
+
     private AnswerRules() {
     }
 

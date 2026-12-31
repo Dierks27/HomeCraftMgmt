@@ -47,4 +47,19 @@ class AnswerRulesTest {
         assertTrue(AnswerRules.after(Emote.WAVE) > 5 && AnswerRules.after(Emote.WAVE) < 25);
         assertTrue(AnswerRules.EACH >= 100);
     }
+
+    /** Whoever asks while another is answered gets theirs: also a hug, while their arms are still open. */
+    @Test
+    void twoWhoAskAtOnce() {
+        for (Emote asked : Emote.values()) {
+            for (double dice : new double[]{0, 0.99}) {
+                Emote back = AnswerRules.answer(asked, true, false, dice);
+                int busy = AnswerRules.after(asked) + EmoteAct.START + EmoteMoves.body(back).length() + 3;
+                assertTrue(busy <= AnswerRules.after(Emote.WAVE) + AnswerRules.NEXT, asked + ": " + busy);
+                if (asked.two()) {
+                    assertTrue(busy < EmoteAct.START + EmoteMoves.offer(asked) + EmoteAct.WAIT, asked + ": " + busy);
+                }
+            }
+        }
+    }
 }

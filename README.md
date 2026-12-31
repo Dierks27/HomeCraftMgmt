@@ -173,7 +173,7 @@ laughs, cheers and closes its eyes for a hug. **With the pictures open, F once m
   didn't ask is let be for five seconds after it, and somebody who eats, draws a bow or holds up a shield isn't drawn in.
 - **A kiss** is a heart that floats to whoever you look at.
 - **They answer.** In the Clubhouse Pip always does, the other regulars mostly: a wave back, clapping for your muscles, a caught
-  kiss, a hug. In the castle Lady Thimble curtsies back. (`emotes.answers: false` turns that off.)
+  kiss, a hug. In the castle Lady Thimble curtsies back. Two who ask at once are answered in turn. (`emotes.answers: false` turns that off.)
 - **Opening it:** F with empty hands; **F twice quickly with something in the hand** (the two swaps cancel out, so nothing changes
   its place), or crouch + F; F always in the Clubhouse, the castle and the Hub. With
   the Magic Wand F stays the spell wheel, which has a tile for it in the corner. `/hcm emote [name]` too (`hcm.emote.use`,

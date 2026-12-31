@@ -44,6 +44,8 @@ final class Body {
     private final boolean arms;
     private final float up;
     private final float crown;
+    /** The head of somebody whose lit face is a model before it. */
+    private final Vector3f head;
     private final Map<Face, ItemStack> faces;
     private Face face = Face.OWN;
     private static final String PUFF = "puff_";
@@ -74,6 +76,8 @@ final class Body {
         this.arms = arms;
         this.up = arms ? 0 : (float) lift(at, size);
         this.crown = look.helmet() ? 1.1875f : 0.625f;
+        // both glide on their own, and in a quick turn the skin's darker face would come through the lit one: it is further back
+        this.head = new Vector3f(1, 1, look.ours() && look.crown() != null ? 0.95f : 1);
         this.faces = look.faces();
         this.lifted = look.lifted();
         this.puffs = look.puffs();
@@ -231,7 +235,7 @@ final class Body {
             return out;
         }
         Map<Part, Place> all = p.parts(slim);
-        all.forEach((part, place) -> out.put(part.name(), place(place.at(), place.turn(), place.big())));
+        all.forEach((part, place) -> out.put(part.name(), place(place.at(), place.turn(), part == Part.HEAD ? this.head : place.big())));
         Place body = all.get(Part.BODY);
         Place head = all.get(Part.HEAD);
         Vector3f one = new Vector3f(1);

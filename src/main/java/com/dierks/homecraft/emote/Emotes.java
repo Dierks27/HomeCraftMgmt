@@ -444,6 +444,7 @@ public final class Emotes implements Listener {
             answered.put(id, clock);
             hold(id, 100);
             int after = AnswerRules.after(e);
+            soon.removeIf(s -> s.body.equals(id) && s.to.equals(p.getUniqueId())); // the newest of theirs counts
             soon.add(new Soon(clock + EmoteAct.START + after, id, p.getUniqueId(), a));
         }
     }
@@ -508,7 +509,7 @@ public final class Emotes implements Listener {
             }
         }
         for (Soon s : soon.isEmpty() ? List.<Soon>of() : List.copyOf(soon)) {
-            if (clock >= s.when) {
+            if (clock >= s.when && (!acts.containsKey(s.body) || clock - s.when > AnswerRules.NEXT)) { // one after the other
                 soon.remove(s);
                 try {
                     answer(s);
@@ -544,7 +545,10 @@ public final class Emotes implements Listener {
             plugin.getLogger().log(Level.WARNING, "Emotes: ending one went wrong", e);
         }
         if (a.pair != null) {
-            end(a.pair.not(a).who.getUniqueId());
+            EmoteAct other = a.pair.not(a);
+            if (other.player != null || !other.left()) { // one of ours steps back first
+                end(other.who.getUniqueId());
+            }
         }
     }
 
@@ -644,10 +648,13 @@ public final class Emotes implements Listener {
         Mannequin best = null;
         double least = Double.MAX_VALUE;
         for (Entity e : p.getNearbyEntities(AnswerRules.NEAR, 3, AnswerRules.NEAR)) {
-            if (!(e instanceof Mannequin m) || acts.containsKey(m.getUniqueId()) || !p.canSee(m)) {
+            if (!(e instanceof Mannequin m) || !p.canSee(m)) {
                 continue;
             }
             Person who = people.who(m.getUniqueId());
+            if (who != null && acts.containsKey(m.getUniqueId()) && !always(who)) {
+                continue;
+            }
             Long when = answered.get(m.getUniqueId());
             double dx = m.getX() - l.getX();
             double dz = m.getZ() - l.getZ();
@@ -688,6 +695,9 @@ public final class Emotes implements Listener {
         boolean sits = m.isInsideVehicle();
         Emote e = AnswerRules.answer(asked, Look.skirted(who), sits, ThreadLocalRandom.current().nextDouble());
         if (e.two() && (!s.asked.waits() || Math.hypot(dx, dz) > AnswerRules.STEPS || Math.abs(to.getY() - at.getY()) > Pairs.STEP)) {
+            e = Emote.WAVE;
+        }
+        if (e == Emote.CATCH && clock - s.when > AnswerRules.CAUGHT) {
             e = Emote.WAVE;
         }
         EmoteAct a = new EmoteAct(this, m, Look.of(who), e, Pairs.yaw(dx, dz), Own.NONE);

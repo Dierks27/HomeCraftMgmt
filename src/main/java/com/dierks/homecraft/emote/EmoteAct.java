@@ -13,6 +13,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +41,8 @@ final class EmoteAct {
     private static final int GLIDE = 3;
     /** From how they stood into the move, and out of it, in so many ticks. */
     private static final double BLEND = 7;
+    /** Two who stepped together begin to step back so long before the end (ticks). */
+    private static final int BACK = 10;
     /** A hand held up, or open arms, wait this long for somebody (ticks). */
     static final int WAIT = 80;
     /** The figure is seen from this far. */
@@ -113,6 +116,7 @@ final class EmoteAct {
     /** Out of another move into this one, over a few ticks. */
     private Pose before;
     private int since;
+    private double takes;
     private Pose now;
 
     EmoteAct(Emotes all, LivingEntity who, Look look, Emote emote, float faces, Own own) {
@@ -258,11 +262,28 @@ final class EmoteAct {
     /** Nobody came: the hand that is up waves, and the open arms close round themselves. */
     private void nobody() {
         alone = true;
-        before = now;
-        since = t;
+        out(5);
         m = emote == Emote.FIVE ? 6 : EmoteMoves.offer(Emote.HUG);
         emote = emote == Emote.FIVE ? Emote.WAVE : Emote.SNUG;
         body = EmoteMoves.body(emote);
+    }
+
+    private void out(double ticks) {
+        before = now;
+        since = t;
+        takes = ticks;
+    }
+
+    /** Whoever did it with them is gone: they step back to where they stand. @return whether they do; else it is simply over */
+    boolean left() {
+        if (!on()) {
+            return false;
+        }
+        pair = null;
+        alone = true;
+        m = Math.max(m, body.length() - BACK);
+        out(Math.max(1, body.length() - m));
+        return true;
     }
 
     /** They do it together from now on. */
@@ -277,7 +298,7 @@ final class EmoteAct {
             p = EmoteMoves.asking(emote, p, waited);
         }
         if (before != null) {
-            double k = EmoteMoves.soft((t - since) / 5.0);
+            double k = EmoteMoves.soft((t - since) / takes);
             p = before.with(Joint.YAW, 0).towards(p, k);
             if (k >= 1) {
                 before = null;
@@ -288,7 +309,7 @@ final class EmoteAct {
             EmoteAct o = pair.not(this);
             // they step together, and back again at the end
             double how = EmoteMoves.soft((clock - pair.go) / Math.max(1.0, pair.start + EmoteMoves.offer(emote) + 3 - pair.go))
-                    * (1 - EmoteMoves.soft((m - (body.length() - 10)) / 9.0));
+                    * (1 - EmoteMoves.soft((m - (body.length() - BACK)) / 9.0));
             p = Pairs.fit(p, emote, size, o.size, how);
             double dx = o.stands.getX() - stands.getX();
             double dz = o.stands.getZ() - stands.getZ();
@@ -415,15 +436,13 @@ final class EmoteAct {
 
     /** A place before them with nothing in between, looking back at them; null when there is none. */
     private Location before() {
+        List<Location> all = new ArrayList<>();
         for (double aside : new double[]{24, -24, 50, -50}) {
             for (double far : new double[]{2.4, 1.9}) {
-                Location l = look(stands, faces + aside, far * size, 0.12 * size);
-                if (free(l)) {
-                    return l;
-                }
+                all.add(look(stands, faces + aside, far * size, 0.12 * size));
             }
         }
-        return null;
+        return best(all);
     }
 
     /** A place beside the two of them. */
@@ -431,15 +450,19 @@ final class EmoteAct {
         EmoteAct o = pair.not(this);
         Location mid = o.player == null ? stands.clone() : stands.clone().add(o.stands).multiply(0.5);
         float line = Pairs.yaw(o.stands.getX() - stands.getX(), o.stands.getZ() - stands.getZ());
+        List<Location> all = new ArrayList<>();
         for (double side : new double[]{70, -70, 100, -100}) {
             for (double far : new double[]{2.6, 2.0}) {
-                Location l = look(mid, line + side, far * Math.max(size, o.size), 0.05);
-                if (free(l)) {
-                    return l;
-                }
+                all.add(look(mid, line + side, far * Math.max(size, o.size), 0.05));
             }
         }
-        return null;
+        return best(all);
+    }
+
+    /** The first with nothing in between, not even an animal or somebody else; if there is somebody everywhere, the first without a wall. */
+    private Location best(List<Location> all) {
+        List<Location> free = all.stream().filter(this::free).toList();
+        return free.stream().filter(this::clear).findFirst().orElse(free.isEmpty() ? null : free.get(0));
     }
 
     /** So far off that way from somebody's eyes, looking back. */
@@ -449,6 +472,12 @@ final class EmoteAct {
         l.setYaw((float) yaw + 180);
         l.setPitch((float) (4 + up * 2));
         return l;
+    }
+
+    private boolean clear(Location there) {
+        Vector way = player.getEyeLocation().subtract(there).toVector();
+        return there.getWorld().rayTraceEntities(there, way, way.length(), 0.5, e -> e instanceof LivingEntity && !e.equals(player)
+                && (pair == null || !e.equals(pair.not(this).who)) && player.canSee(e)) == null;
     }
 
     private boolean free(Location there) {

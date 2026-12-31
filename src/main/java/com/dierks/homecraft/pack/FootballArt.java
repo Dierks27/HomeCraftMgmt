@@ -115,6 +115,9 @@ public final class FootballArt {
         }
     }
 
+    /** So many letter points before his middle a center's hand is, down at the ball. */
+    public static final double SNAP_REACH = 9.6;
+
     /** What a footballer does: the first of them all. */
     public static final List<Pose> PLAYER = List.of(Pose.values()).subList(0, Pose.SIT.ordinal());
 

@@ -67,15 +67,19 @@ final class Party {
         Frame f = new Frame();
         Frame was = new Frame();
         double t = c.t() + 0.5;
-        for (; t < c.t() + 1.4; t += 0.05) { // as soon as he has stopped
+        boolean stands = false;
+        for (; !stands && t < c.t() + 2; t += 0.05) { // as soon as he has stopped
             show.at(t, f);
             show.at(t - 0.1, was);
             if (f.holder != c.man()) {
                 return;
             }
             if (Math.hypot(f.x[c.man()] - was.x[c.man()], f.z[c.man()] - was.z[c.man()]) < 0.04) {
-                break;
+                stands = true;
             }
+        }
+        if (!stands) {
+            return;
         }
         t += HOLDS;
         show.at(t, f);

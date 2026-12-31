@@ -631,6 +631,11 @@ public final class Picture {
             double[] build = Cast.build(who, frame.role[i]);
             o.w = MAN * s * build[0];
             o.h = MAN * s * build[1];
+            if (pose == Pose.SNAP && frame.holder < 0) { // big or small, his hand is on the ball
+                double way = Math.cos(2 * Math.PI * dir / FootballArt.DIRS);
+                double off = sx(frame.ballX) - (x + Math.signum(way) * FootballArt.SNAP_REACH / 40 * o.w);
+                o.x += Math.abs(way) > 0.9 && Math.abs(off) < 0.7 * s ? off : 0;
+            }
             // who has the ball is before whoever comes near him: it is him one wants to see
             o.y = below(o, o.y, pose);
             o.deep = deepOf(frame.z[i] + (i == frame.holder || i == party.dancer(t) ? STAR + FIRST : holds(i) ? STAR : 0)) + i * 1e-5;
@@ -853,12 +858,9 @@ public final class Picture {
         ball.w = ball.h = size * (flies ? 1 + 0.02 * Math.min(14, frame.ballY) : 1); // nearer to us when it is high
         put(ball, official ? sy(frame.ballZ, frame.ballY * 1.2) : Math.max(sy(frame.ballZ) + 0.13 * s, sy(frame.ballZ, frame.ballY)));
         ball.deep = official ? deepOf(frame.ballZ + 1.2) + 2e-4 : flies ? BALL : deepOf(frame.ballZ + STAR + FIRST);
-        for (int i = 0; t < show.snapAt() || extra(t); i++) { // before the snap it lies under his center's hand
-            if (i == men.length) {
-                break;
-            }
-            if (!flies && men[i].on && men[i].look instanceof Look.Man m && m.pose() == Pose.SNAP) {
-                ball.deep = men[i].deep - 2e-4;
+        for (Slot o : men) { // before the snap it lies under his center's hand
+            if (!flies && o.on && o.look instanceof Look.Man m && m.pose() == Pose.SNAP) {
+                ball.deep = o.deep - 2e-4;
             }
         }
         int turn = 0;

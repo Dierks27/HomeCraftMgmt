@@ -1429,6 +1429,7 @@ final class Director {
         d.offRail(lastDowned);
         d.move[lastDowned] = Moves.watchIt(gu, gr);
         d.rail(man, to);
+        d.move[man] = Moves.hold(); // and what he was about before is over: the one who made the tackle would throw himself down
         double finalU = gu;
         // Three or four throw themselves at it with him, the others come and look.
         boolean[] divers = new boolean[Drill.MEN];

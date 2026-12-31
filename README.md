@@ -5673,13 +5673,15 @@ again until you ask for another. Replays of whole games, live games, instant rep
   nobody in there it is taken down. The command needs `hcm.football` (ops) as well as `hcm.games.admin` and
   `hcm.clubhouse.parlor`; anybody else gets the answer any unknown word gets, and no help or tab key tells of it.
 - **Commands**, all after `/hcm games clubhouse football`: `list [yyyymmdd]` (this week's games or a day's, without the
-  scores of finished ones), `show <game> q3 7:51` (the play at that quarter and clock), `show <game> [play number or a word
+  scores of finished ones), `show <game> q3 7:51` (the play at that quarter and clock; when a second one has the same clock, as a kickoff after a touchdown, he says so), `show <game> [play number or a word
   like touchdown, punt or timeout]`, `plays [from]`, `next`, `previous`, `sky <auto|day|sunset|night|rain|snow>`, `stop`.
   `<game>` is its number in the list, a team that plays this week (`bengals` or `cin`) or ESPN's id. A game saved as
   `<id>.json.gz` in the plugin's `football` folder needs no internet, nor does a roster saved as `roster_<team id>.json`.
 - **What one sees.** The last play's end, the officials bringing the ball, everybody walking to his place, then the play.
   They face where they run; the ball is a small block in the arm of whoever has it, a yellow ring under him and his name over
-  him, and nobody ever hides him.
+  him, its point on his helmet, and nobody ever hides him. Whoever could reach him goes for him: he brings him down, dives past
+  him or is blocked. The pocket gets narrow and now and then somebody nearly has the passer. After a touchdown the beaten team
+  walks off and the scorer has room to dance. The sentence comes when the end of the play has been seen.
   Real numbers on the shirts and names from the teams' rosters (read once per team in the background; without them the
   men have no numbers at first), linemen broad, receivers lean, runners short and stocky by their real height and weight.
   Seven officials (arms up: touchdown or good kick; arms crossed: out of bounds; arms out: incomplete or missed), benches

@@ -95,9 +95,6 @@ final class SportsBar {
         Sportsbook sb = sportsbook();
         List<ScoreScreens.Item> items = sb == null ? List.of()
                 : club.games().guard(sb, sb::scoreItems, List.<ScoreScreens.Item>of());
-        if (club.football() != null) {
-            items = club.football().others(items);
-        }
         List<ScoreScreens.Upcoming> next = sb == null ? List.of()
                 : club.games().guard(sb, () -> sb.nextGames(NEXT), List.<ScoreScreens.Upcoming>of());
         Set<String> keep = new HashSet<>();

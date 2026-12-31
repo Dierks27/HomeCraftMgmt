@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.79.0-first-and-ten`
+- **Version:** `0.78.0-snow-angels`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -272,8 +272,6 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
-
-**0.79.0: first and ten.** Real football on the big screen of the Parlor: one play of a real NFL game, acted out by Minecraft players in football gear, with a huddle, a line of scrimmage one can see, blockers, divers, officials, a crowd and the score. The first step, for the owner to look at: single plays, by command (`/hcm games clubhouse football list`, then `show <game> touchdown`, `next`, `stop`). Only for ops who are allowed in the Parlor, seen only by who is in there. Whole games, live games, instant replay and an announcer come later. No database change.
 
 **0.78.0: snow angels.** The owner: "is there any way we can make snow angels?" Tap snow twice with empty hands (or hold the button), flop
 down, see yourself wave from above, and get up beside your angel; two side by side get a heart. The wand's Snow spell leaves a little snow to
@@ -5665,40 +5663,6 @@ and keeps nothing. Tap the table (or `/hcm play holdem`) for three tables:
   over the machine swells; Cash out any time, or set an auto cash-out. When it goes off (a bang and smoke, nothing
   broken) anyone still in gets nothing. Where it goes off is drawn before it is lit, so cashing out anywhere gives back
   `rtp` (94) of every 100 on average. A restart mid-fuse gives back the stake of everyone still in.
-
-##### Real football on the big screen (owner only, Parlor only)
-
-One play of a real NFL game, acted out on the big wall over the sports bar by Minecraft players in football gear, again and
-again until you ask for another. Replays of whole games, live games, instant replay and sound come later.
-
-- **Who sees it.** Only players who are in the Parlor and allowed there: nobody outside is ever sent any of it, and with
-  nobody in there it is taken down. The command needs `hcm.football` (ops) as well as `hcm.games.admin` and
-  `hcm.clubhouse.parlor`; anybody else gets the answer any unknown word gets, and no help or tab key tells of it.
-- **Commands**, all after `/hcm games clubhouse football`: `list [yyyymmdd]` (this week's games or a day's, without the
-  scores of finished ones), `show <game> q3 7:51` (the play at that quarter and clock; when a second one has the same clock, as a kickoff after a touchdown, he says so), `show <game> [play number or a word
-  like touchdown, punt or timeout]`, `plays [from]`, `next`, `previous`, `sky <auto|day|sunset|night|rain|snow>`, `stop`.
-  `<game>` is its number in the list, a team that plays this week (`bengals` or `cin`) or ESPN's id. A game saved as
-  `<id>.json.gz` in the plugin's `football` folder needs no internet, nor does a roster saved as `roster_<team id>.json`.
-- **What one sees.** The ball lies there, the huddle breaks, they walk to the line, a quiet moment, then the play (with
-  `next` in a game that is on now, first the officials bringing the ball).
-  They face where they run; the ball is a small block in the arm of whoever has it, a yellow ring under him and his name over
-  him, its point on his helmet, and nobody ever hides him. Whoever could reach him goes for him: he brings him down, dives past
-  him or is blocked. The pocket gets narrow and now and then somebody nearly has the passer. After a touchdown the beaten team
-  walks off and the scorer has room to dance. The sentence comes when the end of the play has been seen.
-  Real numbers on the shirts and names from the teams' rosters (read once per team in the background; without them the
-  men have no numbers at first), linemen broad, receivers lean, runners short and stocky by their real height and weight.
-  Seven officials (arms up: touchdown or good kick; arms crossed: out of bounds; arms out: incomplete or missed), benches
-  and crowd that jump when their side scores, orange stakes at the first down, a spike and a dance, the home team's flag
-  after its touchdown, the wave in timeouts. The light is that of the hour the game was played at, unless you choose.
-- **What is real.** Where the ball was snapped, caught and stopped, who had it, the score, clock and down. How the
-  twenty-two men move is acted out, and for the men the scorers don't name, so is who they are: men of that team who play
-  such a place.
-- **No spoilers.** The score changes only when the play is over, and while a game is on the big screen the ticker and the
-  score TVs leave it out.
-- **The wall** is not changed: no blocks, nothing saved. The picture stands just in front of it (made to cover a
-  Collins screen that hangs there; not tried with one yet) and is gone after `stop`. Team names and colours, never a logo.
-- **Where it comes from.** ESPN's public address, read in the background, once every 8 seconds at most while a game is on.
-  It is unofficial and may stop one day.
 
 ##### The Sports Board (0.55.0)
 

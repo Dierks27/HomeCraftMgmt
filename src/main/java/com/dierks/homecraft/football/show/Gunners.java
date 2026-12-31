@@ -100,7 +100,7 @@ final class Gunners {
         double far = Math.hypot(toU - u, toR - r);
         // First the two come together over the ball's line, each halfway.
         double gap = Math.max(0, d.u[man + 10] - u - 1.5) / 2;
-        double spare = Math.max(on || !beaten[g] ? 0.45 : 0.2, (time - 0.45 - gap / 9 - far / FREE) / (1 - FIGHT / FREE));
+        double spare = Math.max(on || !beaten[g] ? 0.4 : 0.2, (time - 0.45 - gap / 9 - far / FREE) / (1 - FIGHT / FREE));
         double[] part = spare < 0.9 ? new double[]{spare} : spare < 2.2 ? new double[]{spare * 0.55, spare * 0.45}
                 : new double[]{spare * 0.4, spare * 0.32, spare * 0.28};
         int n = 0;
@@ -114,7 +114,7 @@ final class Gunners {
         us[n] = u;
         rs[n++] = r;
         if (gap > 0.1) {
-            t += gap / 4 + 0.1;
+            t += gap / 6.5 + 0.06;
             u += gap;
             ts[n] = t;
             us[n] = u;

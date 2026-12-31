@@ -15,7 +15,7 @@ import static com.dierks.homecraft.pack.Paint.shade;
  * half pixels are fine. {@link Side#RIGHT} is the person's own right. The outer layer ({@code over}) lies a quarter of a
  * pixel off the body and half a pixel off the head: collars, cuffs, belts, a waistcoat.
  *
- * <p>The body's own layer must have no hole in it: {@link #holes} counts them, and a test keeps it at none.
+ * <p>The body's own layer must have no hole in it: {@link #holes} counts them, and a test keeps it at none (but in arms that are a model of their own, {@link Sculpt.On#ARM}).
  */
 final class SkinCanvas {
 
@@ -268,11 +268,16 @@ final class SkinCanvas {
 
     /** How many dots of the body's own layer are clear: somebody would be seen through there. */
     static int holes(int[] px, boolean slim) {
+        return holes(px, slim, true);
+    }
+
+    /** @param arms whether those in the arms count */
+    static int holes(int[] px, boolean slim, boolean arms) {
         SkinCanvas c = new SkinCanvas(slim);
         System.arraycopy(px, 0, c.t.px, 0, px.length);
         int n = 0;
         for (Part part : Part.values()) {
-            for (Side s : Side.values()) {
+            for (Side s : part.arm() && !arms ? new Side[0] : Side.values()) {
                 Panel p = c.panel(part, s);
                 for (int y = 0; y < p.h * K; y++) {
                     for (int x = 0; x < p.w * K; x++) {

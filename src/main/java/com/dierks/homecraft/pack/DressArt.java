@@ -352,6 +352,7 @@ public final class DressArt {
                 p.fill(circle(21.8, 18.5, 1.8), 0x3F8BE5);
                 p.dot(21, 17, 0xC6E2FF);
             }
+            case BowArt.ID -> BowArt.icon(p);
             default -> { // hat_princess: a tall cone, a gold band, a veil from its tip
                 p.fill(poly(22, 3, 30, 9, 29, 22, 25, 15, 24, 6), 0xFFF0F8); // the veil, behind
                 p.over(poly(26, 8, 29, 11, 28.5, 20, 26, 14), 0xF6D3E8);
@@ -684,6 +685,9 @@ public final class DressArt {
                 b.add(new Box(5.6, 17, 14.4, 10.4, 30.9, 14.9, 4));
                 b.add(new Box(5, 12, 14.6, 11, 17, 15.1, 5));
                 return new Shape3(sw, b);
+            }
+            case BowArt.ID -> {
+                return BowArt.shape();
             }
             case HORN -> {
                 int[] sw = {GOLD, GOLD_LIGHT, GOLD_DARK};
@@ -1197,6 +1201,9 @@ public final class DressArt {
                     : "{\"model\":{\"type\":\"minecraft:select\",\"property\":\"minecraft:display_context\",\"cases\":["
                     + "{\"when\":[\"head\"],\"model\":{\"type\":\"minecraft:model\",\"model\":\"" + NS + ":item/" + DIR
                     + "/" + id + "_worn\"}}],\"fallback\":" + flatDefinition(id) + "}}\n";
+            if (id.equals(BowArt.ID)) {
+                def = BowArt.worn(flatDefinition(id));
+            }
             out.add(new PackFile(ClubModels.itemPath(id), utf8(def), id, What.NAME));
             flat(out, id);
             // how it looks before it is theirs: the same picture, tinted dark or behind the pane
@@ -1207,6 +1214,10 @@ public final class DressArt {
             }
             switch (p.kind()) {
                 case HEAD -> {
+                    if (id.equals(BowArt.ID)) {
+                        BowArt.files(out);
+                        continue;
+                    }
                     out.add(new PackFile(wornModelPath(id + "_worn"), utf8(modelJson(id, shape)), id, What.PATH));
                     out.add(new PackFile(sheetPath(id), png(SuitArt.FELT.contains(id) ? felt(shape.swatches()) : sheet(shape.swatches()),
                             16, 16), id, What.PATH));

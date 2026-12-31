@@ -330,7 +330,7 @@ class LessonsTest {
                     }
                 }
             }
-            for (double t = 0.7; t < 1.3; t += 0.1) {
+            for (double t = 0.95; t < 1.55; t += 0.1) { // they have met by then, across the strip that was between them
                 s.show.at(s.show.snapAt() + t, f);
                 s.show.at(s.show.snapAt() + t + 0.1, g);
                 for (int i = 0; i < Show.MEN; i++) {

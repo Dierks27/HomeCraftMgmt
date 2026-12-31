@@ -132,6 +132,9 @@ public final class Picture {
     private int awayBefore;
     /** How far each man has run by every {@link #STEP}, yards: his legs go by it. */
     private float[][] run;
+    /** How far his legs have gone by every {@link #STEP}, as {@link Pose#run} counts it, and whether he goes at all or stands. */
+    private float[][] legs;
+    private boolean[][] goes;
     /** Which way his body and his head look by every {@link #STEP}. */
     private Ways ways;
     /** Who has the ball, or had it last, by every {@link #STEP}. */
@@ -177,7 +180,7 @@ public final class Picture {
     }
 
     /** What {@link #play(Ready)} needs, worked out beforehand (a thing for the background). */
-    public record Ready(Play play, Show show, int homeBefore, int awayBefore, Lens lens, float[][] run, Ways ways, Referees referees, Side[] having,
+    public record Ready(Play play, Show show, int homeBefore, int awayBefore, Lens lens, float[][] run, float[][] legs, boolean[][] goes, Ways ways, Referees referees, Side[] having,
             boolean firstDown, Cast cast, double[] sets, Party party) {
 
         /** Do they come from where the play before left them? */
@@ -217,6 +220,7 @@ public final class Picture {
     static Ready ready(Play play, Show show, int homeBefore, int awayBefore, boolean firstDown, Cast cast, End last) {
         int n = (int) Math.ceil(show.length() / STEP) + 1;
         float[][] run = new float[Show.MEN][n];
+        float[][] legs = new float[Show.MEN][n];
         Frame f = new Frame();
         double[] x = new double[Show.MEN];
         double[] z = new double[Show.MEN];
@@ -231,7 +235,9 @@ public final class Picture {
             having[k] = held ? f.holder < Show.MEN / 2 ? Side.HOME : Side.AWAY : k == 0 ? play.offense() : having[k - 1];
             for (int i = 0; i < Show.MEN; i++) {
                 double step = k == 0 ? 0 : Math.hypot(f.x[i] - x[i], f.z[i] - z[i]);
-                run[i][k] = (k == 0 ? i * 0.7f : run[i][k - 1]) + (float) (step > 1.5 ? 0 : step);
+                step = step > 1.5 ? 0 : step;
+                run[i][k] = (k == 0 ? 0 : run[i][k - 1]) + (float) step;
+                legs[i][k] = (k == 0 ? i * 0.7f : legs[i][k - 1]) + (float) (step * pace(step / STEP));
                 ways.put(i, k, f.heading[i], f.head[i]);
                 x[i] = f.x[i];
                 z[i] = f.z[i];
@@ -245,9 +251,23 @@ public final class Picture {
                 }
             }
         }
+        boolean[][] goes = new boolean[Show.MEN][n];
+        for (int i = 0; i < Show.MEN; i++) {
+            for (int k = 0; k < n; k++) {
+                int from = Math.max(0, k - 2);
+                int to = Math.min(n - 1, k + 2);
+                double speed = to == from ? 0 : (run[i][to] - run[i][from]) / ((to - from) * STEP);
+                goes[i][k] = speed > (k > 0 && goes[i][k - 1] ? Referees.STANDS * 0.7 : Referees.STANDS);
+            }
+        }
         boolean cut = last == null || cutAtOnce(show);
-        return new Ready(play, show, homeBefore, awayBefore, new Lens(play, show, cut ? null : last.lens), run, ways,
+        return new Ready(play, show, homeBefore, awayBefore, new Lens(play, show, cut ? null : last.lens), run, legs, goes, ways,
                 new Referees(play, show, cut ? null : last.referees), having, firstDown, cast, sets, new Party(play, show));
+    }
+
+    /** The slower a man goes the shorter his steps: so many times quicker do his legs move for a yard than in a run. */
+    static double pace(double speed) {
+        return 1 + 1.5 * Math.max(0, Math.min(1, (4.5 - speed) / 3.7));
     }
 
     public void play(Ready r) {
@@ -255,6 +275,8 @@ public final class Picture {
         show = r.show;
         lens = r.lens;
         run = r.run;
+        legs = r.legs;
+        goes = r.goes;
         ways = r.ways;
         judges = r.referees;
         having = r.having;
@@ -563,7 +585,7 @@ public final class Picture {
     private static double below(Slot o, double y, Pose pose) {
         double high = switch (pose) {
             case CROSS -> 20.5;
-            case JOY0, JOY1, JOY_BALL0, JOY_BALL1, CATCH, DANCE0, DANCE1 -> 19.5;
+            case UP0, UP1, UP2, UP3, UP4, UP5, UP6, UP7, JOY0, JOY1, JOY_BALL0, JOY_BALL1, CATCH, DANCE0, DANCE1 -> 19.5;
             default -> 16;
         };
         return Math.min(y, HIGH + 0.08 - high / 40 * o.h);
@@ -721,7 +743,7 @@ public final class Picture {
     }
 
     private int step(int man, double t) {
-        return (int) Math.max(0, Math.min(run[man].length - 2, t / STEP));
+        return (int) Math.max(0, Math.min(run[man].length - 2, Math.floor(t / STEP + 1e-6)));
     }
 
     private Pose pose(int man, double t) {
@@ -731,13 +753,33 @@ public final class Picture {
             return dance;
         }
         int k = step(man, t);
-        int back = Math.max(0, k - 2);
-        double speed = (run[man][k + 1] - run[man][back]) / ((k + 1 - back) * STEP);
+        double yards = legs[man][k];
+        if (goes[man][k] && t < show.length() + STEP) { // and when it is all over nobody is left in the middle of a step
+            // Whoever moves over the grass moves his legs, whatever his arms do: only who falls or lies there doesn't.
+            switch (b) {
+                case BLOCKING -> {
+                    return run[man][k + 1] - run[man][k] > 3.2 * STEP ? Pose.reach(yards) : Pose.block(run[man][k]);
+                }
+                case WRAPPING -> {
+                    return Pose.reach(yards);
+                }
+                case CATCHING -> {
+                    return Pose.up(yards);
+                }
+                case BACKING -> {
+                    return Pose.back(yards);
+                }
+                case FALLING, DIVING, DOWN -> {
+                }
+                default -> {
+                    return Pose.run(yards);
+                }
+            }
+        }
         return switch (b) {
-            case STANDING -> speed > 1 ? running(man, k) : Pose.STAND;
-            case SET -> speed > 1 ? running(man, k) : waiting(man, t);
-            case RUNNING -> speed > 0.8 ? running(man, k) : Pose.STAND;
-            case BACKING -> speed > 0.6 ? Pose.back(run[man][k]) : Pose.READY;
+            case STANDING, RUNNING -> Pose.STAND;
+            case SET -> waiting(man, t);
+            case BACKING -> Pose.READY;
             case BLOCKING -> Pose.block(run[man][k]);
             case WRAPPING -> Pose.WRAP;
             case THROWING -> thrown(t) ? Pose.THROW : Pose.AIM;
@@ -763,10 +805,6 @@ public final class Picture {
             case HOLDER -> Pose.KNEE;
             default -> Pose.READY;
         };
-    }
-
-    private Pose running(int man, int k) {
-        return Pose.run(run[man][k]);
     }
 
     private boolean thrown(double t) {
@@ -815,6 +853,14 @@ public final class Picture {
         ball.w = ball.h = size * (flies ? 1 + 0.02 * Math.min(14, frame.ballY) : 1); // nearer to us when it is high
         put(ball, official ? sy(frame.ballZ, frame.ballY * 1.2) : Math.max(sy(frame.ballZ) + 0.13 * s, sy(frame.ballZ, frame.ballY)));
         ball.deep = official ? deepOf(frame.ballZ + 1.2) + 2e-4 : flies ? BALL : deepOf(frame.ballZ + STAR + FIRST);
+        for (int i = 0; t < show.snapAt() || extra(t); i++) { // before the snap it lies under his center's hand
+            if (i == men.length) {
+                break;
+            }
+            if (!flies && men[i].on && men[i].look instanceof Look.Man m && m.pose() == Pose.SNAP) {
+                ball.deep = men[i].deep - 2e-4;
+            }
+        }
         int turn = 0;
         if (flies) {
             look(t - 0.08, early);

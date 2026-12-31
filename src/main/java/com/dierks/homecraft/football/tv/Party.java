@@ -73,7 +73,7 @@ final class Party {
             if (f.holder != c.man()) {
                 return;
             }
-            if (Math.hypot(f.x[c.man()] - was.x[c.man()], f.z[c.man()] - was.z[c.man()]) < 0.25) {
+            if (Math.hypot(f.x[c.man()] - was.x[c.man()], f.z[c.man()] - was.z[c.man()]) < 0.04) {
                 break;
             }
         }

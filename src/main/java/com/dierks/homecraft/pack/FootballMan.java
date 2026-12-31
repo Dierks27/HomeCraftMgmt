@@ -49,6 +49,8 @@ final class FootballMan {
     /** Where the few arms and legs bend that must, from the turning point. */
     private static final double ELBOW = 4.5;
     private static final double KNEE = 6;
+    /** How far a center's arm is swung forward from his breast, degrees: down to the ball. */
+    private static final double SNAP_ARM = 129;
     /** How far the gear stands off the body. */
     private static final double GEAR = 0.5;
     private static final double PAD = 0.8;
@@ -149,6 +151,8 @@ final class FootballMan {
         /** Raised arms are so much longer, or that big head would hide them. */
         double longer = 2.5;
         Ball ball = Ball.NONE;
+        /** The arm we see is stretched out so many units to the ball on the grass before him, or 0; that shoulder goes along. */
+        double snaps;
 
         Bend legs(double... a) {
             leg = a;
@@ -184,9 +188,11 @@ final class FootballMan {
 
     /** The first picture that looks the same: who swings back comes by where he was. */
     static Pose same(Pose p) {
-        int run = p.ordinal() - (p.ordinal() < Pose.CARRY0.ordinal() ? Pose.RUN0 : Pose.CARRY0).ordinal();
-        if (p.ordinal() >= Pose.RUN0.ordinal() && p.ordinal() <= Pose.CARRY7.ordinal() && run > 4) {
-            return Pose.values()[p.ordinal() - run + 8 - run];
+        for (Pose first : new Pose[]{Pose.RUN0, Pose.CARRY0, Pose.REACH0, Pose.UP0}) {
+            int run = p.ordinal() - first.ordinal();
+            if (run > 4 && run < 8) {
+                return Pose.values()[first.ordinal() + 8 - run];
+            }
         }
         return p == Pose.BACK3 ? Pose.BACK1 : p == Pose.DROP3 ? Pose.DROP1 : p;
     }
@@ -215,14 +221,24 @@ final class FootballMan {
             }
             case SNAP -> {
                 b.lean = 74;
-                b.ahead = -10;
-                b.legs(20, 0, 20, 0).arms(78, 0, 78, 0).off(-8);
+                b.ahead = -6;
+                b.legs(20, 0, 20, 0).arms(74, 0, 74, 0).off(-8);
                 b.apart = 32;
+                b.twist = 24;
+                b.snaps = 18.5;
             }
             case RUN0, RUN1, RUN2, RUN3, RUN4, RUN5, RUN6, RUN7 -> b = stride(p.ordinal() - Pose.RUN0.ordinal(), 52, 9);
             case CARRY0, CARRY1, CARRY2, CARRY3, CARRY4, CARRY5, CARRY6, CARRY7 -> {
                 b = stride(p.ordinal() - Pose.CARRY0.ordinal(), 52, 13);
                 b.ball = Ball.TUCKED;
+            }
+            case REACH0, REACH1, REACH2, REACH3, REACH4, REACH5, REACH6, REACH7 -> { // the legs run, the arms are out for somebody
+                b = stride(p.ordinal() - Pose.REACH0.ordinal(), 52, 18);
+                b.arms(108, 0, 108, 0).off(3);
+            }
+            case UP0, UP1, UP2, UP3, UP4, UP5, UP6, UP7 -> { // the legs run, the hands are up for the ball
+                b = stride(p.ordinal() - Pose.UP0.ordinal(), 52, 5);
+                b.arms(152, 0, 152, 0).off(-4);
             }
             case BACK0, BACK1, BACK2, BACK3 -> { // short steps, sitting back, the arms ready before him
                 b = stride(2 * (p.ordinal() - Pose.BACK0.ordinal()), 26, 16);
@@ -351,7 +367,7 @@ final class FootballMan {
     /** Arms over the head: their pictures are higher than the others'. */
     static boolean tall(Pose p) {
         return switch (p) {
-            case AIM, THROW, CATCH, KICK, SWING, JOY0, JOY1, JOY_BALL0, JOY_BALL1, DANCE0, DANCE1 -> true;
+            case UP0, UP1, UP2, UP3, UP4, UP5, UP6, UP7, AIM, THROW, CATCH, KICK, SWING, JOY0, JOY1, JOY_BALL0, JOY_BALL1, DANCE0, DANCE1 -> true;
             default -> false;
         };
     }
@@ -381,7 +397,7 @@ final class FootballMan {
         double deep = BODY_DEEP / 2;
         double thick = LIMB_WIDE / 2;
         Turn all = Turn.NONE.at(0, up, b.ahead).swing(-b.tip).at(0, LIMB_LONG, 0);
-        Turn chest = all.swing(-b.lean).spin(b.twist);
+        Turn chest = all.swing(-b.lean).spin(b.snaps > 0 && !flip ? -b.twist : b.twist);
         out.add(new Box(Part.BODY, chest, -half - 0.2, -0.3, -deep - 0.2, half + 0.2, BODY_HIGH, deep + 0.2));
         out.add(new Box(Part.PADS, chest, -half - GEAR, 6.6, -deep - 2 * GEAR, half + GEAR, BODY_HIGH + GEAR, deep + 2 * GEAR));
         for (int side = -1; side <= 1; side += 2) {
@@ -399,8 +415,13 @@ final class FootballMan {
                 elbow = 0;
                 off = -14;
             }
+            boolean snaps = b.snaps > 0 && side < 0 == flip;
+            if (snaps) {
+                shoulder = SNAP_ARM;
+                off = 0;
+            }
             Turn a = chest.at(side * (half + thick), BODY_HIGH - SHOULDER, 0).aside(side * off).swing(shoulder);
-            double hand = SHOULDER - LIMB_LONG - (shoulder > 125 && b.ball != Ball.HAND ? b.longer : 0);
+            double hand = snaps ? SHOULDER - b.snaps : SHOULDER - LIMB_LONG - (shoulder > 125 && b.ball != Ball.HAND ? b.longer : 0);
             out.add(new Box(Part.PADS, a, -thick - PAD, -3, -thick - PAD, thick + PAD, SHOULDER + PAD, thick + PAD));
             if (elbow == 0) {
                 out.add(new Box(Part.ARM, a, -thick, hand, -thick, thick, SHOULDER, thick));
@@ -429,7 +450,7 @@ final class FootballMan {
         }
         // the head stays upright whatever the body does, but for one who falls or lies
         double[] neck = chest.point(0, BODY_HIGH, 0);
-        double bow = Math.min(1, b.lean / 74) * HEAD_SIDE / 2;
+        double bow = b.snaps > 0 ? 0 : Math.min(1, b.lean / 74) * HEAD_SIDE / 2; // a center keeps it back: only his hand is at the ball
         double[] head = {neck[0], neck[1] + HEAD_SIDE / 2 - bow * 0.6, neck[2] + bow};
         if (b.tip != 0) {
             head(out, chest.at(0, BODY_HIGH + HEAD_SIDE / 2, 0).swing(b.tip == 48 ? 24 : b.tip == 76 ? 36 : 0));
@@ -576,7 +597,7 @@ final class FootballMan {
                 case BODY -> layer = u < 0.8 ? TROUSERS : u < 2 ? TRIM : SHIRT; // the belt
                 case PADS -> layer = b.r1 > 3 ? u > BODY_HIGH - 0.6 && r < 2.6 ? TRIM : SHIRT : u < -1.4 ? TRIM : SHIRT; // collar, hem of the sleeves
                 case ARM -> {
-                    rgb = u < -7.4 ? GLOVE : SKIN;
+                    rgb = u < (b.u0 < -14 ? b.u0 + 3 : -7.4) ? GLOVE : SKIN;
                 }
                 case LEG -> {
                     if (u > -7) {

@@ -51,6 +51,8 @@ public final class FootballArt {
         DROP0, DROP1, DROP2, DROP3,
         HOLD, GIVE, BLOCK0, BLOCK1, AIM, THROW, SWING, KICK, CATCH, DIVE, WRAP, FALL, FALL_BALL, DOWN, DOWN_BALL, LIE, KNEE, KNEE_BALL,
         JOY0, JOY1, JOY_BALL0, JOY_BALL1, DANCE0, DANCE1,
+        REACH0, REACH1, REACH2, REACH3, REACH4, REACH5, REACH6, REACH7,
+        UP0, UP1, UP2, UP3, UP4, UP5, UP6, UP7,
         SIT, WIDE, CROSS, POINT;
 
         /** Yards from one picture of the legs to the next: forwards, and backwards. */
@@ -60,6 +62,16 @@ public final class FootballArt {
         /** His legs after so many yards of running. */
         public static Pose run(double yards) {
             return values()[RUN0.ordinal() + Math.floorMod((int) Math.floor(yards / STEP), 8)];
+        }
+
+        /** Running with both arms ahead: to take hold of somebody, or to shove him along. */
+        public static Pose reach(double yards) {
+            return values()[REACH0.ordinal() + run(yards).ordinal() - RUN0.ordinal()];
+        }
+
+        /** Running with both hands up for the ball. */
+        public static Pose up(double yards) {
+            return values()[UP0.ordinal() + run(yards).ordinal() - RUN0.ordinal()];
         }
 
         /** The same going backwards, face to the ball. */
@@ -78,6 +90,8 @@ public final class FootballArt {
                 case STAND, READY, BLOCK0, BLOCK1, CATCH, WRAP, SWING, KICK -> HOLD;
                 case THROW -> AIM;
                 case RUN0, RUN1, RUN2, RUN3, RUN4, RUN5, RUN6, RUN7 -> values()[ordinal() - RUN0.ordinal() + CARRY0.ordinal()];
+                case REACH0, REACH1, REACH2, REACH3, REACH4, REACH5, REACH6, REACH7 -> values()[ordinal() - REACH0.ordinal() + CARRY0.ordinal()];
+                case UP0, UP1, UP2, UP3, UP4, UP5, UP6, UP7 -> values()[ordinal() - UP0.ordinal() + CARRY0.ordinal()];
                 case BACK0, BACK1, BACK2, BACK3 -> values()[ordinal() - BACK0.ordinal() + DROP0.ordinal()];
                 case FALL, DIVE -> FALL_BALL;
                 case DOWN, LIE -> DOWN_BALL;
@@ -86,6 +100,12 @@ public final class FootballArt {
                 case JOY1 -> JOY_BALL1;
                 default -> this;
             };
+        }
+
+        /** Do his legs move in it? Whoever goes over the grass is shown in one of these, or he slides. */
+        public boolean legs() {
+            return ordinal() >= RUN0.ordinal() && ordinal() <= DROP3.ordinal() || this == BLOCK0 || this == BLOCK1
+                    || ordinal() >= REACH0.ordinal() && ordinal() <= UP7.ordinal();
         }
 
         /** Is the ball in the picture? */

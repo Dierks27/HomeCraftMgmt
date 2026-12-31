@@ -12,7 +12,8 @@ import com.dierks.homecraft.pack.FootballArt.Pose;
  * The seven men in stripes. The first two are the show's own, who fetch the ball between two plays and stand under the posts at a
  * kick; the others are only to look at: two on each side line, where the play begins and farther down, and one deep in the
  * middle. They look at the ball, walk after it, keep out of everybody's way, and tell with their arms what it was: both up for a
- * touchdown or a good kick, crossed over the head for out of bounds, straight out for a pass that fell or a kick that missed.
+ * touchdown or a good kick, crossed over the head for out of bounds, straight out for a pass that fell or a kick that missed. But
+ * first they stop: nobody tells anything with his arms while he runs.
  * Pure, worked out once for a show.
  */
 final class Referees {
@@ -26,6 +27,11 @@ final class Referees {
     private static final double ROOM = 2.2;
     /** So far from it one still tells what he saw. */
     private static final double SEES = 26;
+    /** Who is farther than this from it when it happens runs up first, so long at most, seconds. */
+    private static final double RUNS_UP = 14;
+    private static final double IN_TIME = 1.1;
+    /** Slower than this a man stands, yards a second. */
+    static final double STANDS = 0.5;
 
     private final float[][] x;
     private final float[][] z;
@@ -47,6 +53,7 @@ final class Referees {
         pose = new byte[MEN][n];
         Frame f = new Frame();
         double[] run = new double[MEN];
+        float[][] legs = new float[MEN][n];
         double[] quick = new double[MEN];
         double[] face = new double[MEN];
         nextAt = show.extraAt() >= 0 ? show.extraAt() : Double.MAX_VALUE;
@@ -59,6 +66,11 @@ final class Referees {
             show.at(k == next ? Math.max(t, nextAt) : t, f);
             boolean point = k >= next;
             boolean cut = k == 0 && last == null || k == next;
+            int[] says = new int[MEN];
+            java.util.Arrays.fill(says, -1);
+            for (int c = 0; k > 0 && !cut && c < teller.length; c++) {
+                tell(show.cues().get(c), c, k, t, teller, says);
+            }
             for (int i = 0; i < MEN; i++) {
                 boolean ours = i < Show.OFFICIALS;
                 double px = k == 0 && last != null ? last[i][0] : cut ? 0 : x[i][k - 1];
@@ -77,8 +89,8 @@ final class Referees {
                     double dz = to[1] - pz;
                     double far = Math.hypot(dx, dz);
                     // He sets out when it is worth it, gets up to speed and slows down again.
-                    double most = cut || scored(show, t) || far < (quick[i] > 1 ? 0.6 : 2.2) ? 0 : FAST * Math.min(1, far / 4);
-                    quick[i] = cut ? 0 : quick[i] + Math.max(-14 * STEP, Math.min(10 * STEP, most - quick[i]));
+                    double fast = cut || says[i] >= 0 || far < (quick[i] > 1 ? 0.6 : 2.2) ? 0 : FAST * Math.min(1, far / 4);
+                    quick[i] = cut ? 0 : quick[i] + Math.max(-14 * STEP, Math.min(10 * STEP, fast - quick[i]));
                     double go = Math.min(quick[i] * STEP, far);
                     nx = px + (far > 0 ? dx / far * go : 0);
                     nz = pz + (far > 0 ? dz / far * go : 0);
@@ -86,45 +98,57 @@ final class Referees {
                         double ax = nx - f.x[m];
                         double az = nz - f.z[m];
                         double near = Math.hypot(ax, az);
-                        if (near < ROOM && i < 6) { // along his side line
-                            nx += (ax < 0 ? -1 : 1) * (ROOM - near) * (cut ? 1 : 0.25);
-                        } else if (near < ROOM) {
-                            nz += (az < 0 ? -1 : 1) * (ROOM - near) * (cut ? 1 : 0.25);
+                        double room = says[i] >= 0 && tells[i][k - 1] >= 0 ? 1.2 : ROOM; // whose arms are up stands his ground
+                        double aside = cut ? room - near : Math.min(0.3, (room - near) * 0.25);
+                        if (near < room && i < 6) { // along his side line
+                            nx += (ax < 0 ? -1 : 1) * aside;
+                        } else if (near < room) {
+                            nz += (az < 0 ? -1 : 1) * aside;
                         }
                     }
                 }
+                double most = FAST * 1.2 * STEP;
+                double went = Math.hypot(nx - px, nz - pz);
+                if (!ours && !cut && went > most) { // whoever comes at him from everywhere: he is no quicker than a man
+                    nx = px + (nx - px) / went * most;
+                    nz = pz + (nz - pz) / went * most;
+                }
                 double speed = cut || k == 0 ? 0 : Math.hypot(nx - px, nz - pz) / STEP;
-                run[i] += speed * STEP;
+                run[i] += speed * STEP * Picture.pace(speed);
+                legs[i][k] = (float) run[i];
                 x[i][k] = (float) nx;
                 z[i][k] = (float) nz;
-                boolean runs = speed > 1.6;
+                boolean runs = speed > STANDS;
                 double way = ours ? f.officialHeading[i] : runs ? Math.atan2(nz - pz, nx - px) : Math.atan2(f.ballZ - nz, f.ballX - nx);
                 // He runs facing his way and turns back to the play when he is there, never at once.
                 double turn = Math.IEEEremainder(way - face[i], 2 * Math.PI);
                 face[i] += ours || cut || k == 0 ? turn : Math.max(-TURNS * STEP, Math.min(TURNS * STEP, turn * 0.5));
                 ways.put(i, k, face[i], face[i]);
                 tells[i][k] = -1;
-                pose[i][k] = (byte) (ours && f.officialBody[i] == Body.THROWING ? Pose.THROW
-                        : runs ? Pose.run(run[i]) : Pose.STAND).ordinal();
+                pose[i][k] = (byte) (runs ? Pose.run(run[i]) : ours && f.officialBody[i] == Body.THROWING ? Pose.THROW : Pose.STAND).ordinal();
+                if (says[i] >= 0 && !runs) {
+                    arms(i, k, Pose.values()[says[i]]);
+                }
             }
-            for (int c = 0; c < teller.length; c++) {
-                tell(show.cues().get(c), c, k, t, teller);
+        }
+        for (int i = 0; i < MEN; i++) {
+            for (int k = 0; k < n; k++) { // and in the moment before he sets out his legs move already
+                int from = Math.max(k < next ? 0 : next, k - 2);
+                int to = Math.min(k < next ? next - 1 : n - 1, k + 2);
+                double went = 0;
+                for (int s = from + 1; s <= to; s++) {
+                    went += Math.hypot(x[i][s] - x[i][s - 1], z[i][s] - z[i][s - 1]);
+                }
+                if (went > STANDS * STEP * Math.max(1, to - from) && !Pose.values()[pose[i][k]].legs()) {
+                    pose[i][k] = (byte) Pose.run(legs[i][k]).ordinal();
+                    tells[i][k] = -1;
+                }
             }
         }
     }
 
-    /** Just now they stand and tell of a score. */
-    private boolean scored(Show show, double t) {
-        for (Cue c : show.cues()) {
-            if ((c.what() == Cue.What.TOUCHDOWN || c.what() == Cue.What.GOOD) && t >= c.t() + 0.2 && t < c.t() + 4) {
-                return t < nextAt || c.t() >= nextAt;
-            }
-        }
-        return false;
-    }
-
-    /** What their arms say about something that happened a moment ago. */
-    private void tell(Cue c, int which, int k, double t, double[] teller) {
+    /** What their arms shall say about something that happened a moment ago, as soon as they stand; by where they were a step before. */
+    private void tell(Cue c, int which, int k, double t, double[] teller, int[] says) {
         double since = t - c.t() - 0.2;
         if (since < 0 || c.t() < nextAt == k >= next) {
             return;
@@ -132,14 +156,15 @@ final class Referees {
         switch (c.what()) {
             case TOUCHDOWN, GOOD -> {
                 for (int i = 0; since < 3.8 && i < MEN; i++) {
-                    if (Math.abs(x[i][k] - c.x()) < SEES) {
-                        arms(i, k, Pose.JOY0);
+                    double far = Math.abs(x[i][k - 1] - c.x());
+                    if (far < RUNS_UP || far < SEES && since > IN_TIME) {
+                        says[i] = Pose.JOY0.ordinal();
                     }
                 }
             }
             case NO_GOOD -> {
                 for (int i = 0; since < 2.4 && i < Show.OFFICIALS; i++) {
-                    arms(i, k, Pose.WIDE);
+                    says[i] = Pose.WIDE.ordinal();
                 }
             }
             case OUT_OF_BOUNDS, INCOMPLETE -> {
@@ -147,15 +172,15 @@ final class Referees {
                 if (teller[which] < 0) { // the nearest one, at the line the one who stands at it
                     double best = Double.MAX_VALUE;
                     for (int i = Show.OFFICIALS; i < MEN; i++) {
-                        double far = Math.hypot(x[i][k] - c.x(), z[i][k] - c.z()) + (out && z[i][k] * c.z() < 0 ? 60 : 0);
+                        double far = Math.hypot(x[i][k - 1] - c.x(), z[i][k - 1] - c.z()) + (out && z[i][k - 1] * c.z() < 0 ? 60 : 0);
                         if (far < best) {
                             best = far;
                             teller[which] = i;
                         }
                     }
                 }
-                if (since < (out ? 2.7 : 1.7)) {
-                    arms((int) teller[which], k, out && (int) (since / 0.45) % 2 == 0 ? Pose.CROSS : Pose.WIDE);
+                if (since < (out ? 3 : 2)) {
+                    says[(int) teller[which]] = (out && (int) (since / 0.45) % 2 == 0 ? Pose.CROSS : Pose.WIDE).ordinal();
                 }
             }
             default -> {
@@ -229,6 +254,7 @@ final class Referees {
     }
 
     Pose pose(int man, double t) {
-        return Pose.values()[pose[man][step(t)]];
+        Pose p = Pose.values()[pose[man][step(t)]];
+        return p.legs() && t > (pose[man].length - 1) * STEP ? Pose.STAND : p; // it is over: not in the middle of a step
     }
 }

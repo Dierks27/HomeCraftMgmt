@@ -18,7 +18,7 @@ final class Gather {
     /** So far from his place an official may still be at the snap: he goes on while the play begins. */
     static final double LATE = 5;
     /** The big men stand back so far until the ball is down before them. */
-    private static final double BACK = 1.9;
+    private static final double BACK = 1.2;
 
     private Gather() {
     }
@@ -119,6 +119,30 @@ final class Gather {
         return out;
     }
 
+    /** Two who stand in each other's way: whoever wants to go on and can't takes a few steps aside, then he tries again. */
+    private static final class Jam {
+        private final double[] stuck = new double[Drill.ALL];
+        private final double[] until = new double[Drill.ALL];
+        private final int[] tries = new int[Drill.ALL];
+
+        /** When he has told where he goes, with {@code left} yards to it. */
+        void loosen(Drill d, int i, double left, double toU, double toR, double t) {
+            if (t < until[i]) {
+                int side = (i + tries[i]) % 2 == 0 ? 1 : -1;
+                double du = toU - d.u[i];
+                double dr = toR - d.r[i];
+                d.run(i, d.u[i] - side * dr / left * 6 + du / left * 2, d.r[i] + side * du / left * 6 + dr / left * 2, 5);
+                return;
+            }
+            stuck[i] = left > 1.5 && t > 1 && d.speed(i) < 1 ? stuck[i] + Drill.DT : 0;
+            if (stuck[i] > 0.4) {
+                stuck[i] = 0;
+                tries[i]++;
+                until[i] = t + 0.5 + 0.2 * tries[i];
+            }
+        }
+    }
+
     /** What the two officials do with the ball. */
     private static final class Toss {
         final Director to;
@@ -133,6 +157,7 @@ final class Gather {
         double thrown = Double.NaN;
         double there = Double.NaN;
         double down = Double.NaN;
+        private final Jam jam = new Jam();
 
         Toss(Drill d, Director to, double ballU, double ballR) {
             this.to = to;
@@ -187,10 +212,12 @@ final class Gather {
             if (i == fetches && Double.isNaN(thrown) && fetches != spots) {
                 d.stop(i);
                 d.look(i, d.u[spots], d.r[spots]);
-                d.body[i] = t > picked + 0.2 ? Body.THROWING : null;
+                boolean stands = d.speed(i) < 0.5;
+                d.pushOff(i, 22);
+                d.body[i] = stands ? Body.THROWING : null;
                 double fly = Math.max(0.4, far(d, i, spotU, spotR) / 19);
                 // Not before the other one can be there when it comes down.
-                if (t > picked + 0.45 && (far(d, spots, spotU, spotR) - 1.2) / 7.5 < fly || t > picked + 2.5) {
+                if (stands && t > picked + 0.45 && (far(d, spots, spotU, spotR) - 1.2) / 7.5 < fly || t > picked + 2.5) {
                     thrown = t;
                     d.mark(Cue.What.TOSS, i, d.u[i], d.r[i]);
                     d.leg(Drill.Ball.FLY, spots, 0, 0, 0, Math.max(0.6, 2.2 * fly * fly), "");
@@ -203,6 +230,7 @@ final class Gather {
             }
             // Done: to where he stands in the next play.
             d.run(i, to.d.us[i], to.d.rs[i], 7.6);
+            jam.loosen(d, i, Math.max(0.1, far(d, i, to.d.us[i], to.d.rs[i])), to.d.us[i], to.d.rs[i], t);
             if (far(d, i, to.d.us[i], to.d.rs[i]) < 1.5) {
                 d.look(i, spotU, spotR);
             }
@@ -224,6 +252,7 @@ final class Gather {
         for (int i = Show.MEN; i < Drill.ALL; i++) {
             d.move[i] = toss::steer;
         }
+        Jam jam = new Jam();
         for (int i = 0; i < Show.MEN; i++) {
             double gu = to.d.us[i];
             double gr = to.d.rs[i];
@@ -241,9 +270,10 @@ final class Gather {
                 double off = Double.isNaN(toss.down) ? back : 0;
                 double left = Math.hypot(gu + off - dr.u[k], gr - dr.r[k]);
                 dr.run(k, gu + off, gr, speed);
+                jam.loosen(dr, k, Math.max(0.1, left), gu + off, gr, t);
                 if (left < 1.2) {
                     dr.look(k, dr.u[k] + 5 * Math.cos(last), dr.r[k] + 5 * Math.sin(last));
-                    if (left < 0.25 && t > toss.down + 0.2 + wait && to.d.bodies[k] == Body.SET.ordinal()) {
+                    if (left < 0.12 && t > toss.down + 0.2 + wait && to.d.bodies[k] == Body.SET.ordinal()) {
                         dr.body[k] = Body.SET; // the ball is there: down into his stance
                     }
                 } else {

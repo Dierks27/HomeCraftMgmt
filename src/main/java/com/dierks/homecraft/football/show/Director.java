@@ -182,9 +182,16 @@ final class Director {
         }
     }
 
-    /** Two of the same line stand this far apart, and the two lines this far from the ball. */
+    /** Two of the same line stand this far apart. */
     private static final double BESIDE = 2;
-    private static final double LINE = 1.2;
+    /**
+     * The two lines are this far from the ball: nobody's helmet, as he is drawn, comes nearer than about three quarters of a
+     * yard, so that before the snap one sees a strip of grass between them with the ball in it.
+     */
+    static final double LINE = 2.1;
+    /** So far behind his center a passer stands who takes the ball out of his hands, and so long it is on its way to him. */
+    private static final double UNDER = LINE + 1.6;
+    private static final double HANDED = 0.17;
 
     /** The usual eleven against eleven. {@code strong}: the side of the tight end, 1 right, -1 left. */
     private void scrimmage(boolean gun, boolean heavy, int strong) {
@@ -197,14 +204,14 @@ final class Director {
         double far = 19 + rng.nextDouble() * 3;
         if (heavy) {
             put(6, -LINE - 0.1, -strong * 3 * BESIDE, Role.TIGHT_END);
-            wide(7, -1.5, strong * (far - 4), Role.RECEIVER);
+            wide(7, -LINE - 0.4, strong * (far - 4), Role.RECEIVER);
             put(8, -5, 0, Role.RUNNING_BACK);
         } else {
-            wide(6, -1.2, -strong * far, Role.RECEIVER);
-            wide(7, -1.8, strong * far, Role.RECEIVER);
-            wide(8, -1.9, hash + (rng.nextInt(3) == 0 ? strong * 10.5 : -strong * 9), Role.RECEIVER);
+            wide(6, -LINE, -strong * far, Role.RECEIVER);
+            wide(7, -LINE - 0.7, strong * far, Role.RECEIVER);
+            wide(8, -LINE - 0.8, hash + (rng.nextInt(3) == 0 ? strong * 10.5 : -strong * 9), Role.RECEIVER);
         }
-        put(QB, gun ? -5.3 : -2.8, 0, Role.QUARTERBACK);
+        put(QB, gun ? -5.5 : -UNDER, 0, Role.QUARTERBACK);
         put(RB, gun ? -5.6 : -7.6, gun ? (rng.nextBoolean() ? 2 : -2) : 0, Role.RUNNING_BACK);
 
         double shade = rng.nextDouble() * 0.6 - 0.3;
@@ -213,14 +220,14 @@ final class Director {
         put(13, LINE, 1.8 + shade, Role.DEFENSIVE_TACKLE);
         put(14, LINE, 5 + shade, Role.DEFENSIVE_END);
         double room = 108.5 - los;
-        put(15, Math.min(4.8, room * 0.5), -2.8, Role.LINEBACKER);
-        put(16, Math.min(4.8, room * 0.5), 2.8, Role.LINEBACKER);
+        put(15, Math.min(5.3, room * 0.55), -2.8, Role.LINEBACKER);
+        put(16, Math.min(5.3, room * 0.55), 2.8, Role.LINEBACKER);
         if (heavy) {
             put(17, LINE + 0.1, strong * 7.4, Role.LINEBACKER);
         } else {
             wide(17, Math.min(4.2, room * 0.5), d.r[8] * 0.94, Role.CORNERBACK);
         }
-        double off = Math.min(rng.nextInt(3) == 0 ? 1.8 : 5.5 + rng.nextDouble() * 1.8, room * 0.6);
+        double off = Math.min(rng.nextInt(3) == 0 ? LINE : 5.5 + rng.nextDouble() * 1.8, room * 0.6);
         wide(18, heavy ? 4 : off, heavy ? hash - strong * 7.8 : d.r[6] * 0.97, Role.CORNERBACK);
         wide(19, off, d.r[7] * 0.97, Role.CORNERBACK);
         if (gun && !heavy && !extra && rng.nextInt(4) == 0) {
@@ -248,7 +255,7 @@ final class Director {
         if (over) {
             double from = hash - side * 10;
             double ends = begins + Math.abs(r - from) / 5.6 + 0.3;
-            double gap = los - 3.35;
+            double gap = los - LINE - 1.8;
             motion = new Path(new double[]{0, begins, begins + (ends - begins) * 0.3, begins + (ends - begins) * 0.7, ends},
                     new double[]{u, u, gap, gap, u}, new double[]{from, from, hash - side * 4, hash + side * 4, r}, 5, 0, 0);
         } else {
@@ -306,7 +313,7 @@ final class Director {
             case GUARD, TACKLE, TIGHT_END, COVER, HOLDER -> 0.1;
             case RECEIVER, GUNNER, DEFENSIVE_END, DEFENSIVE_TACKLE, RUSHER -> 0.18;
             case CORNERBACK -> 0.28;
-            default -> 0.4;
+            default -> 0.46;
         };
     }
 
@@ -412,14 +419,14 @@ final class Director {
         boolean keeps = w.direct || p.keeper();
         int runner = keeps ? QB : RB;
         double hand = gun ? 0.75 : 1.05;
-        double meshU = gun ? los - 4.4 : los - 5.1;
+        double meshU = gun ? los - 4.6 : los - 5.6;
         double meshR = hash + way * 0.55;
         double[][] via = gain < -1 ? new double[0][] : new double[][]{{los - 0.4, hash + hole}, {los + Math.min(2.4, Math.max(0.3, gain * 0.6)), hash + hole * 1.05}};
         if (keeps) {
             boolean sneak = !gun && gap == 0 && gain < 4;
-            double go = sneak ? 0.2 : gun ? 0.75 : 0.95;
+            double go = sneak ? 0.24 : gun ? 0.75 : 0.95;
             int fake = -way;
-            snapTo(QB, gun ? 0.3 : 0.12, () -> {
+            snapTo(QB, gun ? 0.3 : HANDED, () -> {
                 runBlocks(QB, way, gap);
                 if (sneak) {
                     d.move[RB] = Moves.go(los - 5, hash, 3);
@@ -430,16 +437,16 @@ final class Director {
                             : Moves.then(Moves.arrive(los - 4.2, hash + fake * 1.2, snap + go, 7.5, null), snap + go, Moves.go(los + 2, hash + fake * 3.4, 5));
                 }
             });
-            d.at(snap + (gun ? 0.3 : 0.12), () -> next(QB));
+            d.at(snap + (gun ? 0.3 : HANDED), () -> next(QB));
             d.at(snap + go, () -> carry(QB, toU, toR, w.over && fumble == null, via, true, sneak ? 4.2 : 7.6));
             return;
         }
-        snapTo(QB, gun ? 0.3 : 0.12, () -> {
+        snapTo(QB, gun ? 0.3 : HANDED, () -> {
             runBlocks(runner, way, gap);
-            d.move[QB] = Moves.arrive(gun ? los - 4.8 : los - 4.8, meshR - way * 1.5, snap + hand - 0.05, 4.5, Body.GIVING);
+            d.move[QB] = Moves.arrive(gun ? los - 5 : los - 5.2, meshR - way * 1.75, snap + hand - (gun ? 0.35 : 0.45), 4.8, Body.GIVING); // there, his feet still, and holds it out
             d.move[RB] = Moves.arrive(meshU, meshR, snap + hand - 0.05, 7.5, null);
         });
-        d.at(snap + (gun ? 0.3 : 0.12), () -> give(QB, ""));
+        d.at(snap + (gun ? 0.3 : HANDED), () -> give(QB, ""));
         d.at(snap + hand, () -> {
             d.mark(What.HANDOFF, RB, d.u[RB], d.r[RB]);
             next(RB);
@@ -593,7 +600,7 @@ final class Director {
         double top = arc(fly);
         double fly_ = fly;
 
-        snapTo(QB, gun ? 0.32 : 0.12, () -> {
+        snapTo(QB, gun ? 0.32 : HANDED, () -> {
             protect(QB, false);
             routes(target);
             coverage(target, beaten);
@@ -613,14 +620,18 @@ final class Director {
                 });
             }
         });
-        d.at(snap + (gun ? 0.32 : 0.12), () -> next(QB));
+        d.at(snap + (gun ? 0.32 : HANDED), () -> next(QB));
         d.at(snap + throwAt - 0.55, () -> {
             // One step up, his eyes on his man, and the arm; then he looks after it.
             double from = d.t;
             d.move[QB] = Moves.then((dr, i, t) -> {
-                dr.run(i, pocket + 0.7, hash, 2);
+                if (t < from + 0.2) {
+                    dr.run(i, pocket + 0.7, hash, 2);
+                } else {
+                    dr.stop(i); // his feet are down when he throws
+                }
                 dr.look(i, point[0], point[1]);
-                if (t > from + 0.25) {
+                if (t > from + 0.3) {
                     dr.body[i] = Body.THROWING;
                 }
             }, from + 0.9, Moves.watchIt(point[0], point[1]));
@@ -677,6 +688,7 @@ final class Director {
                 double br = away ? line * 27.9 : point[1];
                 d.mark(What.INCOMPLETE, target, bu, br);
                 if (extra) {
+                    d.told = d.t;
                     d.mark(What.NO_GOOD, target, bu, br);
                 }
                 double[] last = {bu + 2.6 + rng.nextDouble(), br + (rng.nextDouble() - 0.5) * 4};
@@ -829,12 +841,12 @@ final class Director {
         double[] fumble = fumbleSpot(Math.min(x1, los - 5.3));
         double toU = fumble != null ? fumble[0] : x1;
         double toR = hash + (rng.nextDouble() - 0.5) * 6;
-        snapTo(QB, gun ? 0.32 : 0.12, () -> {
+        snapTo(QB, gun ? 0.32 : HANDED, () -> {
             protect(QB, true);
             routes(-1);
             d.move[QB] = Moves.drop(drop, hash, gun ? 3.4 : 5);
         });
-        d.at(snap + (gun ? 0.32 : 0.12), () -> next(QB));
+        d.at(snap + (gun ? 0.32 : HANDED), () -> next(QB));
         if (w.over && fumble == null) {
             // Chased over the side line behind his own line.
             d.at(snap + 1.3, () -> carry(QB, toU, 0, true, null, false, 7.4));
@@ -859,43 +871,43 @@ final class Director {
     private void kneel() {
         scrimmage(false, true, 1);
         // Two backs beside him, one far behind: nobody wants to play any more.
-        put(8, -3.8, -2, Role.RUNNING_BACK);
-        put(RB, -3.8, 2, Role.RUNNING_BACK);
+        put(8, -UNDER - 0.9, -2, Role.RUNNING_BACK);
+        put(RB, -UNDER - 0.9, 2, Role.RUNNING_BACK);
         wide(7, -11, hash, Role.RECEIVER);
         double spot = Math.min(x1, los - 0.6);
-        snapTo(QB, 0.12, () -> {
+        snapTo(QB, HANDED, () -> {
             for (int i = 0; i < 22; i++) {
                 d.move[i] = Moves.hold();
             }
             for (int i = 0; i < 5; i++) {
-                d.move[i] = Moves.go(los - 0.9, d.r[i], 1);
+                d.move[i] = Moves.go(los + 0.6, d.r[i], 2.6);
             }
         });
-        d.at(snap + 0.15, () -> {
+        d.at(snap + HANDED + 0.03, () -> {
             next(QB);
-            carry(QB, spot, hash, End.KNEE, null, true, 1.1);
+            carry(QB, spot, hash, End.KNEE, null, true, 1.9);
         });
     }
 
     private void spike() {
         scrimmage(false, false, 1);
-        snapTo(QB, 0.12, () -> {
+        snapTo(QB, HANDED, () -> {
             protect(QB, false);
             routes(-1);
             d.move[QB] = (dr, i, t) -> {
-                dr.run(i, los - 3.9, hash, 3);
+                dr.run(i, los - 4.6, hash, 3);
                 dr.look(i, los, hash);
-                dr.body[i] = t > snap + 0.35 ? Body.THROWING : null;
+                dr.body[i] = t > snap + 0.5 ? Body.THROWING : null;
             };
         });
-        d.at(snap + 0.12, () -> next(QB));
+        d.at(snap + HANDED, () -> next(QB));
         d.at(snap + 0.75, () -> {
             d.mark(What.THROW, QB, d.u[QB], d.r[QB]);
             d.leg(Ball.FLY, -1, d.u[QB] + 1, hash, 0.15, 0, "");
         });
         d.at(snap + 0.95, () -> {
-            d.mark(What.INCOMPLETE, QB, los - 2.4, hash);
-            d.leg(Ball.LOOSE, -1, los - 1.6, hash + 1.2, 0.15, 1.1, "");
+            d.mark(What.INCOMPLETE, QB, los - 3.2, hash);
+            d.leg(Ball.LOOSE, -1, los - 2.4, hash + 1.2, 0.15, 1.1, "");
             whistle(los - 2, hash, 1.5);
         });
     }
@@ -1032,6 +1044,7 @@ final class Director {
                 }
             }
             d.at(at, () -> {
+                d.told = d.t;
                 d.mark(extra ? What.GOOD : What.TOUCHDOWN, man, d.u[man], d.r[man]);
                 d.mark(What.WHISTLE, -1, d.u[man], d.r[man]);
             });
@@ -1239,6 +1252,7 @@ final class Director {
                     d.mark(What.SAFETY, man, u, r);
                 }
                 if (extra) {
+                    d.told = d.t;
                     d.mark(What.NO_GOOD, man, u, r);
                 }
                 whistle(u, r, 1.7);
@@ -1265,6 +1279,7 @@ final class Director {
                     d.mark(What.SAFETY, man, u, r);
                 }
                 if (extra) {
+                    d.told = d.t;
                     d.mark(What.NO_GOOD, man, u, r);
                 }
                 whistle(u, r, 1.7);
@@ -1380,6 +1395,15 @@ final class Director {
             gu = mine ? 101.5 : -1.5;
         }
         double gr = clamp(r + (rng.nextDouble() - 0.5) * 6, -25, 25);
+        if (lastDowned >= 0) { // beside him who lost it, not on him, or he would be shoved over the grass
+            double lies = d.r[lastDowned];
+            double off = Math.abs(gu - d.u[lastDowned]);
+            double least = off < BESIDE_HIM ? Math.sqrt(BESIDE_HIM * BESIDE_HIM - off * off) : 0;
+            if (Math.abs(gr - lies) < least) {
+                gr = lies + (gr < lies && lies - least > -25 || lies + least > 25 ? -least : least);
+            }
+        }
+        double across = gr;
         int from = mine ? 0 : 11;
         int best = -1;
         double least = 1e9;
@@ -1399,11 +1423,11 @@ final class Director {
         int man = best;
         double turns = d.turning(man, gu, gr);
         double time = clamp(least / 7.6, 0.9, 7) + turns;
-        double when = d.t + time;
+        Path to = roundHim(man, gu, gr, d.t + turns, d.t + time);
+        double when = to.end();
         d.leg(Ball.LOOSE, -1, gu, gr, 0.15, 0.9, "");
         d.offRail(lastDowned);
         d.move[lastDowned] = Moves.watchIt(gu, gr);
-        Path to = new Path(new double[]{d.t + turns, when}, new double[]{d.u[man], gu}, new double[]{d.r[man], gr}, 2, d.vu[man], d.vr[man]);
         d.rail(man, to);
         double finalU = gu;
         // Three or four throw themselves at it with him, the others come and look.
@@ -1432,7 +1456,7 @@ final class Director {
             }
         }
         d.at(when, () -> {
-            d.mark(What.RECOVERY, man, finalU, gr);
+            d.mark(What.RECOVERY, man, finalU, across);
             touched = Math.max(touched, p.who().size() - 1);
             if (touched > 0 && p.who().size() > 1) {
                 next(man);
@@ -1440,13 +1464,60 @@ final class Director {
                 give(man, "");
             }
             if (score && (mine ? finalU >= 100 : finalU <= 0)) {
-                carry(man, finalU, gr, End.SCORE, null, false, 5);
+                carry(man, finalU, across, End.SCORE, null, false, 5);
             } else if (stays && !score) {
-                arrived(man, finalU, gr, End.FALL);
+                arrived(man, finalU, across, End.FALL);
             } else {
-                carry(man, x1, clamp(gr * 0.8 + (rng.nextDouble() - 0.5) * 12, -23, 23), w.over, null, false, RUN);
+                carry(man, x1, clamp(across * 0.8 + (rng.nextDouble() - 0.5) * 12, -23, 23), w.over, null, false, RUN);
             }
         });
+    }
+
+    private static final double BESIDE_HIM = 1.75;
+
+    /** Straight there, or in a bend round whoever lies in the way: nobody runs a man on the ground before him. */
+    private Path roundHim(int man, double gu, double gr, double from, double when) {
+        double u = d.u[man];
+        double r = d.r[man];
+        double far = Math.max(0.01, Math.hypot(gu - u, gr - r));
+        double best = lies(man, u, r, gu, gr);
+        double mu = Double.NaN;
+        double mr = 0;
+        for (int k = 0; k < 24 && best < 1.5 && far > 1; k++) {
+            double part = 0.3 + 0.2 * (k % 3);
+            double off = (k / 3 / 2 + 1) * 0.9 * (k / 3 % 2 == 0 ? 1 : -1);
+            double vu = u + (gu - u) * part - (gr - r) / far * off;
+            double vr = clamp(r + (gr - r) * part + (gu - u) / far * off, -25, 25);
+            double room = Math.min(lies(man, u, r, vu, vr), lies(man, vu, vr, gu, gr));
+            if (room > best + 0.05) {
+                best = room;
+                mu = vu;
+                mr = vr;
+            }
+        }
+        if (Double.isNaN(mu)) {
+            return new Path(new double[]{from, when}, new double[]{u, gu}, new double[]{r, gr}, 2, d.vu[man], d.vr[man]);
+        }
+        double first = Math.hypot(mu - u, mr - r);
+        double all = first + Math.hypot(gu - mu, gr - mr);
+        double part = first / all;
+        when = Math.max(when, from + all / 6.6); // round a bend takes longer
+        return new Path(new double[]{from, from + (when - from) * part, when}, new double[]{u, mu, gu}, new double[]{r, mr, gr}, 3, d.vu[man], d.vr[man]);
+    }
+
+    /** How near that line comes to anybody who lies on the ground. */
+    private double lies(int not, double u, double r, double toU, double toR) {
+        double near = 99;
+        double du = toU - u;
+        double dr = toR - r;
+        double all = Math.max(1e-6, du * du + dr * dr);
+        for (int i = 0; i < Drill.MEN; i++) {
+            if (i != not && d.downUntil[i] > d.t) {
+                double part = clamp(((d.u[i] - u) * du + (d.r[i] - r) * dr) / all, 0, 1);
+                near = Math.min(near, Math.hypot(u + du * part - d.u[i], r + dr * part - d.r[i]));
+            }
+        }
+        return near;
     }
 
     // ---- kicks ----
@@ -1457,17 +1528,17 @@ final class Director {
         put(2, -LINE, BESIDE, Role.GUARD);
         put(3, -LINE - 0.15, -2 * BESIDE, Role.TACKLE);
         put(4, -LINE - 0.15, 2 * BESIDE, Role.TACKLE);
-        put(5, -2.5, -3 * BESIDE, Role.COVER);
-        put(6, -2.5, 3 * BESIDE, Role.COVER);
-        wide(7, -0.9, -21.5, Role.GUNNER);
-        wide(8, -0.9, 21.5, Role.GUNNER);
+        put(5, -LINE - 1, -3 * BESIDE, Role.COVER);
+        put(6, -LINE - 1, 3 * BESIDE, Role.COVER);
+        wide(7, -LINE, -21.5, Role.GUNNER);
+        wide(8, -LINE, 21.5, Role.GUNNER);
         put(QB, -14, 0, Role.PUNTER);
         put(RB, -6.5, 2, Role.COVER);
         for (int k = 0; k < 6; k++) {
             put(11 + k, LINE, -5.5 + 2.2 * k, Role.RUSHER);
         }
-        wide(17, 1.4, -21.2, Role.CORNERBACK);
-        wide(18, 1.4, 21.2, Role.CORNERBACK);
+        wide(17, LINE, -21.2, Role.CORNERBACK);
+        wide(18, LINE, 21.2, Role.CORNERBACK);
         put(19, 5.5, -4, Role.LINEBACKER);
         put(20, 5.5, 4, Role.LINEBACKER);
         wide(21, 0, 0, Role.RETURNER);
@@ -1629,6 +1700,9 @@ final class Director {
         return best;
     }
 
+    /** So far a man who waits on his feet is behind a line he may not cross. */
+    static final double BEHIND = 1.5;
+
     /** Today's kickoff: only the kicker is back, the others wait five yards apart until the ball comes down. */
     private void kickLine(boolean old) {
         put(RB, -8, -3, Role.KICKER);
@@ -1637,15 +1711,15 @@ final class Director {
         for (int k = 0; k < 10; k++) {
             double r = old ? (k < 5 ? -21 + 3.6 * k : 21 - 3.6 * (k - 5)) : -23.4 + 5.2 * k;
             wide(k, 0, r, Role.COVER);
-            d.u[k] = old ? los - 1 : front;
+            d.u[k] = old ? los - BEHIND : front - BEHIND; // his toes, and his helmet too, behind his line
         }
         for (int k = 0; k < 7; k++) {
             wide(11 + k, 0, -21 + 7 * k, Role.LINEBACKER);
-            d.u[11 + k] = old ? los + 10.5 + (k % 2) * 2 : front + 5;
+            d.u[11 + k] = old ? los + 10 + BEHIND + (k % 2) * 2 : front + 5 + BEHIND;
         }
         wide(18, 0, -9, Role.TIGHT_END);
         wide(19, 0, 9, Role.TIGHT_END);
-        d.u[18] = d.u[19] = old ? los + 17 : front + 9.5;
+        d.u[18] = d.u[19] = old ? los + 17 : front + 10.5;
         wide(20, 0, -8, Role.RETURNER);
         wide(21, 0, 8, Role.RETURNER);
         d.u[20] = d.u[21] = old ? Math.min(100, los + 48) : 97;
@@ -1670,7 +1744,7 @@ final class Director {
         double run = 1.25;
         named(RB, who(0));
         double fly = clamp((landU - los) / 20, 0.8, 3.2);
-        d.at(snap - 0.1, () -> d.move[RB] = Moves.arrive(los - 0.75, -0.6, snap + run, 7.5, Body.KICKING));
+        d.at(snap - 0.1, () -> d.move[RB] = Moves.kick(los - 0.75, -0.6, snap + run, 8));
         d.at(snap + run, () -> {
             d.mark(What.KICK, RB, los, 0);
             touched = Math.max(touched, 1);
@@ -1700,8 +1774,8 @@ final class Director {
             put(2 * k - 1, -LINE - 0.05 * k, -1.9 * k, what);
             put(2 * k, -LINE - 0.05 * k, 1.9 * k, what);
         }
-        put(7, -2.5, -7.3, Role.TIGHT_END);
-        put(8, -2.5, 7.3, Role.TIGHT_END);
+        put(7, -LINE - 1.1, -7.3, Role.TIGHT_END);
+        put(8, -LINE - 1.1, 7.3, Role.TIGHT_END);
         put(QB, -7, 0.75, Role.HOLDER);
         d.face[QB] = -0.4;
         put(RB, -9.8, -2.3, Role.KICKER);
@@ -1749,7 +1823,7 @@ final class Director {
         });
         d.at(snap + 0.45, () -> give(QB, ""));
         d.at(snap + 0.65, () -> d.leg(Ball.STILL, -1, tee, hash, 0.15, 0, ""));
-        d.at(snap + 0.7, () -> d.move[RB] = Moves.arrive(tee - 0.6, hash - 0.75, snap + kick, 7, Body.KICKING));
+        d.at(snap + 0.55, () -> d.move[RB] = Moves.kick(tee - 0.6, hash - 0.75, snap + kick, 7));
         double fly = clamp((111 - tee) / 24, 0.9, 3);
         double miss = (w.wideLeft ? -1 : w.wideRight ? 1 : rng.nextBoolean() ? 1 : -1) * (4.6 + rng.nextDouble() * 2.5);
         boolean short_ = w.kickShort && !p.good();
@@ -1800,6 +1874,7 @@ final class Director {
             }
             d.leg(Ball.FLY, -1, toU, toR, short_ ? 0.15 : 4.4, arc(fly) - (short_ ? 0 : 0.6), "");
             d.at(d.t + fly, () -> {
+                d.told = d.t;
                 d.mark(p.good() ? What.GOOD : What.NO_GOOD, RB, toU, toR);
                 d.leg(Ball.LOOSE, -1, Math.min(112.8, toU + 1.5), toR, 0.15, 0.8, "");
                 whistle(los, hash, 1.7);

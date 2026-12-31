@@ -148,6 +148,26 @@ final class Moves {
         };
     }
 
+    /** Runs up to a ball that lies there, plants his foot beside it, and only then swings: he stands when he kicks. */
+    static Move kick(double u, double r, double when, double most) {
+        return (d, i, t) -> {
+            double far = Math.hypot(u - d.u[i], r - d.r[i]);
+            double left = when - 0.16 - t;
+            double brakes = Math.sqrt(2 * 24 * far);
+            d.stop(i);
+            if (far > 0.05) {
+                double v = Math.min(Math.min(most, brakes), left > 0.04 ? far / left : 3);
+                d.lean(i, (u - d.u[i]) / far * v, (r - d.r[i]) / far * v);
+            }
+            d.look(i, d.u[i] + 9, d.r[i]);
+            d.pushOff(i, 30);
+            d.give(i, 0.3);
+            if (t > when - 0.25) {
+                d.body[i] = Body.KICKING;
+            }
+        };
+    }
+
     /** Be there at that time, neither early nor late, looking at the ball's place. */
     static Move arrive(double u, double r, double when, double most, Body last) {
         return (d, i, t) -> {
@@ -156,6 +176,9 @@ final class Moves {
             d.run(i, u, r, 3);
             if (left > 0.04 && far > 0.05) {
                 double v = Math.min(most, far / left);
+                if (last == Body.GIVING) {
+                    v = Math.min(v, Math.sqrt(2 * 13 * far)); // he comes to a stand there
+                }
                 d.stop(i);
                 d.lean(i, (u - d.u[i]) / far * v, (r - d.r[i]) / far * v);
             }
@@ -191,6 +214,14 @@ final class Moves {
             }
             nu /= far;
             nr /= far;
+            if (drive < 1 && d.big[i] && t < d.snap + 0.9 && d.u[other] - d.u[i] > 2.5) {
+                // To keep somebody whole he doesn't run at them: up, a short step or two back, and there they are.
+                d.run(i, d.u[i] - 2, d.r[i] + (d.r[other] - d.r[i]) * 0.5, speed > 5 ? 2.3 : speed > 4 ? 1.2 : 0.4);
+                d.look(i, d.u[other], d.r[other]);
+                d.facing(i, SET_BACK);
+                d.body[i] = d.speed(i) < 0.5 ? Body.BLOCKING : null;
+                return;
+            }
             double close = Drill.CHEST;
             if (far > 20 && d.carrier == keep && d.apart(i, other) > 2.8) {
                 // The runner is still far off, after a kick: he turns and runs back before him, and only then sets up.
@@ -466,7 +497,8 @@ final class Moves {
             d.run(i, Math.min(gu, 110.5), gr, speed);
             if (Math.hypot(gu - d.u[i], gr - d.r[i]) < 0.9) {
                 d.look(i, d.u[hero], d.r[hero]);
-                d.body[i] = Body.JOY;
+                d.stop(i);
+                d.body[i] = d.speed(i) < 0.5 ? Body.JOY : null; // he is there first, and then he jumps
             }
         };
     }
@@ -475,13 +507,14 @@ final class Moves {
         return (d, i, t) -> {
             d.stop(i);
             d.look(i, u, r);
-            d.body[i] = Body.JOY;
+            d.body[i] = d.speed(i) < 0.5 ? Body.JOY : null;
         };
     }
 
     /**
      * An official between his duties: so far behind ({@code off} less than nothing) or beyond the ball and so far to one side of
-     * it, never in anybody's way. When the play is dead he comes nearer.
+     * it, never in anybody's way. When the play is dead he comes nearer. When there is something to tell with his arms he runs up
+     * and then stands: nobody signals on the run.
      */
     static Move watch(double off, double aside, double[] dead) {
         return (d, i, t) -> {
@@ -491,7 +524,10 @@ final class Moves {
             double gu = Math.max(-11, Math.min(110.5, bu + (over ? Math.signum(off) * 4.6 : off)));
             double gr = Math.max(-25, Math.min(25, br * (over ? 0.8 : 0.5) + aside));
             double far = Math.hypot(gu - d.u[i], gr - d.r[i]);
-            if (far > (d.speed(i) > 1 ? 0.6 : 2.2)) {
+            if (d.tells(i)) {
+                d.stop(i);
+                d.pushOff(i, 18);
+            } else if (far > (d.speed(i) > 1 ? 0.6 : 2.2)) {
                 d.run(i, gu, gr, Math.min(7.4, 1.5 + far * 0.6));
             } else {
                 d.stop(i);

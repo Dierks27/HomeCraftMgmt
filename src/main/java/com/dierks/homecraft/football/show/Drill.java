@@ -31,6 +31,8 @@ final class Drill {
     static final double PASSING = 1.3;
     /** Between the man with the ball and those who take hold of him. */
     static final double GRIP = 1.22;
+    /** Between a man who must go exactly his way and one who lies beside it. */
+    private static final double OVER = 1.14;
     /** Yards a second: nobody is quicker, but for the man with the ball and those who bring him down. */
     static final double FAST = 9.4;
     static final double FASTEST = 13;
@@ -89,10 +91,14 @@ final class Drill {
     final boolean[] hunts = new boolean[ALL];
     final double[] downUntil = new double[ALL];
     private final double[] downFrom = new double[ALL];
+    /** How hard he stops then: he flies on a little, and lies still when he lies. */
+    private final double[] brakes = new double[ALL];
     /** He dived for somebody, and didn't fall. */
     private final boolean[] dived = new boolean[ALL];
     /** Nobody starts in the same moment as everybody else: until then he is still in his stance. */
     final double[] wakes = new double[ALL];
+    /** When there is something for the officials to tell with their arms, or NaN. */
+    double told = Double.NaN;
     /** When the ball is snapped. */
     double snap;
     /** Who blocked this man in the last step, or -1. */
@@ -190,12 +196,14 @@ final class Drill {
     void down(int man, double until) {
         downUntil[man] = until;
         downFrom[man] = t;
+        brakes[man] = Math.max(16, speed(man) / FALLS);
         dived[man] = false;
     }
 
     /** He throws himself at somebody and misses him. */
     void dive(int man, double until) {
         down(man, until);
+        brakes[man] = Math.max(16, speed(man) / DIVES);
         dived[man] = true;
     }
 
@@ -312,6 +320,11 @@ final class Drill {
         blocking[other] = man;
     }
 
+    /** Does this official stand now to tell something? Who is far from it runs up first, but not for long. */
+    boolean tells(int man) {
+        return t >= told && t < told + 4 && (Math.hypot(u[man] - ballU(), r[man] - ballR()) < 15 || t > told + 1.1);
+    }
+
     double apart(int a, int b) {
         return Math.hypot(u[a] - u[b], r[a] - r[b]);
     }
@@ -387,9 +400,9 @@ final class Drill {
                 stop(i);
             }
             if (t < downUntil[i]) {
-                body[i] = t - downFrom[i] > (dived[i] ? 0.4 : FALLS) ? Body.DOWN : dived[i] ? Body.DIVING : Body.FALLING;
+                body[i] = t - downFrom[i] > (dived[i] ? DIVES : FALLS) ? Body.DOWN : dived[i] ? Body.DIVING : Body.FALLING;
                 stop(i);
-                push[i] = 16;
+                push[i] = brakes[i];
                 give[i] = 0.15;
                 look[i] = face[i];
                 square[i] = FASTEST;
@@ -410,6 +423,7 @@ final class Drill {
 
     /** So long it takes to go down, and to get up. */
     static final double FALLS = 0.2;
+    static final double DIVES = 0.4;
     static final double RISES = 0.5;
     /** Nobody goes faster than this but the way he looks. */
     private static final double SIDEWAYS = 3;
@@ -566,6 +580,9 @@ final class Drill {
 
     /** How near these two may come to each other just now. */
     private double gap(int a, int b) {
+        if (rail[a] != null && t < downUntil[b] || rail[b] != null && t < downUntil[a]) {
+            return OVER; // past him by a hair, or he would be shoved along the grass
+        }
         if (a == carrier || b == carrier) {
             return shy[a] && shy[b] ? GAP - 0.1 : GRIP;
         }
@@ -785,7 +802,7 @@ final class Drill {
             Body b = body[i];
             if (b == null) {
                 boolean back = vu[i] * Math.cos(face[i]) + vr[i] * Math.sin(face[i]) < -0.2 * speed(i);
-                b = speed(i) <= 0.9 ? Body.STANDING : back ? Body.BACKING : Body.RUNNING;
+                b = speed(i) <= 0.5 ? Body.STANDING : back ? Body.BACKING : Body.RUNNING;
             }
             bodies[at + i] = (byte) b.ordinal();
         }

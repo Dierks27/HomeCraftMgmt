@@ -3474,10 +3474,10 @@ food:
 #  The Magic Wand
 #  A wand to keep in the hotbar: point and right-click to cast the chosen
 #  spell. Every spell is harmless: sparkles, bubbles, flowers that fade,
-#  fireworks that hurt nobody, a rainbow sheep, a little hop. Swap hands
-#  (F) with the wand in your hand opens the spell wheel, all pictures; the
-#  Spell School there teaches the other spells one at a time, each for a
-#  small picture quest. Made from a stick, an amethyst shard and glow
+#  fireworks that hurt nobody, a rainbow sheep, an animal that dances.
+#  Swap hands (F) with the wand in your hand opens the spell wheel, all
+#  pictures; the Spell School there teaches the other spells one at a time,
+#  each for a small picture quest. Made from a stick, an amethyst shard and glow
 #  berries (in everyone's recipe book). Never works in an HCM game.
 #  Admins: /hcm wand give <player> | unlock <player> <spell|all> |
 #  reset <player> | status [player].
@@ -3494,6 +3494,7 @@ wand:
   rainbow_sheep_seconds: 60     # how long a sheep is a rainbow (3-300); it always gets its own colour back
   size_seconds: 30              # how long Tiny and Giant last (3-120); the size always comes off again
   float_seconds: 6              # how long Float's slow fall lasts (3-15)
+  dance_seconds: 16             # how long an animal dances (3-60); then it is as it was, where it was
   # Each spell: its switch (false leaves it out of the wheel and the Spell School skips it) and
   # how many seconds before it can be cast again (0.5-3600). The wait shows as the sweep over
   # the wand in the hotbar. Grow's cooldown is long on purpose: it is a treat, not a farm
@@ -3538,6 +3539,9 @@ wand:
     giant:
       enabled: true           # an animal, or you yourself, are a giant for a little while
       cooldown_seconds: 5
+    dance:
+      enabled: true           # the animal you point at dances, a dance of its own kind (known from the start)
+      cooldown_seconds: 1.5
 
 # ---------------------------------------------------------------------
 #  Dress-up: the Wardrobe

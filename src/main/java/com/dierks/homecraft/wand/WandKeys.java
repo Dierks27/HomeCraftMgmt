@@ -36,6 +36,14 @@ public final class WandKeys {
      * off together, and only where the animal fits at its own size.
      */
     public static final NamespacedKey SIZED = new NamespacedKey(NAMESPACE, "wand_sized");
+    /**
+     * On an animal while it dances: how it was before (sitting, asleep: {@link DanceActs#before}), written before the
+     * dance changes a thing. The game saves a sleeping mind with an animal, so one that carries this and isn't dancing
+     * (a crash) is woken the moment it loads ({@link DanceFloor#wake}).
+     */
+    public static final NamespacedKey DANCE = new NamespacedKey(NAMESPACE, "wand_dance");
+    /** The breath of a dance: a scale modifier of its own, never saved. */
+    public static final NamespacedKey DANCE_SIZE = new NamespacedKey(NAMESPACE, "wand_dance_size");
     /** The wand's recipe. */
     public static final NamespacedKey RECIPE = new NamespacedKey(NAMESPACE, "magic_wand");
 
@@ -44,7 +52,7 @@ public final class WandKeys {
      * with any other HCM tag is one of HCM's own (a turkey to catch, a game's mob) and no spell changes it.
      */
     static final java.util.Set<String> ORDINARY = java.util.Set.of("mob_artificial", "muffler_hushed",
-            SHEEP.getKey(), SIZE.getKey(), SIZED.getKey());
+            SHEEP.getKey(), SIZE.getKey(), SIZED.getKey(), DANCE.getKey());
 
     private WandKeys() {
     }

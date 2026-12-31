@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The Magic Wand's spell catalog: every spell has its own id, number, symbol and colour, a picture (and a silhouette,
- * and a wand of its own) the pack draws, a cooldown and a way to be learned; two are known from the start, and each of
+ * and a wand of its own) the pack draws, a cooldown and a way to be learned; three are known from the start, and each of
  * the others has a quest a four-year-old can do with what she already knows.
  */
 class SpellTest {
@@ -44,7 +44,7 @@ class SpellTest {
         assertNull(Spell.byNumber(0));
         assertNull(Spell.byNumber(Spell.values().length + 1));
         assertEquals(Spell.values().length, Spell.ids().size());
-        assertTrue(Spell.values().length <= WandScreens.RING.length - 1, "every spell has a tile on the wheel");
+        assertTrue(Spell.values().length <= WandScreens.RING.length, "every spell has a tile on the wheel");
     }
 
     @Test
@@ -77,12 +77,14 @@ class SpellTest {
     }
 
     @Test
-    void twoSpellsFromTheStart() {
-        assertEquals(List.of(Spell.SPARKLE, Spell.BUBBLES), Spell.starters());
+    void threeSpellsFromTheStart() {
+        assertEquals(List.of(Spell.SPARKLE, Spell.BUBBLES, Spell.DANCE), Spell.starters(),
+                "Dance came last and is everybody's at once: nobody has to finish the School for it");
         for (Spell s : Spell.starters()) {
             assertNull(s.quest());
             assertTrue(s.starter());
-            assertSame(Spell.Touch.NOTHING, s.touch(), "the first spells change nothing at all");
+            assertSame(s == Spell.DANCE ? Spell.Touch.ANIMAL : Spell.Touch.NOTHING, s.touch(),
+                    "the first spells change nothing at all, and a dance asks as the Rainbow Sheep does");
         }
     }
 

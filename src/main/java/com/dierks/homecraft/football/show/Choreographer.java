@@ -85,7 +85,7 @@ public final class Choreographer {
         return best;
     }
 
-    private static final int TAKES = 6;
+    private static final int TAKES = 10;
 
     /** From the last man set to the snap, seconds: so long at least, and up to so much more. In a hurry it is less. */
     private static final double PAUSE = 1.25;

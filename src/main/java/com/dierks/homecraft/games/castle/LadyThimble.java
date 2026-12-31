@@ -488,6 +488,18 @@ final class LadyThimble implements CastleRoom {
         }
     }
 
+    /** {@link Castle#holdHostess}. */
+    boolean hold(UUID body, int ticks) {
+        Figure lady = set.figures().get(NAME);
+        if (lady == null || !lady.is(body) || walking || lady.going()) {
+            return false;
+        }
+        if (ticks > 0) {
+            busy = Math.max(busy, ticks / 20 + 1);
+        }
+        return true;
+    }
+
     /** She claps, or waves: a gesture of somebody else's moment. */
     void wave() {
         Figure lady = set.figures().get(NAME);

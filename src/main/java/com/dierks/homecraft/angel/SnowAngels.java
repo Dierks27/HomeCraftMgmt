@@ -223,7 +223,7 @@ public final class SnowAngels implements Listener {
     }
 
     /** Their skin, if it is known; asked for if not. */
-    private Skin skin(Player p) {
+    public Skin skin(Player p) {
         try {
             var t = p.getPlayerProfile().getTextures();
             return skins.get(t.getSkin(), t.getSkinModel() == org.bukkit.profile.PlayerTextures.SkinModel.SLIM,
@@ -242,6 +242,11 @@ public final class SnowAngels implements Listener {
     /** Whether somebody lies in the snow now, and their eyes and clicks aren't where they stand. */
     public boolean lies(Player p) {
         return moments.containsKey(p.getUniqueId()) || camera.isAway(p.getUniqueId());
+    }
+
+    /** Whose eyes are away: the one of these there is, so that nobody's are sent away twice (the emotes use it too). */
+    public AwayCamera<Entity> camera() {
+        return camera;
     }
 
     /** The Snowball Fight whose square {@code p} may lie in now, or null: they visit the Hub, and no round is on. */

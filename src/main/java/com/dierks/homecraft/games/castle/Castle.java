@@ -806,6 +806,16 @@ public final class Castle implements Game {
         return s != null && s.visiting(player);
     }
 
+    /**
+     * Whether {@code body} is Lady Thimble and she stands somewhere with nothing to walk to; and if so she stays there for so
+     * many ticks more: somebody waves at her, and she waves back ({@code emote.Emotes}).
+     */
+    public static boolean holdHostess(GamesService games, UUID body, int ticks) {
+        Castle c = running(games);
+        LadyThimble lady = c == null ? null : c.kit.hostess();
+        return lady != null && lady.hold(body, ticks);
+    }
+
     /** A step or a tap: their time starts again. */
     void stirred(Player p) {
         idle.stirred(p.getUniqueId(), games().clock().nowMillis());

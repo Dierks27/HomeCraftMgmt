@@ -774,6 +774,9 @@ final class ClubRegulars {
                 m.swingMainHand(); // it plays its move at the table
                 sound(w, b, at, Sound.ITEM_BOOK_PAGE_TURN, 0.3f, 1.4f);
             }
+            if (club.plugin().emotes() != null && club.plugin().emotes().acts(b.mannequin)) {
+                continue; // it answers somebody just now
+            }
             if (wave(m, b, now, visitors)) {
                 continue;
             }
@@ -839,6 +842,24 @@ final class ClubRegulars {
             m.setRotation(yaw, 0f);
             m.swingMainHand();
             return true;
+        }
+        return false;
+    }
+
+    /** {@link Clubhouse#holdRegular}. */
+    boolean hold(UUID mannequin, int ticks) {
+        for (Body b : bodies.values()) {
+            if (mannequin.equals(b.mannequin)) {
+                if (b.at == null || b.walk != null || b.leaving) {
+                    return false;
+                }
+                if (ticks > 0) {
+                    long until = System.currentTimeMillis() + ticks * 50L;
+                    b.moveAt = Math.max(b.moveAt, until);
+                    b.actAt = Math.max(b.actAt, until);
+                }
+                return true;
+            }
         }
         return false;
     }

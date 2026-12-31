@@ -475,7 +475,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     static final double MOUSE_REACH = 0.7;
 
     /** Whether {@code id} is in a round that is on. */
-    static boolean plays(GamesService games, UUID id) {
+    public static boolean plays(GamesService games, UUID id) {
         return roundOn(games) && games.game(SPEC.id()) instanceof HideAndSeek h && h.round.in(id);
     }
 

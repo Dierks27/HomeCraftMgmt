@@ -3662,3 +3662,23 @@ snow_angels:
   days: 7                       # how long an angel stays at most (1-60)
   per_player: 12                # how many one player has at most (1-100); the oldest goes first
   per_chunk: 6                  # how many lie in one chunk at most (1-40); the oldest goes first
+
+# ---------------------------------------------------------------------
+#  Emotes
+#  Flex, cheer, blow a kiss, wave, clap, bow (a curtsy in a dress), twirl,
+#  a silly dance, laugh; and for two, a high five and a hug. The swap-hands
+#  key (F) with empty hands, or crouching with anything in them, opens a
+#  screen of pictures; one tap does it, and F twice does the last one again.
+#  In the Clubhouse, the castle and the Hub F always opens it. Also a tile in
+#  the wand's spell wheel, and /hcm emote [name]. Everybody near sees it in
+#  the player's own skin and Wardrobe clothes (with the resource pack).
+#  A high five or a hug is held out for four seconds, and happens when the
+#  other does the same, taps, or stands close and face to face.
+#  Never in a game (a wave would give a hider away); a step, a jump, a
+#  crouch, a hurt, a teleport or a click ends it at once. Nobody is moved
+#  and nobody's things are touched.
+# ---------------------------------------------------------------------
+emotes:
+  enabled: true                 # false: none, and F is only the swap key again
+  own_view: auto                # what you see of your own: auto (your arms if somebody is in front of you, else yourself from the front) | eyes | front
+  answers: true                 # Pip and the other regulars, and Lady Thimble, answer now and then

@@ -891,6 +891,9 @@ public final class DressService implements Listener {
      * everyone (the slots are the game's), at home only a viewer whose pack look differs from the wearer's.
      */
     private void view(Player p, Loaded l, Mode mode) {
+        if (plugin.emotes() != null && plugin.emotes().acts(p.getUniqueId())) {
+            return; // a figure stands in their place: clothes sent now would stand there empty
+        }
         Map<EquipmentSlot, Look> looks = DressRules.looks(mode == Mode.SHOWN ? shown(l) : l.outfit);
         boolean hidden = p.getGameMode() == GameMode.SPECTATOR || p.isInvisible()
                 || p.hasPotionEffect(PotionEffectType.INVISIBILITY);

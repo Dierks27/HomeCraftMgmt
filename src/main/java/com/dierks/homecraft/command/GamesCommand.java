@@ -65,7 +65,7 @@ public final class GamesCommand {
 
     /** What a player in a world session may still use under {@code /hcm}. */
     static final Set<String> IN_SESSION = Set.of("play", "leave", "games", "help", "group", "together",
-            "castle", "angel"); // the castle's book is only shown; an angel is made in the Hub's snow and says no elsewhere
+            "castle", "angel", "emote"); // the castle's book is only shown; the others say no themselves in a game
     /** The {@code /hcm group} words (0.68.0), in the order help and tab completion list them. */
     static final List<String> GROUP_WORDS = List.of("leave", "ask", "yes", "no", "notthis", "go", "end", "who", "family");
     /** The {@code /hcm games} verbs, in the order help and tab completion list them. */

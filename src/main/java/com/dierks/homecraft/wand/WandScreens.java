@@ -30,6 +30,9 @@ public final class WandScreens {
     /** Under it: the wand itself. */
     public static final int WAND = 31;
 
+    /** In the corner: the emotes' pictures (Pip waves), for whoever has the wand in her hand all day. */
+    public static final int EMOTES = 45;
+
     /** The wheel's tile for {@code spell}. */
     public static int ringSlot(Spell spell) {
         return RING[spell.ordinal()];

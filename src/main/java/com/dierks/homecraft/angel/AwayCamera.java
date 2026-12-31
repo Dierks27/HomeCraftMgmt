@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * Whose eyes are away from their head, and the one way home. A client can be told to look through another entity; the
@@ -70,18 +71,25 @@ public final class AwayCamera<E> {
     private final Map<UUID, Integer> back = new HashMap<>();
     private final List<Left<E>> leaving = new ArrayList<>();
     private boolean broken;
+    /** Whose own hand stays out of the picture though their eyes are at home. */
+    private Predicate<UUID> handless = p -> false;
 
     AwayCamera(Client<E> client, Consumer<String> warn) {
         this.client = client;
         this.warn = warn;
     }
 
+    /** Whoever this names has no hand of their own in the picture at home either: something else is drawn there (an emote). */
+    public void handless(Predicate<UUID> who) {
+        handless = who;
+    }
+
     /** Whether eyes can be sent away on this server. */
-    boolean works() {
+    public boolean works() {
         return !broken;
     }
 
-    boolean isAway(UUID p) {
+    public boolean isAway(UUID p) {
         return away.containsKey(p);
     }
 
@@ -93,7 +101,7 @@ public final class AwayCamera<E> {
      * {@code p}'s eyes go to {@code camera}, which this looks after from now on. @return whether they did; if not, the
      * camera is gone again and nothing has happened to them
      */
-    boolean go(UUID p, E camera) {
+    public boolean go(UUID p, E camera) {
         home(p);
         back.remove(p);
         if (broken || !client.here(p)) {
@@ -113,7 +121,7 @@ public final class AwayCamera<E> {
     }
 
     /** {@code p} sees through their own eyes. As often as you like, and for anybody. @return whether they were away */
-    boolean home(UUID p) {
+    public boolean home(UUID p) {
         Away<E> a = away.remove(p);
         if (a == null) {
             return false;
@@ -191,7 +199,7 @@ public final class AwayCamera<E> {
             broken(e);
         }
         try {
-            client.hand(p, true);
+            client.hand(p, !handless.test(p));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             broken(e);
         }
@@ -200,8 +208,8 @@ public final class AwayCamera<E> {
     private void broken(Throwable e) {
         if (!broken) {
             broken = true;
-            warn.accept("Snow angels: this server can't show anybody themselves from above (" + e + "): they see their own"
-                    + " angel from where they stand");
+            warn.accept("Snow angels and emotes: this server can't show anybody themselves from outside (" + e + "): they see it"
+                    + " from their own eyes");
         }
     }
 }

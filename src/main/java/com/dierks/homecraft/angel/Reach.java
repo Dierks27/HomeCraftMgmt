@@ -15,7 +15,7 @@ import java.util.List;
  * oneself for a broken client and throws it out. So for these seconds the reach is nought, which the client is told in time,
  * and a click meets only air. It is a transient modifier: never saved, so a crash or a leave takes it along.
  */
-final class Reach {
+public final class Reach {
 
     static final NamespacedKey KEY = new NamespacedKey("homecraftmanagement", "snow_angel_reach");
     private static final List<Attribute> REACH = List.of(Attribute.ENTITY_INTERACTION_RANGE, Attribute.BLOCK_INTERACTION_RANGE);
@@ -23,7 +23,7 @@ final class Reach {
     private Reach() {
     }
 
-    static void none(Player p) {
+    public static void none(Player p) {
         for (Attribute a : REACH) {
             AttributeInstance i = p.getAttribute(a);
             if (i != null && i.getModifier(KEY) == null) {
@@ -33,7 +33,7 @@ final class Reach {
     }
 
     /** Their own reach again. As often as you like. */
-    static void own(Player p) {
+    public static void own(Player p) {
         for (Attribute a : REACH) {
             AttributeInstance i = p.getAttribute(a);
             if (i != null && i.getModifier(KEY) != null) {

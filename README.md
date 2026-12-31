@@ -160,6 +160,28 @@ you get up beside your angel. Everybody near sees it too.
   Settings: `snow_angels:` in config.yml. Without the resource pack an angel is five slabs of ice, and whoever makes it
   lies there with still arms. In the front view (F5 twice) you see the sky for the five seconds.
 
+### Emotes — flex, blow a kiss, hug
+Press **F** (swap hands) with empty hands, and eleven big pictures of Pip open, nothing to read: **flex, cheer, blow a kiss,
+wave, clap, bow** (a curtsy in a dress), **twirl, a silly dance, laugh, high five, hug**. One tap and you do it, in your own
+skin and whatever you wear from the Wardrobe, with elbows and knees that bend; everybody near sees it. **F twice does the last
+one again.**
+- **What you see yourself:** with somebody in front of you, your own two arms before your own eyes, so you go on seeing *them*
+  laugh. Alone, yourself from the front, then back. (`emotes.own_view: eyes` or `front` for always one of the two.)
+- **For two:** a high five or a hug is held out for four seconds. It happens when the other one does the same, taps you, or
+  simply stands close and face to face with you: dad opens his arms, she runs into them. Nobody is asked anything and nobody
+  is moved. If nobody comes, the hand waves and the arms close round yourself. Different sizes meet in the middle.
+- **A kiss** is a heart that floats to whoever you look at.
+- **They answer.** In the Clubhouse Pip always does, the other regulars mostly: a wave back, clapping for your muscles, a caught
+  kiss, a hug. In the castle Lady Thimble curtsies back. (`emotes.answers: false` turns that off.)
+- **Opening it:** F with empty hands; crouch + F with anything in them; F always in the Clubhouse, the castle and the Hub. With
+  the Magic Wand F stays the spell wheel, which has a tile for it in the corner. `/hcm emote [name]` too (`hcm.emote.use`,
+  everybody), which is how Bedrock players do it.
+- **Not in a game** (a wave would give a hider away), not while riding, swimming, flying or near a monster.
+- **Nobody can get stuck.** A step, a jump, a crouch, a click, a hurt, a teleport, a menu, leaving or the server stopping ends it
+  at once. Place, game mode, health and things are never touched; it is all pictures sent to each player's screen.
+- Armour and what you hold aren't drawn for those three seconds. Without the resource pack one sees an arm swing, the sparkles
+  and the hearts.
+
 ### The Copper Golem Brush — tell a Copper Golem which chests are its
 A special brush. Tap a Copper Golem with it, tap the chests it may use, tap the golem again.
 From then on that golem still takes from any copper chest but puts things only into its own

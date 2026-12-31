@@ -81,6 +81,8 @@ public final class PeopleLooks implements Listener {
         final Map<UUID, Integer> soon = new HashMap<>();
         /** Who has been sent it. */
         final Set<UUID> sent = new HashSet<>();
+        /** Who sees something else in its place for a moment ({@link PeopleLooks#away}). */
+        final Set<UUID> away = new HashSet<>();
 
         Figure(Mannequin body, Person who) {
             this.body = body;
@@ -158,6 +160,40 @@ public final class PeopleLooks implements Listener {
         }
     }
 
+    /** Who the figure is, or null when it is nobody of ours. */
+    public Person who(UUID body) {
+        Figure f = figures.get(body);
+        return f == null ? null : f.who;
+    }
+
+    /**
+     * For this viewer another figure stands in this one's place for a moment (an emote's, {@code emote.EmoteAct}): what rides on
+     * the body goes, and nothing is told about it until {@link #back}. The figure's own clothes are the caller's to take off.
+     */
+    public void away(Player viewer, UUID body) {
+        Figure f = figures.get(body);
+        if (f != null) {
+            f.away.add(viewer.getUniqueId());
+            if (f.rides != null) {
+                viewer.hideEntity(plugin, f.rides);
+            }
+        }
+    }
+
+    /** It stands there itself again: this viewer is told its look at once, in the same tick. */
+    public void back(Player viewer, UUID body) {
+        Figure f = figures.get(body);
+        if (f == null || !f.away.remove(viewer.getUniqueId())) {
+            return;
+        }
+        int again = broken || !f.body.isTrackedBy(viewer) ? 0 : draws.test(viewer) ? send(viewer, f) : LATER;
+        if (again > 0) {
+            f.soon.put(viewer.getUniqueId(), again);
+        } else {
+            f.soon.remove(viewer.getUniqueId());
+        }
+    }
+
     /** Whether this server lets us show one viewer another skin; if not, the figures are only what they are for everybody. */
     public boolean works() {
         return !broken;
@@ -206,7 +242,8 @@ public final class PeopleLooks implements Listener {
     private void tapped(Player player, Entity what) {
         Figure f = figures.get(what.getUniqueId());
         SkinPacket skin = f == null ? null : skins.get(f.who.id());
-        if (skin == null || broken || f.soon.containsKey(player.getUniqueId()) || !draws.test(player)) {
+        if (skin == null || broken || f.soon.containsKey(player.getUniqueId()) || f.away.contains(player.getUniqueId())
+                || !draws.test(player)) {
             return;
         }
         int id = f.body.getEntityId();
@@ -240,6 +277,9 @@ public final class PeopleLooks implements Listener {
                     Player p = Bukkit.getPlayer(id);
                     if (p == null || !f.body.isTrackedBy(p)) {
                         f.sent.remove(id);
+                        f.away.remove(id);
+                    } else if (f.away.contains(id)) {
+                        continue; // it isn't seen now
                     } else if (!drawn.computeIfAbsent(id, k -> draws.test(p))) { // the pack is gone, or being loaded anew
                         f.sent.remove(id);
                         plain(p, f);
@@ -251,6 +291,9 @@ public final class PeopleLooks implements Listener {
                 Player p = Bukkit.getPlayer(id);
                 if (broken || p == null || !f.body.isTrackedBy(p)) {
                     return 0;
+                }
+                if (f.away.contains(id)) {
+                    return 1; // when it is back
                 }
                 return draws.test(p) ? send(p, f) : LATER;
             });

@@ -51,17 +51,38 @@ public final class AngelArt {
         ARM_LEFT("angel_arm_left", 4, 12, 4, -3, -10, -2),
         ARM_RIGHT_SLIM("angel_arm_right_slim", 3, 12, 4, -1, -10, -2),
         ARM_LEFT_SLIM("angel_arm_left_slim", 3, 12, 4, -2, -10, -2),
-        LEG("angel_leg", 4, 12, 4, -2, -12, -2);
+        LEG("angel_leg", 4, 12, 4, -2, -12, -2),
+        // the same cut at the elbow and at the knee, for whoever does an emote ({@link EmoteArt}). Both halves have the two
+        // rows round the joint: they fill the corner of a bent one, and lie in the same place in a straight one
+        UPPER_RIGHT("emote_upper_right", ARM_RIGHT, 0, 6, -1, -4),
+        UPPER_LEFT("emote_upper_left", ARM_LEFT, 0, 6, -3, -4),
+        UPPER_RIGHT_SLIM("emote_upper_right_slim", ARM_RIGHT_SLIM, 0, 6, -1, -4),
+        UPPER_LEFT_SLIM("emote_upper_left_slim", ARM_LEFT_SLIM, 0, 6, -2, -4),
+        LOWER_ARM("emote_lower_arm", ARM_RIGHT, 4, 8, -2, -6),
+        LOWER_ARM_SLIM("emote_lower_arm_slim", ARM_RIGHT_SLIM, 4, 8, -1.5, -6),
+        THIGH("emote_thigh", LEG, 0, 6, -2, -6),
+        SHIN("emote_shin", LEG, 4, 8, -2, -6);
 
         private final String model;
         public final int wide;
         public final int high;
         public final int deep;
-        final int x;
-        final int y;
-        final int z;
+        final double x;
+        final double y;
+        final double z;
+        /** The whole limb this is a half of (or null), and which of its rows is this one's first. */
+        public final Limb whole;
+        public final int from;
 
-        Limb(String model, int wide, int high, int deep, int x, int y, int z) {
+        Limb(String model, int wide, int high, int deep, double x, double y, double z) {
+            this(model, wide, high, deep, x, y, z, null, 0);
+        }
+
+        Limb(String model, Limb whole, int from, int high, double x, double y) {
+            this(model, whole.wide, high, whole.deep, x, y, whole.z, whole, from);
+        }
+
+        Limb(String model, int wide, int high, int deep, double x, double y, double z, Limb whole, int from) {
             this.model = model;
             this.wide = wide;
             this.high = high;
@@ -69,6 +90,13 @@ public final class AngelArt {
             this.x = x;
             this.y = y;
             this.z = z;
+            this.whole = whole;
+            this.from = from;
+        }
+
+        /** Those that aren't cut. */
+        static List<Limb> wholes() {
+            return java.util.Arrays.stream(values()).filter(l -> l.whole == null).toList();
         }
 
         /** Its model's name ({@code hcm:<name>}). */
@@ -140,7 +168,7 @@ public final class AngelArt {
         for (Piece p : dresses()) {
             out.add(spread(SkirtArt.name(p.id())));
         }
-        for (Limb l : Limb.values()) {
+        for (Limb l : Limb.wholes()) {
             out.add(l.model);
         }
         for (int s = 1; s <= STAGES; s++) {
@@ -159,23 +187,23 @@ public final class AngelArt {
     static String limb(Limb l) {
         StringBuilder b = new StringBuilder("{\"textures\":{\"t\":\"" + texture("white") + "\",\"particle\":\""
                 + texture("white") + "\"},\"elements\":[");
-        int x0 = 8 + l.x;
-        int y0 = 8 + l.y;
-        int z0 = 8 + l.z;
-        int x1 = x0 + l.wide;
-        int y1 = y0 + l.high;
-        int z1 = z0 + l.deep;
+        double x0 = 8 + l.x;
+        double y0 = 8 + l.y;
+        double z0 = 8 + l.z;
+        double x1 = x0 + l.wide;
+        double y1 = y0 + l.high;
+        double z1 = z0 + l.deep;
         int n = 0;
         for (Cell c : cells(l)) {
             int u = c.u();
             int v = c.v();
-            int[] q = switch (c.side()) { // {from, to}: a flat square of one pixel
-                case FRONT -> new int[]{x1 - u - 1, y1 - v - 1, z0, x1 - u, y1 - v, z0}; // the picture's left is their right
-                case BACK -> new int[]{x0 + u, y1 - v - 1, z1, x0 + u + 1, y1 - v, z1};
-                case RIGHT -> new int[]{x1, y1 - v - 1, z1 - u - 1, x1, y1 - v, z1 - u}; // its last column is at the front
-                case LEFT -> new int[]{x0, y1 - v - 1, z0 + u, x0, y1 - v, z0 + u + 1};
-                case TOP -> new int[]{x1 - u - 1, y1, z1 - v - 1, x1 - u, y1, z1 - v}; // its last row is at the front
-                case BOTTOM -> new int[]{x1 - u - 1, y0, z1 - v - 1, x1 - u, y0, z1 - v};
+            double[] q = switch (c.side()) { // {from, to}: a flat square of one pixel
+                case FRONT -> new double[]{x1 - u - 1, y1 - v - 1, z0, x1 - u, y1 - v, z0}; // the picture's left is their right
+                case BACK -> new double[]{x0 + u, y1 - v - 1, z1, x0 + u + 1, y1 - v, z1};
+                case RIGHT -> new double[]{x1, y1 - v - 1, z1 - u - 1, x1, y1 - v, z1 - u}; // its last column is at the front
+                case LEFT -> new double[]{x0, y1 - v - 1, z0 + u, x0, y1 - v, z0 + u + 1};
+                case TOP -> new double[]{x1 - u - 1, y1, z1 - v - 1, x1 - u, y1, z1 - v}; // its last row is at the front
+                case BOTTOM -> new double[]{x1 - u - 1, y0, z1 - v - 1, x1 - u, y0, z1 - v};
             };
             String face = switch (c.side()) {
                 case FRONT -> "north";
@@ -185,8 +213,8 @@ public final class AngelArt {
                 case TOP -> "up";
                 case BOTTOM -> "down";
             };
-            b.append(n == 0 ? "" : ",").append("{\"from\":[").append(q[0]).append(',').append(q[1]).append(',').append(q[2])
-                    .append("],\"to\":[").append(q[3]).append(',').append(q[4]).append(',').append(q[5])
+            b.append(n == 0 ? "" : ",").append("{\"from\":[").append(num(q[0])).append(',').append(num(q[1])).append(',').append(num(q[2]))
+                    .append("],\"to\":[").append(num(q[3])).append(',').append(num(q[4])).append(',').append(num(q[5]))
                     .append("],\"faces\":{\"").append(face)
                     .append("\":{\"uv\":[0,0,16,16],\"texture\":\"#t\",\"tintindex\":").append(n).append("}}}");
             n++;
@@ -196,14 +224,18 @@ public final class AngelArt {
 
     /** A limb's item definition: as many tints as it has pixels, each read from the item. */
     static String limbItem(Limb l) {
-        StringBuilder b = new StringBuilder("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"" + model(l.model)
-                + "\",\"tints\":[");
+        return "{\"model\":" + tinted(l, model(l.model)) + "}\n";
+    }
+
+    /** A limb's model with its tints, as a part of an item definition. */
+    static String tinted(Limb l, String model) {
+        StringBuilder b = new StringBuilder("{\"type\":\"minecraft:model\",\"model\":\"" + model + "\",\"tints\":[");
         int n = cells(l).size();
         for (int i = 0; i < n; i++) {
             b.append(i == 0 ? "" : ",").append("{\"type\":\"minecraft:custom_model_data\",\"index\":").append(i)
                     .append(",\"default\":-1}");
         }
-        return b.append("]}}\n").toString();
+        return b.append("]}").toString();
     }
 
     // ---- the print's shape ---------------------------------------------------------------------------------------------
@@ -537,7 +569,7 @@ public final class AngelArt {
         int[] pale = new int[16 * 16];
         java.util.Arrays.fill(pale, 0xFFCDE4FF);
         out.add(new PackFile(texturePath("rim_side"), DressArt.png(pale, 16, 16), null, What.PATH));
-        for (Limb l : Limb.values()) {
+        for (Limb l : Limb.wholes()) {
             add(out, l.model, limbItem(l), limb(l));
         }
         for (int s = 1; s < STAGES; s++) { // still growing, and half under whoever makes it: no rim yet

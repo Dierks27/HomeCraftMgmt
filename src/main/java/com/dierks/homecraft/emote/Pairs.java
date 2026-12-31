@@ -9,8 +9,8 @@ final class Pairs {
     static final double FRONT = 8;
     static final double FRONT_ASIDE = 50;
     /** So close, and face to face, a hug or a high five that is held out happens by itself. */
-    static final double HUG_NEAR = 1.8;
-    static final double FIVE_NEAR = 2.0;
+    static final double HUG_NEAR = 2.2;
+    static final double FIVE_NEAR = 2.4;
     static final double NEAR_ASIDE = 60;
     /** When both hold out the same, or one taps the other, they may stand this far apart. */
     static final double ASKED_NEAR = 3.2;

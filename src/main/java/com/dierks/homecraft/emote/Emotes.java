@@ -738,9 +738,10 @@ public final class Emotes implements Listener {
             if (t < TAKES + 1) {
                 return true;
             }
+            Location over = to.clone().add(0, 0.45, 0); // over the eyes, not before them
             for (List<Player> l : List.of(draw, plain)) {
                 for (Player p : l) {
-                    p.spawnParticle(Particle.HEART, to, 5, 0.3, 0.25, 0.3, 0);
+                    p.spawnParticle(Particle.HEART, over, 4, 0.35, 0.15, 0.35, 0);
                     p.playSound(to, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.6f, 1.5f);
                 }
             }

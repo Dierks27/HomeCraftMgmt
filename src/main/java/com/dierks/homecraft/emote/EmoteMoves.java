@@ -305,11 +305,11 @@ final class EmoteMoves {
                 "45: Ao=30 Af=60 At=0 hop=-16"));
         HANDS.put(Emote.FIVE, read(
                 OFF,
-                "5: Ro=130 Rf=50 Re=30 hop=0 z=-2",
-                "9: Ro=108 Rf=80 Re=0 hop=0 z=-8",
-                "12: Ro=106 z=-7",
-                "18: Ro=120 Rf=60 Re=20 z=-2",
-                "26: Ao=30 Af=60 hop=-16"));
+                "5: Ro=136 Rf=66 Rt=0 Re=30 hop=-2.5 z=-4 Lo=0",
+                "9: Ro=122 Rf=116 Re=0 hop=-1.8 z=-6",
+                "13: Ro=120 z=-5.5",
+                "19: Ro=134 Rf=70 Re=22 hop=-2.5 z=-4",
+                "27: Ao=30 Af=60 Re=0 hop=-16"));
         HANDS.put(Emote.HUG, read(
                 OFF,
                 "8: Ao=86 Af=46 Ae=10 hop=0 z=-7 x=3",

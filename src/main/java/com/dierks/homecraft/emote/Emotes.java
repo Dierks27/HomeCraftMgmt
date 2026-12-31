@@ -604,7 +604,7 @@ public final class Emotes implements Listener {
             double dx = m.getX() - l.getX();
             double dz = m.getZ() - l.getZ();
             if (who == null || !EmoteArt.PEOPLE.contains(who) || when != null && clock - when < AnswerRules.EACH
-                    || Math.hypot(dx, dz) >= least || !Pairs.before(l.getYaw(), dx, dz, AnswerRules.NEAR, AnswerRules.ASIDE)
+                    && !always(who) || Math.hypot(dx, dz) >= least || !Pairs.before(l.getYaw(), dx, dz, AnswerRules.NEAR, AnswerRules.ASIDE)
                     || blocked(p.getEyeLocation(), m.getEyeLocation().toVector(), 0)
                     || !hold(m.getUniqueId(), 0)) {
                 continue;

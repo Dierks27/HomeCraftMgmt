@@ -1797,7 +1797,7 @@ New courses the server builds by itself: Easy Parkour, Parkour, Hard Parkour, Sk
 ### NPC players (0.51.0)
 
 - NPCs are computer players. Their name always has a gear and stars after it (Tansy ⚙ ★★★): the stars are how good they are.
-- In the Clubhouse a few NPCs hang about: at the bar, in the chairs, at the machines and the race table. They walk in through the front door, walk between places, and wave when you come near.
+- In the Clubhouse a few NPCs hang about: at the bar, in the chairs, at the machines and the race table. They walk in through the front door, walk between places, and wave when you come near. Press F (swap hands) in front of one for the emotes: they wave back, clap for your muscles, catch your kiss and hug you.
 - At the Twenty-One table an NPC sits down if you've been alone for a little while. NPCs play with pretend chips: they never win or lose anything real. Tap an NPC's seat to ask it to get up.
 - In Mob Races NPCs can enter alongside you and cheer their racer. They never change what you get.
 - In Connect Four and Tic-Tac-Toe you can pick "Play an NPC". Easy ones are good for little players. Games against NPCs give no tokens.

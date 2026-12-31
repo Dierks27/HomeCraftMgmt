@@ -31,7 +31,7 @@ final class EmoteBeats {
                     a.sound(Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 0.35, 1.3);
                 }
                 if (m == 9 || m == 17 || m == 25) {
-                    a.glitter(Particle.HAPPY_VILLAGER, a.at(0, 2.35, 0), 7, 0.5, 0.2, 0.3, 0);
+                    a.glitter(Particle.HAPPY_VILLAGER, a.at(0, 2.35, 0), 3, 0.5, 0.2, 0.3, 0);
                     a.glitter(Particle.FIREWORK, a.at(0, 2.3, 0), 6, 0.45, 0.15, 0.3, 0.03);
                     a.swing(true);
                 }

@@ -6,7 +6,7 @@ final class AnswerRules {
     /** They answer whoever is this near (blocks) and in front of them within so many degrees of where they look. */
     static final double NEAR = 6;
     static final double ASIDE = 60;
-    /** One of them answers at most this often (ticks). */
+    /** One of them answers at most this often (ticks); those who always answer, every time. */
     static final int EACH = 120;
     /** How far one steps up for a high five or a hug (blocks). */
     static final double STEPS = 3;

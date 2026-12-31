@@ -249,22 +249,22 @@ final class EmoteMoves {
         HANDS.put(Emote.FLEX, read(
                 OFF,
                 "6: Ao=70 Af=50 At=-90 Ae=60 hop=-4 z=-10 x=2",
-                "11: Ao=84 Af=34 At=-90 Ae=112 hop=-1.5 z=-14 x=1.5 Ab=.3",
+                "11: Ao=84 Af=34 At=-90 Ae=112 hop=-2 z=-14 x=1.5 Ab=.3",
                 "15: Ae=98 Ab=.12",
-                "19: Ae=122 Ab=.36 hop=-0.8",
-                "23: Ae=100 Ab=.14 hop=-1.5",
-                "27: Ae=122 Ab=.36 hop=-0.8",
+                "19: Ae=122 Ab=.36 hop=-1.3",
+                "23: Ae=100 Ab=.14 hop=-2",
+                "27: Ae=122 Ab=.36 hop=-1.3",
                 "33: Ae=122",
-                "40: Ao=60 Af=74 At=10 Ae=70 hop=1 z=-7 x=1 Ab=.34",
-                "50: Ae=76 Ab=.38",
-                "58: Ao=30 Af=60 hop=-16 Ab=0"));
+                "40: Ao=58 Af=72 At=-20 Ae=66 hop=-2.5 z=-8 x=1 Ab=.34",
+                "50: Ae=74 Ab=.4 hop=-2",
+                "58: Ao=30 Af=60 At=0 hop=-16 Ab=0"));
         HANDS.put(Emote.KISS, read(
                 OFF,
-                "7: Ro=78 Rf=88 Rt=10 Re=100 hop=1 z=-7 Lo=0",
-                "14: Ro=84 Rf=92 Re=96 hop=2.5 z=-8",
-                "17: Re=84 hop=2",
-                "22: Ro=96 Rf=88 Rt=80 Re=6 hop=1 z=-7",
-                "34: Ro=98 Rf=80 Re=2 z=-9",
+                "7: Ro=60 Rf=86 Rt=-34 Re=78 hop=-3 z=-7 x=0.5 Lo=0",
+                "14: Ro=64 Rf=90 Re=86 hop=-1.5 z=-7",
+                "17: Re=74 hop=-2",
+                "22: Ro=112 Rf=88 Rt=70 Re=4 hop=-3 z=-7",
+                "34: Ro=116 Rf=82 Re=0 z=-9",
                 "44: Ao=30 Af=60 hop=-16"));
         HANDS.put(Emote.WAVE, read(
                 OFF,
@@ -280,29 +280,29 @@ final class EmoteMoves {
         HANDS.put(Emote.CHEER, read(
                 OFF,
                 "5: Ao=60 Ae=40 hop=-6 z=-6",
-                "9: Ao=140 Af=66 Ae=0 hop=2 z=-8 x=2",
-                "13: Ao=128 hop=0 Ae=20",
-                "17: Ao=140 Ae=0 hop=2",
-                "21: Ao=128 hop=0 Ae=20",
-                "25: Ao=140 Ae=0 hop=2",
-                "34: Ao=134 hop=1",
-                "49: Ao=138",
+                "9: Ao=146 Af=66 Ae=0 hop=0.5 z=-8 x=2",
+                "13: Ao=134 hop=-1.5 Ae=20",
+                "17: Ao=146 Ae=0 hop=0.5",
+                "21: Ao=134 hop=-1.5 Ae=20",
+                "25: Ao=146 Ae=0 hop=0.5",
+                "34: Ao=140 hop=-0.5",
+                "49: Ao=144",
                 "56: Ao=30 Af=60 hop=-16 Ae=0"));
         HANDS.put(Emote.CLAP, read(
                 OFF,
-                "5: Ao=86 Af=66 Ae=26 hop=1 z=-8 x=-0.5",
-                "8: Af=92 Ae=50",
-                "11: Af=66 Ae=26",
-                "14: Af=92 Ae=50",
-                "17: Af=66 Ae=26",
-                "20: Af=92 Ae=50",
-                "23: Af=66 Ae=26",
-                "26: Af=92 Ae=50",
-                "29: Af=66 Ae=26",
-                "32: Af=92 Ae=50",
-                "35: Af=66 Ae=26",
-                "38: Af=92 Ae=50",
-                "45: Ao=30 Af=60 hop=-16"));
+                "5: Ao=62 Af=62 At=-38 Ae=40 hop=-2 z=-7 x=0",
+                "8: Af=88 Ae=64",
+                "11: Af=62 Ae=40",
+                "14: Af=88 Ae=64",
+                "17: Af=62 Ae=40",
+                "20: Af=88 Ae=64",
+                "23: Af=62 Ae=40",
+                "26: Af=88 Ae=64",
+                "29: Af=62 Ae=40",
+                "32: Af=88 Ae=64",
+                "35: Af=62 Ae=40",
+                "38: Af=88 Ae=64",
+                "45: Ao=30 Af=60 At=0 hop=-16"));
         HANDS.put(Emote.FIVE, read(
                 OFF,
                 "5: Ro=130 Rf=50 Re=30 hop=0 z=-2",
@@ -312,10 +312,10 @@ final class EmoteMoves {
                 "26: Ao=30 Af=60 hop=-16"));
         HANDS.put(Emote.HUG, read(
                 OFF,
-                "8: Ao=90 Af=48 Ae=10 hop=1.5 z=-7 x=3",
-                "16: Ao=88 Af=76 Ae=36 hop=2 z=-9",
-                "40: Ae=42",
-                "48: Ao=30 Af=60 hop=-16"));
+                "8: Ao=86 Af=46 Ae=10 hop=0 z=-7 x=3",
+                "16: Ao=78 Af=80 At=-16 Ae=34 hop=-1 z=-8",
+                "40: Ae=40",
+                "48: Ao=30 Af=60 At=0 hop=-16"));
         HANDS.put(Emote.BOW, read(
                 OFF,
                 "8: Lo=80 Lf=40 Le=0 hop=-1 z=-8 x=2",
@@ -352,17 +352,17 @@ final class EmoteMoves {
                 "60: Ao=30 Af=60 Ae=0 hop=-16"));
         HANDS.put(Emote.LAUGH, read(
                 OFF,
-                "6: Ao=78 Af=96 Ae=62 hop=-1.5 z=-7 x=-1",
-                "9: hop=-0.3",
-                "12: hop=-1.5",
-                "15: hop=-0.3",
-                "18: hop=-1.5",
-                "25: hop=0.5",
-                "28: hop=1.8",
-                "31: hop=0.5",
-                "34: hop=1.8",
-                "37: hop=0.5",
-                "40: hop=1.8",
-                "50: Ao=30 Af=60 Ae=0 hop=-16"));
+                "6: Ao=60 Af=78 At=-14 Ae=72 hop=-3 z=-7 x=0",
+                "9: hop=-1.8",
+                "12: hop=-3",
+                "15: hop=-1.8",
+                "18: hop=-3",
+                "25: hop=-2",
+                "28: hop=-0.7",
+                "31: hop=-2",
+                "34: hop=-0.7",
+                "37: hop=-2",
+                "40: hop=-0.7",
+                "50: Ao=30 Af=60 At=0 Ae=0 hop=-16"));
     }
 }

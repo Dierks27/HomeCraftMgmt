@@ -398,7 +398,7 @@ final class EmoteAct {
     /** A place before them with nothing in between, looking back at them; null when there is none. */
     private Location before() {
         for (double aside : new double[]{24, -24, 50, -50}) {
-            for (double far : new double[]{2.7, 2.1}) {
+            for (double far : new double[]{2.4, 1.9}) {
                 Location l = look(stands, faces + aside, far * size, 0.12 * size);
                 if (free(l)) {
                     return l;

@@ -34,7 +34,7 @@ class WandScreensTest {
             assertTrue(used.add(slot), s.id() + " has a tile of its own");
         }
         for (int extra : new int[]{WandScreens.schoolSlot(), WandScreens.CHOSEN, WandScreens.WAND,
-                WandScreens.EXIT}) {
+                WandScreens.EXIT, WandScreens.EMOTES}) {
             assertTrue(inside(extra));
             assertTrue(used.add(extra), "nothing sits on anything else: " + extra);
         }

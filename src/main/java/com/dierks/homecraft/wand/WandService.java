@@ -679,7 +679,20 @@ public final class WandService {
             return;
         }
         rest(p, spell, now, s.cooldownMs(spell));
+        met(p, spell);
         count(p, Quest.Kind.CAST, spell, 1); // done or undone: she cast it and it worked
+    }
+
+    /** Whether {@code p} has Dance on their wand and {@code e} is an animal they may have dance ({@link DanceRules}). */
+    boolean dances(Player p, Entity e) {
+        return selected(p) == Spell.DANCE && refusal(p) == null && spells.mayDance(p, e);
+    }
+
+    /** They found {@code spell} themselves: no fanfare for it another day. */
+    private void met(Player p, Spell spell) {
+        if (book(p).meet(spell)) {
+            keepLearned(p.getUniqueId(), spell);
+        }
     }
 
     /** The soft "nothing happens here" puff for {@code p}, at most once in a while (a held button never ticks). */
@@ -778,6 +791,23 @@ public final class WandService {
         keep(id, WandBook.SELECTED, spell.number());
         settle(p);
         fanfare(p, spell);
+    }
+
+    /**
+     * {@code p} is here with a wand: a spell that is theirs and that they have never seen (Dance, which came after the
+     * others) is shown to them now, once, with the fanfare of a learned one, and it is on their wand.
+     */
+    void surprise(Player p) {
+        if (refusal(p) != null || !holds(p)) {
+            return;
+        }
+        WandBook book = book(p);
+        Spell fresh = book.surprise(on());
+        if (fresh == null) {
+            return;
+        }
+        book.meet(fresh);
+        learned(p, book, fresh);
     }
 
     /**
@@ -904,7 +934,7 @@ public final class WandService {
                 + "&7, worlds " + (s.worlds().isEmpty() ? "the economy's" : String.join(", ", s.worlds())) + "."));
         out.add(Text.of("&7Spells: " + Spell.values().length + (off.isEmpty() ? "" : " &7(off: " + String.join(", ", off)
                 + ")") + "&7. Now: " + c[0] + " effect(s), " + c[1] + " thing(s) shown, " + c[2] + " size(s), " + c[3]
-                + " rainbow sheep; " + books.size() + " book(s) open, " + pending.size() + " counter(s) to write."));
+                + " rainbow sheep, " + c[4] + " dancing; " + books.size() + " book(s) open, " + pending.size() + " counter(s) to write."));
         return out;
     }
 

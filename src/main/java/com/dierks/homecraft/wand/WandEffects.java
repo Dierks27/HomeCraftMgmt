@@ -31,7 +31,8 @@ import java.util.function.Consumer;
 
 /**
  * Everything of the wand that lasts longer than the click: the things a spell shows for a moment (flowers, bubbles,
- * butterflies, a rainbow) and the two changes that must always be put back (a sheep's colour, a size).
+ * butterflies, a rainbow) and the three changes that must always be put back (a sheep's colour, a size, and an animal that
+ * dances: {@link DanceFloor}).
  *
  * <p><b>One clock, only while something is going on.</b> A spell adds a {@link Running}; the first one starts a task
  * that ticks them all, and the task stops itself when the last one ends. With nobody casting there is no task at all.
@@ -102,11 +103,23 @@ public final class WandEffects {
     private final Map<UUID, Long> floaters = new HashMap<>();
     /** The animals Happy Hop lifted, and until when what they land on is safe from them (ms). */
     private final Map<UUID, Long> hoppers = new HashMap<>();
+    /** The animals that dance. */
+    private final DanceFloor floor = new DanceFloor(this);
     private BukkitTask task;
     private boolean ticking;
 
     WandEffects(HomeCraftManagement plugin) {
         this.plugin = plugin;
+    }
+
+    /** The animals that dance now. */
+    DanceFloor floor() {
+        return floor;
+    }
+
+    /** Whether the wand and {@code spell} are switched on. */
+    boolean on(Spell spell) {
+        return plugin.wand() != null && plugin.wand().settings().on(spell);
     }
 
     // ---- the clock ---------------------------------------------------------------------------------------------------
@@ -183,9 +196,10 @@ public final class WandEffects {
         }
     }
 
-    /** How many effects are running, things are shown, sizes are on and sheep are rainbows (the status line). */
+    /** How many effects are running, things are shown, sizes are on, sheep are rainbows and animals dance (the status line). */
     int[] counts() {
-        return new int[]{running.size() + starting.size(), live.size(), sized.size(), rainbows.size()};
+        return new int[]{running.size() + starting.size(), live.size(), sized.size(), rainbows.size(),
+                floor.size()};
     }
 
     // ---- what a spell shows ------------------------------------------------------------------------------------------
@@ -250,7 +264,8 @@ public final class WandEffects {
     /**
      * Look over {@code entities} (a chunk's as they load, a world's at start): a wand entity nobody is showing is
      * removed; a sheep still carrying its own colour from a rainbow nobody is running gets it back; an animal still
-     * carrying a size nobody is timing goes back on the clock, to get its own size the moment it fits.
+     * carrying a size nobody is timing goes back on the clock, to get its own size the moment it fits; one still
+     * carrying a dance nobody plays gets its mind back.
      *
      * @return how many were tidied
      */
@@ -269,6 +284,9 @@ public final class WandEffects {
                 if (e instanceof Sheep sheep && !rainbows.containsKey(e.getUniqueId())
                         && sheep.getPersistentDataContainer().has(WandKeys.SHEEP, PersistentDataType.STRING)) {
                     restore(sheep);
+                    tidied++;
+                }
+                if (floor.wake(e)) {
                     tidied++;
                 }
                 if (e instanceof LivingEntity l && !(e instanceof Player) && !sized.containsKey(e.getUniqueId())
@@ -680,7 +698,7 @@ public final class WandEffects {
         }
     }
 
-    private static boolean watery(org.bukkit.block.Block b) {
+    static boolean watery(org.bukkit.block.Block b) {
         return switch (b.getType()) {
             case WATER, BUBBLE_COLUMN, KELP, KELP_PLANT, SEAGRASS, TALL_SEAGRASS -> true;
             default -> b.getBlockData() instanceof org.bukkit.block.data.Waterlogged wet && wet.isWaterlogged();

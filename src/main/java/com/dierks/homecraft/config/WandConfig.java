@@ -33,6 +33,7 @@ public final class WandConfig {
     static final int MAX_SHEEP = 300;
     static final int MAX_SIZE = 120;
     static final int MAX_FLOAT = 15;
+    static final int MAX_DANCE = 60;
 
     private WandConfig() {
     }
@@ -56,16 +57,17 @@ public final class WandConfig {
      * @param sheepSeconds how long a sheep is a rainbow
      * @param sizeSeconds  how long Tiny and Giant last
      * @param floatSeconds how long Float's slow fall lasts
+     * @param danceSeconds how long an animal dances (to the end of the tune's bar)
      * @param sneakScroll  whether sneaking and turning the hotbar with the wand in hand dials through the spells
      * @param spells       each spell's switch and cooldown
      */
     public record Wand(boolean enabled, List<String> worlds, int bloomSeconds, int sheepSeconds, int sizeSeconds,
-                       int floatSeconds, boolean sneakScroll, Map<Spell, SpellSetting> spells) {
+                       int floatSeconds, int danceSeconds, boolean sneakScroll, Map<Spell, SpellSetting> spells) {
 
         /** The shipped settings. */
-        public static final Wand DEFAULTS = new Wand(true, List.of(), 12, 60, 30, 6, true, shipped());
+        public static final Wand DEFAULTS = new Wand(true, List.of(), 12, 60, 30, 6, 16, true, shipped());
         /** Until config.yml has been read: switched off. */
-        public static final Wand OFF = new Wand(false, List.of(), 12, 60, 30, 6, true, shipped());
+        public static final Wand OFF = new Wand(false, List.of(), 12, 60, 30, 6, 16, true, shipped());
 
         public Wand {
             worlds = worlds == null ? List.of() : List.copyOf(worlds);
@@ -141,6 +143,7 @@ public final class WandConfig {
         int sheep = seconds(root, PATH + ".rainbow_sheep_seconds", d.sheepSeconds(), MAX_SHEEP, w);
         int size = seconds(root, PATH + ".size_seconds", d.sizeSeconds(), MAX_SIZE, w);
         int floaty = seconds(root, PATH + ".float_seconds", d.floatSeconds(), MAX_FLOAT, w);
+        int dance = seconds(root, PATH + ".dance_seconds", d.danceSeconds(), MAX_DANCE, w);
         boolean sneakScroll = bool(root, PATH + ".sneak_scroll", d.sneakScroll(), w);
         Map<Spell, SpellSetting> spells = new EnumMap<>(Spell.class);
         for (Spell s : Spell.values()) {
@@ -180,7 +183,7 @@ public final class WandConfig {
                         + String.join(", ", Spell.ids()) + ").");
             }
         }
-        return new Wand(enabled, worlds, bloom, sheep, size, floaty, sneakScroll, spells);
+        return new Wand(enabled, worlds, bloom, sheep, size, floaty, dance, sneakScroll, spells);
     }
 
     private static boolean bool(ConfigurationSection root, String path, boolean fallback, Consumer<String> w) {

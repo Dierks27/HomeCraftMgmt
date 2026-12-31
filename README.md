@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.80.0-rainbow-wings`
+- **Version:** `0.81.0-barn-dance`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -160,6 +160,44 @@ you get up beside your angel. Everybody near sees it too.
   Settings: `snow_angels:` in config.yml. Without the resource pack an angel is five slabs of ice, and whoever makes it
   lies there with still arms. In the front view (F5 twice) you see the sky for the five seconds.
 
+### The Dance spell — wand one animal and it dances
+The Magic Wand's fourteenth spell. Point at an animal and right-click: a sparkle, a short silly tune, and that one animal
+dances for about 16 seconds. Then it is the animal it was, on the spot where it stood.
+- **Every animal, and each its own dance.** All 45 kinds of 26.2 and 26.3, babies and grown ones: the chicken's Chick
+  Waddle, the horse's Grand Prance, the panda's Roly-Poly, the bee's Waggle Dance, the turtle's Slow, Slow Waltz, the cod's
+  Shimmy, a happy ghast's Cloud Lullaby. An animal a later version adds gets a friendly general dance.
+- **No two dances alike.** Each kind has a box of 17 to 25 moves of its own (the chick toddles and stops, shows its tail,
+  scratches in the dust, gets dizzy, winds itself up for a hop), and every cast draws a new dance from it: one of the
+  moves it is known by first, no move twice, a big funny one before the end, the turn and the bow last. Never the dance she
+  or that animal just saw, also when two wand the same one in turn. **About one dance in ten has a surprise in it**: a chick that says moo, a pig that floats, a
+  rainbow over the horse.
+- **It dances to whoever wanded it.** It turns round to them first, follows them when they walk about, and goes on looking at
+  them after the bow. (A pet that sat there turns back and sits as before.)
+- **Wand it again in the middle, or keep the button down,** and it dances on with new moves.
+- **Seven short tunes** of our own, from a polka to a lullaby and a tiptoe, one to a dance and not the last ones again. When
+  one is over and somebody dances on, the next one begins.
+- **Several at once** are in time with each other: whoever joins falls in with the tune the others are dancing to.
+  Each does its own dance, and now and then they all do one bar together as a little chorus line.
+- **After the bow** a shy one (a fox, a stray cat, an ocelot, a rabbit) stays where it is for four seconds more before it
+  runs off as it always would.
+- **Everybody has it at once**, wherever they are in the Spell School; nothing they have learned changes. Whoever had a
+  wand before sees the new spell once when they join: the fanfare, its picture (a chick on one leg), and it is on the wand.
+  In the wheel it is the last tile of the ring, next to Sparkle; the Spell School's book is now top middle.
+- **Her own horse, her dog and an animal on her lead dance too:** with Dance on the wand a click on them casts instead of
+  getting on or making it sit. **To ride, take another hotbar slot (or another spell) and click the horse**, also in the
+  middle of its dance. Sneaking and clicking makes the dog sit or takes the lead off as always; on a horse it opens the
+  horse's own screen, as in the plain game.
+- **A chick is small:** pointing just beside an animal is good enough.
+- **It can't go wrong for the animal.** It keeps to its own spot, never hops on farmland or eggs, and stops at once when it
+  is hurt, fed, tamed, mounted, led away or put in a bucket. Beside lava, a fire, a cactus or a berry bush it dances on the
+  spot, without a step or a hop, and if lava or fire comes nearer it is let go. Like the Rainbow Sheep: only where you
+  could build, never HCM's own animals (the unicorn, the games' and the castle's), and not one that is after a player or a
+  monster.
+- **A crash in the middle of a dance** does no harm: the animal wakes as soon as it loads again. One thing to know before
+  going back to an older version after a crash: that one doesn't know the dance and would leave such an animal standing
+  there asleep. Start this version once, go where they danced, and stop the server in the ordinary way first.
+- Settings: `wand.dance_seconds` (3-60) and `wand.spells.dance` in config.yml.
+
 ### The Copper Golem Brush — tell a Copper Golem which chests are its
 A special brush. Tap a Copper Golem with it, tap the chests it may use, tap the golem again.
 From then on that golem still takes from any copper chest but puts things only into its own
@@ -272,6 +310,8 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.81.0: barn dance.** A new spell for the Magic Wand: point at one animal and it dances. The owner and his daughter had watched a baby chick doing little spins and walking funny; "let's make it so she can wand an animal and that animal would start to dance", and "all animals should be treated equally". So every kind has a box of 17 to 25 moves of its own, every dance is drawn anew from it (no two are alike), there are seven silly tunes, and in one dance of ten a surprise. Several animals dance in time with each other. The spell is known from the start. See "The Dance spell" above. Length: `wand.dance_seconds` (16). No database change.
 
 **0.80.0: rainbow wings.** The unicorn has wings. The owner: "She could kind of jump off the edge on the horse and kind of float down into town."
 And his daughter: could she dye them?
@@ -520,9 +560,10 @@ spell or costume hurts anyone, breaks a block or helps in a game.
   **F** (swap hands) opens the spell wheel: tap a picture to choose. Sneaking and turning the mouse wheel changes the
   spell without opening anything. If the thing you click has its own use (a door, a chest, a ripe tomato, your horse),
   that happens and nothing is cast.
-- **13 spells:** Sparkle, Bubbles, Bloom, Butterflies, Fireworks, Rainbow Sheep, Float, Happy Hop, Grow, Snow, Rainbow, Tiny
-  and Giant. The first two are known from the start. The **Spell School** (the purple book in the wheel) teaches the
-  others one at a time, each for a small task shown in pictures.
+- **14 spells:** Sparkle, Bubbles, Bloom, Butterflies, Fireworks, Rainbow Sheep, Float, Happy Hop, Grow, Snow, Rainbow,
+  Tiny, Giant and [Dance](#the-dance-spell--wand-one-animal-and-it-dances). The first two and Dance are known from the
+  start. The **Spell School** (the purple book in the wheel) teaches the others one at a time, each for a small task shown
+  in pictures.
 - A wand is never lost: it stays with you through a death, and one on the ground doesn't vanish or burn. It rests at
   home: it does nothing in the Clubhouse, the Hub and the games.
 - **The Wardrobe.** `/hcm wardrobe`, or tap the tall gold mirror in the Clubhouse's Foyer. Every crown, dress, pair of

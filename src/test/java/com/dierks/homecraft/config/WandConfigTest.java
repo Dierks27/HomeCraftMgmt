@@ -36,6 +36,7 @@ class WandConfigTest {
         assertTrue(wand.sneakScroll());
         assertEquals(List.of(), wand.worlds());
         assertEquals(60, wand.sheepSeconds(), "a minute of rainbow");
+        assertEquals(16, wand.danceSeconds(), "once through the dance");
         for (Spell s : Spell.values()) {
             assertTrue(LayoutFixtures.bundled().isBoolean("wand.spells." + s.id() + ".enabled"),
                     s.id() + " has its switch in config.yml");
@@ -73,6 +74,7 @@ class WandConfigTest {
                   rainbow_sheep_seconds: 120
                   size_seconds: 45
                   float_seconds: 10
+                  dance_seconds: 20
                   spells:
                     grow: {enabled: true, cooldown_seconds: 120}
                     giant: {enabled: false}
@@ -86,6 +88,7 @@ class WandConfigTest {
         assertEquals(120, wand.sheepSeconds());
         assertEquals(45, wand.sizeSeconds());
         assertEquals(10, wand.floatSeconds());
+        assertEquals(20, wand.danceSeconds());
         assertEquals(120_000, wand.cooldownMs(Spell.GROW));
         assertFalse(wand.on(Spell.GIANT));
         assertEquals(5_000, wand.cooldownMs(Spell.GIANT), "its cooldown stays the shipped one");
@@ -106,6 +109,7 @@ class WandConfigTest {
                   rainbow_sheep_seconds: 9000
                   size_seconds: lots
                   float_seconds: 99
+                  dance_seconds: 600
                   spells:
                     grow: {cooldown_seconds: 0}
                     sparkle: {cooldown_seconds: 0.01}
@@ -121,6 +125,7 @@ class WandConfigTest {
         assertEquals(300, wand.sheepSeconds(), "clamped");
         assertEquals(30, wand.sizeSeconds(), "not a number: the shipped value");
         assertEquals(15, wand.floatSeconds());
+        assertEquals(60, wand.danceSeconds());
         assertEquals(5_000, wand.cooldownMs(Spell.GROW), "Grow is never a farm: at least five seconds");
         assertEquals(500, wand.cooldownMs(Spell.SPARKLE), "never so short a held button floods");
         assertEquals(6_000, wand.cooldownMs(Spell.SNOW));
@@ -128,13 +133,13 @@ class WandConfigTest {
         assertTrue(wand.on(Spell.FLOAT));
         String all = String.join("\n", warns);
         for (String path : List.of("wand.enabled", "wand.worlds", "wand.sneak_scroll", "wand.bloom_seconds",
-                "wand.rainbow_sheep_seconds", "wand.size_seconds", "wand.float_seconds",
+                "wand.rainbow_sheep_seconds", "wand.size_seconds", "wand.float_seconds", "wand.dance_seconds",
                 "wand.spells.grow.cooldown_seconds", "wand.spells.sparkle.cooldown_seconds",
                 "wand.spells.snow.cooldown_seconds", "wand.spells.rainbow.cooldown_seconds",
                 "wand.spells.float.enabled", "abracadabra")) {
             assertTrue(all.contains(path), "a WARN names " + path + ": " + all);
         }
-        assertEquals(13, warns.size(), all);
+        assertEquals(14, warns.size(), all);
         assertTrue(all.contains("sparkle, bubbles"), "the unknown spell's WARN lists the real ones: " + all);
     }
 
@@ -148,7 +153,7 @@ class WandConfigTest {
         assertFalse(shipped.inWorld(null, economy));
         assertTrue(shipped.inWorld("anywhere", List.of()), "nothing named anywhere: every world");
         assertTrue(shipped.inWorld("anywhere", null));
-        Wand named = new Wand(true, List.of("lilahs_world"), 12, 60, 30, 6, true, null);
+        Wand named = new Wand(true, List.of("lilahs_world"), 12, 60, 30, 6, 16, true, null);
         assertTrue(named.inWorld("Lilahs_World", economy));
         assertFalse(named.inWorld("world", economy), "named: only those");
         for (Spell s : Spell.values()) {

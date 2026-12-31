@@ -54,9 +54,9 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * What each spell does ({@link Spell}). Every one is a picture, a sound or a gentle nudge: particles, display entities
- * that fade ({@link WandEffects}), a harmless firework, a hop. The three that change something ask first
- * ({@link WandRules#mayTouch}): Grow where the caster could build, Rainbow Sheep and a size on an animal likewise, and
- * each of the two that last puts itself back.
+ * that fade ({@link WandEffects}), a harmless firework, a hop. The ones that change something ask first
+ * ({@link WandRules#mayTouch}): Grow where the caster could build, Rainbow Sheep, a dance and a size on an animal
+ * likewise, and each of those that last puts itself back.
  *
  * <p>Nothing here places a block, drops an item or hurts anything; no spell does anything to another player beyond
  * sparkles around them. Whether a cast may happen at all (a game, the world, the cooldown) is decided before this is
@@ -205,6 +205,7 @@ final class WandSpells {
             case SNOW -> snow(p, aim);
             case RAINBOW -> rainbow(p);
             case TINY, GIANT -> size(p, spell, aim);
+            case DANCE -> dance(p, aim);
         };
     }
 
@@ -560,9 +561,10 @@ final class WandSpells {
 
     /** Whether a spell may change {@code e} at all: an ordinary animal, never one of HCM's own or anyone's ride. */
     boolean ordinary(Entity e) {
-        if (!(e instanceof Animals a)) {
-            return false;
-        }
+        return e instanceof Animals a && ordinary(a);
+    }
+
+    private static boolean ordinary(org.bukkit.entity.Mob a) {
         Set<String> tags = new HashSet<>();
         for (NamespacedKey k : a.getPersistentDataContainer().getKeys()) {
             tags.add(k.toString());
@@ -675,7 +677,7 @@ final class WandSpells {
      * Whether anything a landing would break or be hurt by ({@link WandRules#fragile}) is under {@code animal} or
      * within a step of it: the block it stands on and the one its feet are in, out to a little past its sides.
      */
-    private static boolean overFragile(LivingEntity animal) {
+    static boolean overFragile(LivingEntity animal) {
         try {
             org.bukkit.util.BoundingBox box = animal.getBoundingBox();
             World w = animal.getWorld();
@@ -876,6 +878,67 @@ final class WandSpells {
         } catch (RuntimeException e) {
             return most; // no ray: the open air
         }
+    }
+
+    // ---- Dance -------------------------------------------------------------------------------------------------------
+
+    /**
+     * Whether {@code p} may have {@code e} dance: any ordinary animal whatever its kind, somebody's pet too, where
+     * {@code p} could build; not one that is in a fight or that is a plugin's puppet.
+     */
+    boolean mayDance(Player p, Entity e) {
+        return dancer(e) && WandRules.mayTouch(Spell.Touch.ANIMAL, false, wand.canBuild(p, e.getLocation()),
+                builder(p));
+    }
+
+    private static boolean dancer(Entity e) {
+        if (!(e instanceof org.bukkit.entity.Mob m) || !DanceRules.animal(m.getType().name(), m instanceof Animals
+                || m instanceof org.bukkit.entity.WaterMob || m instanceof org.bukkit.entity.Ambient)) {
+            return false;
+        }
+        LivingEntity after = m.getTarget();
+        boolean puppet = !m.isAware() && !m.getPersistentDataContainer().has(WandKeys.DANCE);
+        return ordinary(m) && !puppet && m.getFireTicks() <= 0 && !DanceRules.fighting(after != null, after instanceof Player,
+                after instanceof org.bukkit.entity.Enemy);
+    }
+
+    private Outcome dance(Player p, Aim aim) {
+        Entity target = aim.target() != null ? aim.target() : nearest(p, aim);
+        if (!(target instanceof org.bukkit.entity.Mob mob) || !mayDance(p, mob)
+                || !fx.floor().start(mob, wand.settings().danceSeconds(), p)) {
+            return Outcome.FIZZLE;
+        }
+        World w = mob.getWorld();
+        Location at = mob.getLocation().add(0, mob.getHeight() * 0.6, 0);
+        double wide = Math.max(0.3, mob.getWidth() * 0.6);
+        w.spawnParticle(Particle.WAX_ON, at, 14, wide, mob.getHeight() * 0.4, wide, 0.0);
+        w.spawnParticle(Particle.END_ROD, at, 8, wide * 0.6, mob.getHeight() * 0.3, wide * 0.6, 0.04);
+        chime(at, 1.6f);
+        return Outcome.DONE;
+    }
+
+    /** She points at nobody, but just beside an animal: that one is meant ({@link DanceRules#NEAR}). */
+    private Entity nearest(Player p, Aim aim) {
+        Vector eye = aim.eye().toVector();
+        double far = Math.min(REACH, aim.eye().distance(aim.point()) + DanceRules.NEAR);
+        Entity best = null;
+        double least = DanceRules.NEAR;
+        for (Entity e : p.getNearbyEntities(REACH, REACH, REACH)) {
+            if (!dancer(e)) {
+                continue;
+            }
+            Vector to = e.getBoundingBox().getCenter().subtract(eye);
+            double along = to.dot(aim.dir());
+            if (along < 0.3 || along > far || !p.hasLineOfSight(e)) {
+                continue;
+            }
+            double off = to.subtract(aim.dir().clone().multiply(along)).length() - e.getWidth() / 2;
+            if (off < least) {
+                least = off;
+                best = e;
+            }
+        }
+        return best;
     }
 
     // ---- Tiny and Giant ----------------------------------------------------------------------------------------------

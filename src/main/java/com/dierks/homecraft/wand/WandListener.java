@@ -379,6 +379,10 @@ public final class WandListener implements Listener {
         Entity clicked = event.getRightClicked();
         Clicked what = known ? before : whatOrNull(p, clicked);
         EntityTap tap = what == null ? EntityTap.THEIRS : WandTaps.entity(what); // can't tell: its own business
+        if (tap == EntityTap.THEIRS && what != null && DanceRules.takesClick(what, true, true, p.isSneaking())
+                && wand.dances(p, clicked)) {
+            tap = EntityTap.GUARD_AND_CAST; // Dance is for her horse and her dog as well
+        }
         if (tap == EntityTap.GUARD_AND_CAST) {
             event.setCancelled(true); // it would take the wand, from either hand
         }
@@ -464,6 +468,12 @@ public final class WandListener implements Listener {
         if (wand.holds(p)) {
             wand.book(p);
             wand.settle(p);
+            // a new spell of theirs, once the world stands around them and their pack is there
+            org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (p.isOnline()) {
+                    wand.surprise(p);
+                }
+            }, 160L);
         }
     }
 
@@ -692,6 +702,94 @@ public final class WandListener implements Listener {
         }
     }
 
+    // ---- a dance ends before anything else happens to the animal ------------------------------------------------------
+
+    /** Hit, burnt, out of breath: it has its wits about it again at once, and does what it would do. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onHurtDancer(EntityDamageEvent event) {
+        wand.effects().floor().end(event.getEntity(), false);
+    }
+
+    /** And nobody is ever hurt by a dance (a pufferfish that puffs itself up to the beat). */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onHurtByDancer(org.bukkit.event.entity.EntityDamageByEntityEvent event) {
+        if (wand.effects().floor().dances(event.getDamager())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** A pufferfish loses its puff by its own clock, in the middle of a move: while it dances the music says when. */
+    @EventHandler(ignoreCancelled = true)
+    public void onPuffDancer(io.papermc.paper.event.entity.PufferFishStateChangeEvent event) {
+        if (wand.effects().floor().dances(event.getEntity())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Somebody gets on it, or it gets into a boat or a minecart. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onMountDancer(EntityMountEvent event) {
+        wand.effects().floor().end(event.getMount(), true);
+        wand.effects().floor().end(event.getEntity(), true);
+    }
+
+    /**
+     * Its owner tells it to sit (or to get up) without the wand: that is what it does, from how it was before. Somebody
+     * feeds it: it eats.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onTellDancer(PlayerInteractEntityEvent event) {
+        Entity e = event.getRightClicked();
+        if (!wand.effects().floor().dances(e)) {
+            return;
+        }
+        Player p = event.getPlayer();
+        if (event.getHand() == EquipmentSlot.OFF_HAND && WandItem.is(inHand(p, EquipmentSlot.HAND))) {
+            event.setCancelled(true); // the other hand's half of a click with the wand: no wheat into a dancing cow
+            return;
+        }
+        ItemStack held = inHand(p, event.getHand());
+        boolean told = e instanceof Tameable pet && pet.isTamed() && p.getUniqueId().equals(pet.getOwnerUniqueId());
+        boolean fed = !held.isEmpty() && e instanceof org.bukkit.entity.Animals a && a.isBreedItem(held);
+        if (told || fed) {
+            wand.effects().floor().end(e, true);
+        }
+    }
+
+    /** The world is saved: nobody goes into it with a sleeping mind. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onSaveDancers(org.bukkit.event.world.WorldSaveEvent event) {
+        wand.effects().floor().forSaving(event.getWorld());
+    }
+
+    /** Into a bucket it goes as itself. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBucketDancer(org.bukkit.event.player.PlayerBucketEntityEvent event) {
+        wand.effects().floor().end(event.getEntity(), true);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTameDancer(org.bukkit.event.entity.EntityTameEvent event) {
+        wand.effects().floor().end(event.getEntity(), true);
+    }
+
+    /** It turns into something else (a sheared mooshroom, a hoglin): nothing of the dance goes along. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onTransformDancer(EntityTransformEvent event) {
+        if (!wand.effects().floor().dances(event.getEntity())) {
+            return;
+        }
+        wand.effects().floor().end(event.getEntity(), false);
+        for (Entity to : event.getTransformedEntities()) {
+            wand.effects().floor().wake(to);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDeathOfDancer(EntityDeathEvent event) {
+        wand.effects().floor().end(event.getEntity(), false);
+    }
+
     // ---- a rainbow sheep is its own colour to everything that asks ---------------------------------------------------
 
     /**
@@ -748,6 +846,7 @@ public final class WandListener implements Listener {
         if (wand.effects().rainbow(event.getEntity())) {
             wand.effects().endRainbow(event.getEntity());
         }
+        wand.effects().floor().end(event.getEntity(), true); // it has other things on its mind now
         if (event.getHumanEntity() instanceof Player p) {
             wand.count(p, Quest.Kind.FEED, null, 1);
         }
@@ -819,7 +918,7 @@ public final class WandListener implements Listener {
     }
 
     /**
-     * A chunk's entities unload: a rainbow sheep goes to sleep as itself. A sized animal is <b>not touched</b>: its
+     * A chunk's entities unload: a rainbow sheep and a dancing animal go to sleep as themselves. A sized animal is <b>not touched</b>: its
      * size is saved with it, and its clock notices by itself that it is gone and lets go ({@link WandEffects.Sized}).
      * Taking the size off here would grow it wherever it happens to stand, and nothing may be moved while a chunk
      * unloads.
@@ -830,6 +929,7 @@ public final class WandListener implements Listener {
             if (e instanceof Sheep && wand.effects().rainbow(e)) {
                 wand.effects().endRainbow(e);
             }
+            wand.effects().floor().end(e, false);
         }
     }
 

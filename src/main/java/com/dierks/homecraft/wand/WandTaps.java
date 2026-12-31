@@ -149,7 +149,10 @@ public final class WandTaps {
         CAST
     }
 
-    /** {@link EntityTap} for what she clicked on. */
+    /**
+     * {@link EntityTap} for what she clicked on. (With Dance on her wand her horse, her pet and an animal on her lead
+     * dance instead: {@link DanceRules#takesClick}.)
+     */
     public static EntityTap entity(Clicked what) {
         return switch (what) {
             case PLANT_RIPE, CLICK_BOX, FRAME_FULL, TRADER, VEHICLE, RIDE, PET, LEASHED -> EntityTap.THEIRS;

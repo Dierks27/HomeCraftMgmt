@@ -22,7 +22,7 @@ public final class WandScreens {
 
     /**
      * The wheel: a ring of fourteen tiles round the middle of the screen, clockwise from the top left. The spells take
-     * them in the Spell School's order (each spell always the same tile), and the last tile is the door to the School.
+     * them in the Spell School's order, each spell always the same tile: the ring is full with fourteen.
      */
     public static final int[] RING = {11, 12, 13, 14, 15, 24, 33, 42, 41, 40, 39, 38, 29, 20};
     /** In the middle of the ring: the spell chosen now, shimmering. */
@@ -35,9 +35,9 @@ public final class WandScreens {
         return RING[spell.ordinal()];
     }
 
-    /** The wheel's tile for the Spell School: the ring's last. */
+    /** The door to the Spell School: over the ring, top middle, where the School itself has its picture. */
     public static int schoolSlot() {
-        return RING[RING.length - 1];
+        return HEAD;
     }
 
     // ---- the Spell School --------------------------------------------------------------------------------------------

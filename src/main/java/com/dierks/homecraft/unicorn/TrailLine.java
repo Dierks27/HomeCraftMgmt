@@ -25,6 +25,12 @@ final class TrailLine {
     private Vector3d way;
     private Vector3d right = new Vector3d(1, 0, 0);
     private double leans = Double.NaN;
+    /**
+     * Time in which it may have flown on without a word of it (seconds). After it has stood still a server often runs a whole
+     * tick before it hears what her game did meanwhile, and then of some of it and of the rest: so this is kept, runs out by
+     * itself, and is used up by the steps that come.
+     */
+    private double unheard;
 
     /**
      * It is at {@code now}, {@code seconds} after it was last told of.
@@ -33,18 +39,20 @@ final class TrailLine {
      * @return false if it can't have come there by itself, and no band leads there
      */
     boolean goesTo(Vector3d now, double seconds, boolean flies) {
+        unheard = Math.min(TrailRules.FURTHEST / TrailRules.FASTEST, unheard * TrailRules.RUNS_OUT + seconds);
         Vector3d last = ahead.isEmpty() ? passed.peekLast() : ahead.peekLast();
         if (last == null) {
             ahead.addLast(new Vector3d(now));
             return true;
         }
         double step = last.distance(now);
-        if (step > TrailRules.JUMPS && !(flies && TrailRules.flown(step, seconds))) {
+        if (step > TrailRules.JUMPS && !(flies && TrailRules.flown(step, unheard))) {
             return false;
         }
         if (step < TrailRules.STILL) {
             return true; // it hangs in a web, or stands
         }
+        unheard = Math.max(0, unheard - step / TrailRules.FASTEST);
         int parts = (int) Math.ceil(step / TrailRules.STEP);
         for (int i = 1; i < parts; i++) {
             ahead.addLast(new Vector3d(last).lerp(now, i / (double) parts));

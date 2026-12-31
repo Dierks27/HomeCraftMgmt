@@ -181,6 +181,24 @@ class TrailRulesTest {
         assertFalse(line.goesTo(new Vector3d(way.getLast()).add(60, 0, 0), 30, true), "called to the other end of the world");
     }
 
+    /** As a real server does it: the time is gone in one tick, and its rider's way is heard of in the next ones, in two halves. */
+    @Test
+    void aHitchIsHeardOfLate() {
+        TrailLine line = new TrailLine();
+        Vector3d at = new Vector3d();
+        for (int t = 0; t < 40; t++) {
+            assertTrue(line.goesTo(at.add(0.475, -0.16, 0), 0.05, true));
+        }
+        assertTrue(line.goesTo(at, 2.5, true));
+        assertTrue(line.goesTo(at, 0.05, true));
+        assertTrue(line.goesTo(at.add(12, -4, 0), 0.05, true));
+        assertTrue(line.goesTo(at.add(11, -4, 0), 0.05, true));
+        for (int t = 0; t < 100; t++) {
+            assertTrue(line.goesTo(at.add(0.475, -0.16, 0), 0.05, true));
+        }
+        assertFalse(line.goesTo(at.add(16, 0, 0), 0.05, true), "but it is forgotten soon");
+    }
+
     /** Hanging in a web it remembers nothing new, and what it remembers of a leap has an end. */
     @Test
     void itRemembersNoMoreThanItNeeds() {

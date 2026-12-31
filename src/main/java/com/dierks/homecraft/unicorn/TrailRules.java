@@ -39,6 +39,8 @@ final class TrailRules {
      */
     static final double FASTEST = 16;
     static final double FURTHEST = 40;
+    /** What is left of that time from tick to tick. */
+    static final double RUNS_OUT = 0.95;
     /** Less than this is no step (blocks), and a longer one than that is told as several. */
     static final double STILL = 0.05;
     static final double STEP = 0.8;

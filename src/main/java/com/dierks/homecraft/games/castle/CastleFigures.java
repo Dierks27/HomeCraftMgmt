@@ -271,6 +271,11 @@ final class CastleFigures {
             paused = still;
         }
 
+        /** Whether this body is theirs. */
+        boolean is(UUID body) {
+            return body.equals(id);
+        }
+
         /** Whether they are on their way somewhere. */
         boolean going() {
             return to != null || !line.isEmpty();

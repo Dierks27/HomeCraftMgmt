@@ -47,7 +47,7 @@ final class ThimbleArt {
         Map<String, String> models = new LinkedHashMap<>(); // in this order every time: the pack is the same file then
         Map<String, byte[]> sheets = new LinkedHashMap<>();
         add(models, sheets, SKIRT, ThimbleGown.skirt()); // none spread over a lap: she never sits
-        add(models, sheets, SKIRT + SkirtArt.BAND, body());
+        add(models, sheets, SKIRT + SkirtArt.BAND, body(true));
         Map<String, Tex> layers = new LinkedHashMap<>();
         layers.put("humanoid/dress_thimble", clothes(false));
         layers.put("humanoid_leggings/dress_thimble", clothes(true));
@@ -62,9 +62,13 @@ final class ThimbleArt {
         sheets.put(name + "_paint", s.paintPng());
     }
 
-    private static Sculpt body() {
+    /** What hangs on her body; {@code puffs}: her sleeves' puffs too, which go with the arms on an emote's figure ({@link ThimbleGown#puff}). */
+    static Sculpt body(boolean puffs) {
         Sculpt s = new Sculpt(Sculpt.On.WAIST);
         ThimbleGown.body(s);
+        if (puffs) {
+            ThimbleGown.puffs(s);
+        }
         ThimbleHair.body(s);
         return s;
     }

@@ -145,6 +145,7 @@ public final class PackModels {
         names.addAll(CastleArt.names()); // Rosebell Castle
         names.addAll(PeopleArt.names()); // Santa, Lady Thimble and the others
         names.addAll(AngelArt.names()); // snow angels
+        names.addAll(EmoteArt.names()); // emotes
         return names;
     }
 
@@ -171,6 +172,7 @@ public final class PackModels {
         out.putAll(PeopleArt.files(owners, repainted)); // Santa, Lady Thimble and the others
         out.putAll(FootballArt.files(repainted)); // the letters of the Parlor's big screen
         out.putAll(AngelArt.files(owners, repainted)); // snow angels
+        out.putAll(EmoteArt.files(owners, repainted)); // emotes
         return out;
     }
 
@@ -522,6 +524,9 @@ public final class PackModels {
             for (String path : AngelArt.leftOut(owners, repainted)) { // the snow angels'
                 Files.deleteIfExists(folder.resolve(path));
             }
+            for (String path : EmoteArt.leftOut(owners, repainted)) { // the emotes'
+                Files.deleteIfExists(folder.resolve(path));
+            }
         } catch (IOException e) {
             throw new IllegalStateException("writing " + folder + ": " + e.getMessage(), e);
         }
@@ -633,6 +638,7 @@ public final class PackModels {
                 pictures.addAll(CastleArt.repaintedBy(paths)); // Rosebell Castle (the same)
                 pictures.addAll(PeopleArt.repaintedBy(paths)); // the people (the same)
                 pictures.addAll(AngelArt.repaintedBy(paths)); // the snow angels (the same)
+                pictures.addAll(EmoteArt.repaintedBy(paths)); // the emotes (the same)
                 pictures.addAll(MachineArt.repaintedBy(paths)); // the machines (keyed by the pack path)
                 pictures.addAll(FootballArt.repaintedBy(paths)); // the big screen's letters (the same)
                 seen.put(name, new Seen(stamp, good, pictures));

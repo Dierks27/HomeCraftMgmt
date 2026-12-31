@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.82.0-first-and-ten`
+- **Version:** `0.83.0-big-hug`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -160,6 +160,30 @@ you get up beside your angel. Everybody near sees it too.
   Settings: `snow_angels:` in config.yml. Without the resource pack an angel is five slabs of ice, and whoever makes it
   lies there with still arms. In the front view (F5 twice) you see the sky for the five seconds.
 
+### Emotes — flex, blow a kiss, hug
+Press **F** (swap hands) with empty hands, and eleven big pictures of Pip open, nothing to read: **flex, cheer, blow a kiss,
+wave, clap, bow** (a curtsy in a dress), **twirl, a silly dance, laugh, high five, hug**. One tap and you do it, in your own
+skin and whatever you wear from the Wardrobe, with elbows and knees that bend; everybody near sees it. The skin's own face
+laughs, cheers and closes its eyes for a hug. **With the pictures open, F once more does the last one again.**
+- **What you see yourself:** with somebody in front of you, your own two arms before your own eyes, so you go on seeing *them*
+  laugh. Alone, yourself from the front, then back. (`emotes.own_view: eyes` or `front` for always one of the two.)
+- **For two:** a high five or a hug is held out for four seconds. It happens when the other one does the same, taps you, or
+  simply stands close and face to face with you: dad opens his arms, she runs into them. Nobody is asked anything and nobody
+  is moved. If nobody comes, the hand waves and the arms close round yourself. Different sizes meet in the middle. Whoever
+  didn't ask is let be for five seconds after it, and somebody who eats, draws a bow or holds up a shield isn't drawn in.
+- **A kiss** is a heart that floats to whoever you look at.
+- **They answer.** In the Clubhouse Pip always does, the other regulars mostly: a wave back, clapping for your muscles, a caught
+  kiss, a hug. In the castle Lady Thimble curtsies back. Two who ask at once are answered in turn. (`emotes.answers: false` turns that off.)
+- **Opening it:** F with empty hands; **F twice quickly with something in the hand** (the two swaps cancel out, so nothing changes
+  its place), or crouch + F; F always in the Clubhouse, the castle and the Hub. With
+  the Magic Wand F stays the spell wheel, which has a tile for it in the corner. `/hcm emote [name]` too (`hcm.emote.use`,
+  everybody), which is how Bedrock players do it.
+- **Not in a game** (a wave would give a hider away), not while riding, swimming, flying or near a monster.
+- **Nobody can get stuck.** A step, a jump, a crouch, a hurt, a teleport, a menu, leaving or the server stopping ends it
+  at once, and from your own eyes a click as well (while you see yourself from the front a click does nothing). Place, game mode, health and things are never touched; it is all pictures sent to each player's screen.
+- Armour and what you hold aren't drawn for those three seconds. Without the resource pack one sees an arm swing, the sparkles
+  and the hearts.
+
 ### The Dance spell — wand one animal and it dances
 The Magic Wand's fourteenth spell. Point at an animal and right-click: a sparkle, a short silly tune, and that one animal
 dances for about 16 seconds. Then it is the animal it was, on the spot where it stood.
@@ -310,6 +334,8 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.83.0: big hug.** Emotes. The owner: "flex my muscles" and "blow a kiss". Press F with empty hands (F twice with something in them) and pick from eleven big pictures, nothing to read: flex, cheer, blow a kiss, wave, clap, bow or curtsy, twirl, silly dance, laugh, high five, hug. You do it in your own skin and Wardrobe clothes, with a face that laughs. High five and hug are for two: hold out your arms and somebody who comes close is hugged. Pip, the regulars and Lady Thimble answer. Not in the middle of a game. See "Emotes" above. No database change.
 
 **0.82.0: first and ten.** Real football on the big screen of the Parlor: one play of a real NFL game, acted out by Minecraft players in football gear, with a huddle, a line of scrimmage one can see, blockers, divers, officials, a crowd and the score. The first step, for the owner to look at: single plays, by command (`/hcm games clubhouse football list`, then `show <game> touchdown`, `next`, `stop`). Only for ops who are allowed in the Parlor, seen only by who is in there. Whole games, live games, instant replay and an announcer come later. No database change.
 

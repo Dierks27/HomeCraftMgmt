@@ -695,7 +695,11 @@ final class Moves {
                 }
             }
             double far = Math.hypot(gu - d.u[i], gr - d.r[i]);
-            if (d.tells(i)) {
+            if (c >= 0 && !Double.isNaN(d.told) && t >= d.told && Math.abs(d.u[i] - d.u[c]) < 3.4 && (d.r[i] - d.r[c]) * d.ours > -5 && (d.r[i] - d.r[c]) * d.ours < 13) {
+                // Not between us and the man of the hour: a few steps to one side, and only then his arms go up.
+                double side = d.u[i] >= d.u[c] && d.u[c] < 105 || d.u[c] < -5 ? 1 : -1;
+                d.run(i, d.u[c] + side * 6, d.r[i], 6);
+            } else if (d.tells(i)) {
                 d.stop(i);
                 d.pushOff(i, 18);
             } else if (far > (d.speed(i) > 1 ? 0.6 : 2.2)) {

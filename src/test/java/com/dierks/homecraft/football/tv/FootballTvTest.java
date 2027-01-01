@@ -435,4 +435,16 @@ class FootballTvTest {
         aWhile(3);
         assertTrue(said.getFirst().contains("last play of this game"), said.toString());
     }
+
+    /** What is told is where it really begins. */
+    @Test
+    void whereAGameBeginsIsTold() {
+        tv.show(ID, 1, "", said::add);
+        aWhile(3);
+        Tape t = tv.tape();
+        assertEquals("the whole game from its kickoff.", FootballTv.begins(t, FootballTv.find(t, 0, ""), "the 1st quarter, 15:00", true));
+        assertEquals("on from the 3rd quarter, 15:00.", FootballTv.begins(t, 90, "the 3rd quarter, 15:00", true));
+        assertEquals("from now on it runs by itself.", FootballTv.begins(t, 90, "", false));
+        assertTrue(FootballTv.begins(t, 0, "the 1st quarter, 15:00", false).startsWith("from its kickoff"));
+    }
 }

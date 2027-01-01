@@ -45,6 +45,11 @@ public record Knobs(boolean on, int volume, boolean hank, Hank.Talk talk) {
         return new Knobs(true, now, hank, talk);
     }
 
+    /** So much less; a sound that is off stays off. */
+    public Knobs softer(int by) {
+        return new Knobs(on, volume - by, hank, talk);
+    }
+
     public Knobs hank(boolean now) {
         return new Knobs(on, volume, now, talk);
     }

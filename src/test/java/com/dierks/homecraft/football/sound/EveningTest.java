@@ -126,6 +126,7 @@ class EveningTest {
         assertEquals(k, Knobs.parse(k.text()));
         assertEquals(100, Knobs.parse("on;900;on;MORE").volume());
         assertTrue(k.volume(50).on(), "whoever sets the volume wants to hear it");
+        assertEquals("off;25;off;LESS", k.softer(10).text(), "and softer never makes a noise");
         assertTrue(k.talk(Hank.Talk.MORE).hank());
         assertEquals(Hank.Talk.MORE, Hank.Talk.MORE.more());
         assertEquals(Hank.Talk.LESS, Hank.Talk.LESS.less());

@@ -399,6 +399,9 @@ class LiveSoundTest {
         assertTrue(tv.status().rewound() && tv.status().behind() > 0 && !tv.status().live(), tv.status().toString());
         assertEquals(wanted, tv.big().getFirst(), "nothing later is told");
         assertEquals(wanted.play(), tv.plays(wanted.quarter()).getLast().play());
+        String second = tv.opening(ID, 2);
+        assertEquals(tv.live().tape().plays().stream().filter(p -> p.quarter() == 2 && p.kind().acted()).findFirst().orElseThrow().id(), second);
+        assertEquals("", tv.opening(ID, 7), "never played");
         assertTrue(tv.goLive());
         aWhile(5);
         assertTrue(tv.status().live());

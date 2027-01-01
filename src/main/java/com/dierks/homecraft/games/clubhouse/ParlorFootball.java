@@ -94,6 +94,7 @@ final class ParlorFootball {
     private final Clubhouse club;
     private final FootballTv tv;
     private final Speaker speaker;
+    private final ParlorRemote remote;
     /** Where its knobs are kept; null until they were read. */
     private ClubhouseRoom keeps;
     /** The games last listed, so that "show 3" works. */
@@ -114,6 +115,16 @@ final class ParlorFootball {
                 throw new RejectedExecutionException(e); // the server is going down
             }
         }, club.log(), club.plugin().getDataFolder().toPath().resolve(WORD), speaker);
+        this.remote = new ParlorRemote(club, this, tv);
+    }
+
+    /** The same in the hand. */
+    ParlorRemote remote() {
+        return remote;
+    }
+
+    Knobs knobs() {
+        return speaker.knobs();
     }
 
     /** Who can't have our sounds is not sent any; when nobody can be asked he is. */
@@ -129,12 +140,13 @@ final class ParlorFootball {
         keeps = room;
         try {
             speaker.remember(room.meta(SOUND_KEY), room.meta(EVENING_KEY));
+            remote.remember(room.meta(ParlorRemote.SEEN_KEY));
         } catch (Exception e) {
             club.log().log(Level.WARNING, "Football: could not read how the television was set", e);
         }
     }
 
-    private void keep(String key, String value) {
+    void keep(String key, String value) {
         if (keeps == null) {
             return;
         }
@@ -172,8 +184,9 @@ final class ParlorFootball {
             keep(room);
         }
         tv.tick(in, () -> stage(w, room.videoWall()));
+        remote.tick(in);
         if (!in.isEmpty() && tv.live() != null) {
-            missed(tv.live().offer(), in);
+            missed(remote.offered(tv.live().offer()), in);
         }
         if (!tv.on()) { // nothing is on but the test
             speaker.hear(in, w == null ? null : wall(w, room.videoWall()));
@@ -206,6 +219,7 @@ final class ParlorFootball {
 
     private void watch(String id, Consumer<String> say) {
         say.accept("&7Getting the game...");
+        remote.fresh();
         tv.watch(id, club.games().clock().zone(), false, "", say);
     }
 
@@ -223,18 +237,31 @@ final class ParlorFootball {
 
     /**
      * The other screens' scores without the one of the game that is on up there: a finished one's end would stand right under
-     * its own first quarter.
+     * its own first quarter. With the remote, whose buttons tell nothing, without every game that was not watched to its end.
      */
     List<ScoreScreens.Item> others(List<ScoreScreens.Item> scores) {
-        return tv.on() ? without(scores, tv::shows) : scores;
+        List<ScoreScreens.Item> all = tv.on() ? without(scores, tv::shows) : scores;
+        return club.settings().remote() ? without(all, (away, home) -> !remote.tells(away, home)) : all;
     }
 
     static List<ScoreScreens.Item> without(List<ScoreScreens.Item> scores, BiPredicate<String, String> shown) {
         return scores.stream().filter(s -> !(s.league().contains("NFL") && shown.test(s.away(), s.home()))).toList();
     }
 
+    /** Somebody presses a button: nobody waits for what was typed before. */
+    void forget() {
+        waiting = null;
+    }
+
+    /** Somebody has switched it off: it does not come back by itself after a restart. */
+    void off() {
+        stop();
+        kept = "?"; // whatever is written there: nothing any more
+    }
+
     void stop() {
         waiting = null;
+        remote.stop();
         kept = null;
         tv.stop();
         speaker.cut();
@@ -254,6 +281,9 @@ final class ParlorFootball {
         String verb = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
         String a = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
         waiting = null;
+        if (verb.equals("watch") || verb.equals("show")) {
+            remote.stop(); // nor for a quarter somebody clicked on
+        }
         switch (verb) {
             case "list" -> {
                 if (!a.matches("|\\d{8}")) {
@@ -291,7 +321,7 @@ final class ParlorFootball {
             }
             case "live" -> say.accept(tv.goLive() ? tv.live().replay() ? "&aBack to where you were." : "&aLive again." : tv.live() == null ? NOTHING : "&7It goes on as it is.");
             case "missed" -> {
-                if (tv.seeMissed()) {
+                if (remote.seeMissed()) {
                     went(who);
                 } else {
                     say.accept(tv.live() == null ? NOTHING : "&7You have missed no score.");
@@ -345,8 +375,7 @@ final class ParlorFootball {
             case "plays" -> plays(a, say);
             case "stop" -> {
                 boolean was = tv.on();
-                stop();
-                kept = "?"; // whatever is written there: nothing any more
+                off();
                 say.accept(was ? "&aThe big screen is off." : "&7It is off already.");
             }
             default -> USAGE.forEach(say);
@@ -467,7 +496,7 @@ final class ParlorFootball {
         say.accept("&a" + speaker.knobs().talks() + (speaker.knobs().on() ? "" : " But the sound is off."));
     }
 
-    private void turn(Knobs to) {
+    void turn(Knobs to) {
         speaker.turn(to);
         keep(SOUND_KEY, to.text());
     }

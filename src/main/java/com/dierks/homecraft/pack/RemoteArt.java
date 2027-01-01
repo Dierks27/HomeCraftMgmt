@@ -370,6 +370,7 @@ public final class RemoteArt {
             FIXED.put("power" + (on ? "_on" : ""), round(on ? GREEN : GREY, (p, ink) -> p.fill(arc(C, C, 15, 6, -50, 230), ink).fill(Paint.rect(31, 14, 37, 32), ink)));
         }
         FIXED.put("close", round(0xD9433A, (p, ink) -> p.fill(Paint.line(23, 22, 45, 44, 7).or(Paint.line(45, 22, 23, 44, 7)), ink)));
+        FIXED.put("return", round(0x2F6FB6, (p, ink) -> p.fill(Paint.poly(17, 33, 33, 18, 33, 26, 50, 26, 50, 40, 33, 40, 33, 48), ink)));
         FIXED.put("right", round(CREAM, (p, ink) -> p.fill(Paint.poly(51, 33, 35, 18, 35, 26, 18, 26, 18, 40, 35, 40, 35, 48), 0xD9433A)));
         FIXED.put("left", round(CREAM, (p, ink) -> p.fill(Paint.poly(17, 33, 33, 18, 33, 26, 50, 26, 50, 40, 33, 40, 33, 48), 0xD9433A)));
         // the sound
@@ -418,8 +419,10 @@ public final class RemoteArt {
         // a game's own page
         FIXED.put("watch_live", big("WATCH LIVE", RED, p -> p.fill(dot(106, 46, 26), 0xFFFFFF).fill(dot(106, 46, 16), RED).fill(dot(106, 46, 9), 0xFFFFFF)));
         FIXED.put("go_on", big("GO ON", 0xD9931F, p -> p.fill(arrow(86, 20, 54), 0xFFFFFF).fill(Paint.rect(70, 20, 79, 74), 0xFFFFFF)));
-        FIXED.put("play", big("PLAY", 0x2E8B3D, p -> p.fill(arrow(84, 20, 54), 0xFFFFFF)));
-        FIXED.put("waits", big("WAIT FOR IT", 0x24508A, p -> p.fill(dot(106, 47, 27), WHITE).fill(Paint.rect(104, 28, 109, 50), 0x24508A).fill(Paint.rect(104, 46, 121, 51), 0x24508A)));
+        FIXED.put("play_it", big("PLAY", 0x2E8B3D, p -> p.fill(arrow(84, 20, 54), 0xFFFFFF)));
+        FIXED.put("waits", big("WAIT", 0x24508A, p -> p.fill(dot(106, 47, 27), WHITE).fill(Paint.rect(104, 28, 109, 50), 0x24508A).fill(Paint.rect(104, 46, 121, 51), 0x24508A)));
+        FIXED.put("stopped", label("GO ON", 0xD9931F, p -> p.fill(arrow(18, 20, 28), 0xFFFFFF).fill(Paint.rect(10, 20, 15, 48), 0xFFFFFF)));
+        FIXED.put("missed", label("MISSED", 0x6A3FA0, p -> p.fill(Paint.poly(27, 20, 9, 34, 27, 48), 0xFFFFFF).fill(Paint.poly(45, 20, 27, 34, 45, 48), 0xFFFFFF)));
         FIXED.put("kickoff", label("KICKOFF", 0x2E8B3D, p -> football(p, 9, 22, 34, 22)));
         for (int q = 1; q <= 4; q++) {
             FIXED.put("q" + q, quarter(q, 0x3A5FA8));
@@ -503,7 +506,7 @@ public final class RemoteArt {
         return p.only(Paint.round(-20, 0, 44, 68, 8));
     }
 
-    /** The left end of a big play's button, 17 by 17 pixels. */
+    /** The left end of a big play's button, 16 by 17 pixels. */
     private static Pic kind(Big b) {
         Pic p = new Pic(68, 68).fill(Paint.rect(0, 0, 68, 68), DARK);
         switch (b) {
@@ -528,7 +531,11 @@ public final class RemoteArt {
             case SAFETY -> p.fill(Paint.round(14, 8, 54, 58, 12), 0x3E8E4F).middle("2", 34, 12, 6, WHITE);
         }
         p.fill(Paint.rect(0, 0, 68, 3), 0xFFFFFF, 0.27).fill(Paint.rect(0, 64, 68, 68), 0, 0.27);
-        return p.only(Paint.round(0, 0, 90, 68, 8));
+        Pic out = new Pic(64, 68); // two dots less on either side
+        for (int y = 0; y < 68; y++) {
+            System.arraycopy(p.px, y * 68 + 2, out.px, y * 64, 64);
+        }
+        return out.only(Paint.round(0, 0, 90, 68, 8));
     }
 
     private static Shape octagon(double cx, double cy, double r) {
@@ -832,18 +839,18 @@ public final class RemoteArt {
         for (Big b : Big.values()) {
             f.picture("kind_" + b.word(), kind(b));
             f.picture("word_" + b.word(), word(b.label));
-            kinds.put(b.word(), all(List.of(one(f.model("play_kind_" + b.word(), 3, 1, new Layer("kind_" + b.word(), 0, 0, 17, 17, 0.2, -1))),
-                    one(f.model("play_word_" + b.word(), 3, 1, new Layer("word_" + b.word(), 18, 2.25, wide(b.label) * 0.75, 5.25, 0.2, 0)), 3))));
+            kinds.put(b.word(), all(List.of(one(f.model("play_kind_" + b.word(), 3, 1, new Layer("kind_" + b.word(), 0, 0, 16, 17, 0.2, -1))),
+                    one(f.model("play_word_" + b.word(), 3, 1, new Layer("word_" + b.word(), 17.25, 2.25, wide(b.label) * 0.75, 5.25, 0.2, 0)), 3))));
         }
         out.add(pick(0, kinds));
         Map<String, String> quarters = new LinkedHashMap<>();
         for (String q : List.of("Q1", "Q2", "Q3", "Q4", "OT")) {
             String name = q.toLowerCase(Locale.ROOT);
             f.picture("quarter_" + name, word(q));
-            quarters.put(q, one(f.model("play_quarter_" + name, 3, 1, new Layer("quarter_" + name, 18, 9.5, wide(q) * 0.75, 5.25, 0.2, 0)), 3));
+            quarters.put(q, one(f.model("play_quarter_" + name, 3, 1, new Layer("quarter_" + name, 17.25, 9.5, wide(q) * 0.75, 5.25, 0.2, 0)), 3));
         }
         out.add(pick(1, quarters));
-        out.addAll(time(f, "play_time", 2, 27.75, 9.5, 0.75, 0.2, 3));
+        out.addAll(time(f, "play_time", 2, 27, 9.5, 0.75, 0.2, 3));
         f.item(PLAY, true, all(out));
     }
 

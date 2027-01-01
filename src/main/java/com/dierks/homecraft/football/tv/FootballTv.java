@@ -161,6 +161,18 @@ public final class FootballTv implements Deck {
         return feed().games(day);
     }
 
+    /** The games of the week before this one; the same. */
+    public FootballFeed.Answer<List<Game>> lastWeek() {
+        return feed().lastWeek();
+    }
+
+    /** The id of the first play of a quarter of any game, for {@link Deck.Start#PLAY}; "" when it has none yet, null while the game is on its way. */
+    public String opening(String id, int quarter) {
+        Tape t = live != null && id.equals(game) ? live.tape() : null;
+        t = t != null ? t : feed().game(id).value();
+        return t == null ? null : t.plays().stream().filter(p -> p.quarter() == quarter && p.kind().acted()).map(Play::id).findFirst().orElse("");
+    }
+
     /**
      * Show a play of a game, again and again.
      *

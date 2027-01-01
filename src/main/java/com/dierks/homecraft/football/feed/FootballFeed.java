@@ -118,7 +118,27 @@ public final class FootballFeed implements AutoCloseable {
         if (!day.matches("|\\d{8}")) {
             throw new IllegalArgumentException("not a day: " + day);
         }
-        Address<List<Game>> a = days.computeIfAbsent(day, d -> new Address<>(d.isEmpty() ? "scoreboard" : "scoreboard?dates=" + d, GameReader::games));
+        return list(day, day.isEmpty() ? "scoreboard" : "scoreboard?dates=" + day);
+    }
+
+    /** The games of the week before this one. Known only once {@link #games()} were read. */
+    public Answer<List<Game>> lastWeek() {
+        Answer<List<Game>> now = days.containsKey("") ? days.get("").answer : games("");
+        String asked = before;
+        return asked.isEmpty() ? new Answer<>(now.value() == null ? null : List.of(), now.mood(), now.words(), now.readAt()) : list(asked, "scoreboard?" + asked);
+    }
+
+    /** The week before this one, as it is asked for; empty: not known, or there was none. */
+    private volatile String before = "";
+
+    private Answer<List<Game>> list(String day, String path) {
+        Address<List<Game>> a = days.computeIfAbsent(day, d -> new Address<>(path, json -> {
+            List<Game> games = GameReader.games(json);
+            if (d.isEmpty()) {
+                before = GameReader.weekBefore(json);
+            }
+            return games;
+        }));
         trim(days, a, GAMES_KEPT);
         long now = clock.getAsLong();
         Answer<List<Game>> known = want(a, now, due(a, now, g -> g.stream().anyMatch(x -> on(x.state(), x.kickoff())), g -> !day.isEmpty()

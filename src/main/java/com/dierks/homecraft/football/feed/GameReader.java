@@ -46,6 +46,22 @@ public final class GameReader {
         return out;
     }
 
+    /** How to ask for the week before the one in this answer, "seasontype=2&week=16"; empty when that isn't told, or was no real week. */
+    static String weekBefore(String json) {
+        try {
+            JsonObject root = object(json);
+            int type = number(child(root, "season"), "type", 0);
+            int week = number(child(root, "week"), "number", 0);
+            return type == 2 && week > 1 || type == 3 && week > 1 ? "seasontype=" + type + "&week=" + (week - 1)
+                    : type == 3 && week == 1 ? "seasontype=2&week=" + LAST_WEEK : "";
+        } catch (RuntimeException strange) {
+            return "";
+        }
+    }
+
+    /** The regular season's last one; the playoffs count anew. */
+    private static final int LAST_WEEK = 18;
+
     /** One game. */
     public static Tape game(String json) {
         JsonObject root = object(json);

@@ -281,6 +281,28 @@ class FootballFeedTest {
         assertEquals(List.of("summary?event=401873145", "scoreboard"), asked);
     }
 
+    /** The list tells which week it is; the one before is asked for by its number, and once over it is not read again for long. */
+    @Test
+    void theWeekBeforeIsThereToo() {
+        answer = "{\"season\":{\"type\":2},\"week\":{\"number\":17},\"events\":[]}";
+        assertNull(feed.lastWeek().value(), "first this week's");
+        run();
+        answer = FootballFiles.read("scoreboard");
+        assertNull(feed.lastWeek().value());
+        run();
+        assertFalse(feed.lastWeek().value().isEmpty());
+        assertEquals(List.of("scoreboard", "scoreboard?seasontype=2&week=16"), asked);
+    }
+
+    @Test
+    void whichWeekWasBefore() {
+        assertEquals("seasontype=2&week=18", GameReader.weekBefore("{\"season\":{\"type\":3},\"week\":{\"number\":1}}"));
+        assertEquals("seasontype=3&week=2", GameReader.weekBefore("{\"season\":{\"type\":3},\"week\":{\"number\":3}}"));
+        assertEquals("", GameReader.weekBefore("{\"season\":{\"type\":2},\"week\":{\"number\":1}}"));
+        assertEquals("", GameReader.weekBefore("{\"season\":{\"type\":1},\"week\":{\"number\":3}}"));
+        assertEquals("", GameReader.weekBefore("[]"));
+    }
+
     @Test
     void onlyRealIdsAndDaysAreAsked() {
         assertThrows(IllegalArgumentException.class, () -> feed.game("1&x=../"));

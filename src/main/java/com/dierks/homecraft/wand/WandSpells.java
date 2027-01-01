@@ -377,7 +377,7 @@ final class WandSpells {
     /** Whether this click of {@code p}'s is still the press that has washed something other than themselves; if so, it goes on. */
     boolean stillWashes(Player p) {
         long now = System.currentTimeMillis();
-        if (!WandRules.samePress(washed.get(p.getUniqueId()), now)) {
+        if (!WashRules.goesOn(washed.get(p.getUniqueId()), now)) {
             washed.remove(p.getUniqueId());
             return false;
         }

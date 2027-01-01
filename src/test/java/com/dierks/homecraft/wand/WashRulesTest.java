@@ -34,6 +34,13 @@ class WashRulesTest {
     }
 
     @Test
+    void aHeldButtonGoesOnWithWhatItWashed() {
+        assertFalse(WashRules.goesOn(null, 5_000));
+        assertTrue(WashRules.goesOn(5_000L, 5_000 + 2 * WandRules.SAME_PRESS_MS), "a click may come late");
+        assertFalse(WashRules.goesOn(5_000L, 7_000), "a new press, when the bubbles are ready again");
+    }
+
+    @Test
     void theSpellsComeOffUnderTheFoam() {
         assertTrue(WashRules.RUNS < WashRules.OFF && WashRules.OFF < WashRules.SLIDES, "nobody sees the switch");
         assertTrue(WashRules.SHAKE_FROM > WashRules.SLIDES && WashRules.SHAKE_FROM <= WashRules.SLIDES + WashRules.SLIDE);

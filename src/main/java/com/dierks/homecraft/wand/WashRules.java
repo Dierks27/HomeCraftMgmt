@@ -32,6 +32,13 @@ final class WashRules {
         return player || WandRules.mayTouch(Spell.Touch.ANIMAL, false, canBuild, builder);
     }
 
+    /** A click with the wand so soon after the last one (ms) goes on with what that washed: no spell is ready again by then. */
+    static final long GOES_ON_MS = 800;
+
+    static boolean goesOn(Long last, long now) {
+        return last != null && now - last <= GOES_ON_MS;
+    }
+
     /**
      * Whether the caster herself is washed: a spell is on her, she points at no creature (as Tiny and Giant do), and this
      * press of the button has washed nothing else: a small hand holds it down longer than a sheep's bath takes.

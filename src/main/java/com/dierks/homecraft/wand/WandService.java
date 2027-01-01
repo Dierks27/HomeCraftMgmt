@@ -653,7 +653,6 @@ public final class WandService {
         if (last != null && last == tick) {
             return; // the same click, arriving a second time (a block, then the air)
         }
-        spells.stillWashes(p); // (also while the wand rests: the press goes on)
         WandConfig.Wand s = settings();
         long now = System.currentTimeMillis();
         boolean inGame = inGame(p);
@@ -687,6 +686,11 @@ public final class WandService {
     /** Whether {@code p} has Dance on their wand and {@code e} is an animal they may have dance ({@link DanceRules}). */
     boolean dances(Player p, Entity e) {
         return selected(p) == Spell.DANCE && refusal(p) == null && spells.mayDance(p, e);
+    }
+
+    /** Every click of {@code p}'s with the wand, also while it rests: a press that washed something goes on ({@link WandSpells#stillWashes}). */
+    void clicks(Player p) {
+        spells.stillWashes(p);
     }
 
     /**

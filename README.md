@@ -5829,7 +5829,7 @@ all there is to type.
   walks off and the scorer has room to dance. The sentence comes when the end of the play has been seen.
   It is written like closed captions, white on dark glass over the foot of the picture, at most two rows, and everything else
   that is to be read comes the same way: the picture never moves or changes its size for words. Would it lie over the one with the ball, it
-  stands up at the far side line. (Without the server's resource pack the words have only their shadow, no glass.)
+  stands up at the far side line. A very long one is told in fewer words rather than in small letters (a declined penalty goes first). (Without the server's resource pack the words have only their shadow, no glass.)
   Real numbers on the shirts and names from the teams' rosters (read once per team in the background; without them the
   men have no numbers at first), linemen broad, receivers lean, runners short and stocky by their real height and weight.
   Seven officials (arms up: touchdown or good kick; arms crossed: out of bounds; arms out: incomplete or missed), benches
@@ -5860,7 +5860,7 @@ all there is to type.
   Cut off in the middle he has not said it. There is no word and no clapping for yards with a flag on those who won them. He is
   never heard over the snap, never tells what one has not seen yet, says nothing when a play is shown again, and no jokes when
   somebody was hurt. A low whistle comes before his word only when it was 40 yards or more. What he says
-  stands over the sentence while he says it. The word about a long touchdown comes while they walk up for the extra point.
+  stands next to the sentence while he says it, or at the other end of the picture if the one with the ball is there. The word about a long touchdown comes while they walk up for the extra point.
 - **Louder, softer, off.** `sound 40` for everybody (it starts at 70), `sound off` for silence, `hank less` or `hank off` for him
   alone. Everybody can also turn it down for himself in the game's own sound options: the stadium is on the *Jukebox/Note
   Blocks* slider, Hank on *Voice/Speech*. It comes from the screen, so it is louder on the bar stools than by the door.

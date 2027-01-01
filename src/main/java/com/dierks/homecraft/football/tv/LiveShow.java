@@ -93,6 +93,8 @@ public final class LiveShow {
     /** After so long there is something to read, each line for so long. */
     private static final double READS = 14;
     private static final double LINE = 7;
+    /** Nothing to read is taken away sooner than this, milliseconds. */
+    private static final long SHORTEST = 1000;
 
     private enum What { PLAY, POINT, WAIT, AGAIN }
 
@@ -143,6 +145,10 @@ public final class LiveShow {
     private long gamesAsked;
     private double pace = 1;
     private String place = "";
+    /** How long they stood together in the scenes before this one, seconds; what is to be read meanwhile, and since when. */
+    private double stood;
+    private String saying = "";
+    private long turned;
     /** Where they stand together already, in a word, since the last play. */
     private String gathered = "";
     private boolean paused;
@@ -707,7 +713,7 @@ public final class LiveShow {
             return true;
         }
         if (on.what == What.WAIT) {
-            return at >= Math.max(on.told.offense() == Side.NONE ? 0 : together(), on.notice.isEmpty() ? 0 : 5);
+            return news.now() - turned >= SHORTEST && at >= Math.max(on.told.offense() == Side.NONE ? 0 : together(), on.notice.isEmpty() ? 0 : 5);
         }
         if (on.what == What.AGAIN) {
             return at >= length;
@@ -963,6 +969,7 @@ public final class LiveShow {
             gathered = "";
         }
         Show show = m.scene.ready().show();
+        stood = s.what == What.WAIT && s.same && on != null && on.what == What.WAIT ? stood + at - (on.same ? 0 : together()) : 0;
         left = s.what == What.AGAIN ? leaves() : m.scene.left();
         on = s;
         ready = m.scene.ready();
@@ -1000,16 +1007,20 @@ public final class LiveShow {
         if (on == null || !aim.isEmpty() || on.what == What.POINT || on.what == What.AGAIN || on.what == What.PLAY && (on.play.kind().acted() || on.play.kind() == Kind.PENALTY)) {
             return;
         }
+        if (working) {
+            return; // something else comes at once
+        }
         Play p = ready.play();
         boolean walks = on.what == What.WAIT && on.told.offense() != Side.NONE;
-        double waited = at - (on.what == What.WAIT && on.same ? 0 : walks ? together() : 4);
+        // a new scene of the same long break goes on with the words; else they come together first, or somebody reads what there is
+        double waited = on.same && walks ? Math.max(0, stood + at) : at - (walks ? together() : on.what == What.WAIT ? 4 : 6);
         String say;
         Play is = follow.current();
         if (is == null) {
             say = "";
         } else if (over > 0 || is.kind() == Kind.PERIOD && on.what == What.PLAY) {
             say = tape.state() == Tape.State.OFF || replay && over == 0 ? "" : reading(at, "");
-        } else if (at < 4 && !on.notice.isEmpty()) {
+        } else if (!on.notice.isEmpty() && (at < 4 || waited < 0)) {
             say = on.notice;
         } else if (waited < 0 || replay || rewound) {
             say = is.text();
@@ -1018,6 +1029,10 @@ public final class LiveShow {
                     : is.td() != Side.NONE && is.xp() == Play.Extra.NONE ? "Waiting for the extra point..." : "Waiting for the next play...";
             until = is.kind() == Kind.TIMEOUT || is.kind() == Kind.PERIOD ? is.text() + " " + until : until;
             say = until.endsWith("...") ? reading(waited, until) : until;
+        }
+        if (!say.equals(saying)) {
+            saying = say;
+            turned = now;
         }
         Kind kind = on.what == What.PLAY ? on.play.kind() : waited > WAVE_EVERY / 2 && waited % WAVE_EVERY < WAVE_FOR ? Kind.TIMEOUT : Kind.NOTE;
         if (!say.equals(p.text()) || kind != p.kind()) {

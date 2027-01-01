@@ -430,6 +430,41 @@ class LiveShowTest {
         assertFalse(played.getLast().equals(id));
     }
 
+    /** However long the break is and whenever the next play comes: nothing flashes up, and the last play is not told again. */
+    @Test
+    void whatIsToBeReadStaysForAWhile() {
+        state = "in";
+        rows = 9;
+        allOfIt();
+        List<String> said = new ArrayList<>(List.of(says()));
+        long since = now;
+        for (int i = 0; i < 20 * 400; i++) { // four scenes of waiting, every tick of them
+            now += 50;
+            show.tick(0.05, true);
+            if (!says().equals(said.getLast())) {
+                assertTrue(now - since >= 1000, said.getLast() + " for " + (now - since) + " ms, then " + says());
+                since = now;
+                said.add(says());
+            }
+        }
+        assertTrue(log.stream().filter(l -> l.startsWith("WAIT")).count() > 3);
+        assertTrue(said.size() > 20, "something to read all the while");
+        String last = show.tape().plays().getLast().text();
+        assertFalse(said.contains(last), "the last play again: " + said);
+        since = now;
+        for (int i = 0; i < 20 * 600 && rows < 40; i++) { // and plays, as they come in
+            rows += i % 900 == 0 ? 1 : 0;
+            now += 50;
+            String was = says();
+            boolean played = show.playing();
+            show.tick(0.05, true);
+            if (!says().equals(was)) {
+                assertTrue(played || was.isEmpty() || now - since >= 1000, was + " for " + (now - since) + " ms, then " + says());
+                since = now;
+            }
+        }
+    }
+
     @Test
     void lightningOverTheStadium() {
         detail = "Delayed";

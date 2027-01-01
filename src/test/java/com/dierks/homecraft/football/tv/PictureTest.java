@@ -84,7 +84,8 @@ class PictureTest {
                         }
                     }
                 }
-                assertTrue(p.text().endsWith(words(picture, "words").replace('\n', ' ')) && !words(picture, "words").isEmpty(), p.text());
+                String said = words(picture, "words").replace('\n', ' ');
+                assertTrue(!said.isEmpty() && (p.text().endsWith(said) || Brief.of(p.text(), 378).endsWith(said)), p.text());
                 assertEquals(String.valueOf(p.homeScore()), words(picture, "score 1"), p.text());
                 assertEquals(String.valueOf(p.awayScore()), words(picture, "score 0"), p.text());
                 home = p.homeScore();
@@ -201,6 +202,50 @@ class PictureTest {
                 foot = now;
             }
         }
+    }
+
+    /** After a big play one sees who has the ball, whatever Hank says about it, and what is written has letters one can read. */
+    @Test
+    void hankDoesNotStandBeforeTheHero() throws Exception {
+        Tape t = tape("titans_bengals_overtime");
+        Picture picture = new Picture(t.home(), t.away());
+        int big = 0;
+        int hidden = 0;
+        for (Play p : t.plays()) {
+            Show show = Choreographer.show(p, null);
+            picture.play(Picture.ready(p, show, 0, 0));
+            if (!p.kind().acted()) {
+                continue;
+            }
+            picture.at(show.overAt() + 0.7);
+            assertTrue(slot(picture, "words").w() >= 1, p.text());
+            if (Math.abs(p.x1() - p.x0()) < 15) {
+                continue;
+            }
+            big++;
+            picture.caption("");
+            picture.caption("And that, folks, is why you never leave your seat to get another hot dog in the fourth quarter of a close game.");
+            picture.at(show.overAt());
+            picture.at(show.overAt() + 1);
+            Slot glass = slot(picture, "caption plate");
+            Slot ring = slot(picture, "ring");
+            hidden += ring.on() && Math.abs(ring.x() - Picture.WIDE / 2) < glass.w() / 2 && ring.y() + 0.1 > glass.y() && ring.y() + 0.4 < glass.y() + glass.h() ? 1 : 0;
+        }
+        assertTrue(big > 30 && hidden <= big / 20, hidden + " of " + big);
+    }
+
+    /** Too long for two rows: what matters least is left out, and nothing of a sentence that fits. */
+    @Test
+    void aLongSentenceGetsShorterAndNotSmaller() {
+        String kick = "McPherson kicks 64 yards from the CIN 35 to the TEN 1. Dike goes to the TEN 41 for 40 yards. Penalty on the Titans (Oladejo): offensive holding, 10 yards.";
+        assertEquals(kick, Brief.of(kick, 2000));
+        assertEquals(kick, Brief.of(kick + " Penalty on the Titans (Gray): offensive holding, declined.", Fonts.wide(kick) / 2 + 40));
+        assertEquals(kick.replace(" from the CIN 35", ""), Brief.of(kick + " Penalty on the Titans (Gray): offensive holding, declined.", 378));
+        assertEquals("Brissett pass short right for Bateman INTERCEPTED by Brisker, who goes to the BAL 33 for 13 yards. Penalty on the Steelers: illegal blindside block, 15 yards.",
+                Brief.of("Brissett pass short right for Bateman INTERCEPTED by Brisker at the BAL 46. Brisker goes to the BAL 33 for 13 yards, pushed out of bounds."
+                        + " Penalty on the Steelers (Black): illegal blindside block, 15 yards.", 440));
+        String flags = "Penalty on the Ravens (Simpson): offensive holding, offsetting.";
+        assertEquals(flags + " No play.", Brief.of(flags + " Penalty on the Jets (Smith): illegal contact, offsetting. No play.", 200), "one of them is told");
     }
 
     /** A man on the bench is as big as one on the field, wherever the camera is. */

@@ -50,7 +50,7 @@ import java.util.concurrent.ThreadLocalRandom;
 final class WandWash {
 
     private static final int[] FOAM = {0xFFFFFF, 0xFFFFFF, 0xF2FBFF, 0xFFF0FA, 0xEAF6FF};
-    private static final int BLOBS = 14;
+    private static final int BLOBS = 24;
 
     private final WandEffects fx;
     /** Who has foam on them now. */
@@ -178,8 +178,8 @@ final class WandWash {
             for (int i = 0; i < BLOBS && fx.roomFor(1); i++) {
                 double a = 2.4 * i; // round and round, evenly
                 double y = (i + 0.7) / BLOBS * (self ? 0.72 : 1); // (not before a player's own eyes)
-                double r = 0.62 * (y > 0.85 ? 0.5 : 1);
-                float size = (float) ((1.9 + rnd().nextDouble(1.5)) * Math.max(0.7, Math.min(2.2, 0.35 + wide() * 0.9)));
+                double r = self ? 0.7 : y > 0.8 ? 0.4 : 0.85; // all round it, and a heap on its back
+                float size = (float) ((2.6 + rnd().nextDouble(1.9)) * Math.max(0.7, Math.min(2.2, 0.35 + wide() * 0.9)));
                 int tint = FOAM[i % FOAM.length];
                 TextDisplay d = fx.show(at, TextDisplay.class, t -> {
                     t.text(Component.text("\u25CF", TextColor.color(tint)));

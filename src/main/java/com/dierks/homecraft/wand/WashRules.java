@@ -40,15 +40,15 @@ final class WashRules {
     // ---- the show ----------------------------------------------------------------------------------------------------
 
     /** The foam is thick, and under it the spells come off (ticks from the cast). */
-    static final int OFF = 16;
+    static final int OFF = 20;
     /** The magic runs down with the water from here to there. */
-    static final int RUNS = 8;
-    static final int RUN_DRY = 38;
+    static final int RUNS = 12;
+    static final int RUN_DRY = 46;
     /** The foam slides down from here, this long. */
-    static final int SLIDES = 24;
+    static final int SLIDES = 32;
     static final int SLIDE = 14;
     /** Then it shakes itself dry, this long, and is done. */
-    static final int SHAKE_FROM = 36;
+    static final int SHAKE_FROM = 44;
     static final int SHAKES = 15;
     /** One that is still bowing when it should shake is waited for, up to here. */
     static final int LATEST = 110;

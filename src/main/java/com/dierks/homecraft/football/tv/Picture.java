@@ -121,6 +121,8 @@ public final class Picture {
     private final Slot cardRows = slot("card rows");
     private final Slot badgePlate = slot("badge plate");
     private final Slot badge = slot("badge");
+    private final Slot plate = slot("caption plate");
+    private final Slot caption = slot("caption");
 
     private final Team home;
     private final Team away;
@@ -162,6 +164,8 @@ public final class Picture {
     private boolean empty;
     private boolean lively;
     private int[] timeouts;
+    private String saying = "";
+    private List<String> rows = List.of();
 
     public Picture(Team home, Team away) {
         this.home = home;
@@ -223,6 +227,15 @@ public final class Picture {
     /** How many timeouts the home team and the visitors have left, a little light for each; null: not told. */
     public void timeouts(int[] left) {
         timeouts = left;
+    }
+
+    /** What the announcer says just now, or "": it is written under the picture. */
+    public void caption(String words) {
+        if (!words.equals(saying)) {
+            saying = words;
+            String line = "Hank: \"" + words + "\"";
+            rows = words.isEmpty() ? List.of() : Fonts.even(line, Fonts.rows(line, (WIDE - 0.6) * 40), (WIDE - 1) * 40);
+        }
     }
 
     /** The light and the weather of the show. */
@@ -399,10 +412,15 @@ public final class Picture {
                 }
             }
         }
+        if (card != null) { // no name looks out from behind it
+            tag.off();
+            arrow.off();
+        }
         strip(t);
         sentence(t);
         card();
         badge();
+        announcer();
     }
 
     /** A moment of the show, and what the one who scored does with the ball after it. */
@@ -1225,13 +1243,7 @@ public final class Picture {
                 size = smaller;
                 rows = Fonts.rows(text, (WIDE - 0.5) * 40 / size);
             }
-            for (double narrow = (WIDE - 1) * 40 / size; narrow > 100; narrow -= 20) { // rows of about the same length
-                List<String> even = Fonts.rows(text, narrow);
-                if (even.size() > rows.size()) {
-                    break;
-                }
-                rows = even;
-            }
+            rows = Fonts.even(text, rows, (WIDE - 1) * 40 / size);
             said = new Said(text, String.join("\n", rows), size, rows.size() * Fonts.ROW / 40 * size + 0.14);
         }
         return said;
@@ -1311,5 +1323,24 @@ public final class Picture {
         if (!look.equals(o.look)) {
             o.look = look;
         }
+    }
+
+    /** On the sentence when there is one, else on the score strip; no wider than it must be. The camera makes no room for it. */
+    private void announcer() {
+        if (rows.isEmpty()) {
+            plate.off();
+            caption.off();
+            return;
+        }
+        double foot = band.on ? band.y + band.h : STRIP;
+        double half = rows.stream().mapToDouble(Fonts::wide).max().orElse(0) / 80 + 0.15;
+        plain(plate, WIDE / 2 - half, WIDE / 2 + half, foot, foot + rows.size() * Fonts.ROW / 40 + 0.12, BAND, DARK, band.on ? 1 : 0);
+        caption.on = true;
+        caption.which = plate.which;
+        caption.x = WIDE / 2;
+        caption.y = foot + 0.06;
+        caption.w = caption.h = 1;
+        caption.deep = BAND + 2 * LAYER;
+        caption.look = new Look.Words(String.join("\n", rows), SOFT, 0, false);
     }
 }

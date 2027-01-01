@@ -125,6 +125,26 @@ final class Reel {
     }
 
     /**
+     * A play that was on already, once more, alone.
+     *
+     * @param now it was on just now: the strip goes on telling the score there is
+     */
+    static Scene again(Tape t, int i, boolean now, Roster home, Roster away) {
+        Play p = Roster.sure(t.plays().get(i), home, away);
+        Made m = make(t, i, p, null, null, home, away);
+        Play was = now ? p : i == 0 ? null : t.plays().get(i - 1);
+        return new Scene(Picture.ready(p, m.show, was == null ? 0 : was.homeScore(), was == null ? 0 : was.awayScore(), false, m.cast, null), null);
+    }
+
+    /** They stand together and wait on: the break is a long one. */
+    static Scene strolling(Play told, Left before, String id) {
+        Show show = Choreographer.strolling(before.stance, id);
+        Cast cast = before.men == null ? Cast.NOBODY : Cast.of(before.men);
+        return new Scene(Picture.ready(told, show, told.homeScore(), told.awayScore(), false, cast, before.end),
+                new Left(show.end(), before.men, Picture.End.of(told, show, before.end)));
+    }
+
+    /**
      * Nothing new yet: the ball is brought to where it will go on, and they come together there; or, without an offense in
      * {@code told}, everybody stays as he is.
      *

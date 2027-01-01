@@ -204,6 +204,23 @@ class FootballFeedTest {
         assertFalse(FootballFeed.lost(nothing, nothing));
     }
 
+    @Test
+    void anOlderAnswerInBetweenTakesNothingBack() {
+        feed.game(ID);
+        run();
+        Tape t = feed.game(ID).value();
+        String newest = answer;
+        String older = FootballFiles.until(FootballFiles.CLOSE, 39, "in").toString();
+        for (int i = 0; i < 4; i++) {
+            answer = i % 2 == 0 ? older : newest;
+            asksIn(8_500);
+            assertEquals(t.plays(), feed.game(ID).value().plays());
+        }
+        answer = older;
+        asksIn(17_000);
+        assertEquals(t.plays().size() - 1, feed.game(ID).value().plays().size(), "twice in a row: the officials took it back");
+    }
+
     // ---- rosters ----
 
     private static final Team CARDINALS = GameReader.game(FootballFiles.read(FootballFiles.CLOSE)).home();

@@ -57,6 +57,17 @@ class ParlorFootballTest {
         assertFalse(ClubhouseAdmin.SUBS.contains(ParlorFootball.WORD));
     }
 
+    /** The help knows every word; how the television is set is kept in the games' own table, under the Clubhouse's keys. */
+    @Test
+    void everyWordIsInTheUsage() {
+        String usage = String.join("\n", ParlorFootball.USAGE);
+        for (String verb : ParlorFootball.VERBS) {
+            assertTrue(usage.contains(verb), verb);
+        }
+        assertTrue(ParlorFootball.VERBS.containsAll(List.of("sound", "hank")));
+        assertTrue(ParlorFootball.SOUND_KEY.startsWith(ClubhouseRoom.META_PREFIX) && ParlorFootball.EVENING_KEY.startsWith(ClubhouseRoom.META_PREFIX));
+    }
+
     /** The commands' help is told to everybody: no word of it there. */
     @Test
     void theHelpOfTheCommandSaysNothing() throws IOException {

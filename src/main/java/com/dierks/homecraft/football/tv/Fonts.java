@@ -46,4 +46,16 @@ final class Fonts {
         }
         return out;
     }
+
+    /** As many rows, but of about the same length. */
+    static List<String> even(String text, List<String> rows, double points) {
+        for (double narrow = points; narrow > 100; narrow -= 20) {
+            List<String> even = rows(text, narrow);
+            if (even.size() > rows.size()) {
+                break;
+            }
+            rows = even;
+        }
+        return rows;
+    }
 }

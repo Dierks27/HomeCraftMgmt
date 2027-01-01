@@ -42,7 +42,7 @@ import java.util.function.Consumer;
  * <p>A black box behind it and a frame round it cover whatever hangs on that wall while it is on. Everybody it is not shown
  * to is never told of it, nothing of it is saved, and {@link #remove} takes all of it away.
  */
-public final class TvStage {
+public final class TvStage implements Screen {
 
     /**
      * Where the screen is: the middle of its face, the way it looks (a yaw), its size in blocks.
@@ -89,11 +89,13 @@ public final class TvStage {
         this.size = Math.min(wall.wide / Lens.WIDE, wall.high / Lens.HIGH);
     }
 
+    @Override
     public Wall wall() {
         return wall;
     }
 
     /** Is all of it still there? */
+    @Override
     public boolean alive() {
         if (box.isEmpty()) {
             return false;
@@ -112,6 +114,7 @@ public final class TvStage {
     }
 
     /** Puts the box, the frame and one empty display for each thing of the picture there, seen by nobody yet. */
+    @Override
     public void raise(Picture picture) {
         remove();
         Location at = new Location(wall.world, wall.x, wall.y, wall.z, wall.yaw, 0f);
@@ -162,6 +165,7 @@ public final class TvStage {
     }
 
     /** Shows it to these and nobody else. */
+    @Override
     public void viewers(Collection<? extends Player> now) {
         Set<UUID> ids = new HashSet<>();
         for (Player p : now) {
@@ -194,6 +198,7 @@ public final class TvStage {
      *
      * @param glide ticks to glide from where things are, or 0: everything is there at once
      */
+    @Override
     public void draw(Picture picture, int glide) {
         List<Slot> slots = picture.slots();
         for (int i = 0; i < ups.size(); i++) {
@@ -306,6 +311,7 @@ public final class TvStage {
         return Component.translatable(FootballArt.EITHER, "%2$s").arguments(ours.font(FONT), instead);
     }
 
+    @Override
     public void remove() {
         each(Entity::remove);
         box.clear();

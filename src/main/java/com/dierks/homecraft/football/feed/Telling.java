@@ -61,7 +61,7 @@ final class Telling {
         boolean blocked = (kind == Kind.PUNT || kind == Kind.FIELD_GOAL) && a.contains("BLOCKED");
         Out out = out();
         return new Facts(Wording.told(a, kind, tape), out, blocked, keeps, scrambles, men, stoppers(out, blocked),
-                one(SNAPPER, a, offense), one(HOLDER, a, offense), td == Side.NONE ? null : tried(s, td, passers));
+                one(SNAPPER, a, offense), one(HOLDER, a, offense), td == Side.NONE ? null : tried(s, td, passers), false);
     }
 
     /** Whose man that is: as it is written before his name, or as it follows from the play. */

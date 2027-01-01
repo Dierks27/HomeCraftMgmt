@@ -22,7 +22,7 @@ public enum Spell {
 
     /** A trail of stars along where she points. */
     SPARKLE("sparkle", 1, "Sparkle", "\u2726", "&e", 0xFFD93B, Touch.NOTHING, 1.0, Material.NETHER_STAR, null),
-    /** Bubbles that float up and pop. */
+    /** Bubbles that float up and pop, and wash off whatever other spell is on somebody ({@link WandWash}). */
     BUBBLES("bubbles", 2, "Bubbles", "\u25CB", "&b", 0x7FD8FF, Touch.NOTHING, 2.0, Material.HEART_OF_THE_SEA, null),
     /** Flowers come up on the grass for a little while, and fade. */
     BLOOM("bloom", 3, "Bloom", "\u273F", "&d", 0xFF7FBF, Touch.NOTHING, 3.0, Material.PINK_TULIP,

@@ -16,12 +16,13 @@ import java.util.logging.Level;
 
 /**
  * {@code /hcm unicorn}: call your unicorn (the same as its flute; {@link UnicornService#USE}); and for admins (hcm.admin)
- * {@code give <player>}, {@code take <player>}, {@code dismiss [player|all]} and {@code status}. The words are checked
+ * {@code give <player>}, {@code take <player>}, {@code hungry <player>} and {@code ouch <player>} (it needs its doctor now),
+ * {@code dismiss [player|all]} and {@code status}. The words are checked
  * before the plugin is touched ({@link #argsError}).
  */
 public final class UnicornCommand {
 
-    static final String USAGE = "Usage: /hcm unicorn | /hcm unicorn give|take <player> | /hcm unicorn dismiss"
+    static final String USAGE = "Usage: /hcm unicorn | /hcm unicorn give|take|hungry|ouch <player> | /hcm unicorn dismiss"
             + " [player|all] | /hcm unicorn status";
 
     private UnicornCommand() {
@@ -33,7 +34,7 @@ public final class UnicornCommand {
             return null; // a call
         }
         return switch (args[1].toLowerCase(Locale.ROOT)) {
-            case "give", "take" -> args.length == 3 ? null : USAGE;
+            case "give", "take", "hungry", "ouch" -> args.length == 3 ? null : USAGE;
             case "dismiss" -> args.length <= 3 ? null : USAGE;
             case "status" -> args.length == 2 ? null : USAGE;
             default -> USAGE;
@@ -99,6 +100,12 @@ public final class UnicornCommand {
                     sender.sendMessage(Text.of("&7" + target.getName() + "'s unicorn isn't out."));
                 }
             }
+            case "hungry", "ouch" -> {
+                Player target = Bukkit.getPlayerExact(args[2]);
+                sender.sendMessage(Text.of(target != null && unicorns.needs(target, args[1].equalsIgnoreCase("hungry"))
+                        ? "&aDone. &7Anything a horse eats, or a potion that heals, makes it well."
+                        : "&7" + args[2] + " has no unicorn out, or it needs something already."));
+            }
             default -> {
                 boolean give = args[1].equalsIgnoreCase("give");
                 OfflinePlayer target = WardrobeCommand.who(args[2]);
@@ -130,7 +137,7 @@ public final class UnicornCommand {
         String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
         boolean admin = sender.hasPermission("hcm.admin");
         if (args.length == 2) {
-            for (String s : admin ? List.of("give", "take", "dismiss", "status") : List.of("dismiss")) {
+            for (String s : admin ? List.of("give", "take", "hungry", "ouch", "dismiss", "status") : List.of("dismiss")) {
                 if (s.startsWith(typed)) {
                     out.add(s);
                 }

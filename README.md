@@ -604,6 +604,11 @@ spell or costume hurts anyone, breaks a block or helps in a game.
   Tiny, Giant and [Dance](#the-dance-spell--wand-one-animal-and-it-dances). The first two and Dance are known from the
   start. The **Spell School** (the purple book in the wheel) teaches the others one at a time, each for a small task shown
   in pictures.
+- **Bubbles wash spells off.** On a Rainbow Sheep foam grows, the colours run down into a puddle and it shakes itself dry. A
+  dancing animal bows and stops, Tiny and Giant (an animal, somebody else, or you yourself with nobody in front of you) go
+  back to the right size, and a Float ends in a pillow of foam. Magic flowers fold up, and the wand's snow melts unless an
+  angel lies in it. Pointing nearly at it is enough. An animal is only washed where you could build, as with the spells
+  themselves. Dyed unicorn wings stay. `wand.bubbles_wash: false` makes bubbles only bubbles again.
 - A wand is never lost: it stays with you through a death, and one on the ground doesn't vanish or burn. It rests at
   home: it does nothing in the Clubhouse, the Hub and the games.
 - **The Wardrobe.** `/hcm wardrobe`, or tap the tall gold mirror in the Clubhouse's Foyer. Every crown, dress, pair of
@@ -620,8 +625,20 @@ spell or costume hurts anyone, breaks a block or helps in a game.
   rider either. (With `unicorn.glide: false` it is a horse again: a fall of more than six blocks hurts whoever sits on it,
   unless `unicorn.soft_landing` is true.) It trots off when you log
   off or go into a game, and doesn't come into the Clubhouse or the Hub.
+- **It can't really be hurt, and likes to be looked after.** It comes with one full row of ten hearts, like yours. Right-click it with an apple, a
+  carrot, sugar, wheat, hay, a golden apple or a golden carrot, or with a potion of healing or regeneration (also splashed near it): hearts, sparkles, a
+  happy whinny and its nose. One press of the button gives it one, and after four in a minute it has had enough. While it is well it takes
+  one potion or golden thing in a minute and only licks the next, and an enchanted golden apple always. Anybody may do this to anybody's unicorn; with empty hands other people stroke it, and its own rider does by sneaking.
+- **Its doctor.** Seldom, after a good quarter of an hour's ride and an hour apart at the least, it is hungry or has a little ouch: three
+  hearts are down, and a bubble over it shows a carrot and an apple, or a plaster and a potion. Any of the food or potions above makes
+  it well, also from the saddle (click with it in the hand). It never gets worse, comes and carries you as ever, and is well by itself after ten
+  minutes (sending it away and calling it again is no cure). `unicorn.needs: false` switches this off; `/hcm unicorn hungry|ouch <player>` shows it at once.
+- **Goodbye.** With the flute in your hand stand still beside it and turn away from it. A picture of a waving hand comes up over the hot bar: play
+  now, and it bows, trots off and is gone with a twinkle. Play again and it comes back; by itself it doesn't. Without that picture there is no
+  goodbye: not in the first five seconds after it came or you got off, not while you walk or look at it, and not for somebody who plays over and
+  over. A click at the unicorn, or nearly at it, always gets on. (`unicorn.goodbye: false` switches it off.)
 - **Admins:** `/hcm wand give <player>`, `unlock <player> <spell|all>`, `reset`, `status`; `/hcm wardrobe give|take <player>
-  <piece|all>`, `list`, `status`; `/hcm unicorn give|take <player>`, `dismiss [player|all]`, `status`. Switches, prices
+  <piece|all>`, `list`, `status`; `/hcm unicorn give|take|hungry|ouch <player>`, `dismiss [player|all]`, `status`. Switches, prices
   and times are under `wand:`, `dressup:` and `unicorn:` in config.yml, added to an existing file by themselves. If the
   unicorn's horn floats or sinks, nudge `unicorn.horn_forward` and `horn_up`. (The Wardrobe has nothing to do with **My
   Looks**, the Arcade's hats and trails.)

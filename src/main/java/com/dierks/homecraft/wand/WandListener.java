@@ -219,6 +219,7 @@ public final class WandListener implements Listener {
         if (idle(p)) {
             return;
         }
+        wand.clicks(p);
         // The server says so itself while the wand rests after a spell, and still offers the block the click: so this
         // only means "no cast", never "nothing to do" (a pot would swallow the wand, a charged anchor blow up).
         boolean denied = event.useItemInHand() == Event.Result.DENY;
@@ -376,12 +377,13 @@ public final class WandListener implements Listener {
         if (!WandItem.is(inHand(p, event.getHand())) || idle(p)) {
             return;
         }
+        wand.clicks(p);
         Entity clicked = event.getRightClicked();
         Clicked what = known ? before : whatOrNull(p, clicked);
         EntityTap tap = what == null ? EntityTap.THEIRS : WandTaps.entity(what); // can't tell: its own business
         if (tap == EntityTap.THEIRS && what != null && DanceRules.takesClick(what, true, true, p.isSneaking())
-                && wand.dances(p, clicked)) {
-            tap = EntityTap.GUARD_AND_CAST; // Dance is for her horse and her dog as well
+                && (wand.dances(p, clicked) || wand.washes(p, clicked))) {
+            tap = EntityTap.GUARD_AND_CAST; // Dance is for her horse and her dog as well, and a bath
         }
         if (tap == EntityTap.GUARD_AND_CAST) {
             event.setCancelled(true); // it would take the wand, from either hand

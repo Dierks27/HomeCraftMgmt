@@ -37,6 +37,7 @@ final class Words {
     final boolean wideRight;
     /** It came back off a post. */
     final boolean upright;
+    final boolean crossbar;
     final boolean kickShort;
     final boolean deep;
     /** How far the returner of a kick came before he lost it, yards; NaN when he did not or nobody says. */
@@ -78,6 +79,7 @@ final class Words {
         toNobody = miss >= 0 && !rest.contains(" to ") && !rest.contains("intended") && play.who().size() < 2;
         returned = s.contains("return");
         upright = s.contains("upright") || s.contains("crossbar");
+        crossbar = s.contains("crossbar");
         wideLeft = s.contains("wide left") || s.contains("left upright");
         wideRight = s.contains("wide right") || s.contains("right upright");
         kickShort = s.contains("no good, short") || s.contains("is short");

@@ -133,8 +133,13 @@ public final class FootballArt {
     /** The ring's and the goal's pictures. */
     public static final int RING_W = 40;
     public static final int RING_H = 16;
-    public static final int GOAL_W = 24;
+    public static final int GOAL_W = 32;
     public static final int GOAL_H = 96;
+    /** In the right goal's picture: the middles of the far and the near post from its left edge, and where the bar meets them. */
+    public static final double GOAL_FAR = 4;
+    public static final double GOAL_NEAR = 29.5;
+    public static final double GOAL_FAR_BAR = 36;
+    public static final double GOAL_NEAR_BAR = 22;
 
     /** The men's letters begin here: our font is all ours, any letter will do. */
     private static final int MEN = 0x4000;
@@ -1210,7 +1215,7 @@ public final class FootballArt {
         return px;
     }
 
-    /** The goal, seen a little from the front so that its two posts stand apart; the foot of the picture is the end line. */
+    /** The goal, seen from the front so far that a ball is seen to fly between its two posts; the foot of the picture is the end line. */
     private static int[] goals() {
         int w = GOAL_W * 2;
         int[] px = new int[w * GOAL_H];
@@ -1220,19 +1225,19 @@ public final class FootballArt {
                     int up = GOAL_H - 1 - y;
                     int bx = n == 0 ? x : GOAL_W - 1 - x;
                     // from the far post's foot (left, high) to the near post's (right, low)
-                    double bar = 34 - (bx - 3) * 0.55;
-                    boolean post = (bx == 3 || bx == 4 || bx == 20 || bx == 21) && up >= bar - 1;
-                    boolean cross = bx >= 3 && bx <= 21 && Math.abs(up - bar) < 1.1;
-                    boolean foot = (bx == 11 || bx == 12 || bx == 13) && up < 30;
+                    double bar = GOAL_FAR_BAR + (bx + 0.5 - GOAL_FAR) / (GOAL_NEAR - GOAL_FAR) * (GOAL_NEAR_BAR - GOAL_FAR_BAR);
+                    boolean post = (bx == 3 || bx == 4 || bx >= 28 && bx <= 30) && up >= bar - 1;
+                    boolean cross = bx >= 3 && bx <= 30 && Math.abs(up - bar) < 1.1;
+                    boolean foot = bx >= 15 && bx <= 17 && up < 29;
                     if (post || cross || foot) {
-                        boolean dark = bx == 4 || bx == 21 || bx == 13 || cross && up < bar;
+                        boolean dark = bx == 4 || bx == 30 || bx == 17 || cross && up < bar;
                         px[y * w + n * GOAL_W + x] = foot && up < 9 ? dark ? 0xFF24467E : 0xFF2F5BA2 : dark ? 0xFFC79A12 : 0xFFFFD23C;
                     }
                 }
             }
             for (int post = 0; post < 2; post++) { // a little ribbon on each post
                 for (int d = 0; d < 7; d++) {
-                    int bx = (post == 0 ? 4 : 21) + (n == 0 ? 1 : 1);
+                    int bx = post == 0 ? 5 : 31;
                     int x = Math.min(GOAL_W - 1, (n == 0 ? bx : GOAL_W - bx) + d / 3);
                     dot(px, w, n * GOAL_W + x, d, 0xFFFF5A2A);
                 }

@@ -730,7 +730,7 @@ public final class Picture {
         for (int e = 0; e < 2; e++) {
             Slot o = goals[e];
             double x = sx(e == 0 ? -10 : 110);
-            if (Math.abs(x - WIDE / 2) > WIDE / 2 - 0.12) {
+            if (Math.abs(x - WIDE / 2) > WIDE / 2 + UNDER - Lens.POSTS * s) { // nothing of it past the frame
                 o.off();
                 continue;
             }
@@ -1065,8 +1065,13 @@ public final class Picture {
         ball.w = ball.h = size * (flies ? 1 + 0.02 * Math.min(14, frame.ballY) : 1); // nearer to us when it is high
         put(ball, official ? sy(frame.ballZ, frame.ballY * 1.2) : Math.max(sy(frame.ballZ) + 0.13 * s, sy(frame.ballZ, frame.ballY)));
         ball.deep = official ? deepOf(frame.ballZ + 1.2) + 2e-4 : flies ? BALL : deepOf(frame.ballZ + STAR + FIRST);
-        if (flies && frame.ballZ < -3.5 && Math.abs(frame.ballX - 50) > 52 && (play.kind() == Kind.FIELD_GOAL || extra(t))) {
-            ball.deep = MEN + MEN_DEEP / 2 - LAYER; // past the posts on their far side: behind them
+        boolean goal = flies && (play.kind() == Kind.FIELD_GOAL || extra(t)) && tumbles(t);
+        if (goal) { // the one all eyes are on: bigger still
+            ball.w = ball.h = size * (1.15 + 0.02 * Math.min(14, frame.ballY));
+            put(ball, sy(frame.ballZ, frame.ballY));
+        }
+        if (goal && behindThePosts(frame)) {
+            ball.deep = MEN + MEN_DEEP / 2 - LAYER;
         }
         for (Slot o : men) { // before the snap it lies under his center's hand
             if (!flies && o.on && o.look instanceof Look.Man m && m.pose() == Pose.SNAP) {
@@ -1089,7 +1094,7 @@ public final class Picture {
         shadow.look = new Look.Drawn(String.valueOf(FootballArt.SHADOW), shade(frame.ballX), FootballArt.BALL / 4.0, "", 0);
         for (int i = 0; flies && i < trail.length; i++) {
             Slot o = trail[i];
-            double then = t - 0.06 * (i + 1);
+            double then = t - (goal ? 0.1 : 0.06) * (i + 1); // so that it is seen which way it came through
             if (then < 0) {
                 continue;
             }
@@ -1102,9 +1107,15 @@ public final class Picture {
             o.x = bx;
             o.w = o.h = size;
             put(o, sy(early.ballZ, early.ballY));
-            o.deep = BALL - 0.002;
+            o.deep = goal && behindThePosts(early) ? MEN + MEN_DEEP / 2 - LAYER - 2e-4 : BALL - 0.002;
             o.look = new Look.Drawn(String.valueOf(FootballArt.trail(i)), i < 2 ? 0xF1E6D2 : 0xCFC9B0, FootballArt.BALL / 4.0, "", 0);
         }
+    }
+
+    /** Over the end line between the posts, or past the far one: the goal is before the ball then. */
+    private static boolean behindThePosts(Frame f) {
+        double past = Math.abs(f.ballX - 50);
+        return f.ballZ < -3.5 ? past > 52 : f.ballZ < 3 && past > 60 + 0.55 * f.ballZ; // as aslant as the bar is drawn
     }
 
     /** The middle of a ball's letter at that height of the screen: it is two points over its foot. */

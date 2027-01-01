@@ -41,6 +41,10 @@ final class Lens {
     private static final double MATTERS = 13;
     /** Grass shown past the end lines at most, yards. */
     private static final double PAST = 14;
+    /** And for a kick at the goal: it comes down behind it. */
+    private static final double BEHIND = 18;
+    /** The near post is drawn so far behind the end line, yards. */
+    static final double POSTS = 1.9;
 
     private static final double STEP = 0.05;
 
@@ -114,13 +118,18 @@ final class Lens {
         for (int part = 0; part < 2; part++) {
             int from = part == 0 ? 0 : next;
             int to = part == 0 ? next : n;
-            smooth(x, middle, from, to, 0.75);
             smooth(s, yard, from, to, 0.9);
+            for (int i = from; i < to; i++) {
+                double half = WIDE / 2 / yard[i];
+                x[i] += x[i] < 50 ? -more(half - x[i] - 10) : more(x[i] + half - 110);
+            }
+            smooth(x, middle, from, to, 0.75);
             smooth(a, across, from, to, 0.9);
         }
         for (int i = 0; i < n; i++) {
             double half = WIDE / 2 / yard[i];
-            middle[i] = Math.max(half - PAST, Math.min(100 + PAST - half, middle[i]));
+            double past = i >= next || play.kind() == Play.Kind.FIELD_GOAL ? BEHIND : PAST;
+            middle[i] = Math.max(half - past, Math.min(100 + past - half, middle[i]));
         }
         for (int i = 0; last != null && i < (play.kind().acted() ? Math.min(next, OVER / STEP) : n); i++) {
             double part = play.kind().acted() ? i * STEP / OVER : 0; // in a break it stands still too
@@ -129,6 +138,14 @@ final class Lens {
             yard[i] = last[1] + (yard[i] - last[1]) * part;
             across[i] = last[2] + (across[i] - last[2]) * part;
         }
+    }
+
+    /**
+     * How much farther to look when so many yards are seen past an end line: where that line is in the picture, all of its goal is too.
+     * The ball lies on whole yards, and the line then a sixth of a yard outside the picture or a whole one more: the step is between.
+     */
+    private static double more(double past) {
+        return Math.max(0, Math.min((past + 1) * 3, 1) * (POSTS - past));
     }
 
     /** When a step is; the first of the extra point's scene is exactly at its beginning. */

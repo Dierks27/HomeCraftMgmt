@@ -541,7 +541,7 @@ public final class HideOutside implements Game, WorldNpcs.Host {
     /** One player into the round. Everything done to them here is in {@link #back}. */
     private void begin(Player p, String looker) {
         UUID id = p.getUniqueId();
-        p.closeInventory();
+        close(p);
         if (plugin().emotes() != null) {
             plugin().emotes().end(id);
         }
@@ -595,6 +595,13 @@ public final class HideOutside implements Game, WorldNpcs.Host {
         }
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1.0f, 1.2f);
         sight(p);
+    }
+
+    /** Whatever they look at closes, but never with something on the cursor: it could fall out of their hands. */
+    private static void close(Player p) {
+        if (p.getItemOnCursor().isEmpty()) {
+            p.closeInventory();
+        }
     }
 
     /** The edge, for one client: seen, solid, and never red at the rim of the screen. */
@@ -804,7 +811,7 @@ public final class HideOutside implements Game, WorldNpcs.Host {
         for (HideRound.Member m : round.members()) {
             Player to = player(m);
             if (to != null) {
-                to.closeInventory();
+                close(to);
                 to.sendMessage(Text.of(HideText.CALLED));
                 to.playSound(to.getLocation(), Sound.ITEM_GOAT_HORN_SOUND_0, 0.7f, 1.4f);
             }

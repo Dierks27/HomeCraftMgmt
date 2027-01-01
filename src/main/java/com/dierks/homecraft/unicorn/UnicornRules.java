@@ -23,6 +23,26 @@ public final class UnicornRules {
     /** A following unicorn starts walking when its owner is further than this (blocks). */
     public static final double FOLLOW_FROM = 5.0;
 
+    /**
+     * Ten hearts, all of them red, as a player has. The hearts of what somebody rides stand where their food was, and the
+     * game gives a horse between seven and fifteen of its own: with seven full ones and room for ten, one that nothing can
+     * hurt looked as if it had been.
+     */
+    public static final double HEALTH = 20;
+    /** Played beside it, the flute says goodbye once it has stood beside its rider, off its back, for so long (ticks) ... */
+    public static final int SETTLED = 20 * 5;
+    /** ... nothing was played for so long (ticks): whoever calls and calls wants it to stay ... */
+    public static final int QUIET = 20 * 4;
+    /** ... its rider has stood still for so long (ticks): who walks about with the flute in the hand isn't leaving it ... */
+    public static final int STILL = 20;
+    /** ... and the picture of the waving hand has been up for so long (ticks): no goodbye without it. */
+    public static final int TOLD = 12;
+    /** Whoever looks further off it than this (the cosine: 45 degrees) has turned away from it. */
+    static final double AWAY = 0.707;
+    /** A click with the flute so near beside it still means it, as with the wand (blocks), and from so near by. */
+    static final double NEARLY = 1.2;
+    static final double REACH = 4.5;
+
     private UnicornRules() {
     }
 
@@ -266,6 +286,62 @@ public final class UnicornRules {
             return Call.AGAIN;
         }
         return distance <= BESIDE ? Call.GREET : Call.COME;
+    }
+
+    /** Where somebody looks who has their unicorn beside them. */
+    public enum Look {
+        /** At it, or so nearly that a click means to get on. */
+        AT_IT,
+        /** It is before them: a click there is never a goodbye. */
+        NEAR_IT,
+        AWAY
+    }
+
+    /**
+     * @param far    how far it is from their eyes (blocks)
+     * @param cosine of the angle between where they look and where it is
+     * @param wide   half its width (blocks)
+     */
+    public static Look look(double far, double cosine, double wide) {
+        if (cosine < AWAY) {
+            return Look.AWAY;
+        }
+        double beside = far * Math.sqrt(Math.max(0, 1 - cosine * cosine)) - wide;
+        return far <= REACH && beside <= NEARLY ? Look.AT_IT : Look.NEAR_IT;
+    }
+
+    /**
+     * Whether the flute says goodbye: theirs stands beside them with nobody on it, has done so for a while, and they stand
+     * still and look away from it.
+     *
+     * @param what   what a call would do
+     * @param coming it is still on its way, waits for them outside, or is going already
+     * @param ridden somebody sits on it
+     * @param look   where they look
+     * @param beside how long it has stood beside them with nobody on it (ticks)
+     * @param quiet  how long ago the flute was played before this (ticks)
+     * @param still  how long they have stood still (ticks)
+     */
+    public static boolean farewell(Call what, boolean coming, boolean ridden, Look look, int beside, int quiet, int still) {
+        return what == Call.GREET && !coming && !ridden && look == Look.AWAY && beside >= SETTLED && quiet >= QUIET
+                && still >= STILL;
+    }
+
+    /** What the flute would do now, as the picture over the hot bar shows it to whoever holds it. */
+    public enum Hint {
+        NONE, COMES, GOODBYE
+    }
+
+    /**
+     * @param holds    they hold the flute and may play it here
+     * @param out      theirs is out
+     * @param farewell {@link #farewell}
+     */
+    public static Hint hint(boolean holds, boolean out, boolean farewell) {
+        if (!holds) {
+            return Hint.NONE;
+        }
+        return !out ? Hint.COMES : farewell ? Hint.GOODBYE : Hint.NONE;
     }
 
     // ---- going -----------------------------------------------------------------------------------------------------

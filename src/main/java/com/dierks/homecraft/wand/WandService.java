@@ -688,6 +688,19 @@ public final class WandService {
         return selected(p) == Spell.DANCE && refusal(p) == null && spells.mayDance(p, e);
     }
 
+    /** Every click of {@code p}'s with the wand, also while it rests: a press that washed something goes on ({@link WandSpells#stillWashes}). */
+    void clicks(Player p) {
+        spells.stillWashes(p);
+    }
+
+    /**
+     * Whether {@code p} has Bubbles on their wand and {@code e} a spell on it that they may wash off ({@link WandWash}), or
+     * just had: who holds the button down isn't put on her horse when it is clean.
+     */
+    boolean washes(Player p, Entity e) {
+        return selected(p) == Spell.BUBBLES && refusal(p) == null && (spells.mayWash(p, e) || spells.stillWashes(p));
+    }
+
     /** They found {@code spell} themselves: no fanfare for it another day. */
     private void met(Player p, Spell spell) {
         if (book(p).meet(spell)) {

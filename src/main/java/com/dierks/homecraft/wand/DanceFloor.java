@@ -125,6 +125,8 @@ final class DanceFloor implements WandEffects.Running {
         int shown;
         /** It is in a line with others in this bar. */
         boolean line;
+        /** It was asked to stop, and takes its bow. */
+        boolean bows;
 
         Dancer(Mob mob, Dance dance, String before) {
             this.mob = mob;
@@ -176,10 +178,11 @@ final class DanceFloor implements WandEffects.Running {
         }
         if (d != null) {
             lookAt(d, who);
+            d.bows = false;
             if (d.until - now > DanceFigure.BAR) {
                 more(d, DanceRules.until(DanceRules.nextBar(now), seconds));
             } else {
-                draw(d, Math.max(d.until, DanceRules.nextBar(now)), seconds); // when it has bowed: another dance
+                draw(d, DanceRules.nextBar(Math.max(d.until, now)), seconds); // when it has bowed: another dance
             }
             return true;
         }
@@ -411,7 +414,7 @@ final class DanceFloor implements WandEffects.Running {
         List<Dancer> all = new ArrayList<>();
         for (Dancer d : dancers.values()) {
             d.line = false;
-            if (DanceMix.line(bar) && d.home != null && now >= d.begins && DanceMix.joins(d.drawn, d.done.isEmpty(),
+            if (DanceMix.line(bar) && !d.bows && d.home != null && now >= d.begins && DanceMix.joins(d.drawn, d.done.isEmpty(),
                     (now - d.begins) / DanceFigure.BAR)) {
                 all.add(d);
             }
@@ -773,6 +776,25 @@ final class DanceFloor implements WandEffects.Running {
         Dancer d = e == null || dancers.isEmpty() ? null : dancers.get(e.getUniqueId());
         if (d != null) {
             end(d, home);
+        }
+    }
+
+    /** {@code e} stops dancing: with the next beat comes the bow it always ends with. One that hasn't begun just stops. */
+    void bow(Entity e) {
+        Dancer d = e == null ? null : dancers.get(e.getUniqueId());
+        if (d == null) {
+            return;
+        }
+        if (d.home == null || !d.asleep) {
+            end(d, true);
+            return;
+        }
+        long over = DanceRules.bowed(now);
+        if (over < d.until) {
+            remember(d);
+            d.until = over;
+            d.line = false;
+            d.bows = true;
         }
     }
 

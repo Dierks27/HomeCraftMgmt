@@ -198,4 +198,23 @@ class UnicornWaysTest {
         assertNotNull(new UnicornWays(new Meadow()).meet(0.5, 65.2, 0.5, 0, 1, 6), "in the air");
         assertNotNull(new UnicornWays(new Meadow()).meet(0.5, 63.9, 0.5, 0, 1, 6), "on a path or a field, a bit lower");
     }
+
+    @Test
+    void sayingGoodbyeItTrotsOffAwayFromHer() {
+        Cell here = new Cell(0, 64, 3);
+        Cell to = new UnicornWays(new Meadow()).off(here, 0.5, 0.5);
+        assertNotNull(to);
+        double far = to.from(0.5, 3.5);
+        assertTrue(far >= 6 && far <= UnicornWays.GOES + 1, "a few steps: " + far);
+        assertTrue(to.z() > 8, "and not past her: " + to);
+    }
+
+    @Test
+    void inAPenItGoesAsFarAsItCanAndInASmallOneNowhere() {
+        Cell here = new Cell(0, 64, 0);
+        Cell to = new UnicornWays(new Meadow().fence(7)).off(here, 0.5, 2.5);
+        assertNotNull(to);
+        assertTrue(Math.abs(to.x()) < 7 && Math.abs(to.z()) < 7, "not through the fence: " + to);
+        assertNull(new UnicornWays(new Meadow().fence(2)).off(here, 0.5, 2.5), "then it only twinkles");
+    }
 }

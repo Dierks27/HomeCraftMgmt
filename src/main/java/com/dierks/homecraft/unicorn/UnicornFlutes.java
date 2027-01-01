@@ -28,6 +28,7 @@ import org.bukkit.inventory.PlayerInventory;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -231,6 +232,34 @@ final class UnicornFlutes {
         speak(p, home);
     }
 
+    /** What {@code p} was being told is no news any more. */
+    void hush(Player p, Said... said) {
+        Saying s = saying.get(p.getUniqueId());
+        if (s != null && List.of(said).contains(s.said)) {
+            saying.remove(p.getUniqueId());
+        }
+    }
+
+    /** Whether {@code p} is being told something. */
+    boolean speaking(Player p) {
+        return saying.containsKey(p.getUniqueId());
+    }
+
+    /** Whether it is {@code said}. */
+    boolean says(Player p, Said said) {
+        Saying s = saying.get(p.getUniqueId());
+        return s != null && s.said == said;
+    }
+
+    /** {@code said} stays up as long as this is asked. @return whether it is what {@code p} is being told */
+    boolean stays(Player p, Said said) {
+        if (!says(p, said)) {
+            return false;
+        }
+        saying.get(p.getUniqueId()).left = SAID_FOR;
+        return true;
+    }
+
     /** It is at home, and that is where the flute calls it. */
     void sayAtHome(Player p) {
         String[] words = UnicornRules.No.AT_HOME.words().split("(?<=!) ", 2);
@@ -260,6 +289,10 @@ final class UnicornFlutes {
                 case GO_OUTSIDE -> "\u2302 \u2192 \u2600";
                 case FLUTE -> "\u266A \u266B";
                 case BAG_FULL -> "\u266A \u2716";
+                case GOODBYE -> "\u265E \u2192 \u2728";
+                case COMES -> "\u266A \u2192 \u265E";
+                case HUNGRY -> "\u265E \u2615";
+                case OUCH -> "\u265E \u2764";
             };
             return Text.of("&e" + signs + " &d" + before + " " + after);
         }

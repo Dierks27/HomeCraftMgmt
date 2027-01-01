@@ -4,7 +4,10 @@ import com.dierks.homecraft.pack.WingArt;
 import org.bukkit.DyeColor;
 import org.junit.jupiter.api.Test;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -68,6 +71,59 @@ class WingColourTest {
                     double d = apart(a.shades()[3], b.shades()[3]) + 0.5 * apart(a.shades()[0], b.shades()[0]);
                     assertTrue(d > 75, a + " and " + b + ": " + d);
                 }
+            }
+        }
+    }
+
+    /**
+     * What hangs in the air behind it as it walks, by how long and how large the game draws each: about four fifths in the
+     * wings' own colours, whichever they are, the feathers' most of all, and some white that it still glitters.
+     */
+    @Test
+    void mostOfTheSparklesAreTheWings() {
+        // the game's own numbers: dots of the picture on average, how wide a dot is, ticks it lasts
+        double grain = 11 * Math.pow(0.028 * WingColour.GRAIN, 2) * 16 * WingColour.GRAIN;
+        double glint = Math.pow(0.065, 2) * WingColour.GLINT_TICKS;
+        double white = 15 * Math.pow(0.028, 2) * 65;
+        for (WingColour c : WingColour.values()) {
+            if (c == WingColour.PEARL) {
+                continue; // soft and mixed as ever
+            }
+            Map<Integer, Double> seen = new HashMap<>();
+            Map<Integer, Integer> dust = new HashMap<>();
+            double whites = 0;
+            for (int step = 0; step < 60; step++) {
+                seen.merge(c.grain(step), WingColour.GRAINS * grain, Double::sum);
+                for (int i = 0; i < WingColour.GLINTS; i++) {
+                    seen.merge(c.glint(step * WingColour.GLINTS + i), glint, Double::sum);
+                }
+                dust.merge(c.grain(step), 1, Integer::sum);
+                whites += step % WingColour.WHITE_EVERY == 0 ? white : 0;
+            }
+            double own = seen.values().stream().mapToDouble(d -> d).sum();
+            double share = own / (own + whites);
+            assertTrue(share > 0.78 && share < 0.92, c + ": " + share);
+            if (c == WingColour.RAINBOW) {
+                assertEquals(6, seen.size(), "every colour of it");
+                seen.values().forEach(d -> assertEquals(own / 6, d, 1e-9));
+                continue;
+            }
+            int[] shades = c.shades();
+            assertEquals(3, seen.size(), c.name());
+            assertTrue(seen.keySet().containsAll(Set.of(shades[3], shades[4])), c + ": its own shades");
+            for (int rgb : seen.keySet()) { // the third is the shoulder's, or for dark wings a lighter one of theirs
+                assertTrue(rgb == shades[0] || light(rgb) >= light(shades[3]) && light(rgb) <= light(shades[4]), c.name());
+            }
+            assertEquals(Collections.max(dust.values()), dust.get(shades[3]), c + ": the feathers' most of all");
+        }
+    }
+
+    /** Seen by night too: no glint is darker than a dark dye's tips. */
+    @Test
+    void theGlintsShine() {
+        for (WingColour c : WingColour.values()) {
+            for (int step = 0; step < 12; step++) {
+                assertTrue(light(c.glint(step)) > 64, c + " step " + step);
             }
         }
     }

@@ -87,6 +87,11 @@ final class DanceRules {
         return Math.ceilDiv(from, (long) DanceFigure.BAR) * DanceFigure.BAR;
     }
 
+    /** The tick one that is asked to stop at {@code now} has bowed: its bow, which is a bar long, begins with the next beat. */
+    static long bowed(long now) {
+        return Math.ceilDiv(now, (long) DanceFigure.BEAT) * DanceFigure.BEAT + DanceFigure.BAR;
+    }
+
     // ---- which way ---------------------------------------------------------------------------------------------------
 
     /** How fast it turns to whoever wanded it (degrees a tick). */

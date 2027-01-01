@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.87.0-remote-control`
+- **Version:** `0.88.0-unicorn-doctor`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -335,6 +335,8 @@ launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for go
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
 
+**0.88.0: unicorn doctor.** From the owner's notes of New Year's Eve. The unicorn has a full row of hearts (it lacked one and a half), and seldom it is hungry or has a little ouch, with a picture over it of what helps. Its flute says goodbye as well. Bubbles from the wand wash every other spell off again: the rainbow sheep, the giant cow, the dance, Tiny, Giant and Float. Its folded wings lie on its saddle now: no brown pieces of it show through the feathers any more. And behind a unicorn whose wings were dyed most of the sparkles are in the wings' colour now, by night too (rainbow wings: all six), with only a few white ones between them; one that was never dyed sparkles as before. No database change.
+
 **0.87.0: remote control.** Nothing to type any more for the football. Whoever may use it has a remote in his hand on walking into the Parlor: last week's games and those that are on as buttons, a page of its own for a live game (live, from the kickoff, a quarter, where you stopped), the big plays to click only behind a button that says SPOILERS, and everything for the picture and its sound. Nothing in the room tells a score before he has chosen. The score strip is laid out as on TV: visitors left, hosts right, the clock with the down and the ball's spot between them, three round lights for the timeouts each team has left, a ball beside whoever has it, and next to each name a helmet of our own drawing in the team's colours (never a logo). A good field goal or extra point is seen to fly between the uprights now, over the bar and down behind them, and a miss to miss. Into an instant replay and out of it a spinning football pulls a banner over the whole picture, in the colours and with the helmet of whoever made the play: INSTANT REPLAY, and LIVE on the way back. No database change.
 
 **0.86.0: rewind.** What the owner wrote down after his first evening with live football. "I would love to rewind and see how the Ravens scored": `back` by a play, five minutes, a quarter, a score or a big play, a clickable list of the big plays (`big`), `missed` for what happened while one was away, `live` to go back to now; from there it plays on and catches up by itself. Really big plays come once more in slow motion. The words lie over the picture like closed captions and never make it smaller. And the men on the benches are as big as everybody else. No database change.
@@ -604,6 +606,11 @@ spell or costume hurts anyone, breaks a block or helps in a game.
   Tiny, Giant and [Dance](#the-dance-spell--wand-one-animal-and-it-dances). The first two and Dance are known from the
   start. The **Spell School** (the purple book in the wheel) teaches the others one at a time, each for a small task shown
   in pictures.
+- **Bubbles wash spells off.** On a Rainbow Sheep foam grows, the colours run down into a puddle and it shakes itself dry. A
+  dancing animal bows and stops, Tiny and Giant (an animal, somebody else, or you yourself with nobody in front of you) go
+  back to the right size, and a Float ends in a pillow of foam. Magic flowers fold up, and the wand's snow melts unless an
+  angel lies in it. Pointing nearly at it is enough. An animal is only washed where you could build, as with the spells
+  themselves. Dyed unicorn wings stay. `wand.bubbles_wash: false` makes bubbles only bubbles again.
 - A wand is never lost: it stays with you through a death, and one on the ground doesn't vanish or burn. It rests at
   home: it does nothing in the Clubhouse, the Hub and the games.
 - **The Wardrobe.** `/hcm wardrobe`, or tap the tall gold mirror in the Clubhouse's Foyer. Every crown, dress, pair of
@@ -620,8 +627,20 @@ spell or costume hurts anyone, breaks a block or helps in a game.
   rider either. (With `unicorn.glide: false` it is a horse again: a fall of more than six blocks hurts whoever sits on it,
   unless `unicorn.soft_landing` is true.) It trots off when you log
   off or go into a game, and doesn't come into the Clubhouse or the Hub.
+- **It can't really be hurt, and likes to be looked after.** It comes with one full row of ten hearts, like yours. Right-click it with an apple, a
+  carrot, sugar, wheat, hay, a golden apple or a golden carrot, or with a potion of healing or regeneration (also splashed near it): hearts, sparkles, a
+  happy whinny and its nose. One press of the button gives it one, and after four in a minute it has had enough. While it is well it takes
+  one potion or golden thing in a minute and only licks the next, and an enchanted golden apple always. Anybody may do this to anybody's unicorn; with empty hands other people stroke it, and its own rider does by sneaking.
+- **Its doctor.** Seldom, after a good quarter of an hour's ride and an hour apart at the least, it is hungry or has a little ouch: three
+  hearts are down, and a bubble over it shows a carrot and an apple, or a plaster and a potion. Any of the food or potions above makes
+  it well, also from the saddle (click with it in the hand). It never gets worse, comes and carries you as ever, and is well by itself after ten
+  minutes (sending it away and calling it again is no cure). `unicorn.needs: false` switches this off; `/hcm unicorn hungry|ouch <player>` shows it at once.
+- **Goodbye.** With the flute in your hand stand still beside it and turn away from it. A picture of a waving hand comes up over the hot bar: play
+  now, and it bows, trots off and is gone with a twinkle. Play again and it comes back; by itself it doesn't. Without that picture there is no
+  goodbye: not in the first five seconds after it came or you got off, not while you walk or look at it, and not for somebody who plays over and
+  over. A click at the unicorn, or nearly at it, always gets on. (`unicorn.goodbye: false` switches it off.)
 - **Admins:** `/hcm wand give <player>`, `unlock <player> <spell|all>`, `reset`, `status`; `/hcm wardrobe give|take <player>
-  <piece|all>`, `list`, `status`; `/hcm unicorn give|take <player>`, `dismiss [player|all]`, `status`. Switches, prices
+  <piece|all>`, `list`, `status`; `/hcm unicorn give|take|hungry|ouch <player>`, `dismiss [player|all]`, `status`. Switches, prices
   and times are under `wand:`, `dressup:` and `unicorn:` in config.yml, added to an existing file by themselves. If the
   unicorn's horn floats or sinks, nudge `unicorn.horn_forward` and `horn_up`. (The Wardrobe has nothing to do with **My
   Looks**, the Arcade's hats and trails.)

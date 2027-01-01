@@ -33,7 +33,8 @@ class DressupBackfillTest {
                 "unicorn.jump", "unicorn.horn", "unicorn.horn_forward", "unicorn.horn_up", "unicorn.trail",
                 "unicorn.flowers", "unicorn.follow", "unicorn.come_distance", "unicorn.soft_landing",
                 "unicorn.glide", "unicorn.glide_down", "unicorn.glide_forward", "unicorn.climb", "unicorn.wings",
-                "unicorn.rainbow_dye")) {
+                "unicorn.rainbow_dye", "unicorn.goodbye",
+                "unicorn.needs")) {
             assertTrue(added.contains(key), key + " in " + added);
         }
         YamlConfiguration after = LayoutFixtures.reread(old);

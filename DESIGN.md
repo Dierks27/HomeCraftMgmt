@@ -1,7 +1,9 @@
-# HomeCraft Management — Plugin Design Specification (v18.03)
+# HomeCraft Management — Plugin Design Specification (v18.04)
 > **Purpose of this document:** the build spec for a custom Paper plugin. It is written to be handed to Claude Code (or any implementer) as the source of truth. Design decisions still open are marked **[DECISION]** with a recommended default.
 >
 > **v11 changelog:** Rebranded the online store from "Amazon" to **Crate** (`[www.Crate.craft](https://www.Crate.craft)`), with **Rush** (fast shipping), the **Pallet** (player seller box) and the **Locker** (delivery holding). Added the **Crate Marketplace** (universal player-to-player selling — *everything* is sellable, incl. Minis), **auto-categorization into departments** using the game's own item categories, an **admin ban list**, and the **PC-as-a-browser / "Sites"** architecture. Added **in-game economy displays** (TVs/tickers/boards) and a consolidated **Economy Risks & Safeguards** section. Recorded the **Phase 2.5.1 pricing fix** (proportional elasticity + integrated bulk pricing). Marked Phases 2.5 and 3 done.
+>
+> **v18.04 changelog (0.88.0-unicorn-doctor):** `UnicornRules`/`UnicornService` know needs (`unicorn.needs`) and the goodbye by flute (`unicorn.goodbye`); `wand/WandWash` with `WashRules` takes every spell off what the bubbles meet (`wand.bubbles_wash`). `WingBeat.FOLDED` lies clear of the saddle; `WingColour.grain` and `glint` colour the trail on the ground.
 >
 > **v18.03 changelog (0.87.0-remote-control):** `games/clubhouse/ParlorRemote` (a piece of the Clubhouse's kit, only in the Parlor), `football/remote` (which games are shown, how far each was watched, the big plays: pure) and `gui/games/football` (the screens), all on top of `football/tv/Deck`; the buttons are painted by `pack/RemoteArt`. `pack/HelmetArt` and the new score strip in `football/tv/Picture`.
 >

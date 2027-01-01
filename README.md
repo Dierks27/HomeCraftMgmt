@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.87.0-remote-control`
+- **Version:** `0.88.0-unicorn-doctor`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -334,6 +334,8 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.88.0: unicorn doctor.** From the owner's notes of New Year's Eve. The unicorn has a full row of hearts (it lacked one and a half), and seldom it is hungry or has a little ouch, with a picture over it of what helps. Its flute says goodbye as well. Bubbles from the wand wash every other spell off again: the rainbow sheep, the giant cow, the dance, Tiny, Giant and Float. Its folded wings lie on its saddle now: no brown pieces of it show through the feathers any more. And behind a unicorn whose wings were dyed most of the sparkles are in the wings' colour now, by night too (rainbow wings: all six), with only a few white ones between them; one that was never dyed sparkles as before. No database change.
 
 **0.87.0: remote control.** Nothing to type any more for the football. Whoever may use it has a remote in his hand on walking into the Parlor: last week's games and those that are on as buttons, a page of its own for a live game (live, from the kickoff, a quarter, where you stopped), the big plays to click only behind a button that says SPOILERS, and everything for the picture and its sound. Nothing in the room tells a score before he has chosen. The score strip is laid out as on TV: visitors left, hosts right, the clock with the down and the ball's spot between them, three round lights for the timeouts each team has left, a ball beside whoever has it, and next to each name a helmet of our own drawing in the team's colours (never a logo). A good field goal or extra point is seen to fly between the uprights now, over the bar and down behind them, and a miss to miss. No database change.
 

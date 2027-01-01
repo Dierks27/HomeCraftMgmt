@@ -35,6 +35,8 @@ public final class Speaker implements Sounds {
 
     /** Milliseconds from one piece of the murmur to the next; the last two seconds of one are the first two of the next. */
     static final long BED_EVERY = 10_000;
+    /** With more than so much of a line to go it was not heard, whoever cut it off. */
+    private static final long HEARD = 1000;
     /** The caption stays a little longer than the voice. */
     static final long READ = 800;
     /** How long a sound may still be on its way when it should be over. */
@@ -76,6 +78,8 @@ public final class Speaker implements Sounds {
     private Timeline timeline;
     private Clip saying;
     private long doneAt;
+    /** Was it a line of the evening, and not the test? */
+    private boolean counted;
     private double murmur = 1;
     private double pace = 1;
     /** The game of the last play that was on, and the one whose end was heard. */
@@ -117,7 +121,7 @@ public final class Speaker implements Sounds {
             silence();
         } else if (!to.hank()) {
             hush(name -> name.startsWith(NAME + HANK) || name.equals(NAME + WHISTLE));
-            saying = null;
+            shut();
         }
         if (to.on() && to.volume() != was.volume()) { // what sounds can't be turned: the murmur begins again
             hush(name -> name.equals(NAME + Noise.What.BED.name));
@@ -125,9 +129,9 @@ public final class Speaker implements Sounds {
         }
     }
 
-    /** The murmur, and three seconds later a roar with a touchdown in it. @return what Hank will say */
+    /** The murmur, and three seconds later a roar with a touchdown in it; the play goes on after it. @return what Hank will say */
     public String test() {
-        cut();
+        quiet();
         Clip call = clips.stream().filter(c -> c.id().equals("td_cin")).findFirst().orElse(null);
         test = new Timeline(List.of(new Noise(TEST_ROAR, Noise.What.ROAR_CALL, 1, 1)),
                 call == null || !knobs.hank() ? List.of() : List.of(new Hank.Say(call, TEST_ROAR + Hank.CALL, false)));
@@ -231,7 +235,7 @@ public final class Speaker implements Sounds {
         pace = now;
         if (now != 1) {
             hush(name -> now == 0 || name.startsWith(NAME + "hank"));
-            saying = null;
+            shut();
         }
         if (now == 0) {
             ears.values().forEach(e -> e.bed = clock.getAsLong()); // it begins again with the picture
@@ -252,10 +256,24 @@ public final class Speaker implements Sounds {
 
     @Override
     public void cut() {
-        hush(name -> !name.equals(NAME + Noise.What.BED.name));
+        quiet();
         timeline = null;
-        saying = null;
         test = null;
+    }
+
+    /** All but the murmur stops. */
+    private void quiet() {
+        hush(name -> !name.equals(NAME + Noise.What.BED.name));
+        shut();
+    }
+
+    /** He says no more of it; what was cut off in the middle he has not said. */
+    private void shut() {
+        if (saying != null && counted && doneAt - clock.getAsLong() > HEARD) {
+            evening.unspoke();
+            keep.accept(evening.text());
+        }
+        saying = null;
     }
 
     @Override
@@ -286,6 +304,7 @@ public final class Speaker implements Sounds {
                         all(HANK + w.clip().id(), w.clip().seconds(), 1, 1);
                         saying = w.clip();
                         doneAt = clock.getAsLong() + Math.round(w.clip().seconds() * 1000);
+                        counted = counts;
                         if (counts) {
                             evening.spoke(w.clip(), w.whistled());
                             keep.accept(evening.text());
@@ -339,12 +358,12 @@ public final class Speaker implements Sounds {
 
     /** As when one switches it off. */
     private void silence() {
+        shut();
         if (!ears.isEmpty()) {
             hush(name -> true);
             ears.clear();
             keep.accept(evening.text());
         }
         timeline = null;
-        saying = null;
     }
 }

@@ -1,6 +1,7 @@
 package com.dierks.homecraft.football.sound;
 
 import com.dierks.homecraft.football.Play;
+import com.dierks.homecraft.football.feed.Tape;
 import com.dierks.homecraft.football.show.Cue;
 import com.dierks.homecraft.football.sound.Clip.Kind;
 import com.dierks.homecraft.football.sound.Evenings.Game;
@@ -93,7 +94,7 @@ class HankTest {
                     }, s + " in " + p.text());
                 }
                 boolean wanted = gain >= 15 && (p.kind() == Play.Kind.RUN || p.kind() == Play.Kind.PASS) || p.turnover();
-                missed += wanted && h.says().isEmpty() && quiet >= 2 && !hurt(h) ? 1 : 0;
+                missed += wanted && h.says().isEmpty() && quiet >= 2 && !hurt(h) && !Hank.flagged(h.game().tape(), p) && evening.indexOf(h) < 200 ? 1 : 0; // later on the lines run out
                 quiet = h.says().isEmpty() ? quiet + 1 : 0;
             }
         }
@@ -104,6 +105,36 @@ class HankTest {
 
     private static boolean hurt(Heard h) {
         return h.play().facts().hurt() || h.i() > 0 && h.game().play(h.i() - 1).facts().hurt();
+    }
+
+    private static Play pass(double x0, double x1, String text) {
+        return new Play("1", 1, "9:00", Play.Side.HOME, Play.Kind.PASS, x0, x0 + 5, x1, 1, 10, 0, false, Play.Side.NONE, false, false, Play.Side.NONE,
+                Play.Extra.NONE, List.of(), text, 0, 0);
+    }
+
+    /** A flag on those who ran takes the yards back, or some of them: no word and no clapping for them. */
+    @Test
+    void aFlagThatCountsIsNothingToCheer() {
+        Tape t = Evenings.GAMES.get(1).tape(); // the Titans at the Bengals
+        String said = "Burrow pass short right to Chase to the TEN 9 for 20 yards. ";
+        for (String flag : List.of("", "Penalty on the Bengals (Ford): offensive holding, declined.", "Penalty on the Titans (Gray): defensive holding, 5 yards.",
+                "Penalty on the Bengals (Ford): offensive holding, offsetting. Penalty on the Titans (Gray): illegal contact, offsetting.")) {
+            assertFalse(Hank.flagged(t, pass(71, 91, said + flag)), flag);
+        }
+        for (String flag : List.of("Penalty on the Bengals (Ford): offensive holding, 10 yards.", "Penalty on the Bengals: taunting, 15 yards.",
+                "Penalty on the Titans (Gray): illegal contact, declined. Penalty on the Bengals (Ford): offensive holding, 10 yards.")) {
+            assertTrue(Hank.flagged(t, pass(71, 91, said + flag)), flag);
+        }
+        int flagged = 0;
+        for (List<Heard> evening : evenings(Talk.MORE)) {
+            for (Heard h : evening) {
+                if (Hank.flagged(h.game().tape(), h.play())) {
+                    flagged++;
+                    assertTrue(h.says().stream().noneMatch(s -> Set.of(Kind.RED_ZONE, Kind.GAIN, Kind.LONG, Kind.DRY_ANY).contains(s.clip().kind())), h.play().text());
+                }
+            }
+        }
+        assertTrue(flagged > 12, "flags " + flagged);
     }
 
     /** Once a drive, and only the play that brings them there. */
@@ -143,7 +174,7 @@ class HankTest {
     }
 
     @Test
-    void notTheSameAgainForALongTime() {
+    void nothingButTheShortCallsTwiceInAnEvening() {
         for (List<Heard> evening : evenings(Talk.MORE)) {
             Map<String, Integer> when = new HashMap<>();
             for (int i = 0; i < evening.size(); i++) {
@@ -153,8 +184,7 @@ class HankTest {
                         assertTrue(switch (s.clip().kind()) {
                             case TEAM -> true;
                             case TD_ANY -> i - before >= 100;
-                            case SIGN_ON, DRY_ANY -> false;
-                            default -> i - before >= Hank.LONG_AGO;
+                            default -> false;
                         }, s.clip().id());
                         assertTrue(i - before > 8, s.clip().id() + " after " + (i - before));
                     }
@@ -180,6 +210,10 @@ class HankTest {
                         assertEquals(Kind.SIGN_ON, k);
                     } else if (k == Kind.TEAM || k == Kind.TD_ANY) {
                         assertEquals(Evenings.cue(h.show(), Cue.What.TOUCHDOWN) + 0.15, s.at(), 1e-9);
+                    } else if (k == Kind.TD_BIG) {
+                        double line = Evenings.cue(h.show(), Cue.What.TOUCHDOWN);
+                        double snap = h.show().cues().stream().filter(c -> c.what() == Cue.What.SNAP && c.t() > line).mapToDouble(Cue::t).findFirst().orElse(1000);
+                        assertTrue(s.speaks() > line + 3.5 && s.speaks() < line + 4.5 && s.end() < snap + 0.01, "before they kick, and nothing after it: " + s);
                     } else {
                         assertTrue(s.at() >= Hank.over(h.show()) + 0.69, "before one has seen it: " + s + " in " + h.play().text());
                     }

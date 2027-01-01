@@ -49,6 +49,40 @@ class CrowdTest {
         }
     }
 
+    /** They come up early enough, or softly: nothing at its loudest under "Touchdown, Bengals!". */
+    @Test
+    void hisCallIsNotDrowned() {
+        int built = 0;
+        for (Heard h : EVENING) {
+            for (Noise n : h.noises()) {
+                if (n.what() == What.BUILD && has(h, What.ROAR_CALL)) {
+                    built++;
+                    double before = Evenings.cue(h.show(), Cue.What.TOUCHDOWN) - n.t();
+                    assertTrue(before > 2.59 && before < 4.11 && (before > 4.09 || n.loud() < 0.4 + 0.45 * (before - 2.6)), before + " " + n);
+                }
+            }
+        }
+        assertTrue(built > 0, "long home touchdowns " + built);
+    }
+
+    /** Stopped on fourth down late in a close game: as loud as an interception, and he waits for it. */
+    @Test
+    void theHouseRoarsForAStopThatMatters() {
+        int roared = 0;
+        int calm = 0;
+        for (Heard h : EVENING) {
+            Play p = h.play();
+            if (p.offense() == Side.AWAY && Hank.downs(p)) {
+                boolean matters = Crowd.stake(h.game().tape(), h.i()) >= Crowd.STAND;
+                assertEquals(matters, has(h, What.ROAR), p.text());
+                assertTrue(!matters || h.says().stream().allMatch(w -> w.at() >= h.show().overAt() + Hank.ROAR), h.says().toString());
+                roared += matters ? 1 : 0;
+                calm += matters ? 0 : 1;
+            }
+        }
+        assertTrue(roared + calm > 0, roared + " " + calm);
+    }
+
     @Test
     void nothingIsHeardBeforeItIsSeen() {
         for (Heard h : EVENING) {

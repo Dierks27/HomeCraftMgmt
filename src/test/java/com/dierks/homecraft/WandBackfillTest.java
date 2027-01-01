@@ -26,7 +26,7 @@ class WandBackfillTest {
         List<String> added = HomeCraftManagement.backfillConfig(old, LayoutFixtures.bundled());
         List<String> want = new ArrayList<>(List.of("wand.enabled", "wand.worlds", "wand.sneak_scroll",
                 "wand.bloom_seconds", "wand.rainbow_sheep_seconds", "wand.size_seconds", "wand.float_seconds",
-                "wand.dance_seconds"));
+                "wand.dance_seconds", "wand.bubbles_wash"));
         for (Spell s : Spell.values()) {
             want.add("wand.spells." + s.id() + ".enabled");
             want.add("wand.spells." + s.id() + ".cooldown_seconds");

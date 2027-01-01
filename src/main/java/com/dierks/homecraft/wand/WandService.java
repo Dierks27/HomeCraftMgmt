@@ -688,6 +688,11 @@ public final class WandService {
         return selected(p) == Spell.DANCE && refusal(p) == null && spells.mayDance(p, e);
     }
 
+    /** Whether {@code p} has Bubbles on their wand and {@code e} a spell on it that they may wash off ({@link WandWash}). */
+    boolean washes(Player p, Entity e) {
+        return selected(p) == Spell.BUBBLES && refusal(p) == null && spells.mayWash(p, e);
+    }
+
     /** They found {@code spell} themselves: no fanfare for it another day. */
     private void met(Player p, Spell spell) {
         if (book(p).meet(spell)) {

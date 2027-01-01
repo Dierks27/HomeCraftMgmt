@@ -3495,6 +3495,7 @@ wand:
   size_seconds: 30              # how long Tiny and Giant last (3-120); the size always comes off again
   float_seconds: 6              # how long Float's slow fall lasts (3-15)
   dance_seconds: 16             # how long an animal dances (3-60); then it is as it was, where it was
+  bubbles_wash: true            # Bubbles on something with a spell on it wash the spell off (false: bubbles are only bubbles)
   # Each spell: its switch (false leaves it out of the wheel and the Spell School skips it) and
   # how many seconds before it can be cast again (0.5-3600). The wait shows as the sweep over
   # the wand in the hotbar. Grow's cooldown is long on purpose: it is a treat, not a farm
@@ -3504,7 +3505,7 @@ wand:
       enabled: true           # a trail of stars along where you point (known from the start)
       cooldown_seconds: 1
     bubbles:
-      enabled: true           # bubbles that float up and pop (known from the start)
+      enabled: true           # bubbles that float up and pop, and wash other spells off (known from the start)
       cooldown_seconds: 2
     bloom:
       enabled: true           # flowers come up on the grass for a little while, and fade (never real blocks)

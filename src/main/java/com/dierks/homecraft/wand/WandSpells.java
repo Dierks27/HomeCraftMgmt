@@ -108,6 +108,8 @@ final class WandSpells {
     private final WandEffects fx;
     /** The blocks a Bloom flower stands on now (so a second cast doesn't plant one inside another). */
     private final Set<Long> blooming = new HashSet<>();
+    /** The Blooms that stand now. */
+    private final List<Bed> beds = new ArrayList<>();
     /** Each caster's one rainbow: a new one takes the old one's place, so they never pile up. */
     private final java.util.Map<java.util.UUID, Object> bows = new java.util.HashMap<>();
 
@@ -117,8 +119,19 @@ final class WandSpells {
         this.fx = fx;
     }
 
+    /** One Bloom's flowers: where they are, and whether bubbles have washed them off. */
+    private static final class Bed {
+        final Location middle;
+        boolean washed;
+
+        Bed(Location middle) {
+            this.middle = middle;
+        }
+    }
+
     void clear() {
         blooming.clear();
+        beds.clear();
         bows.clear();
     }
 
@@ -284,7 +297,9 @@ final class WandSpells {
 
     private Outcome bubbles(Player p, Aim aim) {
         World w = p.getWorld();
-        Location from = aim.target() != null || aim.eye().distance(aim.point()) < 5 ? aim.point().clone()
+        LivingEntity washed = wand.settings().bubblesWash() ? wash(p, aim) : null;
+        Location from = washed != null ? washed.getLocation().add(0, washed.getHeight() * 0.6, 0)
+                : aim.target() != null || aim.eye().distance(aim.point()) < 5 ? aim.point().clone()
                 : aim.eye().clone().add(aim.dir().clone().multiply(4));
         w.playSound(from, Sound.BLOCK_BUBBLE_COLUMN_UPWARDS_AMBIENT, 0.7f, 1.6f);
         w.spawnParticle(Particle.BUBBLE_POP, from, 12, 0.5, 0.4, 0.5, 0.02);
@@ -348,6 +363,74 @@ final class WandSpells {
         return Outcome.DONE;
     }
 
+    /** Whether the bubbles of {@code p} may wash something off {@code e}. */
+    boolean mayWash(Player p, Entity e) {
+        return wand.settings().bubblesWash() && !fx.wash().on(e).isEmpty()
+                && WashRules.may(e instanceof Player, wand.canBuild(p, e.getLocation()), builder(p));
+    }
+
+    /**
+     * Whatever spell is where she points is washed off: who she points at or just beside, whoever with a spell on them
+     * stands right next to that one, she herself when she points at nobody, and Bloom's flowers and the wand's snow on the
+     * ground she looks at. @return who the bubbles are for, or null
+     */
+    private LivingEntity wash(Player p, Aim aim) {
+        LivingEntity meant = mayWash(p, aim.target()) ? aim.target() : enchanted(p, aim);
+        if (meant == null) {
+            if (aim.ground() != null) {
+                rinse(p, aim);
+            }
+            if (!WashRules.herself(mayWash(p, p), aim.target() != null)) {
+                return null;
+            }
+            meant = p;
+        }
+        List<LivingEntity> all = new ArrayList<>(List.of(meant));
+        for (Entity e : meant.getNearbyEntities(WashRules.BESIDE, WashRules.BESIDE, WashRules.BESIDE)) {
+            if (e != p && all.size() < WashRules.MOST && e instanceof LivingEntity l && mayWash(p, l)) {
+                all.add(l);
+            }
+        }
+        all.forEach(fx.wash()::wash);
+        return meant;
+    }
+
+    /** The one with a spell on it that she points nearly at: what her bubbles are for. */
+    private LivingEntity enchanted(Player p, Aim aim) {
+        Vector eye = aim.eye().toVector();
+        LivingEntity best = null;
+        double least = 1;
+        for (Entity e : p.getNearbyEntities(REACH, REACH, REACH)) {
+            if (!(e instanceof LivingEntity l) || fx.wash().on(e).isEmpty()) {
+                continue;
+            }
+            Vector to = e.getBoundingBox().getCenter().subtract(eye);
+            double along = to.dot(aim.dir());
+            if (along < 0.2 || along > REACH) {
+                continue;
+            }
+            double off = Math.max(0, to.subtract(aim.dir().clone().multiply(along)).length() - e.getWidth() / 2)
+                    / WashRules.near(along);
+            if (off < least && p.hasLineOfSight(e) && mayWash(p, e)) {
+                least = off;
+                best = l;
+            }
+        }
+        return best;
+    }
+
+    /** The bubbles come down on the ground she looks at: magic flowers fold up, and the wand's snow melts. */
+    private void rinse(Player p, Aim aim) {
+        for (Bed bed : beds) {
+            if (!bed.washed && bed.middle.getWorld().equals(p.getWorld()) && bed.middle.distance(aim.point()) < 3.2) {
+                bed.washed = true;
+            }
+        }
+        if (plugin.angels() != null) {
+            plugin.angels().rinsed(p, aim.ground());
+        }
+    }
+
     // ---- Bloom -------------------------------------------------------------------------------------------------------
 
     private static long key(Block b) {
@@ -404,10 +487,24 @@ final class WandSpells {
         chime(centre, 1.5f);
         w.spawnParticle(Particle.CHERRY_LEAVES, centre.clone().add(0, 1.2, 0), 24, 1.6, 0.5, 1.6, 0.0);
         w.spawnParticle(Particle.HAPPY_VILLAGER, centre, 14, 1.6, 0.3, 1.6, 0.0);
+        Bed bed = new Bed(centre);
+        beds.add(bed);
         fx.add(new Running() {
+            int end = life;
+
             @Override
             public boolean tick(int beat) {
-                if (beat == 2 || beat == life - 12) {
+                if (bed.washed && beat > 12 && beat < end - 32) {
+                    end = beat + 32; // when the bubbles have come down on them
+                    w.playSound(centre, Sound.ENTITY_GENERIC_SPLASH, 0.4f, 1.6f);
+                }
+                if (beat == end - 12 && bed.washed) {
+                    for (BlockDisplay d : flowers) {
+                        w.spawnParticle(Particle.BUBBLE_POP, d.getLocation().add(0.5, 0.5, 0.5), 6, 0.2, 0.25, 0.2, 0.02);
+                    }
+                    w.playSound(centre, Sound.BLOCK_BUBBLE_COLUMN_BUBBLE_POP, 0.9f, 1.3f);
+                }
+                if (beat == 2 || beat == end - 12) {
                     boolean up = beat == 2;
                     for (int i = 0; i < flowers.size(); i++) {
                         BlockDisplay d = flowers.get(i);
@@ -416,11 +513,12 @@ final class WandSpells {
                         d.setTransformation(flowerAt(up ? sizes.get(i) : 0.02f));
                     }
                 }
-                return beat < life;
+                return beat < end;
             }
 
             @Override
             public void end() {
+                beds.remove(bed);
                 for (BlockDisplay d : flowers) {
                     fx.remove(d);
                 }
@@ -624,6 +722,7 @@ final class WandSpells {
         PotionEffect have = p.getPotionEffect(PotionEffectType.SLOW_FALLING);
         if (have == null || have.getDuration() < ticks) {
             p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, ticks, 0, true, false, true));
+            fx.feather(p, System.currentTimeMillis() + ticks * 50L);
         }
         // however the fall ends (the feather wearing off a block too soon), this float's landing is a soft one
         fx.floated(p, System.currentTimeMillis() + ticks * 50L + 15_000L);

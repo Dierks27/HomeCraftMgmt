@@ -598,6 +598,11 @@ spell or costume hurts anyone, breaks a block or helps in a game.
   Tiny, Giant and [Dance](#the-dance-spell--wand-one-animal-and-it-dances). The first two and Dance are known from the
   start. The **Spell School** (the purple book in the wheel) teaches the others one at a time, each for a small task shown
   in pictures.
+- **Bubbles wash spells off.** On a Rainbow Sheep foam grows, the colours run down into a puddle and it shakes itself dry. A
+  dancing animal bows and stops, Tiny and Giant (an animal, somebody else, or you yourself with nobody in front of you) go
+  back to the right size, and a Float ends in a pillow of foam. Magic flowers fold up, and the wand's snow melts unless an
+  angel lies in it. Pointing nearly at it is enough. An animal is only washed where you could build, as with the spells
+  themselves. Dyed unicorn wings stay. `wand.bubbles_wash: false` makes bubbles only bubbles again.
 - A wand is never lost: it stays with you through a death, and one on the ground doesn't vanish or burn. It rests at
   home: it does nothing in the Clubhouse, the Hub and the games.
 - **The Wardrobe.** `/hcm wardrobe`, or tap the tall gold mirror in the Clubhouse's Foyer. Every crown, dress, pair of

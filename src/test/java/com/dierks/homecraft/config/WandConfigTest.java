@@ -75,6 +75,7 @@ class WandConfigTest {
                   size_seconds: 45
                   float_seconds: 10
                   dance_seconds: 20
+                  bubbles_wash: false
                   spells:
                     grow: {enabled: true, cooldown_seconds: 120}
                     giant: {enabled: false}
@@ -89,6 +90,8 @@ class WandConfigTest {
         assertEquals(45, wand.sizeSeconds());
         assertEquals(10, wand.floatSeconds());
         assertEquals(20, wand.danceSeconds());
+        assertFalse(wand.bubblesWash());
+        assertTrue(Wand.DEFAULTS.bubblesWash());
         assertEquals(120_000, wand.cooldownMs(Spell.GROW));
         assertFalse(wand.on(Spell.GIANT));
         assertEquals(5_000, wand.cooldownMs(Spell.GIANT), "its cooldown stays the shipped one");
@@ -153,7 +156,7 @@ class WandConfigTest {
         assertFalse(shipped.inWorld(null, economy));
         assertTrue(shipped.inWorld("anywhere", List.of()), "nothing named anywhere: every world");
         assertTrue(shipped.inWorld("anywhere", null));
-        Wand named = new Wand(true, List.of("lilahs_world"), 12, 60, 30, 6, 16, true, null);
+        Wand named = new Wand(true, List.of("lilahs_world"), 12, 60, 30, 6, 16, true, true, null);
         assertTrue(named.inWorld("Lilahs_World", economy));
         assertFalse(named.inWorld("world", economy), "named: only those");
         for (Spell s : Spell.values()) {

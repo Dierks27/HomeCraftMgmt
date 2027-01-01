@@ -203,7 +203,7 @@ final class ParlorFootball {
         if (!w.isChunkLoaded(v[0] >> 4, v[2] >> 4) || !w.isChunkLoaded(v[3] >> 4, v[5] >> 4)) {
             return null;
         }
-        return new TvStage(club.plugin(), e -> WorldEntities.tag(e, club, null), wall(w, v));
+        return new TvStage(club.plugin(), e -> WorldEntities.tag(e, club, null), this::hasPack, wall(w, v));
     }
 
     /** The wall's face looks west into the room ({@link ClubhousePlanner#videoWall}). */

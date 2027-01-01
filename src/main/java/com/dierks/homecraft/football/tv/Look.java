@@ -44,8 +44,13 @@ public sealed interface Look {
     record Part(String letters, int rgb, boolean before) {
     }
 
-    /** Written words; {@code ground} is the colour behind them, 0xAARRGGBB, or 0 for none. */
-    record Words(String text, int rgb, int ground, boolean bold) implements Look {
+    /** Dark glass over the picture for words to be read on; the slot says its size, as for a plain one. */
+    enum Glass implements Look {
+        DARK
+    }
+
+    /** Written words; {@code ground} is the colour behind them, 0xAARRGGBB, or 0 for none; {@code shadow}: to be read on anything. */
+    record Words(String text, int rgb, int ground, boolean shadow) implements Look {
     }
 
     /**

@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
  * the other and each part in its own colour, is told by {@link #footballer}: his shadow, what always has the same colour (skin,
  * gloves, shoes, a dark rim, the ball when he has it), shirt, trousers, trimmings, his number, and his head as letters of its own, so
  * that he can look where he doesn't run. No team's logo anywhere. Nothing is painted half see-through: the game lets a letter
- * hide what is behind it even where it is glass, and the black wall would show.
+ * hide what is behind it even where it is glass, and the black wall would show. What is to be seen through is an item ({@link #glassId}).
  *
  * <p>In the pack: {@code assets/hcm/font/football.json} and {@code textures/font/football_<sheet>.png}; the owner's drop-in
  * may bring a PNG at the same path. Pure: no server.
@@ -446,7 +446,33 @@ public final class FootballArt {
         }
         font.append("}}\n]}\n");
         out.put("assets/" + ClubModels.NS + "/font/" + FONT + ".json", font.toString().getBytes(StandardCharsets.UTF_8));
+        glass(out);
         return out;
+    }
+
+    /** The dark glass under what one reads comes in so many steps, each darker than the one before. */
+    public static final int GLASS = 3;
+    /** How dark the last one is, of 255: white words are read on it in the snow too, and the men are seen through it. */
+    private static final int DARK = 158;
+
+    /** {@code hcm:football_glass_<step>}, from 1 to {@link #GLASS}. */
+    public static String glassId(int step) {
+        return ClubModels.NS + ":football_glass_" + step;
+    }
+
+    /** Plain panes of one colour: a flat item, its one face to the front. */
+    private static void glass(Map<String, byte[]> out) {
+        for (int step = 1; step <= GLASS; step++) {
+            String name = "football_glass_" + step;
+            int[] px = new int[16 * 16];
+            java.util.Arrays.fill(px, DARK * step / GLASS << 24 | 0x07090C);
+            out.put("assets/" + ClubModels.NS + "/textures/block/football/glass_" + step + ".png", DressArt.png(px, 16, 16));
+            out.put(ClubModels.itemPath(name), ("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"" + ClubModels.NS + ":item/placeholder/" + name + "\"}}\n")
+                    .getBytes(StandardCharsets.UTF_8));
+            out.put(ClubModels.placeholderModelPath(name), ("{\"textures\":{\"glass\":\"" + ClubModels.NS + ":block/football/glass_" + step + "\",\"particle\":\"" + ClubModels.NS
+                    + ":block/football/glass_" + step + "\"},\"elements\":[{\"from\":[0,0,8],\"to\":[16,16,8],\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],"
+                    + "\"texture\":\"#glass\"}}}]}\n").getBytes(StandardCharsets.UTF_8));
+        }
     }
 
     private static void provider(StringBuilder font, String sheet, int ascent, int height, int first, int columns, int rows) {

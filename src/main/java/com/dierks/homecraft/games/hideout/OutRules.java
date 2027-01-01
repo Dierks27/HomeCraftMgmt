@@ -23,7 +23,7 @@ final class OutRules {
     static final long SET_OFF_MS = 5_000;
     /** A click towards a hider one sees finds them from so far (blocks), and may miss them by so much. */
     static final double POINT = 8;
-    static final double POINT_MISS = 0.6;
+    static final double POINT_MISS = 0.8;
     /** Whoever hides so near the looker (blocks) is shown to run: first so long (s) into the count, then every so often. */
     static final double TOO_NEAR = 8;
     static final int RUN_AFTER = 8;

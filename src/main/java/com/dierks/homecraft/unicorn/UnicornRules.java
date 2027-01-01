@@ -54,7 +54,9 @@ public final class UnicornRules {
         NOT_YOURS("You don't have a unicorn yet."),
         NOT_NOW("Not right now."),
         /** In a game, the castle, the Clubhouse, or a world that isn't one of the unicorn's. */
-        AT_HOME("Your unicorn is at home! Play your flute there.");
+        AT_HOME("Your unicorn is at home! Play your flute there."),
+        /** In the middle of Hide and Seek, or in a game in one of the unicorn's own worlds: they are at home already. */
+        PLAYING("First we play! Your unicorn waits.");
 
         private final String words;
 
@@ -75,12 +77,13 @@ public final class UnicornRules {
      * @param dead          they are dead
      * @param spectator     they are in spectator mode
      * @param inSession     they are in a world game (a race, the Clubhouse, the Hub)
+     * @param inRound       they are in a round of Hide and Seek, outside or in the Clubhouse
      * @param homeFromGames no session and nothing sending them back
      * @param gamesWorld    they stand in a Games world
      * @param worldAllowed  the world is one of the unicorn's ({@code unicorn.worlds}; empty: the economy's)
      */
     public static No refusal(boolean enabled, boolean owns, boolean dead, boolean spectator, boolean inSession,
-                             boolean homeFromGames, boolean gamesWorld, boolean worldAllowed) {
+                             boolean inRound, boolean homeFromGames, boolean gamesWorld, boolean worldAllowed) {
         if (!enabled) {
             return No.RESTING;
         }
@@ -89,6 +92,9 @@ public final class UnicornRules {
         }
         if (dead || spectator) {
             return No.NOT_NOW;
+        }
+        if (inRound || inSession && !gamesWorld && worldAllowed) {
+            return No.PLAYING;
         }
         if (inSession || !homeFromGames || gamesWorld || !worldAllowed) {
             return No.AT_HOME;

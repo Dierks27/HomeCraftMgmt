@@ -33,23 +33,31 @@ class UnicornRulesTest {
      */
     @Test
     void whereAUnicornMayBeCalled() {
-        assertNull(UnicornRules.refusal(true, true, false, false, false, true, false, true), "at home, hers");
-        assertNotNull(UnicornRules.refusal(false, true, false, false, false, true, false, true), "switched off");
-        assertNotNull(UnicornRules.refusal(true, false, false, false, false, true, false, true), "not hers yet");
-        assertNotNull(UnicornRules.refusal(true, true, true, false, false, true, false, true), "dead");
-        assertNotNull(UnicornRules.refusal(true, true, false, true, false, true, false, true), "spectating");
-        assertEquals(No.AT_HOME, UnicornRules.refusal(true, true, false, false, true, false, true, true),
+        assertNull(UnicornRules.refusal(true, true, false, false, false, false, true, false, true), "at home, hers");
+        assertNotNull(UnicornRules.refusal(false, true, false, false, false, false, true, false, true), "switched off");
+        assertNotNull(UnicornRules.refusal(true, false, false, false, false, false, true, false, true), "not hers yet");
+        assertNotNull(UnicornRules.refusal(true, true, true, false, false, false, true, false, true), "dead");
+        assertNotNull(UnicornRules.refusal(true, true, false, true, false, false, true, false, true), "spectating");
+        assertEquals(No.AT_HOME, UnicornRules.refusal(true, true, false, false, true, false, false, true, true),
                 "in a running HCM game");
-        assertEquals(No.AT_HOME, UnicornRules.refusal(true, true, false, false, false, false, false, true),
+        assertEquals(No.AT_HOME, UnicornRules.refusal(true, true, false, false, false, false, false, false, true),
                 "on the way back from a game");
-        assertEquals(No.AT_HOME, UnicornRules.refusal(true, true, false, false, false, true, true, true),
+        assertEquals(No.AT_HOME, UnicornRules.refusal(true, true, false, false, false, false, true, true, true),
                 "standing in a Games world with no session");
-        assertEquals(No.AT_HOME, UnicornRules.refusal(true, true, false, false, false, true, false, false),
+        assertEquals(No.AT_HOME, UnicornRules.refusal(true, true, false, false, false, false, true, false, false),
                 "not one of the unicorn's worlds");
         assertEquals("Your unicorn is at home! Play your flute there.", No.AT_HOME.words());
+        // in Hide and Seek outside she is at home already, and in the Clubhouse the round comes first too
+        assertEquals(No.PLAYING, UnicornRules.refusal(true, true, false, false, false, true, true, false, true),
+                "in a round outside");
+        assertEquals(No.PLAYING, UnicornRules.refusal(true, true, false, false, true, true, false, true, true),
+                "in a round in the Clubhouse");
+        assertEquals(No.PLAYING, UnicornRules.refusal(true, true, false, false, true, false, false, false, true),
+                "on a race track in her own world");
+        assertFalse(No.PLAYING.words().contains("home"));
         // the first reason that applies is the one she is told
-        assertEquals(UnicornRules.refusal(false, false, true, true, true, false, true, false),
-                UnicornRules.refusal(false, true, false, false, false, true, false, true));
+        assertEquals(UnicornRules.refusal(false, false, true, true, true, false, false, true, false),
+                UnicornRules.refusal(false, true, false, false, false, false, true, false, true));
     }
 
     /** A new horse has seven to fifteen hearts of its own: with seven, one that nothing hurts looked hurt to its rider. */
@@ -201,7 +209,7 @@ class UnicornRulesTest {
     @Test
     void aPlayerWithoutThePermissionIsAsIfTheUnicornsWereOff() {
         // UnicornService hands "the switch and her permission" to both rules as their first word
-        assertNotNull(UnicornRules.refusal(false, true, false, false, false, true, false, true));
+        assertNotNull(UnicornRules.refusal(false, true, false, false, false, false, true, false, true));
         assertNotNull(UnicornRules.sentAway(false, true, false, false, true, true, 0, true), "even while ridden");
     }
 

@@ -78,7 +78,7 @@ public final class Hank {
     /** The call comes with the ball over the line. */
     static final double CALL = 0.15;
     /** And so long after it there may be a word about the long way: the roar has come down, and they walk up for the try. */
-    static final double WAY = 4.25;
+    static final double WAY = 4.45;
     /** A whistle is for the really big ones, and not again for so many plays. */
     private static final int WHISTLES_APART = 12;
     /** From so far on it is worth a whistle; a kickoff brought back is only then worth a word at all. */

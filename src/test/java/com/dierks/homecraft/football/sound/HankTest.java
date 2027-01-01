@@ -213,7 +213,7 @@ class HankTest {
                     } else if (k == Kind.TD_BIG) {
                         double line = Evenings.cue(h.show(), Cue.What.TOUCHDOWN);
                         double snap = h.show().cues().stream().filter(c -> c.what() == Cue.What.SNAP && c.t() > line).mapToDouble(Cue::t).findFirst().orElse(1000);
-                        assertTrue(s.speaks() > line + 3.5 && s.speaks() < line + 4.3 && s.end() < snap + 0.01, "before they kick, and nothing after it: " + s);
+                        assertTrue(s.speaks() > line + 3.5 && s.speaks() < line + 4.5 && s.end() < snap + 0.01, "before they kick, and nothing after it: " + s);
                     } else {
                         assertTrue(s.at() >= Hank.over(h.show()) + 0.69, "before one has seen it: " + s + " in " + h.play().text());
                     }

@@ -52,7 +52,13 @@ public interface Deck {
     boolean from(String play);
 
     /** As it is now, two plays back; a finished game: to where he was before he went back. */
-    boolean live();
+    boolean goLive();
+
+    /** How many scores were played while nobody was in the room, or before he came in; who scored is not told. */
+    int missed();
+
+    /** Those scores one after the other, and then live. */
+    boolean seeMissed();
 
     /** Stop or go on. A live game that was stopped is behind by choice afterwards. */
     boolean pause(boolean stop);

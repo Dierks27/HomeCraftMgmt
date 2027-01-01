@@ -1664,6 +1664,9 @@ public final class HomeCraftManagement extends JavaPlugin {
             ShippedComments.refresh(c, com.dierks.homecraft.games.gen.DroppersMigration.REVISION);
         }
         if (from < CONFIG_REVISION) {
+            if (c.get("games.clubhouse.max_minutes", null) instanceof Number old && old.intValue() == 30) {
+                c.set("games.clubhouse.max_minutes", 0); // no limit since 0.85.1; in a file of this revision 30 is only read so
+            }
             c.set("config_revision", CONFIG_REVISION);
             log.add("Config migration: config_revision " + from + " → " + CONFIG_REVISION + ".");
         }

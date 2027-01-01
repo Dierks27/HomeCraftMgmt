@@ -4,6 +4,7 @@ import com.dierks.homecraft.football.Play;
 import com.dierks.homecraft.football.Play.Kind;
 import com.dierks.homecraft.football.Play.Side;
 import com.dierks.homecraft.football.feed.Tape;
+import com.dierks.homecraft.football.feed.Team;
 import com.dierks.homecraft.football.show.Cue;
 import com.dierks.homecraft.football.show.Show;
 
@@ -12,6 +13,8 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * When Hank "Whistle" Dugan opens his mouth, and what comes out. Only on big plays, when they come into the red zone, on
@@ -74,6 +77,8 @@ public final class Hank {
     static final double BREATH = 0.6;
     /** The call comes with the ball over the line. */
     static final double CALL = 0.15;
+    /** And so long after it there may be a word about the long way: the roar has come down, and they walk up for the try. */
+    static final double WAY = 4.45;
     /** A whistle is for the really big ones, and not again for so many plays. */
     private static final int WHISTLES_APART = 12;
     /** From so far on it is worth a whistle; a kickoff brought back is only then worth a word at all. */
@@ -81,9 +86,9 @@ public final class Hank {
     /** Inside so many yards of the goal line they are in the red zone. */
     static final double RED = 20;
 
-    /** A thought is not said twice in an evening, however long that is; what he says of a play not twice in a game, and more. */
+    /** Nothing but the short calls is said twice in an evening, however long that is. */
     private static final int TONIGHT = Integer.MAX_VALUE;
-    static final int LONG_AGO = 200;
+    private static final int CALLS_APART = 100;
 
     /** How much something is worth a word: a thought when it is quiet, a big play, and what he may not miss. */
     private enum Worth { THOUGHT, BIG, ALWAYS }
@@ -138,7 +143,11 @@ public final class Hank {
                 double over = p.kind().acted() ? over(show) + AFTER : from + 0.6;
                 double roar = last(t, i) && p.homeScore() > p.awayScore() ? over(show) + Crowd.WON : p.td() != Side.NONE ? Double.NaN : Crowd.roarAt(t, i, show);
                 over = Double.isNaN(roar) ? over : Math.max(over, roar + ROAR);
-                add(out, word(e, idea, p), over, whistle);
+                Clip word = word(e, idea, p);
+                if (idea.kind == Clip.Kind.TD_BIG && word != null && !Double.isNaN(line)) {
+                    over = Math.min(line + WAY, tries(show) - word.seconds()) - (whistle ? WHISTLE : 0);
+                }
+                add(out, word, over, whistle);
             }
         }
         return out;
@@ -181,8 +190,8 @@ public final class Hank {
 
     /** So close to the goal there are few lines: when they are used up, a long way there is a big play all the same. */
     private Clip word(Evening e, Idea idea, Play p) {
-        Clip c = e.pick(clips.get(idea.kind), p.id(), idea.worth == Worth.THOUGHT ? TONIGHT : LONG_AGO);
-        return c == null && idea.far ? e.pick(clips.get(Clip.Kind.GAIN), p.id(), LONG_AGO) : c;
+        Clip c = e.pick(clips.get(idea.kind), p.id(), TONIGHT);
+        return c == null && idea.far ? e.pick(clips.get(Clip.Kind.GAIN), p.id(), TONIGHT) : c;
     }
 
     /** The first one of the list is the one they love: every other evening it is that. */
@@ -219,7 +228,7 @@ public final class Hank {
     private Clip call(Evening e, Play p, String team, int n) {
         String id = "td_" + team.toLowerCase(Locale.ROOT);
         Clip named = clips.get(Clip.Kind.TEAM).stream().filter(c -> c.id().equals(id)).findFirst().orElse(null);
-        Clip any = n % 2 == 1 && named != null ? null : e.pick(clips.get(Clip.Kind.TD_ANY), p.id(), 100);
+        Clip any = n % 2 == 1 && named != null ? null : e.pick(clips.get(Clip.Kind.TD_ANY), p.id(), CALLS_APART);
         return any != null ? any : named;
     }
 
@@ -236,7 +245,7 @@ public final class Hank {
             return big;
         }
         boolean tense = p.quarter() > 4 || p.quarter() == 4 && seconds(p) <= 120 && gap(p) <= 8;
-        return p.td() != Side.NONE || tense || p.kind() == Kind.PERIOD || Crowd.big(t, i) || hurt(t, i, 4) ? null : THOUGHT;
+        return p.td() != Side.NONE || tense || p.kind() == Kind.PERIOD || Crowd.big(t, i) || flagged(t, p) || hurt(t, i, 4) ? null : THOUGHT;
     }
 
     /** Somebody lies on the grass, or did so a moment ago: nobody jokes. */
@@ -258,7 +267,8 @@ public final class Hank {
         Play p = t.plays().get(i);
         double gain = gain(p);
         if (p.td() != Side.NONE) {
-            return gain >= HUGE ? new Idea(Clip.Kind.TD_BIG, Worth.ALWAYS, true, false) : null; // he called it
+            double beyond = Math.max(0, Math.max(-p.x1(), p.x1() - 100)); // the scorers count to the goal line
+            return gain - beyond >= HUGE ? new Idea(Clip.Kind.TD_BIG, Worth.ALWAYS, true, false) : null; // he called it
         }
         if (p.safety()) {
             return always(Clip.Kind.SAFETY);
@@ -273,17 +283,41 @@ public final class Hank {
         if (p.turnover() && (text.contains("fumble") || text.contains("muff"))) {
             return always(Clip.Kind.FUMBLE);
         }
-        if (text.contains("turnover on downs")) {
+        if (downs(p)) {
             return always(Clip.Kind.DOWNS);
         }
         if (p.kind() == Kind.FUMBLE) {
             return null; // lost for a moment, and got it back
+        }
+        if (flagged(t, p)) {
+            return null; // it may not have been worth a yard in the end
         }
         if (gain >= HUGE) {
             return new Idea(Clip.Kind.LONG, Worth.BIG, true, false);
         }
         boolean far = gain >= talk.big && p.kind() != Kind.KICKOFF; // every kickoff is brought back some twenty yards
         return redZone(t, i) ? new Idea(Clip.Kind.RED_ZONE, Worth.BIG, false, far) : far ? new Idea(Clip.Kind.GAIN, Worth.BIG, false, false) : null;
+    }
+
+    /** They had to do it on fourth down, and did not. */
+    public static boolean downs(Play p) {
+        return p.text().toLowerCase(Locale.ROOT).contains("turnover on downs");
+    }
+
+    /** A flag on those who ran with it that counts: nobody cheers for yards they may have to give back. */
+    public static boolean flagged(Tape t, Play p) {
+        Team ran = p.offense() == Side.NONE ? null : t.team(p.kind() == Kind.KICKOFF || p.kind() == Kind.PUNT ? p.offense().other() : p.offense());
+        if (ran == null || !p.text().contains("Penalty on ")) {
+            return false;
+        }
+        Matcher m = Pattern.compile("Penalty on the " + Pattern.quote(ran.name()) + "\\b[^:]*:([^:]*)").matcher(p.text());
+        while (m.find()) {
+            String how = m.group(1).split("\\.")[0];
+            if (!how.contains("declined") && !how.contains("offsetting")) {
+                return true;
+            }
+        }
+        return p.text().contains("does not count");
     }
 
     /** With this play they come inside the other side's twenty, for the first time since they have the ball. */
@@ -338,7 +372,7 @@ public final class Hank {
     }
 
     /** Yards won by whoever ran with it at the end, as far as one saw him run: from the snap, the catch of a kick or the pick. */
-    static double gain(Play p) {
+    public static double gain(Play p) {
         return switch (p.kind()) {
             case RUN, PASS, SACK -> (p.x1() - p.x0()) * p.offense().way();
             case KICKOFF, PUNT, INTERCEPTION -> Double.isNaN(p.xc()) || p.recovered() == p.offense() ? 0 : (p.x1() - p.xc()) * -p.offense().way();
@@ -347,12 +381,12 @@ public final class Hank {
         };
     }
 
-    static int gap(Play p) {
+    public static int gap(Play p) {
         return Math.abs(p.homeScore() - p.awayScore());
     }
 
     /** Left on the clock. */
-    static int seconds(Play p) {
+    public static int seconds(Play p) {
         String[] c = p.clock().split(":");
         try {
             return c.length < 2 ? 900 : (c[0].isEmpty() ? 0 : Integer.parseInt(c[0]) * 60) + (int) Double.parseDouble(c[1]);
@@ -368,6 +402,12 @@ public final class Hank {
             }
         }
         return Double.NaN;
+    }
+
+    /** When the ball is snapped for the try; never, when there is none to see. */
+    private static double tries(Show show) {
+        return show.extraAt() < 0 ? Double.POSITIVE_INFINITY : show.cues().stream().filter(c -> c.what() == Cue.What.SNAP && c.t() > show.extraAt())
+                .mapToDouble(Cue::t).findFirst().orElse(Double.POSITIVE_INFINITY);
     }
 
     /** When all of it has been seen, the extra point too. */

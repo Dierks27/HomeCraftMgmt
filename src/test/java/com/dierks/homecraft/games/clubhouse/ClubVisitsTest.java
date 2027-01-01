@@ -29,6 +29,15 @@ class ClubVisitsTest {
     }
 
     @Test
+    void withoutALimitNobodyIsSentHome() {
+        ClubVisits v = new ClubVisits();
+        v.enter(ava, "Ava", ClubVisits.Kind.VISIT, 0);
+        for (long t = 0; t <= 300 * MIN; t += 10 * MIN) {
+            assertEquals(List.of(), v.second(t, 0, id -> false, false), "five hours in the armchair");
+        }
+    }
+
+    @Test
     void maxMinutesWithAWarningAMinuteBefore() {
         ClubVisits v = new ClubVisits();
         v.enter(ava, "Ava", ClubVisits.Kind.VISIT, 0);

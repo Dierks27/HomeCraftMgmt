@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -39,7 +40,7 @@ import java.util.zip.GZIPInputStream;
  *
  * <p>Nobody watching: the clock stands still, the screen is taken down and it is silent.
  */
-public final class FootballTv {
+public final class FootballTv implements Deck {
 
     /** The picture is drawn every so many ticks, and glides a tick longer, so that a late one is not seen. */
     static final int EVERY = 2;
@@ -221,6 +222,108 @@ public final class FootballTv {
         return live;
     }
 
+    // ---- the buttons -------------------------------------------------------------------------------------------------
+
+    @Override
+    public void start(String game, Start where, String play, ZoneId zone, Consumer<String> tell) {
+        watch(game, zone, false, "", tell);
+        if (live != null) {
+            live.start(where, play);
+        }
+    }
+
+    @Override
+    public boolean back(By by, int minutes) {
+        return live == null ? by == By.PLAY && step(-1, tell) : went(live.back(by, minutes));
+    }
+
+    @Override
+    public boolean forward(By by, int minutes) {
+        return live == null ? by == By.PLAY && step(1, tell) : went(live.forward(by, minutes));
+    }
+
+    @Override
+    public boolean from(String play) {
+        return live != null && went(live.from(play));
+    }
+
+    @Override
+    public boolean goLive() {
+        return live != null && went(live.live());
+    }
+
+    @Override
+    public int missed() {
+        return live == null ? 0 : live.missed();
+    }
+
+    @Override
+    public boolean seeMissed() {
+        return live != null && went(live.seeMissed());
+    }
+
+    /** What sounds of the play he left is over. */
+    private boolean went(boolean yes) {
+        if (yes) {
+            sounds.cut();
+        }
+        return yes;
+    }
+
+    @Override
+    public boolean pause(boolean stop) {
+        if (live == null || live.paused() == stop) {
+            return false;
+        }
+        live.pause(stop);
+        return live.paused() == stop;
+    }
+
+    @Override
+    public Status status() {
+        Play p = tape == null || live != null && live.index() < 0 ? null : tape.plays().get(index);
+        boolean now = live != null && live.tape() != null;
+        return new Status(on() ? game : "", now && !live.replay() && !live.rewound(), now && live.replay(), now && live.rewound(), now ? live.behind() : 0,
+                live != null && live.paused(), p == null ? 0 : p.quarter(), p == null ? "" : p.clock());
+    }
+
+    @Override
+    public List<Mark> big() {
+        List<Mark> out = new ArrayList<>();
+        for (int i = live == null ? -1 : live.furthest(); i >= 0; i--) {
+            if (Marks.big(live.tape(), i)) {
+                out.add(Marks.mark(live.tape(), i, true));
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public List<Mark> plays(int quarter) {
+        List<Mark> out = new ArrayList<>();
+        for (int i = 0; live != null && i <= live.furthest(); i++) {
+            Play p = live.tape().plays().get(i);
+            if (p.quarter() == quarter && p.kind().acted()) {
+                out.add(Marks.mark(live.tape(), i, true));
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public FootballFeed.Answer<List<Mark>> rundown(String id) {
+        boolean on = live != null && id.equals(game) && live.tape() != null;
+        FootballFeed.Answer<Tape> a = on ? news.game() : feed().game(id);
+        Tape t = on ? live.tape() : a.value();
+        List<Mark> out = new ArrayList<>();
+        for (int i = 0; t != null && i < t.plays().size(); i++) {
+            if (Marks.big(t, i)) {
+                out.add(Marks.mark(t, i, on && i <= live.furthest()));
+            }
+        }
+        return new FootballFeed.Answer<>(t == null ? null : out, a.mood(), a.words(), a.readAt());
+    }
+
     private void leave() {
         if (live == null) {
             return;
@@ -251,7 +354,8 @@ public final class FootballTv {
     /** The play after (1) or before (-1) the one that is on; only those with players in it, and timeouts and quarter breaks. */
     public boolean step(int by, Consumer<String> tell) {
         if (live != null) {
-            tell.accept(by > 0 && live.skip() ? "&aOn to the next play." : "&7It goes on by itself, there is nothing to press.");
+            boolean went = by > 0 && live.skip() || (by > 0 ? live.rewound() && forward(By.PLAY, 0) : back(By.PLAY, 0));
+            tell.accept(went ? by > 0 ? "&aOn to the next play." : "&aA play back." : "&7It goes on by itself, there is nothing to press.");
             return true;
         }
         if (tape == null) {
@@ -338,7 +442,8 @@ public final class FootballTv {
             silence();
             return;
         }
-        if (stage != null && !stage.alive()) {
+        boolean lost = stage != null && !stage.alive(); // somebody took the screen away: the play goes on where it was
+        if (lost) {
             down();
         }
         if (stage == null) {
@@ -348,16 +453,17 @@ public final class FootballTv {
                 return;
             }
             stage.raise(picture);
-            fresh = true;
+            fresh |= !lost;
         }
         stage.viewers(watching);
         heard = true;
         sounds.hear(watching, stage.wall());
-        if (!fresh && ++ticks < EVERY) {
+        if (!fresh && ++ticks < EVERY && !lost) {
             return;
         }
+        double gone = ticks / 20.0;
         ticks = 0;
-        boolean cut = fresh;
+        boolean cut = fresh || lost;
         if (live != null) {
             tell();
             at = live.at();
@@ -368,7 +474,7 @@ public final class FootballTv {
             picture.lively(true);
             picture.timeouts(live.timeouts());
         } else if (!fresh) {
-            at += EVERY / 20.0;
+            at += gone;
             if (at > ready.show().length() + (rests() ? BREAK : REST)) {
                 fresh = true;
                 goesOn = false;

@@ -121,8 +121,8 @@ class EventsShippedDefaultsTest {
         ClubhouseSettings club = parsed.settings(Clubhouse.SPEC);
         assertTrue(yml.getBoolean("games.clubhouse.enabled"), "config.yml: the Clubhouse is on");
         assertTrue(club.enabled(), "the Clubhouse ships ON: it builds itself in an empty box (CLUBHOUSE-SPEC §5)");
-        assertEquals(30, yml.getInt("games.clubhouse.max_minutes"), "config.yml: 30 minutes");
-        assertEquals(30, club.maxMinutes(), "a visit with nothing going lasts up to 30 minutes");
+        assertEquals(0, yml.getInt("games.clubhouse.max_minutes"), "config.yml: as long as they like");
+        assertEquals(0, club.maxMinutes(), "a visit lasts as long as they like (0.85.1)");
         assertTrue(yml.getBoolean("games.clubhouse.party_after"), "config.yml: party_after");
         assertTrue(club.partyAfter(), "party racers come back to the Clubhouse after the race");
         assertTrue(yml.getBoolean("games.clubhouse.race_night_after"), "config.yml: race_night_after");

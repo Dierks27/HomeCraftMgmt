@@ -38,6 +38,21 @@ class EveningTest {
         assertTrue(back.shows("7", "p30"));
     }
 
+    /** One may go back a whole game after a restart: what he told then is not new to him. */
+    @Test
+    void aWholeGameIsRemembered() {
+        Evening e = Evenings.evening(Evenings.NOON);
+        for (int i = 0; i < 180; i++) {
+            e.shows("401873104", "401873104" + i * 21);
+        }
+        e.shows("7", "p0");
+        assertTrue(e.text().length() < 2000, e.text());
+        Evening back = Evening.parse(e.text());
+        assertEquals(e.text(), back.text());
+        assertFalse(back.shows("401873104", "401873104" + 21) || back.shows("7", "p0"));
+        assertTrue(back.shows("401873104", "4018731045"));
+    }
+
     @Test
     void rubbishIsAManWithoutAPast() {
         for (String s : new String[]{"", "junk", "1;2;3", "2;0;0;0;0;0;0;0;", "1;a;0;0;0;0;0;0;", "1;0;0;0;0;0;0;0;pick_1", "1;0;0;0;0;0;0;0;pick_1:x,"}) {
@@ -52,6 +67,30 @@ class EveningTest {
         assertFalse(e.watched(Evenings.NOON + Evening.APART));
         assertFalse(e.watched(Evenings.NOON + 2 * Evening.APART));
         assertTrue(e.watched(Evenings.NOON + 3 * Evening.APART + 1));
+    }
+
+    /** Cut off before one could hear it: he still has to say good evening, and all the rest is as it was. */
+    @Test
+    void whatWasCutOffIsNotSaid() {
+        Clip hello = new Clip("hello", Clip.Kind.SIGN_ON, "hello", 4);
+        Evening e = Evenings.evening(Evenings.NOON);
+        e.spoke(clip("a"), false);
+        for (int i = 0; i < 5; i++) {
+            e.shows("g", "p" + i);
+        }
+        String was = e.text();
+        assertTrue(e.fresh());
+        e.spoke(hello, true);
+        assertFalse(e.fresh());
+        e.unspoke();
+        assertEquals(was, e.text());
+        e.unspoke();
+        assertEquals(was, e.text(), "only once");
+        e.spoke(clip("a"), false);
+        e.shows("g", "p9");
+        e.unspoke();
+        assertEquals(6, e.silent());
+        assertTrue(e.text().contains("a:0,"), e.text());
     }
 
     /** What he never said comes first, then what he said longest ago; over all evenings. */

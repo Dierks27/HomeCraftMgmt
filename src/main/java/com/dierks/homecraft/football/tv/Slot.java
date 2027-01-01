@@ -13,15 +13,19 @@ public final class Slot {
     int which;
     /** Turned round on the screen by this many degrees before it is stretched. */
     double turn;
-    /** A plain one's lower left corner; the middle of the foot of all others. */
+    /** A plain one's (or a glass's) lower left corner; the middle of the foot of all others. */
     double x;
     double y;
     /** How far before the wall. */
     double deep;
-    /** A plain one's size in blocks; for all others how big their letters are, 1 being 40 points to a block. */
+    /** A plain one's (or a glass's) size in blocks; for all others how big their letters are, 1 being 40 points to a block. */
     double w = 1;
     double h = 1;
     Look look;
+
+    /** Does it come and go softly: what one reads? And is it only ever glass, never letters? */
+    boolean fades;
+    boolean glass;
 
     Slot(String name) {
         this.name = name;

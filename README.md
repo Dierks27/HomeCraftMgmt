@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.88.0-unicorn-doctor`
+- **Version:** `0.89.0-hide-anywhere`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -364,6 +364,8 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.89.0: hide anywhere.** "An outdoor hide and seek that we could play anywhere would be absolutely amazing": tap the eye on the Magic Wand's wheel and play where you stand, in the garden, the woods, in and around the house. Turns by themselves, an edge only the players see, nobody hurt and not a block touched. And in every Hide and Seek, also the Clubhouse's, nothing gives anybody away any more: names go away with the TAB plugin too, and JourneyMap goes off by itself for the round and comes back. No database change.
 
 **0.88.0: unicorn doctor.** From the owner's notes of New Year's Eve. The unicorn has a full row of hearts (it lacked one and a half), and seldom it is hungry or has a little ouch, with a picture over it of what helps. Its flute says goodbye as well. Bubbles from the wand wash every other spell off again: the rainbow sheep, the giant cow, the dance, Tiny, Giant and Float. Its folded wings lie on its saddle now: no brown pieces of it show through the feathers any more. And behind a unicorn whose wings were dyed most of the sparkles are in the wings' colour now, by night too (rainbow wings: all six), with only a few white ones between them; one that was never dyed sparkles as before. No database change.
 

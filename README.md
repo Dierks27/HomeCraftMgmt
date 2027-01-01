@@ -202,7 +202,7 @@ Play together, or `/hcm hide`), then the one big green **Go**. Everything is cho
 - **Helpers:** up to three of the Clubhouse's regulars hide too, in good spots they find in the land as it is.
 - **Everything comes back,** however a round ends: leaving, dying, going home by a command, a crash. Nobody is put anywhere but
   where they stood themselves, and nothing in a bag is ever touched. It is free: no tokens, no prize.
-- **Maps:** seen with JourneyMap 6.0 for Minecraft 26.3; another version may not listen, and then its map just stays on.
+- **Maps:** made for JourneyMap 6.0 for Minecraft 26.3; another version may not listen, and then its map just stays on.
   Xaero's maps and VoxelMap are not switched. `games.hide_outside` and `games.hide_seek` have `maps_off: false` to leave maps alone.
   Settings: `games.hide_outside:` in config.yml (sizes, times, worlds, `night_sight`).
 

@@ -21,7 +21,8 @@ import java.util.List;
  * The television picture of one play: what is where on the screen at any moment of its {@link Show}, as a broadcast shows it
  * from the side line. Grass, lines and crowd slide by under the camera ({@link Lens}) and end at the screen's edges, the
  * twenty-two stand before each other by who is nearer, the score runs along the foot, and the play's own sentence comes when
- * the play is over. Nothing of how a play ends is on the screen before that: not the score, not a name.
+ * the play is over, as closed captions do: on dark glass over the picture, which never moves or changes its size for words.
+ * Nothing of how a play ends is on the screen before that: not the score, not a name.
  *
  * <p>Pure: no server, no entities. A fixed list of {@link Slot}s, so whoever draws it needs one thing for each and moves it.
  */
@@ -113,16 +114,16 @@ public final class Picture {
     private final Slot downPlate = slot("down plate");
     private final Slot down = slot("down");
     private final Slot spot = slot("spot");
-    private final Slot band = slot("band");
-    private final Slot words = slot("words");
+    private final Slot band = glass("band");
+    private final Slot words = fading("words");
     private final Slot cardPlate = slot("card");
     private final Slot cardEdge = slot("card edge");
     private final Slot cardTitle = slot("card title");
     private final Slot cardRows = slot("card rows");
     private final Slot badgePlate = slot("badge plate");
     private final Slot badge = slot("badge");
-    private final Slot plate = slot("caption plate");
-    private final Slot caption = slot("caption");
+    private final Slot plate = glass("caption plate");
+    private final Slot caption = fading("caption");
 
     private final Team home;
     private final Team away;
@@ -155,8 +156,8 @@ public final class Picture {
     private static final double STEP = 0.05;
     /** So long after the whistle the sentence comes, seconds. */
     private static final double LOOKS = 0.6;
-    /** So long the camera takes to make room for the sentence, seconds. */
-    private static final double ROOM = 0.4;
+    /** And so long after it the strip tells of a first down. */
+    private static final double TELLS = 0.4;
     private final Frame frame = new Frame();
     private final Frame early = new Frame();
     private Card card;
@@ -178,6 +179,19 @@ public final class Picture {
     private Slot slot(String name) {
         Slot s = new Slot(name);
         all.add(s);
+        return s;
+    }
+
+    private Slot fading(String name) {
+        Slot s = slot(name);
+        s.fades = true;
+        return s;
+    }
+
+    private Slot glass(String name) {
+        Slot s = fading(name);
+        s.glass = true;
+        s.look = Look.Glass.DARK;
         return s;
     }
 
@@ -229,12 +243,13 @@ public final class Picture {
         timeouts = left;
     }
 
-    /** What the announcer says just now, or "": it is written under the picture. */
+    /** What the announcer says just now, or "": it is written over the sentence. */
     public void caption(String words) {
         if (!words.equals(saying)) {
             saying = words;
             String line = "Hank: \"" + words + "\"";
             rows = words.isEmpty() ? List.of() : Fonts.even(line, Fonts.rows(line, (WIDE - 0.6) * 40), (WIDE - 1) * 40);
+            foot = Double.NaN;
         }
     }
 
@@ -397,7 +412,7 @@ public final class Picture {
         mid = lens.middle(t);
         s = lens.yard(t);
         shownMid = lens.middle(t, LAG);
-        across = lens.across(t) * (1 - room(t) / (Lens.FAR - STRIP));
+        across = lens.across(t);
         field(t);
         marks(t);
         men(t);
@@ -420,7 +435,7 @@ public final class Picture {
         sentence(t);
         card();
         badge();
-        announcer();
+        announcer(t);
     }
 
     /** A moment of the show, and what the one who scored does with the ball after it. */
@@ -469,9 +484,9 @@ public final class Picture {
     private void field(double t) {
         double near = sy(Lens.HALF);
         across(grass, STRIP, Lens.FAR + 0.03, 0, sky.green); // a little under the line, or the black wall shows between them
-        across(nearEdge, Math.min(STRIP, near - 0.3), near, 5, sky.edge);
-        across(nearLine, near - 0.06, near, 6, sky.line);
-        across(farLine, Lens.FAR, Lens.FAR + 0.05, 6, sky.line);
+        across(nearEdge, Math.min(STRIP, near - 0.3), near, 4, sky.edge);
+        across(nearLine, near - 0.06, near, 5, sky.line);
+        across(farLine, Lens.FAR, Lens.FAR + 0.05, 5, sky.line);
         across(farEdge, Lens.FAR + 0.05, WALL, 0, sky.edge);
         across(wall, WALL, CROWD, 1, sky.wall);
         across(stand, CROWD, HIGH + 0.02, 0, 0x23272F);
@@ -536,8 +551,7 @@ public final class Picture {
             letters(crowds[Math.floorMod(ten, TENS)], ten, PEOPLE, t);
         }
         for (int i = 0; i < benches.length; i++) { // the hosts' bench, and the visitors'
-            benches[i].off();
-            letters(benches[i], i < 2 ? 3 + i : 4 + i, i < 2 ? HOSTS : GUESTS, t);
+            bench(benches[i], i < 2 ? 3 + i : 4 + i, i < 2 ? Side.HOME : Side.AWAY, t);
         }
     }
 
@@ -553,10 +567,33 @@ public final class Picture {
     // what a row of letters is
     private static final int GRASSES = 0;
     private static final int PEOPLE = 1;
-    private static final int HOSTS = 2;
-    private static final int GUESTS = 3;
 
-    /** Ten yards of small marks (or of the crowd, or a bench) round a yard line, each yard a letter, none past the screen's edge. */
+    /** Ten yards of a team's bench, men as big as those on the field. */
+    private void bench(Slot o, int ten, Side side, double t) {
+        int from = ten * 10 - 5;
+        int jump = party.cheers(side, t) ? 1 + ((int) (t * 3.4) + ten & 1) : 0;
+        double half = (WIDE / 2 + 0.125) / s;
+        List<FootballArt.Stroke> strokes = new ArrayList<>();
+        o.on = false;
+        for (FootballArt.Ink ink : FootballArt.BENCH_INKS) {
+            StringBuilder b = new StringBuilder(strokes.isEmpty() ? "" : FootballArt.BENCH_BACK);
+            for (int yard = from; yard < from + 10; yard++) {
+                boolean there = Math.abs(yard + 0.5 - shownMid) < half;
+                b.append(there ? "" + FootballArt.bench(yard, ink, jump) + FootballArt.BENCH_CLOSE : FootballArt.BENCH_EMPTY);
+                o.on |= there;
+            }
+            strokes.add(new FootballArt.Stroke(b.toString(), ink, false));
+        }
+        o.which = ten;
+        o.turn = 0;
+        o.x = sx(ten * 10);
+        o.w = o.h = s * 40 / FootballArt.BENCH_YARD;
+        o.y = Math.min(Lens.FAR + 0.05, HIGH + 0.08 - FootballArt.BENCH_UP / 160.0 * o.h); // no head over the screen's upper edge
+        o.deep = deep(6) + LAYER / 3; // before the lines: their feet may be on them
+        o.look = new Look.Bench(side == Side.HOME ? homeKit : awayKit, strokes);
+    }
+
+    /** Ten yards of small marks (or of the crowd) round a yard line, each yard a letter, none past the screen's edge. */
     private void letters(Slot o, int ten, int kind, double t) {
         boolean crowd = kind != GRASSES;
         int from = ten * 10 - 5;
@@ -566,15 +603,14 @@ public final class Picture {
         StringBuilder b = new StringBuilder();
         StringBuilder over = new StringBuilder(crowd ? String.valueOf(FootballArt.BACK_TEN) : "");
         int seen = 0;
-        int jump = crowd && kind != PEOPLE && party.cheers(kind == HOSTS ? Side.HOME : Side.AWAY, t) ? 1 + ((int) (t * 3.4) + ten & 1) : 0;
         double half = (WIDE / 2 + 0.125) / s;
         for (int yard = from; yard < from + 10; yard++) {
             boolean there = Math.abs(yard + 0.5 - shownMid) < half
                     && (crowd || yard >= -10 && yard < 110);
             if (there) {
-                b.append(kind == PEOPLE ? FootballArt.crowd(yard, up(yard, t)) : crowd ? FootballArt.bench(yard, false, jump) : yard < 0 || yard >= 100 ? FootballArt.bare(yard) : FootballArt.grass(yard)).append(FootballArt.CLOSE);
+                b.append(kind == PEOPLE ? FootballArt.crowd(yard, up(yard, t)) : yard < 0 || yard >= 100 ? FootballArt.bare(yard) : FootballArt.grass(yard)).append(FootballArt.CLOSE);
                 if (crowd) {
-                    over.append(kind == PEOPLE ? FootballArt.fans(yard, up(yard, t)) : FootballArt.bench(yard, true, jump)).append(FootballArt.CLOSE);
+                    over.append(FootballArt.fans(yard, up(yard, t))).append(FootballArt.CLOSE);
                 }
                 seen++;
             } else {
@@ -592,11 +628,7 @@ public final class Picture {
         o.turn = 0;
         o.x = sx(ten * 10);
         o.w = s * 40 / (FootballArt.YARD / 2.0);
-        if (kind == HOSTS || kind == GUESTS) {
-            o.y = Lens.FAR + 0.05;
-            o.h = o.w;
-            o.deep = deep(3);
-        } else if (crowd) {
+        if (crowd) {
             o.y = CROWD;
             o.h = (HIGH + 0.02 - o.y) * 40 / (FootballArt.CROWD_HIGH / 2.0);
             o.deep = deep(2);
@@ -605,7 +637,7 @@ public final class Picture {
             o.h = 2 * Lens.HALF * across * 40 / (FootballArt.GRASS_HIGH / 2.0);
             o.deep = deep(5);
         }
-        o.look = new Look.Drawn(b.toString(), kind == PEOPLE ? sky.stands : crowd ? 0xFFFFFF : sky.grass, over.toString(), kind == GUESTS ? awayKit.shirt() : kind == HOSTS ? homeKit.shirt() : dim(homeKit.shirt(), sky.stands), 40,
+        o.look = new Look.Drawn(b.toString(), crowd ? sky.stands : sky.grass, over.toString(), dim(homeKit.shirt(), sky.stands), 40,
                 written ? number + " 0" : "", sky.line);
     }
 
@@ -670,13 +702,13 @@ public final class Picture {
         boolean downs = play.down() > 0 && play.kind().acted() && !extra(t);
         double to = play.x0() + way * play.togo();
         if (downs) {
-            rect(scrimmage, sx(play.x0()) - 0.022, sx(play.x0()) + 0.022, near, Lens.FAR, 7, BLUE, 0);
+            rect(scrimmage, sx(play.x0()) - 0.022, sx(play.x0()) + 0.022, near, Lens.FAR, 6, BLUE, 0);
         } else {
             scrimmage.off();
         }
         boolean kick = play.kind() == Kind.PUNT || play.kind() == Kind.FIELD_GOAL; // nobody wants to come that far then
         if (downs && !kick && play.togo() > 0 && to > 0.5 && to < 99.5) {
-            rect(first, sx(to) - 0.026, sx(to) + 0.026, near, Lens.FAR, 7, YELLOW, 0);
+            rect(first, sx(to) - 0.026, sx(to) + 0.026, near, Lens.FAR, 6, YELLOW, 0);
         } else {
             first.off();
         }
@@ -1156,7 +1188,7 @@ public final class Picture {
 
     /** Is it over and a first down? */
     private boolean made(double t) {
-        return firstDown && t >= show.overAt() + ROOM && !extra(t);
+        return firstDown && t >= show.overAt() + TELLS && !extra(t);
     }
 
     private String downs(double t) {
@@ -1211,16 +1243,20 @@ public final class Picture {
         return text;
     }
 
-    /** The sentence as it stands at the foot of the picture. */
-    private record Said(String text, String rows, double size, double high) {
+    /** The sentence as it stands over the picture, and where: at its foot, or up at the far side line. */
+    private record Said(Show show, String text, String rows, double size, double half, double high, double foot) {
     }
 
     private Said said;
+    /** Round the words, blocks. */
+    private static final double EDGE = 0.07;
+    /** So much of him is seen over the sentence, or it makes way for him. */
+    private static final double SEEN_OF_HIM = 0.6;
 
     /** When it is told: when the play is over, and once more with the extra point at the very end. */
     private double since(double t) {
         // a moment after the whistle: first one sees how he goes down or out
-        return !play.kind().acted() ? Double.NEGATIVE_INFINITY : extra(t) ? show.length() - ROOM : Math.min(show.overAt() + LOOKS, Math.max(show.overAt(), shown() - 1.2));
+        return !play.kind().acted() ? Double.NEGATIVE_INFINITY : extra(t) ? show.length() - TELLS : Math.min(show.overAt() + LOOKS, Math.max(show.overAt(), shown() - 1.2));
     }
 
     private double shown() {
@@ -1233,46 +1269,74 @@ public final class Picture {
         if (show.extraAt() >= 0 && t < pointOver()) {
             text = beforeThePoint(text);
         }
-        if (said == null || !said.text.equals(text)) {
+        if (said == null || said.show != show || !said.text.equals(text)) {
             double size = 1.45;
-            List<String> rows = Fonts.rows(text, (WIDE - 0.5) * 40 / size);
-            for (double smaller : new double[]{1.2, 1.0, 0.85}) {
-                if (rows.size() * size <= (size == 1.45 ? 1.45 : 2.4)) {
+            List<String> rows = Fonts.rows(text, (WIDE - 0.6) * 40 / size);
+            for (double smaller : new double[]{1.25, 1.1, 0.95, 0.8, 0.7, 0.6, 0.5}) { // never more than two rows
+                if (rows.size() < 2 || rows.size() == 2 && size < 1.45) {
                     break;
                 }
                 size = smaller;
-                rows = Fonts.rows(text, (WIDE - 0.5) * 40 / size);
+                rows = Fonts.rows(text, (WIDE - 0.6) * 40 / size);
             }
             rows = Fonts.even(text, rows, (WIDE - 1) * 40 / size);
-            said = new Said(text, String.join("\n", rows), size, rows.size() * Fonts.ROW / 40 * size + 0.14);
+            double half = rows.stream().mapToDouble(Fonts::wide).max().orElse(0) / 80 * size + 2 * EDGE;
+            double high = rows.size() * Fonts.ROW / 40 * size + 2 * EDGE;
+            boolean up = !text.isEmpty() && hides(t, half, high);
+            said = new Said(show, text, String.join("\n", rows), size, half, high, up ? Lens.FAR - 0.06 - high : STRIP + 0.06);
         }
         return said;
     }
 
-    /**
-     * How much of the screen's foot the sentence takes (and a little for who went out over the line), blocks: the camera looks down on the field a little less then, and all
-     * of it, from side line to side line, is seen over the sentence.
-     */
-    private double room(double t) {
-        double part = Math.max(0, Math.min(1, (t - since(t)) / ROOM));
-        return part == 0 || said(t).text.isEmpty() ? 0 : (said(t).high + 0.16) * part * part * (3 - 2 * part);
+    /** Would the sentence lie over the one with the ball, or over the ball, if it stood at the foot of the picture? */
+    private boolean hides(double t, double half, double high) {
+        double from = Math.max(0, since(t));
+        double to = Math.max(from, t < shown() ? shown() - STEP : show.length());
+        for (double at = from; ; at = Math.min(to, at + 0.5)) {
+            look(at, early);
+            double yard = lens.yard(at);
+            double x = WIDE / 2 + (early.ballX - lens.middle(at)) * yard;
+            double y = Lens.FAR - (early.ballZ + Lens.HALF) * lens.across(at);
+            y = early.holder >= 0 ? y + (1 - SEEN_OF_HIM) * TALL * yard : y + early.ballY * yard;
+            if (early.officialBall < 0 && Math.abs(x - WIDE / 2) < half + 0.2 && y < STRIP + 0.06 + high) {
+                return true;
+            }
+            if (at >= to) {
+                return false;
+            }
+        }
     }
 
     private void sentence(double t) {
         Said now = said(t);
-        if (t < since(t) + ROOM * 0.75 || now.text.isEmpty()) {
+        if (t < since(t) || now.text.isEmpty()) {
             band.off();
             words.off();
             return;
         }
-        plain(band, -0.02, WIDE + 0.02, STRIP, STRIP + now.high, BAND, DARK, 0);
-        words.on = true;
-        words.which = 0;
-        words.x = WIDE / 2;
-        words.y = STRIP + 0.07;
-        words.w = words.h = now.size;
-        words.deep = BAND + 2 * LAYER;
-        words.look = new Look.Words(now.rows, 0xFFFFFF, 0, false);
+        glass(band, now.half, now.foot, now.high);
+        say(words, now.foot, now.size, now.rows, 0xFFFFFF);
+    }
+
+    /** Dark glass in the middle of the screen, for words to be read on. */
+    private static void glass(Slot o, double half, double foot, double high) {
+        o.on = true;
+        o.which = (int) Math.round(foot * 100); // never glides up or down
+        o.x = WIDE / 2 - half;
+        o.w = 2 * half;
+        o.y = foot;
+        o.h = high;
+        o.deep = BAND;
+    }
+
+    private static void say(Slot o, double foot, double size, String rows, int rgb) {
+        o.on = true;
+        o.which = (int) Math.round(foot * 100);
+        o.x = WIDE / 2;
+        o.y = foot + EDGE;
+        o.w = o.h = size;
+        o.deep = BAND + 2 * LAYER;
+        o.look = new Look.Words(rows, rgb, 0, true);
     }
 
     private void card() {
@@ -1325,22 +1389,25 @@ public final class Picture {
         }
     }
 
-    /** On the sentence when there is one, else on the score strip; no wider than it must be. The camera makes no room for it. */
-    private void announcer() {
+    /** The foot of what the announcer says, for as long as he says it; NaN: not decided yet. */
+    private double foot = Double.NaN;
+    /** Comes the sentence this soon, its place is left free for it, seconds. */
+    private static final double SOON = 4;
+
+    /** Next to the sentence, or next to where it will soon be; never on it. */
+    private void announcer(double t) {
         if (rows.isEmpty()) {
             plate.off();
             caption.off();
             return;
         }
-        double foot = band.on ? band.y + band.h : STRIP;
-        double half = rows.stream().mapToDouble(Fonts::wide).max().orElse(0) / 80 + 0.15;
-        plain(plate, WIDE / 2 - half, WIDE / 2 + half, foot, foot + rows.size() * Fonts.ROW / 40 + 0.12, BAND, DARK, band.on ? 1 : 0);
-        caption.on = true;
-        caption.which = plate.which;
-        caption.x = WIDE / 2;
-        caption.y = foot + 0.06;
-        caption.w = caption.h = 1;
-        caption.deep = BAND + 2 * LAYER;
-        caption.look = new Look.Words(String.join("\n", rows), SOFT, 0, false);
+        Said now = said(t);
+        double high = rows.size() * Fonts.ROW / 40 + 2 * EDGE;
+        boolean soon = !now.text.isEmpty() && t > since(t) - SOON;
+        if (Double.isNaN(foot) || soon && foot < now.foot + now.high && foot + high > now.foot) {
+            foot = !soon ? STRIP + 0.06 : now.foot > HIGH / 2 ? now.foot - 0.05 - high : now.foot + now.high + 0.05;
+        }
+        glass(plate, rows.stream().mapToDouble(Fonts::wide).max().orElse(0) / 80 + 2 * EDGE, foot, high);
+        say(caption, foot, 1, String.join("\n", rows), SOFT);
     }
 }

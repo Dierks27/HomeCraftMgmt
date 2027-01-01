@@ -20,7 +20,7 @@ public final class Evening {
     /** With nobody in there for so long it is another evening. */
     static final long APART = 3 * 60 * 60_000L;
     private static final int PLAYS_KEPT = 800;
-    private static final int LAST = 8;
+    private static final int LAST = 200;
 
     private long last;
     private long seed;
@@ -159,12 +159,23 @@ public final class Evening {
         return new Random(seed * 31 + (play + what).hashCode() * 7919L).nextInt(sides);
     }
 
-    /** One line for the games' own little table; of the seen plays only the last few, for a game goes on a little further back. */
+    /** One line for the games' own little table; of the seen plays the last ones, for one may go back a long way: the game's id, and their own without it. */
     public String text() {
         StringBuilder b = new StringBuilder("1;" + last + ";" + seed + ";" + count + ";" + began + ";" + quiet + ";" + whistled + ";" + greeted + ";");
         said.forEach((id, when) -> b.append(id).append(':').append(when).append(','));
-        return b.append(';').append(String.join(",", seen.stream().skip(Math.max(0, seen.size() - LAST)).toList())).toString();
+        b.append(';');
+        String last = "";
+        for (String s : seen.stream().skip(Math.max(0, seen.size() - LAST)).toList()) {
+            String g = s.substring(0, s.indexOf('/'));
+            String p = s.substring(g.length() + 1);
+            b.append(last.isEmpty() ? "" : ",").append(g.equals(last) ? "" : g).append('/').append(p.startsWith(g) ? SAME + p.substring(g.length()) : p);
+            last = g;
+        }
+        return b.toString();
     }
+
+    /** Most plays' ids begin with their game's. */
+    private static final String SAME = "~";
 
     /** From {@link #text()}; anything else is a man without a past. */
     public static Evening parse(String text) {
@@ -188,7 +199,13 @@ public final class Evening {
                 }
             }
             if (f.length > 9 && !f[9].isEmpty()) {
-                e.seen.addAll(List.of(f[9].split(",")));
+                String g = "";
+                for (String s : f[9].split(",")) {
+                    int at = s.indexOf('/');
+                    g = at <= 0 ? g : s.substring(0, at);
+                    String p = s.substring(at + 1);
+                    e.seen.add(g + "/" + (p.startsWith(SAME) ? g + p.substring(1) : p));
+                }
             }
             return e;
         } catch (RuntimeException broken) {

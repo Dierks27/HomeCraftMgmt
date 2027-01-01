@@ -356,6 +356,56 @@ class LiveSoundTest {
         assertEquals(Set.of(), still());
     }
 
+    /** He goes back: the stadium is there as the first time, Hank only for what he has not told yet; the old play is silent at once. */
+    @Test
+    void goingBackAndWhatIsHeardThen() throws IOException {
+        live(2400);
+        aWhile(600);
+        int first = tv.live().tape().plays().indexOf(heard.stream().filter(h -> h.play != null && !h.bed()).findFirst().orElseThrow().play);
+        String from = tv.live().tape().plays().get(first).id();
+        int all = heard.size();
+        assertTrue(tv.from(from));
+        assertTrue(Set.of("bed").containsAll(still()), still().toString());
+        aWhile(150);
+        List<Heard> again = heard.subList(all, heard.size());
+        assertEquals(List.of(), again.stream().filter(Heard::word).toList(), "he has told that");
+        assertTrue(again.stream().anyMatch(h -> h.name.equals("tackle")), "but the stadium is there");
+        assertTrue(again.stream().allMatch(h -> h.volume <= 1));
+        all = heard.size();
+        assertTrue(tv.back(Deck.By.START, 0)); // he came in later: all that is new to him
+        aWhile(400);
+        assertTrue(heard.stream().skip(all).anyMatch(Heard::word), "here he has something to tell");
+        List<String> lines = heard.stream().filter(h -> h.word() && !h.name.startsWith("hank.td_")).map(Heard::name).toList();
+        assertEquals(new HashSet<>(lines).size(), lines.size(), lines.toString());
+        assertTrue(held >= -LiveShow.HOLDS - 0.01);
+    }
+
+    /** What a remote control has to work with. */
+    @Test
+    void theButtons() throws IOException {
+        assertFalse(tv.back(Deck.By.PLAY, 0) || tv.forward(Deck.By.BIG, 0) || tv.goLive() || tv.pause(true) || tv.from("1") || tv.seeMissed());
+        assertEquals("", tv.status().game());
+        live(4000);
+        aWhile(60);
+        assertTrue(tv.status().live() && tv.status().game().equals(ID) && !tv.status().rewound(), tv.status().toString());
+        List<Mark> big = tv.big();
+        assertTrue(big.size() > 3 && big.stream().allMatch(Mark::seen), big.toString());
+        assertEquals(big.reversed(), tv.rundown(ID).value().subList(0, big.size()), "the page that spoils has them in order");
+        Mark wanted = big.getLast();
+        tv.start(ID, Deck.Start.PLAY, wanted.play(), ZoneId.of("America/Chicago"), s -> {
+        });
+        aWhile(5);
+        assertEquals(wanted.clock(), tv.status().clock());
+        assertTrue(tv.status().rewound() && tv.status().behind() > 0 && !tv.status().live(), tv.status().toString());
+        assertEquals(wanted, tv.big().getFirst(), "nothing later is told");
+        assertEquals(wanted.play(), tv.plays(wanted.quarter()).getLast().play());
+        assertTrue(tv.goLive());
+        aWhile(5);
+        assertTrue(tv.status().live());
+        assertTrue(tv.pause(true) && tv.status().paused());
+        assertTrue(tv.pause(false) && !tv.status().paused());
+    }
+
     /** Most of his lines may still be missing: then he keeps quiet, and everything else is as ever. */
     @Test
     void withoutHisLinesThereIsTheStadium() throws IOException {

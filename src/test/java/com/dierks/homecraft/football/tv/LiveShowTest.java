@@ -108,6 +108,19 @@ class LiveShowTest {
         return root.toString();
     }
 
+    private Play on() {
+        return show.tape().plays().get(show.index());
+    }
+
+    /** So long until something new is on, and not longer than a play. */
+    private void untilAnother() {
+        int n = played.size();
+        for (int i = 0; i < 80 && played.size() == n; i++) {
+            aWhile(1);
+        }
+        assertEquals(n + 1, played.size());
+    }
+
     private LiveShow follow(boolean again) {
         FootballFeed feed = new FootballFeed(path -> answer(), Runnable::run, () -> now);
         return new LiveShow(new LiveShow.News() {
@@ -323,8 +336,12 @@ class LiveShowTest {
         }
         rows = td + 1;
         words.put(td, full.substring(0, full.indexOf("TOUCHDOWN.") + 10));
-        aWhile(80);
-        assertTrue(says().contains("extra point"), says());
+        boolean said = false;
+        for (int i = 0; i < 80; i++) {
+            aWhile(1);
+            said |= says().equals("Waiting for the extra point...");
+        }
+        assertTrue(said, says());
         int before = played.size();
         words.clear();
         aWhile(25);
@@ -353,8 +370,8 @@ class LiveShowTest {
         aWhile(20);
         assertTrue(card().startsWith("Halftime") && card().contains("minutes"), card());
         assertTrue(show.empty());
-        assertEquals("", says());
-        List<String> best = show.tape().plays().stream().filter(p -> p.kind() == Play.Kind.FIELD_GOAL && p.good() || LiveShow.big(p)).map(Play::id).toList();
+        assertTrue(says().isEmpty() || says().contains("): "), says());
+        List<String> best = show.tape().plays().stream().filter(p -> p.kind() == Play.Kind.FIELD_GOAL && p.good() || Marks.huge(show.tape(), show.tape().plays().indexOf(p))).map(Play::id).toList();
         aWhile(700);
         for (int i = 0; i < 40 && show.card() == null; i++) {
             aWhile(1);
@@ -523,5 +540,210 @@ class LiveShowTest {
         show.place(place);
         aWhile(3);
         assertEquals(acted().get(acted().indexOf(place) + 1), played.getLast());
+    }
+
+    // ---- going back ----
+
+    /** He was away for half an hour and wants to see how they scored: back, and from there on all of it, until it is live again. */
+    @Test
+    void goingBackPlaysOnFromThereAndCatchesUp() {
+        state = "in";
+        rows = 60;
+        allOfIt();
+        Tape t = show.tape();
+        Play newest = on();
+        assertFalse(show.rewound());
+        assertTrue(show.back(Deck.By.MINUTES, 5));
+        assertEquals(1, log.stream().filter(l -> l.startsWith("goes to")).count());
+        played.clear();
+        untilAnother();
+        Play first = on();
+        int gap = Marks.elapsed(newest) - Marks.elapsed(first);
+        assertTrue(gap <= 300 && gap > 200, "five minutes of the game's clock: " + gap);
+        assertEquals(gap / 60, show.behind());
+        assertEquals(gap / 60 + " MIN BEHIND", show.badge().text());
+        for (int i = 0; i < 3000 && show.rewound(); i++) {
+            aWhile(1);
+            Follow shown = new Follow(t, show.place());
+            Play p = show.ready().play();
+            assertTrue(p.homeScore() <= shown.home && p.awayScore() <= shown.away, "the strip knows more than was shown");
+            assertFalse(says().contains("Waiting for"), says());
+        }
+        assertEquals("LIVE", show.badge().text());
+        allOfIt();
+        assertEquals(acted().subList(acted().indexOf(first.id()), acted().size()), played, "all of it, and nothing twice");
+        for (String id : played) {
+            assertTrue(lasted.get(id) > 9, "in full: " + lasted.get(id));
+        }
+    }
+
+    @Test
+    void scoreByScoreAndQuarterByQuarter() {
+        state = "in";
+        rows = 120;
+        allOfIt();
+        Tape t = show.tape();
+        List<String> scores = new ArrayList<>(t.plays().stream().limit(show.index() + 1).filter(Marks::scores).map(Play::id).toList());
+        assertTrue(scores.size() >= 3, scores.toString());
+        while (!scores.isEmpty()) {
+            assertTrue(show.back(Deck.By.SCORE, 0));
+            assertEquals(scores.removeLast(), goingTo(), "each time the one before");
+            if (scores.size() % 2 == 0) {
+                aWhile(4); // whether it is on already or not
+            }
+        }
+        assertFalse(show.back(Deck.By.SCORE, 0), "that was the first");
+        assertTrue(show.forward(Deck.By.QUARTER, 0));
+        aWhile(3);
+        assertEquals(2, on().quarter());
+        int q = t.plays().get(acted().indexOf(goingTo()) < 0 ? 0 : show.index()).quarter();
+        assertEquals(2, q);
+        assertTrue(show.back(Deck.By.QUARTER, 0), "at its beginning the quarter before is meant");
+        assertEquals(acted().getFirst(), goingTo());
+        assertTrue(show.back(Deck.By.START, 0));
+        aWhile(3);
+        assertEquals(acted().getFirst(), show.place());
+        assertTrue(show.forward(Deck.By.MINUTES, 10));
+        aWhile(3);
+        assertTrue(Marks.elapsed(on()) >= 600 && Marks.elapsed(on()) < 720, on().quarter() + " " + on().clock());
+        assertTrue(show.live());
+        assertFalse(show.rewound());
+        played.clear();
+        allOfIt();
+        assertEquals(acted().subList(acted().size() - 2, acted().size()), played, "live is two plays back, as always");
+        assertFalse(show.live(), "it is");
+        assertFalse(show.forward(Deck.By.PLAY, 0), "nothing newer");
+    }
+
+    private String goingTo() {
+        return log.stream().filter(l -> l.startsWith("goes to")).toList().getLast().split(" ")[2];
+    }
+
+    /** In the middle of a play its beginning is meant, before the snap the play before. */
+    @Test
+    void aPlayBack() {
+        state = "in";
+        rows = 20;
+        allOfIt();
+        String last = on().id();
+        assertTrue(show.back(Deck.By.PLAY, 0));
+        assertEquals(last, goingTo(), "what was just to be seen");
+        aWhile(2);
+        assertTrue(show.back(Deck.By.PLAY, 0));
+        assertEquals(acted().get(acted().indexOf(last) - 1), goingTo());
+    }
+
+    @Test
+    void whoWentBackFindsItWhereHeLeftAndAfterARestartToo() {
+        state = "in";
+        rows = 60;
+        allOfIt();
+        show.back(Deck.By.QUARTER, 0);
+        aWhile(40);
+        String place = show.place();
+        watched = false;
+        double at = show.at();
+        rows = 80;
+        aWhile(900);
+        assertEquals(at, show.at(), "it waits for him");
+        watched = true;
+        int n = show.furthest();
+        aWhile(2);
+        assertEquals(place, show.place());
+        String kept = show.kept();
+        assertEquals(2, kept.split(" ").length, kept);
+        show = follow(true);
+        show.place(kept);
+        aWhile(3);
+        assertTrue(show.rewound());
+        assertEquals(acted().get(acted().indexOf(place) + 1), show.place());
+        assertEquals(n, show.furthest(), "and nothing later is told");
+        show.live();
+        aWhile(2);
+        assertEquals("", show.kept());
+    }
+
+    /** What he has missed is offered once, without saying who; then it is shown score by score, and then live. */
+    @Test
+    void whatHeMissed() {
+        state = "in";
+        rows = 4;
+        aWhile(5);
+        assertEquals(0, show.offer());
+        allOfIt();
+        int was = show.index();
+        watched = false;
+        aWhile(120);
+        rows = 100;
+        aWhile(600);
+        watched = true;
+        aWhile(10);
+        List<String> scores = show.tape().plays().subList(was + 1, show.index()).stream().filter(Marks::scores).map(Play::id).toList();
+        assertTrue(scores.size() >= 2);
+        assertEquals(scores.size(), show.offer());
+        assertEquals(0, show.offer(), "only once");
+        played.clear();
+        assertTrue(show.seeMissed());
+        allOfIt();
+        assertEquals(scores, played.subList(0, scores.size()));
+        assertEquals(acted().subList(acted().size() - 2, acted().size()), played.subList(scores.size(), played.size()));
+        assertEquals("LIVE", show.badge().text());
+    }
+
+    @Test
+    void aGameThatIsOnFromItsKickoffOrFromAPlay() {
+        state = "in";
+        rows = 60;
+        show.start(Deck.Start.KICKOFF, "");
+        aWhile(5);
+        assertEquals(acted().getFirst(), show.place());
+        assertTrue(show.rewound());
+        assertEquals(show.index(), show.furthest(), "nothing was seen yet");
+        String id = acted().get(20);
+        show = follow(false);
+        show.start(Deck.Start.PLAY, id);
+        aWhile(5);
+        assertEquals(id, show.place());
+    }
+
+    /** The real game ends while he is far behind: nobody tells him. */
+    @Test
+    void theEndIsNotToldToWhoIsBehind() {
+        state = "in";
+        rows = 170;
+        allOfIt();
+        show.back(Deck.By.MINUTES, 10);
+        rows = 177;
+        state = "post";
+        for (int i = 0; i < 4000 && show.rewound(); i++) {
+            aWhile(1);
+            assertFalse(show.ended());
+            assertTrue(show.badge().text().matches("\\d+ MIN BEHIND|REWOUND|LIVE"), show.badge().text());
+        }
+        aWhile(120);
+        assertTrue(card().startsWith("Final"), card());
+        assertTrue(show.back(Deck.By.BIG, 0), "and after it one may go back just the same");
+        aWhile(3);
+        assertNull(show.card());
+        assertTrue(show.rewound() && !show.ended() && !show.empty());
+    }
+
+    /** He stops a game that is on: it stands, and is behind by choice afterwards. */
+    @Test
+    void aLiveGameStandsStillWhenHeSaysSo() {
+        state = "in";
+        rows = 20;
+        allOfIt();
+        show.pause(true);
+        rows = 40;
+        double at = show.at();
+        aWhile(300);
+        assertEquals(at, show.at());
+        assertEquals("PAUSED", show.badge().text());
+        show.pause(false);
+        int n = played.size();
+        aWhile(5);
+        allOfIt();
+        assertEquals(acted().subList(acted().indexOf(played.get(n - 1)), acted().size()), played.subList(n - 1, played.size()));
     }
 }

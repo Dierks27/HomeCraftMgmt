@@ -110,6 +110,12 @@ public final class Follow {
             i--;
             left -= plays.get(i).kind().acted() ? 1 : 0;
         }
+        to(i);
+    }
+
+    /** From the play at that place of the tape on everything comes (once more); what is before it counts as seen. */
+    public void to(int i) {
+        List<Play> plays = plays();
         rewind();
         plays.subList(0, i).forEach(p -> shown.add(p.id()));
         place = i == 0 ? null : plays.get(i - 1).id();

@@ -300,12 +300,12 @@ public final class Hank {
     }
 
     /** They had to do it on fourth down, and did not. */
-    static boolean downs(Play p) {
+    public static boolean downs(Play p) {
         return p.text().toLowerCase(Locale.ROOT).contains("turnover on downs");
     }
 
     /** A flag on those who ran with it that counts: nobody cheers for yards they may have to give back. */
-    static boolean flagged(Tape t, Play p) {
+    public static boolean flagged(Tape t, Play p) {
         Team ran = p.offense() == Side.NONE ? null : t.team(p.kind() == Kind.KICKOFF || p.kind() == Kind.PUNT ? p.offense().other() : p.offense());
         if (ran == null || !p.text().contains("Penalty on ")) {
             return false;
@@ -372,7 +372,7 @@ public final class Hank {
     }
 
     /** Yards won by whoever ran with it at the end, as far as one saw him run: from the snap, the catch of a kick or the pick. */
-    static double gain(Play p) {
+    public static double gain(Play p) {
         return switch (p.kind()) {
             case RUN, PASS, SACK -> (p.x1() - p.x0()) * p.offense().way();
             case KICKOFF, PUNT, INTERCEPTION -> Double.isNaN(p.xc()) || p.recovered() == p.offense() ? 0 : (p.x1() - p.xc()) * -p.offense().way();
@@ -381,12 +381,12 @@ public final class Hank {
         };
     }
 
-    static int gap(Play p) {
+    public static int gap(Play p) {
         return Math.abs(p.homeScore() - p.awayScore());
     }
 
     /** Left on the clock. */
-    static int seconds(Play p) {
+    public static int seconds(Play p) {
         String[] c = p.clock().split(":");
         try {
             return c.length < 2 ? 900 : (c[0].isEmpty() ? 0 : Integer.parseInt(c[0]) * 60) + (int) Double.parseDouble(c[1]);

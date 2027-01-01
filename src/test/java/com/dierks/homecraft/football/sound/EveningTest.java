@@ -38,6 +38,21 @@ class EveningTest {
         assertTrue(back.shows("7", "p30"));
     }
 
+    /** One may go back a whole game after a restart: what he told then is not new to him. */
+    @Test
+    void aWholeGameIsRemembered() {
+        Evening e = Evenings.evening(Evenings.NOON);
+        for (int i = 0; i < 180; i++) {
+            e.shows("401873104", "401873104" + i * 21);
+        }
+        e.shows("7", "p0");
+        assertTrue(e.text().length() < 2000, e.text());
+        Evening back = Evening.parse(e.text());
+        assertEquals(e.text(), back.text());
+        assertFalse(back.shows("401873104", "401873104" + 21) || back.shows("7", "p0"));
+        assertTrue(back.shows("401873104", "4018731045"));
+    }
+
     @Test
     void rubbishIsAManWithoutAPast() {
         for (String s : new String[]{"", "junk", "1;2;3", "2;0;0;0;0;0;0;0;", "1;a;0;0;0;0;0;0;", "1;0;0;0;0;0;0;0;pick_1", "1;0;0;0;0;0;0;0;pick_1:x,"}) {

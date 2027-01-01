@@ -2925,8 +2925,7 @@ games:
     # The shipped spot is 576 blocks from everything else, out of sight.
     origin: [6080, 160, 8544]
     # Minutes someone may stay with no race or party going before they are sent home (a warning
-    # comes a minute before). 0 = as long as they like. 30, which stood here until 0.85.0, counts
-    # as 0 too; for a limit of half an hour write 31. Never in the Game Parlor, whatever it says.
+    # comes a minute before).
     max_minutes: 0
     # Party racers come back here after the race, instead of going home.
     party_after: true

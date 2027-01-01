@@ -93,11 +93,11 @@ class ClubhouseSettingsTest {
     void anOriginOffTheGridIsRoundedDownAndNumbersAreClamped() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("origin", List.of(5380, 160, 4450));
-        m.put("max_minutes", 0);
+        m.put("max_minutes", -5);
         List<String> warns = new ArrayList<>();
         ClubhouseSettings s = read(m, warns);
         assertEquals(List.of(5376, 160, 4448), s.origin(), "x and z on the 16-block grid");
-        assertEquals(2, s.maxMinutes(), "at least 2 minutes (a warning comes a minute before)");
+        assertEquals(0, s.maxMinutes(), "never less than no limit at all");
         assertEquals(2, warns.size(), warns.toString());
     }
 

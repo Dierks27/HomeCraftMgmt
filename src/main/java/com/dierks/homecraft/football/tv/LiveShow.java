@@ -67,8 +67,8 @@ public final class LiveShow {
     static final long LINGERS = 30_000;
     /** How long the first play may wait for the rosters, and one who comes back for a new answer. */
     private static final long PATIENCE = 6_000;
-    /** The break between the halves, and how long the final score stays alone. */
-    static final long HALFTIME = 13 * 60_000;
+    /** The break between the halves as the feed tells it (twenty games: 13.6 to 14.6 minutes), and how long the final score stays alone. */
+    static final long HALFTIME = 14 * 60_000;
     static final long SETTLED = 10 * 60_000;
     /** After a play they stand there for a moment, and what happened can be read. */
     private static final double QUIET = 2;

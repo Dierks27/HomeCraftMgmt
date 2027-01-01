@@ -5775,8 +5775,19 @@ all there is to type.
   empty field, both teams and when it starts, and the first play begins by itself. Opened in the middle it begins two plays
   back. Every play is shown whole, one after the other, with what belongs between two: the ball is brought, they come together,
   break the huddle and walk to the line. Is there no newer play yet, they wait in the huddle where it will go on (or lined up
-  for the kickoff), stroll about, and the next play begins out of it. Only a touchdown, a ball lost or 30 yards and more are
-  shown once more in slow motion when there is a break anyway, with INSTANT REPLAY in the corner.
+  for the kickoff), stroll about, and the next play begins out of it. Only a really big play (a touchdown, a
+  ball lost, a blocked kick, a safety, a run or pass of 30 yards and more, a kick brought back 40, a stop on fourth down late
+  in a close game) is shown once more in slow motion, once, and only when nothing newer is waiting, with INSTANT REPLAY in the corner.
+- **Rewind**, in a game that is on and in a finished one (`football/tv/Deck` are the buttons, for the commands and a remote
+  control; `Marks` the rules). `back` goes back 5 minutes of the game's clock, `back 10` or `back 15` more, `back play`,
+  `quarter`, `score`, `big` or `start` to the play, quarter, score or big play before, and the same again to the one before
+  that; `forward` the other way, as far as they have played. `big` lists the big plays so far in chat (points, the ball lost,
+  blocked kicks, stops on fourth down, 20 yards and more), a click goes there. From there on everything comes by itself and in
+  full, and catches up in the breaks; `live` is the short way. Until then the corner says "5 MIN BEHIND" (or REWOUND), score,
+  clock and timeouts are those of the play shown, and nothing tells of what comes, not even that the game is over. Whoever goes
+  out finds it where he left it, after a restart too. `pause` and `resume` work in a game that is on as well.
+- **What you missed.** Whoever comes in later, or back after a while, when points were scored meanwhile, reads once "You missed 2
+  scores. [watch them] [go on live]", and not who scored. Watching them: those plays, one after the other, then live.
 - **It may fall behind, and nothing is hurried or left out then**: the breaks of the real game catch up. The feed itself is
   about a minute behind the stadium. Halftime is a big card with the score and about how long it still lasts, and in between
   the best plays of the first half, one after the other. In any longer break there is something to read: the
@@ -5787,9 +5798,10 @@ all there is to type.
 - **When the internet is away** they wait, it says so, and all plays of that time are shown after it. After the final whistle
   the score stays, and what is on next.
 - **Nobody in the room:** after half a minute it is not read any more; whoever comes back joins the game as it is then, two
-  plays back. After a restart of the server the game goes on by itself (`gen.clubhouse.football_live` in `hcm_meta`).
-- **A finished game** plays from its kickoff the same way, waits while nobody is there, and knows `pause`, `resume`, `faster`,
-  `slower` and `next`.
+  plays back (unless he has rewound it: then it waits). After a restart of the server the game goes on by itself
+  (`gen.clubhouse.football_live` in `hcm_meta`).
+- **A finished game** plays from its kickoff the same way, waits while nobody is there, and knows `faster`,
+  `slower` and `next` as well.
 - **To try it out** without a game: a finished game as `football/live/<id>.json.gz` (or a folder `football/live/<id>` of
   answers recorded that evening) comes in as if it were on now, from `football/live/begin.txt` seconds after its kickoff.
 
@@ -5800,7 +5812,8 @@ all there is to type.
   `hcm.clubhouse.parlor`; anybody else gets the answer any unknown word gets, and no help or tab key tells of it.
 - **Commands**, all after `/hcm games clubhouse football`: `watch [team|number]` (no word: the game that is on now, or the
   next one), `list [yyyymmdd]` (this week's games or a day's, without the scores of finished ones; click one to watch it), `show <game> q3 7:51` (the play at that quarter and clock; when a second one has the same clock, as a kickoff after a touchdown, he says so), `show <game> [play number or a word
-  like touchdown, punt or timeout]`, `plays [from]`, `next`, `previous`, `sky <auto|day|sunset|night|rain|snow>`,
+  like touchdown, punt or timeout]`, `plays [from]`, `next`, `previous`, `back` and
+  `forward [minutes|play|quarter|score|big|start]`, `big`, `live`, `missed`, `pause`, `resume`, `sky <auto|day|sunset|night|rain|snow>`,
   `sound <on|off|0-100|test>`, `hank <on|off|more|less|normal>`, `stop`.
   `<game>` is its number in the list, a team that plays this week (`bengals` or `cin`) or ESPN's id. A game saved as
   `<id>.json.gz` in the plugin's `football` folder needs no internet, nor does a roster saved as `roster_<team id>.json`.
@@ -5822,8 +5835,9 @@ all there is to type.
 - **Sound in a game that runs by itself.** The murmur goes on through waiting, timeouts and halftime, and nothing else comes then:
   half as loud from an hour before the kickoff on, a little softer in the long break, and two and a half minutes after the final
   whistle everybody has gone home. Nothing is heard before the picture has shown it, and no play twice: not when the officials
-  change it, and an instant replay has only the murmur. `pause` is silent, and at `faster` there is only the crowd. Whoever comes in during a play hears the stadium, and Hank
-  from the next one on.
+  change it, and an instant replay has only the murmur. Only after going back the stadium is there as the first time, and Hank
+  for what he has not told yet (he remembers the last 200 plays, over a restart too). `pause` is silent, and at `faster` there is only
+  the crowd. Whoever comes in during a play hears the stadium, and Hank from the next one on.
 - **Sound: Hank "Whistle" Dugan**, the announcer, on an old microphone. He says good evening once, and from then on speaks only
   - on **big plays**: runs, passes and returned punts of 15 yards and more, any play of 40 and more, and every touchdown;
   - when a drive comes **inside the twenty** for the first time;

@@ -575,7 +575,7 @@ public final class LiveShow {
             return;
         }
         news(now);
-        if (tape == null || woke > 0 && !back(now)) {
+        if (tape == null || paused || woke > 0 && !back(now)) {
             return;
         }
         move(dt);
@@ -684,7 +684,7 @@ public final class LiveShow {
     }
 
     private void move(double dt) {
-        if (on != null && !paused) {
+        if (on != null) {
             at += dt * (again() && !halftime() ? SLOW : pace);
         }
     }

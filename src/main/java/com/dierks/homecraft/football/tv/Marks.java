@@ -65,6 +65,9 @@ final class Marks {
         if (p.facts().blocked()) {
             return p.kind() == Kind.FIELD_GOAL ? "field goal blocked" : "punt blocked";
         }
+        if (Hank.downs(p)) {
+            return "stopped on fourth down";
+        }
         return switch (p.kind()) {
             case FIELD_GOAL -> {
                 int from = (int) Math.round((p.offense() == Side.AWAY ? p.x0() : 100 - p.x0()) + 18); // the end zone, and eight back to the holder
@@ -74,9 +77,11 @@ final class Marks {
             case FUMBLE -> p.turnover() ? "fumble lost" : "fumble";
             case KICKOFF -> p.turnover() ? "kickoff lost" : yards > 0 ? "kickoff brought back" + far(who, yards) : "kickoff";
             case PUNT -> p.turnover() ? "punt lost" : yards > 0 ? "punt brought back" + far(who, yards) : "punt";
-            case RUN, PASS, KNEEL -> (Hank.downs(p) ? "stopped on fourth down" : p.kind() == Kind.PASS ? "pass" : p.kind() == Kind.RUN ? "run" : "kneel") + far(who, yards);
-            case INCOMPLETE -> Hank.downs(p) ? "stopped on fourth down" : "incomplete pass";
-            case SACK -> Hank.downs(p) ? "stopped on fourth down" : "sack";
+            case RUN -> "run" + far(who, yards);
+            case PASS -> "pass" + far(who, yards);
+            case KNEEL -> "kneel";
+            case INCOMPLETE -> "incomplete pass";
+            case SACK -> "sack";
             case SPIKE -> "spike";
             case PENALTY -> "flag";
             case TIMEOUT -> "timeout";

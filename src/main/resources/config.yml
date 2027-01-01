@@ -2926,7 +2926,7 @@ games:
     origin: [6080, 160, 8544]
     # Minutes someone may stay with no race or party going before they are sent home (a warning
     # comes a minute before).
-    max_minutes: 30
+    max_minutes: 0
     # Party racers come back here after the race, instead of going home.
     party_after: true
     # Everyone at the track comes here at the end of Race Night (the top three on the podium). On a

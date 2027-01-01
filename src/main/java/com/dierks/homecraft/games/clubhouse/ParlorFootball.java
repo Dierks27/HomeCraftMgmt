@@ -7,13 +7,21 @@ import com.dierks.homecraft.football.feed.Moment;
 import com.dierks.homecraft.football.feed.Tape;
 import com.dierks.homecraft.football.feed.Team;
 import com.dierks.homecraft.football.show.Choreographer;
+import com.dierks.homecraft.football.sound.Clips;
+import com.dierks.homecraft.football.sound.Hank;
+import com.dierks.homecraft.football.sound.Knobs;
+import com.dierks.homecraft.football.sound.Speaker;
+import com.dierks.homecraft.football.tv.Deck;
 import com.dierks.homecraft.football.tv.FootballTv;
 import com.dierks.homecraft.football.tv.LiveShow;
+import com.dierks.homecraft.football.tv.Mark;
 import com.dierks.homecraft.football.tv.Sky;
 import com.dierks.homecraft.football.tv.TvStage;
 import com.dierks.homecraft.games.chance.sportsbook.ScoreScreens;
 import com.dierks.homecraft.games.world.WorldEntities;
+import com.dierks.homecraft.pack.PackModels;
 import com.dierks.homecraft.util.Text;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import org.bukkit.Bukkit;
@@ -32,31 +40,45 @@ import java.util.Locale;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
+import java.util.logging.Level;
 
 /**
  * Real football games on the Parlor's big screen ({@link FootballTv}), and the owner's command for it, {@code /hcm games
  * clubhouse football ...}. It is part of the Parlor, so nothing tells of it outside: who has not got its permission or may
- * not go in there gets the answer any unknown word gets, the screen is only ever sent to players who are in there, and with
- * nobody in there it is taken down.
+ * not go in there gets the answer any unknown word gets, the screen and its sound are only ever sent to players who are in
+ * there, and with nobody in there it is taken down.
  */
 final class ParlorFootball {
 
     static final String WORD = "football";
     static final String PERMISSION = "hcm.football";
-    static final List<String> VERBS = List.of("list", "watch", "pause", "resume", "faster", "slower", "show", "plays", "next", "previous", "sky", "stop");
+    static final List<String> VERBS = List.of("list", "watch", "back", "forward", "big", "live", "missed", "pause", "resume", "faster", "slower", "show", "plays", "next", "previous", "sky", "sound", "hank", "stop");
+    static final List<String> HOW_FAR = List.of("5", "10", "15", "play", "quarter", "score", "big", "start");
     static final List<String> SKIES = List.of("auto", "day", "sunset", "night", "rain", "snow");
     /** In the games' own little table: the game that is on by itself, to take it up again after a restart. */
     static final String LIVE_KEY = ClubhouseRoom.META_PREFIX + "football_live";
+    static final List<String> SOUNDS = List.of("on", "off", "test", "100", "70", "40");
+    static final List<String> TALKS = List.of("on", "off", "more", "less", "normal");
+    /** In the games' own little table: how the television is set, and what Hank remembers. */
+    static final String SOUND_KEY = ClubhouseRoom.META_PREFIX + "football_sound";
+    static final String EVENING_KEY = ClubhouseRoom.META_PREFIX + "football_evening";
     /** How many plays {@code plays} tells at a time. */
     private static final int PAGE = 12;
+    private static final int BIG_ONES = 10;
+    private static final String SAY = "/hcm games clubhouse football ";
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("EEE h:mm a", Locale.US);
 
     static final List<String> USAGE = List.of(
             "&6Football on the big screen &7(only you and whoever is in the Parlor)",
             "&e/hcm games clubhouse football watch [team|number] &7- a game by itself, from before its kickoff to the end; without a"
                     + " word the one that is on now, or the next one. A finished one is played from its kickoff, and only that one"
-                    + " knows &epause&7, &eresume&7, &efaster&7, &eslower&7 and &enext",
-            "&e/hcm games clubhouse football list [yyyymmdd] &7- this week's games, or a day's; click one to watch it",
+                    + " knows &efaster&7, &eslower&7 and &enext",
+            "&e/hcm games clubhouse football back [5|10|15|play|quarter|score|big|start] &7- rewind: so many minutes of the game's clock"
+                    + " (no word: 5), or to the play, quarter, score or big play before; it goes on from there by itself",
+            "&e/hcm games clubhouse football forward [the same words] &7- the other way, as far as they have played",
+            "&e/hcm games clubhouse football big &7- the big plays so far; click one to go there",
+            "&e/hcm games clubhouse football live &7- back to now. &emissed &7- the scores you were not there for, then live",
+            "&e/hcm games clubhouse football pause|resume &7- a game that is on is behind afterwards, and catches up by itself",            "&e/hcm games clubhouse football list [yyyymmdd] &7- this week's games, or a day's; click one to watch it",
             "&e/hcm games clubhouse football show <game> q3 7:51 &7- the play at that quarter and clock, again and again. A game is"
                     + " its number on the list, a team of this week, or ESPN's id",
             "&e/hcm games clubhouse football show <game> [play|word] &7- a play by its number, or the first one with that word, like"
@@ -64,10 +86,16 @@ final class ParlorFootball {
             "&e/hcm games clubhouse football plays [from] &7- the plays of that game",
             "&e/hcm games clubhouse football next|previous|stop",
             "&e/hcm games clubhouse football sky auto|day|sunset|night|rain|snow &7- auto: as late as it was when they played",
+            "&e/hcm games clubhouse football sound on|off|0-100|test &7- the stadium and the announcer; everybody has his own sliders too:"
+                    + " Jukebox for the stadium, Voice for Hank",
+            "&e/hcm games clubhouse football hank on|off|more|less|normal &7- how much Hank \"Whistle\" Dugan talks",
             "&8" + Choreographer.HONEST);
 
     private final Clubhouse club;
     private final FootballTv tv;
+    private final Speaker speaker;
+    /** Where its knobs are kept; null until they were read. */
+    private ClubhouseRoom keeps;
     /** The games last listed, so that "show 3" works. */
     private List<Game> listed = List.of();
     /** Somebody waits for a list that was still on its way: until when it is looked for, in ticks. */
@@ -78,13 +106,43 @@ final class ParlorFootball {
 
     ParlorFootball(Clubhouse club) {
         this.club = club;
+        this.speaker = new Speaker(System::currentTimeMillis, this::hasPack, Clips.all(), evening -> keep(EVENING_KEY, evening));
         this.tv = new FootballTv(task -> {
             try {
                 Bukkit.getScheduler().runTaskAsynchronously(club.plugin(), task);
             } catch (IllegalPluginAccessException e) {
                 throw new RejectedExecutionException(e); // the server is going down
             }
-        }, club.log(), club.plugin().getDataFolder().toPath().resolve(WORD));
+        }, club.log(), club.plugin().getDataFolder().toPath().resolve(WORD), speaker);
+    }
+
+    /** Who can't have our sounds is not sent any; when nobody can be asked he is. */
+    private boolean hasPack(Player p) {
+        PackModels pack = club.plugin().packModels();
+        return pack == null || !pack.active() || pack.drawsFor(p);
+    }
+
+    private void remember(ClubhouseRoom room) {
+        if (keeps != null || room == null) {
+            return;
+        }
+        keeps = room;
+        try {
+            speaker.remember(room.meta(SOUND_KEY), room.meta(EVENING_KEY));
+        } catch (Exception e) {
+            club.log().log(Level.WARNING, "Football: could not read how the television was set", e);
+        }
+    }
+
+    private void keep(String key, String value) {
+        if (keeps == null) {
+            return;
+        }
+        try {
+            keeps.meta(key, value);
+        } catch (Exception e) {
+            club.log().log(Level.WARNING, "Football: could not save " + key, e);
+        }
     }
 
     /** The owner's own: its permission, and (a player) allowed into the Parlor. */
@@ -99,9 +157,10 @@ final class ParlorFootball {
         if (waiting != null && patience-- % 10 == 0) {
             waiting.run();
         }
+        remember(room);
         World w = room == null || !room.open() || room.videoWall() == null ? null : Bukkit.getWorld(room.world());
         List<Player> in = new ArrayList<>();
-        if (w != null && tv.on()) {
+        if (w != null && (tv.on() || speaker.testing())) {
             for (Player p : w.getPlayers()) {
                 Location l = p.getLocation();
                 if (room.inParlorWalls(w.getName(), l.getX(), l.getY(), l.getZ()) && ParlorGuard.may(p)) {
@@ -113,6 +172,12 @@ final class ParlorFootball {
             keep(room);
         }
         tv.tick(in, () -> stage(w, room.videoWall()));
+        if (!in.isEmpty() && tv.live() != null) {
+            missed(tv.live().offer(), in);
+        }
+        if (!tv.on()) { // nothing is on but the test
+            speaker.hear(in, w == null ? null : wall(w, room.videoWall()));
+        }
     }
 
     /** The game that is on is written down, and after a restart it is taken up again. */
@@ -125,11 +190,10 @@ final class ParlorFootball {
                 if (!tv.on() && words[0].matches("\\d{1,15}")) {
                     tv.watch(words[0], club.games().clock().zone(), true, words.length > 1 ? words[1] : "", s -> {
                     });
-                    watched = words[0];
                 }
             }
             LiveShow live = tv.live();
-            String now = live == null || live.over() ? "" : live.replay() ? watched + " " + (live.place().isEmpty() ? "kickoff" : live.place()) : watched;
+            String now = live == null || live.over() ? "" : (tv.status().game() + " " + live.kept()).trim();
             if (!now.equals(kept) && (live == null || live.tape() != null)) {
                 kept = now;
                 room.meta(LIVE_KEY, now);
@@ -140,11 +204,8 @@ final class ParlorFootball {
         }
     }
 
-    private String watched = "";
-
     private void watch(String id, Consumer<String> say) {
         say.accept("&7Getting the game...");
-        watched = id;
         tv.watch(id, club.games().clock().zone(), false, "", say);
     }
 
@@ -152,7 +213,7 @@ final class ParlorFootball {
         if (!w.isChunkLoaded(v[0] >> 4, v[2] >> 4) || !w.isChunkLoaded(v[3] >> 4, v[5] >> 4)) {
             return null;
         }
-        return new TvStage(club.plugin(), e -> WorldEntities.tag(e, club, null), wall(w, v));
+        return new TvStage(club.plugin(), e -> WorldEntities.tag(e, club, null), this::hasPack, wall(w, v));
     }
 
     /** The wall's face looks west into the room ({@link ClubhousePlanner#videoWall}). */
@@ -176,10 +237,12 @@ final class ParlorFootball {
         waiting = null;
         kept = null;
         tv.stop();
+        speaker.cut();
+        speaker.hear(List.of(), null);
     }
 
     void close() {
-        waiting = null;
+        stop();
         tv.close();
     }
 
@@ -216,13 +279,32 @@ final class ParlorFootball {
                     say.accept("&cWhich game? &7Its number from &efootball list&7, a team, or nothing for the one that is on.");
                 }
             }
-            case "pause", "resume", "faster", "slower" -> {
+            case "back", "forward" -> wind(verb.equals("back"), a, who, say);
+            case "big" -> {
+                if (a.isEmpty()) {
+                    big(who, say);
+                } else if (tv.from(a)) {
+                    went(who);
+                } else {
+                    say.accept("&7That play is not there any more.");
+                }
+            }
+            case "live" -> say.accept(tv.goLive() ? tv.live().replay() ? "&aBack to where you were." : "&aLive again." : tv.live() == null ? NOTHING : "&7It goes on as it is.");
+            case "missed" -> {
+                if (tv.seeMissed()) {
+                    went(who);
+                } else {
+                    say.accept(tv.live() == null ? NOTHING : "&7You have missed no score.");
+                }
+            }
+            case "pause", "resume" -> {
+                tv.pause(verb.equals("pause"));
+                say.accept(tv.live() == null ? NOTHING : tv.live().paused() ? "&aIt stands still. &e" + SAY + "resume" : "&aIt goes on.");
+            }
+            case "faster", "slower" -> {
                 LiveShow live = tv.live();
                 if (live == null || !live.replay()) {
-                    say.accept(live == null ? "&7Nothing is on. &e/hcm games clubhouse football watch" : "&7Only a finished game can do that.");
-                } else if (verb.equals("pause") || verb.equals("resume")) {
-                    live.pause(verb.equals("pause"));
-                    say.accept(live.paused() ? "&aIt stands still. &e/hcm games clubhouse football resume" : "&aIt goes on.");
+                    say.accept(live == null ? NOTHING : "&7Only a finished game can do that.");
                 } else {
                     say.accept("&a" + (int) live.pace(verb.equals("faster")) + " times as fast.");
                 }
@@ -253,6 +335,8 @@ final class ParlorFootball {
                 tv.sky(a.equals("auto") ? null : Sky.valueOf(a.toUpperCase(Locale.ROOT)));
                 say.accept("&aThe sky over the stadium: " + a + ".");
             }
+            case "sound" -> sound(a, say, room);
+            case "hank" -> hank(a, say, room);
             case "next", "previous" -> {
                 if (!tv.step(verb.equals("next") ? 1 : -1, say)) {
                     say.accept("&7Nothing is on. &e/hcm games clubhouse football show <game>");
@@ -267,6 +351,125 @@ final class ParlorFootball {
             }
             default -> USAGE.forEach(say);
         }
+    }
+
+    private static final String NOTHING = "&7Nothing is on. &e" + SAY + "watch";
+
+    private void wind(boolean back, String a, CommandSender who, Consumer<String> say) {
+        if (tv.live() == null) {
+            say.accept(NOTHING);
+            return;
+        }
+        boolean minutes = a.isEmpty() || a.matches("\\d{1,2}") && Integer.parseInt(a) > 0;
+        if (!minutes && !HOW_FAR.contains(a)) {
+            say.accept("&cHow far? &7" + String.join(", ", HOW_FAR));
+            return;
+        }
+        Deck.By by = minutes ? Deck.By.MINUTES : Deck.By.valueOf(a.toUpperCase(Locale.ROOT));
+        int n = a.isEmpty() || !minutes ? 5 : Integer.parseInt(a);
+        boolean went = back ? tv.back(by, n) : tv.forward(by, n);
+        if (back && a.isEmpty()) {
+            big(who, say); // first, or its lines push the way back to live out of sight
+        }
+        if (went) {
+            went(who);
+        } else {
+            say.accept(back ? "&7There is nothing before it." : "&7That is as far as they have played.");
+        }
+    }
+
+    /** Where it is now, and the way back. */
+    private void went(CommandSender who) {
+        String at = tv.live().heading();
+        who.sendMessage(Text.of(at.isEmpty() ? "&aLive again." : "&aOn from " + at + ". ").append(at.isEmpty() ? Component.empty()
+                : click(tv.live().replay() ? "&e[back to where you were]" : "&e[go on live]", "live")));
+    }
+
+    private static Component click(String words, String verb) {
+        return Text.of(words).hoverEvent(HoverEvent.showText(Text.of("&eClick"))).clickEvent(ClickEvent.runCommand(SAY + verb));
+    }
+
+    /** The big plays so far, the newest first, each to be clicked. */
+    private void big(CommandSender who, Consumer<String> say) {
+        List<Mark> all = tv.big();
+        if (all.isEmpty()) {
+            say.accept(tv.live() == null ? NOTHING : "&7No big play so far.");
+            return;
+        }
+        say.accept("&6Big plays so far &7(click one to go there)");
+        for (Mark m : all.subList(0, Math.min(BIG_ONES, all.size()))) {
+            who.sendMessage(click("&e" + m.when() + " &f" + m.words(), "big " + m.play()));
+        }
+    }
+
+    /** Somebody was away, and is told how much he has missed, but not who scored. */
+    private void missed(int scores, List<Player> in) {
+        for (Player p : in) {
+            if (scores > 0 && may(p)) {
+                p.sendMessage(Text.of("&7You missed &f" + scores + (scores == 1 ? " score" : " scores") + "&7. ")
+                        .append(click("&e[watch " + (scores == 1 ? "it" : "them") + "]", "missed")).append(Text.of(" ")).append(click("&e[go on live]", "live")));
+            }
+        }
+    }
+
+    private void sound(String a, Consumer<String> say, ClubhouseRoom room) {
+        remember(room);
+        Knobs k = speaker.knobs();
+        switch (a) {
+            case "" -> {
+            }
+            case "on", "off" -> turn(k.sound(a.equals("on")));
+            case "test" -> {
+                if (!k.on()) {
+                    say.accept("&cThe sound is off. &e/hcm games clubhouse football sound on");
+                    return;
+                }
+                if (k.volume() == 0) {
+                    say.accept("&cThe volume is 0. &e/hcm games clubhouse football sound " + Knobs.AS_NEW.volume());
+                    return;
+                }
+                String words = speaker.test();
+                say.accept("&aWhoever is in the Parlor hears the crowd now, and in three seconds a roar" + (words.isEmpty() ? "." : ": &fHank: \"" + words + "\""));
+                return;
+            }
+            default -> {
+                if (!a.matches("\\d{1,3}") || Integer.parseInt(a) > 100) {
+                    say.accept("&cOn, off, test or a volume from 0 to 100.");
+                    return;
+                }
+                turn(k.volume(Integer.parseInt(a)));
+            }
+        }
+        say.accept("&a" + speaker.knobs().sound());
+    }
+
+    private void hank(String a, Consumer<String> say, ClubhouseRoom room) {
+        remember(room);
+        Knobs k = speaker.knobs();
+        Hank.Talk talk = switch (a) {
+            case "more" -> k.talk().more();
+            case "less" -> k.talk().less();
+            case "normal" -> Hank.Talk.NORMAL;
+            default -> null;
+        };
+        if (talk != null) {
+            boolean end = k.hank() && talk == k.talk() && !a.equals("normal");
+            turn(k.talk(talk));
+            say.accept((end ? "&7That is as " + (a.equals("more") ? "much" : "little") + " as he can. &a" : "&a") + speaker.knobs().talks());
+            return;
+        }
+        if (a.equals("on") || a.equals("off")) {
+            turn(k.hank(a.equals("on")));
+        } else if (!a.isEmpty()) {
+            say.accept("&cOn, off, more, less or normal.");
+            return;
+        }
+        say.accept("&a" + speaker.knobs().talks() + (speaker.knobs().on() ? "" : " But the sound is off."));
+    }
+
+    private void turn(Knobs to) {
+        speaker.turn(to);
+        keep(SOUND_KEY, to.text());
     }
 
     private void show(String id, String rest, Consumer<String> say) {
@@ -393,7 +596,8 @@ final class ParlorFootball {
             return;
         }
         int first = Math.max(1, from.matches("\\d{1,4}") ? Integer.parseInt(from) : tv.number() - 2);
-        for (int i = first; i < first + PAGE && i <= t.plays().size(); i++) {
+        int last = tv.live() == null ? t.plays().size() : tv.live().furthest() + 1; // no more than was shown
+        for (int i = first; i < first + PAGE && i <= last; i++) {
             Play p = t.plays().get(i - 1);
             say.accept((i == tv.number() ? "&a> " : "&e") + i + " &f" + p.text());
         }
@@ -410,8 +614,14 @@ final class ParlorFootball {
             }
         } else if (args.length == 4 && args[1].equalsIgnoreCase("show")) {
             from.addAll(List.of("q1", "q2", "q3", "q4", "touchdown", "kickoff", "punt", "field goal", "sacked", "intercepted", "timeout"));
+        } else if (args.length == 3 && (args[1].equalsIgnoreCase("back") || args[1].equalsIgnoreCase("forward"))) {
+            from.addAll(HOW_FAR);
         } else if (args.length == 3 && args[1].equalsIgnoreCase("sky")) {
             from.addAll(SKIES);
+        } else if (args.length == 3 && args[1].equalsIgnoreCase("sound")) {
+            from.addAll(SOUNDS);
+        } else if (args.length == 3 && args[1].equalsIgnoreCase("hank")) {
+            from.addAll(TALKS);
         }
         from.removeIf(s -> !s.startsWith(last));
         return from;

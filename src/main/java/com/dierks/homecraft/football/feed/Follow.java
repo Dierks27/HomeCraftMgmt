@@ -73,7 +73,7 @@ public final class Follow {
             Play was = before.remove(p.id());
             if (was == null) {
                 added.add(p);
-            } else if (!was.equals(p)) {
+            } else if (!was.with(was.facts().hurting(p.facts().hurt())).equals(p)) { // that somebody was hurt comes later, and is no other play
                 changed.add(p);
                 if (shown.contains(p.id()) && was.td() != Side.NONE && was.xp() == Extra.NONE && p.xp() != Extra.NONE) {
                     tries.add(p);
@@ -110,6 +110,12 @@ public final class Follow {
             i--;
             left -= plays.get(i).kind().acted() ? 1 : 0;
         }
+        to(i);
+    }
+
+    /** From the play at that place of the tape on everything comes (once more); what is before it counts as seen. */
+    public void to(int i) {
+        List<Play> plays = plays();
         rewind();
         plays.subList(0, i).forEach(p -> shown.add(p.id()));
         place = i == 0 ? null : plays.get(i - 1).id();

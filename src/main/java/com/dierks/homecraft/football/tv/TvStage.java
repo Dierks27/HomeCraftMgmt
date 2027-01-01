@@ -7,17 +7,20 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.ShadowColor;
 import net.kyori.adventure.text.format.TextColor;
-import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
@@ -32,6 +35,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * The stage: draws a {@link Picture} on a wall. One text display for each {@link Slot}, all standing in the middle of the
@@ -39,10 +43,14 @@ import java.util.function.Consumer;
  * rectangle is a text display's coloured ground, everything else letters: no block is changed, and nothing needs the pack but
  * our own pictures, for which whoever has not got it sees stand-ins (see {@link #either}).
  *
+ * <p>The glass under what one reads is a thing of its own, an item of the pack: the game paints see-through items after all letters,
+ * so the picture is seen through it, while the see-through ground of a text display would hide whatever it paints later. Whoever
+ * has not got the pack reads the words without it; they have a shadow.
+ *
  * <p>A black box behind it and a frame round it cover whatever hangs on that wall while it is on. Everybody it is not shown
  * to is never told of it, nothing of it is saved, and {@link #remove} takes all of it away.
  */
-public final class TvStage {
+public final class TvStage implements Screen {
 
     /**
      * Where the screen is: the middle of its face, the way it looks (a yaw), its size in blocks.
@@ -60,7 +68,7 @@ public final class TvStage {
     private static final Key FONT = Key.key(ClubModels.NS, FootballArt.FONT);
 
     private static final class Up {
-        TextDisplay entity;
+        Display entity;
         boolean on;
         int which;
         Look look;
@@ -70,6 +78,8 @@ public final class TvStage {
         double w;
         double h;
         double turn;
+        /** How far it has faded in, of {@link FootballArt#GLASS}. */
+        int shine;
     }
 
     private final Plugin plugin;
@@ -80,20 +90,25 @@ public final class TvStage {
     private final List<Entity> box = new ArrayList<>();
     private final List<Up> ups = new ArrayList<>();
     private final Set<UUID> shown = new HashSet<>();
+    private final Predicate<Player> hasPack;
+    private final Set<UUID> glassy = new HashSet<>();
     private final Map<Look, Component> known = new HashMap<>();
 
-    public TvStage(Plugin plugin, Consumer<Entity> tag, Wall wall) {
+    public TvStage(Plugin plugin, Consumer<Entity> tag, Predicate<Player> hasPack, Wall wall) {
         this.plugin = plugin;
+        this.hasPack = hasPack;
         this.tag = tag;
         this.wall = wall;
         this.size = Math.min(wall.wide / Lens.WIDE, wall.high / Lens.HIGH);
     }
 
+    @Override
     public Wall wall() {
         return wall;
     }
 
     /** Is all of it still there? */
+    @Override
     public boolean alive() {
         if (box.isEmpty()) {
             return false;
@@ -112,6 +127,7 @@ public final class TvStage {
     }
 
     /** Puts the box, the frame and one empty display for each thing of the picture there, seen by nobody yet. */
+    @Override
     public void raise(Picture picture) {
         remove();
         Location at = new Location(wall.world, wall.x, wall.y, wall.z, wall.yaw, 0f);
@@ -129,7 +145,14 @@ public final class TvStage {
         block(at, Material.LIME_CONCRETE, w + 0.12, -h - 0.1, FRAME, w + 0.18, -h - 0.04, FRAME + 0.008, 15);
         for (Slot s : picture.slots()) {
             Up u = new Up();
-            u.entity = wall.world.spawn(at, TextDisplay.class, e -> {
+            u.entity = s.glass ? wall.world.spawn(at, ItemDisplay.class, e -> {
+                hide(e);
+                e.setBillboard(Display.Billboard.FIXED);
+                e.setBrightness(new Display.Brightness(15, 15));
+                e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+                e.setViewRange(0f);
+                e.setTeleportDuration(0);
+            }) : wall.world.spawn(at, TextDisplay.class, e -> {
                 hide(e);
                 e.setBillboard(Display.Billboard.FIXED);
                 e.setBrightness(new Display.Brightness(15, 15));
@@ -162,18 +185,34 @@ public final class TvStage {
     }
 
     /** Shows it to these and nobody else. */
+    @Override
     public void viewers(Collection<? extends Player> now) {
         Set<UUID> ids = new HashSet<>();
         for (Player p : now) {
             ids.add(p.getUniqueId());
             if (shown.add(p.getUniqueId())) {
-                each(e -> p.showEntity(plugin, e));
+                each(e -> {
+                    if (!(e instanceof ItemDisplay)) {
+                        p.showEntity(plugin, e);
+                    }
+                });
+            }
+            boolean sees = hasPack.test(p);
+            if (sees ? glassy.add(p.getUniqueId()) : glassy.remove(p.getUniqueId())) {
+                each(e -> {
+                    if (e instanceof ItemDisplay && sees) {
+                        p.showEntity(plugin, e);
+                    } else if (e instanceof ItemDisplay) {
+                        p.hideEntity(plugin, e);
+                    }
+                });
             }
         }
         shown.removeIf(id -> {
             if (ids.contains(id)) {
                 return false;
             }
+            glassy.remove(id);
             Player p = Bukkit.getPlayer(id);
             if (p != null) {
                 each(e -> p.hideEntity(plugin, e));
@@ -194,6 +233,7 @@ public final class TvStage {
      *
      * @param glide ticks to glide from where things are, or 0: everything is there at once
      */
+    @Override
     public void draw(Picture picture, int glide) {
         List<Slot> slots = picture.slots();
         for (int i = 0; i < ups.size(); i++) {
@@ -206,17 +246,24 @@ public final class TvStage {
 
     private void draw(Slot s, Up u, int glide) {
         if (!s.on) {
-            if (u.on) {
+            if (u.on && s.fades && glide > 0 && u.shine > 1) {
+                shine(u, u.shine - 1);
+            } else if (u.on) {
                 u.on = false;
                 u.entity.setViewRange(0f);
             }
             return;
         }
-        TextDisplay e = u.entity;
+        Display e = u.entity;
         boolean jump = glide <= 0 || !u.on || u.which != s.which;
         if (!s.look.equals(u.look)) {
-            dress(e, s.look, u.look == null);
+            if (e instanceof TextDisplay words) {
+                dress(words, s.look, u.look == null);
+            }
             u.look = s.look;
+        }
+        if (s.fades && (!u.on || u.shine < FootballArt.GLASS)) {
+            shine(u, glide <= 0 ? FootballArt.GLASS : u.on ? u.shine + 1 : 1);
         }
         if (jump || Math.abs(s.x - u.x) > 4e-4 || Math.abs(s.y - u.y) > 4e-4 || Math.abs(s.deep - u.deep) > 1e-4 || Math.abs(s.w - u.w) > 4e-4
                 || Math.abs(s.h - u.h) > 4e-4 || s.turn != u.turn) {
@@ -237,15 +284,51 @@ public final class TvStage {
         }
     }
 
+    /**
+     * The glass comes and goes in a few steps, the letters are there from the second on: half see-through ones would show the black
+     * box behind everything instead of the grass.
+     */
+    private static void shine(Up u, int now) {
+        u.shine = now;
+        switch (u.entity) {
+            case TextDisplay words -> words.setTextOpacity(now > 1 ? (byte) 255 : HIDDEN);
+            case ItemDisplay glass -> glass.setItemStack(Panes.ALL.get(now - 1));
+            default -> {
+            }
+        }
+    }
+
+    /** Of 255; under 26 the game draws nothing of a letter. */
+    private static final byte HIDDEN = 4;
+
+    private static final class Panes {
+        /** From hardly there to as dark as it gets. */
+        static final List<ItemStack> ALL = new ArrayList<>();
+
+        static {
+            for (int i = 1; i <= FootballArt.GLASS; i++) {
+                ItemStack it = new ItemStack(Material.PAPER);
+                ItemMeta meta = it.getItemMeta();
+                meta.setItemModel(NamespacedKey.fromString(FootballArt.glassId(i)));
+                it.setItemMeta(meta);
+                ALL.add(it);
+            }
+        }
+    }
+
     private Transformation place(Slot s, boolean late) {
         double x = s.x + (late ? s.lateX : 0) - Lens.WIDE / 2;
         double y = s.y + (late ? s.lateY : 0) - Lens.HIGH / 2;
+        if (s.look instanceof Look.Glass) { // an item stands round its middle
+            return new Transformation(new Vector3f((float) ((x + s.w / 2) * size), (float) ((y + s.h / 2) * size), (float) s.deep), new Quaternionf(),
+                    new Vector3f((float) (s.w * size), (float) (s.h * size), 1f), new Quaternionf());
+        }
         if (s.look instanceof Look.Plain) {
             // the ground of a single blank is 5 points wide, 2 of them left of the middle, and 10 high
             return new Transformation(new Vector3f((float) ((x + 0.4 * s.w) * size), (float) (y * size), (float) s.deep), new Quaternionf(),
                     new Vector3f((float) (s.w * 8 * size), (float) (s.h * 4 * size), 1f), new Quaternionf());
         }
-        double aside = s.look instanceof Look.Drawn d && d.letters().length() > 1 ? 1 : 0.5; // letters stand a little right of the middle
+        double aside = s.look instanceof Look.Bench || s.look instanceof Look.Drawn d && d.letters().length() > 1 ? 1 : 0.5; // letters stand a little right of the middle
         Quaternionf turn = new Quaternionf().rotateZ((float) Math.toRadians(s.turn));
         Vector3f off = turn.transform(new Vector3f((float) (aside * POINT), (float) (foot(s.look) * POINT), 0));
         return new Transformation(new Vector3f((float) ((x - off.x * s.w) * size), (float) ((y - off.y * s.h) * size), (float) s.deep),
@@ -254,7 +337,7 @@ public final class TvStage {
 
     /** Our own letters end two points over the foot of the row they stand in; words are counted from the row's foot. */
     private static double foot(Look look) {
-        return look instanceof Look.Man || look instanceof Look.Drawn ? 2 : 0;
+        return look instanceof Look.Words ? 0 : 2;
     }
 
     private void dress(TextDisplay e, Look look, boolean first) {
@@ -266,9 +349,13 @@ public final class TvStage {
                 e.setBackgroundColor(Color.fromRGB(p.rgb()));
             }
             case Look.Words w -> {
-                e.text(Component.text(w.text(), TextColor.color(w.rgb())).decoration(TextDecoration.BOLD, w.bold()));
+                e.text(Component.text(w.text(), TextColor.color(w.rgb())));
+                e.setShadowed(w.shadow());
                 e.setBackgroundColor(Color.fromARGB(w.ground()));
             }
+            case Look.Glass g -> {
+            }
+            case Look.Bench b -> e.text(either(parts(b.parts()), Component.empty()));
             case Look.Man m -> e.text(known.computeIfAbsent(m, k -> man(m)));
             case Look.Drawn d -> {
                 Component ours = Component.text(d.letters(), TextColor.color(d.rgb()));
@@ -282,12 +369,16 @@ public final class TvStage {
 
     /** Five letters over each other, each in its colour, and his number; without the pack a pawn in the shirt's colour. */
     static Component man(Look.Man m) {
+        return either(parts(m.parts()), Component.text("\u265F", TextColor.color(m.kit().shirt())));
+    }
+
+    private static Component parts(List<Look.Part> parts) {
         TextComponent.Builder b = Component.text();
-        for (Look.Part p : m.parts()) {
+        for (Look.Part p : parts) {
             Component c = Component.text(p.letters(), TextColor.color(p.rgb()));
             b.append(p.before() ? before(c) : c);
         }
-        return either(b.build(), Component.text("\u265F", TextColor.color(m.kit().shirt())));
+        return b.build();
     }
 
     /**
@@ -306,10 +397,12 @@ public final class TvStage {
         return Component.translatable(FootballArt.EITHER, "%2$s").arguments(ours.font(FONT), instead);
     }
 
+    @Override
     public void remove() {
         each(Entity::remove);
         box.clear();
         ups.clear();
         shown.clear();
+        glassy.clear();
     }
 }

@@ -131,7 +131,8 @@ final class TapeMaker {
                     out.set(at, withTry(out.get(at), r, i));
                     continue;
                 }
-                out.add(play(r, i));
+                Play p = play(r, i);
+                out.add(p.with(p.facts().hurting(r.text.contains("was injured during the play"))));
             } catch (RuntimeException e) {
                 out.add(note(r, i)); // one strange play must never break the show
             }
@@ -850,7 +851,7 @@ final class TapeMaker {
         boolean keeps = kind == Kind.RUN && passers.has(men.getFirst());
         String said = Wording.brief(List.of(Sentence.shortName(m.group(4) == null ? m.group(1) : m.group(4)), Sentence.shortName(m.group(1))), kind,
                 Integer.parseInt(m.group(2)), td, Extra.NONE);
-        return new Facts(said, Out.NO, m.group(3).toLowerCase(java.util.Locale.ROOT).contains("blocked"), keeps, false, men, List.of(), null, null, null);
+        return new Facts(said, Out.NO, m.group(3).toLowerCase(java.util.Locale.ROOT).contains("blocked"), keeps, false, men, List.of(), null, null, null, false);
     }
 
     private static double x0(Row r) {

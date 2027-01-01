@@ -40,21 +40,21 @@ final class FeedNews implements LiveShow.News, AutoCloseable {
      *              finished game) that evening is played once more, from {@code live/begin.txt} seconds after its kickoff on; a
      *              finished game right in there is played from its kickoff
      */
-    static FeedNews of(String id, Path saved, FootballFeed feed, Executor background, Function<Team, Roster> rosters) throws IOException {
+    static FeedNews of(String id, Path saved, FootballFeed feed, Executor background, Function<Team, Roster> rosters, LongSupplier clock) throws IOException {
         Path folder = saved.resolve("live").resolve(id);
         Path file = saved.resolve("live").resolve(id + ".json.gz");
         Path kept = saved.resolve(id + ".json.gz");
         boolean evening = Files.isDirectory(folder) || Files.isRegularFile(file);
         if (!evening && !Files.isRegularFile(kept)) {
-            return new FeedNews(feed, false, id, rosters, System::currentTimeMillis);
+            return new FeedNews(feed, false, id, rosters, clock);
         }
         long[] shift = {0};
-        LongSupplier then = () -> System.currentTimeMillis() + shift[0];
+        LongSupplier then = () -> clock.getAsLong() + shift[0];
         Recorded r = new Recorded(id, !evening ? kept : Files.isDirectory(folder) ? folder : file, then, null);
         Path begin = saved.resolve("live").resolve("begin.txt");
         if (evening) {
             long after = Files.isRegularFile(begin) ? Long.parseLong(Files.readString(begin).trim()) * 1000 : -EARLY;
-            shift[0] = r.kickoff() + after - System.currentTimeMillis();
+            shift[0] = r.kickoff() + after - clock.getAsLong();
         }
         return new FeedNews(new FootballFeed(r, background, then), true, id, rosters, then);
     }

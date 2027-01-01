@@ -9,6 +9,7 @@ import com.dierks.homecraft.football.feed.Roster;
 import com.dierks.homecraft.football.feed.Tape;
 import com.dierks.homecraft.football.feed.Team;
 import com.dierks.homecraft.football.show.Cue;
+import com.dierks.homecraft.football.show.Show;
 import com.dierks.homecraft.pack.FootballArt;
 import org.bukkit.entity.Player;
 
@@ -18,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -25,6 +27,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.zip.GZIPInputStream;
@@ -35,9 +38,9 @@ import java.util.zip.GZIPInputStream;
  * feed, the choreographer and the stage; the only one who knows all three. Reading and working out are done in the background,
  * and picked up here on the main thread.
  *
- * <p>Nobody watching: the clock stands still and the screen is taken down.
+ * <p>Nobody watching: the clock stands still, the screen is taken down and it is silent.
  */
-public final class FootballTv {
+public final class FootballTv implements Deck {
 
     /** The picture is drawn every so many ticks, and glides a tick longer, so that a late one is not seen. */
     static final int EVERY = 2;
@@ -85,7 +88,10 @@ public final class FootballTv {
     private final Logger log;
     private final Path saved;
     private final Rosters rosters;
+    private final Sounds sounds;
     private final Reel reel = new Reel();
+    /** What time it is; a test has its own. */
+    LongSupplier clock = System::currentTimeMillis;
     private FootballFeed feed;
     /** The light and weather asked for, or null: as it was when the game began. */
     private Sky sky;
@@ -111,24 +117,33 @@ public final class FootballTv {
     private boolean fresh;
     /** It goes on from the play before in a game that is on: then one sees all of it, how the ball is brought and they gather. */
     private boolean goesOn;
-    private TvStage stage;
+    private Screen stage;
     /** Follows a whole game by itself; null while single plays are shown. */
     private LiveShow live;
     private FeedNews news;
+    /** How many times this play was begun, and whether it is only made anew with its numbers. */
+    private int round;
+    private boolean again;
+    /** Somebody has heard something of it: he must be told when it is over. */
+    private boolean heard;
+    /** Of a game that goes on by itself: the scene the loudspeaker knows of, and whether it knows that nobody plays now. */
+    private Show told;
+    private boolean rests;
 
     /**
      * @param background anything but the main thread
      * @param saved      a folder with games kept as files, {@code <id>.json} or {@code .json.gz}; need not be there
      */
-    public FootballTv(Executor background, Logger log, Path saved) {
-        this(background, log, saved, null);
+    public FootballTv(Executor background, Logger log, Path saved, Sounds sounds) {
+        this(background, log, saved, sounds, null);
     }
 
     /** @param rosters null: the feed's */
-    FootballTv(Executor background, Logger log, Path saved, Rosters rosters) {
+    FootballTv(Executor background, Logger log, Path saved, Sounds sounds, Rosters rosters) {
         this.background = background;
         this.log = log;
         this.saved = saved;
+        this.sounds = sounds;
         this.rosters = rosters != null ? rosters : FootballFeed::roster;
     }
 
@@ -188,7 +203,7 @@ public final class FootballTv {
                 } catch (IOException e) {
                     return Roster.NOBODY;
                 }
-            });
+            }, clock);
             stop();
             this.tell = tell;
             this.game = game;
@@ -207,11 +222,116 @@ public final class FootballTv {
         return live;
     }
 
+    // ---- the buttons -------------------------------------------------------------------------------------------------
+
+    @Override
+    public void start(String game, Start where, String play, ZoneId zone, Consumer<String> tell) {
+        watch(game, zone, false, "", tell);
+        if (live != null) {
+            live.start(where, play);
+        }
+    }
+
+    @Override
+    public boolean back(By by, int minutes) {
+        return live == null ? by == By.PLAY && step(-1, tell) : went(live.back(by, minutes));
+    }
+
+    @Override
+    public boolean forward(By by, int minutes) {
+        return live == null ? by == By.PLAY && step(1, tell) : went(live.forward(by, minutes));
+    }
+
+    @Override
+    public boolean from(String play) {
+        return live != null && went(live.from(play));
+    }
+
+    @Override
+    public boolean goLive() {
+        return live != null && went(live.live());
+    }
+
+    @Override
+    public int missed() {
+        return live == null ? 0 : live.missed();
+    }
+
+    @Override
+    public boolean seeMissed() {
+        return live != null && went(live.seeMissed());
+    }
+
+    /** What sounds of the play he left is over. */
+    private boolean went(boolean yes) {
+        if (yes) {
+            sounds.cut();
+        }
+        return yes;
+    }
+
+    @Override
+    public boolean pause(boolean stop) {
+        if (live == null || live.paused() == stop) {
+            return false;
+        }
+        live.pause(stop);
+        return live.paused() == stop;
+    }
+
+    @Override
+    public Status status() {
+        Play p = tape == null || live != null && live.index() < 0 ? null : tape.plays().get(index);
+        boolean now = live != null && live.tape() != null;
+        return new Status(on() ? game : "", now && !live.replay() && !live.rewound(), now && live.replay(), now && live.rewound(), now ? live.behind() : 0,
+                live != null && live.paused(), p == null ? 0 : p.quarter(), p == null ? "" : p.clock());
+    }
+
+    @Override
+    public List<Mark> big() {
+        List<Mark> out = new ArrayList<>();
+        for (int i = live == null ? -1 : live.furthest(); i >= 0; i--) {
+            if (Marks.big(live.tape(), i)) {
+                out.add(Marks.mark(live.tape(), i, true));
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public List<Mark> plays(int quarter) {
+        List<Mark> out = new ArrayList<>();
+        for (int i = 0; live != null && i <= live.furthest(); i++) {
+            Play p = live.tape().plays().get(i);
+            if (p.quarter() == quarter && p.kind().acted()) {
+                out.add(Marks.mark(live.tape(), i, true));
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public FootballFeed.Answer<List<Mark>> rundown(String id) {
+        boolean on = live != null && id.equals(game) && live.tape() != null;
+        FootballFeed.Answer<Tape> a = on ? news.game() : feed().game(id);
+        Tape t = on ? live.tape() : a.value();
+        List<Mark> out = new ArrayList<>();
+        for (int i = 0; t != null && i < t.plays().size(); i++) {
+            if (Marks.big(t, i)) {
+                out.add(Marks.mark(t, i, on && i <= live.furthest()));
+            }
+        }
+        return new FootballFeed.Answer<>(t == null ? null : out, a.mood(), a.words(), a.readAt());
+    }
+
     private void leave() {
         if (live == null) {
             return;
         }
         live = null;
+        told = null;
+        sounds.murmur(1);
+        sounds.pace(1);
         news.close();
         news = null;
         if (picture != null) {
@@ -234,7 +354,8 @@ public final class FootballTv {
     /** The play after (1) or before (-1) the one that is on; only those with players in it, and timeouts and quarter breaks. */
     public boolean step(int by, Consumer<String> tell) {
         if (live != null) {
-            tell.accept(by > 0 && live.skip() ? "&aOn to the next play." : "&7It goes on by itself, there is nothing to press.");
+            boolean went = by > 0 && live.skip() || (by > 0 ? live.rewound() && forward(By.PLAY, 0) : back(By.PLAY, 0));
+            tell.accept(went ? by > 0 ? "&aOn to the next play." : "&aA play back." : "&7It goes on by itself, there is nothing to press.");
             return true;
         }
         if (tape == null) {
@@ -270,6 +391,7 @@ public final class FootballTv {
         picture = null;
         ready = null;
         down();
+        silence();
     }
 
     /** The plugin or the room stops. */
@@ -288,12 +410,20 @@ public final class FootballTv {
         }
     }
 
+    private void silence() {
+        if (heard) {
+            sounds.hear(List.of(), null);
+            heard = false;
+        }
+        told = null;
+    }
+
     // ---- every tick --------------------------------------------------------------------------------------------------
 
     /** A stage on a wall. */
     public interface Stages {
         /** @return null while it can't be put up (its chunk is not loaded) */
-        TvStage make();
+        Screen make();
     }
 
     /**
@@ -309,26 +439,33 @@ public final class FootballTv {
         }
         if (ready == null || watching.isEmpty()) {
             down();
+            silence();
             return;
         }
-        if (stage != null && !stage.alive()) {
+        boolean lost = stage != null && !stage.alive(); // somebody took the screen away: the play goes on where it was
+        if (lost) {
             down();
         }
         if (stage == null) {
             stage = stages.make();
             if (stage == null) {
+                silence();
                 return;
             }
             stage.raise(picture);
-            fresh = true;
+            fresh |= !lost;
         }
         stage.viewers(watching);
-        if (!fresh && ++ticks < EVERY) {
+        heard = true;
+        sounds.hear(watching, stage.wall());
+        if (!fresh && ++ticks < EVERY && !lost) {
             return;
         }
+        double gone = ticks / 20.0;
         ticks = 0;
-        boolean cut = fresh;
+        boolean cut = fresh || lost;
         if (live != null) {
+            tell();
             at = live.at();
             cut |= live.cut();
             picture.card(live.card());
@@ -337,7 +474,7 @@ public final class FootballTv {
             picture.lively(true);
             picture.timeouts(live.timeouts());
         } else if (!fresh) {
-            at += EVERY / 20.0;
+            at += gone;
             if (at > ready.show().length() + (rests() ? BREAK : REST)) {
                 fresh = true;
                 goesOn = false;
@@ -348,14 +485,43 @@ public final class FootballTv {
             // A play alone, or once more, begins where they break the huddle.
             double breaks = ready.show().breaksAt();
             at = !ready.play().kind().acted() ? -LEAD : goesOn || breaks <= 0 ? -LEAD_WALK : breaks;
+            round += again ? 0 : 1;
+            again = false;
+            at = sounds.begins(tape, index, ready.show(), at, round); // a little earlier when he needs the time before the snap
         }
         cut |= fresh;
         for (Cue c : ready.show().cues()) {
             cut |= c.what() == Cue.What.CUT && c.t() > at - EVERY / 20.0 && c.t() <= at;
         }
+        sounds.at(at);
+        picture.caption(sounds.words());
         picture.at(at);
         stage.draw(picture, cut ? 0 : GLIDE);
         fresh = false;
+    }
+
+    /** What the loudspeaker must know of a game that goes on by itself: only what is on the screen now, each scene once. */
+    private void tell() {
+        sounds.murmur(live.murmur());
+        sounds.pace(live.paused() ? 0 : live.pace());
+        Show now = ready.show();
+        if (now == told && rests == live.waits()) {
+            return;
+        }
+        boolean late = now != told && live.at() > live.began() + 1; // nobody was there when it came on
+        told = now;
+        rests = live.waits();
+        double from = live.at();
+        if (live.ended() && !late) {
+            sounds.ends(tape);
+        } else if (rests) {
+            sounds.waits(tape, live.ended() || live.again() ? -1 : live.index(), from);
+        } else if (late) {
+            sounds.joins(tape, index, now, from);
+        } else {
+            double at = sounds.begins(tape, index, now, from, 1);
+            live.hold(now.snapAt() > from ? from - at : 0); // an extra point alone, or a break, needs no quiet
+        }
     }
 
     /** The game goes on, whether its picture is up or not. */
@@ -409,6 +575,15 @@ public final class FootballTv {
             working = false;
             if (m.wish == wish) {
                 if (m.ready != null) {
+                    boolean numbers = m.wish.by == 0 && !m.wish.from.isEmpty();
+                    boolean same = tape != null && tape.gameId().equals(m.tape.gameId()) && tape.plays().get(index).id().equals(m.tape.plays().get(m.index).id());
+                    if (!same) {
+                        round = 0;
+                    }
+                    again = numbers && same && round > 0;
+                    if (m.wish.by <= 0) {
+                        sounds.cut();
+                    }
                     boolean other = picture == null || tape == null || !tape.home().equals(m.tape.home()) || !tape.away().equals(m.tape.away());
                     game = m.wish.game;
                     tape = m.tape;

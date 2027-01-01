@@ -18,11 +18,12 @@ import java.util.List;
  * @param snapper   who snapped a kick, or null
  * @param holder    who held it, or null
  * @param trying    who made the try after the touchdown, or null when there was none or nobody says
+ * @param hurt      somebody was injured in it: no place for a joke
  */
 public record Facts(String action, Out out, boolean blocked, boolean keeps, boolean scrambles, List<Named> men, List<Named> stoppers,
-                    Named snapper, Named holder, Try trying) {
+                    Named snapper, Named holder, Try trying, boolean hurt) {
 
-    public static final Facts NONE = new Facts("", Out.NO, false, false, false, List.of(), List.of(), null, null, null);
+    public static final Facts NONE = new Facts("", Out.NO, false, false, false, List.of(), List.of(), null, null, null, false);
 
     public enum Out {
         NO,
@@ -59,14 +60,18 @@ public record Facts(String action, Out out, boolean blocked, boolean keeps, bool
 
     /** With only what a play made up by hand may want to say. */
     public static Facts of(Out out, boolean keeps) {
-        return new Facts("", out, false, keeps, false, List.of(), List.of(), null, null, null);
+        return new Facts("", out, false, keeps, false, List.of(), List.of(), null, null, null, false);
     }
 
     public Facts keeping(boolean himself) {
-        return himself == keeps ? this : new Facts(action, out, blocked, himself, scrambles, men, stoppers, snapper, holder, trying);
+        return himself == keeps ? this : new Facts(action, out, blocked, himself, scrambles, men, stoppers, snapper, holder, trying, hurt);
     }
 
     public Facts trying(Try after) {
-        return new Facts(action, out, blocked, keeps, scrambles, men, stoppers, snapper, holder, after);
+        return new Facts(action, out, blocked, keeps, scrambles, men, stoppers, snapper, holder, after, hurt);
+    }
+
+    public Facts hurting(boolean somebody) {
+        return somebody == hurt ? this : new Facts(action, out, blocked, keeps, scrambles, men, stoppers, snapper, holder, trying, somebody);
     }
 }

@@ -22,7 +22,7 @@ import java.util.Map;
  *
  * @param enabled        the Clubhouse's own switch (it also needs {@code games.enabled})
  * @param origin         the box's min corner {x, y, z}; x and z on the 16-block grid
- * @param maxMinutes     a visitor with no race or party going is sent home after this long
+ * @param maxMinutes     a visitor with no race or party going is sent home after this long; 0: never
  * @param partyAfter     party racers come back to the Clubhouse after the race, instead of home
  * @param raceNightAfter everyone at the track goes to the Clubhouse at the end of Race Night
  * @param golfAfter      a golf-together group goes to the Clubhouse when its round ends
@@ -137,17 +137,20 @@ public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMi
                 miniDrinkSeconds);
     }
 
+    /** {@code max_minutes} until 0.85.0. It sent the owner home in the middle of a football game. */
+    static final int SHIPPED_ONCE = 30;
+
     /** The rooms the plan builds, from the switches (0.43.0: the two upstairs too). */
     public ClubhousePlanner.Rooms rooms() {
         return new ClubhousePlanner.Rooms(arcadeRoom, trophyRoom, secretRoom, parlor);
     }
 
     /**
-     * The shipped settings: on, at {@link #ORIGIN}, 30 minutes, back to the Clubhouse after everything, the
+     * The shipped settings: on, at {@link #ORIGIN}, no time limit, back to the Clubhouse after everything, the
      * courses and golf through it ({@value #FIRST_SECONDS} s), and its boards.
      */
     public static ClubhouseSettings defaults() {
-        return new ClubhouseSettings(true, ORIGIN, 30, true, true, true, true, true, FIRST_SECONDS, true, true,
+        return new ClubhouseSettings(true, ORIGIN, 0, true, true, true, true, true, FIRST_SECONDS, true, true,
                 KID_GAMES, true, true, true);
     }
 
@@ -172,7 +175,10 @@ public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMi
             }
             origin = List.of(x, y, z);
         }
-        int maxMinutes = k.whole("max_minutes", d.maxMinutes(), 2, 24 * 60);
+        int maxMinutes = k.whole("max_minutes", d.maxMinutes(), 0, 24 * 60);
+        if (maxMinutes == SHIPPED_ONCE) {
+            maxMinutes = 0; // it stands in every config.yml older than 0.85.1, and nobody chose it
+        }
         boolean partyAfter = k.bool("party_after", d.partyAfter());
         boolean raceNightAfter = k.bool("race_night_after", d.raceNightAfter());
         boolean golfAfter = k.bool("golf_after", d.golfAfter());

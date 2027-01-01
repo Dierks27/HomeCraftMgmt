@@ -1,5 +1,6 @@
 package com.dierks.homecraft.games.clubhouse;
 
+import com.dierks.homecraft.football.Play;
 import com.dierks.homecraft.football.feed.FootballFeed;
 import com.dierks.homecraft.football.feed.Game;
 import com.dierks.homecraft.football.feed.Tape;
@@ -10,6 +11,7 @@ import com.dierks.homecraft.football.sound.Knobs;
 import com.dierks.homecraft.football.tv.Deck;
 import com.dierks.homecraft.football.tv.FootballTv;
 import com.dierks.homecraft.football.tv.LiveShow;
+import com.dierks.homecraft.football.tv.Mark;
 import com.dierks.homecraft.games.world.KitItems;
 import com.dierks.homecraft.gui.Menus;
 import com.dierks.homecraft.gui.games.football.Remote;
@@ -20,6 +22,7 @@ import com.dierks.homecraft.pack.RemoteArt;
 import com.dierks.homecraft.util.Text;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -30,7 +33,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /**
  * The remote control of the Parlor's big screen. It is a piece of the Clubhouse's kit ({@link KitItems}), so it can't be dropped,
@@ -47,6 +50,8 @@ final class ParlorRemote implements Remote {
     static final String SEEN_KEY = ClubhouseRoom.META_PREFIX + "football_seen";
     /** How long a quarter's first play is looked for, ticks. */
     private static final int PATIENCE = 20 * 20;
+    /** So long after he has got it the lists of games are fetched, ticks. */
+    private static final int FETCHING = 20 * 15;
 
     private final Clubhouse club;
     private final ParlorFootball football;
@@ -55,6 +60,14 @@ final class ParlorRemote implements Remote {
     /** A quarter to begin with whose first play isn't known yet. */
     private Runnable waiting;
     private int patience;
+    private int fetching;
+    /** The games as last told; null before that. */
+    private List<Tile> known;
+    /** How far the game that was put on last was watched before that, until the scores he missed are counted. */
+    private Seen.Stop before = Seen.Stop.NEVER;
+    /** The scores he missed, and the first of them when he knows those before it. */
+    private int missed;
+    private String firstMissed = "";
 
     ParlorRemote(Clubhouse club, ParlorFootball football, FootballTv tv) {
         this.club = club;
@@ -89,6 +102,7 @@ final class ParlorRemote implements Remote {
     }
 
     ItemStack item(Player p) {
+        fetching = FETCHING; // the games are there before he opens it, and no longer change places then
         ItemStack it = KitItems.item(club, ACTION, Material.REPEATER, NAME, "&7Click anywhere: the games,", "&7and the buttons for the big TV.");
         if (Menus.draws(club.plugin(), p)) {
             it.setData(DataComponentTypes.ITEM_MODEL, Key.key(DressArt.modelId(RemoteArt.REMOTE)));
@@ -128,18 +142,55 @@ final class ParlorRemote implements Remote {
         if (waiting != null && patience-- % 10 == 0) {
             waiting.run();
         }
+        if (fetching > 0 && fetching-- % 10 == 0 && !games().isEmpty()) {
+            fetching = 0;
+        }
         LiveShow live = tv.live();
-        if (in.isEmpty() || live == null || live.tape() == null || live.tape().plays().isEmpty()) {
+        if (in.isEmpty() || live == null || live.ready() == null || live.tape().plays().isEmpty()) {
             return;
         }
         String game = tv.status().game();
-        int far = live.furthest();
-        if (live.ended() ? seen.end(game) : far >= 0 && live.ready() != null
-                && seen.at(game, live.tape().plays().get(far).id(), live.tape().plays().get(far).quarter())) {
+        if (live.ended() ? seen.end(game, live.tape()) : live.index() >= 0 && seen.at(game, live.tape(), live.index(), live.rewound())) {
             football.keep(SEEN_KEY, seen.text());
         }
     }
 
+    /**
+     * Scores were played without him.
+     *
+     * @param told how many the television counts; a game put on anew it counts from the kickoff
+     * @return how many he really has not seen
+     */
+    int offered(int told) {
+        if (told <= 0) {
+            before = tv.live().tape() == null ? before : Seen.Stop.NEVER;
+            return 0;
+        }
+        missed = told;
+        firstMissed = "";
+        Tape t = tv.live().tape();
+        int from = Seen.furthest(before, t);
+        before = Seen.Stop.NEVER;
+        if (from >= 0) {
+            List<String> after = t.plays().subList(from + 1, Math.max(from, tv.live().index()) + 1).stream().map(Play::id).toList();
+            List<String> scores = tv.rundown(tv.status().game()).value().stream().filter(Mark::score).map(Mark::play).filter(after::contains).toList();
+            missed = scores.size();
+            firstMissed = missed == 0 || missed == told ? "" : scores.getFirst();
+        }
+        return missed;
+    }
+
+    /** May the other screens in there tell how that game stands or ended? Only when it was watched to its end here. */
+    boolean tells(String away, String home) {
+        return told(known, seen, away, home);
+    }
+
+    /** @param games null while none is known: then nothing is told */
+    static boolean told(List<Tile> games, Seen seen, String away, String home) {
+        return games != null && games.stream().anyMatch(t -> seen.of(t.id()).done() && t.away().is(away) && t.home().is(home));
+    }
+
+    /** Nobody waits for a quarter any more. */
     void stop() {
         waiting = null;
     }
@@ -153,16 +204,20 @@ final class ParlorRemote implements Remote {
 
     @Override
     public List<Tile> games() {
-        List<List<Game>> lists = new ArrayList<>();
         FootballFeed.Answer<List<Game>> now = tv.games("");
         FootballFeed.Answer<List<Game>> last = tv.lastWeek();
+        if (now.value() == null && now.mood() == FootballFeed.Mood.WAITING || last.value() == null && last.mood() == FootballFeed.Mood.WAITING) {
+            return List.of(); // half the games would change places when the others come
+        }
+        List<List<Game>> lists = new ArrayList<>();
         if (last.value() != null) {
             lists.add(last.value());
         }
         if (now.value() != null) {
             lists.add(now.value());
         }
-        return Guide.tiles(lists, seen, now(), club.settings().remoteDays());
+        known = Guide.tiles(lists, seen, now(), club.settings().remoteDays());
+        return known;
     }
 
     @Override
@@ -184,7 +239,7 @@ final class ParlorRemote implements Remote {
     @Override
     public String noGames() {
         FootballFeed.Answer<List<Game>> now = tv.games("");
-        return now.value() != null ? "" : now.mood() == FootballFeed.Mood.WAITING ? "One moment..." : now.words();
+        return now.mood() == FootballFeed.Mood.WAITING || tv.lastWeek().mood() == FootballFeed.Mood.WAITING ? "One moment..." : now.value() != null ? "" : now.words();
     }
 
     @Override
@@ -204,11 +259,30 @@ final class ParlorRemote implements Remote {
 
     @Override
     public void start(Player by, String game, Deck.Start where, String play) {
-        waiting = null;
+        football.forget();
         if (tv.live() != null && tv.live().tape() != null && game.equals(tv.status().game()) && there(where, play)) {
+            by.sendActionBar(Component.empty());
             return;
         }
-        tv.start(game, where, play, zone(), says(by));
+        by.sendActionBar(Text.of(GETTING));
+        Seen.Stop was = seen.of(game);
+        fresh();
+        tv.start(game, where, play, zone(), line -> {
+            by.sendActionBar(Component.empty()); // the picture tells the rest
+            if (line.startsWith("&c")) {
+                by.sendMessage(Text.of(line));
+            }
+        });
+        before = was;
+    }
+
+    private static final String GETTING = "&7Getting the game...";
+
+    /** Another game is put on, by whomever. */
+    void fresh() {
+        before = Seen.Stop.NEVER;
+        missed = 0;
+        firstMissed = "";
     }
 
     /** The game is on already: it only goes there, and nothing of it is read anew. */
@@ -220,23 +294,24 @@ final class ParlorRemote implements Remote {
         };
     }
 
-    /** What the television says to him: over the bar, for the picture tells the rest. */
-    private static Consumer<String> says(Player by) {
-        return line -> by.sendActionBar(Text.of(line));
-    }
-
     @Override
     public void quarter(Player by, String game, int quarter) {
+        football.forget();
         patience = PATIENCE;
-        says(by).accept("&7Getting the game...");
         waiting = () -> {
+            if (!may(by)) {
+                waiting = null;
+                return;
+            }
             String play = tv.opening(game, quarter);
             if (play == null && patience > 0) {
+                by.sendActionBar(Text.of(GETTING));
                 return;
             }
             waiting = null;
             if (play == null || play.isEmpty()) {
-                says(by).accept(play == null ? "&cThat game can't be reached just now." : "&7That quarter has not begun.");
+                by.sendActionBar(Component.empty());
+                by.sendMessage(Text.of(play == null ? "&cThat game can't be reached just now." : "&7That quarter has not begun."));
             } else {
                 start(by, game, Deck.Start.PLAY, play);
             }
@@ -249,20 +324,48 @@ final class ParlorRemote implements Remote {
     }
 
     @Override
-    public boolean power(Player by) {
-        if (tv.on()) {
+    public boolean over() {
+        return tv.live() != null && tv.live().ended();
+    }
+
+    @Override
+    public boolean power(Player by, boolean on) {
+        if (!on) {
             football.off();
             return true;
         }
-        List<Tile> all = games();
-        Tile t = all.stream().filter(g -> g.when() == Tile.When.LIVE).findFirst().orElse(null);
-        t = t != null ? t : all.stream().filter(g -> g.id().equals(seen.last()) && g.begun()).findFirst().orElse(null);
-        if (t == null) {
-            return false;
+        Tile t = tv.on() ? null : next(games(), seen.last());
+        if (t != null) {
+            start(by, t.id(), goesOn(t) ? Deck.Start.PLAY : Deck.Start.LIVE, goesOn(t) ? t.seen().play() : "");
         }
-        boolean goesOn = t.when() == Tile.When.REPLAY;
-        start(by, t.id(), goesOn ? Deck.Start.PLAY : Deck.Start.LIVE, goesOn ? t.seen().play() : "");
-        return true;
+        return t != null || tv.on(); // somebody else was quicker
+    }
+
+    @Override
+    public String again() {
+        Tile t = next(games(), seen.last());
+        return t == null ? "" : t.title() + (goesOn(t) ? ", on from where you stopped" : ", live as it is now");
+    }
+
+    /** What comes on again: what was on last, unless it was watched to its end; else what is on now; null for neither. */
+    static Tile next(List<Tile> all, String last) {
+        return all.stream().filter(t -> t.id().equals(last) && (t.when() == Tile.When.LIVE || t.when() == Tile.When.REPLAY && t.begun())).findFirst()
+                .orElseGet(() -> all.stream().filter(t -> t.when() == Tile.When.LIVE).findFirst().orElse(null));
+    }
+
+    /** From where he stopped, and not as it is now? A game that is on only when he was behind in it by choice. */
+    static boolean goesOn(Tile t) {
+        return t.begun() && (t.when() == Tile.When.REPLAY || t.seen().behind());
+    }
+
+    @Override
+    public int missed() {
+        return Math.min(missed, tv.missed());
+    }
+
+    @Override
+    public boolean seeMissed() {
+        return missed > 0 && (firstMissed.isEmpty() ? tv.seeMissed() : tv.from(firstMissed));
     }
 
     @Override
@@ -271,7 +374,7 @@ final class ParlorRemote implements Remote {
     }
 
     @Override
-    public void turn(Knobs to) {
-        football.turn(to);
+    public void turn(UnaryOperator<Knobs> how) {
+        football.turn(how.apply(football.knobs()));
     }
 }

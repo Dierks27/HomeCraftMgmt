@@ -1,10 +1,25 @@
 package com.dierks.homecraft.games.clubhouse;
 
+import com.dierks.homecraft.football.feed.Team;
+import com.dierks.homecraft.football.remote.Seen;
+import com.dierks.homecraft.football.remote.Tile;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ParlorRemoteTest {
+
+    private static final Team A = new Team("1", "WSH", "Commanders", "", 1, 2);
+    private static final Team H = new Team("2", "CIN", "Bengals", "", 3, 4);
+
+    private static Tile tile(String id, Tile.When when, String play, boolean behind) {
+        return new Tile(id, A, H, 0, when, 2, new Seen.Stop(play, 2, false, behind, ""));
+    }
 
     /** Never over a button of the kit that is there as well: 0 party, 3 and 5 a trip, 4 watch live or the bell. */
     @Test
@@ -14,5 +29,39 @@ class ParlorRemoteTest {
         assertEquals(5, ParlorRemote.slot(true, false, true));
         assertEquals(4, ParlorRemote.slot(true, true, false));
         assertEquals(-1, ParlorRemote.slot(true, true, true));
+    }
+
+    @Test
+    void whatWasOnLastComesOnAgain() {
+        Tile one = tile("111", Tile.When.LIVE, "", false);
+        Tile two = tile("222", Tile.When.LIVE, "p", false);
+        Tile half = tile("333", Tile.When.REPLAY, "p", false);
+        Tile whole = tile("444", Tile.When.REPLAY, "", false);
+        List<Tile> all = List.of(one, two, half, whole);
+        assertEquals(two, ParlorRemote.next(all, "222"), "and not the other one that is on");
+        assertEquals(half, ParlorRemote.next(all, "333"));
+        assertEquals(one, ParlorRemote.next(all, "444"), "that one he has seen");
+        assertEquals(one, ParlorRemote.next(all, ""));
+        assertNull(ParlorRemote.next(List.of(half, whole), ""));
+    }
+
+    /** Whoever was behind by choice doesn't come back to the score of now. */
+    @Test
+    void andWhereHeWas() {
+        assertTrue(ParlorRemote.goesOn(tile("1", Tile.When.REPLAY, "p", false)));
+        assertTrue(ParlorRemote.goesOn(tile("1", Tile.When.LIVE, "p", true)));
+        assertFalse(ParlorRemote.goesOn(tile("1", Tile.When.LIVE, "p", false)));
+        assertFalse(ParlorRemote.goesOn(tile("1", Tile.When.LIVE, "", false)));
+    }
+
+    /** The ticker under the big screen tells of a game only when it was watched to its end. */
+    @Test
+    void theTickerTellsNothingTheRemoteHides() {
+        List<Tile> all = List.of(tile("111", Tile.When.REPLAY, "p", false));
+        assertFalse(ParlorRemote.told(null, new Seen(), "WAS", "CIN"));
+        assertFalse(ParlorRemote.told(all, new Seen(), "WAS", "CIN"));
+        Seen done = Seen.parse("111::0:1:0:");
+        assertTrue(ParlorRemote.told(all, done, "WAS", "CIN"));
+        assertFalse(ParlorRemote.told(all, done, "KC", "CIN"));
     }
 }

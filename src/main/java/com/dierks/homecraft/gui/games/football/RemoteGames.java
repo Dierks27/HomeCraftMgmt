@@ -93,7 +93,7 @@ public final class RemoteGames extends RemoteScreen {
             case OFF -> List.of("&7It is not played.");
             case REPLAY -> t.begun() ? List.of("&7The whole game, about 45 minutes", stopped, "&eClick: go on, or from the kickoff")
                     : List.of("&7The whole game, about 45 minutes", t.seen().done() ? "&aWatched." : "&7Not watched yet.", "&eClick: play it",
-                    "&8Right click: quarters and big plays");
+                    "&eRight click: quarters and big plays");
         };
     }
 

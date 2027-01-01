@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 
 import java.time.ZoneId;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 /** What the remote's screens ask of the room with the television. All on the main thread. */
 public interface Remote {
@@ -38,10 +39,23 @@ public interface Remote {
     /** Is anything on? */
     boolean on();
 
+    /** Is the final score on the screen? */
+    boolean over();
+
     /** Off, or on again with what was on last, else with what is on now. @return false when there is nothing to put on */
-    boolean power(Player by);
+    boolean power(Player by, boolean on);
+
+    /** What would come on again, "Bengals at Colts, live", or "". */
+    String again();
+
+    /** How many scores were played without him; who scored is not told. */
+    int missed();
+
+    /** To those scores. */
+    boolean seeMissed();
 
     Knobs knobs();
 
-    void turn(Knobs to);
+    /** @param how from how it is set at this moment: somebody else may have a remote too */
+    void turn(UnaryOperator<Knobs> how);
 }

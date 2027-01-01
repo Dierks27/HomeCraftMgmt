@@ -14,6 +14,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /**
  * What is on, and the buttons for it.
@@ -44,7 +45,8 @@ public final class RemoteTv extends RemoteScreen {
             helmet(9, t, Side.AWAY, page, "&7" + t.title(), "&eClick: kickoff and quarters");
             helmet(12, t, Side.HOME, page, "&7" + t.title(), "&eClick: kickoff and quarters");
             wide(15, 3, 2, state(s, t), page);
-            attempt(27, 1, fixed("five", Material.SPECTRAL_ARROW, "&e5 minutes back", "&7Of the game's clock. It goes on from", "&7there, and catches up in the breaks."),
+            attempt(27, 1, fixed("five", Material.SPECTRAL_ARROW, "&e5 minutes back", "&7Of the game's clock.",
+                            s.replay() ? "&7It goes on from there." : "&7It goes on from there, and catches up in the breaks."),
                     () -> deck.back(By.MINUTES, 5));
             attempt(28, 1, fixed("big", Material.NETHER_STAR, "&eThe last big play", "&7Once more, and on from there.", "&7Again: the one before it."), () -> deck.back(By.BIG, 0));
             attempt(30, 1, fixed("back", Material.ARROW, "&eA play back"), () -> deck.back(By.PLAY, 0));
@@ -54,26 +56,27 @@ public final class RemoteTv extends RemoteScreen {
                 attempt(33, 3, s.replay() ? fixed("stopped", Material.YELLOW_CONCRETE, "&6&lGo on", "&7Back to where you were.")
                         : fixed("live", Material.RED_CONCRETE, "&c&lGo live", "&7Now it is " + s.behind() + " minutes of the game behind."), deck::goLive);
             }
-            if (deck.missed() > 0) {
-                attempt(45, 3, fixed("missed", Material.PURPLE_CONCRETE, "&d&lWhat you missed", "&7" + deck.missed() + (deck.missed() == 1 ? " score" : " scores")
-                        + " while you were away.", "&eClick: see it, then live"), () -> {
+            int missed = remote.missed();
+            if (missed > 0) {
+                attempt(45, 3, fixed("missed", Material.PURPLE_CONCRETE, "&d&lWhat you missed", "&7" + missed + (missed == 1 ? " score" : " scores")
+                        + " you did not see.", "&eClick: show me"), () -> {
                     viewer.closeInventory();
-                    return deck.seeMissed();
+                    return remote.seeMissed();
                 });
             }
             spoilers(51, t, () -> new RemoteTv(plugin, game, viewer, remote).open(viewer));
         }
         Knobs k = remote.knobs();
         button(36, k.on() ? fixed("sound_on", Material.BELL, "&aThe sound is on", "&7Volume " + k.volume() + " of 100", "&eClick: silent")
-                : fixed("sound_off", Material.GRAY_WOOL, "&7The sound is off", "&eClick: on"), () -> remote.turn(k.sound(!k.on())));
+                : fixed("sound_off", Material.GRAY_WOOL, "&7The sound is off", "&eClick: on"), () -> remote.turn(is -> is.sound(!k.on())));
         volume(37, 38);
         boolean less = k.hank() && k.talk() == Hank.Talk.LESS;
-        hank(40, "hank", k.hank() && !less, "&eHank talks", "&7About 1 play in 6.", k.talk(Hank.Talk.NORMAL));
-        hank(41, "hank_less", less, "&eHank talks seldom", "&7About 1 play in 9.", k.talk(Hank.Talk.LESS));
-        hank(42, "hank_off", !k.hank(), "&eHank is quiet", "&7Only the stadium.", k.hank(false));
+        hank(40, "hank", k.hank() && !less, "&eHank talks", "&7About 1 play in 6.", is -> is.talk(Hank.Talk.NORMAL));
+        hank(41, "hank_less", less, "&eHank talks seldom", "&7About 1 play in 9.", is -> is.talk(Hank.Talk.LESS));
+        hank(42, "hank_off", !k.hank(), "&eHank is quiet", "&7Only the stadium.", is -> is.hank(false));
     }
 
-    private void hank(int slot, String picture, boolean is, String name, String lore, Knobs then) {
+    private void hank(int slot, String picture, boolean is, String name, String lore, UnaryOperator<Knobs> then) {
         button(slot, fixed(picture + (is ? "_on" : ""), is ? Material.LIME_DYE : Material.LIGHT_GRAY_DYE, name, lore, is ? "&aThat is how it is now." : "&eClick"),
                 () -> remote.turn(then));
     }
@@ -84,10 +87,21 @@ public final class RemoteTv extends RemoteScreen {
             return fixed("is_paused", Material.YELLOW_CONCRETE, "&6&lStopped", click);
         }
         if (s.replay()) {
-            return fixed("is_replay", Material.WHITE_CONCRETE, "&f&lThe whole game once more", click);
+            return remote.over() ? fixed("is_over", Material.WHITE_CONCRETE, "&f&lIt is over", click)
+                    : fixed("is_replay", Material.WHITE_CONCRETE, "&f&lA finished game", "&7All of it, and nothing tells how it ends.", click);
         }
         if (s.rewound()) {
             return fixed("is_behind", Material.PURPLE_CONCRETE, "&d&lYou went back", "&7It catches up in the breaks.", click);
+        }
+        if (remote.over()) {
+            return fixed("is_over", Material.WHITE_CONCRETE, "&f&lIt is over", click);
+        }
+        if (t.when() == Tile.When.OFF) {
+            return fixed("is_not", Material.GRAY_CONCRETE, "&7&lNot played", "&7It is put off, or called off.");
+        }
+        if (!s.live()) { // a play alone, or nothing yet
+            return s.quarter() > 0 ? fixed("is_replay", Material.WHITE_CONCRETE, "&f&lOne play, again and again", click)
+                    : fixed("is_getting", Material.CLOCK, "&eOne moment...", click);
         }
         return t.when() == Tile.When.SOON ? fixed("is_soon", Material.CLOCK, "&b&lComing up", "&7It starts by itself.", click)
                 : fixed("is_live", Material.RED_CONCRETE, "&c&lLive", click);

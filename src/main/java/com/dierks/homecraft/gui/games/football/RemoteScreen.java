@@ -10,6 +10,7 @@ import com.dierks.homecraft.football.tv.Kit;
 import com.dierks.homecraft.games.Game;
 import com.dierks.homecraft.gui.MenuStyle;
 import com.dierks.homecraft.gui.Menus;
+import com.dierks.homecraft.gui.games.ClickHold;
 import com.dierks.homecraft.gui.games.GameMenu;
 import com.dierks.homecraft.pack.DressArt;
 import com.dierks.homecraft.pack.RemoteArt;
@@ -74,9 +75,11 @@ abstract class RemoteScreen extends GameMenu {
                 games ? null : e -> go(new RemoteGames(plugin, game, viewer, remote, 0)));
         wide(TV, 2, 1, fixed(tv ? "tv_on" : "tv", Material.PAINTING, "&9&lThis TV", "&7Stop, back, on, the sound", "&7and Hank."),
                 tv ? null : e -> go(new RemoteTv(plugin, game, viewer, remote)));
-        button(POWER, fixed(remote.on() ? "power_on" : "power", remote.on() ? Material.LIME_DYE : Material.GRAY_DYE, remote.on() ? "&aOn" : "&7Off",
-                remote.on() ? "&eClick: off" : "&eClick: on"), () -> {
-            if (!remote.power(viewer)) {
+        boolean on = remote.on();
+        String again = on ? "" : remote.again();
+        button(POWER, fixed(on ? "power_on" : "power", on ? Material.LIME_DYE : Material.GRAY_DYE, on ? "&aOn" : "&7Off",
+                again.isEmpty() ? new String[]{on ? "&eClick: off" : "&eClick: the games"} : new String[]{"&7" + again, "&eClick: on"}), () -> {
+            if (!remote.power(viewer, !on)) {
                 go(new RemoteGames(plugin, game, viewer, remote, 0)); // nothing to go on with: pick one
             }
         });
@@ -92,6 +95,7 @@ abstract class RemoteScreen extends GameMenu {
 
     @Override
     public void open(Player player) {
+        hold(ClickHold.SETTLE_MS); // the second half of a double click was meant for the screen before
         super.open(player);
         ticker(AGAIN, () -> {
             if (remote.may(viewer)) {
@@ -142,6 +146,7 @@ abstract class RemoteScreen extends GameMenu {
     protected void button(int slot, ItemStack it, Runnable onClick) {
         press(slot, it, e -> {
             click();
+            hold(ClickHold.SETTLE_MS);
             onClick.run();
             refresh();
         });
@@ -192,7 +197,7 @@ abstract class RemoteScreen extends GameMenu {
     }
 
     protected static String code(Team t) {
-        return t.code().toUpperCase(java.util.Locale.ROOT);
+        return RemoteArt.team(t.code());
     }
 
     protected void helmet(int slot, Tile t, Side side, Consumer<InventoryClickEvent> onClick, String... lore) {
@@ -246,11 +251,11 @@ abstract class RemoteScreen extends GameMenu {
         Knobs k = remote.knobs();
         String now = k.on() ? "&7Volume " + k.volume() + " of 100" : "&7The sound is off";
         attempt(softer, 1, fixed("softer", Material.BROWN_DYE, "&eSofter", now), () -> {
-            remote.turn(k.volume(k.volume() - STEP));
-            return k.volume() > 0;
+            remote.turn(is -> is.softer(STEP));
+            return k.on() && k.volume() > 0;
         });
         attempt(louder, 1, fixed("louder", Material.YELLOW_DYE, "&eLouder", now), () -> {
-            remote.turn(k.volume(k.volume() + STEP));
+            remote.turn(is -> is.volume(is.volume() + STEP));
             return k.volume() < 100;
         });
     }
@@ -258,7 +263,10 @@ abstract class RemoteScreen extends GameMenu {
     protected void pause(int slot) {
         Deck.Status s = remote.deck().status();
         attempt(slot, 1, s.paused() ? fixed("resume", Material.LIME_CONCRETE, "&aGo on") : fixed("pause", Material.YELLOW_CONCRETE, "&ePause",
-                s.replay() ? "&7It waits for you." : "&7It waits, and catches up later."), () -> remote.deck().pause(!s.paused()));
+                s.replay() ? "&7It waits for you." : "&7It waits, and catches up later."), () -> {
+            hold(ClickHold.SETTLE_MS);
+            return remote.deck().pause(!s.paused());
+        });
     }
 
     /** It comes on: the screen closes, so that one sees it. */

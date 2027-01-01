@@ -2985,7 +2985,8 @@ games:
       # hcm.games.chance; anyone else who gets in there is put out. false = not built.
       enabled: true
       # The remote for the football on the big wall: whoever has hcm.football (ops) finds it in the bar
-      # on walking into the Parlor, and it is gone on leaving. false = only the commands.
+      # on walking into the Parlor, and it is gone on leaving. So that nothing tells how a game ended, the ticker and the
+      # small TVs in there leave out NFL games not yet watched to the end. false = only the commands.
       remote: true
       # How many days a finished game keeps its button on the remote (1-21).
       remote_days: 8

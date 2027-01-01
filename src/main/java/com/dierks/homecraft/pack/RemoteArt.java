@@ -81,7 +81,8 @@ public final class RemoteArt {
             Map.entry("MIN", "VIKINGS"), Map.entry("NE", "PATRIOTS"), Map.entry("NO", "SAINTS"), Map.entry("NYG", "GIANTS"),
             Map.entry("NYJ", "JETS"), Map.entry("PHI", "EAGLES"), Map.entry("PIT", "STEELERS"), Map.entry("SEA", "SEAHAWKS"),
             Map.entry("SF", "49ERS"), Map.entry("TB", "BUCCANEERS"), Map.entry("TEN", "TITANS"), Map.entry("WSH", "COMMANDERS"),
-            Map.entry("AFC", "AFC"), Map.entry("NFC", "NFC"))); // the all-star game
+            Map.entry("AFC", "AFC"), Map.entry("NFC", "NFC"), // the all-star game
+            Map.entry("TBD", "TBD"))); // whoever wins the game before it
 
     static final List<String> DAYS = List.of("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN");
 
@@ -93,6 +94,12 @@ public final class RemoteArt {
     /** A ready picture's model name. */
     public static String fixed(String button) {
         return "remote_" + button;
+    }
+
+    /** The word for a team's name; one without a name here, as in a playoff game whose teams are not known yet, is "TBD". */
+    public static String team(String code) {
+        String c = code.toUpperCase(Locale.ROOT);
+        return TEAMS.containsKey(c) ? c : "TBD";
     }
 
     /** "7:56" as the four words the buttons want: each digit in its place, "-" for none. */
@@ -435,6 +442,9 @@ public final class RemoteArt {
         FIXED.put("is_behind", state("REWOUND", 0x6A3FA0, p -> p.fill(Paint.poly(104, 26, 76, 46, 104, 66), WHITE).fill(Paint.poly(134, 26, 106, 46, 134, 66), WHITE)));
         FIXED.put("is_paused", state("PAUSED", 0x8A5A14, p -> p.fill(Paint.rect(86, 26, 100, 66), WHITE).fill(Paint.rect(112, 26, 126, 66), WHITE)));
         FIXED.put("is_soon", state("COMING UP", 0x24508A, p -> p.fill(dot(106, 46, 22), WHITE).fill(Paint.rect(104, 30, 108, 48), 0x24508A).fill(Paint.rect(104, 45, 119, 49), 0x24508A)));
+        FIXED.put("is_over", state("FINAL", DARK, p -> p.fill(tick(84, 24, 44, 9), WHITE)));
+        FIXED.put("is_getting", state("ONE MOMENT", DARK, p -> p.fill(dot(78, 46, 8), WHITE).fill(dot(106, 46, 8), WHITE).fill(dot(134, 46, 8), WHITE)));
+        FIXED.put("is_not", state("NOT PLAYED", 0x5A606B, p -> p.fill(Paint.line(90, 30, 122, 62, 8).or(Paint.line(122, 30, 90, 62, 8)), WHITE)));
         FIXED.put("is_off", state("OFF", 0x15171B, p -> p.fill(arc(106, 47, 21, 6, -50, 230), GREY).fill(Paint.rect(103, 20, 109, 46), GREY)));
     }
 

@@ -87,6 +87,14 @@ class RemoteArtTest {
         }
     }
 
+    /** A playoff game may have a button before its teams are known. */
+    @Test
+    void aTeamNobodyKnowsYetHasAWordToo() {
+        assertEquals("KC", RemoteArt.team("kc"));
+        assertEquals("TBD", RemoteArt.team("TBD"));
+        assertEquals("TBD", RemoteArt.team("WC1"));
+    }
+
     @Test
     void theClockStandsInItsPlaces() {
         assertEquals(List.of("-", "7", "5", "6"), RemoteArt.clock("7:56"));

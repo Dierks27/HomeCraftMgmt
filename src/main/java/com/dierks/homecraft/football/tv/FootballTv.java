@@ -549,7 +549,7 @@ public final class FootballTv implements Deck {
         }
         if (tape == null) {
             tell.accept("&a" + live.tape().away().name() + " at " + live.tape().home().name() + ": "
-                    + (live.replay() ? "the whole game from its kickoff." : "from now on it runs by itself."));
+                    + begins(live.tape(), live.index(), live.heading(), live.replay()));
         }
         tape = live.tape();
         index = Math.max(0, live.index());
@@ -561,6 +561,13 @@ public final class FootballTv implements Deck {
             ready = now;
             picture.play(now);
         }
+    }
+
+    /** Where a game begins, for whoever asked for it. */
+    static String begins(Tape t, int index, String heading, boolean replay) {
+        boolean first = t.plays().stream().limit(Math.max(0, index)).noneMatch(p -> p.kind().acted());
+        return heading.isEmpty() ? replay ? "the whole game from its kickoff." : "from now on it runs by itself."
+                : first ? replay ? "the whole game from its kickoff." : "from its kickoff; it catches up in the breaks." : "on from " + heading + ".";
     }
 
     private boolean rests() {

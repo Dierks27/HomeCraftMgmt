@@ -42,10 +42,19 @@ public final class RemoteGame extends RemoteScreen {
         helmet(9, tile, Side.AWAY, null, "&7" + tile.title());
         helmet(12, tile, Side.HOME, null, "&7" + tile.title());
         String stopped = "&7You stopped in the " + quarter(tile.seen().quarter()) + ".";
-        if (live) {
+        boolean on = remote.on() && id.equals(remote.deck().status().game());
+        if (tile.when() == Tile.When.OFF) {
+            wide(BIG, 3, 2, fixed("is_not", Material.GRAY_CONCRETE, "&7&lNot played", "&7It is put off, or called off."), null);
+        } else if (live) {
             wide(BIG, 3, 2, fixed("watch_live", Material.RED_CONCRETE, "&c&lWatch live", "&7As it happens, two plays back."), e -> watch(id, Deck.Start.LIVE, ""));
         } else if (tile.when() == Tile.When.SOON) {
             wide(BIG, 3, 2, fixed("waits", Material.CLOCK, "&b&lWait for it", "&7It starts by itself."), e -> watch(id, Deck.Start.LIVE, ""));
+        } else if (on && tile.begun()) {
+            wide(BIG, 3, 2, fixed("go_on", Material.YELLOW_CONCRETE, "&6&lGo on", "&7It is on now."), e -> {
+                click();
+                remote.deck().pause(false);
+                viewer.closeInventory();
+            });
         } else if (tile.begun()) {
             wide(BIG, 3, 2, fixed("go_on", Material.YELLOW_CONCRETE, "&6&lGo on", stopped), e -> watch(id, Deck.Start.PLAY, tile.seen().play()));
         } else {
@@ -64,7 +73,7 @@ public final class RemoteGame extends RemoteScreen {
                     viewer.closeInventory();
                 });
             }
-            if (live && tile.begun()) {
+            if (live && tile.begun() && !on) {
                 wide(STOPPED, 3, 1, fixed("stopped", Material.YELLOW_CONCRETE, "&6&lGo on where you stopped", stopped),
                         e -> watch(id, Deck.Start.PLAY, tile.seen().play()));
             }

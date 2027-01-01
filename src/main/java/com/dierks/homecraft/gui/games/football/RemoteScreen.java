@@ -77,7 +77,7 @@ abstract class RemoteScreen extends GameMenu {
         button(POWER, fixed(remote.on() ? "power_on" : "power", remote.on() ? Material.LIME_DYE : Material.GRAY_DYE, remote.on() ? "&aOn" : "&7Off",
                 remote.on() ? "&eClick: off" : "&eClick: on"), () -> {
             if (!remote.power(viewer)) {
-                Sounds.refused(viewer);
+                go(new RemoteGames(plugin, game, viewer, remote, 0)); // nothing to go on with: pick one
             }
         });
         paint();
@@ -168,6 +168,7 @@ abstract class RemoteScreen extends GameMenu {
         ItemStack it = Menus.icon(plain, name, lore);
         if (draws) {
             it.setData(DataComponentTypes.ITEM_MODEL, Key.key(DressArt.modelId(model)));
+            it.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, false); // some of the plain things shimmer by themselves
             if (colours != null) {
                 List<Color> c = new ArrayList<>(colours.length);
                 for (int rgb : colours) {

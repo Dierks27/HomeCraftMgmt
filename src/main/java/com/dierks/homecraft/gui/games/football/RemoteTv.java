@@ -49,7 +49,7 @@ public final class RemoteTv extends RemoteScreen {
             attempt(28, 1, fixed("big", Material.NETHER_STAR, "&eThe last big play", "&7Once more, and on from there.", "&7Again: the one before it."), () -> deck.back(By.BIG, 0));
             attempt(30, 1, fixed("back", Material.ARROW, "&eA play back"), () -> deck.back(By.PLAY, 0));
             pause(31);
-            attempt(32, 1, fixed("next", Material.ARROW, "&eNext play", s.live() ? "&7There is none yet: this is live." : ""), () -> deck.forward(By.PLAY, 0));
+            attempt(32, 1, fixed("next", Material.ARROW, "&eNext play", s.live() ? "&7There is none yet: this is live." : "&7At once."), () -> deck.forward(By.PLAY, 0));
             if (s.rewound()) {
                 attempt(33, 3, s.replay() ? fixed("stopped", Material.YELLOW_CONCRETE, "&6&lGo on", "&7Back to where you were.")
                         : fixed("live", Material.RED_CONCRETE, "&c&lGo live", "&7Now it is " + s.behind() + " minutes of the game behind."), deck::goLive);

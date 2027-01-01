@@ -32,13 +32,15 @@ public final class Rundown {
 
     /** The team that made it: the one with the ball, or those who took it away, stopped it, or brought a kick back. */
     public static Side maker(Mark m) {
+        if (m.td() != Side.NONE) {
+            return m.td();
+        }
         boolean kick = switch (m.kind()) {
             case KICKOFF, PUNT -> true;
             default -> false;
         };
         boolean others = switch (kind(m)) {
-            case TOUCHDOWN -> m.words().startsWith("touchdown after") || kick;
-            case FIELD_GOAL -> false;
+            case TOUCHDOWN, FIELD_GOAL -> false;
             case TURNOVER -> !kick; // a kick that is lost is lost by those who were to catch it
             case LONG -> kick;
             case STOP, SAFETY, BLOCKED -> true;

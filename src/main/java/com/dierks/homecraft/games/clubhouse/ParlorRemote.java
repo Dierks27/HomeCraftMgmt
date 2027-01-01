@@ -205,7 +205,19 @@ final class ParlorRemote implements Remote {
     @Override
     public void start(Player by, String game, Deck.Start where, String play) {
         waiting = null;
+        if (tv.live() != null && tv.live().tape() != null && game.equals(tv.status().game()) && there(where, play)) {
+            return;
+        }
         tv.start(game, where, play, zone(), says(by));
+    }
+
+    /** The game is on already: it only goes there, and nothing of it is read anew. */
+    private boolean there(Deck.Start where, String play) {
+        return switch (where) {
+            case LIVE -> tv.goLive() || !tv.status().replay();
+            case KICKOFF -> tv.back(Deck.By.START, 0);
+            case PLAY -> tv.from(play);
+        };
     }
 
     /** What the television says to him: over the bar, for the picture tells the rest. */
@@ -225,7 +237,7 @@ final class ParlorRemote implements Remote {
             waiting = null;
             if (play == null || play.isEmpty()) {
                 says(by).accept(play == null ? "&cThat game can't be reached just now." : "&7That quarter has not begun.");
-            } else if (!game.equals(tv.status().game()) || !tv.from(play)) {
+            } else {
                 start(by, game, Deck.Start.PLAY, play);
             }
         };

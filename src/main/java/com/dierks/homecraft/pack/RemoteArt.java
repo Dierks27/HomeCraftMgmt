@@ -606,6 +606,10 @@ public final class RemoteArt {
         return p.fill(Paint.rect(6, 13, 8, 14), CREAM).fill(Paint.rect(9, 13, 11, 14), CREAM);
     }
 
+    /** Small and low in one's own hand, or it would stand before the picture it is for. */
+    private static final String HELD = "\"firstperson_righthand\":{\"rotation\":[0,-90,25],\"translation\":[2.5,1.2,1.13],\"scale\":[0.36,0.36,0.36]},"
+            + "\"firstperson_lefthand\":{\"rotation\":[0,90,-25],\"translation\":[2.5,1.2,1.13],\"scale\":[0.36,0.36,0.36]}";
+
     // ---- the files -----------------------------------------------------------------------------------------------------
 
     private static String texture(String name) {
@@ -718,7 +722,8 @@ public final class RemoteArt {
         Files f = new Files();
         f.picture("plain", new Pic(16, 16).fill(Paint.rect(0, 0, 16, 16), 0xFFFFFF));
         f.picture(REMOTE, inHand());
-        f.out.add(new PackFile(modelPath(REMOTE), utf8("{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"" + texture(REMOTE) + "\"}}\n"), null, What.PATH));
+        f.out.add(new PackFile(modelPath(REMOTE), utf8("{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"" + texture(REMOTE)
+                + "\"},\"display\":{" + HELD + "}}\n"), null, What.PATH));
         f.item(REMOTE, false, one(REMOTE));
         f.out.add(new PackFile(modelPath(NONE), utf8("{\"textures\":{\"particle\":\"" + texture("plain") + "\"},\"elements\":[]}\n"), null, What.PATH));
         f.item(NONE, false, one(NONE));

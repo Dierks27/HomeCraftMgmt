@@ -5768,8 +5768,28 @@ and keeps nothing. Tap the table (or `/hcm play holdem`) for three tables:
 ##### Real football on the big screen (owner only, Parlor only)
 
 A real NFL game, acted out on the big wall over the sports bar by Minecraft players in football gear: **you say once which game,
-and from then on it runs by itself**, from before the kickoff to the final whistle. `/hcm games clubhouse football watch` is
-all there is to type.
+and from then on it runs by itself**, from before the kickoff to the final whistle. With the remote there is nothing to type;
+`/hcm games clubhouse football watch` does it as well.
+
+- **The remote** (`games/clubhouse/ParlorRemote`, screens in `gui/games/football`). Whoever may use the football finds it in
+  his hand on walking into the Parlor (the bar's first slot; while he leads a party race the sixth or fifth, which are free
+  then), and it is gone as he walks out. It is a piece of the Clubhouse's kit, so it can't be dropped, put away, doubled or
+  carried home, and nobody else gets one. A click anywhere opens it, and so does a click on the wall with the picture.
+  - **Games**: what is on now, then the finished ones of the last days, the newest first, then those to come, twelve painted
+    buttons to a page in the teams' colours. A yellow arrow with a line: half watched; a green tick: watched. Never a score,
+    nor who won, nor that there was an overtime. A click on a finished game plays it from its kickoff; one that was begun
+    asks first: go on, from the kickoff, or a quarter. A right click always asks.
+  - **A game that is on** has a page of its own: watch live, from the kickoff, a quarter, go on where you stopped. And **big
+    plays, SPOILERS**: nothing on the page tells how it stands until that is clicked. Then each big play has a button, the
+    newest first, with what it was, quarter and clock, in the colours of the team that made it, and a click starts the
+    television right there. A finished game has the same behind the same button.
+  - **This TV**: 5 minutes back, the last big play, a play back, pause, next play, go live, what you missed; the sound, softer,
+    louder; Hank as ever, seldom or not at all; on and off. On again means the game that is on now, else the one half watched.
+  - How far each game was watched is kept for the whole house (`gen.clubhouse.football_seen` in `hcm_meta`, the last 60).
+    Last week's games are one more read of the feed's list, by the number of the week. The buttons are painted in code
+    (`pack/RemoteArt`): a game's button is put together by the item itself out of two names, two colours and a day. Without
+    the pack the same slots hold helmets in the teams' colours and plain things with their names.
+  - `games.clubhouse.parlor.remote: false` takes it away, `remote_days` (8) is how long a finished game keeps its button.
 
 - **Following a game** (`football/tv/LiveShow`, after the live page of the owner's own GridSim). Opened early it shows the
   empty field, both teams and when it starts, and the first play begins by itself. Opened in the middle it begins two plays

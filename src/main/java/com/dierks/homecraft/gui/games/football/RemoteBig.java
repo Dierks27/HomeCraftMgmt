@@ -52,7 +52,7 @@ public final class RemoteBig extends RemoteScreen {
             Side by = Rundown.maker(m);
             List<String> words = new ArrayList<>(List.of(Rundown.kind(m).word(), Rundown.quarter(m)));
             words.addAll(RemoteArt.clock(m.clock()));
-            play(Guide.slot(i), colour(tile, by), words, plain(Rundown.kind(m)), "&f" + m.line(), e -> begin(m),
+            play(Guide.slot(i), colour(tile, by), words, plain(Rundown.kind(m)), "&f" + m.line(), e -> watch(tile.id(), Deck.Start.PLAY, m.play()),
                     "&7" + team(tile, by).full(), "&eClick: watch it, and on from there");
         }
         if (page > 0) {
@@ -62,16 +62,6 @@ public final class RemoteBig extends RemoteScreen {
             button(MenuStyle.NEXT, fixed("right", Material.ARROW, "&fOlder ones", "&7Page " + (page + 2) + " of " + pages), () -> page++);
         }
         volume(SOFTER, LOUDER);
-    }
-
-    private void begin(Mark m) {
-        Deck deck = remote.deck();
-        if (tile.id().equals(deck.status().game()) && deck.from(m.play())) {
-            click();
-            viewer.closeInventory();
-        } else {
-            watch(tile.id(), Deck.Start.PLAY, m.play());
-        }
     }
 
     private static Material plain(RemoteArt.Big kind) {

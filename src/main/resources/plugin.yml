@@ -303,7 +303,8 @@ permissions:
     default: false
   hcm.football:
     description: >-
-      For the owner: /hcm games clubhouse football. It also needs hcm.games.admin and hcm.clubhouse.parlor.
+      For the owner: the remote for the football on the Parlor's big wall, and /hcm games clubhouse football. It also
+      needs hcm.clubhouse.parlor and hcm.games.chance (the way in), the command hcm.games.admin as well.
     default: op
   hcm.games.admin:
     description: >-

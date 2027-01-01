@@ -790,7 +790,7 @@ public final class LiveShow {
                     rows.add(next);
                 }
             }
-            return new Picture.Card("Final", rows);
+            return new Picture.Card(tape.detail().contains("OT") ? "Final in overtime" : "Final", rows);
         }
         Play is = follow.current();
         if (is == null) {

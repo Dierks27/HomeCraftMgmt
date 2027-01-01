@@ -1,8 +1,19 @@
 package com.dierks.homecraft.unicorn;
 
+import com.dierks.homecraft.pack.DressArt;
+import com.dierks.homecraft.pack.WingArt;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -46,6 +57,70 @@ class WingBeatTest {
         assertTrue(folded.x < 0.8 && folded.x > 0.3, "at the flank: " + folded);
         assertTrue(folded.z < -0.7, "back along the body: " + folded);
         assertTrue(folded.y < 0.6, "she sees over them: " + folded);
+    }
+
+    /** Vanilla's saddle and horse, half as wide as they are, and from where to where they go up and forward, from the seat. */
+    private static final float[] SADDLE = {0.378f, -0.652f, 0.035f, -0.378f, 0.309f};
+    private static final float[] HORSE = {0.347f, -0.690f, 0.004f, -0.691f, 0.828f};
+
+    /** How far the nearest point of a wing is from the side of {@code what} (less than 0: inside), beside it. */
+    private static double clear(List<Vector3f> wing, WingBeat.Pose p, float[] what) {
+        double least = 9;
+        for (Vector3f v : wing) {
+            Vector3f at = new Vector3f(v).mul(p.size() * WingArt.SCALE).rotate(p.turn()).add(p.place());
+            if (at.y > what[1] && at.y < what[2] && at.z > what[3] && at.z < what[4]) {
+                least = Math.min(least, Math.abs(at.x) - what[0]);
+            }
+        }
+        return least;
+    }
+
+    /** Points all over the feathers and the arm of a wing as the pack has it, as a display shows them. */
+    private static List<Vector3f> feathers(String name) {
+        JsonArray boxes = JsonParser.parseString(new String(DressArt.files(Set.of(), Set.of()).get(DressArt.wornModelPath(name)),
+                StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("elements");
+        List<Vector3f> out = new ArrayList<>();
+        for (JsonElement e : boxes) {
+            JsonObject box = e.getAsJsonObject();
+            JsonObject r = box.getAsJsonObject("rotation");
+            Vector3f from = vector(box.getAsJsonArray("from"));
+            Vector3f size = vector(box.getAsJsonArray("to")).sub(from);
+            Vector3f about = vector(r.getAsJsonArray("origin"));
+            Quaternionf turn = new Quaternionf().rotateZ((float) Math.toRadians(r.get("z").getAsDouble()))
+                    .rotateY((float) Math.toRadians(r.get("y").getAsDouble()))
+                    .rotateX((float) Math.toRadians(r.get("x").getAsDouble()));
+            for (int i = 0; i <= 8; i++) {
+                for (int j = 0; j <= 16; j++) {
+                    for (int k = 0; k <= 1; k++) {
+                        Vector3f v = new Vector3f(i / 8f, k, j / 16f).mul(size).add(from).sub(about).rotate(turn).add(about);
+                        out.add(v.div(16).sub(0.5f, 0.5f, 0.5f).mul(-1, 1, -1)); // a display turns an item about
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    private static Vector3f vector(JsonArray a) {
+        return new Vector3f(a.get(0).getAsFloat(), a.get(1).getAsFloat(), a.get(2).getAsFloat());
+    }
+
+    /** Folded, and while they begin to open, no feather is in the saddle: it would show through the wing. Nor far from it. */
+    @Test
+    void foldedTheyLieOnTheSaddleAndNotInIt() {
+        for (boolean left : new boolean[]{true, false}) {
+            List<Vector3f> wing = feathers(WingArt.DYED + (left ? "_left" : "_right"));
+            for (boolean riders : new boolean[]{true, false}) {
+                for (double open : new double[]{0, 1.0 * WingBeat.EVERY / WingBeat.FOLDS, 1.0 * WingBeat.EVERY / WingBeat.OPENS}) {
+                    WingBeat.Pose p = WingBeat.pose(open, WingBeat.HELD, riders);
+                    double off = clear(wing, left ? p : p.mirrored(), SADDLE);
+                    assertTrue(off > 0.005, "open " + open + ", in the saddle: " + off);
+                }
+            }
+            WingBeat.Pose folded = WingBeat.pose(0, WingBeat.HELD, false);
+            double off = clear(wing, left ? folded : folded.mirrored(), HORSE);
+            assertTrue(off > 0 && off < 0.05, "on the flank, not beside it: " + off);
+        }
     }
 
     @Test

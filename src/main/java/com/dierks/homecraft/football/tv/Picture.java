@@ -68,6 +68,8 @@ public final class Picture {
     private static final double FIRST = 2.4;
     /** His height on the screen in yards. */
     private static final double TALL = 2.95;
+    /** And when he lies there. */
+    private static final double LIES = 1.3;
     /** The wave in the stands: yards a second, yards from one to the next, and how many of them are up. */
     private static final double WAVE = 27;
     private static final int WAVE_LONG = 85;
@@ -1252,6 +1254,10 @@ public final class Picture {
     private static final double EDGE = 0.07;
     /** So much of him is seen over the sentence, or it makes way for him. */
     private static final double SEEN_OF_HIM = 0.6;
+    /** Before the letters get smaller than this, the sentence gets shorter. */
+    private static final double READABLE = 1.1;
+    /** At the foot of the picture the strip hides what the glass does not. */
+    private static final double BELOW = Double.NEGATIVE_INFINITY;
 
     /** When it is told: when the play is over, and once more with the extra point at the very end. */
     private double since(double t) {
@@ -1269,37 +1275,40 @@ public final class Picture {
         if (show.extraAt() >= 0 && t < pointOver()) {
             text = beforeThePoint(text);
         }
-        if (said == null || said.show != show || !said.text.equals(text)) {
+        if (said == null || !said.text.equals(text) || said.show != show && play.kind().acted()) { // the same words stay where they are
             double size = 1.45;
-            List<String> rows = Fonts.rows(text, (WIDE - 0.6) * 40 / size);
-            for (double smaller : new double[]{1.25, 1.1, 0.95, 0.8, 0.7, 0.6, 0.5}) { // never more than two rows
+            String told = Brief.of(text, (WIDE - 0.6) * 40 / READABLE);
+            List<String> rows = Fonts.rows(told, (WIDE - 0.6) * 40 / size);
+            for (double smaller : new double[]{1.25, READABLE, 1, 0.9, 0.8, 0.7, 0.6, 0.5}) { // never more than two rows
                 if (rows.size() < 2 || rows.size() == 2 && size < 1.45) {
                     break;
                 }
                 size = smaller;
-                rows = Fonts.rows(text, (WIDE - 0.6) * 40 / size);
+                rows = Fonts.rows(told, (WIDE - 0.6) * 40 / size);
             }
-            rows = Fonts.even(text, rows, (WIDE - 1) * 40 / size);
+            rows = Fonts.even(told, rows, (WIDE - 1) * 40 / size);
             double half = rows.stream().mapToDouble(Fonts::wide).max().orElse(0) / 80 * size + 2 * EDGE;
             double high = rows.size() * Fonts.ROW / 40 * size + 2 * EDGE;
-            boolean up = !text.isEmpty() && hides(t, half, high);
+            double from = Math.max(0, since(t));
+            boolean up = !text.isEmpty() && hides(from, Math.max(from, t < shown() ? shown() - STEP : show.length()), half, BELOW, STRIP + 0.06 + high);
             said = new Said(show, text, String.join("\n", rows), size, half, high, up ? Lens.FAR - 0.06 - high : STRIP + 0.06);
         }
         return said;
     }
 
-    /** Would the sentence lie over the one with the ball, or over the ball, if it stood at the foot of the picture? */
-    private boolean hides(double t, double half, double high) {
-        double from = Math.max(0, since(t));
-        double to = Math.max(from, t < shown() ? shown() - STEP : show.length());
+    /** Is the one with the ball, or the ball, ever hidden by what lies between these heights? */
+    private boolean hides(double from, double to, double half, double low, double high) {
         for (double at = from; ; at = Math.min(to, at + 0.5)) {
             look(at, early);
             double yard = lens.yard(at);
             double x = WIDE / 2 + (early.ballX - lens.middle(at)) * yard;
             double y = Lens.FAR - (early.ballZ + Lens.HALF) * lens.across(at);
-            y = early.holder >= 0 ? y + (1 - SEEN_OF_HIM) * TALL * yard : y + early.ballY * yard;
-            if (early.officialBall < 0 && Math.abs(x - WIDE / 2) < half + 0.2 && y < STRIP + 0.06 + high) {
-                return true;
+            if (early.officialBall < 0 && Math.abs(x - WIDE / 2) < half + 0.2) {
+                double tall = (early.holder >= 0 && early.body[early.holder] == Body.DOWN ? LIES : TALL) * yard;
+                double ball = y + early.ballY * yard;
+                if (early.holder < 0 ? ball > low && ball < high : Math.min(y + tall, high) - Math.max(y, low) > (1 - SEEN_OF_HIM) * tall) {
+                    return true;
+                }
             }
             if (at >= to) {
                 return false;
@@ -1393,8 +1402,10 @@ public final class Picture {
     private double foot = Double.NaN;
     /** Comes the sentence this soon, its place is left free for it, seconds. */
     private static final double SOON = 4;
+    /** So long he talks, about, seconds. */
+    private static final double TALKS = 4;
 
-    /** Next to the sentence, or next to where it will soon be; never on it. */
+    /** Next to the sentence, or next to where it will soon be, or across the picture from it; never on it. */
     private void announcer(double t) {
         if (rows.isEmpty()) {
             plate.off();
@@ -1403,11 +1414,18 @@ public final class Picture {
         }
         Said now = said(t);
         double high = rows.size() * Fonts.ROW / 40 + 2 * EDGE;
+        double half = rows.stream().mapToDouble(Fonts::wide).max().orElse(0) / 80 + 2 * EDGE;
         boolean soon = !now.text.isEmpty() && t > since(t) - SOON;
         if (Double.isNaN(foot) || soon && foot < now.foot + now.high && foot + high > now.foot) {
-            foot = !soon ? STRIP + 0.06 : now.foot > HIGH / 2 ? now.foot - 0.05 - high : now.foot + now.high + 0.05;
+            boolean above = soon && now.foot > HIGH / 2;
+            double low = soon && !above ? now.foot + now.high + 0.05 : STRIP + 0.06;
+            double up = (above ? now.foot - 0.05 : Lens.FAR - 0.06) - high;
+            double to = Math.max(t, Math.min(t + TALKS, t < shown() ? shown() - STEP : show.length()));
+            boolean badLow = hides(t, to, half, BELOW, low + high);
+            boolean badUp = hides(t, to, half, up, up + high);
+            foot = badLow == badUp ? above ? up : low : badLow ? up : low; // next to the sentence, if he is not there
         }
-        glass(plate, rows.stream().mapToDouble(Fonts::wide).max().orElse(0) / 80 + 2 * EDGE, foot, high);
+        glass(plate, half, foot, high);
         say(caption, foot, 1, String.join("\n", rows), SOFT);
     }
 }

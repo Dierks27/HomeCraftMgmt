@@ -45,6 +45,8 @@ public final class Picture {
     private static final double LAYER = 0.0025;
     private static final double MEN = 0.13;
     private static final double MEN_DEEP = 0.04;
+    /** The goal; then a ball between its posts, and then the near post once more. */
+    private static final double GOAL = MEN + MEN_DEEP / 2;
     // a head is held a hair nearer than its man: whatever must never be covered is before that
     private static final double BALL = 0.187;
     private static final double TAG = 0.19;
@@ -97,6 +99,7 @@ public final class Picture {
     private final Slot first = slot("first down");
     private final Slot[] markers = slots("marker", 2);
     private final Slot[] goals = slots("goal", 2);
+    private final Slot nearPost = slot("near post");
     private final Slot ring = slot("ring");
     private final Slot shadow = slot("shadow");
     private final Slot[] men = slots("man", Show.MEN);
@@ -735,6 +738,7 @@ public final class Picture {
             o.deep = i == 0 ? MEN - LAYER / 2 : MEN + MEN_DEEP + LAYER;
             o.look = drawn(FootballArt.MARKER, FootballArt.MARKER_W / 2.0, "\u25CF", 0xFF8A1E);
         }
+        nearPost.off();
         for (int e = 0; e < 2; e++) {
             Slot o = goals[e];
             double x = sx(e == 0 ? -10 : 110);
@@ -747,8 +751,16 @@ public final class Picture {
             o.w = s * 40 / (FootballArt.YARD / 2.0);
             o.h = o.w * 0.86;
             o.y = sy(0);
-            o.deep = MEN + MEN_DEEP / 2;
+            o.deep = GOAL;
             o.look = new Look.Drawn(String.valueOf(e == 0 ? FootballArt.GOAL_LEFT : FootballArt.GOAL_RIGHT), 0xFFFFFF, FootballArt.GOAL_W / 2.0, "Y", 0xFFD23C);
+            nearPost.on = true; // never both goals in one picture
+            nearPost.which = e;
+            nearPost.x = x;
+            nearPost.w = o.w;
+            nearPost.h = o.h;
+            nearPost.y = o.y;
+            nearPost.deep = GOAL + 2 * LAYER;
+            nearPost.look = new Look.Drawn(String.valueOf(e == 0 ? FootballArt.NEAR_POST_LEFT : FootballArt.NEAR_POST_RIGHT), 0xFFFFFF, FootballArt.GOAL_W / 2.0, "", 0);
         }
     }
 
@@ -1078,8 +1090,8 @@ public final class Picture {
             ball.w = ball.h = size * (1.15 + 0.02 * Math.min(14, frame.ballY));
             put(ball, sy(frame.ballZ, frame.ballY));
         }
-        if (goal && behindThePosts(frame)) {
-            ball.deep = MEN + MEN_DEEP / 2 - LAYER;
+        if (goal && betweenThePosts(frame)) {
+            ball.deep = GOAL + LAYER;
         }
         for (Slot o : men) { // before the snap it lies under his center's hand
             if (!flies && o.on && o.look instanceof Look.Man m && m.pose() == Pose.SNAP) {
@@ -1093,6 +1105,9 @@ public final class Picture {
             double dy = sy(frame.ballZ, frame.ballY) - sy(early.ballZ, early.ballY);
             // a thrown one flies point first, a kicked or bouncing one turns over and over
             turn = tumbles(t) ? (int) Math.floor(t * 11) : (int) Math.round(Math.atan2(dy, dx) / Math.PI * FootballArt.BALLS);
+            if (goal && betweenThePosts(frame)) { // just as fast, and lying level behind the near post: it sticks out on both sides of it
+                turn = (int) Math.round((Math.abs(frame.ballX - 50) - 61.5) * 1.15);
+            }
         }
         ball.look = drawn(official ? FootballArt.HELD : FootballArt.ball(turn), FootballArt.BALL / 4.0, "\u25CF", 0xB5652F);
         shadow.x = x;
@@ -1115,15 +1130,14 @@ public final class Picture {
             o.x = bx;
             o.w = o.h = size;
             put(o, sy(early.ballZ, early.ballY));
-            o.deep = goal && behindThePosts(early) ? MEN + MEN_DEEP / 2 - LAYER - 2e-4 : BALL - 0.002;
+            o.deep = goal && betweenThePosts(early) ? GOAL + LAYER - 0.001 : BALL - 0.002;
             o.look = new Look.Drawn(String.valueOf(FootballArt.trail(i)), i < 2 ? 0xF1E6D2 : 0xCFC9B0, FootballArt.BALL / 4.0, "", 0);
         }
     }
 
-    /** Over the end line between the posts, or past the far one: the goal is before the ball then. */
-    private static boolean behindThePosts(Frame f) {
-        double past = Math.abs(f.ballX - 50);
-        return f.ballZ < -3.5 ? past > 52 : f.ballZ < 3 && past > 60 + 0.55 * f.ballZ; // as aslant as the bar is drawn
+    /** Near a goal, and not on this side of it: the far post is behind the ball then and the near one before it. */
+    private static boolean betweenThePosts(Frame f) {
+        return f.ballZ < 2 && Math.abs(f.ballX - 50) > 54;
     }
 
     /** The middle of a ball's letter at that height of the screen: it is two points over its foot. */

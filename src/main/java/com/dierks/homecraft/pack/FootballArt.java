@@ -133,13 +133,13 @@ public final class FootballArt {
     /** The ring's and the goal's pictures. */
     public static final int RING_W = 40;
     public static final int RING_H = 16;
-    public static final int GOAL_W = 32;
+    public static final int GOAL_W = 28;
     public static final int GOAL_H = 96;
     /** In the right goal's picture: the middles of the far and the near post from its left edge, and where the bar meets them. */
-    public static final double GOAL_FAR = 4;
-    public static final double GOAL_NEAR = 29.5;
-    public static final double GOAL_FAR_BAR = 36;
-    public static final double GOAL_NEAR_BAR = 22;
+    public static final double GOAL_FAR = 6;
+    public static final double GOAL_NEAR = 23.5;
+    public static final double GOAL_FAR_BAR = 33.7;
+    public static final double GOAL_NEAR_BAR = 24.1;
 
     /** The men's letters begin here: our font is all ours, any letter will do. */
     private static final int MEN = 0x4000;
@@ -394,6 +394,9 @@ public final class FootballArt {
     /** The goal at the right end, and at the left. */
     public static final char GOAL_RIGHT = (char) (THINGS + 18);
     public static final char GOAL_LEFT = (char) (THINGS + 19);
+    /** Each one's near post by itself: laid over the goal once more, so that a ball flies before the far post and behind this one. */
+    public static final char NEAR_POST_RIGHT = (char) (THINGS + 20);
+    public static final char NEAR_POST_LEFT = (char) (THINGS + 21);
 
     /** What a helmet of the score strip is painted with, in the order of {@link #emblem}. */
     public enum Coat {
@@ -495,8 +498,8 @@ public final class FootballArt {
         provider(font, "ball", BALL / FINE / 2, BALL / FINE, THINGS, THING_COLUMNS, 2);
         out.put(texturePath("ring"), DressArt.png(ring(), RING_W, RING_H));
         provider(font, "ring", RING_H / FINE / 2, RING_H / FINE, RING, 1, 1);
-        out.put(texturePath("goal"), DressArt.png(goals(), GOAL_W * 2, GOAL_H));
-        provider(font, "goal", GOAL_H / 2, GOAL_H / 2, GOAL_RIGHT, 2, 1);
+        out.put(texturePath("goal"), DressArt.png(goals(), GOAL_W * 4, GOAL_H));
+        provider(font, "goal", GOAL_H / 2, GOAL_H / 2, GOAL_RIGHT, 4, 1);
         out.put(texturePath("emblem"), DressArt.png(emblems(), EMBLEM_W * 8, EMBLEM_H));
         provider(font, "emblem", EMBLEM_H / FINE, EMBLEM_H / FINE, EMBLEMS, 8, 1);
         out.put(texturePath("lights"), DressArt.png(lights(), LIGHTS_W * 8, LIGHTS_H));
@@ -1228,30 +1231,35 @@ public final class FootballArt {
         return px;
     }
 
-    /** The goal, seen from the front so far that a ball is seen to fly between its two posts; the foot of the picture is the end line. */
+    /**
+     * The goal, seen from the side line and only a little from the front, so that its two posts stand apart; the foot of the picture
+     * is the end line. First the whole of it, right and left, then the near post of each alone.
+     */
     private static int[] goals() {
-        int w = GOAL_W * 2;
+        int w = GOAL_W * 4;
         int[] px = new int[w * GOAL_H];
-        for (int n = 0; n < 2; n++) {
+        for (int n = 0; n < 4; n++) {
+            boolean right = n % 2 == 0;
+            boolean whole = n < 2;
             for (int y = 0; y < GOAL_H; y++) {
                 for (int x = 0; x < GOAL_W; x++) {
                     int up = GOAL_H - 1 - y;
-                    int bx = n == 0 ? x : GOAL_W - 1 - x;
+                    int bx = right ? x : GOAL_W - 1 - x;
                     // from the far post's foot (left, high) to the near post's (right, low)
                     double bar = GOAL_FAR_BAR + (bx + 0.5 - GOAL_FAR) / (GOAL_NEAR - GOAL_FAR) * (GOAL_NEAR_BAR - GOAL_FAR_BAR);
-                    boolean post = (bx == 3 || bx == 4 || bx >= 28 && bx <= 30) && up >= bar - 1;
-                    boolean cross = bx >= 3 && bx <= 30 && Math.abs(up - bar) < 1.1;
-                    boolean foot = bx >= 15 && bx <= 17 && up < 29;
+                    boolean post = (whole && (bx == 5 || bx == 6) || bx >= 22 && bx <= 24) && up >= bar - 1;
+                    boolean cross = bx >= (whole ? 5 : 22) && bx <= 24 && Math.abs(up - bar) < 1.1;
+                    boolean foot = whole && bx >= 13 && bx <= 15 && up < 30;
                     if (post || cross || foot) {
-                        boolean dark = bx == 4 || bx == 30 || bx == 17 || cross && up < bar;
+                        boolean dark = bx == 6 || bx == 24 || bx == 15 || cross && up < bar;
                         px[y * w + n * GOAL_W + x] = foot && up < 9 ? dark ? 0xFF24467E : 0xFF2F5BA2 : dark ? 0xFFC79A12 : 0xFFFFD23C;
                     }
                 }
             }
-            for (int post = 0; post < 2; post++) { // a little ribbon on each post
+            for (int post = whole ? 0 : 1; post < 2; post++) { // a little ribbon on each post
                 for (int d = 0; d < 7; d++) {
-                    int bx = post == 0 ? 5 : 31;
-                    int x = Math.min(GOAL_W - 1, (n == 0 ? bx : GOAL_W - bx) + d / 3);
+                    int bx = post == 0 ? 7 : 25;
+                    int x = Math.min(GOAL_W - 1, (right ? bx : GOAL_W - bx) + d / 3);
                     dot(px, w, n * GOAL_W + x, d, 0xFFFF5A2A);
                 }
             }

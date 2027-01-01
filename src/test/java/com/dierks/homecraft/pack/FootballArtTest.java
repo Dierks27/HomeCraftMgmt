@@ -72,7 +72,7 @@ class FootballArtTest {
         for (FootballArt.Coat coat : FootballArt.Coat.values()) {
             assertTrue(letters.contains((int) FootballArt.emblem(coat, false)) && letters.contains((int) FootballArt.emblem(coat, true)));
         }
-        for (char c : new char[]{FootballArt.WIPE_FRONT, FootballArt.WIPE_END, FootballArt.WIPE_BALL, FootballArt.EMBLEM_BACK, FootballArt.timeouts(0, 3), FootballArt.timeouts(3, 3), FootballArt.timeouts(2, 2), FootballArt.HAS_BALL, FootballArt.SHADOW, FootballArt.RING, FootballArt.GOAL_LEFT, FootballArt.GOAL_RIGHT, FootballArt.ball(0), FootballArt.ball(-3), FootballArt.HELD, FootballArt.trail(9), FootballArt.MARKER,
+        for (char c : new char[]{FootballArt.WIPE_FRONT, FootballArt.WIPE_END, FootballArt.WIPE_BALL, FootballArt.EMBLEM_BACK, FootballArt.timeouts(0, 3), FootballArt.timeouts(3, 3), FootballArt.timeouts(2, 2), FootballArt.HAS_BALL, FootballArt.SHADOW, FootballArt.RING, FootballArt.GOAL_LEFT, FootballArt.GOAL_RIGHT, FootballArt.NEAR_POST_LEFT, FootballArt.NEAR_POST_RIGHT, FootballArt.ball(0), FootballArt.ball(-3), FootballArt.HELD, FootballArt.trail(9), FootballArt.MARKER,
                 FootballArt.flag(3, true), FootballArt.falling(true, 15), FootballArt.fallingLow(true, 15), FootballArt.falling(false, 3), FootballArt.fallingLow(false, 3),
                 FootballArt.fans(3, true), FootballArt.BENCH_CLOSE, FootballArt.BENCH_EMPTY, FootballArt.bench(5, FootballArt.Ink.HELMET, 2), FootballArt.bench(74, FootballArt.Ink.FIXED, 0), FootballArt.referee(FootballArt.Pose.CROSS, 15)}) {
             assertTrue(letters.contains((int) c));
@@ -269,6 +269,30 @@ class FootballArtTest {
             }
         }
         assertEquals(0, (int) (0.5 + w / (double) FootballArt.FINE) + 1 + back, 1e-9);
+    }
+
+    /** The near post by itself is the goal's own, dot for dot, and nothing else of it; the two stand near together, as from the side line. */
+    @Test
+    void theNearPostLiesExactlyOnTheGoal() throws Exception {
+        BufferedImage im = ImageIO.read(new ByteArrayInputStream(FILES.get(FootballArt.texturePath("goal"))));
+        int w = FootballArt.GOAL_W;
+        assertEquals(4 * w, im.getWidth());
+        assertEquals(17.5, FootballArt.GOAL_NEAR - FootballArt.GOAL_FAR, 1e-9, "not turned towards us");
+        for (int left = 0; left < 2; left++) {
+            int dots = 0;
+            for (int y = 0; y < FootballArt.GOAL_H; y++) {
+                for (int x = 0; x < w; x++) {
+                    int alone = im.getRGB((2 + left) * w + x, y);
+                    if (alone >>> 24 == 255) {
+                        dots++;
+                        assertEquals(alone, im.getRGB(left * w + x, y));
+                        double from = (left == 0 ? x + 0.5 : w - x - 0.5) - FootballArt.GOAL_NEAR;
+                        assertTrue(Math.abs(from) <= 4, "only what belongs to the near post");
+                    }
+                }
+            }
+            assertTrue(dots > 3 * 70, "a whole post, thick enough to be seen over the ball");
+        }
     }
 
     /** As many lights are lit as there are timeouts left. */

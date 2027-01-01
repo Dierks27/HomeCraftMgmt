@@ -44,7 +44,7 @@ final class Lens {
     /** And for a kick at the goal: it comes down behind it. */
     private static final double BEHIND = 18;
     /** The near post is drawn so far behind the end line, yards. */
-    static final double POSTS = 1.9;
+    static final double POSTS = 1.75;
 
     private static final double STEP = 0.05;
 

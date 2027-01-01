@@ -335,7 +335,7 @@ launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for go
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
 
-**0.87.0: remote control.** Nothing to type any more for the football. Whoever may use it has a remote in his hand on walking into the Parlor: last week's games and those that are on as buttons, a page of its own for a live game (live, from the kickoff, a quarter, where you stopped), the big plays to click only behind a button that says SPOILERS, and everything for the picture and its sound. Nothing in the room tells a score before he has chosen. The score strip is laid out as on TV: visitors left, hosts right, the clock with the down and the ball's spot between them, three round lights for the timeouts each team has left, a ball beside whoever has it, and next to each name a helmet of our own drawing in the team's colours (never a logo). A good field goal or extra point is seen to fly between the uprights now, over the bar and down behind them, and a miss to miss. No database change.
+**0.87.0: remote control.** Nothing to type any more for the football. Whoever may use it has a remote in his hand on walking into the Parlor: last week's games and those that are on as buttons, a page of its own for a live game (live, from the kickoff, a quarter, where you stopped), the big plays to click only behind a button that says SPOILERS, and everything for the picture and its sound. Nothing in the room tells a score before he has chosen. The score strip is laid out as on TV: visitors left, hosts right, the clock with the down and the ball's spot between them, three round lights for the timeouts each team has left, a ball beside whoever has it, and next to each name a helmet of our own drawing in the team's colours (never a logo). A good field goal or extra point is seen to fly between the uprights now, over the bar and down behind them, and a miss to miss. Into an instant replay and out of it a spinning football pulls a banner over the whole picture, in the colours and with the helmet of whoever made the play: INSTANT REPLAY, and LIVE on the way back. No database change.
 
 **0.86.0: rewind.** What the owner wrote down after his first evening with live football. "I would love to rewind and see how the Ravens scored": `back` by a play, five minutes, a quarter, a score or a big play, a clickable list of the big plays (`big`), `missed` for what happened while one was away, `live` to go back to now; from there it plays on and catches up by itself. Really big plays come once more in slow motion. The words lie over the picture like closed captions and never make it smaller. And the men on the benches are as big as everybody else. No database change.
 
@@ -5807,7 +5807,9 @@ and from then on it runs by itself**, from before the kickoff to the final whist
   break the huddle and walk to the line. Is there no newer play yet, they wait in the huddle where it will go on (or lined up
   for the kickoff), stroll about, and the next play begins out of it. Only a really big play (a touchdown, a
   ball lost, a blocked kick, a safety, a run or pass of 40 yards and more, a kick brought back as far, a stop on fourth down late
-  in a close game) is shown once more in slow motion, once, and only when nothing newer is waiting, with INSTANT REPLAY in the corner.
+  in a close game) is shown once more in slow motion, once, and only when nothing newer is waiting, with INSTANT REPLAY in the corner. A football pulls a banner over the picture before
+  it (INSTANT REPLAY; FIRST HALF for the best of it at halftime) and a shorter one after it (LIVE), each with a soft whoosh: the
+  scene changes behind it, so nobody sees a jump (`football/tv/Wipe`), and nothing comes later for it.
 - **Rewind**, in a game that is on and in a finished one (`football/tv/Deck` are the buttons, for the commands and a remote
   control; `Marks` the rules). `back` goes back 5 minutes of the game's clock, `back 10` or `back 15` more, `back play`,
   `quarter`, `score`, `big` or `start` to the play, quarter, score or big play before, and the same again to the one before
@@ -5874,7 +5876,7 @@ and from then on it runs by itself**, from before the kickoff to the final whist
 - **Sound in a game that runs by itself.** The murmur goes on through waiting, timeouts and halftime, and nothing else comes then:
   half as loud from an hour before the kickoff on, a little softer in the long break, and two and a half minutes after the final
   whistle everybody has gone home. Nothing is heard before the picture has shown it, and no play twice: not when the officials
-  change it, and an instant replay has only the murmur. Only after going back the stadium is there as the first time, and Hank
+  change it, and an instant replay has only the murmur and its banner's whoosh. Only after going back the stadium is there as the first time, and Hank
   for what he has not told yet (he remembers the last 200 plays, over a restart too). `pause` is silent, and at `faster` there is only
   the crowd. Whoever comes in during a play hears the stadium, and Hank from the next one on.
 - **Sound: Hank "Whistle" Dugan**, the announcer, on an old microphone. He says good evening once, and from then on speaks only

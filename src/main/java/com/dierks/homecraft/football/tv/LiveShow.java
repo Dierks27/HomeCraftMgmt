@@ -130,6 +130,9 @@ public final class LiveShow {
 
     private boolean working;
     private volatile Made made;
+    /** The banner over the screen just now, or null; and the scene that comes on behind it as soon as it covers everything. */
+    private Wipe wipe;
+    private Made due;
     private Step on;
     private Reel.Left left;
     private Picture.Ready ready;
@@ -208,6 +211,11 @@ public final class LiveShow {
         boolean was = cut;
         cut = false;
         return was;
+    }
+
+    /** What sweeps over the picture just now, into a replay or out of it; or null. */
+    Wipe wipe() {
+        return wipe;
     }
 
     public Tape tape() {
@@ -513,6 +521,8 @@ public final class LiveShow {
 
     /** Nothing of what was on is of any use for what comes. */
     private void anew() {
+        wipe = null;
+        due = null;
         left = null;
         owed = null;
         correct = null;
@@ -540,6 +550,9 @@ public final class LiveShow {
     /** It stands still. Whoever stops a game that is on falls behind by choice. */
     public void pause(boolean on) {
         paused = on && tape != null && (replay || acted);
+        if (paused) {
+            unwipe();
+        }
         rewound |= paused && !replay;
     }
 
@@ -584,6 +597,7 @@ public final class LiveShow {
             return; // it waits for him
         } else if (now - seen > LINGERS) {
             asleep = true;
+            unwipe();
         }
         if (asleep) {
             return;
@@ -598,10 +612,11 @@ public final class LiveShow {
             made = null;
             working = false;
             if (m.step == wanted) {
-                take(m, now);
+                come(m, now);
             }
         }
-        if (!working && free()) {
+        wipes(dt, now);
+        if (!working && due == null && free()) {
             Step next = choose(now);
             if (next != null) {
                 make(next, now);
@@ -628,6 +643,8 @@ public final class LiveShow {
             owed = null;
             correct = null;
             on = null;
+            wipe = null;
+            due = null;
             log.accept("comes in again, " + BACK + " plays back");
         }
         return true;
@@ -736,6 +753,64 @@ public final class LiveShow {
         }
     }
 
+    // ---- the banner round a replay -----------------------------------------------------------------------------------
+
+    /** A scene is ready: it is on at once, but into a replay and out of it a banner comes over the screen first. */
+    private void come(Made m, long now) {
+        if (wipe == null && m.scene != null && aim.isEmpty() && again() != (m.step.what == What.AGAIN)) {
+            Play p = again() ? on.play : m.step.play;
+            Side by = p.td() != Side.NONE ? p.td() : p.turnover() || p.kind() == Kind.INTERCEPTION ? p.offense().other() : p.offense();
+            Kit kit = Kit.home(by == Side.AWAY ? tape.away() : tape.home());
+            wipe = again() ? Wipe.back(kit, tape.state() != Tape.State.ON ? "" : halftime() && m.step.same ? "HALFTIME" : "LIVE")
+                    : Wipe.into(kit, halftime() ? "FIRST HALF" : "INSTANT REPLAY");
+        }
+        if (wipe != null && wipe.shut()) {
+            due = m;
+        } else {
+            take(m, now);
+        }
+    }
+
+    private void wipes(double dt, long now) {
+        if (wipe == null) {
+            return;
+        }
+        wipe.tick(dt);
+        if (due != null && due.step.what == What.WAIT && waiting() > 0) {
+            due = null; // a play has come in meanwhile: that is what comes on
+        }
+        if (due != null && wipe.covers()) {
+            Object was = ready;
+            Made m = due;
+            due = null;
+            take(m, now);
+            if (ready != was) {
+                wipe.changed();
+            }
+        }
+        if (wipe.shut() && wipe.late()) {
+            wipe.changed();
+        }
+        if (wipe.over()) {
+            wipe = null;
+        }
+    }
+
+    /** Nothing moves from now on: the banner is gone, and the scene that was to come is on. */
+    private void unwipe() {
+        wipe = null;
+        if (due != null) {
+            Made m = due;
+            due = null;
+            take(m, news.now());
+        }
+    }
+
+    /** So much of a replay is left when the banner sets out, seconds of its show: nothing comes later for it. */
+    private double wiping() {
+        return Wipe.BACK * (halftime() ? 1 : SLOW);
+    }
+
     /** When they have come together in a scene that waits. */
     private double together() {
         double breaks = ready.show().breaksAt();
@@ -757,7 +832,7 @@ public final class LiveShow {
             return news.now() - turned >= SHORTEST && at >= Math.max(on.told.offense() == Side.NONE ? 0 : together(), on.notice.isEmpty() ? 0 : 5);
         }
         if (on.what == What.AGAIN) {
-            return at >= length;
+            return at >= length - wiping();
         }
         if (on.what == What.PLAY && !on.play.kind().acted()) {
             return at >= (on.play.kind() == Kind.PERIOD ? on.play.quarter() == 2 ? 10 : 7 : 5);
@@ -1027,7 +1102,7 @@ public final class LiveShow {
         at = s.what == What.PLAY && s.same ? LEAVES / 1000.0 + 1 : 0; // nobody comes back onto the field for it
         cut = was || s.before == null || !ready.walks();
         if (s.what == What.AGAIN) {
-            at = Math.max(0, show.snapAt() - 1.5);
+            at = Math.max(0, show.snapAt() - (halftime() ? 1.5 : 1.5 - Wipe.INTO * SLOW)); // what the banner takes is taken from their waiting
             length = Math.min(show.overAt() + 3, show.extraAt() > 0 ? show.extraAt() : show.length() + 1);
         }
         if (s.what == What.POINT) {

@@ -9,6 +9,11 @@ final class UnicornCare {
 
     /** It chews this long on a bite, and drinks this long (ticks). */
     static final int CHEWS = 30;
+    /**
+     * It thanks whoever was kind to it for so long (ticks), and they don't get on meanwhile: with the last apple gone, and it
+     * stepping nearer and hopping for joy, the finger may still be on the button.
+     */
+    static final int THANKS = 50;
     /** So much in so many ticks is enough for it: more isn't taken, and a click gets on it again. */
     static final int ENOUGH = 4;
     static final int LATELY = 20 * 60;

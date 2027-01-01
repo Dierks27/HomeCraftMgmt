@@ -275,8 +275,8 @@ public final class UnicornService implements Listener {
     private final UnicornTrail bands;
     /** The tick of each player's last tap on a unicorn: the same click pours no water out behind it. */
     private final Map<UUID, Integer> lastTap = new HashMap<>();
-    /** Whose press of the button has just fed, dyed or stroked a unicorn, and when it was last heard of ({@link #stillDown}). */
-    private final Map<UUID, Integer> pressed = new HashMap<>();
+    /** Whose press of the button has just fed, dyed, stroked or mounted a unicorn: when, and when it was last heard of ({@link #stillDown}). */
+    private final Map<UUID, int[]> pressed = new HashMap<>();
     /**
      * How long each rider has ridden since their unicorn last needed something, and when that was (ticks); and what it needs
      * now (null: nothing) and since when. It is kept here, so that sending it away and calling it again is no cure.
@@ -562,10 +562,11 @@ public final class UnicornService implements Listener {
         return true;
     }
 
-    private static void getOn(Player p, AbstractHorse h) {
+    private void getOn(Player p, AbstractHorse h) {
         h.setEatingGrass(false);
         h.getPathfinder().stopPathfinding();
         h.addPassenger(p);
+        pressed.put(p.getUniqueId(), new int[]{ticks - UnicornCare.THANKS, ticks}); // up there nobody eats the apple it left
     }
 
     // ---- goodbye -----------------------------------------------------------------------------------------------------
@@ -1666,7 +1667,7 @@ public final class UnicornService implements Listener {
         }
         lastTap.put(p.getUniqueId(), ticks);
         paint(p, o, h, item, colour);
-        pressed.put(p.getUniqueId(), ticks);
+        pressed.put(p.getUniqueId(), new int[]{ticks, ticks});
         return true;
     }
 
@@ -1925,19 +1926,15 @@ public final class UnicornService implements Listener {
     }
 
     /**
-     * Whether {@code p}'s click is still the press of the button that has just fed, dyed or stroked a unicorn. One press does
-     * one thing: held down, it feeds it no second apple, and with the last one gone it puts nobody in the saddle.
+     * Whether {@code p}'s click is still the press of the button that has just fed, dyed, stroked or mounted a unicorn. One
+     * press does one thing: held down, it feeds it no second apple, and with the last one gone it puts nobody in the saddle.
      */
     private boolean stillDown(Player p) {
-        Integer last = pressed.get(p.getUniqueId());
-        if (last == null) {
+        int[] press = pressed.get(p.getUniqueId());
+        if (press == null || ticks - press[1] >= HELD_BUTTON) {
             return false;
         }
-        if (ticks - last >= HELD_BUTTON) {
-            pressed.remove(p.getUniqueId());
-            return false;
-        }
-        pressed.put(p.getUniqueId(), ticks);
+        press[1] = ticks;
         return true;
     }
 
@@ -1976,7 +1973,7 @@ public final class UnicornService implements Listener {
         Out theirs = book.leftover(owner, target.getUniqueId()) ? null : out.get(owner);
         if (theirs != null && target instanceof AbstractHorse h) {
             if (treat != null && offer(p, theirs, h, held, treat)) {
-                pressed.put(p.getUniqueId(), ticks);
+                pressed.put(p.getUniqueId(), new int[]{ticks, ticks});
                 return;
             }
             if (UnicornCare.strokes(p.getUniqueId().equals(owner), held.isEmpty(), p.isSneaking())) {
@@ -1984,7 +1981,7 @@ public final class UnicornService implements Listener {
                     p.swingMainHand();
                     kind(theirs, h, p);
                 }
-                pressed.put(p.getUniqueId(), ticks);
+                pressed.put(p.getUniqueId(), new int[]{ticks, ticks});
                 return;
             }
         }
@@ -1999,10 +1996,11 @@ public final class UnicornService implements Listener {
         if (colour != null && target instanceof AbstractHorse h && out.containsKey(owner)) {
             p.swingMainHand();
             paint(p, out.get(owner), h, held, colour); // and nobody gets on with a dye in the hand
-            pressed.put(p.getUniqueId(), ticks);
+            pressed.put(p.getUniqueId(), new int[]{ticks, ticks});
             return;
         }
-        if (p.isInsideVehicle()) {
+        int[] press = pressed.get(p.getUniqueId());
+        if (p.isInsideVehicle() || press != null && ticks - press[0] < UnicornCare.THANKS) {
             return;
         }
         if (target instanceof AbstractHorse h && !ridden(h)) {
@@ -2301,7 +2299,7 @@ public final class UnicornService implements Listener {
         if (treat == null || !offer(p, o, h, item, treat)) {
             return false;
         }
-        pressed.put(p.getUniqueId(), ticks);
+        pressed.put(p.getUniqueId(), new int[]{ticks, ticks});
         return true;
     }
 

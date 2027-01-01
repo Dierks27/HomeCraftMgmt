@@ -59,6 +59,11 @@ class UnicornCareTest {
     }
 
     @Test
+    void nobodyIsPutInTheSaddleWhileItThanksThem() {
+        assertTrue(UnicornCare.THANKS > UnicornCare.CHEWS && UnicornCare.THANKS > UnicornService.NUZZLES + 20, "nose, then a hop");
+    }
+
+    @Test
     void enoughIsEnoughForAWellOne() {
         for (Treat t : Treat.values()) {
             assertEquals(Bite.FULL, UnicornCare.bite(t, false, UnicornCare.CHEWS, UnicornCare.ENOUGH, false), "and a click gets on");

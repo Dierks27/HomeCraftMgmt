@@ -86,6 +86,11 @@ final class WandWash {
         return out;
     }
 
+    /** Whether bubbles at {@code e} are for it: a spell is on it, or the foam that takes it off. */
+    boolean concerns(Entity e) {
+        return foamy.contains(e.getUniqueId()) || !on(e).isEmpty();
+    }
+
     /** Foam over {@code e}, and the spells on it come off. */
     void wash(LivingEntity e) {
         Set<Spell> spells = on(e);

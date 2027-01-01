@@ -113,6 +113,9 @@ final class WandSpells {
     /** Each caster's one rainbow: a new one takes the old one's place, so they never pile up. */
     private final java.util.Map<java.util.UUID, Object> bows = new java.util.HashMap<>();
 
+    /** Whose press has washed something other than themselves, and when it was last heard of (ms). */
+    private final java.util.Map<java.util.UUID, Long> washed = new java.util.HashMap<>();
+
     WandSpells(HomeCraftManagement plugin, WandService wand, WandEffects fx) {
         this.plugin = plugin;
         this.wand = wand;
@@ -133,11 +136,13 @@ final class WandSpells {
         blooming.clear();
         beds.clear();
         bows.clear();
+        washed.clear();
     }
 
-    /** A player left: their rainbow goes out. */
+    /** A player left: their rainbow goes out, and their finger is off the button. */
     void left(java.util.UUID player) {
         bows.remove(player);
+        washed.remove(player);
     }
 
     private static ThreadLocalRandom rnd() {
@@ -364,8 +369,20 @@ final class WandSpells {
 
     /** Whether the bubbles of {@code p} may wash something off {@code e}. */
     boolean mayWash(Player p, Entity e) {
-        return wand.settings().bubblesWash() && !fx.wash().on(e).isEmpty()
-                && !(e instanceof Player o && (o.getGameMode() == GameMode.SPECTATOR || !p.canSee(o))) && WashRules.may(e instanceof Player, wand.canBuild(p, e.getLocation()), builder(p));
+        return wand.settings().bubblesWash() && e != null && fx.wash().concerns(e)
+                && !(e instanceof Player o && (o.getGameMode() == GameMode.SPECTATOR || !p.canSee(o)))
+                && WashRules.may(e instanceof Player, wand.canBuild(p, e.getLocation()), builder(p));
+    }
+
+    /** Whether this click of {@code p}'s is still the press that has washed something other than themselves; if so, it goes on. */
+    boolean stillWashes(Player p) {
+        long now = System.currentTimeMillis();
+        if (!WandRules.samePress(washed.get(p.getUniqueId()), now)) {
+            washed.remove(p.getUniqueId());
+            return false;
+        }
+        washed.put(p.getUniqueId(), now);
+        return true;
     }
 
     /**
@@ -377,10 +394,16 @@ final class WandSpells {
         LivingEntity meant = mayWash(p, aim.target()) ? aim.target() : enchanted(p, aim);
         if (meant == null) {
             boolean rinsed = aim.ground() != null && rinse(p, aim);
-            if (!WashRules.herself(mayWash(p, p), aim.target() != null)) {
+            boolean still = stillWashes(p);
+            if (rinsed) {
+                washed.put(p.getUniqueId(), System.currentTimeMillis());
+            }
+            if (!WashRules.herself(mayWash(p, p), aim.target() != null, rinsed || still)) {
                 return rinsed ? aim.point().clone().add(0, 0.5, 0) : null;
             }
             meant = p;
+        } else {
+            washed.put(p.getUniqueId(), System.currentTimeMillis());
         }
         List<LivingEntity> all = new ArrayList<>(List.of(meant));
         for (Entity e : meant.getNearbyEntities(WashRules.BESIDE, WashRules.BESIDE, WashRules.BESIDE)) {
@@ -398,7 +421,7 @@ final class WandSpells {
         LivingEntity best = null;
         double least = 1;
         for (Entity e : p.getNearbyEntities(REACH, REACH, REACH)) {
-            if (!(e instanceof LivingEntity l) || fx.wash().on(e).isEmpty()) {
+            if (!(e instanceof LivingEntity l) || !fx.wash().concerns(e)) {
                 continue;
             }
             Vector to = e.getBoundingBox().getCenter().subtract(eye);

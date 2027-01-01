@@ -32,9 +32,12 @@ final class WashRules {
         return player || WandRules.mayTouch(Spell.Touch.ANIMAL, false, canBuild, builder);
     }
 
-    /** Whether the caster herself is washed: a spell is on her, and she points at no creature (as Tiny and Giant do). */
-    static boolean herself(boolean enchanted, boolean pointsAtSomebody) {
-        return enchanted && !pointsAtSomebody;
+    /**
+     * Whether the caster herself is washed: a spell is on her, she points at no creature (as Tiny and Giant do), and this
+     * press of the button has washed nothing else: a small hand holds it down longer than a sheep's bath takes.
+     */
+    static boolean herself(boolean enchanted, boolean pointsAtSomebody, boolean washedSomethingElse) {
+        return enchanted && !pointsAtSomebody && !washedSomethingElse;
     }
 
     // ---- the show ----------------------------------------------------------------------------------------------------

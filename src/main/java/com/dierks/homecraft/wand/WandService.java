@@ -653,6 +653,7 @@ public final class WandService {
         if (last != null && last == tick) {
             return; // the same click, arriving a second time (a block, then the air)
         }
+        spells.stillWashes(p); // (also while the wand rests: the press goes on)
         WandConfig.Wand s = settings();
         long now = System.currentTimeMillis();
         boolean inGame = inGame(p);
@@ -688,9 +689,12 @@ public final class WandService {
         return selected(p) == Spell.DANCE && refusal(p) == null && spells.mayDance(p, e);
     }
 
-    /** Whether {@code p} has Bubbles on their wand and {@code e} a spell on it that they may wash off ({@link WandWash}). */
+    /**
+     * Whether {@code p} has Bubbles on their wand and {@code e} a spell on it that they may wash off ({@link WandWash}), or
+     * just had: who holds the button down isn't put on her horse when it is clean.
+     */
     boolean washes(Player p, Entity e) {
-        return selected(p) == Spell.BUBBLES && refusal(p) == null && spells.mayWash(p, e);
+        return selected(p) == Spell.BUBBLES && refusal(p) == null && (spells.mayWash(p, e) || spells.stillWashes(p));
     }
 
     /** They found {@code spell} themselves: no fanfare for it another day. */

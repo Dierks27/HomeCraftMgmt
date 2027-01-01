@@ -27,9 +27,10 @@ class WashRulesTest {
 
     @Test
     void sheWashesHerselfWhenShePointsAtNobody() {
-        assertTrue(WashRules.herself(true, false));
-        assertFalse(WashRules.herself(true, true), "the cow before her is meant");
-        assertFalse(WashRules.herself(false, false), "nothing on her: bubbles in the air, as ever");
+        assertTrue(WashRules.herself(true, false, false));
+        assertFalse(WashRules.herself(true, true, false), "the cow before her is meant");
+        assertFalse(WashRules.herself(false, false, false), "nothing on her: bubbles in the air, as ever");
+        assertFalse(WashRules.herself(true, false, true), "the flowers were meant, or the sheep that is clean by now");
     }
 
     @Test

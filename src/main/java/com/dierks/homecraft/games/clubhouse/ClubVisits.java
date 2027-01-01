@@ -302,7 +302,7 @@ public final class ClubVisits {
      */
     public List<Act> second(long now, int maxMinutes, Predicate<UUID> busy, boolean holding, long restartAt) {
         List<Act> out = new ArrayList<>();
-        long max = Math.max(2, maxMinutes) * MINUTE;
+        long max = maxMinutes <= 0 ? Long.MAX_VALUE : Math.max(2, maxMinutes) * MINUTE; // 0: nobody is sent home for staying
         boolean last = holding && restartAt >= 0 && now >= restartAt - HOME_BEFORE_RESTART;
         for (Visit v : visits.values()) {
             if (holding) {

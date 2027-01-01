@@ -11,6 +11,7 @@ import com.dierks.homecraft.football.show.Show;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Random;
 
 /**
  * What one hears of the stadium in a play: the home crowd is for the home team, a few came with the guests. Worked out once for a
@@ -28,6 +29,12 @@ public final class Crowd {
     private static final double DEEP = 18;
     /** After the last whistle the winners' house comes down. */
     static final double WON = 0.3;
+    /** BUILD is at its loudest after so long; so long it takes until it is down again and leaves room for his call. */
+    private static final double PEAK = 2.6;
+    private static final double DOWN = 4.1;
+
+    /** A stop on fourth down brings the house down when that much hangs on it. */
+    static final double STAND = 0.5;
 
     private Crowd() {
     }
@@ -64,6 +71,9 @@ public final class Crowd {
         }
         if (p.kind() == Kind.FIELD_GOAL && p.good() && p.offense() == Side.HOME && stake(t, i) >= 0.6) {
             return Hank.cue(show, Cue.What.GOOD);
+        }
+        if (p.offense() == Side.AWAY && (p.safety() || Hank.downs(p) && stake(t, i) >= STAND)) {
+            return show.overAt() + 0.15;
         }
         return Double.NaN;
     }
@@ -107,7 +117,7 @@ public final class Crowd {
                     }
                 }
             }
-            runs(out, t, i, show, home, heat);
+            runs(out, t, i, show, says, home, heat);
             ends(out, t, i, show, says, home, heat);
             if (Hank.last(t, i)) {
                 boolean won = p.homeScore() > p.awayScore();
@@ -157,7 +167,7 @@ public final class Crowd {
     }
 
     /** Somebody gets away: up with every yard. */
-    private static void runs(List<Noise> out, Tape t, int i, Show show, boolean home, double heat) {
+    private static void runs(List<Noise> out, Tape t, int i, Show show, List<Hank.Say> says, boolean home, double heat) {
         Play p = t.plays().get(i);
         if (home && Math.abs(p.xc() - p.x0()) >= DEEP && (p.kind() == Kind.PASS || p.kind() == Kind.INCOMPLETE || p.kind() == Kind.INTERCEPTION)) {
             put(out, Hank.cue(show, Cue.What.THROW) + 0.4, Noise.What.SWELL, 0.6 * heat); // up with the ball, whatever comes of it
@@ -181,10 +191,15 @@ public final class Crowd {
             free = Math.max(free, Hank.cue(show, Cue.What.CATCH) + 0.1);
         }
         double loud = Math.min(1, 0.45 + gain / 90) * heat;
-        if (ours && p.td() != Side.NONE && td - 2.6 > free - 0.5) {
-            put(out, td - 2.6, Noise.What.BUILD, loud);
+        if (ours && p.td() != Side.NONE && td - PEAK > free - 0.5) {
+            boolean call = called(says, td);
+            double at = call ? Math.max(td - DOWN, Math.min(free, td - PEAK)) : td - PEAK;
+            double room = call ? 0.35 + 0.65 * (td - PEAK - at) / (DOWN - PEAK) : 1; // the later, the softer: he must be heard
+            put(out, at, Noise.What.BUILD, loud * room);
         } else if (ours) {
-            put(out, free, Noise.What.SWELL, loud);
+            if (p.td() == Side.NONE || td - free > 1) { // else the roar is there at once, and his call must be heard
+                put(out, free, Noise.What.SWELL, loud);
+            }
         } else {
             put(out, free, Noise.What.OHH, loud * 0.6);
         }
@@ -205,6 +220,10 @@ public final class Crowd {
         return Double.NaN;
     }
 
+    private static boolean called(List<Hank.Say> says, double td) {
+        return says.stream().anyMatch(s -> Math.abs(s.at() - td - Hank.CALL) < 0.01);
+    }
+
     private static void ends(List<Noise> out, Tape t, int i, Show show, List<Hank.Say> says, boolean home, double heat) {
         Play p = t.plays().get(i);
         double over = show.overAt();
@@ -212,16 +231,15 @@ public final class Crowd {
         if (p.td() != Side.NONE) {
             double at = Hank.cue(show, Cue.What.TOUCHDOWN);
             if (p.td() == Side.HOME) {
-                boolean call = says.stream().anyMatch(s -> Math.abs(s.at() - at - Hank.CALL) < 0.01);
-                put(out, at, call ? Noise.What.ROAR_CALL : Noise.What.ROAR, Math.min(1, heat + 0.15));
+                put(out, at, called(says, at) ? Noise.What.ROAR_CALL : Noise.What.ROAR, Math.min(1, heat + 0.15));
             } else {
                 put(out, at + 0.1, Noise.What.GROAN, says.isEmpty() ? heat : 0.5 * heat); // under his call
-                put(out, at + (says.isEmpty() ? 0.4 : 2.4), Noise.What.FEW, 0.9);
+                put(out, says.isEmpty() ? at + 0.4 : says.size() == 1 ? at + 2.4 : says.getFirst().end() + 0.05, Noise.What.FEW, 0.9); // before his next word
             }
             return;
         }
-        if (p.safety()) {
-            put(out, over + 0.1, home ? Noise.What.GROAN : Noise.What.ROAR, heat);
+        if (p.safety() && home) {
+            put(out, over + 0.1, Noise.What.GROAN, heat);
             return;
         }
         if (!Double.isNaN(roar)) {
@@ -233,8 +251,9 @@ public final class Crowd {
             put(out, over + 0.4, Noise.What.FEW, 0.7);
             return;
         }
-        boolean first = p.down() > 0 && Hank.gain(p) >= p.togo();
-        boolean stopped = p.down() >= 3 && !first && p.kind() != Kind.FIELD_GOAL && p.kind() != Kind.PUNT && p.kind() != Kind.KNEEL && p.kind() != Kind.SPIKE;
+        boolean reached = p.down() > 0 && Hank.gain(p) >= p.togo();
+        boolean first = reached && !Hank.flagged(t, p);
+        boolean stopped = p.down() >= 3 && !reached && p.kind() != Kind.FIELD_GOAL && p.kind() != Kind.PUNT && p.kind() != Kind.KNEEL && p.kind() != Kind.SPIKE;
         switch (p.kind()) {
             case FIELD_GOAL -> {
                 double at = over + 0.1;
@@ -277,8 +296,11 @@ public final class Crowd {
             put(out, from + 0.1, Noise.What.REF, 0.8);
             put(out, from + 5.2, Noise.What.CLAP, 0.6 * heat);
         } else { // the wave goes round
+            Random dice = new Random(p.id().hashCode()); // no two timeouts alike
+            double at = from + 4.9 + 0.9 * dice.nextDouble();
             for (int k = 0; k < 3; k++) {
-                put(out, from + 5.2 + 2.4 * k, Noise.What.SWELL, 0.45 * heat);
+                put(out, at, Noise.What.SWELL, (0.35 + 0.15 * dice.nextDouble()) * heat);
+                at += 2 + 0.9 * dice.nextDouble();
             }
         }
     }

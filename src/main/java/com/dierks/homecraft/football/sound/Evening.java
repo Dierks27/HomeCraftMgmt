@@ -37,6 +37,11 @@ public final class Evening {
     private final LinkedHashMap<String, Integer> said = new LinkedHashMap<>();
     /** Touchdowns called by team in the game that is on. */
     private final Map<String, Integer> scored = new HashMap<>();
+    /** How it was before he last opened his mouth; {@code count} is when that was. */
+    private record Before(String clip, Integer when, int count, int quiet, int whistled, int greeted) {
+    }
+
+    private Before before;
 
     /** Somebody is watching now; true when a new evening begins with it. */
     public boolean watched(long now) {
@@ -95,6 +100,7 @@ public final class Evening {
 
     /** He begins to say it, only now is it remembered. */
     public void spoke(Clip clip, boolean whistle) {
+        before = new Before(clip.id(), said.get(clip.id()), count, quiet, whistled, greeted);
         quiet = 0;
         said.remove(clip.id());
         said.put(clip.id(), count);
@@ -103,6 +109,20 @@ public final class Evening {
         }
         if (whistle) {
             whistled = count;
+        }
+    }
+
+    /** He was cut off and nobody heard it out: he has not said it, and may say it another time. */
+    void unspoke() {
+        if (before != null) {
+            said.remove(before.clip);
+            if (before.when != null) {
+                said.put(before.clip, before.when);
+            }
+            quiet = before.quiet + count - before.count;
+            whistled = before.whistled;
+            greeted = before.greeted;
+            before = null;
         }
     }
 

@@ -1708,10 +1708,8 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (together != null && together.busy(id)) {
             return true; // 0.68.0: a group's game on its way (the countdown, the gathering) is not sitting idle
         }
-        if (games().inParlor(id) && games().game(ClubhouseRoom.MOB_RACES)
-                instanceof com.dierks.homecraft.games.chance.mobraces.MobRaces races
-                && races.phase() != com.dierks.homecraft.games.chance.mobraces.MobRaces.Phase.IDLE) {
-            return true; // watching a Mob Race in the Parlor is not sitting idle
+        if (games().inParlor(id)) {
+            return true; // 0.85.1: a football game takes three hours, and nobody in there is ever sent home for sitting
         }
         if (games().game(com.dierks.homecraft.games.kidrace.KidRaces.SPEC.id())
                 instanceof com.dierks.homecraft.games.kidrace.KidRaces kid && kid.inRoom(id)

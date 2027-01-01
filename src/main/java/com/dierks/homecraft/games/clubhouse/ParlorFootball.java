@@ -336,6 +336,10 @@ final class ParlorFootball {
                     say.accept("&cThe sound is off. &e/hcm games clubhouse football sound on");
                     return;
                 }
+                if (k.volume() == 0) {
+                    say.accept("&cThe volume is 0. &e/hcm games clubhouse football sound " + Knobs.AS_NEW.volume());
+                    return;
+                }
                 String words = speaker.test();
                 say.accept("&aWhoever is in the Parlor hears the crowd now, and in three seconds a roar" + (words.isEmpty() ? "." : ": &fHank: \"" + words + "\""));
                 return;

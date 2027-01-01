@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.85.0-on-the-air`
+- **Version:** `0.85.1-stay-seated`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -334,6 +334,8 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.85.1: stay seated.** Nobody is sent home from the Clubhouse for staying long any more. The owner, half an hour into a live football game: "I was just sitting there watching the game, and all of a sudden, boom, I was sent back to home." `games.clubhouse.max_minutes` is 0 now (no limit), the old 30 in a config.yml counts as 0, and out of the Game Parlor nobody is ever sent for sitting. And the football's sound is mended: Hank's touchdown call is heard over the roar, his word on a long touchdown comes in time, and no line of his twice in an evening. No database change.
 
 **0.85.0: on the air.** The football has sound, for whoever is in the Parlor. A stadium that follows the play: a murmur, a hush before a big down, a swell, a roar for the home side, whistle, hits and kicks. And Hank "Whistle" Dugan, an announcer out of an old radio, who speaks seldom, as the owner wanted: on plays of 15 yards or more, touchdowns, turnovers, when a drive gets into the red zone, and now and then a funny thought. The stadium is on the Jukebox slider, Hank on the Voice slider, so each can turn him down alone. Touchdowns come once more in slow motion, and the best plays of the half at halftime. No database change.
 
@@ -5455,8 +5457,8 @@ every race and round works exactly as before**.
   line; in a party race the driver's place still stands) and Race Night takes no riders. Ride along is
   part of the Clubhouse: while it isn't open (off, or not built and checked) there's no Take a rider
   anywhere.
-- **Time limits.** Anyone in the Clubhouse for `max_minutes` (30) with no race or party going is sent
-  home, with a warning a minute before. In the restart hold nobody new comes in, except arriving from
+- **Time limits.** None since 0.85.1. With `max_minutes` above 0, anyone in the Clubhouse so long with no race
+  or party going is sent home, with a warning a minute before; never out of the Game Parlor. In the restart hold nobody new comes in, except arriving from
   a game already going: a party race, golf group or Race Night that ends then still brings its players
   here, and so does a solo run or round alone that started through the Clubhouse. Everyone there is
   sent home a minute after the hold starts (or after they arrive), with a
@@ -5832,16 +5834,17 @@ all there is to type.
   While a game that is on makes one wait he now and then has such a thought too, but seldom. Is there a new play while he still
   talks, it waits for him two seconds at the most. A line that was never recorded is left out.
 
-  That is about one play in six. At least two quiet plays lie between, except for touchdowns and turnovers. He says none of his
-  thoughts twice in an evening and nothing else twice in a game (only the short touchdown calls come back): rather than repeat himself
-  he keeps quiet. He is never heard over the snap, never tells what one has not seen yet, says nothing when a play is shown again,
-  and no jokes when somebody was hurt. A low whistle comes before his word only when it was 40 yards or more. What he says
-  stands under the picture while he says it.
+  That is about one play in six. At least two quiet plays lie between, except for touchdowns and turnovers. Only the short
+  touchdown calls come twice in an evening: rather than repeat himself he keeps quiet, so in a third game running he speaks less.
+  Cut off in the middle he has not said it. There is no word and no clapping for yards with a flag on those who won them. He is
+  never heard over the snap, never tells what one has not seen yet, says nothing when a play is shown again, and no jokes when
+  somebody was hurt. A low whistle comes before his word only when it was 40 yards or more. What he says
+  stands under the picture while he says it. The word about a long touchdown comes while they walk up for the extra point.
 - **Louder, softer, off.** `sound 40` for everybody (it starts at 70), `sound off` for silence, `hank less` or `hank off` for him
   alone. Everybody can also turn it down for himself in the game's own sound options: the stadium is on the *Jukebox/Note
   Blocks* slider, Hank on *Voice/Speech*. It comes from the screen, so it is louder on the bar stools than by the door.
-  `sound test` lets whoever is in the Parlor hear the crowd and a touchdown without a play. It needs the server's resource
-  pack; without it (and on Bedrock) one only reads him. How it is set, and what he has said, outlives a restart; an evening
+  `sound test` lets whoever is in the Parlor hear the crowd and a touchdown, with or without a play on. It needs the server's
+  resource pack; without it (and on Bedrock) one only reads him. How it is set, and what he has said, outlives a restart; an evening
   ends when nobody has watched for three hours.
 - **Who hears it.** The same as see it: it is sent to each player in the Parlor by himself and stops at once when he leaves, with
   `stop`, and when the room closes.
@@ -6233,7 +6236,7 @@ Belt and braces: add your folder's name above `hcm` in CraftBridge's `resource-p
 |---|---|---|
 | `clubhouse.enabled` | `true` | The Clubhouse's switch (and Watch, Watch live, cheers and Take a rider). Nothing happens while `games.enabled` is false |
 | `clubhouse.origin` | `[6080, 160, 8544]` | The box's lowest corner; x and z are multiples of 16 |
-| `clubhouse.max_minutes` | `30` | Minutes with no race or party going before a visitor is sent home |
+| `clubhouse.max_minutes` | `0` | Minutes with no race or party going before a visitor is sent home; 0: never (30, shipped until 0.85.0, counts as 0) |
 | `clubhouse.party_after` | `true` | Party racers come back here after the race |
 | `clubhouse.race_night_after` | `true` | Everyone comes here at the end of Race Night, the top three on the podium; on a track with no viewing stand, racers (and their riders) also wait here between races |
 | `clubhouse.golf_after` | `true` | A golf-together group comes here when its round ends |
@@ -8373,10 +8376,10 @@ src/main/resources/
 
 The sounds of the Parlor's big screen:
 
-- The stadium: recordings by Joseph Sardin, [BigSoundBank](https://bigsoundbank.com/licenses.html), CC0 1.0 (public domain),
-  cut, layered and faded anew. Crowds and applause: numbers 0019, 0020, 0021, 0108, 0236, 0237, 0825, 2481, 2482, 2483, 3515, 3516,
-  3518, 3520 and 3524; the officials' whistles: 1017 and 1142; the ball being kicked: 1044. The rest, the pads, the catches and
-  Hank's low whistle, is made by us, and in the crowd's "ohh" and groan there are some artificial voices too.
+- The stadium: recordings from [BigSoundBank](https://bigsoundbank.com/licenses.html), CC0 1.0 (public domain), by Joseph Sardin
+  and, numbers 0236 and 0237, by DenisChardonnet, cut, layered and faded anew. Crowds and applause: numbers 0019, 0020, 0021, 0236,
+  0237, 0825, 2481, 2482, 2483, 3515, 3516, 3518, 3520 and 3524; the officials' whistles: 1017 and 1142; the ball being kicked:
+  1044. The rest, the pads, the catches and Hank's low whistle, is made by us, and in the crowd's "ohh" and groan there are some artificial voices too.
 - The announcer Hank "Whistle" Dugan: an artificial voice, made with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
   (Apache License 2.0) and [Chatterbox](https://github.com/resemble-ai/chatterbox) by Resemble AI (MIT License). He is nobody
   real, and nobody's voice was copied; his lines are our own. An old radio recording was measured for the colour of its

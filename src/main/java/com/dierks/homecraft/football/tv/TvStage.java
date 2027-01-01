@@ -322,7 +322,7 @@ public final class TvStage implements Screen {
             return new Transformation(new Vector3f((float) ((x + 0.4 * s.w) * size), (float) (y * size), (float) s.deep), new Quaternionf(),
                     new Vector3f((float) (s.w * 8 * size), (float) (s.h * 4 * size), 1f), new Quaternionf());
         }
-        double aside = s.look instanceof Look.Drawn d && d.letters().length() > 1 ? 1 : 0.5; // letters stand a little right of the middle
+        double aside = s.look instanceof Look.Bench || s.look instanceof Look.Drawn d && d.letters().length() > 1 ? 1 : 0.5; // letters stand a little right of the middle
         Quaternionf turn = new Quaternionf().rotateZ((float) Math.toRadians(s.turn));
         Vector3f off = turn.transform(new Vector3f((float) (aside * POINT), (float) (foot(s.look) * POINT), 0));
         return new Transformation(new Vector3f((float) ((x - off.x * s.w) * size), (float) ((y - off.y * s.h) * size), (float) s.deep),
@@ -331,7 +331,7 @@ public final class TvStage implements Screen {
 
     /** Our own letters end two points over the foot of the row they stand in; words are counted from the row's foot. */
     private static double foot(Look look) {
-        return look instanceof Look.Man || look instanceof Look.Drawn ? 2 : 0;
+        return look instanceof Look.Words ? 0 : 2;
     }
 
     private void dress(TextDisplay e, Look look, boolean first) {
@@ -349,6 +349,7 @@ public final class TvStage implements Screen {
             }
             case Look.Glass g -> {
             }
+            case Look.Bench b -> e.text(either(parts(b.parts()), Component.empty()));
             case Look.Man m -> e.text(known.computeIfAbsent(m, k -> man(m)));
             case Look.Drawn d -> {
                 Component ours = Component.text(d.letters(), TextColor.color(d.rgb()));
@@ -362,12 +363,16 @@ public final class TvStage implements Screen {
 
     /** Five letters over each other, each in its colour, and his number; without the pack a pawn in the shirt's colour. */
     static Component man(Look.Man m) {
+        return either(parts(m.parts()), Component.text("\u265F", TextColor.color(m.kit().shirt())));
+    }
+
+    private static Component parts(List<Look.Part> parts) {
         TextComponent.Builder b = Component.text();
-        for (Look.Part p : m.parts()) {
+        for (Look.Part p : parts) {
             Component c = Component.text(p.letters(), TextColor.color(p.rgb()));
             b.append(p.before() ? before(c) : c);
         }
-        return either(b.build(), Component.text("\u265F", TextColor.color(m.kit().shirt())));
+        return b.build();
     }
 
     /**

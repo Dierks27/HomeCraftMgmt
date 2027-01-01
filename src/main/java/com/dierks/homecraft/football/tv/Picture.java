@@ -484,9 +484,9 @@ public final class Picture {
     private void field(double t) {
         double near = sy(Lens.HALF);
         across(grass, STRIP, Lens.FAR + 0.03, 0, sky.green); // a little under the line, or the black wall shows between them
-        across(nearEdge, Math.min(STRIP, near - 0.3), near, 5, sky.edge);
-        across(nearLine, near - 0.06, near, 6, sky.line);
-        across(farLine, Lens.FAR, Lens.FAR + 0.05, 6, sky.line);
+        across(nearEdge, Math.min(STRIP, near - 0.3), near, 4, sky.edge);
+        across(nearLine, near - 0.06, near, 5, sky.line);
+        across(farLine, Lens.FAR, Lens.FAR + 0.05, 5, sky.line);
         across(farEdge, Lens.FAR + 0.05, WALL, 0, sky.edge);
         across(wall, WALL, CROWD, 1, sky.wall);
         across(stand, CROWD, HIGH + 0.02, 0, 0x23272F);
@@ -551,8 +551,7 @@ public final class Picture {
             letters(crowds[Math.floorMod(ten, TENS)], ten, PEOPLE, t);
         }
         for (int i = 0; i < benches.length; i++) { // the hosts' bench, and the visitors'
-            benches[i].off();
-            letters(benches[i], i < 2 ? 3 + i : 4 + i, i < 2 ? HOSTS : GUESTS, t);
+            bench(benches[i], i < 2 ? 3 + i : 4 + i, i < 2 ? Side.HOME : Side.AWAY, t);
         }
     }
 
@@ -568,10 +567,33 @@ public final class Picture {
     // what a row of letters is
     private static final int GRASSES = 0;
     private static final int PEOPLE = 1;
-    private static final int HOSTS = 2;
-    private static final int GUESTS = 3;
 
-    /** Ten yards of small marks (or of the crowd, or a bench) round a yard line, each yard a letter, none past the screen's edge. */
+    /** Ten yards of a team's bench, men as big as those on the field. */
+    private void bench(Slot o, int ten, Side side, double t) {
+        int from = ten * 10 - 5;
+        int jump = party.cheers(side, t) ? 1 + ((int) (t * 3.4) + ten & 1) : 0;
+        double half = (WIDE / 2 + 0.125) / s;
+        List<FootballArt.Stroke> strokes = new ArrayList<>();
+        o.on = false;
+        for (FootballArt.Ink ink : FootballArt.BENCH_INKS) {
+            StringBuilder b = new StringBuilder(strokes.isEmpty() ? "" : FootballArt.BENCH_BACK);
+            for (int yard = from; yard < from + 10; yard++) {
+                boolean there = Math.abs(yard + 0.5 - shownMid) < half;
+                b.append(there ? "" + FootballArt.bench(yard, ink, jump) + FootballArt.BENCH_CLOSE : FootballArt.BENCH_EMPTY);
+                o.on |= there;
+            }
+            strokes.add(new FootballArt.Stroke(b.toString(), ink, false));
+        }
+        o.which = ten;
+        o.turn = 0;
+        o.x = sx(ten * 10);
+        o.w = o.h = s * 40 / FootballArt.BENCH_YARD;
+        o.y = Math.min(Lens.FAR + 0.05, HIGH + 0.08 - FootballArt.BENCH_UP / 160.0 * o.h); // no head over the screen's upper edge
+        o.deep = deep(6) + LAYER / 3; // before the lines: their feet may be on them
+        o.look = new Look.Bench(side == Side.HOME ? homeKit : awayKit, strokes);
+    }
+
+    /** Ten yards of small marks (or of the crowd) round a yard line, each yard a letter, none past the screen's edge. */
     private void letters(Slot o, int ten, int kind, double t) {
         boolean crowd = kind != GRASSES;
         int from = ten * 10 - 5;
@@ -581,15 +603,14 @@ public final class Picture {
         StringBuilder b = new StringBuilder();
         StringBuilder over = new StringBuilder(crowd ? String.valueOf(FootballArt.BACK_TEN) : "");
         int seen = 0;
-        int jump = crowd && kind != PEOPLE && party.cheers(kind == HOSTS ? Side.HOME : Side.AWAY, t) ? 1 + ((int) (t * 3.4) + ten & 1) : 0;
         double half = (WIDE / 2 + 0.125) / s;
         for (int yard = from; yard < from + 10; yard++) {
             boolean there = Math.abs(yard + 0.5 - shownMid) < half
                     && (crowd || yard >= -10 && yard < 110);
             if (there) {
-                b.append(kind == PEOPLE ? FootballArt.crowd(yard, up(yard, t)) : crowd ? FootballArt.bench(yard, false, jump) : yard < 0 || yard >= 100 ? FootballArt.bare(yard) : FootballArt.grass(yard)).append(FootballArt.CLOSE);
+                b.append(kind == PEOPLE ? FootballArt.crowd(yard, up(yard, t)) : yard < 0 || yard >= 100 ? FootballArt.bare(yard) : FootballArt.grass(yard)).append(FootballArt.CLOSE);
                 if (crowd) {
-                    over.append(kind == PEOPLE ? FootballArt.fans(yard, up(yard, t)) : FootballArt.bench(yard, true, jump)).append(FootballArt.CLOSE);
+                    over.append(FootballArt.fans(yard, up(yard, t))).append(FootballArt.CLOSE);
                 }
                 seen++;
             } else {
@@ -607,11 +628,7 @@ public final class Picture {
         o.turn = 0;
         o.x = sx(ten * 10);
         o.w = s * 40 / (FootballArt.YARD / 2.0);
-        if (kind == HOSTS || kind == GUESTS) {
-            o.y = Lens.FAR + 0.05;
-            o.h = o.w;
-            o.deep = deep(3);
-        } else if (crowd) {
+        if (crowd) {
             o.y = CROWD;
             o.h = (HIGH + 0.02 - o.y) * 40 / (FootballArt.CROWD_HIGH / 2.0);
             o.deep = deep(2);
@@ -620,7 +637,7 @@ public final class Picture {
             o.h = 2 * Lens.HALF * across * 40 / (FootballArt.GRASS_HIGH / 2.0);
             o.deep = deep(5);
         }
-        o.look = new Look.Drawn(b.toString(), kind == PEOPLE ? sky.stands : crowd ? 0xFFFFFF : sky.grass, over.toString(), kind == GUESTS ? awayKit.shirt() : kind == HOSTS ? homeKit.shirt() : dim(homeKit.shirt(), sky.stands), 40,
+        o.look = new Look.Drawn(b.toString(), crowd ? sky.stands : sky.grass, over.toString(), dim(homeKit.shirt(), sky.stands), 40,
                 written ? number + " 0" : "", sky.line);
     }
 
@@ -685,13 +702,13 @@ public final class Picture {
         boolean downs = play.down() > 0 && play.kind().acted() && !extra(t);
         double to = play.x0() + way * play.togo();
         if (downs) {
-            rect(scrimmage, sx(play.x0()) - 0.022, sx(play.x0()) + 0.022, near, Lens.FAR, 7, BLUE, 0);
+            rect(scrimmage, sx(play.x0()) - 0.022, sx(play.x0()) + 0.022, near, Lens.FAR, 6, BLUE, 0);
         } else {
             scrimmage.off();
         }
         boolean kick = play.kind() == Kind.PUNT || play.kind() == Kind.FIELD_GOAL; // nobody wants to come that far then
         if (downs && !kick && play.togo() > 0 && to > 0.5 && to < 99.5) {
-            rect(first, sx(to) - 0.026, sx(to) + 0.026, near, Lens.FAR, 7, YELLOW, 0);
+            rect(first, sx(to) - 0.026, sx(to) + 0.026, near, Lens.FAR, 6, YELLOW, 0);
         } else {
             first.off();
         }
@@ -1255,7 +1272,7 @@ public final class Picture {
         if (said == null || said.show != show || !said.text.equals(text)) {
             double size = 1.45;
             List<String> rows = Fonts.rows(text, (WIDE - 0.6) * 40 / size);
-            for (double smaller : new double[]{1.25, 1.1, 0.95, 0.8, 0.7}) { // never more than two rows
+            for (double smaller : new double[]{1.25, 1.1, 0.95, 0.8, 0.7, 0.6, 0.5}) { // never more than two rows
                 if (rows.size() < 2 || rows.size() == 2 && size < 1.45) {
                     break;
                 }

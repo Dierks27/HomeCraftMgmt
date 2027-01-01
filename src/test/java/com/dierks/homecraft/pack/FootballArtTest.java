@@ -71,7 +71,7 @@ class FootballArtTest {
         }
         for (char c : new char[]{FootballArt.SHADOW, FootballArt.RING, FootballArt.GOAL_LEFT, FootballArt.GOAL_RIGHT, FootballArt.ball(0), FootballArt.ball(-3), FootballArt.HELD, FootballArt.trail(9), FootballArt.MARKER,
                 FootballArt.flag(3, true), FootballArt.falling(true, 15), FootballArt.fallingLow(true, 15), FootballArt.falling(false, 3), FootballArt.fallingLow(false, 3),
-                FootballArt.fans(3, true), FootballArt.bench(5, true, 2), FootballArt.referee(FootballArt.Pose.CROSS, 15)}) {
+                FootballArt.fans(3, true), FootballArt.BENCH_CLOSE, FootballArt.BENCH_EMPTY, FootballArt.bench(5, FootballArt.Ink.HELMET, 2), FootballArt.bench(74, FootballArt.Ink.FIXED, 0), FootballArt.referee(FootballArt.Pose.CROSS, 15)}) {
             assertTrue(letters.contains((int) c));
         }
     }
@@ -203,6 +203,51 @@ class FootballArtTest {
         assertEquals(8, seen.size());
         for (FootballArt.Pose p : List.of(FootballArt.Pose.STAND, FootballArt.Pose.FALL, FootballArt.Pose.DOWN, FootballArt.Pose.KNEE, FootballArt.Pose.JOY0, FootballArt.Pose.CATCH)) {
             assertTrue(p.withBall().hasBall() && !p.hasBall(), p.name());
+        }
+    }
+
+    /** Every pixel of a man on the bench in one ink only, and ten yards of the letters end where they shall. */
+    @Test
+    void theBenchIsPaintedInLayers() throws Exception {
+        BufferedImage im = ImageIO.read(new ByteArrayInputStream(FILES.get(FootballArt.texturePath("bench"))));
+        int inks = FootballArt.BENCH_INKS.size();
+        for (int jump = 0; jump < 3; jump++) {
+            for (int y = 0; y < FootballArt.BENCH_HIGH - 1; y++) {
+                for (int x = 0; x < im.getWidth(); x++) {
+                    int on = 0;
+                    for (int ink = 0; ink < inks; ink++) {
+                        on += im.getRGB(x, (jump * inks + ink) * FootballArt.BENCH_HIGH + y) >>> 24 == 255 ? 1 : 0;
+                    }
+                    assertTrue(on <= 1, "two colours on one spot of the bench");
+                }
+            }
+        }
+        double letter = (int) (0.5 + FootballArt.BENCH_YARD) + 1; // as the game does it
+        JsonObject font = JsonParser.parseString(new String(FILES.get("assets/hcm/font/football.json"), StandardCharsets.UTF_8)).getAsJsonObject();
+        Map<String, Double> steps = new java.util.HashMap<>();
+        font.getAsJsonArray("providers").forEach(e -> {
+            if (e.getAsJsonObject().has("advances")) {
+                e.getAsJsonObject().getAsJsonObject("advances").entrySet().forEach(a -> steps.put(a.getKey(), a.getValue().getAsDouble()));
+            }
+        });
+        assertEquals(FootballArt.BENCH_YARD, letter + steps.get(String.valueOf(FootballArt.BENCH_CLOSE)), 1e-9);
+        assertEquals(FootballArt.BENCH_YARD, steps.get(String.valueOf(FootballArt.BENCH_EMPTY)), 1e-9);
+        assertEquals(-10 * FootballArt.BENCH_YARD, FootballArt.BENCH_BACK.chars().mapToDouble(c -> steps.get(String.valueOf((char) c))).sum(), 1e-9);
+    }
+
+    /** The glass under the words is seen through, each step darker, and all its files are there. */
+    @Test
+    void theGlassIsThere() throws Exception {
+        int was = 0;
+        for (int step = 1; step <= FootballArt.GLASS; step++) {
+            String name = FootballArt.glassId(step).substring(4);
+            assertTrue(new String(FILES.get(ClubModels.itemPath(name)), StandardCharsets.UTF_8).contains("hcm:item/placeholder/" + name));
+            JsonObject model = JsonParser.parseString(new String(FILES.get(ClubModels.placeholderModelPath(name)), StandardCharsets.UTF_8)).getAsJsonObject();
+            String picture = model.getAsJsonObject("textures").get("glass").getAsString();
+            BufferedImage im = ImageIO.read(new ByteArrayInputStream(FILES.get("assets/hcm/textures/" + picture.substring(4) + ".png")));
+            int dark = im.getRGB(3, 3) >>> 24;
+            assertTrue(dark > was && dark < 200, "glass, not a board");
+            was = dark;
         }
     }
 

@@ -158,11 +158,21 @@ public final class FootballArt {
     /** What a referee ever does; both arms up is a touchdown, or a good kick. */
     public static final List<Pose> REFEREE = List.of(Pose.STAND, Pose.RUN0, Pose.RUN1, Pose.RUN2, Pose.RUN3, Pose.RUN4,
             Pose.BACK0, Pose.BACK1, Pose.BACK2, Pose.JOY0, Pose.THROW, Pose.WIDE, Pose.CROSS, Pose.POINT, Pose.KNEE);
-    /** The bench's letters are this many pixels high. */
-    public static final int BENCH_HIGH = 36;
-    /** And this many wide: a yard. */
-    private static final int BENCH_WIDE = YARD / 2 * FINE;
-    public static final int BENCHES = 8;
+    /** The bench's letters are this many pixels high, and this many wide: a yard, when its men are as big as those on the field. */
+    public static final int BENCH_HIGH = 80;
+    /** So much of it is over the grass they sit on; when they jump they come a little nearer. */
+    public static final int BENCH_UP = 68;
+    private static final int BENCH_WIDE = 22;
+    public static final double BENCH_YARD = BENCH_WIDE / (double) FINE;
+    /** Two letters for each man and for the table with the drinks. */
+    private static final int BENCHES = 2 * FootballMan.SITTERS + 2;
+    /** Who sits where, two yards each: twenty yards for the hosts, and from ten yards farther on twenty for the guests. */
+    private static final int TABLE = FootballMan.SITTERS;
+    private static final int[] SEATS = {0, 2, 1, TABLE, 0, 1, TABLE, 2, 0, 1};
+    /** Back over the gap after one of the bench's letters, an empty yard, and back over ten yards of them. */
+    public static final char BENCH_CLOSE = (char) (STEPS + FAR + BENCH_WIDE - FINE * ((int) (0.5 + BENCH_YARD) + 1));
+    public static final char BENCH_EMPTY = (char) (STEPS + FAR + BENCH_WIDE);
+    public static final String BENCH_BACK = String.valueOf((char) (STEPS + FAR - 2 * BENCH_WIDE)).repeat(5);
     /** Rain and snow: square letters this many pixels wide, side by side and two rows of them, in so many steps of falling. */
     public static final int SKY = 128;
     public static final int RAIN_STEPS = 4;
@@ -298,9 +308,13 @@ public final class FootballArt {
         return (char) (FANS + (up ? CROWDS : 0) + Math.floorMod(yard * 11, CROWDS));
     }
 
-    /** The men on the bench at the far side line, and over them their shirts; {@code jump} 0 sitting, 1 and 2 jumping by turns. */
-    public static char bench(int yard, boolean shirts, int jump) {
-        return (char) (BENCH + (jump * 2 + (shirts ? 1 : 0)) * BENCHES + Math.floorMod(yard * 3, BENCHES));
+    /** What the men on the bench at the far side line are painted with, one picture beside the other; the first has the bench itself. */
+    public static final List<Ink> BENCH_INKS = List.of(Ink.FIXED, Ink.SHIRT, Ink.TROUSERS, Ink.TRIM, Ink.HELMET);
+
+    /** What is of that ink in a yard of the bench; {@code jump} 0 sitting, 1 and 2 jumping by turns. */
+    public static char bench(int yard, Ink ink, int jump) {
+        int at = Math.floorMod(yard - 25, 30) % (2 * SEATS.length);
+        return (char) (BENCH + (jump * BENCH_INKS.size() + BENCH_INKS.indexOf(ink)) * BENCHES + 2 * SEATS[at / 2] + at % 2);
     }
 
     /** One letter of the rain or the snow. */
@@ -419,8 +433,8 @@ public final class FootballArt {
         provider(font, "crowd", CROWD_HIGH / 2, CROWD_HIGH / 2, CROWD, CROWDS, 2);
         out.put(texturePath("fans"), DressArt.png(crowd[1], YARD * CROWDS, CROWD_HIGH * 2));
         provider(font, "fans", CROWD_HIGH / 2, CROWD_HIGH / 2, FANS, CROWDS, 2);
-        out.put(texturePath("bench"), DressArt.png(bench(), BENCH_WIDE * BENCHES, BENCH_HIGH * 6));
-        provider(font, "bench", BENCH_HIGH / FINE, BENCH_HIGH / FINE, BENCH, BENCHES, 6);
+        out.put(texturePath("bench"), DressArt.png(bench(), BENCH_WIDE * BENCHES, BENCH_HIGH * 3 * BENCH_INKS.size()));
+        provider(font, "bench", BENCH_UP / FINE, BENCH_HIGH / FINE, BENCH, BENCHES, 3 * BENCH_INKS.size());
         out.put(texturePath("rain"), DressArt.png(rain(), SKY * RAIN_STEPS, SKY));
         provider(font, "rain", SKY / 2, SKY / 2, FALLING, RAIN_STEPS, 1);
         provider(font, "rain", 0, SKY / 2, FALLING + 64, RAIN_STEPS, 1);
@@ -863,11 +877,12 @@ public final class FootballArt {
         px[y * w + x] = argb;
     }
 
+    private static final int[] HAIR = {0x2A1C14, 0x4A3222, 0x8A6A3C, 0x15151A, 0x8C8C90};
     private static final int[] SHIRTS = {0x8E2F36, 0x2F4B86, 0xB9B9BE, 0x55595F, 0xA8792E, 0x3B3F46, 0x6D4B82, 0x9C9FA6, 0x2F6E5E};
 
     /**
-     * Three rows of people, only dots of colour, sitting and (the second half) on their feet with their arms up; and apart from
-     * them everybody in the home team's colour, to be tinted.
+     * Two rows of people, smaller than the men before them but of the same kind, one in each yard: sitting and (the second half) on
+     * their feet with their arms up; and apart from them everybody in the home team's colour, to be tinted.
      */
     private static int[][] crowdSheets() {
         int w = YARD * CROWDS;
@@ -878,35 +893,45 @@ public final class FootballArt {
             int y0 = up * CROWD_HIGH;
             for (int y = 0; y < CROWD_HIGH; y++) {
                 for (int x = 0; x < w; x++) {
-                    px[(y0 + y) * w + x] = y % 6 == 5 ? 0xFF1B1E26 : 0xFF23272F;
+                    px[(y0 + y) * w + x] = y % 9 == 8 ? 0xFF14171D : 0xFF1D2128;
                 }
             }
-            for (int row = 0; row < 3; row++) {
-                for (int seat = 0; seat < w / 4; seat++) {
-                    if (r.nextInt(12) == 0) {
+            for (int row = 0; row < 2; row++) {
+                for (int seat = 0; seat < CROWDS; seat++) {
+                    int looks = r.nextInt(3);
+                    boolean dark = r.nextInt(3) == 0;
+                    boolean fan = r.nextInt(5) < 2;
+                    int shirt = 0xFF000000 | (fan ? 0xFFFFFF : SHIRTS[r.nextInt(SHIRTS.length)]);
+                    int hair = 0xFF000000 | HAIR[r.nextInt(HAIR.length)];
+                    boolean cap = fan && r.nextInt(2) == 0;
+                    boolean waves = fan && r.nextInt(4) == 0;
+                    int aside = r.nextInt(2);
+                    if (r.nextInt(14) == 0) {
                         continue;
                     }
-                    int x = seat * 4 + (row & 1);
-                    int y = row * 6 - up;
-                    boolean fan = r.nextInt(5) < 2;
-                    int shirt = fan ? 0xFFFFFF : SHIRTS[r.nextInt(SHIRTS.length)];
-                    double dim = 0.6 + 0.13 * row + 0.12 * up;
-                    int skin = shade(0xFF000000 | (r.nextInt(3) == 0 ? 0x7A5138 : 0xC79A78), dim);
+                    double dim = 0.56 + 0.16 * row + 0.1 * up;
+                    int skin = shade(dark ? 0xFF7A5138 : 0xFFC79A78, dim);
+                    int x = seat * YARD + aside;
+                    int y = y0 + row * 9 + (up == 1 ? 0 : 1);
                     int[] on = fan ? fans : px;
-                    for (int dx = 0; dx < 3; dx++) {
-                        for (int dy = 3; dy < 5 + up; dy++) {
-                            dot(on, w, Math.min(w - 1, x + dx), y0 + y + dy, shade(0xFF000000 | shirt, dy > 3 ? dim * 0.85 : dim));
+                    for (int dy = 4; dy < 9 - (up == 1 ? 0 : 1); dy++) { // shoulders, darker below
+                        for (int dx = dy == 4 ? 1 : 0; dx < (dy == 4 ? 6 : 7); dx++) {
+                            dot(on, w, x + dx, y + dy, shade(shirt, dim * (dx == 6 || dy > 6 ? 0.8 : 1)));
                         }
                     }
-                    dot(px, w, x + 1, y0 + y + 1, skin);
-                    dot(px, w, x + 1, y0 + y + 2, skin);
-                    if (fan && r.nextInt(4) == 0 && up == 0) { // a waving one, arms up
-                        dot(fans, w, x, y0 + y + 1, shade(0xFFFFFFFF, dim));
-                        dot(fans, w, Math.min(w - 1, x + 2), y0 + y + 1, shade(0xFFFFFFFF, dim));
+                    for (int dy = 0; dy < 4; dy++) {
+                        for (int dx = 2; dx < 5; dx++) {
+                            boolean eye = dy == 2 && dx == (looks == 0 ? 2 : looks == 1 ? 4 : 3);
+                            if (dy == 0 && cap) {
+                                dot(fans, w, x + dx, y, shade(0xFFFFFFFF, dim));
+                            } else {
+                                dot(px, w, x + dx, y + dy, dy == 0 ? shade(hair, dim) : eye ? shade(skin, 0.45) : skin);
+                            }
+                        }
                     }
-                    for (int arm = 0; up == 1 && arm < 3; arm += 2) {
-                        for (int dy = Math.max(0, -y); dy < 3; dy++) {
-                            dot(on, w, Math.min(w - 1, x + arm), y0 + y + dy, dy == 0 ? skin : shade(0xFF000000 | shirt, dim));
+                    for (int arm = 0; (up == 1 || waves) && arm < 7; arm += 6) { // both hands in the air
+                        for (int dy = 0; dy < 5; dy++) {
+                            dot(dy < 2 ? px : on, w, x + arm, y + dy, dy < 2 ? skin : shade(shirt, dim));
                         }
                     }
                 }
@@ -922,47 +947,65 @@ public final class FootballArt {
     }
 
     /**
-     * The men waiting at the side line, small ones of the same players: a row with their faces, arms and legs, under it one with
-     * their shirts and helmets, to be tinted; first sitting, then jumping with their arms up, every second one, and then the others.
+     * The men waiting at the side line, as big as those on the field, a row for each of {@link #BENCH_INKS}, in the first also what
+     * they sit on; first sitting, then jumping, every second one, and then the others.
      */
     private static int[] bench() {
         int w = BENCH_WIDE * BENCHES;
-        int[] px = new int[w * BENCH_HIGH * 6];
-        int side = 48;
-        int[][] sits = FootballMan.bench(Pose.SIT, side);
-        int[][] stands = FootballMan.bench(Pose.JOY1, side);
+        int[] px = new int[w * BENCH_HIGH * 3 * BENCH_INKS.size()];
+        int feet = BENCH_UP - 2;
         for (int jump = 0; jump < 3; jump++) {
-            int top = jump * 2 * BENCH_HIGH;
-            for (int n = 0; n < BENCHES; n++) {
-                int x0 = n * BENCH_WIDE;
-                boolean up = jump > 0 && n % 2 == jump - 1;
-                if (n == 6) { // a drinks barrel
-                    for (int y = BENCH_HIGH - 17; y < BENCH_HIGH - 2; y++) {
-                        for (int x = 3; x < 13; x++) {
-                            boolean rim = x == 3 || x == 12 || y == BENCH_HIGH - 17 || y == BENCH_HIGH - 3;
-                            dot(px, w, x0 + x, top + y, rim ? FootballMan.RIM : y < BENCH_HIGH - 12 ? 0xFFF2F2F2 : x > 9 ? 0xFFD9660A : 0xFFFF8A1E);
-                        }
+            int top = jump * BENCH_INKS.size() * BENCH_HIGH;
+            for (int x = 0; x < w - 2 * BENCH_WIDE; x++) { // what they sit on, light metal on thin legs
+                for (int up = 1; up < 16; up++) {
+                    boolean leg = x % (2 * BENCH_WIDE) < 2;
+                    int c = up > 11 ? 0xFFD5DAE0 : up > 7 ? 0xFF98A1AC : up == 7 ? FootballMan.RIM : leg ? 0xFF6E7681 : 0;
+                    if (c != 0) {
+                        dot(px, w, x, top + feet - up, c);
                     }
-                } else if (n != 3) {
-                    int[][] man = jump > 0 ? stands : sits;
-                    for (int i = 0; i < side * side; i++) {
-                        int x = x0 + i % side - (side - BENCH_WIDE) / 2;
-                        int y = BENCH_HIGH - side + i / side - (up ? 3 : 0);
-                        if (x < x0 || x >= x0 + BENCH_WIDE || y < 0) {
-                            continue;
-                        }
-                        int cloth = man[FootballMan.SHIRT][i] | man[FootballMan.HELMET][i];
-                        int other = man[FootballMan.FIXED][i] | man[FootballMan.TROUSERS][i] | man[FootballMan.TRIM][i];
-                        if (cloth != 0) {
-                            dot(px, w, x, top + BENCH_HIGH + y, cloth);
-                        } else if (other != 0) {
-                            dot(px, w, x, top + y, other);
+                }
+            }
+            for (int who = 0; who < FootballMan.SITTERS; who++) {
+                int[][] man = FootballMan.bench(who, jump == 0 ? 0 : who % 2 == jump - 1 ? 2 : 1);
+                for (int y = 0; y < BENCH_HIGH; y++) {
+                    for (int x = 0; x < 2 * BENCH_WIDE; x++) {
+                        int i = (FootballMan.FEET - feet - (jump == 0 ? 0 : 9) + y) * FootballMan.CELL + FootballMan.CELL / 2 - BENCH_WIDE + x;
+                        int at = who * 2 * BENCH_WIDE + x;
+                        for (int ink = 0; ink < BENCH_INKS.size(); ink++) { // as FootballMan counts them
+                            if (man[ink][i] != 0) {
+                                dot(px, w, at, top + y, 0);
+                                dot(px, w, at, top + ink * BENCH_HIGH + y, man[ink][i]);
+                            }
                         }
                     }
                 }
             }
+            table(px, w, TABLE * 2 * BENCH_WIDE, top + feet);
         }
         return whole(px, w, BENCH_WIDE, BENCH_HIGH);
+    }
+
+    /** A folding table with two drinks barrels and a few cups. */
+    private static void table(int[] px, int w, int x0, int foot) {
+        for (int x = 3; x < 41; x++) {
+            for (int up = 0; up < 22; up++) {
+                boolean edge = x == 3 || x == 40 || up == 21 || up == 14;
+                int c = up > 13 ? edge ? FootballMan.RIM : up > 17 ? 0xFFE9EBEE : 0xFFB4BAC2 : x > 4 && x < 8 || x > 35 && x < 39 ? 0xFF59606A : 0;
+                if (c != 0) {
+                    dot(px, w, x0 + x, foot - up, c);
+                }
+            }
+        }
+        for (int n = 0; n < 2; n++) {
+            int left = n == 0 ? 7 : 22;
+            for (int x = 0; x < 14; x++) {
+                for (int up = 0; up < 22; up++) {
+                    boolean rim = x == 0 || x == 13 || up == 0 || up == 21;
+                    int c = n == 0 ? 0xFFFF8A1E : 0xFF3E7FD0;
+                    dot(px, w, x0 + left + x, foot - 18 - up, rim ? FootballMan.RIM : up > 15 ? 0xFFF2F2F2 : x > 9 ? shade(c, 0.82) : c);
+                }
+            }
+        }
     }
 
     // ---- rain and snow, the marker, the flag ----------------------------------------------------------------------------

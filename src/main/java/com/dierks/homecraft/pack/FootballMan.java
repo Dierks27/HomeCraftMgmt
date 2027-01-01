@@ -345,7 +345,11 @@ final class FootballMan {
                 b.legs(0, 0, 0, 0).off(40);
                 b.apart = 10;
             }
-            case SIT -> b.legs(84, 0, 84, 0).arms(30, 0, 30, 0).off(4);
+            case SIT -> {
+                b.ahead = -5; // his feet on the spot
+                b.legs(84, -84, 84, -84).arms(32, 0, 32, 0).off(4);
+                b.apart = 9;
+            }
             case WIDE -> b.arms(0, 0, 0, 0).off(88);
             case CROSS -> { // his hands meet and cross over the cap
                 b.arms(176, 0, 184, 0).off(32);
@@ -380,8 +384,11 @@ final class FootballMan {
 
     /** @param flip the ball under his left arm: the arm we see */
     private static Body body(Pose p, boolean flip) {
-        Bend b = bend(p);
-        // once to see how low his lowest corner is, then standing on the grass
+        return standing(bend(p), flip);
+    }
+
+    /** Once to see how low his lowest corner is, then standing on the grass. */
+    private static Body standing(Bend b, boolean flip) {
         double low = Double.MAX_VALUE;
         for (Box x : body(b, 0, flip).boxes) {
             for (int c = 0; c < 8; c++) {
@@ -849,12 +856,26 @@ final class FootballMan {
         return c.layers[FIXED];
     }
 
-    /** One of the men on the bench, small, looking at us: a square picture of {@code size} pixels, his feet at its foot. */
-    static int[][] bench(Pose p, int size) {
-        List<Box> boxes = new ArrayList<>(body(p, false).boxes);
-        double[] head = body(p, false).head;
-        head(boxes, Turn.NONE.at(head[0], head[1], head[2]));
-        Canvas c = new Canvas(size, size / 2.0, size - 3, 0.85);
+    /** So many different men sit on the bench. */
+    static final int SITTERS = 3;
+
+    /** One of the men on the bench, as big as those on the field, looking at us: {@code jump} 0 sitting, 1 on his feet, 2 off the ground. */
+    static int[][] bench(int who, int jump) {
+        Bend b = bend(Pose.SIT);
+        b.lean = who == 1 ? 26 : 14;
+        if (who == 1) { // his arms on his knees
+            b.arms(58, 0, 58, 0);
+        }
+        if (jump > 0) { // no hand much over his helmet: there is no room over it on the screen
+            b = new Bend();
+            b.legs(jump > 1 ? 18 : 4, 0, jump > 1 ? -18 : -4, 0).arms(jump > 1 ? 152 : 112, 0, jump > 1 ? 152 : 112, 0).off(jump > 1 ? -10 : 6);
+            b.longer = 0;
+            b.air = jump > 1 ? 1.5 : 0;
+        }
+        Body body = standing(b, false);
+        List<Box> boxes = new ArrayList<>(body.boxes);
+        head(boxes, Turn.NONE.at(body.head[0], body.head[1], body.head[2]).spin(who == 0 ? 0 : who == 1 ? 24 : -30));
+        Canvas c = new Canvas(CELL, CELL / 2.0, FEET, PX);
         c.paint(boxes, ahead(DIRS / 4.0), false);
         c.rim();
         return c.layers;

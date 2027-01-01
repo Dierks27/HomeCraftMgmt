@@ -71,7 +71,7 @@ public record Facts(String action, Out out, boolean blocked, boolean keeps, bool
         return new Facts(action, out, blocked, keeps, scrambles, men, stoppers, snapper, holder, after, hurt);
     }
 
-    public Facts hurting() {
-        return new Facts(action, out, blocked, keeps, scrambles, men, stoppers, snapper, holder, trying, true);
+    public Facts hurting(boolean somebody) {
+        return somebody == hurt ? this : new Facts(action, out, blocked, keeps, scrambles, men, stoppers, snapper, holder, trying, somebody);
     }
 }

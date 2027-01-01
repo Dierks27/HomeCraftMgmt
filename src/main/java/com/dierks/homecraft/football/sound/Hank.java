@@ -92,9 +92,8 @@ public final class Hank {
     }
 
     private static final Idea THOUGHT = new Idea(Clip.Kind.DRY_ANY, Worth.THOUGHT, false, false);
-    /** Seconds they have waited at least before one comes to him; in a game that is on they wait after nearly every play, so seldom. */
+    /** Seconds they have waited at least before one comes to him. */
     private static final double MUSES = 10;
-    private static final int RARER = 4;
 
     private final Map<Clip.Kind, List<Clip>> clips = new EnumMap<>(Clip.Kind.class);
 
@@ -146,7 +145,7 @@ public final class Hank {
     }
 
     /**
-     * They wait for the next play: now and then a good moment for a thought, when he has said nothing for even longer than before any other.
+     * They wait for the next play: now and then a good moment for a thought, when he has said nothing for as long as before any.
      *
      * @param i    the play shown last
      * @param from the second they wait since
@@ -155,7 +154,7 @@ public final class Hank {
         List<Say> out = new ArrayList<>();
         Play p = t.plays().get(i);
         Idea idea = p.kind() == Kind.PERIOD && p.quarter() == 2 && !hurt(t, i, 4) ? THOUGHT : idea(t, i, talk);
-        if (!e.fresh() && idea == THOUGHT && e.silent() >= stretch(e, talk) + RARER + e.dice(p.id(), "wait", 5)) {
+        if (!e.fresh() && idea == THOUGHT && e.silent() > stretch(e, talk) + e.dice(p.id(), "wait", 5)) {
             add(out, word(e, idea, p), from + MUSES + e.dice(p.id(), "when", 6), false);
         }
         return out;

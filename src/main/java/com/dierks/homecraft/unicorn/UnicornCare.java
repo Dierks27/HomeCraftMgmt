@@ -38,7 +38,7 @@ final class UnicornCare {
      */
     static Treat treat(String material, boolean plain, boolean heals) {
         return switch (material) {
-            case "POTION", "SPLASH_POTION", "LINGERING_POTION" -> heals ? Treat.POTION : null;
+            case "POTION", "SPLASH_POTION", "LINGERING_POTION" -> plain && heals ? Treat.POTION : null;
             case "APPLE", "CARROT", "GOLDEN_APPLE", "GOLDEN_CARROT", "SUGAR", "WHEAT", "HAY_BLOCK" ->
                     plain ? Treat.FOOD : null;
             case "ENCHANTED_GOLDEN_APPLE" -> plain ? Treat.TOO_GOOD : null;

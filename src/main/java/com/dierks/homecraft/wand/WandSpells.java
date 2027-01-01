@@ -297,9 +297,8 @@ final class WandSpells {
 
     private Outcome bubbles(Player p, Aim aim) {
         World w = p.getWorld();
-        LivingEntity washed = wand.settings().bubblesWash() ? wash(p, aim) : null;
-        Location from = washed != null ? washed.getLocation().add(0, washed.getHeight() * 0.6, 0)
-                : aim.target() != null || aim.eye().distance(aim.point()) < 5 ? aim.point().clone()
+        Location washed = wand.settings().bubblesWash() ? wash(p, aim) : null;
+        Location from = washed != null ? washed : aim.target() != null || aim.eye().distance(aim.point()) < 5 ? aim.point().clone()
                 : aim.eye().clone().add(aim.dir().clone().multiply(4));
         w.playSound(from, Sound.BLOCK_BUBBLE_COLUMN_UPWARDS_AMBIENT, 0.7f, 1.6f);
         w.spawnParticle(Particle.BUBBLE_POP, from, 12, 0.5, 0.4, 0.5, 0.02);
@@ -366,22 +365,20 @@ final class WandSpells {
     /** Whether the bubbles of {@code p} may wash something off {@code e}. */
     boolean mayWash(Player p, Entity e) {
         return wand.settings().bubblesWash() && !fx.wash().on(e).isEmpty()
-                && WashRules.may(e instanceof Player, wand.canBuild(p, e.getLocation()), builder(p));
+                && !(e instanceof Player o && (o.getGameMode() == GameMode.SPECTATOR || !p.canSee(o))) && WashRules.may(e instanceof Player, wand.canBuild(p, e.getLocation()), builder(p));
     }
 
     /**
      * Whatever spell is where she points is washed off: who she points at or just beside, whoever with a spell on them
      * stands right next to that one, she herself when she points at nobody, and Bloom's flowers and the wand's snow on the
-     * ground she looks at. @return who the bubbles are for, or null
+     * ground she looks at. @return where the bubbles go, or null when there is no spell to wash off
      */
-    private LivingEntity wash(Player p, Aim aim) {
+    private Location wash(Player p, Aim aim) {
         LivingEntity meant = mayWash(p, aim.target()) ? aim.target() : enchanted(p, aim);
         if (meant == null) {
-            if (aim.ground() != null) {
-                rinse(p, aim);
-            }
+            boolean rinsed = aim.ground() != null && rinse(p, aim);
             if (!WashRules.herself(mayWash(p, p), aim.target() != null)) {
-                return null;
+                return rinsed ? aim.point().clone().add(0, 0.5, 0) : null;
             }
             meant = p;
         }
@@ -392,7 +389,7 @@ final class WandSpells {
             }
         }
         all.forEach(fx.wash()::wash);
-        return meant;
+        return meant.getLocation().add(0, meant.getHeight() * 0.6, 0);
     }
 
     /** The one with a spell on it that she points nearly at: what her bubbles are for. */
@@ -419,16 +416,16 @@ final class WandSpells {
         return best;
     }
 
-    /** The bubbles come down on the ground she looks at: magic flowers fold up, and the wand's snow melts. */
-    private void rinse(Player p, Aim aim) {
+    /** The bubbles come down on the ground she looks at: magic flowers fold up, and the wand's snow melts. @return whether any did */
+    private boolean rinse(Player p, Aim aim) {
+        boolean any = false;
         for (Bed bed : beds) {
             if (!bed.washed && bed.middle.getWorld().equals(p.getWorld()) && bed.middle.distance(aim.point()) < 3.2) {
                 bed.washed = true;
+                any = true;
             }
         }
-        if (plugin.angels() != null) {
-            plugin.angels().rinsed(p, aim.ground());
-        }
+        return plugin.angels() != null && plugin.angels().rinsed(p, aim.ground()) || any;
     }
 
     // ---- Bloom -------------------------------------------------------------------------------------------------------

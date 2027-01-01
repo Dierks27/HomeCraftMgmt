@@ -101,7 +101,7 @@ import java.util.logging.Level;
  * <p><b>What it is.</b> A vanilla horse (white, no markings), tamed, saddled and owned by its rider, wearing the coat
  * ({@link UnicornItems#coat}: horse armour of no value whose equipment asset paints the mane, tail and hooves), with a
  * horn: an item display that rides on it and turns as its head is seen to ({@link HornTurn}). It is tagged
- * with its owner, never saved, can't be hurt, leashed, bred, fed, pushed through a portal or into a boat, tramples
+ * with its owner, never saved, can't be hurt, leashed, bred, pushed through a portal or into a boat, tramples
  * nothing and drops nothing; its inventory opens (so the E key shows your own things while you ride) but nothing in it
  * moves. Only its owner rides it.
  *
@@ -111,6 +111,13 @@ import java.util.logging.Level;
  * rider answers with a whinny and a hop. To somebody in a house or a cave it comes as near as there is open sky and
  * waits, and a glittering way leads out to it; with no open place near, a picture says to go outside. The very first time
  * after it became theirs it comes by itself ({@link #surprise}).
+ *
+ * <p><b>Goodbye.</b> Played while it stands beside its rider, the flute sends it away ({@link UnicornRules#farewell}): it bows,
+ * trots off and is gone with a twinkle ({@link #leaving}), and comes back only when it is called. A picture over the hot bar
+ * shows whoever holds the flute which of the two it will be ({@link #hint}).
+ *
+ * <p><b>It is always well</b>, and looks it: a full row of hearts ({@link UnicornRules#HEALTH}). Who feeds it, gives it a potion
+ * that heals or strokes it gets hearts, a whinny and its nose ({@link UnicornCare}).
  *
  * <p><b>One each.</b> {@link UnicornRules.Book} holds who has which out. It is sent away when you log off, change world,
  * die, go into a game, or leave it far behind ({@link UnicornRules#sentAway}), and anything tagged as a unicorn that the
@@ -1967,18 +1974,12 @@ public final class UnicornService implements Listener {
         p.sendActionBar(Text.of("&c" + "\u2764 ".repeat((int) (UnicornRules.HEALTH / 2)).trim()));
     }
 
-    /** A potion breaks over a unicorn, also over its rider's head: one that heals is a kindness, and no other does a thing. */
+    /** A potion that heals breaks over a unicorn, also over its rider's head: that is a kindness too. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onSplash(PotionSplashEvent e) {
-        boolean heals = heals(e.getPotion().getEffects());
-        for (LivingEntity hit : e.getAffectedEntities()) {
-            if (!UnicornItems.isUnicorn(hit)) {
-                continue;
-            }
-            if (heals) {
+        if (heals(e.getPotion().getEffects())) {
+            for (LivingEntity hit : e.getAffectedEntities()) {
                 healed(hit, e.getEntity().getShooter());
-            } else {
-                e.setIntensity(hit, 0);
             }
         }
     }
@@ -1986,21 +1987,16 @@ public final class UnicornService implements Listener {
     /** The same for a cloud of one, as often as it would heal a horse. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onCloud(AreaEffectCloudApplyEvent e) {
-        for (LivingEntity hit : List.copyOf(e.getAffectedEntities())) {
-            if (UnicornItems.isUnicorn(hit)) {
-                AreaEffectCloud c = e.getEntity();
-                if (heals(c.getCustomEffects()) || c.getBasePotionType() != null
-                        && heals(c.getBasePotionType().getPotionEffects())) {
-                    healed(hit, c.getSource());
-                } else {
-                    e.getAffectedEntities().remove(hit);
-                }
+        AreaEffectCloud c = e.getEntity();
+        if (heals(c.getCustomEffects()) || c.getBasePotionType() != null && heals(c.getBasePotionType().getPotionEffects())) {
+            for (LivingEntity hit : e.getAffectedEntities()) {
+                healed(hit, c.getSource());
             }
         }
     }
 
     private void healed(LivingEntity unicorn, ProjectileSource by) {
-        UUID owner = UnicornItems.ownerOf(unicorn);
+        UUID owner = UnicornItems.ownerOf(unicorn); // (null: it is some other animal)
         Out o = owner == null || book.leftover(owner, unicorn.getUniqueId()) ? null : out.get(owner);
         Player p = by instanceof Player thrower ? thrower : owner == null ? null : Bukkit.getPlayer(owner);
         if (o != null && p != null && unicorn instanceof AbstractHorse h && ticks - o.cared >= UnicornCare.CHEWS) {

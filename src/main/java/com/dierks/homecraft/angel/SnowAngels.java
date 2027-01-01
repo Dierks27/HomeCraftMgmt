@@ -1260,8 +1260,8 @@ public final class SnowAngels implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> s.grow(true, 30), 2);
     }
 
-    /** Bubbles of the wand on its own snow: it melts, where no angel lies in it and {@code p} could build. */
-    public void rinsed(Player p, Block ground) {
+    /** Bubbles of the wand on its own snow: it melts, where no angel lies in it and {@code p} could build. @return whether it does */
+    public boolean rinsed(Player p, Block ground) {
         LyingSnow s = patch(ground);
         if (s != null && angels.stream().noneMatch(a -> s.words.equals(a.snow()))
                 && moments.values().stream().noneMatch(m -> s.words.equals(m.angel.snow()))
@@ -1269,7 +1269,9 @@ public final class SnowAngels implements Listener {
             patches.remove(s);
             s.puff();
             melt(s, true);
+            return true;
         }
+        return false;
     }
 
     // ---- for the grown-ups -------------------------------------------------------------------------------------------------------

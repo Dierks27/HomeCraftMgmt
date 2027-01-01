@@ -265,6 +265,9 @@ final class WandWash {
 
         /** It shakes itself dry, as soon as it has bowed. */
         private boolean shake(Mob m, int beat) {
+            if (!m.getPassengers().isEmpty()) {
+                return beat < WashRules.SLIDES + WashRules.SLIDE; // somebody got on: it is clean without
+            }
             if (beat < WashRules.SHAKE_FROM || beat < WashRules.LATEST && fx.floor().dances(m)) {
                 return true;
             }

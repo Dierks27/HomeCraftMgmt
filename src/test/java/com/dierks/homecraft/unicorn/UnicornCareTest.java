@@ -23,6 +23,7 @@ class UnicornCareTest {
         for (String bottle : List.of("POTION", "SPLASH_POTION", "LINGERING_POTION")) {
             assertEquals(Treat.POTION, UnicornCare.treat(bottle, true, true), bottle);
             assertNull(UnicornCare.treat(bottle, true, false), "water or poison: " + bottle);
+            assertNull(UnicornCare.treat(bottle, false, true), "the Kitchen's own drinks are for people: " + bottle);
         }
         assertNull(UnicornCare.treat("MILK_BUCKET", true, false));
         assertNull(UnicornCare.treat("PINK_DYE", true, false), "that is for its wings");

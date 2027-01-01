@@ -2104,7 +2104,7 @@ public final class UnicornService implements Listener {
         boolean hungry = o.need == UnicornNeeds.Need.HUNGRY;
         if (o.bubble == null || Bukkit.getEntity(o.bubble) == null) {
             TextDisplay d = h.getWorld().spawn(h.getLocation(), TextDisplay.class, made -> {
-                wish(made, 0.85f, 1.5f);
+                wish(made, 0.85f, 1.7f);
                 made.text(Component.text((hungry ? FluteArt.Said.HUNGRY : FluteArt.Said.OUCH).picture(), NamedTextColor.WHITE)
                         .font(Key.key(ClubModels.NS, FluteArt.FONT)));
                 made.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
@@ -2115,7 +2115,7 @@ public final class UnicornService implements Listener {
         }
         if (o.plain == null || Bukkit.getEntity(o.plain) == null) {
             ItemDisplay d = h.getWorld().spawn(h.getLocation(), ItemDisplay.class, made -> {
-                wish(made, 0.6f, 1.9f);
+                wish(made, 0.6f, 2.1f);
                 made.setItemStack(new ItemStack(hungry ? Material.CARROT : Material.GLISTERING_MELON_SLICE));
                 made.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GUI);
             });

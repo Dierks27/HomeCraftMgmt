@@ -555,7 +555,7 @@ public final class LiveShow {
                 && (is.td() != Side.NONE || is.kind() == Kind.FIELD_GOAL && is.good());
     }
 
-    /** Is nobody on the field: before the game, in the break between the halves, and when it is over? */
+    /** Is nobody on the field: before the game, in the break between the halves or before an overtime, and when it is over? */
     public boolean empty() {
         if (tape == null || on == null) {
             return true;
@@ -563,7 +563,7 @@ public final class LiveShow {
         if (over > 0) {
             return news.now() - over > LEAVES;
         }
-        return follow.current() == null || on.what == What.PLAY && on.play.kind() == Kind.PERIOD && on.play.quarter() == 2 && at > LEAVES / 1000.0;
+        return follow.current() == null || on.what == What.PLAY && on.play.kind() == Kind.PERIOD && on.play.quarter() % 2 == 0 && at > LEAVES / 1000.0;
     }
 
     private static String where(Play told) {

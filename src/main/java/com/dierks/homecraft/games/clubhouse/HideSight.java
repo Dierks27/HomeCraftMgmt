@@ -26,7 +26,7 @@ import java.util.Set;
  * <p>In the Mini World a body is small ({@link PartyRoom#MINI}): its eyes are low and so is its middle, so a hedge one
  * block high hides it.
  */
-final class HideSight {
+public final class HideSight {
 
     /** A body's eyes over its feet, and a crouched hider's middle and top (blocks, full size). */
     static final double EYE = 1.62;
@@ -63,6 +63,21 @@ final class HideSight {
         this.lids = lids;
         this.mini = mini;
         this.covers = covers;
+    }
+
+    /** The sight of any place: {@code solid} are the blocks nobody looks through (by {@link #at}). Nobody is small there. */
+    public static HideSight open(Set<Long> solid) {
+        return new HideSight(Set.copyOf(solid), null);
+    }
+
+    /** A block's place in {@link #open}'s set. */
+    public static long at(int x, int y, int z) {
+        return RegularSpots.key(x, y, z);
+    }
+
+    /** {@link #sees} for feet at (x0, y0, z0) and a crouched body with its feet at (x1, y1, z1). */
+    public boolean sees(double x0, double y0, double z0, double x1, double y1, double z1) {
+        return sees(new WalkGrid.Point(x0, y0, z0), new WalkGrid.Point(x1, y1, z1));
     }
 
     /** The same blocks with these covers over them. */

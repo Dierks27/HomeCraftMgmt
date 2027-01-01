@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.85.0-on-the-air`
+- **Version:** `0.85.1-stay-seated`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -334,6 +334,8 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.85.1: stay seated.** Nobody is sent home from the Clubhouse for staying long any more. The owner, half an hour into a live football game: "I was just sitting there watching the game, and all of a sudden, boom, I was sent back to home." `games.clubhouse.max_minutes` is 0 now (no limit), the old 30 in a config.yml counts as 0, and out of the Game Parlor nobody is ever sent for sitting. And the football's sound is mended: Hank's touchdown call is heard over the roar, his word on a long touchdown comes in time, and no line of his twice in an evening. No database change.
 
 **0.85.0: on the air.** The football has sound, for whoever is in the Parlor. A stadium that follows the play: a murmur, a hush before a big down, a swell, a roar for the home side, whistle, hits and kicks. And Hank "Whistle" Dugan, an announcer out of an old radio, who speaks seldom, as the owner wanted: on plays of 15 yards or more, touchdowns, turnovers, when a drive gets into the red zone, and now and then a funny thought. The stadium is on the Jukebox slider, Hank on the Voice slider, so each can turn him down alone. Touchdowns come once more in slow motion, and the best plays of the half at halftime. No database change.
 
@@ -5455,8 +5457,8 @@ every race and round works exactly as before**.
   line; in a party race the driver's place still stands) and Race Night takes no riders. Ride along is
   part of the Clubhouse: while it isn't open (off, or not built and checked) there's no Take a rider
   anywhere.
-- **Time limits.** Anyone in the Clubhouse for `max_minutes` (30) with no race or party going is sent
-  home, with a warning a minute before. In the restart hold nobody new comes in, except arriving from
+- **Time limits.** None since 0.85.1. With `max_minutes` above 0, anyone in the Clubhouse so long with no race
+  or party going is sent home, with a warning a minute before; never out of the Game Parlor. In the restart hold nobody new comes in, except arriving from
   a game already going: a party race, golf group or Race Night that ends then still brings its players
   here, and so does a solo run or round alone that started through the Clubhouse. Everyone there is
   sent home a minute after the hold starts (or after they arrive), with a
@@ -6233,7 +6235,7 @@ Belt and braces: add your folder's name above `hcm` in CraftBridge's `resource-p
 |---|---|---|
 | `clubhouse.enabled` | `true` | The Clubhouse's switch (and Watch, Watch live, cheers and Take a rider). Nothing happens while `games.enabled` is false |
 | `clubhouse.origin` | `[6080, 160, 8544]` | The box's lowest corner; x and z are multiples of 16 |
-| `clubhouse.max_minutes` | `30` | Minutes with no race or party going before a visitor is sent home |
+| `clubhouse.max_minutes` | `0` | Minutes with no race or party going before a visitor is sent home; 0: never (30, shipped until 0.85.0, counts as 0) |
 | `clubhouse.party_after` | `true` | Party racers come back here after the race |
 | `clubhouse.race_night_after` | `true` | Everyone comes here at the end of Race Night, the top three on the podium; on a track with no viewing stand, racers (and their riders) also wait here between races |
 | `clubhouse.golf_after` | `true` | A golf-together group comes here when its round ends |

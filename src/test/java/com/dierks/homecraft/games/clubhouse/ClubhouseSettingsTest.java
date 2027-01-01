@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * {@code games.clubhouse} (CLUBHOUSE-SPEC §5): shipped on, at the pinned corner, 30 minutes, back to
+ * {@code games.clubhouse} (CLUBHOUSE-SPEC §5): shipped on, at the pinned corner, no time limit, back to
  * the Clubhouse after everything; a value that can't be read logs one WARN and uses its shipped value
  * (the Clubhouse stays open); an origin off the grid is rounded down; only {@code enabled} and
  * {@code origin} fail closed (the shipped corner in place of an unreadable origin would be a second
@@ -34,11 +34,11 @@ class ClubhouseSettingsTest {
     void theShippedValues() {
         ClubhouseSettings d = ClubhouseSettings.defaults();
         assertTrue(d.enabled(), "ships on: it builds itself in an empty box");
-        assertEquals(30, d.maxMinutes(), "30 minutes");
+        assertEquals(0, d.maxMinutes(), "as long as they like (0.85.1)");
         assertTrue(d.partyAfter() && d.raceNightAfter() && d.golfAfter(), "back here after everything");
         assertTrue(d.soloFirst() && d.soloAfter() && d.boards(), "0.38.3: through it, back to it, and its boards");
         assertEquals(5, d.firstSeconds(), "on to the course after 5 seconds");
-        assertEquals(new ClubhouseSettings(true, ClubhouseSettings.ORIGIN, 30, true, true, true), d,
+        assertEquals(new ClubhouseSettings(true, ClubhouseSettings.ORIGIN, 0, true, true, true), d,
                 "0.38.2's six settings read 0.38.3's as shipped");
         assertEquals(32, d.box().sizeX(), "32 wide");
         assertEquals(16, d.box().sizeY(), "16 high");
@@ -154,5 +154,12 @@ class ClubhouseSettingsTest {
         assertTrue(warns.get(0).contains("games.clubhouse.arcade_room.games"), warns.get(0));
         assertEquals(new ClubhousePlanner.Rooms(false, false), s.rooms());
         assertTrue(ClubhouseSettings.defaults().withRooms(true, false).rooms().arcade());
+    }
+
+    @Test
+    void theOldHalfHourIsNoLimitAnyMore() {
+        assertEquals(0, read(Map.of("max_minutes", 30), new ArrayList<>()).maxMinutes(), "what every older config.yml says");
+        assertEquals(0, read(Map.of("max_minutes", 0), new ArrayList<>()).maxMinutes());
+        assertEquals(31, read(Map.of("max_minutes", 31), new ArrayList<>()).maxMinutes(), "one somebody chose");
     }
 }

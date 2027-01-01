@@ -30,8 +30,12 @@ final class WingBeat {
      */
     static final double FORWARD = 20;
     static final float NEARER = 0.1f;
-    /** The folded wing's, a little out and higher, so that it lies on the flank and not in it. */
-    static final Vector3f FOLDED = new Vector3f(0.40f, 0.02f, 0.46f);
+    /**
+     * The folded wing's, a little out and higher, so that it lies on the flank and not in it. And on the saddle: vanilla's
+     * stands 0.378 out from the middle, and the innermost feathers clear it by a hundredth of a block here. (At 0.40 and
+     * 0.02 they were 0.05 inside, and its brown flap showed through the wing.)
+     */
+    static final Vector3f FOLDED = new Vector3f(0.455f, 0.045f, 0.46f);
     /** How large a folded wing is beside an open one. */
     static final float SMALL = 0.56f;
 

@@ -323,8 +323,12 @@ class LiveShowTest {
         }
         rows = td + 1;
         words.put(td, full.substring(0, full.indexOf("TOUCHDOWN.") + 10));
-        aWhile(80);
-        assertTrue(says().contains("extra point"), says());
+        boolean said = false;
+        for (int i = 0; i < 80; i++) {
+            aWhile(1);
+            said |= says().equals("Waiting for the extra point...");
+        }
+        assertTrue(said, says());
         int before = played.size();
         words.clear();
         aWhile(25);

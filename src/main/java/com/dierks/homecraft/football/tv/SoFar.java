@@ -134,6 +134,7 @@ final class SoFar {
                 break;
             }
             if (!p.kind().acted()) {
+                from = p.kind() == Kind.PENALTY && p.offense() == who ? p.x0() : from;
                 continue;
             }
             boolean line = p.kind() != Kind.PUNT && p.kind() != Kind.KICKOFF && p.kind() != Kind.FIELD_GOAL;

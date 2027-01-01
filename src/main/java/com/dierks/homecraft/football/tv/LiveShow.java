@@ -582,9 +582,11 @@ public final class LiveShow {
     static Play waits(Play p, Play is) {
         Side has = p.offense();
         double x = p.x1();
-        if (p.td() != Side.NONE && p.xp() == Play.Extra.NONE || p.kind() == Kind.TIMEOUT || p.kind() == Kind.PERIOD || p.kind() == Kind.NOTE
-                || p.kind() == Kind.END) {
-            has = Side.NONE; // the extra point is still to come, or nobody knows more: they stay
+        if (p.kind() == Kind.TIMEOUT || p.kind() == Kind.PERIOD || p.kind() == Kind.NOTE || p.kind() == Kind.END) {
+            has = Side.NONE; // nobody knows more: they stay
+        } else if (p.td() != Side.NONE && p.xp() == Play.Extra.NONE) {
+            has = p.td(); // the extra point is still to come: now and then that takes minutes, with a man hurt or a review
+            x = has == Side.HOME ? 85 : 15;
         } else if (p.td() != Side.NONE || p.kind() == Kind.FIELD_GOAL && p.good()) {
             has = p.td() != Side.NONE ? p.td() : has;
             x = has == Side.HOME ? 35 : 65;
@@ -707,7 +709,7 @@ public final class LiveShow {
         }
         Play p = ready.play();
         boolean walks = on.what == What.WAIT && on.told.offense() != Side.NONE;
-        double waited = at - (walks ? together() : 4);
+        double waited = at - (on.what == What.WAIT && on.same ? 0 : walks ? together() : 4);
         String say;
         Play is = follow.current();
         if (is == null) {
@@ -722,7 +724,7 @@ public final class LiveShow {
             String until = old && news.now() - news.read() > 30_000 ? oldWords : delayed() ? "The game is delayed. It goes on by itself here."
                     : is.td() != Side.NONE && is.xp() == Play.Extra.NONE ? "Waiting for the extra point..." : "Waiting for the next play...";
             until = is.kind() == Kind.TIMEOUT || is.kind() == Kind.PERIOD ? is.text() + " " + until : until;
-            say = until.endsWith("next play...") ? reading(waited, until) : until;
+            say = until.endsWith("...") ? reading(waited, until) : until;
         }
         Kind kind = on.what == What.PLAY ? on.play.kind() : waited > WAVE_EVERY / 2 && waited % WAVE_EVERY < WAVE_FOR ? Kind.TIMEOUT : Kind.NOTE;
         if (!say.equals(p.text()) || kind != p.kind()) {

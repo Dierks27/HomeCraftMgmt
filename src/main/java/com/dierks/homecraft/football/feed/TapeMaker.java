@@ -132,7 +132,7 @@ final class TapeMaker {
                     continue;
                 }
                 Play p = play(r, i);
-                out.add(r.text.contains("was injured during the play") ? p.with(p.facts().hurting()) : p);
+                out.add(p.with(p.facts().hurting(r.text.contains("was injured during the play"))));
             } catch (RuntimeException e) {
                 out.add(note(r, i)); // one strange play must never break the show
             }

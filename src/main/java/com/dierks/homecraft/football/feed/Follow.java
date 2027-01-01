@@ -78,6 +78,9 @@ public final class Follow {
                 if (shown.contains(p.id()) && was.td() != Side.NONE && was.xp() == Extra.NONE && p.xp() != Extra.NONE) {
                     tries.add(p);
                 }
+                if (!was.kind().acted() && p.kind().acted()) {
+                    shown.remove(p.id()); // a flag that turned out to be a real play: that has not been seen yet
+                }
             }
         }
         if (missed != null && fresh.plays().stream().anyMatch(p -> p.id().equals(missed))) {
@@ -164,6 +167,12 @@ public final class Follow {
             n += shown.contains(plays.get(i).id()) ? 0 : 1;
         }
         return n;
+    }
+
+    /** The plays that are waiting, in order. */
+    public List<Play> rest() {
+        List<Play> plays = plays();
+        return plays.subList(from(), plays.size()).stream().filter(p -> !shown.contains(p.id())).toList();
     }
 
     /** The whistle has gone and everything was shown. */

@@ -1,8 +1,10 @@
 package com.dierks.homecraft.football.feed;
 
 import java.io.IOException;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
@@ -78,6 +80,8 @@ public final class FootballFeed implements AutoCloseable {
         /** How many answers in a row were not believed. */
         volatile int doubts;
         volatile String error = "";
+        /** When it was last read well. */
+        volatile long good;
 
         Address(String path, Function<String, T> reader) {
             this.path = path;
@@ -98,7 +102,7 @@ public final class FootballFeed implements AutoCloseable {
         this(new Espn(), background, System::currentTimeMillis);
     }
 
-    FootballFeed(Fetcher fetcher, Executor background, LongSupplier clock) {
+    public FootballFeed(Fetcher fetcher, Executor background, LongSupplier clock) {
         this.fetcher = fetcher;
         this.background = background;
         this.clock = clock;
@@ -134,6 +138,12 @@ public final class FootballFeed implements AutoCloseable {
         trim(tapes, a, GAMES_KEPT);
         long now = clock.getAsLong();
         return want(a, now, due(a, now, t -> on(t.state(), t.kickoff()), t -> t.state() == Tape.State.OVER || t.state() == Tape.State.OFF));
+    }
+
+    /** When that game was last read well, changed or not; 0 when never. */
+    public long read(String id) {
+        Address<Tape> a = tapes.get(id);
+        return a == null ? 0 : a.good;
     }
 
     /**
@@ -224,6 +234,13 @@ public final class FootballFeed implements AutoCloseable {
         return before > 0 && now.plays().isEmpty() || before - now.plays().size() > Math.max(5, before / 2);
     }
 
+    /** Is a play not there any more? */
+    static boolean lacks(Tape was, Tape now) {
+        Set<String> there = new HashSet<>();
+        now.plays().forEach(p -> there.add(p.id()));
+        return was.plays().stream().anyMatch(p -> !there.contains(p.id()));
+    }
+
     private <T> void read(Address<T> a) {
         try {
             T fresh = a.reader.apply(fetcher.get(a.path));
@@ -239,12 +256,16 @@ public final class FootballFeed implements AutoCloseable {
                 if (a.doubts < BELIEVED) {
                     return;
                 }
+            } else if (a.doubts == 0 && old.value() instanceof Tape was && fresh instanceof Tape now && lacks(was, now)) {
+                a.doubts++; // an older answer out of some store on the way; when the officials took a play back the next one says so too
+                return;
             }
             a.doubts = 0;
             boolean same = fresh.equals(old.value());
             // readAt tells since when it is this way
             a.answer = same && old.mood() == Mood.GOOD ? old : new Answer<>(same ? old.value() : fresh, Mood.GOOD, "", same ? old.readAt() : clock.getAsLong());
             a.failures = 0;
+            a.good = clock.getAsLong();
             a.error = "";
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

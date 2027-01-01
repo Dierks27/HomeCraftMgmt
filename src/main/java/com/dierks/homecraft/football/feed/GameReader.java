@@ -216,7 +216,7 @@ public final class GameReader {
 
     private static Tape.State state(JsonObject status) {
         JsonObject type = child(status, "type");
-        return Tape.State.of(text(type, "state"), text(type, "name"));
+        return Tape.State.of(text(type, "state"), text(type, "name"), "false".equals(text(type, "completed")));
     }
 
     // ---- reading that never trips ----

@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.82.0-first-and-ten`
+- **Version:** `0.83.0-big-hug`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -160,6 +160,30 @@ you get up beside your angel. Everybody near sees it too.
   Settings: `snow_angels:` in config.yml. Without the resource pack an angel is five slabs of ice, and whoever makes it
   lies there with still arms. In the front view (F5 twice) you see the sky for the five seconds.
 
+### Emotes — flex, blow a kiss, hug
+Press **F** (swap hands) with empty hands, and eleven big pictures of Pip open, nothing to read: **flex, cheer, blow a kiss,
+wave, clap, bow** (a curtsy in a dress), **twirl, a silly dance, laugh, high five, hug**. One tap and you do it, in your own
+skin and whatever you wear from the Wardrobe, with elbows and knees that bend; everybody near sees it. The skin's own face
+laughs, cheers and closes its eyes for a hug. **With the pictures open, F once more does the last one again.**
+- **What you see yourself:** with somebody in front of you, your own two arms before your own eyes, so you go on seeing *them*
+  laugh. Alone, yourself from the front, then back. (`emotes.own_view: eyes` or `front` for always one of the two.)
+- **For two:** a high five or a hug is held out for four seconds. It happens when the other one does the same, taps you, or
+  simply stands close and face to face with you: dad opens his arms, she runs into them. Nobody is asked anything and nobody
+  is moved. If nobody comes, the hand waves and the arms close round yourself. Different sizes meet in the middle. Whoever
+  didn't ask is let be for five seconds after it, and somebody who eats, draws a bow or holds up a shield isn't drawn in.
+- **A kiss** is a heart that floats to whoever you look at.
+- **They answer.** In the Clubhouse Pip always does, the other regulars mostly: a wave back, clapping for your muscles, a caught
+  kiss, a hug. In the castle Lady Thimble curtsies back. Two who ask at once are answered in turn. (`emotes.answers: false` turns that off.)
+- **Opening it:** F with empty hands; **F twice quickly with something in the hand** (the two swaps cancel out, so nothing changes
+  its place), or crouch + F; F always in the Clubhouse, the castle and the Hub. With
+  the Magic Wand F stays the spell wheel, which has a tile for it in the corner. `/hcm emote [name]` too (`hcm.emote.use`,
+  everybody), which is how Bedrock players do it.
+- **Not in a game** (a wave would give a hider away), not while riding, swimming, flying or near a monster.
+- **Nobody can get stuck.** A step, a jump, a crouch, a hurt, a teleport, a menu, leaving or the server stopping ends it
+  at once, and from your own eyes a click as well (while you see yourself from the front a click does nothing). Place, game mode, health and things are never touched; it is all pictures sent to each player's screen.
+- Armour and what you hold aren't drawn for those three seconds. Without the resource pack one sees an arm swing, the sparkles
+  and the hearts.
+
 ### The Dance spell — wand one animal and it dances
 The Magic Wand's fourteenth spell. Point at an animal and right-click: a sparkle, a short silly tune, and that one animal
 dances for about 16 seconds. Then it is the animal it was, on the spot where it stood.
@@ -310,6 +334,8 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.83.0: big hug.** Emotes. The owner: "flex my muscles" and "blow a kiss". Press F with empty hands (F twice with something in them) and pick from eleven big pictures, nothing to read: flex, cheer, blow a kiss, wave, clap, bow or curtsy, twirl, silly dance, laugh, high five, hug. You do it in your own skin and Wardrobe clothes, with a face that laughs. High five and hug are for two: hold out your arms and somebody who comes close is hugged. Pip, the regulars and Lady Thimble answer. Not in the middle of a game. See "Emotes" above. No database change.
 
 **0.82.0: first and ten.** Real football on the big screen of the Parlor: one play of a real NFL game, acted out by Minecraft players in football gear, with a huddle, a line of scrimmage one can see, blockers, divers, officials, a crowd and the score. The first step, for the owner to look at: single plays, by command (`/hcm games clubhouse football list`, then `show <game> touchdown`, `next`, `stop`). Only for ops who are allowed in the Parlor, seen only by who is in there. Whole games, live games, instant replay and an announcer come later. No database change.
 
@@ -5735,15 +5761,37 @@ and keeps nothing. Tap the table (or `/hcm play holdem`) for three tables:
 
 ##### Real football on the big screen (owner only, Parlor only)
 
-One play of a real NFL game, acted out on the big wall over the sports bar by Minecraft players in football gear, again and
-again until you ask for another, with the sound of the stadium and now and then a word from its announcer. Replays of whole
-games, live games and instant replay come later.
+A real NFL game, acted out on the big wall over the sports bar by Minecraft players in football gear: **you say once which game,
+and from then on it runs by itself**, from before the kickoff to the final whistle. `/hcm games clubhouse football watch` is
+all there is to type.
+
+- **Following a game** (`football/tv/LiveShow`, after the live page of the owner's own GridSim). Opened early it shows the
+  empty field, both teams and when it starts, and the first play begins by itself. Opened in the middle it begins two plays
+  back. Every play is shown whole, one after the other, with what belongs between two: the ball is brought, they come together,
+  break the huddle and walk to the line. Is there no newer play yet, they wait in the huddle where it will go on (or lined up
+  for the kickoff), stroll about, and the next play begins out of it. Only a touchdown, a ball lost or 30 yards and more are
+  shown once more in slow motion when there is a break anyway, with INSTANT REPLAY in the corner.
+- **It may fall behind, and nothing is hurried or left out then**: the breaks of the real game catch up. The feed itself is
+  about a minute behind the stadium. Halftime is a big card with the score and about how long it still lasts, and in between
+  the best plays of the first half, one after the other.
+- **The officials.** A play reworded, taken back or put in, a flag that turns out to be a play, an extra point that comes
+  later: the place is found by the play's id, the score is put right and "Changed by the officials" is said.
+- **When the internet is away** they wait, it says so, and all plays of that time are shown after it. After the final whistle
+  the score stays, and what is on next.
+- **Nobody in the room:** after half a minute it is not read any more; whoever comes back joins the game as it is then, two
+  plays back. After a restart of the server the game goes on by itself (`gen.clubhouse.football_live` in `hcm_meta`).
+- **A finished game** plays from its kickoff the same way, waits while nobody is there, and knows `pause`, `resume`, `faster`,
+  `slower` and `next`.
+- **To try it out** without a game: a finished game as `football/live/<id>.json.gz` (or a folder `football/live/<id>` of
+  answers recorded that evening) comes in as if it were on now, from `football/live/begin.txt` seconds after its kickoff.
+
+`show` is for a single play, again and again until you ask for another.
 
 - **Who sees it.** Only players who are in the Parlor and allowed there: nobody outside is ever sent any of it, and with
   nobody in there it is taken down. The command needs `hcm.football` (ops) as well as `hcm.games.admin` and
   `hcm.clubhouse.parlor`; anybody else gets the answer any unknown word gets, and no help or tab key tells of it.
-- **Commands**, all after `/hcm games clubhouse football`: `list [yyyymmdd]` (this week's games or a day's, without the
-  scores of finished ones), `show <game> q3 7:51` (the play at that quarter and clock; when a second one has the same clock, as a kickoff after a touchdown, he says so), `show <game> [play number or a word
+- **Commands**, all after `/hcm games clubhouse football`: `watch [team|number]` (no word: the game that is on now, or the
+  next one), `list [yyyymmdd]` (this week's games or a day's, without the scores of finished ones; click one to watch it), `show <game> q3 7:51` (the play at that quarter and clock; when a second one has the same clock, as a kickoff after a touchdown, he says so), `show <game> [play number or a word
   like touchdown, punt or timeout]`, `plays [from]`, `next`, `previous`, `sky <auto|day|sunset|night|rain|snow>`,
   `sound <on|off|0-100|test>`, `hank <on|off|more|less|normal>`, `stop`.
   `<game>` is its number in the list, a team that plays this week (`bengals` or `cin`) or ESPN's id. A game saved as
@@ -5763,12 +5811,20 @@ games, live games and instant replay come later.
   groan for the guests', a few fans who came with them, boots, pads and the officials' whistles, all when one sees it and never
   before. On the downs that matter the house holds its breath while its own team has the ball, and is as loud as it can be
   against the guests. When a play is shown again the crowd gets smaller each time.
+- **Sound in a game that runs by itself.** The murmur goes on through waiting, timeouts and halftime, and nothing else comes then:
+  half as loud from an hour before the kickoff on, a little softer in the long break, and two and a half minutes after the final
+  whistle everybody has gone home. Nothing is heard before the picture has shown it, and no play twice: not when the officials
+  change it, and an instant replay has only the murmur. `pause` is silent, and at `faster` there is only the crowd. Whoever comes in during a play hears the stadium, and Hank
+  from the next one on.
 - **Sound: Hank "Whistle" Dugan**, the announcer, on an old microphone. He says good evening once, and from then on speaks only
   - on **big plays**: runs, passes and returned punts of 15 yards and more, any play of 40 and more, and every touchdown;
   - when a drive comes **inside the twenty** for the first time;
   - on **turnovers**: interceptions, lost fumbles, fourth downs that fail, blocked kicks, and a safety;
   - now and then a **thought of his own** after a long quiet stretch, three to five a game;
   - and goodbye when a game is over.
+
+  While a game that is on makes one wait he now and then has such a thought too, but seldom. Is there a new play while he still
+  talks, it waits for him two seconds at the most. A line that was never recorded is left out.
 
   That is about one play in six. At least two quiet plays lie between, except for touchdowns and turnovers. He says none of his
   thoughts twice in an evening and nothing else twice in a game (only the short touchdown calls come back): rather than repeat himself

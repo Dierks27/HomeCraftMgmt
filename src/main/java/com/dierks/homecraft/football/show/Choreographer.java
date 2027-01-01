@@ -28,6 +28,8 @@ public final class Choreographer {
     private static final double AVERAGE = 24;
     private static final double BALL = 62;
     private static final double IDLE = 2.0;
+    /** So long they stroll about while nobody knows the next play, seconds; then it takes another {@link #strolling}. */
+    private static final double LINGERS = 100;
 
     private Choreographer() {
     }
@@ -50,11 +52,27 @@ public final class Choreographer {
      * The real play then begins with the huddle, and they break it.
      */
     public static Show waiting(Side offense, double x, Stance before) {
-        Play next = bare("waiting" + Math.round(x), offense, Kind.RUN, x, x, Side.NONE, 0, false, "");
-        Director director = new Director(next, seed(next.id()), false);
-        director.lineUp();
-        director.d.play(false);
+        return waiting(offense, x, false, before);
+    }
+
+    /** @param kick the next play is a kickoff: they line up for it, and nobody kicks */
+    public static Show waiting(Side offense, double x, boolean kick, Stance before) {
+        Play next = bare("waiting" + Math.round(x), offense, kick ? Kind.KICKOFF : Kind.RUN, x, kick ? x + 60 * offense.way() : x, Side.NONE, 0, false, "");
+        Director director;
+        if (kick) {
+            director = rehearsed(next, next.id(), false);
+        } else {
+            director = new Director(next, seed(next.id()), false);
+            director.lineUp();
+            director.d.play(false);
+        }
         return scenes(next, director, before, false);
+    }
+
+    /** They have come together already and the break goes on: the huddle stays, the others stroll about from where they are. */
+    public static Show strolling(Stance before, String id) {
+        Show.Act walk = Between.linger(standing(before, 1), LINGERS, seed(id));
+        return new Show(List.of(walk), List.of(), Drill.DT, walk.length(), -1, before.offense, false);
     }
 
     private static Show acted(Play play, Stance before) {
@@ -129,7 +147,7 @@ public final class Choreographer {
         String[] named = Gather.named(director, man, before);
         List<Show.Act> acts = new ArrayList<>();
         List<Cue> cues = new ArrayList<>();
-        Gather.Way way = snaps ? way(play, director, before) : Gather.Way.WAIT;
+        Gather.Way way = snaps ? way(play, director, before) : play.kind() == Kind.KICKOFF ? Gather.Way.ON : Gather.Way.WAIT;
         // (When one of them goes in motion the others are still for longer than that anyway.)
         double still = !snaps ? 0 : director.snap > Director.LINED_UP ? 0.3 : pause(play, way, false) - Director.LINED_UP;
         Gather.Walk walk = before == null || tooFar(before, director, man, ours) ? null
@@ -140,8 +158,8 @@ public final class Choreographer {
         }
         double from = 0;
         if (walk != null) {
-            acts.add(walk.act());
-            from = walk.act().length();
+            acts.add(way == Gather.Way.WAIT ? Between.linger(walk.act(), LINGERS, seed(play.id() + "stroll")) : walk.act());
+            from = acts.getLast().length();
         }
         if (walk == null || snaps) {
             Show.Act main = act(director, man, named, ours, from);
@@ -327,6 +345,10 @@ public final class Choreographer {
         }
         // All as it was: also who holds the ball, and who still lies there.
         int n = (int) Math.round(IDLE / Drill.DT) + 1;
+        return new Show(List.of(standing(before, n)), List.of(), (n - 1) * Drill.DT, -1, before.offense);
+    }
+
+    private static Show.Act standing(Stance before, int n) {
         float[] x = new float[n * Drill.ALL];
         float[] z = new float[n * Drill.ALL];
         float[] heading = new float[n * Drill.ALL];
@@ -345,8 +367,7 @@ public final class Choreographer {
             ball.holder()[k] = (byte) before.holder;
             ball.name()[k] = before.name;
         }
-        Show.Act act = new Show.Act(0, n, x, z, heading, heading, body, before.role.clone(), before.place.clone(), before.named.clone(), ball);
-        return new Show(List.of(act), List.of(), (n - 1) * Drill.DT, -1, before.offense);
+        return new Show.Act(0, n, x, z, heading, heading, body, before.role.clone(), before.place.clone(), before.named.clone(), ball);
     }
 
     /** Chances out of the play's id, the same everywhere and always. */

@@ -39,7 +39,7 @@ final class Evenings {
     }
 
     static final long NOON = 1_700_000_000_000L;
-    static final Hank HANK = new Hank(Clips.all());
+    static final Hank HANK = new Hank(Clips.written());
     /** Three that are over and one that is still on. */
     static final List<Game> GAMES = games();
 

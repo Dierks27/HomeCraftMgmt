@@ -87,7 +87,7 @@ class PictureTest {
                 away = p.awayScore();
             }
             assertEquals(slots, picture.slots().size());
-            assertTrue(slots <= 118, slots + " things to draw");
+            assertTrue(slots <= 126, slots + " things to draw");
             assertTrue(unseen < looked / 100, "the ball is off the screen " + unseen + " of " + looked);
         }
     }
@@ -120,7 +120,7 @@ class PictureTest {
         Tape t = tape("titans_bengals_overtime");
         Picture with = new Picture(t.home(), t.away());
         Picture without = new Picture(t.home(), t.away());
-        String longest = Clips.all().stream().map(Clip::words).max(Comparator.comparingDouble(Fonts::wide)).orElseThrow();
+        String longest = Clips.written().stream().map(Clip::words).max(Comparator.comparingDouble(Fonts::wide)).orElseThrow();
         int over = 0;
         for (Play p : t.plays().subList(0, 40)) {
             Show show = Choreographer.show(p, null);

@@ -107,6 +107,7 @@ public final class Picture {
     private final Slot[] sides = slots("side", 2);
     private final Slot[] names = slots("side name", 2);
     private final Slot[] scores = slots("score", 2);
+    private final Slot[] lights = slots("timeouts left", 2);
     private final Slot[] has = slots("has the ball", 2);
     private final Slot clock = slot("clock");
     private final Slot downPlate = slot("down plate");
@@ -114,6 +115,12 @@ public final class Picture {
     private final Slot spot = slot("spot");
     private final Slot band = slot("band");
     private final Slot words = slot("words");
+    private final Slot cardPlate = slot("card");
+    private final Slot cardEdge = slot("card edge");
+    private final Slot cardTitle = slot("card title");
+    private final Slot cardRows = slot("card rows");
+    private final Slot badgePlate = slot("badge plate");
+    private final Slot badge = slot("badge");
     private final Slot plate = slot("caption plate");
     private final Slot caption = slot("caption");
 
@@ -152,6 +159,11 @@ public final class Picture {
     private static final double ROOM = 0.4;
     private final Frame frame = new Frame();
     private final Frame early = new Frame();
+    private Card card;
+    private Badge corner;
+    private boolean empty;
+    private boolean lively;
+    private int[] timeouts;
     private String saying = "";
     private List<String> rows = List.of();
 
@@ -182,6 +194,41 @@ public final class Picture {
         return Collections.unmodifiableList(all);
     }
 
+    /** Big words in the middle of the picture, when nobody plays: what is on, how it stands, when it goes on. */
+    public record Card(String title, List<String> rows) {
+        public Card {
+            rows = List.copyOf(rows);
+        }
+    }
+
+    /** A little plate in the upper corner. */
+    public record Badge(String text, int rgb) {
+    }
+
+    /** From the next moment on; null for none. */
+    public void card(Card now) {
+        card = now;
+    }
+
+    public void badge(Badge now) {
+        corner = now;
+    }
+
+    /** Nobody is on the field: before the game, in the long break, and when it is over. */
+    public void empty(boolean now) {
+        empty = now;
+    }
+
+    /** Whoever waits after a scene moves a little, for as long as it takes: a game that is followed has long breaks. */
+    public void lively(boolean now) {
+        lively = now;
+    }
+
+    /** How many timeouts the home team and the visitors have left, a little light for each; null: not told. */
+    public void timeouts(int[] left) {
+        timeouts = left;
+    }
+
     /** What the announcer says just now, or "": it is written under the picture. */
     public void caption(String words) {
         if (!words.equals(saying)) {
@@ -203,6 +250,11 @@ public final class Picture {
         /** Do they come from where the play before left them? */
         boolean walks() {
             return !cutAtOnce(show);
+        }
+
+        /** The same with other words, another clock and score. */
+        Ready telling(Play words) {
+            return new Ready(words, show, words.homeScore(), words.awayScore(), lens, run, legs, goes, ways, referees, having, firstDown, cast, sets, party);
         }
     }
 
@@ -353,8 +405,21 @@ public final class Picture {
         referees(t);
         ball(t);
         weather(t);
+        if (empty) {
+            for (Slot[] some : new Slot[][]{men, referees, trail, {ring, shadow, ball, tag, arrow, flag, flagMan}}) {
+                for (Slot o : some) {
+                    o.off();
+                }
+            }
+        }
+        if (card != null) { // no name looks out from behind it
+            tag.off();
+            arrow.off();
+        }
         strip(t);
         sentence(t);
+        card();
+        badge();
         announcer();
     }
 
@@ -362,6 +427,43 @@ public final class Picture {
     private void look(double t, Frame into) {
         show.at(t, into);
         party.spike(t, into);
+        if (lively) {
+            idle(t - waitsFrom(), !play.kind().acted(), into);
+        }
+    }
+
+    /** From when on nothing happens any more but waiting. */
+    private double waitsFrom() {
+        return play.kind().acted() ? show.length() + 0.5 : show.breaksAt() > 0 ? show.breaksAt() : show.length();
+    }
+
+    /** Whoever waits shifts his weight, takes half a step, and looks round now and then: nobody ever stands like a stone. */
+    private static void idle(double waits, boolean rests, Frame into) {
+        if (waits <= 0) {
+            return;
+        }
+        for (int i = 0; rests && i < Show.MEN; i++) { // nobody lies there or crouches through a break
+            double up = waits - 0.5 - i * 7 % 11 * 0.25;
+            into.body[i] = up < 0 ? into.body[i] : into.body[i] == Body.DOWN && up < 0.7 ? Body.RISING : Body.STANDING;
+        }
+        double much = Math.min(1, waits / 1.5);
+        for (int i = 0; i < Show.MEN; i++) {
+            if (into.body[i] != Body.STANDING && into.body[i] != Body.RUNNING) {
+                continue;
+            }
+            into.x[i] += much * 0.16 * Math.sin(waits * (0.55 + 0.05 * (i * 7 % 5)) + i * 1.7);
+            into.z[i] += much * 0.12 * Math.sin(waits * (0.43 + 0.04 * (i * 5 % 7)) + i * 2.3);
+        }
+    }
+
+    /** How far he has turned his head by then: he looks at somebody else for a while, then back. */
+    private int looks(int man, double t) {
+        double waits = t - waitsFrom() - 1;
+        if (!lively || waits <= 0 || frame.body[man] != Body.STANDING && frame.body[man] != Body.RUNNING) {
+            return Ways.AHEAD;
+        }
+        int turn = (int) Math.floor(waits / (2.6 + 0.3 * (man * 7 % 5)) + man * 0.37);
+        return new int[]{Ways.AHEAD, Ways.RIGHT, Ways.AHEAD, Ways.AHEAD, Ways.LEFT, Ways.AHEAD, Ways.RIGHT, Ways.AHEAD, Ways.AHEAD, Ways.LEFT, Ways.LEFT, Ways.AHEAD}[Math.floorMod(turn * 5 + man * 3, 12)];
     }
 
     private void field(double t) {
@@ -648,6 +750,7 @@ public final class Picture {
             }
             int dir = ways.dir(i, step(i, t));
             int head = ways.head(i, step(i, t));
+            head = head == Ways.AHEAD ? looks(i, t) : head;
             Pose pose = pose(i, t);
             // the ball is in the picture of who has it, and in nobody else's
             pose = i == frame.holder ? pose.withBall() : pose == Pose.AIM ? Pose.THROW : pose == Pose.GIVE ? Pose.STAND : pose;
@@ -1032,10 +1135,13 @@ public final class Picture {
             double size = Math.min(1.5, 1.7 * 40 / Fonts.wide(name));
             write(names[i], x0 + 0.3 + 0.88, (y0 + y1) / 2, size, new Look.Words(name, ink, 0, false));
             write(scores[i], x0 + 2.55, (y0 + y1) / 2, 2.3, new Look.Words(String.valueOf(score(side, t)), ink, 0, false));
+            int left = timeouts == null ? 0 : timeouts[1 - i];
+            write(lights[i], x0 + 0.3 + 0.88, y0 + 0.19, 1.25, new Look.Words(String.join(" ", java.util.Collections.nCopies(left, "_")), ink, 0, false));
+            lights[i].on = left > 0;
             write(has[i], x0 + 0.17, (y0 + y1) / 2, 1.1, new Look.Words("\u25B6", ink, 0, false));
             has[i].on = having[(int) Math.max(0, Math.min(having.length - 1, t / STEP))] == side && play.kind().acted();
         }
-        write(clock, 7.2, (y0 + y1) / 2, 1.5, new Look.Words((play.quarter() < 5 ? "Q" + play.quarter() : quarter(play.quarter())) + "  " + play.clock(), 0xFFFFFF, 0, false));
+        write(clock, 7.2, (y0 + y1) / 2, 1.5, new Look.Words((play.quarter() < 1 ? "" : (play.quarter() < 5 ? "Q" + play.quarter() : quarter(play.quarter())) + "  ") + play.clock(), 0xFFFFFF, 0, false));
         String said = downs(t);
         plain(downPlate, 8.22, WIDE - 0.1, y0, y1, BAND + LAYER, said.isEmpty() ? DARK : PANEL, 0);
         write(down, spot().isEmpty() || extra(t) || made(t) ? 9.56 : 9.1, (y0 + y1) / 2, Math.min(1.5, 1.6 * 40 / Math.max(1, Fonts.wide(said))),
@@ -1167,6 +1273,56 @@ public final class Picture {
         words.w = words.h = now.size;
         words.deep = BAND + 2 * LAYER;
         words.look = new Look.Words(now.rows, 0xFFFFFF, 0, false);
+    }
+
+    private void card() {
+        if (card == null) {
+            for (Slot o : new Slot[]{cardPlate, cardEdge, cardTitle, cardRows}) {
+                o.off();
+            }
+            return;
+        }
+        double size = Math.min(2.6, 8.4 * 40 / Math.max(1, Fonts.wide(card.title)));
+        double most = card.rows.stream().mapToDouble(Fonts::wide).max().orElse(0);
+        double small = Math.min(1.5, 8.4 * 40 / Math.max(1, most));
+        double half = Math.max(2.2, Math.max(Fonts.wide(card.title) * size, most * small) / 80 + 0.4);
+        double title = Fonts.ROW / 40 * size;
+        double rows = card.rows.size() * Fonts.ROW / 40 * small;
+        double high = title + rows + (rows > 0 ? 0.5 : 0.35);
+        double foot = 3.15 - high / 2;
+        plain(cardPlate, WIDE / 2 - half, WIDE / 2 + half, foot, foot + high, BAND + 3 * LAYER, DARK, 0);
+        plain(cardEdge, WIDE / 2 - half, WIDE / 2 + half, foot + high, foot + high + 0.06, BAND + 3 * LAYER, YELLOW, 0);
+        words(cardTitle, WIDE / 2, foot + high - 0.12 - title, size, card.title, 0xFFFFFF);
+        if (card.rows.isEmpty()) {
+            cardRows.off();
+        } else {
+            words(cardRows, WIDE / 2, foot + 0.18, small, String.join("\n", card.rows), YELLOW);
+        }
+    }
+
+    private void badge() {
+        if (corner == null) {
+            badgePlate.off();
+            badge.off();
+            return;
+        }
+        double wide = Fonts.wide(corner.text) * 1.1 / 40 + 0.24;
+        plain(badgePlate, WIDE - 0.18 - wide, WIDE - 0.18, HIGH - 0.52, HIGH - 0.16, BAND + 3 * LAYER, corner.rgb, 0);
+        words(badge, WIDE - 0.18 - wide / 2, HIGH - 0.34 - Fonts.MIDDLE / 40 * 1.1, 1.1, corner.text, 0xFFFFFF);
+    }
+
+    /** Words over a card, their foot at y. */
+    private static void words(Slot o, double x, double y, double size, String text, int rgb) {
+        o.on = true;
+        o.which = 0;
+        o.x = x;
+        o.y = y;
+        o.w = o.h = size;
+        o.deep = BAND + 5 * LAYER;
+        Look.Words look = new Look.Words(text, rgb, 0, false);
+        if (!look.equals(o.look)) {
+            o.look = look;
+        }
     }
 
     /** On the sentence when there is one, else on the score strip; no wider than it must be. The camera makes no room for it. */

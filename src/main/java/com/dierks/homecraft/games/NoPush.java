@@ -221,6 +221,9 @@ public final class NoPush {
             if (t == null) {
                 t = s.registerNewTeam(team);
             }
+            if (t.canSeeFriendlyInvisibles()) { // the hidden are hidden from everybody, not half clear to the others here
+                t.setCanSeeFriendlyInvisibles(false);
+            }
             if (t.getOption(Team.Option.COLLISION_RULE) != Team.OptionStatus.NEVER) {
                 t.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
             }

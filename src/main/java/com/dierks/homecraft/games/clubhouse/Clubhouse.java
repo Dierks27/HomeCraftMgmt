@@ -2780,6 +2780,15 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         });
     }
 
+    /**
+     * Whether {@code body} is one of the regulars and stands or sits in its place now, with nothing to walk to; and if so it
+     * stays there for so many ticks more: somebody waves at it, and it waves back ({@code emote.Emotes}).
+     */
+    public static boolean holdRegular(GamesService games, UUID body, int ticks) {
+        Clubhouse c = games == null ? null : running(games);
+        return c != null && c.regulars != null && c.regulars.hold(body, ticks);
+    }
+
     /** Whether the player is in the Clubhouse now (any reason). */
     public static boolean inside(GamesService games, UUID player) {
         Clubhouse c = running(games);

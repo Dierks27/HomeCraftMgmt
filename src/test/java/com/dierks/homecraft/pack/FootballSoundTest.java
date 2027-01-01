@@ -88,8 +88,9 @@ class FootballSoundTest {
     /** What the file says is how long it is: the caption and the crowd go by it. */
     @Test
     void theLinesAreAsLongAsTheyAreSaidToBe() {
-        assertTrue(Clips.all().size() > 100, "lines " + Clips.all().size());
-        assertEquals(Clips.all().size(), Clips.all().stream().map(Clip::id).distinct().count());
+        assertTrue(Clips.written().size() > 100, "lines " + Clips.written().size());
+        assertEquals(Clips.written(), Clips.all(), "a line without its recording is never said");
+        assertEquals(Clips.written().size(), Clips.written().stream().map(Clip::id).distinct().count());
         for (Clip c : Clips.all()) {
             assertEquals(c.seconds(), seconds(FILES.get(DIR + "hank/" + c.id() + ".ogg")), 0.12, c.id());
             assertTrue(c.seconds() < 6.7 && c.words().length() < 100, c.id());
@@ -101,7 +102,7 @@ class FootballSoundTest {
             }
         }
         for (String team : List.of("cin", "ind", "wsh", "lar", "jax", "sf")) {
-            assertTrue(Clips.all().stream().anyMatch(c -> c.id().equals("td_" + team)));
+            assertTrue(Clips.written().stream().anyMatch(c -> c.id().equals("td_" + team)));
         }
     }
 

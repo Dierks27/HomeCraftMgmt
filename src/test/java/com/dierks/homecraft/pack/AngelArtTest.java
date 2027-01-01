@@ -52,7 +52,7 @@ class AngelArtTest {
     /** As many tints as pixels, each used once, and a box as big as the game's own, joint in the middle. */
     @Test
     void aLimbHasATintForEveryPixelOfASkin() {
-        for (Limb l : Limb.values()) {
+        for (Limb l : Limb.wholes()) {
             int n = 2 * (l.wide * l.high + l.deep * l.high + l.wide * l.deep);
             assertEquals(n, AngelArt.cells(l).size());
             assertEquals(n, json(ClubModels.itemPath(l.model())).getAsJsonObject("model").getAsJsonArray("tints").size());

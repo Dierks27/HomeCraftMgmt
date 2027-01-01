@@ -125,6 +125,12 @@ public final class Crowd {
         return kept;
     }
 
+    /** After the last whistle, when nobody knew during the last play that it was the last. */
+    static List<Noise> ends(Tape t) {
+        boolean won = t.homeScore() > t.awayScore();
+        return List.of(new Noise(WON, won ? Noise.What.ROAR : Noise.What.CLAP, won ? 0.9 : 0.5, 1));
+    }
+
     private static boolean comesUp(Noise.What w) {
         return switch (w) {
             case SWELL, BUILD, ROAR, FEW, OHH, CLAP -> true;
@@ -139,7 +145,7 @@ public final class Crowd {
         boolean guests = p.offense() == Side.AWAY;
         double until = show.snapAt() - (big && !guests ? HUSH : 0.4);
         double loud = big && guests ? 0.6 + 0.4 * stake : 0.2 + 0.5 * stake;
-        for (double at = from; at + Noise.What.STIR.seconds - 1 <= until + (big ? 0 : 1); at += STIR_EVERY) { // its last second is a fade
+        for (double at = Math.max(from, show.breaksAt()); at + Noise.What.STIR.seconds - 1 <= until + (big ? 0 : 1); at += STIR_EVERY) { // its last second is a fade
             put(out, at, Noise.What.STIR, loud);
         }
         if (big && guests) {

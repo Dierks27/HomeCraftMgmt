@@ -91,6 +91,10 @@ public final class Hank {
     private record Idea(Clip.Kind kind, Worth worth, boolean whistle, boolean far) {
     }
 
+    private static final Idea THOUGHT = new Idea(Clip.Kind.DRY_ANY, Worth.THOUGHT, false, false);
+    /** Seconds they have waited at least before one comes to him. */
+    private static final double MUSES = 10;
+
     private final Map<Clip.Kind, List<Clip>> clips = new EnumMap<>(Clip.Kind.class);
 
     public Hank(List<Clip> all) {
@@ -127,7 +131,7 @@ public final class Hank {
             boolean may = switch (idea.worth) {
                 case ALWAYS -> true;
                 case BIG -> quiet >= talk.breather;
-                case THOUGHT -> quiet >= talk.stretch + Math.min(3, e.plays() / 100) + e.dice(p.id(), "thought", 5) && !better(t, i, talk);
+                case THOUGHT -> quiet >= stretch(e, talk) + e.dice(p.id(), "thought", 5) && !better(t, i, talk);
             };
             if (may) {
                 boolean whistle = idea.whistle && e.sinceWhistle() >= WHISTLES_APART;
@@ -138,6 +142,41 @@ public final class Hank {
             }
         }
         return out;
+    }
+
+    /**
+     * They wait for the next play: now and then a good moment for a thought, when he has said nothing for as long as before any.
+     *
+     * @param i    the play shown last
+     * @param from the second they wait since
+     */
+    List<Say> muses(Evening e, Talk talk, Tape t, int i, double from) {
+        List<Say> out = new ArrayList<>();
+        Play p = t.plays().get(i);
+        Idea idea = p.kind() == Kind.PERIOD && p.quarter() == 2 && !hurt(t, i, 4) ? THOUGHT : idea(t, i, talk);
+        if (!e.fresh() && idea == THOUGHT && e.silent() > stretch(e, talk) + e.dice(p.id(), "wait", 5)) {
+            add(out, word(e, idea, p), from + MUSES + e.dice(p.id(), "when", 6), false);
+        }
+        return out;
+    }
+
+    /** Goodbye, when the last play was over before anybody knew that it was the last. */
+    List<Say> farewell(Evening e, Tape t, double busy) {
+        List<Say> out = new ArrayList<>();
+        int i = t.plays().size() - 1;
+        if (i >= 0 && !hurt(t, i, 1)) {
+            Play p = t.plays().get(i);
+            add(out, word(e, goodbye(Math.abs(t.homeScore() - t.awayScore())), p), Math.max(busy + BREATH, t.homeScore() > t.awayScore() ? Crowd.WON + ROAR : 1), false);
+        }
+        return out;
+    }
+
+    private static Idea goodbye(int gap) {
+        return always(gap <= 8 ? Clip.Kind.FINAL_CLOSE : gap >= 21 ? Clip.Kind.FINAL_ROUT : Clip.Kind.FINAL);
+    }
+
+    private static int stretch(Evening e, Talk talk) {
+        return talk.stretch + Math.min(3, e.plays() / 100);
     }
 
     /** So close to the goal there are few lines: when they are used up, a long way there is a big play all the same. */
@@ -190,15 +229,14 @@ public final class Hank {
     private static Idea idea(Tape t, int i, Talk talk) {
         Play p = t.plays().get(i);
         if (last(t, i)) {
-            int gap = gap(p);
-            return always(gap <= 8 ? Clip.Kind.FINAL_CLOSE : gap >= 21 ? Clip.Kind.FINAL_ROUT : Clip.Kind.FINAL);
+            return goodbye(gap(p));
         }
         Idea big = p.kind().acted() ? big(t, i, talk) : null;
         if (big != null) {
             return big;
         }
         boolean tense = p.quarter() > 4 || p.quarter() == 4 && seconds(p) <= 120 && gap(p) <= 8;
-        return p.td() != Side.NONE || tense || p.kind() == Kind.PERIOD || Crowd.big(t, i) || hurt(t, i, 4) ? null : new Idea(Clip.Kind.DRY_ANY, Worth.THOUGHT, false, false);
+        return p.td() != Side.NONE || tense || p.kind() == Kind.PERIOD || Crowd.big(t, i) || hurt(t, i, 4) ? null : THOUGHT;
     }
 
     /** Somebody lies on the grass, or did so a moment ago: nobody jokes. */

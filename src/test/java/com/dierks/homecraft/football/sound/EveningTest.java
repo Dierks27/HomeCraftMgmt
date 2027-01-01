@@ -25,6 +25,19 @@ class EveningTest {
         assertTrue(Evenings.watch(back, Hank.Talk.NORMAL, g, 0).says().stream().noneMatch(s -> s.clip().kind() == Clip.Kind.SIGN_ON), "no second good evening");
     }
 
+    /** A game that is taken up again after a restart begins two plays back: those are not new to him. */
+    @Test
+    void theLastPlaysAreRemembered() {
+        Evening e = Evenings.evening(Evenings.NOON);
+        for (int i = 0; i < 30; i++) {
+            assertTrue(e.shows("7", "p" + i));
+        }
+        Evening back = Evening.parse(e.text());
+        assertFalse(back.watched(Evenings.NOON + 60_000));
+        assertFalse(back.shows("7", "p28") || back.shows("7", "p29"));
+        assertTrue(back.shows("7", "p30"));
+    }
+
     @Test
     void rubbishIsAManWithoutAPast() {
         for (String s : new String[]{"", "junk", "1;2;3", "2;0;0;0;0;0;0;0;", "1;a;0;0;0;0;0;0;", "1;0;0;0;0;0;0;0;pick_1", "1;0;0;0;0;0;0;0;pick_1:x,"}) {

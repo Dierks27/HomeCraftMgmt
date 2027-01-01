@@ -36,6 +36,18 @@ public record Worn(Sheet chest, Sheet legs, Sheet feet, String skirt, String win
                 head(seen.get(EquipmentSlot.HEAD)));
     }
 
+    /** The Wardrobe's pieces painted on chest, legs and feet, by their ids, each null when there is none. */
+    public static String[] ids(Map<EquipmentSlot, ItemStack> seen) {
+        String feet = DressItems.assetOf(seen.get(EquipmentSlot.FEET));
+        String[] ids = {DressArt.gownOrSuitOf(DressItems.assetOf(seen.get(EquipmentSlot.CHEST))),
+                DressArt.gownOrSuitOf(DressItems.assetOf(seen.get(EquipmentSlot.LEGS))),
+                feet != null && feet.startsWith("hcm:") ? feet.substring(4) : null};
+        for (int i = 0; i < ids.length; i++) {
+            ids[i] = DressCatalog.get(ids[i]) == null ? null : ids[i];
+        }
+        return ids;
+    }
+
     private static Sheet sheet(String layer, String id) {
         Piece piece = id == null ? null : DressCatalog.get(id);
         return piece == null ? null : PAINTED.computeIfAbsent(layer + "/" + id, k -> DressArt.sheet(layer, piece));

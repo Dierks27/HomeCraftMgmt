@@ -26,10 +26,15 @@ public record Tape(String gameId, Team home, Team away, State state, long kickof
         /** Put off or called off: nothing to wait for. */
         OFF;
 
-        static State of(String state, String name) {
+        /** @param unfinished the feed says in so many words that it is not completed: then "post" is no result */
+        static State of(String state, String name, boolean unfinished) {
             String n = name == null ? "" : name;
-            if (n.contains("POSTPONED") || n.contains("CANCELED") || n.contains("CANCELLED")) {
+            if (n.contains("POSTPONED") || n.contains("CANCELED") || n.contains("CANCELLED")
+                    || "post".equals(state) && unfinished && (n.contains("SUSPENDED") || n.contains("ABANDONED"))) {
                 return OFF;
+            }
+            if ("post".equals(state) && unfinished) {
+                return ON;
             }
             return "in".equals(state) ? ON : "post".equals(state) ? OVER : BEFORE;
         }

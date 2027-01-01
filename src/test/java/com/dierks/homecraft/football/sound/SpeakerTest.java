@@ -53,7 +53,7 @@ class SpeakerTest {
     private long now = Evenings.NOON;
     private boolean pack = true;
     private final List<String> kept = new ArrayList<>();
-    private final Speaker speaker = new Speaker(() -> now, p -> pack, Clips.all(), kept::add);
+    private final Speaker speaker = new Speaker(() -> now, p -> pack, Clips.written(), kept::add);
     private final Somebody dad = new Somebody();
     private final Somebody mum = new Somebody();
 
@@ -137,7 +137,7 @@ class SpeakerTest {
         Game g = Evenings.GAMES.getFirst();
         ticks(1, dad);
         speaker.at(speaker.begins(g.tape(), 0, g.shows().getFirst(), 0, 1) + 0.5);
-        Clip clip = Clips.all().stream().filter(c -> c.id().equals("sign_on_1")).findFirst().orElseThrow();
+        Clip clip = Clips.written().stream().filter(c -> c.id().equals("sign_on_1")).findFirst().orElseThrow();
         assertEquals(clip.words(), speaker.words());
         now += (long) (clip.seconds() * 1000) + Speaker.READ - 1;
         assertEquals(clip.words(), speaker.words());
@@ -213,7 +213,7 @@ class SpeakerTest {
     void theEveningIsWrittenDown() {
         Game g = Evenings.GAMES.getFirst();
         showing(g, 0, 1, dad);
-        Speaker after = new Speaker(() -> now, p -> true, Clips.all(), kept::add);
+        Speaker after = new Speaker(() -> now, p -> true, Clips.written(), kept::add);
         after.remember("on;40;on;LESS", kept.getLast());
         assertEquals(new Knobs(true, 40, true, Hank.Talk.LESS), after.knobs());
         after.hear(List.of(dad.player), WALL);
@@ -224,7 +224,7 @@ class SpeakerTest {
 
     private boolean talking() {
         List<Sent> all = dad.of("hank.");
-        return !all.isEmpty() && now < all.getLast().at + 1000 * Clips.all().stream().filter(c -> c.id().equals(all.getLast().name.substring(5))).findFirst().orElseThrow().seconds();
+        return !all.isEmpty() && now < all.getLast().at + 1000 * Clips.written().stream().filter(c -> c.id().equals(all.getLast().name.substring(5))).findFirst().orElseThrow().seconds();
     }
 
     /** A whole game: he is never cut off by himself, and never talks over a snap. */

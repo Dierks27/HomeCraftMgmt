@@ -76,6 +76,11 @@ public final class Speaker implements Sounds {
     private Timeline timeline;
     private Clip saying;
     private long doneAt;
+    private double murmur = 1;
+    private double pace = 1;
+    /** The game of the last play that was on, and the one whose end was heard. */
+    private String watching = "";
+    private String ended = "";
     private Timeline test;
     private long testedAt;
 
@@ -162,8 +167,8 @@ public final class Speaker implements Sounds {
                 e.asked = t;
                 e.has = hasPack.test(p);
             }
-            if (e.has && t >= e.bed) {
-                send(e, Noise.What.BED.name, Noise.What.BED.seconds, 1, 1, seeds.nextLong());
+            if (e.has && t >= e.bed && murmur > 0.05 && pace > 0) {
+                send(e, Noise.What.BED.name, Noise.What.BED.seconds, murmur, 1, seeds.nextLong());
                 e.bed = t - e.bed > 1000 ? t + BED_EVERY : e.bed + BED_EVERY; // by the clock, not by the ticks: no gap when they are slow
             }
         }
@@ -175,9 +180,62 @@ public final class Speaker implements Sounds {
     @Override
     public double begins(Tape tape, int index, Show show, double from, int round) {
         List<Hank.Say> says = knobs.on() && knobs.hank() && round == 1 ? hank.says(evening, knobs.talk(), tape, index, show, from) : List.of();
-        double at = Hank.begins(from, says, show, saying == null ? 0 : (doneAt - clock.getAsLong()) / 1000.0);
+        double at = Hank.begins(from, says, show, busy());
+        on(tape, index);
         timeline = new Timeline(Crowd.of(tape, index, show, says, round, at), says);
         return at;
+    }
+
+    private void on(Tape tape, int index) {
+        watching = tape.gameId();
+        if (Hank.last(tape, index)) {
+            ended = watching;
+        }
+    }
+
+    /** So many seconds he goes on talking. */
+    private double busy() {
+        return saying == null ? 0 : Math.max(0, (doneAt - clock.getAsLong()) / 1000.0);
+    }
+
+    @Override
+    public void joins(Tape tape, int index, Show show, double from) {
+        on(tape, index);
+        timeline = !tape.plays().get(index).kind().acted() ? null : new Timeline(Crowd.of(tape, index, show, List.of(), 1, from), List.of());
+    }
+
+    @Override
+    public void waits(Tape tape, int index, double from) {
+        timeline = index < 0 || !knobs.on() || !knobs.hank() ? null : new Timeline(List.of(), hank.muses(evening, knobs.talk(), tape, index, from));
+    }
+
+    @Override
+    public void ends(Tape tape) {
+        timeline = null;
+        if (watching.equals(tape.gameId()) && !ended.equals(watching)) {
+            ended = watching;
+            timeline = new Timeline(Crowd.ends(tape), knobs.hank() ? hank.farewell(evening, tape, busy()) : List.of());
+        }
+    }
+
+    @Override
+    public void murmur(double loud) {
+        murmur = loud;
+    }
+
+    @Override
+    public void pace(double now) {
+        if (now == pace) {
+            return;
+        }
+        pace = now;
+        if (now != 1) {
+            hush(name -> now == 0 || name.startsWith(NAME + "hank"));
+            saying = null;
+        }
+        if (now == 0) {
+            ears.values().forEach(e -> e.bed = clock.getAsLong()); // it begins again with the picture
+        }
     }
 
     @Override
@@ -213,14 +271,18 @@ public final class Speaker implements Sounds {
                 return;
             }
             switch (due) {
-                case Timeline.Crowds c -> all(c.noise().what().name, c.noise().what().seconds, c.noise().loud(), c.noise().pitch());
+                case Timeline.Crowds c -> {
+                    if (pace == 1 || c.noise().what() != Noise.What.STIR) { // made for the clock, not for a picture that runs
+                        all(c.noise().what().name, c.noise().what().seconds, c.noise().loud(), c.noise().pitch());
+                    }
+                }
                 case Timeline.Whistle w -> {
-                    if (knobs.hank()) {
+                    if (talks(counts)) {
                         all(WHISTLE, WHISTLE_SECONDS, 1, 1);
                     }
                 }
                 case Timeline.Word w -> {
-                    if (knobs.hank()) {
+                    if (talks(counts)) {
                         all(HANK + w.clip().id(), w.clip().seconds(), 1, 1);
                         saying = w.clip();
                         doneAt = clock.getAsLong() + Math.round(w.clip().seconds() * 1000);
@@ -232,6 +294,11 @@ public final class Speaker implements Sounds {
                 }
             }
         }
+    }
+
+    /** Never over himself, nor in a picture that runs. */
+    private boolean talks(boolean counts) {
+        return knobs.hank() && (!counts || pace == 1 && busy() < 0.5);
     }
 
     /** To everybody who listens, and the same recording to all. */

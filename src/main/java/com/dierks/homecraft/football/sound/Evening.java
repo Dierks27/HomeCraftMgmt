@@ -20,6 +20,7 @@ public final class Evening {
     /** With nobody in there for so long it is another evening. */
     static final long APART = 3 * 60 * 60_000L;
     private static final int PLAYS_KEPT = 800;
+    private static final int LAST = 8;
 
     private long last;
     private long seed;
@@ -79,6 +80,11 @@ public final class Evening {
         return quiet - 1;
     }
 
+    /** Plays without a word until now, the one that is over too. */
+    int silent() {
+        return quiet;
+    }
+
     boolean fresh() {
         return greeted < began;
     }
@@ -133,11 +139,11 @@ public final class Evening {
         return new Random(seed * 31 + (play + what).hashCode() * 7919L).nextInt(sides);
     }
 
-    /** One line for the games' own little table; seen plays are not worth keeping. */
+    /** One line for the games' own little table; of the seen plays only the last few, for a game goes on a little further back. */
     public String text() {
         StringBuilder b = new StringBuilder("1;" + last + ";" + seed + ";" + count + ";" + began + ";" + quiet + ";" + whistled + ";" + greeted + ";");
         said.forEach((id, when) -> b.append(id).append(':').append(when).append(','));
-        return b.toString();
+        return b.append(';').append(String.join(",", seen.stream().skip(Math.max(0, seen.size() - LAST)).toList())).toString();
     }
 
     /** From {@link #text()}; anything else is a man without a past. */
@@ -160,6 +166,9 @@ public final class Evening {
                 if (!s.isEmpty()) {
                     e.said.put(s.substring(0, s.indexOf(':')), Integer.parseInt(s.substring(s.indexOf(':') + 1)));
                 }
+            }
+            if (f.length > 9 && !f[9].isEmpty()) {
+                e.seen.addAll(List.of(f[9].split(",")));
             }
             return e;
         } catch (RuntimeException broken) {

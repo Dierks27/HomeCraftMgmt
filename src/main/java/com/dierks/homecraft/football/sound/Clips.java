@@ -17,23 +17,32 @@ public final class Clips {
     /** Where our sounds are in the jar. */
     public static final String FOLDER = "/sound/football/";
 
+    private static List<Clip> written;
     private static List<Clip> all;
 
     private Clips() {
     }
 
-    /** All of them, read once. */
+    /** All there is a recording of, read once: what was never recorded he never says. */
     public static synchronized List<Clip> all() {
         if (all == null) {
-            Logger log = Logger.getLogger("HomeCraftManagement");
-            try (InputStream in = Clips.class.getResourceAsStream(FOLDER + "hank.json")) {
-                all = in == null ? List.of() : parse(new String(in.readAllBytes(), StandardCharsets.UTF_8), log);
-            } catch (IOException | RuntimeException e) {
-                log.warning("Football: the announcer's lines can't be read, he says nothing: " + e);
-                all = List.of();
-            }
+            all = written().stream().filter(c -> Clips.class.getResource(FOLDER + "hank/" + c.id() + ".ogg") != null).toList();
         }
         return all;
+    }
+
+    /** All that are written down, recorded or not. */
+    public static synchronized List<Clip> written() {
+        if (written == null) {
+            Logger log = Logger.getLogger("HomeCraftManagement");
+            try (InputStream in = Clips.class.getResourceAsStream(FOLDER + "hank.json")) {
+                written = in == null ? List.of() : parse(new String(in.readAllBytes(), StandardCharsets.UTF_8), log);
+            } catch (IOException | RuntimeException e) {
+                log.warning("Football: the announcer's lines can't be read, he says nothing: " + e);
+                written = List.of();
+            }
+        }
+        return written;
     }
 
     /** A line this version knows nothing of is left out. */

@@ -211,7 +211,7 @@ final class ParlorFootball {
                     watch(id, say);
                 } else if (a.isEmpty() || a.matches("[a-z].*|49ers")) {
                     patience = 20 * 20;
-                    waiting = () -> byTeam(a, g -> watch(g.id(), say), say);
+                    waiting = () -> byTeam(a, g -> watch(g.id(), say), true, say);
                 } else {
                     say.accept("&cWhich game? &7Its number from &efootball list&7, a team, or nothing for the one that is on.");
                 }
@@ -235,7 +235,7 @@ final class ParlorFootball {
                 String rest = args.length > 3 ? String.join(" ", java.util.Arrays.copyOfRange(args, 3, args.length)) : "";
                 if (a.matches("[a-z].*")) { // a team: which game is it this week?
                     patience = 20 * 20;
-                    waiting = () -> byTeam(a, g -> show(g.id(), rest, say), say);
+                    waiting = () -> byTeam(a, g -> show(g.id(), rest, say), false, say);
                     return;
                 }
                 String id = game(a);
@@ -280,11 +280,20 @@ final class ParlorFootball {
         }
     }
 
-    /** The game of that team on this week's list, or on the one last shown. */
-    private void byTeam(String team, Consumer<Game> then, Consumer<String> say) {
+    /**
+     * The game of that team on this week's list, or on the one last shown.
+     *
+     * @param stays when the internet is away it is looked for until it is there again: he has said it once, and that is enough
+     */
+    private void byTeam(String team, Consumer<Game> then, boolean stays, Consumer<String> say) {
         Game g = team.isEmpty() ? null : of(listed, team);
         FootballFeed.Answer<List<Game>> a = g != null ? null : tv.games("");
         if (g == null && a.value() == null && patience > 0) {
+            return;
+        }
+        if (g == null && a.value() == null && stays) {
+            say.accept("&cThe games can't be reached just now. &7It is tried again by itself.");
+            patience = Integer.MAX_VALUE;
             return;
         }
         waiting = null;

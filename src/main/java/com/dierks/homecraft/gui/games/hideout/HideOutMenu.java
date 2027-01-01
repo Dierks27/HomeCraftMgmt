@@ -6,6 +6,7 @@ import com.dierks.homecraft.games.clubhouse.HideRules;
 import com.dierks.homecraft.games.cpu.CpuRoster;
 import com.dierks.homecraft.games.hideout.HideOutside;
 import com.dierks.homecraft.games.hideout.OutSettings;
+import com.dierks.homecraft.games.hideout.OutText;
 import com.dierks.homecraft.gui.Menus;
 import com.dierks.homecraft.gui.games.ClickHold;
 import com.dierks.homecraft.gui.games.GameMenu;
@@ -22,11 +23,17 @@ import java.util.function.Consumer;
 
 /**
  * The screen of Hide and Seek outside ({@link HideOutLayout}): pictures only, everything chosen already, one green Go.
- * While a round is on: the faces, the clock, and the one big horn for whoever may end the looking.
+ * While a round is on: who is found, the clock, the way back out of a hole, the way out of the round, and the one big horn for
+ * whoever may end the looking.
  */
 public final class HideOutMenu extends GameMenu {
 
+    /** The second tap on the way out must come this soon (ms). */
+    private static final long SURE_MS = 4_000;
+
     private final HideOutside hide;
+    /** Until when a tap on the way out is the second one (ms). */
+    private long sure;
 
     public HideOutMenu(HomeCraftManagement plugin, HideOutside game, Player viewer, Runnable back) {
         super(plugin, game, viewer, back);
@@ -66,10 +73,13 @@ public final class HideOutMenu extends GameMenu {
             Player p = all.get(n);
             boolean near = hide.near(viewer, p);
             boolean looks = p.getUniqueId().equals(looker);
+            boolean without = hide.without(viewer, p);
             ItemStack icon = near ? Menus.glint(ScoresMenu.playerHead(p, "&f" + p.getName()
                     + (looks ? " &elooks" : " &7- tap: this one looks")), looks)
-                    : Menus.icon(Material.SKELETON_SKULL, "&7" + p.getName() + " - too far away");
-            set(HideOutLayout.HEADS[n], icon, near ? tap(leads, () -> hide.looker(viewer, p.getUniqueId())) : null);
+                    : without ? Menus.icon(Material.SKELETON_SKULL, "&7" + p.getName() + " - not this time", "&7Tap: wait for them.")
+                    : ScoresMenu.playerHead(p, "&e" + p.getName() + " is far away", "&7Tap: play without them this time.");
+            set(HideOutLayout.HEADS[n], icon, tap(leads, near ? () -> hide.looker(viewer, p.getUniqueId())
+                    : () -> hide.waitFor(viewer, p)));
         }
         set(HideOutLayout.SIZE_LABEL, Menus.icon(Material.MAP, "&fHow big?"), null);
         OutSettings.Size size = hide.size(viewer);
@@ -96,6 +106,19 @@ public final class HideOutMenu extends GameMenu {
             }
         }
         String no = leads ? hide.notYet(viewer) : "&7The leader taps Go.";
+        List<Player> far = leads && !hide.playing() ? hide.awaited(viewer) : List.of();
+        if (!far.isEmpty()) {
+            Player who = far.get(0);
+            Consumer<org.bukkit.event.inventory.InventoryClickEvent> call = e -> {
+                hold(ClickHold.SETTLE_MS);
+                hide.call(viewer);
+            };
+            String name = OutText.waiting(who.getName());
+            String[] lore = {"&7They are too far away to play. Tap to call them,", "&7or tap their head above to play without them."};
+            big(Menus.icon(Material.YELLOW_CONCRETE, name, lore), call);
+            set(HideOutLayout.BIG_MIDDLE, ScoresMenu.playerHead(who, name, lore), call);
+            return;
+        }
         big(no != null ? Menus.icon(Material.YELLOW_CONCRETE, "&eNot yet", no)
                 : Menus.glint(Menus.icon(Material.LIME_CONCRETE, "&a&l▶ Go!", "&7Start hiding!"), true), no != null ? null : e -> {
                     hold(ClickHold.SETTLE_MS);
@@ -118,13 +141,47 @@ public final class HideOutMenu extends GameMenu {
         }
         set(HideOutLayout.CLOCK, Menus.icon(Material.CLOCK, "&e" + HideRules.clock(r.left(hide.games().clock().nowMillis()))
                 + " &7left"), null);
-        if (hide.mayCallOut(viewer)) {
+        if (hide.mayGoBack(viewer)) {
+            set(HideOutLayout.BACK, Menus.icon(Material.COMPASS, "&bBack to where you began", "&7Stuck in a hole? Tap."), e -> {
+                hold(ClickHold.SETTLE_MS);
+                hide.goBack(viewer);
+            });
+        }
+        wayOut();
+        if (!hide.mayCallOut(viewer)) {
+            if (hide.looks(viewer)) { // the horn is coming: grey, and it counts down
+                big(Menus.count(Menus.icon(Material.GRAY_STAINED_GLASS_PANE, "&7The horn comes soon",
+                        "&7It calls everybody out."), hide.hornIn()), e -> {
+                            hold(ClickHold.SETTLE_MS);
+                            hide.tooSoon(viewer);
+                        });
+            }
+        } else {
             big(Menus.glint(Menus.icon(Material.GOAT_HORN, HideOutLayout.CALL_OUT, "&7Everybody still hiding comes out."), true),
                     e -> {
                         hold(ClickHold.SETTLE_MS);
                         hide.callOut(viewer);
                     });
         }
+    }
+
+    /** The leader stops the round for everybody; anybody else goes out of it alone. Never by one tap of a small finger. */
+    private void wayOut() {
+        boolean stops = hide.mayStop(viewer);
+        boolean now = System.currentTimeMillis() < sure;
+        set(HideOutLayout.WAY_OUT, now ? Menus.glint(Menus.icon(Material.RED_CONCRETE, "&c&lTap again",
+                stops ? "&7The round ends for everybody." : "&7You are out of this round."), true)
+                : Menus.icon(stops ? Material.BARRIER : Material.OAK_DOOR, stops ? "&cStop the round" : "&cOut of this round"), e -> {
+                    hold(ClickHold.SETTLE_MS);
+                    if (!now) {
+                        sure = System.currentTimeMillis() + SURE_MS;
+                        refresh();
+                    } else if (stops) {
+                        hide.stopRound(viewer);
+                    } else {
+                        hide.leave(viewer.getUniqueId());
+                    }
+                });
     }
 
     private void big(ItemStack icon, Consumer<org.bukkit.event.inventory.InventoryClickEvent> then) {

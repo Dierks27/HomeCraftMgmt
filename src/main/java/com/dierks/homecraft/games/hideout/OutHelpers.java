@@ -103,7 +103,8 @@ public final class OutHelpers implements WorldNpcs {
     private final Map<UUID, Body> cast = new LinkedHashMap<>();
     /** Where somebody hid last round. */
     private Set<OutNooks.Cell> last = new HashSet<>();
-    private Search search;
+    /** What is known for each leader who has the screen open, or had: two may choose at once, far from each other. */
+    private final Map<UUID, Search> searches = new HashMap<>();
     private NpcBodies bodies;
     private CpuPlayers npcs;
     private HideRound round;
@@ -126,11 +127,12 @@ public final class OutHelpers implements WorldNpcs {
 
     /** The screen opens: the good places round {@code leader} are looked for, if they aren't known already. */
     public void prepare(Player leader, int radius) {
-        if (search != null && search.covers(leader, radius)) {
+        Search known = searches.get(leader.getUniqueId());
+        if (known != null && known.covers(leader, radius)) {
             return;
         }
         Search s = new Search(leader.getUniqueId(), leader.getWorld(), cell(leader.getLocation()), radius);
-        search = s;
+        searches.put(s.leader, s);
         int chunks = (s.middle.x() + radius + 1 >> 4) - (s.middle.x() - radius - 1 >> 4) + 1;
         Map<Long, ChunkSnapshot> copies = new HashMap<>(chunks * chunks * 2);
         for (int x = s.middle.x() - radius - 1 >> 4; x <= s.middle.x() + radius + 1 >> 4; x++) {
@@ -192,22 +194,35 @@ public final class OutHelpers implements WorldNpcs {
         return out;
     }
 
-    /** How many good places there are (0 while it still looks). */
-    public int ready(int radius) {
-        return search == null || search.radius != radius || search.found == null ? 0 : search.found.size();
+    /** How many good places {@code leader} has round them (0 while it still looks). */
+    public int ready(UUID leader, int radius) {
+        Search s = searches.get(leader);
+        return s == null || s.radius != radius || s.found == null ? 0 : s.found.size();
+    }
+
+    /** The places round {@code middle} are {@code found} (the tests). */
+    void know(UUID leader, World world, OutNooks.Cell middle, int radius, List<OutNooks.Nook> found) {
+        Search s = new Search(leader, world, middle, radius);
+        s.found = found;
+        searches.put(leader, s);
+    }
+
+    /** {@code leader} is gone. */
+    public void forget(UUID leader) {
+        searches.remove(leader);
     }
 
     // ---- the round ----------------------------------------------------------------------------------------------
 
     /**
-     * Up to {@code n} regulars, each with a place to hide (claimed here; {@link #clear} gives them back). Fewer or none
+     * Up to {@code n} regulars for {@code leader}'s round, each with a place to hide (claimed here; {@link #clear} gives them back). Fewer or none
      * where there is no place, nobody free, or one of {@code players} wants no NPCs.
      */
-    public List<HideRound.Cast> cast(int n, int radius, List<UUID> players) {
+    public List<HideRound.Cast> cast(int n, Player leader, int radius, List<UUID> players) {
         clear();
         CpuPlayers c = CpuPlayers.of(plugin().games());
-        Player leader = search == null ? null : Bukkit.getPlayer(search.leader);
-        if (n <= 0 || c == null || ready(radius) == 0 || leader == null || leader.getWorld() != search.world
+        Search search = searches.get(leader.getUniqueId());
+        if (n <= 0 || c == null || ready(leader.getUniqueId(), radius) == 0 || leader.getWorld() != search.world
                 || !NpcCrowd.welcome(players, c::wants)) {
             return List.of();
         }

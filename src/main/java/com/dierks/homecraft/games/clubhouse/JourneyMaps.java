@@ -88,6 +88,12 @@ final class JourneyMaps implements Veil.Charts {
                 return;
             }
             Plugin hcm = JavaPlugin.getProvidingPlugin(JourneyMaps.class);
+            if (!hcm.isEnabled()) { // switched off in the middle of a round: nothing can be sent any more
+                if (how == null && !Bukkit.isStopping()) {
+                    hcm.getLogger().info("JourneyMap stays off for " + p.getName() + " until they join again or change worlds");
+                }
+                return;
+            }
             if (!Bukkit.getMessenger().isOutgoingChannelRegistered(hcm, CHANNEL)) {
                 Bukkit.getMessenger().registerOutgoingPluginChannel(hcm, CHANNEL);
             }

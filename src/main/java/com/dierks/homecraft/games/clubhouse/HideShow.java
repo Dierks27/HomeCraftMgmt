@@ -102,13 +102,17 @@ public final class HideShow {
 
     /** A picture of {@code m} with a sound, for {@code p}; {@code alone}: nobody else sees it (they are hiding). */
     public void picture(Player p, Material m, Sound sound, float pitch, boolean alone) {
+        picture(p, new ItemStack(m), sound, pitch, alone);
+    }
+
+    public void picture(Player p, ItemStack icon, Sound sound, float pitch, boolean alone) {
         removePicture(p.getUniqueId());
         try {
             p.playSound(p.getLocation(), sound, 0.7f, pitch);
             ItemDisplay d = p.getWorld().spawn(inFront(p), ItemDisplay.class, e -> {
                 WorldEntities.tag(e, game, null);
                 e.setVisibleByDefault(!alone);
-                e.setItemStack(new ItemStack(m));
+                e.setItemStack(icon);
                 e.setBillboard(Display.Billboard.CENTER);
                 e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GUI);
                 e.setTeleportDuration(1);
@@ -185,6 +189,20 @@ public final class HideShow {
         Location l = new Location(w, x, y + 0.5, z);
         w.spawnParticle(Particle.END_ROD, l, 10, 0.3, 0.9, 0.3, 0.02);
         w.spawnParticle(Particle.TOTEM_OF_UNDYING, l.clone().add(0, 1.2, 0), 8, 0.3, 0.3, 0.3, 0.2);
+    }
+
+    /** A way of sparkles for {@code p} alone, from before their feet to somebody's who won: over the ground, not through it. */
+    public void path(Player p, Location from, double[] to, double away) {
+        int steps = (int) Math.min(48, away / 1.1);
+        for (int i = 2; i < steps; i++) {
+            double part = i * 1.1 / away;
+            Location l = new Location(p.getWorld(), from.getX() + (to[0] - from.getX()) * part,
+                    from.getY() + 0.9 + (to[1] - from.getY()) * part, from.getZ() + (to[2] - from.getZ()) * part);
+            for (int up = 0; up < 8 && l.getBlock().getType().isOccluding(); up++) {
+                l.add(0, 1, 0);
+            }
+            p.spawnParticle(Particle.END_ROD, l, 1, 0.05, 0.05, 0.05, 0.0);
+        }
     }
 
     /** Everything this did to {@code id} undone ({@code p} null: gone). As often as you like. */

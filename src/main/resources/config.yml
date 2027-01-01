@@ -3446,12 +3446,11 @@ games:
     middle_seconds: 240
     # The same in the big one.
     large_seconds: 360
-    # Seconds the hiders glow and sparkle before the screen comes back (3-30).
+    # Seconds of cheering before the screen comes back (3-30). When somebody is still hidden at the end there are at
+    # least 15, to go and look where they hid, or until the looker is there.
     end_seconds: 8
-    # How near (blocks) the looker must get to a hider they can see to find them without a tap (1-6).
+    # How near (blocks) the looker must get to a hider they can see to find them without a click (1-6).
     find_reach: 3.0
-    # How near the leader a friend must be to play (blocks, 8-64). Nobody is ever fetched.
-    come_together: 24
     # The most of the Clubhouse's regulars that may hide too (0-3).
     max_helpers: 3
     # true = whoever plays sees in the dark, for the round only.

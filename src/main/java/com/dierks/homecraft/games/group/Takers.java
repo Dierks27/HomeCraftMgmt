@@ -218,8 +218,12 @@ final class Takers {
         return null;
     }
 
-    /** {@code id} left their group: out of a line-up that is still gathering (never out of a game that is on). */
+    /**
+     * {@code id} left their group: out of a line-up that is still gathering (never out of a game that is on, but for the
+     * round outside, which has no way out of its own world).
+     */
     void leftGroup(UUID id) {
+        OutGroup.leave(games(), id);
         PartyLobby l = games().parties().of(id);
         if (l != null && l.state() == PartyLobby.State.OPEN) {
             games().parties().leave(id);
@@ -491,10 +495,13 @@ final class Takers {
 
         @Override
         public String start(Player leader, Groups.Pick pick, List<Player> ready) {
-            if (together.replay(leader.getUniqueId()) && OutGroup.again(games(), leader)) {
-                return null; // Play again: a new round with everything as it was
+            PlayTogether.Launch launch = together.launch(leader.getUniqueId());
+            List<UUID> sitOut = new ArrayList<>(together.members(leader.getUniqueId()));
+            sitOut.removeAll(launch == null ? sitOut : launch.coming()); // who only couldn't come in time is waited for
+            if (together.replay(leader.getUniqueId()) && OutGroup.again(games(), leader, sitOut)) {
+                return null; // Play again, or a member's wish: a round at once, with everything as it is chosen
             }
-            return OutGroup.arrive(games(), leader, () -> together.open(leader, null));
+            return OutGroup.arrive(games(), leader, sitOut, () -> together.open(leader, null));
         }
 
         @Override
@@ -503,7 +510,13 @@ final class Takers {
                 launch.sawRound = true;
                 return true;
             }
-            return onScreen(launch.leader, GroupCatalog.HIDE_OUT); // its own screen comes back after each round
+            return onScreen(launch.leader, GroupCatalog.HIDE_OUT) // its own screen comes back after each round
+                    || OutGroup.coming(games(), launch.leader);
+        }
+
+        @Override
+        public boolean screenAfter() {
+            return false; // they have closed its own, or ended it: they are at home
         }
 
         @Override

@@ -8,6 +8,7 @@ import org.bukkit.potion.PotionEffectType;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -108,6 +109,18 @@ public final class Veil {
 
     HideTags tags() {
         return tags;
+    }
+
+    /**
+     * The server starts, whatever is switched on: nobody is on a team that hides names any more. The teams are saved with the
+     * world, and a crash leaves their members on them. Returns how many there were.
+     */
+    public static int clearTeams() {
+        int n = 0;
+        for (String team : List.of(HideTags.TEAM, ParlorGuard.TEAM, OUTSIDE)) {
+            n += HideTags.live(team).clearAll();
+        }
+        return n;
     }
 
     /** The game starts: nobody is hidden. Returns how many were still on its team (a crash). */

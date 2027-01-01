@@ -23,12 +23,17 @@ public final class OutGroup {
         return h == null ? "closed right now" : h.playing() ? OutText.ONE_AT_A_TIME : null;
     }
 
-    /** Everybody is home: {@code leader} gets the screen. {@code null} when it is up, else why not. */
-    public static String arrive(GamesService games, Player leader, Runnable back) {
+    /**
+     * Everybody is home: {@code leader} gets the screen. {@code null} when it is up, else why not.
+     *
+     * @param sitOut who of the group sits this game out, every round of it
+     */
+    public static String arrive(GamesService games, Player leader, List<UUID> sitOut, Runnable back) {
         HideOutside h = HideOutside.running(games);
         return h == null ? "That one is closed right now." : games.guard(h, () -> {
             String no = h.playing() ? "Hide and Seek Outside: " + OutText.ONE_AT_A_TIME + "." : h.why(leader);
             if (no == null) {
+                h.sitOut(leader, sitOut);
                 h.screen(leader, back);
             }
             return no;
@@ -36,9 +41,28 @@ public final class OutGroup {
     }
 
     /** "Play again": a new round, with everything as it was. */
-    public static boolean again(GamesService games, Player leader) {
+    public static boolean again(GamesService games, Player leader, List<UUID> sitOut) {
         HideOutside h = HideOutside.running(games);
-        return h != null && games.guard(h, () -> h.notYet(leader) == null && h.go(leader), false);
+        return h != null && games.guard(h, () -> {
+            h.sitOut(leader, sitOut);
+            return h.notYet(leader) == null && h.go(leader);
+        }, false);
+    }
+
+    /** Whether {@code leader}'s screen is on its way back, and only waits for their hands. */
+    public static boolean coming(GamesService games, UUID leader) {
+        HideOutside h = HideOutside.running(games);
+        return h != null && h.comesBack(leader);
+    }
+
+    /** {@code id} goes out of the round ({@code /hcm leave}, or they left the group). False when they are in none. */
+    public static boolean leave(GamesService games, UUID id) {
+        HideOutside h = HideOutside.running(games);
+        if (h == null || !h.in(id)) {
+            return false;
+        }
+        games.guard(h, () -> h.leave(id));
+        return true;
     }
 
     /** Whether a round is on now with any of {@code ids} still in it. */

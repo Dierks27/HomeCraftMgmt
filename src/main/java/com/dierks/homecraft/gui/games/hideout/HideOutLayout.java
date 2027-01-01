@@ -15,9 +15,12 @@ import java.util.List;
  *  row 1   9 the spyglass (who looks?), 10-17 everybody's head: a tap, it glints, that one looks
  *  row 2   18 the map (how big?), 21 a poppy, 23 an azalea, 25 an oak sapling
  *  row 3   27 an armour stand (helpers?), 29-31 up to three of them
- *  row 4   36-44 one big button: Go, or (in a round) the horn that ends the looking
+ *  row 4   36-44 one big button: Go, or whom it waits for (their head in its middle)
  *  row 5   48 how to play, 49 close
  * </pre>
+ *
+ * In a round: the heads (who is found), 22 the clock, 31 back to where one began, 36-44 the looker's horn (grey until it
+ * may be blown), 45 the door out of the round or, for the leader, the end of it; the last two want a second tap.
  */
 public final class HideOutLayout {
 
@@ -33,6 +36,10 @@ public final class HideOutLayout {
     public static final int BIG_TO = 44;
     /** In a round: the clock, where the sizes are before it. */
     public static final int CLOCK = 22;
+    public static final int BACK = 31;
+    public static final int WAY_OUT = 45;
+    /** The middle of the big button: the head of whom it waits for. */
+    public static final int BIG_MIDDLE = 40;
 
     public static final String CALL_OUT = "&d&lCome out, come out!";
 

@@ -50,7 +50,7 @@ public final class HideText {
     private HideText() {
     }
 
-    /** "Lilah found Pip!" (an NPC's name already tagged). */
+    /** "Anna found Pip!" (an NPC's name already tagged). */
     public static String found(String finder, String hider) {
         return "&a" + finder + " &7found &a" + hider + "&7!";
     }
@@ -60,7 +60,7 @@ public final class HideText {
         return "&dYou found " + hider + "!";
     }
 
-    /** "Well done, Lilah!" */
+    /** "Well done, Anna!" */
     public static String wellDone(String seeker) {
         return "&7Well done, " + seeker + "!";
     }
@@ -70,9 +70,9 @@ public final class HideText {
         return "&aHide! &f" + seconds;
     }
 
-    /** The action bar while looking: a little face for everybody who hid, green once found, and the time left. */
+    /** The action bar while looking: a bright face for everybody who hid, green and full once found, and the time left. */
     public static String seekBar(int found, int all, String left) {
-        return "&a" + "\u263a ".repeat(found) + "&8" + "\u263a ".repeat(Math.max(0, all - found)) + "&7" + left;
+        return "&a&l" + "\u263b ".repeat(found) + "&e&l" + "\u263a ".repeat(Math.max(0, all - found)) + "&f" + left;
     }
 
     public static final String CALLED = "&dCome out, come out!";
@@ -86,7 +86,7 @@ public final class HideText {
         return "&e" + npc + " &7is the looker!";
     }
 
-    /** "Lilah is the looker!" */
+    /** "Anna is the looker!" */
     public static String looks(String who) {
         return "&e" + who + " &7is the looker!";
     }

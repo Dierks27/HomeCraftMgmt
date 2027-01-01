@@ -440,6 +440,9 @@ public final class GamesCommand {
         if (player == null || deny(sender, PLAY)) {
             return;
         }
+        if (com.dierks.homecraft.games.hideout.OutGroup.leave(plugin.games(), player.getUniqueId())) {
+            return; // a round outside has no world of its own
+        }
         WorldSessions.leaveCommand(plugin, player); // says "You're not in a game." when there is nothing
     }
 

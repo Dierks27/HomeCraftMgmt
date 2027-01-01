@@ -265,6 +265,11 @@ public final class WorldSessions {
         return SessionCore.hopping(standing) ? null : SessionCore.refusal(standing);
     }
 
+    /** Whether {@code player} was hurt in the last few seconds. */
+    public boolean justHurt(Player player) {
+        return player != null && live() && port().standing(player, null).ticksSinceHurt() < SessionCore.HURT_TICKS;
+    }
+
     /** Every live session (for {@code /hcm games status}). */
     public List<Session> sessions() {
         return port == null ? List.of() : core().sessions();

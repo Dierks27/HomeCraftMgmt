@@ -113,6 +113,22 @@ class OutNooksTest {
     }
 
     @Test
+    void neverDownAHoleOneDoesNotClimbOutOf() {
+        OutGround g = lawn();
+        fill(g, 9, 61, 4, 13, 63, 9, AIR); // three down, and sheer walls: a fine place to sit, and no way back
+        OutNooks.Cell in = new OutNooks.Cell(9, 61, 4);
+        Set<OutNooks.Cell> walk = OutNooks.walk(g, MIDDLE, REACH);
+        assertTrue(walk.contains(in));
+        assertFalse(OutNooks.back(g, MIDDLE, walk).contains(in));
+        assertEquals(List.of(), nooks(g));
+        fill(g, 9, 61, 9, 9, 61, 9, STONE); // steps out of it
+        fill(g, 10, 61, 9, 10, 62, 9, STONE);
+        assertTrue(OutNooks.back(g, MIDDLE, OutNooks.walk(g, MIDDLE, REACH)).contains(in));
+        allGood(g, nooks(g));
+        assertFalse(nooks(g).isEmpty());
+    }
+
+    @Test
     void whatIsInTheWayAndWhatIsNoPlaceToBe() {
         assertEquals(0, OutGround.kind("SHORT_GRASS", false, false));
         assertEquals(0, OutGround.kind("SNOW", true, false), "a dusting of it");

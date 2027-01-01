@@ -13,19 +13,18 @@ import java.util.Locale;
  * @param small         how far the small playground reaches from its middle (blocks); middle and large as well
  * @param smallSeconds  how long the looking lasts in the small one; the other two as well
  * @param findReach     how near a looker who sees a hider must get to find them without a tap
- * @param comeTogether  how near the leader a friend must be to be in the round
  * @param nightSight    whoever plays sees in the dark
  * @param mapsOff       the players' own JourneyMap is off while a round lasts
  */
 public record OutSettings(boolean enabled, List<String> worlds, int small, int middle, int large, int countSeconds,
                           int smallSeconds, int middleSeconds, int largeSeconds, int endSeconds, double findReach,
-                          int comeTogether, int maxHelpers, boolean nightSight, boolean mapsOff) {
+                          int maxHelpers, boolean nightSight, boolean mapsOff) {
 
     public static final String ID = "hide_outside";
     /** The leaves under {@code games.hide_outside}, in config order. */
     public static final List<String> KEYS = List.of("enabled", "worlds", "small", "middle", "large", "count_seconds",
-            "small_seconds", "middle_seconds", "large_seconds", "end_seconds", "find_reach", "come_together",
-            "max_helpers", "night_sight", "maps_off");
+            "small_seconds", "middle_seconds", "large_seconds", "end_seconds", "find_reach", "max_helpers",
+            "night_sight", "maps_off");
 
     public static final int REACH_MIN = 8;
     public static final int REACH_MAX = 64;
@@ -41,7 +40,7 @@ public record OutSettings(boolean enabled, List<String> worlds, int small, int m
     }
 
     public static OutSettings defaults() {
-        return new OutSettings(true, List.of(), 16, 28, 44, 30, 120, 240, 360, 8, 3.0, 24, HELPERS_MAX, true, true);
+        return new OutSettings(true, List.of(), 16, 28, 44, 30, 120, 240, 360, 8, 3.0, HELPERS_MAX, true, true);
     }
 
     /** Read {@code games.hide_outside} over {@code d}; never throws. */
@@ -56,7 +55,6 @@ public record OutSettings(boolean enabled, List<String> worlds, int small, int m
                 n.whole("large_seconds", d.largeSeconds(), 30, 900),
                 n.whole("end_seconds", d.endSeconds(), 3, 30),
                 n.num("find_reach", d.findReach(), 1, 6),
-                n.whole("come_together", d.comeTogether(), 8, 64),
                 n.whole("max_helpers", d.maxHelpers(), 0, HELPERS_MAX, true),
                 n.bool("night_sight", d.nightSight()), n.bool("maps_off", d.mapsOff()));
     }

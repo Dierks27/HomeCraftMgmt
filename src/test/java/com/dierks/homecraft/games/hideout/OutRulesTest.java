@@ -55,6 +55,30 @@ class OutRulesTest {
     }
 
     @Test
+    void whoeverIsStillBesideTheLookerAtTheEndOfTheCountCanRun() {
+        assertFalse(OutRules.setOff(0, 0), "never found before the looker has gone a step");
+        assertFalse(OutRules.setOff(2.9, 4_900));
+        assertTrue(OutRules.setOff(3, 0));
+        assertTrue(OutRules.setOff(0, 5_000));
+        assertFalse(OutRules.run(7, 23, 2), "they have a moment first");
+        assertTrue(OutRules.run(8, 22, 2));
+        assertFalse(OutRules.run(9, 21, 2), "not every second");
+        assertTrue(OutRules.run(14, 16, 7.9));
+        assertFalse(OutRules.run(14, 16, 8), "far enough");
+        assertFalse(OutRules.run(26, 3, 2), "too late to run");
+    }
+
+    @Test
+    void theEndIsSeenBeforeTheScreenComes() {
+        assertFalse(OutRules.seenTheEnd(true, 7_999, 8_000, true));
+        assertTrue(OutRules.seenTheEnd(true, 8_000, 8_000, true), "everybody found: a cheer");
+        assertFalse(OutRules.seenTheEnd(false, 8_000, 8_000, false), "they are still on their way to each other");
+        assertTrue(OutRules.seenTheEnd(false, 8_000, 8_000, true), "they have met");
+        assertTrue(OutRules.seenTheEnd(false, 15_000, 8_000, false));
+        assertFalse(OutRules.seenTheEnd(false, 15_000, 20_000, false), "as long as the owner wants it");
+    }
+
+    @Test
     void theNightSightComesInTheDarkAndTheirOwnIsLetBe() {
         int all = OutRules.SIGHT_TICKS;
         assertEquals(Sight.GIVE, OutRules.sight(true, false, 0, 3));

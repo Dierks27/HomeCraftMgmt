@@ -157,12 +157,18 @@ final class OutGuard {
         }
     }
 
+    private static Entity hitter(EntityDamageByEntityEvent e) {
+        return e.getDamager() instanceof Projectile a && a.getShooter() instanceof Player p ? p : e.getDamager();
+    }
+
     private void hurt(EntityDamageEvent e) {
         if (spared(e.getEntity()) && OutRules.spares(e.getCause())) {
             e.setCancelled(true);
         } else if (e instanceof EntityDamageByEntityEvent by) { // and nobody who plays hurts an animal of the home
-            Entity d = by.getDamager();
-            cancel(e, in(d) || d instanceof Projectile a && a.getShooter() instanceof Player p && in(p));
+            cancel(e, in(hitter(by)));
+        }
+        if (e instanceof EntityDamageByEntityEvent by && hitter(by) instanceof Player p) {
+            game.hits(p.getUniqueId()); // who hits after a round can be hit
         }
     }
 
@@ -188,6 +194,9 @@ final class OutGuard {
         if (e.getAction() == Action.PHYSICAL) {
             cancel(e, block == Material.FARMLAND || block == Material.TURTLE_EGG);
             return;
+        }
+        if (e.getHand() != EquipmentSlot.OFF_HAND) {
+            game.pointed(p); // a hider a few blocks off: the hand needn't reach them
         }
         ItemStack hand = e.getItem();
         boolean fine = hand == null || hand.getType() == Material.SPYGLASS || hand.getType().isEdible() && block == null;

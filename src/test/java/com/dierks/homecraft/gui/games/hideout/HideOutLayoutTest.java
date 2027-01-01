@@ -13,6 +13,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The screen of Hide and Seek outside: no slot twice, and right as it opens. */
 class HideOutLayoutTest {
@@ -30,6 +31,16 @@ class HideOutLayoutTest {
             slots.add(s);
         }
         assertEquals(slots.size(), new HashSet<>(slots).size());
+        List<Integer> round = new ArrayList<>(List.of(HideOutLayout.HEADER, HideOutLayout.LOOK_LABEL, HideOutLayout.CLOCK,
+                HideOutLayout.BACK, HideOutLayout.WAY_OUT, 48, 49));
+        for (int s : HideOutLayout.HEADS) {
+            round.add(s);
+        }
+        for (int s = HideOutLayout.BIG_FROM; s <= HideOutLayout.BIG_TO; s++) {
+            round.add(s);
+        }
+        assertEquals(round.size(), new HashSet<>(round).size(), "nor in a round");
+        assertTrue(HideOutLayout.BIG_MIDDLE > HideOutLayout.BIG_FROM && HideOutLayout.BIG_MIDDLE < HideOutLayout.BIG_TO);
         for (OutSettings.Size s : OutSettings.Size.values()) {
             assertNotNull(Material.matchMaterial(HideOutLayout.sizePicture(s)));
         }

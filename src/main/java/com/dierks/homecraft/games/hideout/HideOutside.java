@@ -22,6 +22,8 @@ import com.dierks.homecraft.games.group.Groups;
 import com.dierks.homecraft.games.group.PlayTogether;
 import com.dierks.homecraft.gui.MenuStyle;
 import com.dierks.homecraft.gui.Menus;
+import com.dierks.homecraft.gui.games.GameMenu;
+import com.dierks.homecraft.gui.games.ScoresMenu;
 import com.dierks.homecraft.gui.games.hideout.HideOutLayout;
 import com.dierks.homecraft.gui.games.hideout.HideOutMenu;
 import com.dierks.homecraft.util.Sounds;
@@ -42,6 +44,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.BoundingBox;
+import org.bukkit.util.RayTraceResult;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -84,9 +87,22 @@ public final class HideOutside implements Game, WorldNpcs.Host {
     /** How long the sparkle round those who won lasts after the end (ticks). */
     private static final int GLOW_MORE = 20;
 
-    /** What a leader has chosen on the screen: who looks (nobody: whose turn it is), how big, how many helpers. */
+    /** How often (s) whoever waits while the leader chooses sees the picture, and how many times. */
+    private static final int WAIT_PICTURE = 9;
+    private static final int WAIT_PICTURES = 7;
+    /** How long a leader's screen is tried again after a round while their hands aren't free (ms). */
+    private static final long SCREEN_TRY_MS = 45_000;
+    /** A call to somebody far away no oftener than this (ms). */
+    private static final long CALL_MS = 3_000;
+
+    /**
+     * What a leader has chosen on the screen: who looks (nobody: whose turn it is), how big, how many helpers, and who isn't
+     * waited for while they are far away.
+     */
     private static final class Choice {
         UUID looker;
+        final Set<UUID> without = new HashSet<>();
+        long called;
         OutSettings.Size size = OutSettings.Size.MIDDLE;
         int helpers;
     }
@@ -104,6 +120,23 @@ public final class HideOutside implements Game, WorldNpcs.Host {
     private final Map<UUID, Long> tapAt = new HashMap<>();
     /** Until when (ms) somebody whose round is over still can't be hurt. */
     private final Map<UUID, Long> grace = new HashMap<>();
+    /** Each group's (or a lone player's) who sit this game out, all its rounds. */
+    private final Map<Object, Set<UUID>> sitting = new HashMap<>();
+    /** Each leader who chooses, and for how many seconds: their friends see that it is about to begin. */
+    private final Map<UUID, Integer> choosing = new HashMap<>();
+    /** Where each player stood when the round began, and when they last jumped back there. */
+    private final Map<UUID, Location> began = new HashMap<>();
+    private final Map<UUID, Long> jumped = new HashMap<>();
+    /** Where each looker stood when they began to look. */
+    private final Map<UUID, Location> setOut = new HashMap<>();
+    /** Who was in the last round, while its leader chooses: still not hurt, still seeing in the dark. */
+    private final Set<UUID> resting = new HashSet<>();
+    private long restUntil;
+    private UUID restLeader;
+    /** Whose screen comes back as soon as their hands are free, and until when that is tried. */
+    private UUID next;
+    private long nextUntil;
+    private long endedAt;
     /** Who has night sight from us, who has stood since the count began, who was shown the horn. */
     private final Set<UUID> sighted = new HashSet<>();
     private final Set<UUID> landed = new HashSet<>();
@@ -245,6 +278,9 @@ public final class HideOutside implements Game, WorldNpcs.Host {
             prepare(player);
         }
         new HideOutMenu(plugin(), this, player, then).open(player);
+        if (!playing() && leads(player)) {
+            choosing.put(player.getUniqueId(), 0);
+        }
     }
 
     @Override
@@ -253,10 +289,7 @@ public final class HideOutside implements Game, WorldNpcs.Host {
         if (plugin() == null) {
             return;
         }
-        int left = veil.start();
-        if (left > 0) {
-            games().logger().warning("Hide and Seek Outside: " + left + " name(s) were still hidden (a crash) - shown again");
-        }
+        veil.start();
         new OutGuard(this).listen();
         games().every(this, 1, 1, this::tick);
         games().every(this, 20, 20, this::second);
@@ -267,6 +300,7 @@ public final class HideOutside implements Game, WorldNpcs.Host {
         endNow(true);
         everythingBack();
         choices.clear();
+        sitting.clear();
         turns.clear();
         grace.clear();
         tapAt.clear();
@@ -277,6 +311,9 @@ public final class HideOutside implements Game, WorldNpcs.Host {
             return;
         }
         round = null;
+        next = null;
+        resting.clear();
+        choosing.clear();
         back.all(Bukkit::getPlayer);
         helpers.clear();
         show.stop();
@@ -285,9 +322,16 @@ public final class HideOutside implements Game, WorldNpcs.Host {
 
     @Override
     public void onQuit(Player player) {
-        out(player.getUniqueId(), player, false);
-        tapAt.remove(player.getUniqueId());
-        grace.remove(player.getUniqueId());
+        UUID id = player.getUniqueId();
+        out(id, player, false);
+        unrest(id);
+        if (id.equals(next)) {
+            next = null;
+        }
+        tapAt.remove(id);
+        grace.remove(id);
+        choosing.remove(id);
+        helpers.forget(id);
     }
 
     @Override
@@ -346,9 +390,23 @@ public final class HideOutside implements Game, WorldNpcs.Host {
                 && games().sessions().session(p) == null;
     }
 
-    private List<UUID> group(Player p) {
+    private Object groupKey(Player p) {
         PlayTogether t = PlayTogether.of(games());
-        return t == null ? List.of(p.getUniqueId()) : t.members(p.getUniqueId());
+        Groups.Group g = t == null ? null : t.group(p.getUniqueId());
+        return g == null ? p.getUniqueId() : (Object) g.id();
+    }
+
+    /** Who of {@code leader}'s group sits this game out (they tapped "Not this one"): in none of its rounds. */
+    void sitOut(Player leader, List<UUID> who) {
+        sitting.put(groupKey(leader), Set.copyOf(who));
+    }
+
+    /** Everybody who plays what {@code p} leads: their group, but for who sits it out. */
+    List<UUID> group(Player p) {
+        PlayTogether t = PlayTogether.of(games());
+        List<UUID> out = new ArrayList<>(t == null ? List.of(p.getUniqueId()) : t.members(p.getUniqueId()));
+        out.removeAll(sitting.getOrDefault(groupKey(p), Set.of()));
+        return out;
     }
 
     /** Whether {@code p} chooses on the screen: the group's leader, or whoever is alone. */
@@ -357,7 +415,7 @@ public final class HideOutside implements Game, WorldNpcs.Host {
         return t == null || t.leads(p.getUniqueId());
     }
 
-    /** Everybody of {@code p}'s group who is online, the leader first. */
+    /** Everybody of {@code p}'s group who plays this and is online, the leader first. */
     public List<Player> everybody(Player p) {
         List<Player> out = new ArrayList<>(List.of(p));
         for (UUID id : group(p)) {
@@ -369,12 +427,55 @@ public final class HideOutside implements Game, WorldNpcs.Host {
         return out;
     }
 
-    /** Whether {@code m} stands near enough to the leader to be in the round: in the playground, and not too far off. */
+    /** Whether {@code m} stands near enough to the leader to be in the round: in the playground they have chosen. */
     public boolean near(Player p, Player m) {
         Location a = p.getLocation();
         Location b = m.getLocation();
-        return free(m) && a.getWorld() == b.getWorld() && a.distanceSquared(b) <= Math.pow(settings().comeTogether(), 2)
-                && OutField.round(a.getX(), a.getZ(), reach(p)).at(b.getX(), b.getZ()) == OutField.At.IN;
+        return free(m) && a.getWorld() == b.getWorld() && OutField.round(a.getX(), a.getZ(), reach(p)).at(b.getX(), b.getZ()) == OutField.At.IN;
+    }
+
+    /** Whether {@code p} has said that the round may begin without {@code m}. */
+    public boolean without(Player p, Player m) {
+        return choice(p).without.contains(m.getUniqueId());
+    }
+
+    /** The round waits for {@code m}, who is far away, or it doesn't any more. */
+    public void waitFor(Player p, Player m) {
+        Set<UUID> without = choice(p).without;
+        if (!without.remove(m.getUniqueId())) {
+            without.add(m.getUniqueId());
+        }
+        chime(p, without.contains(m.getUniqueId()) ? 0.8f : 1.2f);
+    }
+
+    /** Who of the group isn't near and is waited for: nobody is left behind without the leader having said so. */
+    public List<Player> awaited(Player p) {
+        List<Player> out = new ArrayList<>();
+        for (Player m : everybody(p)) {
+            if (near(p, m)) {
+                choice(p).without.remove(m.getUniqueId()); // they are here: the next time they are waited for again
+            } else if (!m.equals(p) && !without(p, m)) {
+                out.add(m);
+            }
+        }
+        return out;
+    }
+
+    /** Everybody who is waited for sees the leader's face and hears a bell. */
+    public void call(Player p) {
+        if (now() - choice(p).called < CALL_MS) {
+            return;
+        }
+        choice(p).called = now();
+        ItemStack face = ScoresMenu.playerHead(p, p.getName());
+        for (Player m : awaited(p)) {
+            m.sendMessage(Text.of(OutText.FAR + p.getName()));
+            if (free(m)) {
+                show.title(m, OutText.COME, "&7" + p.getName(), 5, 50, 10);
+                show.picture(m, face, Sound.BLOCK_BELL_USE, 1.2f, true);
+            }
+        }
+        chime(p, 1.6f);
     }
 
     private List<UUID> players(Player p) {
@@ -435,7 +536,7 @@ public final class HideOutside implements Game, WorldNpcs.Host {
 
     /** How many helpers there is a good place for (0 while it still looks, or while somebody wants none). */
     public int fit(Player p) {
-        return welcome(players(p)) ? Math.min(settings().maxHelpers(), helpers.ready(reach(p))) : 0;
+        return welcome(players(p)) ? Math.min(settings().maxHelpers(), helpers.ready(p.getUniqueId(), reach(p))) : 0;
     }
 
     /** How many helpers hide when {@code p} taps Go. */
@@ -466,7 +567,11 @@ public final class HideOutside implements Game, WorldNpcs.Host {
     }
 
     private static void chime(Player p, float pitch) {
-        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.9f, pitch);
+        try {
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.9f, pitch);
+        } catch (RuntimeException | LinkageError ignored) {
+            // a sound is decoration
+        }
     }
 
     private static void refuse(Player p, String why) {
@@ -479,6 +584,14 @@ public final class HideOutside implements Game, WorldNpcs.Host {
     /** {@code p} taps Go: the round starts here and now. False when it can't (they hear it and read why). */
     public boolean go(Player p) {
         String no = !free(p) ? OutText.ONE_AT_A_TIME : notYet(p);
+        List<Player> far = no == null ? awaited(p) : List.of();
+        if (!far.isEmpty()) {
+            no = OutText.waiting(far.get(0).getName());
+            call(p);
+        }
+        if (no == null && players(p).stream().anyMatch(id -> games().sessions().justHurt(Bukkit.getPlayer(id)))) {
+            no = OutText.STILL; // never a way out of a fight
+        }
         if (no != null) {
             refuse(p, no);
             return false;
@@ -496,14 +609,18 @@ public final class HideOutside implements Game, WorldNpcs.Host {
         }
         int n = helpers(p);
         if (n > 0) {
-            hiders.addAll(helpers.cast(n, reach, players));
+            hiders.addAll(helpers.cast(n, p, reach, players));
         }
         if (hiders.isEmpty()) {
             refuse(p, OutText.ALONE);
             return false;
         }
+        endRest();
+        next = null;
+        choosing.clear();
         Location at = p.getLocation();
-        round = new HideRound(null, cast(looks), hiders, now(), s.countMs(), s.seekMs(c.size), s.endMs(), true);
+        round = new HideRound(null, cast(looks), hiders, now(), s.countMs(), s.seekMs(c.size),
+                Math.max(s.endMs(), OutRules.MEET_MS) + 1_000, true); // it is over when the end was seen: cheering
         field = OutField.round(at.getX(), at.getZ(), reach);
         world = at.getWorld();
         leader = p.getUniqueId();
@@ -514,6 +631,9 @@ public final class HideOutside implements Game, WorldNpcs.Host {
         trouble.clear();
         landed.clear();
         shown.clear();
+        began.clear();
+        jumped.clear();
+        setOut.clear();
         helpers.begin(round);
         String name = round.member(looks).name();
         for (HideRound.Member m : round.members()) {
@@ -525,7 +645,6 @@ public final class HideOutside implements Game, WorldNpcs.Host {
         letGo();
         for (Player m : everybody(p)) {
             if (!players.contains(m.getUniqueId())) {
-                p.sendMessage(Text.of(OutText.tooFar(m.getName())));
                 m.sendMessage(Text.of(OutText.FAR + p.getName()));
                 Sounds.refused(m);
             }
@@ -584,6 +703,7 @@ public final class HideOutside implements Game, WorldNpcs.Host {
         p.setWorldBorder(edge());
         if (standsWell(p)) {
             lastGood.put(id, p.getLocation());
+            began.put(id, p.getLocation());
         }
         p.sendMessage(Text.of(HideText.looks(looker)));
         if (id.equals(round.seeker())) {
@@ -592,6 +712,7 @@ public final class HideOutside implements Game, WorldNpcs.Host {
         } else {
             show.noGlow(p);
             show.title(p, HideText.HIDE, HideText.HIDE_SMALL, 0, 40, 10);
+            show.picture(p, Material.FLOWERING_AZALEA, Sound.BLOCK_AZALEA_LEAVES_PLACE, 1.0f, true);
         }
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1.0f, 1.2f);
         sight(p);
@@ -638,11 +759,12 @@ public final class HideOutside implements Game, WorldNpcs.Host {
 
     private void tick() {
         ticks++;
+        show.tick();
         HideRound r = round;
         if (r == null) {
+            screenAgain();
             return;
         }
-        show.tick();
         handle(r.tick(now()));
         if (!playing()) {
             return;
@@ -704,6 +826,7 @@ public final class HideOutside implements Game, WorldNpcs.Host {
         p.leaveVehicle();
         p.setFireTicks(0);
         p.setFallDistance(0);
+        p.setRemainingAir(p.getMaximumAir());
         p.teleport(there);
         p.playSound(there, Sound.ENTITY_CHICKEN_EGG, 0.8f, 1.2f);
         p.sendActionBar(Text.of(line));
@@ -720,7 +843,7 @@ public final class HideOutside implements Game, WorldNpcs.Host {
 
     private static boolean inTrouble(Player p) {
         String feet = p.getLocation().getBlock().getType().name();
-        return p.isInLava() || feet.endsWith("FIRE") || p.getEyeLocation().getBlock().getType().isOccluding();
+        return p.isInLava() || p.getRemainingAir() <= 0 || feet.endsWith("FIRE") || p.getEyeLocation().getBlock().getType().isOccluding();
     }
 
     /** Every real finder near a hider they can see finds them. */
@@ -728,7 +851,7 @@ public final class HideOutside implements Game, WorldNpcs.Host {
         double reach = settings().findReach();
         for (HideRound.Member f : r.finders()) {
             Player p = player(f);
-            if (p == null) {
+            if (p == null || !OutRules.setOff(gone(p), r.seeking(now()))) {
                 continue;
             }
             for (HideRound.Member h : r.hidden()) {
@@ -741,6 +864,12 @@ public final class HideOutside implements Game, WorldNpcs.Host {
                 }
             }
         }
+    }
+
+    /** How far {@code p} has gone since they began to look. */
+    private double gone(Player p) {
+        Location from = setOut.computeIfAbsent(p.getUniqueId(), k -> p.getLocation());
+        return from.getWorld() == p.getWorld() ? from.distance(p.getLocation()) : 0;
     }
 
     private double[] feet(HideRound.Member m) {
@@ -779,6 +908,30 @@ public final class HideOutside implements Game, WorldNpcs.Host {
         }
     }
 
+    /** {@code p} clicked into the air or on a block: towards a hider they see, not too far off, it finds them. */
+    void pointed(Player p) {
+        HideRound r = round;
+        if (r == null || !r.canFind(p.getUniqueId())) {
+            return;
+        }
+        Location eye = p.getEyeLocation();
+        UUID best = null;
+        double nearest = Double.MAX_VALUE;
+        for (HideRound.Member h : r.hidden()) {
+            BoundingBox body = body(h);
+            RayTraceResult hit = body == null ? null : body.clone().expand(OutRules.POINT_MISS)
+                    .rayTrace(eye.toVector(), eye.getDirection(), OutRules.POINT);
+            double away = hit == null ? 0 : hit.getHitPosition().distance(eye.toVector());
+            if (hit != null && away < nearest && HideShow.sees(p, body)) {
+                nearest = away;
+                best = h.id();
+            }
+        }
+        if (best != null) {
+            handle(r.find(best, p.getUniqueId(), now()));
+        }
+    }
+
     /** Whether the one who counts is held where they are: as soon as they have ground (or water) under them. */
     @SuppressWarnings("deprecation")
     boolean holds(Player p) {
@@ -792,10 +945,76 @@ public final class HideOutside implements Game, WorldNpcs.Host {
         return landed.contains(id);
     }
 
-    /** The swap-hands key in a round: the screen with the horn, once the looking may end. */
+    /** The swap-hands key in a round: always its screen (who is found, the way back, the way out; the horn in time). */
     void key(Player p) {
-        if (mayCallOut(p)) {
+        if (playing() && round.playing() && p.getItemOnCursor().isEmpty()) {
             screen(p, null);
+        }
+    }
+
+    /** Whether {@code p} looks, or will when the count is over: they have the horn, grey until it may be blown. */
+    public boolean looks(Player p) {
+        HideRound.Member m = round == null ? null : round.member(p.getUniqueId());
+        return m != null && round.playing() && (m.role() == HideRound.Role.SEEKER || m.role() == HideRound.Role.FOUND);
+    }
+
+    /** Seconds until the horn may be blown, at least one. */
+    public int hornIn() {
+        long ms = round.phase() == HideRound.Phase.COUNT ? round.left(now()) + HideRules.CALL_AFTER_MS
+                : HideRules.CALL_AFTER_MS - round.seeking(now());
+        return HideRules.shown(ms);
+    }
+
+    /** The grey horn tapped. */
+    public void tooSoon(Player p) {
+        refuse(p, OutText.SOON);
+    }
+
+    /** Whether {@code p} may jump back to where they began: out of a hole nobody climbs out of. */
+    public boolean mayGoBack(Player p) {
+        return in(p.getUniqueId()) && round.playing() && !round.counting(p.getUniqueId()) && start(p) != null;
+    }
+
+    /** Where {@code p} stood when the round began; if they stood badly, where the leader did. {@code null}: neither. */
+    private Location start(Player p) {
+        Location at = began.getOrDefault(p.getUniqueId(), leader == null ? null : began.get(leader));
+        return at != null && at.getBlock().isPassable() && at.clone().add(0, 1, 0).getBlock().isPassable()
+                && at.clone().subtract(0, 0.1, 0).getBlock().getType().isOccluding() ? at : null;
+    }
+
+    public void goBack(Player p) {
+        Location to = mayGoBack(p) ? start(p) : null;
+        if (to == null || now() - jumped.getOrDefault(p.getUniqueId(), 0L) < OutRules.BACK_MS) {
+            Sounds.refused(p);
+            return;
+        }
+        jumped.put(p.getUniqueId(), now());
+        close(p);
+        lastGood.put(p.getUniqueId(), to);
+        putBack(p, OutText.BACK);
+    }
+
+    /** The door on the round's screen, {@code /hcm leave}: {@code id} is out of this round. */
+    public void leave(UUID id) {
+        Player p = Bukkit.getPlayer(id);
+        if (p != null && in(id)) {
+            close(p);
+        }
+        out(id, p, true);
+    }
+
+    /** Whether {@code p} may stop the round for everybody: whoever began it, and whoever leads its group now. */
+    public boolean mayStop(Player p) {
+        UUID id = p.getUniqueId();
+        PlayTogether t = PlayTogether.of(games());
+        return in(id) && round.playing()
+                && (id.equals(leader) || t != null && t.leads(id) && leader != null && t.members(id).contains(leader));
+    }
+
+    public void stopRound(Player p) {
+        if (mayStop(p)) {
+            close(p);
+            endNow(true);
         }
     }
 
@@ -849,6 +1068,7 @@ public final class HideOutside implements Game, WorldNpcs.Host {
                 continue;
             }
             show.unblind(p);
+            setOut.put(m.id(), p.getLocation());
             show.title(p, HideText.READY, m.id().equals(round.seeker()) ? HideText.GO_FIND : HideText.READY_SMALL, 0, 30, 10);
             p.playSound(p.getLocation(), Sound.ITEM_GOAT_HORN_SOUND_0, 0.7f, 1.2f);
         }
@@ -890,6 +1110,7 @@ public final class HideOutside implements Game, WorldNpcs.Host {
     /** Everybody found, or the hiders won: they glow and sparkle where they are. */
     private void ended() {
         HideRound r = round;
+        endedAt = now();
         show.noPictures();
         boolean all = r.outcome() == HideRound.Outcome.ALL_FOUND;
         if (!all && r.outcome() != HideRound.Outcome.TIME_UP) {
@@ -905,8 +1126,9 @@ public final class HideOutside implements Game, WorldNpcs.Host {
                 continue;
             }
             show.unblind(p);
-            show.title(p, all ? HideText.ALL_FOUND : HideText.HIDERS_WIN,
-                    all ? HideText.wellDone(seeker.name()) : HideText.HIDERS_WIN_SMALL, 0, 50, 15);
+            boolean won = m.role() == HideRound.Role.HIDER;
+            show.title(p, all ? HideText.ALL_FOUND : won ? HideText.HIDERS_WIN : OutText.LOOK_THERE,
+                    all ? HideText.wellDone(seeker.name()) : won ? HideText.HIDERS_WIN_SMALL : OutText.FOLLOW, 0, 50, 15);
             p.playSound(p.getLocation(), all ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_FIREWORK_ROCKET_TWINKLE,
                     all ? 0.7f : 0.9f, all ? 1.2f : 1.0f);
         }
@@ -917,7 +1139,7 @@ public final class HideOutside implements Game, WorldNpcs.Host {
             }
             return;
         }
-        int glow = (int) (settings().endMs() / 50) + GLOW_MORE;
+        int glow = (int) (r.left(now()) / 50) + GLOW_MORE;
         for (HideRound.Member h : r.hidden()) {
             Player p = player(h);
             if (p != null) {
@@ -943,18 +1165,119 @@ public final class HideOutside implements Game, WorldNpcs.Host {
             return;
         }
         round = null;
+        List<UUID> were = new ArrayList<>();
         for (HideRound.Member m : r.members()) {
-            if (!m.npc()) {
+            if (!m.npc() && m.role() != HideRound.Role.OUT) { // who left earlier has everything back long since
                 release(m.id(), Bukkit.getPlayer(m.id()));
+                were.add(m.id());
             }
         }
         back.all(Bukkit::getPlayer);
         helpers.clear();
         lastGood.clear();
         trouble.clear();
-        Player p = again && leader != null && r.in(leader) ? Bukkit.getPlayer(leader) : null;
-        if (p != null && free(p) && leads(p)) {
+        began.clear();
+        if (again && leader != null && r.in(leader)) {
+            next = leader;
+            nextUntil = now() + SCREEN_TRY_MS;
+            rest(were);
+            screenAgain();
+        }
+    }
+
+    /** The leader's screen after a round, as soon as it can open: never over a stack on the cursor or a chest. */
+    private void screenAgain() {
+        Player p = next == null ? null : Bukkit.getPlayer(next);
+        if (next == null) {
+            return;
+        }
+        if (p == null || !free(p) || !leads(p) || now() > nextUntil) {
+            next = null;
+            return;
+        }
+        PlayTogether t = PlayTogether.of(games());
+        if (t == null ? p.getItemOnCursor().isEmpty() : t.handsFree(p, true)) {
+            next = null;
             screen(p, null);
+        }
+    }
+
+    boolean comesBack(UUID leader) {
+        return leader.equals(next);
+    }
+
+    // ---- between two rounds ---------------------------------------------------------------------------------------
+
+    /** {@code were} played, and the leader chooses the next round: in a cave it stays bright, and nobody is hurt yet. */
+    private void rest(List<UUID> were) {
+        restUntil = now() + OutRules.REST_MS;
+        restLeader = leader;
+        for (UUID id : were) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null && free(p)) {
+                resting.add(id);
+                back.owe(id, OutBack.What.SIGHT, x -> unsight(id, x));
+                sight(p);
+            }
+        }
+    }
+
+    /** While the leader has the screen, and no longer than a minute. */
+    private void resting() {
+        if (resting.isEmpty()) {
+            return;
+        }
+        Player l = restLeader == null ? null : Bukkit.getPlayer(restLeader);
+        if (now() > restUntil || l == null || !comesBack(restLeader) && GameMenu.gameOnScreen(l) != this) {
+            endRest();
+            return;
+        }
+        for (UUID id : List.copyOf(resting)) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null || !free(p)) {
+                unrest(id);
+            } else {
+                grace.put(id, now() + OutRules.GRACE_MS);
+                sight(p);
+            }
+        }
+    }
+
+    private void unrest(UUID id) {
+        if (resting.remove(id)) {
+            back.release(id, Bukkit.getPlayer(id));
+        }
+    }
+
+    private void endRest() {
+        List.copyOf(resting).forEach(this::unrest);
+    }
+
+    /** {@code id} hits somebody or something after a round: then they can be hit again too. */
+    void hits(UUID id) {
+        if (!in(id) && grace.remove(id) != null) {
+            unrest(id);
+        }
+    }
+
+    /** Whoever can't see the leader's screen sees a picture of what is coming. */
+    private void choosing() {
+        for (Map.Entry<UUID, Integer> e : List.copyOf(choosing.entrySet())) {
+            Player l = Bukkit.getPlayer(e.getKey());
+            int s = e.getValue();
+            if (l == null || playing() || GameMenu.gameOnScreen(l) != this || s >= WAIT_PICTURE * WAIT_PICTURES) {
+                choosing.remove(e.getKey());
+                continue;
+            }
+            choosing.put(e.getKey(), s + 1);
+            for (Player m : everybody(l)) {
+                if (!m.equals(l) && near(l, m) && GameMenu.gameOnScreen(m) == null) {
+                    m.sendActionBar(Text.of(OutText.CHOOSING));
+                    if (s % WAIT_PICTURE == 0) {
+                        show.picture(m, Material.SPYGLASS, Sound.BLOCK_NOTE_BLOCK_CHIME, 1.4f, true);
+                    }
+                }
+            }
         }
     }
 
@@ -987,6 +1310,9 @@ public final class HideOutside implements Game, WorldNpcs.Host {
     /** Everything a round did to {@code id} undone. Twice is once. */
     private void release(UUID id, Player p) {
         back.release(id, p);
+        if (p != null && p.getRemainingAir() < p.getMaximumAir()) {
+            p.setRemainingAir(p.getMaximumAir()); // in a round one dives longer than one could
+        }
         lastGood.remove(id);
         trouble.remove(id);
         landed.remove(id);
@@ -998,8 +1324,10 @@ public final class HideOutside implements Game, WorldNpcs.Host {
 
     private void second() {
         veil.second();
+        choosing();
         HideRound r = round;
         if (r == null) {
+            resting();
             return;
         }
         for (HideRound.Member m : r.members()) {
@@ -1021,6 +1349,12 @@ public final class HideOutside implements Game, WorldNpcs.Host {
                             show.sparkles(world, at[0], at[1], at[2]);
                         }
                     }
+                }
+                if (OutRules.seenTheEnd(r.outcome() == HideRound.Outcome.ALL_FOUND, now() - endedAt, settings().endMs(),
+                        leadThere(r))) {
+                    r.abandon(now());
+                    finish(true);
+                    return;
                 }
             }
             default -> {
@@ -1044,8 +1378,30 @@ public final class HideOutside implements Game, WorldNpcs.Host {
         pets.look(world, box(), hidden, lookers);
     }
 
+    /** Sparkles from everybody who looked to everybody they haven't found. True: one of them has been to each already. */
+    private boolean leadThere(HideRound r) {
+        boolean all = true;
+        for (HideRound.Member h : r.hidden()) {
+            double[] to = feet(h);
+            boolean met = to == null;
+            for (HideRound.Member m : r.members()) {
+                Player p = m.role() == HideRound.Role.HIDER ? null : player(m);
+                if (p == null || to == null) {
+                    continue;
+                }
+                Location at = p.getLocation();
+                double away = Math.sqrt(Math.pow(at.getX() - to[0], 2) + Math.pow(at.getY() - to[1], 2) + Math.pow(at.getZ() - to[2], 2));
+                met |= away < OutRules.MET;
+                show.path(p, at, to, away);
+            }
+            all &= met;
+        }
+        return all;
+    }
+
     private void counting(HideRound r) {
         int n = HideRules.shown(r.left(now()));
+        Player looks = Bukkit.getPlayer(r.seeker());
         for (HideRound.Member m : r.members()) {
             Player p = player(m);
             if (p == null) {
@@ -1057,6 +1413,11 @@ public final class HideOutside implements Game, WorldNpcs.Host {
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1.0f, n <= 3 ? 1.6f : 1.0f);
             } else {
                 p.sendActionBar(Text.of(HideText.hideBar(n)));
+                if (looks != null && looks.getWorld() == p.getWorld()
+                        && OutRules.run(settings().countSeconds() - n, n, looks.getLocation().distance(p.getLocation()))) {
+                    show.title(p, OutText.RUN, "", 0, 30, 10); // still here? Nobody but them sees or hears it
+                    show.picture(p, Material.LEATHER_BOOTS, Sound.ENTITY_HORSE_GALLOP, 1.6f, true);
+                }
                 if (n <= 3) {
                     p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.7f, 1.6f);
                 }
@@ -1118,6 +1479,7 @@ public final class HideOutside implements Game, WorldNpcs.Host {
     }
 
     void worldChanged(Player p) {
+        unrest(p.getUniqueId());
         veil.worldChanged(p.getUniqueId());
         out(p.getUniqueId(), p, true);
     }

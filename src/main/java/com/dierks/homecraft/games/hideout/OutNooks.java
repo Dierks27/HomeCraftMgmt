@@ -4,15 +4,19 @@ import com.dierks.homecraft.games.clubhouse.HideSight;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
 /**
- * Where a regular can hide in a real piece of world (pure): a place one can walk to from the middle, with something on two
+ * Where a regular can hide in a real piece of world (pure): a place one can walk to from the middle and back again, with something on two
  * sides of it, which is seen from few of the other places. A bare lawn has none, and then no helper is offered.
  */
 final class OutNooks {
@@ -53,8 +57,9 @@ final class OutNooks {
     static List<Nook> of(OutGround g, Cell middle, int reach, Random rng) {
         List<Cell> ground = new ArrayList<>(walk(g, middle, reach));
         List<Cell> maybe = new ArrayList<>();
+        Set<Cell> back = back(g, middle, ground);
         for (Cell c : ground) {
-            if (fits(c, middle, reach) && g.is(c.x(), c.y() - 1, c.z(), OutGround.WHOLE) && !g.is(c.x(), c.y(), c.z(), OutGround.LOOK)
+            if (back.contains(c) && fits(c, middle, reach) && g.is(c.x(), c.y() - 1, c.z(), OutGround.WHOLE) && !g.is(c.x(), c.y(), c.z(), OutGround.LOOK)
                     && sides(g, c) >= 2) {
                 maybe.add(c);
             }
@@ -117,6 +122,33 @@ final class OutNooks {
                 Cell to = step(g, c, c.x() + s[0], c.z() + s[1]);
                 if (to != null && Math.abs(to.x() - middle.x()) <= reach && Math.abs(to.z() - middle.z()) <= reach && seen.add(to)) {
                     next.add(to);
+                }
+            }
+        }
+        return seen;
+    }
+
+    /** Those of {@code ground} ({@link #walk}) from where one can walk to the middle: not down a hole, where a child would sit. */
+    static Set<Cell> back(OutGround g, Cell middle, Collection<Cell> ground) {
+        Map<Cell, List<Cell>> from = new HashMap<>();
+        for (Cell c : ground) {
+            for (int[] s : SIDES) {
+                Cell to = step(g, c, c.x() + s[0], c.z() + s[1]);
+                if (to != null) {
+                    from.computeIfAbsent(to, k -> new ArrayList<>(4)).add(c);
+                }
+            }
+        }
+        Set<Cell> seen = new HashSet<>();
+        ArrayDeque<Cell> next = new ArrayDeque<>();
+        Cell start = start(g, middle);
+        if (start != null && seen.add(start)) {
+            next.add(start);
+        }
+        while (!next.isEmpty()) {
+            for (Cell c : from.getOrDefault(next.poll(), List.of())) {
+                if (seen.add(c)) {
+                    next.add(c);
                 }
             }
         }

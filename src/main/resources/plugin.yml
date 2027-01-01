@@ -91,7 +91,7 @@ commands:
       /hcm wardrobe mirror   - how to make a Wardrobe Mirror for your house
       /hcm wardrobe give|take <player> <piece|all>  - admin: a piece of the Wardrobe (list, status [player])
       /hcm unicorn           - call your unicorn (the same as its flute); /hcm unicorn dismiss sends it off
-      /hcm unicorn give|take <player>  - admin: the unicorn (dismiss [player|all], status)
+      /hcm unicorn give|take <player>  - admin: the unicorn (hungry|ouch <player>, dismiss [player|all], status)
       /hcm angel             - lie down in the snow before you and make a snow angel (or tap snow twice with empty hands)
       /hcm angel clear [blocks]  - admin: sweep away the snow angels near you (status)
       /hcm emote             - the emotes: flex, cheer, blow a kiss, wave, dance... (or swap hands with empty hands, or twice quickly)

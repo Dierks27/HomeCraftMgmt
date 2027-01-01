@@ -255,9 +255,15 @@ final class UnicornFlutes {
         }
     }
 
-    /** A round begins: whatever it was telling {@code p}, or has just told them, is gone at once. */
+    /**
+     * A round begins: whatever it was telling {@code p}, or has just told them, is gone at once. News of the flute itself,
+     * told only once (the pack was still loading, a screen was open), waits for the end of the round ({@link #speak}).
+     */
     void still(Player p) {
-        saying.remove(p.getUniqueId());
+        Saying s = saying.remove(p.getUniqueId());
+        if (s != null && ofTheFlute(s.said)) {
+            saying.put(p.getUniqueId(), new Saying(s.said, s.before, s.after, s.home));
+        }
         p.sendActionBar(Component.empty());
     }
 
@@ -312,10 +318,14 @@ final class UnicornFlutes {
         return no.words().split("(?<=!) ", 2);
     }
 
+    /** News of the flute itself: it is here, or there is no room for it. */
+    static boolean ofTheFlute(Said said) {
+        return said == Said.FLUTE || said == Said.BAG_FULL;
+    }
+
     private void speak(Player p, boolean home) {
         Saying s = saying.get(p.getUniqueId());
-        if (s == null || s.home == home && (busy(p)
-                || (s.said == Said.FLUTE || s.said == Said.BAG_FULL) && !sees(p))) {
+        if (s == null || s.home == home && (busy(p) || round(p) != null || ofTheFlute(s.said) && !sees(p))) {
             return;
         }
         if (s.home != home || s.left-- <= 0) {

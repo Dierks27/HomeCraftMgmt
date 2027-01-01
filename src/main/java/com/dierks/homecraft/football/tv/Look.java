@@ -26,26 +26,43 @@ public sealed interface Look {
         List<Part> parts() {
             List<Part> out = new ArrayList<>();
             for (FootballArt.Stroke s : FootballArt.footballer(pose, dir, head, number)) {
-                out.add(new Part(s.letters(), switch (s.ink()) {
-                    case SHADOW -> shade;
-                    case FIXED -> 0xFFFFFF;
-                    case SHIRT -> kit.shirt();
-                    case NUMBER -> kit.number();
-                    case TROUSERS -> kit.trousers();
-                    case TRIM -> kit.second();
-                    case HELMET -> kit.helmet();
-                }, s.before()));
+                out.add(new Part(s.letters(), colour(s.ink(), kit, shade), s.before()));
             }
             return out;
         }
+    }
+
+    /** Ten yards of the bench with its men; {@code strokes} are written one after the other, each ends where it began. */
+    record Bench(Kit kit, List<FootballArt.Stroke> strokes) implements Look {
+
+        List<Part> parts() {
+            return strokes.stream().map(s -> new Part(s.letters(), colour(s.ink(), kit, 0), false)).toList();
+        }
+    }
+
+    private static int colour(FootballArt.Ink ink, Kit kit, int shade) {
+        return switch (ink) {
+            case SHADOW -> shade;
+            case FIXED -> 0xFFFFFF;
+            case SHIRT -> kit.shirt();
+            case NUMBER -> kit.number();
+            case TROUSERS -> kit.trousers();
+            case TRIM -> kit.second();
+            case HELMET -> kit.helmet();
+        };
     }
 
     /** @param before nearer to us than the others, whatever is written first */
     record Part(String letters, int rgb, boolean before) {
     }
 
-    /** Written words; {@code ground} is the colour behind them, 0xAARRGGBB, or 0 for none. */
-    record Words(String text, int rgb, int ground, boolean bold) implements Look {
+    /** Dark glass over the picture for words to be read on; the slot says its size, as for a plain one. */
+    enum Glass implements Look {
+        DARK
+    }
+
+    /** Written words; {@code ground} is the colour behind them, 0xAARRGGBB, or 0 for none; {@code shadow}: to be read on anything. */
+    record Words(String text, int rgb, int ground, boolean shadow) implements Look {
     }
 
     /**

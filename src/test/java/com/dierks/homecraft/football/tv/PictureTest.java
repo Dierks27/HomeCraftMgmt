@@ -51,6 +51,8 @@ class PictureTest {
             int away = 0;
             long looked = 0;
             long unseen = 0;
+            long over = 0;
+            long hidden = 0;
             for (Play p : t.plays()) {
                 Show show = Choreographer.show(p, null);
                 picture.play(Picture.ready(p, show, home, away));
@@ -70,9 +72,11 @@ class PictureTest {
                         nobodyBefore(picture, at + " in " + p.text());
                         assertTrue(!ball.on() || ball.y() + 0.25 < Picture.HIGH, "the ball is over the top at " + at + " in " + p.text());
                         Slot band = slot(picture, "band");
-                        assertTrue(!band.on() || band.y() == Picture.STRIP, "the sentence is at the foot");
-                        assertTrue(!band.on() || !ball.on() || at < show.overAt() + 0.5 || ball.y() + 0.1 > band.y() + band.h(),
-                                "the sentence hides the ball at " + at + " in " + p.text());
+                        assertTrue(!band.on() || band.y() > Picture.STRIP && band.y() + band.h() < Lens.FAR, "the sentence is over the grass");
+                        assertTrue(!band.on() || words(picture, "words").lines().count() <= 2, p.text());
+                        over += band.on() ? 1 : 0;
+                        hidden += band.on() && ball.on() && ball.x() > band.x() && ball.x() < band.x() + band.w()
+                                && ball.y() > band.y() && ball.y() < band.y() + band.h() ? 1 : 0;
                         if (at < show.overAt()) {
                             assertEquals(String.valueOf(home), words(picture, "score 1"), p.text());
                             assertEquals(String.valueOf(away), words(picture, "score 0"), p.text());
@@ -80,7 +84,8 @@ class PictureTest {
                         }
                     }
                 }
-                assertTrue(p.text().endsWith(words(picture, "words").replace('\n', ' ')) && !words(picture, "words").isEmpty(), p.text());
+                String said = words(picture, "words").replace('\n', ' ');
+                assertTrue(!said.isEmpty() && (p.text().endsWith(said) || Brief.of(p.text(), 378).endsWith(said)), p.text());
                 assertEquals(String.valueOf(p.homeScore()), words(picture, "score 1"), p.text());
                 assertEquals(String.valueOf(p.awayScore()), words(picture, "score 0"), p.text());
                 home = p.homeScore();
@@ -88,6 +93,7 @@ class PictureTest {
             }
             assertEquals(slots, picture.slots().size());
             assertTrue(slots <= 126, slots + " things to draw");
+            assertTrue(hidden < over / 50, "the sentence lies over the ball " + hidden + " of " + over);
             assertTrue(unseen < looked / 100, "the ball is off the screen " + unseen + " of " + looked);
         }
     }
@@ -114,7 +120,32 @@ class PictureTest {
         }
     }
 
-    /** What the announcer says stands on the score strip, and on the sentence when that is there; nothing else moves for it. */
+    /** Nothing of the picture moves or changes its size for what is written over it. */
+    @Test
+    void thePictureStaysAsItIsUnderTheWords() throws Exception {
+        Tape t = tape("titans_bengals_overtime");
+        Picture with = new Picture(t.home(), t.away());
+        Picture without = new Picture(t.home(), t.away());
+        for (Play p : t.plays().subList(0, 60)) {
+            Show show = Choreographer.show(p, null);
+            Picture.Ready r = Picture.ready(p, show, 0, 0);
+            with.play(r);
+            without.play(r.telling(new Play(p.id(), p.quarter(), p.clock(), p.offense(), p.kind(), p.x0(), p.xc(), p.x1(), p.down(), p.togo(), 0, false, p.td(), false, false,
+                    Side.NONE, p.xp(), p.who(), "", p.homeScore(), p.awayScore())));
+            for (double at = 0; at < show.length() + 1; at += 0.5) {
+                with.at(at);
+                without.at(at);
+                for (String name : List.of("grass", "near edge", "near line", "far line", "stand", "scrimmage", "ten yards 1", "crowd 1", "man 3", "man 14", "referee 2", "ball")) {
+                    Slot a = slot(with, name);
+                    Slot b = slot(without, name);
+                    assertTrue(a.on() == b.on() && a.x() == b.x() && a.y() == b.y() && a.w() == b.w() && a.h() == b.h(), name + " moves for " + p.text());
+                }
+                assertFalse(slot(without, "words").on() || slot(without, "band").on());
+            }
+        }
+    }
+
+    /** What the announcer says stands over the picture too, and never on the sentence; nothing else moves for it. */
     @Test
     void theAnnouncersCaption() throws Exception {
         Tape t = tape("titans_bengals_overtime");
@@ -137,8 +168,8 @@ class PictureTest {
                 assertTrue(plate.on() && said.on());
                 assertEquals("Hank: \"" + longest + "\"", words(with, "caption").replace('\n', ' '));
                 assertTrue(words(with, "caption").lines().count() <= 2);
-                assertEquals(band.on() ? band.y() + band.h() : Picture.STRIP, plate.y(), 1e-9);
-                assertTrue(plate.x() > 0 && plate.x() + plate.w() < Picture.WIDE);
+                assertTrue(!band.on() || plate.y() >= band.y() + band.h() || plate.y() + plate.h() <= band.y(), "one on the other");
+                assertTrue(plate.x() > 0 && plate.x() + plate.w() < Picture.WIDE && plate.y() > Picture.STRIP && plate.y() + plate.h() < Lens.FAR);
                 over += band.on() ? 1 : 0;
                 for (int i = 0; i < with.slots().size(); i++) {
                     Slot a = with.slots().get(i);
@@ -151,6 +182,97 @@ class PictureTest {
             }
         }
         assertTrue(over > 10);
+    }
+
+    /** While he talks his words stay where they are, unless the sentence comes there. */
+    @Test
+    void theCaptionDoesNotHop() throws Exception {
+        Tape t = tape("titans_bengals_overtime");
+        Picture picture = new Picture(t.home(), t.away());
+        for (Play p : t.plays().subList(0, 60)) {
+            Show show = Choreographer.show(p, null);
+            picture.play(Picture.ready(p, show, 0, 0));
+            picture.caption("");
+            picture.caption("Oh my, what a play that was, right down the middle of the field!");
+            double foot = Double.NaN;
+            for (double at = Math.max(0, show.overAt() - 2); p.kind().acted() && at < show.length() && (show.extraAt() < 0 || at < show.extraAt()); at += 0.1) {
+                picture.at(at);
+                double now = slot(picture, "caption plate").y();
+                assertTrue(Double.isNaN(foot) || foot == now, "it hops in " + p.text());
+                foot = now;
+            }
+        }
+    }
+
+    /** After a big play one sees who has the ball, whatever Hank says about it, and what is written has letters one can read. */
+    @Test
+    void hankDoesNotStandBeforeTheHero() throws Exception {
+        Tape t = tape("titans_bengals_overtime");
+        Picture picture = new Picture(t.home(), t.away());
+        int big = 0;
+        int hidden = 0;
+        for (Play p : t.plays()) {
+            Show show = Choreographer.show(p, null);
+            picture.play(Picture.ready(p, show, 0, 0));
+            if (!p.kind().acted()) {
+                continue;
+            }
+            picture.at(show.overAt() + 0.7);
+            assertTrue(slot(picture, "words").w() >= 1, p.text());
+            if (Math.abs(p.x1() - p.x0()) < 15) {
+                continue;
+            }
+            big++;
+            picture.caption("");
+            picture.caption("And that, folks, is why you never leave your seat to get another hot dog in the fourth quarter of a close game.");
+            picture.at(show.overAt());
+            picture.at(show.overAt() + 1);
+            Slot glass = slot(picture, "caption plate");
+            Slot ring = slot(picture, "ring");
+            hidden += ring.on() && Math.abs(ring.x() - Picture.WIDE / 2) < glass.w() / 2 && ring.y() + 0.1 > glass.y() && ring.y() + 0.4 < glass.y() + glass.h() ? 1 : 0;
+        }
+        assertTrue(big > 30 && hidden <= big / 20, hidden + " of " + big);
+    }
+
+    /** Too long for two rows: what matters least is left out, and nothing of a sentence that fits. */
+    @Test
+    void aLongSentenceGetsShorterAndNotSmaller() {
+        String kick = "McPherson kicks 64 yards from the CIN 35 to the TEN 1. Dike goes to the TEN 41 for 40 yards. Penalty on the Titans (Oladejo): offensive holding, 10 yards.";
+        assertEquals(kick, Brief.of(kick, 2000));
+        assertEquals(kick, Brief.of(kick + " Penalty on the Titans (Gray): offensive holding, declined.", Fonts.wide(kick) / 2 + 40));
+        assertEquals(kick.replace(" from the CIN 35", ""), Brief.of(kick + " Penalty on the Titans (Gray): offensive holding, declined.", 378));
+        assertEquals("Brissett pass short right for Bateman INTERCEPTED by Brisker, who goes to the BAL 33 for 13 yards. Penalty on the Steelers: illegal blindside block, 15 yards.",
+                Brief.of("Brissett pass short right for Bateman INTERCEPTED by Brisker at the BAL 46. Brisker goes to the BAL 33 for 13 yards, pushed out of bounds."
+                        + " Penalty on the Steelers (Black): illegal blindside block, 15 yards.", 440));
+        String flags = "Penalty on the Ravens (Simpson): offensive holding, offsetting.";
+        assertEquals(flags + " No play.", Brief.of(flags + " Penalty on the Jets (Smith): illegal contact, offsetting. No play.", 200), "one of them is told");
+    }
+
+    /** A man on the bench is as big as one on the field, wherever the camera is. */
+    @Test
+    void theBenchIsNoDollhouse() throws Exception {
+        Tape t = tape("eagles_cardinals");
+        Picture picture = new Picture(t.home(), t.away());
+        int seen = 0;
+        for (Play p : t.plays().subList(0, 80)) {
+            Show show = Choreographer.show(p, null);
+            picture.play(Picture.ready(p, show, 0, 0));
+            for (double at = 0; at < show.length(); at++) {
+                picture.at(at);
+                for (int i = 0; i < 4; i++) {
+                    Slot bench = slot(picture, "bench " + i);
+                    Slot referee = slot(picture, "referee 2");
+                    if (bench.on() && referee.on()) {
+                        seen++;
+                        assertEquals(1, bench.h() / referee.h(), 0.02); // letters of as many pixels to a point and to a man
+                        assertEquals(1, bench.w() / referee.w(), 0.02);
+                        assertTrue(bench.deep() + 4e-4 < referee.deep(), "the bench is behind him");
+                        assertTrue(bench.y() + com.dierks.homecraft.pack.FootballArt.BENCH_UP / 160.0 * bench.h() < Picture.HIGH + 0.09, "over the frame");
+                    }
+                }
+            }
+        }
+        assertTrue(seen > 100);
     }
 
     /** Who has the ball is not hidden by those who stand round him or have hold of him. */
@@ -170,7 +292,7 @@ class PictureTest {
         assertTrue(Double.isFinite(s.x() + s.y() + s.w() + s.h() + s.deep()), what);
         assertTrue(s.w() > 0 && s.h() > 0 && s.w() < 100 && s.h() < 100, what);
         assertTrue(s.deep() > 0.1 && s.deep() < 0.2, what);
-        if (s.look() instanceof Look.Plain) {
+        if (s.look() instanceof Look.Plain || s.look() instanceof Look.Glass) {
             assertTrue(s.x() >= -0.11 && s.x() + s.w() <= Picture.WIDE + 0.11, what);
             assertTrue(s.y() >= -0.05 && s.y() + s.h() <= Picture.HIGH + 0.05, what);
         } else if (s.name().startsWith("flag")) {
@@ -340,17 +462,21 @@ class PictureTest {
                 double from = Picture.WIDE;
                 double to = 0;
                 for (Slot s : picture.slots()) {
-                    if (!s.on() || !(s.look() instanceof Look.Drawn d) || !s.name().startsWith("ten yards") && !s.name().startsWith("crowd") && !s.name().startsWith("bench")) {
+                    boolean bench = s.look() instanceof Look.Bench;
+                    if (!s.on() || !bench && !(s.look() instanceof Look.Drawn) || !s.name().startsWith("ten yards") && !s.name().startsWith("crowd") && !s.name().startsWith("bench")) {
                         was.remove(s.name());
                         continue;
                     }
                     double[] old = was.get(s.name());
                     boolean glides = old != null && old[1] == s.which() && Math.abs(old[0] - s.x()) < 1.4;
                     double x = glides ? old[0] : s.x();
-                    String yards = d.letters().replace(String.valueOf(com.dierks.homecraft.pack.FootballArt.CLOSE), "");
-                    double yard = s.w() * com.dierks.homecraft.pack.FootballArt.YARD / 2 / 40;
+                    char none = bench ? com.dierks.homecraft.pack.FootballArt.BENCH_EMPTY : com.dierks.homecraft.pack.FootballArt.EMPTY_YARD;
+                    char close = bench ? com.dierks.homecraft.pack.FootballArt.BENCH_CLOSE : com.dierks.homecraft.pack.FootballArt.CLOSE;
+                    String yards = (bench ? ((Look.Bench) s.look()).strokes().getFirst().letters() : ((Look.Drawn) s.look()).letters()).replace(String.valueOf(close), "");
+                    assertEquals(10, yards.length());
+                    double yard = s.w() * (bench ? com.dierks.homecraft.pack.FootballArt.BENCH_YARD : com.dierks.homecraft.pack.FootballArt.YARD / 2.0) / 40;
                     for (int i = 0; i < yards.length(); i++) {
-                        if (yards.charAt(i) != com.dierks.homecraft.pack.FootballArt.EMPTY_YARD) {
+                        if (yards.charAt(i) != none) {
                             double out = Math.max(-(x + (i - 5) * yard), x + (i - 4) * yard - Picture.WIDE);
                             if (out > worst) {
                                 worst = out;

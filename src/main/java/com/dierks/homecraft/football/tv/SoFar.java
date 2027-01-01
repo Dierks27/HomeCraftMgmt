@@ -125,6 +125,7 @@ final class SoFar {
     /** The drive that is on, or the one that is just over. */
     private static String drive(Tape t, int shown) {
         Side who = Side.NONE;
+        boolean over = false;
         int n = 0;
         double from = 0;
         double to = Double.NaN;
@@ -143,6 +144,7 @@ final class SoFar {
                     return ""; // nothing yet
                 }
                 who = p.offense();
+                over = !line || p.turnover() || p.td() != Side.NONE || p.kind() == Kind.INTERCEPTION;
                 to = line && !p.turnover() && p.kind() != Kind.FUMBLE && p.kind() != Kind.INTERCEPTION ? p.x1() : p.x0();
             }
             if (p.offense() != who || p.kind() == Kind.KICKOFF) {
@@ -152,7 +154,7 @@ final class SoFar {
             from = p.x0();
         }
         int yards = (int) Math.round((Math.max(0, Math.min(100, to)) - from) * who.way());
-        return n < 3 || yards < 10 ? "" : name(t, who) + ": " + n + " plays and " + yards + " yards on this drive";
+        return n < 3 || yards < 10 ? "" : name(t, who) + ": " + n + " plays and " + yards + " yards on " + (over ? "that" : "this") + " drive";
     }
 
     private static String name(Tape t, Side side) {

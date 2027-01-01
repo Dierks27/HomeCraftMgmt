@@ -5805,7 +5805,7 @@ and from then on it runs by itself**, from before the kickoff to the final whist
   back. Every play is shown whole, one after the other, with what belongs between two: the ball is brought, they come together,
   break the huddle and walk to the line. Is there no newer play yet, they wait in the huddle where it will go on (or lined up
   for the kickoff), stroll about, and the next play begins out of it. Only a really big play (a touchdown, a
-  ball lost, a blocked kick, a safety, a run or pass of 30 yards and more, a kick brought back 40, a stop on fourth down late
+  ball lost, a blocked kick, a safety, a run or pass of 40 yards and more, a kick brought back as far, a stop on fourth down late
   in a close game) is shown once more in slow motion, once, and only when nothing newer is waiting, with INSTANT REPLAY in the corner.
 - **Rewind**, in a game that is on and in a finished one (`football/tv/Deck` are the buttons, for the commands and a remote
   control; `Marks` the rules). `back` goes back 5 minutes of the game's clock, `back 10` or `back 15` more, `back play`,
@@ -5823,8 +5823,11 @@ and from then on it runs by itself**, from before the kickoff to the final whist
   drive so far, and who has thrown, run and caught the most (`football/tv/SoFar`, counted from the plays that were shown; now
   and then a yard beside the official book).
 - **The officials.** A play reworded, taken back or put in, a flag that turns out to be a play, an extra point that comes
-  later: the place is found by the play's id, the score is put right and "Changed by the officials" is said.
-- **When the internet is away** they wait, it says so, and all plays of that time are shown after it. After the final whistle
+  later: the place is found by the play's id, the score is put right and "Changed by the officials" is said, also when only
+  the play turned out otherwise, as after a review. At halftime just the numbers are put right. Is there one more play after the
+  final whistle, or was the whistle a slip of the feed, the "Final" card goes again until that play was seen.
+- **When the internet is away** they wait, it says so, and all plays of that time are shown after it. `watch` typed meanwhile
+  goes on looking by itself until the game is there. After the final whistle
   the score stays, and what is on next.
 - **Nobody in the room:** after half a minute it is not read any more; whoever comes back joins the game as it is then, two
   plays back (unless he has rewound it: then it waits). After a restart of the server the game goes on by itself
@@ -5833,6 +5836,9 @@ and from then on it runs by itself**, from before the kickoff to the final whist
   `slower` and `next` as well.
 - **To try it out** without a game: a finished game as `football/live/<id>.json.gz` (or a folder `football/live/<id>` of
   answers recorded that evening) comes in as if it were on now, from `football/live/begin.txt` seconds after its kickoff.
+- **It does not stop by accident.** A `show` that finds nothing (a slip of the pen, a game without plays yet) leaves the game
+  that is on alone. Should the football itself ever fail, the log says why and only the screen goes off; the Clubhouse stays
+  open, and the game is taken up again, unless that was tried in the ten minutes before.
 
 `show` is for a single play, again and again until you ask for another.
 

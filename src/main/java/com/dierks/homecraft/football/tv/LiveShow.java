@@ -96,6 +96,9 @@ public final class LiveShow {
     /** Nothing to read is taken away sooner than this, milliseconds. */
     private static final long SHORTEST = 1000;
 
+    /** Sentences are put right by a yard or two all evening long; only when it ended farther off it is told. */
+    private static final double MOVED = 4;
+
     private enum What { PLAY, POINT, WAIT, AGAIN }
 
     /**
@@ -304,6 +307,8 @@ public final class LiveShow {
         return left;
     }
 
+    private static final Pattern TOUCHBACK = Pattern.compile("touchback to the [A-Z]+ (\\d+)");
+    private static final Pattern FLAG = Pattern.compile("Penalty on the (.+?)(?: \\([^)]*\\))?: [^.,]+, (\\d+) yards?");
     private static final Pattern TIMEOUT = Pattern.compile("^Timeout, (.+?) \\(number (\\d)\\)");
 
     /** The game is over, and so it has been told for a while: nobody needs to take it up again. */
@@ -318,6 +323,9 @@ public final class LiveShow {
         if (paused) {
             return new Picture.Badge("PAUSED", 0x3A4250);
         }
+        if (tape.state() == Tape.State.OFF) {
+            return null; // not played is not final
+        }
         if (over > 0) {
             return new Picture.Badge("FINAL", 0x3A4250);
         }
@@ -328,7 +336,7 @@ public final class LiveShow {
             return new Picture.Badge(replay ? "REPLAY" : halftime() ? "FIRST HALF" : "INSTANT REPLAY", 0x3A4250);
         }
         return tape.state() == Tape.State.BEFORE ? new Picture.Badge("COMING UP", 0x24508A)
-                : tape.state() == Tape.State.OFF ? null : new Picture.Badge("LIVE", 0xC8102E); // a whistle not shown yet is not told
+                : new Picture.Badge("LIVE", 0xC8102E); // a whistle not shown yet is not told
     }
 
     /** It goes on where {@link #kept} says. Before the first tick. */
@@ -602,10 +610,14 @@ public final class LiveShow {
         words(now);
     }
 
-    /** He was away: as soon as there is a new answer he comes in as anybody would, unless he has hardly missed anything. */
+    /**
+     * He was away: as soon as there is a new answer he comes in as anybody would, unless he has hardly missed anything. When it
+     * takes longer the picture goes on meanwhile.
+     */
     private boolean back(long now) {
-        if (news.read() < woke && now - woke < PATIENCE) {
-            return false;
+        woke = Math.min(woke, now); // somebody may set the clock back
+        if (news.read() < woke) {
+            return now - woke >= PATIENCE;
         }
         woke = 0;
         if (waiting() > BACK) {
@@ -638,6 +650,7 @@ public final class LiveShow {
             return;
         }
         Play was = follow.current();
+        Play before = last();
         Follow.Change c = follow.take(t);
         tape = follow.tape();
         for (Play p : c.added()) {
@@ -646,16 +659,44 @@ public final class LiveShow {
             }
         }
         Play is = follow.current();
+        if (over > 0 && (t.state() != Tape.State.OVER && t.state() != Tape.State.OFF || follow.rest().stream().anyMatch(p -> p.kind().acted()))) {
+            over = 0; // it is not over after all, or the last play comes only now
+            correct = "";
+            log.accept("NOT OVER");
+        }
         if (was == null) {
             return;
         }
-        if (c.tries().stream().anyMatch(p -> is != null && p.id().equals(is.id()))) {
+        if (is != null && is.id().equals(was.id()) && !is.kind().acted() && !was.kind().acted()) { // a break: the play before it is meant
+            points(is);
+            was = before;
+            is = last();
+            if (was == null || is == null || was.equals(is) || on != null && card() != null || c.tries().contains(is)) {
+                return;
+            }
+        }
+        if (is != null && c.tries().contains(is)) {
             owed = is.id();
+            over = 0; // the point is still to be seen
         } else if (is == null || !is.id().equals(was.id()) || is.homeScore() != was.homeScore() || is.awayScore() != was.awayScore()
-                || is.td() != was.td() || is.turnover() != was.turnover()) {
+                || is.td() != was.td() || is.turnover() != was.turnover() || was.kind().acted() && is.kind() != was.kind()
+                || Math.abs(is.x1() - was.x1()) > MOVED) {
             correct = is == null ? "The officials took that play back." : "Changed by the officials: " + is.text();
             log.accept("CORRECTED " + was.id() + ": " + correct);
         }
+    }
+
+    /** In a break the score was put right: the same scene with the right numbers. */
+    private void points(Play is) {
+        if (is == null || on == null || on.what == What.AGAIN || on.what == What.POINT || ready.play().homeScore() == is.homeScore() && ready.play().awayScore() == is.awayScore()) {
+            return;
+        }
+        if (on.what == What.PLAY && is.id().equals(on.play.id())) {
+            on = new Step(on.what, tape, place(tape, is.id()), is, on.told, on.notice, on.before, on.same);
+        }
+        Play p = ready.play();
+        ready = ready.telling(new Play(p.id(), p.quarter(), p.clock(), p.offense(), p.kind(), p.x0(), p.xc(), p.x1(), 0, 0, 0, false, Side.NONE, false, false,
+                Side.NONE, Play.Extra.NONE, List.of(), p.text(), is.homeScore(), is.awayScore()));
     }
 
     /** The first answer: where does it begin? */
@@ -843,7 +884,7 @@ public final class LiveShow {
                 && (is.td() != Side.NONE || is.kind() == Kind.FIELD_GOAL && is.good());
     }
 
-    /** Is nobody on the field: before the game, in the break between the halves, and when it is over? */
+    /** Is nobody on the field: before the game, in the break between the halves or before an overtime, and when it is over? */
     public boolean empty() {
         if (tape == null || on == null) {
             return true;
@@ -851,7 +892,7 @@ public final class LiveShow {
         if (over > 0) {
             return news.now() - over > LEAVES;
         }
-        return follow.current() == null && aim.isEmpty() || on.what == What.PLAY && on.play.kind() == Kind.PERIOD && on.play.quarter() == 2 && at > LEAVES / 1000.0;
+        return follow.current() == null && aim.isEmpty() || on.what == What.PLAY && on.play.kind() == Kind.PERIOD && on.play.quarter() % 2 == 0 && at > LEAVES / 1000.0;
     }
 
     private static String where(Play told) {
@@ -865,15 +906,16 @@ public final class LiveShow {
                 || from.kind() == Kind.PERIOD && from.quarter() % 2 == 1 && from.quarter() < 5); ) {
             from = tape.plays().get(--i);
         }
-        return waits(from, p);
+        return waits(from, p, tape.home().name(), tape.away().name());
     }
 
     /**
      * Where it will most likely go on after that play, and who has the ball then: only for where they come together.
      *
-     * @param is what is told of meanwhile: that play, or a break after it
+     * @param is   what is told of meanwhile: that play, or a break after it
+     * @param home the home team's name, as the sentences have it
      */
-    static Play waits(Play p, Play is) {
+    static Play waits(Play p, Play is, String home, String away) {
         Side has = p.offense();
         double x = p.x1();
         if (p.kind() == Kind.TIMEOUT || p.kind() == Kind.PERIOD || p.kind() == Kind.NOTE || p.kind() == Kind.END) {
@@ -887,16 +929,24 @@ public final class LiveShow {
         } else if (p.safety()) {
             x = has == Side.HOME ? 20 : 80;
         } else if (p.kind() == Kind.FIELD_GOAL) {
-            has = has.other();
-            x = p.x0();
+            boolean up = has == Side.HOME;
+            has = has.other(); // where it was kicked from, or the twenty
+            x = p.facts().blocked() ? x : up ? Math.min(80, p.x0() - 8) : Math.max(20, p.x0() + 8);
         } else if (p.kind() == Kind.KICKOFF || p.kind() == Kind.PUNT || p.kind() == Kind.INTERCEPTION || p.kind() == Kind.FUMBLE) {
             has = p.recovered() != Side.NONE ? p.recovered() : p.kind() == Kind.FUMBLE && !p.turnover() ? has : has.other();
-            if (x < 0 || x > 100) {
-                double out = p.kind() == Kind.KICKOFF ? 35 : 20;
-                x = x < 0 ? out : 100 - out;
+            Matcher back = TOUCHBACK.matcher(p.text());
+            boolean brief = p.kind() == Kind.KICKOFF && (p.text().contains("short of landing zone")
+                    || p.text().contains("kickoff out of bounds"));
+            if (x < 0 || x > 100 || brief) {
+                double out = brief ? 40 : back.find() ? Integer.parseInt(back.group(1)) : p.kind() == Kind.KICKOFF ? 35 : 20;
+                x = has == Side.HOME ? out : 100 - out;
             }
         } else if (p.down() == 4 && p.kind() != Kind.PENALTY && (x - p.x0()) * has.way() < p.togo()) {
             has = has.other();
+        }
+        Matcher flag = FLAG.matcher(p.text());
+        if (has != Side.NONE && p.td() == Side.NONE && p.kind() != Kind.PENALTY && flag.find()) { // the walk of a flag is not in the play
+            x += (flag.group(1).equals(has == Side.HOME ? home : away) ? -1 : 1) * has.way() * Integer.parseInt(flag.group(2));
         }
         if (Double.isNaN(x)) {
             has = Side.NONE;
@@ -1083,7 +1133,7 @@ public final class LiveShow {
                     rows.add(next);
                 }
             }
-            return new Picture.Card("Final", rows);
+            return new Picture.Card(tape.detail().contains("OT") ? "Final in overtime" : "Final", rows);
         }
         Play is = follow.current();
         if (is == null) {

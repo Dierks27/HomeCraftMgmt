@@ -7,6 +7,8 @@
 >
 > **v18.02 changelog (0.86.0-rewind):** `football/tv/Deck` (the buttons of a TV without a command in them; `FootballTv` implements it) and `Marks` (which plays are big, pure); `LiveShow` starts at any play. The sentence lies on glass (an item model of the pack) over the foot of the picture, which never changes its size.
 >
+> **Football, mended after the first live evening:** `LiveShow.over` is taken back when the feed brings another play or says the game is on; a break whose score is put right keeps its scene (`points`); `back` still joins when the first answer after coming back is late. `FootballTv.want` leaves the followed game only once the play asked for is there. `FootballFeed.fresh`: a list of games older than two minutes chooses none. `ParlorFootball.trips`: a fault in the football never reaches `GamesService.guard`, which would close the Clubhouse.
+>
 > **v18.01 changelog (0.85.1-stay-seated):** `games.clubhouse.max_minutes` 0 = no limit (30, shipped once, is read as 0); `Clubhouse.busy` is always true in the Parlor. The mends of the football's sound (`football/sound`).
 > **Sound for the big screen, mended:** `Evening.unspoke` takes back a line that was cut off with more than a second to go (`Speaker.shut`), so that a mistyped play does not cost the sign-on; `Hank.flagged` reads from the sentence whether a flag on those who ran with the ball counts; `Crowd` begins BUILD four seconds before a touchdown that is called, for no server can make it softer under his call; a stage that is gone is raised again and the showing goes on, only a wall with nobody before it begins anew.
 >

@@ -98,6 +98,19 @@ class ParlorFootballTest {
         assertEquals(null, ParlorFootball.of(games, "bengals"));
     }
 
+    /** "watch bengals" means this week's game, whatever list was looked at last; "watch" the one that is on. */
+    @Test
+    void thisWeeksGameComesBeforeTheOneOnAnOldList() {
+        Team colts = new Team("11", "IND", "Colts", "Indianapolis Colts", 1, 2);
+        Team bengals = new Team("4", "CIN", "Bengals", "Cincinnati Bengals", 1, 2);
+        Game last = new Game("401", 1000, Tape.State.OVER, "Final", colts, bengals, 4, "0:00", 31, 17);
+        Game now = new Game("402", 9000, Tape.State.ON, "", bengals, colts, 1, "9:00", 0, 0);
+        assertEquals("402", ParlorFootball.pick("bengals", List.of(now), List.of(last), 10_000).id());
+        assertEquals("402", ParlorFootball.pick("", List.of(last, now), List.of(last), 10_000).id());
+        assertEquals("401", ParlorFootball.pick("colts", List.of(), List.of(last), 10_000).id(), "off this week");
+        assertEquals(null, ParlorFootball.pick("", List.of(last), List.of(last), 10_000), "what is over is not on now");
+    }
+
     private static final ZoneId CHICAGO = ZoneId.of("America/Chicago");
 
     @Test

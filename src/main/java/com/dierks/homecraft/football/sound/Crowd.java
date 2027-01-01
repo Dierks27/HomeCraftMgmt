@@ -178,7 +178,9 @@ public final class Crowd {
         if (ours && p.td() != Side.NONE && td - 2.6 > free - 0.5) {
             put(out, td - 2.6, Noise.What.BUILD, loud);
         } else if (ours) {
-            put(out, free, Noise.What.SWELL, loud);
+            if (p.td() == Side.NONE || td - free > 1) { // else the roar is there at once, and his call must be heard
+                put(out, free, Noise.What.SWELL, loud);
+            }
         } else {
             put(out, free, Noise.What.OHH, loud * 0.6);
         }

@@ -257,13 +257,16 @@ class WipeTest {
             for (Map.Entry<String, Seen> e : seen.entrySet()) {
                 if (e.getValue().on && e.getKey().matches("wipe \\d")) {
                     double[] a = e.getValue().at(ticks + 0.5);
-                    assertTrue(a[0] >= 0.06 && a[0] + a[2] <= Lens.WIDE - 0.06 && a[2] > 0, e.getKey() + " sticks out");
+                    assertTrue(a[0] >= 0.06 && a[0] + a[2] <= Lens.WIDE - 0.06 && a[2] >= 0, e.getKey() + " sticks out");
                 }
                 if (e.getValue().on && e.getKey().startsWith("wipe edge")) {
                     double[] a = e.getValue().at(ticks + 0.5);
                     double half = a[2] * com.dierks.homecraft.pack.FootballArt.WIPE_W / 80;
                     assertTrue(a[0] - half >= 0.05 && a[0] + half <= Lens.WIDE - 0.05, e.getKey() + " sticks out");
                 }
+            }
+            for (int third = 0; third < 3; third++) {
+                written(ticks + third / 3.0);
             }
         }
         assertTrue(changes >= 6 && changes == sweeps, changes + " changes, " + sweeps + " banners");
@@ -292,6 +295,36 @@ class WipeTest {
         untilItSweeps(false);
         ticks(13);
         assertEquals("HALFTIME", says());
+    }
+
+    /** What is written on the banner never lies on the picture before it or behind it, and the small title is whole or not there. */
+    private void written(double tick) {
+        Seen edge = seen.get("wipe edge 2");
+        if (edge == null || !edge.on) {
+            return;
+        }
+        double[] e = edge.at(tick);
+        double lean = e[2] * com.dierks.homecraft.pack.FootballArt.WIPE_W / 80;
+        for (String name : List.of("wipe helmet", "wipe words", "wipe title")) {
+            Seen s = seen.get(name);
+            if (!s.on) {
+                continue;
+            }
+            double[] a = s.at(tick);
+            double half = a[2] / 80 * (slot(name).look() instanceof Look.Words w ? w.text().lines().mapToDouble(Fonts::wide).max().orElse(0)
+                    : com.dierks.homecraft.pack.FootballArt.EMBLEM_W / 4.0);
+            if (half > 0.01) {
+                assertTrue(edge.which == 0 ? a[0] + half <= e[0] - lean : a[0] - half >= e[0] + lean, name + " runs out of the banner");
+            }
+            if (name.endsWith("words")) {
+                Seen helmet = seen.get("wipe helmet");
+                double[] h = helmet.at(tick);
+                assertTrue(half < 0.01 || !helmet.on || h[0] + h[2] / 80 * com.dierks.homecraft.pack.FootballArt.EMBLEM_W / 4.0 <= a[0] - half, "over the helmet");
+            }
+            if (edge.which == 0 && name.endsWith("title")) {
+                assertEquals(a[3], a[2], 1e-6, "squeezed");
+            }
+        }
     }
 
     private Slot slot(String name) {
@@ -362,6 +395,22 @@ class WipeTest {
                     assertTrue(tv.live().index() > was, about + ": and it goes on");
                 }
             }
+        }
+    }
+
+    /** Before it sets out there is nothing of it, not even a thin line at the screen's edge. */
+    @Test
+    void nothingFlickersBeforeIt() {
+        List<Slot> slots = new ArrayList<>();
+        Wipe.Pieces pieces = new Wipe.Pieces(n -> {
+            slots.add(new Slot(n));
+            return slots.getLast();
+        });
+        Wipe w = Wipe.into(Kit.home(new Team("1", "CIN", "Bengals", "Cincinnati Bengals", 0, 0)), "INSTANT REPLAY");
+        w.tick(0.05);
+        pieces.at(w);
+        for (Slot s : slots) {
+            assertTrue(!s.on() || Math.abs(s.w()) < 1e-9, s.name());
         }
     }
 

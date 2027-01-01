@@ -10,8 +10,9 @@ import java.util.function.Function;
  * with his team's helmet and words that say what comes.
  *
  * <p>{@link LiveShow} says when it begins and changes the scene when {@link #covers()}; {@link Pieces} are what is seen of it.
- * Everything that moves ends at the screen's edges at every moment, and is always the same few things: so the players'
- * computers glide it evenly, and a late tick only makes it wait. Pure.
+ * Everything that moves ends at the screen's edges at every moment, and is always the same few things, there from the first
+ * moment on even while it has no width yet: so the players' computers glide all of it alike, nothing runs out in front of the
+ * banner, and a late tick only makes it wait. Pure.
  */
 public final class Wipe {
 
@@ -20,6 +21,8 @@ public final class Wipe {
     /** From its beginning until the scene may be changed, seconds: into a replay, and out of it. */
     static final double INTO = 1.15;
     static final double BACK = 0.75;
+    /** So far behind what was sent is what is seen, at most: drawn every other tick, and gliding for three. */
+    private static final double LAG = 0.15;
 
     private final int first;
     private final int second;
@@ -143,8 +146,8 @@ public final class Wipe {
                 ball.off();
                 return;
             }
-            boolean going = w.going();
-            double part = Math.max(0, Math.min(1, going ? (w.t - w.leaves) / w.off : w.t / w.over));
+            boolean going = !w.shut(); // its end waits at the near edge a moment before it sets out: so all of it glides alike
+            double part = Math.max(0, Math.min(1, 1e-9 + (going ? (w.t - w.leaves) / w.off : w.t / w.over)));
             int[] rgb = {w.rim, w.second, w.first};
             double line = 0;
             for (int i = 0; i < COLOURS; i++) { // the first colour comes last and goes first
@@ -152,22 +155,24 @@ public final class Wipe {
                 line = Math.min(RIGHT, LEFT + Math.max(0, part * (RIGHT - LEFT + (COLOURS - 1) * STRIPE) - (COLOURS - 1) * STRIPE + ahead));
                 band(i, line, going, rgb[i]);
             }
-            double head = going ? RIGHT : line - LEAN / 2 - 0.1;
-            double tail = going ? line + LEAN / 2 + 0.1 : LEFT;
+            double head = going ? RIGHT : Math.max(LEFT, line - LEAN / 2 - 0.1);
+            double tail = going ? Math.min(RIGHT, line + Math.min(LEAN / 2 + 0.1, line - LEFT)) : LEFT;
             head = part >= 1 && !going ? RIGHT : head;
             lay(w, head, tail);
             ball(w, part);
         }
 
         private void band(int i, double line, boolean going, int rgb) {
-            double lean = Math.max(0.01, Math.min(LEAN, 2 * Math.min(line - LEFT, RIGHT - line)));
+            double room = Math.max(0, Math.min(line - LEFT, RIGHT - line));
+            double lean = Math.min(LEAN, 2 * room);
+            double lap = Math.min(0.02, room); // a little under its edge: no gap between the two
             double a = line - lean / 2;
             double b = line + lean / 2;
             Slot o = bands[i];
             o.on = true;
             o.which = 0;
-            o.x = going ? Math.min(RIGHT - 0.01, b - 0.02) : LEFT; // a little under its edge: no gap between the two
-            o.w = Math.max(0.01, (going ? RIGHT : Math.min(RIGHT, a + 0.02)) - o.x);
+            o.x = going ? b - lap : LEFT;
+            o.w = (going ? RIGHT : a + lap) - o.x;
             o.y = LOW;
             o.h = TALL;
             o.deep = DEEP + 2 * i * LAYER;
@@ -185,7 +190,10 @@ public final class Wipe {
             e.look = new Look.Drawn(String.valueOf(going ? FootballArt.WIPE_END : FootballArt.WIPE_FRONT), rgb, FootballArt.WIPE_W, "", 0);
         }
 
-        /** What is on the banner unrolls behind its front, and is folded up before its end. */
+        /**
+         * What is on the banner unrolls behind its front, and is folded up before its end. The words wait in their place until the
+         * front is seen to be past it, so they never lie on the helmet; the small title, until it is there as a whole.
+         */
         private void lay(Wipe w, double head, double tail) {
             int rows = w.words.text().indexOf('\n') < 0 ? 1 : 2;
             double wide = w.words.text().lines().mapToDouble(Fonts::wide).max().orElse(1);
@@ -198,23 +206,33 @@ public final class Wipe {
             helmet.look = w.helmet;
             double points = shell * 40 / (FootballArt.EMBLEM_W / 4.0);
             put(helmet, from, from + shell, middle - FootballArt.EMBLEM_H / 4.0 / 80 * points, points, head, tail);
+            double stripes = (COLOURS - 1) * STRIPE;
+            double seen = LEFT + (w.t - LAG) / w.over * (RIGHT - LEFT + stripes) - stripes - LEAN / 2 - 0.1;
+            double next = from + shell + 0.45;
             words.look = w.words;
-            put(words, from + shell + 0.45, from + shell + 0.45 + wide, middle - high / 2 - 2 / 40.0 * size, size, head, tail);
+            put(words, next, next + wide, middle - high / 2 - 2 / 40.0 * size, size, seen < next ? next : head, tail);
             title.look = w.title;
             double small = 2;
             double half = Fonts.wide(TITLE) / 80 * small;
             put(title, Lens.WIDE / 2 - half, Lens.WIDE / 2 + half, 0.95, small, head, tail);
-            if (w.words.text().startsWith("HOMECRAFT")) {
+            if (w.words.text().startsWith("HOMECRAFT") || seen < Lens.WIDE / 2 + half) {
                 title.off();
             }
         }
 
+        /**
+         * What the front has hardly reached rides along with it, with no width: so it unrolls as far behind as all the rest. What
+         * the end has nearly passed folds up, and is gone at the next look.
+         */
         private static void put(Slot o, double from, double to, double foot, double size, double head, double tail) {
             double a = Math.max(from, tail);
             double b = Math.min(to, head);
-            if (b - a < 0.05) {
-                o.off();
-                return;
+            if (b - a < (to - from) / 5) { // a mere sliver
+                if (tail > LEFT && (!o.on || o.w == 0)) {
+                    o.off();
+                    return;
+                }
+                a = b = tail > LEFT ? a : b;
             }
             o.on = true;
             o.which = 0;
@@ -232,7 +250,7 @@ public final class Wipe {
                 return;
             }
             double x = LEFT + 0.35 + part * (RIGHT - LEFT - 0.7);
-            double half = Math.min(BALL, Math.min(x - LEFT, RIGHT - x));
+            double half = Math.min(BALL, Math.min(x - LEFT, RIGHT - x) - 0.35);
             ball.on = true;
             ball.which = 0;
             ball.x = x;

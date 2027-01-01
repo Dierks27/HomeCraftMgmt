@@ -1914,16 +1914,17 @@ A dance or a tea party that everybody has walked away from goes to sleep, and is
 - Right-click to play it (on a controller, the left trigger). Your unicorn comes galloping, whinnies and lowers its head. Right-click it to ride. The very first time it comes by itself, soon after you are home.
 - Indoors or in a cave it waits outside, and a glittering trail leads you to it. If there is no way out close by, a picture says to go outside.
 - In the castle, the Clubhouse and the games it can't come: a picture shows it waiting at home.
-- **Goodbye:** play it while your unicorn stands beside you and nobody sits on it. It bows, trots off and is gone with a twinkle. Play again and it comes back. It doesn't come back by itself.
-- With the flute in your hand a picture shows what it does now: the unicorn (it comes) or a waving hand (goodbye). In the first five seconds after it came, and when you play again and again without a pause, it only answers and stays.
+- **Goodbye:** stand still beside your unicorn and turn away from it, with the flute in your hand. A waving hand comes up over the hot bar. Play now: it bows, trots off and is gone with a twinkle. Play again and it comes back. It doesn't come back by itself.
+- Without the waving hand it never goes: not while you look at it, walk or ride, not in the first five seconds after it came or you got off, and not when you play again and again. It only answers and stays.
+- A click with the flute at the unicorn, or a little beside it, gets on.
 
 ### Looking after your unicorn
 
 - Nothing ever really hurts it, and it comes with all ten hearts.
-- **Be its doctor.** Now and then, after a long ride, it is hungry or has a little ouch. Three hearts are down and a bubble over it shows a carrot and an apple, or a plaster and a potion. Give it something from the list below (on its back: click with it in your hand) and it is well again, and shows it. With nobody to help it is well by itself after ten minutes. It happens an hour apart at the least.
-- Right-click it with an apple, a carrot, sugar, wheat, hay, a golden apple or a golden carrot and it eats. Hearts, sparkles, a happy whinny, and it puts its nose down to you. After four bites in a minute it has had enough, and the next click gets on.
+- **Be its doctor.** Now and then, after a long ride, it is hungry or has a little ouch. Three hearts are down and a bubble over it shows a carrot and an apple, or a plaster and a potion. Give it something from the list below (on its back: click with it in your hand) and it is well again, and shows it. With nobody to help it is well by itself after ten minutes; sending it away is no cure. It happens an hour apart at the least.
+- Right-click it with an apple, a carrot, sugar, wheat, hay, a golden apple or a golden carrot and it eats. Hearts, sparkles, a happy whinny, and it puts its nose down to you. One press gives it one thing; hold the button as long as you like. After four in a minute it has had enough, and the next click gets on.
 - A potion of healing or regeneration works too: right-click it with the bottle, or splash it nearby.
-- An enchanted golden apple is too precious: it only licks it, and you keep it.
+- A potion or something golden is precious: while it is well it takes one in a minute, and only licks the next, and you keep it. An enchanted golden apple it only ever licks.
 - Everybody can look after everybody's unicorn. Somebody else's is stroked with empty hands; your own you stroke by sneaking and clicking.
 
 ### The unicorn's wings
@@ -1943,7 +1944,7 @@ A dance or a tea party that everybody has walked away from goes to sleep, and is
 - Point and right-click to cast the chosen spell. **F** (swap hands) opens the spell wheel, all pictures: tap one to choose it.
 - There are 14 spells. Sparkle, Bubbles and Dance are known from the start; the Spell School (the purple book in the wheel) teaches the other 11, each for a small task shown in pictures.
 - **Dance** (the picture of the chick on one leg): point at an animal and it dances for about 16 seconds, to one of seven short silly tunes. It turns round to you first. Every kind has 17 to 25 moves of its own, the little ones too, and each cast mixes a new dance out of them, so no two are alike; keep the button down and it dances on and on; about one in ten has a surprise in it (a chick that says moo, a pig that floats). Several at once keep time with each other, and now and then all do the same move together. Then it is an ordinary animal again, on its own spot. Nothing about it can hurt an animal.
-- **Bubbles** wash spells off. Point at (or nearly at) a Rainbow Sheep, a dancing animal, somebody tiny or giant: foam, the magic runs down into a puddle, and they are as they were. Point at nobody and you wash yourself. Flowers from Bloom fold up, and the wand's snow melts where no angel lies. Dyed unicorn wings stay.
+- **Bubbles** wash spells off. Point at (or nearly at) a Rainbow Sheep, a dancing animal, somebody tiny or giant: foam, the magic runs down into a puddle, and they are as they were. Point at nobody, and at no flowers, and you wash yourself. Flowers from Bloom fold up, and the wand's snow melts where no angel lies. Dyed unicorn wings stay.
 - With Dance on the wand a click on your own horse makes it dance. To ride, take another hot bar slot, then click the horse.
 
 ### For the grown-up who runs it

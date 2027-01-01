@@ -7,9 +7,9 @@ package com.dierks.homecraft.unicorn;
  */
 final class UnicornCare {
 
-    /** It chews this long on a bite, and drinks this long (ticks): a held button feeds it no faster. */
+    /** It chews this long on a bite, and drinks this long (ticks). */
     static final int CHEWS = 30;
-    /** This many bites in so many ticks are enough for it: more isn't taken, and a click gets on it again. */
+    /** So much in so many ticks is enough for it: more isn't taken, and a click gets on it again. */
     static final int ENOUGH = 4;
     static final int LATELY = 20 * 60;
 
@@ -22,12 +22,10 @@ final class UnicornCare {
         POTION,
         /** Anything a horse eats. */
         FOOD,
+        /** The same made with gold. */
+        GOLD,
         /** An enchanted golden apple: nobody can make another one, so it is only licked. */
-        TOO_GOOD;
-
-        boolean used() {
-            return this != TOO_GOOD;
-        }
+        TOO_GOOD
     }
 
     /**
@@ -39,8 +37,8 @@ final class UnicornCare {
     static Treat treat(String material, boolean plain, boolean heals) {
         return switch (material) {
             case "POTION", "SPLASH_POTION", "LINGERING_POTION" -> plain && heals ? Treat.POTION : null;
-            case "APPLE", "CARROT", "GOLDEN_APPLE", "GOLDEN_CARROT", "SUGAR", "WHEAT", "HAY_BLOCK" ->
-                    plain ? Treat.FOOD : null;
+            case "APPLE", "CARROT", "SUGAR", "WHEAT", "HAY_BLOCK" -> plain ? Treat.FOOD : null;
+            case "GOLDEN_APPLE", "GOLDEN_CARROT" -> plain ? Treat.GOLD : null;
             case "ENCHANTED_GOLDEN_APPLE" -> plain ? Treat.TOO_GOOD : null;
             default -> null;
         };
@@ -49,6 +47,8 @@ final class UnicornCare {
     /** What it does with what is held out. */
     enum Bite {
         TAKES,
+        /** It licks it and is as happy, and nothing is used. */
+        LICKS,
         /** It has its mouth full: nothing happens, and nothing is used. */
         CHEWS,
         /** It has had enough: nothing is used, and the click is one like any other. */
@@ -56,16 +56,26 @@ final class UnicornCare {
     }
 
     /**
-     * What it does with {@code treat}. A potion it takes however much it has eaten: it is medicine.
+     * What it does with {@code treat}. While it needs its doctor it takes whatever helps. One that is well takes one costly
+     * thing in a while, and only licks the next.
      *
+     * @param needs it needs something
      * @param since how long ago it was last given something (ticks)
-     * @param eaten how many bites it has had in the last {@link #LATELY}
+     * @param had   how often it was, in the last {@link #LATELY}
+     * @param dear  it took a potion or something of gold in that time
      */
-    static Bite bite(Treat treat, int since, int eaten) {
+    static Bite bite(Treat treat, boolean needs, int since, int had, boolean dear) {
         if (since < CHEWS) {
             return Bite.CHEWS;
         }
-        return treat == Treat.FOOD && eaten >= ENOUGH ? Bite.FULL : Bite.TAKES;
+        if (!needs && had >= ENOUGH) {
+            return Bite.FULL;
+        }
+        return treat == Treat.TOO_GOOD || !needs && dear && costly(treat) ? Bite.LICKS : Bite.TAKES;
+    }
+
+    static boolean costly(Treat treat) {
+        return treat != Treat.FOOD;
     }
 
     /**

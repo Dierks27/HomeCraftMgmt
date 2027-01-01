@@ -245,6 +245,21 @@ final class UnicornFlutes {
         return saying.containsKey(p.getUniqueId());
     }
 
+    /** Whether it is {@code said}. */
+    boolean says(Player p, Said said) {
+        Saying s = saying.get(p.getUniqueId());
+        return s != null && s.said == said;
+    }
+
+    /** {@code said} stays up as long as this is asked. @return whether it is what {@code p} is being told */
+    boolean stays(Player p, Said said) {
+        if (!says(p, said)) {
+            return false;
+        }
+        saying.get(p.getUniqueId()).left = SAID_FOR;
+        return true;
+    }
+
     /** It is at home, and that is where the flute calls it. */
     void sayAtHome(Player p) {
         String[] words = UnicornRules.No.AT_HOME.words().split("(?<=!) ", 2);

@@ -625,15 +625,16 @@ spell or costume hurts anyone, breaks a block or helps in a game.
   off or go into a game, and doesn't come into the Clubhouse or the Hub.
 - **It can't really be hurt, and likes to be looked after.** It comes with one full row of ten hearts, like yours. Right-click it with an apple, a
   carrot, sugar, wheat, hay, a golden apple or a golden carrot, or with a potion of healing or regeneration (also splashed near it): hearts, sparkles, a
-  happy whinny and its nose. One is used up at a time, and after four bites in a minute it has had enough. An enchanted
-  golden apple is only licked. Anybody may do this to anybody's unicorn; with empty hands other people stroke it, and its own rider does by sneaking.
+  happy whinny and its nose. One press of the button gives it one, and after four in a minute it has had enough. While it is well it takes
+  one potion or golden thing in a minute and only licks the next, and an enchanted golden apple always. Anybody may do this to anybody's unicorn; with empty hands other people stroke it, and its own rider does by sneaking.
 - **Its doctor.** Seldom, after a good quarter of an hour's ride and an hour apart at the least, it is hungry or has a little ouch: three
   hearts are down, and a bubble over it shows a carrot and an apple, or a plaster and a potion. Any of the food or potions above makes
   it well, also from the saddle (click with it in the hand). It never gets worse, comes and carries you as ever, and is well by itself after ten
-  minutes. `unicorn.needs: false` switches this off; `/hcm unicorn hungry|ouch <player>` shows it at once.
-- **Goodbye.** Play the flute while it stands beside you, with nobody on it: it bows, trots off and is gone with a twinkle. Play again and it
-  comes back; by itself it doesn't. It never goes in the first five seconds after it came, nor for somebody who plays over and over.
-  A picture over the hot bar shows what the flute will do now: a waving hand, or the unicorn. (`unicorn.goodbye: false` switches it off.)
+  minutes (sending it away and calling it again is no cure). `unicorn.needs: false` switches this off; `/hcm unicorn hungry|ouch <player>` shows it at once.
+- **Goodbye.** With the flute in your hand stand still beside it and turn away from it. A picture of a waving hand comes up over the hot bar: play
+  now, and it bows, trots off and is gone with a twinkle. Play again and it comes back; by itself it doesn't. Without that picture there is no
+  goodbye: not in the first five seconds after it came or you got off, not while you walk or look at it, and not for somebody who plays over and
+  over. A click at the unicorn, or nearly at it, always gets on. (`unicorn.goodbye: false` switches it off.)
 - **Admins:** `/hcm wand give <player>`, `unlock <player> <spell|all>`, `reset`, `status`; `/hcm wardrobe give|take <player>
   <piece|all>`, `list`, `status`; `/hcm unicorn give|take|hungry|ouch <player>`, `dismiss [player|all]`, `status`. Switches, prices
   and times are under `wand:`, `dressup:` and `unicorn:` in config.yml, added to an existing file by themselves. If the

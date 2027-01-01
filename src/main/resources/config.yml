@@ -3646,7 +3646,7 @@ unicorn:
   needs: true                   # seldom (an hour apart at least, after a good ride) it is hungry or has a little ouch: three of its
                                 # ten hearts down and a bubble over it, until somebody feeds it or it is well by itself
                                 # (false: it is always well)
-  goodbye: true                 # its flute, played while it stands beside them, sends it away (false: it only ever calls it)
+  goodbye: true                 # its flute, played beside it while a waving hand is shown, sends it away (false: it only ever calls it)
   come_distance: 24             # called from further than this (6-128 blocks), it comes running from somewhere nearer
   # It floats. When it falls more than a block or two its wings open and it glides down, steered as on the ground
   # (never up: it can't fly). No fall, fire or lava hurts whoever sits on it, somebody who gets off in the air

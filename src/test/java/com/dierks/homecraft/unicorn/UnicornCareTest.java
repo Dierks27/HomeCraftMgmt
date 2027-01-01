@@ -17,7 +17,7 @@ class UnicornCareTest {
     @Test
     void whatItLikes() {
         for (String food : List.of("APPLE", "CARROT", "GOLDEN_APPLE", "GOLDEN_CARROT", "SUGAR", "WHEAT", "HAY_BLOCK")) {
-            assertEquals(Treat.FOOD, UnicornCare.treat(food, true, false), food);
+            assertEquals(food.startsWith("GOLDEN") ? Treat.GOLD : Treat.FOOD, UnicornCare.treat(food, true, false), food);
             assertNull(UnicornCare.treat(food, false, false), "a prize made on one is no food: " + food);
         }
         for (String bottle : List.of("POTION", "SPLASH_POTION", "LINGERING_POTION")) {
@@ -33,22 +33,38 @@ class UnicornCareTest {
     void oneNobodyCanMakeAgainIsOnlyLicked() {
         Treat t = UnicornCare.treat("ENCHANTED_GOLDEN_APPLE", true, false);
         assertEquals(Treat.TOO_GOOD, t);
-        assertFalse(t.used());
-        assertTrue(Treat.FOOD.used() && Treat.POTION.used());
+        for (boolean needs : new boolean[]{true, false}) {
+            assertEquals(Bite.LICKS, UnicornCare.bite(t, needs, UnicornCare.LATELY, 0, false));
+        }
     }
 
     @Test
-    void aHeldButtonFeedsItNoFasterThanItChews() {
-        assertEquals(Bite.TAKES, UnicornCare.bite(Treat.FOOD, UnicornCare.LATELY, 0));
-        assertEquals(Bite.CHEWS, UnicornCare.bite(Treat.FOOD, 4, 1));
-        assertEquals(Bite.CHEWS, UnicornCare.bite(Treat.POTION, 4, 0));
-        assertEquals(Bite.TAKES, UnicornCare.bite(Treat.FOOD, UnicornCare.CHEWS, 1));
+    void oneThingAtATime() {
+        assertEquals(Bite.TAKES, UnicornCare.bite(Treat.FOOD, false, UnicornCare.LATELY, 0, false));
+        for (Treat t : Treat.values()) {
+            assertEquals(Bite.CHEWS, UnicornCare.bite(t, false, 4, 1, false));
+            assertEquals(Bite.CHEWS, UnicornCare.bite(t, true, 4, 1, false));
+        }
+        assertEquals(Bite.TAKES, UnicornCare.bite(Treat.FOOD, false, UnicornCare.CHEWS, 1, false));
     }
 
     @Test
-    void enoughIsEnoughButForMedicine() {
-        assertEquals(Bite.FULL, UnicornCare.bite(Treat.FOOD, UnicornCare.CHEWS, UnicornCare.ENOUGH));
-        assertEquals(Bite.TAKES, UnicornCare.bite(Treat.POTION, UnicornCare.CHEWS, UnicornCare.ENOUGH));
+    void aWellOneTakesOneCostlyThingAndLicksTheNext() {
+        for (Treat t : new Treat[]{Treat.POTION, Treat.GOLD}) {
+            assertEquals(Bite.TAKES, UnicornCare.bite(t, false, UnicornCare.CHEWS, 1, false));
+            assertEquals(Bite.LICKS, UnicornCare.bite(t, false, UnicornCare.CHEWS, 1, true));
+            assertEquals(Bite.TAKES, UnicornCare.bite(t, true, UnicornCare.CHEWS, 1, true), "but what makes it well helps");
+        }
+        assertEquals(Bite.TAKES, UnicornCare.bite(Treat.FOOD, false, UnicornCare.CHEWS, 1, true), "an apple is an apple");
+    }
+
+    @Test
+    void enoughIsEnoughForAWellOne() {
+        for (Treat t : Treat.values()) {
+            assertEquals(Bite.FULL, UnicornCare.bite(t, false, UnicornCare.CHEWS, UnicornCare.ENOUGH, false), "and a click gets on");
+        }
+        assertEquals(Bite.TAKES, UnicornCare.bite(Treat.FOOD, true, UnicornCare.CHEWS, UnicornCare.ENOUGH, false));
+        assertEquals(Bite.TAKES, UnicornCare.bite(Treat.POTION, true, UnicornCare.CHEWS, UnicornCare.ENOUGH, true));
     }
 
     @Test

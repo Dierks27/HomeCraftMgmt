@@ -6,6 +6,7 @@ import com.dierks.homecraft.unicorn.UnicornRules.Flute;
 import com.dierks.homecraft.unicorn.UnicornRules.FluteTap;
 import com.dierks.homecraft.unicorn.UnicornRules.Follow;
 import com.dierks.homecraft.unicorn.UnicornRules.Hint;
+import com.dierks.homecraft.unicorn.UnicornRules.Look;
 import com.dierks.homecraft.unicorn.UnicornRules.No;
 import org.junit.jupiter.api.Test;
 
@@ -60,21 +61,36 @@ class UnicornRulesTest {
     @Test
     void theFluteSaysGoodbyeOnlyToOneThatStandsThereWithNobodyOnIt() {
         int ages = 20 * 60;
-        assertTrue(UnicornRules.farewell(Call.GREET, false, false, ages, ages));
-        assertFalse(UnicornRules.farewell(Call.GREET, true, false, ages, ages), "it is still on its way, or going");
-        assertFalse(UnicornRules.farewell(Call.GREET, false, true, ages, ages), "somebody sits on it");
-        assertFalse(UnicornRules.farewell(Call.GREET, false, false, 60, ages), "it has only just come");
-        assertFalse(UnicornRules.farewell(Call.GREET, false, false, ages, 30), "she plays and plays: it stays");
+        assertTrue(UnicornRules.farewell(Call.GREET, false, false, Look.AWAY, ages, ages, ages));
+        assertFalse(UnicornRules.farewell(Call.GREET, true, false, Look.AWAY, ages, ages, ages), "it is still on its way, or going");
+        assertFalse(UnicornRules.farewell(Call.GREET, false, true, Look.AWAY, ages, ages, ages), "somebody sits on it");
+        assertFalse(UnicornRules.farewell(Call.GREET, false, false, Look.AWAY, 60, ages, ages), "it has only just come, or she got off");
+        assertFalse(UnicornRules.farewell(Call.GREET, false, false, Look.AWAY, ages, 30, ages), "she plays and plays: it stays");
+        assertFalse(UnicornRules.farewell(Call.GREET, false, false, Look.AWAY, ages, ages, 5), "she walks about with it");
+        assertFalse(UnicornRules.farewell(Call.GREET, false, false, Look.AT_IT, ages, ages, ages), "she wants to get on");
+        assertFalse(UnicornRules.farewell(Call.GREET, false, false, Look.NEAR_IT, ages, ages, ages), "she missed it");
         for (Call c : Call.values()) {
-            assertEquals(c == Call.GREET, UnicornRules.farewell(c, false, false, ages, ages), c.toString());
+            assertEquals(c == Call.GREET, UnicornRules.farewell(c, false, false, Look.AWAY, ages, ages, ages), c.toString());
         }
+    }
+
+    /** A click beside it gets on as one at it does, and whoever has it before them never sends it off. */
+    @Test
+    void aSmallHandThatMissesItGetsOn() {
+        double wide = 0.7;
+        assertEquals(Look.AT_IT, UnicornRules.look(3, 1, wide));
+        assertEquals(Look.AT_IT, UnicornRules.look(3.1, Math.cos(Math.toRadians(36)), wide), "two blocks beside its middle");
+        assertEquals(Look.NEAR_IT, UnicornRules.look(3.3, Math.cos(Math.toRadians(44)), wide));
+        assertEquals(Look.NEAR_IT, UnicornRules.look(UnicornRules.BESIDE, 1, wide), "out of reach: it only answers");
+        assertEquals(Look.AWAY, UnicornRules.look(3, Math.cos(Math.toRadians(50)), wide));
+        assertEquals(Look.AWAY, UnicornRules.look(1, -1, wide), "it stands behind her");
     }
 
     /** However she hammers on the flute, from before it came until long after, it never goes by that. */
     @Test
     void aChildWhoPlaysAllTheTimeNeverSendsItAway() {
         for (int here = 0; here < 20 * 60; here += FluteTune.TICKS) {
-            assertFalse(UnicornRules.farewell(Call.GREET, false, false, here, FluteTune.TICKS));
+            assertFalse(UnicornRules.farewell(Call.GREET, false, false, Look.AWAY, here, FluteTune.TICKS, here));
         }
     }
 

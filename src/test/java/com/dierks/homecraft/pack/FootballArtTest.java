@@ -72,7 +72,7 @@ class FootballArtTest {
         for (FootballArt.Coat coat : FootballArt.Coat.values()) {
             assertTrue(letters.contains((int) FootballArt.emblem(coat, false)) && letters.contains((int) FootballArt.emblem(coat, true)));
         }
-        for (char c : new char[]{FootballArt.EMBLEM_BACK, FootballArt.timeouts(0, 3), FootballArt.timeouts(3, 3), FootballArt.timeouts(2, 2), FootballArt.HAS_BALL, FootballArt.SHADOW, FootballArt.RING, FootballArt.GOAL_LEFT, FootballArt.GOAL_RIGHT, FootballArt.ball(0), FootballArt.ball(-3), FootballArt.HELD, FootballArt.trail(9), FootballArt.MARKER,
+        for (char c : new char[]{FootballArt.WIPE_FRONT, FootballArt.WIPE_END, FootballArt.WIPE_BALL, FootballArt.EMBLEM_BACK, FootballArt.timeouts(0, 3), FootballArt.timeouts(3, 3), FootballArt.timeouts(2, 2), FootballArt.HAS_BALL, FootballArt.SHADOW, FootballArt.RING, FootballArt.GOAL_LEFT, FootballArt.GOAL_RIGHT, FootballArt.ball(0), FootballArt.ball(-3), FootballArt.HELD, FootballArt.trail(9), FootballArt.MARKER,
                 FootballArt.flag(3, true), FootballArt.falling(true, 15), FootballArt.fallingLow(true, 15), FootballArt.falling(false, 3), FootballArt.fallingLow(false, 3),
                 FootballArt.fans(3, true), FootballArt.BENCH_CLOSE, FootballArt.BENCH_EMPTY, FootballArt.bench(5, FootballArt.Ink.HELMET, 2), FootballArt.bench(74, FootballArt.Ink.FIXED, 0), FootballArt.referee(FootballArt.Pose.CROSS, 15)}) {
             assertTrue(letters.contains((int) c));

@@ -414,6 +414,15 @@ public final class FootballArt {
     /** The ball beside the team that has it: with a light rim, to be seen on any team's colour. */
     public static final char HAS_BALL = (char) (LIGHTS + 7);
 
+    /** The slanted front and end of the banner round an instant replay, and the big ball before it ({@link WipeArt}). */
+    public static final char WIPE_FRONT = '\uE7D0';
+    public static final char WIPE_END = '\uE7D1';
+    public static final char WIPE_BALL = '\uE7D2';
+    /** How wide and high an edge is in letter points, and the ball either way; that one stands round its middle. */
+    public static final double WIPE_W = WipeArt.EDGE_W / 2.0;
+    public static final double WIPE_H = WipeArt.EDGE_H / 2.0;
+    public static final double WIPE_BALL_W = WipeArt.BALL / 2.0;
+
     // ---- the pack ----------------------------------------------------------------------------------------------------
 
     private static volatile Map<String, byte[]> painted;
@@ -487,6 +496,10 @@ public final class FootballArt {
         provider(font, "emblem", EMBLEM_H / FINE, EMBLEM_H / FINE, EMBLEMS, 8, 1);
         out.put(texturePath("lights"), DressArt.png(lights(), LIGHTS_W * 8, LIGHTS_H));
         provider(font, "lights", LIGHTS_H / 2, LIGHTS_H / 2, LIGHTS, 8, 1);
+        out.put(texturePath("wipe"), DressArt.png(whole(WipeArt.edges(), WipeArt.EDGE_W * 2, WipeArt.EDGE_W, WipeArt.EDGE_H), WipeArt.EDGE_W * 2, WipeArt.EDGE_H));
+        provider(font, "wipe", WipeArt.EDGE_H / 2, WipeArt.EDGE_H / 2, WIPE_FRONT, 2, 1);
+        out.put(texturePath("big_one"), DressArt.png(whole(WipeArt.ball(), WipeArt.BALL, WipeArt.BALL, WipeArt.BALL), WipeArt.BALL, WipeArt.BALL));
+        provider(font, "big_one", WipeArt.BALL / 4, WipeArt.BALL / 2, WIPE_BALL, 1, 1);
         font.append("{\"type\":\"space\",\"advances\":{\"").append(CLOSE)
                 .append("\":-1,\"").append(EMPTY_YARD).append("\":").append(YARD / 2)
                 .append(",\"").append(BACK_TEN).append("\":").append(-10 * YARD / 2)

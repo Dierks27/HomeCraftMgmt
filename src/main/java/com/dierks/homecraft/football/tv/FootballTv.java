@@ -131,6 +131,9 @@ public final class FootballTv implements Deck {
     /** Of a game that goes on by itself: the scene the loudspeaker knows of, and whether it knows that nobody plays now. */
     private Show told;
     private boolean rests;
+    /** The banner it has heard coming, and whether it has heard it go. */
+    private Wipe swept;
+    private boolean gone;
 
     /**
      * @param background anything but the main thread
@@ -359,6 +362,7 @@ public final class FootballTv implements Deck {
             picture.empty(false);
             picture.lively(false);
             picture.timeouts(null);
+            picture.wipe(null);
         }
     }
 
@@ -495,6 +499,8 @@ public final class FootballTv implements Deck {
             picture.empty(live.empty());
             picture.lively(true);
             picture.timeouts(live.timeouts());
+            picture.wipe(live.wipe());
+            whoosh(live.wipe());
         } else if (!fresh) {
             at += gone;
             if (at > ready.show().length() + (rests() ? BREAK : REST)) {
@@ -544,6 +550,18 @@ public final class FootballTv implements Deck {
             double at = sounds.begins(tape, index, now, from, 1);
             live.hold(now.snapAt() > from ? from - at : 0); // an extra point alone, or a break, needs no quiet
         }
+    }
+
+    /** It is heard as it comes, and softer as it goes. */
+    private void whoosh(Wipe now) {
+        if (now != null && now != swept) {
+            gone = false;
+            sounds.whoosh(0.7);
+        } else if (now != null && now.going() && !gone) {
+            gone = true;
+            sounds.whoosh(0.45);
+        }
+        swept = now;
     }
 
     /** The game goes on, whether its picture is up or not. */

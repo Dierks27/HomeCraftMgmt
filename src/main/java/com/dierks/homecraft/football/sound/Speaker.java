@@ -223,6 +223,13 @@ public final class Speaker implements Sounds {
     }
 
     @Override
+    public void whoosh(double loud) {
+        if (!testing()) {
+            all(Noise.What.WHOOSH.name, Noise.What.WHOOSH.seconds, loud, 1);
+        }
+    }
+
+    @Override
     public void murmur(double loud) {
         murmur = loud;
     }

@@ -130,6 +130,7 @@ public final class Picture {
     private final Slot badge = slot("badge");
     private final Slot plate = glass("caption plate");
     private final Slot caption = fading("caption");
+    private final Wipe.Pieces banner = new Wipe.Pieces(this::slot);
 
     private final Team home;
     private final Team away;
@@ -168,6 +169,7 @@ public final class Picture {
     private final Frame early = new Frame();
     private Card card;
     private Badge corner;
+    private Wipe wipe;
     private boolean empty;
     private boolean lively;
     private int[] timeouts;
@@ -232,6 +234,11 @@ public final class Picture {
 
     public void badge(Badge now) {
         corner = now;
+    }
+
+    /** What sweeps over the picture into a replay and out of it; null for none. */
+    void wipe(Wipe now) {
+        wipe = now;
     }
 
     /** Nobody is on the field: before the game, in the long break, and when it is over. */
@@ -442,6 +449,7 @@ public final class Picture {
         card();
         badge();
         announcer(t);
+        banner.at(wipe);
     }
 
     /** A moment of the show, and what the one who scored does with the ball after it. */

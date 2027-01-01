@@ -1429,12 +1429,11 @@ public final class UnicornService implements Listener {
         World w = now.getWorld();
         if (settings.trail() && !o.glide.gliding()) { // (in the air it glitters in its wings' colours)
             Location at = now.clone().add(back.clone().multiply(0.9)).add(0, 0.5, 0);
-            int rgb = SPARKLE[rng.nextInt(SPARKLE.length)];
-            w.spawnParticle(Particle.DUST, at, 3, 0.35, 0.3, 0.35, 0, new Particle.DustOptions(Color.fromRGB(rgb),
-                    1.1f));
-            w.spawnParticle(Particle.END_ROD, at, 1, 0.3, 0.25, 0.3, 0.01);
-            if (rng.nextInt(3) == 0) {
-                w.spawnParticle(Particle.WAX_OFF, at, 1, 0.3, 0.3, 0.3, 0);
+            WingColour wings = wardrobe.wings(o.owner);
+            if (wings == WingColour.PEARL) {
+                pastels(w, at);
+            } else {
+                inItsColour(w, at, wings, ticks / 2);
             }
         }
         if (settings.flowers() && ++o.sinceFlower >= 3 && o.flowers.size() < MAX_FLOWERS) {
@@ -1456,6 +1455,34 @@ public final class UnicornService implements Listener {
                 o.flowers.add(d.getUniqueId());
                 o.flowerAge.put(d.getUniqueId(), 0);
             }
+        }
+    }
+
+    /** Behind a unicorn with its first wings: soft pastels and white. */
+    private void pastels(World w, Location at) {
+        int rgb = SPARKLE[rng.nextInt(SPARKLE.length)];
+        w.spawnParticle(Particle.DUST, at, 3, 0.35, 0.3, 0.35, 0, new Particle.DustOptions(Color.fromRGB(rgb), 1.1f));
+        w.spawnParticle(Particle.END_ROD, at, 1, 0.3, 0.25, 0.3, 0.01);
+        if (rng.nextInt(3) == 0) {
+            w.spawnParticle(Particle.WAX_OFF, at, 1, 0.3, 0.3, 0.3, 0);
+        }
+    }
+
+    /**
+     * Behind one with dyed wings: dust in their shades (all that Bedrock sees), glints of them that shine at night too, and
+     * a white one now and then. White lasts longest, so it has to be seldom ({@link WingColour#WHITE_EVERY}).
+     */
+    private void inItsColour(World w, Location at, WingColour wings, int step) {
+        w.spawnParticle(Particle.DUST, at, WingColour.GRAINS, 0.35, 0.3, 0.35, 0,
+                new Particle.DustOptions(Color.fromRGB(wings.grain(step)), WingColour.GRAIN));
+        for (int i = 0; i < WingColour.GLINTS; i++) { // one by one: those of one packet would all float to one point
+            Location from = at.clone().add(rng.nextDouble() * 1.2 - 0.6, rng.nextDouble() - 0.4, rng.nextDouble() * 1.2 - 0.6);
+            Location to = from.clone().add(rng.nextDouble() * 0.6 - 0.3, 0.3, rng.nextDouble() * 0.6 - 0.3);
+            w.spawnParticle(Particle.TRAIL, from, 1, 0, 0, 0, 0, new Particle.Trail(to,
+                    Color.fromRGB(wings.glint(step * WingColour.GLINTS + i)), WingColour.GLINT_TICKS - 8 + rng.nextInt(17)));
+        }
+        if (step % WingColour.WHITE_EVERY == 0) {
+            w.spawnParticle(Particle.END_ROD, at, 1, 0.3, 0.25, 0.3, 0.01);
         }
     }
 

@@ -305,7 +305,7 @@ public final class FootballFeed implements AutoCloseable {
                 a.error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                 Answer<T> old = a.answer;
                 a.answer = old.value() == null
-                        ? new Answer<>(null, Mood.NONE, "The game can't be reached just now. It is tried again by itself.", 0)
+                        ? new Answer<>(null, Mood.NONE, (a.path.startsWith("scoreboard") ? "The games" : "The game") + " can't be reached just now. It is tried again by itself.", 0)
                         : new Answer<>(old.value(), Mood.OLD, "No news from the stadium just now. It is tried again by itself.", old.readAt());
             }
         } finally {

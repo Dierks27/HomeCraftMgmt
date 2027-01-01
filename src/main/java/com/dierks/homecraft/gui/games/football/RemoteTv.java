@@ -42,19 +42,23 @@ public final class RemoteTv extends RemoteScreen {
                     e -> go(new RemoteGames(plugin, game, viewer, remote, 0)));
         } else {
             Consumer<InventoryClickEvent> page = e -> go(new RemoteGame(plugin, game, viewer, () -> new RemoteTv(plugin, game, viewer, remote).open(viewer), remote, t));
-            helmet(9, t, Side.AWAY, page, "&7" + t.title(), "&eClick: kickoff and quarters");
-            helmet(12, t, Side.HOME, page, "&7" + t.title(), "&eClick: kickoff and quarters");
+            boolean soon = t.when() == Tile.When.SOON && s.quarter() == 0;
+            String click = soon ? "&eClick: this game" : "&eClick: kickoff and quarters";
+            helmet(9, t, Side.AWAY, page, "&7" + t.title(), click);
+            helmet(12, t, Side.HOME, page, "&7" + t.title(), click);
             wide(15, 3, 2, state(s, t), page);
-            attempt(27, 1, fixed("five", Material.SPECTRAL_ARROW, "&e5 minutes back", "&7Of the game's clock.",
-                            s.replay() ? "&7It goes on from there." : "&7It goes on from there, and catches up in the breaks."),
-                    () -> deck.back(By.MINUTES, 5));
-            attempt(28, 1, fixed("big", Material.NETHER_STAR, "&eThe last big play", "&7Once more, and on from there.", "&7Again: the one before it."), () -> deck.back(By.BIG, 0));
-            attempt(30, 1, fixed("back", Material.ARROW, "&eA play back"), () -> deck.back(By.PLAY, 0));
-            pause(31);
-            attempt(32, 1, fixed("next", Material.ARROW, "&eNext play", s.live() ? "&7There is none yet: this is live." : "&7At once."), () -> deck.forward(By.PLAY, 0));
-            if (s.rewound()) {
-                attempt(33, 3, s.replay() ? fixed("stopped", Material.YELLOW_CONCRETE, "&6&lGo on", "&7Back to where you were.")
-                        : fixed("live", Material.RED_CONCRETE, "&c&lGo live", "&7Now it is " + s.behind() + " minutes of the game behind."), deck::goLive);
+            if (!soon) { // before the kickoff there is nothing to go to
+                attempt(27, 1, fixed("five", Material.SPECTRAL_ARROW, "&e5 minutes back", "&7Of the game's clock.",
+                                s.replay() ? "&7It goes on from there." : "&7It goes on from there, and catches up in the breaks."),
+                        () -> deck.back(By.MINUTES, 5));
+                attempt(28, 1, fixed("big", Material.NETHER_STAR, "&eThe last big play", "&7Once more, and on from there.", "&7Again: the one before it."), () -> deck.back(By.BIG, 0));
+                attempt(30, 1, fixed("back", Material.ARROW, "&eA play back"), () -> deck.back(By.PLAY, 0));
+                pause(31);
+                attempt(32, 1, fixed("next", Material.ARROW, "&eNext play", s.live() ? "&7There is none yet: this is live." : "&7At once."), () -> deck.forward(By.PLAY, 0));
+                if (s.rewound()) {
+                    attempt(33, 3, s.replay() ? fixed("stopped", Material.YELLOW_CONCRETE, "&6&lGo on", "&7Back to where you were.")
+                            : fixed("live", Material.RED_CONCRETE, "&c&lGo live", "&7Now it is " + s.behind() + " minutes of the game behind."), deck::goLive);
+                }
             }
             int missed = remote.missed();
             if (missed > 0) {
@@ -64,7 +68,9 @@ public final class RemoteTv extends RemoteScreen {
                     return remote.seeMissed();
                 });
             }
-            spoilers(51, t, () -> new RemoteTv(plugin, game, viewer, remote).open(viewer));
+            if (!soon) {
+                spoilers(51, t, () -> new RemoteTv(plugin, game, viewer, remote).open(viewer));
+            }
         }
         Knobs k = remote.knobs();
         button(36, k.on() ? fixed("sound_on", Material.BELL, "&aThe sound is on", "&7Volume " + k.volume() + " of 100", "&eClick: silent")
@@ -82,7 +88,7 @@ public final class RemoteTv extends RemoteScreen {
     }
 
     private ItemStack state(Deck.Status s, Tile t) {
-        String click = "&eClick: kickoff and quarters";
+        String click = t.when() == Tile.When.SOON ? "&eClick: this game" : "&eClick: kickoff and quarters";
         if (s.paused()) {
             return fixed("is_paused", Material.YELLOW_CONCRETE, "&6&lStopped", click);
         }

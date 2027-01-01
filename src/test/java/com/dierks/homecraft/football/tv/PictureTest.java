@@ -587,6 +587,9 @@ class PictureTest {
             assertFalse(slot(soon, none).on(), none);
         }
         assertEquals("Halftime", words(strip(home, away, one(Play.Kind.PERIOD, Side.NONE, 2, "0:00", 0, 0, "Halftime.", 10, 17), null), "down"));
+        assertEquals("Halftime", words(strip(home, away, one(Play.Kind.PERIOD, Side.NONE, 2, "0:00", 0, 0, "Ravens' drive (so far): 5 plays", 10, 17), null), "down"),
+                "whatever there is to read");
+        assertEquals("End of quarter 3", words(strip(home, away, one(Play.Kind.PERIOD, Side.NONE, 3, "0:00", 0, 0, "", 10, 17), null), "down"));
         Picture waits = strip(home, away, one(Play.Kind.NOTE, Side.AWAY, 3, "8:01", 0, 0, "Waiting for the next play...", 10, 17), new int[]{3, 3});
         assertEquals("3rd quarter", words(waits, "down"));
         assertTrue(slot(waits, "has the ball").x() < Picture.WIDE / 2, "whose turn it is stays on the strip");

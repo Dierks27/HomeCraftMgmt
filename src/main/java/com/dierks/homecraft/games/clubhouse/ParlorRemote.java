@@ -185,9 +185,16 @@ final class ParlorRemote implements Remote {
         return told(known, seen, away, home);
     }
 
-    /** @param games null while none is known: then nothing is told */
+    /**
+     * The same two may meet again a week later, and the other screens don't say which of the games they mean: then all of them
+     * that have begun must have been watched.
+     *
+     * @param games null while none is known: then nothing is told
+     */
     static boolean told(List<Tile> games, Seen seen, String away, String home) {
-        return games != null && games.stream().anyMatch(t -> seen.of(t.id()).done() && t.away().is(away) && t.home().is(home));
+        List<Tile> begun = games == null ? List.of() : games.stream().filter(t -> (t.when() == Tile.When.LIVE || t.when() == Tile.When.REPLAY)
+                && t.away().is(away) && t.home().is(home)).toList();
+        return !begun.isEmpty() && begun.stream().allMatch(t -> seen.of(t.id()).done());
     }
 
     /** Nobody waits for a quarter any more. */
@@ -260,6 +267,7 @@ final class ParlorRemote implements Remote {
     @Override
     public void start(Player by, String game, Deck.Start where, String play) {
         football.forget();
+        waiting = null; // nor for a quarter of another game
         if (tv.live() != null && tv.live().tape() != null && game.equals(tv.status().game()) && there(where, play)) {
             by.sendActionBar(Component.empty());
             return;
@@ -365,7 +373,9 @@ final class ParlorRemote implements Remote {
 
     @Override
     public boolean seeMissed() {
-        return missed > 0 && (firstMissed.isEmpty() ? tv.seeMissed() : tv.from(firstMissed));
+        boolean seen = missed > 0 && (firstMissed.isEmpty() ? tv.seeMissed() : tv.from(firstMissed));
+        missed = seen ? 0 : missed; // he sees them now: the button has done its work
+        return seen;
     }
 
     @Override

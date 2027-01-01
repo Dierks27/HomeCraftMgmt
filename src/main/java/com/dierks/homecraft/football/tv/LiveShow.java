@@ -453,7 +453,7 @@ public final class LiveShow {
         }
         leaveTour();
         if (replay) {
-            go(furthest());
+            go(Math.max(0, furthest())); // he may ask before the first play is on
             return true;
         }
         follow.join(BACK);

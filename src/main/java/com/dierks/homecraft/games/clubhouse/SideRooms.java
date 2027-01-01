@@ -776,7 +776,7 @@ final class SideRooms {
         }
         tapAt.put(p.getUniqueId(), now);
         ClubhouseRoom room = club.room();
-        if (room == null) {
+        if (room == null || RaceShow.TAP.equals(tap) && club.remoteOverTable(p)) {
             return;
         }
         switch (tap) {

@@ -5781,6 +5781,7 @@ and from then on it runs by itself**, from before the kickoff to the final whist
   his hand on walking into the Parlor (the bar's first slot; while he leads a party race the sixth or fifth, which are free
   then), and it is gone as he walks out. It is a piece of the Clubhouse's kit, so it can't be dropped, put away, doubled or
   carried home, and nobody else gets one. A click anywhere opens it, and so does a click on the wall with the picture.
+  Over the race table it does too, though the table's tap boxes reach up there; only a click on the table itself is the races'.
   - **Games**: what is on now, then the finished ones of the last days, the newest first, then those to come, twelve painted
     buttons to a page in the teams' colours. A yellow arrow with a line: half watched; a green tick: watched, and not
     only its end. Never a score, nor who won, nor that there was an overtime. A click on a finished game plays it from its
@@ -5791,7 +5792,7 @@ and from then on it runs by itself**, from before the kickoff to the final whist
     television right there. A finished game has the same behind the same button.
   - **This TV**: 5 minutes back, the last big play, a play back, pause, next play, go live, what you missed; the sound, softer,
     louder; Hank as ever, seldom or not at all; on and off. On again means the game that was on last, from where he stopped if
-    he was behind in it by choice, else the one that is on now.
+    he was behind in it by choice, else the one that is on now. Before a game's first play only the sound and Hank are there.
   - **The score ticker and the small TVs of the Parlor** would tell what the remote doesn't: they leave out every NFL game that
     was not watched to its end on the big wall.
   - How far each game was watched is kept for the whole house (`gen.clubhouse.football_seen` in `hcm_meta`, the last 60).

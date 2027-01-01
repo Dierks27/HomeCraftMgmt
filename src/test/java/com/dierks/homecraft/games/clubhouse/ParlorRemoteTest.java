@@ -64,4 +64,17 @@ class ParlorRemoteTest {
         assertTrue(ParlorRemote.told(all, done, "WAS", "CIN"));
         assertFalse(ParlorRemote.told(all, done, "KC", "CIN"));
     }
+
+    /** The last week of the season, and a week later the same two again in the same stadium. */
+    @Test
+    void norOfTheSecondGameOfTheSameTwo() {
+        Seen first = Seen.parse("111::0:1:0:");
+        Tile old = tile("111", Tile.When.REPLAY, "", false);
+        assertTrue(ParlorRemote.told(List.of(old, tile("222", Tile.When.SOON, "", false)), first, "WAS", "CIN"), "that one has no score yet");
+        for (Tile.When when : List.of(Tile.When.LIVE, Tile.When.REPLAY)) {
+            List<Tile> both = List.of(tile("222", when, "", false), old);
+            assertFalse(ParlorRemote.told(both, first, "WAS", "CIN"));
+            assertTrue(ParlorRemote.told(both, Seen.parse("111::0:1:0:;222::0:1:0:"), "WAS", "CIN"));
+        }
+    }
 }

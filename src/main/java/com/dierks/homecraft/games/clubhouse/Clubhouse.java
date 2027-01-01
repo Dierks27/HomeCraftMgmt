@@ -723,6 +723,21 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         new com.dierks.homecraft.gui.games.clubhouse.FeastPotMenu(plugin(), this, p, f).open(p);
     }
 
+    /**
+     * With the remote in the hand a click over the race table means the remote: the table's tap targets are high, and he stands
+     * right in front of them when he walks in. A click on the table itself is the race's.
+     *
+     * @return whether it was the remote's
+     */
+    boolean remoteOverTable(Player p) {
+        if (football == null || raceShow == null || !football.remote().has(p) || raceShow.looksAt(p) || !ParlorRemote.ACTION.equals(
+                com.dierks.homecraft.games.world.KitItems.action(p.getInventory().getItemInMainHand()))) {
+            return false;
+        }
+        football.remote().open(p);
+        return true;
+    }
+
     /** Plan 20: a tap on a hiding place's curtain (the house's or Mouse Town's), or on a toadstool table's bottle or cake. */
     private boolean tappedHere(Player p, org.bukkit.entity.Entity e, boolean hand) {
         return mice != null && mice.tapped(p, e, hand, now()) || hides != null && hides.tapped(p, e, hand, now())

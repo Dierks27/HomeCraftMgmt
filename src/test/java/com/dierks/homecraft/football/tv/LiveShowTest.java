@@ -377,6 +377,7 @@ class LiveShowTest {
         assertTrue(card().startsWith("Halftime") && card().contains("minutes"), card());
         assertTrue(show.empty());
         assertTrue(says().isEmpty() || says().contains("): "), says());
+        assertEquals("PERIOD 2", show.ready().play().kind() + " " + show.ready().play().quarter(), "by this the strip knows it");
         List<String> best = show.tape().plays().stream().filter(p -> p.kind() == Play.Kind.FIELD_GOAL && p.good() || Marks.huge(show.tape(), show.tape().plays().indexOf(p))).map(Play::id).toList();
         aWhile(700);
         for (int i = 0; i < 40 && show.card() == null; i++) {
@@ -719,6 +720,23 @@ class LiveShowTest {
         show.place(place);
         aWhile(3);
         assertEquals(acted().get(acted().indexOf(place) + 1), played.getLast());
+    }
+
+    /** He picks the 1st quarter and wants to go on again before the first play was on. */
+    @Test
+    void goOnBeforeTheFirstPlayIsTheKickoff() {
+        state = "post";
+        rows = 177;
+        show.start(Deck.Start.KICKOFF, "");
+        show.tick(0.05, true);
+        assertEquals(-1, show.furthest(), "nothing was on yet");
+        assertTrue(show.from(acted().getFirst()), "the 1st quarter");
+        assertEquals(-1, show.furthest());
+        assertTrue(show.live());
+        aWhile(5);
+        assertEquals(acted().getFirst(), show.place());
+        aWhile(60);
+        assertFalse(show.rewound(), "and the button goes when that play is over");
     }
 
     // ---- going back ----

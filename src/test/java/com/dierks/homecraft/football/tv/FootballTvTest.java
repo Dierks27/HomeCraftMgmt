@@ -487,6 +487,21 @@ class FootballTvTest {
         assertTrue(said.getFirst().contains("last play of this game"), said.toString());
     }
 
+    /** He puts a game on and walks out before it is there: it waits for him, and nobody is told that anything is wrong. */
+    @Test
+    void whoWalksOutAtOnceIsToldNothing() {
+        tv.watch(ID, ZoneId.of("America/Chicago"), false, "", said::add);
+        for (int i = 0; i < FootballTv.PATIENCE * 2; i++) {
+            tick();
+        }
+        assertEquals(List.of(), said);
+        for (int i = 0; i < FootballTv.PATIENCE + 2; i++) { // he is back, and nothing comes
+            tv.tick(List.of(DAD), () -> NOTHING);
+        }
+        assertEquals(1, said.size());
+        assertTrue(said.getFirst().contains("can't be reached"), said.toString());
+    }
+
     /** What is told is where it really begins. */
     @Test
     void whereAGameBeginsIsTold() {

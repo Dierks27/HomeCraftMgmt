@@ -147,7 +147,10 @@ class FootballFeedTest {
         FootballFeed.Answer<Tape> a = feed.game(ID);
         assertNull(a.value());
         assertEquals(FootballFeed.Mood.NONE, a.mood());
-        assertFalse(a.words().isEmpty());
+        assertTrue(a.words().startsWith("The game can't be reached"), a.words());
+        feed.games();
+        run();
+        assertTrue(feed.games().words().startsWith("The games can't be reached"), feed.games().words());
         answer = "<html>";
         asksIn(61_000);
         assertEquals(FootballFeed.Mood.NONE, feed.game(ID).mood());

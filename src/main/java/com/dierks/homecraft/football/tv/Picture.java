@@ -1251,6 +1251,9 @@ public final class Picture {
 
     /** What is said instead of a down when nobody plays. */
     private String rests() {
+        if (play.kind() == Kind.PERIOD && play.quarter() < 5) { // its own words have made room for what there is to read
+            return play.quarter() == 2 ? "Halftime" : "End of quarter " + play.quarter();
+        }
         Matcher m = RESTS.matcher(play.text() == null ? "" : play.text());
         return m.find() ? m.group(1) : play.quarter() < 5 ? quarter(play.quarter()) + " quarter" : "Overtime";
     }

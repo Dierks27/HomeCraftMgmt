@@ -551,7 +551,7 @@ public final class FootballTv implements Deck {
         live.tick(1 / 20.0, watched);
         Picture.Ready now = live.ready();
         if (now == null) {
-            if (++missing == PATIENCE) {
+            if (watched && ++missing == PATIENCE) { // with nobody there it waits, and nothing is wrong
                 log.warning("Football: game " + game + " can't be reached so far: " + news.trouble());
                 tell.accept("&cThat game can't be reached just now. &7It is tried again by itself.");
             }

@@ -57,7 +57,7 @@ abstract class RemoteScreen extends GameMenu {
     private final boolean draws;
 
     RemoteScreen(HomeCraftManagement plugin, Game game, Player viewer, Runnable back, Remote remote, String part) {
-        super(plugin, game, viewer, back);
+        super(plugin, null, viewer, back); // of no game: a button that fails closes this screen and not the whole Clubhouse
         this.remote = remote;
         this.draws = Menus.draws(plugin, viewer);
         init(54, screenTitle("Remote", part));

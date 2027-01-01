@@ -28,6 +28,7 @@ import org.bukkit.inventory.PlayerInventory;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -229,6 +230,14 @@ final class UnicornFlutes {
         boolean home = atHome(p);
         saying.put(p.getUniqueId(), new Saying(said, before, after, home));
         speak(p, home);
+    }
+
+    /** What {@code p} was being told is no news any more. */
+    void hush(Player p, Said... said) {
+        Saying s = saying.get(p.getUniqueId());
+        if (s != null && List.of(said).contains(s.said)) {
+            saying.remove(p.getUniqueId());
+        }
     }
 
     /** Whether {@code p} is being told something. */

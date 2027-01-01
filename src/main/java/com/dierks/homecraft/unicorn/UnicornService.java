@@ -1976,7 +1976,7 @@ public final class UnicornService implements Listener {
     private void kind(Out o, AbstractHorse h, Player p) {
         o.cared = ticks;
         World w = h.getWorld();
-        Location over = h.getLocation().add(0, h.getHeight() + 0.5, 0);
+        Location over = ridden(h) ? before(h) : h.getLocation().add(0, h.getHeight() + 0.5, 0);
         w.spawnParticle(Particle.HEART, over, 7, 0.55, 0.3, 0.55, 0);
         w.spawnParticle(Particle.HAPPY_VILLAGER, h.getLocation().add(0, 1, 0), 14, 0.8, 0.6, 0.8, 0);
         puff(h.getLocation().add(0, 1.2, 0), 8);
@@ -1999,6 +1999,11 @@ public final class UnicornService implements Listener {
         }
         h.setEatingGrass(true);
         o.nose = ticks + NUZZLES;
+    }
+
+    /** Over its head, a little before it: what is shown there doesn't fill its rider's eyes. */
+    private static Location before(AbstractHorse h) {
+        return h.getLocation().add(h.getLocation().getDirection().setY(0).multiply(2.6)).add(0, h.getHeight() + 0.2, 0);
     }
 
     /** How well it is, over the hot bar: every one of its hearts, red. */
@@ -2147,7 +2152,11 @@ public final class UnicornService implements Listener {
         wellAgain(o, h);
         World w = h.getWorld();
         w.playSound(h.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.6f);
-        twinkle(h.getLocation().add(0, 1.4, 0));
+        twinkle(ridden(h) ? before(h) : h.getLocation().add(0, 1.4, 0));
+        Player owner = Bukkit.getPlayer(o.owner);
+        if (owner != null) {
+            flutes.hush(owner, FluteArt.Said.HUNGRY, FluteArt.Said.OUCH);
+        }
         if (o.wings != null) {
             o.wings.open(LOOK, WingBeat.From.FRONT);
         }

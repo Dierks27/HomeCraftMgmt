@@ -5,7 +5,7 @@
 >
 > **v18.04 changelog (0.88.0-unicorn-doctor):** `UnicornRules`/`UnicornService` know needs (`unicorn.needs`) and the goodbye by flute (`unicorn.goodbye`); `wand/WandWash` with `WashRules` takes every spell off what the bubbles meet (`wand.bubbles_wash`). `WingBeat.FOLDED` lies clear of the saddle; `WingColour.grain` and `glint` colour the trail on the ground.
 >
-> **v18.03 changelog (0.87.0-remote-control):** `games/clubhouse/ParlorRemote` (a piece of the Clubhouse's kit, only in the Parlor), `football/remote` (which games are shown, how far each was watched, the big plays: pure) and `gui/games/football` (the screens), all on top of `football/tv/Deck`; the buttons are painted by `pack/RemoteArt`. `pack/HelmetArt` and the new score strip in `football/tv/Picture`.
+> **v18.03 changelog (0.87.0-remote-control):** `games/clubhouse/ParlorRemote` (a piece of the Clubhouse's kit, only in the Parlor), `football/remote` (which games are shown, how far each was watched, the big plays: pure) and `gui/games/football` (the screens), all on top of `football/tv/Deck`; the buttons are painted by `pack/RemoteArt`. `pack/HelmetArt` and the new score strip in `football/tv/Picture`. `football/tv/Wipe` and `pack/WipeArt`: the banner round an instant replay; `LiveShow` holds the next scene back until it covers the picture.
 >
 > **v18.02 changelog (0.86.0-rewind):** `football/tv/Deck` (the buttons of a TV without a command in them; `FootballTv` implements it) and `Marks` (which plays are big, pure); `LiveShow` starts at any play. The sentence lies on glass (an item model of the pack) over the foot of the picture, which never changes its size.
 >

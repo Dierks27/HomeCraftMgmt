@@ -17,6 +17,7 @@ import com.dierks.homecraft.pack.RemoteArt;
 import com.dierks.homecraft.util.Sounds;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.CustomModelData;
+import io.papermc.paper.datacomponent.item.TooltipDisplay;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Color;
 import org.bukkit.Material;
@@ -207,7 +208,10 @@ abstract class RemoteScreen extends GameMenu {
         int stripe = near(kit.second(), kit.helmet()) ? near(kit.shirt(), kit.helmet()) ? 0xF4F4F4 : kit.shirt() : kit.second();
         ItemStack it = made(side == Side.AWAY ? RemoteArt.HELMET : RemoteArt.HELMET_LEFT, Material.LEATHER_HELMET, List.of(code(team(t, side))),
                 RemoteArt.helmet(ground, Kit.ink(ground), kit.helmet(), stripe), "&f&l" + team(t, side).name(), lore);
-        wide(slot, 3, 2, dyed(it, ground), onClick);
+        it = dyed(it, ground);
+        it.setData(DataComponentTypes.TOOLTIP_DISPLAY, TooltipDisplay.tooltipDisplay().addHiddenComponents(
+                DataComponentTypes.DYED_COLOR, DataComponentTypes.ATTRIBUTE_MODIFIERS).build()); // a button, no armour
+        wide(slot, 3, 2, it, onClick);
     }
 
     private static boolean near(int a, int b) {

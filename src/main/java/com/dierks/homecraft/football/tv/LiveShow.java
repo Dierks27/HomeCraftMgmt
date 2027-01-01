@@ -81,6 +81,10 @@ public final class LiveShow {
     /** In the long break the best of the first half is shown, one play after the other; so long the card stays between two. */
     private static final double CARD = 45;
 
+    /** After so long there is something to read, each line for so long. */
+    private static final double READS = 14;
+    private static final double LINE = 7;
+
     private enum What { PLAY, POINT, WAIT, AGAIN }
 
     /**
@@ -706,8 +710,10 @@ public final class LiveShow {
         double waited = at - (walks ? together() : 4);
         String say;
         Play is = follow.current();
-        if (over > 0 || is == null || is.kind() == Kind.PERIOD && on.what == What.PLAY) {
+        if (is == null) {
             say = "";
+        } else if (over > 0 || is.kind() == Kind.PERIOD && on.what == What.PLAY) {
+            say = tape.state() == Tape.State.OFF || replay && over == 0 ? "" : reading(at, "");
         } else if (at < 4 && !on.notice.isEmpty()) {
             say = on.notice;
         } else if (waited < 0 || replay) {
@@ -715,7 +721,8 @@ public final class LiveShow {
         } else {
             String until = old && news.now() - news.read() > 30_000 ? oldWords : delayed() ? "The game is delayed. It goes on by itself here."
                     : is.td() != Side.NONE && is.xp() == Play.Extra.NONE ? "Waiting for the extra point..." : "Waiting for the next play...";
-            say = is.kind() == Kind.TIMEOUT || is.kind() == Kind.PERIOD ? is.text() + " " + until : until;
+            until = is.kind() == Kind.TIMEOUT || is.kind() == Kind.PERIOD ? is.text() + " " + until : until;
+            say = until.endsWith("next play...") ? reading(waited, until) : until;
         }
         Kind kind = on.what == What.PLAY ? on.play.kind() : waited > WAVE_EVERY / 2 && waited % WAVE_EVERY < WAVE_FOR ? Kind.TIMEOUT : Kind.NOTE;
         if (!say.equals(p.text()) || kind != p.kind()) {
@@ -723,6 +730,24 @@ public final class LiveShow {
                     Side.NONE, Play.Extra.NONE, List.of(), say, p.homeScore(), p.awayScore()));
         }
     }
+
+    /** In a long break there is something to read now and then, one line after the other. */
+    private String reading(double waited, String until) {
+        if (waited < READS) {
+            return until;
+        }
+        String key = place() + " " + tape.plays().size();
+        if (!key.equals(readKey)) {
+            readKey = key;
+            reads = new ArrayList<>(SoFar.lines(tape, index(), over == 0));
+            reads.add("");
+        }
+        String line = reads.get((int) ((waited - READS) / LINE) % reads.size());
+        return line.isEmpty() ? until : line;
+    }
+
+    private String readKey = "";
+    private List<String> reads = List.of();
 
     private boolean delayed() {
         String d = tape.detail().toLowerCase(Locale.ROOT);

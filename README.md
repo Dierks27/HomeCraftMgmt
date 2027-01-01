@@ -5773,7 +5773,9 @@ all there is to type.
   shown once more in slow motion when there is a break anyway, with INSTANT REPLAY in the corner.
 - **It may fall behind, and nothing is hurried or left out then**: the breaks of the real game catch up. The feed itself is
   about a minute behind the stadium. Halftime is a big card with the score and about how long it still lasts, and in between
-  the best plays of the first half, one after the other.
+  the best plays of the first half, one after the other. In any longer break there is something to read: the
+  drive so far, and who has thrown, run and caught the most (`football/tv/SoFar`, counted from the plays that were shown; now
+  and then a yard beside the official book).
 - **The officials.** A play reworded, taken back or put in, a flag that turns out to be a play, an extra point that comes
   later: the place is found by the play's id, the score is put right and "Changed by the officials" is said.
 - **When the internet is away** they wait, it says so, and all plays of that time are shown after it. After the final whistle

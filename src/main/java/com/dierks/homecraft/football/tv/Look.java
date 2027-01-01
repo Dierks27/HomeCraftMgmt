@@ -40,6 +40,24 @@ public sealed interface Look {
         }
     }
 
+    /** A team's helmet on the score strip, each coat in its colour ({@link FootballArt#emblem}); {@code left}: looking left. */
+    record Emblem(int rim, int shell, int stripe, int bars, boolean left) implements Look {
+
+        List<Part> parts() {
+            List<Part> out = new ArrayList<>();
+            for (FootballArt.Coat coat : FootballArt.Coat.values()) {
+                int rgb = switch (coat) {
+                    case RIM -> rim;
+                    case SHELL -> shell;
+                    case STRIPE -> stripe;
+                    case BARS -> bars;
+                };
+                out.add(new Part((out.isEmpty() ? "" : String.valueOf(FootballArt.EMBLEM_BACK)) + FootballArt.emblem(coat, left), rgb, false));
+            }
+            return out;
+        }
+    }
+
     private static int colour(FootballArt.Ink ink, Kit kit, int shade) {
         return switch (ink) {
             case SHADOW -> shade;

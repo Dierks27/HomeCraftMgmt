@@ -16,6 +16,8 @@ import com.dierks.homecraft.pack.FootballArt.Pose;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The television picture of one play: what is where on the screen at any moment of its {@link Show}, as a broadcast shows it
@@ -54,6 +56,7 @@ public final class Picture {
     private static final int SOFT = 0xF4E27A;
     private static final int DARK = 0x14171C;
     private static final int PANEL = 0x23282F;
+    private static final int GREY = 0xC9D2DC;
 
     private static final int STRIPES = 8;
     private static final int LINES = 15;
@@ -108,10 +111,11 @@ public final class Picture {
 
     private final Slot strip = slot("strip");
     private final Slot[] sides = slots("side", 2);
+    private final Slot[] helmets = slots("helmet", 2);
     private final Slot[] names = slots("side name", 2);
     private final Slot[] scores = slots("score", 2);
     private final Slot[] lights = slots("timeouts left", 2);
-    private final Slot[] has = slots("has the ball", 2);
+    private final Slot has = slot("has the ball");
     private final Slot clock = slot("clock");
     private final Slot downPlate = slot("down plate");
     private final Slot down = slot("down");
@@ -240,7 +244,7 @@ public final class Picture {
         lively = now;
     }
 
-    /** How many timeouts the home team and the visitors have left, a little light for each; null: not told. */
+    /** How many timeouts the home team and the visitors have left, a round light for each; null: not told, and no lights. */
     public void timeouts(int[] left) {
         timeouts = left;
     }
@@ -1154,34 +1158,101 @@ public final class Picture {
         return at;
     }
 
+    /** Where a team's ground begins, counted from its edge of the screen, and where it ends; between the two the clock. */
+    private static final double SIDE = 0.1;
+    private static final double INNER = 4;
+    /** Where its name and what stands under it begins, and how wide the name may be. */
+    private static final double NAME = 1.03;
+    private static final double NAME_WIDE = 1.95;
+    /** The ball's spot is written so much smaller than the down. */
+    private static final double SMALLER = 0.88;
+
+    /** As on TV: the visitors left, the hosts right, their helmets face to face, the clock and the down between them. */
     private void strip(double t) {
         plain(strip, -0.02, WIDE + 0.02, -0.02, STRIP, BAND, DARK, 0);
-        double y0 = 0.09;
-        double y1 = STRIP - 0.06;
+        double y0 = 0.07;
+        double y1 = STRIP - 0.05;
+        double middle = (y0 + y1) / 2;
+        double low = y0 + 0.155; // the row under the names
+        // while they wait for the next play it is whoever they come together for
+        Side holds = play.kind().acted() || play.quarter() > 0 && (play.kind() == Kind.NOTE || play.kind() == Kind.TIMEOUT)
+                ? having[(int) Math.max(0, Math.min(having.length - 1, t / STEP))] : Side.NONE;
+        has.off();
         for (int i = 0; i < 2; i++) {
             Team team = i == 0 ? away : home;
             Side side = i == 0 ? Side.AWAY : Side.HOME;
+            Kit kit = i == 0 ? visitors : homeKit;
             int rgb = i == 0 ? Kit.strip(visitors, homeKit) : homeKit.shirt();
             int ink = Kit.ink(rgb);
-            double x0 = 0.1 + i * 3.05;
-            plain(sides[i], x0, x0 + 2.97, y0, y1, BAND + LAYER, rgb, 0);
+            plain(sides[i], i == 0 ? SIDE : WIDE - INNER, i == 0 ? INNER : WIDE - SIDE, y0, y1, BAND + LAYER, rgb, 0);
+            paint(helmets[i], from(i, 0.55), middle, 4.6, FootballArt.EMBLEM_H / 4.0, emblem(kit, ink, i == 1));
+            int left = timeouts == null ? -1 : timeouts[1 - i];
             String name = team.name().toUpperCase(java.util.Locale.ROOT);
-            double size = Math.min(1.5, 1.7 * 40 / Fonts.wide(name));
-            write(names[i], x0 + 0.3 + 0.88, (y0 + y1) / 2, size, new Look.Words(name, ink, 0, false));
-            write(scores[i], x0 + 2.55, (y0 + y1) / 2, 2.3, new Look.Words(String.valueOf(score(side, t)), ink, 0, false));
-            int left = timeouts == null ? 0 : timeouts[1 - i];
-            write(lights[i], x0 + 0.3 + 0.88, y0 + 0.19, 1.25, new Look.Words(String.join(" ", java.util.Collections.nCopies(left, "_")), ink, 0, false));
-            lights[i].on = left > 0;
-            write(has[i], x0 + 0.17, (y0 + y1) / 2, 1.1, new Look.Words("\u25B6", ink, 0, false));
-            has[i].on = having[(int) Math.max(0, Math.min(having.length - 1, t / STEP))] == side && play.kind().acted();
+            double size = Math.min(1.5, NAME_WIDE * 40 / Fonts.wide(name));
+            write(names[i], from(i, NAME + Fonts.wide(name) * size / 80), left < 0 && holds == Side.NONE ? middle : y0 + 0.43, size, new Look.Words(name, ink, 0, false));
+            write(scores[i], from(i, 3.48), middle, 2.7, new Look.Words(String.valueOf(score(side, t)), ink, 0, false));
+            int of = play.quarter() > 4 ? 2 : 3;
+            paint(lights[i], from(i, NAME + FootballArt.LIGHTS_W / 160.0 * 1.15), low, 1.15, FootballArt.LIGHTS_H / 2.0, new Look.Drawn(String.valueOf(FootballArt.timeouts(left, of)),
+                    0xFFFFFF, FootballArt.LIGHTS_W / 2.0, "\u25CF".repeat(Math.max(0, left)), ink));
+            lights[i].on = left >= 0;
+            if (holds == side) {
+                paint(has, from(i, 2.05), low, 1.25, FootballArt.LIGHTS_H / 2.0,
+                        new Look.Drawn(String.valueOf(FootballArt.HAS_BALL), 0xFFFFFF, FootballArt.LIGHTS_W / 2.0, i == 0 ? "\u25C0" : "\u25B6", ink));
+                has.which = i;
+            }
         }
-        write(clock, 7.2, (y0 + y1) / 2, 1.5, new Look.Words((play.quarter() < 1 ? "" : (play.quarter() < 5 ? "Q" + play.quarter() : quarter(play.quarter())) + "  ") + play.clock(), 0xFFFFFF, 0, false));
+        if (play.quarter() < 1) { // "Soon", "Final"
+            write(clock, WIDE / 2, middle, 2, new Look.Words(play.clock(), 0xFFFFFF, 0, false));
+            downPlate.off();
+            down.off();
+            spot.off();
+            return;
+        }
+        write(clock, WIDE / 2, y0 + 0.475, 1.4, new Look.Words((play.quarter() < 5 ? "Q" + play.quarter() : quarter(play.quarter())) + "  " + play.clock(), 0xFFFFFF, 0, false));
+        plain(downPlate, INNER + 0.06, WIDE - INNER - 0.06, y0, y0 + 0.31, BAND + LAYER, PANEL, 0);
         String said = downs(t);
-        plain(downPlate, 8.22, WIDE - 0.1, y0, y1, BAND + LAYER, said.isEmpty() ? DARK : PANEL, 0);
-        write(down, spot().isEmpty() || extra(t) || made(t) ? 9.56 : 9.1, (y0 + y1) / 2, Math.min(1.5, 1.6 * 40 / Math.max(1, Fonts.wide(said))),
-                new Look.Words(said, YELLOW, 0, false));
-        write(spot, 10.4, (y0 + y1) / 2, 1.0, new Look.Words(spot(), 0xC9D2DC, 0, false));
-        spot.on = !spot().isEmpty() && !said.isEmpty() && !extra(t) && !made(t);
+        int rgb = said.isEmpty() ? GREY : YELLOW;
+        String where = said.isEmpty() || extra(t) || made(t) ? "" : spot();
+        said = said.isEmpty() ? rests() : said;
+        // both together stand in the middle; points at the size of the first
+        double one = Fonts.wide(said);
+        double two = where.isEmpty() ? 0 : 5 + Fonts.wide(where) * SMALLER;
+        double size = Math.min(1.25, 2.72 * 40 / (one + two));
+        write(down, WIDE / 2 - two / 80 * size, y0 + 0.155, size, new Look.Words(said, rgb, 0, false));
+        write(spot, WIDE / 2 + (one + 5) / 80 * size, y0 + 0.155, size * SMALLER, new Look.Words(where, GREY, 0, false));
+        spot.on = !where.isEmpty();
+    }
+
+    /** So far from the visitors' edge of the screen, the left one, or from the hosts'. */
+    private static double from(int team, double x) {
+        return team == 0 ? x : WIDE - x;
+    }
+
+    /** A team's helmet in its own colours, with a rim that is seen on that ground. */
+    static Look.Emblem emblem(Kit kit, int rim, boolean left) {
+        int bars = rim != 0xFFFFFF && Kit.apart(kit.bars(), rim) < Kit.ALIKE ? 0xA0A7AE : kit.bars();
+        return new Look.Emblem(rim, blend(kit.helmet(), 0xFFFFFF, 0.1), kit.stripe(), bars, left);
+    }
+
+    /** A letter of ours on the strip, {@code high} letter points high, round that middle. */
+    private static void paint(Slot o, double x, double middle, double size, double high, Look look) {
+        o.on = true;
+        o.which = 0;
+        o.x = x;
+        o.w = o.h = size;
+        o.y = middle - high / 80 * size;
+        o.deep = BAND + 2 * LAYER;
+        if (!look.equals(o.look)) {
+            o.look = look;
+        }
+    }
+
+    private static final Pattern RESTS = Pattern.compile("^(Timeout|Two-minute warning|Halftime|End of (?:quarter \\d|the half))");
+
+    /** What is said instead of a down when nobody plays. */
+    private String rests() {
+        Matcher m = RESTS.matcher(play.text() == null ? "" : play.text());
+        return m.find() ? m.group(1) : play.quarter() < 5 ? quarter(play.quarter()) + " quarter" : "Overtime";
     }
 
     static String quarter(int q) {

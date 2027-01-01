@@ -211,8 +211,14 @@ class PictureTest {
         boolean farSeen = false;
         boolean line = false;
         boolean out = false;
+        int turned = -1;
         for (double at = kick; at < show.length(); at += 0.01) {
             picture.at(at);
+            if (at > kick + 0.1 && ball.on() && !out && ball.look() instanceof Look.Drawn d) {
+                int turn = d.letters().charAt(0) - FootballArt.ball(0);
+                assertTrue(turned < 0 || at > told || Math.floorMod(turn - turned, FootballArt.BALLS) < 2, what + ": it turns evenly, no jump on its way");
+                turned = turn;
+            }
             Slot goal = goal(picture);
             if (goal == null || !ball.on()) {
                 continue;

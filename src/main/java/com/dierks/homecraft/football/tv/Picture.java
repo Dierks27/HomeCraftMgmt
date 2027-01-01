@@ -1101,13 +1101,12 @@ public final class Picture {
         int turn = 0;
         if (flies) {
             look(t - 0.08, early);
+            // a good kick lies level just when it is behind the near post: it sticks out on both sides of it
+            double good = show.cues().stream().filter(c -> c.what() == Cue.What.GOOD).mapToDouble(c -> c.t() + 0.1).findFirst().orElse(0);
             double dx = sx(frame.ballX) - sx(early.ballX);
             double dy = sy(frame.ballZ, frame.ballY) - sy(early.ballZ, early.ballY);
             // a thrown one flies point first, a kicked or bouncing one turns over and over
-            turn = tumbles(t) ? (int) Math.floor(t * 11) : (int) Math.round(Math.atan2(dy, dx) / Math.PI * FootballArt.BALLS);
-            if (goal && betweenThePosts(frame)) { // just as fast, and lying level behind the near post: it sticks out on both sides of it
-                turn = (int) Math.round((Math.abs(frame.ballX - 50) - 61.5) * 1.15);
-            }
+            turn = tumbles(t) ? (int) Math.floor((t - good) * 11 + 0.5) : (int) Math.round(Math.atan2(dy, dx) / Math.PI * FootballArt.BALLS);
         }
         ball.look = drawn(official ? FootballArt.HELD : FootballArt.ball(turn), FootballArt.BALL / 4.0, "\u25CF", 0xB5652F);
         shadow.x = x;

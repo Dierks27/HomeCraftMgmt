@@ -437,6 +437,28 @@ class LiveShowTest {
         assertEquals(before + 1, played.size());
     }
 
+    /** Whoever waits stands where it goes on: counted over a whole game, against the play that came then. */
+    @Test
+    void theyComeTogetherWhereItGoesOn() {
+        state = "in";
+        rows = 400;
+        aWhile(5);
+        List<Play> all = show.tape().plays();
+        int n = 0;
+        int right = 0;
+        for (int i = 0; i + 1 < all.size(); i++) {
+            Play p = all.get(i);
+            Play next = all.get(i + 1);
+            if (p.kind().acted() && next.kind().acted()) {
+                Play told = LiveShow.waits(p, p, show.tape().home().name(), show.tape().away().name());
+                assertEquals(next.offense(), told.offense(), p.text());
+                n++;
+                right += Math.abs(next.x0() - told.x0()) < 1.5 ? 1 : 0;
+            }
+        }
+        assertTrue(right > 0.94 * n, right + " of " + n);
+    }
+
     @Test
     void whoComesBackAfterAWhileJoinsTheGameAsItIsThen() {
         state = "in";

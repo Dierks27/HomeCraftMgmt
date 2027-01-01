@@ -226,6 +226,8 @@ public final class LiveShow {
         return left;
     }
 
+    private static final Pattern TOUCHBACK = Pattern.compile("touchback to the [A-Z]+ (\\d+)");
+    private static final Pattern FLAG = Pattern.compile("Penalty on the (.+?)(?: \\([^)]*\\))?: [^.,]+, (\\d+) yards?");
     private static final Pattern TIMEOUT = Pattern.compile("^Timeout, (.+?) \\(number (\\d)\\)");
 
     /** The game is over, and so it has been told for a while: nobody needs to take it up again. */
@@ -571,15 +573,16 @@ public final class LiveShow {
                 || from.kind() == Kind.PERIOD && from.quarter() % 2 == 1 && from.quarter() < 5); ) {
             from = tape.plays().get(--i);
         }
-        return waits(from, p);
+        return waits(from, p, tape.home().name(), tape.away().name());
     }
 
     /**
      * Where it will most likely go on after that play, and who has the ball then: only for where they come together.
      *
-     * @param is what is told of meanwhile: that play, or a break after it
+     * @param is   what is told of meanwhile: that play, or a break after it
+     * @param home the home team's name, as the sentences have it
      */
-    static Play waits(Play p, Play is) {
+    static Play waits(Play p, Play is, String home, String away) {
         Side has = p.offense();
         double x = p.x1();
         if (p.kind() == Kind.TIMEOUT || p.kind() == Kind.PERIOD || p.kind() == Kind.NOTE || p.kind() == Kind.END) {
@@ -593,16 +596,24 @@ public final class LiveShow {
         } else if (p.safety()) {
             x = has == Side.HOME ? 20 : 80;
         } else if (p.kind() == Kind.FIELD_GOAL) {
-            has = has.other();
-            x = p.x0();
+            boolean up = has == Side.HOME;
+            has = has.other(); // where it was kicked from, or the twenty
+            x = p.facts().blocked() ? x : up ? Math.min(80, p.x0() - 8) : Math.max(20, p.x0() + 8);
         } else if (p.kind() == Kind.KICKOFF || p.kind() == Kind.PUNT || p.kind() == Kind.INTERCEPTION || p.kind() == Kind.FUMBLE) {
             has = p.recovered() != Side.NONE ? p.recovered() : p.kind() == Kind.FUMBLE && !p.turnover() ? has : has.other();
-            if (x < 0 || x > 100) {
-                double out = p.kind() == Kind.KICKOFF ? 35 : 20;
-                x = x < 0 ? out : 100 - out;
+            Matcher back = TOUCHBACK.matcher(p.text());
+            boolean brief = p.kind() == Kind.KICKOFF && (p.text().contains("short of landing zone")
+                    || p.text().contains("kickoff out of bounds"));
+            if (x < 0 || x > 100 || brief) {
+                double out = brief ? 40 : back.find() ? Integer.parseInt(back.group(1)) : p.kind() == Kind.KICKOFF ? 35 : 20;
+                x = has == Side.HOME ? out : 100 - out;
             }
         } else if (p.down() == 4 && p.kind() != Kind.PENALTY && (x - p.x0()) * has.way() < p.togo()) {
             has = has.other();
+        }
+        Matcher flag = FLAG.matcher(p.text());
+        if (has != Side.NONE && p.td() == Side.NONE && p.kind() != Kind.PENALTY && flag.find()) { // the walk of a flag is not in the play
+            x += (flag.group(1).equals(has == Side.HOME ? home : away) ? -1 : 1) * has.way() * Integer.parseInt(flag.group(2));
         }
         if (Double.isNaN(x)) {
             has = Side.NONE;

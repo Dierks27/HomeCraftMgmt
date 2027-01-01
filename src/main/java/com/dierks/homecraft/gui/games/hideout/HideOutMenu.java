@@ -149,12 +149,15 @@ public final class HideOutMenu extends GameMenu {
         }
         wayOut();
         if (!hide.mayCallOut(viewer)) {
-            if (hide.looks(viewer)) { // the horn is coming: grey, and it counts down
-                big(Menus.count(Menus.icon(Material.GRAY_STAINED_GLASS_PANE, "&7The horn comes soon",
-                        "&7It calls everybody out."), hide.hornIn()), e -> {
-                            hold(ClickHold.SETTLE_MS);
-                            hide.tooSoon(viewer);
-                        });
+            if (hide.looks(viewer)) { // the horn is coming, and counts down
+                Consumer<org.bukkit.event.inventory.InventoryClickEvent> soon = e -> {
+                    hold(ClickHold.SETTLE_MS);
+                    hide.tooSoon(viewer);
+                };
+                String lore = "&7It calls everybody out.";
+                big(Menus.icon(Material.GRAY_CONCRETE, "&7The horn comes soon", lore), soon);
+                set(HideOutLayout.BIG_MIDDLE, Menus.count(Menus.icon(Material.GOAT_HORN, "&7The horn comes soon", lore),
+                        hide.hornIn()), soon);
             }
         } else {
             big(Menus.glint(Menus.icon(Material.GOAT_HORN, HideOutLayout.CALL_OUT, "&7Everybody still hiding comes out."), true),

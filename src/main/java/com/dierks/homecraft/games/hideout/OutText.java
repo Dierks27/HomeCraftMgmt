@@ -29,7 +29,7 @@ public final class OutText {
     static final String SOON = "&7Look a little longer first!";
     static final String RUN = "&eRun and hide!";
     /** For whoever looked, when somebody is still hidden at the end. */
-    static final String LOOK_THERE = "&dLook where they hid!";
+    static final String LOOK_THERE = "&dLook there!";
     static final String FOLLOW = "&7Follow the sparkles!";
 
     /** Behind the clock, once the looking may end: the key that opens the screen with the horn. */

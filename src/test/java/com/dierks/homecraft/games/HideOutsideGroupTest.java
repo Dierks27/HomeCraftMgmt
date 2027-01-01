@@ -128,4 +128,24 @@ class HideOutsideGroupTest {
         at.put(annaF.id, 42.0);
         assertEquals(List.of("Anna"), names(out.awaited(dad)), "she was here since: waited for again");
     }
+
+    private Object call(String name, Object... args) throws Exception {
+        for (java.lang.reflect.Method m : HideOutside.class.getDeclaredMethods()) {
+            if (m.getName().equals(name) && m.getParameterCount() == args.length) {
+                m.setAccessible(true);
+                return m.invoke(out, args);
+            }
+        }
+        throw new NoSuchMethodException(name);
+    }
+
+    @Test
+    void whoHitsAfterARoundCanBeHitAgain() throws Exception {
+        UUID anna = new UUID(0, 9);
+        assertEquals(false, call("spared", anna));
+        call("release", anna, null); // her round is over
+        assertEquals(true, call("spared", anna));
+        call("hits", anna);
+        assertEquals(false, call("spared", anna), "no shield for whoever hits");
+    }
 }

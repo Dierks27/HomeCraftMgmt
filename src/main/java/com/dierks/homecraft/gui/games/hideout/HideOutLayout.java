@@ -38,7 +38,7 @@ public final class HideOutLayout {
     public static final int CLOCK = 22;
     public static final int BACK = 31;
     public static final int WAY_OUT = 45;
-    /** The middle of the big button: the head of whom it waits for. */
+    /** The middle of the big button: the head of whom it waits for, or the horn that is coming. */
     public static final int BIG_MIDDLE = 40;
 
     public static final String CALL_OUT = "&d&lCome out, come out!";

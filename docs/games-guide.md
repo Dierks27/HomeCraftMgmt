@@ -1843,16 +1843,18 @@ Hide and Seek anywhere at home: the garden, the village, the woods, in the house
 - Tap the eye on your wand's wheel. Then tap the big green button.
 - One of us looks. That one covers their eyes and counts. Everybody else runs and hides!
 - See the shimmering wall? The game is inside it.
-- Ready or not, here I come! Did you find somebody? Tap them, or come close.
+- Ready or not, here I come! Did you find somebody? Click on them, or come close.
 - You were found? Then help look for the others!
 - Can't find them? When the horn appears, press F and tap the big horn. Come out, come out!
-- The hiders sparkle at the end: look, that's where they were!
+- Somebody still hidden at the end? Follow the sparkles: look, that's where they were!
+- Stuck in a hole? Press F and tap the compass.
 
 **For the grown-up:**
 
-- **Starting:** the eye in the corner of the Magic Wand's wheel (F with the wand in hand), its picture on Play together (the spyglass), or `/hcm hide`. Everybody in your group who stands near you plays. Alone, a helper hides for you.
-- **The screen:** everything is chosen already. A tap on a head makes that one the looker for a round; otherwise you take turns. The flower, the bush and the tree are a small, a middle and a big playground. The stands are helpers, up to three.
-- **The round:** 30 seconds to hide, then 2, 4 or 6 minutes to look, by the size. After a round the screen comes back, with the next looker glinting.
+- **Starting:** the eye in the corner of the Magic Wand's wheel (F with the wand in hand), its picture on Play together (the spyglass), or `/hcm hide`. Everybody in your group who stands near you plays. Alone, a helper hides for you. When your child taps the eye, you get a big picture with a Go, and that one tap starts the round.
+- **The screen:** everything is chosen already. A tap on a head makes that one the looker for a round; otherwise you take turns. The flower, the bush and the tree are a small, a middle and a big playground. The stands are helpers, up to three. Is the big button yellow, with a head on it? That one is too far away. Tap it to call them, or tap their head above to play without them.
+- **The round:** 30 seconds to hide, then 2, 4 or 6 minutes to look, by the size. After a round the screen comes back, with the next looker glinting. Close it when you have played enough.
+- **F in a round:** who is found, the compass back to where you began, and the red button that stops the round (two taps). For anybody but the leader it is a door, out of this round only.
 - **No peeking:** names, glowing, the locator bar and JourneyMap are off while a round lasts and come back by themselves. Xaero's maps and VoxelMap are not switched, so turn those off yourself.
 - **Safe:** nobody can be hurt, monsters look away, and at night everybody sees. Nothing can be broken, placed or used up. Doors, gates and trapdoors work.
 - **The edge:** nobody can walk through it. Whoever gets over it some other way is put back where they last stood. Going home by a command simply ends the round for that player.

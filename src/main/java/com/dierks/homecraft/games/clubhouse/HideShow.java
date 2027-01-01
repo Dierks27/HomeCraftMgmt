@@ -6,6 +6,7 @@ import com.dierks.homecraft.games.world.WorldEntities;
 import com.dierks.homecraft.util.Text;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -47,6 +48,9 @@ public final class HideShow {
     static final float PICTURE_SIZE = 0.5f;
     /** Eyes are covered for this long at a time (ticks), so a crash leaves nobody blind for longer. */
     static final int BLIND_TICKS = 60;
+
+    /** So many blocks of the way to somebody are shown at once. */
+    private static final int PATH_STEPS = 48;
 
     /** A picture floating in front of one player: the item's entity, and when it goes (ticks). */
     private record Picture(UUID entity, long until) {
@@ -191,17 +195,23 @@ public final class HideShow {
         w.spawnParticle(Particle.TOTEM_OF_UNDYING, l.clone().add(0, 1.2, 0), 8, 0.3, 0.3, 0.3, 0.2);
     }
 
-    /** A way of sparkles for {@code p} alone, from before their feet to somebody's who won: over the ground, not through it. */
+    /** A way of sparkles for {@code p} alone, from before their feet to somebody's who won, along the ground. */
     public void path(Player p, Location from, double[] to, double away) {
-        int steps = (int) Math.min(48, away / 1.1);
-        for (int i = 2; i < steps; i++) {
-            double part = i * 1.1 / away;
+        Particle.DustOptions pink = new Particle.DustOptions(Color.fromRGB(0xFF7AD9), 2.0f);
+        Particle.DustOptions gold = new Particle.DustOptions(Color.fromRGB(0xFFD84A), 2.0f);
+        for (int i = 2; i < Math.min(PATH_STEPS, away); i++) {
+            double part = i / away;
             Location l = new Location(p.getWorld(), from.getX() + (to[0] - from.getX()) * part,
-                    from.getY() + 0.9 + (to[1] - from.getY()) * part, from.getZ() + (to[2] - from.getZ()) * part);
-            for (int up = 0; up < 8 && l.getBlock().getType().isOccluding(); up++) {
+                    from.getY() + (to[1] - from.getY()) * part, from.getZ() + (to[2] - from.getZ()) * part);
+            for (int up = 0; up < 8 && !l.getBlock().isPassable(); up++) {
                 l.add(0, 1, 0);
             }
-            p.spawnParticle(Particle.END_ROD, l, 1, 0.05, 0.05, 0.05, 0.0);
+            for (int down = 0; down < 6 && l.clone().subtract(0, 1, 0).getBlock().isPassable(); down++) {
+                l.subtract(0, 1, 0);
+            }
+            l.setY(l.getBlockY() + 0.7); // over the grass
+            p.spawnParticle(Particle.DUST, l, 3, 0.12, 0.12, 0.12, 0, i % 2 == 0 ? pink : gold);
+            p.spawnParticle(Particle.END_ROD, l, 1, 0.1, 0.2, 0.1, 0.01);
         }
     }
 

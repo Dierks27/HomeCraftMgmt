@@ -1,9 +1,7 @@
 package com.dierks.homecraft.games.clubhouse;
 
 import com.dierks.homecraft.games.NoPush;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
-import org.bukkit.potion.PotionEffectType;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -25,8 +23,9 @@ import java.util.function.Predicate;
  *   spot. A teleport into it is stopped before it happens ({@link #keptOut}).</li>
  *   <li><b>Nothing of whoever is in there shows outside</b>: a name tag is seen through floors and walls, and so is the
  *   bar's glowing drink, so everyone inside is on a team whose name tags are never shown ({@link #TEAM}; as Hide and
- *   Seek's, {@link HideTags}), and stops glowing; and nobody's locator bar shows their dot ({@link LocatorBar}). All end as they leave, quit, or the Clubhouse stops; a crash's
- *   leftovers come off at the start ({@link #start}).</li>
+ *   Seek's, {@link HideTags}), and stops glowing; nobody's locator bar shows their dot; and while somebody is in there, a
+ *   map of anybody outside shows no players ({@link Veil}). All end as they leave, quit, or the Clubhouse stops; a
+ *   crash's leftovers come off at the start ({@link #start}).</li>
  * </ul>
  * What is heard in there goes to those inside alone ({@code GamesService#parlorSound}).
  */
@@ -57,6 +56,27 @@ final class ParlorGuard {
         }
     }
 
+    /** The maps of the others in that world. */
+    interface Others {
+        void noPlayers(Player p);
+
+        void back(UUID id);
+
+        /** Once a second: what was told is told again where it was forgotten. */
+        default void second() {
+        }
+    }
+
+    private static final Others NOBODY = new Others() {
+        @Override
+        public void noPlayers(Player p) {
+        }
+
+        @Override
+        public void back(UUID id) {
+        }
+    };
+
     private final HideTags tags;
     /** Who is on the team now: their name on the scoreboard. */
     private final Map<UUID, String> inside = new HashMap<>();
@@ -68,8 +88,16 @@ final class ParlorGuard {
     private final Consumer<Player> unseen;
     /** The dot of a player who left is back on the locator bar. */
     private final Consumer<UUID> seenAgain;
+    private final Others others;
+    /** Whose map shows no players now. */
+    private final Set<UUID> noPlayers = new HashSet<>();
 
     ParlorGuard(HideTags tags, Predicate<UUID> visitor, Consumer<Player> unseen, Consumer<UUID> seenAgain) {
+        this(tags, visitor, unseen, seenAgain, NOBODY);
+    }
+
+    ParlorGuard(HideTags tags, Predicate<UUID> visitor, Consumer<Player> unseen, Consumer<UUID> seenAgain, Others others) {
+        this.others = others;
         this.tags = tags;
         this.visitor = visitor;
         this.unseen = unseen;
@@ -78,10 +106,23 @@ final class ParlorGuard {
 
     /** The server's own: over the main scoreboard. */
     static ParlorGuard live(Predicate<UUID> visitor) {
-        return new ParlorGuard(HideTags.live(TEAM), visitor, p -> {
-            p.removePotionEffect(PotionEffectType.GLOWING);
-            LocatorBar.off(p, LocatorBar.PARLOR);
-        }, id -> LocatorBar.on(Bukkit.getPlayer(id), LocatorBar.PARLOR));
+        Veil veil = Veil.live(TEAM, LocatorBar.PARLOR);
+        return new ParlorGuard(veil.tags(), visitor, veil::cloak, veil::uncloak, new Others() {
+            @Override
+            public void noPlayers(Player p) {
+                veil.maps(p, Veil.Maps.NO_PLAYERS);
+            }
+
+            @Override
+            public void back(UUID id) {
+                veil.mapsBack(id);
+            }
+
+            @Override
+            public void second() {
+                veil.second();
+            }
+        });
     }
 
     /** Whether a player may be in the Parlor: both permissions. */
@@ -96,8 +137,7 @@ final class ParlorGuard {
 
     /** The team is emptied (it survives a crash). Returns how many were still on it. */
     int start() {
-        inside.clear();
-        offBar.clear();
+        stop();
         return tags.clearAll();
     }
 
@@ -127,7 +167,27 @@ final class ParlorGuard {
                 left(id);
             }
         }
+        maps(players, in);
         return in;
+    }
+
+    /** While somebody is in there, no map of anybody else in that world shows a player. */
+    private void maps(Collection<? extends Player> players, List<UUID> in) {
+        Set<UUID> now = new HashSet<>();
+        for (Player p : in.isEmpty() ? List.<Player>of() : players) {
+            if (!in.contains(p.getUniqueId())) {
+                now.add(p.getUniqueId());
+                others.noPlayers(p);
+            }
+        }
+        for (UUID id : noPlayers) {
+            if (!now.contains(id)) {
+                others.back(id);
+            }
+        }
+        noPlayers.clear();
+        noPlayers.addAll(now);
+        others.second();
     }
 
     /** Everyone something is hidden of now. */
@@ -146,7 +206,8 @@ final class ParlorGuard {
 
     /** {@code entry}'s name tag is hidden from here on (unless Hide and Seek hides it already: it is that team's). */
     void tagOff(UUID id, String entry) {
-        if (!inside.containsKey(id) && !HideTags.TEAM.equals(tags.teamOf(entry)) && tags.on(entry)) {
+        String on = tags.teamOf(entry);
+        if (!inside.containsKey(id) && (TEAM.equals(on) || !HideTags.hides(on)) && tags.on(entry)) {
             inside.put(id, entry);
         }
     }
@@ -158,7 +219,7 @@ final class ParlorGuard {
         }
         String entry = inside.remove(id);
         if (entry != null) {
-            tags.off(entry, team -> !HideTags.TEAM.equals(team) && (!NoPush.TEAM.equals(team) || visitor.test(id)));
+            tags.off(entry, team -> !HideTags.hides(team) && (!NoPush.TEAM.equals(team) || visitor.test(id)));
         }
     }
 
@@ -167,6 +228,8 @@ final class ParlorGuard {
         for (UUID id : held()) {
             left(id);
         }
+        noPlayers.forEach(others::back);
+        noPlayers.clear();
     }
 
     /** Whether {@code id}'s name tag is hidden by this now. */

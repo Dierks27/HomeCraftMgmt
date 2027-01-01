@@ -268,7 +268,7 @@ class HideLevelsTest {
             assertFalse(r.satOut(PIP) || r.satOut(SUNNY), "Pip was never found, and Sunny looked");
         }
         // the picture is as long as the wait
-        assertEquals(HideRound.FOUND_SHOW_MS, HideAndSeek.PICTURE_TICKS * 50L);
+        assertEquals(HideRound.FOUND_SHOW_MS, HideShow.PICTURE_TICKS * 50L);
         // the last one still hidden leaves long after the other was found: nothing to wait for
         HideRound left = new HideRound(HideArea.PARTY, new HideRound.Cast(SUNNY, "Sunny", true), List.of(
                 new HideRound.Cast(LILAH, "Lilah", false), new HideRound.Cast(DAD, "Dad", false),
@@ -395,7 +395,7 @@ class HideLevelsTest {
     @Test
     void anOlderConfigGetsTheNewKeysWithTheirComments() {
         List<String> fresh = List.of("skill", "normal_speed", "hard_speed", "normal_view", "hard_view", "hard_hearing",
-                "normal_moves", "hard_moves");
+                "normal_moves", "hard_moves", "maps_off");
         YamlConfiguration old = LayoutFixtures.bundled();
         for (String key : fresh) {
             old.set("games.hide_seek." + key, null);
@@ -419,6 +419,7 @@ class HideLevelsTest {
         HideSeekSettings s = GamesConfig.parse(after, w -> { }).settings(HideAndSeek.SPEC);
         assertEquals(SkillLevel.NORMAL, s.skill(), "a new screen starts on Normal after the update");
         assertFalse(s.foundHelps());
+        assertTrue(s.mapsOff(), "the maps go off by themselves, without a setting to find");
         assertEquals(HideSeekSettings.defaults().hardSpeed(), s.hardSpeed());
         assertTrue(String.join("\n", LayoutFixtures.bundled().getComments("games.hide_seek")).contains("0.68.0"),
                 "the block's header says what is new");

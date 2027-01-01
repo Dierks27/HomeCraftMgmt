@@ -137,6 +137,26 @@ class HideCleanupTest {
         assertFalse(new HideTags(() -> null).on("Dad"));
     }
 
+    /** Every way out of a round goes through one place, and that one gives all of it back. */
+    @Test
+    void everyWayOutGivesNameAndMapBack() throws IOException {
+        String src = Files.readString(Path.of("src", "main", "java", "com", "dierks", "homecraft", "games", "clubhouse",
+                "HideAndSeek.java"));
+        String release = src.substring(src.indexOf("private void release(UUID id, Player p) {"));
+        release = release.substring(0, release.indexOf("\n    }\n"));
+        assertTrue(release.contains("show.release(id, p)") && release.contains("veil.show(id, p,")
+                && release.contains("veil.mapsBack(id)"), release);
+        assertEquals(1, src.split("veil\\.hide\\(", -1).length - 1, "hidden in one place, at Go");
+        for (String way : new String[]{"void left(UUID id, Player p) {", "private void finish(boolean again) {",
+                "private void second() {"}) {
+            String body = src.substring(src.indexOf(way));
+            assertTrue(body.substring(0, body.indexOf("\n    }\n")).contains("release("), way);
+        }
+        String stop = src.substring(src.indexOf("private void stopAll(boolean tell) {"));
+        stop = stop.substring(0, stop.indexOf("\n    }\n"));
+        assertTrue(stop.contains("show.stop()") && stop.contains("veil.stop()"));
+    }
+
     /**
      * The Clubhouse lets a player go in the right order on every way out (home, a quit, sent home, the Clubhouse
      * stopping): out of Hide and Seek (its team back to the no-push one), out of the Mouse House, then their size back

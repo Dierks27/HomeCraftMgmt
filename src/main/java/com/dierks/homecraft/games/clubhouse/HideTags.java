@@ -25,12 +25,21 @@ import java.util.function.Supplier;
  * the round before it takes them off the no-push team, so the two never cross. The team is saved with the world, so
  * after a crash its members stay on it with nothing to put back: {@link #clearAll} (the game's start) empties it.
  *
+ * <p>With the TAB plugin this hides no player (TAB has teams of its own): {@link Veil} asks TAB as well.
+ *
  * <p>Nothing here throws: a scoreboard that isn't there (no server, a test) is a no-op.
  */
 final class HideTags {
 
     /** The team's name on the main scoreboard. */
     static final String TEAM = "hcm_hide";
+
+    /** The teams nobody on them has a name tag: nobody is put back on one. */
+    private static final Set<String> HIDING = Set.of(TEAM, ParlorGuard.TEAM, Veil.OUTSIDE);
+
+    static boolean hides(String team) {
+        return team != null && HIDING.contains(team);
+    }
 
     /** The main scoreboard's teams, as this needs them: the live one is Bukkit's, a test's is a map. */
     interface Board {
@@ -69,10 +78,6 @@ final class HideTags {
     }
 
     /** Over the main scoreboard, read when it is used. */
-    static HideTags live() {
-        return live(TEAM);
-    }
-
     static HideTags live(String team) {
         return new HideTags(HideTags::mainBoard, team);
     }

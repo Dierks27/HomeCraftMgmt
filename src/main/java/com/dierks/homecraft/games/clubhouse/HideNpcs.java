@@ -55,7 +55,7 @@ import java.util.UUID;
  * floor then.
  *
  * <p>NPCs never touch money or tokens: nothing here pays anyone. Their name tags are hidden with the players' (the game's
- * team, {@link HideTags}). Main thread only.
+ * team, {@link Veil}). Main thread only.
  */
 final class HideNpcs implements WorldNpcs {
 
@@ -704,7 +704,7 @@ final class HideNpcs implements WorldNpcs {
             return;
         }
         if (!b.tagged) {
-            b.tagged = game.tags().on(body.getUniqueId().toString());
+            b.tagged = game.veil().hideBody(body);
             body.setCustomNameVisible(false);
         }
         // small where a player is (the Mini World, Mouse Town), in a hole one block high, and all the way to one it hides in
@@ -760,7 +760,7 @@ final class HideNpcs implements WorldNpcs {
         if (bodies != null) {
             Mannequin m = bodies.body(b.key());
             if (m != null) {
-                game.tags().off(m.getUniqueId().toString(), null);
+                game.veil().showBody(m);
             }
             bodies.remove(b.key());
         }

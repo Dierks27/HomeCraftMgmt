@@ -9,14 +9,14 @@ package com.dierks.homecraft.games.clubhouse;
  * one you can see ({@link #near}), along the floor, whatever your size (a hider made small in the Mini World is found
  * as easily as a big one).
  */
-final class HideRules {
+public final class HideRules {
 
     /** How far up or down (blocks) a hider may be from a seeker who finds them without a tap. */
-    static final double UP = 2.2;
+    public static final double UP = 2.2;
     /** An NPC seeker may find someone a little higher (on the doll's house's upper floor, seen from its porch). */
     static final double NPC_UP = 4.6;
     /** How long after the seeking began a looker may call everybody out (ms): "Come out, come out!". */
-    static final long CALL_AFTER_MS = 45_000;
+    public static final long CALL_AFTER_MS = 45_000;
     /** The longest a helper looks for whoever hides (ms): two minutes on Easy, three on Normal, four on Hard. */
     static long npcLooks(com.dierks.homecraft.games.SkillLevel skill) {
         return 60_000L * (skill == null ? 2 : skill.ordinal() + 2);
@@ -33,14 +33,14 @@ final class HideRules {
      * within {@code reach} along the floor and {@code up} up or down. Whether they can see each other is the live
      * check's (a ray between their eyes and the hider's middle).
      */
-    static boolean near(double fx, double fy, double fz, double tx, double ty, double tz, double reach, double up) {
+    public static boolean near(double fx, double fy, double fz, double tx, double ty, double tz, double reach, double up) {
         double dx = tx - fx;
         double dz = tz - fz;
         return dx * dx + dz * dz <= reach * reach && Math.abs(ty - fy) <= up;
     }
 
     /** The count's number with {@code msLeft} to go (pure): whole seconds, rounded up, never under 1 while counting. */
-    static int shown(long msLeft) {
+    public static int shown(long msLeft) {
         return (int) Math.max(1, (msLeft + 999) / 1000);
     }
 
@@ -104,7 +104,7 @@ final class HideRules {
     }
 
     /** "1:05" / "0:09": a time left, for the grown-ups' lines (pure). */
-    static String clock(long ms) {
+    public static String clock(long ms) {
         long s = Math.max(0, (ms + 999) / 1000);
         return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
     }

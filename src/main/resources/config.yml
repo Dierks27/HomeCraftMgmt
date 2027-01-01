@@ -3282,6 +3282,10 @@ games:
     normal_moves: 1
     # Hard: the most times an NPC helper hiding sneaks to another spot in a round (0-4).
     hard_moves: 2
+    # true = while a round lasts, the JourneyMap of everybody in it is off on their own computer (the map in
+    # the corner, and every dot), and it comes back by itself when the round ends. Their own settings are not
+    # touched. Players without JourneyMap notice nothing. Other map mods are not switched.
+    maps_off: true
   # The Snowball Fight in the Hub (0.62.0), for Christmas: soft snowballs, points, no damage. Tap
   # the snowman at the snowy square in the Hub (or its tile on the Games screen's Little ones or
   # Together tab): everyone for themselves or red against green, 2, 3 or 5 minutes, and up to three

@@ -257,12 +257,55 @@ class ParlorGuardTest {
         assertEquals(HideTags.TEAM, board.teamOf("Child"), "the other team is its own game's");
     }
 
-    /** Hide and Seek's hiders too: the seeker's bar would show where each one is. */
+    /** While somebody is in there, a map outside shows no player; nobody is left like that, whichever way it ends. */
     @Test
-    void hidersAreOffTheLocatorBarAsTheirNameTagsAre() throws IOException {
-        String s = Files.readString(MAIN.resolve("clubhouse/HideAndSeek.java"));
-        assertEquals(1, s.split("tags\\.on\\(", -1).length - 1);
-        assertTrue(s.contains("LocatorBar.off(mp, LocatorBar.HIDING)") && s.contains("LocatorBar.on(p, LocatorBar.HIDING)"));
+    void theOthersMapsShowNoPlayersWhileSomebodyIsInThere() {
+        Set<UUID> without = new HashSet<>();
+        ParlorGuard g = new ParlorGuard(new HideTags(() -> board, ParlorGuard.TEAM), push::isOn, p -> { }, id -> { },
+                new ParlorGuard.Others() {
+                    @Override
+                    public void noPlayers(Player p) {
+                        without.add(p.getUniqueId());
+                    }
+
+                    @Override
+                    public void back(UUID id) {
+                        without.remove(id);
+                    }
+                });
+        ParlorGuard.Where where = new ParlorGuard.Where() {
+            @Override
+            public boolean in(Player p) {
+                return p.getUniqueId().equals(dad.id) ? dad.in : child.in;
+            }
+
+            @Override
+            public boolean walled(Player p) {
+                return true;
+            }
+        };
+        List<Player> both = List.of(dad.player, child.player);
+        g.second(both, where, p -> { });
+        assertEquals(Set.of(), without, "nobody in there: every map as it is");
+        dad.in = true;
+        g.second(both, where, p -> { });
+        assertEquals(Set.of(child.id), without);
+        child.in = true;
+        g.second(both, where, p -> { });
+        assertEquals(Set.of(), without, "both in there: nobody outside to see it");
+        child.in = false;
+        g.second(both, where, p -> { });
+        g.second(List.of(dad.player), where, p -> { });
+        assertEquals(Set.of(), without, "another world: her map is her own again");
+        g.second(both, where, p -> { });
+        dad.in = false;
+        g.second(both, where, p -> { });
+        assertEquals(Set.of(), without, "he came out");
+        dad.in = true;
+        g.second(both, where, p -> { });
+        assertEquals(Set.of(child.id), without);
+        g.stop();
+        assertEquals(Set.of(), without, "the Clubhouse stopped");
     }
 
     /** All of the room HCM built counts as in there, also when the owner moved its arrival spot to a corner. */

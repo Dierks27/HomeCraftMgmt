@@ -30,19 +30,21 @@ import java.util.List;
  * @param hardHearing      Hard: how near a hider who walks or runs is heard (half that for one who sneaks); 0: never
  * @param normalMoves      Normal: the most times a helper hiding sneaks to another spot in a round
  * @param hardMoves        Hard: the most times
+ * @param mapsOff          the players' own JourneyMap is off while a round lasts, and comes back by itself
  */
 public record HideSeekSettings(boolean enabled, int countSeconds, int seekSeconds, int endSeconds,
                                int houseCountSeconds, int houseSeekSeconds, double findReach,
                                boolean foundHelps, SkillLevel skill, double npcSpeed, double npcReach,
                                int maxHelpers, double normalSpeed, double hardSpeed, double normalView,
-                               double hardView, double hardHearing, int normalMoves, int hardMoves) {
+                               double hardView, double hardHearing, int normalMoves, int hardMoves,
+                               boolean mapsOff) {
 
     public static final String ID = "hide_seek";
     /** The leaves under {@code games.hide_seek}, in config order. */
     public static final List<String> KEYS = List.of("enabled", "count_seconds", "seek_seconds", "end_seconds",
             "house_count_seconds", "house_seek_seconds", "find_reach", "found_helps", "skill",
             "npc_speed", "npc_reach", "max_helpers", "normal_speed", "hard_speed", "normal_view", "hard_view",
-            "hard_hearing", "normal_moves", "hard_moves");
+            "hard_hearing", "normal_moves", "hard_moves", "maps_off");
 
     public static final int COUNT_MIN = 5;
     public static final int COUNT_MAX = 90;
@@ -101,7 +103,7 @@ public record HideSeekSettings(boolean enabled, int countSeconds, int seekSecond
      */
     public static HideSeekSettings defaults() {
         return new HideSeekSettings(true, 30, 180, 8, 40, 240, 2.5, true, SkillLevel.DEFAULT, 1.6, 2.0,
-                HELPERS_MAX, 3.0, 3.6, 3.5, 5.5, 8.0, 1, 2);
+                HELPERS_MAX, 3.0, 3.6, 3.5, 5.5, 8.0, 1, 2, true);
     }
 
     /** Read {@code games.hide_seek} over {@code d}; never throws. */
@@ -127,7 +129,7 @@ public record HideSeekSettings(boolean enabled, int countSeconds, int seekSecond
         int hardMoves = n.whole("hard_moves", d.hardMoves(), 0, MOVES_MAX);
         return new HideSeekSettings(enabled, count, seek, end, houseCount, houseSeek, reach, helps, skill,
                 speed, npcReach, helpers, normalSpeed, hardSpeed, normalView, hardView, hearing, normalMoves,
-                hardMoves);
+                hardMoves, n.bool("maps_off", d.mapsOff()));
     }
 
     /** What {@code level}'s NPC helpers do. */

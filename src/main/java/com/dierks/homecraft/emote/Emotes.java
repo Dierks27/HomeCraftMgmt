@@ -14,6 +14,7 @@ import com.dierks.homecraft.emote.EmoteRules.Now;
 import com.dierks.homecraft.games.castle.Castle;
 import com.dierks.homecraft.games.clubhouse.Clubhouse;
 import com.dierks.homecraft.games.clubhouse.HideAndSeek;
+import com.dierks.homecraft.games.hideout.HideOutside;
 import com.dierks.homecraft.games.hub.Hub;
 import com.dierks.homecraft.games.snow.SnowballFight;
 import com.dierks.homecraft.games.world.Session;
@@ -300,7 +301,8 @@ public final class Emotes implements Listener {
         UUID id = p.getUniqueId();
         boolean game = (Whereabouts.inGameSession(plugin, p) || Whereabouts.gamesWorld(plugin, p.getWorld())) && !visits(p);
         SnowballFight snow = plugin.games() == null ? null : SnowballFight.running(plugin.games());
-        boolean hides = plugin.games() != null && HideAndSeek.plays(plugin.games(), id)
+        boolean hides = plugin.games() != null && (HideAndSeek.plays(plugin.games(), id)
+                || HideOutside.plays(plugin.games(), id))
                 || snow != null && snow.round() != null && snow.round().in(id);
         InventoryType open = p.getOpenInventory().getType();
         Long end = ended.get(id);

@@ -475,7 +475,7 @@ public final class UnicornService implements Listener {
         boolean home;
         boolean gamesWorld;
         try {
-            inSession = Whereabouts.inGameSession(plugin, p);
+            inSession = Whereabouts.playing(plugin, p);
             home = Whereabouts.homeFromGames(plugin, p);
             gamesWorld = Whereabouts.gamesWorld(plugin, p.getWorld());
         } catch (RuntimeException e) {

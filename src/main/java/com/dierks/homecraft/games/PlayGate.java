@@ -246,6 +246,7 @@ public final class PlayGate {
             "kid_races", // 0.54.0: the Arcade Room's own race (the live test found its table refused: "isn't played")
             "kid_bingo", // 0.57.0: the Arcade Room's Picture Bingo, from its cabinet
             "hide_seek", // 0.61.0: Hide and Seek, from its post in the Party Room or its Little ones tile
+            "hide_outside", // Hide and Seek outside: whoever asks for it in here goes home for it first
             "group", // 0.68.0: the Play together screen, from the Clubhouse's kit
             "castle"); // Rosebell Castle: its visitor is handed out to it and comes back
 
@@ -255,7 +256,8 @@ public final class PlayGate {
      * 0.62.0: the games a Hub visitor may open while visiting: the Snowball Fight, played in the Hub itself (pinned to
      * its spec by PlayGateTest). Anything else waits until they leave, as before.
      */
-    static final Set<String> FROM_HUB = Set.of("snowball", "group"); // 0.68.0: and the Play together screen
+    static final Set<String> FROM_HUB = Set.of("snowball", "group", // 0.68.0: and the Play together screen
+            "hide_outside"); // which takes whoever taps it home first
 
     /**
      * Step 0: a player in a world session may only use that session's game; in the Clubhouse, also the

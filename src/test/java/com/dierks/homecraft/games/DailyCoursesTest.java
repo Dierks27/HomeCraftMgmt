@@ -87,12 +87,13 @@ class DailyCoursesTest {
                         com.dierks.homecraft.games.clubhouse.HideAndSeek.SPEC,
                         com.dierks.homecraft.games.snow.SnowballFight.SPEC,
                         com.dierks.homecraft.games.group.PlayTogether.SPEC,
-                        com.dierks.homecraft.games.castle.Castle.SPEC),
-                specs.subList(specs.size() - 18, specs.size()),
+                        com.dierks.homecraft.games.castle.Castle.SPEC,
+                        com.dierks.homecraft.games.hideout.HideOutside.SPEC),
+                specs.subList(specs.size() - 19, specs.size()),
                 "then only Race Night, Falling Floors, the Clubhouse (WP-CH), the Hub (0.44.0), The Floor Is Lava and"
                         + " the NPC players, then the Arcade Room's free kid race, the Game Parlor's Sports Board,"
                         + " Texas Hold'em, Bingo Night, Picture Bingo, Video Poker, Creeper Fuse, Hide and Seek, the"
-                        + " Snowball Fight and (0.68.0) Play together, then Rosebell Castle");
+                        + " Snowball Fight and (0.68.0) Play together, then Rosebell Castle and Hide and Seek outside");
         assertEquals("fresh_courses", DailyCourses.SPEC.id(), "its id is fresh_courses");
         assertEquals(GameKind.TRIAL, DailyCourses.SPEC.kind(), "a course game");
         assertEquals(DailySettings.KEYS, DailyCourses.SPEC.keys(), "it ships its own keys");

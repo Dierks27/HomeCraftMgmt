@@ -21,7 +21,6 @@ import com.dierks.homecraft.gui.MenuStyle;
 import com.dierks.homecraft.gui.Menus;
 import com.dierks.homecraft.util.Sounds;
 import com.dierks.homecraft.util.Text;
-import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.GameMode;
@@ -44,15 +43,11 @@ import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.potion.PotionEffect;
-import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.BoundingBox;
-import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -95,12 +90,12 @@ import java.util.UUID;
  * they see as well as read: the screen's own spyglass or chair floats in front of them for a moment ({@link #picture}).
  * Both choices are kept when everyone leaves, until the game starts again.
  *
- * <p><b>Name tags</b> show through walls, so while a round is on everyone in it is on a team whose name tags never show
- * ({@link HideTags}); everything is put back after. <b>Always put back</b>: the blindness, the hold, the team and the
- * glow come off when the round ends, when a player leaves the Clubhouse or the server (the Clubhouse tells this game
- * first, {@link #left(GamesService, UUID, Player)}), and when the Clubhouse, this game or the server stops; the
- * blindness is a short effect a session gives back anyway, and the team is emptied at every start. The Mini World's
- * shrink is the Party Room's, and keeps working: hiding small is a fine trick.
+ * <p><b>Name tags</b> show through walls, and so do the dots on the locator bar and on a player's own JourneyMap, so while
+ * a round is on everyone in it has none of them ({@link Veil}); everything is put back after. <b>Always put back</b>: the
+ * blindness, the hold, the name, the map and the glow come back when the round ends, when a player leaves the Clubhouse or
+ * the server (the Clubhouse tells this game first, {@link #left(GamesService, UUID, Player)}), and when the Clubhouse, this
+ * game or the server stops; the blindness is never put on for more than three seconds at a time, and the team is emptied
+ * at every start. The Mini World's shrink is the Party Room's, and keeps working: hiding small is a fine trick.
  *
  * <p><b>Free.</b> No tokens, no money, no prize: nothing here touches either, and the NPC helpers ({@link HideNpcs})
  * never do. Its tile and post show only inside the Clubhouse, with HCM's generated Party Room.
@@ -125,7 +120,8 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     static final Refusal NO_ROOM = Refusal.of(HideText.NO_ROOM);
 
     private final GameContext ctx;
-    private final HideTags tags = HideTags.live();
+    private final Veil veil = Veil.live(HideTags.TEAM, LocatorBar.HIDING);
+    private final HideShow show;
     private final HideNpcs npcs = new HideNpcs(this);
     private final SplittableRandom rng = new SplittableRandom();
     private HideLobby lobby;
@@ -135,11 +131,6 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     private Boolean lastFound;
     /** Each open screen's repaint, by viewer. */
     private final Map<UUID, Runnable> screens = new LinkedHashMap<>();
-    /** The team entry (the player's name) each real member was put on the team with. */
-    private final Map<UUID, String> entries = new HashMap<>();
-    /** Who this game blinded, and who it made glow (only these are taken off again). */
-    private final Set<UUID> blinded = new HashSet<>();
-    private final Set<UUID> glowing = new HashSet<>();
     /** Each real member's last place in the area with their feet on the ground (a stray goes back there). */
     private final Map<UUID, ClubhouseSite.Spot> lastGood = new HashMap<>();
     private final Map<UUID, Long> tapAt = new HashMap<>();
@@ -162,18 +153,13 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
     static final int SPOT_MEMORY = 4;
     /** How long after "Found you!" someone sitting out is taken home (ms): the hearts are seen first. */
     static final long HOME_AFTER_MS = 1_500;
-    /** The picture each player has in front of them now ({@link #picture}), by player. */
-    private final Map<UUID, Picture> pictures = new HashMap<>();
-    /** How long one stays (ticks), how far ahead of the eyes it floats and how big it is (blocks). */
-    static final int PICTURE_TICKS = (int) (HideRound.FOUND_SHOW_MS / 50);
-    static final double PICTURE_AHEAD = 1.6;
-    static final float PICTURE_SIZE = 0.5f;
     /** The start posts: on the party floor, and by the clock in Mouse Town. */
     private final Post housePost = new Post();
     private final Post townPost = new Post();
 
     public HideAndSeek(GameContext ctx) {
         this.ctx = ctx;
+        this.show = new HideShow(this, ctx == null ? null : ctx.games());
     }
 
     public GamesService games() {
@@ -189,8 +175,8 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         return games().settings(SPEC);
     }
 
-    HideTags tags() {
-        return tags;
+    Veil veil() {
+        return veil;
     }
 
     // ---- the Game -----------------------------------------------------------------------------------------------
@@ -309,7 +295,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
             return;
         }
         WorldEntities.sweep(this); // a post a crash or a reload left
-        int left = tags.clearAll();
+        int left = veil.start();
         if (left > 0) {
             games().logger().warning("Hide and Seek: " + left + " name(s) were still on the " + HideTags.TEAM
                     + " team (a crash) - taken off it");
@@ -353,7 +339,8 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         lastHouse = HideArea.PARTY;
         lastSkill = null; // a reload starts on config's again
         lastFound = null;
-        removePictures();
+        show.stop();
+        veil.stop();
         screens.clear();
         tapAt.clear();
         npcs.clear();
@@ -799,23 +786,21 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
             if (mp == null) {
                 continue;
             }
-            entries.put(m.id(), mp.getName());
-            tags.on(mp.getName());
-            LocatorBar.off(mp, LocatorBar.HIDING); // nor is a dot on the seeker's bar where they hide
+            veil.hide(mp); // no name, no dot, no glowy drink
+            if (s.mapsOff()) {
+                veil.maps(mp, Veil.Maps.OFF);
+            }
             mp.closeInventory();
             mp.sendMessage(Text.of(HideText.looks(looker)));
             if (m.id().equals(r.seeker())) {
                 c.moveTo(mp, HideSpots.count(box));
-                blind(mp, s.countMs(area, great));
-                title(mp, HideText.COVER, HideText.COUNTING, 0, 40, 10);
+                show.blind(mp);
+                show.title(mp, HideText.COVER, HideText.COUNTING, 0, 40, 10);
             } else {
                 if (!HideArea.contains(area.boxes(box), mp.getX(), mp.getY(), mp.getZ())) {
                     c.moveTo(mp, HideSpots.start(box));
                 }
-                if (mp.hasPotionEffect(PotionEffectType.GLOWING)) {
-                    mp.removePotionEffect(PotionEffectType.GLOWING); // a glowy drink would give them away
-                }
-                title(mp, HideText.HIDE, HideText.HIDE_SMALL, 0, 40, 10);
+                show.title(mp, HideText.HIDE, HideText.HIDE_SMALL, 0, 40, 10);
             }
             mp.playSound(mp.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1.0f, 1.2f);
             if (town) { // everybody drinks, and is a mouse
@@ -864,7 +849,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
 
     private void tick() {
         ticks++;
-        pictures();
+        show.tick();
         HideRound r = round;
         if (r == null) {
             return;
@@ -950,7 +935,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         p.playSound(p.getLocation(), first ? Sound.BLOCK_NOTE_BLOCK_CHIME : Sound.ENTITY_CHICKEN_EGG, 0.8f, 1.2f);
         if (first) {
             p.spawnParticle(Particle.HAPPY_VILLAGER, p.getLocation().add(0, 1, 0), 12, 0.4, 0.5, 0.4, 0.0);
-            title(p, HideText.WATCH_TITLE, HideText.WATCH_HERE, 0, 40, 10);
+            show.title(p, HideText.WATCH_TITLE, HideText.WATCH_HERE, 0, 40, 10);
         } else {
             p.sendActionBar(Text.of(HideText.WATCH_HERE));
         }
@@ -1084,7 +1069,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
             }
             shown.add(m.id());
             boolean hides = r.hidesFromNpc(m.id());
-            picture(p, hides ? Material.BELL : Material.GOAT_HORN, hides ? Sound.BLOCK_NOTE_BLOCK_CHIME : Sound.ITEM_GOAT_HORN_SOUND_0,
+            show.picture(p, hides ? Material.BELL : Material.GOAT_HORN, hides ? Sound.BLOCK_NOTE_BLOCK_CHIME : Sound.ITEM_GOAT_HORN_SOUND_0,
                     1.5f, true);
             Clubhouse c = club();
             if (c != null) {
@@ -1207,8 +1192,8 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
                 case NEW_SEEKER -> {
                     Player p = Bukkit.getPlayer(ev.who());
                     if (p != null) {
-                        title(p, HideText.NEW_SEEKER, "", 0, 40, 10);
-                        picture(p, true);
+                        show.title(p, HideText.NEW_SEEKER, "", 0, 40, 10);
+                        show.looksNow(p);
                     }
                 }
                 case ENDED -> ended();
@@ -1228,9 +1213,9 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
             if (p == null || m.role() == HideRound.Role.OUT) {
                 continue;
             }
-            unblind(p);
+            show.unblind(p);
             boolean seeker = m.id().equals(r.seeker());
-            title(p, HideText.READY, seeker ? HideText.GO_FIND : HideText.READY_SMALL, 0, 30, 10);
+            show.title(p, HideText.READY, seeker ? HideText.GO_FIND : HideText.READY_SMALL, 0, 30, 10);
             p.playSound(p.getLocation(), Sound.ITEM_GOAT_HORN_SOUND_0, 0.7f, 1.2f);
         }
     }
@@ -1246,11 +1231,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         HideRound.Member f = r.member(by);
         WalkGrid.Point at = h == null ? null : feet(h);
         if (at != null) {
-            Location l = new Location(w, at.x(), at.y() + 1.0, at.z());
-            w.spawnParticle(Particle.HEART, l.clone().add(0, 0.8, 0), 8, 0.4, 0.4, 0.4, 0.0);
-            w.spawnParticle(Particle.FIREWORK, l, 30, 0.3, 0.5, 0.3, 0.08);
-            w.playSound(l, Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.4f);
-            w.playSound(l, Sound.BLOCK_NOTE_BLOCK_CHIME, 1.0f, 1.8f);
+            show.found(w, at.x(), at.y(), at.z());
         }
         if (at != null && covers().any()) {
             open(covers().behind(at), HideNpcs.FLUNG_TICKS); // the curtain flies open
@@ -1260,7 +1241,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         }
         Player hp = Bukkit.getPlayer(who);
         if (hp != null) {
-            title(hp, HideText.FOUND_YOU, r.foundHelps() ? HideText.HELP_NOW : HideText.WATCH_NOW, 0, 40, 10);
+            show.title(hp, HideText.FOUND_YOU, r.foundHelps() ? HideText.HELP_NOW : HideText.WATCH_NOW, 0, 40, 10);
             if (!r.foundHelps()) {
                 homeAt.put(who, now() + HOME_AFTER_MS); // sits out: taken home to the dance floor in a moment
             }
@@ -1270,7 +1251,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         }
         Player fp = by == null ? null : Bukkit.getPlayer(by);
         if (fp != null && h != null) {
-            title(fp, HideText.youFound(h.name()), "", 0, 30, 10);
+            show.title(fp, HideText.youFound(h.name()), "", 0, 30, 10);
         }
         String line = HideText.found(f == null ? "?" : f.name(), h == null ? "?" : h.name());
         for (HideRound.Member m : r.members()) {
@@ -1288,7 +1269,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         if (r == null) {
             return;
         }
-        removePictures();
+        show.noPictures();
         boolean allFound = r.outcome() == HideRound.Outcome.ALL_FOUND;
         boolean timeUp = r.outcome() == HideRound.Outcome.TIME_UP;
         if (!allFound && !timeUp) {
@@ -1309,16 +1290,16 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
             if (p == null) {
                 continue;
             }
-            unblind(p);
+            show.unblind(p);
             if (allFound) {
-                title(p, HideText.ALL_FOUND, HideText.wellDone(seeker == null ? "" : seeker.name()), 0, 50, 15);
+                show.title(p, HideText.ALL_FOUND, HideText.wellDone(seeker == null ? "" : seeker.name()), 0, 50, 15);
                 p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, 1.2f);
             } else if (r.satOut(m.id())) {
                 // found: not one of the winners, so no winners' title or fireworks, just a gentle end
-                title(p, HideText.ROUND_OVER, HideText.HIDERS_WIN_SMALL, 0, 50, 15);
+                show.title(p, HideText.ROUND_OVER, HideText.HIDERS_WIN_SMALL, 0, 50, 15);
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f, 1.0f);
             } else if (timeUp) {
-                title(p, HideText.HIDERS_WIN, HideText.HIDERS_WIN_SMALL, 0, 50, 15);
+                show.title(p, HideText.HIDERS_WIN, HideText.HIDERS_WIN_SMALL, 0, 50, 15);
                 p.playSound(p.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 0.9f, 1.0f);
             } else {
                 p.sendActionBar(Text.of(HideText.STOPPED));
@@ -1329,8 +1310,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
             for (HideRound.Member h : r.hidden()) {
                 Player p = h.npc() ? null : Bukkit.getPlayer(h.id());
                 if (p != null) {
-                    p.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, ticksLong, 0, false, false, false));
-                    glowing.add(h.id());
+                    show.glow(p, ticksLong);
                 }
             }
             for (HideRound.Member h : r.hidden()) { // every curtain somebody is still behind flies open
@@ -1344,9 +1324,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         if (allFound && w != null && seeker != null) {
             WalkGrid.Point at = feet(seeker);
             if (at != null) {
-                Location l = new Location(w, at.x(), at.y() + 1.5, at.z());
-                w.spawnParticle(Particle.FIREWORK, l, 50, 0.6, 0.8, 0.6, 0.12);
-                w.spawnParticle(Particle.TOTEM_OF_UNDYING, l, 30, 0.5, 0.6, 0.5, 0.3);
+                show.everybodyFound(w, at.x(), at.y(), at.z());
             }
         }
         changed();
@@ -1418,26 +1396,12 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         finish(false);
     }
 
-    /** Everything this game did to {@code id} undone: off the team (back on their own), no blindness, no glow. */
+    /** Everything this game did to {@code id} undone: name, dot and map back, no blindness, no glow. */
     private void release(UUID id, Player p) {
-        String entry = entries.remove(id);
-        if (entry == null && p != null) {
-            entry = p.getName();
-        }
-        if (entry != null) {
-            NoPush np = games().noPush();
-            tags.off(entry, team -> !NoPush.TEAM.equals(team) || (np != null && np.isOn(id)));
-        }
-        if (p != null) {
-            LocatorBar.on(p, LocatorBar.HIDING);
-            unblind(p);
-            if (glowing.remove(id)) {
-                p.removePotionEffect(PotionEffectType.GLOWING);
-            }
-        }
-        blinded.remove(id);
-        glowing.remove(id);
-        removePicture(id);
+        show.release(id, p);
+        NoPush np = games().noPush();
+        veil.show(id, p, team -> !NoPush.TEAM.equals(team) || (np != null && np.isOn(id)));
+        veil.mapsBack(id);
         lastGood.remove(id);
         homeAt.remove(id);
         atHome.remove(id);
@@ -1445,102 +1409,20 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
 
     // ---- "you look now" and "you sit out", for someone who can't read ------------------------------------------
 
-    /** A picture floating in front of one player: whose, the item's entity, and when it goes (ticks). */
-    private record Picture(UUID entity, long until) {
-    }
-
     /**
      * Show {@code p} what they do now as the setup screen's own picture, floating in front of them for a moment: the
      * spyglass with the looking's horn (you look too), or the chair with a soft note (you sit and watch).
      */
     private void picture(Player p, boolean looks) {
         Material m = Material.matchMaterial(com.dierks.homecraft.gui.games.hideseek.HideSeekLayout.foundPicture(looks));
-        picture(p, m == null ? Material.SPYGLASS : m, looks ? Sound.ITEM_GOAT_HORN_SOUND_0 : Sound.BLOCK_NOTE_BLOCK_CHIME,
+        show.picture(p, m == null ? Material.SPYGLASS : m, looks ? Sound.ITEM_GOAT_HORN_SOUND_0 : Sound.BLOCK_NOTE_BLOCK_CHIME,
                 looks ? 1.2f : 0.8f, false);
-    }
-
-    /** A picture of {@code m} with a sound, for {@code p}; {@code alone}: nobody else sees it (they are hiding). */
-    private void picture(Player p, Material m, Sound sound, float pitch, boolean alone) {
-        removePicture(p.getUniqueId());
-        try {
-            p.playSound(p.getLocation(), sound, 0.7f, pitch);
-            ItemDisplay d = p.getWorld().spawn(inFront(p), ItemDisplay.class, e -> {
-                WorldEntities.tag(e, this, null);
-                e.setVisibleByDefault(!alone);
-                e.setItemStack(new ItemStack(m));
-                e.setBillboard(Display.Billboard.CENTER);
-                e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GUI);
-                e.setTeleportDuration(1);
-                e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
-                        new Vector3f(PICTURE_SIZE, PICTURE_SIZE, PICTURE_SIZE), new Quaternionf()));
-                e.setBrightness(new Display.Brightness(15, 15));
-            });
-            if (alone && games().plugin() != null) {
-                p.showEntity(games().plugin(), d);
-            }
-            pictures.put(p.getUniqueId(), new Picture(d.getUniqueId(), ticks + PICTURE_TICKS));
-        } catch (RuntimeException | LinkageError ignored) {
-            // the title says it too
-        }
-    }
-
-    /** Where a player's picture floats: a little ahead of their eyes and under the title (nearer in a cupboard, or a mouse's). */
-    private static Location inFront(Player p) {
-        Location eye = p.getEyeLocation();
-        RayTraceResult wall = p.getWorld().rayTraceBlocks(eye, eye.getDirection(), PICTURE_AHEAD, org.bukkit.FluidCollisionMode.NEVER, true);
-        double far = wall == null ? PICTURE_AHEAD : Math.max(0.2, wall.getHitPosition().distance(eye.toVector()) - 0.15);
-        Location at = eye.clone().add(eye.getDirection().multiply(far));
-        at.setY(at.getY() - 0.3 * far / PICTURE_AHEAD);
-        return at;
-    }
-
-    /** Every tick: each picture stays in front of its player, and goes when its time is up. */
-    private void pictures() {
-        for (Map.Entry<UUID, Picture> e : new ArrayList<>(pictures.entrySet())) {
-            Player p = Bukkit.getPlayer(e.getKey());
-            Entity d = Bukkit.getEntity(e.getValue().entity());
-            if (p == null || d == null || ticks >= e.getValue().until() || d.getWorld() != p.getWorld()) {
-                removePicture(e.getKey());
-            } else {
-                d.teleport(inFront(p));
-            }
-        }
-    }
-
-    private void removePicture(UUID id) {
-        Picture was = pictures.remove(id);
-        Entity d = was == null || Bukkit.getServer() == null ? null : Bukkit.getEntity(was.entity());
-        if (d != null) {
-            d.remove();
-        }
-    }
-
-    private void removePictures() {
-        for (UUID id : List.copyOf(pictures.keySet())) {
-            removePicture(id);
-        }
-    }
-
-    private void blind(Player p, long ms) {
-        int t = (int) Math.min(Integer.MAX_VALUE, ms / 50 + 40);
-        p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, t, 0, false, false, false));
-        blinded.add(p.getUniqueId());
-    }
-
-    private void unblind(Player p) {
-        if (blinded.remove(p.getUniqueId())) {
-            p.removePotionEffect(PotionEffectType.BLINDNESS);
-        }
-    }
-
-    private static void title(Player p, String big, String small, int in, int stay, int out) {
-        p.showTitle(Title.title(Text.of(big), Text.of(small), Title.Times.times(Duration.ofMillis(in * 50L),
-                Duration.ofMillis(stay * 50L), Duration.ofMillis(out * 50L))));
     }
 
     // ---- once a second ----------------------------------------------------------------------------------------
 
     private void second() {
+        veil.second();
         drawPosts();
         if (lobby != null) {
             boolean dropped = false;
@@ -1591,8 +1473,8 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         if (r.playing()) {
             for (HideRound.Member h : r.hidden()) {
                 Player p = h.npc() ? null : Bukkit.getPlayer(h.id());
-                if (p != null && !glowing.contains(h.id()) && p.hasPotionEffect(PotionEffectType.GLOWING)) {
-                    p.removePotionEffect(PotionEffectType.GLOWING); // a glowy drink would show them through walls
+                if (p != null) {
+                    show.noGlow(p);
                 }
             }
         }
@@ -1608,10 +1490,8 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
             }
             boolean seeker = m.id().equals(r.seeker());
             if (seeker) {
-                if (!p.hasPotionEffect(PotionEffectType.BLINDNESS)) {
-                    blind(p, r.left(now));
-                }
-                title(p, "&e&l" + n, HideText.COUNTING, 0, 25, 0);
+                show.blind(p);
+                show.title(p, "&e&l" + n, HideText.COUNTING, 0, 25, 0);
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1.0f, n <= 3 ? 1.6f : 1.0f);
             } else {
                 p.sendActionBar(Text.of(HideText.hideBar(n)));
@@ -1643,9 +1523,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         for (HideRound.Member h : r.hidden()) {
             WalkGrid.Point at = feet(h);
             if (at != null) {
-                Location l = new Location(w, at.x(), at.y() + 0.5, at.z());
-                w.spawnParticle(Particle.END_ROD, l, 10, 0.3, 0.9, 0.3, 0.02);
-                w.spawnParticle(Particle.TOTEM_OF_UNDYING, l.clone().add(0, 1.2, 0), 8, 0.3, 0.3, 0.3, 0.2);
+                show.sparkles(w, at.x(), at.y(), at.z());
             }
         }
     }

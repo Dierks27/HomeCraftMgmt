@@ -261,7 +261,7 @@ public final class SnowAngels implements Listener {
 
     private Now now(Player p) {
         PlayerInventory inv = p.getInventory();
-        boolean game = (Whereabouts.inGameSession(plugin, p) || Whereabouts.gamesWorld(plugin, p.getWorld()))
+        boolean game = (Whereabouts.playing(plugin, p) || Whereabouts.gamesWorld(plugin, p.getWorld()))
                 && square(p) == null;
         InventoryType open = p.getOpenInventory().getType();
         Long dug = built.get(p.getUniqueId());
@@ -772,6 +772,13 @@ public final class SnowAngels implements Listener {
                 List.copyOf(angels).forEach(SnowAngels.this::look);
                 hearts(false);
             }
+        }
+    }
+
+    /** {@code p} gets up now (a game begins), if they lie. */
+    public void up(Player p) {
+        if (lies(p)) {
+            end(p.getUniqueId());
         }
     }
 

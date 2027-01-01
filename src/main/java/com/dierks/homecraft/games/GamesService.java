@@ -166,6 +166,12 @@ public final class GamesService {
                         + " other main-scoreboard team they were on before could not be restored.");
             }
         });
+        quietly(() -> {
+            int left = com.dierks.homecraft.games.clubhouse.Veil.clearTeams();
+            if (left > 0) {
+                host.logger().warning("Games: " + left + " name(s) were still hidden from the last run (a crash) - shown again");
+            }
+        });
         try {
             int pruned = dao().pruneDone(host.clock().nowMillis() - DONE_KEPT_MS);
             if (pruned > 0) {

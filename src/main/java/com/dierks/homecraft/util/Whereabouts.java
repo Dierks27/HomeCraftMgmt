@@ -33,6 +33,16 @@ public final class Whereabouts {
         return games != null && games.sessions().session(player) != null;
     }
 
+    /**
+     * In a game of any kind: {@link #inGameSession}, or a round of Hide and Seek outside. For what would give a hider away or
+     * get in a round's way (the wand, an emote, a unicorn, a trail); what guards somebody's things and their own home asks
+     * {@link #inGameSession}, for a round outside takes nothing from anybody.
+     */
+    public static boolean playing(HomeCraftManagement plugin, Player player) {
+        return inGameSession(plugin, player)
+                || com.dierks.homecraft.games.hideout.HideOutside.plays(plugin.games(), player.getUniqueId());
+    }
+
     /** A Games world (case-insensitive): checked on its own, because an empty economy list means everywhere. */
     public static boolean gamesWorld(HomeCraftManagement plugin, World world) {
         var g = plugin.config().games();

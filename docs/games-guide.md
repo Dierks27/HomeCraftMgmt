@@ -59,6 +59,7 @@
 | `/hcm play golf <course id>` | Opens that golf course's screen, where Play together takes your group to it. |
 | `/hcm play race` | Opens the Race Night screen: when the next one is, Join, Watch and your season points. |
 | `/hcm play race <course id>` | Sets up a race on that course for your group, or a drop together on a Dropper (Play together). |
+| `/hcm hide` | Hide and Seek outside, right where you stand. The eye on the Magic Wand's wheel does the same. |
 | `/hcm together` | Opens Play together: one screen of pictures with every game your group can play. `/hcm group` does the same. |
 | `/hcm group ask <player>` | Asks someone into your group. They answer with one tap, or `/hcm group yes` or `/hcm group no`. |
 | `/hcm group leave` | Leaves your group. `/hcm group who` says who is in it. |
@@ -1178,7 +1179,7 @@ These are played in the Games world, on courses the server's builders make. Each
 - **Warm up first.** When you start a time-trial course, a small screen asks: Warm up (3:00), or Go straight to the timed run. Going straight is the run as it always was.
 - In a warm-up you run the course as much as you like. Checkpoints still guide you and Back to checkpoint works, but nothing is timed for the record, saved or paid, and it doesn't count for the Weekly Cup. The bar above your hotbar says Warm-up 2:14 left - not counted. Each time you cross the finish you go round again from the start (on the Ice Boat's Mountain Run, back to the top for another run down).
 - When you're ready, click Start timed run in your hotbar (or wait for the clock). You go back to the start for the normal 3, 2, 1, Go!, and that run counts as usual. Each run gets one warm-up. If the server restarts in a few minutes, the warm-up ends at once so your timed run still happens.
-- **Play together** is one screen for every game a group can play. Open it with `/hcm together`, the cake on the Games screen's Together tab, or Play together in the Clubhouse kit. The top row shows who is in your group. Under it is a picture for each game: the parkours and other races, the Droppers, mini golf, Hide and Seek, the Snowball Fight in winter, The Floor Is Lava, and Falling Floors when it's on. A parkour is a wool block (green is easy, yellow is medium, red is hard) and a Dropper is a bucket (a fish in it is easy, water is medium, snow is hard).
+- **Play together** is one screen for every game a group can play. Open it with `/hcm together`, the cake on the Games screen's Together tab, or Play together in the Clubhouse kit. The top row shows who is in your group. Under it is a picture for each game: the parkours and other races, the Droppers, mini golf, Hide and Seek (the eye: in the Clubhouse; the spyglass: outside, where you stand), the Snowball Fight in winter, The Floor Is Lava, and Falling Floors when it's on. A parkour is a wool block (green is easy, yellow is medium, red is hard) and a Dropper is a bucket (a fish in it is easy, water is medium, snow is hard).
 - **One group for every game.** The leader taps a picture and everyone goes there, from home, the Clubhouse or the Hub. After the game you are still a group, and the leader's screen comes back with a big green Play again.
 - **Asking friends.** Tap Ask a friend and pick a name. They see one picture: a big green Join or a red No thanks. A grey name says why someone can't be asked. When the leader picks a game, friends see its picture and a short countdown (5 seconds by default) with a red Not this one. Tap it to sit that game out: you stay in the group. Do nothing and you go along.
 - **Family.** An admin can set a little one to always go along with a grown-up (`/hcm group family Lilah Dad`, or two taps on their head on the Play together screen). When both are online they are a group by themselves, and she goes where he goes with nothing to tap. When she taps a game, it asks him, and he taps one big green Go.
@@ -1833,6 +1834,32 @@ New courses the server builds by itself: Easy Parkour, Parkour, Hard Parkour, Sk
 - The bottles on the 19th Hole's back bar can be drunk: tap one (either click, or a controller tap) and you take three gulps, then something silly happens for 20 seconds: you go tiny, super bouncy, floaty, zoomy or glowing, or you burp and hiccup, or hearts, a rainbow trail or music follow you around. Nothing hurts, and it all ends when you leave the Clubhouse. The bottle comes back on the shelf a few seconds later.
 - The way into the Game Parlor is a secret: one book in the Clubhouse's bookcases, and the server owner knows which. Crouch and tap it; a plain tap does nothing. It opens only for players who may use the Parlor (the permissions hcm.clubhouse.parlor and hcm.games.chance, both), and anyone else who gets in there some other way is put back downstairs. Nothing of the Parlor is seen or heard in the rest of the Clubhouse.
 
+## Hide and Seek outside
+
+Hide and Seek anywhere at home: the garden, the village, the woods, in the house and all around it. It is free, and there is nothing to win but the fun.
+
+**To read aloud:**
+
+- Tap the eye on your wand's wheel. Then tap the big green button.
+- One of us looks. That one covers their eyes and counts. Everybody else runs and hides!
+- See the shimmering wall? The game is inside it.
+- Ready or not, here I come! Did you find somebody? Click on them, or come close.
+- You were found? Then help look for the others!
+- Can't find them? When the horn appears, press F and tap the big horn. Come out, come out!
+- Somebody still hidden at the end? Follow the sparkles: look, that's where they were!
+- Stuck in a hole? Press F and tap the compass.
+
+**For the grown-up:**
+
+- **Starting:** the eye in the corner of the Magic Wand's wheel (F with the wand in hand), its picture on Play together (the spyglass), or `/hcm hide`. Everybody in your group who stands near you plays. Alone, a helper hides for you. When your child taps the eye, you get a big picture with a Go, and that one tap starts the round.
+- **The screen:** everything is chosen already. A tap on a head makes that one the looker for a round; otherwise you take turns. The flower, the bush and the tree are a small, a middle and a big playground. The stands are helpers, up to three. Is the big button yellow, with a head on it? That one is too far away. Tap it to call them, or tap their head above to play without them.
+- **The round:** 30 seconds to hide, then 2, 4 or 6 minutes to look, by the size. After a round the screen comes back, with the next looker glinting. Close it when you have played enough.
+- **F in a round:** who is found, the compass back to where you began, and the red button that stops the round (two taps). For anybody but the leader it is a door, out of this round only.
+- **No peeking:** names, glowing, the locator bar and JourneyMap are off while a round lasts and come back by themselves. Xaero's maps and VoxelMap are not switched, so turn those off yourself.
+- **Safe:** nobody can be hurt, monsters look away, and at night everybody sees. Nothing can be broken, placed or used up. Doors, gates and trapdoors work.
+- **The edge:** nobody can walk through it. Whoever gets over it some other way is put back where they last stood. Going home by a command simply ends the round for that player.
+- It isn't played in the Nether, the End or on somebody else's land.
+
 ## Rosebell Castle
 
 *A princess castle on its own island in the sky, made for a child who can't read yet: every moment has its picture and its sound, everything is one tap, and nothing in it can hurt or be lost.*
@@ -1942,6 +1969,7 @@ A dance or a tea party that everybody has walked away from goes to sleep, and is
 
 - Made at a crafting table from a stick, an amethyst shard and glow berries. It is for home: in the castle, the Clubhouse and the games it rests.
 - Point and right-click to cast the chosen spell. **F** (swap hands) opens the spell wheel, all pictures: tap one to choose it.
+- The eye in the wheel's corner starts Hide and Seek outside, right where you stand.
 - There are 14 spells. Sparkle, Bubbles and Dance are known from the start; the Spell School (the purple book in the wheel) teaches the other 11, each for a small task shown in pictures.
 - **Dance** (the picture of the chick on one leg): point at an animal and it dances for about 16 seconds, to one of seven short silly tunes. It turns round to you first. Every kind has 17 to 25 moves of its own, the little ones too, and each cast mixes a new dance out of them, so no two are alike; keep the button down and it dances on and on; about one in ten has a surprise in it (a chick that says moo, a pig that floats). Several at once keep time with each other, and now and then all do the same move together. Then it is an ordinary animal again, on its own spot. Nothing about it can hurt an animal.
 - **Bubbles** wash spells off. Point at (or nearly at) a Rainbow Sheep, a dancing animal, somebody tiny or giant: foam, the magic runs down into a puddle, and they are as they were. Point at nobody, and at no flowers, and you wash yourself. Flowers from Bloom fold up, and the wand's snow melts where no angel lies. Dyed unicorn wings stay.

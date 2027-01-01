@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.88.0-unicorn-doctor`
+- **Version:** `0.89.0-hide-anywhere`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -184,6 +184,36 @@ laughs, cheers and closes its eyes for a hug. **With the pictures open, F once m
 - Armour and what you hold aren't drawn for those three seconds. Without the resource pack one sees an arm swing, the sparkles
   and the hearts.
 
+### Hide and Seek outside — anywhere at home
+In the garden, in the village, in and around your own house: tap **the eye on the Magic Wand's wheel** (or its picture on
+Play together, or `/hcm hide`), then the one big green **Go**. Everything is chosen already when the screen opens.
+- **Who plays** is your group (Play together), whoever stands in the playground; one alone plays with a helper. Nobody is
+  fetched and nobody is forgotten: while somebody is too far away the big button shows **their head** and waits. A tap on it calls
+  them (they see your face and hear a bell), a tap on their head above plays without them. The looker changes by itself, turn and
+  turn about; a tap on a head chooses for one round. If a friend asked for the game, the leader's one Go starts it.
+- **How big:** a flower, a bush or a tree: 16, 28 or 44 blocks to every side of where the leader stands. **The edge is a
+  shimmering wall** only the players see, and it can't be walked through. Not a block is touched for it.
+- **The round:** the looker counts to 30 with eyes covered while the others hide. Click on somebody up to 8 blocks away, or come
+  close enough to see them, and they are found, and help look. Nobody is found before the looker has set off, and whoever still
+  stands beside them while they count sees a picture: run! When somebody is still hidden at the end the hiders win, and glow, and
+  **a way of sparkles** leads everybody who looked to where they are.
+- **F in a round** opens its screen: who is found, a compass that brings you back to where you began (stuck in a hole?), the way
+  out of the round (the leader stops it for everybody) in two taps, and the looker's horn, which calls everybody out. It is grey for
+  the first 45 seconds. `/hcm leave` works too.
+- **Nobody is given away.** In a round nobody's name shows, also with the TAB plugin, and **JourneyMap goes off by itself and
+  comes back** when the round ends, here and in the Clubhouse's Hide and Seek. No glow, no dot on the locator bar, no dog running
+  to its person; nothing on screen or in sound ever says where somebody is.
+- **Nobody is hurt** in a round or for ten seconds after it, monsters look past the players, and in the dark everybody sees; so it
+  stays for up to a minute while the leader chooses the next round. Whoever hits somebody after a round can be hit again at once.
+  Nothing can be broken, placed or used up; doors, gates and trapdoors work, for one hides behind them. No flying, no riding.
+- **Helpers:** up to three of the Clubhouse's regulars hide too, in good spots they find in the land as it is, and never
+  where one couldn't walk back from.
+- **Everything comes back,** however a round ends: leaving, dying, going home by a command, a crash. Nobody is put anywhere but
+  where they stood themselves, and nothing in a bag is ever touched. It is free: no tokens, no prize.
+- **Maps:** tried with JourneyMap 6.0.12 for Minecraft 26.3 (and TAB 6.2.1); another version may not listen, and then its map just stays on.
+  Xaero's maps and VoxelMap are not switched. `games.hide_outside` and `games.hide_seek` have `maps_off: false` to leave maps alone.
+  Settings: `games.hide_outside:` in config.yml (sizes, times, worlds, `night_sight`).
+
 ### The Dance spell — wand one animal and it dances
 The Magic Wand's fourteenth spell. Point at an animal and right-click: a sparkle, a short silly tune, and that one animal
 dances for about 16 seconds. Then it is the animal it was, on the spot where it stood.
@@ -334,6 +364,8 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.89.0: hide anywhere.** "An outdoor hide and seek that we could play anywhere would be absolutely amazing": tap the eye on the Magic Wand's wheel and play where you stand, in the garden, the woods, in and around the house. Turns by themselves, an edge only the players see, nobody hurt and not a block touched. And in every Hide and Seek, also the Clubhouse's, nothing gives anybody away any more: names go away with the TAB plugin too, and JourneyMap goes off by itself for the round and comes back. No database change.
 
 **0.88.0: unicorn doctor.** From the owner's notes of New Year's Eve. The unicorn has a full row of hearts (it lacked one and a half), and seldom it is hungry or has a little ouch, with a picture over it of what helps. Its flute says goodbye as well. Bubbles from the wand wash every other spell off again: the rainbow sheep, the giant cow, the dance, Tiny, Giant and Float. Its folded wings lie on its saddle now: no brown pieces of it show through the feathers any more. And behind a unicorn whose wings were dyed most of the sparkles are in the wings' colour now, by night too (rainbow wings: all six), with only a few white ones between them; one that was never dyed sparkles as before. No database change.
 

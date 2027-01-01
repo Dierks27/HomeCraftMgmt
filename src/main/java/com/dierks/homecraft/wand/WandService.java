@@ -314,7 +314,7 @@ public final class WandService {
     /** In an HCM game or a Games world: nothing of the wand happens there. */
     public boolean inGame(Player p) {
         try {
-            return Whereabouts.inGameSession(plugin, p) || Whereabouts.gamesWorld(plugin, p.getWorld());
+            return Whereabouts.playing(plugin, p) || Whereabouts.gamesWorld(plugin, p.getWorld());
         } catch (RuntimeException e) {
             return true; // not knowing is "no spell"
         }

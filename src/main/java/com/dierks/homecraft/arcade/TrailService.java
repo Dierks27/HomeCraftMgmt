@@ -664,7 +664,7 @@ public final class TrailService implements Listener {
     /** {@link #showsHere(boolean, boolean, boolean, boolean)} for a real wearer. */
     private boolean showsHere(Player wearer) {
         try {
-            return showsHere(Whereabouts.inGameSession(plugin, wearer), Whereabouts.gamesWorld(plugin, wearer.getWorld()),
+            return showsHere(Whereabouts.playing(plugin, wearer), Whereabouts.gamesWorld(plugin, wearer.getWorld()),
                     wearer.getGameMode() == GameMode.SPECTATOR,
                     wearer.isInvisible() || wearer.hasPotionEffect(PotionEffectType.INVISIBILITY));
         } catch (RuntimeException | LinkageError e) {

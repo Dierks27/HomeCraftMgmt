@@ -128,6 +128,11 @@ public final class PlayTogether implements Game {
             return false;
         }
 
+        /** Whether the leader's Play together screen opens when it is over. */
+        default boolean screenAfter() {
+            return true;
+        }
+
         /** Who it is still waiting for, for the leader's screen (names), or an empty list. */
         default List<String> still(Groups.Pick pick, List<UUID> coming) {
             return List.of();
@@ -707,7 +712,13 @@ public final class PlayTogether implements Game {
             taker.setup(leader, s.pick(), members(leader.getUniqueId()), null); // their pictures, then Go
             return;
         }
+        if (GroupCatalog.HIDE_OUT.equals(s.pick().gameId())) {
+            replays.add(leader.getUniqueId()); // one Go is enough: whoever asked sees nothing of a second screen
+        }
         go(leader);
+        if (!busy(leader.getUniqueId())) {
+            replays.remove(leader.getUniqueId()); // it didn't go
+        }
     }
 
     /**
@@ -1117,13 +1128,18 @@ public final class PlayTogether implements Game {
             }
             soloPick.remove(leader);
         }
+        Taker t = taking.apply(l.pick);
+        if (t != null && !t.screenAfter()) {
+            return;
+        }
         after.put(leader, new long[]{now() + AFTER_MS, now() + AFTER_TRY_MS});
         afterOf.put(leader, l);
     }
 
     /** Whether {@code pick} is played in rounds from a setup screen, which may be closed with no round played. */
     private static boolean rounds(Groups.Pick pick) {
-        return GroupCatalog.HIDE_SEEK.equals(pick.gameId()) || GroupCatalog.SNOWBALL.equals(pick.gameId());
+        return GroupCatalog.HIDE_SEEK.equals(pick.gameId()) || GroupCatalog.HIDE_OUT.equals(pick.gameId())
+                || GroupCatalog.SNOWBALL.equals(pick.gameId());
     }
 
     /** After a game: the leader's Play together screen, once their hands are free (their results screen is replaced). */
@@ -1176,7 +1192,7 @@ public final class PlayTogether implements Game {
      * games screen such as a results page, which it replaces), nothing on the cursor, and somewhere a screen is
      * wanted (at home, or hanging out in the Clubhouse or the Hub; never in the middle of a game).
      */
-    boolean handsFree(Player p, boolean overGames) {
+    public boolean handsFree(Player p, boolean overGames) {
         try {
             InventoryType open = p.getOpenInventory().getType();
             boolean none = open == InventoryType.CRAFTING || open == InventoryType.CREATIVE;

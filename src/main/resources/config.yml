@@ -3288,6 +3288,10 @@ games:
     normal_moves: 1
     # Hard: the most times an NPC helper hiding sneaks to another spot in a round (0-4).
     hard_moves: 2
+    # true = while a round lasts, the JourneyMap of everybody in it is off on their own computer (the map in
+    # the corner, and every dot), and it comes back by itself when the round ends. Their own settings are not
+    # touched. Players without JourneyMap notice nothing. Other map mods are not switched.
+    maps_off: true
   # The Snowball Fight in the Hub (0.62.0), for Christmas: soft snowballs, points, no damage. Tap
   # the snowman at the snowy square in the Hub (or its tile on the Games screen's Little ones or
   # Together tab): everyone for themselves or red against green, 2, 3 or 5 minutes, and up to three
@@ -3419,6 +3423,40 @@ games:
     tokens: 2
     # The most tokens the castle gives a player a day (it counts toward games.skill_daily_cap too).
     daily_cap: 6
+  # Hide and Seek outside: wherever the leader stands at home, for whoever of the group is near. It starts from
+  # the eye on the wand's wheel, the Play together screen or /hcm hide. The playground is a square round the leader
+  # whose edge only the players see; no block is ever changed, nobody is hurt, and everything is given back when
+  # the round ends. Free: no tokens, no prize.
+  hide_outside:
+    # false = no Hide and Seek outside (its pictures go away).
+    enabled: true
+    # The worlds it may be played in. Empty = every normal world that isn't one of games.worlds.
+    worlds: []
+    # How far the small playground goes from the leader to every side (blocks, 8-64).
+    small: 16
+    # The same for the middle one, which a new screen starts on.
+    middle: 28
+    # The same for the big one.
+    large: 44
+    # Seconds the looker counts while everyone hides (5-90).
+    count_seconds: 30
+    # Seconds to find everyone in the small playground before the hiders win (30-900).
+    small_seconds: 120
+    # The same in the middle one.
+    middle_seconds: 240
+    # The same in the big one.
+    large_seconds: 360
+    # Seconds of cheering before the screen comes back (3-30). When somebody is still hidden at the end there are at
+    # least 15, to go and look where they hid, or until the looker is there.
+    end_seconds: 8
+    # How near (blocks) the looker must get to a hider they can see to find them without a click (1-6).
+    find_reach: 3.0
+    # The most of the Clubhouse's regulars that may hide too (0-3).
+    max_helpers: 3
+    # true = whoever plays sees in the dark, for the round only.
+    night_sight: true
+    # true = the players' own JourneyMap is off while a round lasts, and comes back by itself.
+    maps_off: true
 
 # ---------------------------------------------------------------------
 #  The Kitchen (0.63)

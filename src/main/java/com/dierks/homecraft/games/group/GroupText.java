@@ -35,6 +35,7 @@ public final class GroupText {
             case DROPPER -> "&7Drop together: whoever lands waits for the others.";
             case GOLF -> "&7Mini golf: everyone plays the same hole.";
             case HIDE_SEEK -> "&7In the Clubhouse's Party Room.";
+            case HIDE_OUT -> "&7At home, right where you stand.";
             case SNOWBALL -> "&7In the Hub.";
             case LAVA -> "&7In its playroom.";
             case FLOORS -> "&7In its arena.";

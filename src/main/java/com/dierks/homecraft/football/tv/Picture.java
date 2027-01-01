@@ -1101,8 +1101,8 @@ public final class Picture {
         int turn = 0;
         if (flies) {
             look(t - 0.08, early);
-            // a good kick lies level just when it is behind the near post: it sticks out on both sides of it
-            double good = show.cues().stream().filter(c -> c.what() == Cue.What.GOOD).mapToDouble(c -> c.t() + 0.1).findFirst().orElse(0);
+            // a good kick lies level just when it is seen behind the near post: it sticks out on both sides of it
+            double good = show.cues().stream().filter(c -> c.what() == Cue.What.GOOD).mapToDouble(c -> c.t() + 0.1 + SEEN).findFirst().orElse(0);
             double dx = sx(frame.ballX) - sx(early.ballX);
             double dy = sy(frame.ballZ, frame.ballY) - sy(early.ballZ, early.ballY);
             // a thrown one flies point first, a kicked or bouncing one turns over and over

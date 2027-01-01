@@ -237,7 +237,10 @@ class PictureTest {
             if (Math.abs(x - FootballArt.GOAL_NEAR) < 1 && between) {
                 over++;
                 assertTrue(farSeen && line, what + ": it came in before the far post");
-                assertTrue(ball.look() instanceof Look.Drawn d && List.of(FootballArt.ball(-1), FootballArt.ball(0), FootballArt.ball(1)).contains(d.letters().charAt(0)),
+                picture.at(at + 0.1); // a player sees a place a little late, but what is drawn there at once
+                Look seen = ball.look();
+                picture.at(at);
+                assertTrue(seen instanceof Look.Drawn d && List.of(FootballArt.ball(-1), FootballArt.ball(0), FootballArt.ball(1)).contains(d.letters().charAt(0)),
                         what + ": level, or the post would hide it");
                 assertTrue(high > 0.25 && high < 0.7, what + ": " + high + " of the way up the near post");
             }

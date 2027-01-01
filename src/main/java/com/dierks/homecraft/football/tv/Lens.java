@@ -41,6 +41,8 @@ final class Lens {
     private static final double MATTERS = 13;
     /** Grass shown past the end lines at most, yards. */
     private static final double PAST = 14;
+    /** And for a kick at the goal: it comes down behind it. */
+    private static final double BEHIND = 18;
 
     private static final double STEP = 0.05;
 
@@ -120,7 +122,8 @@ final class Lens {
         }
         for (int i = 0; i < n; i++) {
             double half = WIDE / 2 / yard[i];
-            middle[i] = Math.max(half - PAST, Math.min(100 + PAST - half, middle[i]));
+            double past = i >= next || play.kind() == Play.Kind.FIELD_GOAL ? BEHIND : PAST;
+            middle[i] = Math.max(half - past, Math.min(100 + past - half, middle[i]));
         }
         for (int i = 0; last != null && i < (play.kind().acted() ? Math.min(next, OVER / STEP) : n); i++) {
             double part = play.kind().acted() ? i * STEP / OVER : 0; // in a break it stands still too

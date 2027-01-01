@@ -6,6 +6,7 @@ import com.dierks.homecraft.football.feed.GameReader;
 import com.dierks.homecraft.football.feed.Tape;
 import com.dierks.homecraft.football.feed.Team;
 import com.dierks.homecraft.football.show.Choreographer;
+import com.dierks.homecraft.football.show.Cue;
 import com.dierks.homecraft.football.show.Show;
 import com.dierks.homecraft.football.sound.Clip;
 import com.dierks.homecraft.football.sound.Clips;
@@ -98,6 +99,88 @@ class PictureTest {
             assertTrue(hidden < over / 50, "the sentence lies over the ball " + hidden + " of " + over);
             assertTrue(unseen < looked / 100, "the ball is off the screen " + unseen + " of " + looked);
         }
+    }
+
+    /** Every kick at the goal in the recorded games: a good one is seen to go through the posts as they are drawn, no other one is. */
+    @Test
+    void aGoodKickIsSeenToGoThroughTheUprights() throws Exception {
+        int good = 0;
+        int missed = 0;
+        for (String game : List.of("eagles_cardinals", "titans_bengals_overtime", "buccaneers_panthers")) {
+            Tape t = tape(game);
+            Picture picture = new Picture(t.home(), t.away());
+            Picture.End last = null;
+            for (Play p : t.plays()) {
+                Show show = Choreographer.show(p, null);
+                if (p.kind() == Play.Kind.FIELD_GOAL || p.xp() == Play.Extra.GOOD || p.xp() == Play.Extra.MISS) {
+                    boolean through = p.kind() == Play.Kind.FIELD_GOAL ? p.good() : p.xp() == Play.Extra.GOOD;
+                    picture.play(Picture.ready(p, show, 0, 0, false, Cast.NOBODY, last));
+                    assertEquals(through, goesThrough(picture, show, p.text()), p.text());
+                    good += through ? 1 : 0;
+                    missed += through ? 0 : 1;
+                }
+                last = Picture.End.of(p, show, last);
+            }
+        }
+        assertTrue(good > 25 && missed > 0, good + " good and " + missed + " missed");
+    }
+
+    /** And at both ends, from everywhere, and however one misses. */
+    @Test
+    void fromEverywhereAGoodKickIsSeenToBeGoodAndAMissToMiss() throws Exception {
+        Tape t = tape("eagles_cardinals");
+        Picture picture = new Picture(t.home(), t.away());
+        for (String how : List.of("GOOD", "No Good, Wide Left", "No Good, Wide Right", "No Good, Hit Left Upright", "No Good, Hit Right Upright", "No Good, Hit Crossbar",
+                "No Good, Short", "BLOCKED by Somebody")) {
+            for (int far = 18; far <= 66; far += how.equals("GOOD") ? 2 : 8) {
+                for (Side us : List.of(Side.HOME, Side.AWAY)) {
+                    boolean good = how.equals("GOOD");
+                    double goal = us == Side.HOME ? 100 : 0;
+                    double line = goal - (far - 17) * us.way();
+                    String text = "Kicker " + far + " yard field goal is " + how + ".";
+                    Play p = new Play(text + us, 2, "5:00", us, Play.Kind.FIELD_GOAL, line, Double.NaN, good ? goal : line - 7 * us.way(), 4, 5, 0, good, Side.NONE, false, false,
+                            Side.NONE, Play.Extra.NONE, List.of("Kicker"), text, 0, 0);
+                    Show show = Choreographer.show(p, null);
+                    picture.play(Picture.ready(p, show, 0, 0));
+                    assertEquals(good, goesThrough(picture, show, text + us), text + us);
+                }
+            }
+        }
+    }
+
+    /** Is the ball before the goal, then in the middle of its opening, then behind it, and is that when the officials see it? */
+    private static boolean goesThrough(Picture picture, Show show, String what) {
+        double kick = show.cues().stream().filter(c -> c.what() == Cue.What.KICK).mapToDouble(Cue::t).max().orElseThrow();
+        double told = show.cues().stream().filter(c -> c.t() > kick && (c.what() == Cue.What.GOOD || c.what() == Cue.What.NO_GOOD)).mapToDouble(Cue::t).findFirst().orElse(-1);
+        Slot ball = slot(picture, "ball");
+        boolean before = false;
+        boolean through = false;
+        for (double at = kick; at < show.length(); at += 0.01) {
+            picture.at(at);
+            Slot goal = picture.slots().stream().filter(s -> s.name().startsWith("goal") && s.on()).findFirst().orElse(null);
+            if (goal == null || !ball.on()) {
+                continue;
+            }
+            // in points of the goal's picture, from its far post's side, and up
+            int way = goal.look() instanceof Look.Drawn d && d.letters().equals(String.valueOf(FootballArt.GOAL_RIGHT)) ? 1 : -1;
+            double along = (ball.x() - goal.x()) * way * 80 / goal.w() + FootballArt.GOAL_W / 2.0;
+            double part = (along - FootballArt.GOAL_FAR) / (FootballArt.GOAL_NEAR - FootballArt.GOAL_FAR);
+            double bar = FootballArt.GOAL_FAR_BAR + part * (FootballArt.GOAL_NEAR_BAR - FootballArt.GOAL_FAR_BAR);
+            double up = ((ball.y() + ball.h() / 20 - goal.y()) * 80 / goal.h() - bar) / (FootballArt.GOAL_H - bar);
+            boolean behind = ball.deep() < goal.deep();
+            before |= !behind && Math.abs(part) < 0.15 && up > 0.3 && up < 0.8;
+            if (behind && !through && part > 0 && part < 1 && up > 0) {
+                through = true;
+                assertTrue(before, what + ": not seen before the far post");
+                assertTrue(part > 0.2 && part < 0.8, what + ": beside the middle, " + part);
+                assertTrue(up > 0.33 && up < 0.67, what + ": " + up + " of the way up the posts");
+                assertEquals(told, at, 0.12, what + ": told when it is through");
+            } else if (through && behind && part > 0.95 && part < 1.05) {
+                assertTrue(up > 0.2, what + ": low behind the near post, " + up);
+            }
+        }
+        assertTrue(!through || ball.on() && Math.abs(ball.x() - Picture.WIDE / 2) < Picture.WIDE / 2 - 0.1, what + ": it lies behind the goal");
+        return through;
     }
 
     /** The name over the one with the ball lies before every head, and its point is over him; the sentence lets one see how it ends. */

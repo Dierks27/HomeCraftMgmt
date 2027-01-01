@@ -284,16 +284,22 @@ public final class TvStage implements Screen {
         }
     }
 
-    /** What one reads comes and goes in a few steps. */
+    /**
+     * The glass comes and goes in a few steps, the letters are there from the second on: half see-through ones would show the black
+     * box behind everything instead of the grass.
+     */
     private static void shine(Up u, int now) {
         u.shine = now;
         switch (u.entity) {
-            case TextDisplay words -> words.setTextOpacity((byte) (255 * now / FootballArt.GLASS));
+            case TextDisplay words -> words.setTextOpacity(now > 1 ? (byte) 255 : HIDDEN);
             case ItemDisplay glass -> glass.setItemStack(Panes.ALL.get(now - 1));
             default -> {
             }
         }
     }
+
+    /** Of 255; under 26 the game draws nothing of a letter. */
+    private static final byte HIDDEN = 4;
 
     private static final class Panes {
         /** From hardly there to as dark as it gets. */

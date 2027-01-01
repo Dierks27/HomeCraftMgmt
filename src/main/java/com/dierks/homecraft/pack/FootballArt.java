@@ -133,8 +133,13 @@ public final class FootballArt {
     /** The ring's and the goal's pictures. */
     public static final int RING_W = 40;
     public static final int RING_H = 16;
-    public static final int GOAL_W = 24;
+    public static final int GOAL_W = 32;
     public static final int GOAL_H = 96;
+    /** In the right goal's picture: the middles of the far and the near post from its left edge, and where the bar meets them. */
+    public static final double GOAL_FAR = 4;
+    public static final double GOAL_NEAR = 29.5;
+    public static final double GOAL_FAR_BAR = 36;
+    public static final double GOAL_NEAR_BAR = 22;
 
     /** The men's letters begin here: our font is all ours, any letter will do. */
     private static final int MEN = 0x4000;
@@ -182,6 +187,14 @@ public final class FootballArt {
     public static final int FLAG_W = 40;
     public static final int FLAG_H = 48;
     public static final int FLAGS = 4;
+
+    /** A team's helmet on the score strip, and the lights for its timeouts: pixels. */
+    public static final int EMBLEM_W = HelmetArt.W;
+    public static final int EMBLEM_H = HelmetArt.H;
+    public static final int LIGHTS_W = 44;
+    public static final int LIGHTS_H = 16;
+    private static final int EMBLEMS = 0xE7B0;
+    private static final int LIGHTS = 0xE7C0;
 
     private static final Pattern TEXTURE = Pattern.compile("(?:^|.*/)(assets/" + ClubModels.NS + "/textures/font/football_[a-z_]+\\.png)$");
 
@@ -382,6 +395,39 @@ public final class FootballArt {
     public static final char GOAL_RIGHT = (char) (THINGS + 18);
     public static final char GOAL_LEFT = (char) (THINGS + 19);
 
+    /** What a helmet of the score strip is painted with, in the order of {@link #emblem}. */
+    public enum Coat {
+        RIM, SHELL, STRIPE, BARS
+    }
+
+    /**
+     * One coat of a team's helmet, to be tinted; looking right, or left. They lie side by side, and are written one after the
+     * other with {@link #EMBLEM_BACK} between them.
+     */
+    public static char emblem(Coat coat, boolean left) {
+        return (char) (EMBLEMS + (left ? Coat.values().length : 0) + coat.ordinal());
+    }
+
+    /** Back over a helmet. */
+    public static final char EMBLEM_BACK = (char) (STEPS + FAR - EMBLEM_W - FINE);
+
+    /** Round lights in a dark box, as many as a team has timeouts in a half ({@code of}, 3 or 2), and those it still has are lit. */
+    public static char timeouts(int left, int of) {
+        return (char) (LIGHTS + (of == 2 ? 4 : 0) + Math.max(0, Math.min(of, left)));
+    }
+
+    /** The ball beside the team that has it: with a light rim, to be seen on any team's colour. */
+    public static final char HAS_BALL = (char) (LIGHTS + 7);
+
+    /** The slanted front and end of the banner round an instant replay, and the big ball before it ({@link WipeArt}). */
+    public static final char WIPE_FRONT = '\uE7D0';
+    public static final char WIPE_END = '\uE7D1';
+    public static final char WIPE_BALL = '\uE7D2';
+    /** How wide and high an edge is in letter points, and the ball either way; that one stands round its middle. */
+    public static final double WIPE_W = WipeArt.EDGE_W / 2.0;
+    public static final double WIPE_H = WipeArt.EDGE_H / 2.0;
+    public static final double WIPE_BALL_W = WipeArt.BALL / 2.0;
+
     // ---- the pack ----------------------------------------------------------------------------------------------------
 
     private static volatile Map<String, byte[]> painted;
@@ -451,6 +497,14 @@ public final class FootballArt {
         provider(font, "ring", RING_H / FINE / 2, RING_H / FINE, RING, 1, 1);
         out.put(texturePath("goal"), DressArt.png(goals(), GOAL_W * 2, GOAL_H));
         provider(font, "goal", GOAL_H / 2, GOAL_H / 2, GOAL_RIGHT, 2, 1);
+        out.put(texturePath("emblem"), DressArt.png(emblems(), EMBLEM_W * 8, EMBLEM_H));
+        provider(font, "emblem", EMBLEM_H / FINE, EMBLEM_H / FINE, EMBLEMS, 8, 1);
+        out.put(texturePath("lights"), DressArt.png(lights(), LIGHTS_W * 8, LIGHTS_H));
+        provider(font, "lights", LIGHTS_H / 2, LIGHTS_H / 2, LIGHTS, 8, 1);
+        out.put(texturePath("wipe"), DressArt.png(whole(WipeArt.edges(), WipeArt.EDGE_W * 2, WipeArt.EDGE_W, WipeArt.EDGE_H), WipeArt.EDGE_W * 2, WipeArt.EDGE_H));
+        provider(font, "wipe", WipeArt.EDGE_H / 2, WipeArt.EDGE_H / 2, WIPE_FRONT, 2, 1);
+        out.put(texturePath("big_one"), DressArt.png(whole(WipeArt.ball(), WipeArt.BALL, WipeArt.BALL, WipeArt.BALL), WipeArt.BALL, WipeArt.BALL));
+        provider(font, "big_one", WipeArt.BALL / 4, WipeArt.BALL / 2, WIPE_BALL, 1, 1);
         font.append("{\"type\":\"space\",\"advances\":{\"").append(CLOSE)
                 .append("\":-1,\"").append(EMPTY_YARD).append("\":").append(YARD / 2)
                 .append(",\"").append(BACK_TEN).append("\":").append(-10 * YARD / 2)
@@ -1174,7 +1228,7 @@ public final class FootballArt {
         return px;
     }
 
-    /** The goal, seen a little from the front so that its two posts stand apart; the foot of the picture is the end line. */
+    /** The goal, seen from the front so far that a ball is seen to fly between its two posts; the foot of the picture is the end line. */
     private static int[] goals() {
         int w = GOAL_W * 2;
         int[] px = new int[w * GOAL_H];
@@ -1184,19 +1238,19 @@ public final class FootballArt {
                     int up = GOAL_H - 1 - y;
                     int bx = n == 0 ? x : GOAL_W - 1 - x;
                     // from the far post's foot (left, high) to the near post's (right, low)
-                    double bar = 34 - (bx - 3) * 0.55;
-                    boolean post = (bx == 3 || bx == 4 || bx == 20 || bx == 21) && up >= bar - 1;
-                    boolean cross = bx >= 3 && bx <= 21 && Math.abs(up - bar) < 1.1;
-                    boolean foot = (bx == 11 || bx == 12 || bx == 13) && up < 30;
+                    double bar = GOAL_FAR_BAR + (bx + 0.5 - GOAL_FAR) / (GOAL_NEAR - GOAL_FAR) * (GOAL_NEAR_BAR - GOAL_FAR_BAR);
+                    boolean post = (bx == 3 || bx == 4 || bx >= 28 && bx <= 30) && up >= bar - 1;
+                    boolean cross = bx >= 3 && bx <= 30 && Math.abs(up - bar) < 1.1;
+                    boolean foot = bx >= 15 && bx <= 17 && up < 29;
                     if (post || cross || foot) {
-                        boolean dark = bx == 4 || bx == 21 || bx == 13 || cross && up < bar;
+                        boolean dark = bx == 4 || bx == 30 || bx == 17 || cross && up < bar;
                         px[y * w + n * GOAL_W + x] = foot && up < 9 ? dark ? 0xFF24467E : 0xFF2F5BA2 : dark ? 0xFFC79A12 : 0xFFFFD23C;
                     }
                 }
             }
             for (int post = 0; post < 2; post++) { // a little ribbon on each post
                 for (int d = 0; d < 7; d++) {
-                    int bx = (post == 0 ? 4 : 21) + (n == 0 ? 1 : 1);
+                    int bx = post == 0 ? 5 : 31;
                     int x = Math.min(GOAL_W - 1, (n == 0 ? bx : GOAL_W - bx) + d / 3);
                     dot(px, w, n * GOAL_W + x, d, 0xFFFF5A2A);
                 }
@@ -1204,5 +1258,69 @@ public final class FootballArt {
             px[(GOAL_H - 1) * w + n * GOAL_W + GOAL_W - 1] = 0x01000000;
         }
         return px;
+    }
+
+    /** The helmets' coats, no two on one spot: nobody can say which letter the game draws first. */
+    private static int[] emblems() {
+        int w = EMBLEM_W * 8;
+        int[] px = new int[w * EMBLEM_H];
+        int[][] parts = HelmetArt.parts();
+        for (int i = 0; i < EMBLEM_W * EMBLEM_H; i++) {
+            int top = parts.length - 1;
+            while (top >= 0 && parts[top][i] == 0) {
+                top--;
+            }
+            if (top >= 0) {
+                int x = i % EMBLEM_W;
+                // a little lighter than it is elsewhere: so small a white shell would look grey
+                int c = top == HelmetArt.SHELL ? shade(parts[top][i], 1.1) : parts[top][i];
+                px[i / EMBLEM_W * w + top * EMBLEM_W + x] = c;
+                px[i / EMBLEM_W * w + (parts.length + top) * EMBLEM_W + EMBLEM_W - 1 - x] = c;
+            }
+        }
+        return whole(px, w, EMBLEM_W, EMBLEM_H);
+    }
+
+    /** None to three of three lights, none to two of two, and the ball. */
+    private static int[] lights() {
+        int w = LIGHTS_W * 8;
+        int[] px = new int[w * LIGHTS_H];
+        double cx = LIGHTS_W / 2.0;
+        double cy = LIGHTS_H / 2.0;
+        for (int n = 0; n < 7; n++) {
+            int of = n < 4 ? 3 : 2;
+            double first = cx - (of - 1) * 7;
+            light(px, w, n, Paint.round(first - 8, 0, first + (of - 1) * 14 + 8, LIGHTS_H, 8), 0x14171C);
+            for (int k = 0; k < of; k++) {
+                boolean lit = k < n % 4;
+                double x = first + 14 * k;
+                light(px, w, n, Paint.circle(x, cy, 5.2), lit ? 0xFFE030 : 0x4A515C);
+                light(px, w, n, lit ? Paint.circle(x - 1.5, cy - 1.5, 1.8) : Paint.circle(x, cy, 3.6), lit ? 0xFFF8C8 : 0x2A2F37);
+            }
+        }
+        light(px, w, 7, lens(cx, cy, 15, 8), 0xF4F4F4);
+        light(px, w, 7, lens(cx, cy, 13, 6.4), 0x8A4620);
+        light(px, w, 7, lens(cx, cy - 0.8, 11.5, 5), 0xA85A2C);
+        light(px, w, 7, Paint.rect(cx - 5, cy - 1, cx + 5, cy + 1), 0xFFFFFF);
+        for (int x = -4; x <= 4; x += 4) {
+            light(px, w, 7, Paint.rect(cx + x - 0.99, cy - 3, cx + x + 1, cy + 3), 0xFFFFFF);
+        }
+        return whole(px, w, LIGHTS_W, LIGHTS_H);
+    }
+
+    /** As wide and as high to each side as that, and pointed at its ends. */
+    private static Paint.Shape lens(double cx, double cy, double wide, double high) {
+        double r = (wide * wide + high * high) / (2 * high);
+        return Paint.circle(cx, cy + r - high, r).and(Paint.circle(cx, cy - r + high, r));
+    }
+
+    private static void light(int[] px, int w, int n, Paint.Shape s, int rgb) {
+        for (int y = 0; y < LIGHTS_H; y++) {
+            for (int x = 0; x < LIGHTS_W; x++) {
+                if (Paint.covers(s, x, y)) {
+                    px[y * w + n * LIGHTS_W + x] = 0xFF000000 | rgb;
+                }
+            }
+        }
     }
 }

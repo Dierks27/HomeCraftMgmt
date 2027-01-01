@@ -38,6 +38,10 @@ public interface Sounds {
     default void ends(Tape tape) {
     }
 
+    /** Something sweeps over the screen. @param loud 0 to 1 */
+    default void whoosh(double loud) {
+    }
+
     /** How loud the murmur is, 0 to 1, from its next piece on. */
     default void murmur(double loud) {
     }

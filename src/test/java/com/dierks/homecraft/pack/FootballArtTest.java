@@ -40,7 +40,7 @@ class FootballArtTest {
             JsonArray rows = p.getAsJsonArray("chars");
             assertEquals(0, im.getHeight() % rows.size());
             int high = im.getHeight() / rows.size();
-            boolean fine = p.get("file").getAsString().matches(".*_(man_.*|tall_.*|low_.*|bench|head_.*|numbers|referee|ball|ring)\\.png");
+            boolean fine = p.get("file").getAsString().matches(".*_(man_.*|tall_.*|low_.*|bench|head_.*|numbers|referee|ball|ring|emblem)\\.png");
             assertEquals(high / (fine ? FootballArt.FINE : 2), p.get("height").getAsInt());
             assertTrue(p.get("ascent").getAsInt() <= p.get("height").getAsInt(), "the game takes no letter that hangs so high");
             assertTrue(p.get("ascent").getAsInt() <= p.get("height").getAsInt(), "the game refuses such a font");
@@ -69,7 +69,10 @@ class FootballArtTest {
         for (int yard = -20; yard < 120; yard++) {
             assertTrue(letters.contains((int) FootballArt.grass(yard)) && letters.contains((int) FootballArt.bare(yard)) && letters.contains((int) FootballArt.crowd(yard, yard % 2 == 0)));
         }
-        for (char c : new char[]{FootballArt.SHADOW, FootballArt.RING, FootballArt.GOAL_LEFT, FootballArt.GOAL_RIGHT, FootballArt.ball(0), FootballArt.ball(-3), FootballArt.HELD, FootballArt.trail(9), FootballArt.MARKER,
+        for (FootballArt.Coat coat : FootballArt.Coat.values()) {
+            assertTrue(letters.contains((int) FootballArt.emblem(coat, false)) && letters.contains((int) FootballArt.emblem(coat, true)));
+        }
+        for (char c : new char[]{FootballArt.WIPE_FRONT, FootballArt.WIPE_END, FootballArt.WIPE_BALL, FootballArt.EMBLEM_BACK, FootballArt.timeouts(0, 3), FootballArt.timeouts(3, 3), FootballArt.timeouts(2, 2), FootballArt.HAS_BALL, FootballArt.SHADOW, FootballArt.RING, FootballArt.GOAL_LEFT, FootballArt.GOAL_RIGHT, FootballArt.ball(0), FootballArt.ball(-3), FootballArt.HELD, FootballArt.trail(9), FootballArt.MARKER,
                 FootballArt.flag(3, true), FootballArt.falling(true, 15), FootballArt.fallingLow(true, 15), FootballArt.falling(false, 3), FootballArt.fallingLow(false, 3),
                 FootballArt.fans(3, true), FootballArt.BENCH_CLOSE, FootballArt.BENCH_EMPTY, FootballArt.bench(5, FootballArt.Ink.HELMET, 2), FootballArt.bench(74, FootballArt.Ink.FIXED, 0), FootballArt.referee(FootballArt.Pose.CROSS, 15)}) {
             assertTrue(letters.contains((int) c));
@@ -233,6 +236,58 @@ class FootballArtTest {
         assertEquals(FootballArt.BENCH_YARD, letter + steps.get(String.valueOf(FootballArt.BENCH_CLOSE)), 1e-9);
         assertEquals(FootballArt.BENCH_YARD, steps.get(String.valueOf(FootballArt.BENCH_EMPTY)), 1e-9);
         assertEquals(-10 * FootballArt.BENCH_YARD, FootballArt.BENCH_BACK.chars().mapToDouble(c -> steps.get(String.valueOf((char) c))).sum(), 1e-9);
+    }
+
+    /** No two coats of a helmet on one spot, both ways round alike, and each letter's way back ends where it began. */
+    @Test
+    void theHelmetsOfTheScoreStripArePaintedInCoats() throws Exception {
+        BufferedImage im = ImageIO.read(new ByteArrayInputStream(FILES.get(FootballArt.texturePath("emblem"))));
+        int coats = FootballArt.Coat.values().length;
+        int w = FootballArt.EMBLEM_W;
+        int[] many = new int[coats];
+        for (int y = 0; y < FootballArt.EMBLEM_H; y++) {
+            for (int x = 0; x < w; x++) {
+                int on = 0;
+                for (int c = 0; c < coats; c++) {
+                    int right = im.getRGB(c * w + x, y);
+                    int left = im.getRGB((coats + c + 1) * w - 1 - x, y);
+                    assertTrue(right == left || right >>> 24 < 2 && left >>> 24 < 2, "it looks the other way, and that is all");
+                    on += right >>> 24 == 255 ? 1 : 0;
+                    many[c] += right >>> 24 == 255 ? 1 : 0;
+                }
+                assertTrue(on <= 1, "two colours on one spot of the helmet");
+            }
+        }
+        for (int dots : many) {
+            assertTrue(dots > 15, "a coat is missing");
+        }
+        JsonObject font = JsonParser.parseString(new String(FILES.get("assets/hcm/font/football.json"), StandardCharsets.UTF_8)).getAsJsonObject();
+        double back = 0;
+        for (JsonElement e : font.getAsJsonArray("providers")) {
+            if (e.getAsJsonObject().has("advances")) {
+                back = e.getAsJsonObject().getAsJsonObject("advances").get(String.valueOf(FootballArt.EMBLEM_BACK)).getAsDouble();
+            }
+        }
+        assertEquals(0, (int) (0.5 + w / (double) FootballArt.FINE) + 1 + back, 1e-9);
+    }
+
+    /** As many lights are lit as there are timeouts left. */
+    @Test
+    void theLightsForTheTimeoutsCanBeCounted() throws Exception {
+        BufferedImage im = ImageIO.read(new ByteArrayInputStream(FILES.get(FootballArt.texturePath("lights"))));
+        int one = 0;
+        for (int of = 3; of >= 2; of--) {
+            for (int left = 0; left <= of; left++) {
+                int at = (FootballArt.timeouts(left, of) - FootballArt.timeouts(0, 3)) * FootballArt.LIGHTS_W;
+                int lit = 0;
+                for (int i = 0; i < FootballArt.LIGHTS_W * FootballArt.LIGHTS_H; i++) {
+                    lit += (im.getRGB(at + i % FootballArt.LIGHTS_W, i / FootballArt.LIGHTS_W) >> 16 & 255) > 200 ? 1 : 0;
+                }
+                one = left == 1 && of == 3 ? lit : one;
+                assertEquals(left * one, lit);
+            }
+        }
+        assertTrue(one > 60, "a round light, not a dash");
     }
 
     /** The glass under the words is seen through, each step darker, and all its files are there. */

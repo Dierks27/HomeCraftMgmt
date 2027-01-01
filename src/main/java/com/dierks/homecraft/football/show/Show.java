@@ -24,6 +24,8 @@ public final class Show {
     public static final double BODY = 1.1;
     /** The edge of what anybody or the ball ever reaches: yards past the goal lines and from the middle of the field. */
     public static final double BEYOND = 13.5;
+    /** Only a kick at the goal comes down farther behind it. */
+    public static final double KICKED = 17;
     public static final double ASIDE = 29;
 
     /**

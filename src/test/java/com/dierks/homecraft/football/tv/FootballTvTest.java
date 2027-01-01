@@ -8,6 +8,7 @@ import com.dierks.homecraft.football.feed.Roster;
 import com.dierks.homecraft.football.feed.Tape;
 import com.dierks.homecraft.football.show.Show;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,7 @@ import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.ZoneId;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -32,6 +34,8 @@ import java.util.zip.GZIPInputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Asking for plays, at good moments and at bad ones. Nothing is ever really drawn; games come from files. */
@@ -281,6 +285,53 @@ class FootballTvTest {
         }
     }
 
+    /** A game that goes on by itself goes on by itself, whatever is asked for and not found; only a play that is there ends it. */
+    @Test
+    void whatIsNotFoundDoesNotEndTheGameThatIsFollowed() throws IOException {
+        Files.createDirectories(folder.resolve("live"));
+        Files.copy(folder.resolve(ID + ".json.gz"), folder.resolve("live").resolve(ID + ".json.gz")); // that evening once more, from before its kickoff
+        JsonObject none;
+        try (InputStream in = new GZIPInputStream(getClass().getResourceAsStream("/football/eagles_cardinals.json.gz"))) {
+            none = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+        }
+        none.remove("drives");
+        Files.writeString(folder.resolve("7777.json"), none.toString());
+        long[] now = {1_800_000_000_000L};
+        tv.clock = () -> now[0];
+        Runnable second = () -> {
+            for (int i = 0; i < 20; i++) {
+                now[0] += 50;
+                watched(1);
+            }
+        };
+        tv.watch(ID, ZoneId.of("America/Chicago"), false, "", said::add);
+        for (int i = 0; i < 5; i++) {
+            second.run();
+        }
+        assertEquals(0, tv.tape().plays().size(), "long before its kickoff");
+        tv.show("7777", 1, "", said::add);
+        second.run();
+        assertTrue(said.getLast().contains("no plays yet"), said.toString());
+        tv.step(1, said::add);
+        for (int i = 0; i < 240; i++) {
+            second.run();
+        }
+        assertNotNull(tv.live());
+        assertTrue(tv.number() > 1, "the kickoff came by itself");
+        tv.show(ID, 1, "nosuchword", said::add);
+        second.run();
+        assertTrue(said.getLast().contains("No such play"), said.toString());
+        int was = tv.number();
+        for (int i = 0; i < 240; i++) {
+            second.run();
+        }
+        assertTrue(tv.live() != null && tv.number() > was, "and it still does");
+        tv.show(ID, 9, "", said::add);
+        second.run();
+        assertNull(tv.live());
+        assertEquals(9, tv.number());
+    }
+
     @Test
     void askingAgainAndAgain() {
         for (int i = 0; i < 400; i++) {
@@ -434,5 +485,32 @@ class FootballTvTest {
         tv.step(1, said::add);
         aWhile(3);
         assertTrue(said.getFirst().contains("last play of this game"), said.toString());
+    }
+
+    /** He puts a game on and walks out before it is there: it waits for him, and nobody is told that anything is wrong. */
+    @Test
+    void whoWalksOutAtOnceIsToldNothing() {
+        tv.watch(ID, ZoneId.of("America/Chicago"), false, "", said::add);
+        for (int i = 0; i < FootballTv.PATIENCE * 2; i++) {
+            tick();
+        }
+        assertEquals(List.of(), said);
+        for (int i = 0; i < FootballTv.PATIENCE + 2; i++) { // he is back, and nothing comes
+            tv.tick(List.of(DAD), () -> NOTHING);
+        }
+        assertEquals(1, said.size());
+        assertTrue(said.getFirst().contains("can't be reached"), said.toString());
+    }
+
+    /** What is told is where it really begins. */
+    @Test
+    void whereAGameBeginsIsTold() {
+        tv.show(ID, 1, "", said::add);
+        aWhile(3);
+        Tape t = tv.tape();
+        assertEquals("the whole game from its kickoff.", FootballTv.begins(t, FootballTv.find(t, 0, ""), "the 1st quarter, 15:00", true));
+        assertEquals("on from the 3rd quarter, 15:00.", FootballTv.begins(t, 90, "the 3rd quarter, 15:00", true));
+        assertEquals("from now on it runs by itself.", FootballTv.begins(t, 90, "", false));
+        assertTrue(FootballTv.begins(t, 0, "the 1st quarter, 15:00", false).startsWith("from its kickoff"));
     }
 }

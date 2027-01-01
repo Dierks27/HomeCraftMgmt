@@ -553,6 +553,17 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
                 e -> watch.arrived(e.getPlayer()));
         g.on(this, org.bukkit.event.player.PlayerInteractEvent.class, EventPriority.LOWEST, false,
                 e -> jukebox.tapped(e)); // 0.38.4: a tap on the jukebox opens Songs, and never pops the disc
+        // a tap on the wall with the football is the remote, whatever is in the hand
+        g.on(this, org.bukkit.event.player.PlayerInteractEvent.class, EventPriority.LOWEST, false, e -> {
+            ClubhouseRoom r = room;
+            if (football == null || r == null || e.getClickedBlock() == null || e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND
+                    || !ParlorRemote.onWall(r.videoWall(), r.world(), e.getClickedBlock()) || !football.remote().has(e.getPlayer())
+                    || !visits.in(e.getPlayer().getUniqueId())) {
+                return;
+            }
+            com.dierks.homecraft.games.world.KitGuardListener.tapOnly(e);
+            football.remote().open(e.getPlayer());
+        });
         // 0.44.2: the room's shelves (the bar's bottles) are decoration: nobody takes from or puts on them, but an admin
         // in edit mode
         g.on(this, org.bukkit.event.player.PlayerInteractEvent.class, EventPriority.LOWEST, false, e -> {
@@ -710,6 +721,21 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             return;
         }
         new com.dierks.homecraft.gui.games.clubhouse.FeastPotMenu(plugin(), this, p, f).open(p);
+    }
+
+    /**
+     * With the remote in the hand a click over the race table means the remote: the table's tap targets are high, and he stands
+     * right in front of them when he walks in. A click on the table itself is the race's.
+     *
+     * @return whether it was the remote's
+     */
+    boolean remoteOverTable(Player p) {
+        if (football == null || raceShow == null || !football.remote().has(p) || raceShow.looksAt(p) || !ParlorRemote.ACTION.equals(
+                com.dierks.homecraft.games.world.KitItems.action(p.getInventory().getItemInMainHand()))) {
+            return false;
+        }
+        football.remote().open(p);
+        return true;
     }
 
     /** Plan 20: a tap on a hiding place's curtain (the house's or Mouse Town's), or on a toadstool table's bottle or cake. */
@@ -1004,6 +1030,11 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             case GAMES -> games().openGamesScreen(player, null);
             case CALL -> games().open(player, HideSeekSettings.ID, null); // the screen with the one big button
             case CHALLENGE -> openTogether(player); // 0.68.0: Play together (it was "Challenge")
+            case ParlorRemote.ACTION -> {
+                if (football != null) {
+                    football.remote().open(player);
+                }
+            }
             default -> {
                 // "leave" is the kit guard's
             }
@@ -1344,6 +1375,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         }
         if (football != null) {
             football.tick(r);
+            remotes();
         }
         sweepArrivals();
         if (raceShow != null) {
@@ -1359,6 +1391,20 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             christmas.tick(r, now(), visitorsHere()); // 0.62.0: Santa's steps and the snow
         }
     }
+
+    /** The football's remote is in the bar from the moment somebody walks into the Parlor, and gone as he walks out. */
+    private void remotes() {
+        for (ClubVisits.Visit v : visits.all()) {
+            Player p = online(v.id());
+            String had = kits.get(v.id());
+            if (p != null && had != null && had.contains(REMOTE_SIG) != football.remote().has(p)) {
+                giveKit(p);
+            }
+        }
+    }
+
+    /** In a kit's signature: the remote is in it. */
+    private static final String REMOTE_SIG = "|tv";
 
     /** 0.62.0: the real players visiting now (online). */
     private List<Player> visitorsHere() {
@@ -1728,7 +1774,8 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
      * while on the way to a course or a round), 4 Watch live (while a race is going) or, in Hide and Seek, the horn or the
      * bell that ends the looking once it may be ended (plan 20), 5 Stay here (with Go
      * now), 6 Games (0.38.3: pick a game), 7 My stats (0.38.3, the boards'), 8 Leave game (two clicks, the
-     * kit guard's). Given again only when it changes.
+     * kit guard's). In the Parlor, for whoever may use the football, its remote ({@link ParlorRemote#slot}). Given again
+     * only when it changes.
      */
     private void giveKit(Player p) {
         UUID id = p.getUniqueId();
@@ -1745,12 +1792,16 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         String sig = (party ? "P" : "C") + (together ? "T" : "") + (own ? "M" : "R") + (live != null ? "W" + live.key() : "")
                 + (next != null ? "N" + next.gameId() + ":" + next.ref() : "") + "G"
                 + (settings().boards() ? "S" : "") + (call == null ? "" : "H" + call);
+        boolean remote = football != null && football.remote().has(p);
+        boolean had = kits.getOrDefault(id, "").contains(REMOTE_SIG);
+        sig += remote ? REMOTE_SIG : "";
         if (sig.equals(kits.get(id)) || !inOurSession(p)) {
             return;
         }
         kits.put(id, sig);
         games().sessions().stripKit(p); // the kit only: anything delivered mid-session stays, banked at the end (#3)
         PlayerInventory inv = p.getInventory();
+        int held = inv.getHeldItemSlot();
         if (party) {
             KitItems.put(inv, 0, KitItems.item(this, PARTY, Material.LIME_CONCRETE, ClubhouseText.KIT_PARTY,
                     "&7Who's coming, and the", "&7leader's big green Go."));
@@ -1783,7 +1834,12 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
                 "&7Courses, mini golf and cabinets.", "&7Luck games are outside."));
         KitItems.put(inv, 8, KitItems.item(this, LEAVE, Material.OAK_DOOR, ClubhouseText.KIT_LEAVE,
                 "&7Click twice to go home.", "&7Your things come back."));
-        inv.setHeldItemSlot(next != null ? 3 : 2);
+        int at = remote ? ParlorRemote.slot(party, next != null, call != null || live != null) : -1;
+        if (at >= 0) {
+            KitItems.put(inv, at, football.remote().item(p));
+        }
+        // it comes into the hand as he walks in; whatever else changes in there, the hand stays where it is
+        inv.setHeldItemSlot(next != null ? 3 : at < 0 ? 2 : had ? held : at);
     }
 
     /** The kit's line-up item: the race's (or the drop's) setup screen. */

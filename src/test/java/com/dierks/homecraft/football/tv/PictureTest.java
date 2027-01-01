@@ -6,9 +6,12 @@ import com.dierks.homecraft.football.feed.GameReader;
 import com.dierks.homecraft.football.feed.Tape;
 import com.dierks.homecraft.football.feed.Team;
 import com.dierks.homecraft.football.show.Choreographer;
+import com.dierks.homecraft.football.show.Cue;
 import com.dierks.homecraft.football.show.Show;
 import com.dierks.homecraft.football.sound.Clip;
 import com.dierks.homecraft.football.sound.Clips;
+import com.dierks.homecraft.pack.FootballArt;
+
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
@@ -92,10 +95,120 @@ class PictureTest {
                 away = p.awayScore();
             }
             assertEquals(slots, picture.slots().size());
-            assertTrue(slots <= 126, slots + " things to draw");
+            assertTrue(slots <= 137, slots + " things to draw"); // ten of them only while a banner sweeps over it
             assertTrue(hidden < over / 50, "the sentence lies over the ball " + hidden + " of " + over);
             assertTrue(unseen < looked / 100, "the ball is off the screen " + unseen + " of " + looked);
         }
+    }
+
+    /** Where the end line is seen its goal is too, but for a moment while the camera comes by, and nothing of it hangs over the frame. */
+    @Test
+    void theGoalStandsWhereTheEndLineIsSeen() throws Exception {
+        for (String game : List.of("eagles_cardinals", "titans_bengals_overtime", "buccaneers_panthers")) {
+            Tape t = tape(game);
+            Picture picture = new Picture(t.home(), t.away());
+            Picture.End last = null;
+            for (Play p : t.plays()) {
+                Show show = Choreographer.show(p, null);
+                Picture.Ready ready = Picture.ready(p, show, 0, 0, false, Cast.NOBODY, last);
+                Lens lens = ready.lens();
+                picture.play(ready);
+                double[] gone = new double[2];
+                for (double at = 0; at < show.length(); at += 0.1) {
+                    picture.at(at);
+                    for (int e = 0; e < 2; e++) {
+                        double in = Picture.WIDE / 2 - Math.abs((e == 0 ? -10 : 110) - lens.middle(at)) * lens.yard(at);
+                        boolean on = slot(picture, "goal " + e).on();
+                        gone[e] = in > 0.12 && !on ? gone[e] + 0.1 : 0;
+                        assertTrue(!on || in + Picture.UNDER > Lens.POSTS * lens.yard(at) - 1e-6, p.text() + ": the goal hangs over the frame at " + at);
+                        assertTrue(gone[e] < 2.5, p.text() + ": no goal until " + at);
+                    }
+                }
+                last = Picture.End.of(p, show, last);
+            }
+        }
+    }
+
+    /** Every kick at the goal in the recorded games: a good one is seen to go through the posts as they are drawn, no other one is. */
+    @Test
+    void aGoodKickIsSeenToGoThroughTheUprights() throws Exception {
+        int good = 0;
+        int missed = 0;
+        for (String game : List.of("eagles_cardinals", "titans_bengals_overtime", "buccaneers_panthers")) {
+            Tape t = tape(game);
+            Picture picture = new Picture(t.home(), t.away());
+            Picture.End last = null;
+            for (Play p : t.plays()) {
+                Show show = Choreographer.show(p, null);
+                if (p.kind() == Play.Kind.FIELD_GOAL || p.xp() == Play.Extra.GOOD || p.xp() == Play.Extra.MISS) {
+                    boolean through = p.kind() == Play.Kind.FIELD_GOAL ? p.good() : p.xp() == Play.Extra.GOOD;
+                    picture.play(Picture.ready(p, show, 0, 0, false, Cast.NOBODY, last));
+                    assertEquals(through, goesThrough(picture, show, p.text()), p.text());
+                    good += through ? 1 : 0;
+                    missed += through ? 0 : 1;
+                }
+                last = Picture.End.of(p, show, last);
+            }
+        }
+        assertTrue(good > 25 && missed > 0, good + " good and " + missed + " missed");
+    }
+
+    /** And at both ends, from everywhere, and however one misses. */
+    @Test
+    void fromEverywhereAGoodKickIsSeenToBeGoodAndAMissToMiss() throws Exception {
+        Tape t = tape("eagles_cardinals");
+        Picture picture = new Picture(t.home(), t.away());
+        for (String how : List.of("GOOD", "No Good, Wide Left", "No Good, Wide Right", "No Good, Hit Left Upright", "No Good, Hit Right Upright", "No Good, Hit Crossbar",
+                "No Good, Short", "BLOCKED by Somebody")) {
+            for (int far = 18; far <= 66; far += how.equals("GOOD") ? 2 : 8) {
+                for (Side us : List.of(Side.HOME, Side.AWAY)) {
+                    boolean good = how.equals("GOOD");
+                    double goal = us == Side.HOME ? 100 : 0;
+                    double line = goal - (far - 17) * us.way();
+                    String text = "Kicker " + far + " yard field goal is " + how + ".";
+                    Play p = new Play(text + us, 2, "5:00", us, Play.Kind.FIELD_GOAL, line, Double.NaN, good ? goal : line - 7 * us.way(), 4, 5, 0, good, Side.NONE, false, false,
+                            Side.NONE, Play.Extra.NONE, List.of("Kicker"), text, 0, 0);
+                    Show show = Choreographer.show(p, null);
+                    picture.play(Picture.ready(p, show, 0, 0));
+                    assertEquals(good, goesThrough(picture, show, text + us), text + us);
+                }
+            }
+        }
+    }
+
+    /** Is the ball before the goal, then in the middle of its opening, then behind it, and is that when the officials see it? */
+    private static boolean goesThrough(Picture picture, Show show, String what) {
+        double kick = show.cues().stream().filter(c -> c.what() == Cue.What.KICK).mapToDouble(Cue::t).max().orElseThrow();
+        double told = show.cues().stream().filter(c -> c.t() > kick && (c.what() == Cue.What.GOOD || c.what() == Cue.What.NO_GOOD)).mapToDouble(Cue::t).findFirst().orElse(-1);
+        Slot ball = slot(picture, "ball");
+        boolean before = false;
+        boolean through = false;
+        for (double at = kick; at < show.length(); at += 0.01) {
+            picture.at(at);
+            Slot goal = picture.slots().stream().filter(s -> s.name().startsWith("goal") && s.on()).findFirst().orElse(null);
+            if (goal == null || !ball.on()) {
+                continue;
+            }
+            // in points of the goal's picture, from its far post's side, and up
+            int way = goal.look() instanceof Look.Drawn d && d.letters().equals(String.valueOf(FootballArt.GOAL_RIGHT)) ? 1 : -1;
+            double along = (ball.x() - goal.x()) * way * 80 / goal.w() + FootballArt.GOAL_W / 2.0;
+            double part = (along - FootballArt.GOAL_FAR) / (FootballArt.GOAL_NEAR - FootballArt.GOAL_FAR);
+            double bar = FootballArt.GOAL_FAR_BAR + part * (FootballArt.GOAL_NEAR_BAR - FootballArt.GOAL_FAR_BAR);
+            double up = ((ball.y() + ball.h() / 20 - goal.y()) * 80 / goal.h() - bar) / (FootballArt.GOAL_H - bar);
+            boolean behind = ball.deep() < goal.deep();
+            before |= !behind && Math.abs(part) < 0.15 && up > 0.3 && up < 0.8;
+            if (behind && !through && part > 0 && part < 1 && up > 0) {
+                through = true;
+                assertTrue(before, what + ": not seen before the far post");
+                assertTrue(part > 0.2 && part < 0.8, what + ": beside the middle, " + part);
+                assertTrue(up > 0.33 && up < 0.67, what + ": " + up + " of the way up the posts");
+                assertEquals(told, at, 0.12, what + ": told when it is through");
+            } else if (through && behind && part > 0.95 && part < 1.05) {
+                assertTrue(up > 0.2, what + ": low behind the near post, " + up);
+            }
+        }
+        assertTrue(!through || ball.on() && Math.abs(ball.x() - Picture.WIDE / 2) < Picture.WIDE / 2 - 0.1, what + ": it lies behind the goal");
+        return through;
     }
 
     /** The name over the one with the ball lies before every head, and its point is over him; the sentence lets one see how it ends. */
@@ -521,6 +634,96 @@ class PictureTest {
         assertEquals(List.of(), alike);
         Team odd = new Team("1", "XYZ", "Oddballs", "The Oddballs", 0x123456, 0x123457);
         assertEquals(0xFFFFFF, Kit.home(odd).second());
+    }
+
+    private static double[] reach(Slot s) {
+        double half = (s.look() instanceof Look.Words w ? Fonts.wide(w.text()) - 1 : s.look() instanceof Look.Emblem ? FootballArt.EMBLEM_W / 4.0 : FootballArt.LIGHTS_W / 2.0) * s.w() / 80;
+        return new double[]{s.x() - half, s.x() + half};
+    }
+
+    private static Play one(Play.Kind kind, Side has, int quarter, String clock, int down, int togo, String text, int home, int away) {
+        return new Play("p", quarter, clock, has, kind, 30, Double.NaN, 34, 0, down, togo, false, Side.NONE, false, false, Side.NONE, Play.Extra.NONE, List.of("Allen"), text, home, away);
+    }
+
+    private static Picture strip(Team home, Team away, Play p, int[] timeouts) {
+        Picture picture = new Picture(home, away);
+        picture.timeouts(timeouts);
+        picture.play(Picture.ready(p, Choreographer.show(p, null), p.homeScore(), p.awayScore()));
+        picture.at(0.2);
+        return picture;
+    }
+
+    /** As on TV: the visitors left, the hosts right, each thing beside the next, whoever plays; the longest names and scores too. */
+    @Test
+    void theScoreStripIsLaidOutAsOnTv() {
+        Map<String, String> names = Map.of("WSH", "Commanders", "TB", "Buccaneers", "ARI", "Cardinals", "SF", "49ers");
+        List<String> codes = Kit.all().keySet().stream().sorted().toList();
+        for (int i = 0; i < codes.size(); i++) {
+            String a = codes.get(i);
+            String h = codes.get((i + 1) % codes.size());
+            Team away = new Team("1", a, names.getOrDefault(a, "Seahawks"), a, 0, 0);
+            Team home = new Team("2", h, names.getOrDefault(h, "Commanders"), h, 0, 0);
+            Picture picture = strip(home, away, one(Play.Kind.RUN, i % 2 == 0 ? Side.HOME : Side.AWAY, 2, "13:28", 3, 12, "Allen up the middle.", 40, 38), new int[]{1, 3});
+            assertEquals("38", words(picture, "score 0"));
+            assertEquals("40", words(picture, "score 1"));
+            assertEquals(away.name().toUpperCase(java.util.Locale.ROOT), words(picture, "side name 0"));
+            assertEquals("Q2  13:28", words(picture, "clock"));
+            assertEquals("3rd & 12", words(picture, "down"));
+            assertEquals(h + " 30", words(picture, "spot"));
+            double was = 0;
+            for (String name : List.of("helmet 0", "side name 0", "score 0", "down", "spot", "score 1", "side name 1", "helmet 1")) {
+                double[] at = reach(slot(picture, name));
+                assertTrue(at[0] > was + 0.03, name + " lies on what is beside it: " + a + " at " + h);
+                was = at[1];
+            }
+            assertTrue(was < Picture.WIDE - 0.03);
+            assertEquals(Picture.WIDE / 2, slot(picture, "clock").x(), 1e-9);
+            assertEquals(Picture.WIDE, slot(picture, "score 0").x() + slot(picture, "score 1").x(), 1e-9, "one is the other's mirror");
+            assertFalse(((Look.Emblem) slot(picture, "helmet 0").look()).left());
+            assertTrue(((Look.Emblem) slot(picture, "helmet 1").look()).left(), "face to face");
+            assertEquals(String.valueOf(FootballArt.timeouts(3, 3)), ((Look.Drawn) slot(picture, "timeouts left 0").look()).letters());
+            assertEquals(String.valueOf(FootballArt.timeouts(1, 3)), ((Look.Drawn) slot(picture, "timeouts left 1").look()).letters());
+            Slot ball = slot(picture, "has the ball");
+            assertTrue(ball.on() && ball.x() > Picture.WIDE / 2 == (i % 2 == 0), "the ball is on the side of who has it");
+        }
+    }
+
+    @Test
+    void theStripSaysWhatIsGoingOnWhenNobodyPlays() {
+        Team home = new Team("2", "CIN", "Bengals", "Cincinnati Bengals", 0, 0);
+        Team away = new Team("1", "BAL", "Ravens", "Baltimore Ravens", 0, 0);
+        Picture soon = strip(home, away, one(Play.Kind.NOTE, Side.HOME, 0, "Soon", 0, 0, "", 0, 0), null);
+        assertEquals("Soon", words(soon, "clock"));
+        for (String none : List.of("down", "spot", "down plate", "has the ball", "timeouts left 0", "timeouts left 1")) {
+            assertFalse(slot(soon, none).on(), none);
+        }
+        assertEquals("Halftime", words(strip(home, away, one(Play.Kind.PERIOD, Side.NONE, 2, "0:00", 0, 0, "Halftime.", 10, 17), null), "down"));
+        assertEquals("Halftime", words(strip(home, away, one(Play.Kind.PERIOD, Side.NONE, 2, "0:00", 0, 0, "Ravens' drive (so far): 5 plays", 10, 17), null), "down"),
+                "whatever there is to read");
+        assertEquals("End of quarter 3", words(strip(home, away, one(Play.Kind.PERIOD, Side.NONE, 3, "0:00", 0, 0, "", 10, 17), null), "down"));
+        Picture waits = strip(home, away, one(Play.Kind.NOTE, Side.AWAY, 3, "8:01", 0, 0, "Waiting for the next play...", 10, 17), new int[]{3, 3});
+        assertEquals("3rd quarter", words(waits, "down"));
+        assertTrue(slot(waits, "has the ball").x() < Picture.WIDE / 2, "whose turn it is stays on the strip");
+        Picture extra = strip(home, away, one(Play.Kind.TIMEOUT, Side.HOME, 5, "4:10", 0, 0, "Timeout, Bengals (number 1).", 17, 17), new int[]{1, 2});
+        assertEquals("OT  4:10", words(extra, "clock"));
+        assertEquals("Timeout", words(extra, "down"));
+        assertEquals(String.valueOf(FootballArt.timeouts(1, 2)), ((Look.Drawn) slot(extra, "timeouts left 1").look()).letters(), "two in an overtime");
+    }
+
+    /** Whatever its ground, each team's helmet stands out from it by its rim, and its stripe and its bars from what they lie on. */
+    @Test
+    void everyHelmetIsSeenOnItsGround() {
+        for (Map.Entry<String, Kit> away : Kit.all().entrySet()) {
+            Kit k = away.getValue();
+            assertTrue(Kit.apart(k.stripe(), k.helmet()) >= Kit.ALIKE, away.getKey() + "'s stripe");
+            for (Map.Entry<String, Kit> home : Kit.all().entrySet()) {
+                int ground = Kit.strip(k, home.getValue());
+                Look.Emblem e = Picture.emblem(k, Kit.ink(ground), false);
+                String who = away.getKey() + " at " + home.getKey();
+                assertTrue(Kit.contrast(e.rim(), ground) > 2.3, who + ": " + Kit.contrast(e.rim(), ground));
+                assertTrue(e.rim() == 0xFFFFFF || Kit.apart(e.bars(), e.rim()) >= 100, who + "'s bars");
+            }
+        }
     }
 
     @Test

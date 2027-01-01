@@ -29,7 +29,9 @@ public record Noise(double t, What what, double loud, double pitch) {
         REF("ref", 0.6, 2),
         TACKLE("tackle", 0.45, 3),
         KICK("kick", 0.35, 1),
-        CATCH("catch", 0.1, 1);
+        CATCH("catch", 0.1, 1),
+        /** Not of the stadium: the banner that sweeps over the screen round a replay. */
+        WHOOSH("whoosh", 1, 2);
 
         public final String name;
         public final double seconds;

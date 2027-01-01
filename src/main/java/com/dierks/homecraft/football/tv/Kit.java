@@ -14,8 +14,9 @@ import java.util.Map;
  * @param helmet   its helmet
  * @param trousers what goes with the home shirt
  * @param number   the numbers on the shirt, always a colour one can read on it
+ * @param bars     the bars before the face, on the big helmet of the score strip
  */
-public record Kit(int shirt, int second, int helmet, int trousers, int number) {
+public record Kit(int shirt, int second, int helmet, int trousers, int number, int bars) {
 
     static final int WHITE = 0xF4F4F4;
     private static final int SILVER = 0xB4BBC0;
@@ -29,42 +30,42 @@ public record Kit(int shirt, int second, int helmet, int trousers, int number) {
     private static final Map<String, Kit> TEAMS = new HashMap<>();
 
     static {
-        team("ARI", 0xB0203F, 0xFFFFFF, WHITE, WHITE);
-        team("ATL", 0xB81B32, 0x1C1C1E, 0x26262A, WHITE);
-        team("BAL", 0x43309A, 0xE0B53A, 0x2A2050, WHITE);
-        team("BUF", 0x1D4FB0, 0xE0344A, WHITE, WHITE);
-        team("CAR", 0x1093D6, 0x16181C, SILVER, SILVER);
-        team("CHI", 0x23375F, 0xF0672A, 0x1B2B4C, WHITE);
-        team("CIN", 0xFB5A1C, 0x17171A, 0xFB5A1C, WHITE);
-        team("CLE", 0x5B3518, 0xFF6A22, 0xFF6A22, WHITE);
-        team("DAL", 0x1B4391, 0xC3CBD1, SILVER, SILVER);
-        team("DEN", 0xFB5A1C, 0x17305F, 0x17305F, WHITE);
-        team("DET", 0x0E84CE, 0xD2D8DC, SILVER, SILVER);
-        team("GB", 0x1E5B47, 0xFFC02E, 0xFFC02E, 0xFFC02E);
-        team("HOU", 0x16305A, 0xD02C42, 0x10223F, WHITE);
-        team("IND", 0x1552AE, 0xFFFFFF, WHITE, WHITE);
-        team("JAX", 0x0B8393, 0xE0AC3A, 0x1D1F22, WHITE);
-        team("KC", 0xDE1F38, 0xFFC02E, 0xDE1F38, WHITE);
-        team("LAC", 0x259FE6, 0xFFCB1F, WHITE, 0xFFCB1F);
-        team("LAR", 0x1A4CC6, 0xFFD04A, 0x1A4CC6, 0xFFD04A);
-        team("LV", 0x2B2D31, 0xC3CACE, SILVER, SILVER);
-        team("MIA", 0x0AA3AD, 0xFF7A2A, WHITE, WHITE);
-        team("MIN", 0x5B2F96, 0xFFC62F, 0x5B2F96, WHITE);
-        team("NE", 0x18335F, 0xD9334A, SILVER, SILVER);
-        team("NO", 0x2C2A26, 0xDCC593, 0xDCC593, 0xDCC593);
-        team("NYG", 0x1B459F, 0xE03A4C, 0x1B459F, WHITE);
-        team("NYJ", 0x17795A, 0xFFFFFF, 0x17795A, WHITE);
-        team("PHI", 0x0C5C66, 0xC3CACE, 0x0C4A54, WHITE);
-        team("PIT", 0x2A2A2E, 0xFFC02E, 0x1C1C1F, 0xFFC02E);
-        team("SEA", 0x1A3A66, 0x86DD2B, 0x1A3A66, 0x1A3A66);
-        team("SF", 0xBE1B2B, 0xD8B873, 0xD8B873, 0xD8B873);
-        team("TB", 0xD01A22, 0xD9CFC4, 0x7A6C60, 0x7A6C60);
-        team("TEN", 0x4C97DE, 0x14284C, 0x14284C, WHITE);
-        team("WSH", 0x7C2226, 0xFFC02E, 0x7C2226, 0xFFC02E);
+        team("ARI", 0xB0203F, 0xFFFFFF, WHITE, WHITE, SILVER);
+        team("ATL", 0xB81B32, 0x1C1C1E, 0x26262A, WHITE, BLACK);
+        team("BAL", 0x43309A, 0xE0B53A, 0x2A2050, WHITE, BLACK);
+        team("BUF", 0x1D4FB0, 0xE0344A, WHITE, WHITE, WHITE);
+        team("CAR", 0x1093D6, 0x16181C, SILVER, SILVER, BLACK);
+        team("CHI", 0x23375F, 0xF0672A, 0x1B2B4C, WHITE, 0x1B2B4C);
+        team("CIN", 0xFB5A1C, 0x17171A, 0xFB5A1C, WHITE, BLACK);
+        team("CLE", 0x5B3518, 0xFF6A22, 0xFF6A22, WHITE, WHITE);
+        team("DAL", 0x1B4391, 0xC3CBD1, SILVER, SILVER, SILVER);
+        team("DEN", 0xFB5A1C, 0x17305F, 0x17305F, WHITE, 0x17305F);
+        team("DET", 0x0E84CE, 0xD2D8DC, SILVER, SILVER, 0x0E84CE);
+        team("GB", 0x1E5B47, 0xFFC02E, 0xFFC02E, 0xFFC02E, 0x1E5B47);
+        team("HOU", 0x16305A, 0xD02C42, 0x10223F, WHITE, 0x10223F);
+        team("IND", 0x1552AE, 0xFFFFFF, WHITE, WHITE, SILVER);
+        team("JAX", 0x0B8393, 0xE0AC3A, 0x1D1F22, WHITE, BLACK);
+        team("KC", 0xDE1F38, 0xFFC02E, 0xDE1F38, WHITE, WHITE);
+        team("LAC", 0x259FE6, 0xFFCB1F, WHITE, 0xFFCB1F, 0xFFCB1F);
+        team("LAR", 0x1A4CC6, 0xFFD04A, 0x1A4CC6, 0xFFD04A, 0x1A4CC6);
+        team("LV", 0x2B2D31, 0xC3CACE, SILVER, SILVER, SILVER);
+        team("MIA", 0x0AA3AD, 0xFF7A2A, WHITE, WHITE, WHITE);
+        team("MIN", 0x5B2F96, 0xFFC62F, 0x5B2F96, WHITE, BLACK);
+        team("NE", 0x18335F, 0xD9334A, SILVER, SILVER, 0xD9334A);
+        team("NO", 0x2C2A26, 0xDCC593, 0xDCC593, 0xDCC593, BLACK);
+        team("NYG", 0x1B459F, 0xE03A4C, 0x1B459F, WHITE, WHITE);
+        team("NYJ", 0x17795A, 0xFFFFFF, 0x17795A, WHITE, WHITE);
+        team("PHI", 0x0C5C66, 0xC3CACE, 0x0C4A54, WHITE, BLACK);
+        team("PIT", 0x2A2A2E, 0xFFC02E, 0x1C1C1F, 0xFFC02E, BLACK);
+        team("SEA", 0x1A3A66, 0x86DD2B, 0x1A3A66, 0x1A3A66, 0x1A3A66);
+        team("SF", 0xBE1B2B, 0xD8B873, 0xD8B873, 0xD8B873, SILVER);
+        team("TB", 0xD01A22, 0xD9CFC4, 0x7A6C60, 0x7A6C60, BLACK);
+        team("TEN", 0x4C97DE, 0x14284C, 0x14284C, WHITE, 0x14284C);
+        team("WSH", 0x7C2226, 0xFFC02E, 0x7C2226, 0xFFC02E, 0xFFC02E);
     }
 
-    private static void team(String code, int shirt, int second, int helmet, int trousers) {
-        TEAMS.put(code, new Kit(shirt, second, helmet, trousers, contrast(shirt, WHITE) >= READ_WHITE ? WHITE : BLACK));
+    private static void team(String code, int shirt, int second, int helmet, int trousers, int bars) {
+        TEAMS.put(code, new Kit(shirt, second, helmet, trousers, contrast(shirt, WHITE) >= READ_WHITE ? WHITE : BLACK, bars));
     }
 
     static Map<String, Kit> all() {
@@ -75,7 +76,7 @@ public record Kit(int shirt, int second, int helmet, int trousers, int number) {
     public static Kit home(Team team) {
         Kit k = TEAMS.get(team.code());
         return k != null ? k : new Kit(team.colour(), apart(team.colour(), team.second()) < ALIKE ? 0xFFFFFF : team.second(), team.colour(), WHITE,
-                contrast(team.colour(), WHITE) >= READ_WHITE ? WHITE : BLACK);
+                contrast(team.colour(), WHITE) >= READ_WHITE ? WHITE : BLACK, SILVER);
     }
 
     /**
@@ -87,7 +88,12 @@ public record Kit(int shirt, int second, int helmet, int trousers, int number) {
         if (contrast(shirt, WHITE) < READ) {
             number = contrast(second, WHITE) >= READ ? second : darker(shirt);
         }
-        return new Kit(WHITE, shirt, helmet, shirt, number);
+        return new Kit(WHITE, shirt, helmet, shirt, number, bars);
+    }
+
+    /** The stripe over its helmet: its second colour, or another of its own when that would not be seen there. */
+    public int stripe() {
+        return apart(second, helmet) >= ALIKE ? second : apart(shirt, helmet) >= ALIKE ? shirt : WHITE;
     }
 
     private static int darker(int rgb) {

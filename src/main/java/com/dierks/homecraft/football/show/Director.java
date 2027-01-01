@@ -2015,15 +2015,22 @@ final class Director {
         d.at(snap + 0.45, () -> give(QB, ""));
         d.at(snap + 0.65, () -> d.leg(Ball.STILL, -1, tee, hash, 0.15, 0, ""));
         d.at(snap + 0.55, () -> d.move[RB] = Moves.kick(tee - 0.6, hash - 0.75, snap + kick, 7));
-        double fly = clamp((111 - tee) / 24, 0.9, 3);
+        // A little longer than a real one: between the posts it has to be seen.
+        double fly = clamp(0.8 + (Drill.POSTS - tee) / 29, 1.1, 3.4);
         double miss = (w.wideLeft ? -1 : w.wideRight ? 1 : rng.nextBoolean() ? 1 : -1) * (13 + rng.nextDouble() * 3);
         boolean post = !p.good() && !block && w.upright;
         boolean short_ = w.kickShort && !p.good();
         boolean back = !p.good() && !block && (score && !oursLast || w.returned);
-        double toR = p.good() ? (rng.nextDouble() - 0.5) * 3 : short_ ? rng.nextDouble() * 3 : back ? 1 : post ? Math.signum(miss) * 3.08 : miss;
-        // Seen from the side whatever flies past the goal looks good: a wide one comes down before it, near the corner.
+        double toR = p.good() ? (rng.nextDouble() - 0.5) * 3 : short_ ? rng.nextDouble() * 3 : back ? 1 : w.crossbar ? 0 : post ? Math.signum(miss) * 3.08 : miss;
+        // Seen from the side: past the far post it would fly through the picture of the goal, so it comes down before it, near
+        // the corner; past the near one it goes by this side of it, low and out of the end zone.
         boolean wide = !p.good() && !short_ && !post && !back;
-        double toU = short_ || wide ? 107 : post ? 110 : 111.2;
+        boolean near = toR * p.offense().way() > 0;
+        boolean past = p.good() || wide && near;
+        // The far post is drawn a little before the end line and the near one behind it.
+        double toU = p.good() ? 115.5 : past ? 113 : short_ ? 105.5 : wide ? 106.5 : w.crossbar ? 110 : near ? 111.6 : 108.5;
+        // Half way up the posts, and when it hits one; the bar is at three and a half.
+        double high = p.good() ? 9 : past ? 3 : short_ || wide ? 0.15 : w.crossbar ? 3.8 : 7.5;
         d.at(snap + kick, () -> {
             d.mark(What.KICK, RB, tee, hash);
             if (block) {
@@ -2066,14 +2073,19 @@ final class Director {
                 });
                 return;
             }
-            d.leg(Ball.FLY, -1, toU, toR, short_ || wide ? 0.15 : 4.4, arc(fly) - (short_ || wide ? 0 : 0.6), "");
+            d.leg(past ? Ball.KICKED : Ball.FLY, -1, toU, toR, high, past ? fly : arc(fly), "");
             d.at(d.t + fly, () -> {
                 d.told = d.t;
-                d.mark(p.good() ? What.GOOD : What.NO_GOOD, RB, toU, toR);
-                if (post) { // off it, and back onto the field
-                    d.leg(Ball.LOOSE, -1, 104.5, toR + Math.signum(toR) * 4, 0.15, 1.6, "");
+                d.mark(p.good() ? What.GOOD : What.NO_GOOD, RB, past ? Drill.POSTS : toU, toR);
+                if (past) { // it flies on, and bounces behind the end zone
+                    d.at(d.t + Drill.airborne(high, fly) - fly, () -> d.leg(Ball.LOOSE, -1, toU + 1.2, toR * 1.1, 0.15, 0.9, ""));
+                } else if (post) { // off it, and back onto the field
+                    double falls = Math.sqrt(high / 5.3);
+                    double side = Math.signum(miss);
+                    d.leg(Ball.FLY, -1, toU - 4.5, toR + side * 2.5, 0.15, high / 4, "");
+                    d.at(d.t + falls, () -> d.leg(Ball.LOOSE, -1, toU - 6, toR + side * 4, 0.15, 1, ""));
                 } else {
-                    d.leg(Ball.LOOSE, -1, wide ? 105.5 : Math.min(112.8, toU + 1.5), wide ? toR * 1.45 : toR, 0.15, wide ? 1.4 : 0.8, "");
+                    d.leg(Ball.LOOSE, -1, wide ? 105.5 : 106.5, wide ? toR * 1.45 : toR, 0.15, wide ? 1.4 : 0.8, "");
                 }
                 whistle(los, hash, 1.7);
                 if (p.good()) {

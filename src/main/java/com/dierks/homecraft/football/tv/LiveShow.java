@@ -323,6 +323,9 @@ public final class LiveShow {
         if (paused) {
             return new Picture.Badge("PAUSED", 0x3A4250);
         }
+        if (tape.state() == Tape.State.OFF) {
+            return null; // not played is not final
+        }
         if (over > 0) {
             return new Picture.Badge("FINAL", 0x3A4250);
         }
@@ -333,7 +336,7 @@ public final class LiveShow {
             return new Picture.Badge(replay ? "REPLAY" : halftime() ? "FIRST HALF" : "INSTANT REPLAY", 0x3A4250);
         }
         return tape.state() == Tape.State.BEFORE ? new Picture.Badge("COMING UP", 0x24508A)
-                : tape.state() == Tape.State.OFF ? null : new Picture.Badge("LIVE", 0xC8102E); // a whistle not shown yet is not told
+                : new Picture.Badge("LIVE", 0xC8102E); // a whistle not shown yet is not told
     }
 
     /** It goes on where {@link #kept} says. Before the first tick. */
@@ -607,10 +610,14 @@ public final class LiveShow {
         words(now);
     }
 
-    /** He was away: as soon as there is a new answer he comes in as anybody would, unless he has hardly missed anything. */
+    /**
+     * He was away: as soon as there is a new answer he comes in as anybody would, unless he has hardly missed anything. When it
+     * takes longer the picture goes on meanwhile.
+     */
     private boolean back(long now) {
-        if (news.read() < woke && now - woke < PATIENCE) {
-            return false;
+        woke = Math.min(woke, now); // somebody may set the clock back
+        if (news.read() < woke) {
+            return now - woke >= PATIENCE;
         }
         woke = 0;
         if (waiting() > BACK) {
@@ -643,6 +650,7 @@ public final class LiveShow {
             return;
         }
         Play was = follow.current();
+        Play before = last();
         Follow.Change c = follow.take(t);
         tape = follow.tape();
         for (Play p : c.added()) {
@@ -651,17 +659,44 @@ public final class LiveShow {
             }
         }
         Play is = follow.current();
+        if (over > 0 && (t.state() != Tape.State.OVER && t.state() != Tape.State.OFF || follow.rest().stream().anyMatch(p -> p.kind().acted()))) {
+            over = 0; // it is not over after all, or the last play comes only now
+            correct = "";
+            log.accept("NOT OVER");
+        }
         if (was == null) {
             return;
         }
-        if (c.tries().stream().anyMatch(p -> is != null && p.id().equals(is.id()))) {
+        if (is != null && is.id().equals(was.id()) && !is.kind().acted() && !was.kind().acted()) { // a break: the play before it is meant
+            points(is);
+            was = before;
+            is = last();
+            if (was == null || is == null || was.equals(is) || on != null && card() != null || c.tries().contains(is)) {
+                return;
+            }
+        }
+        if (is != null && c.tries().contains(is)) {
             owed = is.id();
+            over = 0; // the point is still to be seen
         } else if (is == null || !is.id().equals(was.id()) || is.homeScore() != was.homeScore() || is.awayScore() != was.awayScore()
                 || is.td() != was.td() || is.turnover() != was.turnover() || was.kind().acted() && is.kind() != was.kind()
                 || Math.abs(is.x1() - was.x1()) > MOVED) {
             correct = is == null ? "The officials took that play back." : "Changed by the officials: " + is.text();
             log.accept("CORRECTED " + was.id() + ": " + correct);
         }
+    }
+
+    /** In a break the score was put right: the same scene with the right numbers. */
+    private void points(Play is) {
+        if (is == null || on == null || on.what == What.AGAIN || on.what == What.POINT || ready.play().homeScore() == is.homeScore() && ready.play().awayScore() == is.awayScore()) {
+            return;
+        }
+        if (on.what == What.PLAY && is.id().equals(on.play.id())) {
+            on = new Step(on.what, tape, place(tape, is.id()), is, on.told, on.notice, on.before, on.same);
+        }
+        Play p = ready.play();
+        ready = ready.telling(new Play(p.id(), p.quarter(), p.clock(), p.offense(), p.kind(), p.x0(), p.xc(), p.x1(), 0, 0, 0, false, Side.NONE, false, false,
+                Side.NONE, Play.Extra.NONE, List.of(), p.text(), is.homeScore(), is.awayScore()));
     }
 
     /** The first answer: where does it begin? */

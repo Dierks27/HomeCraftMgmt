@@ -152,8 +152,34 @@ final class ParlorFootball {
 
     // ---- the screen --------------------------------------------------------------------------------------------------
 
-    /** Every tick, whether the room is open or not. */
+    /** Every tick, whether the room is open or not. Whatever goes wrong with the football: the Clubhouse stays open. */
     void tick(ClubhouseRoom room) {
+        try {
+            turnOn(room);
+        } catch (RuntimeException | LinkageError e) {
+            trips(e);
+        }
+    }
+
+    /** It is told of in the log and the screen goes off; the game that was on is taken up again, but not over and over. */
+    private void trips(Throwable e) {
+        club.log().log(Level.SEVERE, "Football: something went wrong, the screen was switched off", e);
+        long now = System.currentTimeMillis();
+        boolean again = now - tripped > AGAIN;
+        tripped = now;
+        try {
+            stop();
+        } catch (RuntimeException | LinkageError worse) {
+            club.log().log(Level.SEVERE, "Football: and it could not even be switched off", worse);
+        }
+        kept = again ? null : "?";
+    }
+
+    /** A screen that went off by a fault comes back by itself, when the last time is so long ago; milliseconds. */
+    private static final long AGAIN = 10 * 60_000;
+    private long tripped;
+
+    private void turnOn(ClubhouseRoom room) {
         if (waiting != null && patience-- % 10 == 0) {
             waiting.run();
         }
@@ -250,6 +276,15 @@ final class ParlorFootball {
 
     /** {@code args} from the word football on. */
     void command(CommandSender who, String[] args, ClubhouseRoom room) {
+        try {
+            does(who, args, room);
+        } catch (RuntimeException | LinkageError e) {
+            trips(e);
+            who.sendMessage(Text.of("&cThat went wrong (the server's log says how). &7Try it once more."));
+        }
+    }
+
+    private void does(CommandSender who, String[] args, ClubhouseRoom room) {
         Consumer<String> say = line -> who.sendMessage(Text.of(line));
         String verb = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
         String a = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
@@ -484,29 +519,37 @@ final class ParlorFootball {
     }
 
     /**
-     * The game of that team on this week's list, or on the one last shown.
+     * The game of that team on this week's list, or on the one last shown. What was known of this week days ago is no answer:
+     * then the new list is waited for.
      *
      * @param stays when the internet is away it is looked for until it is there again: he has said it once, and that is enough
      */
     private void byTeam(String team, Consumer<Game> then, boolean stays, Consumer<String> say) {
-        Game g = team.isEmpty() ? null : of(listed, team);
-        FootballFeed.Answer<List<Game>> a = g != null ? null : tv.games("");
-        if (g == null && a.value() == null && patience > 0) {
-            return;
-        }
-        if (g == null && a.value() == null && stays) {
-            say.accept("&cThe games can't be reached just now. &7It is tried again by itself.");
-            patience = Integer.MAX_VALUE;
-            return;
+        List<Game> week = tv.games("").value();
+        if (!tv.fresh("")) {
+            if (patience > 0) {
+                return;
+            }
+            if (stays) {
+                say.accept("&cThe games can't be reached just now. &7It is tried again by itself.");
+                patience = Integer.MAX_VALUE;
+                return;
+            }
         }
         waiting = null;
-        g = g != null ? g : a.value() == null ? null : team.isEmpty() ? now(a.value(), System.currentTimeMillis()) : of(a.value(), team);
+        Game g = pick(team, week == null ? List.of() : week, listed, System.currentTimeMillis());
         if (g == null) {
-            say.accept(a.value() == null ? "&cThe games can't be reached just now." : team.isEmpty() ? "&7No game is on, and none is coming this week."
+            say.accept(week == null ? "&cThe games can't be reached just now." : team.isEmpty() ? "&7No game is on, and none is coming this week."
                     : "&cNo game of theirs this week. &7See &efootball list&7.");
             return;
         }
         then.accept(g);
+    }
+
+    /** Without a word the one that is on now, or the next one; a team's game of this week, or else the one on the list last shown. */
+    static Game pick(String team, List<Game> week, List<Game> listed, long now) {
+        Game g = team.isEmpty() ? now(week, now) : of(week, team);
+        return g != null || team.isEmpty() ? g : of(listed, team);
     }
 
     /** The game that is on now (the one that began last), else the next one; null when there is none. */
@@ -551,7 +594,7 @@ final class ParlorFootball {
 
     private void list(String day, CommandSender who, Consumer<String> say) {
         FootballFeed.Answer<List<Game>> a = tv.games(day);
-        if (a.value() == null) {
+        if (!tv.fresh(day) && (patience > 0 || a.value() == null)) {
             if (patience <= 0) {
                 waiting = null;
                 say.accept("&c" + (a.words().isEmpty() ? "The games can't be reached just now." : a.words()));
@@ -597,6 +640,9 @@ final class ParlorFootball {
         }
         int first = Math.max(1, from.matches("\\d{1,4}") ? Integer.parseInt(from) : tv.number() - 2);
         int last = tv.live() == null ? t.plays().size() : tv.live().furthest() + 1; // no more than was shown
+        if (last == 0) {
+            say.accept("&7No play has been on yet.");
+        }
         for (int i = first; i < first + PAGE && i <= last; i++) {
             Play p = t.plays().get(i - 1);
             say.accept((i == tv.number() ? "&a> " : "&e") + i + " &f" + p.text());

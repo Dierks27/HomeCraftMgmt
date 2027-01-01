@@ -24,6 +24,8 @@ public final class FootballFeed implements AutoCloseable {
 
     public static final long ON = 8_000;
     public static final long QUIET = 60_000;
+    /** A list of games read longer ago tells nothing of what is on now. */
+    static final long FRESH = 2 * QUIET;
     /** How long a finished game is still looked at: a last correction may come. */
     static final long SETTLES = 10 * 60_000;
     /** With nothing to show yet, the second try comes sooner. */
@@ -127,6 +129,14 @@ public final class FootballFeed implements AutoCloseable {
             return known;
         }
         return new Answer<>(known.value().stream().map(this::settle).toList(), known.mood(), known.words(), known.readAt());
+    }
+
+    /** Is that list as new as it can be? One nobody has asked for since yesterday still says what was on then. */
+    public boolean fresh(String day) {
+        Address<List<Game>> a = days.get(day);
+        List<Game> known = a == null ? null : a.answer.value();
+        return known != null && (clock.getAsLong() - a.good < FRESH
+                || !day.isEmpty() && !known.isEmpty() && known.stream().allMatch(g -> g.state() == Tape.State.OVER || g.state() == Tape.State.OFF));
     }
 
     /** One game with all its plays. */

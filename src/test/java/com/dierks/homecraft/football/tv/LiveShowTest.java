@@ -42,10 +42,13 @@ class LiveShowTest {
     private int rows;
     private String state = "pre";
     private String detail = "";
+    private String name = "";
     private boolean away;
     private boolean blank;
     private final Set<Integer> gone = new HashSet<>();
     private final Map<Integer, String> words = new HashMap<>();
+    /** A row whose score is put right by a point. */
+    private int point = -1;
 
     private long now = KICKOFF - 60 * 60_000;
     private boolean watched = true;
@@ -85,6 +88,9 @@ class LiveShowTest {
                             p.getAsJsonObject().addProperty(side, points > (last == null ? 0 : last.get(side).getAsInt()) ? points - 1 : points);
                         }
                     }
+                    if (n == point) {
+                        p.getAsJsonObject().addProperty("homeScore", p.getAsJsonObject().get("homeScore").getAsInt() + 1);
+                    }
                     plays.add(p);
                     last = p.getAsJsonObject();
                 }
@@ -99,7 +105,7 @@ class LiveShowTest {
         JsonObject game = root.getAsJsonObject("header").getAsJsonArray("competitions").get(0).getAsJsonObject();
         JsonObject type = game.getAsJsonObject("status").getAsJsonObject("type");
         type.addProperty("state", state);
-        type.addProperty("name", "");
+        type.addProperty("name", name);
         type.addProperty("detail", detail);
         for (JsonElement c : game.getAsJsonArray("competitors")) {
             String side = c.getAsJsonObject().get("homeAway").getAsString();
@@ -395,6 +401,40 @@ class LiveShowTest {
         assertEquals(5, show.timeouts()[0] + show.timeouts()[1], says());
     }
 
+    /** The half's last extra point is told only in the break: the card stays, with the right score. */
+    @Test
+    void theScoreIsPutRightAtHalftime() {
+        state = "in";
+        rows = 400;
+        aWhile(5);
+        int i = 0;
+        while (show.tape().plays().get(i).kind() != Play.Kind.PERIOD || show.tape().plays().get(i).quarter() != 2) {
+            i++;
+        }
+        int home = show.tape().plays().get(i).homeScore();
+        show = follow(false);
+        rows = i;
+        aWhile(5);
+        int row = rows; // not every row of the feed is on the tape
+        while (show.tape().plays().getLast().kind() != Play.Kind.PERIOD || show.tape().plays().getLast().quarter() != 2) {
+            row = ++rows;
+            aWhile(10);
+        }
+        for (int k = 0; k < 120 && !card().startsWith("Halftime"); k++) {
+            aWhile(1);
+        }
+        aWhile(25);
+        assertTrue(card().startsWith("Halftime") && card().contains(" " + home), card());
+        point = row - 1;
+        for (int k = 0; k < 200; k++) {
+            aWhile(1);
+            assertTrue(show.empty() || show.again());
+            assertFalse(says().contains("officials"), says());
+            assertTrue(show.again() || card().startsWith("Halftime"), card());
+            assertTrue(k < 12 || show.again() || card().contains(show.tape().home().name() + " " + (home + 1)) && show.ready().play().homeScore() == home + 1, card());
+        }
+    }
+
     @Test
     void aLongBreakShowsATouchdownOnceMoreAndNobodyStandsStill() {
         state = "in";
@@ -523,6 +563,34 @@ class LiveShowTest {
         assertEquals(acted().subList(acted().size() - 2, acted().size()), played.subList(before, played.size()));
     }
 
+    /** The very first read after he came back fails, or is slow: the picture goes on, and he joins as soon as there is an answer. */
+    @Test
+    void whoComesBackJoinsEvenWhenTheFirstReadFails() {
+        state = "in";
+        rows = 4;
+        allOfIt();
+        watched = false;
+        aWhile(600);
+        rows = 60;
+        aWhile(600);
+        int before = played.size();
+        away = true;
+        watched = true;
+        aWhile(20);
+        assertNotNull(show.ready());
+        away = false;
+        aWhile(40);
+        allOfIt();
+        assertEquals(acted().subList(acted().size() - 2, acted().size()), played.subList(before, played.size()));
+        away = true; // and who stays misses nothing, as ever
+        aWhile(120);
+        rows = 66;
+        away = false;
+        aWhile(70);
+        allOfIt();
+        assertEquals(acted().subList(acted().indexOf(played.get(before)), acted().size()), played.subList(before, played.size()));
+    }
+
     @Test
     void afterARestartItGoesOnByItself() {
         state = "in";
@@ -555,19 +623,73 @@ class LiveShowTest {
         assertNotNull(show.ready(), "no blank wall");
     }
 
+    /** A last play after the whistle: it is seen on the field, and only then it is over again. */
+    @Test
+    void aPlayThatComesAfterTheWhistle() {
+        state = "in";
+        rows = 400;
+        aWhile(5);
+        int last = show.tape().plays().size();
+        while (!show.tape().plays().get(last - 1).kind().acted()) {
+            last--;
+        }
+        show = follow(false);
+        rows = last - 1;
+        aWhile(60);
+        state = "post";
+        for (int i = 0; i < 300 && !card().startsWith("Final"); i++) {
+            aWhile(1);
+        }
+        aWhile(20);
+        assertTrue(show.empty() && show.ended());
+        rows = last;
+        int before = played.size();
+        for (int i = 0; i < 100 && played.size() == before; i++) {
+            aWhile(1);
+        }
+        aWhile(3);
+        assertTrue(show.playing());
+        assertNull(show.card());
+        assertFalse(show.empty() || show.ended());
+        assertEquals("LIVE", show.badge().text());
+        aWhile(120);
+        assertTrue(card().startsWith("Final"), card());
+        aWhile(700);
+        assertTrue(show.over());
+    }
+
+    @Test
+    void theWhistleWasAMistake() {
+        state = "in";
+        rows = 120;
+        allOfIt();
+        for (int more : new int[]{0, 8}) {
+            state = "post";
+            for (int i = 0; i < 300 && !card().startsWith("Final"); i++) {
+                aWhile(1);
+            }
+            assertEquals("FINAL", show.badge().text());
+            state = "in";
+            rows += more;
+            aWhile(70); // over: it is read only once a minute
+            assertNull(show.card());
+            assertFalse(show.empty());
+            assertEquals("LIVE", show.badge().text());
+            allOfIt();
+            assertFalse(show.over());
+        }
+        assertEquals(acted().subList(acted().indexOf(played.getFirst()), acted().size()), played);
+    }
+
     @Test
     void postponedIsNoResult() {
         state = "post";
         detail = "Postponed";
-        JsonObject type = GAME.getAsJsonObject("header").getAsJsonArray("competitions").get(0).getAsJsonObject().getAsJsonObject("status")
-                .getAsJsonObject("type");
-        type.addProperty("completed", false);
-        try {
-            aWhile(20);
-            assertFalse(card().startsWith("Final 0"), card());
-        } finally {
-            type.remove("completed");
-        }
+        name = "STATUS_POSTPONED";
+        aWhile(20);
+        assertTrue(card().contains("Postponed") && !card().startsWith("Final"), card());
+        assertNull(show.badge(), "nor is it final");
+        assertFalse(show.ended());
     }
 
     @Test

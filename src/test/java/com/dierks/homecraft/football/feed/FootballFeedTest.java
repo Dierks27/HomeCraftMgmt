@@ -281,6 +281,28 @@ class FootballFeedTest {
         assertEquals(List.of("summary?event=401873145", "scoreboard"), asked);
     }
 
+    /** Thursday's list, asked for again on Saturday, still has Thursday's game on: that is known of it. */
+    @Test
+    void anOldListIsNotFresh() {
+        answer = FootballFiles.read("scoreboard");
+        feed.games();
+        assertFalse(feed.fresh(""), "on its way");
+        run();
+        assertTrue(feed.fresh(""));
+        now += 2 * 24 * 3_600_000L;
+        assertFalse(feed.fresh(""));
+        assertNotNull(feed.games().value(), "the old one is there at once");
+        assertFalse(feed.fresh(""));
+        answer = null;
+        run();
+        assertFalse(feed.fresh(""), "could not be read");
+        now += 60_000;
+        answer = FootballFiles.read("scoreboard");
+        feed.games();
+        run();
+        assertTrue(feed.fresh(""));
+    }
+
     @Test
     void onlyRealIdsAndDaysAreAsked() {
         assertThrows(IllegalArgumentException.class, () -> feed.game("1&x=../"));

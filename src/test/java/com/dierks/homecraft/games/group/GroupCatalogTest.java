@@ -41,6 +41,7 @@ class GroupCatalogTest {
                 new GroupCatalog.Course("fresh_dropper", "The Dropper", true, "WATER_BUCKET"));
         List<GroupCatalog.Course> golf = List.of(new GroupCatalog.Course("meadow", "Mini Golf: Meadow", false, "SNOWBALL"));
         GroupCatalog.Room hide = GroupCatalog.Room.READY;
+        GroupCatalog.Room out = GroupCatalog.Room.READY;
         GroupCatalog.Room snow = GroupCatalog.Room.READY;
         GroupCatalog.Room lava = GroupCatalog.Room.READY;
         GroupCatalog.Room floors = GroupCatalog.Room.READY;
@@ -59,6 +60,11 @@ class GroupCatalogTest {
         @Override
         public GroupCatalog.Room hideSeek() {
             return hide;
+        }
+
+        @Override
+        public GroupCatalog.Room hideOutside() {
+            return out;
         }
 
         @Override
@@ -94,7 +100,7 @@ class GroupCatalogTest {
     void everyTogetherGameThatIsOnHasItsPicture() {
         List<GroupCatalog.Entry> all = GroupCatalog.build(new Fake(), 8, 4, 8);
         assertEquals(EnumSet.allOf(GroupCatalog.Kind.class), kinds(all), "every kind of together-game is on it");
-        assertEquals(10, all.size(), "2 races, 2 droppers, 1 golf course, 5 rooms");
+        assertEquals(11, all.size(), "2 races, 2 droppers, 1 golf course, 6 rooms");
         List<String> names = new ArrayList<>();
         for (GroupCatalog.Entry e : all) {
             names.add(e.name());
@@ -103,7 +109,7 @@ class GroupCatalogTest {
             assertEquals(1, e.min(), e.name() + " can also be picked alone");
         }
         assertEquals(List.of("Parkour: Easy", "Sky Rings", "Dropper: Easy", "The Dropper", "Mini Golf: Meadow",
-                "Hide and Seek", "Snowball Fight", "The Floor Is Lava", "Falling Floors",
+                "Hide and Seek", "Hide and Seek Outside", "Snowball Fight", "The Floor Is Lava", "Falling Floors",
                 "Rosebell Castle"), names,
                 "the races, then the Droppers, then golf, then the games with a room of their own");
         assertEquals(4, all.get(4).max(), "golf fits 4");
@@ -133,16 +139,18 @@ class GroupCatalogTest {
         off.courses = List.of();
         off.golf = List.of();
         off.hide = GroupCatalog.Room.OFF;
+        off.out = GroupCatalog.Room.OFF;
         off.snow = GroupCatalog.Room.OFF; // also: out of season
         off.lava = GroupCatalog.Room.OFF;
         off.floors = GroupCatalog.Room.OFF;
         off.castle = GroupCatalog.Room.OFF;
         assertTrue(GroupCatalog.build(off, 8, 4, 8).isEmpty(), "nothing on: nothing listed");
-        for (GroupCatalog.Kind one : List.of(GroupCatalog.Kind.HIDE_SEEK, GroupCatalog.Kind.SNOWBALL,
+        for (GroupCatalog.Kind one : List.of(GroupCatalog.Kind.HIDE_SEEK, GroupCatalog.Kind.HIDE_OUT, GroupCatalog.Kind.SNOWBALL,
                 GroupCatalog.Kind.LAVA, GroupCatalog.Kind.FLOORS, GroupCatalog.Kind.CASTLE)) {
             Fake f = new Fake();
             switch (one) {
                 case HIDE_SEEK -> f.hide = GroupCatalog.Room.OFF;
+                case HIDE_OUT -> f.out = GroupCatalog.Room.OFF;
                 case SNOWBALL -> f.snow = GroupCatalog.Room.OFF;
                 case LAVA -> f.lava = GroupCatalog.Room.OFF;
                 case CASTLE -> f.castle = GroupCatalog.Room.OFF;
@@ -184,11 +192,12 @@ class GroupCatalogTest {
         assertEquals(TimeTrials.SPEC.id(), GroupCatalog.TRIALS);
         assertEquals(MiniGolf.SPEC.id(), GroupCatalog.GOLF);
         assertEquals(HideAndSeek.SPEC.id(), GroupCatalog.HIDE_SEEK);
+        assertEquals(com.dierks.homecraft.games.hideout.HideOutside.SPEC.id(), GroupCatalog.HIDE_OUT);
         assertEquals(SnowballFight.SPEC.id(), GroupCatalog.SNOWBALL);
         assertEquals(FloorIsLava.SPEC.id(), GroupCatalog.LAVA);
         assertEquals(FallingFloors.SPEC.id(), GroupCatalog.FLOORS);
         assertEquals(Castle.SPEC.id(), GroupCatalog.CASTLE);
-        assertEquals(List.of(GroupCatalog.HIDE_SEEK, GroupCatalog.SNOWBALL, GroupCatalog.LAVA, GroupCatalog.FLOORS,
+        assertEquals(List.of(GroupCatalog.HIDE_SEEK, GroupCatalog.HIDE_OUT, GroupCatalog.SNOWBALL, GroupCatalog.LAVA, GroupCatalog.FLOORS,
                 GroupCatalog.CASTLE),
                 GroupCatalog.ROOM_GAMES);
     }
@@ -310,7 +319,7 @@ class GroupCatalogTest {
         List<GroupCatalog.Entry> all = GroupCatalog.build(f, 8, 4, 8);
         List<PlayTogetherMenu.Tile> member = PlayTogetherMenu.grid(all, null, false, "Dad", 0);
         assertEquals("&aParkour: Easy &7- ask Dad", member.get(0).name(), "a member's tap asks; it never moves the leader");
-        PlayTogetherMenu.Tile lava = member.get(7);
+        PlayTogetherMenu.Tile lava = member.get(8);
         assertEquals(Material.GRAY_DYE, lava.material());
         assertEquals("", lava.action());
         assertEquals("&7The Floor Is Lava &8- the playroom is being tidied up", lava.name());

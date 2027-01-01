@@ -179,7 +179,7 @@ class GamesConfigTest {
                 "ore_merge", "snake", "mini_match", "simon_says", "whack_a_zombie", "connect_four", "tic_tac_toe",
                 "trials", "golf", "cup", "fresh_courses", "race_night", "falling_floors", "clubhouse",
                 "hub", "floor_is_lava", "cpu", "kid_races", "sportsbook", "holdem", "bingo", "kid_bingo",
-                "video_poker", "creeper_fuse", "hide_seek", "snowball", "group", "castle"), ids);
+                "video_poker", "creeper_fuse", "hide_seek", "snowball", "group", "castle", "hide_outside"), ids);
         assertEquals(16, GameCatalog.SPECS.stream().filter(s -> s.kind() == GameKind.CHANCE).count(),
                 "sixteen games of chance: the first five, the three more slot machines after them, Deep Mine and"
                         + " Mob Slots, then Mob Races; the Sports Board; then 0.57.0's Texas Hold'em, Bingo Night, Video"
@@ -244,9 +244,9 @@ class GamesConfigTest {
         assertTrue(com.dierks.homecraft.games.chance.bingo.Bingo.SPEC.kind().chance());
         assertFalse(com.dierks.homecraft.games.kidbingo.KidBingo.SPEC.kind().chance(), "never a game of chance");
         List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
-        assertEquals(List.of("bingo", "kid_bingo"), blocks.subList(blocks.size() - 8, blocks.size() - 6),
+        assertEquals(List.of("bingo", "kid_bingo"), blocks.subList(blocks.size() - 9, blocks.size() - 7),
                 "appended at the end of games: (0.57.0's Video Poker and Creeper Fuse after them, then 0.61.0's Hide"
-                        + " and Seek, then 0.62.0's Snowball Fight, then 0.68.0's Play together and Rosebell Castle)");
+                        + " and Seek, then 0.62.0's Snowball Fight, then 0.68.0's Play together, Rosebell Castle and Hide and Seek outside)");
         assertEquals(com.dierks.homecraft.games.chance.bingo.BingoSettings.KEYS,
                 new ArrayList<>(bundled().getConfigurationSection("games.bingo").getKeys(false)), "every key shipped");
         assertEquals(com.dierks.homecraft.games.kidbingo.KidBingoSettings.KEYS,
@@ -276,8 +276,8 @@ class GamesConfigTest {
         assertEquals(2000, cf.top());
         assertEquals(List.of(150, 200, 300, 500, 1000), cf.autoChoices());
         List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
-        assertEquals(List.of("kid_bingo", "video_poker", "creeper_fuse"), blocks.subList(blocks.size() - 7,
-                blocks.size() - 4), "appended at the end of games: (after 0.57.0's Hold'em and the bingos; 0.61.0's"
+        assertEquals(List.of("kid_bingo", "video_poker", "creeper_fuse"), blocks.subList(blocks.size() - 8,
+                blocks.size() - 5), "appended at the end of games: (after 0.57.0's Hold'em and the bingos; 0.61.0's"
                 + " Hide and Seek and 0.62.0's Snowball Fight after them)");
         assertTrue(com.dierks.homecraft.games.chance.poker.VideoPoker.SPEC.kind().chance());
         assertTrue(com.dierks.homecraft.games.chance.fuse.CreeperFuse.SPEC.kind().chance());
@@ -321,7 +321,7 @@ class GamesConfigTest {
         assertTrue(com.dierks.homecraft.games.chance.sportsbook.Sportsbook.SPEC.kind().chance(),
                 "a game of chance: the play gate, Take a break and the Parlor's money rules all apply");
         List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
-        assertEquals("sportsbook", blocks.get(blocks.size() - 10),
+        assertEquals("sportsbook", blocks.get(blocks.size() - 11),
                 "appended at the end of games: (0.57.0's Hold'em, two bingos, Video Poker and Creeper Fuse after it,"
                         + " then Hide and Seek and the Snowball Fight)");
         assertEquals(List.of("enabled", "leagues", "refresh_minutes", "hours_ahead", "rtp", "settle_days", "api_base",
@@ -935,7 +935,7 @@ class GamesConfigTest {
         assertEquals(20, g.dropWaitSeconds());
         assertTrue(g.maxPlayers() >= 2 && g.maxPlayers() <= com.dierks.homecraft.games.group.Groups.LIMIT);
         List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
-        assertEquals("group", blocks.get(blocks.size() - 2), "appended at the end of games: (Rosebell Castle after it)");
+        assertEquals("group", blocks.get(blocks.indexOf("castle") - 1), "appended at the end of games: (Rosebell Castle after it)");
         assertEquals(com.dierks.homecraft.games.group.GroupSettings.KEYS,
                 new ArrayList<>(bundled().getConfigurationSection("games.group").getKeys(false)), "every key shipped");
         for (String k : com.dierks.homecraft.games.group.GroupSettings.KEYS) {
@@ -967,10 +967,10 @@ class GamesConfigTest {
     }
 
     /**
-     * Rosebell Castle ships on, last in the {@code games:} block, with every key and its comment. Junk is clamped with a WARN and never throws.
+     * Rosebell Castle ships on, late in the {@code games:} block, with every key and its comment. Junk is clamped with a WARN and never throws.
      */
     @Test
-    void theCastleShipsLastAndReadsBack() throws Exception {
+    void theCastleShipsAtTheEndAndReadsBack() throws Exception {
         List<String> none = new ArrayList<>();
         GamesConfig.Parsed parsed = GamesConfig.parse(bundled(), none::add);
         com.dierks.homecraft.games.castle.CastleSettings c =
@@ -980,7 +980,7 @@ class GamesConfigTest {
         assertTrue(c.enabled(), "it ships on");
         assertTrue(bundled().getBoolean("games.castle.enabled"), "and config.yml says so");
         List<String> blocks = new ArrayList<>(bundled().getConfigurationSection("games").getKeys(false));
-        assertEquals("castle", blocks.get(blocks.size() - 1), "appended at the end of games:");
+        assertEquals("castle", blocks.get(blocks.size() - 2), "appended at the end of games: (Hide and Seek outside after it)");
         for (String k : com.dierks.homecraft.games.castle.CastleSettings.KEYS) {
             assertFalse(bundled().getComments("games.castle." + k).isEmpty(), k + " is explained where it ships");
         }

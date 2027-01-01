@@ -3,6 +3,10 @@ package com.dierks.homecraft.gui.wand;
 import com.dierks.homecraft.HomeCraftManagement;
 import com.dierks.homecraft.emote.Emote;
 import com.dierks.homecraft.emote.Emotes;
+import com.dierks.homecraft.games.GamesService;
+import com.dierks.homecraft.games.PlayGate;
+import com.dierks.homecraft.games.group.GroupCatalog;
+import com.dierks.homecraft.games.hideout.OutGroup;
 import com.dierks.homecraft.gui.Menu;
 import com.dierks.homecraft.gui.MenuStyle;
 import com.dierks.homecraft.gui.Menus;
@@ -104,6 +108,13 @@ public final class SpellWheelMenu extends Menu {
         if (plugin.emotes() != null && plugin.emotes().settings().enabled() && player.hasPermission(Emotes.USE)) {
             set(WandScreens.EMOTES, EmoteMenu.picture(Emote.WAVE, EmoteArt.small(Emote.WAVE), draws),
                     e -> EmoteMenu.open(plugin, player));
+        }
+        GamesService games = plugin.games();
+        if (OutGroup.on(games) && player.hasPermission(PlayGate.PERMISSION_PLAY)) {
+            set(WandScreens.HIDE, Menus.icon(Material.ENDER_EYE, "&dHide and Seek"), e -> {
+                player.closeInventory();
+                games.open(player, GroupCatalog.HIDE_OUT, null);
+            });
         }
         set(WandScreens.EXIT, Menus.exit(plugin, player, false), e -> e.getWhoClicked().closeInventory());
     }

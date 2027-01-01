@@ -64,7 +64,7 @@ public final class GamesCommand {
     public static final String ADMIN = "hcm.games.admin";
 
     /** What a player in a world session may still use under {@code /hcm}. */
-    static final Set<String> IN_SESSION = Set.of("play", "leave", "games", "help", "group", "together",
+    static final Set<String> IN_SESSION = Set.of("play", "leave", "games", "help", "group", "together", "hide",
             "castle", "angel", "emote"); // the castle's book is only shown; the others say no themselves in a game
     /** The {@code /hcm group} words (0.68.0), in the order help and tab completion list them. */
     static final List<String> GROUP_WORDS = List.of("leave", "ask", "yes", "no", "notthis", "go", "end", "who", "family");
@@ -1069,6 +1069,7 @@ public final class GamesCommand {
             out.add("&e/hcm play accept|deny &7- answer a game invite");
             out.add("&e/hcm play invites [on|off] &7- invites to friend games");
             out.add("&e/hcm together &7- Play together: pick a game for your group (also /hcm group)"); // 0.68.0
+            out.add("&e/hcm hide &7- Hide and Seek outside, right where you stand");
             out.add("&e/hcm group ask <player> &7- ask someone into your group; &e/hcm group yes|no &7- answer");
             out.add("&e/hcm group leave &7- leave your group; &e/hcm group notthis &7- sit one game out");
             out.add("&e/hcm play race <course> &7- play a course together (free, just for fun)"); // WP-R1 (D4)

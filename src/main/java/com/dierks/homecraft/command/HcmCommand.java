@@ -224,6 +224,7 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
             case "tokens" -> handleTokens(sender, args);
             case "play" -> gamesCommand.play(sender, args);
             case "hub" -> gamesCommand.play(sender, new String[]{"play", "hub"}); // 0.44.0: one word to the Hub
+            case "hide" -> gamesCommand.play(sender, new String[]{"play", "hide_outside"}); // one word, wherever one stands
             case "leave" -> gamesCommand.leave(sender, args);
             case "group" -> gamesCommand.group(sender, args); // 0.68.0: playing together
             case "together" -> gamesCommand.group(sender, new String[]{"group"});
@@ -2381,7 +2382,7 @@ public final class HcmCommand implements CommandExecutor, TabCompleter {
                 addMatches(out, args[0], "market", "mini", "museum", "packs", "binder", "auction", "arcade", "candy", "harvest", "turkey", "feast", "christmas", "balance", "tokens", "quests", "courier", "trail", "looks", "achievements", "guide", "cookbook", "wand", "wardrobe", "unicorn", "angel", "emote", "castle");
             }
             if (sender.hasPermission(GamesCommand.PLAY)) {
-                addMatches(out, args[0], "play", "leave", "hub", "together", "group");
+                addMatches(out, args[0], "play", "leave", "hub", "hide", "together", "group");
             }
             if (sender.hasPermission(GamesCommand.ADMIN)) {
                 addMatches(out, args[0], "games");

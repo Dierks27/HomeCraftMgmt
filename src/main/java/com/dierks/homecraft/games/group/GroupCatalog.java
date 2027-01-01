@@ -30,6 +30,8 @@ public final class GroupCatalog {
         GOLF,
         /** Hide and Seek, in the Clubhouse's Party Room. */
         HIDE_SEEK,
+        /** Hide and Seek outside, wherever the leader stands at home. */
+        HIDE_OUT,
         /** The Snowball Fight, in the Hub (in season). */
         SNOWBALL,
         /** The Floor Is Lava, in its playroom. */
@@ -145,6 +147,8 @@ public final class GroupCatalog {
 
         Room hideSeek();
 
+        Room hideOutside();
+
         Room snowball();
 
         Room lava();
@@ -182,13 +186,14 @@ public final class GroupCatalog {
     public static final String TRIALS = "trials";
     public static final String GOLF = "golf";
     public static final String HIDE_SEEK = "hide_seek";
+    public static final String HIDE_OUT = "hide_outside";
     public static final String SNOWBALL = "snowball";
     public static final String LAVA = "floor_is_lava";
     public static final String FLOORS = "falling_floors";
     public static final String CASTLE = "castle";
 
     /** The games with an entry each (the tests hold the list to the games' own ids). */
-    public static final List<String> ROOM_GAMES = List.of(HIDE_SEEK, SNOWBALL, LAVA, FLOORS, CASTLE);
+    public static final List<String> ROOM_GAMES = List.of(HIDE_SEEK, HIDE_OUT, SNOWBALL, LAVA, FLOORS, CASTLE);
 
     private GroupCatalog() {
     }
@@ -216,6 +221,8 @@ public final class GroupCatalog {
             out.add(new Entry(Kind.GOLF, GOLF, c.id(), c.name(), c.icon(), 1, golfMax, null));
         }
         room(out, s.hideSeek(), Kind.HIDE_SEEK, HIDE_SEEK, "Hide and Seek", "ENDER_EYE", groupMax);
+        room(out, s.hideOutside(), Kind.HIDE_OUT, HIDE_OUT, com.dierks.homecraft.games.hideout.OutText.NAME, "SPYGLASS",
+                groupMax);
         room(out, s.snowball(), Kind.SNOWBALL, SNOWBALL, "Snowball Fight", "SNOWBALL", groupMax);
         room(out, s.lava(), Kind.LAVA, LAVA, "The Floor Is Lava", "LAVA_BUCKET", groupMax);
         room(out, s.floors(), Kind.FLOORS, FLOORS, "Falling Floors", "TNT", groupMax);

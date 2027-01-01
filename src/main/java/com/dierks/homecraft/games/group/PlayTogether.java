@@ -1123,7 +1123,8 @@ public final class PlayTogether implements Game {
 
     /** Whether {@code pick} is played in rounds from a setup screen, which may be closed with no round played. */
     private static boolean rounds(Groups.Pick pick) {
-        return GroupCatalog.HIDE_SEEK.equals(pick.gameId()) || GroupCatalog.SNOWBALL.equals(pick.gameId());
+        return GroupCatalog.HIDE_SEEK.equals(pick.gameId()) || GroupCatalog.HIDE_OUT.equals(pick.gameId())
+                || GroupCatalog.SNOWBALL.equals(pick.gameId());
     }
 
     /** After a game: the leader's Play together screen, once their hands are free (their results screen is replaced). */

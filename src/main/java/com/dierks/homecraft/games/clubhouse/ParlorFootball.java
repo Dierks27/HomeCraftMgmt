@@ -367,13 +367,14 @@ final class ParlorFootball {
         }
         Deck.By by = minutes ? Deck.By.MINUTES : Deck.By.valueOf(a.toUpperCase(Locale.ROOT));
         int n = a.isEmpty() || !minutes ? 5 : Integer.parseInt(a);
-        if (back ? tv.back(by, n) : tv.forward(by, n)) {
+        boolean went = back ? tv.back(by, n) : tv.forward(by, n);
+        if (back && a.isEmpty()) {
+            big(who, say); // first, or its lines push the way back to live out of sight
+        }
+        if (went) {
             went(who);
         } else {
             say.accept(back ? "&7There is nothing before it." : "&7That is as far as they have played.");
-        }
-        if (back && a.isEmpty()) {
-            big(who, say);
         }
     }
 

@@ -35,6 +35,14 @@ public enum WingColour {
     /** Every row of feathers in a colour of the rainbow, slowly moving. */
     RAINBOW(17, 0xFF4B5C, 0x6BDB63, 0xA97BF2);
 
+    /** Behind it as it walks, at every step: so many grains of dust this large, and glints that last so many ticks. */
+    static final int GRAINS = 3;
+    static final float GRAIN = 1.4f;
+    static final int GLINTS = 2;
+    static final int GLINT_TICKS = 52;
+    /** At every so many-th step a white one too. */
+    static final int WHITE_EVERY = 3;
+
     private static final int[] BOW = {0xFF4B5C, 0xFF9A3D, 0xFFDF4A, 0x6BDB63, 0x4FB2F7, 0xA97BF2};
     private static final int[] SHIMMER = {0xFFFFFF, 0xFFE3F1, 0xE0EEFF, 0xFFFFFF, 0xFFF6DC};
     private static final Map<Integer, WingColour> BY_NUMBER = new HashMap<>();
@@ -97,6 +105,28 @@ public enum WingColour {
             case RAINBOW -> BOW[Math.floorMod(at, BOW.length)];
             default -> Math.floorMod(at, 3) == 0 ? tip : main;
         };
+    }
+
+    /**
+     * The dust of the {@code step}-th step behind it: mostly the feathers' colour, at times the tips', and at times the
+     * shoulder's. The game draws dust darker than it is told, so dark wings have a lighter shade in the shoulder's place:
+     * that one would look black on grass.
+     */
+    int grain(int step) {
+        return !dyed() ? sparkle(step) : switch (Math.floorMod(step, 5)) {
+            case 1 -> light(main) < 140 ? mix(main, tip, 0.5) : root;
+            case 3 -> tip;
+            default -> main;
+        };
+    }
+
+    /** Its {@code at}-th glint, round and round. They shine by themselves, and nobody sees black shine: then it is the tips'. */
+    int glint(int at) {
+        return !dyed() ? sparkle(at) : Math.floorMod(at, 3) == 0 || light(main) < 64 ? tip : main;
+    }
+
+    private static double light(int rgb) {
+        return 0.3 * (rgb >> 16 & 255) + 0.59 * (rgb >> 8 & 255) + 0.11 * (rgb & 255);
     }
 
     /** Its model's name in the pack, for the left or the right wing. */

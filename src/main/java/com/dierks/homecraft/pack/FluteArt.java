@@ -46,7 +46,11 @@ public final class FluteArt {
         /** The flute, with notes flying from it: it is here, play it. */
         FLUTE,
         /** The flute over a full bag. */
-        BAG_FULL;
+        BAG_FULL,
+        /** The unicorn and a waving hand: played now, the flute says goodbye to it. */
+        GOODBYE,
+        /** The flute, and the unicorn: played now, it comes. */
+        COMES;
 
         String file() {
             return "unicorn_say_" + name().toLowerCase(java.util.Locale.ROOT);
@@ -179,6 +183,15 @@ public final class FluteArt {
                 note(right, 24, 24, 0xFFC83D);
                 right.outline();
             }
+            case GOODBYE -> {
+                left.copy(DressArt.icon(DressArt.CALL));
+                wave(right);
+                right.outline();
+            }
+            case COMES -> {
+                left.copy(DressArt.icon(FLUTE));
+                right.copy(DressArt.icon(DressArt.CALL));
+            }
             default -> {
                 left.copy(DressArt.icon(FLUTE));
                 bag(right);
@@ -223,6 +236,22 @@ public final class FluteArt {
         for (double[] f : new double[][]{{8, 27}, {16, 25}, {24, 27.5}}) {
             p.over(circle(f[0], f[1], 1.8), f[0] == 16 ? 0xFFFFFF : 0xFF8FC8);
             p.over(circle(f[0], f[1], 0.7), 0xFFD23B);
+        }
+    }
+
+    /** A hand that waves, with a line on each side for which way. */
+    private static void wave(Paint p) {
+        int skin = 0xFFC79A;
+        double[][] fingers = {{11.4, 17, 7.6, 8.4}, {14.6, 15, 12.8, 4.6}, {18, 15, 18.4, 4.4}, {21.2, 16.6, 23.8, 7.2}};
+        for (double[] f : fingers) {
+            p.fill(line(f[0], f[1], f[2], f[3], 3.9), skin);
+        }
+        p.fill(line(21.5, 23.5, 27.6, 17.6, 4.1), skin); // the thumb
+        p.fill(round(9.4, 14, 23, 28.6, 5), skin);
+        p.over(line(12, 26.4, 20.5, 26.4, 1.5), 0xE8A878);
+        p.over(line(13.4, 20.4, 18.8, 19.2, 1.1), 0xE8A878);
+        for (double[] m : new double[][]{{2.6, 13.4, 4, 8.6}, {5.6, 24.6, 3.4, 20.6}, {29.4, 12, 28, 7.2}}) {
+            p.fill(line(m[0], m[1], m[2], m[3], 1.9), 0x7CC4F2);
         }
     }
 

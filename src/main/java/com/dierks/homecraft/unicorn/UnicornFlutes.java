@@ -231,6 +231,11 @@ final class UnicornFlutes {
         speak(p, home);
     }
 
+    /** Whether {@code p} is being told something. */
+    boolean speaking(Player p) {
+        return saying.containsKey(p.getUniqueId());
+    }
+
     /** It is at home, and that is where the flute calls it. */
     void sayAtHome(Player p) {
         String[] words = UnicornRules.No.AT_HOME.words().split("(?<=!) ", 2);
@@ -260,6 +265,8 @@ final class UnicornFlutes {
                 case GO_OUTSIDE -> "\u2302 \u2192 \u2600";
                 case FLUTE -> "\u266A \u266B";
                 case BAG_FULL -> "\u266A \u2716";
+                case GOODBYE -> "\u265E \u2192 \u2728";
+                case COMES -> "\u266A \u2192 \u265E";
             };
             return Text.of("&e" + signs + " &d" + before + " " + after);
         }

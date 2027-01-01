@@ -5,6 +5,7 @@ import com.dierks.homecraft.unicorn.UnicornRules.Call;
 import com.dierks.homecraft.unicorn.UnicornRules.Flute;
 import com.dierks.homecraft.unicorn.UnicornRules.FluteTap;
 import com.dierks.homecraft.unicorn.UnicornRules.Follow;
+import com.dierks.homecraft.unicorn.UnicornRules.Hint;
 import com.dierks.homecraft.unicorn.UnicornRules.No;
 import org.junit.jupiter.api.Test;
 
@@ -48,6 +49,41 @@ class UnicornRulesTest {
         // the first reason that applies is the one she is told
         assertEquals(UnicornRules.refusal(false, false, true, true, true, false, true, false),
                 UnicornRules.refusal(false, true, false, false, false, true, false, true));
+    }
+
+    /** A new horse has seven to fifteen hearts of its own: with seven, one that nothing hurts looked hurt to its rider. */
+    @Test
+    void itHasARowOfTenHeartsAsItsRiderHas() {
+        assertEquals(20, UnicornRules.HEALTH);
+    }
+
+    @Test
+    void theFluteSaysGoodbyeOnlyToOneThatStandsThereWithNobodyOnIt() {
+        int ages = 20 * 60;
+        assertTrue(UnicornRules.farewell(Call.GREET, false, false, ages, ages));
+        assertFalse(UnicornRules.farewell(Call.GREET, true, false, ages, ages), "it is still on its way, or going");
+        assertFalse(UnicornRules.farewell(Call.GREET, false, true, ages, ages), "somebody sits on it");
+        assertFalse(UnicornRules.farewell(Call.GREET, false, false, 60, ages), "it has only just come");
+        assertFalse(UnicornRules.farewell(Call.GREET, false, false, ages, 30), "she plays and plays: it stays");
+        for (Call c : Call.values()) {
+            assertEquals(c == Call.GREET, UnicornRules.farewell(c, false, false, ages, ages), c.toString());
+        }
+    }
+
+    /** However she hammers on the flute, from before it came until long after, it never goes by that. */
+    @Test
+    void aChildWhoPlaysAllTheTimeNeverSendsItAway() {
+        for (int here = 0; here < 20 * 60; here += FluteTune.TICKS) {
+            assertFalse(UnicornRules.farewell(Call.GREET, false, false, here, FluteTune.TICKS));
+        }
+    }
+
+    @Test
+    void thePictureSaysWhichOfTheTwoItWillBe() {
+        assertEquals(Hint.COMES, UnicornRules.hint(true, false, false));
+        assertEquals(Hint.GOODBYE, UnicornRules.hint(true, true, true));
+        assertEquals(Hint.NONE, UnicornRules.hint(true, true, false), "it only answers now");
+        assertEquals(Hint.NONE, UnicornRules.hint(false, false, false), "no flute in the hand");
     }
 
     @Test

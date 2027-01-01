@@ -27,17 +27,20 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
 import org.bukkit.entity.AbstractHorse;
 import org.bukkit.entity.AbstractVillager;
+import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Horse;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Vehicle;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.AreaEffectCloudApplyEvent;
 import org.bukkit.event.entity.EntityBreedEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
@@ -48,6 +51,7 @@ import org.bukkit.event.entity.EntityInteractEvent;
 import org.bukkit.event.entity.EntityPortalEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.PlayerLeashEntityEvent;
+import org.bukkit.event.entity.PotionSplashEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
@@ -62,7 +66,13 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
 import org.bukkit.inventory.ShapelessRecipe;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.potion.PotionEffectTypeCategory;
+import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
@@ -70,8 +80,10 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.sql.SQLException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -149,6 +161,11 @@ public final class UnicornService implements Listener {
     static final int HELD_BUTTON = 8;
     /** On whoever rides through lava or fire: the last good place before it, for who comes back without their unicorn. */
     private static final NamespacedKey BACK = new NamespacedKey("homecraftmanagement", "unicorn_back");
+    /** How long it bows before it goes, and how long it trots at the most (ticks). */
+    static final int BOWS = 34;
+    static final int TROTS = 70;
+    /** Its nose is down this long for somebody kind (ticks). */
+    static final int NUZZLES = 24;
     /** The bells of a glide, one after the other. */
     private static final float[] BELLS = {1.5f, 1.26f, 1.12f, 1.34f, 1.0f, 1.26f};
     static final int[] SPARKLE = {0xFF8FC8, 0xC08BFF, 0x7CC4F2, 0x8EE0A0, 0xFFE25A};
@@ -202,6 +219,18 @@ public final class UnicornService implements Listener {
         boolean goes;
         /** When it was last asked to wash its rainbow off. */
         int washed = -ASKED;
+        /** When it got here. */
+        int here;
+        /** It says goodbye since then (0: it doesn't), from there, and trots off to there (null: no room to). */
+        int bye;
+        Location from;
+        Location off;
+        /** Its last bites, when it was last given something or stroked, and when a hand last held something out to it. */
+        final ArrayDeque<Integer> bites = new ArrayDeque<>();
+        int cared = -UnicornCare.LATELY;
+        int offered = -UnicornCare.LATELY;
+        /** It lifts its nose again then (0: it isn't down). */
+        int nose;
 
         Out(UUID owner, UUID horse) {
             this.owner = owner;
@@ -226,6 +255,8 @@ public final class UnicornService implements Listener {
     private final UnicornTrail bands;
     /** The tick of each player's last tap on a unicorn: the same click pours no water out behind it. */
     private final Map<UUID, Integer> lastTap = new HashMap<>();
+    /** What each player who holds their flute was last shown that it would do. */
+    private final Map<UUID, UnicornRules.Hint> hinted = new HashMap<>();
     /** From which tick on somebody's new unicorn may come by itself. */
     private final Map<UUID, Integer> surpriseAt = new HashMap<>();
 
@@ -419,6 +450,12 @@ public final class UnicornService implements Listener {
      * Where it can't come they are told what to do instead.
      */
     public void call(Player p) {
+        play(p, false);
+    }
+
+    /** The tune; {@code flute}: on the flute itself, which also says goodbye ({@link UnicornRules#farewell}). */
+    private void play(Player p, boolean flute) {
+        boolean bye = flute && refusal(p) == null && farewell(p);
         Integer last = lastCall.get(p.getUniqueId());
         if (last != null && ticks - last < CALL_GAP_TICKS) {
             return; // however fast the button is pressed
@@ -435,11 +472,134 @@ public final class UnicornService implements Listener {
             return;
         }
         flutes.play(p);
+        if (bye) {
+            flutes.say(p, FluteArt.Said.GOODBYE, "Goodbye, unicorn!", "Play again and it comes.");
+        }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (p.isConnected() && refusal(p) == null) {
-                answer(p);
+                Out o = out.get(p.getUniqueId());
+                if (bye && o != null && does(p, o) == Call.GREET && !ridden(horse(o))) {
+                    goodbye(o, horse(o), p);
+                } else {
+                    answer(p);
+                }
             }
         }, FluteTune.TICKS);
+    }
+
+    /** What a call of {@code p}'s would do about {@code o} (null: none is out). */
+    private Call does(Player p, Out o) {
+        AbstractHorse h = o == null ? null : horse(o);
+        boolean sameWorld = h != null && h.getWorld().equals(p.getWorld());
+        double distance = sameWorld ? h.getLocation().distance(p.getLocation()) : Double.MAX_VALUE;
+        Call what = UnicornRules.call(h != null, h != null && h.equals(p.getVehicle()), sameWorld, distance,
+                settings.comeDistance());
+        return what == Call.GREET && !p.hasLineOfSight(h) ? Call.COME : what; // just the other side of a wall
+    }
+
+    private static boolean ridden(AbstractHorse h) {
+        return h.getPassengers().stream().anyMatch(e -> e instanceof Player);
+    }
+
+    // ---- goodbye -----------------------------------------------------------------------------------------------------
+
+    /** Whether the flute, played now by {@code p}, says goodbye. */
+    private boolean farewell(Player p) {
+        Out o = settings.goodbye() ? out.get(p.getUniqueId()) : null;
+        AbstractHorse h = o == null ? null : horse(o);
+        Integer last = lastCall.get(p.getUniqueId());
+        return h != null && UnicornRules.farewell(does(p, o), o.to != null || o.waits || o.bye > 0, ridden(h),
+                ticks - o.here, last == null ? Integer.MAX_VALUE : ticks - last);
+    }
+
+    /** It turns to its rider, whinnies and bows, with its wings open ({@link #leaving} does the rest). */
+    private void goodbye(Out o, AbstractHorse h, Player owner) {
+        o.bye = ticks;
+        o.from = h.getLocation();
+        faces(h, owner);
+        h.setEatingGrass(true);
+        h.getWorld().playSound(h.getLocation(), Sound.ENTITY_HORSE_AMBIENT, 0.9f, 1.35f);
+        h.getWorld().spawnParticle(Particle.HEART, h.getLocation().add(0, 2.2, 0), 3, 0.4, 0.2, 0.4, 0);
+        if (o.wings != null) {
+            o.wings.open(BOWS, WingBeat.From.FRONT);
+        }
+    }
+
+    /** One tick of its going: up from its bow, off at a trot, and after some steps there is only a twinkle. */
+    private void leaving(Out o, AbstractHorse h, Player owner) {
+        int age = ticks - o.bye;
+        Location at = h.getLocation();
+        World w = h.getWorld();
+        if (age == BOWS) {
+            h.setEatingGrass(false);
+            Cell to = new UnicornWays(new UnicornGround(w)).off(new Cell(at.getBlockX(), (int) Math.floor(at.getY() + 0.01),
+                    at.getBlockZ()), owner.getLocation().getX(), owner.getLocation().getZ());
+            o.off = to == null ? null : middle(w, to);
+        } else if (age == BOWS + 6) {
+            w.playSound(at, Sound.ENTITY_HORSE_AMBIENT, 0.8f, 1.6f);
+        }
+        if (age <= BOWS) {
+            return;
+        }
+        double gone = Math.hypot(at.getX() - o.from.getX(), at.getZ() - o.from.getZ());
+        if (age > BOWS + TROTS || o.off == null && age > BOWS + 14 || gone > UnicornWays.GOES - 1.5
+                || o.off != null && at.distanceSquared(o.off) < 1.5) {
+            twinkle(at.add(0, 1.2, 0));
+            forget(o);
+            return;
+        }
+        if (o.off != null && (age - BOWS) % 10 == 1) {
+            h.getPathfinder().moveTo(o.off, 1.25);
+        }
+        if (o.off != null && age % 6 == 0) {
+            w.playSound(at, Sound.ENTITY_HORSE_STEP, 0.6f, 1.25f);
+        }
+    }
+
+    /** Where it was: a ring of its colours and a few bells. */
+    private void twinkle(Location at) {
+        World w = at.getWorld();
+        puff(at, 30);
+        for (int i = 0; i < 24; i++) {
+            double a = Math.PI * 2 * i / 24;
+            w.spawnParticle(Particle.DUST, at.clone().add(Math.cos(a) * 1.2, Math.sin(a) * 1.2, Math.sin(a) * 0.5), 1, 0.05,
+                    0.05, 0.05, 0, new Particle.DustOptions(Color.fromRGB(SPARKLE[i % SPARKLE.length]), 1.4f));
+        }
+        w.spawnParticle(Particle.FIREWORK, at, 12, 0.3, 0.4, 0.3, 0.06);
+        for (int i = 0; i < 3; i++) {
+            float pitch = BELLS[i] + 0.3f;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> w.playSound(at, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, pitch),
+                    i * 4L);
+        }
+    }
+
+    /** It thinks better of it: called back, or got on. */
+    private static void stays(Out o, AbstractHorse h) {
+        o.bye = 0;
+        o.off = null;
+        h.setEatingGrass(false);
+        h.getPathfinder().stopPathfinding();
+    }
+
+    /** Whoever takes their flute in the hand sees what it does now: it comes, or it says goodbye. */
+    private void hint(Player p) {
+        PlayerInventory inv = p.getInventory();
+        boolean holds = settings.goodbye() && (UnicornItems.isCall(inv.getItemInMainHand())
+                || UnicornItems.isCall(inv.getItemInOffHand())) && refusal(p) == null;
+        UnicornRules.Hint now = UnicornRules.hint(holds, out.containsKey(p.getUniqueId()), holds && farewell(p));
+        if (now == hinted.getOrDefault(p.getUniqueId(), UnicornRules.Hint.NONE)) {
+            return;
+        }
+        if (now == UnicornRules.Hint.NONE) {
+            hinted.remove(p.getUniqueId());
+        } else if (!flutes.speaking(p) && !UnicornFlutes.busy(p)) {
+            hinted.put(p.getUniqueId(), now);
+            if (now == UnicornRules.Hint.COMES) {
+                flutes.say(p, FluteArt.Said.COMES, "Play your flute:", "your unicorn comes!");
+            } else {
+                flutes.say(p, FluteArt.Said.GOODBYE, "Play your flute:", "your unicorn says goodbye.");
+            }
+        }
     }
 
     /** The tune has been heard: the unicorn answers from beside its rider, or comes. */
@@ -450,13 +610,11 @@ public final class UnicornService implements Listener {
             forget(o);
             o = null;
         }
-        boolean sameWorld = h != null && h.getWorld().equals(p.getWorld());
-        double distance = sameWorld ? h.getLocation().distance(p.getLocation()) : Double.MAX_VALUE;
-        Call what = UnicornRules.call(h != null, h != null && h.equals(p.getVehicle()), sameWorld, distance,
-                settings.comeDistance());
-        if (what == Call.GREET && !p.hasLineOfSight(h)) {
-            what = Call.COME; // just the other side of a wall
+        if (o != null && o.bye > 0) { // it was just going
+            stays(o, h);
+            o.here = ticks;
         }
+        Call what = does(p, o);
         if (what == Call.RIDING || what == Call.GREET) {
             greet(h, what == Call.GREET);
             return;
@@ -590,18 +748,24 @@ public final class UnicornService implements Listener {
     /** It is there: it turns to its rider, whinnies and lowers its head to be got on. */
     private void arrived(Out o, AbstractHorse h, Player owner) {
         o.to = null;
-        h.getPathfinder().stopPathfinding();
+        o.here = ticks;
         h.setVelocity(new Vector());
-        Vector to = owner.getLocation().toVector().subtract(h.getLocation().toVector()).setY(0);
-        if (to.lengthSquared() > 0.01) {
-            float yaw = h.getLocation().setDirection(to).getYaw();
-            h.setRotation(yaw, 0f);
-            h.setBodyYaw(yaw);
-        }
+        faces(h, owner);
         greet(h, false);
         h.setEatingGrass(true); // it lifts it again by itself after two seconds and a half
         if (o.wings != null) {
             o.wings.open(HELLO, WingBeat.From.FRONT);
+        }
+    }
+
+    /** It stops and turns to {@code p}. */
+    private static void faces(AbstractHorse h, Player p) {
+        h.getPathfinder().stopPathfinding();
+        Vector to = p.getLocation().toVector().subtract(h.getLocation().toVector()).setY(0);
+        if (to.lengthSquared() > 0.01) {
+            float yaw = h.getLocation().setDirection(to).getYaw();
+            h.setRotation(yaw, 0f);
+            h.setBodyYaw(yaw);
         }
     }
 
@@ -678,11 +842,8 @@ public final class UnicornService implements Listener {
             made.getInventory().setSaddle(new ItemStack(Material.SADDLE));
             made.getInventory().setArmor(UnicornItems.coat());
             tune(made);
-            var health = made.getAttribute(Attribute.MAX_HEALTH);
-            if (health != null) {
-                made.setHealth(health.getValue());
-            }
         });
+        tune(h); // (the server gives a new horse a speed and hearts of its own)
         try {
             Bukkit.getMobGoals().removeAllGoals(h); // it stands where it is left, and follows only its owner
         } catch (RuntimeException e) {
@@ -721,9 +882,24 @@ public final class UnicornService implements Listener {
         set(h, Attribute.WATER_MOVEMENT_EFFICIENCY, kind ? 1.0 : 0.0);
         h.getEquipment().setBoots(kind ? new ItemStack(Material.LEATHER_BOOTS) : null);
         set(h, Attribute.FOLLOW_RANGE, 48); // how far it finds its way
+        set(h, Attribute.MAX_HEALTH, UnicornRules.HEALTH);
+        well(h);
         double[] fall = UnicornRules.fall(settings.glide() || settings.softLanding());
         set(h, Attribute.SAFE_FALL_DISTANCE, fall[0]);
         set(h, Attribute.FALL_DAMAGE_MULTIPLIER, fall[1]);
+    }
+
+    /** All its hearts, and nothing on it that would make them look ill. */
+    private static void well(AbstractHorse h) {
+        AttributeInstance most = h.getAttribute(Attribute.MAX_HEALTH);
+        if (most != null && h.getHealth() < most.getValue()) {
+            h.setHealth(most.getValue());
+        }
+        for (PotionEffect e : h.getActivePotionEffects()) {
+            if (e.getType().getCategory() == PotionEffectTypeCategory.HARMFUL) {
+                h.removePotionEffect(e.getType());
+            }
+        }
     }
 
     static void set(AbstractHorse h, Attribute a, double v) {
@@ -968,6 +1144,7 @@ public final class UnicornService implements Listener {
                 try {
                     flutes.look(p, on(p));
                     surprise(p);
+                    hint(p);
                 } catch (RuntimeException e) {
                     plugin.getLogger().log(Level.FINE, "Unicorn: a look at a flute failed; the next one is in a second", e);
                 }
@@ -1002,14 +1179,27 @@ public final class UnicornService implements Listener {
             if (o.waits && distance <= UnicornRules.BESIDE && owner.hasLineOfSight(h)) {
                 o.waits = false; // found
             }
-            if (!riding && o.to == null && !o.waits
+            if (!riding && o.to == null && !o.waits && o.bye == 0 && o.nose == 0
                     && h.getPassengers().stream().noneMatch(e -> e instanceof Player)) {
                 follow(h, owner, distance);
             }
         }
         if (riding) {
+            if (o.to != null) {
+                o.here = ticks;
+            }
             o.to = null;
             o.waits = false;
+            o.nose = 0;
+            if (o.bye > 0) {
+                stays(o, h);
+            }
+        }
+        if (o.nose > 0 && ticks >= o.nose) {
+            o.nose = 0;
+            if (o.bye == 0) {
+                h.setEatingGrass(false);
+            }
         }
         if (owner != null && owner.getWorld().equals(h.getWorld())) {
             if (o.to != null) {
@@ -1017,6 +1207,12 @@ public final class UnicornService implements Listener {
             }
             if (o.waits) {
                 showWay(o, h, owner);
+            }
+            if (o.bye > 0) {
+                leaving(o, h, owner);
+                if (!h.isValid()) {
+                    return;
+                }
             }
         }
         turnHorns(o, h);
@@ -1352,6 +1548,7 @@ public final class UnicornService implements Listener {
         if (h.getFireTicks() > 0) {
             h.setFireTicks(0); // nothing hurts it, so nothing should look as if it did
         }
+        well(h);
         if (h instanceof Horse horse) {
             ItemStack saddle = horse.getInventory().getSaddle();
             if (saddle == null || saddle.getType() != Material.SADDLE) {
@@ -1565,8 +1762,9 @@ public final class UnicornService implements Listener {
         Player who = e.getPlayer();
         Integer tapped = lastTap.get(who.getUniqueId());
         if (tapped != null && ticks - tapped <= 2 && e.getAction() == Action.RIGHT_CLICK_AIR | e.getAction()
-                == Action.RIGHT_CLICK_BLOCK && paint(e.getItem()) != null) {
-            e.setCancelled(true); // the click that has just washed or dyed the unicorn: no water behind it
+                == Action.RIGHT_CLICK_BLOCK && (paint(e.getItem()) != null || treat(e.getItem()) != null)) {
+            // the click that has just washed, dyed or fed the unicorn: no water behind it, and nobody drinks its potion
+            e.setCancelled(true);
             return;
         }
         Block on = e.getAction() == Action.RIGHT_CLICK_BLOCK ? e.getClickedBlock() : null;
@@ -1590,11 +1788,14 @@ public final class UnicornService implements Listener {
         e.setCancelled(true);
         if (e.getHand() == EquipmentSlot.HAND || e.getHand() == EquipmentSlot.OFF_HAND) {
             e.getPlayer().swingHand(e.getHand());
-            call(e.getPlayer());
+            play(e.getPlayer(), true);
         }
     }
 
-    /** A tap on a unicorn: its owner gets on; nothing else ever happens to it (no feeding, no leash, no name tag). */
+    /**
+     * A tap on a unicorn: its owner gets on. Anybody may give it something nice ({@link #offer}) or stroke it; its owner
+     * strokes it sneaking. Nothing else ever happens to it (no leash, no name tag).
+     */
     @EventHandler(priority = EventPriority.HIGH)
     public void onTap(PlayerInteractEntityEvent e) {
         Entity target = e.getRightClicked();
@@ -1604,7 +1805,7 @@ public final class UnicornService implements Listener {
         if (!UnicornItems.isUnicorn(target)) {
             if (UnicornItems.isCall(e.getPlayer().getInventory().getItem(e.getHand())) && !answers(target)) {
                 e.setCancelled(true); // it is no goat horn and nothing to feed or dress an animal with
-                call(e.getPlayer());
+                play(e.getPlayer(), true);
             }
             return;
         }
@@ -1616,8 +1817,22 @@ public final class UnicornService implements Listener {
         UUID owner = UnicornItems.ownerOf(target);
         ItemStack held = p.getInventory().getItemInMainHand();
         WingColour colour = settings.wings() ? paint(held) : null;
-        if (colour != null) {
+        UnicornCare.Treat treat = settings.enabled() ? treat(held) : null;
+        if (colour != null || treat != null) {
             lastTap.put(p.getUniqueId(), ticks);
+        }
+        Out theirs = book.leftover(owner, target.getUniqueId()) ? null : out.get(owner);
+        if (theirs != null && target instanceof AbstractHorse h) {
+            if (treat != null && offer(p, theirs, h, held, treat)) {
+                return;
+            }
+            if (UnicornCare.strokes(p.getUniqueId().equals(owner), held.isEmpty(), p.isSneaking())) {
+                if (ticks - theirs.cared >= UnicornCare.CHEWS) {
+                    p.swingMainHand();
+                    kind(theirs, h, p);
+                }
+                return;
+            }
         }
         if (!p.getUniqueId().equals(owner)) {
             p.sendActionBar(Text.of(colour != null ? "&dOnly its own rider can dye its wings. Hand them the dye!"
@@ -1641,6 +1856,156 @@ public final class UnicornService implements Listener {
                 h.getPathfinder().stopPathfinding();
             }
             target.addPassenger(p);
+        }
+    }
+
+    // ---- being kind to it --------------------------------------------------------------------------------------------
+
+    /** What {@code item} is to a unicorn, or null. */
+    private static UnicornCare.Treat treat(ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return null;
+        }
+        boolean heals = item.getItemMeta() instanceof PotionMeta m && (heals(m.getCustomEffects())
+                || m.getBasePotionType() != null && heals(m.getBasePotionType().getPotionEffects()));
+        return UnicornCare.treat(item.getType().name(), KitchenItems.idOf(item) == null
+                && item.getPersistentDataContainer().isEmpty(), heals);
+    }
+
+    private static boolean heals(Collection<PotionEffect> effects) {
+        return effects.stream().anyMatch(e -> e.getType().equals(PotionEffectType.INSTANT_HEALTH)
+                || e.getType().equals(PotionEffectType.REGENERATION));
+    }
+
+    /**
+     * {@code p} holds {@code item} out to {@code o}: it eats or drinks it, one at a time. @return whether the click was
+     * that (with enough in its belly it is like any other, so nobody with an apple in the hand is kept from riding)
+     */
+    private boolean offer(Player p, Out o, AbstractHorse h, ItemStack item, UnicornCare.Treat treat) {
+        boolean held = ticks - o.offered < HELD_BUTTON;
+        o.offered = ticks;
+        o.bites.removeIf(t -> ticks - t > UnicornCare.LATELY);
+        switch (UnicornCare.bite(treat, ticks - o.cared, o.bites.size())) {
+            case CHEWS -> {
+                return true;
+            }
+            case FULL -> {
+                return held;
+            }
+            default -> {
+                // it takes it
+            }
+        }
+        World w = h.getWorld();
+        Location mouth = h.getEyeLocation().add(h.getLocation().getDirection().setY(0).multiply(0.9));
+        p.swingMainHand();
+        boolean thrown = item.getType() == Material.SPLASH_POTION || item.getType() == Material.LINGERING_POTION;
+        if (thrown) {
+            splash(h, item);
+        } else if (treat == UnicornCare.Treat.POTION) {
+            w.playSound(mouth, Sound.ENTITY_GENERIC_DRINK, 0.9f, 1.1f);
+        } else {
+            w.playSound(mouth, Sound.ENTITY_HORSE_EAT, 1f, 1.1f);
+            w.spawnParticle(Particle.ITEM, mouth, 12, 0.15, 0.15, 0.15, 0.05, item.asOne());
+        }
+        if (treat.used() && p.getGameMode() != GameMode.CREATIVE) {
+            boolean bottle = treat == UnicornCare.Treat.POTION && !thrown;
+            item.subtract();
+            if (bottle) {
+                p.getInventory().addItem(new ItemStack(Material.GLASS_BOTTLE)).values()
+                        .forEach(left -> p.getWorld().dropItem(p.getLocation(), left));
+            }
+        }
+        if (treat == UnicornCare.Treat.FOOD) {
+            o.bites.add(ticks);
+        }
+        kind(o, h, p);
+        hearts(p);
+        return true;
+    }
+
+    /** A bottle breaks over it, in the potion's colour. */
+    private static void splash(AbstractHorse h, ItemStack potion) {
+        Color colour = potion.getItemMeta() instanceof PotionMeta m ? m.computeEffectiveColor() : Color.RED;
+        Location at = h.getLocation().add(0, 1.6, 0);
+        h.getWorld().playSound(at, Sound.ENTITY_SPLASH_POTION_BREAK, 0.9f, 1.1f);
+        h.getWorld().spawnParticle(Particle.DUST, at, 40, 0.7, 0.5, 0.7, 0, new Particle.DustOptions(colour, 1.6f));
+        h.getWorld().spawnParticle(Particle.SPLASH, at, 30, 0.6, 0.3, 0.6, 0.1);
+    }
+
+    /** Somebody is kind to it: hearts, a happy whinny, and with nobody on its back its nose to whoever it was. */
+    private void kind(Out o, AbstractHorse h, Player p) {
+        o.cared = ticks;
+        World w = h.getWorld();
+        Location over = h.getLocation().add(0, h.getHeight() + 0.5, 0);
+        w.spawnParticle(Particle.HEART, over, 7, 0.55, 0.3, 0.55, 0);
+        w.spawnParticle(Particle.HAPPY_VILLAGER, h.getLocation().add(0, 1, 0), 14, 0.8, 0.6, 0.8, 0);
+        puff(h.getLocation().add(0, 1.2, 0), 8);
+        w.playSound(over, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f, 1.5f);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (h.isValid()) {
+                w.playSound(h.getLocation(), Sound.ENTITY_HORSE_AMBIENT, 0.9f, 1.6f);
+            }
+        }, 10L);
+        if (ridden(h) || o.to != null || o.bye > 0 || !h.isOnGround()) {
+            return;
+        }
+        double far = p.getWorld().equals(w) ? p.getLocation().distance(h.getLocation()) : Double.MAX_VALUE;
+        if (far > 8) {
+            return;
+        }
+        faces(h, p);
+        if (far > 2.2) {
+            h.setVelocity(h.getLocation().getDirection().setY(0).multiply(0.22)); // a step nearer
+        }
+        h.setEatingGrass(true);
+        o.nose = ticks + NUZZLES;
+    }
+
+    /** How well it is, over the hot bar: every one of its hearts, red. */
+    private static void hearts(Player p) {
+        p.sendActionBar(Text.of("&c" + "\u2764 ".repeat((int) (UnicornRules.HEALTH / 2)).trim()));
+    }
+
+    /** A potion breaks over a unicorn, also over its rider's head: one that heals is a kindness, and no other does a thing. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSplash(PotionSplashEvent e) {
+        boolean heals = heals(e.getPotion().getEffects());
+        for (LivingEntity hit : e.getAffectedEntities()) {
+            if (!UnicornItems.isUnicorn(hit)) {
+                continue;
+            }
+            if (heals) {
+                healed(hit, e.getEntity().getShooter());
+            } else {
+                e.setIntensity(hit, 0);
+            }
+        }
+    }
+
+    /** The same for a cloud of one, as often as it would heal a horse. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onCloud(AreaEffectCloudApplyEvent e) {
+        for (LivingEntity hit : List.copyOf(e.getAffectedEntities())) {
+            if (UnicornItems.isUnicorn(hit)) {
+                AreaEffectCloud c = e.getEntity();
+                if (heals(c.getCustomEffects()) || c.getBasePotionType() != null
+                        && heals(c.getBasePotionType().getPotionEffects())) {
+                    healed(hit, c.getSource());
+                } else {
+                    e.getAffectedEntities().remove(hit);
+                }
+            }
+        }
+    }
+
+    private void healed(LivingEntity unicorn, ProjectileSource by) {
+        UUID owner = UnicornItems.ownerOf(unicorn);
+        Out o = owner == null || book.leftover(owner, unicorn.getUniqueId()) ? null : out.get(owner);
+        Player p = by instanceof Player thrower ? thrower : owner == null ? null : Bukkit.getPlayer(owner);
+        if (o != null && p != null && unicorn instanceof AbstractHorse h && ticks - o.cared >= UnicornCare.CHEWS) {
+            kind(o, h, p);
+            hearts(p);
         }
     }
 
@@ -1789,6 +2154,7 @@ public final class UnicornService implements Listener {
     public void onQuit(PlayerQuitEvent e) {
         lastCall.remove(e.getPlayer().getUniqueId());
         surpriseAt.remove(e.getPlayer().getUniqueId());
+        hinted.remove(e.getPlayer().getUniqueId());
         flutes.forget(e.getPlayer().getUniqueId());
         lastTap.remove(e.getPlayer().getUniqueId());
         dismiss(e.getPlayer().getUniqueId());

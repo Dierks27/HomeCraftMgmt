@@ -1,0 +1,78 @@
+package com.dierks.homecraft.unicorn;
+
+/**
+ * Caring for a unicorn, as plain rules: what it likes, what of that is used up, and when it has had enough. Nothing ever
+ * hurts it, so nothing here heals it either; it is as well as it looks ({@link UnicornRules#HEALTH}), and thanks whoever is
+ * kind to it with hearts, a happy whinny and its nose.
+ */
+final class UnicornCare {
+
+    /** It chews this long on a bite, and drinks this long (ticks): a held button feeds it no faster. */
+    static final int CHEWS = 30;
+    /** This many bites in so many ticks are enough for it: more isn't taken, and a click gets on it again. */
+    static final int ENOUGH = 4;
+    static final int LATELY = 20 * 60;
+
+    private UnicornCare() {
+    }
+
+    /** What is held out to it. */
+    enum Treat {
+        /** A potion of healing or regeneration, splash, lingering or to drink. */
+        POTION,
+        /** Anything a horse eats. */
+        FOOD,
+        /** An enchanted golden apple: nobody can make another one, so it is only licked. */
+        TOO_GOOD;
+
+        boolean used() {
+            return this != TOO_GOOD;
+        }
+    }
+
+    /**
+     * What {@code material} is to a unicorn, or null when it is nothing to it.
+     *
+     * @param plain one of the game's own things (a dish of the Kitchen's or a prize made on one is not)
+     * @param heals it is a potion that heals or regenerates
+     */
+    static Treat treat(String material, boolean plain, boolean heals) {
+        return switch (material) {
+            case "POTION", "SPLASH_POTION", "LINGERING_POTION" -> heals ? Treat.POTION : null;
+            case "APPLE", "CARROT", "GOLDEN_APPLE", "GOLDEN_CARROT", "SUGAR", "WHEAT", "HAY_BLOCK" ->
+                    plain ? Treat.FOOD : null;
+            case "ENCHANTED_GOLDEN_APPLE" -> plain ? Treat.TOO_GOOD : null;
+            default -> null;
+        };
+    }
+
+    /** What it does with what is held out. */
+    enum Bite {
+        TAKES,
+        /** It has its mouth full: nothing happens, and nothing is used. */
+        CHEWS,
+        /** It has had enough: nothing is used, and the click is one like any other. */
+        FULL
+    }
+
+    /**
+     * What it does with {@code treat}. A potion it takes however much it has eaten: it is medicine.
+     *
+     * @param since how long ago it was last given something (ticks)
+     * @param eaten how many bites it has had in the last {@link #LATELY}
+     */
+    static Bite bite(Treat treat, int since, int eaten) {
+        if (since < CHEWS) {
+            return Bite.CHEWS;
+        }
+        return treat == Treat.FOOD && eaten >= ENOUGH ? Bite.FULL : Bite.TAKES;
+    }
+
+    /**
+     * Whether a click with nothing for it in the hand strokes it: anybody else's does, and its rider's when they sneak (one
+     * without sneaking gets on).
+     */
+    static boolean strokes(boolean theirs, boolean emptyHand, boolean sneaking) {
+        return emptyHand && (!theirs || sneaking);
+    }
+}

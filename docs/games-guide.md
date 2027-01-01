@@ -1914,6 +1914,16 @@ A dance or a tea party that everybody has walked away from goes to sleep, and is
 - Right-click to play it (on a controller, the left trigger). Your unicorn comes galloping, whinnies and lowers its head. Right-click it to ride. The very first time it comes by itself, soon after you are home.
 - Indoors or in a cave it waits outside, and a glittering trail leads you to it. If there is no way out close by, a picture says to go outside.
 - In the castle, the Clubhouse and the games it can't come: a picture shows it waiting at home.
+- **Goodbye:** play it while your unicorn stands beside you and nobody sits on it. It bows, trots off and is gone with a twinkle. Play again and it comes back. It doesn't come back by itself.
+- With the flute in your hand a picture shows what it does now: the unicorn (it comes) or a waving hand (goodbye). In the first five seconds after it came, and when you play again and again without a pause, it only answers and stays.
+
+### Looking after your unicorn
+
+- Nothing ever hurts it: it always has all ten hearts.
+- Right-click it with an apple, a carrot, sugar, wheat, hay, a golden apple or a golden carrot and it eats. Hearts, sparkles, a happy whinny, and it puts its nose down to you. After four bites in a minute it has had enough, and the next click gets on.
+- A potion of healing or regeneration works too: right-click it with the bottle, or splash it nearby.
+- An enchanted golden apple is too precious: it only licks it, and you keep it.
+- Everybody can look after everybody's unicorn. Somebody else's is stroked with empty hands; your own you stroke by sneaking and clicking.
 
 ### The unicorn's wings
 
@@ -1932,6 +1942,7 @@ A dance or a tea party that everybody has walked away from goes to sleep, and is
 - Point and right-click to cast the chosen spell. **F** (swap hands) opens the spell wheel, all pictures: tap one to choose it.
 - There are 14 spells. Sparkle, Bubbles and Dance are known from the start; the Spell School (the purple book in the wheel) teaches the other 11, each for a small task shown in pictures.
 - **Dance** (the picture of the chick on one leg): point at an animal and it dances for about 16 seconds, to one of seven short silly tunes. It turns round to you first. Every kind has 17 to 25 moves of its own, the little ones too, and each cast mixes a new dance out of them, so no two are alike; keep the button down and it dances on and on; about one in ten has a surprise in it (a chick that says moo, a pig that floats). Several at once keep time with each other, and now and then all do the same move together. Then it is an ordinary animal again, on its own spot. Nothing about it can hurt an animal.
+- **Bubbles** wash spells off. Point at (or nearly at) a Rainbow Sheep, a dancing animal, somebody tiny or giant: foam, the magic runs down into a puddle, and they are as they were. Point at nobody and you wash yourself. Flowers from Bloom fold up, and the wand's snow melts where no angel lies. Dyed unicorn wings stay.
 - With Dance on the wand a click on your own horse makes it dance. To ride, take another hot bar slot, then click the horse.
 
 ### For the grown-up who runs it
@@ -1942,7 +1953,6 @@ A dance or a tea party that everybody has walked away from goes to sleep, and is
 
 - Crates: 15 tokens (the Arcade Crate). Before you open one, the crate screen shows every prize and its chance as a percent. You get one of these: a boost, a Firework Show, a Mini Radar (while wild Minis are on), 8 filament, 8 tokens (less than the 15 you put in), a 1-day trail, or rarely a Card for any Mini. From 0.38 a crate never holds a hat: hats are bought at the Prize Counter. On average, what comes out is worth less than 15 tokens at Prize Counter prices. The spin is only a show, because your prize is already yours. Bedrock gets a shorter spin. If you get a Card for any Mini, everyone sees it in chat. Take a break covers crates. While the games are on, they count toward the 100 tokens a day. Opening your first crate still earns the "Open an Arcade Crate" achievement (5 tokens).
 - Scratch Ticket: 10 tokens. Clicking its tile buys one straight away. Tap the three squares to scratch them. Three stars or three suns is a win. Three "Tokens back" squares give you some of your tokens back, and that is not a win: "No win this time. You got 3 of your 10 tokens back." It gives back about 89 of every 100 tokens, like the new games. Out of every 100 tickets, about 25 give nothing, 40 give 3 tokens back, 22 give 10 back, 9 pay 25, 3 pay 60, and 1 pays the jackpot. The jackpot starts at 50 tokens and grows by 1 with every ticket anyone buys, up to 1000. When someone wins it, it goes back to 50. For now, a jackpot win is still announced to everyone in chat, and it has its own achievement (25 tokens). If the owner ever sets it up so it would give back as much as it costs or more, it closes until that's fixed: The Scratch Ticket is closed right now. There is no limit on plays a day, but Take a break covers it. While the games are on, it counts toward the 100 tokens a day.
-- **Bubbles** wash spells off. Point at (or nearly at) a Rainbow Sheep, a dancing animal, somebody tiny or giant: foam, the magic runs down into a puddle, and they are as they were. Point at nobody and you wash yourself. Flowers from Bloom fold up, and the wand's snow melts where no angel lies. Dyed unicorn wings stay.
 - Rare Card: 150 tokens, once a week (by default, weeks start on Monday). Find it on the Prize Counter's Minis tab. You always get a Card that is Rare, Epic or Legendary. Which one is a surprise, and the rarer ones come up less often. If none are left, nothing is charged. When you get one, everyone sees it in chat. Take a break doesn't cover the Rare Card.
 - Card trade-in costs nothing. You swap spare Cards for tokens: Common 3, Uncommon 5, Rare 12, Epic 25 and Legendary 50 tokens each. Go to the Prize Counter, then the Minis tab, then Trade In Cards. Click Cards in your bag to put them on the tray (up to nine stacks). Check "You'll get N tokens", then click "Trade in for N tokens". If you close without trading, every Card comes back to you.
 

@@ -23,6 +23,17 @@ public final class UnicornRules {
     /** A following unicorn starts walking when its owner is further than this (blocks). */
     public static final double FOLLOW_FROM = 5.0;
 
+    /**
+     * Ten hearts, all of them red, as a player has. The hearts of what somebody rides stand where their food was, and the
+     * game gives a horse between seven and fifteen of its own: with seven full ones and room for ten, one that nothing can
+     * hurt looked as if it had been.
+     */
+    public static final double HEALTH = 20;
+    /** Played beside it, the flute says goodbye once it has been here for so long (ticks) ... */
+    public static final int SETTLED = 20 * 5;
+    /** ... and nothing was played for so long (ticks): whoever calls and calls wants it to stay. */
+    public static final int QUIET = 20 * 4;
+
     private UnicornRules() {
     }
 
@@ -266,6 +277,36 @@ public final class UnicornRules {
             return Call.AGAIN;
         }
         return distance <= BESIDE ? Call.GREET : Call.COME;
+    }
+
+    /**
+     * Whether the flute says goodbye: theirs stands beside them, nobody is on it, and it has been here for a while.
+     *
+     * @param what   what a call would do
+     * @param coming it is still on its way, waits for them outside, or is going already
+     * @param ridden somebody sits on it
+     * @param here   how long ago it got here (ticks)
+     * @param quiet  how long ago the flute was played before this (ticks)
+     */
+    public static boolean farewell(Call what, boolean coming, boolean ridden, int here, int quiet) {
+        return what == Call.GREET && !coming && !ridden && here >= SETTLED && quiet >= QUIET;
+    }
+
+    /** What the flute would do now, as the picture over the hot bar shows it to whoever holds it. */
+    public enum Hint {
+        NONE, COMES, GOODBYE
+    }
+
+    /**
+     * @param holds    they hold the flute and may play it here
+     * @param out      theirs is out
+     * @param farewell {@link #farewell}
+     */
+    public static Hint hint(boolean holds, boolean out, boolean farewell) {
+        if (!holds) {
+            return Hint.NONE;
+        }
+        return !out ? Hint.COMES : farewell ? Hint.GOODBYE : Hint.NONE;
     }
 
     // ---- going -----------------------------------------------------------------------------------------------------

@@ -37,7 +37,9 @@ public final class HideOutMenu extends GameMenu {
     @Override
     public void open(Player player) {
         super.open(player);
-        hold(KID_SETTLE_MS); // it also opens by itself after a round: a tapping finger starts nothing
+        if (!hide.mayCallOut(viewer)) {
+            hold(KID_SETTLE_MS); // it also opens by itself after a round: a tapping finger starts nothing
+        }
         ticker(20, this::refresh); // who walks up, and the helpers' places when they are found
     }
 

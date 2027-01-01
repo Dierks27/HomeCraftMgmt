@@ -54,6 +54,30 @@ class EveningTest {
         assertTrue(e.watched(Evenings.NOON + 3 * Evening.APART + 1));
     }
 
+    /** Cut off before one could hear it: he still has to say good evening, and all the rest is as it was. */
+    @Test
+    void whatWasCutOffIsNotSaid() {
+        Clip hello = new Clip("hello", Clip.Kind.SIGN_ON, "hello", 4);
+        Evening e = Evenings.evening(Evenings.NOON);
+        e.spoke(clip("a"), false);
+        for (int i = 0; i < 5; i++) {
+            e.shows("g", "p" + i);
+        }
+        String was = e.text();
+        assertTrue(e.fresh());
+        e.spoke(hello, true);
+        assertFalse(e.fresh());
+        e.unspoke();
+        assertEquals(was, e.text());
+        e.unspoke();
+        assertEquals(was, e.text(), "only once");
+        e.spoke(clip("a"), false);
+        e.shows("g", "p9");
+        e.unspoke();
+        assertEquals(6, e.silent());
+        assertTrue(e.text().contains("a:0,"), e.text());
+    }
+
     /** What he never said comes first, then what he said longest ago; over all evenings. */
     @Test
     void theLinesGoRound() {

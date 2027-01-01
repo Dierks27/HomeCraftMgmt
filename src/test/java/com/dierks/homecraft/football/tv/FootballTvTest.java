@@ -222,6 +222,20 @@ class FootballTvTest {
         assertEquals("2", told());
     }
 
+    /** Somebody takes the screen away again and again: the play does not begin anew each time, it goes on. */
+    @Test
+    void aLostScreenComesBackWhereThePlayWas() {
+        tv.show(ID, 5, "", said::add);
+        aWhile(5);
+        Screen lost = (Screen) Proxy.newProxyInstance(FootballTvTest.class.getClassLoader(), new Class<?>[]{Screen.class},
+                (p, m, a) -> m.getName().equals("alive") ? false : m.getName().equals("wall") ? NOTHING.wall() : null);
+        for (int i = 0; i < 100; i++) {
+            tv.tick(List.of(DAD), () -> lost);
+        }
+        assertEquals("x1", told());
+        assertEquals(sounds.begun + 4.95, sounds.last, 0.06, "and no slower");
+    }
+
     /** The numbers come later: the same play again is not another round. */
     @Test
     void theSamePlayWithItsNumbersKeepsItsRound() {

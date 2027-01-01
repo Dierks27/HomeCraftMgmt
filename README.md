@@ -5830,15 +5830,15 @@ all there is to type.
   While a game that is on makes one wait he now and then has such a thought too, but seldom. Is there a new play while he still
   talks, it waits for him two seconds at the most. A line that was never recorded is left out.
 
-  That is about one play in six. At least two quiet plays lie between, except for touchdowns and turnovers. He says none of his
-  thoughts twice in an evening and nothing else twice in a game (only the short touchdown calls come back): rather than repeat himself
-  he keeps quiet. He is never heard over the snap, never tells what one has not seen yet, says nothing when a play is shown again,
+  That is about one play in six. At least two quiet plays lie between, except for touchdowns and turnovers. Only the short
+  touchdown calls come twice in an evening: rather than repeat himself he keeps quiet, so in a third game running he speaks less.
+  Cut off in the middle he has not said it. There is no word and no clapping for yards with a flag on those who won them. He is never heard over the snap, never tells what one has not seen yet, says nothing when a play is shown again,
   and no jokes when somebody was hurt. A low whistle comes before his word only when it was 40 yards or more. What he says
-  stands under the picture while he says it.
+  stands under the picture while he says it. The word about a long touchdown comes while they walk up for the extra point.
 - **Louder, softer, off.** `sound 40` for everybody (it starts at 70), `sound off` for silence, `hank less` or `hank off` for him
   alone. Everybody can also turn it down for himself in the game's own sound options: the stadium is on the *Jukebox/Note
   Blocks* slider, Hank on *Voice/Speech*. It comes from the screen, so it is louder on the bar stools than by the door.
-  `sound test` lets whoever is in the Parlor hear the crowd and a touchdown without a play. It needs the server's resource
+  `sound test` lets whoever is in the Parlor hear the crowd and a touchdown, with or without a play on. It needs the server's resource
   pack; without it (and on Bedrock) one only reads him. How it is set, and what he has said, outlives a restart; an evening
   ends when nobody has watched for three hours.
 - **Who hears it.** The same as see it: it is sent to each player in the Parlor by himself and stops at once when he leaves, with
@@ -8371,9 +8371,9 @@ src/main/resources/
 
 The sounds of the Parlor's big screen:
 
-- The stadium: recordings by Joseph Sardin, [BigSoundBank](https://bigsoundbank.com/licenses.html), CC0 1.0 (public domain),
-  cut, layered and faded anew. Crowds and applause: numbers 0019, 0020, 0021, 0108, 0236, 0237, 0825, 2481, 2482, 2483, 3515, 3516,
-  3518, 3520 and 3524; the officials' whistles: 1017 and 1142; the ball being kicked: 1044. The rest, the pads, the catches and
+- The stadium: recordings from [BigSoundBank](https://bigsoundbank.com/licenses.html), CC0 1.0 (public domain), by Joseph Sardin
+  and, numbers 0236 and 0237, by DenisChardonnet, cut, layered and faded anew. Crowds and applause: numbers 0019, 0020, 0021, 0236,
+  0237, 0825, 2481, 2482, 2483, 3515, 3516, 3518, 3520 and 3524; the officials' whistles: 1017 and 1142; the ball being kicked: 1044. The rest, the pads, the catches and
   Hank's low whistle, is made by us, and in the crowd's "ohh" and groan there are some artificial voices too.
 - The announcer Hank "Whistle" Dugan: an artificial voice, made with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
   (Apache License 2.0) and [Chatterbox](https://github.com/resemble-ai/chatterbox) by Resemble AI (MIT License). He is nobody

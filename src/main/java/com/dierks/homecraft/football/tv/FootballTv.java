@@ -338,7 +338,8 @@ public final class FootballTv {
             silence();
             return;
         }
-        if (stage != null && !stage.alive()) {
+        boolean lost = stage != null && !stage.alive(); // somebody took the screen away: the play goes on where it was
+        if (lost) {
             down();
         }
         if (stage == null) {
@@ -348,16 +349,17 @@ public final class FootballTv {
                 return;
             }
             stage.raise(picture);
-            fresh = true;
+            fresh |= !lost;
         }
         stage.viewers(watching);
         heard = true;
         sounds.hear(watching, stage.wall());
-        if (!fresh && ++ticks < EVERY) {
+        if (!fresh && ++ticks < EVERY && !lost) {
             return;
         }
+        double gone = ticks / 20.0;
         ticks = 0;
-        boolean cut = fresh;
+        boolean cut = fresh || lost;
         if (live != null) {
             tell();
             at = live.at();
@@ -368,7 +370,7 @@ public final class FootballTv {
             picture.lively(true);
             picture.timeouts(live.timeouts());
         } else if (!fresh) {
-            at += EVERY / 20.0;
+            at += gone;
             if (at > ready.show().length() + (rests() ? BREAK : REST)) {
                 fresh = true;
                 goesOn = false;

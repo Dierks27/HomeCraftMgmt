@@ -1,6 +1,7 @@
 package com.dierks.homecraft.football.sound;
 
 import com.dierks.homecraft.football.Play;
+import com.dierks.homecraft.football.show.Show;
 import com.dierks.homecraft.football.sound.Evenings.Game;
 import com.dierks.homecraft.football.tv.TvStage;
 import org.bukkit.Location;
@@ -156,6 +157,50 @@ class SpeakerTest {
         int n = dad.heard.size();
         speaker.at(50);
         assertEquals(n, dad.heard.size());
+    }
+
+    /** Typed the wrong play, or out of the door and back: good evening is still to come. Heard nearly to its end it is said. */
+    @Test
+    void aSignOnThatWasCutOffComesAgain() {
+        Game g = Evenings.GAMES.getFirst();
+        for (int way = 0; way < 4; way++) {
+            dad.heard.clear();
+            now += Evening.APART + 1;
+            ticks(1, dad);
+            speaker.at(speaker.begins(g.tape(), 0, g.shows().getFirst(), 0, 1) + 0.5);
+            assertEquals(1, dad.of("hank.sign_on").size());
+            ticks(way == 3 ? 80 : 20, dad);
+            if (way == 1) {
+                ticks(1);
+            } else if (way == 2) {
+                speaker.test();
+            } else {
+                speaker.cut();
+            }
+            ticks(300, dad);
+            speaker.at(speaker.begins(g.tape(), 1, g.shows().get(1), 0, 1) + 0.5);
+            assertEquals(way == 3 ? 1 : 2, dad.of("hank.sign_on").size(), "way " + way);
+            speaker.cut();
+        }
+    }
+
+    /** Whoever tries the volume in the middle of a play hears the rest of it afterwards. */
+    @Test
+    void thePlayGoesOnAfterTheTest() {
+        Game g = Evenings.GAMES.getFirst();
+        Show show = g.shows().get(1);
+        ticks(1, dad);
+        double from = speaker.begins(g.tape(), 1, show, 0, 2);
+        speaker.at(from);
+        speaker.test();
+        dad.heard.clear();
+        for (double t = from; t < from + 12; t += 0.1) { // the picture stands still for it here, as it were
+            ticks(2, dad);
+        }
+        assertFalse(speaker.testing());
+        dad.heard.clear();
+        speaker.at(show.length());
+        assertTrue(dad.heard.stream().anyMatch(s -> !s.name.equals("bed")), dad.heard.toString());
     }
 
     @Test

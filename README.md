@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.86.0-rewind`
+- **Version:** `0.87.0-remote-control`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -335,7 +335,9 @@ launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for go
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
 
-**0.86.0: rewind.** What the owner wrote down after his first evening with live football. "I would love to rewind and see how the Ravens scored": `back` by a play, five minutes, a quarter, a score or a big play, a clickable list of the big plays (`big`), `missed` for what happened while one was away, `live` to go back to now; from there it plays on and catches up by itself. Really big plays come once more in slow motion. The words lie over the picture like closed captions and never make it smaller. And the men on the benches are as big as everybody else. The score strip is laid out as on TV: visitors left, hosts right, the clock with the down and the ball's spot between them, three round lights for the timeouts each team has left, a ball beside whoever has it, and next to each name a helmet of our own drawing in the team's colours (never a logo). No database change.
+**0.87.0: remote control.** Nothing to type any more for the football. Whoever may use it has a remote in his hand on walking into the Parlor: last week's games and those that are on as buttons, a page of its own for a live game (live, from the kickoff, a quarter, where you stopped), the big plays to click only behind a button that says SPOILERS, and everything for the picture and its sound. Nothing in the room tells a score before he has chosen. The score strip is laid out as on TV: visitors left, hosts right, the clock with the down and the ball's spot between them, three round lights for the timeouts each team has left, a ball beside whoever has it, and next to each name a helmet of our own drawing in the team's colours (never a logo). No database change.
+
+**0.86.0: rewind.** What the owner wrote down after his first evening with live football. "I would love to rewind and see how the Ravens scored": `back` by a play, five minutes, a quarter, a score or a big play, a clickable list of the big plays (`big`), `missed` for what happened while one was away, `live` to go back to now; from there it plays on and catches up by itself. Really big plays come once more in slow motion. The words lie over the picture like closed captions and never make it smaller. And the men on the benches are as big as everybody else. No database change.
 
 **0.85.1: stay seated.** Nobody is sent home from the Clubhouse for staying long any more. The owner, half an hour into a live football game: "I was just sitting there watching the game, and all of a sudden, boom, I was sent back to home." `games.clubhouse.max_minutes` is 0 now (no limit), the old 30 in a config.yml counts as 0, and out of the Game Parlor nobody is ever sent for sitting. And the football's sound is mended: Hank's touchdown call is heard over the roar, his word on a long touchdown comes in time, and no line of his twice in an evening. No database change.
 

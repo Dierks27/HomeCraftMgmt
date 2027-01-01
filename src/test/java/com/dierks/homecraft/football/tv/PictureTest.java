@@ -95,7 +95,7 @@ class PictureTest {
                 away = p.awayScore();
             }
             assertEquals(slots, picture.slots().size());
-            assertTrue(slots <= 137, slots + " things to draw"); // ten of them only while a banner sweeps over it
+            assertTrue(slots <= 148, slots + " things to draw"); // twenty of them only while a banner sweeps over it
             assertTrue(hidden < over / 50, "the sentence lies over the ball " + hidden + " of " + over);
             assertTrue(unseen < looked / 100, "the ball is off the screen " + unseen + " of " + looked);
         }
@@ -171,44 +171,121 @@ class PictureTest {
                     Show show = Choreographer.show(p, null);
                     picture.play(Picture.ready(p, show, 0, 0));
                     assertEquals(good, goesThrough(picture, show, text + us), text + us);
+                    if (how.contains("Hit")) {
+                        hits(picture, show, how.contains("Crossbar") ? 0 : how.contains("Right") == (us == Side.HOME) ? 1 : -1, text + us);
+                    }
                 }
             }
         }
     }
 
-    /** Is the ball before the goal, then in the middle of its opening, then behind it, and is that when the officials see it? */
+    /** In points of the goal's picture, from its far post's side: where that is now. */
+    private static double along(Slot goal, Slot o) {
+        int way = goal.look() instanceof Look.Drawn d && d.letters().equals(String.valueOf(FootballArt.GOAL_RIGHT)) ? 1 : -1;
+        return (o.x() - goal.x()) * way * 80 / goal.w() + FootballArt.GOAL_W / 2.0;
+    }
+
+    /** How far up the posts: 0 is the bar there, 1 their tops. */
+    private static double up(Slot goal, Slot ball) {
+        double part = (along(goal, ball) - FootballArt.GOAL_FAR) / (FootballArt.GOAL_NEAR - FootballArt.GOAL_FAR);
+        double bar = FootballArt.GOAL_FAR_BAR + part * (FootballArt.GOAL_NEAR_BAR - FootballArt.GOAL_FAR_BAR);
+        return ((ball.y() + ball.h() / 20 - goal.y()) * 80 / goal.h() - bar) / (FootballArt.GOAL_H - bar);
+    }
+
+    private static Slot goal(Picture picture) {
+        return picture.slots().stream().filter(s -> s.name().startsWith("goal") && s.on()).findFirst().orElse(null);
+    }
+
+    /**
+     * Does the ball fly before the far post and behind the near one, half way up, and come out on the other side, and is that when
+     * the officials see it? Any other ball never lies between the two where it is over the near one.
+     */
     private static boolean goesThrough(Picture picture, Show show, String what) {
         double kick = show.cues().stream().filter(c -> c.what() == Cue.What.KICK).mapToDouble(Cue::t).max().orElseThrow();
         double told = show.cues().stream().filter(c -> c.t() > kick && (c.what() == Cue.What.GOOD || c.what() == Cue.What.NO_GOOD)).mapToDouble(Cue::t).findFirst().orElse(-1);
         Slot ball = slot(picture, "ball");
-        boolean before = false;
-        boolean through = false;
+        Slot near = slot(picture, "near post");
+        double half = FootballArt.BALL * 0.3; // of its picture, and a post's, in points of the goal's
+        int over = 0;
+        int dots = 0;
+        boolean farSeen = false;
+        boolean line = false;
+        boolean out = false;
+        int turned = -1;
         for (double at = kick; at < show.length(); at += 0.01) {
             picture.at(at);
-            Slot goal = picture.slots().stream().filter(s -> s.name().startsWith("goal") && s.on()).findFirst().orElse(null);
+            if (at > kick + 0.1 && ball.on() && !out && ball.look() instanceof Look.Drawn d) {
+                int turn = d.letters().charAt(0) - FootballArt.ball(0);
+                assertTrue(turned < 0 || at > told || Math.floorMod(turn - turned, FootballArt.BALLS) < 2, what + ": it turns evenly, no jump on its way");
+                turned = turn;
+            }
+            Slot goal = goal(picture);
             if (goal == null || !ball.on()) {
                 continue;
             }
-            // in points of the goal's picture, from its far post's side, and up
-            int way = goal.look() instanceof Look.Drawn d && d.letters().equals(String.valueOf(FootballArt.GOAL_RIGHT)) ? 1 : -1;
-            double along = (ball.x() - goal.x()) * way * 80 / goal.w() + FootballArt.GOAL_W / 2.0;
-            double part = (along - FootballArt.GOAL_FAR) / (FootballArt.GOAL_NEAR - FootballArt.GOAL_FAR);
-            double bar = FootballArt.GOAL_FAR_BAR + part * (FootballArt.GOAL_NEAR_BAR - FootballArt.GOAL_FAR_BAR);
-            double up = ((ball.y() + ball.h() / 20 - goal.y()) * 80 / goal.h() - bar) / (FootballArt.GOAL_H - bar);
-            boolean behind = ball.deep() < goal.deep();
-            before |= !behind && Math.abs(part) < 0.15 && up > 0.3 && up < 0.8;
-            if (behind && !through && part > 0 && part < 1 && up > 0) {
-                through = true;
-                assertTrue(before, what + ": not seen before the far post");
-                assertTrue(part > 0.2 && part < 0.8, what + ": beside the middle, " + part);
-                assertTrue(up > 0.33 && up < 0.67, what + ": " + up + " of the way up the posts");
-                assertEquals(told, at, 0.12, what + ": told when it is through");
-            } else if (through && behind && part > 0.95 && part < 1.05) {
-                assertTrue(up > 0.2, what + ": low behind the near post, " + up);
+            assertTrue(near.on() && near.x() == goal.x() && near.y() == goal.y() && near.w() == goal.w() && near.h() == goal.h(), what + ": the near post stands on the goal");
+            double x = along(goal, ball);
+            double high = up(goal, ball);
+            if (high < 0) {
+                continue;
+            }
+            boolean between = ball.deep() > goal.deep() + 1e-3 && ball.deep() < near.deep() - 1e-3;
+            if (Math.abs(x - FootballArt.GOAL_FAR) < half) {
+                assertTrue(ball.deep() > goal.deep() + 1e-3, what + ": the far post is behind the ball");
+                farSeen |= between && high > 0.3 && high < 0.75;
+            }
+            if (Math.abs(x - FootballArt.GOAL_NEAR) < 1 && between) {
+                over++;
+                assertTrue(farSeen && line, what + ": it came in before the far post");
+                picture.at(at + 0.1); // a player sees a place a little late, but what is drawn there at once
+                Look seen = ball.look();
+                picture.at(at);
+                assertTrue(seen instanceof Look.Drawn d && List.of(FootballArt.ball(-1), FootballArt.ball(0), FootballArt.ball(1)).contains(d.letters().charAt(0)),
+                        what + ": level, or the post would hide it");
+                assertTrue(high > 0.25 && high < 0.7, what + ": " + high + " of the way up the near post");
+            }
+            if (!line && x > FootballArt.GOAL_W / 2.0 && between) {
+                line = true;
+                assertTrue(high > 0.33 && high < 0.67, what + ": " + high + " of the way up the posts");
+                assertEquals(told, at, 0.12, what + ": told when it is over the line");
+            }
+            if (over > 0 && !out) {
+                assertTrue(between, what + ": behind the near post until it is past it");
+                out = x > FootballArt.GOAL_NEAR + half;
+            }
+            for (int i = 0; over > 0 && i < 4; i++) { // the trail after it, the same way
+                Slot dot = slot(picture, "trail " + i);
+                if (dot.on() && Math.abs(along(goal, dot) - FootballArt.GOAL_NEAR) < 4) {
+                    dots++;
+                    assertTrue(dot.deep() > goal.deep() + 2e-4 && dot.deep() < near.deep() - 1e-3, what + ": the trail goes behind the near post too");
+                }
             }
         }
-        assertTrue(!through || ball.on() && Math.abs(ball.x() - Picture.WIDE / 2) < Picture.WIDE / 2 - 0.1, what + ": it lies behind the goal");
-        return through;
+        assertTrue(over == 0 || out && dots > 10, what + ": it comes out on the other side, and its trail after it");
+        assertTrue(over == 0 || ball.on() && Math.abs(ball.x() - Picture.WIDE / 2) < Picture.WIDE / 2 - 0.1, what + ": it lies behind the goal");
+        return over > 0;
+    }
+
+    /** Off the far post (-1), the bar (0) or the near post (1): it is at it just when they see it, before it, and then it comes back. */
+    private static void hits(Picture picture, Show show, int post, String what) {
+        double told = show.cues().stream().filter(c -> c.what() == Cue.What.NO_GOOD).mapToDouble(Cue::t).findFirst().orElseThrow();
+        Slot ball = slot(picture, "ball");
+        double when = told;
+        double x = 0;
+        for (double at = told - 0.05; at < told + 0.06; at += 0.01) {
+            picture.at(at);
+            double there = along(goal(picture), ball);
+            when = there > x ? at : when;
+            x = Math.max(x, there);
+        }
+        picture.at(when);
+        Slot goal = goal(picture);
+        assertEquals(post < 0 ? FootballArt.GOAL_FAR : post == 0 ? FootballArt.GOAL_W / 2.0 : FootballArt.GOAL_NEAR, x, 2, what);
+        double high = up(goal, ball);
+        assertTrue(post == 0 ? Math.abs(high) < 0.12 : high > 0.25 && high < 0.7, what + ": " + high);
+        assertTrue(ball.deep() > (post > 0 ? slot(picture, "near post") : goal).deep() + 1e-3, what + ": seen before what it hits");
+        picture.at(told + 0.4);
+        assertTrue(along(goal(picture), ball) < x - 8, what + ": and back it comes");
     }
 
     /** The name over the one with the ball lies before every head, and its point is over him; the sentence lets one see how it ends. */

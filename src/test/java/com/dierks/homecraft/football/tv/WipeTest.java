@@ -42,6 +42,8 @@ class WipeTest {
     /** One thing as it is seen: on the way from where it was to where it was sent. */
     private static final class Seen {
         boolean on;
+        /** There, but nothing is written on it yet. */
+        boolean blank;
         int which;
         double[] from = new double[4];
         double[] to = new double[4];
@@ -87,24 +89,7 @@ class WipeTest {
         @Override
         public void draw(Picture now, int glide) {
             picture = now;
-            for (Slot s : now.slots()) {
-                if (!s.name().startsWith("wipe")) {
-                    continue;
-                }
-                Seen u = seen.computeIfAbsent(s.name(), n -> new Seen());
-                if (s.on()) {
-                    boolean jump = glide <= 0 || !u.on || u.which != s.which();
-                    double[] to = {s.x(), s.y(), s.w(), s.h()};
-                    if (jump || !Arrays.equals(to, u.to)) { // what stays is not sent again
-                        u.from = jump ? to : u.at(ticks);
-                        u.to = to;
-                        u.since = ticks;
-                        u.glide = jump ? 0 : glide;
-                    }
-                    u.which = s.which();
-                }
-                u.on = s.on();
-            }
+            glides(now.slots().stream().filter(s -> s.name().startsWith("wipe")).toList(), glide);
         }
 
         @Override
@@ -113,6 +98,27 @@ class WipeTest {
             seen.clear();
         }
     };
+
+    private void glides(List<Slot> slots, int glide) {
+        for (Slot s : slots) {
+            Seen u = seen.computeIfAbsent(s.name(), n -> new Seen());
+            // a player's computer shows a thing, or stops it, a moment before it puts it elsewhere: then it has to be without any width
+            assertTrue(s.on() || !u.on || u.to[2] == 0, s.name() + " goes out of step with the others");
+            if (s.on()) {
+                boolean jump = glide <= 0 || !u.on || u.which != s.which();
+                double[] to = {s.x(), s.y(), s.w(), s.h()};
+                if (jump || !Arrays.equals(to, u.to)) { // what stays is not sent again
+                    u.from = jump ? to : u.at(ticks);
+                    u.to = to;
+                    u.since = ticks;
+                    u.glide = jump ? 0 : glide;
+                }
+                u.which = s.which();
+                u.blank = s.look() instanceof Look.Drawn d && d.letters().isEmpty() || s.look() instanceof Look.Words w && w.text().isEmpty();
+            }
+            u.on = s.on();
+        }
+    }
 
     @TempDir
     Path folder;
@@ -177,13 +183,13 @@ class WipeTest {
     }
 
     private boolean piece() {
-        return seen.values().stream().anyMatch(s -> s.on);
+        return seen.values().stream().anyMatch(s -> s.on && !s.blank && s.to[2] != 0);
     }
 
     /** Is there nothing to be seen of the picture, gliding and all? The frame hides its outermost seven hundredths. */
     private boolean covered() {
-        Seen s = seen.get("wipe 2");
-        if (s == null || !s.on) {
+        Seen s = seen.get("wipe whole");
+        if (s == null || !s.on || s.to[2] == 0) {
             return false;
         }
         double[] a = s.at(ticks);
@@ -254,17 +260,7 @@ class WipeTest {
             before = show.ready() == null ? null : show.ready().show();
             whole = piece() ? whole + 1 : 0;
             assertTrue(whole < 20 * 2.3, "it hangs there");
-            for (Map.Entry<String, Seen> e : seen.entrySet()) {
-                if (e.getValue().on && e.getKey().matches("wipe \\d")) {
-                    double[] a = e.getValue().at(ticks + 0.5);
-                    assertTrue(a[0] >= 0.06 && a[0] + a[2] <= Lens.WIDE - 0.06 && a[2] >= 0, e.getKey() + " sticks out");
-                }
-                if (e.getValue().on && e.getKey().startsWith("wipe edge")) {
-                    double[] a = e.getValue().at(ticks + 0.5);
-                    double half = a[2] * com.dierks.homecraft.pack.FootballArt.WIPE_W / 80;
-                    assertTrue(a[0] - half >= 0.05 && a[0] + half <= Lens.WIDE - 0.05, e.getKey() + " sticks out");
-                }
-            }
+            inside(ticks + 0.5);
             for (int third = 0; third < 3; third++) {
                 written(ticks + third / 3.0);
             }
@@ -299,29 +295,30 @@ class WipeTest {
 
     /** What is written on the banner never lies on the picture before it or behind it, and the small title is whole or not there. */
     private void written(double tick) {
-        Seen edge = seen.get("wipe edge 2");
-        if (edge == null || !edge.on) {
+        double[] edge = edge(2, tick);
+        if (edge == null || covered()) {
             return;
         }
-        double[] e = edge.at(tick);
-        double lean = e[2] * com.dierks.homecraft.pack.FootballArt.WIPE_W / 80;
+        boolean in = edge[4] == 0;
         for (String name : List.of("wipe helmet", "wipe words", "wipe title")) {
             Seen s = seen.get(name);
             if (!s.on) {
                 continue;
             }
             double[] a = s.at(tick);
-            double half = a[2] / 80 * (slot(name).look() instanceof Look.Words w ? w.text().lines().mapToDouble(Fonts::wide).max().orElse(0)
-                    : com.dierks.homecraft.pack.FootballArt.EMBLEM_W / 4.0);
+            Look.Words w = slot(name).look() instanceof Look.Words x ? x : null;
+            double half = a[2] / 80 * (w != null ? w.text().lines().mapToDouble(Fonts::wide).max().orElse(0) : com.dierks.homecraft.pack.FootballArt.EMBLEM_W / 4.0);
+            double top = a[1] + a[3] / 40 * (w != null ? w.text().lines().count() * Fonts.ROW : com.dierks.homecraft.pack.FootballArt.EMBLEM_H / 4.0);
+            double near = line(edge, ((in ? a[1] : top) - LOW) / TALL); // the slanted line beside its foot, or beside its top
             if (half > 0.01) {
-                assertTrue(edge.which == 0 ? a[0] + half <= e[0] - lean : a[0] - half >= e[0] + lean, name + " runs out of the banner");
+                assertTrue(in ? a[0] + half <= near : a[0] - half >= near, () -> name + " runs out of the banner: " + a[0] + " " + half + " " + near + (in ? " in" : " out"));
             }
             if (name.endsWith("words")) {
                 Seen helmet = seen.get("wipe helmet");
                 double[] h = helmet.at(tick);
                 assertTrue(half < 0.01 || !helmet.on || h[0] + h[2] / 80 * com.dierks.homecraft.pack.FootballArt.EMBLEM_W / 4.0 <= a[0] - half, "over the helmet");
             }
-            if (edge.which == 0 && name.endsWith("title")) {
+            if (in && name.endsWith("title")) {
                 assertEquals(a[3], a[2], 1e-6, "squeezed");
             }
         }
@@ -398,6 +395,219 @@ class WipeTest {
         }
     }
 
+    // ---- its slanted edge --------------------------------------------------------------------------------------------
+
+    private static final double LOW = 0.05;
+    private static final double TALL = Lens.HIGH - 2 * LOW;
+    private static final double LEFT = 0.07;
+    private static final double RIGHT = Lens.WIDE - LEFT;
+    private static final int COLOURS = 3;
+
+    private static double wide(double[] edge) {
+        return edge[2] * com.dierks.homecraft.pack.FootballArt.WIPE_W / 40;
+    }
+
+    private static double high(double[] edge) {
+        return edge[3] * com.dierks.homecraft.pack.FootballArt.WIPE_H / 40;
+    }
+
+    /** Where an edge's one line is at that height, 0 the screen's foot and 1 its top, also where nothing of it can be seen. */
+    private static double line(double[] edge, double up) {
+        return edge[0] - wide(edge) / 2 + (up - (edge[1] - LOW) / TALL) * Wipe.Pieces.LEAN;
+    }
+
+    /** The edge of a colour as it is seen, and fifth 0 for the banner's front or 1 for its end; while pieces take over from others, the foremost. */
+    private double[] edge(int colour, double tick) {
+        double[] out = null;
+        for (String set : List.of(" a", " b")) {
+            Seen s = seen.get("wipe edge " + colour + set);
+            if (s != null && s.on && !s.blank && s.which >= 0) {
+                double[] a = Arrays.copyOf(s.at(tick), 5);
+                a[4] = s.which < 3 ? 0 : 1;
+                assertEquals(Wipe.Pieces.LEAN * high(a) / TALL, wide(a), 1e-6, "its slope is always the same");
+                assertTrue(out == null || a[4] == 0, "two ends of it");
+                if (out == null || line(a, 0) > line(out, 0)) {
+                    out = a;
+                }
+            }
+        }
+        return out;
+    }
+
+    /** A rectangle, left, foot, width and height: the full block stands a point over its row's foot. */
+    private static double[] block(double[] a) {
+        double w = a[2] * 8 / 40;
+        return new double[]{a[0] - w / 2, a[1] + a[3] / 40, w, a[3] * 8 / 40};
+    }
+
+    /** Nothing of it is ever over the frame, not even what is not seen yet. */
+    private void inside(double tick) {
+        for (Map.Entry<String, Seen> e : seen.entrySet()) {
+            if (!e.getValue().on || e.getValue().to[2] == 0 || !e.getKey().matches("wipe (edge|body|over|whole).*")) {
+                continue;
+            }
+            double[] a = e.getValue().at(tick);
+            double[] b = e.getKey().equals("wipe whole") ? a : e.getKey().startsWith("wipe edge") ? new double[]{a[0] - wide(a) / 2, a[1], wide(a), high(a)} : block(a);
+            assertTrue(b[2] >= -1e-9 && b[3] >= -1e-9 && b[0] >= LEFT - 1e-6 && b[0] + b[2] <= RIGHT + 1e-6 && b[1] >= LOW - 1e-6 && b[1] + b[3] <= LOW + TALL + 1e-6,
+                    () -> e.getKey() + " sticks out: " + Arrays.toString(b));
+        }
+    }
+
+    /** From where to where one colour covers the screen at that height, as it is painted: the letter has its steps. Without a gap. */
+    private double[] covered(int colour, double up, double tick) {
+        List<double[]> parts = new ArrayList<>();
+        double y = LOW + up * TALL;
+        for (Map.Entry<String, Seen> e : seen.entrySet()) {
+            Seen s = e.getValue();
+            if (!s.on || s.blank || !e.getKey().matches("wipe (edge|body|over) " + colour + " [ab]")) {
+                continue;
+            }
+            double[] a = s.at(tick);
+            if (!e.getKey().startsWith("wipe edge")) {
+                double[] b = block(a);
+                if (y >= b[1] && y <= b[1] + b[3]) {
+                    parts.add(new double[]{b[0], b[0] + b[2]});
+                }
+                continue;
+            }
+            double in = (y - a[1]) / high(a);
+            if (wide(a) > 1e-6 && in >= 0 && in <= 1) {
+                double row = Math.floor((1 - Math.min(in, 1 - 1e-9)) * 48);
+                double step = Math.ceil(24 * (1 - (row + 0.5) / 48) - 0.5) / 24;
+                double x = a[0] - wide(a) / 2;
+                parts.add(s.which < 3 ? new double[]{x, x + step * wide(a)} : new double[]{x + step * wide(a), x + wide(a)});
+            }
+        }
+        parts.removeIf(p -> p[1] - p[0] < 1e-6);
+        if (parts.isEmpty()) {
+            return null;
+        }
+        parts.sort(java.util.Comparator.comparingDouble(p -> p[0]));
+        double end = parts.getFirst()[1];
+        for (double[] p : parts) {
+            assertTrue(p[0] <= end + 1e-6, "a gap of " + (p[0] - end) + " in colour " + colour);
+            end = Math.max(end, p[1]);
+        }
+        return new double[]{parts.getFirst()[0], end};
+    }
+
+    /** Each colour is there from its side up to its line and no farther, at every height; the line cut off by the screen's sides. */
+    private boolean edges(double tick, double[] were, int late) {
+        double before = 0;
+        for (int c = 0; c < COLOURS; c++) {
+            double[] a = edge(c, tick);
+            if (a == null) {
+                return false;
+            }
+            boolean in = a[4] == 0;
+            double now = line(a, 1);
+            if (c > 0) {
+                double apart = (before - now) * (in ? 1 : -1);
+                assertTrue(apart > 0.05 && apart < (late == 2 ? 0.56 : 0.7), "the colours keep their order: " + apart);
+            }
+            before = now;
+            double way = now - were[c];
+            assertTrue(Double.isNaN(were[c]) || way >= -1e-6 && way < (late == 1 ? 4 : 1.6), "it moves on, and nowhere at once: " + way);
+            were[c] = now;
+            for (int i = 0; i < 90; i++) {
+                double up = (i + 0.5) / 90;
+                double line = Math.max(LEFT, Math.min(RIGHT, line(a, up)));
+                double[] is = covered(c, up, tick);
+                assertEquals(line, in ? is == null ? LEFT : is[1] : is == null ? RIGHT : is[0], 0.11, "not on its line at " + up); // a step of the letter
+                if (is != null) {
+                    assertEquals(in ? LEFT : RIGHT, in ? is[0] : is[1], 1e-6, "it reaches back to the side it comes from");
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * One and the same slope from the first moment to the last, for each colour, into a replay and out of it, whichever of two ticks
+     * it is drawn at; cut off by the screen's sides and never over them, also when a tick comes late; and no gap in it.
+     */
+    @Test
+    void itsEdgeKeepsItsSlope() {
+        Kit kit = Kit.home(new Team("1", "BAL", "Ravens", "Baltimore Ravens", 0, 0));
+        for (int kind = 0; kind < 4; kind++) {
+            for (int late = 1; late <= 5; late++) { // two is as it should be; one: it catches up and leaves the computers behind
+                seen.clear();
+                ticks = 0;
+                List<Slot> slots = new ArrayList<>();
+                Wipe.Pieces pieces = new Wipe.Pieces(n -> {
+                    slots.add(new Slot(n));
+                    return slots.getLast();
+                });
+                Wipe w = kind < 2 ? Wipe.into(kit, "INSTANT REPLAY") : Wipe.back(kit, "LIVE");
+                if (kind % 2 == 1) {
+                    w.tick(0.05);
+                }
+                double[] were = {Double.NaN, Double.NaN, Double.NaN};
+                int[] moments = new int[2];
+                int full = 0;
+                int changed = -1;
+                while (!w.over()) {
+                    pieces.at(w);
+                    glides(slots, 3);
+                    assertTrue(changed < 0 || changed++ > 1 || covered(), "uncovered too soon");
+                    if (covered()) {
+                        Arrays.fill(were, Double.NaN);
+                    }
+                    for (int i = 0; i < 6 * late; i++) { // as the player's computer draws it between two ticks
+                        double at = ticks + i / 6.0;
+                        inside(at);
+                        if (!covered() && edges(at, were, late)) {
+                            moments[w.shut() ? 0 : 1]++;
+                        }
+                    }
+                    for (int i = 0; i < 2; i++) {
+                        w.tick(0.05);
+                        if (w.covers()) {
+                            assertTrue(full >= 1 && covered(), "covered for " + full);
+                            w.changed();
+                            changed = 0;
+                        }
+                    }
+                    ticks += late; // the server takes longer now and then
+                    full = covered() ? full + 1 : 0;
+                }
+                for (int i = 0; i < 2; i++) {
+                    pieces.at(w);
+                    glides(slots, 3);
+                    assertFalse(piece());
+                }
+                for (Slot s : slots) {
+                    assertFalse(s.on(), s.name());
+                }
+                assertEquals(5 * 6 * late, moments[0], "half a second in");
+                assertEquals(5 * 6 * late, moments[1], "and half a second out");
+            }
+        }
+    }
+
+    /** Somebody comes in in the middle of it: all of it is there, and goes off as ever. */
+    @Test
+    void whoComesInTheMiddleSeesItWhole() {
+        Wipe w = Wipe.into(Kit.home(new Team("1", "BAL", "Ravens", "Baltimore Ravens", 0, 0)), "INSTANT REPLAY");
+        for (int i = 0; i < 18; i++) {
+            w.tick(0.05);
+        }
+        for (boolean changed : new boolean[]{false, true}) {
+            seen.clear();
+            List<Slot> slots = new ArrayList<>();
+            Wipe.Pieces pieces = new Wipe.Pieces(n -> {
+                slots.add(new Slot(n));
+                return slots.getLast();
+            });
+            if (changed) {
+                w.changed();
+            }
+            pieces.at(w);
+            glides(slots, 0);
+            assertTrue(covered());
+        }
+    }
+
     /** Before it sets out there is nothing of it, not even a thin line at the screen's edge. */
     @Test
     void nothingFlickersBeforeIt() {
@@ -410,7 +620,8 @@ class WipeTest {
         w.tick(0.05);
         pieces.at(w);
         for (Slot s : slots) {
-            assertTrue(!s.on() || Math.abs(s.w()) < 1e-9, s.name());
+            boolean blank = s.look() instanceof Look.Drawn d && d.letters().isEmpty() || s.look() instanceof Look.Words x && x.text().isEmpty();
+            assertTrue(!s.on() || blank || Math.abs(s.w()) < 1e-9, s.name());
         }
     }
 

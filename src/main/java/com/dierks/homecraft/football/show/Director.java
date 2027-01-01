@@ -2028,7 +2028,7 @@ final class Director {
         boolean near = toR * p.offense().way() > 0;
         boolean past = p.good() || wide && near;
         // The far post is drawn a little before the end line and the near one behind it.
-        double toU = p.good() ? 115.5 : past ? 113 : short_ ? 105.5 : wide ? 106.5 : w.crossbar ? 110 : near ? 111.6 : 108.5;
+        double toU = p.good() ? 115.5 : past ? 113 : short_ ? 105.5 : wide ? 106.5 : w.crossbar ? 110 : near ? 111 : 108.9;
         // Half way up the posts, and when it hits one; the bar is at three and a half.
         double high = p.good() ? 9 : past ? 3 : short_ || wide ? 0.15 : w.crossbar ? 3.8 : 7.5;
         d.at(snap + kick, () -> {

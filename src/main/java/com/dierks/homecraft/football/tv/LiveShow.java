@@ -85,6 +85,9 @@ public final class LiveShow {
     private static final double READS = 14;
     private static final double LINE = 7;
 
+    /** Sentences are put right by a yard or two all evening long; only when it ended farther off it is told. */
+    private static final double MOVED = 4;
+
     private enum What { PLAY, POINT, WAIT, AGAIN }
 
     /**
@@ -384,7 +387,8 @@ public final class LiveShow {
         if (c.tries().stream().anyMatch(p -> is != null && p.id().equals(is.id()))) {
             owed = is.id();
         } else if (is == null || !is.id().equals(was.id()) || is.homeScore() != was.homeScore() || is.awayScore() != was.awayScore()
-                || is.td() != was.td() || is.turnover() != was.turnover()) {
+                || is.td() != was.td() || is.turnover() != was.turnover() || was.kind().acted() && is.kind() != was.kind()
+                || Math.abs(is.x1() - was.x1()) > MOVED) {
             correct = is == null ? "The officials took that play back." : "Changed by the officials: " + is.text();
             log.accept("CORRECTED " + was.id() + ": " + correct);
         }

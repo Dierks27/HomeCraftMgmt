@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.83.0-big-hug`
+- **Version:** `0.84.1-natural-huddle`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -334,6 +334,10 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.84.1: natural huddle.** Live football looks alive while it waits: the defense strolls about, one after the other, instead of standing frozen, and the next play begins right where everybody is. And three lights under each team show the timeouts it has left. No database change.
+
+**0.84.0: live football.** The big screen of the Parlor follows a real game by itself. The owner: "If it doesn't follow along by itself, then it's not worth doing." Say once which game (`/hcm games clubhouse football watch bengals`) and never press anything again: before the kickoff it waits, then every play is acted out in full, one after the other. It never jumps ahead; the breaks of the real game let it catch up, and while it waits the men stand in their huddle. A finished game is played whole, from its kickoff. After the model of the owner's own GridSim. No database change.
 
 **0.83.0: big hug.** Emotes. The owner: "flex my muscles" and "blow a kiss". Press F with empty hands (F twice with something in them) and pick from eleven big pictures, nothing to read: flex, cheer, blow a kiss, wave, clap, bow or curtsy, twirl, silly dance, laugh, high five, hug. You do it in your own skin and Wardrobe clothes, with a face that laughs. High five and hug are for two: hold out your arms and somebody who comes close is hugged. Pip, the regulars and Lady Thimble answer. Not in the middle of a game. See "Emotes" above. No database change.
 

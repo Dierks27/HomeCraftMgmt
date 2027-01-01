@@ -163,11 +163,6 @@ public final class FootballTv implements Deck {
         return feed().games(day);
     }
 
-    /** Is that list as new as it can be, and not still yesterday's? */
-    public boolean fresh(String day) {
-        return feed().fresh(day);
-    }
-
     /**
      * Show a play of a game, again and again.
      *
@@ -182,6 +177,11 @@ public final class FootballTv implements Deck {
     /** Show the play that was on at that moment of the game, again and again. */
     public void show(String game, Moment when, Consumer<String> tell) {
         want(new Wish(game, 0, "", when, "", 0), tell);
+    }
+
+    /** Is that list as new as it can be, and not still yesterday's? */
+    public boolean fresh(String day) {
+        return feed().fresh(day);
     }
 
     /** The light and the weather from now on; null for the hour the game was played at. */

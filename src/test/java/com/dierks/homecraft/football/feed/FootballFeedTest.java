@@ -267,20 +267,6 @@ class FootballFeedTest {
         assertFalse(asked.stream().anyMatch(a -> a.contains("..")));
     }
 
-    @Test
-    void theGamesOwnPageIsRight() {
-        answer = FootballFiles.live().getLast(); // over, on its own page
-        feed.game("401873145");
-        run();
-        answer = FootballFiles.read("scoreboard"); // still on, says the list
-        feed.games();
-        run();
-        Game g = feed.games().value().getFirst();
-        assertEquals(Tape.State.OVER, g.state());
-        assertEquals(41, g.awayScore());
-        assertEquals(List.of("summary?event=401873145", "scoreboard"), asked);
-    }
-
     /** Thursday's list, asked for again on Saturday, still has Thursday's game on: that is known of it. */
     @Test
     void anOldListIsNotFresh() {
@@ -301,6 +287,20 @@ class FootballFeedTest {
         feed.games();
         run();
         assertTrue(feed.fresh(""));
+    }
+
+    @Test
+    void theGamesOwnPageIsRight() {
+        answer = FootballFiles.live().getLast(); // over, on its own page
+        feed.game("401873145");
+        run();
+        answer = FootballFiles.read("scoreboard"); // still on, says the list
+        feed.games();
+        run();
+        Game g = feed.games().value().getFirst();
+        assertEquals(Tape.State.OVER, g.state());
+        assertEquals(41, g.awayScore());
+        assertEquals(List.of("summary?event=401873145", "scoreboard"), asked);
     }
 
     @Test

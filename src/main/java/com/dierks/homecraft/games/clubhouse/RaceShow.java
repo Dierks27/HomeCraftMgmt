@@ -30,11 +30,14 @@ import org.bukkit.entity.Fox;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
+import org.bukkit.entity.Player;
 import org.bukkit.entity.Rabbit;
 import org.bukkit.entity.Sheep;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Transformation;
+import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -438,6 +441,17 @@ final class RaceShow {
             }
         }
         return true;
+    }
+
+    /** Does he look at the table itself, and not through the air over it, which the tap targets take in as well? */
+    boolean looksAt(Player p) {
+        Location eye = p.getEyeLocation();
+        return frame != null && hits(frame, eye.toVector(), eye.getDirection());
+    }
+
+    static boolean hits(RaceTable.Frame f, Vector eye, Vector look) {
+        return new BoundingBox(f.x(0, 0), f.top() - 1, f.z(0, 0), f.x(RaceTrack.LENGTH, RaceTrack.DEPTH), f.top(),
+                f.z(RaceTrack.LENGTH, RaceTrack.DEPTH)).rayTrace(eye, look, 2 * RaceTrack.LENGTH) != null;
     }
 
     private void draw(World w, RaceTable.Frame f) {

@@ -335,6 +335,30 @@ final class UnicornWays {
         return out;
     }
 
+    /** How far it trots when it says goodbye (blocks). */
+    static final double GOES = 8;
+
+    /**
+     * Where a unicorn at {@code place} trots off to, away from its rider at (x, z): some steps with no long way round, or as
+     * many as there is room for; null where there is none.
+     */
+    Cell off(Cell place, double x, double z) {
+        double px = place.x() + 0.5;
+        double pz = place.z() + 0.5;
+        Cell best = null;
+        double most = 0;
+        for (Map.Entry<Cell, Integer> e : comesFrom(place, px, pz, GOES + 1).entrySet()) {
+            Cell c = e.getKey();
+            double d = c.from(px, pz);
+            double good = Math.min(d, GOES) * (1 + 0.6 * facing(c, px, pz, px - x, pz - z));
+            if (d >= 3 && e.getValue() <= 1.6 * d && good > most) {
+                best = c;
+                most = good;
+            }
+        }
+        return best;
+    }
+
     /** How good a start is: ahead of the rider first (from a third of the way round to straight on all count as much). */
     private static double start(Cell c, int steps, double x, double z, double lookX, double lookZ) {
         double d = c.from(x, z);

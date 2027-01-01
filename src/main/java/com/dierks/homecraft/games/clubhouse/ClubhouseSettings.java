@@ -45,17 +45,22 @@ import java.util.Map;
  *                       chance as machines you tap
  * @param miniDrinkSeconds 0.61.0: how long the bar's tiny drink lasts at most while its drinker is in the Party Room's
  *                       Mini World (from the drink; it ends as they leave it, or after the bar's 20 seconds outside)
+ * @param remote         whoever may use the Parlor's football has its remote in the bar while in there
+ * @param remoteDays     how many days a finished game keeps its button on it
  */
 public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMinutes, boolean partyAfter,
                                 boolean raceNightAfter, boolean golfAfter, boolean soloFirst, boolean soloAfter,
                                 int firstSeconds, boolean boards, boolean arcadeRoom, List<String> arcadeGames,
-                                boolean trophyRoom, boolean secretRoom, boolean parlor, int miniDrinkSeconds) {
+                                boolean trophyRoom, boolean secretRoom, boolean parlor, int miniDrinkSeconds,
+                                boolean remote, int remoteDays) {
 
     /** The leaves under {@code games.clubhouse}, in config order. */
     public static final List<String> KEYS = List.of("enabled", "origin", "max_minutes", "party_after",
             "race_night_after", "golf_after", "solo_first", "solo_after", "first_seconds", "boards",
             "arcade_room.enabled", "arcade_room.games", "trophy_room.enabled", "trophy_room.mini_drink_seconds",
-            "secret_room.enabled", "parlor.enabled");
+            "secret_room.enabled", "parlor.enabled", "parlor.remote", "parlor.remote_days");
+    /** How old a finished football game may be and still have a button on the Parlor's remote (days), shipped. */
+    public static final int REMOTE_DAYS = 8;
     /** 0.61.0: the tiny drink's longest in the Mini World (s), shipped, and its range. */
     public static final int MINI_DRINK_SECONDS = 60;
     public static final int MINI_DRINK_MIN = 20;
@@ -68,6 +73,15 @@ public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMi
                              boolean trophyRoom, boolean secretRoom, boolean parlor) {
         this(enabled, origin, maxMinutes, partyAfter, raceNightAfter, golfAfter, soloFirst, soloAfter, firstSeconds,
                 boards, arcadeRoom, arcadeGames, trophyRoom, secretRoom, parlor, MINI_DRINK_SECONDS);
+    }
+
+    /** The sixteen settings before the remote, with it as it is shipped. */
+    public ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMinutes, boolean partyAfter,
+                             boolean raceNightAfter, boolean golfAfter, boolean soloFirst, boolean soloAfter,
+                             int firstSeconds, boolean boards, boolean arcadeRoom, List<String> arcadeGames,
+                             boolean trophyRoom, boolean secretRoom, boolean parlor, int miniDrinkSeconds) {
+        this(enabled, origin, maxMinutes, partyAfter, raceNightAfter, golfAfter, soloFirst, soloAfter, firstSeconds,
+                boards, arcadeRoom, arcadeGames, trophyRoom, secretRoom, parlor, miniDrinkSeconds, true, REMOTE_DAYS);
     }
 
     /**
@@ -134,7 +148,7 @@ public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMi
         // parlor the Arcade Room's
         return new ClubhouseSettings(enabled, origin, maxMinutes, partyAfter, raceNightAfter, golfAfter, soloFirst,
                 soloAfter, firstSeconds, boards, arcade, arcadeGames, trophy, trophy && secretRoom, arcade && parlor,
-                miniDrinkSeconds);
+                miniDrinkSeconds, remote, remoteDays);
     }
 
     /** {@code max_minutes} until 0.85.0. It sent the owner home in the middle of a football game. */
@@ -194,8 +208,11 @@ public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMi
                 MINI_DRINK_MAX);
         boolean secretRoom = k.child("secret_room").bool("enabled", d.secretRoom());
         boolean parlor = k.child("parlor").bool("enabled", d.parlor());
+        boolean remote = k.child("parlor").bool("remote", d.remote());
+        int remoteDays = k.child("parlor").whole("remote_days", d.remoteDays(), 1, 21);
         return new ClubhouseSettings(enabled, origin, maxMinutes, partyAfter, raceNightAfter, golfAfter, soloFirst,
-                soloAfter, firstSeconds, boards, arcadeRoom, arcadeGames, trophyRoom, secretRoom, parlor, miniDrink);
+                soloAfter, firstSeconds, boards, arcadeRoom, arcadeGames, trophyRoom, secretRoom, parlor, miniDrink,
+                remote, remoteDays);
     }
 
     /**

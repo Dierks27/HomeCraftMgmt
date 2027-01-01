@@ -48,7 +48,8 @@ final class Umpire {
                     }
                 }
             }
-            if (!(f.ballX >= -Show.BEYOND && f.ballX <= 100 + Show.BEYOND && Math.abs(f.ballZ) <= Show.ASIDE && f.ballY >= 0 && f.ballY < 25)) {
+            double beyond = p.kind() == Play.Kind.FIELD_GOAL || s.extraAt() >= 0 && t > s.extraAt() ? Show.KICKED : Show.BEYOND;
+            if (!(f.ballX >= -beyond && f.ballX <= 100 + beyond && Math.abs(f.ballZ) <= Show.ASIDE && f.ballY >= 0 && f.ballY < 25)) {
                 say(wrong, p, t, "the ball is outside: " + f.ballX + " " + f.ballZ + " " + f.ballY);
             }
             if (!cut) {

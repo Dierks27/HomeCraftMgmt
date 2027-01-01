@@ -58,6 +58,8 @@ final class Drill {
         PINNED,
         /** In the air, to a man's hands or a place. */
         FLY,
+        /** Kicked at the goal: over the end line at that height and after {@code top} seconds, and down at a place behind it. */
+        KICKED,
         /** Bounces along the grass to a place. */
         LOOSE,
         /** Put down at a place. */
@@ -862,6 +864,12 @@ final class Drill {
                     br = l.kind == Ball.HELD ? handR(l.man, k) : l.r;
                     bh = l.kind == Ball.HELD ? handH(l.man, k) : l.h;
                 }
+                Leg last = on == 0 ? l : legs.get(on - 1);
+                if (l.kind == Ball.FLY && last.kind == Ball.FLY && last.man < 0) { // off a post: it has to be seen to get there
+                    bu = last.u;
+                    br = last.r;
+                    bh = last.h;
+                }
                 startU = bu;
                 startR = br;
                 startH = bh;
@@ -904,6 +912,15 @@ final class Drill {
                     br = startR + (toR - startR) * part;
                     bh = startH + (toH - startH) * part + 4 * l.top * part * (1 - part);
                 }
+                case KICKED -> {
+                    double at = Math.min(since, airborne(l.h, l.top));
+                    double mean = (POSTS - startU) / l.top;
+                    // The air slows it down, so that it is over the line and on the grass when it should be.
+                    double slows = 2 * (mean - (l.u - startU) / airborne(l.h, l.top)) / (airborne(l.h, l.top) - l.top);
+                    bu = startU + (mean + slows * (l.top - at) / 2) * at;
+                    br = startR + (l.r - startR) * (bu - startU) / (POSTS - startU);
+                    bh = Math.max(0.15, 0.15 + (upward(l.h, l.top) - PULLS * at / 2) * at);
+                }
                 case LOOSE -> {
                     double s = 1 - (1 - part) * (1 - part);
                     bu = startU + (l.u - startU) * s;
@@ -925,6 +942,20 @@ final class Drill {
             b.name[k] = l.name;
         }
         return b;
+    }
+
+    /** Where the posts stand. */
+    static final double POSTS = 110;
+    /** What everything falls with, yards: the sum of it all in a real kick too. */
+    private static final double PULLS = 10.7;
+
+    private static double upward(double high, double time) {
+        return (high - 0.15) / time + PULLS * time / 2;
+    }
+
+    /** How long a kick from the grass is in the air that is so high over the end line after that time. */
+    static double airborne(double high, double time) {
+        return 2 * upward(high, time) / PULLS;
     }
 
     private double handU(int man, int k) {

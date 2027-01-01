@@ -356,6 +356,7 @@ public final class TvStage implements Screen {
             case Look.Glass g -> {
             }
             case Look.Bench b -> e.text(either(parts(b.parts()), Component.empty()));
+            case Look.Emblem h -> e.text(either(parts(h.parts()), Component.empty()));
             case Look.Man m -> e.text(known.computeIfAbsent(m, k -> man(m)));
             case Look.Drawn d -> {
                 Component ours = Component.text(d.letters(), TextColor.color(d.rgb()));

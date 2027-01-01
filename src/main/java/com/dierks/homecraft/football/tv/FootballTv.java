@@ -100,6 +100,8 @@ public final class FootballTv implements Deck {
     private Consumer<String> tell = s -> {
     };
     private int waited;
+    /** So long there is nothing yet of the game that is followed. */
+    private int missing;
     /** Somebody in the background is at it; what comes of it always comes back through {@link #made}, wanted or not. */
     private boolean working;
     private volatile Made made;
@@ -129,6 +131,9 @@ public final class FootballTv implements Deck {
     /** Of a game that goes on by itself: the scene the loudspeaker knows of, and whether it knows that nobody plays now. */
     private Show told;
     private boolean rests;
+    /** The banner it has heard coming, and whether it has heard it go. */
+    private Wipe swept;
+    private boolean gone;
 
     /**
      * @param background anything but the main thread
@@ -161,6 +166,18 @@ public final class FootballTv implements Deck {
         return feed().games(day);
     }
 
+    /** The games of the week before this one; the same. */
+    public FootballFeed.Answer<List<Game>> lastWeek() {
+        return feed().lastWeek();
+    }
+
+    /** The id of the first play of a quarter of any game, for {@link Deck.Start#PLAY}; "" when it has none yet, null while the game is on its way. */
+    public String opening(String id, int quarter) {
+        Tape t = live != null && id.equals(game) ? live.tape() : null;
+        t = t != null ? t : feed().game(id).value();
+        return t == null ? null : t.plays().stream().filter(p -> p.quarter() == quarter && p.kind().acted()).map(Play::id).findFirst().orElse("");
+    }
+
     /**
      * Show a play of a game, again and again.
      *
@@ -175,6 +192,11 @@ public final class FootballTv implements Deck {
     /** Show the play that was on at that moment of the game, again and again. */
     public void show(String game, Moment when, Consumer<String> tell) {
         want(new Wish(game, 0, "", when, "", 0), tell);
+    }
+
+    /** Is that list as new as it can be, and not still yesterday's? */
+    public boolean fresh(String day) {
+        return feed().fresh(day);
     }
 
     /** The light and the weather from now on; null for the hour the game was played at. */
@@ -207,7 +229,7 @@ public final class FootballTv implements Deck {
             stop();
             this.tell = tell;
             this.game = game;
-            waited = 0;
+            missing = 0;
             news = from;
             live = new LiveShow(from, background, zone, again, line -> log.log(line.startsWith("TROUBLE") ? Level.WARNING : Level.FINE, "Football: " + line));
             live.place(place);
@@ -340,12 +362,15 @@ public final class FootballTv implements Deck {
             picture.empty(false);
             picture.lively(false);
             picture.timeouts(null);
+            picture.wipe(null);
         }
     }
 
-    /** What is still being made for an older wish is thrown away by {@link #look}, which must see it come back. */
+    /**
+     * What is still being made for an older wish is thrown away by {@link #look}, which must see it come back. A game that goes
+     * on by itself does so until what was asked for is there: a slip of the pen does not end the evening.
+     */
     private void want(Wish what, Consumer<String> tell) {
-        leave();
         this.tell = tell;
         this.wish = what;
         this.waited = 0;
@@ -434,7 +459,8 @@ public final class FootballTv implements Deck {
     public void tick(Collection<? extends Player> watching, Stages stages) {
         if (live != null) {
             follow(!watching.isEmpty());
-        } else {
+        }
+        if (live == null || wish != null) {
             look();
         }
         if (ready == null || watching.isEmpty()) {
@@ -473,6 +499,8 @@ public final class FootballTv implements Deck {
             picture.empty(live.empty());
             picture.lively(true);
             picture.timeouts(live.timeouts());
+            picture.wipe(live.wipe());
+            whoosh(live.wipe());
         } else if (!fresh) {
             at += gone;
             if (at > ready.show().length() + (rests() ? BREAK : REST)) {
@@ -524,12 +552,24 @@ public final class FootballTv implements Deck {
         }
     }
 
+    /** It is heard as it comes, and softer as it goes. */
+    private void whoosh(Wipe now) {
+        if (now != null && now != swept) {
+            gone = false;
+            sounds.whoosh(0.7);
+        } else if (now != null && now.going() && !gone) {
+            gone = true;
+            sounds.whoosh(0.45);
+        }
+        swept = now;
+    }
+
     /** The game goes on, whether its picture is up or not. */
     private void follow(boolean watched) {
         live.tick(1 / 20.0, watched);
         Picture.Ready now = live.ready();
         if (now == null) {
-            if (++waited == PATIENCE) {
+            if (watched && ++missing == PATIENCE) { // with nobody there it waits, and nothing is wrong
                 log.warning("Football: game " + game + " can't be reached so far: " + news.trouble());
                 tell.accept("&cThat game can't be reached just now. &7It is tried again by itself.");
             }
@@ -537,7 +577,7 @@ public final class FootballTv implements Deck {
         }
         if (tape == null) {
             tell.accept("&a" + live.tape().away().name() + " at " + live.tape().home().name() + ": "
-                    + (live.replay() ? "the whole game from its kickoff." : "from now on it runs by itself."));
+                    + begins(live.tape(), live.index(), live.heading(), live.replay()));
         }
         tape = live.tape();
         index = Math.max(0, live.index());
@@ -549,6 +589,13 @@ public final class FootballTv implements Deck {
             ready = now;
             picture.play(now);
         }
+    }
+
+    /** Where a game begins, for whoever asked for it. */
+    static String begins(Tape t, int index, String heading, boolean replay) {
+        boolean first = t.plays().stream().limit(Math.max(0, index)).noneMatch(p -> p.kind().acted());
+        return heading.isEmpty() ? replay ? "the whole game from its kickoff." : "from now on it runs by itself."
+                : first ? replay ? "the whole game from its kickoff." : "from its kickoff; it catches up in the breaks." : "on from " + heading + ".";
     }
 
     private boolean rests() {
@@ -575,8 +622,10 @@ public final class FootballTv implements Deck {
             working = false;
             if (m.wish == wish) {
                 if (m.ready != null) {
+                    boolean followed = live != null;
+                    leave();
                     boolean numbers = m.wish.by == 0 && !m.wish.from.isEmpty();
-                    boolean same = tape != null && tape.gameId().equals(m.tape.gameId()) && tape.plays().get(index).id().equals(m.tape.plays().get(m.index).id());
+                    boolean same = !followed && tape != null && tape.gameId().equals(m.tape.gameId()) && tape.plays().get(index).id().equals(m.tape.plays().get(m.index).id());
                     if (!same) {
                         round = 0;
                     }

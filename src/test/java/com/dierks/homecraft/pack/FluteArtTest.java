@@ -107,6 +107,6 @@ class FluteArtTest {
             assertTrue(right > 48, s + ": two pictures side by side");
             assertEquals(0, pen.get(text.charAt(0)) + right + 1 + pen.get(text.charAt(2)), s + " takes no room");
         }
-        assertEquals(4, List.of(Said.values()).stream().map(Said::text).distinct().count());
+        assertEquals(Said.values().length, List.of(Said.values()).stream().map(Said::text).distinct().count());
     }
 }

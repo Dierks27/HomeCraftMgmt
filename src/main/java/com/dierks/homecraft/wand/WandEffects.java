@@ -15,6 +15,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Sheep;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.BoundingBox;
 
@@ -101,6 +102,8 @@ public final class WandEffects {
     private final Map<UUID, Rainbow> rainbows = new HashMap<>();
     /** Who floated, and until when a fall doesn't hurt them (ms). */
     private final Map<UUID, Long> floaters = new HashMap<>();
+    /** Whose slow fall is the Float spell's own (and no potion of theirs), and until when (ms). */
+    private final Map<UUID, Long> feathers = new HashMap<>();
     /** The animals Happy Hop lifted, and until when what they land on is safe from them (ms). */
     private final Map<UUID, Long> hoppers = new HashMap<>();
     /** The animals that dance. */
@@ -110,6 +113,13 @@ public final class WandEffects {
 
     WandEffects(HomeCraftManagement plugin) {
         this.plugin = plugin;
+    }
+
+    /** The bubbles that wash spells off. */
+    private final WandWash wash = new WandWash(this);
+
+    WandWash wash() {
+        return wash;
     }
 
     /** The animals that dance now. */
@@ -190,6 +200,8 @@ public final class WandEffects {
         }
         rainbows.clear();
         floaters.clear();
+        feathers.clear();
+        wash.clear();
         if (task != null) {
             task.cancel();
             task = null;
@@ -316,6 +328,28 @@ public final class WandEffects {
 
     void forget(UUID player) {
         floaters.remove(player);
+        feathers.remove(player);
+    }
+
+    /** The slow fall {@code p} has now is the spell's, until {@code untilMs}. */
+    void feather(Player p, long untilMs) {
+        feathers.put(p.getUniqueId(), untilMs);
+    }
+
+    /** Whether {@code p} is in the air on the Float spell's feather. */
+    @SuppressWarnings("deprecation") // (what the client says of its feet is good enough here)
+    boolean floats(Player p) {
+        Long until = feathers.get(p.getUniqueId());
+        return until != null && System.currentTimeMillis() < until && !p.isOnGround() && !p.isInsideVehicle()
+                && p.hasPotionEffect(PotionEffectType.SLOW_FALLING);
+    }
+
+    /** The feather is gone; whatever fall is left doesn't hurt. */
+    void unfloat(Player p) {
+        if (feathers.remove(p.getUniqueId()) != null) {
+            p.removePotionEffect(PotionEffectType.SLOW_FALLING);
+            floated(p, System.currentTimeMillis() + 10_000L);
+        }
     }
 
     // ---- hopping -----------------------------------------------------------------------------------------------------
@@ -353,7 +387,7 @@ public final class WandEffects {
         /** Not a player: its size is saved with it, and comes off only where it fits. */
         final boolean animal;
         final UUID world;
-        final long until;
+        long until;
         private boolean off;
 
         Sized(LivingEntity target, Spell spell, boolean self, long until) {
@@ -407,6 +441,11 @@ public final class WandEffects {
             }
             off(t);
             return false;
+        }
+
+        /** It is washed off: its time is up now, and it comes off as it always does, where there is room. */
+        void washed() {
+            until = 0;
         }
 
         /**

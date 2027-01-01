@@ -56,6 +56,11 @@ class LiveSoundTest {
             return name.equals("bed");
         }
 
+        /** What sweeps over the screen round a replay: WipeTest knows more of it. */
+        boolean banner() {
+            return name.equals("whoosh");
+        }
+
         boolean word() {
             return name.startsWith("hank.");
         }
@@ -197,7 +202,7 @@ class LiveSoundTest {
         Set<String> said = new HashSet<>();
         long talks = 0;
         for (Heard h : heard) {
-            if (h.bed()) {
+            if (h.bed() || h.banner()) {
                 continue;
             }
             String about = h.name + " at " + h.at + " in " + (h.play == null ? "nothing" : h.play.text());
@@ -293,9 +298,9 @@ class LiveSoundTest {
         }
         assertTrue(half);
         aWhile(25);
-        int all = heard.stream().filter(h -> !h.bed()).toList().size();
+        int all = heard.stream().filter(h -> !h.bed() && !h.banner()).toList().size();
         aWhile(3 * 60);
-        List<Heard> since = heard.stream().filter(h -> !h.bed()).skip(all).toList();
+        List<Heard> since = heard.stream().filter(h -> !h.bed() && !h.banner()).skip(all).toList();
         assertTrue(since.size() <= 1 && since.stream().allMatch(h -> h.name.startsWith("hank.dry")), since.toString());
         assertEquals(0.42f, of("bed").getLast().volume, 1e-5);
         allIsWell();
@@ -361,7 +366,7 @@ class LiveSoundTest {
     void goingBackAndWhatIsHeardThen() throws IOException {
         live(2400);
         aWhile(600);
-        int first = tv.live().tape().plays().indexOf(heard.stream().filter(h -> h.play != null && !h.bed()).findFirst().orElseThrow().play);
+        int first = tv.live().tape().plays().indexOf(heard.stream().filter(h -> h.play != null && !h.bed() && !h.banner()).findFirst().orElseThrow().play);
         String from = tv.live().tape().plays().get(first).id();
         int all = heard.size();
         assertTrue(tv.from(from));
@@ -399,6 +404,9 @@ class LiveSoundTest {
         assertTrue(tv.status().rewound() && tv.status().behind() > 0 && !tv.status().live(), tv.status().toString());
         assertEquals(wanted, tv.big().getFirst(), "nothing later is told");
         assertEquals(wanted.play(), tv.plays(wanted.quarter()).getLast().play());
+        String second = tv.opening(ID, 2);
+        assertEquals(tv.live().tape().plays().stream().filter(p -> p.quarter() == 2 && p.kind().acted()).findFirst().orElseThrow().id(), second);
+        assertEquals("", tv.opening(ID, 7), "never played");
         assertTrue(tv.goLive());
         aWhile(5);
         assertTrue(tv.status().live());

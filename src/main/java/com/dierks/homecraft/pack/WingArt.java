@@ -105,7 +105,7 @@ public final class WingArt {
                     1.32 + 0.16 * Math.sin(Math.PI * Math.min(1, t * 1.3)) - 0.22 * t, 0.30));
         }
         int arm = 7;
-        for (int i = 1; i <= arm; i++) {
+        for (int i = 0; i <= arm; i++) { // the first right at the wrist, or there is a slit to see through
             double t = i / (double) arm;
             out.add(new Feather(between(WRIST, SHOULDER, t * 0.94), 80 + 18 * t, 10 + 8 * t, 1.12 - 0.42 * t, 0.29));
         }

@@ -92,6 +92,22 @@ class SpeakerTest {
         assertEquals(0.7f, bed.getFirst().volume, 1e-6);
     }
 
+    /** The banner round a replay: as loud as the room is set, to everybody the same, and with the sound off nothing. */
+    @Test
+    void theWhoosh() {
+        ticks(1, dad, mum);
+        speaker.whoosh(0.5);
+        assertEquals(0.35f, dad.of("whoosh").getFirst().volume, 1e-6);
+        assertEquals(SoundCategory.RECORDS, dad.of("whoosh").getFirst().slider);
+        assertEquals(dad.of("whoosh").getFirst().seed, mum.of("whoosh").getFirst().seed);
+        speaker.cut();
+        assertTrue(dad.stopped.contains("whoosh") && !dad.stopped.contains("bed"), dad.stopped.toString());
+        speaker.turn(speaker.knobs().sound(false));
+        ticks(1, dad, mum);
+        speaker.whoosh(1);
+        assertEquals(1, dad.of("whoosh").size());
+    }
+
     @Test
     void whoLeavesHearsNothingMoreAndNobodyElseEverDoes() {
         Game g = Evenings.GAMES.getFirst();

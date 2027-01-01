@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.86.0-rewind`
+- **Version:** `0.88.0-unicorn-doctor`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -357,6 +357,10 @@ launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for go
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
 
+**0.88.0: unicorn doctor.** From the owner's notes of New Year's Eve. The unicorn has a full row of hearts (it lacked one and a half), and seldom it is hungry or has a little ouch, with a picture over it of what helps. Its flute says goodbye as well. Bubbles from the wand wash every other spell off again: the rainbow sheep, the giant cow, the dance, Tiny, Giant and Float. Its folded wings lie on its saddle now: no brown pieces of it show through the feathers any more. And behind a unicorn whose wings were dyed most of the sparkles are in the wings' colour now, by night too (rainbow wings: all six), with only a few white ones between them; one that was never dyed sparkles as before. No database change.
+
+**0.87.0: remote control.** Nothing to type any more for the football. Whoever may use it has a remote in his hand on walking into the Parlor: last week's games and those that are on as buttons, a page of its own for a live game (live, from the kickoff, a quarter, where you stopped), the big plays to click only behind a button that says SPOILERS, and everything for the picture and its sound. Nothing in the room tells a score before he has chosen. The score strip is laid out as on TV: visitors left, hosts right, the clock with the down and the ball's spot between them, three round lights for the timeouts each team has left, a ball beside whoever has it, and next to each name a helmet of our own drawing in the team's colours (never a logo). A good field goal or extra point is seen to fly between the uprights now, over the bar and down behind them, and a miss to miss. Into an instant replay and out of it a spinning football pulls a banner over the whole picture, in the colours and with the helmet of whoever made the play: INSTANT REPLAY, and LIVE on the way back. No database change.
+
 **0.86.0: rewind.** What the owner wrote down after his first evening with live football. "I would love to rewind and see how the Ravens scored": `back` by a play, five minutes, a quarter, a score or a big play, a clickable list of the big plays (`big`), `missed` for what happened while one was away, `live` to go back to now; from there it plays on and catches up by itself. Really big plays come once more in slow motion. The words lie over the picture like closed captions and never make it smaller. And the men on the benches are as big as everybody else. No database change.
 
 **0.85.1: stay seated.** Nobody is sent home from the Clubhouse for staying long any more. The owner, half an hour into a live football game: "I was just sitting there watching the game, and all of a sudden, boom, I was sent back to home." `games.clubhouse.max_minutes` is 0 now (no limit), the old 30 in a config.yml counts as 0, and out of the Game Parlor nobody is ever sent for sitting. And the football's sound is mended: Hank's touchdown call is heard over the roar, his word on a long touchdown comes in time, and no line of his twice in an evening. No database change.
@@ -624,6 +628,11 @@ spell or costume hurts anyone, breaks a block or helps in a game.
   Tiny, Giant and [Dance](#the-dance-spell--wand-one-animal-and-it-dances). The first two and Dance are known from the
   start. The **Spell School** (the purple book in the wheel) teaches the others one at a time, each for a small task shown
   in pictures.
+- **Bubbles wash spells off.** On a Rainbow Sheep foam grows, the colours run down into a puddle and it shakes itself dry. A
+  dancing animal bows and stops, Tiny and Giant (an animal, somebody else, or you yourself with nobody in front of you) go
+  back to the right size, and a Float ends in a pillow of foam. Magic flowers fold up, and the wand's snow melts unless an
+  angel lies in it. Pointing nearly at it is enough. An animal is only washed where you could build, as with the spells
+  themselves. Dyed unicorn wings stay. `wand.bubbles_wash: false` makes bubbles only bubbles again.
 - A wand is never lost: it stays with you through a death, and one on the ground doesn't vanish or burn. It rests at
   home: it does nothing in the Clubhouse, the Hub and the games.
 - **The Wardrobe.** `/hcm wardrobe`, or tap the tall gold mirror in the Clubhouse's Foyer. Every crown, dress, pair of
@@ -640,8 +649,20 @@ spell or costume hurts anyone, breaks a block or helps in a game.
   rider either. (With `unicorn.glide: false` it is a horse again: a fall of more than six blocks hurts whoever sits on it,
   unless `unicorn.soft_landing` is true.) It trots off when you log
   off or go into a game, and doesn't come into the Clubhouse or the Hub.
+- **It can't really be hurt, and likes to be looked after.** It comes with one full row of ten hearts, like yours. Right-click it with an apple, a
+  carrot, sugar, wheat, hay, a golden apple or a golden carrot, or with a potion of healing or regeneration (also splashed near it): hearts, sparkles, a
+  happy whinny and its nose. One press of the button gives it one, and after four in a minute it has had enough. While it is well it takes
+  one potion or golden thing in a minute and only licks the next, and an enchanted golden apple always. Anybody may do this to anybody's unicorn; with empty hands other people stroke it, and its own rider does by sneaking.
+- **Its doctor.** Seldom, after a good quarter of an hour's ride and an hour apart at the least, it is hungry or has a little ouch: three
+  hearts are down, and a bubble over it shows a carrot and an apple, or a plaster and a potion. Any of the food or potions above makes
+  it well, also from the saddle (click with it in the hand). It never gets worse, comes and carries you as ever, and is well by itself after ten
+  minutes (sending it away and calling it again is no cure). `unicorn.needs: false` switches this off; `/hcm unicorn hungry|ouch <player>` shows it at once.
+- **Goodbye.** With the flute in your hand stand still beside it and turn away from it. A picture of a waving hand comes up over the hot bar: play
+  now, and it bows, trots off and is gone with a twinkle. Play again and it comes back; by itself it doesn't. Without that picture there is no
+  goodbye: not in the first five seconds after it came or you got off, not while you walk or look at it, and not for somebody who plays over and
+  over. A click at the unicorn, or nearly at it, always gets on. (`unicorn.goodbye: false` switches it off.)
 - **Admins:** `/hcm wand give <player>`, `unlock <player> <spell|all>`, `reset`, `status`; `/hcm wardrobe give|take <player>
-  <piece|all>`, `list`, `status`; `/hcm unicorn give|take <player>`, `dismiss [player|all]`, `status`. Switches, prices
+  <piece|all>`, `list`, `status`; `/hcm unicorn give|take|hungry|ouch <player>`, `dismiss [player|all]`, `status`. Switches, prices
   and times are under `wand:`, `dressup:` and `unicorn:` in config.yml, added to an existing file by themselves. If the
   unicorn's horn floats or sinks, nudge `unicorn.horn_forward` and `horn_up`. (The Wardrobe has nothing to do with **My
   Looks**, the Arcade's hats and trails.)
@@ -5794,16 +5815,42 @@ and keeps nothing. Tap the table (or `/hcm play holdem`) for three tables:
 ##### Real football on the big screen (owner only, Parlor only)
 
 A real NFL game, acted out on the big wall over the sports bar by Minecraft players in football gear: **you say once which game,
-and from then on it runs by itself**, from before the kickoff to the final whistle. `/hcm games clubhouse football watch` is
-all there is to type.
+and from then on it runs by itself**, from before the kickoff to the final whistle. With the remote there is nothing to type;
+`/hcm games clubhouse football watch` does it as well.
+
+- **The remote** (`games/clubhouse/ParlorRemote`, screens in `gui/games/football`). Whoever may use the football finds it in
+  his hand on walking into the Parlor (the bar's first slot; while he leads a party race the sixth or fifth, which are free
+  then), and it is gone as he walks out. It is a piece of the Clubhouse's kit, so it can't be dropped, put away, doubled or
+  carried home, and nobody else gets one. A click anywhere opens it, and so does a click on the wall with the picture.
+  Over the race table it does too, though the table's tap boxes reach up there; only a click on the table itself is the races'.
+  - **Games**: what is on now, then the finished ones of the last days, the newest first, then those to come, twelve painted
+    buttons to a page in the teams' colours. A yellow arrow with a line: half watched; a green tick: watched, and not
+    only its end. Never a score, nor who won, nor that there was an overtime. A click on a finished game plays it from its
+    kickoff; one that was begun asks first: go on, from the kickoff, or a quarter. A right click always asks.
+  - **A game that is on** has a page of its own: watch live, from the kickoff, a quarter, go on where you stopped. And **big
+    plays, SPOILERS**: nothing on the page tells how it stands until that is clicked. Then each big play has a button, the
+    newest first, with what it was, quarter and clock, in the colours of the team that made it, and a click starts the
+    television right there. A finished game has the same behind the same button.
+  - **This TV**: 5 minutes back, the last big play, a play back, pause, next play, go live, what you missed; the sound, softer,
+    louder; Hank as ever, seldom or not at all; on and off. On again means the game that was on last, from where he stopped if
+    he was behind in it by choice, else the one that is on now. Before a game's first play only the sound and Hank are there.
+  - **The score ticker and the small TVs of the Parlor** would tell what the remote doesn't: they leave out every NFL game that
+    was not watched to its end on the big wall.
+  - How far each game was watched is kept for the whole house (`gen.clubhouse.football_seen` in `hcm_meta`, the last 60).
+    Last week's games are one more read of the feed's list, by the number of the week. The buttons are painted in code
+    (`pack/RemoteArt`): a game's button is put together by the item itself out of two names, two colours and a day. Without
+    the pack the same slots hold helmets in the teams' colours and plain things with their names.
+  - `games.clubhouse.parlor.remote: false` takes it away, `remote_days` (8) is how long a finished game keeps its button.
 
 - **Following a game** (`football/tv/LiveShow`, after the live page of the owner's own GridSim). Opened early it shows the
   empty field, both teams and when it starts, and the first play begins by itself. Opened in the middle it begins two plays
   back. Every play is shown whole, one after the other, with what belongs between two: the ball is brought, they come together,
   break the huddle and walk to the line. Is there no newer play yet, they wait in the huddle where it will go on (or lined up
   for the kickoff), stroll about, and the next play begins out of it. Only a really big play (a touchdown, a
-  ball lost, a blocked kick, a safety, a run or pass of 30 yards and more, a kick brought back 40, a stop on fourth down late
-  in a close game) is shown once more in slow motion, once, and only when nothing newer is waiting, with INSTANT REPLAY in the corner.
+  ball lost, a blocked kick, a safety, a run or pass of 40 yards and more, a kick brought back as far, a stop on fourth down late
+  in a close game) is shown once more in slow motion, once, and only when nothing newer is waiting, with INSTANT REPLAY in the corner. A football pulls a banner over the picture before
+  it (INSTANT REPLAY; FIRST HALF for the best of it at halftime) and a shorter one after it (LIVE), each with a soft whoosh: the
+  scene changes behind it, so nobody sees a jump (`football/tv/Wipe`), and nothing comes later for it.
 - **Rewind**, in a game that is on and in a finished one (`football/tv/Deck` are the buttons, for the commands and a remote
   control; `Marks` the rules). `back` goes back 5 minutes of the game's clock, `back 10` or `back 15` more, `back play`,
   `quarter`, `score`, `big` or `start` to the play, quarter, score or big play before, and the same again to the one before
@@ -5820,8 +5867,11 @@ all there is to type.
   drive so far, and who has thrown, run and caught the most (`football/tv/SoFar`, counted from the plays that were shown; now
   and then a yard beside the official book).
 - **The officials.** A play reworded, taken back or put in, a flag that turns out to be a play, an extra point that comes
-  later: the place is found by the play's id, the score is put right and "Changed by the officials" is said.
-- **When the internet is away** they wait, it says so, and all plays of that time are shown after it. After the final whistle
+  later: the place is found by the play's id, the score is put right and "Changed by the officials" is said, also when only
+  the play turned out otherwise, as after a review. At halftime just the numbers are put right. Is there one more play after the
+  final whistle, or was the whistle a slip of the feed, the "Final" card goes again until that play was seen.
+- **When the internet is away** they wait, it says so, and all plays of that time are shown after it. `watch` typed meanwhile
+  goes on looking by itself until the game is there. After the final whistle
   the score stays, and what is on next.
 - **Nobody in the room:** after half a minute it is not read any more; whoever comes back joins the game as it is then, two
   plays back (unless he has rewound it: then it waits). After a restart of the server the game goes on by itself
@@ -5830,6 +5880,9 @@ all there is to type.
   `slower` and `next` as well.
 - **To try it out** without a game: a finished game as `football/live/<id>.json.gz` (or a folder `football/live/<id>` of
   answers recorded that evening) comes in as if it were on now, from `football/live/begin.txt` seconds after its kickoff.
+- **It does not stop by accident.** A `show` that finds nothing (a slip of the pen, a game without plays yet) leaves the game
+  that is on alone. Should the football itself ever fail, the log says why and only the screen goes off; the Clubhouse stays
+  open, and the game is taken up again, unless that was tried in the ten minutes before.
 
 `show` is for a single play, again and again until you ask for another.
 
@@ -5864,7 +5917,7 @@ all there is to type.
 - **Sound in a game that runs by itself.** The murmur goes on through waiting, timeouts and halftime, and nothing else comes then:
   half as loud from an hour before the kickoff on, a little softer in the long break, and two and a half minutes after the final
   whistle everybody has gone home. Nothing is heard before the picture has shown it, and no play twice: not when the officials
-  change it, and an instant replay has only the murmur. Only after going back the stadium is there as the first time, and Hank
+  change it, and an instant replay has only the murmur and its banner's whoosh. Only after going back the stadium is there as the first time, and Hank
   for what he has not told yet (he remembers the last 200 plays, over a restart too). `pause` is silent, and at `faster` there is only
   the crowd. Whoever comes in during a play hears the stadium, and Hank from the next one on.
 - **Sound: Hank "Whistle" Dugan**, the announcer, on an old microphone. He says good evening once, and from then on speaks only

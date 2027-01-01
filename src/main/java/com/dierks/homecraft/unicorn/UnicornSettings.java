@@ -33,11 +33,14 @@ import java.util.function.Consumer;
  * @param rainbowDye   whether the Rainbow Dye can be crafted
  * @param softLanding  with {@code glide} off: whether a rider on it takes no fall damage at all (false: what a rider on any
  *                     horse takes)
+ * @param goodbye      whether its flute, played beside it, sends it away
+ * @param needs        whether it now and then needs its doctor ({@link UnicornNeeds})
  */
 public record UnicornSettings(boolean enabled, int price, Set<String> worlds, double speed, double jump, boolean horn,
                               double hornForward, double hornUp, boolean trail, boolean flowers, boolean follow,
                               int comeDistance, boolean glide, double glideDown, double glideForward,
-                              double climb, boolean wings, boolean rainbowDye, boolean softLanding) {
+                              double climb, boolean wings, boolean rainbowDye, boolean softLanding,
+                              boolean goodbye, boolean needs) {
 
     /** Where the section lives in config.yml. */
     public static final String PATH = "unicorn";
@@ -47,10 +50,10 @@ public record UnicornSettings(boolean enabled, int price, Set<String> worlds, do
      * from anywhere on its wings (no slower than 3.2 blocks a second: {@link GlideRules#LEAST}).
      */
     public static final UnicornSettings DEFAULTS = new UnicornSettings(true, 150, Set.of(), 0.2, 0.6, true, 1.1, 0.64,
-            true, true, true, 24, true, 3.2, 9.5, 2.0, true, true, false);
+            true, true, true, 24, true, 3.2, 9.5, 2.0, true, true, false, true, true);
     /** Until config.yml has been read: switched off. */
     public static final UnicornSettings OFF = new UnicornSettings(false, 0, Set.of(), 0.2, 0.6, true, 1.1, 0.64, true,
-            true, true, 24, false, 3.2, 9.5, 2.0, true, false, false);
+            true, true, 24, false, 3.2, 9.5, 2.0, true, false, false, true, false);
 
     public UnicornSettings {
         worlds = Collections.unmodifiableSet(new TreeSet<>(worlds == null ? Set.of() : worlds));
@@ -83,7 +86,9 @@ public record UnicornSettings(boolean enabled, int price, Set<String> worlds, do
                 decimal(root, PATH + ".climb", d.climb(), 1.0, 3.0, w),
                 bool(root, PATH + ".wings", d.wings(), w),
                 bool(root, PATH + ".rainbow_dye", d.rainbowDye(), w),
-                bool(root, PATH + ".soft_landing", d.softLanding(), w));
+                bool(root, PATH + ".soft_landing", d.softLanding(), w),
+                bool(root, PATH + ".goodbye", d.goodbye(), w),
+                bool(root, PATH + ".needs", d.needs(), w));
     }
 
     private static boolean bool(ConfigurationSection root, String path, boolean shipped, Consumer<String> w) {

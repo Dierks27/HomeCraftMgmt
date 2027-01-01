@@ -147,7 +147,10 @@ class FootballFeedTest {
         FootballFeed.Answer<Tape> a = feed.game(ID);
         assertNull(a.value());
         assertEquals(FootballFeed.Mood.NONE, a.mood());
-        assertFalse(a.words().isEmpty());
+        assertTrue(a.words().startsWith("The game can't be reached"), a.words());
+        feed.games();
+        run();
+        assertTrue(feed.games().words().startsWith("The games can't be reached"), feed.games().words());
         answer = "<html>";
         asksIn(61_000);
         assertEquals(FootballFeed.Mood.NONE, feed.game(ID).mood());
@@ -267,6 +270,28 @@ class FootballFeedTest {
         assertFalse(asked.stream().anyMatch(a -> a.contains("..")));
     }
 
+    /** Thursday's list, asked for again on Saturday, still has Thursday's game on: that is known of it. */
+    @Test
+    void anOldListIsNotFresh() {
+        answer = FootballFiles.read("scoreboard");
+        feed.games();
+        assertFalse(feed.fresh(""), "on its way");
+        run();
+        assertTrue(feed.fresh(""));
+        now += 2 * 24 * 3_600_000L;
+        assertFalse(feed.fresh(""));
+        assertNotNull(feed.games().value(), "the old one is there at once");
+        assertFalse(feed.fresh(""));
+        answer = null;
+        run();
+        assertFalse(feed.fresh(""), "could not be read");
+        now += 60_000;
+        answer = FootballFiles.read("scoreboard");
+        feed.games();
+        run();
+        assertTrue(feed.fresh(""));
+    }
+
     @Test
     void theGamesOwnPageIsRight() {
         answer = FootballFiles.live().getLast(); // over, on its own page
@@ -279,6 +304,28 @@ class FootballFeedTest {
         assertEquals(Tape.State.OVER, g.state());
         assertEquals(41, g.awayScore());
         assertEquals(List.of("summary?event=401873145", "scoreboard"), asked);
+    }
+
+    /** The list tells which week it is; the one before is asked for by its number, and once over it is not read again for long. */
+    @Test
+    void theWeekBeforeIsThereToo() {
+        answer = "{\"season\":{\"type\":2},\"week\":{\"number\":17},\"events\":[]}";
+        assertNull(feed.lastWeek().value(), "first this week's");
+        run();
+        answer = FootballFiles.read("scoreboard");
+        assertNull(feed.lastWeek().value());
+        run();
+        assertFalse(feed.lastWeek().value().isEmpty());
+        assertEquals(List.of("scoreboard", "scoreboard?seasontype=2&week=16"), asked);
+    }
+
+    @Test
+    void whichWeekWasBefore() {
+        assertEquals("seasontype=2&week=18", GameReader.weekBefore("{\"season\":{\"type\":3},\"week\":{\"number\":1}}"));
+        assertEquals("seasontype=3&week=2", GameReader.weekBefore("{\"season\":{\"type\":3},\"week\":{\"number\":3}}"));
+        assertEquals("", GameReader.weekBefore("{\"season\":{\"type\":2},\"week\":{\"number\":1}}"));
+        assertEquals("", GameReader.weekBefore("{\"season\":{\"type\":1},\"week\":{\"number\":3}}"));
+        assertEquals("", GameReader.weekBefore("[]"));
     }
 
     @Test

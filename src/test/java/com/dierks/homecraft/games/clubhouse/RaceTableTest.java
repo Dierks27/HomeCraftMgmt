@@ -48,6 +48,19 @@ class RaceTableTest {
     /** Plan 20: where feet stand in the high Parlor, two blocks higher than in a lower box's. */
     private static final int HFEET = HIGH.minY() + SecretParlor.FLOOR + 1;
 
+    /** With the remote in the hand a click opens the races only when he looks at the table, and not over it to the television. */
+    @Test
+    void overTheTableIsNotTheTable() {
+        RaceTable.Frame f = new RaceTable.Frame(HX0, HFEET + 1, Z0, 1, 0, 0, 1);
+        org.bukkit.util.Vector eye = new org.bukkit.util.Vector(HX0 + 4.5, HFEET + 1.62, Z0 - 0.8);
+        assertFalse(RaceShow.hits(f, eye, new org.bukkit.util.Vector(0, 0, 1)), "straight ahead");
+        assertFalse(RaceShow.hits(f, eye, new org.bukkit.util.Vector(-1, 0.2, 1)), "up to the big screen");
+        assertTrue(RaceShow.hits(f, eye, new org.bukkit.util.Vector(0, -0.5, 1)), "down at the track");
+        assertTrue(RaceShow.hits(f, eye, new org.bukkit.util.Vector(-1, -0.3, 1)), "and at its far end");
+        assertTrue(RaceShow.hits(f, eye, new org.bukkit.util.Vector(0, -1.2, 1)), "and at its side");
+        assertFalse(RaceShow.hits(f, eye, new org.bukkit.util.Vector(0, -0.5, -1)), "with his back to it");
+    }
+
     private static long key(int x, int y, int z) {
         return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (y & 0xFFF);
     }

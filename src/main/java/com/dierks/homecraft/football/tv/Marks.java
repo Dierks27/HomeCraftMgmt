@@ -46,7 +46,7 @@ final class Marks {
 
     static Mark mark(Tape t, int i, boolean seen) {
         Play p = t.plays().get(i);
-        return new Mark(p.id(), p.quarter(), p.clock(), p.kind(), p.offense(), words(p), scores(p), seen);
+        return new Mark(p.id(), p.quarter(), p.clock(), p.kind(), p.offense(), p.td(), words(p), scores(p), seen);
     }
 
     /** "touchdown, Chase 13 yards": what it was, who had the ball at the end, how far. */

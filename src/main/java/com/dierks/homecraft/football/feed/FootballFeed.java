@@ -24,6 +24,8 @@ public final class FootballFeed implements AutoCloseable {
 
     public static final long ON = 8_000;
     public static final long QUIET = 60_000;
+    /** A list of games read longer ago tells nothing of what is on now. */
+    static final long FRESH = 2 * QUIET;
     /** How long a finished game is still looked at: a last correction may come. */
     static final long SETTLES = 10 * 60_000;
     /** With nothing to show yet, the second try comes sooner. */
@@ -118,7 +120,27 @@ public final class FootballFeed implements AutoCloseable {
         if (!day.matches("|\\d{8}")) {
             throw new IllegalArgumentException("not a day: " + day);
         }
-        Address<List<Game>> a = days.computeIfAbsent(day, d -> new Address<>(d.isEmpty() ? "scoreboard" : "scoreboard?dates=" + d, GameReader::games));
+        return list(day, day.isEmpty() ? "scoreboard" : "scoreboard?dates=" + day);
+    }
+
+    /** The games of the week before this one. Known only once {@link #games()} were read. */
+    public Answer<List<Game>> lastWeek() {
+        Answer<List<Game>> now = days.containsKey("") ? days.get("").answer : games("");
+        String asked = before;
+        return asked.isEmpty() ? new Answer<>(now.value() == null ? null : List.of(), now.mood(), now.words(), now.readAt()) : list(asked, "scoreboard?" + asked);
+    }
+
+    /** The week before this one, as it is asked for; empty: not known, or there was none. */
+    private volatile String before = "";
+
+    private Answer<List<Game>> list(String day, String path) {
+        Address<List<Game>> a = days.computeIfAbsent(day, d -> new Address<>(path, json -> {
+            List<Game> games = GameReader.games(json);
+            if (d.isEmpty()) {
+                before = GameReader.weekBefore(json);
+            }
+            return games;
+        }));
         trim(days, a, GAMES_KEPT);
         long now = clock.getAsLong();
         Answer<List<Game>> known = want(a, now, due(a, now, g -> g.stream().anyMatch(x -> on(x.state(), x.kickoff())), g -> !day.isEmpty()
@@ -127,6 +149,14 @@ public final class FootballFeed implements AutoCloseable {
             return known;
         }
         return new Answer<>(known.value().stream().map(this::settle).toList(), known.mood(), known.words(), known.readAt());
+    }
+
+    /** Is that list as new as it can be? One nobody has asked for since yesterday still says what was on then. */
+    public boolean fresh(String day) {
+        Address<List<Game>> a = days.get(day);
+        List<Game> known = a == null ? null : a.answer.value();
+        return known != null && (clock.getAsLong() - a.good < FRESH
+                || !day.isEmpty() && !known.isEmpty() && known.stream().allMatch(g -> g.state() == Tape.State.OVER || g.state() == Tape.State.OFF));
     }
 
     /** One game with all its plays. */
@@ -275,7 +305,7 @@ public final class FootballFeed implements AutoCloseable {
                 a.error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                 Answer<T> old = a.answer;
                 a.answer = old.value() == null
-                        ? new Answer<>(null, Mood.NONE, "The game can't be reached just now. It is tried again by itself.", 0)
+                        ? new Answer<>(null, Mood.NONE, (a.path.startsWith("scoreboard") ? "The games" : "The game") + " can't be reached just now. It is tried again by itself.", 0)
                         : new Answer<>(old.value(), Mood.OLD, "No news from the stadium just now. It is tried again by itself.", old.readAt());
             }
         } finally {

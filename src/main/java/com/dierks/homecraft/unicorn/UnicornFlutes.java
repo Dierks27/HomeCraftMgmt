@@ -267,6 +267,8 @@ final class UnicornFlutes {
                 case BAG_FULL -> "\u266A \u2716";
                 case GOODBYE -> "\u265E \u2192 \u2728";
                 case COMES -> "\u266A \u2192 \u265E";
+                case HUNGRY -> "\u265E \u2615";
+                case OUCH -> "\u265E \u2764";
             };
             return Text.of("&e" + signs + " &d" + before + " " + after);
         }

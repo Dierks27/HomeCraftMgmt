@@ -50,7 +50,11 @@ public final class FluteArt {
         /** The unicorn and a waving hand: played now, the flute says goodbye to it. */
         GOODBYE,
         /** The flute, and the unicorn: played now, it comes. */
-        COMES;
+        COMES,
+        /** Two bubbles, a carrot and an apple: it is hungry. Over the unicorn too ({@link #picture()}). */
+        HUNGRY,
+        /** Two bubbles, a heart with a plaster on it and a potion: it has a little ouch. */
+        OUCH;
 
         String file() {
             return "unicorn_say_" + name().toLowerCase(java.util.Locale.ROOT);
@@ -58,6 +62,11 @@ public final class FluteArt {
 
         private String letter(int kind) {
             return String.valueOf((char) (0xE000 + ordinal() * 3 + kind));
+        }
+
+        /** The picture alone, for a line of its own. */
+        public String picture() {
+            return letter(1);
         }
 
         /** What draws it, in {@link #FONT}: the pen back half its width, the picture, and back the rest. */
@@ -192,6 +201,36 @@ public final class FluteArt {
                 left.copy(DressArt.icon(FLUTE));
                 right.copy(DressArt.icon(DressArt.CALL));
             }
+            case HUNGRY -> {
+                bubble(left);
+                left.fill(line(16, 11, 12, 5.5, 2.2), 0x57B84B); // a carrot
+                left.fill(line(16, 11, 16.5, 4.5, 2.2), 0x6BD05C);
+                left.fill(line(16, 11, 20.5, 6, 2.2), 0x57B84B);
+                left.fill(poly(11, 11.5, 13, 9.8, 19, 9.8, 21, 11.5, 17, 25.5, 15, 25.5), 0xFF8A24);
+                left.over(line(12.6, 13.8, 16, 14.4, 1), 0xE56A0A);
+                left.over(line(16.2, 18.4, 18.6, 18, 1), 0xE56A0A);
+                left.outline();
+                bubble(right);
+                right.fill(circle(12.9, 17.4, 5.3).or(circle(19.1, 17.4, 5.3)).or(ellipse(16, 19.4, 7.4, 5.6)), 0xE8433F); // an apple
+                right.over(ellipse(12, 15.6, 1.5, 2.2), 0xFF9A90);
+                right.fill(line(16, 13, 16.8, 7.8, 1.7), 0x8A5A33);
+                right.fill(ellipse(20, 8.8, 3, 1.7), 0x57B84B);
+                right.outline();
+            }
+            case OUCH -> {
+                bubble(left);
+                left.fill(WandArt.heart(16, 15.5, 8.2), 0xFF4F6E);
+                left.fill(line(9.5, 20.5, 22.5, 10.5, 4.6), 0xF6CFA0); // a plaster
+                left.over(line(14.2, 17, 17.8, 14, 4.2), 0xFFE9CC);
+                left.outline();
+                bubble(right);
+                right.fill(rect(13.6, 6, 18.4, 13), 0xD6ECF8); // a potion
+                right.fill(rect(13, 4.6, 19, 7.2), 0xB9824A);
+                right.fill(circle(16, 17.6, 6.9), 0xD6ECF8);
+                right.over(circle(16, 17.8, 5.4).and((x, y) -> y > 15), 0xFF4F7B);
+                right.over(circle(13.6, 17.6, 1.1), 0xFFFFFF);
+                right.outline();
+            }
             default -> {
                 left.copy(DressArt.icon(FLUTE));
                 bag(right);
@@ -237,6 +276,13 @@ public final class FluteArt {
             p.over(circle(f[0], f[1], 1.8), f[0] == 16 ? 0xFFFFFF : 0xFF8FC8);
             p.over(circle(f[0], f[1], 0.7), 0xFFD23B);
         }
+    }
+
+    /** A white bubble. */
+    private static void bubble(Paint p) {
+        p.fill(circle(16, 15.2, 14.6), 0xFFFFFF);
+        p.over(circle(16, 15.2, 14.6).minus(circle(14.6, 13.6, 14)), 0xDCEBFA);
+        p.fill(circle(16, 30.2, 1.6), 0xFFFFFF);
     }
 
     /** A hand that waves, with a line on each side for which way. */

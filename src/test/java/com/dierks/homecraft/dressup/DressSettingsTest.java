@@ -146,11 +146,12 @@ class DressSettingsTest {
         c.set("unicorn.rainbow_dye", false);
         c.set("unicorn.soft_landing", true);
         c.set("unicorn.goodbye", false);
+        c.set("unicorn.needs", false);
         List<String> warns = new ArrayList<>();
         UnicornSettings s = UnicornSettings.parse(c, warns::add);
         assertEquals(List.of(), warns);
         assertEquals(new UnicornSettings(false, 0, Set.of("world"), 0.25, 0.5, false, 1.3, 0.5, false, false, false,
-                40, false, 4.0, 6.5, 1.5, false, false, true, false), s);
+                40, false, 4.0, 6.5, 1.5, false, false, true, false, false), s);
 
         YamlConfiguration bad = new YamlConfiguration();
         bad.set("unicorn.speed", 3.0); // a rocket

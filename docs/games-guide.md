@@ -1919,7 +1919,8 @@ A dance or a tea party that everybody has walked away from goes to sleep, and is
 
 ### Looking after your unicorn
 
-- Nothing ever hurts it: it always has all ten hearts.
+- Nothing ever really hurts it, and it comes with all ten hearts.
+- **Be its doctor.** Now and then, after a long ride, it is hungry or has a little ouch. Three hearts are down and a bubble over it shows a carrot and an apple, or a plaster and a potion. Give it something from the list below (on its back: click with it in your hand) and it is well again, and shows it. With nobody to help it is well by itself after ten minutes. It happens an hour apart at the least.
 - Right-click it with an apple, a carrot, sugar, wheat, hay, a golden apple or a golden carrot and it eats. Hearts, sparkles, a happy whinny, and it puts its nose down to you. After four bites in a minute it has had enough, and the next click gets on.
 - A potion of healing or regeneration works too: right-click it with the bottle, or splash it nearby.
 - An enchanted golden apple is too precious: it only licks it, and you keep it.

@@ -619,15 +619,19 @@ spell or costume hurts anyone, breaks a block or helps in a game.
   rider either. (With `unicorn.glide: false` it is a horse again: a fall of more than six blocks hurts whoever sits on it,
   unless `unicorn.soft_landing` is true.) It trots off when you log
   off or go into a game, and doesn't come into the Clubhouse or the Hub.
-- **It is always well, and likes to be looked after.** It has one full row of ten hearts, like yours. Right-click it with an apple, a
+- **It can't really be hurt, and likes to be looked after.** It comes with one full row of ten hearts, like yours. Right-click it with an apple, a
   carrot, sugar, wheat, hay, a golden apple or a golden carrot, or with a potion of healing or regeneration (also splashed near it): hearts, sparkles, a
   happy whinny and its nose. One is used up at a time, and after four bites in a minute it has had enough. An enchanted
   golden apple is only licked. Anybody may do this to anybody's unicorn; with empty hands other people stroke it, and its own rider does by sneaking.
+- **Its doctor.** Seldom, after a good quarter of an hour's ride and an hour apart at the least, it is hungry or has a little ouch: three
+  hearts are down, and a bubble over it shows a carrot and an apple, or a plaster and a potion. Any of the food or potions above makes
+  it well, also from the saddle (click with it in the hand). It never gets worse, comes and carries you as ever, and is well by itself after ten
+  minutes. `unicorn.needs: false` switches this off; `/hcm unicorn hungry|ouch <player>` shows it at once.
 - **Goodbye.** Play the flute while it stands beside you, with nobody on it: it bows, trots off and is gone with a twinkle. Play again and it
   comes back; by itself it doesn't. It never goes in the first five seconds after it came, nor for somebody who plays over and over.
   A picture over the hot bar shows what the flute will do now: a waving hand, or the unicorn. (`unicorn.goodbye: false` switches it off.)
 - **Admins:** `/hcm wand give <player>`, `unlock <player> <spell|all>`, `reset`, `status`; `/hcm wardrobe give|take <player>
-  <piece|all>`, `list`, `status`; `/hcm unicorn give|take <player>`, `dismiss [player|all]`, `status`. Switches, prices
+  <piece|all>`, `list`, `status`; `/hcm unicorn give|take|hungry|ouch <player>`, `dismiss [player|all]`, `status`. Switches, prices
   and times are under `wand:`, `dressup:` and `unicorn:` in config.yml, added to an existing file by themselves. If the
   unicorn's horn floats or sinks, nudge `unicorn.horn_forward` and `horn_up`. (The Wardrobe has nothing to do with **My
   Looks**, the Arcade's hats and trails.)

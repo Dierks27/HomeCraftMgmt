@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.84.1-natural-huddle`
+- **Version:** `0.85.0-on-the-air`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -334,6 +334,8 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.85.0: on the air.** The football has sound, for whoever is in the Parlor. A stadium that follows the play: a murmur, a hush before a big down, a swell, a roar for the home side, whistle, hits and kicks. And Hank "Whistle" Dugan, an announcer out of an old radio, who speaks seldom, as the owner wanted: on plays of 15 yards or more, touchdowns, turnovers, when a drive gets into the red zone, and now and then a funny thought. The stadium is on the Jukebox slider, Hank on the Voice slider, so each can turn him down alone. Touchdowns come once more in slow motion, and the best plays of the half at halftime. No database change.
 
 **0.84.1: natural huddle.** Live football looks alive while it waits: the defense strolls about, one after the other, instead of standing frozen, and the next play begins right where everybody is. And three lights under each team show the timeouts it has left. No database change.
 
@@ -5832,14 +5834,15 @@ all there is to type.
 
   That is about one play in six. At least two quiet plays lie between, except for touchdowns and turnovers. Only the short
   touchdown calls come twice in an evening: rather than repeat himself he keeps quiet, so in a third game running he speaks less.
-  Cut off in the middle he has not said it. There is no word and no clapping for yards with a flag on those who won them. He is never heard over the snap, never tells what one has not seen yet, says nothing when a play is shown again,
-  and no jokes when somebody was hurt. A low whistle comes before his word only when it was 40 yards or more. What he says
+  Cut off in the middle he has not said it. There is no word and no clapping for yards with a flag on those who won them. He is
+  never heard over the snap, never tells what one has not seen yet, says nothing when a play is shown again, and no jokes when
+  somebody was hurt. A low whistle comes before his word only when it was 40 yards or more. What he says
   stands under the picture while he says it. The word about a long touchdown comes while they walk up for the extra point.
 - **Louder, softer, off.** `sound 40` for everybody (it starts at 70), `sound off` for silence, `hank less` or `hank off` for him
   alone. Everybody can also turn it down for himself in the game's own sound options: the stadium is on the *Jukebox/Note
   Blocks* slider, Hank on *Voice/Speech*. It comes from the screen, so it is louder on the bar stools than by the door.
-  `sound test` lets whoever is in the Parlor hear the crowd and a touchdown, with or without a play on. It needs the server's resource
-  pack; without it (and on Bedrock) one only reads him. How it is set, and what he has said, outlives a restart; an evening
+  `sound test` lets whoever is in the Parlor hear the crowd and a touchdown, with or without a play on. It needs the server's
+  resource pack; without it (and on Bedrock) one only reads him. How it is set, and what he has said, outlives a restart; an evening
   ends when nobody has watched for three hours.
 - **Who hears it.** The same as see it: it is sent to each player in the Parlor by himself and stops at once when he leaves, with
   `stop`, and when the room closes.
@@ -8373,8 +8376,8 @@ The sounds of the Parlor's big screen:
 
 - The stadium: recordings from [BigSoundBank](https://bigsoundbank.com/licenses.html), CC0 1.0 (public domain), by Joseph Sardin
   and, numbers 0236 and 0237, by DenisChardonnet, cut, layered and faded anew. Crowds and applause: numbers 0019, 0020, 0021, 0236,
-  0237, 0825, 2481, 2482, 2483, 3515, 3516, 3518, 3520 and 3524; the officials' whistles: 1017 and 1142; the ball being kicked: 1044. The rest, the pads, the catches and
-  Hank's low whistle, is made by us, and in the crowd's "ohh" and groan there are some artificial voices too.
+  0237, 0825, 2481, 2482, 2483, 3515, 3516, 3518, 3520 and 3524; the officials' whistles: 1017 and 1142; the ball being kicked:
+  1044. The rest, the pads, the catches and Hank's low whistle, is made by us, and in the crowd's "ohh" and groan there are some artificial voices too.
 - The announcer Hank "Whistle" Dugan: an artificial voice, made with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
   (Apache License 2.0) and [Chatterbox](https://github.com/resemble-ai/chatterbox) by Resemble AI (MIT License). He is nobody
   real, and nobody's voice was copied; his lines are our own. An old radio recording was measured for the colour of its

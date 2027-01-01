@@ -98,10 +98,10 @@ public final class Crowd {
             for (Cue c : show.cues()) {
                 boolean point = show.extraAt() >= 0 && c.t() >= show.extraAt();
                 switch (c.what()) {
-                    case KICK -> put(out, c.t(), Noise.What.KICK, 0.9);
+                    case KICK -> put(out, c.t(), Noise.What.KICK, 0.55); // kicks and tackles stay under the crowd: louder they stuck out of it
                     case CATCH, FAIR_CATCH -> put(out, c.t(), Noise.What.CATCH, 0.8);
-                    case TACKLE -> put(out, c.t(), Noise.What.TACKLE, 0.65);
-                    case SACK, BLOCKED -> put(out, c.t(), Noise.What.TACKLE, 0.9);
+                    case TACKLE -> put(out, c.t(), Noise.What.TACKLE, 0.4);
+                    case SACK, BLOCKED -> put(out, c.t(), Noise.What.TACKLE, 0.55);
                     case FUMBLE -> put(out, c.t() + 0.1, Noise.What.OHH, 0.8);
                     case WHISTLE -> {
                         if (p.td() == Side.NONE) {

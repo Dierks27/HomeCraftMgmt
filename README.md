@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.89.0-hide-anywhere`
+- **Version:** `0.89.1-softer-tackles`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -364,6 +364,8 @@ for more than an evening, set `enabled: false` on `firework_grand` and `firework
 launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for good) **and don't use a
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
+
+**0.89.1: softer tackles.** The football's kicks and tackles are softer and stay under the crowd. And in a round of Hide and Seek the unicorn's flute is quiet: played, it shows the unicorn with an hourglass, "First we play!", and what it still had to say comes after the round. No database change.
 
 **0.89.0: hide anywhere.** "An outdoor hide and seek that we could play anywhere would be absolutely amazing": tap the eye on the Magic Wand's wheel and play where you stand, in the garden, the woods, in and around the house. Turns by themselves, an edge only the players see, nobody hurt and not a block touched. And in every Hide and Seek, also the Clubhouse's, nothing gives anybody away any more: names go away with the TAB plugin too, and JourneyMap goes off by itself for the round and comes back. No database change.
 

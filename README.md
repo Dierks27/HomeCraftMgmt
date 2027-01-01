@@ -184,6 +184,28 @@ laughs, cheers and closes its eyes for a hug. **With the pictures open, F once m
 - Armour and what you hold aren't drawn for those three seconds. Without the resource pack one sees an arm swing, the sparkles
   and the hearts.
 
+### Hide and Seek outside — anywhere at home
+In the garden, in the village, in and around your own house: tap **the eye on the Magic Wand's wheel** (or its picture on
+Play together, or `/hcm hide`), then the one big green **Go**. Everything is chosen already when the screen opens.
+- **Who plays** is your group (Play together), whoever stands near; one alone plays with a helper. Nobody is fetched: who is
+  too far away reads where to come. The looker changes by itself, turn and turn about; a tap on a head chooses for one round.
+- **How big:** a flower, a bush or a tree: 16, 28 or 44 blocks to every side of where the leader stands. **The edge is a
+  shimmering wall** only the players see, and it can't be walked through. Not a block is touched for it.
+- **The round:** the looker counts to 30 with eyes covered while the others hide. Tap somebody, or come close enough to see
+  them, and they are found, and help look. Found nobody for 45 seconds? A horn appears: **F**, and one big button calls
+  everybody out. When the time is up the hiders win, and glow and sparkle where they hid.
+- **Nobody is given away.** In a round nobody's name shows, also with the TAB plugin, and **JourneyMap goes off by itself and
+  comes back** when the round ends, here and in the Clubhouse's Hide and Seek. No glow, no dot on the locator bar, no dog running
+  to its person; nothing on screen or in sound ever says where somebody is.
+- **Nobody is hurt** in a round or for ten seconds after it, monsters look past the players, and in the dark everybody sees.
+  Nothing can be broken, placed or used up; doors, gates and trapdoors work, for one hides behind them. No flying, no riding.
+- **Helpers:** up to three of the Clubhouse's regulars hide too, in good spots they find in the land as it is.
+- **Everything comes back,** however a round ends: leaving, dying, going home by a command, a crash. Nobody is put anywhere but
+  where they stood themselves, and nothing in a bag is ever touched. It is free: no tokens, no prize.
+- **Maps:** seen with JourneyMap 6.0 for Minecraft 26.3; another version may not listen, and then its map just stays on.
+  Xaero's maps and VoxelMap are not switched. `games.hide_outside` and `games.hide_seek` have `maps_off: false` to leave maps alone.
+  Settings: `games.hide_outside:` in config.yml (sizes, times, worlds, `night_sight`).
+
 ### The Dance spell — wand one animal and it dances
 The Magic Wand's fourteenth spell. Point at an animal and right-click: a sparkle, a short silly tune, and that one animal
 dances for about 16 seconds. Then it is the animal it was, on the spot where it stood.

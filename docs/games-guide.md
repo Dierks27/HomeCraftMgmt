@@ -1941,6 +1941,7 @@ A dance or a tea party that everybody has walked away from goes to sleep, and is
 - Right-click to play it (on a controller, the left trigger). Your unicorn comes galloping, whinnies and lowers its head. Right-click it to ride. The very first time it comes by itself, soon after you are home.
 - Indoors or in a cave it waits outside, and a glittering trail leads you to it. If there is no way out close by, a picture says to go outside.
 - In the castle, the Clubhouse and the games it can't come: a picture shows it waiting at home.
+- In a round of Hide and Seek, outside or in the Clubhouse, the flute says nothing by itself. Played, it shows the unicorn beside an hourglass for three seconds (first we play!), over the round's own line. Only whoever plays it hears it.
 - **Goodbye:** stand still beside your unicorn and turn away from it, with the flute in your hand. A waving hand comes up over the hot bar. Play now: it bows, trots off and is gone with a twinkle. Play again and it comes back. It doesn't come back by itself.
 - Without the waving hand it never goes: not while you look at it, walk or ride, not in the first five seconds after it came or you got off, and not when you play again and again. It only answers and stays.
 - A click with the flute at the unicorn, or a little beside it, gets on.

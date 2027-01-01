@@ -183,6 +183,11 @@ public final class HideOutside implements Game, WorldNpcs.Host {
         return games != null && games.game(SPEC.id()) instanceof HideOutside h && h.in(id);
     }
 
+    /** What shows {@code id} the round outside they are in, or {@code null}. */
+    public static HideShow showOf(GamesService games, UUID id) {
+        return plays(games, id) && games.game(SPEC.id()) instanceof HideOutside h ? h.show : null;
+    }
+
     // ---- the Game -------------------------------------------------------------------------------------------------
 
     @Override
@@ -681,6 +686,7 @@ public final class HideOutside implements Game, WorldNpcs.Host {
         }
         if (plugin().unicorns() != null) {
             plugin().unicorns().dismiss(id);
+            plugin().unicorns().hush(p); // the line over the hot bar is the round's
         }
         back.owe(id, OutBack.What.EYES, x -> show.release(id, x));
         back.owe(id, OutBack.What.SIGHT, x -> unsight(id, x));
@@ -1412,7 +1418,7 @@ public final class HideOutside implements Game, WorldNpcs.Host {
                 show.title(p, "&e&l" + n, HideText.COUNTING, 0, 25, 0);
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1.0f, n <= 3 ? 1.6f : 1.0f);
             } else {
-                p.sendActionBar(Text.of(HideText.hideBar(n)));
+                show.bar(p, HideText.hideBar(n));
                 if (looks != null && looks.getWorld() == p.getWorld()
                         && OutRules.run(settings().countSeconds() - n, n, looks.getLocation().distance(p.getLocation()))) {
                     show.title(p, OutText.RUN, "", 0, 30, 10); // still here? Nobody but them sees or hears it
@@ -1435,7 +1441,7 @@ public final class HideOutside implements Game, WorldNpcs.Host {
                 continue;
             }
             boolean may = r.mayCallOut(m.id(), now());
-            p.sendActionBar(Text.of(may ? line + OutText.KEY : line));
+            show.bar(p, may ? line + OutText.KEY : line);
             if (may && shown.add(m.id())) {
                 show.picture(p, Material.GOAT_HORN, Sound.ITEM_GOAT_HORN_SOUND_0, 1.5f, true);
             }

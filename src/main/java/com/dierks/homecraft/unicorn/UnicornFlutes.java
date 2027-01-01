@@ -2,6 +2,9 @@ package com.dierks.homecraft.unicorn;
 
 import com.dierks.homecraft.HomeCraftManagement;
 import com.dierks.homecraft.dressup.DressService;
+import com.dierks.homecraft.games.clubhouse.HideAndSeek;
+import com.dierks.homecraft.games.clubhouse.HideShow;
+import com.dierks.homecraft.games.hideout.HideOutside;
 import com.dierks.homecraft.pack.ClubModels;
 import com.dierks.homecraft.pack.FluteArt;
 import com.dierks.homecraft.pack.FluteArt.Said;
@@ -44,6 +47,9 @@ import java.util.UUID;
  * <p><b>What it says</b> is a picture over the hot bar ({@link FluteArt.Said}) with the words for a grown-up under it. It
  * waits for a closed screen, the news of the flute also until the pack is loaded. What was said in a game is dropped
  * at home, and the other way round.
+ *
+ * <p><b>In a round of Hide and Seek</b> it says nothing by itself, and what it had just said goes when the round begins
+ * ({@link #still}): the line over the hot bar is the round's. Played there it answers on that line ({@link #sayPlaying}).
  */
 final class UnicornFlutes {
 
@@ -90,9 +96,15 @@ final class UnicornFlutes {
         return Whereabouts.homeFromGames(plugin, p) && !Whereabouts.gamesWorld(plugin, p.getWorld());
     }
 
-    /** Whether {@code p} has been home for a moment: their own things are back, and they have arrived. */
+    /** Whether {@code p} has been home for a moment: their own things are back, they have arrived, and no round is on. */
     boolean settled(Player p) {
-        return looksHome.getOrDefault(p.getUniqueId(), 0) >= HOME_LOOKS && atHome(p);
+        return looksHome.getOrDefault(p.getUniqueId(), 0) >= HOME_LOOKS && atHome(p) && round(p) == null;
+    }
+
+    /** What shows {@code p} the round of Hide and Seek they are in, or {@code null}: in none. */
+    HideShow round(Player p) {
+        HideShow outside = HideOutside.showOf(plugin.games(), p.getUniqueId());
+        return outside != null ? outside : HideAndSeek.showOf(plugin.games(), p.getUniqueId());
     }
 
     /** Whether {@code p} sees the game: the pack is loaded (a client covers everything while it loads), or never will be. */
@@ -205,8 +217,8 @@ final class UnicornFlutes {
     void play(Player p) {
         for (FluteTune.Note n : FluteTune.NOTES) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (!p.isConnected() || p.isDead()) {
-                    return;
+                if (!p.isConnected() || p.isDead() || round(p) != null) {
+                    return; // and in a round it would say where they hide
                 }
                 Location at = p.getEyeLocation();
                 at.getWorld().playSound(at, Sound.BLOCK_NOTE_BLOCK_FLUTE, 0.9f, n.pitch());
@@ -225,8 +237,11 @@ final class UnicornFlutes {
 
     // ---- what it says ------------------------------------------------------------------------------------------------
 
-    /** Say {@code said} to {@code p}: its picture over the middle of the words. */
+    /** Say {@code said} to {@code p}: its picture over the middle of the words. Nothing in a round. */
     void say(Player p, Said said, String before, String after) {
+        if (round(p) != null) {
+            return;
+        }
         boolean home = atHome(p);
         saying.put(p.getUniqueId(), new Saying(said, before, after, home));
         speak(p, home);
@@ -238,6 +253,12 @@ final class UnicornFlutes {
         if (s != null && List.of(said).contains(s.said)) {
             saying.remove(p.getUniqueId());
         }
+    }
+
+    /** A round begins: whatever it was telling {@code p}, or has just told them, is gone at once. */
+    void still(Player p) {
+        saying.remove(p.getUniqueId());
+        p.sendActionBar(Component.empty());
     }
 
     /** Whether {@code p} is being told something. */
@@ -262,10 +283,33 @@ final class UnicornFlutes {
 
     /** It is at home, and that is where the flute calls it. */
     void sayAtHome(Player p) {
-        String[] words = UnicornRules.No.AT_HOME.words().split("(?<=!) ", 2);
+        String[] words = halves(UnicornRules.No.AT_HOME);
         say(p, Said.AT_HOME, words[0], words[1]);
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_FLUTE, 0.6f, 1.2f);
         p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f, 1f);
+    }
+
+    /** First the game: in a round over the round's own line, and once until it is gone. Nobody else hears it. */
+    void sayPlaying(Player p) {
+        String[] words = halves(UnicornRules.No.PLAYING);
+        HideShow round = round(p);
+        if (round == null) {
+            say(p, Said.WAITS, words[0], words[1]);
+        } else if (!round.aside(p, line -> over(line, words[0], wardrobe.draws(p)))) {
+            return;
+        }
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_FLUTE, 0.5f, 0.9f);
+    }
+
+    /** The picture of {@link Said#WAITS} over the round's {@code line} with {@code words} behind it; or over them alone. */
+    static Component over(String line, String words, boolean draws) {
+        int half = words.indexOf(' ');
+        return line.isEmpty() ? line(Said.WAITS, words.substring(0, half), words.substring(half + 1), draws)
+                : line(Said.WAITS, line, (draws ? " " : "") + "&d" + words, draws);
+    }
+
+    private static String[] halves(UnicornRules.No no) {
+        return no.words().split("(?<=!) ", 2);
     }
 
     private void speak(Player p, boolean home) {
@@ -293,6 +337,7 @@ final class UnicornFlutes {
                 case COMES -> "\u266A \u2192 \u265E";
                 case HUNGRY -> "\u265E \u2615";
                 case OUCH -> "\u265E \u2764";
+                case WAITS -> "\u265E \u231B";
             };
             return Text.of("&e" + signs + " &d" + before + " " + after);
         }

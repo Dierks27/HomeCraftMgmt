@@ -4,6 +4,7 @@ import com.dierks.homecraft.games.Game;
 import com.dierks.homecraft.games.GamesService;
 import com.dierks.homecraft.games.world.WorldEntities;
 import com.dierks.homecraft.util.Text;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
@@ -34,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * What a round of Hide and Seek shows and does to one player, and takes back ({@link #release}): eyes covered, a glow, a
@@ -56,11 +58,24 @@ public final class HideShow {
     private record Picture(UUID entity, long until) {
     }
 
+    /** The round's line is written every second: one older than this (ticks) is an old story. */
+    private static final int BAR_TICKS = 30;
+
+    /** The line over one player's hot bar, and when it was written (ticks). */
+    private record Bar(String line, long at) {
+    }
+
+    /** Something else said on that line for a moment: what it makes of the line, and until when (ticks). */
+    private record Aside(Function<String, Component> over, long until) {
+    }
+
     private final Game game;
     private final GamesService games;
     private final Set<UUID> blinded = new HashSet<>();
     private final Set<UUID> glowing = new HashSet<>();
     private final Map<UUID, Picture> pictures = new HashMap<>();
+    private final Map<UUID, Bar> bars = new HashMap<>();
+    private final Map<UUID, Aside> asides = new HashMap<>();
     private long ticks;
 
     public HideShow(Game game, GamesService games) {
@@ -72,6 +87,31 @@ public final class HideShow {
     public void title(Player p, String big, String small, int in, int stay, int out) {
         p.showTitle(Title.title(Text.of(big), Text.of(small), Title.Times.times(Duration.ofMillis(in * 50L),
                 Duration.ofMillis(stay * 50L), Duration.ofMillis(out * 50L))));
+    }
+
+    /** The round's line over {@code p}'s hot bar, with what is said aside now. */
+    public void bar(Player p, String line) {
+        bars.put(p.getUniqueId(), new Bar(line, ticks));
+        write(p);
+    }
+
+    /**
+     * Something that isn't the round's has an answer for {@code p}: it stands on the round's line (empty for whoever
+     * counts) as long as a picture does, and the count goes on beneath it. False, and nothing, while one is still up.
+     */
+    public boolean aside(Player p, Function<String, Component> over) {
+        if (asides.putIfAbsent(p.getUniqueId(), new Aside(over, ticks + PICTURE_TICKS)) != null) {
+            return false;
+        }
+        write(p);
+        return true;
+    }
+
+    private void write(Player p) {
+        Bar bar = bars.get(p.getUniqueId());
+        String line = bar == null || ticks - bar.at() > BAR_TICKS ? "" : bar.line();
+        Aside aside = asides.get(p.getUniqueId());
+        p.sendActionBar(aside == null ? Text.of(line) : aside.over().apply(line));
     }
 
     /** Eyes covered for three seconds: called every second while the count lasts. */
@@ -155,6 +195,15 @@ public final class HideShow {
                 d.teleport(inFront(p));
             }
         }
+        for (Map.Entry<UUID, Aside> e : List.copyOf(asides.entrySet())) {
+            if (ticks >= e.getValue().until()) {
+                asides.remove(e.getKey());
+                Player p = Bukkit.getPlayer(e.getKey());
+                if (p != null) {
+                    write(p);
+                }
+            }
+        }
     }
 
     private void removePicture(UUID id) {
@@ -225,6 +274,8 @@ public final class HideShow {
         }
         blinded.remove(id);
         glowing.remove(id);
+        bars.remove(id);
+        asides.remove(id);
         removePicture(id);
     }
 
@@ -235,6 +286,8 @@ public final class HideShow {
         for (UUID id : all) {
             release(id, Bukkit.getServer() == null ? null : Bukkit.getPlayer(id));
         }
+        bars.clear();
+        asides.clear();
         noPictures();
     }
 

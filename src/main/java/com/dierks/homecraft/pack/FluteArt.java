@@ -54,7 +54,9 @@ public final class FluteArt {
         /** Two bubbles, a carrot and an apple: it is hungry. Over the unicorn too ({@link #picture()}). */
         HUNGRY,
         /** Two bubbles, a heart with a plaster on it and a potion: it has a little ouch. */
-        OUCH;
+        OUCH,
+        /** A unicorn beside an hourglass: first the game is played. */
+        WAITS;
 
         String file() {
             return "unicorn_say_" + name().toLowerCase(java.util.Locale.ROOT);
@@ -231,6 +233,11 @@ public final class FluteArt {
                 right.over(circle(13.6, 17.6, 1.1), 0xFFFFFF);
                 right.outline();
             }
+            case WAITS -> {
+                left.copy(DressArt.icon(DressArt.CALL));
+                hourglass(right);
+                right.outline();
+            }
             default -> {
                 left.copy(DressArt.icon(FLUTE));
                 bag(right);
@@ -298,6 +305,19 @@ public final class FluteArt {
         p.over(line(13.4, 20.4, 18.8, 19.2, 1.1), 0xE8A878);
         for (double[] m : new double[][]{{2.6, 13.4, 4, 8.6}, {5.6, 24.6, 3.4, 20.6}, {29.4, 12, 28, 7.2}}) {
             p.fill(line(m[0], m[1], m[2], m[3], 1.9), 0x7CC4F2);
+        }
+    }
+
+    /** An hourglass, half run through. */
+    private static void hourglass(Paint p) {
+        p.fill(poly(9, 6, 23, 6, 23, 10, 17.8, 16.5, 23, 23, 23, 27, 9, 27, 9, 23, 14.2, 16.5, 9, 10), 0xD6ECF8);
+        p.over(poly(10.5, 10.5, 21.5, 10.5, 17, 16.2, 15, 16.2), 0xFFC83D); // the sand still to run
+        p.over(line(16, 15, 16, 24, 1.6), 0xFFC83D);
+        p.over(poly(10, 27, 10, 25.5, 16, 20.8, 22, 25.5, 22, 27), 0xFFC83D);
+        p.over(line(11.2, 8, 11.2, 9.4, 1.3), 0xFFFFFF);
+        for (double y : new double[]{2.5, 26.5}) { // its wooden foot, and the same on top
+            p.fill(round(5.5, y, 26.5, y + 4.5, 1.6), 0xB9824A);
+            p.over(rect(5.5, y + 3, 26.5, y + 4.5), 0x8A5A33);
         }
     }
 

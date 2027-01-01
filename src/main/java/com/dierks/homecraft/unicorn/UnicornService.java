@@ -472,17 +472,19 @@ public final class UnicornService implements Listener {
      */
     private UnicornRules.No refusal(Player p) {
         boolean inSession;
+        boolean inRound;
         boolean home;
         boolean gamesWorld;
         try {
-            inSession = Whereabouts.playing(plugin, p);
+            inSession = Whereabouts.inGameSession(plugin, p);
+            inRound = flutes.round(p) != null;
             home = Whereabouts.homeFromGames(plugin, p);
             gamesWorld = Whereabouts.gamesWorld(plugin, p.getWorld());
         } catch (RuntimeException e) {
             return UnicornRules.No.NOT_NOW;
         }
         return UnicornRules.refusal(on(p), wardrobe.ownsUnicorn(p.getUniqueId()), p.isDead(),
-                p.getGameMode() == GameMode.SPECTATOR, inSession, home, gamesWorld, worldAllowed(p.getWorld()));
+                p.getGameMode() == GameMode.SPECTATOR, inSession, inRound, home, gamesWorld, worldAllowed(p.getWorld()));
     }
 
     // ---- a call ----------------------------------------------------------------------------------------------------
@@ -506,6 +508,10 @@ public final class UnicornService implements Listener {
         UnicornRules.No no = refusal(p);
         if (no == UnicornRules.No.AT_HOME) {
             flutes.sayAtHome(p);
+            return;
+        }
+        if (no == UnicornRules.No.PLAYING) {
+            flutes.sayPlaying(p);
             return;
         }
         if (no != null) {
@@ -1850,7 +1856,18 @@ public final class UnicornService implements Listener {
     /** Whether {@code id} is online and in a game, so that their flute waits for them at home. */
     public boolean fluteWaits(UUID id) {
         Player p = Bukkit.getPlayer(id);
-        return p != null && !flutes.has(p) && refusal(p) == UnicornRules.No.AT_HOME;
+        return p != null && !flutes.has(p) && inGame(p);
+    }
+
+    /** Whether {@code p} can't have their unicorn only for where they are, or what they play. */
+    private boolean inGame(Player p) {
+        UnicornRules.No no = refusal(p);
+        return no == UnicornRules.No.AT_HOME || no == UnicornRules.No.PLAYING;
+    }
+
+    /** A round of Hide and Seek begins for {@code p}: the flute says no more ({@link UnicornFlutes#still}). */
+    public void hush(Player p) {
+        flutes.still(p);
     }
 
     /** An admin takes the unicorn back: the row, the one that is out and the flute they carry. */
@@ -1896,7 +1913,7 @@ public final class UnicornService implements Listener {
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (wardrobe.ownsUnicorn(p.getUniqueId())) {
                 lines.add("&7  " + p.getName() + " has a unicorn: " + (flutes.has(p) ? "&aflute in their things"
-                        : refusal(p) == UnicornRules.No.AT_HOME ? "&ein a game, the flute is theirs at home"
+                        : inGame(p) ? "&ein a game, the flute is theirs at home"
                         : "&eno flute yet (a full bag?)")
                         + (wardrobe.unicornIsNew(p.getUniqueId()) ? "&7, it hasn't come to them yet" : ""));
             }

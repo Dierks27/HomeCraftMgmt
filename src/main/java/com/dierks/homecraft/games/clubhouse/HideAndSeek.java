@@ -466,6 +466,11 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         return roundOn(games) && games.game(SPEC.id()) instanceof HideAndSeek h && h.round.in(id);
     }
 
+    /** What shows {@code id} the round they are in, or {@code null}. */
+    public static HideShow showOf(GamesService games, UUID id) {
+        return plays(games, id) && games.game(SPEC.id()) instanceof HideAndSeek h ? h.show : null;
+    }
+
     /** The Clubhouse's world, or {@code null}. */
     World world() {
         Clubhouse c = club();
@@ -791,6 +796,9 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
                 veil.maps(mp, Veil.Maps.OFF);
             }
             mp.closeInventory();
+            if (games().plugin() != null && games().plugin().unicorns() != null) {
+                games().plugin().unicorns().hush(mp); // the line over the hot bar is the round's
+            }
             mp.sendMessage(Text.of(HideText.looks(looker)));
             if (m.id().equals(r.seeker())) {
                 c.moveTo(mp, HideSpots.count(box));
@@ -1494,7 +1502,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
                 show.title(p, "&e&l" + n, HideText.COUNTING, 0, 25, 0);
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1.0f, n <= 3 ? 1.6f : 1.0f);
             } else {
-                p.sendActionBar(Text.of(HideText.hideBar(n)));
+                show.bar(p, HideText.hideBar(n));
                 if (n <= 3) {
                     p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.7f, 1.6f);
                 }
@@ -1509,7 +1517,7 @@ public final class HideAndSeek implements Game, WorldNpcs.Host {
         for (HideRound.Member m : r.members()) {
             Player p = m.npc() || m.role() == HideRound.Role.OUT ? null : Bukkit.getPlayer(m.id());
             if (p != null) {
-                p.sendActionBar(Text.of(line));
+                show.bar(p, line);
             }
         }
     }

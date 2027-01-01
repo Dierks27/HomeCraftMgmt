@@ -32,4 +32,14 @@ class UnicornFlutesTest {
             assertTrue(line.chars().noneMatch(ch -> ch >= 0xE000 && ch <= 0xF8FF), "a letter only the pack has: " + line);
         }
     }
+
+    /** In a round of Hide and Seek the count stays to be read: the picture stands over it, a few words behind it. */
+    @Test
+    void inARoundItStandsOnTheRoundsOwnLine() {
+        assertEquals("Hide! 12 " + Said.WAITS.text() + " First we play!",
+                plain(UnicornFlutes.over("&aHide! &f12", "First we play!", true)));
+        assertEquals("First " + Said.WAITS.text() + "we play!", plain(UnicornFlutes.over("", "First we play!", true)),
+                "whoever counts has no line: over the middle of the words");
+        assertTrue(plain(UnicornFlutes.over("&aHide! &f12", "First we play!", false)).endsWith(" Hide! 12 First we play!"));
+    }
 }

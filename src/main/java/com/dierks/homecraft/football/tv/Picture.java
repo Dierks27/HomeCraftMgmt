@@ -730,7 +730,7 @@ public final class Picture {
         for (int e = 0; e < 2; e++) {
             Slot o = goals[e];
             double x = sx(e == 0 ? -10 : 110);
-            if (Math.abs(x - WIDE / 2) > WIDE / 2 - 1.7 * s) { // as wide as it is to one side
+            if (Math.abs(x - WIDE / 2) > WIDE / 2 + UNDER - Lens.POSTS * s) { // nothing of it past the frame
                 o.off();
                 continue;
             }

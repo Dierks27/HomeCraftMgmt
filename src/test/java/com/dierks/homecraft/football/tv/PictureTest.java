@@ -101,6 +101,34 @@ class PictureTest {
         }
     }
 
+    /** Where the end line is seen its goal is too, but for a moment while the camera comes by, and nothing of it hangs over the frame. */
+    @Test
+    void theGoalStandsWhereTheEndLineIsSeen() throws Exception {
+        for (String game : List.of("eagles_cardinals", "titans_bengals_overtime", "buccaneers_panthers")) {
+            Tape t = tape(game);
+            Picture picture = new Picture(t.home(), t.away());
+            Picture.End last = null;
+            for (Play p : t.plays()) {
+                Show show = Choreographer.show(p, null);
+                Picture.Ready ready = Picture.ready(p, show, 0, 0, false, Cast.NOBODY, last);
+                Lens lens = ready.lens();
+                picture.play(ready);
+                double[] gone = new double[2];
+                for (double at = 0; at < show.length(); at += 0.1) {
+                    picture.at(at);
+                    for (int e = 0; e < 2; e++) {
+                        double in = Picture.WIDE / 2 - Math.abs((e == 0 ? -10 : 110) - lens.middle(at)) * lens.yard(at);
+                        boolean on = slot(picture, "goal " + e).on();
+                        gone[e] = in > 0.12 && !on ? gone[e] + 0.1 : 0;
+                        assertTrue(!on || in + Picture.UNDER > Lens.POSTS * lens.yard(at) - 1e-6, p.text() + ": the goal hangs over the frame at " + at);
+                        assertTrue(gone[e] < 2.5, p.text() + ": no goal until " + at);
+                    }
+                }
+                last = Picture.End.of(p, show, last);
+            }
+        }
+    }
+
     /** Every kick at the goal in the recorded games: a good one is seen to go through the posts as they are drawn, no other one is. */
     @Test
     void aGoodKickIsSeenToGoThroughTheUprights() throws Exception {

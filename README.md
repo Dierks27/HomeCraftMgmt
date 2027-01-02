@@ -8,7 +8,7 @@ so every screen is short, plain and readable on **Bedrock** as well as Java.
 
 - **Target server:** Paper **26.2 / 26.3**, Java **25** (compiled against the 26.2 API; the
   code is also compiled and tested against the 26.3 API with no errors or removals)
-- **Version:** `0.89.2-front-post`
+- **Version:** `0.90.0-going-to-the-game`
 - **Build:** Gradle (toolchain pinned to Java 25), shaded jar with SQLite bundled
 - **Design spec:** [`DESIGN.md`](DESIGN.md) · **Player guide:** [`docs/how-it-works.md`](docs/how-it-works.md) · **Games guide (for the website):** [`docs/games-guide.md`](docs/games-guide.md)
 
@@ -365,7 +365,7 @@ launcher** (0.38.0 places it as a plain dropper, and the launcher is gone for go
 Grand or Mega Firework Show** (one used then is spent as a three-second show). Nothing else is lost:
 a launcher in the bag and an unused show are as they were after the upgrade.
 
-**Next: the animal dance show.** In the castle's ballroom, across from the door, stands a little theatre, and on its boards a tiny pig in a tutu turns round and round. A tap on it, and a whole troupe comes in two by two: rabbit and frog, chicken and fox, pig and sheep, cow and panda, in tutus and bow ties, a little chick running after them and always a beat late. They dance together in step to the ball's own tunes, with the steps of the wand's dance spell: in rows, as a wave, in a circle that opens like a flower, and in one long can-can line, with somebody very big as the surprise. Tap one and it has a solo; jump and they all jump; stand in the middle and it turns to gold. At the end they bow, with applause, confetti and little fireworks, and it can be seen again, in other colours and with another guest. No commands, nothing to read, no tokens: the ball and its rewards are as they were. No database change.
+**0.90.0: going to the game.** On the bar of the Parlor stands a football: a click, and one sits in the stands of a full-size stadium, where the very game of the big screen is played by men as large as life, and the crowd is on its feet when the hosts score. A blue cushion takes one from seat to seat, low at midfield, high up, or behind either goal. Back in the Parlor the same game lies on a low table as a little field, its men a hand high, to walk round and lean over. And in the castle's ballroom there is a tiny theatre with a pig in a tutu on its boards: tap it, and a whole troupe of animals in tutus and bow ties dances to the ball's tunes, with a solo for whichever one taps, somebody very big as the surprise, a can-can and a bow (the [games guide](docs/games-guide.md) tells more). Nothing to do on upgrade: the Clubhouse builds itself once more (plan 22, the low table and nothing else, two seconds), and the stadium once, a few seconds later, in an empty place of its own. A Clubhouse you saved, or are just decorating, stays as it is with everything in it; where the floor behind its lounge is bare, the little field brings its own table. No database change and no backup needed; `config.yml` gains two lines, and HCM keeps a copy of the old one by itself. **Back to 0.89.2:** the jar alone.
 
 **0.89.2: front post.** The football's goal stands straight again, its two posts near together as one sees them from the side line. A good kick flies half way up, before the far post and behind the near one, little trail and all, and comes out on the other side. A missed one still misses as before. And the banner into an instant replay keeps one slant all the way across the screen, instead of standing up at both sides. No database change.
 

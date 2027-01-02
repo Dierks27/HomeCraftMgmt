@@ -1,7 +1,9 @@
 package com.dierks.homecraft.games.clubhouse;
 
+import com.dierks.homecraft.football.stage3d.Place;
 import com.dierks.homecraft.football.stage3d.Tableau;
 import com.dierks.homecraft.football.tv.Kit;
+import com.dierks.homecraft.football.tv.Sky;
 import com.dierks.homecraft.games.gen.api.Box;
 import com.dierks.homecraft.pack.DressArt;
 import com.dierks.homecraft.pack.FootballFigures;
@@ -11,6 +13,8 @@ import com.dierks.homecraft.pack.StadiumArt.Mood;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.CustomModelData;
 import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -19,6 +23,7 @@ import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.util.Transformation;
@@ -28,6 +33,7 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
@@ -39,16 +45,14 @@ import java.util.function.Consumer;
  */
 final class StadiumDress {
 
-    private static final int GREEN = 0x427F37;
-    private static final int LIGHT_GREEN = 0x49883D;
-    private static final int EDGE = 0x35682C;
-    private static final int LINE = 0xE9EFE6;
     /** The ribbon and the flags while nobody plays. */
     private static final int NOBODY = 0x5D6873;
     /** From how far all of it is seen, in the game's own measure (64 blocks each). */
     private static final float FAR = 3f;
     /** The grass's colours lie this much over the blocks: a man's own shadow is drawn a little over that. */
     private static final double PAINT = 0.008;
+    /** The row of both benches, an offset from the box's corner. */
+    private static final double BENCH = 20.4;
     /** Yards the wave is long, and yards from one to the next. */
     private static final double WAVE_WIDE = 13;
     private static final double WAVE_LONG = 125;
@@ -77,7 +81,11 @@ final class StadiumDress {
     private final Box box;
     private final List<Entity> all = new ArrayList<>();
     private final List<People> people = new ArrayList<>();
-    private final List<ItemDisplay> zones = new ArrayList<>();
+    /** Ten yards each, the end zones first and last. */
+    private final List<ItemDisplay> grass = new ArrayList<>();
+    private final List<ItemDisplay> beside = new ArrayList<>();
+    private final TextDisplay[] names = new TextDisplay[2];
+    private final ItemDisplay[] benches = new ItemDisplay[2];
     private final List<ItemDisplay> ribbons = new ArrayList<>();
     private final List<ItemDisplay> flags = new ArrayList<>();
     private final Viewers shown;
@@ -163,20 +171,31 @@ final class StadiumDress {
         double z0 = box.minZ();
         for (int ten = -1; ten <= 10; ten++) { // ten yards each; the end zones take the hosts' colour
             double x = x0 + StadiumPlan.FIELD[0] + ten * 10 - 50;
-            ItemDisplay e = item(x, y0 + PAINT, z0 + StadiumPlan.FIELD[1], -90f, FootballFigures.stack(FootballPaint.piece(ten, true, LINE, GREEN, LIGHT_GREEN)));
+            ItemDisplay e = item(x, y0 + PAINT, z0 + StadiumPlan.FIELD[1], -90f, null);
             e.setTransformation(whole(new Vector3f(0, 8 / 16f * YARDS, 0), new Vector3f(YARDS)));
-            if (ten < 0 || ten == 10) {
-                zones.add(e);
-            }
+            grass.add(e);
+        }
+        for (int i = 0; i < 2; i++) { // the hosts' name in them, read from the middle of the field; and the two benches on the far side
+            int way = i == 0 ? -1 : 1;
+            names[i] = world.spawn(new Location(world, x0 + StadiumPlan.FIELD[0] + way * 55, y0 + 0.05, z0 + StadiumPlan.FIELD[1], 0f, 0f), TextDisplay.class, e -> {
+                hide(e);
+                e.setLineWidth(10_000);
+                e.setDefaultBackground(false);
+                e.setBackgroundColor(Color.fromARGB(0));
+            });
+            all.add(names[i]);
+            benches[i] = item(x0 + StadiumPlan.FIELD[0] + way * 15, y0, z0 + BENCH, 0f, null);
+            float man = (float) Place.MAN;
+            benches[i].setTransformation(whole(new Vector3f(0, man / 2, 0), new Vector3f(man)));
         }
         // the grass beside it, out to the wall
         double half = 27;
         double near = StadiumPlan.FIELD[1] + half;
         double far = StadiumPlan.FIELD[1] - half;
-        plain(20, 156, near, 80.5, y0, EDGE);
-        plain(20, 156, 16.5, far, y0, EDGE);
-        plain(19.5, 28, far, near, y0, EDGE);
-        plain(148, 156.5, far, near, y0, EDGE);
+        plain(20, 156, near, 80.5, y0);
+        plain(20, 156, 16.5, far, y0);
+        plain(19.5, 28, far, near, y0);
+        plain(148, 156.5, far, near, y0);
         // a ribbon of light between the tiers
         double low = box.minY() + StadiumPlan.SECOND - 2.3;
         ribbons.add(slab(x0 + 88, low, z0 + 8.05, 108, 1.1, 0.06, NOBODY));
@@ -200,8 +219,8 @@ final class StadiumDress {
     private static final float YARDS = FootballFigures.YARDS;
     private static final double[][] FLAGS = {{40, 2.5}, {52, 2.5}, {124, 2.5}, {136, 2.5}, {5.5, 34}, {5.5, 48.5}, {5.5, 63}, {170.5, 34}, {170.5, 48.5}, {170.5, 63}};
 
-    private void plain(double ax, double bx, double az, double bz, double y, int rgb) {
-        slab(box.minX() + (ax + bx) / 2, y + PAINT - 0.01, box.minZ() + (az + bz) / 2, bx - ax, 0.02, bz - az, rgb);
+    private void plain(double ax, double bx, double az, double bz, double y) {
+        beside.add(slab(box.minX() + (ax + bx) / 2, y + PAINT - 0.01, box.minZ() + (az + bz) / 2, bx - ax, 0.02, bz - az, NOBODY));
     }
 
     private ItemDisplay slab(double x, double y, double z, double wide, double high, double deep, int rgb) {
@@ -212,19 +231,23 @@ final class StadiumDress {
 
     private ItemDisplay item(double x, double y, double z, float yaw, ItemStack stack) {
         ItemDisplay made = world.spawn(new Location(world, x, y, z, yaw, 0f), ItemDisplay.class, e -> {
-            e.setVisibleByDefault(false); // first: nobody ever hears of it but those it is shown to
-            tag.accept(e);
-            e.setPersistent(false);
-            e.setBillboard(Display.Billboard.FIXED);
-            e.setBrightness(new Display.Brightness(15, 15));
+            hide(e);
             e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
-            e.setViewRange(FAR);
             if (stack != null) {
                 e.setItemStack(stack);
             }
         });
         all.add(made);
         return made;
+    }
+
+    private void hide(Display e) {
+        e.setVisibleByDefault(false); // first: nobody ever hears of it but those it is shown to
+        tag.accept(e);
+        e.setPersistent(false);
+        e.setBillboard(Display.Billboard.FIXED);
+        e.setBrightness(new Display.Brightness(15, 15));
+        e.setViewRange(FAR);
     }
 
     private static Transformation whole(Vector3f at, Vector3f size) {
@@ -244,19 +267,27 @@ final class StadiumDress {
         all.forEach(Entity::remove);
         all.clear();
         people.clear();
-        zones.clear();
+        grass.clear();
+        beside.clear();
         ribbons.clear();
         flags.clear();
         shown.clear();
         hosts = NOBODY;
         guests = NOBODY;
+        sky = null;
     }
 
     // ---- a game ------------------------------------------------------------------------------------------------------------
 
     /** Nobody plays: no colours, and the seats are empty. */
     void nobody() {
-        colours(NOBODY, NOBODY, 0xF4F4F4, GREEN, GREEN);
+        light(Sky.DAY, 0);
+        colours(NOBODY, NOBODY, 0xF4F4F4);
+        for (int i = 0; i < 2; i++) {
+            names[i].text(Component.empty());
+            benches[i].setItemStack(null);
+        }
+        kits[0] = kits[1] = null;
         for (People p : people) {
             mood(p, Mood.AWAY);
             jump(p, false);
@@ -267,26 +298,69 @@ final class StadiumDress {
     void game(Tableau now) {
         Kit home = now.homeKit;
         Kit away = Kit.home(now.away);
-        colours(home.shirt(), away.shirt(), home.second(), home.shirt(), home.shirt());
+        light(now.sky, home.shirt());
+        colours(home.shirt(), away.shirt(), home.second());
+        kits[0] = now.homeKit;
+        kits[1] = now.awayKit;
+        sitting[0] = sitting[1] = -1;
+        String name = now.home.name().toUpperCase(Locale.ROOT);
+        int ink = Kit.apart(home.second(), home.shirt()) > 200 ? home.second() : Kit.ink(home.shirt());
+        float size = (float) Math.min(6.4 / 7, 44.0 / (name.length() * 6)) * 40;
+        for (int i = 0; i < 2; i++) { // flat on the grass, the tops of its letters toward the end line
+            names[i].text(Component.text(name, TextColor.color(ink)));
+            Quaternionf turn = new Quaternionf().rotateY((float) (i == 0 ? Math.PI / 2 : -Math.PI / 2)).rotateX((float) -Math.PI / 2);
+            names[i].setTransformation(new Transformation(turn.transform(new Vector3f(-0.0125f * size, -0.15f * size, 0)), turn, new Vector3f(size), new Quaternionf()));
+        }
         for (People p : people) {
             p.mood = null;
             mood(p, Mood.SIT);
         }
     }
 
-    private void colours(int home, int away, int second, int zone, int lighter) {
+    private final Kit[] kits = new Kit[2];
+    /** How each bench is just now: 0 they sit, 1 and 2 they jump. */
+    private final int[] sitting = new int[2];
+    private Sky sky;
+    private int zone;
+
+    /** The grass in that light; {@code zone}: the end zones' colour, 0 for none. */
+    private void light(Sky now, int zone) {
+        if (now == sky && zone == this.zone) {
+            return;
+        }
+        sky = now;
+        this.zone = zone;
+        int[] g = now.ground();
+        for (int i = 0; i < grass.size(); i++) {
+            boolean end = (i == 0 || i == grass.size() - 1) && zone != 0;
+            grass.get(i).setItemStack(FootballFigures.stack(FootballPaint.piece(i - 1, true, g[3], end ? zone : g[0], end ? zone : g[1])));
+        }
+        beside.forEach(e -> e.setItemStack(StadiumItems.of(StadiumArt.PLAIN, List.of(), g[2])));
+    }
+
+    private void colours(int home, int away, int second) {
         hosts = home;
         guests = away;
-        for (int i = 0; i < zones.size(); i++) {
-            zones.get(i).setItemStack(FootballFigures.stack(FootballPaint.piece(i == 0 ? -1 : 10, true, LINE, zone, lighter)));
-        }
         ribbons.forEach(e -> e.setItemStack(StadiumItems.of(StadiumArt.PLAIN, List.of(), home)));
         flags.forEach(e -> e.setItemStack(StadiumItems.of(StadiumArt.FLAG, List.of(), home, second)));
+    }
+
+    /** Both teams' men on their benches: they jump when theirs score. */
+    private void bench(int i, boolean cheers) {
+        int now = cheers ? 1 + (beat / 3 + i) % 2 : 0;
+        if (kits[i] != null && sitting[i] != now) {
+            sitting[i] = now;
+            Kit k = kits[i];
+            benches[i].setItemStack(FootballFigures.stack(FootballFigures.figure(FootballFigures.BENCH, List.of(String.valueOf(now)), k.shirt(), k.trousers(), k.second(), k.helmet(), k.stripe())));
+        }
     }
 
     /** Every second tick. */
     void draw(Tableau now) {
         beat++;
+        light(now.sky, now.homeKit.shirt());
+        bench(0, now.homeCheers && !now.empty);
+        bench(1, now.awayCheers && !now.empty);
         for (int i = 0; i < people.size(); i++) {
             People p = people.get(i);
             boolean wave = !Double.isNaN(now.wave) && floorMod(now.wave - p.at.along, WAVE_LONG) < WAVE_WIDE;

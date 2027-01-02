@@ -47,18 +47,20 @@ import java.util.Map;
  *                       Mini World (from the drink; it ends as they leave it, or after the bar's 20 seconds outside)
  * @param remote         whoever may use the Parlor's football has its remote in the bar while in there
  * @param remoteDays     how many days a finished game keeps its button on it
+ * @param stadium        the football on the Parlor's bar takes whoever may use the football to a seat in a stadium, where the
+ *                       game that is on is played full size; {@code stadiumOrigin} its corner
  */
 public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMinutes, boolean partyAfter,
                                 boolean raceNightAfter, boolean golfAfter, boolean soloFirst, boolean soloAfter,
                                 int firstSeconds, boolean boards, boolean arcadeRoom, List<String> arcadeGames,
                                 boolean trophyRoom, boolean secretRoom, boolean parlor, int miniDrinkSeconds,
-                                boolean remote, int remoteDays) {
+                                boolean remote, int remoteDays, boolean stadium, List<Integer> stadiumOrigin) {
 
     /** The leaves under {@code games.clubhouse}, in config order. */
     public static final List<String> KEYS = List.of("enabled", "origin", "max_minutes", "party_after",
             "race_night_after", "golf_after", "solo_first", "solo_after", "first_seconds", "boards",
             "arcade_room.enabled", "arcade_room.games", "trophy_room.enabled", "trophy_room.mini_drink_seconds",
-            "secret_room.enabled", "parlor.enabled", "parlor.remote", "parlor.remote_days");
+            "secret_room.enabled", "parlor.enabled", "parlor.remote", "parlor.remote_days", "parlor.stadium", "parlor.stadium_origin");
     /** How old a finished football game may be and still have a button on the Parlor's remote (days), shipped. */
     public static final int REMOTE_DAYS = 8;
     /** 0.61.0: the tiny drink's longest in the Mini World (s), shipped, and its range. */
@@ -81,7 +83,7 @@ public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMi
                              int firstSeconds, boolean boards, boolean arcadeRoom, List<String> arcadeGames,
                              boolean trophyRoom, boolean secretRoom, boolean parlor, int miniDrinkSeconds) {
         this(enabled, origin, maxMinutes, partyAfter, raceNightAfter, golfAfter, soloFirst, soloAfter, firstSeconds,
-                boards, arcadeRoom, arcadeGames, trophyRoom, secretRoom, parlor, miniDrinkSeconds, true, REMOTE_DAYS);
+                boards, arcadeRoom, arcadeGames, trophyRoom, secretRoom, parlor, miniDrinkSeconds, true, REMOTE_DAYS, true, STADIUM_ORIGIN);
     }
 
     /**
@@ -112,6 +114,15 @@ public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMi
     public static final int HIGH_Y = ClubhousePlanner.HIGH_Y;
     /** Plan 19: its height with the trophy hall's dome ({@link #domeBox}); without those rows the hall has a low ceiling. */
     public static final int DOME_Y = ClubhousePlanner.DOME_Y;
+    /** The stadium's shipped corner: hundreds of blocks from everything else there is, so nobody ever sees it from anywhere. */
+    public static final List<Integer> STADIUM_ORIGIN = List.of(8960, 112, 8544);
+
+    /** The stadium's box ({@link StadiumPlan}), claimed on its own. */
+    public Box stadiumBox() {
+        return Box.sized(stadiumOrigin.get(0), stadiumOrigin.get(1), stadiumOrigin.get(2), StadiumPlan.SIZE_X, StadiumPlan.SIZE_Y,
+                StadiumPlan.SIZE_Z);
+    }
+
     /** The box's depth before plan 13 (the main room and a 16-row wing). */
     public static final int OLD_SIZE_Z = ClubhousePlanner.MAIN_Z + ClubhousePlanner.OLD_ANNEX_Z;
 
@@ -126,6 +137,7 @@ public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMi
     public ClubhouseSettings {
         origin = List.copyOf(origin == null ? ORIGIN : origin);
         arcadeGames = List.copyOf(arcadeGames == null ? KID_GAMES : arcadeGames);
+        stadiumOrigin = List.copyOf(stadiumOrigin == null ? STADIUM_ORIGIN : stadiumOrigin);
     }
 
     /** 0.38.2's six settings, with 0.38.3's at their shipped values (the tests that build a room use it). */
@@ -148,7 +160,7 @@ public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMi
         // parlor the Arcade Room's
         return new ClubhouseSettings(enabled, origin, maxMinutes, partyAfter, raceNightAfter, golfAfter, soloFirst,
                 soloAfter, firstSeconds, boards, arcade, arcadeGames, trophy, trophy && secretRoom, arcade && parlor,
-                miniDrinkSeconds, remote, remoteDays);
+                miniDrinkSeconds, remote, remoteDays, stadium, stadiumOrigin);
     }
 
     /** {@code max_minutes} until 0.85.0. It sent the owner home in the middle of a football game. */
@@ -210,9 +222,15 @@ public record ClubhouseSettings(boolean enabled, List<Integer> origin, int maxMi
         boolean parlor = k.child("parlor").bool("enabled", d.parlor());
         boolean remote = k.child("parlor").bool("remote", d.remote());
         int remoteDays = k.child("parlor").whole("remote_days", d.remoteDays(), 1, 21);
+        GamesConfig.Node there = k.child("parlor");
+        List<Integer> stadiumOrigin = there.intList("stadium_origin", d.stadiumOrigin(), -Regions.MAX_XZ, Regions.MAX_XZ, 3);
+        if (stadiumOrigin != d.stadiumOrigin()) {
+            stadiumOrigin = List.of(Math.floorDiv(stadiumOrigin.get(0), 16) * 16, (int) there.clamp("stadium_origin", stadiumOrigin.get(1),
+                    Regions.MIN_Y, Regions.MAX_Y - StadiumPlan.SIZE_Y + 1, false), Math.floorDiv(stadiumOrigin.get(2), 16) * 16);
+        }
         return new ClubhouseSettings(enabled, origin, maxMinutes, partyAfter, raceNightAfter, golfAfter, soloFirst,
                 soloAfter, firstSeconds, boards, arcadeRoom, arcadeGames, trophyRoom, secretRoom, parlor, miniDrink,
-                remote, remoteDays);
+                remote, remoteDays, k.child("parlor").bool("stadium", d.stadium()), stadiumOrigin);
     }
 
     /**

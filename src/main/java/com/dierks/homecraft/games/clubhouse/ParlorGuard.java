@@ -40,17 +40,18 @@ final class ParlorGuard {
 
         boolean walled(Player p);
 
-        static Where of(ClubhouseRoom room) {
+        /** The Parlor and the stadium one goes to from it ({@link Stadium}): as secret the one as the other. */
+        static Where of(ClubhouseRoom room, Predicate<Player> stadium) {
             return new Where() {
                 @Override
                 public boolean in(Player p) {
                     // (the owner's own arrival spot counts a few blocks round it; the walls HCM built, all of the room)
-                    return walled(p) || room.inParlor(p.getWorld().getName(), p.getX(), p.getY(), p.getZ());
+                    return walled(p) || stadium.test(p) || room.inParlor(p.getWorld().getName(), p.getX(), p.getY(), p.getZ());
                 }
 
                 @Override
                 public boolean walled(Player p) {
-                    return room.inParlorWalls(p.getWorld().getName(), p.getX(), p.getY(), p.getZ());
+                    return stadium.test(p) || room.inParlorWalls(p.getWorld().getName(), p.getX(), p.getY(), p.getZ());
                 }
             };
         }

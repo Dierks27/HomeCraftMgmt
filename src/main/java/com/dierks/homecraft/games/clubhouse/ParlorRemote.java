@@ -80,7 +80,13 @@ final class ParlorRemote implements Remote {
     /** Whether he has it in the bar now. */
     boolean has(Player p) {
         ClubhouseRoom r = club.liveRoom();
-        return club.settings().remote() && r != null && r.open() && r.videoWall() != null && inside(r, p) && ParlorFootball.may(p);
+        return club.settings().remote() && r != null && r.open() && r.videoWall() != null && (inside(r, p) || football.stadium().in(p)) && ParlorFootball.may(p);
+    }
+
+    /** Is he within the Parlor's own walls? */
+    boolean inParlor(Player p) {
+        ClubhouseRoom r = club.liveRoom();
+        return r != null && inside(r, p);
     }
 
     private static boolean inside(ClubhouseRoom r, Player p) {
@@ -376,6 +382,22 @@ final class ParlorRemote implements Remote {
         boolean seen = missed > 0 && (firstMissed.isEmpty() ? tv.seeMissed() : tv.from(firstMissed));
         missed = seen ? 0 : missed; // he sees them now: the button has done its work
         return seen;
+    }
+
+    @Override
+    public Way way(Player p) {
+        Stadium s = football.stadium();
+        return s.in(p) ? Way.BACK : s.ready() && inParlor(p) ? Way.THERE : Way.NONE;
+    }
+
+    @Override
+    public void travel(Player p) {
+        switch (way(p)) {
+            case THERE -> football.stadium().go(p);
+            case BACK -> football.stadium().back(p);
+            case NONE -> {
+            }
+        }
     }
 
     @Override

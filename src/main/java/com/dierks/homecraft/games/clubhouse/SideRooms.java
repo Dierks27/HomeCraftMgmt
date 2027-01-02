@@ -813,6 +813,8 @@ final class SideRooms {
                 club.moveTo(p, room.parlorReturn());
                 club.parlorLeft(p.getUniqueId());
             }
+            case Stadium.TAP_GO -> club.football().stadium().tapped(p);
+            case Stadium.TAP_BACK -> club.football().stadium().back(p);
             case RaceShow.KID_TAP -> {
                 // plan 11, the Arcade Room's race table: a chime and sparkles, then the racers' screen through
                 // /hcm play's own entry point and gate (a free skill game: never the games of chance's gate)
@@ -873,8 +875,13 @@ final class SideRooms {
      * there goes to them alone); plan 20: nobody else may be in there ({@link ParlorGuard}).
      */
     private void parlorGuests(ClubhouseRoom room, World w) {
-        club.games().parlorGuests(club.parlorGuard().second(w.getPlayers(), ParlorGuard.Where.of(room),
-                club::outOfParlor));
+        java.util.function.Predicate<Player> stadium = p -> club.football() != null && club.football().stadium().in(p);
+        List<UUID> in = club.parlorGuard().second(w.getPlayers(), ParlorGuard.Where.of(room, stadium), club::outOfParlor);
+        in.removeIf(id -> { // in the stands nobody plays a game of chance
+            Player p = org.bukkit.Bukkit.getPlayer(id);
+            return p != null && stadium.test(p);
+        });
+        club.games().parlorGuests(in);
         if (room.parlorStar() != null && ++keysAt % ParlorKeys.EVERY == 0) {
             for (String name : ParlorKeys.tell(org.bukkit.Bukkit.getOnlinePlayers(), id -> keysTold(room, id), id -> {
                 keysTold.add(id);

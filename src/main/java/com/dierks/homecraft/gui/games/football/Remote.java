@@ -54,6 +54,17 @@ public interface Remote {
     /** To those scores. */
     boolean seeMissed();
 
+    /** To the stadium or back from it, or neither. */
+    enum Way { NONE, THERE, BACK }
+
+    default Way way(Player p) {
+        return Way.NONE;
+    }
+
+    /** That way. */
+    default void travel(Player p) {
+    }
+
     Knobs knobs();
 
     /** @param how from how it is set at this moment: somebody else may have a remote too */

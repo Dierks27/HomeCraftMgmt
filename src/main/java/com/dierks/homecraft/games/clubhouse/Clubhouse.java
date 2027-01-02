@@ -190,6 +190,8 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     private ClubSizes sizes;
     private MouseWays mice;
     private MouseTownRoom town;
+    /** The box of the stadium one goes to from the Parlor's bar. */
+    private StadiumRoom stadiumRoom;
     private ClubHides townHides;
     /** 0.59.0: the Party Room's trampoline, Mini World and maze prize, and the Arcade Room's moving balls. */
     private PartyRoom party;
@@ -459,6 +461,9 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (town != null) {
             out.add(town.statusLine()); // plan 20
         }
+        if (stadiumRoom != null && settings().stadium()) {
+            out.add(stadiumRoom.statusLine());
+        }
         return out;
     }
 
@@ -518,6 +523,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         watch = new WatchLive(this, new WatchVisibility(WatchLive.viewers(plugin())));
         room = newRoom();
         town = newTown();
+        stadiumRoom = newStadium();
         GenRegionGuard.register(g, this, () -> (world, x, y, z) -> guardedAt(world, x, y, z), log());
         guardEdits(g);
         g.on(this, EntityDamageByEntityEvent.class, EventPriority.LOWEST, false, e -> {
@@ -542,8 +548,8 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         // plan 20: no teleport leads into the Game Parlor but for a player with both its permissions
         g.on(this, org.bukkit.event.player.PlayerTeleportEvent.class, EventPriority.HIGH, true, e -> {
             org.bukkit.Location to = e.getTo();
-            if (to.getWorld() != null && ParlorGuard.keptOut(room, e.getPlayer(), to.getWorld().getName(), to.getX(),
-                    to.getY(), to.getZ())) {
+            if (to.getWorld() != null && (ParlorGuard.keptOut(room, e.getPlayer(), to.getWorld().getName(), to.getX(),
+                    to.getY(), to.getZ()) || inStadium(to.getWorld().getName(), to.getX(), to.getY(), to.getZ()) && !ParlorGuard.may(e.getPlayer()))) {
                 e.setCancelled(true);
             }
         });
@@ -750,27 +756,59 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         return t;
     }
 
-    /** {@code rebuild confirm} said so: Mouse Town is claimed, built and checked again too. */
+    private StadiumRoom newStadium() {
+        StadiumRoom r = new StadiumRoom(host, settings(), () -> town == null || town.settled() || !MouseTownRoom.wanted(room));
+        r.visitors(visits::in);
+        return r;
+    }
+
+    StadiumRoom stadiumRoom() {
+        return stadiumRoom;
+    }
+
+    /** Is that spot in the stadium? */
+    boolean inStadium(String world, double x, double y, double z) {
+        return football != null && football.stadium().in(world, x, y, z);
+    }
+
+    /** {@code rebuild confirm} said so: Mouse Town and the stadium are claimed, built and checked again too. */
     void townAgain() {
         if (town != null) {
             town.again();
+        }
+        if (stadiumRoom != null) {
+            stadiumRoom.again();
         }
     }
 
     /** What {@code rebuild} does to the box under the house, for whoever is about to say {@code confirm}. */
     List<String> townWarning() {
-        return town == null ? List.of() : List.of(town.rebuildLine());
+        List<String> out = new ArrayList<>();
+        if (town != null) {
+            out.add(town.rebuildLine());
+        }
+        if (stadiumRoom != null && settings().stadium()) {
+            out.add(stadiumRoom.rebuildLine());
+        }
+        return out;
     }
 
     /**
-     * Mouse Town's box while its blocks are HCM's, for the other games' areas to keep clear of (none before it was ever
+     * Mouse Town's box and the stadium's while their blocks are HCM's, for the other games' areas to keep clear of (none before it was ever
      * built: an area that is there first is never closed by it).
      */
     public static List<com.dierks.homecraft.games.gen.engine.Regions.Extra> townExtra(GamesService games) {
         try {
-            if (games != null && games.game(SPEC.id()) instanceof Clubhouse c && c.town != null && c.town.held() != null) {
-                return List.of(new com.dierks.homecraft.games.gen.engine.Regions.Extra(ClubhouseRegions.TOWN, c.town.held()));
+            List<com.dierks.homecraft.games.gen.engine.Regions.Extra> out = new ArrayList<>();
+            if (games != null && games.game(SPEC.id()) instanceof Clubhouse c) {
+                if (c.town != null && c.town.held() != null) {
+                    out.add(new com.dierks.homecraft.games.gen.engine.Regions.Extra(ClubhouseRegions.TOWN, c.town.held()));
+                }
+                if (c.stadiumRoom != null && c.stadiumRoom.held() != null) {
+                    out.add(new com.dierks.homecraft.games.gen.engine.Regions.Extra(ClubhouseRegions.STADIUM, c.stadiumRoom.held()));
+                }
             }
+            return out;
         } catch (RuntimeException | LinkageError e) {
             // nothing to keep apart from
         }
@@ -877,6 +915,9 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (town != null) {
             town.stop();
             town = null;
+        }
+        if (stadiumRoom != null) {
+            stadiumRoom.stop();
         }
         if (ballPit != null) {
             ballPit.clear();
@@ -1033,6 +1074,11 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
             case ParlorRemote.ACTION -> {
                 if (football != null) {
                     football.remote().open(player);
+                }
+            }
+            case Stadium.ACTION -> {
+                if (football != null) {
+                    football.stadium().back(player);
                 }
             }
             default -> {
@@ -1322,6 +1368,9 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (boards != null) {
             boards.gone(id);
         }
+        if (football != null) {
+            football.stadium().gone(id, p); // his own light and weather again
+        }
         parlorGuard.left(id); // its name-tag team before the no-push team, as Hide and Seek's
         if (visits.leave(id) != null) {
             noPushOff(id, p);
@@ -1355,6 +1404,9 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         }
         if (town != null) {
             town.tick();
+        }
+        if (stadiumRoom != null) {
+            stadiumRoom.tick();
         }
         if (sizes != null && r != null) { // plan 20: everybody's size, then the small ones' ways
             List<com.dierks.homecraft.games.gen.api.Box> small = new ArrayList<>(2);
@@ -1397,7 +1449,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         for (ClubVisits.Visit v : visits.all()) {
             Player p = online(v.id());
             String had = kits.get(v.id());
-            if (p != null && had != null && had.contains(REMOTE_SIG) != football.remote().has(p)) {
+            if (p != null && had != null && (had.contains(REMOTE_SIG) != football.remote().has(p) || had.contains(STADIUM_SIG) != football.stadium().in(p))) {
                 giveKit(p);
             }
         }
@@ -1405,6 +1457,8 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
 
     /** In a kit's signature: the remote is in it. */
     private static final String REMOTE_SIG = "|tv";
+    /** And the stool that takes him back to the bar. */
+    private static final String STADIUM_SIG = "|stadium";
 
     /** 0.62.0: the real players visiting now (online). */
     private List<Player> visitorsHere() {
@@ -1444,6 +1498,10 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (town != null) {
             town.second(r);
             r.under(town() == null ? null : MouseTown.inside(town().box()));
+        }
+        if (stadiumRoom != null) {
+            stadiumRoom.second(r);
+            r.beyond(stadiumRoom.open() ? stadiumRoom.box() : null);
         }
         long now = now();
         if (!r.open()) {
@@ -1706,7 +1764,11 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (town != null) {
             town.stop(); // the new house's town lies under the new house
         }
+        if (stadiumRoom != null) {
+            stadiumRoom.stop();
+        }
         town = newTown();
+        stadiumRoom = newStadium();
         room = newRoom();
         room.start();
         return true;
@@ -1754,6 +1816,9 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (together != null && together.busy(id)) {
             return true; // 0.68.0: a group's game on its way (the countdown, the gathering) is not sitting idle
         }
+        if (football != null && online(id) != null && football.stadium().in(online(id))) {
+            return true; // nor in the stands
+        }
         if (games().inParlor(id)) {
             return true; // 0.85.1: a football game takes three hours, and nobody in there is ever sent home for sitting
         }
@@ -1795,6 +1860,8 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         boolean remote = football != null && football.remote().has(p);
         boolean had = kits.getOrDefault(id, "").contains(REMOTE_SIG);
         sig += remote ? REMOTE_SIG : "";
+        boolean away = football != null && football.stadium().in(p);
+        sig += away ? STADIUM_SIG : "";
         if (sig.equals(kits.get(id)) || !inOurSession(p)) {
             return;
         }
@@ -1837,6 +1904,10 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         int at = remote ? ParlorRemote.slot(party, next != null, call != null || live != null) : -1;
         if (at >= 0) {
             KitItems.put(inv, at, football.remote().item(p));
+        }
+        if (away) { // in the first slot that is free
+            int seat = at != 4 && call == null && live == null ? 4 : next == null ? 3 : at != 5 ? 5 : 2;
+            KitItems.put(inv, seat, football.stadium().item(p));
         }
         // it comes into the hand as he walks in; whatever else changes in there, the hand stays where it is
         inv.setHeldItemSlot(next != null ? 3 : at < 0 ? 2 : had ? held : at);
@@ -2584,7 +2655,7 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
     private boolean guardedAt(String world, int x, int y, int z) {
         ClubhouseRoom r = room;
         return r != null && r.guarded() && world != null && world.equalsIgnoreCase(r.world()) && r.box().contains(x, y, z)
-                || town != null && town.guards(world, x, y, z);
+                || town != null && town.guards(world, x, y, z) || stadiumRoom != null && stadiumRoom.guards(world, x, y, z);
     }
 
     /**
@@ -2611,8 +2682,9 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
 
     private void refuseEdit(Cancellable e, Player player, Block block) {
         ClubhouseRoom r = room;
-        boolean below = block != null && town != null && town.guards(block.getWorld().getName(), block.getX(), block.getY(),
-                block.getZ()); // Mouse Town is always HCM's own, whatever is done to the house
+        boolean below = block != null && (town != null && town.guards(block.getWorld().getName(), block.getX(), block.getY(), block.getZ())
+                || stadiumRoom != null && stadiumRoom.guards(block.getWorld().getName(), block.getX(), block.getY(), block.getZ()));
+        // Mouse Town and the stadium are always HCM's own, whatever is done to the house
         if (block == null || r == null || !below && (!r.refuses(player != null && player.hasPermission("hcm.games.admin"))
                 || !block.getWorld().getName().equalsIgnoreCase(r.world())
                 || !r.box().contains(block.getX(), block.getY(), block.getZ()))) {

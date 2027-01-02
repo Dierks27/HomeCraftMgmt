@@ -409,6 +409,14 @@ public final class RemoteArt {
             football(p, 19, 36, 30, 17);
         }));
         FIXED.put("live", label("GO LIVE", RED, p -> p.fill(dot(24, 33, 9), 0xFFFFFF)));
+        // to the stadium, and back to the bar
+        FIXED.put("stadium", round(0x4E9E46, (p, ink) -> {
+            p.fill(Paint.ellipse(C, 40, 25, 15), 0x8A929C).fill(Paint.ellipse(C, 41, 20, 10.5), 0xC3C9D0).fill(Paint.ellipse(C, 43, 15, 7), 0x2F7A33)
+                    .fill(Paint.rect(33, 36, 35, 50), WHITE).fill(Paint.rect(26, 37, 27.5, 49), WHITE).fill(Paint.rect(40.5, 37, 42, 49), WHITE);
+            football(p, 21, 10, 26, 16);
+        }));
+        FIXED.put("bar", round(0xC98A3A, (p, ink) -> p.fill(Paint.round(18, 20, 50, 28, 4), 0xB21E2B).fill(Paint.rect(20, 28, 48, 31), GOLD)
+                .fill(Paint.poly(23, 31, 27, 31, 23, 54, 19, 54).or(Paint.poly(41, 31, 45, 31, 49, 54, 45, 54)), 0x4A2E1A).fill(Paint.rect(22, 42, 46, 45), 0x4A2E1A)));
         // Hank
         for (boolean on : new boolean[]{true, false}) {
             int face = on ? 0x8BD48A : CREAM;

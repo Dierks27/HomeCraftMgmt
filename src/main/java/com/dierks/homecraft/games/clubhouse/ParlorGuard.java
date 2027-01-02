@@ -46,7 +46,7 @@ final class ParlorGuard {
                 @Override
                 public boolean in(Player p) {
                     // (the owner's own arrival spot counts a few blocks round it; the walls HCM built, all of the room)
-                    return walled(p) || stadium.test(p) || room.inParlor(p.getWorld().getName(), p.getX(), p.getY(), p.getZ());
+                    return walled(p) || room.inParlor(p.getWorld().getName(), p.getX(), p.getY(), p.getZ());
                 }
 
                 @Override

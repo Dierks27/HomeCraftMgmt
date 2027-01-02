@@ -226,6 +226,100 @@ class FootballTvTest {
         assertEquals("2", told());
     }
 
+    /** A stage beside the big screen: writes down what becomes of it. */
+    private static final class Table implements Beside {
+        Collection<Player> now = List.of();
+        int drawn;
+        int cuts;
+        int downs;
+        boolean breaks;
+
+        @Override
+        public Collection<? extends Player> watching() {
+            return now;
+        }
+
+        @Override
+        public void draw(Picture picture, int glide) {
+            if (breaks) {
+                throw new IllegalStateException("the table falls over");
+            }
+            drawn++;
+            cuts += glide == 0 ? 1 : 0;
+        }
+
+        @Override
+        public void down() {
+            downs++;
+        }
+    }
+
+    private static final FootballTv.Stages WALL_ONLY = new FootballTv.Stages() {
+        @Override
+        public Screen make() {
+            throw new AssertionError("nobody is before the big screen");
+        }
+
+        @Override
+        public TvStage.Wall wall() {
+            return NOTHING.wall();
+        }
+    };
+
+    @Test
+    void anotherStageKeepsTheGameGoingWithNobodyBeforeTheScreen() {
+        Table table = new Table();
+        tv.beside(table);
+        tv.show(ID, 5, "", said::add);
+        aWhile(5);
+        assertEquals(0, table.drawn, "nobody looks at it");
+        told();
+        table.now = List.of(DAD);
+        for (int i = 0; i < 60; i++) {
+            tv.tick(List.of(), WALL_ONLY);
+        }
+        assertTrue(tv.running());
+        assertTrue(table.drawn >= 29 && table.cuts <= 2, table.drawn + " " + table.cuts);
+        assertEquals("1", told(), "and it is heard");
+        watched(10); // he walks to the big screen, and looks at both
+        assertEquals("", told(), "the play does not begin anew for that");
+        table.now = List.of();
+        int drawn = table.drawn;
+        table.downs = 0;
+        watched(10);
+        assertEquals(drawn, table.drawn);
+        assertTrue(table.downs > 0, "nobody looks: it is taken down");
+        tv.tick(List.of(), () -> null);
+        assertEquals("s", told());
+        table.now = List.of(DAD);
+        tv.stop();
+        assertTrue(table.downs > 0);
+        assertFalse(tv.running());
+    }
+
+    @Test
+    void aStageThatFailsLeavesTheGameOn() {
+        Table table = new Table();
+        Table other = new Table();
+        tv.beside(table);
+        tv.beside(other);
+        Logger.getLogger("football test").setLevel(Level.OFF);
+        table.breaks = true;
+        table.now = other.now = List.of(DAD);
+        tv.show(ID, 5, "", said::add);
+        aWhile(5);
+        told();
+        watched(100);
+        assertTrue(other.drawn > 40, "the other one goes on");
+        assertTrue(table.downs > 0);
+        assertEquals("", told().replaceAll("[12]", ""));
+        table.breaks = false;
+        watched(100);
+        assertEquals(0, table.drawn, "it is left alone for a while");
+        watched(FootballTv.RESTS);
+        assertTrue(table.drawn > 0, "and then tried again");
+    }
+
     /** Somebody takes the screen away again and again: the play does not begin anew each time, it goes on. */
     @Test
     void aLostScreenComesBackWhereThePlayWas() {

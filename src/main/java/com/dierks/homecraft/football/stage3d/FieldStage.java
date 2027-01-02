@@ -38,21 +38,13 @@ public final class FieldStage implements Stage3d {
     private static final class Up {
         Prop prop;
         Display entity;
-        boolean on;
-        int which;
-        Object look;
-        double x = Double.NaN;
-        double y;
-        double z;
-        final Quaternionf turn = new Quaternionf();
-        double sx;
-        double sy;
-        double sz;
+        final Seen seen = new Seen();
     }
 
-    /** Less than this nobody sees move, yards; and of a turn, 1 minus the cosine of half of it. */
-    private static final double STILL = 0.02;
-    private static final double SAME_WAY = 5e-5;
+    /** A way shorter than this nobody sees, blocks: a hair on the table, two fingers in the stadium. */
+    static double still(Place place) {
+        return place.yard() < 0.5 ? 0.0025 : 0.02;
+    }
 
     private final Plugin plugin;
     private final Consumer<Entity> tag;
@@ -162,16 +154,12 @@ public final class FieldStage implements Stage3d {
     }
 
     private void draw(Prop p, Up u, int glide) {
-        if (!p.on) {
-            if (u.on) {
-                u.on = false;
-                u.entity.setViewRange(0f);
-            }
+        int what = u.seen.next(p, glide, still(place));
+        if ((what & Seen.GONE) != 0) {
+            u.entity.setViewRange(0f);
             return;
         }
-        Object look = p.written ? p.words : p.figure;
-        if (look != u.look) {
-            u.look = look;
+        if ((what & Seen.LOOK) != 0) {
             switch (u.entity) {
                 case ItemDisplay e -> e.setItemStack(FootballFigures.stack(p.figure));
                 case TextDisplay e -> {
@@ -183,46 +171,24 @@ public final class FieldStage implements Stage3d {
                 }
             }
         }
-        boolean jump = glide <= 0 || !u.on || u.which != p.which;
-        double still = STILL * place.yard();
-        if (jump || moved(p, u, still)) {
-            boolean late = jump && glide > 0;
-            double x = p.x + (late ? p.lateX : 0);
-            double y = p.y + (late ? p.lateY : 0);
-            double z = p.z + (late ? p.lateZ : 0);
+        if ((what & Seen.MOVED) != 0) {
+            int takes = (what & Seen.JUMPS) != 0 ? 0 : glide;
+            Seen at = u.seen;
             if (p.written && p.words.turns()) { // letters that turn to whoever looks turn round the spot they stand on
-                u.entity.setTeleportDuration(jump ? 0 : glide);
-                u.entity.teleport(new Location(world, place.x() + x, place.y() + y, place.z() + z, 0f, 0f));
-                if (jump) {
+                u.entity.setTeleportDuration(takes);
+                u.entity.teleport(new Location(world, place.x() + at.x, place.y() + at.y, place.z() + at.z, 0f, 0f));
+                if (takes == 0) {
                     u.entity.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f((float) p.sx), new Quaternionf()));
                 }
             } else {
-                u.entity.setInterpolationDuration(jump ? 0 : glide);
+                u.entity.setInterpolationDuration(takes);
                 u.entity.setInterpolationDelay(0);
-                u.entity.setTransformation(transformation(p, x, y, z));
+                u.entity.setTransformation(transformation(p, at.x, at.y, at.z));
             }
-            u.x = x;
-            u.y = y;
-            u.z = z;
-            u.turn.set(p.turn);
-            u.sx = p.sx;
-            u.sy = p.sy;
-            u.sz = p.sz;
         }
-        u.which = p.which;
-        if (!u.on) {
-            u.on = true;
+        if ((what & Seen.COMES) != 0) {
             u.entity.setViewRange(place.yard() < 0.5 ? 1f : 4f);
         }
-    }
-
-    static boolean moved(Prop p, double x, double y, double z, Quaternionf turn, double sx, double sy, double sz, double still) {
-        return Math.abs(p.x - x) > still || Math.abs(p.y - y) > still || Math.abs(p.z - z) > still || 1 - Math.abs(p.turn.dot(turn)) > SAME_WAY
-                || Math.abs(p.sx - sx) > 0.01 * sx || Math.abs(p.sy - sy) > 0.01 * sy || Math.abs(p.sz - sz) > 0.01 * sz;
-    }
-
-    private static boolean moved(Prop p, Up u, double still) {
-        return moved(p, u.x, u.y, u.z, u.turn, u.sx, u.sy, u.sz, still);
     }
 
     /** Where it is in the display's own measures. */

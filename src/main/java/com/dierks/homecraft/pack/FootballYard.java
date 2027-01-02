@@ -301,7 +301,7 @@ final class FootballYard {
         String table = FootballMesh.one(f.model("table", m));
         // and for a room that has no table there: all of it, down to the floor
         m = new FootballMesh(sheet, false);
-        slab(m, -x, -0.5, -z, x, -0.02, z, wood);
+        m.solid(Turn.NONE, new double[]{-z * B, -0.5 * B, -x * B}, new double[]{z * B, -0.02 * B, x * B}, 2, wood, -1, "ewns");
         f.item(FootballFigures.TABLE, FootballMesh.pick(0, Map.of("whole", FootballMesh.all(List.of(table, FootballMesh.one(f.model("table_legs", m))))), table));
     }
 

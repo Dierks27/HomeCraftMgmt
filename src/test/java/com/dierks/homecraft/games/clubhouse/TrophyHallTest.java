@@ -34,7 +34,7 @@ class TrophyHallTest {
             CORNER.minZ()), 30, true, true, true);
     private static final Box DOME = S.domeBox();
     /** The whole room with the dome, pinned. */
-    static final String DOME_HASH = "3e337c0cfaca";
+    static final String DOME_HASH = "5aa86192ea04";
 
     private record Room(String name, ClubhouseSite site, Map<Long, String> b, TrophyHall.Form form) {
         static Room of(String name, Box box) {
@@ -119,7 +119,7 @@ class TrophyHallTest {
     @Test
     void onlyTheHallItselfChanged() {
         assertEquals(DOME_HASH, ROOMS.get(0).site().plan().hash(), "pinned: a change is a decision");
-        assertEquals(21, ClubhousePlanner.ALGO);
+        assertEquals(22, ClubhousePlanner.ALGO);
         assertEquals(HALL_HASH, hall(ROOMS.get(0)), "the hall with its dome");
         assertEquals(LOW_CEILING_HASH, hall(ROOMS.get(1)), "the hall under its low ceiling");
         assertEquals(PLAN_19_HASH, hall(ROOMS.get(0), Plan19Hall.blocks(ROOMS.get(0).site().plan(), DOME)), "plan 19's");

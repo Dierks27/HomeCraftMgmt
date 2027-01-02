@@ -51,6 +51,10 @@ class CastleRoomsTest {
             keys.add(RoyalBall.DANCER + i);
         }
         keys.add(RoyalBall.FLOOR);
+        keys.addAll(List.of(AnimalShow.THEATRE, AnimalShow.THEATRE, AnimalShow.THEATRE));
+        for (int i = 0; i < Troupe.ALL; i++) {
+            keys.add(AnimalShow.DANCER + i);
+        }
         for (CastleActivity a : CastleActivity.values()) {
             for (int i = 0; i < 2 * LevelStand.PLAY; i++) { // the animals, and "play this one" over them
                 keys.add("level." + a.id() + ":" + i);

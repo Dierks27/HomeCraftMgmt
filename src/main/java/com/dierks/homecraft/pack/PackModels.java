@@ -171,6 +171,7 @@ public final class PackModels {
         out.putAll(DressArt.files(owners, repainted)); // dress-up and the unicorn
         out.putAll(PlayArt.files(owners, repainted)); // 0.68.1
         out.putAll(CastleArt.files(owners, repainted)); // Rosebell Castle
+        out.putAll(CastleSound.files(repainted)); // and who claps there
         out.putAll(PeopleArt.files(owners, repainted)); // Santa, Lady Thimble and the others
         out.putAll(FootballArt.files(repainted)); // the letters of the Parlor's big screen
         out.putAll(FootballSound.files(repainted)); // and what is to be heard there

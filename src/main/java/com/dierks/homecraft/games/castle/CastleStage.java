@@ -2,6 +2,7 @@ package com.dierks.homecraft.games.castle;
 
 import com.dierks.homecraft.games.castle.CastleSite.Cell;
 import com.dierks.homecraft.games.castle.CastleSite.Spot;
+import com.dierks.homecraft.wand.DanceFigure;
 import org.bukkit.DyeColor;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -133,6 +134,24 @@ interface CastleStage {
 
     /** A display's size and place about itself change to {@code now}'s, in {@code ticks}. */
     void reshape(UUID id, Shown now, int ticks);
+
+    /**
+     * Whether whoever sees this animal or person is told in this tick where it has got to. They are told only every third
+     * tick, and walk it there in three even steps: what is to go along with it without swimming behind is moved in this very
+     * tick, in three ticks ({@link CastleFigures.Figure#swift}).
+     */
+    boolean told(UUID id);
+
+    /** A gesture of the animal's own kind (it sits, it gets up on its hind legs) begins, goes on (said every tick), ends. */
+    enum Gesture {
+        BEGINS, GOES_ON, ENDS
+    }
+
+    /** An animal leaves the ground: a rabbit's legs only hop when they are told to, every other's go by themselves. */
+    void spring(UUID id);
+
+    /** {@code act} on an animal that can; nothing on any other. */
+    void gesture(UUID id, DanceFigure.Act act, Gesture how);
 
     /** What a person has on and whose face they have, now. */
     void dress(UUID id, Body now);

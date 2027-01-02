@@ -44,6 +44,12 @@ final class FakeStage implements CastleStage, CastleScreens {
     record Heard(String what, Spot at) {
     }
 
+    /** A sound, when, how loud and how high: what one would hear. */
+    record Sounded(long at, String sound, double volume, double pitch) {
+    }
+
+    final List<Sounded> sounded = new ArrayList<>();
+
     /** A firework, and when. */
     record Rocket(long at, Spot where, Burst how, int[] colours) {
     }
@@ -373,6 +379,28 @@ final class FakeStage implements CastleStage, CastleScreens {
         standing.get(id).body = now;
     }
 
+    /** What each animal is doing of its own kind's now. */
+    final Map<UUID, com.dierks.homecraft.wand.DanceFigure.Act> acts = new HashMap<>();
+
+    @Override
+    public boolean told(UUID id) {
+        return ticks % 3 == 0;
+    }
+
+    @Override
+    public void spring(UUID id) {
+        heard.add(new Heard("spring", standing.get(id).at));
+    }
+
+    @Override
+    public void gesture(UUID id, com.dierks.homecraft.wand.DanceFigure.Act act, Gesture how) {
+        if (how == Gesture.ENDS) {
+            acts.remove(id, act);
+        } else {
+            acts.put(id, act);
+        }
+    }
+
     @Override
     public void pose(UUID id, Pose pose) {
         standing.get(id).pose = pose;
@@ -556,16 +584,18 @@ final class FakeStage implements CastleStage, CastleScreens {
     public void sound(Spot at, String sound, double volume, double pitch) {
         check(sound, pitch);
         heard.add(new Heard(sound, at));
+        sounded.add(new Sounded(now, sound, volume, pitch));
     }
 
     @Override
     public void sound(Player player, String sound, double volume, double pitch) {
         check(sound, pitch);
         heard.add(new Heard(sound, null));
+        sounded.add(new Sounded(now, sound, volume, pitch));
     }
 
     private static void check(String sound, double pitch) {
-        if (!sound.matches("[a-z_.]+") || pitch < 0.5 || pitch > 2) {
+        if (!sound.matches("(hcm_castle:)?[a-z_.]+") || pitch < 0.5 || pitch > 2) {
             throw new AssertionError("no such sound: " + sound + " at " + pitch);
         }
     }

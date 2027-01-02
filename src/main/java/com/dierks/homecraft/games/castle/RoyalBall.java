@@ -175,6 +175,43 @@ final class RoyalBall implements CastleRoom {
         return CastleActivity.BALL;
     }
 
+    /** The dancing animals have the floor in between; {@code null} where there are none. */
+    private AnimalShow show;
+
+    void show(AnimalShow animals) {
+        show = animals;
+    }
+
+    /** Whether the floor is free: no ball is on, and none waits for whoever left it. */
+    boolean rests() {
+        return rules.phase() == Phase.REST;
+    }
+
+    /** After a ball there is more to see. */
+    private void invites() {
+        if (show != null) {
+            show.invites();
+        }
+    }
+
+    private boolean animals() {
+        return show != null && show.on();
+    }
+
+    /** The animals begin: nothing over the frogs says "tap me". */
+    void hush() {
+        signs();
+    }
+
+    /** A frog plays for them. */
+    void plays(int n) {
+        Figure f = set.figures().get(name(n));
+        if (f != null) {
+            f.hop(1);
+            set.props().bounce("plays." + n);
+        }
+    }
+
     /** The finale, up to the last bow. */
     @Override
     public boolean busy() {
@@ -277,7 +314,7 @@ final class RoyalBall implements CastleRoom {
         Phase phase = rules.asleep() ? Phase.REST : rules.phase();
         boolean shows = phase == Phase.SHOW && !rules.single();
         for (int n = 0; n < Tune.ALL.size(); n++) {
-            String art = phase == Phase.REST ? "castle_note" : n != frog || shows && showAt >= LOOK ? null
+            String art = animals() ? null : phase == Phase.REST ? "castle_note" : n != frog || shows && showAt >= LOOK ? null
                     : shows || phase == Phase.FINALE ? "castle_note"
                     : rules.dancer(Colour.BLUE) != null && !rules.two() ? "castle_shoes_blue" : "castle_shoes_pink";
             if (art == null) {
@@ -309,8 +346,8 @@ final class RoyalBall implements CastleRoom {
         }
         croak(n, 1 + 0.2 * n);
         Phase phase = rules.phase();
-        if (rules.asleep()) {
-            return; // tapped through the door: come in
+        if (rules.asleep() || animals()) {
+            return; // tapped through the door: come in; and for the animals it plays already
         }
         if (phase == Phase.REST || n != frog && rules.step() == 0 && phase != Phase.FINALE) {
             begin(p, n);
@@ -484,6 +521,10 @@ final class RoyalBall implements CastleRoom {
     static final double FAR = 28;
 
     private void hear(Sound s) {
+        hear(s.voice().sound(), s.volume(), s.voice().pitch(s.note()));
+    }
+
+    void hear(String sound, double volume, double pitch) {
         Spot from = kit.site().spot("waltz");
         for (Player p : kit.visitors()) {
             Spot at = kit.stage().where(p);
@@ -493,7 +534,7 @@ final class RoyalBall implements CastleRoom {
             double loud = kit.site().area(at.x(), at.y(), at.z()) == Area.BALLROOM ? 1
                     : 0.45 * (1 - (at.from(from) + 2 * Math.abs(at.y() - from.y())) / FAR);
             if (loud > 0.03) {
-                kit.stage().sound(p, s.voice().sound(), s.volume() * loud, s.voice().pitch(s.note()));
+                kit.stage().sound(p, sound, volume * loud, pitch);
             }
         }
     }
@@ -593,7 +634,7 @@ final class RoyalBall implements CastleRoom {
         }
         story();
         if (rules.phase() == Phase.REST || rules.asleep()) {
-            if (seconds % 2 == 0 && !here.isEmpty()) { // one after the other: choose me
+            if (seconds % 2 == 0 && !here.isEmpty() && !animals()) { // one after the other: choose me
                 int n = seconds / 2 % Tune.ALL.size();
                 Figure f = set.figures().get(name(n));
                 if (f != null) {
@@ -687,6 +728,7 @@ final class RoyalBall implements CastleRoom {
             case ENDED -> {
                 goodbye();
                 over();
+                invites();
             }
             case ASLEEP -> {
                 if (part.isEmpty()) { // whoever danced has gone home: it waits for nobody
@@ -994,7 +1036,9 @@ final class RoyalBall implements CastleRoom {
                 return;
             }
             set.props().put("foot." + id, glow("white", tile(show)));
-            if (phase == Phase.REST) {
+            if (phase == Phase.REST && animals()) { // in tune with what they dance to
+                hear(new Sound(Voice.VIBES, this.show.near(SCALE[show]), 0.35));
+            } else if (phase == Phase.REST) {
                 hear(new Sound(Voice.VIBES, SCALE[show], 0.8));
             } else if (phase != Phase.DANCE) {
                 hear(band.foot(show));
@@ -1153,6 +1197,7 @@ final class RoyalBall implements CastleRoom {
         if (++bowed == BOWING) {
             goodbye();
             over();
+            invites();
         } else if (bowed % 5 == 0 && bowed < 60) {
             kit.stage().sparkle(middle.plus(0, 5, 0), Particle.CHERRY_LEAVES, 10, 2.4, 0);
         }

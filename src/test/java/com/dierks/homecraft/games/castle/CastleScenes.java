@@ -10,6 +10,8 @@ import javax.imageio.ImageIO;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * Pictures of the castle in use: a room of its own runs on a {@link FakeStage} to the moment that is wanted, and everything
@@ -33,7 +35,9 @@ final class CastleScenes {
             }
         }
         var box = FakeStage.SITE.box();
-        for (FakeStage.Standing s : stage.standing.values()) {
+        for (Map.Entry<UUID, FakeStage.Standing> standing : stage.standing.entrySet()) {
+            UUID id = standing.getKey();
+            FakeStage.Standing s = standing.getValue();
             double[] p = {s.at.x() - box.minX(), s.at.y() - box.minY(), s.at.z() - box.minZ()};
             if (s.thing instanceof CastleStage.Shown d && (s.everyone || s.seenBy.contains(who))) {
                 // one that turns to whoever looks turns to this eye's plane, as the game does it
@@ -42,15 +46,16 @@ final class CastleScenes {
             } else if (s.body != null) {
                 String name = switch (s.body.type()) {
                     case MANNEQUIN -> "PLAYER";
-                    case CHICKEN -> "CHICK";
+                    case CHICKEN -> s.body.baby() && !CastleView.has("CHICKEN_BABY") ? "CHICK" : "CHICKEN" + (s.body.baby() ? "_BABY" : "");
+                    case POLAR_BEAR -> stage.acts.get(id) == com.dierks.homecraft.wand.DanceFigure.Act.REAR ? "POLAR_BEAR_UP" : "POLAR_BEAR";
                     case HORSE, PANDA, FROG, PARROT -> s.body.type().name();
                     default -> s.body.type().name() + (s.body.baby() ? "_BABY" : "");
                 };
                 String face = s.body.face();
                 String skin = face == null ? null : "player/" + (face.startsWith(CastleStage.Body.WIDE) ? "" : "slim/") + face;
                 view.body(name, skin, p, s.at.yaw(), s.body.scale());
-                if (s.body.type() == org.bukkit.entity.EntityType.SHEEP && s.body.baby()) {
-                    view.body("SHEEP_BABY_WOOL", p, s.at.yaw(), s.body.scale() * 1.01);
+                if (s.body.type() == org.bukkit.entity.EntityType.SHEEP) {
+                    view.body(s.body.baby() ? "SHEEP_BABY_WOOL" : "SHEEP_WOOL", p, s.at.yaw(), s.body.scale() * 1.01);
                 }
                 if (s.body.type() == org.bukkit.entity.EntityType.MANNEQUIN) {
                     view.gown(s.body.outfit(), p, s.at.yaw());

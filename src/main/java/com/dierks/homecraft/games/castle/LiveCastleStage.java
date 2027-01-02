@@ -17,11 +17,14 @@ import com.dierks.homecraft.people.People;
 import com.dierks.homecraft.people.PeopleLooks;
 import com.dierks.homecraft.people.Person;
 import com.dierks.homecraft.util.Text;
+import com.dierks.homecraft.wand.DanceFigure;
+import com.dierks.homecraft.wand.DanceTroupe;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
+import org.bukkit.EntityEffect;
 import org.bukkit.FireworkEffect;
 import org.bukkit.Input;
 import org.bukkit.Location;
@@ -51,6 +54,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Rabbit;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -373,6 +377,32 @@ final class LiveCastleStage implements CastleStage {
                     was.put(viewer, e.getValue().outfit());
                 }
             }
+        }
+    }
+
+    @Override
+    public boolean told(UUID id) {
+        Entity e = standing.get(id);
+        return e == null || Math.floorMod(e.getTicksLived(), 3) == 0; // as unicorn.HornTurn has it, from the client's own classes
+    }
+
+    @Override
+    public void spring(UUID id) {
+        if (standing.get(id) instanceof Rabbit r && r.isValid()) {
+            r.playEffect(EntityEffect.RABBIT_JUMP);
+        }
+    }
+
+    @Override
+    public void gesture(UUID id, DanceFigure.Act act, Gesture how) {
+        Entity e = standing.get(id);
+        if (e == null || !e.isValid()) {
+            return;
+        }
+        switch (how) {
+            case BEGINS -> DanceTroupe.begin(e, act);
+            case GOES_ON -> DanceTroupe.hold(e, act);
+            case ENDS -> DanceTroupe.end(e, act);
         }
     }
 

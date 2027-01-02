@@ -151,7 +151,9 @@ final class CastleBook {
                 page("Two and the Fox", "You each see only half the steps.", "For the other half, watch your partner's feet and go"
                         + " the other way!", "Did only one of you pick the fox? Then the other one's tile lights up."),
                 page("The End", "After the last step the tile in the middle turns to gold. Step on it!", "With two, you both do.",
-                        "Then all the dancers bow to you."));
+                        "Then all the dancers bow to you."),
+                page("Dancing Animals", "See the little theatre by the windows? Tap the tiny pig!", "Then animals come in and dance for you.",
+                        "Tap one and it dances alone. Jump, and they all jump!"));
     }
 
     private static List<Page> tea() {

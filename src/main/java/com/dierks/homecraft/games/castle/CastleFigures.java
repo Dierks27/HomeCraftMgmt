@@ -5,6 +5,7 @@ import com.dierks.homecraft.games.castle.CastleSite.Spot;
 import com.dierks.homecraft.games.castle.CastleStage.Body;
 import com.dierks.homecraft.games.castle.CastleStage.Pose;
 import com.dierks.homecraft.games.castle.CastleStage.TapBox;
+import com.dierks.homecraft.wand.DanceFigure;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -131,6 +132,9 @@ final class CastleFigures {
         private int shakeTick;
         private int nodTick;
         private Spot sent;
+        /** Whether what they wear goes the way their clients walk them ({@link #swift}), and where it was sent last. */
+        private boolean swift;
+        private Spot dressedAt;
 
         private Figure(String name, Body body, Spot at) {
             this.name = name;
@@ -208,6 +212,42 @@ final class CastleFigures {
         void takeOff(String what) {
             worn.remove(what);
             props.take(name + "/" + what);
+        }
+
+        /** {@code what} they wear sits elsewhere on them from now on: an animal got up on its hind legs. */
+        void shift(String what, double up, double ahead, double lean) {
+            if (worn.containsKey(what)) {
+                worn.put(what, new double[]{up, ahead, lean});
+                if (swift) {
+                    dressedAt = null; // with the next step they are told
+                } else {
+                    props.glide(name + "/" + what, placed(worn.get(what)), 3);
+                }
+            }
+        }
+
+        /**
+         * For somebody who is always on the move: what they wear, and the box round them, are moved only when everybody is told
+         * where they have got to, in the same three steps ({@link CastleStage#told}). So it stays on them, however they run.
+         */
+        Figure swift() {
+            swift = true;
+            dressedAt = at;
+            return this;
+        }
+
+        /** They leave the ground: for a rabbit, whose legs have to be told. */
+        void spring() {
+            if (id != null) {
+                stage.spring(id);
+            }
+        }
+
+        /** A gesture of their kind's own. */
+        void gesture(DanceFigure.Act act, CastleStage.Gesture how) {
+            if (id != null) {
+                stage.gesture(id, act, how);
+            }
         }
 
         /** What they have on, or whose face, changes. */
@@ -348,6 +388,11 @@ final class CastleFigures {
             Spot now = new Spot(at.x(), at.y() + up, at.z(), yaw, pitch);
             if (!now.equals(sent) && id != null) {
                 stage.move(id, now, 1);
+                sent = now;
+                if (swift) {
+                    along(now, done);
+                    return;
+                }
                 if (boxId != null && (at.x() != boxAt.x() || at.y() != boxAt.y() || at.z() != boxAt.z())) {
                     stage.move(boxId, at, 0); // a hop is left out: the box stays where a small hand aims
                     boxAt = at;
@@ -356,7 +401,27 @@ final class CastleFigures {
                 at = now;
                 worn.forEach((what, w) -> props.glide(name + "/" + what, placed(w), 1));
                 at = still;
-                sent = now;
+            } else if (swift) {
+                along(now, done);
+                return;
+            }
+            if (done != null) {
+                done.run();
+            }
+        }
+
+        /** {@link #swift}: what goes along, when it is time for it. */
+        private void along(Spot now, Runnable done) {
+            if (id != null && !now.equals(dressedAt) && stage.told(id)) {
+                Spot still = at;
+                at = now;
+                worn.forEach((what, w) -> props.glide(name + "/" + what, placed(w), 3));
+                at = still;
+                dressedAt = now;
+                if (boxId != null && !at.equals(boxAt)) {
+                    stage.move(boxId, at, 0);
+                    boxAt = at;
+                }
             }
             if (done != null) {
                 done.run();

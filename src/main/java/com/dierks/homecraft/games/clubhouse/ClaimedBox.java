@@ -219,7 +219,7 @@ abstract class ClaimedBox {
     private void leaveOut(String why) {
         phase = Phase.OUT;
         if (!why.equals(out)) {
-            host.logger().warning("Clubhouse: no " + name + " - " + why);
+            host.logger().warning("Clubhouse: no " + name.replaceFirst("^the ", "") + " - " + why);
         }
         out = why;
     }

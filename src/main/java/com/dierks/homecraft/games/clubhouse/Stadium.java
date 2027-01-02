@@ -20,6 +20,7 @@ import com.dierks.homecraft.pack.StadiumArt;
 import com.dierks.homecraft.util.Keys;
 import com.dierks.homecraft.util.Text;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -192,7 +193,8 @@ final class Stadium implements Beside {
         }
         Location at = f == null ? null : f.at;
         if (at != null && r.inParlorWalls(at.getWorld().getName(), at.getX(), at.getY(), at.getZ())) {
-            club.moveTo(p, new ClubhouseSite.Spot(at.getX(), at.getY(), at.getZ(), at.getYaw()));
+            boolean sat = f.stool != null; // then a step beside it: somebody else may have it now
+            club.moveTo(p, new ClubhouseSite.Spot(sat ? at.getX() - 1 : at.getX(), sat ? Math.floor(at.getY()) + 0.1 : at.getY(), at.getZ(), at.getYaw()));
         } else {
             club.moveTo(p, r.parlorArrival());
         }
@@ -525,6 +527,26 @@ final class Stadium implements Beside {
         field.draw(now, anew ? 0 : glide);
         board.draw(picture, anew ? 0 : glide);
         dress.draw(now);
+        sparks(w, eyes);
+    }
+
+    private boolean cheered;
+    /** So many moments more the sky sparkles, in the hosts' colours: they have scored. */
+    private int sparks;
+
+    private void sparks(World w, Collection<? extends Player> eyes) {
+        sparks = now.homeCheers && !cheered ? 40 : Math.max(0, sparks - 1);
+        cheered = now.homeCheers;
+        if (sparks == 0 || sparks % 4 != 0) {
+            return;
+        }
+        int n = sparks / 4;
+        Location at = new Location(w, box().minX() + 24 + n * 53 % 128, box().minY() + 27 + n * 7 % 12, box().minZ() + 4 + n * 5 % 12);
+        Color colour = Color.fromRGB(n % 2 == 0 ? now.homeKit.shirt() : now.homeKit.second());
+        for (Player p : eyes) {
+            p.spawnParticle(Particle.FIREWORK, at, 24, 0.3, 0.3, 0.3, 0.22, null, true);
+            p.spawnParticle(Particle.DUST, at, 50, 2.6, 2.6, 2.6, 0, new Particle.DustOptions(colour, 4f), true);
+        }
     }
 
     private TvStage.Wall wall(World w) {

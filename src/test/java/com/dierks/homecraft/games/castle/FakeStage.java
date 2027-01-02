@@ -44,6 +44,12 @@ final class FakeStage implements CastleStage, CastleScreens {
     record Heard(String what, Spot at) {
     }
 
+    /** A sound, when, how loud and how high: what one would hear. */
+    record Sounded(long at, String sound, double volume, double pitch) {
+    }
+
+    final List<Sounded> sounded = new ArrayList<>();
+
     /** A firework, and when. */
     record Rocket(long at, Spot where, Burst how, int[] colours) {
     }
@@ -356,11 +362,21 @@ final class FakeStage implements CastleStage, CastleScreens {
     @Override
     public void away(UUID id) {
         standing.remove(id);
+        carried.remove(id);
     }
 
     @Override
     public void move(UUID id, Spot to, int ticks) {
+        if (carried.containsKey(id)) {
+            throw new AssertionError("it would get off");
+        }
         standing.get(id).at = to;
+        carried.forEach((thing, on) -> {
+            Standing s = on.equals(id) ? standing.get(thing) : null;
+            if (s != null) {
+                s.at = new Spot(to.x(), to.y() + SADDLE, to.z(), s.at.yaw(), s.at.pitch());
+            }
+        });
     }
 
     @Override
@@ -371,6 +387,57 @@ final class FakeStage implements CastleStage, CastleScreens {
     @Override
     public void dress(UUID id, Body now) {
         standing.get(id).body = now;
+    }
+
+    /** What each animal is doing of its own kind's now. */
+    final Map<UUID, com.dierks.homecraft.wand.DanceFigure.Act> acts = new HashMap<>();
+
+    @Override
+    public boolean told(UUID id) {
+        return ticks % 3 == 0;
+    }
+
+    /** What is carried, and by whom. */
+    final Map<UUID, UUID> carried = new HashMap<>();
+
+    @Override
+    public double[] mount(UUID thing, UUID animal) {
+        Standing s = standing.get(thing);
+        Standing on = standing.get(animal);
+        carried.put(thing, animal);
+        s.at = new Spot(on.at.x(), on.at.y() + SADDLE, on.at.z(), s.at.yaw(), s.at.pitch());
+        return new double[]{0, SADDLE, 0};
+    }
+
+    /** So high over its feet an animal here carries what it carries. */
+    static final double SADDLE = 0.8;
+
+    @Override
+    public double rises(UUID animal, com.dierks.homecraft.wand.DanceFigure.Act act) {
+        return 0;
+    }
+
+    @Override
+    public void turn(UUID id, float yaw, float pitch, int ticks) {
+        Standing s = standing.get(id);
+        if (!carried.containsKey(id)) {
+            throw new AssertionError("nobody carries it");
+        }
+        s.at = new Spot(s.at.x(), s.at.y(), s.at.z(), yaw, pitch);
+    }
+
+    @Override
+    public void spring(UUID id) {
+        heard.add(new Heard("spring", standing.get(id).at));
+    }
+
+    @Override
+    public void gesture(UUID id, com.dierks.homecraft.wand.DanceFigure.Act act, Gesture how) {
+        if (how == Gesture.ENDS) {
+            acts.remove(id, act);
+        } else {
+            acts.put(id, act);
+        }
     }
 
     @Override
@@ -556,16 +623,18 @@ final class FakeStage implements CastleStage, CastleScreens {
     public void sound(Spot at, String sound, double volume, double pitch) {
         check(sound, pitch);
         heard.add(new Heard(sound, at));
+        sounded.add(new Sounded(now, sound, volume, pitch));
     }
 
     @Override
     public void sound(Player player, String sound, double volume, double pitch) {
         check(sound, pitch);
         heard.add(new Heard(sound, null));
+        sounded.add(new Sounded(now, sound, volume, pitch));
     }
 
     private static void check(String sound, double pitch) {
-        if (!sound.matches("[a-z_.]+") || pitch < 0.5 || pitch > 2) {
+        if (!sound.matches("(hcm_castle:)?[a-z_.]+") || pitch < 0.5 || pitch > 2) {
             throw new AssertionError("no such sound: " + sound + " at " + pitch);
         }
     }

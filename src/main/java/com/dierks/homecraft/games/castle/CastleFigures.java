@@ -5,6 +5,7 @@ import com.dierks.homecraft.games.castle.CastleSite.Spot;
 import com.dierks.homecraft.games.castle.CastleStage.Body;
 import com.dierks.homecraft.games.castle.CastleStage.Pose;
 import com.dierks.homecraft.games.castle.CastleStage.TapBox;
+import com.dierks.homecraft.wand.DanceFigure;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -38,6 +39,8 @@ final class CastleFigures {
     static final int BOW = 24;
     static final int SHAKE = 18;
     static final int NOD = 14;
+    /** An animal is up on its hind legs, or down again. */
+    private static final int GETS_UP = 6;
 
     private final CastleStage stage;
     private final CastleTaps taps;
@@ -131,6 +134,8 @@ final class CastleFigures {
         private int shakeTick;
         private int nodTick;
         private Spot sent;
+        /** Whether what they wear is carried by them ({@link #swift}). */
+        private boolean swift;
 
         private Figure(String name, Body body, Spot at) {
             this.name = name;
@@ -145,6 +150,9 @@ final class CastleFigures {
                 taps.mark(id, key);
             }
             boxUp();
+            if (swift) {
+                worn.forEach((what, w) -> props.ride(name + "/" + what, id, w[0], w[1], 0));
+            }
         }
 
         private void boxUp() {
@@ -202,12 +210,52 @@ final class CastleFigures {
             double[] how = {up, ahead, prop.at().pitch()};
             worn.put(what, how);
             props.put(name + "/" + what, prop.at(placed(how)));
+            if (swift) {
+                props.middle(name + "/" + what, -prop.up());
+                props.glide(name + "/" + what, placed(how), 3); // its first steps are as many as all the others
+                props.ride(name + "/" + what, id, up, ahead, 0);
+            }
             return this;
         }
 
         void takeOff(String what) {
             worn.remove(what);
             props.take(name + "/" + what);
+        }
+
+        /** {@code what} they wear sits elsewhere on them from now on: an animal makes this gesture ({@code null}: none any more). */
+        void shift(String what, double up, double ahead, double lean, DanceFigure.Act act) {
+            if (worn.containsKey(what)) {
+                worn.put(what, new double[]{up, ahead, lean});
+                props.glide(name + "/" + what, placed(worn.get(what)), 3);
+                if (swift) {
+                    double more = id == null || act == null ? 0 : stage.rises(id, act);
+                    props.ride(name + "/" + what, id, up - more, ahead, GETS_UP);
+                }
+            }
+        }
+
+        /**
+         * For an animal that is always on the move: what it wears goes along with it on every screen, however it runs and
+         * jumps, and it is moved only when everybody is told where it has got to ({@link CastleStage#told}).
+         */
+        Figure swift() {
+            swift = true;
+            return this;
+        }
+
+        /** They leave the ground: for a rabbit, whose legs have to be told. */
+        void spring() {
+            if (id != null) {
+                stage.spring(id);
+            }
+        }
+
+        /** A gesture of their kind's own. */
+        void gesture(DanceFigure.Act act, CastleStage.Gesture how) {
+            if (id != null) {
+                stage.gesture(id, act, how);
+            }
         }
 
         /** What they have on, or whose face, changes. */
@@ -346,7 +394,7 @@ final class CastleFigures {
                 pitch = --bowTick == 0 ? at.pitch() : 40;
             }
             Spot now = new Spot(at.x(), at.y() + up, at.z(), yaw, pitch);
-            if (!now.equals(sent) && id != null) {
+            if (!now.equals(sent) && id != null && (!swift || stage.told(id))) {
                 stage.move(id, now, 1);
                 if (boxId != null && (at.x() != boxAt.x() || at.y() != boxAt.y() || at.z() != boxAt.z())) {
                     stage.move(boxId, at, 0); // a hop is left out: the box stays where a small hand aims
@@ -354,7 +402,7 @@ final class CastleFigures {
                 }
                 Spot still = at;
                 at = now;
-                worn.forEach((what, w) -> props.glide(name + "/" + what, placed(w), 1));
+                worn.forEach((what, w) -> props.glide(name + "/" + what, placed(w), swift ? 3 : 1));
                 at = still;
                 sent = now;
             }

@@ -16,7 +16,7 @@ package com.dierks.homecraft.wand;
  * can follow any other.
  */
 @FunctionalInterface
-interface DanceFigure {
+public interface DanceFigure {
 
     /** A beat is half a second, a bar four of them. */
     int BEAT = 10;

@@ -2,6 +2,7 @@ package com.dierks.homecraft.games.castle;
 
 import com.dierks.homecraft.games.castle.CastleSite.Cell;
 import com.dierks.homecraft.games.castle.CastleSite.Spot;
+import com.dierks.homecraft.wand.DanceFigure;
 import org.bukkit.DyeColor;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -133,6 +134,38 @@ interface CastleStage {
 
     /** A display's size and place about itself change to {@code now}'s, in {@code ticks}. */
     void reshape(UUID id, Shown now, int ticks);
+
+    /**
+     * Whether whoever sees this animal is told in this tick where it has got to. They are told only every third tick, and walk
+     * it there in three even steps: moving it in between is for nobody, and what it wears is turned in this very tick, in the
+     * same three steps ({@link CastleFigures.Figure#swift}).
+     */
+    boolean told(UUID id);
+
+    /**
+     * A display goes along with an animal from now on, as if it sat on it: it is where the animal is on every screen, however
+     * it runs and jumps, and is only {@link #turn turned} from here.
+     *
+     * @return where the animal carries it: so far to the animal's left, over its feet, and ahead of their middle
+     */
+    double[] mount(UUID thing, UUID animal);
+
+    /** How much higher an animal carries what is {@link #mount mounted} while it makes this gesture, and so within its first six ticks. */
+    double rises(UUID animal, DanceFigure.Act act);
+
+    /** A display that is {@link #mount mounted} turns this way, in so many ticks. */
+    void turn(UUID id, float yaw, float pitch, int ticks);
+
+    /** A gesture of the animal's own kind (it sits, it gets up on its hind legs) begins, goes on (said every tick), ends. */
+    enum Gesture {
+        BEGINS, GOES_ON, ENDS
+    }
+
+    /** An animal leaves the ground: a rabbit's legs only hop when they are told to, every other's go by themselves. */
+    void spring(UUID id);
+
+    /** {@code act} on an animal that can; nothing on any other. */
+    void gesture(UUID id, DanceFigure.Act act, Gesture how);
 
     /** What a person has on and whose face they have, now. */
     void dress(UUID id, Body now);

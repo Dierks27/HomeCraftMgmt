@@ -190,18 +190,18 @@ final class ShowMusic {
                 Chord c = Chord.of(under[i / 4], up);
                 if (!words[i].equals(".")) {
                     int n = "c d ef g a b".indexOf(words[i].charAt(0)) + 12 * (words[i].charAt(1) - '0' + 1) + up;
-                    s.put(t, Voice.VIBES, n, 0.9);
-                    s.put(t, turn == 0 ? Voice.HARP : Voice.FLUTE, turn == 0 ? n : n + 12, turn == 0 ? 0.35 : 0.5);
+                    s.put(t, Voice.VIBES, n, 0.75);
+                    s.put(t, turn == 0 ? Voice.HARP : Voice.FLUTE, turn == 0 ? n : n + 12, turn == 0 ? 0.3 : 0.4);
                     if (turn == 1 && i % 2 == 0) {
-                        s.put(t, Voice.BELL, n + 24, 0.4);
+                        s.put(t, Voice.BELL, n + 24, 0.3);
                     }
                 }
                 if (i % 4 == 0) {
-                    s.put(t, Voice.BASS, c.bass(i % 8 == 4 && under[i / 4].equals(under[i / 4 - 1])), 0.75);
+                    s.put(t, Voice.BASS, c.bass(i % 8 == 4 && under[i / 4].equals(under[i / 4 - 1])), 0.65);
                     s.put(t, NOTE + "basedrum", turn == 0 ? 0.35 : 0.6, 0.9);
                 } else if (i % 2 == 0) {
                     for (int n : c.pah()) {
-                        s.put(t, Voice.GUITAR, n, 0.4);
+                        s.put(t, Voice.GUITAR, n, 0.32);
                     }
                     s.put(t, NOTE + "snare", turn == 0 ? 0.12 : 0.25, 1.2);
                 } else {

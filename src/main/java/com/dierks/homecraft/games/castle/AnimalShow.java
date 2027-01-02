@@ -150,6 +150,13 @@ final class AnimalShow implements CastleRoom {
     }
 
     private void stand() {
+        if (!on() && kit.visitors(Area.BALLROOM).isEmpty() && kit.visitors(Area.HALL).isEmpty()) { // nobody is where one sees it
+            set.props().take("theatre");
+            set.props().take("theatre.tap");
+            set.props().take("theatre.curtain");
+            set.figures().remove(PIG);
+            return;
+        }
         Spot at = stands();
         set.props().put("theatre", Prop.art("castle_theatre", at).scale(SCALE).light(15));
         set.props().tap("theatre.tap", at.ahead(0.2, 0), 2.1, 2.9, THEATRE);
@@ -658,7 +665,7 @@ final class AnimalShow implements CastleRoom {
 
         void jump(double how) {
             if (up <= 0) {
-                speed = how;
+                speed = Math.max(speed, how);
             }
         }
 
@@ -766,7 +773,9 @@ final class AnimalShow implements CastleRoom {
         }
 
         private void hop(Step s) {
-            if (echo == ticks) {
+            if (echo == ticks && up > 0) {
+                echo++; // it is in the air just now: as soon as it is down
+            } else if (echo == ticks) {
                 jump(0.33);
                 if (i % 3 == 0) {
                     kit.stage().sparkle(now().plus(0, who.high() + 0.2, 0), Particle.NOTE, 1, 0.2, 0);

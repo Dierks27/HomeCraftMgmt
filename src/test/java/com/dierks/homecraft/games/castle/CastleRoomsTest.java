@@ -126,10 +126,10 @@ class CastleRoomsTest {
                     assertTrue(stage.lids.isEmpty());
                 }
             }
-            // three activities in use at once, the whole garden, all the gifts, and one with the pack and one without it
+            // three activities in use at once (the animals dance instead of the ball), the whole garden, all the gifts, and one with the pack and one without it
             int kind = (seed % 3 == 0 ? 1 : 0) + (stage.cushions ? 2 : 0);
             most[kind] = Math.max(most[kind], stage.most);
-            assertTrue(stage.most <= (seed % 3 == 0 ? 620 : 540), "never too much at once: " + stage.most);
+            assertTrue(stage.most <= (seed % 3 == 0 ? 660 : 580), "never too much at once: " + stage.most);
             if (seed % 2 == 0) {
                 stage.castleStops();
             } else {

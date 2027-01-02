@@ -105,12 +105,13 @@ class AnimalShowTest {
     @Test
     void itPaysNothingAndTheBallIsLeftAlone() {
         Player nell = watches("Nell", true);
+        long notes = stage.sees(nell).stream().filter("castle_note"::equals).count();
         stage.tap(nell, AnimalShow.THEATRE);
         stage.run(100);
         stage.tap(nell, RoyalBall.FROG + 1);
         assertEquals(Phase.REST, ball.rules().phase(), "the frog plays for the animals");
         assertTrue(show.on());
-        assertFalse(stage.sees(nell).contains("castle_note"), "nothing says 'tap me' over it");
+        assertEquals(notes - 3, stage.sees(nell).stream().filter("castle_note"::equals).count(), "nothing says 'tap me' over the frogs");
         toTheEnd();
         assertTrue(stage.rewards.isEmpty());
         assertFalse(stage.kit.evening().lit(CastleActivity.BALL));

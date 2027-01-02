@@ -209,7 +209,7 @@ final class ShowDance {
             return at(middle, 0, 0.9, 0);
         }
         if (i == Troupe.GUEST) {
-            return at(middle, 0, -6.1, 0).facing(at(middle, 0, 0.9, 0));
+            return at(middle, 0, -6.3, 0).facing(at(middle, 0, 0.9, 0));
         }
         List<Integer> round = new ArrayList<>(Arrays.asList(0, 4, 2, 6, 7, 3, 5, 1)); // the small ones at the ends, in front
         round.remove((Integer) alone);

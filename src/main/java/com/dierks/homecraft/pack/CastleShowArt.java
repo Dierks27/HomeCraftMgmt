@@ -11,7 +11,7 @@ import java.util.Map;
 /**
  * The dancing animals' models: what they wear, and the little theatre they come out of.
  *
- * <p>A tutu and a tie are drawn about their own middle ({@link #MIDDLE} over the model's floor), so that a display turned
+ * <p>A tutu and a tie are drawn about their own middle ({@link #MIDDLE} and {@link #KNOT} over the model's floor), so that a display turned
  * there turns them where they are. A tutu stands up as a wheel does, its opening round the animal's belly, its front to the
  * animal's; lying down (turned by a quarter) it is round a bird.
  */
@@ -24,8 +24,9 @@ public final class CastleShowArt {
     private static final int PINK = 0xFF8FBE;
     private static final int ROSE = 0xF2558F;
 
-    /** Over the floor of a tutu and of a tie: their middle (blocks, drawn their own size). */
+    /** Over the floor of a tutu, and of a tie: their middle (blocks, drawn their own size). */
     public static final double MIDDLE = 0.5;
+    public static final double KNOT = 3.4 / 16;
     /** From a tutu's middle to the edge of the opening, and to its frills (blocks). */
     public static final double OPENING = 3.2 / 16;
     public static final double FRILLS = 8 / 16.0;
@@ -102,7 +103,7 @@ public final class CastleShowArt {
     private static Art tie(String colour) {
         int[] c = TIES.get(colour);
         Model m = new Model("castle_tie_" + colour, c);
-        double cy = MIDDLE * 16;
+        double cy = KNOT * 16;
         for (int s = -1; s <= 1; s += 2) {
             m.box(s, cy - 1.5, -0.8, s * 2.6, cy + 1.5, 0.8, 0).box(s * 2.6, cy - 2.4, -0.95, s * 4.3, cy + 2.4, 0.95, 0)
                     .box(s * 4.3, cy - 3.3, -1.05, s * 6, cy + 3.3, 1.05, 0);
@@ -120,7 +121,7 @@ public final class CastleShowArt {
             case "pink" -> Material.PINK_WOOL;
             default -> Material.RED_WOOL;
         };
-        return m.plain(wool, 0, MIDDLE - 0.16, 0, 0.72, 0.32, 0.12).done();
+        return m.plain(wool, 0, KNOT - 0.16, 0, 0.72, 0.32, 0.12).done();
     }
 
     /** How high the theatre's own little stage is, and how far its curtain hangs before its middle (blocks, drawn its own size). */
@@ -158,8 +159,7 @@ public final class CastleShowArt {
                 .box(0.8, 27.4, -0.9, 2.2, 28.8, 0.9, 6);
         m.glow(false);
         return m.plain(Material.PINK_WOOL, 0, 0, 0, 1.8, 0.28, 0.9).plain(Material.BLUE_WOOL, 0, 0.28, 0.39, 1.75, 1.34, 0.06)
-                .plain(Material.GOLD_BLOCK, 0, 1.5, 0, 1.9, 0.2, 0.9).plain(Material.GOLD_BLOCK, -0.84, 0.28, 0, 0.11, 1.22, 0.84)
-                .plain(Material.GOLD_BLOCK, 0.84, 0.28, 0, 0.11, 1.22, 0.84).plain(Material.GLOWSTONE, 0, 1.7, 0, 0.25, 0.25, 0.25).done();
+                .plain(Material.GOLD_BLOCK, 0, 1.5, 0, 1.9, 0.2, 0.9).done();
     }
 
     /** The theatre's curtain, shut: it stands before the boards with its foot on them. */

@@ -112,7 +112,7 @@ final class Troupe {
     static Body body(Dancer d, int n) {
         Body b = Body.animal(d.type(), d.size()).with(e -> {
             switch (e) {
-                case Rabbit r -> r.setRabbitType(Rabbit.Type.WHITE);
+                case Rabbit r -> r.setRabbitType(n % 2 == 0 ? Rabbit.Type.GOLD : Rabbit.Type.BLACK_AND_WHITE);
                 case Fox f -> f.setFoxType(Fox.Type.RED);
                 case Frog f -> f.setVariant(Frog.Variant.TEMPERATE);
                 case Sheep s -> s.setColor(WOOL[Math.floorMod(n, WOOL.length)]);
@@ -145,8 +145,12 @@ final class Troupe {
     /** Drawn about its own middle. */
     private static Prop prop(Wears w, double size, Spot at) {
         double times = w.size() * size;
-        boolean stands = w.what().equals("hat");
+        double middle = switch (w.what()) {
+            case "tutu" -> CastleShowArt.MIDDLE;
+            case "tie" -> CastleShowArt.KNOT;
+            default -> 0; // a hat stands on a head
+        };
         return Prop.art(w.art(), new Spot(at.x(), at.y(), at.z(), at.yaw(), (float) w.lean())).scale(times)
-                .shift(0, stands ? 0 : -CastleShowArt.MIDDLE * times, 0);
+                .shift(0, -middle * times, 0);
     }
 }

@@ -323,13 +323,13 @@ final class StadiumDress {
         }
     }
 
-    /** Every second tick. */
-    void draw(Tableau now) {
+    /** Every second tick. @param over the game is over, and the people go home */
+    void draw(Tableau now, boolean over) {
         beat++;
         light(now.sky, now.homeKit.shirt());
         bench(0, now.homeCheers && !now.empty);
         bench(1, now.awayCheers && !now.empty);
-        crowd.next(now, changes);
+        crowd.next(now, over, changes);
     }
 
     private final StadiumCrowd.Changes changes = new StadiumCrowd.Changes() {

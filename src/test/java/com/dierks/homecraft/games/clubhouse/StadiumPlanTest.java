@@ -222,5 +222,31 @@ class StadiumPlanTest {
         for (boolean b : stood) {
             assertTrue(b);
         }
+        // after the whistle they stay a while, and then go home a block after the other
+        t.wave = Double.NaN;
+        for (int i = 0; i < 100; i++) {
+            crowd.next(t, true, count);
+        }
+        assertEquals(0, gone(crowd));
+        told[0] = 0;
+        for (int i = 0; i < 10 * 45; i++) {
+            crowd.next(t, true, count);
+        }
+        assertTrue(gone(crowd) > stood.length / 4 && gone(crowd) < stood.length, gone(crowd) + " have gone");
+        assertTrue(told[0] <= stood.length, "each is told of once");
+        for (int i = 0; i < 10 * 60; i++) {
+            crowd.next(t, true, count);
+        }
+        assertEquals(stood.length, gone(crowd));
+        crowd.next(t, false, count); // another play of it once more: they are back
+        assertEquals(0, gone(crowd));
+    }
+
+    private static int gone(StadiumCrowd crowd) {
+        int n = 0;
+        for (int i = 0; i < crowd.all().size(); i++) {
+            n += crowd.mood(i) == com.dierks.homecraft.pack.StadiumArt.Mood.AWAY ? 1 : 0;
+        }
+        return n;
     }
 }

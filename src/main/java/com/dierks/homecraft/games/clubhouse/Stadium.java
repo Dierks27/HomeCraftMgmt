@@ -73,6 +73,7 @@ final class Stadium implements Beside {
     /** And so long he sits in a stadium where nothing is on, and is counted as on his way after he has picked a game. */
     private static final int NOTHING_ON = 20 * 60;
     private static final int PICKING = 20 * 120;
+    private static final int RESTS = 20 * 60;
     /** Chunks one must see to have all of the stands, whatever the server sends elsewhere. */
     private static final int SEES = 8;
 
@@ -110,6 +111,10 @@ final class Stadium implements Beside {
     private int lingers;
     private int ticks;
     private String trouble = "";
+    /** After something went wrong it is left alone for so many ticks. */
+    private int rests;
+    /** Whose seat is which, from the moment he is on his way till he sits on it: two who come together get two. */
+    private final Map<Integer, UUID> taken = new HashMap<>();
 
     Stadium(Clubhouse club, ParlorFootball football, FootballTv tv) {
         this.club = club;
@@ -229,12 +234,16 @@ final class Stadium implements Beside {
         return at;
     }
 
-    /** A moment later, when he is there. */
-    private void later(Player p, Entity seat) {
+    /** Onto that seat, as soon as he is there. {@code tries}: every second tick. */
+    private void later(Player p, int place, int tries) {
         Bukkit.getScheduler().runTaskLater(club.plugin(), () -> {
-            if (p.isOnline() && seat.isValid() && seat.isEmpty() && !p.isInsideVehicle() && p.getWorld().equals(seat.getWorld())
-                    && p.getLocation().distanceSquared(seat.getLocation()) < 36) {
-                seat.addPassenger(p);
+            Entity seat = seats[place];
+            if (!p.isOnline() || p.isInsideVehicle() || !in(p) || seat != null && !seat.isEmpty()) {
+                taken.remove(place);
+            } else if (seat != null && seat.isValid() && p.getLocation().distanceSquared(seat.getLocation()) < 36 && seat.addPassenger(p) || tries <= 0) {
+                taken.remove(place);
+            } else {
+                later(p, place, tries - 1);
             }
         }, 2);
     }
@@ -310,7 +319,7 @@ final class Stadium implements Beside {
         List<StadiumPlan.Seat> places = StadiumPlan.seats(box());
         int seat = -1;
         for (int i = 0; i < seats.length && seat < 0; i++) {
-            seat = seats[i] != null && seats[i].isValid() && seats[i].isEmpty() ? i : -1;
+            seat = seats[i] != null && seats[i].isValid() && seats[i].isEmpty() && !taken.containsKey(i) ? i : -1;
         }
         ClubhouseSite.Spot to = seat < 0 ? StadiumPlan.stand(box()) : new ClubhouseSite.Spot(places.get(seat).x(), places.get(seat).y() + 0.2, places.get(seat).z(), 180f);
         light(p);
@@ -321,9 +330,13 @@ final class Stadium implements Beside {
             own(p);
             return;
         }
+        List<Player> here = new ArrayList<>(inside);
+        here.add(p);
+        inside = here; // from this very tick on: else all of it would be taken down behind the last trip, his seat too
         club.parlorGuard().entered(p); // no name tag, no dot on anybody's bar, not even for a second
         if (seat >= 0) {
-            later(p, seats[seat]);
+            taken.put(seat, p.getUniqueId());
+            later(p, seat, 15);
         }
         if (football.knobs().on() && tv.on()) {
             p.playSound(p.getLocation().add(0, 2, -4), Speaker.NAME + Noise.What.CLAP.name, SoundCategory.RECORDS, football.knobs().volume() / 100f * 0.8f, 1f);
@@ -335,11 +348,18 @@ final class Stadium implements Beside {
 
     /** Every tick, before the television's. Whatever goes wrong here takes only the stadium down. */
     void tick(ClubhouseRoom house) {
+        if (rests > 0) {
+            rests--;
+            return;
+        }
         try {
             turn(house);
         } catch (RuntimeException | LinkageError e) {
-            trouble = String.valueOf(e);
-            club.log().log(Level.WARNING, "Football: something went wrong in the stadium", e);
+            rests = RESTS;
+            if (!trouble.equals(String.valueOf(e))) { // the same is told once
+                trouble = String.valueOf(e);
+                club.log().log(Level.WARNING, "Football: something went wrong in the stadium; it is tried again every minute", e);
+            }
             close();
         }
     }
@@ -553,7 +573,7 @@ final class Stadium implements Beside {
         board.viewers(eyes);
         field.draw(now, anew ? 0 : glide);
         board.draw(picture, anew ? 0 : glide);
-        dress.draw(now);
+        dress.draw(now, now.empty && tv.live() != null && tv.live().ended());
         sparks(w, eyes);
     }
 
@@ -634,7 +654,7 @@ final class Stadium implements Beside {
         lit.remove(id);
     }
 
-    /** The room closes, or the plugin stops: everybody in it goes back to the house first. */
+    /** The room closes, the plugin stops, or something went wrong: all of it is taken down, and whoever is in it has his own light again. */
     void close() {
         for (Player p : inside) {
             own(p);
@@ -643,6 +663,7 @@ final class Stadium implements Beside {
         trips.clear();
         picking.clear();
         from.clear();
+        taken.clear();
         strike();
         ball.remove();
         unload();

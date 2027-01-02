@@ -60,10 +60,33 @@ final class StadiumCrowd {
         }
     }
 
-    /** Every second tick of a game. */
+    /** So many moments after the game the first of them gets up to go, and so many from one to the next. */
+    private static final int LINGER = 10 * 20;
+    private static final int LEAVES = 6;
+    /** For how many moments the game has been over. */
+    private int over;
+
     void next(Tableau now, Changes told) {
+        next(now, false, told);
+    }
+
+    /** Every second tick of a game. @param over it is, and the field is empty: now they go home, a block of them after the other */
+    void next(Tableau now, boolean over, Changes told) {
         beat++;
+        this.over = over ? this.over + 1 : 0;
+        int gone = (this.over - LINGER) / LEAVES;
         for (int i = 0; i < mood.length; i++) {
+            if (i * 37 % mood.length < gone) {
+                if (mood[i] != Mood.AWAY) {
+                    mood[i] = Mood.AWAY;
+                    told.mood(i);
+                }
+                if (up[i]) {
+                    up[i] = false;
+                    told.jump(i);
+                }
+                continue;
+            }
             boolean wave = !Double.isNaN(now.wave) && mod(now.wave - pieces.get(i).along, WAVE_LONG) < WAVE_WIDE;
             boolean stands = now.homeCheers || wave;
             Mood to = stands ? Mood.UP : Mood.SIT;

@@ -7,6 +7,7 @@ import com.dierks.homecraft.football.stage3d.Tableau;
 import com.dierks.homecraft.football.tv.Beside;
 import com.dierks.homecraft.football.tv.Picture;
 import com.dierks.homecraft.football.tv.Screen;
+import com.dierks.homecraft.football.tv.Sky;
 import com.dierks.homecraft.football.tv.TvStage;
 import com.dierks.homecraft.games.world.WorldEntities;
 import com.dierks.homecraft.pack.FootballFigures;
@@ -51,6 +52,8 @@ final class MiniField implements Beside {
     private static final double OVER = 0.01;
     private static final double TOWARD = 0.25;
     private static final int TAPS = 3;
+    /** So long nothing is on before the empty field is laid out, ticks. */
+    private static final int WAITS = 10;
 
     /** Where it stands. @param table there is one under it; else it brings its own */
     record Spot(World world, double x, double y, double z, double turn, boolean table) {
@@ -76,6 +79,9 @@ final class MiniField implements Beside {
     private String why = "nobody has looked for its place yet";
     private Stage3d stage;
     private Screen board;
+    /** The empty field while nothing is on, and for how many ticks nothing has been. */
+    private FieldStage bare;
+    private int still;
     private final List<Entity> taps = new ArrayList<>();
 
     MiniField(Clubhouse club, Predicate<Player> hasPack) {
@@ -101,6 +107,9 @@ final class MiniField implements Beside {
         if (!on || spot == null || in.isEmpty()) {
             close.clear();
             now = List.of();
+            if (bare != null) {
+                down();
+            }
             return;
         }
         List<Player> near = new ArrayList<>();
@@ -114,6 +123,31 @@ final class MiniField implements Beside {
         close.clear();
         near.forEach(p -> close.add(p.getUniqueId()));
         now = near;
+        rest();
+    }
+
+    /** With nothing on an empty field lies on the table, for whoever is near it; a click on it opens the remote. */
+    private void rest() {
+        still = stage != null || now.isEmpty() ? 0 : still + 1;
+        try {
+            if (bare != null && (now.isEmpty() || !bare.alive())) {
+                down();
+            }
+            if (bare == null && still > WAITS) {
+                down();
+                bare = new FieldStage(club.plugin(), e -> WorldEntities.tag(e, club, null), hasPack, spot.world, spot.place(), Stage3d.Men.FIGURES).whole(!spot.table);
+                bare.bare(Sky.DAY);
+                taps(spot.place());
+            }
+            if (bare != null) {
+                bare.viewers(now);
+                show(taps);
+            }
+        } catch (RuntimeException | LinkageError e) {
+            still = -20 * 60; // in a minute again
+            down();
+            club.log().log(java.util.logging.Level.WARNING, "Football: the empty little field could not be laid out", e);
+        }
     }
 
     private void remember(ClubhouseRoom room) {
@@ -224,7 +258,13 @@ final class MiniField implements Beside {
         }
         stage.viewers(now);
         board.viewers(now);
-        for (Entity e : taps) {
+        show(taps);
+        stage.draw(moment, fresh ? 0 : glide);
+        board.draw(picture, fresh ? 0 : glide);
+    }
+
+    private void show(List<Entity> things) {
+        for (Entity e : things) {
             for (Player p : spot.world.getPlayers()) {
                 if (now.contains(p) != p.canSee(e)) {
                     if (now.contains(p)) {
@@ -235,8 +275,6 @@ final class MiniField implements Beside {
                 }
             }
         }
-        stage.draw(moment, fresh ? 0 : glide);
-        board.draw(picture, fresh ? 0 : glide);
     }
 
     private void raise(Picture picture) {
@@ -248,6 +286,10 @@ final class MiniField implements Beside {
         board = TvStage.board(club.plugin(), e -> WorldEntities.tag(e, club, null), hasPack, new TvStage.Wall(spot.world, place.atX(50, back), place.y() + FootballFigures.BOARD_UP,
                 place.atZ(50, back), place.yaw(Math.PI / 2), FootballFigures.BOARD_WIDE, FootballFigures.BOARD_HIGH));
         board.raise(picture);
+        taps(place);
+    }
+
+    private void taps(Place place) {
         for (int i = 0; i < TAPS; i++) { // side by side they take in the whole table, from the floor to over the men's heads
             double x = 50 + (i - 1) * 2.5 / place.yard();
             taps.add(spot.world.spawn(new Location(spot.world, place.atX(x, 0), spot.y - 0.5, place.atZ(x, 0)), Interaction.class, e -> {
@@ -267,6 +309,10 @@ final class MiniField implements Beside {
         if (stage != null) {
             stage.remove();
             stage = null;
+        }
+        if (bare != null) {
+            bare.remove();
+            bare = null;
         }
         if (board != null) {
             board.remove();
@@ -317,11 +363,11 @@ final class MiniField implements Beside {
         }
         return !on ? "&7The little field is off. &e/hcm games clubhouse football table on"
                 : spot == null ? "&cThe little field is not there: &7" + why + "."
-                : "&aThe little field shows what is on the big screen&7" + (stage == null ? ", when somebody is near it." : " (" + things() + " things).");
+                : "&aThe little field shows what is on the big screen&7" + (stage == null && bare == null ? ", when somebody is near it." : " (" + things() + " things).");
     }
 
     int things() {
-        return stage == null ? 0 : stage.entities() + taps.size();
+        return stage == null && bare == null ? 0 : (stage == null ? bare : stage).entities() + taps.size();
     }
 
     /** Somebody stands before the middle of its long side and looks over it: half a block over his feet, a step before him. */

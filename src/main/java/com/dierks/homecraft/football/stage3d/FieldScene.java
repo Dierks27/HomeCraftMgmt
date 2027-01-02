@@ -1,6 +1,7 @@
 package com.dierks.homecraft.football.stage3d;
 
 import com.dierks.homecraft.football.tv.Kit;
+import com.dierks.homecraft.football.tv.Sky;
 import com.dierks.homecraft.pack.FootballArt.Pose;
 import com.dierks.homecraft.pack.FootballFigures;
 import com.dierks.homecraft.pack.FootballFigures.Figure;
@@ -27,6 +28,8 @@ final class FieldScene {
     private static final int YELLOW = 0xFFE030;
     private static final int SOFT = 0xFFF08A;
     private static final int CREAM = 0xF6EEDC;
+    /** The goals' pads while nobody plays. */
+    private static final int NOBODY = 0x5D6873;
     /** How many clouds the tail of a ball has. */
     private static final int TAIL = 5;
     private static final int FANS = 6;
@@ -160,10 +163,7 @@ final class FieldScene {
             ground(t);
         }
         for (int e = 0; e < 2; e++) {
-            Prop g = goals[e];
-            g.on = true;
-            put(g, e == 0 ? -10 : 110, 0, 0, e == 0 ? Math.PI : 0);
-            g.size(FootballFigures.YARDS * place.yard());
+            goal(e);
         }
         line(scrimmage, t.scrimmage, BLUE);
         line(first, t.first, YELLOW);
@@ -182,6 +182,40 @@ final class FieldScene {
             wasX[i] = t.x[i];
             wasZ[i] = side(t.z[i]);
         }
+    }
+
+    /** Nothing is on: the painted grass, its lines and the goals, in nobody's colours, and not a soul. */
+    void bare(Sky sky) {
+        for (Prop p : all) {
+            p.on = false;
+        }
+        int[] g = sky.ground();
+        field.figure = FootballPaint.field(g[0], g[1], g[2], g[3], g[0]);
+        floor();
+        for (int e = 0; e < 2; e++) {
+            goal(e);
+            goals[e].figure = FootballFigures.figure(FootballFigures.GOAL, List.of(), NOBODY);
+        }
+    }
+
+    private void goal(int e) {
+        Prop g = goals[e];
+        g.on = true;
+        put(g, e == 0 ? -10 : 110, 0, 0, e == 0 ? Math.PI : 0);
+        g.size(FootballFigures.YARDS * place.yard());
+    }
+
+    /** The wood and the grass on it. */
+    private void floor() {
+        frame.on = true;
+        field.on = true;
+        if (frame.figure == null) {
+            frame.figure = FootballFigures.figure(FootballFigures.TABLE, whole ? List.of("whole") : List.of());
+        }
+        put(field, 50, 0, 0, 0);
+        field.size(FootballFigures.YARDS * place.yard());
+        put(frame, 50, 0, 0, 0);
+        frame.size(FootballFigures.TABLE_SIZE);
     }
 
     private double side(double z) {
@@ -224,19 +258,13 @@ final class FieldScene {
     private int zone;
 
     private void ground(Tableau t) {
-        frame.on = true;
-        field.on = true;
         int[] g = t.sky.ground();
         if (!Arrays.equals(g, light) || zone != homeKit.shirt() || field.figure == null) {
             light = g;
             zone = homeKit.shirt();
             field.figure = FootballPaint.field(g[0], g[1], g[2], g[3], zone);
-            frame.figure = FootballFigures.figure(FootballFigures.TABLE, whole ? List.of("whole") : List.of());
         }
-        put(field, 50, 0, 0, 0);
-        field.size(FootballFigures.YARDS * place.yard());
-        put(frame, 50, 0, 0, 0);
-        frame.size(FootballFigures.TABLE_SIZE);
+        floor();
         String name = t.home.name().toUpperCase(Locale.ROOT);
         for (int e = 0; e < 2; e++) {
             Prop p = zones[e];

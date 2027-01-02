@@ -110,6 +110,9 @@ class StadiumPlanTest {
             }
         }
         assertTrue(seen.size() > 40);
+        for (int i = StadiumPlan.BOX_X0 + 1; i < StadiumPlan.BOX_X1; i++) { // and sees no sky under the door
+            assertFalse(seenThrough(at(i, StadiumPlan.HIGH - 1, StadiumPlan.BOX_Z2)));
+        }
     }
 
     /** As bright by night as by day: on the turf and on every row. */

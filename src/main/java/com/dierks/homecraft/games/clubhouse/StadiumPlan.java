@@ -225,7 +225,7 @@ final class StadiumPlan extends RoomWords {
                         set(i, j, k, BARRIER);
                     }
                 } else if (k == BOX_Z2) {
-                    for (int j = HIGH; j <= HIGH + 3; j++) {
+                    for (int j = HIGH - 2; j <= HIGH + 3; j++) {
                         set(i, j, k, side || j == HIGH + 3 ? WHITE : STEEL);
                     }
                 } else if (side) {

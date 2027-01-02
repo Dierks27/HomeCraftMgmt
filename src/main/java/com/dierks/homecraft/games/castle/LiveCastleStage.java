@@ -54,6 +54,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.PolarBear;
 import org.bukkit.entity.Rabbit;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.EquipmentSlot;
@@ -400,6 +401,12 @@ final class LiveCastleStage implements CastleStage {
         double dx = up.getX() - at.getX();
         double dz = up.getZ() - at.getZ();
         return new double[]{Math.cos(a) * dx + Math.sin(a) * dz, up.getY() - at.getY(), -Math.sin(a) * dx + Math.cos(a) * dz};
+    }
+
+    /** A client makes a bear on its hind legs twice as high, and puts whoever sits on it up there: the server knows nothing of it. */
+    @Override
+    public double rises(UUID animal, DanceFigure.Act act) {
+        return act == DanceFigure.Act.REAR && standing.get(animal) instanceof PolarBear b ? b.getHeight() : 0;
     }
 
     @Override

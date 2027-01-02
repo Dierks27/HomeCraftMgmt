@@ -5,6 +5,7 @@ import com.dierks.homecraft.games.castle.CastleProps.Prop;
 import com.dierks.homecraft.games.castle.CastleSite.Spot;
 import com.dierks.homecraft.games.castle.CastleStage.Body;
 import com.dierks.homecraft.pack.CastleShowArt;
+import com.dierks.homecraft.wand.DanceFigure;
 import org.bukkit.DyeColor;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Fox;
@@ -138,7 +139,7 @@ final class Troupe {
     /** What it wears, where that sits now that it is on its hind legs, or on all fours again. */
     static void shift(Figure f, Dancer d, boolean up) {
         for (Wears w : up ? d.up() : d.wears()) {
-            f.shift(w.what(), w.up() * d.size(), w.ahead() * d.size(), w.lean());
+            f.shift(w.what(), w.up() * d.size(), w.ahead() * d.size(), w.lean(), up ? DanceFigure.Act.REAR : null);
         }
     }
 

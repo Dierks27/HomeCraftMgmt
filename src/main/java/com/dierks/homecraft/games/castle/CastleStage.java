@@ -150,6 +150,9 @@ interface CastleStage {
      */
     double[] mount(UUID thing, UUID animal);
 
+    /** How much higher an animal carries what is {@link #mount mounted} while it makes this gesture, and so within its first six ticks. */
+    double rises(UUID animal, DanceFigure.Act act);
+
     /** A display that is {@link #mount mounted} turns this way, in so many ticks. */
     void turn(UUID id, float yaw, float pitch, int ticks);
 

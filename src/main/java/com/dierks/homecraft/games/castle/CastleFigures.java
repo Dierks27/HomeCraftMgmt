@@ -39,6 +39,8 @@ final class CastleFigures {
     static final int BOW = 24;
     static final int SHAKE = 18;
     static final int NOD = 14;
+    /** An animal is up on its hind legs, or down again. */
+    private static final int GETS_UP = 6;
 
     private final CastleStage stage;
     private final CastleTaps taps;
@@ -221,13 +223,14 @@ final class CastleFigures {
             props.take(name + "/" + what);
         }
 
-        /** {@code what} they wear sits elsewhere on them from now on: an animal got up on its hind legs. */
-        void shift(String what, double up, double ahead, double lean) {
+        /** {@code what} they wear sits elsewhere on them from now on: an animal makes this gesture ({@code null}: none any more). */
+        void shift(String what, double up, double ahead, double lean, DanceFigure.Act act) {
             if (worn.containsKey(what)) {
                 worn.put(what, new double[]{up, ahead, lean});
                 props.glide(name + "/" + what, placed(worn.get(what)), 3);
                 if (swift) {
-                    props.ride(name + "/" + what, id, up, ahead, 4);
+                    double more = id == null || act == null ? 0 : stage.rises(id, act);
+                    props.ride(name + "/" + what, id, up - more, ahead, GETS_UP);
                 }
             }
         }

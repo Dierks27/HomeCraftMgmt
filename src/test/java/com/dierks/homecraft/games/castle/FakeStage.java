@@ -413,6 +413,11 @@ final class FakeStage implements CastleStage, CastleScreens {
     static final double SADDLE = 0.8;
 
     @Override
+    public double rises(UUID animal, com.dierks.homecraft.wand.DanceFigure.Act act) {
+        return 0;
+    }
+
+    @Override
     public void turn(UUID id, float yaw, float pitch, int ticks) {
         Standing s = standing.get(id);
         if (!carried.containsKey(id)) {

@@ -439,8 +439,8 @@ final class FieldScene {
     }
 
     /** The name over him on the table: at most so wide, and its rows no higher, blocks. */
-    private static final double NAME = 0.42;
-    private static final double NAME_HIGH = 0.06;
+    private static final double NAME = 0.5;
+    private static final double NAME_HIGH = 0.075;
 
     private void flag(Tableau t, boolean cut) {
         int i = Tableau.BEARER;

@@ -32,9 +32,13 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * What the stadium wears for a game, all of it displays, for the hosts change with the game: the grass with its lines and end
@@ -68,6 +72,13 @@ final class StadiumDress {
     private final List<TextDisplay> ribbons = new ArrayList<>();
     private final List<ItemDisplay> flags = new ArrayList<>();
     private final Viewers shown;
+    /** What only those see who do not sit in that box, and what only those see who do. */
+    private final Map<StadiumPlan.Stand, List<Entity>> gaps = new EnumMap<>(StadiumPlan.Stand.class);
+    private final Map<StadiumPlan.Stand, List<Entity>> behind = new EnumMap<>(StadiumPlan.Stand.class);
+    private final Map<StadiumPlan.Stand, Viewers> others = new EnumMap<>(StadiumPlan.Stand.class);
+    private final Map<StadiumPlan.Stand, Viewers> own = new EnumMap<>(StadiumPlan.Stand.class);
+    /** The same people in the round, for whoever sits right behind them: by their piece. */
+    private final Map<Integer, ItemDisplay> round = new HashMap<>();
     private int hosts = NOBODY;
     private int guests = NOBODY;
     private int beat;
@@ -78,6 +89,12 @@ final class StadiumDress {
         this.world = world;
         this.box = box;
         this.shown = new Viewers(plugin);
+        for (StadiumPlan.Stand s : StadiumPlan.Stand.values()) {
+            others.put(s, new Viewers(plugin));
+            own.put(s, new Viewers(plugin));
+            gaps.put(s, new ArrayList<>());
+            behind.put(s, new ArrayList<>());
+        }
     }
 
     // ---- putting it up -----------------------------------------------------------------------------------------------------
@@ -108,7 +125,7 @@ final class StadiumDress {
         for (int ten = -1; ten <= 10; ten++) { // ten yards each; the end zones take the hosts' colour
             double x = x0 + StadiumPlan.FIELD[0] + ten * 10 - 50;
             ItemDisplay e = item(x, y0 + PAINT, z0 + StadiumPlan.FIELD[1], -90f, null);
-            e.setTransformation(whole(new Vector3f(0, 8 / 16f * YARDS, 0), new Vector3f(YARDS)));
+            shape(e, new Vector3f(0, 8 / 16f * YARDS, 0), new Vector3f(YARDS));
             grass.add(e);
         }
         for (int i = 0; i < 2; i++) { // the hosts' name in them, read from the middle of the field; and the two benches on the far side
@@ -122,7 +139,7 @@ final class StadiumDress {
             all.add(names[i]);
             benches[i] = item(x0 + StadiumPlan.FIELD[0] + way * 15, y0, z0 + BENCH, 0f, null);
             float man = (float) Place.MAN;
-            benches[i].setTransformation(whole(new Vector3f(0, man / 2, 0), new Vector3f(man)));
+            shape(benches[i], new Vector3f(0, man / 2, 0), new Vector3f(man));
         }
         // the grass beside it, out to the wall
         double half = 27;
@@ -139,16 +156,28 @@ final class StadiumDress {
         ribbons.add(ribbon(x0 + 164.94, low, z0 + 48.5, 90f));
         for (double[] f : FLAGS) {
             ItemDisplay e = item(x0 + f[0], box.minY() + StadiumPlan.RIM, z0 + f[1], 0f, StadiumItems.of(StadiumArt.FLAG, List.of(), NOBODY, 0xF4F4F4));
-            e.setTransformation(whole(new Vector3f(0, 1.1f, 0), new Vector3f(2.2f)));
+            shape(e, new Vector3f(0, 1.1f, 0), new Vector3f(2.2f));
             flags.add(e);
         }
         for (StadiumCrowd.Piece p : crowd.all()) {
-            ItemDisplay e = item(x0 + p.x(), box.minY() + p.y(), z0 + p.z(), p.yaw(), null);
-            e.setBrightness(new Display.Brightness(13, 15));
-            e.setTransformation(sits(0));
-            people.add(e);
+            people.add(row(p, x0, z0));
+            if (p.box() != null) {
+                gaps.get(p.box()).add(people.getLast());
+            }
+            if (p.before()) {
+                ItemDisplay e = row(p, x0, z0);
+                round.put(people.size() - 1, e);
+                behind.get(p.box()).add(e);
+            }
         }
         nobody();
+    }
+
+    private ItemDisplay row(StadiumCrowd.Piece p, double x0, double z0) {
+        ItemDisplay e = item(x0 + p.x(), box.minY() + p.y(), z0 + p.z(), p.yaw(), null);
+        e.setBrightness(new Display.Brightness(13, 15));
+        sits(e, 0);
+        return e;
     }
 
     /** The paint's pieces are so many yards to a block of a display. */
@@ -160,11 +189,12 @@ final class StadiumDress {
     }
 
     private TextDisplay ribbon(double x, double y, double z, float yaw) {
-        TextDisplay made = world.spawn(new Location(world, x, y, z, yaw, 0f), TextDisplay.class, e -> {
+        TextDisplay made = world.spawn(middle(y, yaw), TextDisplay.class, e -> {
             hide(e);
             e.setLineWidth(100_000);
             e.setDefaultBackground(false);
-            e.setTransformation(whole(new Vector3f(), new Vector3f(RIBBON)));
+            off.put(e, way(x, z, yaw));
+            shape(e, new Vector3f(), new Vector3f(RIBBON));
         });
         all.add(made);
         return made;
@@ -187,13 +217,14 @@ final class StadiumDress {
 
     private ItemDisplay slab(double x, double y, double z, double wide, double high, double deep, int rgb) {
         ItemDisplay e = item(x, y, z, 0f, StadiumItems.of(StadiumArt.PLAIN, List.of(), rgb));
-        e.setTransformation(whole(new Vector3f(), new Vector3f((float) wide, (float) high, (float) deep)));
+        shape(e, new Vector3f(), new Vector3f((float) wide, (float) high, (float) deep));
         return e;
     }
 
     private ItemDisplay item(double x, double y, double z, float yaw, ItemStack stack) {
-        ItemDisplay made = world.spawn(new Location(world, x, y, z, yaw, 0f), ItemDisplay.class, e -> {
+        ItemDisplay made = world.spawn(middle(y, yaw), ItemDisplay.class, e -> {
             hide(e);
+            off.put(e, way(x, z, yaw));
             e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
             if (stack != null) {
                 e.setItemStack(stack);
@@ -212,18 +243,57 @@ final class StadiumDress {
         e.setViewRange(FAR);
     }
 
+    /**
+     * All of it stands in the middle of the field and is only moved inside itself: a server tells nobody of a thing more than 128
+     * blocks away, and from behind one goal the people behind the other are.
+     */
+    private Location middle(double y, float yaw) {
+        return new Location(world, box.minX() + StadiumPlan.FIELD[0], y, box.minZ() + StadiumPlan.FIELD[1], yaw, 0f);
+    }
+
+    /** How far each is moved, in its own directions. */
+    private final Map<Entity, Vector3f> off = new HashMap<>();
+
+    /** From the middle of the field to {@code x}, {@code z}, for a thing with that yaw. */
+    private Vector3f way(double x, double z, float yaw) {
+        return off(x - box.minX() - StadiumPlan.FIELD[0], z - box.minZ() - StadiumPlan.FIELD[1], yaw);
+    }
+
+    static Vector3f off(double east, double south, float yaw) {
+        return new Quaternionf().rotateY((float) Math.toRadians(yaw)).transform(new Vector3f((float) east, 0, (float) south));
+    }
+
+    private void shape(Display e, Vector3f at, Vector3f size) {
+        e.setTransformation(whole(new Vector3f(off.get(e)).add(at), size));
+    }
+
     private static Transformation whole(Vector3f at, Vector3f size) {
         return new Transformation(at, new Quaternionf(), size, new Quaternionf());
     }
 
     /** A piece's foot is the front edge of its first row ({@link StadiumArt}). */
-    private static Transformation sits(double up) {
-        return whole(new Vector3f(0, (float) (2 + up), -1.5f), new Vector3f(4f));
+    private void sits(ItemDisplay e, double up) {
+        shape(e, new Vector3f(0, (float) (2 + up), -1.5f), new Vector3f(4f));
     }
 
-    void viewers(Collection<? extends Player> now) {
-        shown.only(now, all);
+    /** @param where which box each of them sits in */
+    void viewers(Collection<? extends Player> now, Function<Player, StadiumPlan.Stand> where) {
+        if (common.isEmpty()) {
+            common.addAll(all);
+            gaps.values().forEach(common::removeAll);
+            behind.values().forEach(common::removeAll);
+        }
+        shown.only(now, common);
+        Map<Player, StadiumPlan.Stand> in = new HashMap<>();
+        now.forEach(p -> in.put(p, where.apply(p)));
+        for (StadiumPlan.Stand s : StadiumPlan.Stand.values()) {
+            own.get(s).only(now.stream().filter(p -> in.get(p) == s).toList(), behind.get(s));
+            others.get(s).only(now.stream().filter(p -> in.get(p) != s).toList(), gaps.get(s));
+        }
     }
+
+    /** What everybody sees, wherever he sits. */
+    private final List<Entity> common = new ArrayList<>();
 
     void remove() {
         all.forEach(Entity::remove);
@@ -234,6 +304,13 @@ final class StadiumDress {
         ribbons.clear();
         flags.clear();
         shown.clear();
+        common.clear();
+        round.clear();
+        off.clear();
+        gaps.values().forEach(List::clear);
+        behind.values().forEach(List::clear);
+        others.values().forEach(Viewers::clear);
+        own.values().forEach(Viewers::clear);
         hosts = NOBODY;
         guests = NOBODY;
         sky = null;
@@ -337,14 +414,24 @@ final class StadiumDress {
         public void mood(int i) {
             StadiumCrowd.Piece p = crowd.all().get(i);
             people.get(i).setItemStack(StadiumItems.of(StadiumArt.CROWD, List.of(StadiumArt.crowd(p.wide(), p.kind(), crowd.mood(i))), hosts, guests));
+            ItemDisplay near = round.get(i);
+            if (near != null) {
+                near.setItemStack(StadiumItems.of(StadiumArt.NEAR, List.of(StadiumArt.near(crowd.mood(i))), hosts, guests));
+            }
         }
 
         @Override
         public void jump(int i) {
-            ItemDisplay e = people.get(i);
+            jump(people.get(i), crowd.up(i));
+            if (round.containsKey(i)) {
+                jump(round.get(i), crowd.up(i));
+            }
+        }
+
+        private void jump(ItemDisplay e, boolean up) {
             e.setInterpolationDelay(0);
             e.setInterpolationDuration(4);
-            e.setTransformation(sits(crowd.up(i) ? 0.35 : 0));
+            sits(e, up ? 0.35 : 0);
         }
     };
 

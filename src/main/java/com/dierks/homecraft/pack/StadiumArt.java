@@ -17,10 +17,12 @@ import java.util.TreeSet;
 
 /**
  * What the stadium is dressed with ({@code games.clubhouse.StadiumDress}): its people, a plain piece in any colour, the big flag on
- * the rim; and the football that stands on the Parlor's bar and the little stool that takes one back to it.
+ * the rim; and the football that stands on the Parlor's bar, the little stool that takes one back to it and the cushion that takes
+ * one to another seat.
  *
  * <p><b>The people</b> ({@link #CROWD}) are painted on upright cards, four rows of seats to an item, each row on its own step: so a
- * dozen yards of them cost one thing and twelve faces. The item's word says which of them ({@link #crowd}), its colours are
+ * dozen yards of them cost one thing and two dozen faces, from behind as from before. Only the two rows right before the seats behind
+ * a goal are in the round ({@link #NEAR}). The item's word says which of them ({@link #crowd}), its colours are
  * the hosts' shirts and the visitors'. Everybody else wears what he likes. They look Minecraft-like, and
  * like nobody in particular.
  *
@@ -43,6 +45,10 @@ public final class StadiumArt {
     public static final String BALL = "stadium_ball";
     /** The little bar stool. */
     public static final String STOOL = "stadium_stool";
+    /** A cushion for a seat. */
+    public static final String CUSHION = "stadium_cushion";
+    /** Two rows of people of blocks, in the same place as a piece of {@link #CROWD}. A word: {@link #near}. Colours as that one's. */
+    public static final String NEAR = "stadium_near";
 
     /** So many people sit beside each other in a piece: on the straight sides, and in the three rings of a corner. */
     public static final int[] WIDTHS = {11, 7, 9};
@@ -65,6 +71,10 @@ public final class StadiumArt {
     /** Which piece of the crowd: {@code wide} of {@link #WIDTHS}, {@code kind} any number. */
     public static String crowd(int wide, int kind, Mood mood) {
         return "w" + wide + "_" + Math.floorMod(kind, KINDS) + "_" + mood.name().toLowerCase(Locale.ROOT);
+    }
+
+    public static String near(Mood mood) {
+        return mood.name().toLowerCase(Locale.ROOT);
     }
 
     // ---- the people ------------------------------------------------------------------------------------------------------
@@ -109,6 +119,11 @@ public final class StadiumArt {
     }
 
     private static Strip strip(int which, Mood mood) {
+        return strip(which, mood, false);
+    }
+
+    /** @param behind seen from behind: hair for a face; all else is the same, dot for dot */
+    private static Strip strip(int which, Mood mood, boolean behind) {
         Strip s = new Strip();
         Random r = new Random(4711 + which * 97L); // the same people, whatever they do
         for (int n = 0; n < SEATS - 1; n++) {
@@ -134,7 +149,12 @@ public final class StadiumArt {
             int[] on = side < 58 ? s.hosts : side < 74 ? s.visitors : s.own;
             int shirt = on == s.own ? mine : 0xF4F4F4;
             boolean up = mood == Mood.UP && on != s.visitors; // they came with the visitors, and have nothing to jump for
-            person(s, x + 3 + (up ? 0 : lean), skin, hair, style, on, shirt, thing, small, up);
+            int at = x + 3 + (up ? 0 : lean);
+            person(s, at, skin, hair, style, on, shirt, thing, small, up);
+            if (behind) {
+                int neck = (up ? small ? 7 : 9 : small ? 3 : 5) + (small ? 7 : 9);
+                s.rect(s.own, at + 1, neck + 1, at + 9, neck + 5, hair);
+            }
         }
         return s;
     }
@@ -240,9 +260,10 @@ public final class StadiumArt {
     }
 
     /** An upright card seen from the north: from, to along x, its foot and height, how far back; part of its picture. */
-    private static String card(double x0, double x1, double y, double high, double z, double u0, double u1, String texture, int tint) {
+    private static String card(double x0, double x1, double y, double high, double z, double u0, double u1, String texture, String behind, int tint) {
+        String tinted = tint < 0 ? "" : ",\"tintindex\":" + tint;
         return "{\"from\":" + three(x0, y, z) + ",\"to\":" + three(x1, y + high, z) + ",\"shade\":false,\"faces\":{\"north\":{\"uv\":[" + num(u0) + ",0," + num(u1) + ",16],\"texture\":\"#"
-                + texture + "\"" + (tint < 0 ? "" : ",\"tintindex\":" + tint) + "}}}";
+                + texture + "\"" + tinted + "},\"south\":{\"uv\":[" + num(u1) + ",0," + num(u0) + ",16],\"texture\":\"#" + behind + "\"" + tinted + "}}}";
     }
 
     /** A box all round in one dot of the swatches, or tinted. */
@@ -264,6 +285,7 @@ public final class StadiumArt {
                 picture(out, name, s.own, s.w, s.h);
                 picture(out, name + "_hosts", s.hosts, s.w, s.h);
                 picture(out, name + "_visitors", s.visitors, s.w, s.h);
+                picture(out, name + "_behind", strip(n, m, true).own, s.w, s.h);
             }
         }
         Strip none = strip(0, Mood.AWAY);
@@ -290,7 +312,9 @@ public final class StadiumArt {
                             String tex = name + (layer == 0 ? "" : layer == 1 ? "_hosts" : "_visitors");
                             String key = "r" + row + "_" + layer;
                             textures.put(key, texture(tex));
-                            e.append(e.isEmpty() ? "" : ",").append(card(8 - half, 8 + half, row * YARD, 2 * YARD, 2 + row * YARD, turned ? u1 : u0, turned ? u0 : u1, key,
+                            String behind = layer == 0 && mood != Mood.AWAY ? "b" + row : key;
+                            textures.put(behind, texture(behind.equals(key) ? tex : tex + "_behind"));
+                            e.append(e.isEmpty() ? "" : ",").append(card(8 - half, 8 + half, row * YARD, 2 * YARD, 2 + row * YARD, turned ? u1 : u0, turned ? u0 : u1, key, behind,
                                     layer == 0 ? -1 : layer == 1 ? 0 : 1));
                         }
                     }
@@ -308,7 +332,7 @@ public final class StadiumArt {
     }
 
     // the small things' colours, four dots square each
-    private static final int[] SWATCHES = {0x8A4A22, 0x74390F, 0xA65F30, 0xF4F0E6, 0xE8832A, 0xB9611A, 0xB21E2B, 0x8C1420, 0xD83A46, 0xC9A24A, 0x3A2A20, 0x5A3E28, 0x8E959E, 0x5D636B, 0xFFFFFF, 0x2A2E36};
+    private static final int[] SWATCHES = {0x8A4A22, 0x3568B2, 0xA65F30, 0xF4F0E6, 0xE8832A, 0xB9611A, 0xB21E2B, 0x234878, 0xD83A46, 0xC9A24A, 0x3A2A20, 0x5A3E28, 0x8E959E, 0x5D636B, 0xFFFFFF, 0x4F84D0};
 
     private static void things(List<PackFile> out) {
         int[] px = new int[256];
@@ -367,6 +391,93 @@ public final class StadiumArt {
                 + "\"thirdperson_righthand\":{\"rotation\":[60,20,0],\"translation\":[0,2.5,1],\"scale\":[0.4,0.4,0.4]},\"ground\":{\"translation\":[0,3,0],\"scale\":[0.4,0.4,0.4]}";
         model(out, "stool", sw, String.join(",", s), held);
         item(out, STOOL, one("stool", 0));
+        // the cushion: blue as the seats out there, plump in the middle, a white seam round it, a button, a golden loop to carry it by
+        List<String> c = new ArrayList<>();
+        c.add(box(1.5, 4.4, 1.5, 14.5, 8.6, 14.5, "s", 1, -1));
+        c.add(box(2.6, 3.4, 2.6, 13.4, 9.7, 13.4, "s", 1, -1));
+        c.add(box(4, 2.9, 4, 12, 10.3, 12, "s", 15, -1));
+        c.add(box(1.2, 6.1, 1.2, 14.8, 6.9, 14.8, "s", 3, -1));
+        c.add(box(7.1, 10.2, 7.1, 8.9, 10.6, 8.9, "s", 3, -1));
+        for (int i = 0; i < 2; i++) { // the folds from the button outward
+            c.add(box(i == 0 ? 4.6 : 7.7, 10.25, i == 0 ? 7.7 : 4.6, i == 0 ? 11.4 : 8.3, 10.4, i == 0 ? 8.3 : 11.4, "s", 7, -1));
+        }
+        c.add(box(5.6, 6.1, 0, 6.4, 6.9, 1.4, "s", 9, -1));
+        c.add(box(9.6, 6.1, 0, 10.4, 6.9, 1.4, "s", 9, -1));
+        c.add(box(5.6, 6.1, -0.8, 10.4, 6.9, 0, "s", 9, -1));
+        model(out, "cushion", sw, String.join(",", c), held.replace("[25,35,0]", "[38,35,0]"));
+        item(out, CUSHION, one("cushion", 0));
+    }
+
+    /**
+     * Two rows of people of blocks, for whoever sits behind them: they look north, away from him, on the steps of a piece of the
+     * crowd. A yard is four of a model's pixels, so a dot of the painted ones is a quarter of a pixel.
+     */
+    private static void near(List<PackFile> out) {
+        int[] px = new int[256];
+        int[] dots = {SEAT, SEAT_DARK, 0x3C4148, 0x3B4A66, SKINS[0], SKINS[2], SKINS[3], SKINS[4], HAIR[0], HAIR[2], HAIR[3], HAIR[5], SHIRTS[0], SHIRTS[2], SHIRTS[4], SHIRTS[6]};
+        for (int i = 0; i < 256; i++) {
+            px[i] = 0xFF000000 | dots[i / 16 / 4 * 4 + i % 16 / 4];
+        }
+        picture(out, "near", px, 16, 16);
+        StringBuilder cases = new StringBuilder();
+        for (Mood mood : Mood.values()) {
+            List<String> b = new ArrayList<>();
+            Random r = new Random(20261);
+            for (int n = 0; n < 2 * WIDTHS[0]; n++) {
+                double x = 8 + (n % WIDTHS[0] - WIDTHS[0] / 2) * YARD;
+                double y = n / WIDTHS[0] * YARD;
+                double z = 2 + y;
+                int skin = 4 + r.nextInt(4);
+                int hair = 8 + r.nextInt(4);
+                int shirt = 12 + r.nextInt(4);
+                int side = r.nextInt(100);
+                int style = r.nextInt(4);
+                boolean small = r.nextInt(5) == 0;
+                boolean free = r.nextInt(13) == 0;
+                double lean = (r.nextInt(3) - 1) * 0.25;
+                b.add(box(x - 1.7, y + 0.75, z + 1.2, x + 1.7, y + 3.2, z + 1.5, "s", 0, -1)); // his seat
+                b.add(box(x - 1.7, y + 3.2, z + 1.15, x + 1.7, y + 3.35, z + 1.55, "s", 1, -1));
+                if (free || mood == Mood.AWAY) {
+                    continue;
+                }
+                int tint = side < 58 ? 0 : side < 74 ? 1 : -1;
+                boolean up = mood == Mood.UP && tint != 1;
+                double foot = y + (up ? small ? 1.75 : 2.25 : small ? 0.75 : 1.25);
+                double neck = foot + (small ? 1.75 : 2.25);
+                x += up ? 0 : lean;
+                if (up) {
+                    b.add(box(x - 0.95, y, z - 0.4, x + 0.95, foot, z + 0.4, "s", 3, -1));
+                }
+                b.add(shirt(x - 1, foot, z - 0.5, x + 1, neck, z + 0.5, shirt, tint));
+                b.add(box(x - 0.95, neck, z - 0.95, x + 0.95, neck + 1.9, z + 0.95, "s", skin, -1));
+                if (style == 0 && tint >= 0) { // a cap in his team's colour
+                    b.add(shirt(x - 1.05, neck + 1.25, z - 1.05, x + 1.05, neck + 2.1, z + 1.05, shirt, tint));
+                } else {
+                    b.add(box(x - 1.05, neck + 1.35, z - 0.9, x + 1.05, neck + 2.05, z + 1.05, "s", hair, -1));
+                }
+                b.add(box(x - 1, neck + (style == 1 ? -0.5 : 0.5), z + 0.3, x + 1, neck + 1.4, z + 1.04, "s", hair, -1));
+                for (int arm = -1; arm <= 1; arm += 2) {
+                    double a = x + arm * 1.3;
+                    if (up) {
+                        b.add(shirt(a - 0.28, neck - 0.5, z - 0.3, a + 0.28, neck + 1, z + 0.3, shirt, tint));
+                        b.add(box(a - 0.25, neck + 1, z - 0.27, a + 0.25, neck + 2, z + 0.27, "s", skin, -1));
+                    } else {
+                        b.add(shirt(a - 0.28, neck - 1.75, z - 0.45, a + 0.28, neck, z + 0.35, shirt, tint));
+                    }
+                }
+            }
+            Map<String, String> textures = new LinkedHashMap<>();
+            textures.put("s", texture("near"));
+            textures.put("p", texture("plain"));
+            model(out, "near_" + near(mood), textures, String.join(",", b), "");
+            cases.append(pick(near(mood), one("near_" + near(mood), 2)));
+        }
+        item(out, NEAR, "{\"type\":\"minecraft:select\",\"property\":\"minecraft:custom_model_data\",\"index\":0,\"fallback\":{\"type\":\"minecraft:empty\"},\"cases\":["
+                + cases.substring(0, cases.length() - 1) + "]}");
+    }
+
+    private static String shirt(double x0, double y0, double z0, double x1, double y1, double z1, int swatch, int tint) {
+        return tint < 0 ? box(x0, y0, z0, x1, y1, z1, "s", swatch, -1) : box(x0, y0, z0, x1, y1, z1, "p", -1, tint);
     }
 
     private static volatile List<PackFile> files;
@@ -377,6 +488,7 @@ public final class StadiumArt {
             a = new ArrayList<>();
             people(a);
             things(a);
+            near(a);
             a = Collections.unmodifiableList(a);
             files = a;
         }

@@ -55,7 +55,7 @@ class StadiumArtTest {
                 }
             }
         }
-        assertTrue(bytes < 200_000, bytes + " bytes");
+        assertTrue(bytes < 300_000, bytes + " bytes");
     }
 
     @Test
@@ -68,6 +68,10 @@ class StadiumArtTest {
                 }
             }
         }
-        assertEquals(5, StadiumArt.names().size());
+        String near = new String(FILES.get("assets/hcm/items/" + StadiumArt.NEAR + ".json"), StandardCharsets.UTF_8);
+        for (StadiumArt.Mood mood : StadiumArt.Mood.values()) {
+            assertTrue(near.contains("\"when\":\"" + StadiumArt.near(mood) + "\""));
+        }
+        assertEquals(7, StadiumArt.names().size());
     }
 }

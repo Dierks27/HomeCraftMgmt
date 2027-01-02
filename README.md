@@ -5860,9 +5860,13 @@ and from then on it runs by itself**, from before the kickoff to the final whist
   whoever has the remote. A click on it, and he sits in the stands of a full-size stadium, where the game that is on the big
   screen is played by men as large as life: the same plays at the same moment, with the lines, the flag, both benches, a crowd
   that jumps up when the hosts score, the wave in a break, the score on a board 44 blocks wide, the light and the weather of the
-  show, and the same sound. With nothing on, the click opens the games first, and the trip begins as soon as one is picked. Back
+  show, and the same sound. A blue cushion in the bar takes him to another seat at every click: low at midfield, high up over it (from
+  there one sees how they line up), behind the left goal, behind the right goal, and round again. With nothing on, the click opens the games first, and the trip begins as soon as one is picked. Back
   to the bar, onto the same stool: the little stool in the bar, the lit door behind the seats, or the button on the remote. He
   stays a visitor of the Clubhouse all the while, so his things, a lost connection and a restart are what they always were.
+  - The seat he chose last is his the next time too, also after a restart. Two who come or click together always find two seats
+    beside each other; where every seat is taken the cushion goes on to the next place. The sound goes along from seat to seat, and Hank
+    is not cut off. On arriving it stays dark until his computer was sent the whole building, two or three seconds.
   - It is as secret as the Parlor: who may not be there can't get in by any way, sees no name tag, no dot and no player on a map. And
     it has nothing of a game of chance: none can be played in there.
   - The stadium is a box of its own (176 x 48 x 112 blocks) far from everything in the Games world, built once after the house, when

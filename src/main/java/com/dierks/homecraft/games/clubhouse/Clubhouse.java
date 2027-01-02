@@ -1088,6 +1088,11 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
                     football.stadium().back(player);
                 }
             }
+            case Stadium.ANOTHER -> {
+                if (football != null) {
+                    football.stadium().another(player);
+                }
+            }
             default -> {
                 // "leave" is the kit guard's
             }
@@ -1912,9 +1917,10 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         if (at >= 0) {
             KitItems.put(inv, at, football.remote().item(p));
         }
-        if (away) { // in the first slot that is free
-            int seat = at != 4 && call == null && live == null ? 4 : next == null ? 3 : at != 5 ? 5 : 2;
-            KitItems.put(inv, seat, football.stadium().item(p));
+        if (away) { // both in the first slots that are free
+            List<Integer> free = Stadium.slots(at, call != null || live != null, next != null);
+            KitItems.put(inv, free.get(0), football.stadium().item(p));
+            KitItems.put(inv, free.get(1), football.stadium().cushion(p));
         }
         // it comes into the hand as he walks in; whatever else changes in there, the hand stays where it is
         inv.setHeldItemSlot(next != null ? 3 : at < 0 ? 2 : had ? held : at);
@@ -3045,12 +3051,17 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
      * for a visitor (their things stay safe), a plain one for anyone else (an admin looking round).
      */
     void moveTo(Player p, ClubhouseSite.Spot to) {
+        moveTo(p, to, 0f);
+    }
+
+    /** @param pitch how far down he looks there */
+    void moveTo(Player p, ClubhouseSite.Spot to, float pitch) {
         ClubhouseRoom r = room;
         World w = r == null ? null : Bukkit.getWorld(r.world());
         if (to == null || w == null) {
             return;
         }
-        Location at = new Location(w, to.x(), to.y(), to.z(), to.yaw(), 0f);
+        Location at = new Location(w, to.x(), to.y(), to.z(), to.yaw(), pitch);
         boolean ok = inOurSession(p) ? games().sessions().teleport(p, at) : p.teleport(at);
         if (ok) {
             p.setFallDistance(0f);

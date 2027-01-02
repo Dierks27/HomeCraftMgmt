@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Who is sent what, and when it stops. */
 class SpeakerTest {
 
-    private record Sent(long at, String name, SoundCategory slider, float volume, long seed, Location from) {
+    private record Sent(long at, String name, SoundCategory slider, float volume, long seed, Location from, Object on) {
     }
 
     /** A player who writes down what he hears. */
@@ -32,7 +32,7 @@ class SpeakerTest {
         final Player player = (Player) Proxy.newProxyInstance(SpeakerTest.class.getClassLoader(), new Class<?>[]{Player.class}, (p, m, a) -> switch (m.getName()) {
             case "getUniqueId" -> id;
             case "playSound" -> {
-                heard.add(new Sent(now, ((String) a[1]).substring(Speaker.NAME.length()), (SoundCategory) a[2], (float) a[3], (long) a[5], (Location) a[0]));
+                heard.add(new Sent(now, ((String) a[1]).substring(Speaker.NAME.length()), (SoundCategory) a[2], (float) a[3], (long) a[5], a[0] instanceof Location l ? l : null, a[0]));
                 yield null;
             }
             case "stopSound" -> {
@@ -90,6 +90,27 @@ class SpeakerTest {
         assertEquals(99, bed.getFirst().from.getX(), 1e-9, "a step before the wall, which looks west");
         assertEquals(SoundCategory.RECORDS, bed.getFirst().slider);
         assertEquals(0.7f, bed.getFirst().volume, 1e-6);
+    }
+
+    /** In the stands he has the sound with him: nothing breaks off or begins twice as he changes his seat, and it is silent as he leaves. */
+    @Test
+    void whoIsElsewhereHasItWithHim() {
+        boolean[] out = {true};
+        speaker.out(p -> out[0] && p == dad.player);
+        ticks(20 * 30, dad, mum);
+        assertEquals(3, dad.of("bed").size());
+        assertTrue(dad.heard.stream().allMatch(s -> s.on == dad.player));
+        assertTrue(mum.heard.stream().allMatch(s -> s.from != null), "she sits before the screen");
+        assertEquals(mum.of("bed").getFirst().volume, dad.of("bed").getFirst().volume);
+        speaker.whoosh(0.5);
+        assertEquals(1, dad.of("whoosh").size());
+        out[0] = false; // back to the bar: what sounds goes on with him, the next comes from the screen again
+        ticks(20 * 10, dad, mum);
+        assertTrue(dad.stopped.isEmpty());
+        assertEquals(mum.of("bed").size(), dad.of("bed").size());
+        assertTrue(dad.of("bed").getLast().from != null);
+        ticks(1, mum);
+        assertTrue(dad.stopped.contains("bed"), "and gone is gone");
     }
 
     /** The banner round a replay: as loud as the room is set, to everybody the same, and with the sound off nothing. */

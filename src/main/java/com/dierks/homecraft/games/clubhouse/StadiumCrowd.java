@@ -19,8 +19,17 @@ final class StadiumCrowd {
     /** So many moments (two ticks each) from one jump to the next while they cheer. */
     private static final int BEAT = 5;
 
-    /** Four rows of people, as offsets from the box's corner: the middle of the first row's front edge. {@code along}: which yard line they sit at. */
-    record Piece(double x, double y, double z, float yaw, int wide, int kind, double along) {
+    /** Four rows of people, as offsets from the box's corner: the middle of the first row's front edge. {@code along}: which yard line they sit at.
+     * {@code box}: they fill the gap of that box of seats, for everybody but those who sit in it; null: it is no gap. */
+    record Piece(double x, double y, double z, float yaw, int wide, int kind, double along, StadiumPlan.Stand box) {
+        Piece of(StadiumPlan.Stand gap) {
+            return new Piece(x, y, z, yaw, wide, kind, along, gap);
+        }
+
+        /** Do their first two rows sit right before a box behind a goal? Whoever sits in it has them there, in the round and from behind. */
+        boolean before() {
+            return box != null && box != StadiumPlan.Stand.LOW && y == StadiumPlan.FIRST;
+        }
     }
 
     private final List<Piece> pieces = pieces();
@@ -122,12 +131,12 @@ final class StadiumCrowd {
                 out.add(piece(39.5 + 12 * k, y, 80 + d, 180f, 11, kind++));
                 out.add(piece(100.5 + 12 * k, y, 80 + d, 180f, 11, kind++));
             }
-            if (g == 2) {
-                out.add(piece(88, y, 80 + d, 180f, 11, kind++));
-            }
+            // in the middle too; from the field the box there is full of people, on its own floor
+            out.add(new Piece(88, g == 0 ? StadiumPlan.LOW : y, 80 + d, 180f, 11, kind++ * 7 % 11, 50, g == 2 ? null : StadiumPlan.Stand.LOW));
             for (int k = 0; k < 3; k++) { // behind the goals
-                out.add(piece(20 - d, y, 36.8 + 11.7 * k, -90f, 11, kind++));
-                out.add(piece(156 + d, y, 36.8 + 11.7 * k, 90f, 11, kind++));
+                boolean gap = k == 1 && g < 2;
+                out.add(piece(20 - d, y, 36.8 + 11.7 * k, -90f, 11, kind++).of(gap ? StadiumPlan.Stand.LEFT : null));
+                out.add(piece(156 + d, y, 36.8 + 11.7 * k, 90f, 11, kind++).of(gap ? StadiumPlan.Stand.RIGHT : null));
             }
             for (int c = 0; c < 4; c++) { // and round the corners
                 double mx = c % 2 == 0 ? 20 + StadiumPlan.ROUND : 156 - StadiumPlan.ROUND;
@@ -145,6 +154,6 @@ final class StadiumCrowd {
     }
 
     private static Piece piece(double x, double y, double z, float yaw, int wide, int kind) {
-        return new Piece(x, y, z, yaw, wide, kind * 7 % 11, x - StadiumPlan.FIELD[0] + 50);
+        return new Piece(x, y, z, yaw, wide, kind * 7 % 11, x - StadiumPlan.FIELD[0] + 50, null);
     }
 }

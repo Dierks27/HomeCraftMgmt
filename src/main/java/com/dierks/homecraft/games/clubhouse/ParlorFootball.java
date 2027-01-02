@@ -54,7 +54,7 @@ final class ParlorFootball {
     static final String WORD = "football";
     static final String PERMISSION = "hcm.football";
     static final List<String> VERBS = List.of("list", "watch", "back", "forward", "big", "live", "missed", "pause", "resume", "faster", "slower", "show", "plays", "next", "previous", "sky", "sound", "hank", "table", "stadium", "stop");
-    static final List<String> AWAY = List.of("go", "back", "rebuild", "status");
+    static final List<String> AWAY = List.of("go", "back", "seat", "rebuild", "status");
     static final List<String> HOW_FAR = List.of("5", "10", "15", "play", "quarter", "score", "big", "start");
     static final List<String> SKIES = List.of("auto", "day", "sunset", "night", "rain", "snow");
     /** In the games' own little table: the game that is on by itself, to take it up again after a restart. */
@@ -91,7 +91,7 @@ final class ParlorFootball {
             "&e/hcm games clubhouse football sound on|off|0-100|test &7- the stadium and the announcer; everybody has his own sliders too:"
                     + " Jukebox for the stadium, Voice for Hank",
             "&e/hcm games clubhouse football hank on|off|more|less|normal &7- how much Hank \"Whistle\" Dugan talks",
-            "&e/hcm games clubhouse football stadium go|back|status|rebuild &7- the full-size stadium; the ball on the bar takes one there,"
+            "&e/hcm games clubhouse football stadium go|back|seat|status|rebuild &7- the full-size stadium; the ball on the bar takes one there,"
                     + " the stool in the hand back",
             "&e/hcm games clubhouse football table [on|off|here|clear] &7- the little field: on or off, or on the floor before you",
             "&8" + Choreographer.HONEST);
@@ -129,7 +129,7 @@ final class ParlorFootball {
         tv.beside(mini);
         this.stadium = new Stadium(club, this, tv);
         tv.beside(stadium);
-        speaker.where(stadium::ears);
+        speaker.out(stadium::inside);
     }
 
     Stadium stadium() {
@@ -464,11 +464,13 @@ final class ParlorFootball {
 
     private void stadium(String a, CommandSender who, Consumer<String> say) {
         switch (a) {
-            case "go", "back" -> {
+            case "go", "back", "seat" -> {
                 if (!(who instanceof Player p)) {
                     say.accept("&cOnly a player can go there.");
                 } else if (a.equals("back")) {
                     stadium.back(p);
+                } else if (a.equals("seat") && stadium.in(p)) {
+                    stadium.another(p);
                 } else if (!stadium.ready() || !remote.inParlor(p)) {
                     say.accept(stadium.ready() ? "&7It is a way from the Parlor's bar: go there first." : "&7" + stadium.statusLine());
                 } else {

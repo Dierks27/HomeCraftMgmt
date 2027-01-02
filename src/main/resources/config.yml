@@ -2992,7 +2992,8 @@ games:
       remote_days: 8
       # Going to the game: on the Parlor's bar stands a football (seen only by whoever has the football's
       # remote). Click it and you sit in the stands of a full-size stadium, where the game on the big wall is
-      # played by men as large as life; the stool in your bar, or the lit door behind the seats, takes you back.
+      # played by men as large as life; the cushion in your bar takes you from seat to
+      # seat, the stool, or the lit door behind the seats, takes you back.
       # It is a closed place of its own far from everything else in the Games world, as secret as the Parlor.
       # HCM builds it once (/hcm games clubhouse football stadium status). false = no football on the bar.
       stadium: true

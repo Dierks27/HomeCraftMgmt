@@ -52,8 +52,9 @@ import java.util.logging.Level;
 /**
  * Going to the game: whoever has the Parlor's football clicks the ball on its bar and sits in the stands of a full-size stadium
  * ({@link StadiumPlan}), where the game that is on the big screen is played by men as large as life. It follows the same
- * moment as the screen ({@link Beside}) and decides nothing about the game. A stool in the hand, the lit door behind the seats and a button
- * of the remote take him back to where he sat.
+ * moment as the screen ({@link Beside}) and decides nothing about the game. A cushion in the hand takes him from one seat to the next
+ * ({@link StadiumPlan.Stand}: at midfield, high up, behind either goal), and the last one is kept for next time. A stool in the hand, the
+ * lit door behind the seats and a button of the remote take him back to where he sat.
  *
  * <p>He stays a visitor of the Clubhouse all the while, so his things, a lost connection and a restart are as safe as in there. And it is
  * as secret as the Parlor: {@link ParlorGuard} counts it as a part of it, and nobody else is ever told of anything in it. But it is
@@ -65,6 +66,7 @@ final class Stadium implements Beside {
 
     /** The kit's action, and the taps. */
     static final String ACTION = "stadium_back";
+    static final String ANOTHER = "stadium_seat";
     static final String TAP_GO = "stadium:go";
     static final String TAP_BACK = "stadium:back";
     /** So long he waits for the place to be there, and the place for somebody to come, ticks. */
@@ -74,8 +76,13 @@ final class Stadium implements Beside {
     private static final int NOTHING_ON = 20 * 60;
     private static final int PICKING = 20 * 120;
     private static final int RESTS = 20 * 60;
-    /** Chunks one must see to have all of the stands, whatever the server sends elsewhere. */
-    private static final int SEES = 8;
+    /** Chunks one must see to have all of the stands from behind a goal, whatever the server sends elsewhere. From the beginning on: what is gone for a moment as he changes his seat is a hole. */
+    private static final int SEES = 11;
+    /** In the dark at most so long as he comes, and so long of it with all of the building there, ticks. */
+    private static final int DARK = 20 * 6;
+    private static final int BUILDS = 25;
+    /** From one change of seats to the next, ticks: one click is never two. */
+    private static final int CHANGES = 6;
 
     /** Where he was in the Parlor; {@code sat}: on a stool, and that is its place. */
     private record From(boolean sat, Location at) {
@@ -97,13 +104,17 @@ final class Stadium implements Beside {
     private final Map<UUID, Sky> lit = new HashMap<>();
     /** Who came just now: he hears nothing for a moment, so that his murmur begins anew out here. */
     private final Map<UUID, Integer> fresh = new HashMap<>();
+    /** Who is in there but still in the dark, and for how many ticks at most: till his computer was sent all of the building, and has built it. */
+    private final Map<UUID, Integer> dark = new HashMap<>();
     private List<Player> inside = List.of();
     private final Set<Long> chunks = new HashSet<>();
     private final Entity[] seats = new Entity[StadiumPlan.seats(ClubhouseSettings.defaults().stadiumBox()).size()];
     private StadiumDress dress;
     private Stage3d field;
     private Screen board;
-    private Interaction door;
+    private final Interaction[] doors = new Interaction[StadiumPlan.Stand.values().length];
+    /** When he changed his seat last. */
+    private final Map<UUID, Integer> changed = new HashMap<>();
     private final Tableau now = new Tableau();
     private String playing = "";
     private final BarBall ball;
@@ -235,15 +246,19 @@ final class Stadium implements Beside {
     }
 
     /** Onto that seat, as soon as he is there. {@code tries}: every second tick. */
-    private void later(Player p, int place, int tries) {
+    private void later(Player p, int place, String words, int tries) {
         Bukkit.getScheduler().runTaskLater(club.plugin(), () -> {
             Entity seat = seats[place];
+            if (!p.getUniqueId().equals(taken.get(place))) {
+                return; // he is off to another one
+            }
             if (!p.isOnline() || p.isInsideVehicle() || !in(p) || seat != null && !seat.isEmpty()) {
                 taken.remove(place);
             } else if (seat != null && seat.isValid() && p.getLocation().distanceSquared(seat.getLocation()) < 36 && seat.addPassenger(p) || tries <= 0) {
                 taken.remove(place);
+                Bukkit.getScheduler().runTaskLater(club.plugin(), () -> p.sendActionBar(Text.of(words)), 2); // over the game's own word of how to get up
             } else {
-                later(p, place, tries - 1);
+                later(p, place, words, tries - 1);
             }
         }, 2);
     }
@@ -316,17 +331,19 @@ final class Stadium implements Beside {
         from.put(p.getUniqueId(), new From(vehicle != null && ClubCushions.ours(vehicle), at(p, vehicle)));
         p.leaveVehicle();
         fresh.put(p.getUniqueId(), 3);
-        List<StadiumPlan.Seat> places = StadiumPlan.seats(box());
-        int seat = -1;
-        for (int i = 0; i < seats.length && seat < 0; i++) {
-            seat = seats[i] != null && seats[i].isValid() && seats[i].isEmpty() && !taken.containsKey(i) ? i : -1;
-        }
-        ClubhouseSite.Spot to = seat < 0 ? StadiumPlan.stand(box()) : new ClubhouseSite.Spot(places.get(seat).x(), places.get(seat).y() + 0.2, places.get(seat).z(), 180f);
+        StadiumPlan.Stand there = best(p);
         light(p);
-        p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 30, 0, false, false, false)); // till his computer has all of it
-        club.moveTo(p, to);
+        p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, DARK + 20, 0, false, false, false));
+        dark.put(p.getUniqueId(), DARK);
+        // a server sends what is near first, and behind a goal the other end is far: so he waits for it in the middle (dark)
+        boolean far = there == StadiumPlan.Stand.LEFT || there == StadiumPlan.Stand.RIGHT;
+        int seat = far ? -1 : take(p, there);
+        if (far) {
+            club.moveTo(p, StadiumPlan.stand(box(), StadiumPlan.Stand.LOW), there.pitch);
+        }
         if (!in(p)) { // somebody did not let him
             from.remove(p.getUniqueId());
+            taken.values().remove(p.getUniqueId());
             own(p);
             return;
         }
@@ -334,14 +351,142 @@ final class Stadium implements Beside {
         here.add(p);
         inside = here; // from this very tick on: else all of it would be taken down behind the last trip, his seat too
         club.parlorGuard().entered(p); // no name tag, no dot on anybody's bar, not even for a second
-        if (seat >= 0) {
-            taken.put(seat, p.getUniqueId());
-            later(p, seat, 15);
+        if (!far) {
+            sits(p, seat, WELCOME);
         }
         if (football.knobs().on() && tv.on()) {
-            p.playSound(p.getLocation().add(0, 2, -4), Speaker.NAME + Noise.What.CLAP.name, SoundCategory.RECORDS, football.knobs().volume() / 100f * 0.8f, 1f);
+            p.playSound(p.getLocation().add((far ? StadiumPlan.Stand.LOW : there).ahead().multiply(4)).add(0, 1, 0), Speaker.NAME + Noise.What.CLAP.name, SoundCategory.RECORDS, football.knobs().volume() / 100f * 0.8f, 1f);
         }
-        p.sendActionBar(Text.of("&aEnjoy the game!"));
+    }
+
+    private static final String WELCOME = "&aEnjoy the game!";
+
+    /** As soon as all of the building was sent to him he sits where he sat last; a moment later the light goes on. */
+    private void dark() {
+        for (Player p : inside) {
+            Integer n = dark.get(p.getUniqueId());
+            if (n == null) {
+                continue;
+            }
+            if (n <= 0) {
+                dark.remove(p.getUniqueId());
+                p.removePotionEffect(PotionEffectType.BLINDNESS);
+                continue;
+            }
+            boolean now = n > BUILDS && n < DARK - 5 && sent(p);
+            dark.put(p.getUniqueId(), now ? BUILDS : n - 1);
+            if (!now && n != BUILDS + 1) {
+                continue;
+            }
+            StadiumPlan.Stand s = best(p);
+            if (!p.isInsideVehicle() && !taken.containsValue(p.getUniqueId()) && free(s) >= 0) {
+                sits(p, take(p, s), WELCOME);
+            }
+        }
+    }
+
+    private boolean sent(Player p) {
+        for (long k : chunks) {
+            if (!p.isChunkSent(org.bukkit.Chunk.getChunkKey((int) (k >> 32), (int) k))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // ---- one seat and another ----------------------------------------------------------------------------------------------
+
+    /** Where he sat last, whenever that was. */
+    private static StadiumPlan.Stand likes(Player p) {
+        return StadiumPlan.Stand.of(p.getPersistentDataContainer().get(Keys.STADIUM_SEAT, PersistentDataType.STRING));
+    }
+
+    /** The box he likes best, or the next one that has a seat for him. */
+    private StadiumPlan.Stand best(Player p) {
+        StadiumPlan.Stand likes = likes(p);
+        StadiumPlan.Stand s = likes;
+        while (free(s) < 0 && s.next() != likes) {
+            s = s.next();
+        }
+        return free(s) < 0 ? likes : s;
+    }
+
+    /** Which box he is in now; midfield when he is in none. */
+    private StadiumPlan.Stand where(Player p) {
+        StadiumPlan.Stand s = StadiumPlan.where(box(), p.getX(), p.getY(), p.getZ());
+        return s == null ? StadiumPlan.Stand.LOW : s;
+    }
+
+    /** The first free seat of that box, two beside each other first, or -1. */
+    private int free(StadiumPlan.Stand s) {
+        List<StadiumPlan.Seat> places = StadiumPlan.seats(box());
+        for (int i = 0; i < seats.length; i++) {
+            if (places.get(i).stand() == s && seats[i] != null && seats[i].isValid() && seats[i].isEmpty() && !taken.containsKey(i)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** To a seat there, or into its box when none is free; from now on it is his. @return the seat or -1 */
+    private int take(Player p, StadiumPlan.Stand s) {
+        int seat = free(s);
+        ClubhouseSite.Spot to = StadiumPlan.stand(box(), s);
+        if (seat >= 0) {
+            taken.values().remove(p.getUniqueId());
+            taken.put(seat, p.getUniqueId());
+            StadiumPlan.Seat at = StadiumPlan.seats(box()).get(seat);
+            to = new ClubhouseSite.Spot(at.x(), at.y() + 0.2, at.z(), at.yaw());
+        }
+        club.moveTo(p, to, s.pitch);
+        return seat;
+    }
+
+    private void sits(Player p, int seat, String words) {
+        if (seat >= 0) {
+            later(p, seat, words, 15);
+        } else {
+            p.sendActionBar(Text.of(words));
+        }
+    }
+
+    /** The cushion in his hand: to the next place that has a seat for him. What he hears goes on. */
+    void another(Player p) {
+        if (!in(p) || !ParlorGuard.may(p) || dress == null || dark.containsKey(p.getUniqueId()) || ticks - changed.getOrDefault(p.getUniqueId(), -CHANGES) < CHANGES) {
+            return;
+        }
+        StadiumPlan.Stand was = where(p);
+        StadiumPlan.Stand s = was.next();
+        while (s != was && free(s) < 0) {
+            s = s.next();
+        }
+        if (s == was) {
+            p.sendActionBar(Text.of("&7Every other seat is taken just now."));
+            return;
+        }
+        changed.put(p.getUniqueId(), ticks);
+        p.leaveVehicle();
+        int seat = take(p, s);
+        if (where(p) != s) { // somebody did not let him
+            taken.values().remove(p.getUniqueId());
+            return;
+        }
+        sits(p, seat, s.words);
+        p.getPersistentDataContainer().set(Keys.STADIUM_SEAT, PersistentDataType.STRING, s.name().toLowerCase(java.util.Locale.ROOT));
+        p.playSound(p, org.bukkit.Sound.BLOCK_WOOL_PLACE, SoundCategory.PLAYERS, 0.6f, 1.1f);
+    }
+
+    /** Where the stool and the cushion lie in his bar: the first two slots that are free. {@code remote}: where that lies, or -1. */
+    static List<Integer> slots(int remote, boolean call, boolean trip) {
+        List<Integer> free = new ArrayList<>(List.of(4, 3, 5, 2, 1)); // the last two only when all the others are in use
+        if (call) {
+            free.remove((Integer) 4);
+        }
+        if (trip) {
+            free.removeAll(List.of(3, 5));
+        }
+        free.remove((Integer) remote);
+        return free;
     }
 
     // ---- every tick --------------------------------------------------------------------------------------------------------
@@ -410,10 +555,11 @@ final class Stadium implements Beside {
             return;
         }
         set(w);
-        dress.viewers(may());
+        dress.viewers(may(), this::where);
         for (Player p : inside) {
             light(p);
         }
+        dark();
         falls();
         home();
     }
@@ -458,9 +604,14 @@ final class Stadium implements Beside {
                         c -> c.getPersistentDataContainer().set(Keys.CLUB_SEAT, PersistentDataType.INTEGER, n));
             }
         }
-        if (door == null || !door.isValid()) {
-            Location at = new Location(w, box().minX() + StadiumPlan.DOOR + 1, box().minY() + StadiumPlan.HIGH, box().minZ() + StadiumPlan.BOX_Z2 + 0.45);
-            door = w.spawn(at, Interaction.class, e -> {
+        for (StadiumPlan.Stand s : StadiumPlan.Stand.values()) {
+            if (doors[s.ordinal()] != null && doors[s.ordinal()].isValid()) {
+                continue;
+            }
+            ClubhouseSite.Spot foot = StadiumPlan.door(box(), s);
+            double in = Math.toRadians(foot.yaw()); // half a step out of the wall, to whoever stands before it
+            Location at = new Location(w, foot.x() + 0.45 * Math.sin(in), foot.y(), foot.z() - 0.45 * Math.cos(in));
+            doors[s.ordinal()] = w.spawn(at, Interaction.class, e -> {
                 e.setVisibleByDefault(true);
                 WorldEntities.tag(e, club, null);
                 e.setPersistent(false);
@@ -498,6 +649,7 @@ final class Stadium implements Beside {
             p.setViewDistance(p.getWorld().getViewDistance());
         }
         fresh.remove(p.getUniqueId());
+        dark.remove(p.getUniqueId());
     }
 
     /** Flakes before each one's eyes; and drops where no rain falls by itself. */
@@ -545,9 +697,9 @@ final class Stadium implements Beside {
         return true;
     }
 
-    /** Where he hears the game: two steps before his eyes, toward the field. Null: where the big screen is. */
-    Location ears(Player p) {
-        return inside.contains(p) ? p.getEyeLocation().add(0, 0, -2) : null;
+    /** Does he hear the game out here, and not from the big screen? */
+    boolean inside(Player p) {
+        return inside.contains(p);
     }
 
     @Override
@@ -636,9 +788,11 @@ final class Stadium implements Beside {
                 seats[i] = null;
             }
         }
-        if (door != null) {
-            door.remove();
-            door = null;
+        for (int i = 0; i < doors.length; i++) {
+            if (doors[i] != null) {
+                doors[i].remove();
+                doors[i] = null;
+            }
         }
     }
 
@@ -648,6 +802,9 @@ final class Stadium implements Beside {
         trips.remove(id);
         picking.remove(id);
         fresh.remove(id);
+        dark.remove(id);
+        changed.remove(id);
+        taken.values().remove(id);
         if (p != null) {
             own(p);
         }
@@ -682,6 +839,16 @@ final class Stadium implements Beside {
         if (pack(p)) {
             it.setData(io.papermc.paper.datacomponent.DataComponentTypes.ITEM_MODEL,
                     net.kyori.adventure.key.Key.key(com.dierks.homecraft.pack.DressArt.modelId(StadiumArt.STOOL)));
+        }
+        return it;
+    }
+
+    /** The cushion beside it. */
+    ItemStack cushion(Player p) {
+        ItemStack it = KitItems.item(club, ANOTHER, Material.BLUE_CARPET, "&b&lAnother seat", "&7Click: midfield, high up,", "&7left goal, right goal.");
+        if (pack(p)) {
+            it.setData(io.papermc.paper.datacomponent.DataComponentTypes.ITEM_MODEL,
+                    net.kyori.adventure.key.Key.key(com.dierks.homecraft.pack.DressArt.modelId(StadiumArt.CUSHION)));
         }
         return it;
     }

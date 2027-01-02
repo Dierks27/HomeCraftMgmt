@@ -74,6 +74,21 @@ class FieldSceneTest {
         assertTrue(c.all / c.seconds < 900);
     }
 
+    /** With nothing on the grass, its wood and the two goals are all there is. */
+    @Test
+    void anEmptyFieldIsOnlyAField() {
+        FieldScene scene = new FieldScene(new Place(0, 0, 0, 180, Place.TABLE), false, false);
+        scene.bare(com.dierks.homecraft.football.tv.Sky.DAY);
+        Set<String> there = new HashSet<>();
+        for (Prop p : scene.props()) {
+            if (p.on) {
+                there.add(p.name);
+                assertTrue(p.figure != null && p.sx > 0, p.name);
+            }
+        }
+        assertEquals(Set.of("frame", "field", "goal 0", "goal 1"), there);
+    }
+
     @Test
     void nobodyRunsOverTheTablesEdge() {
         Count c = new Count(new Place(0, 0, 0, 180, Place.TABLE));

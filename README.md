@@ -5919,8 +5919,8 @@ and from then on it runs by itself**, from before the kickoff to the final whist
   stripes, the ball with its tail, the ring and the name of whoever has it, both lines and the orange stakes, goals, benches that jump, the hosts'
   flag after a touchdown, and three rows of little people who do the wave. The end zones are in the hosts' colour with their name, grass and lines
   take the light and the weather of the screen, and over it hangs a small scoreboard. A click on it opens the remote, where a button with a
-  little field turns it off and on (`gen.clubhouse.football_field`). As with the screen nobody outside the Parlor is told of any of it, and with nobody
-  within sixteen blocks nothing of it is there. Whoever has not got the pack sees the bare table and the scoreboard: the men are pictures of ours.
+  little field turns it off and on (`gen.clubhouse.football_field`). With nothing on an empty field lies there, and the click on it opens the games.
+  As with the screen nobody outside the Parlor is told of any of it, and with nobody within sixteen blocks nothing of it is there. Whoever has not got the pack sees the bare table and the scoreboard: the men are pictures of ours.
   - In HCM's own Parlor the table is part of the room. In one the owner saved or changed before, the field brings its own wood when the floor
     there is bare; `football table here` puts it on the floor before you, `table clear` back, `table` says how it is, `table on|off` as the button.
 

@@ -1,5 +1,6 @@
 package com.dierks.homecraft.football.stage3d;
 
+import com.dierks.homecraft.football.tv.Sky;
 import com.dierks.homecraft.pack.FootballFigures;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
@@ -111,6 +112,21 @@ public final class FieldStage implements Stage3d {
                 e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
             });
             ups.add(u);
+        }
+    }
+
+    /** Nothing is on: only the empty field. Only what it takes is put up; for a game it is {@link #raise}d anew. */
+    public void bare(Sky sky) {
+        raise(null);
+        scene.bare(sky);
+        ups.removeIf(u -> {
+            if (!u.prop.on) {
+                u.entity.remove();
+            }
+            return !u.prop.on;
+        });
+        for (Up u : ups) {
+            draw(u.prop, u, 0);
         }
     }
 

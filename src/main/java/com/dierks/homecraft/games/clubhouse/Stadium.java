@@ -76,8 +76,8 @@ final class Stadium implements Beside {
     /** Chunks one must see to have all of the stands, whatever the server sends elsewhere. */
     private static final int SEES = 8;
 
-    /** Where he was in the Parlor: his stool, and his feet. */
-    private record From(UUID stool, Location at) {
+    /** Where he was in the Parlor; {@code sat}: on a stool, and that is its place. */
+    private record From(boolean sat, Location at) {
     }
 
     private static final class Trip {
@@ -197,16 +197,36 @@ final class Stadium implements Beside {
         }
         Location at = f == null ? null : f.at;
         if (at != null && r.inParlorWalls(at.getWorld().getName(), at.getX(), at.getY(), at.getZ())) {
-            boolean sat = f.stool != null; // then a step beside it: somebody else may have it now
-            club.moveTo(p, new ClubhouseSite.Spot(sat ? at.getX() - 1 : at.getX(), sat ? Math.floor(at.getY()) + 0.1 : at.getY(), at.getZ(), at.getYaw()));
+            // a step beside his stool first: somebody else may have it now
+            club.moveTo(p, new ClubhouseSite.Spot(f.sat ? at.getX() - 1 : at.getX(), f.sat ? Math.floor(at.getY()) + 0.1 : at.getY(), at.getZ(), at.getYaw()));
         } else {
             club.moveTo(p, r.parlorArrival());
         }
         club.parlorGuard().entered(p);
-        Entity stool = f == null || f.stool == null ? null : Bukkit.getEntity(f.stool);
-        if (stool != null && stool.isValid() && stool.isEmpty()) {
-            later(p, stool);
+        if (f != null && f.sat) {
+            stool(p, at, 20);
         }
+    }
+
+    /** Onto the cushion there, as soon as it lies there again: with nobody in the room it may have been gone. {@code tries}: every third tick. */
+    private void stool(Player p, Location at, int tries) {
+        Bukkit.getScheduler().runTaskLater(club.plugin(), () -> {
+            if (!p.isOnline() || p.isInsideVehicle() || p.isSneaking() || !p.getWorld().equals(at.getWorld()) || p.getLocation().distanceSquared(at) > 4) {
+                return; // he is off somewhere already
+            }
+            Entity seat = at.getWorld().getNearbyEntities(at, 0.6, 0.8, 0.6, ClubCushions::ours).stream().findFirst().orElse(null);
+            if (seat == null && tries > 0) {
+                stool(p, at, tries - 1);
+            } else if (seat != null && seat.isEmpty()) {
+                seat.addPassenger(p);
+            }
+        }, 3);
+    }
+
+    private static Location at(Player p, Entity vehicle) {
+        Location at = vehicle == null ? p.getLocation() : vehicle.getLocation();
+        at.setYaw(p.getLocation().getYaw());
+        return at;
     }
 
     /** A moment later, when he is there. */
@@ -284,7 +304,7 @@ final class Stadium implements Beside {
 
     private void arrive(Player p, World w) {
         Entity vehicle = p.getVehicle();
-        from.put(p.getUniqueId(), new From(vehicle != null && ClubCushions.ours(vehicle) ? vehicle.getUniqueId() : null, p.getLocation()));
+        from.put(p.getUniqueId(), new From(vehicle != null && ClubCushions.ours(vehicle), at(p, vehicle)));
         p.leaveVehicle();
         fresh.put(p.getUniqueId(), 3);
         List<StadiumPlan.Seat> places = StadiumPlan.seats(box());

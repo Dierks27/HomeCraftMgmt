@@ -813,6 +813,7 @@ final class SideRooms {
                 club.moveTo(p, room.parlorReturn());
                 club.parlorLeft(p.getUniqueId());
             }
+            case MiniField.TAP -> club.fieldTapped(p);
             case RaceShow.KID_TAP -> {
                 // plan 11, the Arcade Room's race table: a chime and sparkles, then the racers' screen through
                 // /hcm play's own entry point and gate (a free skill game: never the games of chance's gate)

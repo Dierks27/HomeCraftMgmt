@@ -23,7 +23,7 @@ import java.util.function.UnaryOperator;
  *  rows 1-2  the teams, and live, rewound, a replay, or stopped
  *  row 3     27 five minutes back · 28 the last big play · 30 a play back · 31 pause · 32 next play · 33 go live
  *  row 4     36 the sound · 37 softer · 38 louder · 40-42 Hank: as ever, seldom, not at all
- *  row 5     45 the scores he missed · 51 big plays: spoilers
+ *  row 5     45 the scores he missed · 48 the little field on its table · 51 big plays: spoilers
  * </pre>
  */
 public final class RemoteTv extends RemoteScreen {
@@ -71,6 +71,11 @@ public final class RemoteTv extends RemoteScreen {
             if (!soon) {
                 spoilers(51, t, () -> new RemoteTv(plugin, game, viewer, remote).open(viewer));
             }
+        }
+        if (remote.fieldThere()) {
+            boolean field = remote.field();
+            button(48, fixed(field ? "field_on" : "field", field ? Material.LIME_CARPET : Material.LIGHT_GRAY_CARPET, field ? "&aThe little field is on" : "&7The little field is off",
+                    "&7On its table behind the chairs.", field ? "&eClick: off" : "&eClick: on"), () -> remote.field(!field));
         }
         Knobs k = remote.knobs();
         button(36, k.on() ? fixed("sound_on", Material.BELL, "&aThe sound is on", "&7Volume " + k.volume() + " of 100", "&eClick: silent")

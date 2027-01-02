@@ -44,6 +44,7 @@ final class FieldScene {
     private final Place place;
     /** The small one, with a frame, benches and people. */
     private final boolean table;
+    private final boolean whole;
     private final List<Prop> all = new ArrayList<>();
     private final Prop frame;
     private final Prop field;
@@ -76,7 +77,13 @@ final class FieldScene {
     private long beat;
 
     FieldScene(Place place) {
+        this(place, false);
+    }
+
+    /** @param whole there is no table under it: then the wood goes down to the floor */
+    FieldScene(Place place, boolean whole) {
         this.place = place;
+        this.whole = whole;
         this.table = place.yard() < 0.5;
         frame = prop("frame");
         field = prop("field");
@@ -201,7 +208,7 @@ final class FieldScene {
             light = g;
             zone = homeKit.shirt();
             field.figure = FootballPaint.field(g[0], g[1], g[2], g[3], zone);
-            frame.figure = FootballFigures.figure(FootballFigures.TABLE, List.of());
+            frame.figure = FootballFigures.figure(FootballFigures.TABLE, whole ? List.of("whole") : List.of());
         }
         put(field, 50, 0, 0, 0);
         field.size(FootballFigures.YARDS * place.yard());

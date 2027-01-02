@@ -379,6 +379,21 @@ final class ParlorRemote implements Remote {
     }
 
     @Override
+    public boolean fieldThere() {
+        return football.mini().there();
+    }
+
+    @Override
+    public boolean field() {
+        return football.mini().on();
+    }
+
+    @Override
+    public void field(boolean on) {
+        football.mini().on(on);
+    }
+
+    @Override
     public Knobs knobs() {
         return football.knobs();
     }

@@ -54,6 +54,18 @@ public interface Remote {
     /** To those scores. */
     boolean seeMissed();
 
+    /** Is there a little field on a table in the room, and is it on? */
+    default boolean fieldThere() {
+        return false;
+    }
+
+    default boolean field() {
+        return false;
+    }
+
+    default void field(boolean on) {
+    }
+
     Knobs knobs();
 
     /** @param how from how it is set at this moment: somebody else may have a remote too */

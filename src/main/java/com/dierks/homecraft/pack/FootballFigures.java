@@ -69,6 +69,11 @@ public final class FootballFigures {
     public static final int YARDS = 20;
     /** At this scale the table's frame is as big as the table. */
     public static final int TABLE_SIZE = 4;
+    /** The middle of the scoreboard over the table, blocks over the grass, and how far it is behind the field's middle; its size. */
+    public static final double BOARD_UP = 1.95;
+    public static final double BOARD_BACK = 2.45 + 0.07;
+    public static final double BOARD_WIDE = 3.2;
+    public static final double BOARD_HIGH = BOARD_WIDE * 2.4 / 11;
     /** How many waves a flag has. */
     public static final int WAVES = 8;
     /** So many yards of people are one item. */

@@ -423,6 +423,16 @@ public final class RemoteArt {
                 slash(p, face);
             }));
         }
+        // the little field on its table
+        for (boolean on : new boolean[]{true, false}) {
+            FIXED.put("field" + (on ? "_on" : ""), round(on ? 0x8BD48A : CREAM, (p, ink) -> {
+                p.fill(Paint.poly(19, 29, 49, 29, 58, 47, 10, 47), on ? 0x2E8B3D : 0x7C8A80).fill(Paint.rect(10, 47, 58, 52), 0x5A3A22);
+                for (int i = 1; i < 4; i++) {
+                    p.fill(Paint.line(19 + i * 7.5, 29, 10 + i * 12, 47, 1.6), 0xFFFFFF);
+                }
+                p.fill(Paint.line(34, 27, 34, 21, 3).or(Paint.line(27, 21, 41, 21, 3)).or(Paint.line(27, 21, 27, 11, 3)).or(Paint.line(41, 21, 41, 11, 3)), on ? 0xE0A91E : 0x9A9A8A);
+            }));
+        }
         // a game's own page
         FIXED.put("watch_live", big("WATCH LIVE", RED, p -> p.fill(dot(106, 46, 26), 0xFFFFFF).fill(dot(106, 46, 16), RED).fill(dot(106, 46, 9), 0xFFFFFF)));
         FIXED.put("go_on", big("GO ON", 0xD9931F, p -> p.fill(arrow(86, 20, 54), 0xFFFFFF).fill(Paint.rect(70, 20, 79, 74), 0xFFFFFF)));

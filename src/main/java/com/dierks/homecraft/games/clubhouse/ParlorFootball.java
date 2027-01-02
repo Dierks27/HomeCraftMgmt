@@ -15,6 +15,7 @@ import com.dierks.homecraft.football.tv.Deck;
 import com.dierks.homecraft.football.tv.FootballTv;
 import com.dierks.homecraft.football.tv.LiveShow;
 import com.dierks.homecraft.football.tv.Mark;
+import com.dierks.homecraft.football.tv.Screen;
 import com.dierks.homecraft.football.tv.Sky;
 import com.dierks.homecraft.football.tv.TvStage;
 import com.dierks.homecraft.games.chance.sportsbook.ScoreScreens;
@@ -52,7 +53,7 @@ final class ParlorFootball {
 
     static final String WORD = "football";
     static final String PERMISSION = "hcm.football";
-    static final List<String> VERBS = List.of("list", "watch", "back", "forward", "big", "live", "missed", "pause", "resume", "faster", "slower", "show", "plays", "next", "previous", "sky", "sound", "hank", "stop");
+    static final List<String> VERBS = List.of("list", "watch", "back", "forward", "big", "live", "missed", "pause", "resume", "faster", "slower", "show", "plays", "next", "previous", "sky", "sound", "hank", "table", "stop");
     static final List<String> HOW_FAR = List.of("5", "10", "15", "play", "quarter", "score", "big", "start");
     static final List<String> SKIES = List.of("auto", "day", "sunset", "night", "rain", "snow");
     /** In the games' own little table: the game that is on by itself, to take it up again after a restart. */
@@ -89,12 +90,15 @@ final class ParlorFootball {
             "&e/hcm games clubhouse football sound on|off|0-100|test &7- the stadium and the announcer; everybody has his own sliders too:"
                     + " Jukebox for the stadium, Voice for Hank",
             "&e/hcm games clubhouse football hank on|off|more|less|normal &7- how much Hank \"Whistle\" Dugan talks",
+            "&e/hcm games clubhouse football table [on|off|here|clear] &7- the little field: on or off, or on the floor before you",
             "&8" + Choreographer.HONEST);
 
     private final Clubhouse club;
     private final FootballTv tv;
     private final Speaker speaker;
     private final ParlorRemote remote;
+    /** The little field on its table. */
+    private final MiniField mini;
     /** Where its knobs are kept; null until they were read. */
     private ClubhouseRoom keeps;
     /** The games last listed, so that "show 3" works. */
@@ -116,11 +120,17 @@ final class ParlorFootball {
             }
         }, club.log(), club.plugin().getDataFolder().toPath().resolve(WORD), speaker);
         this.remote = new ParlorRemote(club, this, tv);
+        this.mini = new MiniField(club, this::hasPack);
+        tv.beside(mini);
     }
 
     /** The same in the hand. */
     ParlorRemote remote() {
         return remote;
+    }
+
+    MiniField mini() {
+        return mini;
     }
 
     Knobs knobs() {
@@ -209,7 +219,18 @@ final class ParlorFootball {
         if (w != null) {
             keep(room);
         }
-        tv.tick(in, () -> stage(w, room.videoWall()));
+        mini.look(w == null ? null : room, in);
+        tv.tick(in, new FootballTv.Stages() {
+            @Override
+            public Screen make() {
+                return stage(w, room.videoWall());
+            }
+
+            @Override
+            public TvStage.Wall wall() {
+                return w == null ? null : ParlorFootball.wall(w, room.videoWall());
+            }
+        });
         remote.tick(in);
         if (!in.isEmpty() && tv.live() != null) {
             missed(remote.offered(tv.live().offer()), in);
@@ -290,6 +311,7 @@ final class ParlorFootball {
         remote.stop();
         kept = null;
         tv.stop();
+        mini.stop();
         speaker.cut();
         speaker.hear(List.of(), null);
     }
@@ -402,6 +424,7 @@ final class ParlorFootball {
             }
             case "sound" -> sound(a, say, room);
             case "hank" -> hank(a, say, room);
+            case "table" -> say.accept(mini.command(a, who, room));
             case "next", "previous" -> {
                 if (!tv.step(verb.equals("next") ? 1 : -1, say)) {
                     say.accept("&7Nothing is on. &e/hcm games clubhouse football show <game>");
@@ -695,6 +718,8 @@ final class ParlorFootball {
             from.addAll(SKIES);
         } else if (args.length == 3 && args[1].equalsIgnoreCase("sound")) {
             from.addAll(SOUNDS);
+        } else if (args.length == 3 && args[1].equalsIgnoreCase("table")) {
+            from.addAll(List.of("on", "off", "here", "clear"));
         } else if (args.length == 3 && args[1].equalsIgnoreCase("hank")) {
             from.addAll(TALKS);
         }

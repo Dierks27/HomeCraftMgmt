@@ -70,7 +70,7 @@ final class Seen {
     }
 
     /** By hand: the library's own one has another signature on the server than the one we compile against. */
-    private static double dot(Quaternionf a, Quaternionf b) {
+    private static float dot(Quaternionf a, Quaternionf b) {
         return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
     }
 }

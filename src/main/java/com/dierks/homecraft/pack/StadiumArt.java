@@ -334,18 +334,18 @@ public final class StadiumArt {
         item(out, FLAG, one("flag", 2));
         // the ball lies across, a little nose up, on an orange tee
         List<String> b = new ArrayList<>();
-        double[][] rings = {{0, 1.1}, {1, 2.1}, {2.3, 3.0}, {4.2, 3.6}, {9.8, 3.0}, {11.7, 2.1}, {13, 1.1}, {14, 0}};
-        for (int i = 0; i < rings.length - 1; i++) {
-            double x0 = 1 + rings[i][0];
-            double x1 = 1 + rings[i + 1][0];
-            double h = rings[i][1];
-            boolean stripe = i == 1 || i == 5;
-            b.add(box(x0, 9.2 - h, 8 - h * 0.72, x1, 9.2 + h, 8 + h * 0.72, "s", stripe ? 3 : 0, -1));
-            b.add(box(x0 + 0.01, 9.2 - h * 0.72, 8 - h, x1 - 0.01, 9.2 + h * 0.72, 8 + h, "s", stripe ? 3 : i % 2 == 0 ? 2 : 0, -1));
+        double[] along = {0, 0.9, 2.1, 3.5, 5.2, 7.2, 8.8, 10.8, 12.5, 13.9, 15.1, 16};
+        double[] thick = {0.7, 1.7, 2.6, 3.3, 3.8, 4.0, 3.8, 3.3, 2.6, 1.7, 0.7};
+        for (int i = 0; i < thick.length; i++) { // eight-sided rings, pointed at both ends
+            boolean stripe = i == 2 || i == thick.length - 3;
+            int leather = i % 4 == 1 ? 2 : 0;
+            b.add(box(along[i], 9 - thick[i], 8 - thick[i] * 0.55, along[i + 1], 9 + thick[i], 8 + thick[i] * 0.55, "s", stripe ? 3 : leather, -1));
+            b.add(box(along[i] + 0.01, 9 - thick[i] * 0.55, 8 - thick[i], along[i + 1] - 0.01, 9 + thick[i] * 0.55, 8 + thick[i], "s", stripe ? 3 : leather, -1));
+            b.add(box(along[i] + 0.02, 9 - thick[i] * 0.82, 8 - thick[i] * 0.82, along[i + 1] - 0.02, 9 + thick[i] * 0.82, 8 + thick[i] * 0.82, "s", stripe ? 3 : leather, -1));
         }
-        b.add(box(5.6, 12.75, 7.75, 10.4, 12.98, 8.25, "s", 3, -1)); // the laces
+        b.add(box(5.4, 12.9, 7.8, 10.6, 13.15, 8.2, "s", 3, -1)); // the laces
         for (int i = 0; i < 5; i++) {
-            b.add(box(5.8 + i * 1.0, 12.72, 7.1, 6.2 + i * 1.0, 13.04, 8.9, "s", 3, -1));
+            b.add(box(5.8 + i, 12.9, 7, 6.2 + i, 13.2, 9, "s", 3, -1));
         }
         b.add(box(6.2, 4.2, 6.2, 9.8, 5.7, 9.8, "s", 4, -1));
         b.add(box(6.9, 1, 6.9, 9.1, 4.2, 9.1, "s", 5, -1));

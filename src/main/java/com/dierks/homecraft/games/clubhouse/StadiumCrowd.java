@@ -67,7 +67,7 @@ final class StadiumCrowd {
             boolean wave = !Double.isNaN(now.wave) && mod(now.wave - pieces.get(i).along, WAVE_LONG) < WAVE_WIDE;
             boolean stands = now.homeCheers || wave;
             Mood to = stands ? Mood.UP : Mood.SIT;
-            boolean air = stands && (to != mood[i] || up[i]);
+            boolean air = stands && (wave && to != mood[i] || up[i]); // for a score each jumps at his own beat, not all in the same tick
             if (to != mood[i]) {
                 mood[i] = to;
                 told.mood(i);

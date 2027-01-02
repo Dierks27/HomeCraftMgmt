@@ -27,6 +27,7 @@ import org.bukkit.Particle;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.WeatherType;
+import org.bukkit.block.Biome;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Interaction;
@@ -189,6 +190,7 @@ final class Stadium implements Beside {
         own(p);
         p.leaveVehicle();
         p.playSound(p.getLocation(), org.bukkit.Sound.BLOCK_WOODEN_DOOR_OPEN, SoundCategory.PLAYERS, 0.7f, 0.9f);
+        p.getInventory().setHeldItemSlot(0); // the stool is gone from his hand
         if (!ParlorGuard.may(p)) {
             club.outOfParlor(p);
             return;
@@ -441,7 +443,7 @@ final class Stadium implements Beside {
             case NIGHT -> 18_000;
             default -> 6_000;
         }, false);
-        p.setPlayerWeather(sky == Sky.RAIN || sky == Sky.SNOW ? WeatherType.DOWNFALL : WeatherType.CLEAR);
+        p.setPlayerWeather(sky == Sky.RAIN ? WeatherType.DOWNFALL : WeatherType.CLEAR); // rain would fall among the flakes
         if (p.getViewDistance() < SEES) {
             p.setViewDistance(SEES);
         }
@@ -458,20 +460,21 @@ final class Stadium implements Beside {
         fresh.remove(p.getUniqueId());
     }
 
-    /** Nothing falls by itself in an empty world: a few flakes or drops before each one's eyes. */
+    /** Flakes before each one's eyes; and drops where no rain falls by itself. */
     private void falls() {
         if (ticks % 2 != 0) {
             return;
         }
         for (Player p : inside) {
             Sky sky = lit.get(p.getUniqueId());
-            if (sky != Sky.RAIN && sky != Sky.SNOW) {
+            boolean dry = Biome.THE_VOID.equals(p.getWorld().getBiome(p.getLocation()));
+            if (sky != Sky.SNOW && !(sky == Sky.RAIN && dry)) {
                 continue;
             }
             Vector ahead = p.getLocation().getDirection().setY(0);
             Location at = p.getEyeLocation().add(ahead.lengthSquared() < 0.01 ? new Vector() : ahead.normalize().multiply(7)).add(0, 4, 0);
             if (sky == Sky.SNOW) {
-                p.spawnParticle(Particle.SNOWFLAKE, at, 22, 7, 3, 7, 0.02);
+                p.spawnParticle(Particle.SNOWFLAKE, at, 40, 7, 3.5, 7, 0.02);
             } else {
                 p.spawnParticle(Particle.FALLING_WATER, at, 40, 7, 2, 7, 0);
             }

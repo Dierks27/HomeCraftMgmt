@@ -198,7 +198,7 @@ class StadiumPlanTest {
             for (int i = 0; i < 10; i++) {
                 crowd.next(t, count);
             }
-            assertTrue(told[0] <= 450, told[0] + " packets in second " + second);
+            assertTrue(told[0] <= 330, told[0] + " packets in second " + second);
             for (int i = 0; i < stood.length; i++) {
                 assertEquals(com.dierks.homecraft.pack.StadiumArt.Mood.UP, crowd.mood(i));
             }

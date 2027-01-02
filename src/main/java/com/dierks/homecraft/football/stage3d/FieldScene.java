@@ -439,8 +439,8 @@ final class FieldScene {
     }
 
     /** The name over him on the table: at most so wide, and its rows no higher, blocks. */
-    private static final double NAME = 0.42;
-    private static final double NAME_HIGH = 0.06;
+    private static final double NAME = 0.5;
+    private static final double NAME_HIGH = 0.075;
 
     private void flag(Tableau t, boolean cut) {
         int i = Tableau.BEARER;
@@ -448,7 +448,9 @@ final class FieldScene {
         if (!flag.on) {
             return;
         }
-        put(flag, t.x[i], side(t.z[i]), 0, t.heading[i]);
+        // he carries the pole before him, and it flies out over the table's end: so it is seen from everywhere, and hides nobody
+        double back = Math.sin(t.heading[i]) > 0 ? -1 : 1;
+        put(flag, t.x[i], side(t.z[i] - back * 0.85), 0, t.heading[i] - back * Math.toRadians(52));
         flag.size(FootballFigures.YARDS * place.yard());
         flag.sy *= Math.max(0.05, t.flag);
         change(flag, FootballFigures.FLAG, List.of(String.valueOf(beat % FootballFigures.WAVES)), List.of(homeKit.shirt(), homeKit.second()));

@@ -5913,6 +5913,17 @@ and from then on it runs by itself**, from before the kickoff to the final whist
   that is on alone. Should the football itself ever fail, the log says why and only the screen goes off; the Clubhouse stays
   open, and the game is taken up again, unless that was tried in the ten minutes before.
 
+- **The little field** (`games/clubhouse/MiniField`). Behind the lounge stands a low table, nine blocks by four, with a whole football field on
+  it: the game of the big screen, at the same moment, played by men a hand high. One walks all round it and leans over it (sneaking brings the eye
+  down to the grass). Everybody of the big picture is there in the round, in the same poses, with the same numbers: the twenty-two, the seven in
+  stripes, the ball with its tail, the ring and the name of whoever has it, both lines and the orange stakes, goals, benches that jump, the hosts'
+  flag after a touchdown, and three rows of little people who do the wave. The end zones are in the hosts' colour with their name, grass and lines
+  take the light and the weather of the screen, and over it hangs a small scoreboard. A click on it opens the remote, where a button with a
+  little field turns it off and on (`gen.clubhouse.football_field`). As with the screen nobody outside the Parlor is told of any of it, and with nobody
+  within sixteen blocks nothing of it is there. Whoever has not got the pack sees the bare table and the scoreboard: the men are pictures of ours.
+  - In HCM's own Parlor the table is part of the room. In one the owner saved or changed before, the field brings its own wood when the floor
+    there is bare; `football table here` puts it on the floor before you, `table clear` back, `table` says how it is, `table on|off` as the button.
+
 `show` is for a single play, again and again until you ask for another.
 
 - **Who sees it.** Only players who are in the Parlor and allowed there: nobody outside is ever sent any of it, and with
@@ -5922,7 +5933,7 @@ and from then on it runs by itself**, from before the kickoff to the final whist
   next one), `list [yyyymmdd]` (this week's games or a day's, without the scores of finished ones; click one to watch it), `show <game> q3 7:51` (the play at that quarter and clock; when a second one has the same clock, as a kickoff after a touchdown, he says so), `show <game> [play number or a word
   like touchdown, punt or timeout]`, `plays [from]`, `next`, `previous`, `back` and
   `forward [minutes|play|quarter|score|big|start]`, `big`, `live`, `missed`, `pause`, `resume`, `sky <auto|day|sunset|night|rain|snow>`,
-  `sound <on|off|0-100|test>`, `hank <on|off|more|less|normal>`, `stop`.
+  `sound <on|off|0-100|test>`, `hank <on|off|more|less|normal>`, `table [on|off|here|clear]`, `stop`.
   `<game>` is its number in the list, a team that plays this week (`bengals` or `cin`) or ESPN's id. A game saved as
   `<id>.json.gz` in the plugin's `football` folder needs no internet, nor does a roster saved as `roster_<team id>.json`.
 - **What one sees.** The ball lies there, the huddle breaks, they walk to the line, a quiet moment, then the play (with

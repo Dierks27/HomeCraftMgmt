@@ -52,6 +52,9 @@ public final class FootballFigures {
 
     public static final String MAN = "football_man";
     public static final String JUDGE = "football_judge";
+    /** One of the parts of a man, for the big field: the word says which. */
+    public static final String PART = "football_part";
+    public static final String SHADE = "football_shade";
     public static final String BALL = "football_ball";
     public static final String BENCH = "football_bench";
     public static final String RING = "football_ring";
@@ -127,6 +130,219 @@ public final class FootballFigures {
         return FootballMan.same(p).name().toLowerCase(Locale.ROOT);
     }
 
+    // ---- a man in five parts -----------------------------------------------------------------------------------------------
+
+    /** How many parts a man has: his body with the head on it, the arms, the legs. */
+    public static final int PARTS = 5;
+    /** From foot to crown in the measure the parts are told in. */
+    public static final double TALL = 32;
+
+    /**
+     * A part of somebody who stands at the origin and looks ahead: where the joint is that it hangs on, and how it is turned there, in
+     * {@link #TALL}ths of his height (right of him, up, ahead). Its model hangs on that joint by the model's middle.
+     *
+     * @param word what it is called in {@link #PART}
+     * @param turn row by row, right, up, ahead
+     */
+    public record Limb(String word, double x, double y, double z, double[] turn) {
+    }
+
+    /** A man in his parts, and how big his shadow is: its middle right of him and ahead, and half its width and length. */
+    public record Jointed(List<Limb> limbs, double[] shade) {
+    }
+
+    /**
+     * How somebody in that pose holds his parts. In a run the legs are wherever they are by now, not in one of the eight pictures.
+     *
+     * @param stride yards his legs have gone ({@link Pose#run})
+     */
+    public static Jointed parts(Pose pose, double stride, boolean judge) {
+        FootballMan.Bend b = FootballMan.bend(pose);
+        int first = running(pose);
+        if (first >= 0) {
+            double swing = 52 * Math.cos(2 * Math.PI * stride / 4.4);
+            b.leg[0] = swing;
+            b.leg[2] = -swing;
+            if (first < Pose.REACH0.ordinal()) { // the others have their arms out for somebody, or for the ball
+                b.arm[0] = -swing;
+                b.arm[2] = swing;
+            }
+        }
+        if (judge) {
+            b.air = 0;
+        }
+        return jointed(FootballMan.standing(b, false), judge);
+    }
+
+    /** The first picture of the run that pose is of, or -1. */
+    private static int running(Pose p) {
+        for (Pose first : new Pose[]{Pose.RUN0, Pose.CARRY0, Pose.REACH0, Pose.UP0}) {
+            int n = p.ordinal() - first.ordinal();
+            if (n >= 0 && n < 8) {
+                return first.ordinal();
+            }
+        }
+        return -1;
+    }
+
+    private static Jointed jointed(Body b, boolean judge) {
+        List<Limb> out = new ArrayList<>();
+        for (Part p : pieces(b, judge)) {
+            double[] m = p.turn.m();
+            out.add(new Limb(p.word, m[3], m[7], m[11], new double[]{m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]}));
+        }
+        return new Jointed(out, under(b.boxes()));
+    }
+
+    /**
+     * One of them with its blocks, which are counted from its joint.
+     *
+     * @param neck where the middle of his head is, seen from there: of a body whose head can turn; else null
+     */
+    private record Part(String word, Turn turn, List<Box> boxes, Turn neck) {
+    }
+
+    /** Takes a body apart again: body and head, left arm and leg, right arm and leg. What the word says tells all its blocks. */
+    private static List<Part> pieces(Body b, boolean judge) {
+        List<Part> out = new ArrayList<>();
+        List<List<Box>> groups = new ArrayList<>();
+        for (Box x : b.boxes()) {
+            boolean begins = x.part() == FootballMan.Part.BODY || x.part() == FootballMan.Part.PADS && (groups.size() > 1 || groups.getFirst().size() > 1)
+                    || x.part() == FootballMan.Part.LEG && groups.getLast().getLast().part() != FootballMan.Part.LEG || x.part() == FootballMan.Part.FACE;
+            if (begins) {
+                groups.add(new ArrayList<>());
+            }
+            groups.getLast().add(x);
+        }
+        boolean low = groups.getLast().getFirst().part() == FootballMan.Part.FACE;
+        // a ball belongs to whatever it moves with: to the breast, but for one in his hand
+        List<Box> body = new ArrayList<>(groups.getFirst());
+        for (List<Box> g : groups.subList(1, groups.size())) {
+            g.removeIf(x -> {
+                boolean breast = x.part() == FootballMan.Part.BALL && !(g.getFirst().part() == FootballMan.Part.PADS && held(g, x));
+                if (breast) {
+                    body.add(x);
+                }
+                return breast;
+            });
+        }
+        Turn neck = Turn.NONE.at(b.head()[0], b.head()[1], b.head()[2]);
+        if (low) {
+            body.addAll(groups.getLast());
+        } else if (judge) {
+            FootballMan.cap(body, neck);
+        }
+        out.add(part("body", body, judge, low || judge ? null : neck));
+        for (List<Box> g : groups.subList(1, low ? groups.size() - 1 : groups.size())) {
+            out.add(part(g.getFirst().part() == FootballMan.Part.LEG ? "leg" : "arm", g, judge, null));
+        }
+        return out;
+    }
+
+    /** Is that ball in the hand of that arm, and not under it: farther from the shoulder than the elbow is? */
+    private static boolean held(List<Box> arm, Box ball) {
+        return back(arm.getFirst().turn(), ball.turn()).m()[7] < -8;
+    }
+
+    /** One turn as it is seen from another. */
+    private static Turn back(Turn from, Turn t) {
+        double[] a = from.m();
+        double[] b = t.m();
+        double[] r = new double[12];
+        for (int i = 0; i < 3; i++) {
+            for (int j = 0; j < 4; j++) {
+                for (int k = 0; k < 3; k++) {
+                    r[i * 4 + j] += a[k * 4 + i] * (b[k * 4 + j] - (j == 3 ? a[k * 4 + 3] : 0));
+                }
+            }
+        }
+        return new Turn(r);
+    }
+
+    private static Part part(String name, List<Box> boxes, boolean judge, Turn neck) {
+        Turn t = boxes.getFirst().turn();
+        List<Box> own = new ArrayList<>();
+        long shape = 7;
+        for (Box x : boxes) {
+            Turn at = back(t, x.turn());
+            own.add(new Box(x.part(), at, x.r0(), x.u0(), x.f0(), x.r1(), x.u1(), x.f1()));
+            for (double d : at.m()) {
+                shape = shape * 31 + Math.round(d * 100);
+            }
+            for (double d : new double[]{x.part().ordinal(), x.r0(), x.u0(), x.f0(), x.r1(), x.u1(), x.f1()}) {
+                shape = shape * 31 + Math.round(d * 100);
+            }
+        }
+        Turn on = neck == null ? null : back(t, neck);
+        for (double d : on == null ? new double[0] : on.m()) {
+            shape = shape * 31 + Math.round(d * 100);
+        }
+        return new Part((judge ? "j_" : "") + name + "_" + Long.toHexString(shape & 0xFFFFFFL), t, own, on);
+    }
+
+    /** So far his head is turned in one of {@link #limb}'s steps, degrees, and how many of them there are to a side. */
+    public static final double STEP = 20;
+    public static final int STEPS = 2;
+
+    /**
+     * The part with its colours.
+     *
+     * @param number on the body alone
+     * @param looks  on the body alone: how many {@link #STEP}s his head is turned to his right
+     */
+    public static Figure limb(String word, String number, int looks, List<Integer> rgb) {
+        if (word.startsWith("j_")) {
+            return new Figure(PART, List.of(word), List.of());
+        }
+        boolean two = number.length() == 2;
+        return !word.startsWith("body") ? new Figure(PART, List.of(word), rgb)
+                : new Figure(PART, List.of(word, two ? "t" + number.charAt(0) : number.length() == 1 ? "m" + number : "", two ? number.substring(1) : "", looks == 0 ? "" : String.valueOf(looks)), rgb);
+    }
+
+    private static void limbs(Files f, Sheet sheet) {
+        Map<String, String> words = new LinkedHashMap<>();
+        String digits = digits(1);
+        Map<String, String> looks = new LinkedHashMap<>();
+        for (int i = -STEPS; i <= STEPS; i++) {
+            if (i != 0) {
+                looks.put(String.valueOf(i), FootballMesh.at(Turn.NONE.spin(i * STEP), FootballMesh.one(modelId("head"), GEAR)));
+            }
+        }
+        String heads = FootballMesh.pick(3, looks, FootballMesh.one(modelId("head"), GEAR));
+        for (boolean judge : new boolean[]{false, true}) {
+            for (Pose p : judge ? FootballArt.REFEREE : FootballArt.PLAYER) {
+                FootballMan.Bend b = FootballMan.bend(p);
+                for (Part one : pieces(FootballMan.standing(b, false), judge)) {
+                    if (words.containsKey(one.word)) {
+                        continue;
+                    }
+                    List<Box> up = one.boxes.stream().map(x -> new Box(x.part(), lifted(x.turn()), x.r0(), x.u0(), x.f0(), x.r1(), x.u1(), x.f1())).toList();
+                    String model = f.model("part_" + one.word, new FootballMesh(sheet, judge).add(up));
+                    String it = judge ? FootballMesh.one(model) : FootballMesh.one(model, GEAR);
+                    if (one.word.startsWith("body")) {
+                        List<String> all = new ArrayList<>(List.of(it, FootballMesh.at(Turn.NONE.at(0, 16, 0), digits)));
+                        if (one.neck != null) {
+                            all.add(FootballMesh.at(lifted(one.neck), heads));
+                        }
+                        it = FootballMesh.all(all);
+                    }
+                    words.put(one.word, it);
+                }
+            }
+        }
+        f.item(PART, FootballMesh.pick(0, words, FootballMesh.NOTHING));
+        FootballMesh m = new FootballMesh(null, false);
+        m.element(Turn.NONE, new double[]{-16, 16, -16}, new double[]{16, 16, 16}, "up", new double[]{0, 0, 16, 16}, texture("shade"), -1);
+        f.item(SHADE, FootballMesh.one(f.model("shade", m)));
+    }
+
+    /** So that the joint is the model's middle, which a display turns it about. */
+    private static Turn lifted(Turn t) {
+        double[] m = t.m().clone();
+        m[7] += 16;
+        return new Turn(m);
+    }
+
     // ---- the files -----------------------------------------------------------------------------------------------------
 
     static String texture(String name) {
@@ -173,11 +389,12 @@ public final class FootballFigures {
             return a;
         }
         Files f = new Files();
-        Sheet sheet = new Sheet(texture("men"), 256);
+        Sheet sheet = new Sheet(texture("men"), 512);
         shade(f);
         digits(f);
         men(f, sheet);
         judges(f, sheet);
+        limbs(f, sheet);
         FootballMesh ball = new FootballMesh(sheet, false);
         List<Box> boxes = new ArrayList<>();
         FootballMan.ball(boxes, Turn.NONE.at(0, 16, 0));
@@ -194,7 +411,7 @@ public final class FootballFigures {
     }
 
     /** So high over the grass that it lies on whatever is painted there, units. */
-    private static final double SHADE = 1.15;
+    public static final double SHADE_UP = 1.15;
 
     /** What lies on the grass under a man: soft, so that the lines are still seen through it. */
     private static void shade(Files f) {
@@ -209,6 +426,12 @@ public final class FootballFigures {
 
     /** Under these blocks, a little smaller than they reach. */
     private static void shade(FootballMesh m, List<Box> boxes) {
+        double[] r = under(boxes);
+        m.element(Turn.NONE, new double[]{r[0] - r[2], SHADE_UP, r[1] - r[3]}, new double[]{r[0] + r[2], SHADE_UP, r[1] + r[3]}, "up", new double[]{0, 0, 16, 16}, texture("shade"), -1);
+    }
+
+    /** The middle of what is near the grass of these blocks, right and ahead, and half as wide and as long as it is. */
+    private static double[] under(List<Box> boxes) {
         double[] r = {99, -99, 99, -99};
         for (Box b : boxes) {
             for (int c = 0; c < 8; c++) {
@@ -218,11 +441,7 @@ public final class FootballFigures {
                 }
             }
         }
-        double wide = Math.max(7, (r[1] - r[0]) / 2 + 1);
-        double deep = Math.max(7, (r[3] - r[2]) / 2 + 1);
-        double x = (r[0] + r[1]) / 2;
-        double z = (r[2] + r[3]) / 2;
-        m.element(Turn.NONE, new double[]{x - wide, SHADE, z - deep}, new double[]{x + wide, SHADE, z + deep}, "up", new double[]{0, 0, 16, 16}, texture("shade"), -1);
+        return new double[]{(r[0] + r[1]) / 2, (r[2] + r[3]) / 2, Math.max(7, (r[1] - r[0]) / 2 + 1), Math.max(7, (r[3] - r[2]) / 2 + 1)};
     }
 
     private static final String[] DIGITS = {"111101101101111", "010110010010111", "111001111100111", "111001111001111", "101101111001001",
@@ -241,6 +460,11 @@ public final class FootballFigures {
             }
         }
         f.picture("digits", px, 16, 160);
+        for (int d = 0; d < 10; d++) {
+            f.model("digit_t" + d, digit(d, -1));
+            f.model("digit_m" + d, digit(d, 0));
+            f.model("digit_o" + d, digit(d, 1));
+        }
     }
 
     /** One digit on his breast and on his back; {@code place} -1 the first of two, 1 the second, 0 alone. */
@@ -254,15 +478,20 @@ public final class FootballFigures {
         return m;
     }
 
-    private static void men(Files f, Sheet sheet) {
+    /** The number on a chest: its first digit is the item's word so and so, its second the next. */
+    private static String digits(int word) {
         Map<String, String> first = new LinkedHashMap<>();
         Map<String, String> second = new LinkedHashMap<>();
         for (int d = 0; d < 10; d++) {
-            first.put("t" + d, FootballMesh.one(f.model("digit_t" + d, digit(d, -1)), NUMBER));
-            first.put("m" + d, FootballMesh.one(f.model("digit_m" + d, digit(d, 0)), NUMBER));
-            second.put("" + d, FootballMesh.one(f.model("digit_o" + d, digit(d, 1)), NUMBER));
+            first.put("t" + d, FootballMesh.one(modelId("digit_t" + d), NUMBER));
+            first.put("m" + d, FootballMesh.one(modelId("digit_m" + d), NUMBER));
+            second.put("" + d, FootballMesh.one(modelId("digit_o" + d), NUMBER));
         }
-        String digits = FootballMesh.all(List.of(FootballMesh.pick(2, first, FootballMesh.NOTHING), FootballMesh.pick(3, second, FootballMesh.NOTHING)));
+        return FootballMesh.all(List.of(FootballMesh.pick(word, first, FootballMesh.NOTHING), FootballMesh.pick(word + 1, second, FootballMesh.NOTHING)));
+    }
+
+    private static void men(Files f, Sheet sheet) {
+        String digits = digits(2);
         List<Box> head = new ArrayList<>();
         FootballMan.head(head, Turn.NONE);
         String one = FootballMesh.one(f.model("head", new FootballMesh(sheet, false).add(head)), GEAR);

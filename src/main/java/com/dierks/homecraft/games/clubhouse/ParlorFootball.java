@@ -224,20 +224,21 @@ final class ParlorFootball {
         }
         remember(room);
         World w = room == null || !room.open() || room.videoWall() == null ? null : Bukkit.getWorld(room.world());
-        List<Player> in = new ArrayList<>();
-        if (w != null && (tv.on() || speaker.testing())) {
+        List<Player> there = new ArrayList<>();
+        if (w != null) {
             for (Player p : w.getPlayers()) {
                 Location l = p.getLocation();
                 if (room.inParlorWalls(w.getName(), l.getX(), l.getY(), l.getZ()) && ParlorGuard.may(p)) {
-                    in.add(p);
+                    there.add(p);
                 }
             }
         }
+        List<Player> in = tv.on() || speaker.testing() ? new ArrayList<>(there) : new ArrayList<>();
         if (w != null) {
             keep(room);
         }
         stadium.tick(room);
-        mini.look(w == null ? null : room, in);
+        mini.look(w == null ? null : room, there);
         tv.tick(in, new FootballTv.Stages() {
             @Override
             public Screen make() {

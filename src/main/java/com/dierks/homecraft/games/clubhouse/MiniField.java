@@ -100,16 +100,14 @@ final class MiniField implements Beside {
             looked = 20;
             Spot found = room == null || !room.open() ? null : find(room);
             if (found == null || !found.equals(spot)) {
-                down();
+                away();
             }
             spot = found;
         }
         if (!on || spot == null || in.isEmpty()) {
             close.clear();
             now = List.of();
-            if (bare != null) {
-                down();
-            }
+            rolled();
             return;
         }
         List<Player> near = new ArrayList<>();
@@ -130,8 +128,8 @@ final class MiniField implements Beside {
     private void rest() {
         still = stage != null || now.isEmpty() ? 0 : still + 1;
         try {
-            if (bare != null && (now.isEmpty() || !bare.alive())) {
-                down();
+            if (now.isEmpty() || bare != null && !bare.alive()) {
+                rolled();
             }
             if (bare == null && still > WAITS) {
                 down();
@@ -145,7 +143,7 @@ final class MiniField implements Beside {
             }
         } catch (RuntimeException | LinkageError e) {
             still = -20 * 60; // in a minute again
-            down();
+            rolled();
             club.log().log(java.util.logging.Level.WARNING, "Football: the empty little field could not be laid out", e);
         }
     }
@@ -225,7 +223,7 @@ final class MiniField implements Beside {
         on = now;
         keep(ON_KEY, now ? "on" : "off");
         if (!now) {
-            down();
+            away();
         }
     }
 
@@ -278,7 +276,7 @@ final class MiniField implements Beside {
     }
 
     private void raise(Picture picture) {
-        down();
+        away();
         Place place = spot.place();
         stage = new FieldStage(club.plugin(), e -> WorldEntities.tag(e, club, null), hasPack, spot.world, place, Stage3d.Men.FIGURES).whole(!spot.table);
         stage.raise(moment);
@@ -306,13 +304,12 @@ final class MiniField implements Beside {
 
     @Override
     public void down() {
+        if (bare != null) {
+            return; // nothing was on anyway: the empty field stays
+        }
         if (stage != null) {
             stage.remove();
             stage = null;
-        }
-        if (bare != null) {
-            bare.remove();
-            bare = null;
         }
         if (board != null) {
             board.remove();
@@ -322,9 +319,25 @@ final class MiniField implements Beside {
         taps.clear();
     }
 
+    /** The empty field is taken away, for a game or because nobody is near. */
+    private void rolled() {
+        if (bare != null) {
+            FieldStage was = bare;
+            bare = null;
+            was.remove();
+            down(); // and what one taps
+        }
+    }
+
+    /** Whatever lies there is taken away. */
+    private void away() {
+        rolled();
+        down();
+    }
+
     /** The room closes: it is looked for anew. */
     void stop() {
-        down();
+        away();
         spot = null;
         looked = 0;
         keeps = null;
@@ -348,14 +361,14 @@ final class MiniField implements Beside {
                 own = here(p.getLocation());
                 keep(SPOT_KEY, own);
                 looked = 0;
-                down();
+                away();
                 return "&aThe little field lies before you now, nine blocks long and four deep. &7Back to its old place: &e/hcm games clubhouse football table clear";
             }
             case "clear" -> {
                 own = "";
                 keep(SPOT_KEY, null);
                 looked = 0;
-                down();
+                away();
                 return "&aThe little field is back in its own place.";
             }
             default -> {

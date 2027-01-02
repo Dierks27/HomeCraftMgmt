@@ -5856,6 +5856,21 @@ and from then on it runs by itself**, from before the kickoff to the final whist
     the pack the same slots hold helmets in the teams' colours and plain things with their names.
   - `games.clubhouse.parlor.remote: false` takes it away, `remote_days` (8) is how long a finished game keeps its button.
 
+- **Going to the game** (`games/clubhouse/Stadium`). On the Parlor's bar, between two stools, stands a football on a tee, seen only by
+  whoever has the remote. A click on it, and he sits in the stands of a full-size stadium, where the game that is on the big
+  screen is played by men as large as life: the same plays at the same moment, with the lines, the flag, both benches, a crowd
+  that jumps up when the hosts score, the wave in a break, the score on a board 44 blocks wide, the light and the weather of the
+  show, and the same sound. With nothing on, the click opens the games first, and the trip begins as soon as one is picked. Back
+  to the bar, onto the same stool: the little stool in the bar, the lit door behind the seats, or the button on the remote. He
+  stays a visitor of the Clubhouse all the while, so his things, a lost connection and a restart are what they always were.
+  - It is as secret as the Parlor: who may not be there can't get in by any way, sees no name tag, no dot and no player on a map. And
+    it has nothing of a game of chance: none can be played in there.
+  - The stadium is a box of its own (176 x 48 x 112 blocks) far from everything in the Games world, built once after the house, when
+    its place is empty and clear of every other area. Only what is the same every week is of blocks, all in greys; grass, lines,
+    people and flags are displays in the colours of the two who play, there only while somebody is. With nobody in it, it costs nothing.
+  - `games.clubhouse.parlor.stadium: false` takes the football off the bar; `stadium_origin` is the box's corner. `/hcm games clubhouse
+    football stadium status` says whether it stands or why not, `rebuild` puts it there whatever is in the box.
+
 - **Following a game** (`football/tv/LiveShow`, after the live page of the owner's own GridSim). Opened early it shows the
   empty field, both teams and when it starts, and the first play begins by itself. Opened in the middle it begins two plays
   back. Every play is shown whole, one after the other, with what belongs between two: the ball is brought, they come together,

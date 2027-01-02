@@ -69,6 +69,8 @@ final class Stadium implements Beside {
     /** And so long he sits in a stadium where nothing is on, and is counted as on his way after he has picked a game. */
     private static final int NOTHING_ON = 20 * 60;
     private static final int PICKING = 20 * 120;
+    /** Chunks one must see to have all of the stands, whatever the server sends elsewhere. */
+    private static final int SEES = 8;
 
     /** Where he was in the Parlor: his stool, and his feet. */
     private record From(UUID stool, Location at) {
@@ -435,6 +437,9 @@ final class Stadium implements Beside {
             default -> 6_000;
         }, false);
         p.setPlayerWeather(sky == Sky.RAIN || sky == Sky.SNOW ? WeatherType.DOWNFALL : WeatherType.CLEAR);
+        if (p.getViewDistance() < SEES) {
+            p.setViewDistance(SEES);
+        }
     }
 
     /** His own light and weather again. */
@@ -442,6 +447,7 @@ final class Stadium implements Beside {
         if (lit.remove(p.getUniqueId()) != null) {
             p.resetPlayerTime();
             p.resetPlayerWeather();
+            p.setViewDistance(p.getWorld().getViewDistance());
         }
         fresh.remove(p.getUniqueId());
     }

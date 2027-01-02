@@ -136,9 +136,9 @@ class StadiumPlanTest {
     /** The people sit on the rows and nobody in the box at midfield. */
     @Test
     void everybodyHasASeat() {
-        List<StadiumDress.Piece> all = StadiumDress.pieces();
+        List<StadiumCrowd.Piece> all = StadiumCrowd.pieces();
         assertTrue(all.size() > 90 && all.size() < 130, all.size() + " pieces");
-        for (StadiumDress.Piece p : all) {
+        for (StadiumCrowd.Piece p : all) {
             double way = Math.toRadians(p.yaw());
             double fx = -Math.sin(way);
             double fz = Math.cos(way);
@@ -166,5 +166,58 @@ class StadiumPlanTest {
         List<com.dierks.homecraft.games.gen.engine.Regions.Extra> others = new java.util.ArrayList<>(ClubhouseRegions.extras(s));
         assertTrue(ClubhouseRegions.problems(BOX, com.dierks.homecraft.games.gen.DailySettings.defaults(), others, null, null).isEmpty());
         assertNull(s.withRooms(false, true).stadium() ? null : "off");
+    }
+
+    /** They jump when the hosts score, sit when nothing is on, the wave comes by everybody, and none of it costs much. */
+    @Test
+    void theyCheerAndTheWaveGoesRound() {
+        StadiumCrowd crowd = new StadiumCrowd();
+        int[] told = new int[1];
+        boolean[] stood = new boolean[crowd.all().size()];
+        StadiumCrowd.Changes count = new StadiumCrowd.Changes() {
+            @Override
+            public void mood(int piece) {
+                told[0]++;
+            }
+
+            @Override
+            public void jump(int piece) {
+                told[0]++;
+            }
+        };
+        com.dierks.homecraft.football.stage3d.Tableau t = new com.dierks.homecraft.football.stage3d.Tableau();
+        crowd.all(com.dierks.homecraft.pack.StadiumArt.Mood.SIT, count);
+        told[0] = 0;
+        for (int i = 0; i < 100; i++) {
+            crowd.next(t, count);
+        }
+        assertEquals(0, told[0], "nothing happens, nothing is sent");
+        t.homeCheers = true;
+        for (int second = 0; second < 8; second++) {
+            told[0] = 0;
+            for (int i = 0; i < 10; i++) {
+                crowd.next(t, count);
+            }
+            assertTrue(told[0] <= 450, told[0] + " packets in second " + second);
+            for (int i = 0; i < stood.length; i++) {
+                assertEquals(com.dierks.homecraft.pack.StadiumArt.Mood.UP, crowd.mood(i));
+            }
+        }
+        t.homeCheers = false;
+        t.wave = 0;
+        for (int i = 0; i < 100; i++) {
+            t.wave += 2.7;
+            crowd.next(t, count);
+            int up = 0;
+            for (int k = 0; k < stood.length; k++) {
+                boolean is = crowd.mood(k) == com.dierks.homecraft.pack.StadiumArt.Mood.UP;
+                stood[k] |= is;
+                up += is ? 1 : 0;
+            }
+            assertTrue(i == 0 || up < stood.length / 3, "a wave, not everybody at once");
+        }
+        for (boolean b : stood) {
+            assertTrue(b);
+        }
     }
 }

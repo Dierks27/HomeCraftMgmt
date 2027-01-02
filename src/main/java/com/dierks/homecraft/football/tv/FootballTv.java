@@ -21,7 +21,8 @@ import java.nio.file.Path;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.LinkedHashSet;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -507,8 +508,12 @@ public final class FootballTv implements Deck {
     }
 
     /** Who looks at the other stages: they hear it too. */
-    private Collection<Player> lookOn(Collection<? extends Player> screen) {
-        Collection<Player> all = new LinkedHashSet<>(screen);
+    private Collection<? extends Player> lookOn(Collection<? extends Player> screen) {
+        if (sides.isEmpty()) {
+            return screen;
+        }
+        Collection<Player> all = Collections.newSetFromMap(new IdentityHashMap<>()); // each of them once
+        all.addAll(screen);
         for (Side s : sides) {
             if (s.rests > 0) {
                 s.rests--;
@@ -564,7 +569,7 @@ public final class FootballTv implements Deck {
      * @param watching who may see the big screen and is there now; who looks at the stages {@link #beside} it they tell themselves
      */
     public void tick(Collection<? extends Player> watching, Stages stages) {
-        Collection<Player> all = lookOn(watching);
+        Collection<? extends Player> all = lookOn(watching);
         if (live != null) {
             follow(!all.isEmpty());
         }

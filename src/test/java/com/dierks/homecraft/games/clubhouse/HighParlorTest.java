@@ -45,7 +45,7 @@ class HighParlorTest {
      * the castle, the Mouse House, the toadstool, the shrink-bottle stand), its upstairs from the High Parlor (the high
      * Parlor, the attic and its trophy hall). The High Parlor's branch alone was 70833e01c7c3.
      */
-    static final String HIGH_HASH = "19f526527b91"; // plan 20: the great house; 21: its trophy hall opened up
+    static final String HIGH_HASH = "9dfc6ac073ac"; // plan 20: the great house; 21: its trophy hall opened up; 22: the football table
 
     private static final int F = SecretParlor.FLOOR;
     private static final int FEET = F + 1;
@@ -70,7 +70,7 @@ class HighParlorTest {
     @Test
     void theHighRoomIsPinnedAndTheOtherSizesAreKept() {
         assertEquals(HIGH_HASH, SITE.plan().hash(), "the tall room is pinned: a change is a decision");
-        assertEquals(21, ClubhousePlanner.ALGO);
+        assertEquals(22, ClubhousePlanner.ALGO);
         assertEquals(SITE.plan().hash(), ClubhousePlanner.plan(HIGH).plan().hash(), "the same box, the same room");
         assertEquals(ClubhousePlannerTest.OLD_HASH, ClubhousePlanner.plan(Box.sized(MAIN.minX(), MAIN.minY(),
                 MAIN.minZ(), 32, 16, ClubhouseSettings.OLD_SIZE_Z)).plan().hash(), "a wing kept at its old size is plan"
@@ -218,7 +218,8 @@ class HighParlorTest {
                 assertEquals(floor, g.floor(g.at(m.x(), HIGH.minY() + FEET, m.z())), "reachable: the board's aisle");
                 continue;
             }
-            assertTrue(stands(i + dx, k + dz) && stands(i + 2 * dx, k + 2 * dz), "room in front of " + m);
+            boolean low = SecretParlor.FIELD_TABLE.equals(at(i + 2 * dx, FEET, k + 2 * dz)); // plan 22: the football table is only half a block high
+            assertTrue(stands(i + dx, k + dz) && (low || stands(i + 2 * dx, k + 2 * dz)), "room in front of " + m);
             WalkGrid.Cell c = g.at(m.x() + dx, m.y(), m.z() + dz);
             assertNotNull(c, "a place in front of " + m);
             assertEquals(floor, g.floor(c), "reachable from the arrival: " + m);
@@ -327,6 +328,39 @@ class HighParlorTest {
         assertTrue(SportsBar.videoWallLines("games", null, false).isEmpty());
         assertEquals(55, SportsBar.letters(ClubhousePlanner.parlorTicker(shipped).length()), "a longer ticker shows more");
         assertEquals(SportsBar.TICKER_WIDTH, SportsBar.letters(8), "0.60.0's as it was");
+    }
+
+    /** Plan 22: the low table for the little football field, nine by four, with a free row all round it, and a barrier over it. */
+    @Test
+    void theFootballTableStandsFreeBehindTheLounge() {
+        double[] mid = ClubhousePlanner.fieldTable(HIGH);
+        int x0 = (int) Math.floor(mid[0] - 4.5) - HIGH.minX();
+        int z0 = (int) Math.floor(mid[2] - 2) - HIGH.minZ();
+        for (int i = x0 - 1; i <= x0 + 9; i++) {
+            for (int k = z0 - 1; k <= z0 + 4; k++) {
+                boolean table = i >= x0 && i < x0 + 9 && k >= z0 && k < z0 + 4;
+                if (table) {
+                    assertEquals(SecretParlor.FIELD_TABLE, at(i, FEET, k));
+                    assertEquals(ClubhousePlanner.BARRIER, at(i, FEET + 1, k), "nobody stands on it");
+                    for (int j = FEET + 2; j < SecretParlor.HANG; j++) {
+                        assertEquals("minecraft:air", id(at(i, j, k)), "nothing hangs into the view: " + i + "," + j + "," + k);
+                    }
+                } else {
+                    assertTrue(stands(i, k), "one walks round it: " + i + "," + k);
+                }
+            }
+        }
+        assertEquals(HIGH.minY() + FEET + 0.5, mid[1], 1e-9, "its top");
+        assertTrue(ClubhousePlanner.parlorInside(HIGH).contains(mid[0], mid[1] + 1, mid[2]));
+        assertEquals(null, ClubhousePlanner.fieldTable(LOW), "only the high Parlor has one");
+    }
+
+    @Test
+    void theOwnersOwnPlaceForIt() {
+        assertEquals("10.5;64.5;23.0;180", MiniField.here(new org.bukkit.Location(null, 10.3, 64.06, 20.7, 8, 20)), "he looks south over it, its near edge at his feet's block");
+        assertEquals("8.0;64.5;20.5;270", MiniField.here(new org.bukkit.Location(null, 10.3, 64, 20.7, 95, 0)), "west");
+        assertEquals("10.5;64.5;18.0;0", MiniField.here(new org.bukkit.Location(null, 10.3, 64, 20.7, -178, 0)), "north");
+        assertEquals("13.0;64.5;20.5;90", MiniField.here(new org.bukkit.Location(null, 10.3, 64, 20.7, -90, 0)), "east");
     }
 
     /** Mob Races' table is plan 16's, block for block (moved as one piece onto the middle line), with its way round. */

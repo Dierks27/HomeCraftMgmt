@@ -49,12 +49,15 @@ final class MiniField implements Beside {
     private static final double AWAY = 18;
     /** The grass lies a hair over the table. */
     private static final double OVER = 0.01;
+    private static final double TOWARD = 0.25;
     private static final int TAPS = 3;
 
     /** Where it stands. @param table there is one under it; else it brings its own */
     record Spot(World world, double x, double y, double z, double turn, boolean table) {
+        /** The field lies a little toward whoever stands before it, for behind it are the benches and the people: so its frame reaches over the table as far on both sides. */
         Place place() {
-            return new Place(x, y + OVER, z, turn, Place.TABLE);
+            Place mid = new Place(x, y + OVER, z, turn, Place.TABLE);
+            return new Place(mid.atX(50, TOWARD / Place.TABLE), mid.y(), mid.atZ(50, TOWARD / Place.TABLE), turn, Place.TABLE);
         }
     }
 

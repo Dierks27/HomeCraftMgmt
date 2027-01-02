@@ -25,7 +25,7 @@ final class FieldScene {
     private static final int SOFT = 0xFFF08A;
     private static final int CREAM = 0xF6EEDC;
     /** How many clouds the tail of a ball has. */
-    private static final int TAIL = 4;
+    private static final int TAIL = 5;
     private static final int FANS = 6;
     /** From one wave in the stands to the next, yards, as on the screen. */
     private static final double WAVES = 85;
@@ -71,8 +71,9 @@ final class FieldScene {
     private List<Integer> awayRgb;
     private final double[] wasX = new double[Tableau.ALL];
     private final double[] wasZ = new double[Tableau.ALL];
-    private final double[][] balls = new double[TAIL + 1][3];
-    /** How many of {@link #balls} are of this flight. */
+    /** Where the ball is, and where it was a moment ago. */
+    private final double[][] balls = new double[2][3];
+    /** For how many moments it has been flying. */
     private int flown;
     private long beat;
 
@@ -366,9 +367,7 @@ final class FieldScene {
     }
 
     private void ball(Tableau t, boolean cut) {
-        for (int i = balls.length - 1; i > 0; i--) {
-            System.arraycopy(balls[i - 1], 0, balls[i], 0, 3);
-        }
+        System.arraycopy(balls[0], 0, balls[1], 0, 3);
         double size = place.man() * (table ? 1.55 : 1.25);
         double radius = 1.8 / 32 * size / place.yard();
         double[] now = balls[0];
@@ -376,7 +375,7 @@ final class FieldScene {
         now[1] = Math.max(radius, t.ballY);
         now[2] = t.ballZ;
         boolean far = Math.hypot(now[0] - balls[1][0], now[2] - balls[1][2]) > 8;
-        flown = t.flies && !cut && !far ? Math.min(TAIL, flown + 1) : 0;
+        flown = t.flies && !cut && !far ? flown + 1 : 0;
         ball.on = t.ball;
         if (ball.on) {
             put(ball, now[0], now[2], now[1], t.ballHeading);
@@ -388,20 +387,22 @@ final class FieldScene {
                 ball.figure = FootballFigures.figure(FootballFigures.BALL, List.of());
             }
         }
-        for (int i = 0; i < TAIL; i++) {
-            Prop p = tail[i];
-            p.on = ball.on && flown > i + 1;
-            if (!p.on) {
-                continue;
+        // it leaves little clouds behind it, one at every moment, each where the ball was; the oldest is taken for the next one
+        if (flown <= 1 || !ball.on) {
+            for (Prop p : tail) {
+                p.on = false;
             }
-            double[] b = balls[i + 1];
-            double small = (0.62 - 0.11 * i) * place.yard() * (table ? 1 : 0.8);
-            put(p, b[0], b[2], b[1], t.ballHeading);
-            p.y -= small / 2;
-            p.size(small);
-            if (p.figure == null) {
-                p.figure = FootballFigures.figure(FootballFigures.TAIL, List.of(), CREAM);
-            }
+            return;
+        }
+        Prop p = tail[(int) (beat % TAIL)];
+        double small = 0.5 * place.yard() * (table ? 1 : 0.8);
+        put(p, balls[1][0], balls[1][2], balls[1][1], t.ballHeading);
+        p.y -= small / 2;
+        p.size(small);
+        p.which++;
+        p.on = true;
+        if (p.figure == null) {
+            p.figure = FootballFigures.figure(FootballFigures.TAIL, List.of(), CREAM);
         }
     }
 }

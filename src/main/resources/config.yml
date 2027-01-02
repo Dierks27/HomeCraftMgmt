@@ -2990,6 +2990,15 @@ games:
       remote: true
       # How many days a finished game keeps its button on the remote (1-21).
       remote_days: 8
+      # Going to the game: on the Parlor's bar stands a football (seen only by whoever has the football's
+      # remote). Click it and you sit in the stands of a full-size stadium, where the game on the big wall is
+      # played by men as large as life; the cushion in your bar takes you from seat to
+      # seat, the stool, or the lit door behind the seats, takes you back.
+      # It is a closed place of its own far from everything else in the Games world, as secret as the Parlor.
+      # HCM builds it once (/hcm games clubhouse football stadium status). false = no football on the bar.
+      stadium: true
+      # The corner of its box (176 x 48 x 112 blocks, on the 16-block grid).
+      stadium_origin: [8960, 112, 8544]
   # The Hub (0.44.0): the big first-join spawn world, visited like the Clubhouse (/hcm play hub, the
   # Hub button in /hcm arcade). Your things stay safe at home; you arrive in Adventure mode with Your
   # Bag and Leave. What you win there (a turkey's feather, a Mini) goes in the Bag and comes home with

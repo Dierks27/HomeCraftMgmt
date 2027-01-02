@@ -15,6 +15,7 @@ import com.dierks.homecraft.football.tv.Deck;
 import com.dierks.homecraft.football.tv.FootballTv;
 import com.dierks.homecraft.football.tv.LiveShow;
 import com.dierks.homecraft.football.tv.Mark;
+import com.dierks.homecraft.football.tv.Screen;
 import com.dierks.homecraft.football.tv.Sky;
 import com.dierks.homecraft.football.tv.TvStage;
 import com.dierks.homecraft.games.chance.sportsbook.ScoreScreens;
@@ -52,7 +53,8 @@ final class ParlorFootball {
 
     static final String WORD = "football";
     static final String PERMISSION = "hcm.football";
-    static final List<String> VERBS = List.of("list", "watch", "back", "forward", "big", "live", "missed", "pause", "resume", "faster", "slower", "show", "plays", "next", "previous", "sky", "sound", "hank", "stop");
+    static final List<String> VERBS = List.of("list", "watch", "back", "forward", "big", "live", "missed", "pause", "resume", "faster", "slower", "show", "plays", "next", "previous", "sky", "sound", "hank", "table", "stadium", "stop");
+    static final List<String> AWAY = List.of("go", "back", "seat", "rebuild", "status");
     static final List<String> HOW_FAR = List.of("5", "10", "15", "play", "quarter", "score", "big", "start");
     static final List<String> SKIES = List.of("auto", "day", "sunset", "night", "rain", "snow");
     /** In the games' own little table: the game that is on by itself, to take it up again after a restart. */
@@ -89,12 +91,19 @@ final class ParlorFootball {
             "&e/hcm games clubhouse football sound on|off|0-100|test &7- the stadium and the announcer; everybody has his own sliders too:"
                     + " Jukebox for the stadium, Voice for Hank",
             "&e/hcm games clubhouse football hank on|off|more|less|normal &7- how much Hank \"Whistle\" Dugan talks",
+            "&e/hcm games clubhouse football stadium go|back|seat|status|rebuild &7- the full-size stadium; the ball on the bar takes one there,"
+                    + " the stool in the hand back",
+            "&e/hcm games clubhouse football table [on|off|here|clear] &7- the little field: on or off, or on the floor before you",
             "&8" + Choreographer.HONEST);
 
     private final Clubhouse club;
     private final FootballTv tv;
     private final Speaker speaker;
     private final ParlorRemote remote;
+    /** The same game full size, for whoever goes there from the bar. */
+    private final Stadium stadium;
+    /** The little field on its table. */
+    private final MiniField mini;
     /** Where its knobs are kept; null until they were read. */
     private ClubhouseRoom keeps;
     /** The games last listed, so that "show 3" works. */
@@ -116,11 +125,29 @@ final class ParlorFootball {
             }
         }, club.log(), club.plugin().getDataFolder().toPath().resolve(WORD), speaker);
         this.remote = new ParlorRemote(club, this, tv);
+        this.mini = new MiniField(club, this::hasPack);
+        tv.beside(mini);
+        this.stadium = new Stadium(club, this, tv);
+        tv.beside(stadium);
+        speaker.out(stadium::inside);
+    }
+
+    Stadium stadium() {
+        return stadium;
+    }
+
+    /** Who is in the Parlor now and may use the football. */
+    List<Player> allowed(World w) {
+        return w.getPlayers().stream().filter(p -> remote.inParlor(p) && may(p)).toList();
     }
 
     /** The same in the hand. */
     ParlorRemote remote() {
         return remote;
+    }
+
+    MiniField mini() {
+        return mini;
     }
 
     Knobs knobs() {
@@ -197,19 +224,33 @@ final class ParlorFootball {
         }
         remember(room);
         World w = room == null || !room.open() || room.videoWall() == null ? null : Bukkit.getWorld(room.world());
-        List<Player> in = new ArrayList<>();
-        if (w != null && (tv.on() || speaker.testing())) {
+        List<Player> there = new ArrayList<>();
+        if (w != null) {
             for (Player p : w.getPlayers()) {
                 Location l = p.getLocation();
                 if (room.inParlorWalls(w.getName(), l.getX(), l.getY(), l.getZ()) && ParlorGuard.may(p)) {
-                    in.add(p);
+                    there.add(p);
                 }
             }
         }
+        List<Player> in = tv.on() || speaker.testing() ? new ArrayList<>(there) : new ArrayList<>();
         if (w != null) {
             keep(room);
         }
-        tv.tick(in, () -> stage(w, room.videoWall()));
+        stadium.tick(room);
+        mini.look(w == null ? null : room, there);
+        tv.tick(in, new FootballTv.Stages() {
+            @Override
+            public Screen make() {
+                return stage(w, room.videoWall());
+            }
+
+            @Override
+            public TvStage.Wall wall() {
+                return w == null ? null : ParlorFootball.wall(w, room.videoWall());
+            }
+        });
+        in.addAll(stadium.watching()); // and who sits in the stands
         remote.tick(in);
         if (!in.isEmpty() && tv.live() != null) {
             missed(remote.offered(tv.live().offer()), in);
@@ -290,12 +331,14 @@ final class ParlorFootball {
         remote.stop();
         kept = null;
         tv.stop();
+        mini.stop();
         speaker.cut();
         speaker.hear(List.of(), null);
     }
 
     void close() {
         stop();
+        stadium.close();
         tv.close();
     }
 
@@ -402,11 +445,13 @@ final class ParlorFootball {
             }
             case "sound" -> sound(a, say, room);
             case "hank" -> hank(a, say, room);
+            case "table" -> say.accept(mini.command(a, who, room));
             case "next", "previous" -> {
                 if (!tv.step(verb.equals("next") ? 1 : -1, say)) {
                     say.accept("&7Nothing is on. &e/hcm games clubhouse football show <game>");
                 }
             }
+            case "stadium" -> stadium(a, who, say);
             case "plays" -> plays(a, say);
             case "stop" -> {
                 boolean was = tv.on();
@@ -414,6 +459,32 @@ final class ParlorFootball {
                 say.accept(was ? "&aThe big screen is off." : "&7It is off already.");
             }
             default -> USAGE.forEach(say);
+        }
+    }
+
+    private void stadium(String a, CommandSender who, Consumer<String> say) {
+        switch (a) {
+            case "go", "back", "seat" -> {
+                if (!(who instanceof Player p)) {
+                    say.accept("&cOnly a player can go there.");
+                } else if (a.equals("back")) {
+                    stadium.back(p);
+                } else if (a.equals("seat") && stadium.in(p)) {
+                    stadium.another(p);
+                } else if (!stadium.ready() || !remote.inParlor(p)) {
+                    say.accept(stadium.ready() ? "&7It is a way from the Parlor's bar: go there first." : "&7" + stadium.statusLine());
+                } else {
+                    stadium.go(p);
+                }
+            }
+            case "rebuild" -> {
+                if (club.stadiumRoom() != null) {
+                    club.stadiumRoom().again();
+                }
+                say.accept("&aIts box is checked and built again, whatever is in it. &7" + stadium.statusLine());
+            }
+            case "", "status" -> say.accept("&7" + stadium.statusLine());
+            default -> say.accept("&cWhat about it? &7" + String.join(", ", AWAY));
         }
     }
 
@@ -695,6 +766,10 @@ final class ParlorFootball {
             from.addAll(SKIES);
         } else if (args.length == 3 && args[1].equalsIgnoreCase("sound")) {
             from.addAll(SOUNDS);
+        } else if (args.length == 3 && args[1].equalsIgnoreCase("stadium")) {
+            from.addAll(AWAY);
+        } else if (args.length == 3 && args[1].equalsIgnoreCase("table")) {
+            from.addAll(List.of("on", "off", "here", "clear"));
         } else if (args.length == 3 && args[1].equalsIgnoreCase("hank")) {
             from.addAll(TALKS);
         }

@@ -213,6 +213,8 @@ class CardArtTest {
                 + FootballArt.files(Set.of()).size() // and the letters of the Parlor's big screen (FootballArtTest)
                 + EmoteArt.files(Set.of(), Set.of()).size() // and the emotes (EmoteArtTest)
                 + RemoteArt.files(Set.of(), Set.of()).size() // and the remote of the big screen (RemoteArtTest)
+                + StadiumArt.files(Set.of(), Set.of()).size() // and the stadium's people (StadiumArtTest)
+                + FootballFigures.files(Set.of(), Set.of()).size() // and its men as figures (FootballFiguresTest)
                 + FootballSound.files(Set.of()).size(), // and its sounds (FootballSoundTest)
                 files.size());
         assertTrue(files.containsKey("assets/hcm/items/cabinet_whack.json"));

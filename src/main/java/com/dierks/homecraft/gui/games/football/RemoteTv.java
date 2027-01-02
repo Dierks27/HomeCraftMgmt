@@ -23,10 +23,14 @@ import java.util.function.UnaryOperator;
  *  rows 1-2  the teams, and live, rewound, a replay, or stopped
  *  row 3     27 five minutes back · 28 the last big play · 30 a play back · 31 pause · 32 next play · 33 go live
  *  row 4     36 the sound · 37 softer · 38 louder · 40-42 Hank: as ever, seldom, not at all
- *  row 5     45 the scores he missed · 51 big plays: spoilers
+ *  row 5     45 the scores he missed · 48 the little field on its table · 49 close · 50 to the stadium, or back to the bar · 51 big plays: spoilers
  * </pre>
  */
 public final class RemoteTv extends RemoteScreen {
+
+    /** Left and right of the button that closes the screen ({@link com.dierks.homecraft.gui.MenuStyle#EXIT}). */
+    static final int FIELD = 48;
+    static final int TRIP = 50;
 
     public RemoteTv(HomeCraftManagement plugin, Game game, Player viewer, Remote remote) {
         super(plugin, game, viewer, null, remote, "This TV");
@@ -71,6 +75,20 @@ public final class RemoteTv extends RemoteScreen {
             if (!soon) {
                 spoilers(51, t, () -> new RemoteTv(plugin, game, viewer, remote).open(viewer));
             }
+        }
+        Remote.Way way = remote.way(viewer);
+        if (way == Remote.Way.BACK || way == Remote.Way.THERE && remote.on()) {
+            boolean there = way == Remote.Way.THERE;
+            button(TRIP, fixed(there ? "stadium" : "bar", there ? Material.GRASS_BLOCK : Material.OAK_STAIRS, there ? "&a&lGo to the game" : "&6&lBack to the bar",
+                    there ? "&7Sit in the stands." : "&7Onto your stool."), () -> {
+                viewer.closeInventory();
+                remote.travel(viewer);
+            });
+        }
+        if (remote.fieldThere()) {
+            boolean field = remote.field();
+            button(FIELD, fixed(field ? "field_on" : "field", field ? Material.LIME_CARPET : Material.LIGHT_GRAY_CARPET, field ? "&aThe little field is on" : "&7The little field is off",
+                    "&7On its table behind the chairs.", field ? "&eClick: off" : "&eClick: on"), () -> remote.field(!field));
         }
         Knobs k = remote.knobs();
         button(36, k.on() ? fixed("sound_on", Material.BELL, "&aThe sound is on", "&7Volume " + k.volume() + " of 100", "&eClick: silent")

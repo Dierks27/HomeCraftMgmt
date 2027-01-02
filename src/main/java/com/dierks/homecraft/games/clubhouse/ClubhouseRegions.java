@@ -30,6 +30,8 @@ public final class ClubhouseRegions {
     public static final String NAME = "clubhouse";
     /** And Mouse Town's box under it ({@link Clubhouse#townExtra}). */
     public static final String TOWN = "mouse_town";
+    /** And the stadium's, far away. */
+    public static final String STADIUM = "stadium";
 
     private ClubhouseRegions() {
     }

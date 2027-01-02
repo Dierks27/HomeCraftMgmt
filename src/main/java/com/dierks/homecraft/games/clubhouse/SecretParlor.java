@@ -314,7 +314,7 @@ final class SecretParlor extends RoomWords {
 
     /** The gold flowers in the carpet (their middles: x, z), in the open floor north and south of the rugs. */
     private static final int[][] FLOWERS = {{5, MAIN_Z + 5}, {27, MAIN_Z + 6}, {5, MAIN_Z + 26}, {10, MAIN_Z + 26},
-            {15, MAIN_Z + 26}, {20, MAIN_Z + 26}, {25, MAIN_Z + 26}};
+            {25, MAIN_Z + 26}};
 
     /** The carpet over hidden lights: red in a gold edge, a gold flower here and there. */
     private void carpet() {
@@ -412,6 +412,27 @@ final class SecretParlor extends RoomWords {
         }
         lounge();
         bar();
+        fieldTable();
+    }
+
+    /**
+     * Plan 22 (the owner: "a tabletop football field in the Parlor, like the Mob Races table. Walk around it and lean in"): the low
+     * table for the little football field, nine blocks by four, on the free carpet behind the lounge: half a block high, so
+     * that one looks down on the play and not along the grass, a barrier over it. A row is free all round it.
+     */
+    static final int FIELD_X0 = 13;
+    static final int FIELD_Z0 = MAIN_Z + 25;
+    static final int FIELD_LONG = 9;
+    static final int FIELD_DEEP = 4;
+    static final String FIELD_TABLE = "minecraft:dark_oak_slab[type=bottom,waterlogged=false]";
+
+    private void fieldTable() {
+        for (int i = FIELD_X0; i < FIELD_X0 + FIELD_LONG; i++) {
+            for (int k = FIELD_Z0; k < FIELD_Z0 + FIELD_DEEP; k++) {
+                set(i, FLOOR + 1, k, FIELD_TABLE);
+                set(i, FLOOR + 2, k, ClubhousePlanner.BARRIER);
+            }
+        }
     }
 
     /** A lantern on a chain at (i, j, k), the chain up to the beams (never through one). */

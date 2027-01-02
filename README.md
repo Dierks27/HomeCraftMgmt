@@ -5856,6 +5856,25 @@ and from then on it runs by itself**, from before the kickoff to the final whist
     the pack the same slots hold helmets in the teams' colours and plain things with their names.
   - `games.clubhouse.parlor.remote: false` takes it away, `remote_days` (8) is how long a finished game keeps its button.
 
+- **Going to the game** (`games/clubhouse/Stadium`). On the Parlor's bar, between two stools, stands a football on a tee, seen only by
+  whoever has the remote. A click on it, and he sits in the stands of a full-size stadium, where the game that is on the big
+  screen is played by men as large as life: the same plays at the same moment, with the lines, the flag, both benches, a crowd
+  that jumps up when the hosts score, the wave in a break, the score on a board 44 blocks wide, the light and the weather of the
+  show, and the same sound. A blue cushion in the bar takes him to another seat at every click: low at midfield, high up over it (from
+  there one sees how they line up), behind the left goal, behind the right goal, and round again. With nothing on, the click opens the games first, and the trip begins as soon as one is picked. Back
+  to the bar, onto the same stool: the little stool in the bar, the lit door behind the seats, or the button on the remote. He
+  stays a visitor of the Clubhouse all the while, so his things, a lost connection and a restart are what they always were.
+  - The seat he chose last is his the next time too, also after a restart. Two who come or click together always find two seats
+    beside each other; where every seat is taken the cushion goes on to the next place. The sound goes along from seat to seat, and Hank
+    is not cut off. On arriving it stays dark until his computer was sent the whole building, two or three seconds.
+  - It is as secret as the Parlor: who may not be there can't get in by any way, sees no name tag, no dot and no player on a map. And
+    it has nothing of a game of chance: none can be played in there.
+  - The stadium is a box of its own (176 x 48 x 112 blocks) far from everything in the Games world, built once after the house, when
+    its place is empty and clear of every other area. Only what is the same every week is of blocks, all in greys; grass, lines,
+    people and flags are displays in the colours of the two who play, there only while somebody is. With nobody in it, it costs nothing.
+  - `games.clubhouse.parlor.stadium: false` takes the football off the bar; `stadium_origin` is the box's corner. `/hcm games clubhouse
+    football stadium status` says whether it stands or why not, `rebuild` puts it there whatever is in the box.
+
 - **Following a game** (`football/tv/LiveShow`, after the live page of the owner's own GridSim). Opened early it shows the
   empty field, both teams and when it starts, and the first play begins by itself. Opened in the middle it begins two plays
   back. Every play is shown whole, one after the other, with what belongs between two: the ball is brought, they come together,
@@ -5898,6 +5917,17 @@ and from then on it runs by itself**, from before the kickoff to the final whist
   that is on alone. Should the football itself ever fail, the log says why and only the screen goes off; the Clubhouse stays
   open, and the game is taken up again, unless that was tried in the ten minutes before.
 
+- **The little field** (`games/clubhouse/MiniField`). Behind the lounge stands a low table, nine blocks by four, with a whole football field on
+  it: the game of the big screen, at the same moment, played by men a hand high. One walks all round it and leans over it (sneaking brings the eye
+  down to the grass). Everybody of the big picture is there in the round, in the same poses, with the same numbers: the twenty-two, the seven in
+  stripes, the ball with its tail, the ring and the name of whoever has it, both lines and the orange stakes, goals, benches that jump, the hosts'
+  flag after a touchdown, and three rows of little people who do the wave. The end zones are in the hosts' colour with their name, grass and lines
+  take the light and the weather of the screen, and over it hangs a small scoreboard. A click on it opens the remote, where a button with a
+  little field turns it off and on (`gen.clubhouse.football_field`). With nothing on an empty field lies there, and the click on it opens the games.
+  As with the screen nobody outside the Parlor is told of any of it, and with nobody within sixteen blocks nothing of it is there. Whoever has not got the pack sees the bare table and the scoreboard: the men are pictures of ours.
+  - In HCM's own Parlor the table is part of the room. In one the owner saved or changed before, the field brings its own wood when the floor
+    there is bare; `football table here` puts it on the floor before you, `table clear` back, `table` says how it is, `table on|off` as the button.
+
 `show` is for a single play, again and again until you ask for another.
 
 - **Who sees it.** Only players who are in the Parlor and allowed there: nobody outside is ever sent any of it, and with
@@ -5907,7 +5937,7 @@ and from then on it runs by itself**, from before the kickoff to the final whist
   next one), `list [yyyymmdd]` (this week's games or a day's, without the scores of finished ones; click one to watch it), `show <game> q3 7:51` (the play at that quarter and clock; when a second one has the same clock, as a kickoff after a touchdown, he says so), `show <game> [play number or a word
   like touchdown, punt or timeout]`, `plays [from]`, `next`, `previous`, `back` and
   `forward [minutes|play|quarter|score|big|start]`, `big`, `live`, `missed`, `pause`, `resume`, `sky <auto|day|sunset|night|rain|snow>`,
-  `sound <on|off|0-100|test>`, `hank <on|off|more|less|normal>`, `stop`.
+  `sound <on|off|0-100|test>`, `hank <on|off|more|less|normal>`, `table [on|off|here|clear]`, `stop`.
   `<game>` is its number in the list, a team that plays this week (`bengals` or `cin`) or ESPN's id. A game saved as
   `<id>.json.gz` in the plugin's `football` folder needs no internet, nor does a roster saved as `roster_<team id>.json`.
 - **What one sees.** The ball lies there, the huddle breaks, they walk to the line, a quiet moment, then the play (with

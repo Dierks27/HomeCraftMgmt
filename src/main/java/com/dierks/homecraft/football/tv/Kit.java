@@ -135,7 +135,7 @@ public record Kit(int shirt, int second, int helmet, int trousers, int number, i
     }
 
     /** How different two colours look, 0 to about 765 (red and blue weigh as the eye weighs them). */
-    static double apart(int a, int b) {
+    public static double apart(int a, int b) {
         double mean = ((a >> 16 & 255) + (b >> 16 & 255)) / 2.0;
         double r = (a >> 16 & 255) - (b >> 16 & 255);
         double g = (a >> 8 & 255) - (b >> 8 & 255);

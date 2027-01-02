@@ -93,24 +93,24 @@ final class FootballYard {
         f.item(FootballFigures.TAIL, FootballMesh.one(f.model("tail", m), 0));
     }
 
-    /** The hosts' flag on its pole, which he carries before him: it flies back over his head, in waves. */
+    /** The hosts' flag on its pole, which stands in the model's middle: it flies back from there, in waves. */
     private static void flag(Files f, Sheet sheet) {
         Map<String, String> waves = new LinkedHashMap<>();
         int parts = 8;
         double one = 1.1;
         for (int n = 0; n < FootballFigures.WAVES; n++) {
             FootballMesh m = new FootballMesh(sheet, false);
-            box(m, 0.75, 0.9, -0.1, 0.95, 9.4, 0.1, 1, 0xE8E2D0, -1);
-            box(m, 0.65, 9.4, -0.2, 1.05, 9.8, 0.2, 2, GOLD, -1);
-            double x = 0.75;
+            box(m, -0.1, 0.9, -0.1, 0.1, 9.4, 0.1, 1, 0xE8E2D0, -1);
+            box(m, -0.2, 9.4, -0.2, 0.2, 9.8, 0.2, 2, GOLD, -1);
+            double x = -0.1;
             double z = 0;
             for (int i = 0; i < parts; i++) {
-                double angle = 34 * Math.min(1, (i + 1) / 3.0) * Math.sin(2 * Math.PI * (i / 5.0 - n / (double) FootballFigures.WAVES));
+                double angle = 26 * Math.min(1, (i + 1) / 3.0) * Math.sin(2 * Math.PI * (i / 5.0 - n / (double) FootballFigures.WAVES));
                 Turn t = Turn.NONE.at(z * Y, 0, x * Y).spin(angle);
                 double[][] bands = {{4.2, 5.4, 1}, {5.4, 7.8, 0}, {7.8, 9, 1}};
                 for (double[] b : bands) {
                     for (String s : new String[]{"e", "w"}) {
-                        m.solid(t, new double[]{0, b[0] * Y, -one * Y}, new double[]{0, b[1] * Y, 0}, 1, (px, py, w, h) -> angle * (s.equals("e") ? 1 : -1) > 4 ? 0xFFDADADA : 0xFFFCFCFC, (int) b[2], s);
+                        m.solid(t, new double[]{0, b[0] * Y, -one * 1.02 * Y}, new double[]{0, b[1] * Y, 0}, 1, (px, py, w, h) -> 0xFFFCFCFC, (int) b[2], s);
                     }
                 }
                 x -= one * Math.cos(Math.toRadians(angle));
@@ -235,7 +235,7 @@ final class FootballYard {
             for (int i = 2; i < 6; i++) {
                 boolean top = j == 3 || j == 2 && (i == 2 || i == 5) && !cap;
                 int l = top && cap ? layer : 0;
-                px[l][(y - 7 - j) * w + x0 + i] = top ? FootballMan.shade(cap ? shirt : hair, 1) : j == 1 && (i == 3 || i == 4) ? 0xFF2A211C : 0xFF000000 | skin;
+                px[l][(y - 7 - j) * w + x0 + i] = top ? FootballMan.shade(cap ? shirt : hair, 1) : j == 1 && (i == 2 || i == 5) ? 0xFF2A211C : 0xFF000000 | skin;
             }
         }
         if (up > 0) { // arms up
@@ -295,7 +295,7 @@ final class FootballYard {
         }
         // the scoreboard's two posts and its back, high enough to look under it from behind
         for (int side = -1; side <= 1; side += 2) {
-            slab(m, side * 1.35 - 0.04, 0.004, -far - w, side * 1.35 + 0.04, FootballFigures.BOARD_UP + 0.3, -far - w + 0.05, wood);
+            slab(m, side * 1.35 - 0.04, -0.16, -far - w - 0.08, side * 1.35 + 0.04, FootballFigures.BOARD_UP + 0.3, -far - w - 0.021, wood);
         }
         slab(m, -1.72, FootballFigures.BOARD_UP - 0.42, -far - w - 0.02, 1.72, FootballFigures.BOARD_UP + 0.4, -far - w, wood);
         String table = FootballMesh.one(f.model("table", m));

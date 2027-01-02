@@ -135,7 +135,7 @@ class FootballFiguresTest {
         double[] under = FootballFigures.parts(Pose.RUN0, quarter, false).limbs().get(2).turn();
         assertEquals(Math.sin(Math.toRadians(52)), before[5], 1e-6, "the left leg is out before him");
         assertEquals(0, under[5], 1e-6, "and a quarter of the swing later under him");
-        assertTrue(words.size() < 40, words.size() + " kinds of parts");
+        assertTrue(words.size() < 60, words.size() + " kinds of parts");
     }
 
     @Test

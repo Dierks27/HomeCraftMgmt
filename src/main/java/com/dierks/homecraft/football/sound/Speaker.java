@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 
@@ -75,6 +76,7 @@ public final class Speaker implements Sounds {
     private Knobs knobs = Knobs.AS_NEW;
     private Evening evening = new Evening();
     private Location place;
+    private Function<Player, Location> where = p -> null;
     private Timeline timeline;
     private Clip saying;
     private long doneAt;
@@ -146,6 +148,11 @@ public final class Speaker implements Sounds {
 
     // ---- what the television tells -----------------------------------------------------------------------------------
 
+    /** Where somebody hears the game who is not before the big screen; null for whoever is ({@link #hear}'s wall, which may be null when nobody is). */
+    public void where(Function<Player, Location> ears) {
+        where = ears;
+    }
+
     @Override
     public void hear(Collection<? extends Player> now, TvStage.Wall wall) {
         if (now.isEmpty() || !knobs.on()) {
@@ -153,8 +160,8 @@ public final class Speaker implements Sounds {
             return;
         }
         long t = clock.getAsLong();
-        double way = Math.toRadians(wall.yaw());
-        place = new Location(wall.world(), wall.x() - Math.sin(way), wall.y(), wall.z() + Math.cos(way)); // a step before the screen
+        double way = wall == null ? 0 : Math.toRadians(wall.yaw());
+        place = wall == null ? null : new Location(wall.world(), wall.x() - Math.sin(way), wall.y(), wall.z() + Math.cos(way)); // a step before the screen
         Map<UUID, Player> here = new HashMap<>();
         now.forEach(p -> here.put(p.getUniqueId(), p));
         ears.values().removeIf(e -> {
@@ -335,12 +342,14 @@ public final class Speaker implements Sounds {
 
     private void send(Ear e, String name, double seconds, double loud, double pitch, long seed) {
         float volume = (float) (knobs.volume() / 100.0 * loud);
-        if (!e.has || volume <= 0) {
+        Location own = where.apply(e.player);
+        Location from = own == null ? place : own;
+        if (!e.has || volume <= 0 || from == null) {
             return;
         }
         long now = clock.getAsLong();
         e.sounding.values().removeIf(until -> until < now);
-        e.player.playSound(place, NAME + name, category(NAME + name), volume, (float) pitch, seed);
+        e.player.playSound(from, NAME + name, category(NAME + name), volume, (float) pitch, seed);
         e.sounding.merge(NAME + name, now + Math.round(seconds / pitch * 1000) + LATE, Math::max);
     }
 

@@ -132,9 +132,8 @@ final class CastleFigures {
         private int shakeTick;
         private int nodTick;
         private Spot sent;
-        /** Whether what they wear goes the way their clients walk them ({@link #swift}), and where it was sent last. */
+        /** Whether what they wear is carried by them ({@link #swift}). */
         private boolean swift;
-        private Spot dressedAt;
 
         private Figure(String name, Body body, Spot at) {
             this.name = name;
@@ -149,6 +148,9 @@ final class CastleFigures {
                 taps.mark(id, key);
             }
             boxUp();
+            if (swift) {
+                worn.forEach((what, w) -> props.ride(name + "/" + what, id, w[0], w[1], 0));
+            }
         }
 
         private void boxUp() {
@@ -206,6 +208,11 @@ final class CastleFigures {
             double[] how = {up, ahead, prop.at().pitch()};
             worn.put(what, how);
             props.put(name + "/" + what, prop.at(placed(how)));
+            if (swift) {
+                props.middle(name + "/" + what, -prop.up());
+                props.glide(name + "/" + what, placed(how), 3); // its first steps are as many as all the others
+                props.ride(name + "/" + what, id, up, ahead, 0);
+            }
             return this;
         }
 
@@ -218,21 +225,19 @@ final class CastleFigures {
         void shift(String what, double up, double ahead, double lean) {
             if (worn.containsKey(what)) {
                 worn.put(what, new double[]{up, ahead, lean});
+                props.glide(name + "/" + what, placed(worn.get(what)), 3);
                 if (swift) {
-                    dressedAt = null; // with the next step they are told
-                } else {
-                    props.glide(name + "/" + what, placed(worn.get(what)), 3);
+                    props.ride(name + "/" + what, id, up, ahead, 4);
                 }
             }
         }
 
         /**
-         * For somebody who is always on the move: what they wear, and the box round them, are moved only when everybody is told
-         * where they have got to, in the same three steps ({@link CastleStage#told}). So it stays on them, however they run.
+         * For an animal that is always on the move: what it wears goes along with it on every screen, however it runs and
+         * jumps, and it is moved only when everybody is told where it has got to ({@link CastleStage#told}).
          */
         Figure swift() {
             swift = true;
-            dressedAt = at;
             return this;
         }
 
@@ -386,42 +391,17 @@ final class CastleFigures {
                 pitch = --bowTick == 0 ? at.pitch() : 40;
             }
             Spot now = new Spot(at.x(), at.y() + up, at.z(), yaw, pitch);
-            if (!now.equals(sent) && id != null) {
+            if (!now.equals(sent) && id != null && (!swift || stage.told(id))) {
                 stage.move(id, now, 1);
-                sent = now;
-                if (swift) {
-                    along(now, done);
-                    return;
-                }
                 if (boxId != null && (at.x() != boxAt.x() || at.y() != boxAt.y() || at.z() != boxAt.z())) {
                     stage.move(boxId, at, 0); // a hop is left out: the box stays where a small hand aims
                     boxAt = at;
                 }
                 Spot still = at;
                 at = now;
-                worn.forEach((what, w) -> props.glide(name + "/" + what, placed(w), 1));
+                worn.forEach((what, w) -> props.glide(name + "/" + what, placed(w), swift ? 3 : 1));
                 at = still;
-            } else if (swift) {
-                along(now, done);
-                return;
-            }
-            if (done != null) {
-                done.run();
-            }
-        }
-
-        /** {@link #swift}: what goes along, when it is time for it. */
-        private void along(Spot now, Runnable done) {
-            if (id != null && !now.equals(dressedAt) && stage.told(id)) {
-                Spot still = at;
-                at = now;
-                worn.forEach((what, w) -> props.glide(name + "/" + what, placed(w), 3));
-                at = still;
-                dressedAt = now;
-                if (boxId != null && !at.equals(boxAt)) {
-                    stage.move(boxId, at, 0);
-                    boxAt = at;
-                }
+                sent = now;
             }
             if (done != null) {
                 done.run();

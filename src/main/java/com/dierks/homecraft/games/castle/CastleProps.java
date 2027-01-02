@@ -140,6 +140,10 @@ final class CastleProps {
     /** Something shown: what it is drawn of ({@link Prop#shown}), each with its id, or {@code null} where nobody needs it. */
     private static final class Standing {
         Prop prop;
+        /** The animal it goes along with, or {@code null}; and where that carries it. */
+        UUID on;
+        double[] seat = new double[3];
+        double lift;
         /** How much of its size it is drawn at while it grows or bounces. */
         double times = 1;
         UUID[] ids = {};
@@ -185,7 +189,7 @@ final class CastleProps {
                 draw(name, s, 1, 0);
                 for (UUID id : s.ids) {
                     if (moved && id != null) {
-                        stage.move(id, prop.at(), 0);
+                        move(s, id, prop.at(), 0);
                     }
                 }
                 view(s);
@@ -220,9 +224,49 @@ final class CastleProps {
             s.prop = s.prop.at(to);
             for (UUID id : s.ids) {
                 if (id != null) {
-                    stage.move(id, to, ticks);
+                    move(s, id, to, ticks);
                 }
             }
+        }
+    }
+
+    private void move(Standing s, UUID id, Spot to, int ticks) {
+        if (s.on == null) {
+            stage.move(id, to, ticks);
+        } else {
+            stage.turn(id, to.yaw(), to.pitch(), ticks);
+        }
+    }
+
+    /**
+     * It goes along with this animal from now on ({@link CastleStage#mount}): {@code up} over the animal's feet and {@code
+     * ahead} of their middle, leaning as its place has it. Said again with another place, it moves there in so many ticks.
+     */
+    void ride(String name, UUID animal, double up, double ahead, int ticks) {
+        Standing s = props.get(name);
+        if (s == null || animal == null) {
+            return;
+        }
+        if (!animal.equals(s.on)) {
+            s.on = animal;
+            for (UUID id : s.ids) {
+                if (id != null) {
+                    s.seat = stage.mount(id, animal);
+                }
+            }
+        }
+        double lean = Math.toRadians(s.prop.at().pitch()); // it leans about where it is carried: so its place is turned back first
+        double y = up - s.seat[1];
+        double z = ahead - s.seat[2];
+        s.prop = s.prop.shift(-s.seat[0], y * Math.cos(lean) + z * Math.sin(lean) - s.lift, z * Math.cos(lean) - y * Math.sin(lean));
+        draw(name, s, 1, ticks);
+    }
+
+    /** From its floor to the middle it is carried by (blocks, as big as it is drawn): said before {@link #ride}. */
+    void middle(String name, double over) {
+        Standing s = props.get(name);
+        if (s != null) {
+            s.lift = over;
         }
     }
 
@@ -419,6 +463,10 @@ final class CastleProps {
                 s.ids[i] = null;
             } else if (needed && s.ids[i] == null) {
                 s.ids[i] = stage.stand(shown.get(i), p.at()); // null while it isn't loaded: the next second tries again
+                if (s.ids[i] != null && s.on != null) {
+                    s.seat = stage.mount(s.ids[i], s.on);
+                    stage.turn(s.ids[i], p.at().yaw(), p.at().pitch(), 3);
+                }
                 s.seen.values().removeIf(l -> l == mine);
             }
         }

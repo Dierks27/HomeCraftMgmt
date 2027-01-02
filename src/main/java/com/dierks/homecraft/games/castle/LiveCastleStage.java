@@ -387,6 +387,30 @@ final class LiveCastleStage implements CastleStage {
     }
 
     @Override
+    public double[] mount(UUID thing, UUID animal) {
+        Entity d = standing.get(thing);
+        Entity on = standing.get(animal);
+        if (d == null || on == null || !on.addPassenger(d)) {
+            return new double[3];
+        }
+        Location at = on.getLocation();
+        on.teleport(at); // where it stands already: whoever rides it is put in their place with it
+        double a = Math.toRadians(at.getYaw());
+        Location up = d.getLocation();
+        double dx = up.getX() - at.getX();
+        double dz = up.getZ() - at.getZ();
+        return new double[]{Math.cos(a) * dx + Math.sin(a) * dz, up.getY() - at.getY(), -Math.sin(a) * dx + Math.cos(a) * dz};
+    }
+
+    @Override
+    public void turn(UUID id, float yaw, float pitch, int ticks) {
+        if (standing.get(id) instanceof Display d) {
+            d.setTeleportDuration(ticks);
+            d.setRotation(yaw, pitch);
+        }
+    }
+
+    @Override
     public void spring(UUID id) {
         if (standing.get(id) instanceof Rabbit r && r.isValid()) {
             r.playEffect(EntityEffect.RABBIT_JUMP);

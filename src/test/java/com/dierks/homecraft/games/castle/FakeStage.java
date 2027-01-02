@@ -362,11 +362,21 @@ final class FakeStage implements CastleStage, CastleScreens {
     @Override
     public void away(UUID id) {
         standing.remove(id);
+        carried.remove(id);
     }
 
     @Override
     public void move(UUID id, Spot to, int ticks) {
+        if (carried.containsKey(id)) {
+            throw new AssertionError("it would get off");
+        }
         standing.get(id).at = to;
+        carried.forEach((thing, on) -> {
+            Standing s = on.equals(id) ? standing.get(thing) : null;
+            if (s != null) {
+                s.at = new Spot(to.x(), to.y() + SADDLE, to.z(), s.at.yaw(), s.at.pitch());
+            }
+        });
     }
 
     @Override
@@ -385,6 +395,30 @@ final class FakeStage implements CastleStage, CastleScreens {
     @Override
     public boolean told(UUID id) {
         return ticks % 3 == 0;
+    }
+
+    /** What is carried, and by whom. */
+    final Map<UUID, UUID> carried = new HashMap<>();
+
+    @Override
+    public double[] mount(UUID thing, UUID animal) {
+        Standing s = standing.get(thing);
+        Standing on = standing.get(animal);
+        carried.put(thing, animal);
+        s.at = new Spot(on.at.x(), on.at.y() + SADDLE, on.at.z(), s.at.yaw(), s.at.pitch());
+        return new double[]{0, SADDLE, 0};
+    }
+
+    /** So high over its feet an animal here carries what it carries. */
+    static final double SADDLE = 0.8;
+
+    @Override
+    public void turn(UUID id, float yaw, float pitch, int ticks) {
+        Standing s = standing.get(id);
+        if (!carried.containsKey(id)) {
+            throw new AssertionError("nobody carries it");
+        }
+        s.at = new Spot(s.at.x(), s.at.y(), s.at.z(), yaw, pitch);
     }
 
     @Override

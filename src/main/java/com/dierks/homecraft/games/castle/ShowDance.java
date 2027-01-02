@@ -54,6 +54,8 @@ final class ShowDance {
     private static final double ROW = 1.5;
     /** From left to right in the long line, the guest in its middle: a big one beside a small one. */
     private static final double[] LINE = {6.2, 3.5, -6.2, -3.5, 4.8, -4.8, 2.1, -2.1};
+    /** For the bow: each on the side where the line has left it after its half turn, so nobody crosses anybody. */
+    private static final double[] LAST = {-3.9, -1.3, 3.9, 1.3, -5.6, 5.6, -2.4, 2.4};
     static final double CIRCLE = 4.5;
 
     private ShowDance() {
@@ -147,7 +149,7 @@ final class ShowDance {
             case SOLO -> solo(i, middle, alone);
             case GALOP -> line(i, t, middle);
             case BOW -> i == Troupe.GUEST ? at(middle, 0, -0.9, 0) : i == Troupe.CHICK ? at(middle, 0, 3.1, 0)
-                    : i < 4 ? at(middle, FRONT[i] * 0.95, 1.7, 0) : at(middle, BACK[i - 4] * 1.1 + Math.signum(BACK[i - 4]) * 0.6, -0.6, 0);
+                    : at(middle, LAST[i], i < 4 ? 1.7 : -0.6, 0);
             case AWAY -> {
                 double far = (t - leaves(i)) * WALK * (i == Troupe.CHICK ? 1.5 : 1.25);
                 if (far < 0) {
@@ -218,6 +220,15 @@ final class ShowDance {
         return ring(middle, i == Troupe.CHICK ? 3.4 : 4.6, angle).facing(at(middle, 0, 0.9, 0));
     }
 
+    /** The bar in which the long line begins to turn about its middle, and how many bars that takes. */
+    private static final int WHEEL = 9;
+    private static final int WHEELS = 3;
+
+    /** Whether the long line turns just now. */
+    static boolean wheels(int t) {
+        return t >= WHEEL * ShowMusic.GALOP_BAR && t < (WHEEL + WHEELS) * ShowMusic.GALOP_BAR;
+    }
+
     /** The long line: it comes near and goes back again, and in the second half it turns about its middle like a windmill. */
     private static Spot line(int i, int t, Spot middle) {
         double bars = (double) t / ShowMusic.GALOP_BAR;
@@ -228,7 +239,7 @@ final class ShowDance {
         if (i >= Troupe.CHICK) {
             return at(middle, 0, i == Troupe.CHICK ? 2.8 + ahead : ahead, 0);
         }
-        double turn = Math.PI * smooth((bars - 9) / 3);
+        double turn = Math.PI * smooth((bars - WHEEL) / WHEELS);
         return at(middle, LINE[i] * Math.cos(turn), ahead + LINE[i] * Math.sin(turn), 0);
     }
 

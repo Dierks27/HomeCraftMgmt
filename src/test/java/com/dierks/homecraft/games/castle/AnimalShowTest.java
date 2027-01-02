@@ -97,8 +97,16 @@ class AnimalShowTest {
         stage.run(AnimalShow.REST + 20);
         assertEquals(before, stage.standing.size(), "the room as it was");
         stage.tap(nell, AnimalShow.THEATRE);
+        to(Part.STEP);
+        stage.tap(nell, AnimalShow.THEATRE);
+        toTheEnd();
+        stage.tap(nell, AnimalShow.THEATRE);
+        assertFalse(show.on(), "the curtain is still shut");
+        stage.run(AnimalShow.REST);
+        assertTrue(show.on(), "but the tap is not forgotten");
         to(Part.ROUND);
-        assertNotEquals(Troupe.at(0).get(Troupe.GUEST).type(), dancer(Troupe.GUEST, 1).body.type(), "somebody else comes");
+        assertEquals(Troupe.at(2).get(Troupe.GUEST).type(), dancer(Troupe.GUEST, 2).body.type());
+        assertNotEquals(Troupe.at(0).get(Troupe.GUEST).type(), Troupe.at(1).get(Troupe.GUEST).type(), "somebody else comes in between");
     }
 
     /** It is not one of the castle's games: no rose, no count, no tokens, and the ball is as it was. */
@@ -198,6 +206,22 @@ class AnimalShowTest {
         }
         near.values().removeIf(n -> n < 25);
         assertEquals(Map.of(), near, "ticks in which somebody danced right in her");
+    }
+
+    /** Whoever walks round them has their faces again soon. */
+    @Test
+    void theyTurnToWhoeverWatches() {
+        Player nell = watches("Nell", true);
+        stage.tap(nell, AnimalShow.THEATRE);
+        to(Part.STEP);
+        Spot middle = FakeStage.SITE.spot("waltz");
+        for (double[] side : new double[][]{{6.5, 0}, {0, -6.5}, {-6.5, 0}}) {
+            stage.where.put(nell, middle.plus(side[0], 0, side[1]));
+            stage.run(2 * ShowMusic.STEP.bar() + 50);
+            Spot first = dancer(0, 0).at;
+            Spot second = dancer(6, 0).at;
+            assertTrue(first.from(stage.where.get(nell)) < second.from(stage.where.get(nell)), "the small ones in front, seen from " + side[0] + ", " + side[1]);
+        }
     }
 
     @Test

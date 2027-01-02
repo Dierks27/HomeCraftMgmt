@@ -84,7 +84,7 @@ final class Troupe {
         return List.of(
                 dancer("rabbit", EntityType.RABBIT, 1.7, 0.5, 1.05, "entity.rabbit.ambient", 1.4, tutu(t[0], 1.3, 0.3, -0.12, 42),
                         tie(t[0].equals("pink") ? "pink" : "gold", 0.45, 0.42, 0.2, 0)),
-                dancer("frog", EntityType.FROG, 1.85, 0.5, 0.5, "entity.frog.ambient", 1.1, tie(b[0], 0.56, 0.13, 0.3, 0),
+                dancer("frog", EntityType.FROG, 1.85, 0.5, 0.75, "entity.frog.ambient", 1.1, tie(b[0], 0.56, 0.13, 0.3, 0),
                         new Wears("hat", "castle_top_hat", 0.5, 0.49, 0, 0)),
                 dancer("chicken", EntityType.CHICKEN, 1.6, 0.4, 0.95, "entity.chicken.ambient", 1.2, tutu(t[1], 1.05, 0.44, -0.02, 90)),
                 dancer("fox", EntityType.FOX, 1.5, 0.6, 0.7, "entity.fox.ambient", 1.3, tie(b[1], 0.6, 0.12, 0.38, 0)),

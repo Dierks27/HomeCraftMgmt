@@ -136,11 +136,22 @@ interface CastleStage {
     void reshape(UUID id, Shown now, int ticks);
 
     /**
-     * Whether whoever sees this animal or person is told in this tick where it has got to. They are told only every third
-     * tick, and walk it there in three even steps: what is to go along with it without swimming behind is moved in this very
-     * tick, in three ticks ({@link CastleFigures.Figure#swift}).
+     * Whether whoever sees this animal is told in this tick where it has got to. They are told only every third tick, and walk
+     * it there in three even steps: moving it in between is for nobody, and what it wears is turned in this very tick, in the
+     * same three steps ({@link CastleFigures.Figure#swift}).
      */
     boolean told(UUID id);
+
+    /**
+     * A display goes along with an animal from now on, as if it sat on it: it is where the animal is on every screen, however
+     * it runs and jumps, and is only {@link #turn turned} from here.
+     *
+     * @return where the animal carries it: so far to the animal's left, over its feet, and ahead of their middle
+     */
+    double[] mount(UUID thing, UUID animal);
+
+    /** A display that is {@link #mount mounted} turns this way, in so many ticks. */
+    void turn(UUID id, float yaw, float pitch, int ticks);
 
     /** A gesture of the animal's own kind (it sits, it gets up on its hind legs) begins, goes on (said every tick), ends. */
     enum Gesture {

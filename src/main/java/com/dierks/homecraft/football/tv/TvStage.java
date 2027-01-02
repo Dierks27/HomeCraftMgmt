@@ -35,6 +35,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -93,13 +94,32 @@ public final class TvStage implements Screen {
     private final Predicate<Player> hasPack;
     private final Set<UUID> glassy = new HashSet<>();
     private final Map<Look, Component> known = new HashMap<>();
+    /** Which of the picture's things it shows, how high that is in the picture's own blocks, and from how far it is seen. */
+    private final Function<Picture, List<Slot>> what;
+    private final double tall;
+    private final float seen;
 
     public TvStage(Plugin plugin, Consumer<Entity> tag, Predicate<Player> hasPack, Wall wall) {
+        this(plugin, tag, hasPack, wall, Picture::slots, Lens.HIGH);
+    }
+
+    private TvStage(Plugin plugin, Consumer<Entity> tag, Predicate<Player> hasPack, Wall wall, Function<Picture, List<Slot>> what, double tall) {
         this.plugin = plugin;
         this.hasPack = hasPack;
         this.tag = tag;
         this.wall = wall;
-        this.size = Math.min(wall.wide / Lens.WIDE, wall.high / Lens.HIGH);
+        this.what = what;
+        this.tall = tall;
+        this.size = Math.min(wall.wide / Lens.WIDE, wall.high / tall);
+        this.seen = (float) Math.max(1, size);
+    }
+
+    /**
+     * A scoreboard that follows the same picture: the score strip, and over it one field for words ({@link Board}); nothing of the
+     * field, so it costs next to nothing. {@link Lens#WIDE} wide to {@link Board#HIGH} high.
+     */
+    public static Screen board(Plugin plugin, Consumer<Entity> tag, Predicate<Player> hasPack, Wall wall) {
+        return new TvStage(plugin, tag, hasPack, wall, new Board()::of, Board.HIGH);
     }
 
     @Override
@@ -143,7 +163,7 @@ public final class TvStage implements Screen {
         // a thin bright lip under the picture and the little green light that says it is on
         block(at, Material.LIGHT_GRAY_CONCRETE, -w - o, -h - 0.2, FRAME, w + o, -h - 0.17, FRAME + 0.006, 12);
         block(at, Material.LIME_CONCRETE, w + 0.12, -h - 0.1, FRAME, w + 0.18, -h - 0.04, FRAME + 0.008, 15);
-        for (Slot s : picture.slots()) {
+        for (Slot s : what.apply(picture)) {
             Up u = new Up();
             u.entity = s.glass ? wall.world.spawn(at, ItemDisplay.class, e -> {
                 hide(e);
@@ -178,6 +198,7 @@ public final class TvStage implements Screen {
         box.add(wall.world.spawn(at, BlockDisplay.class, e -> {
             hide(e);
             e.setBlock(m.createBlockData());
+            e.setViewRange(seen);
             e.setBrightness(new Display.Brightness(light, light));
             e.setTransformation(new Transformation(new Vector3f((float) x0, (float) y0, (float) z0), new Quaternionf(),
                     new Vector3f((float) (x1 - x0), (float) (y1 - y0), (float) (z1 - z0)), new Quaternionf()));
@@ -235,7 +256,7 @@ public final class TvStage implements Screen {
      */
     @Override
     public void draw(Picture picture, int glide) {
-        List<Slot> slots = picture.slots();
+        List<Slot> slots = what.apply(picture);
         for (int i = 0; i < ups.size(); i++) {
             draw(slots.get(i), ups.get(i), glide);
         }
@@ -280,7 +301,7 @@ public final class TvStage implements Screen {
         u.which = s.which;
         if (!u.on) {
             u.on = true;
-            e.setViewRange(1f);
+            e.setViewRange(seen);
         }
     }
 
@@ -318,7 +339,7 @@ public final class TvStage implements Screen {
 
     private Transformation place(Slot s, boolean late) {
         double x = s.x + (late ? s.lateX : 0) - Lens.WIDE / 2;
-        double y = s.y + (late ? s.lateY : 0) - Lens.HIGH / 2;
+        double y = s.y + (late ? s.lateY : 0) - tall / 2;
         if (s.look instanceof Look.Glass) { // an item stands round its middle
             return new Transformation(new Vector3f((float) ((x + s.w / 2) * size), (float) ((y + s.h / 2) * size), (float) s.deep), new Quaternionf(),
                     new Vector3f((float) (s.w * size), (float) (s.h * size), 1f), new Quaternionf());

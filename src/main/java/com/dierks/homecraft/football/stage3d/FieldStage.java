@@ -51,6 +51,7 @@ public final class FieldStage implements Stage3d {
     private final Predicate<Player> hasPack;
     private final World world;
     private final Place place;
+    private final Men men;
     private final List<Up> ups = new ArrayList<>();
     private final Set<UUID> shown = new HashSet<>();
     private FieldScene scene;
@@ -62,6 +63,7 @@ public final class FieldStage implements Stage3d {
         this.hasPack = hasPack;
         this.world = world;
         this.place = place;
+        this.men = men;
     }
 
     /** The small field where no table stands: from the next {@link #raise} on it brings its own. */
@@ -93,7 +95,7 @@ public final class FieldStage implements Stage3d {
     @Override
     public void raise(Tableau first) {
         remove();
-        scene = new FieldScene(place, whole);
+        scene = new FieldScene(place, whole, men == Men.PARTS);
         Location at = new Location(world, place.x(), place.y(), place.z(), 0f, 0f);
         for (Prop p : scene.props()) {
             Up u = new Up();

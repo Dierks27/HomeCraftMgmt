@@ -112,6 +112,32 @@ class FootballFiguresTest {
         }
     }
 
+    /** In parts he stands as the figure does: every block where it was, in all poses, and wherever his legs are by now. */
+    @Test
+    void hisPartsAreTheSameMan() {
+        JsonArray cases = json("assets/hcm/items/" + FootballFigures.PART + ".json").getAsJsonObject("model").getAsJsonArray("cases");
+        Set<String> words = new TreeSet<>();
+        cases.forEach(c -> words.add(c.getAsJsonObject().get("when").getAsString()));
+        for (boolean judge : new boolean[]{false, true}) {
+            for (Pose p : judge ? FootballArt.REFEREE : FootballArt.PLAYER) {
+                for (double stride = -3; stride < 9; stride += 0.37) {
+                    FootballFigures.Jointed man = FootballFigures.parts(p, stride, judge);
+                    assertEquals(FootballFigures.PARTS, man.limbs().size(), p + "");
+                    for (FootballFigures.Limb l : man.limbs()) {
+                        assertTrue(words.contains(l.word()), p + " " + l.word());
+                    }
+                    assertTrue(man.limbs().getFirst().word().contains("body"));
+                }
+            }
+        }
+        double quarter = 4.4 / 4;
+        double[] before = FootballFigures.parts(Pose.RUN0, 0, false).limbs().get(2).turn();
+        double[] under = FootballFigures.parts(Pose.RUN0, quarter, false).limbs().get(2).turn();
+        assertEquals(Math.sin(Math.toRadians(52)), before[5], 1e-6, "the left leg is out before him");
+        assertEquals(0, under[5], 1e-6, "and a quarter of the swing later under him");
+        assertTrue(words.size() < 40, words.size() + " kinds of parts");
+    }
+
     @Test
     void whatAManIsMadeOf() {
         List<Integer> rgb = List.of(1, 2, 3, 4, 5, 6);

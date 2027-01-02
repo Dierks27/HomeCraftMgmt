@@ -6,6 +6,9 @@ import com.dierks.homecraft.pack.FootballFigures;
 import com.dierks.homecraft.pack.FootballFigures.Figure;
 import com.dierks.homecraft.pack.FootballFigures.Head;
 import com.dierks.homecraft.pack.FootballPaint;
+import org.joml.Matrix3f;
+import org.joml.Quaternionf;
+import org.joml.Vector3d;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -55,6 +58,8 @@ final class FieldScene {
     private final Prop stakes;
     private final Prop ring;
     private final Prop[] men = new Prop[Tableau.ALL];
+    /** Each man's parts and his shadow, when he is made of parts; else null. */
+    private final Prop[][] limbs;
     private final Prop flag;
     private final Prop ball;
     private final Prop[] tail = new Prop[TAIL];
@@ -78,12 +83,16 @@ final class FieldScene {
     private long beat;
 
     FieldScene(Place place) {
-        this(place, false);
+        this(place, false, false);
     }
 
-    /** @param whole there is no table under it: then the wood goes down to the floor */
-    FieldScene(Place place, boolean whole) {
+    /**
+     * @param whole there is no table under it: then the wood goes down to the floor
+     * @param parts the men are made of parts that swing, and not of one figure each
+     */
+    FieldScene(Place place, boolean whole, boolean parts) {
         this.place = place;
+        this.limbs = parts ? new Prop[Tableau.ALL][FootballFigures.PARTS + 1] : null;
         this.whole = whole;
         this.table = place.yard() < 0.5;
         frame = prop("frame");
@@ -97,7 +106,15 @@ final class FieldScene {
         stakes = prop("stakes");
         ring = prop("ring");
         for (int i = 0; i < men.length; i++) {
-            men[i] = prop(i < Tableau.PLAYERS ? "man " + i : i < Tableau.BEARER ? "judge " + (i - Tableau.PLAYERS) : "bearer");
+            String name = i < Tableau.PLAYERS ? "man " + i : i < Tableau.BEARER ? "judge " + (i - Tableau.PLAYERS) : "bearer";
+            if (!parts) {
+                men[i] = prop(name);
+                continue;
+            }
+            for (int k = 0; k <= FootballFigures.PARTS; k++) {
+                limbs[i][k] = prop(name + " part " + k);
+                limbs[i][k].middle = true;
+            }
         }
         flag = prop("flag");
         ball = prop("ball");
@@ -152,7 +169,11 @@ final class FieldScene {
         line(first, t.first, YELLOW);
         line(stakes, t.first, -1);
         for (int i = 0; i < men.length; i++) {
-            man(t, i, cut);
+            if (limbs == null) {
+                man(t, i);
+            } else {
+                parts(t, i, cut);
+            }
         }
         ring(t, cut);
         flag(t, cut);
@@ -179,6 +200,7 @@ final class FieldScene {
             homeRgb = rgb(homeKit);
             awayRgb = rgb(awayKit);
             Arrays.fill(pose, null);
+            Arrays.fill(number, null);
             for (int e = 0; e < 2; e++) {
                 goals[e].figure = FootballFigures.figure(FootballFigures.GOAL, List.of(), homeKit.shirt());
             }
@@ -233,7 +255,7 @@ final class FieldScene {
         for (int i = 0; i < 2; i++) { // the hosts' bench and the visitors', on the far side
             Prop p = benches[i];
             boolean up = i == 0 ? t.homeCheers : t.awayCheers;
-            int jump = up && !t.empty ? 1 + (int) ((beat / 3 + i) % 2) : 0;
+            int jump = up && !t.empty ? 1 + (int) ((beat / 4 + i) % 2) : 0;
             p.on = true;
             put(p, i == 0 ? 35 : 65, -BENCH, 0, Math.PI / 2);
             p.size(place.man());
@@ -243,7 +265,7 @@ final class FieldScene {
             Prop p = fans[i];
             double x = i * FootballFigures.FANS_LONG;
             boolean wave = !Double.isNaN(t.wave) && Math.abs(Math.IEEEremainder(x - t.wave, WAVES)) < FootballFigures.FANS_LONG / 2.0;
-            int up = t.homeCheers ? 1 + (int) ((beat / 3 + i) % 2) : wave ? 1 : 0;
+            int up = t.homeCheers ? 1 + (int) (((beat + i) / 4 + i) % 2) : wave ? 1 : 0;
             p.on = true;
             put(p, x, -CROWD, 0, Math.PI / 2);
             p.size(FootballFigures.YARDS * place.yard());
@@ -288,7 +310,7 @@ final class FieldScene {
 
     // ---- who moves ----------------------------------------------------------------------------------------------------
 
-    private void man(Tableau t, int i, boolean cut) {
+    private void man(Tableau t, int i) {
         Prop p = men[i];
         p.on = t.on[i];
         if (!p.on) {
@@ -307,6 +329,72 @@ final class FieldScene {
             Figure f = judge ? FootballFigures.judge(pose[i]) : FootballFigures.man(pose[i], h, number[i], Tableau.host(i) ? homeRgb : awayRgb);
             p.figure = f.equals(p.figure) ? p.figure : f; // there and back a leg comes by the same picture
         }
+    }
+
+    /** The same man in parts, each where its joint is and turned there, and his shadow on the grass. */
+    private void parts(Tableau t, int i, boolean cut) {
+        Prop[] of = limbs[i];
+        if (!t.on[i]) {
+            for (Prop p : of) {
+                p.on = false;
+            }
+            return;
+        }
+        boolean judge = Tableau.judge(i);
+        FootballFigures.Jointed man = FootballFigures.parts(t.pose[i], t.stride[i], judge);
+        double wide = place.man() * (judge ? 1 : t.wide[i]);
+        double tall = place.man() * (judge ? 1 : t.tall[i]);
+        double x = place.dx(t.x[i], t.z[i]);
+        double z = place.dz(t.x[i], t.z[i]);
+        int looks = judge ? 0 : turned(i, Math.toDegrees(t.head[i]) / FootballFigures.STEP);
+        faces.identity().rotateY((float) -Math.toRadians(place.yaw(t.heading[i])));
+        for (int k = 0; k < FootballFigures.PARTS; k++) {
+            FootballFigures.Limb l = man.limbs().get(k);
+            Prop p = of[k];
+            p.on = true;
+            // what is right of somebody who looks south is west
+            spot.set(-l.x() * wide / FootballFigures.TALL, l.y() * tall / FootballFigures.TALL, l.z() * wide / FootballFigures.TALL);
+            faces.transform(spot);
+            p.at(x + spot.x, t.up[i] * place.yard() + spot.y, z + spot.z);
+            double[] m = l.turn();
+            joint.set((float) m[0], (float) -m[3], (float) -m[6], (float) -m[1], (float) m[4], (float) m[7], (float) -m[2], (float) m[5], (float) m[8]);
+            p.turn.set(faces).mul(new Quaternionf().setFromNormalized(joint));
+            p.sx = p.sz = wide;
+            p.sy = tall;
+            List<Integer> rgb = Tableau.host(i) ? homeRgb : awayRgb;
+            if (p.figure == null || !p.figure.words().getFirst().equals(l.word()) || !judge && p.figure.rgb() != rgb || k == 0 && !judge && (looks != steps[i] || !t.number[i].equals(number[i]))) {
+                p.figure = FootballFigures.limb(l.word(), t.number[i], looks, rgb);
+            }
+        }
+        number[i] = t.number[i];
+        steps[i] = looks;
+        Prop shade = of[FootballFigures.PARTS];
+        if (shade.figure == null) {
+            shade.figure = FootballFigures.figure(FootballFigures.SHADE, List.of());
+        }
+        double[] under = man.shade();
+        // it follows every second moment: it is soft, and nobody counts its edges
+        if (cut || !shade.on || (beat + i) % 2 == 0) {
+            spot.set(-under[0] * wide / FootballFigures.TALL, FootballFigures.SHADE_UP * tall / FootballFigures.TALL, under[1] * wide / FootballFigures.TALL);
+            faces.transform(spot);
+            shade.at(x + spot.x, spot.y, z + spot.z);
+            shade.turn.set(faces);
+            shade.sx = under[2] * 2 * wide / FootballFigures.TALL;
+            shade.sz = under[3] * 2 * wide / FootballFigures.TALL;
+        }
+        shade.on = true;
+    }
+
+    private final Quaternionf faces = new Quaternionf();
+    private final Vector3d spot = new Vector3d();
+    private final Matrix3f joint = new Matrix3f();
+    /** So many steps each head is turned to its man's right. */
+    private final int[] steps = new int[Tableau.ALL];
+
+    /** A head keeps the step it is in until it has clearly left it. */
+    private int turned(int man, double to) {
+        int now = Math.abs(to - steps[man]) < 0.7 ? steps[man] : (int) Math.round(to);
+        return Math.max(-FootballFigures.STEPS, Math.min(FootballFigures.STEPS, now));
     }
 
     private static Head looks(Head was, double off) {

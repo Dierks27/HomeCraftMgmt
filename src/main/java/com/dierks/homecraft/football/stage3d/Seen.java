@@ -45,7 +45,7 @@ final class Seen {
             out |= LOOK;
         }
         boolean jump = glide <= 0 || !on || which != p.which;
-        if (jump || Math.abs(p.x - x) > still || Math.abs(p.y - y) > still || Math.abs(p.z - z) > still || 1 - Math.abs(p.turn.dot(turn)) > SAME_WAY
+        if (jump || Math.abs(p.x - x) > still || Math.abs(p.y - y) > still || Math.abs(p.z - z) > still || 1 - Math.abs(dot(p.turn, turn)) > SAME_WAY
                 || Math.abs(p.sx - sx) > 0.01 * sx || Math.abs(p.sy - sy) > 0.01 * sy || Math.abs(p.sz - sz) > 0.01 * sz) {
             boolean late = jump && glide > 0;
             double tx = p.x + (late ? p.lateX : 0);
@@ -67,5 +67,10 @@ final class Seen {
             out |= COMES;
         }
         return out;
+    }
+
+    /** By hand: the library's own one has another signature on the server than the one we compile against. */
+    private static double dot(Quaternionf a, Quaternionf b) {
+        return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
     }
 }

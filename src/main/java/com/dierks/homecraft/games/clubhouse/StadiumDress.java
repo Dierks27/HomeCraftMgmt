@@ -65,7 +65,7 @@ final class StadiumDress {
     private final List<ItemDisplay> beside = new ArrayList<>();
     private final TextDisplay[] names = new TextDisplay[2];
     private final ItemDisplay[] benches = new ItemDisplay[2];
-    private final List<ItemDisplay> ribbons = new ArrayList<>();
+    private final List<TextDisplay> ribbons = new ArrayList<>();
     private final List<ItemDisplay> flags = new ArrayList<>();
     private final Viewers shown;
     private int hosts = NOBODY;
@@ -134,9 +134,9 @@ final class StadiumDress {
         plain(148, 156.5, far, near, y0);
         // a ribbon of light between the tiers
         double low = box.minY() + StadiumPlan.SECOND - 2.3;
-        ribbons.add(slab(x0 + 88, low, z0 + 8.05, 108, 1.1, 0.06, NOBODY));
-        ribbons.add(slab(x0 + 11.05, low, z0 + 48.5, 0.06, 1.1, 35, NOBODY));
-        ribbons.add(slab(x0 + 164.95, low, z0 + 48.5, 0.06, 1.1, 35, NOBODY));
+        ribbons.add(ribbon(x0 + 88, low, z0 + 8.06, 0f));
+        ribbons.add(ribbon(x0 + 11.06, low, z0 + 48.5, -90f));
+        ribbons.add(ribbon(x0 + 164.94, low, z0 + 48.5, 90f));
         for (double[] f : FLAGS) {
             ItemDisplay e = item(x0 + f[0], box.minY() + StadiumPlan.RIM, z0 + f[1], 0f, StadiumItems.of(StadiumArt.FLAG, List.of(), NOBODY, 0xF4F4F4));
             e.setTransformation(whole(new Vector3f(0, 1.1f, 0), new Vector3f(2.2f)));
@@ -144,7 +144,7 @@ final class StadiumDress {
         }
         for (StadiumCrowd.Piece p : crowd.all()) {
             ItemDisplay e = item(x0 + p.x(), box.minY() + p.y(), z0 + p.z(), p.yaw(), null);
-            e.setBrightness(new Display.Brightness(11, 15));
+            e.setBrightness(new Display.Brightness(13, 15));
             e.setTransformation(sits(0));
             people.add(e);
         }
@@ -157,6 +157,32 @@ final class StadiumDress {
 
     private void plain(double ax, double bx, double az, double bz, double y) {
         beside.add(slab(box.minX() + (ax + bx) / 2, y + PAINT - 0.01, box.minZ() + (az + bz) / 2, bx - ax, 0.02, bz - az, NOBODY));
+    }
+
+    private TextDisplay ribbon(double x, double y, double z, float yaw) {
+        TextDisplay made = world.spawn(new Location(world, x, y, z, yaw, 0f), TextDisplay.class, e -> {
+            hide(e);
+            e.setLineWidth(100_000);
+            e.setDefaultBackground(false);
+            e.setTransformation(whole(new Vector3f(), new Vector3f(RIBBON)));
+        });
+        all.add(made);
+        return made;
+    }
+
+    /** How big its letters are (40 points to a block at 1), and how long it is on the far side and at the ends, blocks. */
+    private static final float RIBBON = 5f;
+    private static final double[] RIBBON_LONG = {107, 35, 35};
+
+    /** A word again and again, as often as it fits on so many blocks; with no word the bare band. */
+    static String band(String word, double blocks) {
+        double points = blocks * 40 / RIBBON;
+        if (word.isEmpty()) {
+            return " ".repeat((int) (points / 4)); // a blank is four points
+        }
+        String one = word + "   \u2605   ";
+        double long_ = word.length() * 6 + 32;
+        return ("   \u2605   " + one.repeat((int) Math.max(1, (points - 32) / long_))).trim();
     }
 
     private ItemDisplay slab(double x, double y, double z, double wide, double high, double deep, int rgb) {
@@ -226,7 +252,7 @@ final class StadiumDress {
         }
         game = false;
         light(Sky.DAY, 0);
-        colours(NOBODY, NOBODY, 0xF4F4F4);
+        colours(NOBODY, NOBODY, 0xF4F4F4, "");
         for (int i = 0; i < 2; i++) {
             names[i].text(Component.empty());
             benches[i].setItemStack(null);
@@ -241,11 +267,11 @@ final class StadiumDress {
         Kit home = now.homeKit;
         Kit away = Kit.home(now.away);
         light(now.sky, home.shirt());
-        colours(home.shirt(), away.shirt(), home.second());
+        String name = now.home.name().toUpperCase(Locale.ROOT);
+        colours(home.shirt(), away.shirt(), home.second(), name);
         kits[0] = now.homeKit;
         kits[1] = now.awayKit;
         sitting[0] = sitting[1] = -1;
-        String name = now.home.name().toUpperCase(Locale.ROOT);
         int ink = Kit.apart(home.second(), home.shirt()) > 200 ? home.second() : Kit.ink(home.shirt());
         float size = (float) Math.min(6.4 / 7, 44.0 / (name.length() * 6)) * 40;
         for (int i = 0; i < 2; i++) { // flat on the grass, the tops of its letters toward the end line
@@ -277,10 +303,13 @@ final class StadiumDress {
         beside.forEach(e -> e.setItemStack(StadiumItems.of(StadiumArt.PLAIN, List.of(), g[2])));
     }
 
-    private void colours(int home, int away, int second) {
+    private void colours(int home, int away, int second, String word) {
         hosts = home;
         guests = away;
-        ribbons.forEach(e -> e.setItemStack(StadiumItems.of(StadiumArt.PLAIN, List.of(), home)));
+        for (int i = 0; i < ribbons.size(); i++) {
+            ribbons.get(i).text(Component.text(band(word, RIBBON_LONG[i]), TextColor.color(Kit.apart(second, home) > 200 ? second : Kit.ink(home))));
+            ribbons.get(i).setBackgroundColor(Color.fromRGB(home));
+        }
         flags.forEach(e -> e.setItemStack(StadiumItems.of(StadiumArt.FLAG, List.of(), home, second)));
     }
 

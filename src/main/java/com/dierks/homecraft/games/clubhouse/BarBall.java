@@ -26,7 +26,7 @@ final class BarBall {
 
     /** Its place on the counter, between two stools. */
     static final int ROW = ClubhousePlanner.MAIN_Z + 17;
-    private static final float SIZE = 0.62f;
+    private static final float SIZE = 0.8f;
     /** Ticks for a quarter of a turn. */
     private static final int QUARTER = 40;
 
@@ -67,7 +67,7 @@ final class BarBall {
             tap = w.spawn(at, Interaction.class, e -> {
                 hide(e);
                 e.setInteractionWidth(0.8f);
-                e.setInteractionHeight(0.75f);
+                e.setInteractionHeight(0.85f);
                 e.setResponsive(true);
                 e.getPersistentDataContainer().set(Keys.CLUB_TAP, PersistentDataType.STRING, Stadium.TAP_GO);
             });

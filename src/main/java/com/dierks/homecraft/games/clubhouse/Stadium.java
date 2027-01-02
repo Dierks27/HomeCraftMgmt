@@ -33,6 +33,8 @@ import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
@@ -290,6 +292,7 @@ final class Stadium implements Beside {
         }
         ClubhouseSite.Spot to = seat < 0 ? StadiumPlan.stand(box()) : new ClubhouseSite.Spot(places.get(seat).x(), places.get(seat).y() + 0.2, places.get(seat).z(), 180f);
         light(p);
+        p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 30, 0, false, false, false)); // till his computer has all of it
         club.moveTo(p, to);
         if (!in(p)) { // somebody did not let him
             from.remove(p.getUniqueId());
@@ -447,6 +450,7 @@ final class Stadium implements Beside {
     /** His own light and weather again. */
     private void own(Player p) {
         if (lit.remove(p.getUniqueId()) != null) {
+            p.removePotionEffect(PotionEffectType.BLINDNESS);
             p.resetPlayerTime();
             p.resetPlayerWeather();
             p.setViewDistance(p.getWorld().getViewDistance());

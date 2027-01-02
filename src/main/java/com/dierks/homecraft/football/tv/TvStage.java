@@ -98,6 +98,8 @@ public final class TvStage implements Screen {
     private final Function<Picture, List<Slot>> what;
     private final double tall;
     private final float seen;
+    /** A little board on a table has a little frame, and its layers lie closer. */
+    private final double thin;
 
     public TvStage(Plugin plugin, Consumer<Entity> tag, Predicate<Player> hasPack, Wall wall) {
         this(plugin, tag, hasPack, wall, Picture::slots, Lens.HIGH);
@@ -112,6 +114,7 @@ public final class TvStage implements Screen {
         this.tall = tall;
         this.size = Math.min(wall.wide / Lens.WIDE, wall.high / tall);
         this.seen = (float) Math.max(1, size);
+        this.thin = tall < Lens.HIGH ? Math.min(1, size) : 1;
     }
 
     /**
@@ -153,16 +156,18 @@ public final class TvStage implements Screen {
         Location at = new Location(wall.world, wall.x, wall.y, wall.z, wall.yaw, 0f);
         double w = wall.wide / 2;
         double h = wall.high / 2;
-        block(at, Material.BLACK_CONCRETE, -w, -h, 0.004, w, h, BACK, 2);
-        double o = FRAME_OUT;
-        double i = FRAME_IN;
-        block(at, Material.POLISHED_BLACKSTONE, -w - o, -h - 0.2, 0.002, w + o, -h + 0.06, FRAME, 9);
-        block(at, Material.POLISHED_BLACKSTONE, -w - o, h - 0.06, 0.002, w + o, h + 0.12, FRAME, 9);
-        block(at, Material.POLISHED_BLACKSTONE, -w - o, -h + 0.06, 0.002, -w + i, h - 0.06, FRAME, 9);
-        block(at, Material.POLISHED_BLACKSTONE, w - i, -h + 0.06, 0.002, w + o, h - 0.06, FRAME, 9);
+        double t = thin;
+        double deep = FRAME * t;
+        block(at, Material.BLACK_CONCRETE, -w, -h, 0.004, w, h, BACK * t, 2);
+        double o = FRAME_OUT * t;
+        double i = FRAME_IN * t;
+        block(at, Material.POLISHED_BLACKSTONE, -w - o, -h - 0.2 * t, 0.002, w + o, -h + 0.06 * t, deep, 9);
+        block(at, Material.POLISHED_BLACKSTONE, -w - o, h - 0.06 * t, 0.002, w + o, h + 0.12 * t, deep, 9);
+        block(at, Material.POLISHED_BLACKSTONE, -w - o, -h + 0.06 * t, 0.002, -w + i, h - 0.06 * t, deep, 9);
+        block(at, Material.POLISHED_BLACKSTONE, w - i, -h + 0.06 * t, 0.002, w + o, h - 0.06 * t, deep, 9);
         // a thin bright lip under the picture and the little green light that says it is on
-        block(at, Material.LIGHT_GRAY_CONCRETE, -w - o, -h - 0.2, FRAME, w + o, -h - 0.17, FRAME + 0.006, 12);
-        block(at, Material.LIME_CONCRETE, w + 0.12, -h - 0.1, FRAME, w + 0.18, -h - 0.04, FRAME + 0.008, 15);
+        block(at, Material.LIGHT_GRAY_CONCRETE, -w - o, -h - 0.2 * t, deep, w + o, -h - 0.17 * t, deep + 0.006 * t, 12);
+        block(at, Material.LIME_CONCRETE, w + 0.12 * t, -h - 0.1 * t, deep, w + 0.18 * t, -h - 0.04 * t, deep + 0.008 * t, 15);
         for (Slot s : what.apply(picture)) {
             Up u = new Up();
             u.entity = s.glass ? wall.world.spawn(at, ItemDisplay.class, e -> {
@@ -341,18 +346,18 @@ public final class TvStage implements Screen {
         double x = s.x + (late ? s.lateX : 0) - Lens.WIDE / 2;
         double y = s.y + (late ? s.lateY : 0) - tall / 2;
         if (s.look instanceof Look.Glass) { // an item stands round its middle
-            return new Transformation(new Vector3f((float) ((x + s.w / 2) * size), (float) ((y + s.h / 2) * size), (float) s.deep), new Quaternionf(),
+            return new Transformation(new Vector3f((float) ((x + s.w / 2) * size), (float) ((y + s.h / 2) * size), (float) (s.deep * thin)), new Quaternionf(),
                     new Vector3f((float) (s.w * size), (float) (s.h * size), 1f), new Quaternionf());
         }
         if (s.look instanceof Look.Plain) {
             // the ground of a single blank is 5 points wide, 2 of them left of the middle, and 10 high
-            return new Transformation(new Vector3f((float) ((x + 0.4 * s.w) * size), (float) (y * size), (float) s.deep), new Quaternionf(),
+            return new Transformation(new Vector3f((float) ((x + 0.4 * s.w) * size), (float) (y * size), (float) (s.deep * thin)), new Quaternionf(),
                     new Vector3f((float) (s.w * 8 * size), (float) (s.h * 4 * size), 1f), new Quaternionf());
         }
         double aside = s.look instanceof Look.Bench || s.look instanceof Look.Drawn d && d.letters().length() > 1 ? 1 : 0.5; // letters stand a little right of the middle
         Quaternionf turn = new Quaternionf().rotateZ((float) Math.toRadians(s.turn));
         Vector3f off = turn.transform(new Vector3f((float) (aside * POINT), (float) (foot(s.look) * POINT), 0));
-        return new Transformation(new Vector3f((float) ((x - off.x * s.w) * size), (float) ((y - off.y * s.h) * size), (float) s.deep),
+        return new Transformation(new Vector3f((float) ((x - off.x * s.w) * size), (float) ((y - off.y * s.h) * size), (float) (s.deep * thin)),
                 new Quaternionf(), new Vector3f((float) (s.w * size), (float) (s.h * size), 0.5f), turn);
     }
 

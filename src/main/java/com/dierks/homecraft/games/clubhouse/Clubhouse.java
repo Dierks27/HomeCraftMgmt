@@ -729,6 +729,13 @@ public final class Clubhouse implements Game, ClubDoor, com.dierks.homecraft.gam
         new com.dierks.homecraft.gui.games.clubhouse.FeastPotMenu(plugin(), this, p, f).open(p);
     }
 
+    /** A tap on the little football field: the remote for whoever has it, and nothing for anybody else. */
+    void fieldTapped(Player p) {
+        if (football != null && football.remote().has(p)) {
+            football.remote().open(p);
+        }
+    }
+
     /**
      * With the remote in the hand a click over the race table means the remote: the table's tap targets are high, and he stands
      * right in front of them when he walks in. A click on the table itself is the race's.

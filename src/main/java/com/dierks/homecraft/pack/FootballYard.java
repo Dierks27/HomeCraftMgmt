@@ -293,7 +293,16 @@ final class FootballYard {
             double e = w / 2 + 0.018;
             m.solid((cz - e) * B, (low - 0.01) * B, (cx - e) * B, (cz + e) * B, (top + 0.012) * B, (cx + e) * B, 2, BRASS);
         }
-        f.item(FootballFigures.TABLE, FootballMesh.one(f.model("table", m)));
+        // the scoreboard's two posts and its back, high enough to look under it from behind
+        for (int side = -1; side <= 1; side += 2) {
+            slab(m, side * 1.35 - 0.04, 0.004, -far - w, side * 1.35 + 0.04, FootballFigures.BOARD_UP + 0.3, -far - w + 0.05, wood);
+        }
+        slab(m, -1.72, FootballFigures.BOARD_UP - 0.42, -far - w - 0.02, 1.72, FootballFigures.BOARD_UP + 0.4, -far - w, wood);
+        String table = FootballMesh.one(f.model("table", m));
+        // and for a room that has no table there: all of it, down to the floor
+        m = new FootballMesh(sheet, false);
+        slab(m, -x, -0.5, -z, x, -0.02, z, wood);
+        f.item(FootballFigures.TABLE, FootballMesh.pick(0, Map.of("whole", FootballMesh.all(List.of(table, FootballMesh.one(f.model("table_legs", m))))), table));
     }
 
     /** How far behind the field's middle the ledge ends, blocks. */

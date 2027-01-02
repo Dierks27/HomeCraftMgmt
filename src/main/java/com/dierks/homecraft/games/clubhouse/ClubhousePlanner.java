@@ -117,8 +117,10 @@ public final class ClubhousePlanner {
      * the other side"), in every box with a trophy hall, and nothing else: its door is in the middle of the east wall
      * under the dome, its podium against the north wall facing south, the floor between free ({@link TrophyHall}); a hall
      * the owner saved before is {@link Hall#PLAN_19}.
+     * 22 (the owner: "a tabletop football field in the Parlor"): the high Parlor's low table behind the lounge, in the place of two
+     * of the carpet's flowers ({@link SecretParlor#FIELD_X0}), and nothing else.
      */
-    public static final int ALGO = 21;
+    public static final int ALGO = 22;
     /** The plan's "slot" name. */
     public static final String SLOT = "clubhouse";
 
@@ -2945,6 +2947,15 @@ public final class ClubhousePlanner {
     static RaceTable.Frame raceTable(Box box) {
         return new RaceTable.Frame(box.minX() + ARCADE_X0 + trackX0(box), box.minY() + upFloor(box) + 2,
                 box.minZ() + TRACK_Z0, 1, 0, 0, 1);
+    }
+
+    /**
+     * The middle of the low table for the little football field in {@code box}, at the height of its top (x, y, z), or null where the
+     * Parlor is not the high one of a tall box.
+     */
+    static double[] fieldTable(Box box) {
+        return !high(box) ? null : new double[]{box.minX() + SecretParlor.FIELD_X0 + SecretParlor.FIELD_LONG / 2.0, box.minY() + SecretParlor.FLOOR + 1.5,
+                box.minZ() + SecretParlor.FIELD_Z0 + SecretParlor.FIELD_DEEP / 2.0};
     }
 
     /**

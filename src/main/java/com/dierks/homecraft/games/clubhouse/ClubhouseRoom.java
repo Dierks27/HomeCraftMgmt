@@ -1923,6 +1923,19 @@ public final class ClubhouseRoom {
         return hand || !parlorBuilt() ? null : ClubhousePlanner.videoWall(site.box());
     }
 
+    /**
+     * The middle of the generated Parlor's low table for the little football field, at its top (x, y, z), or null. In a room the
+     * owner has changed the table may be gone: {@link #changed} says whether that has to be looked at.
+     */
+    double[] fieldTable() {
+        return hand || !parlorBuilt() ? null : ClubhousePlanner.fieldTable(site.box());
+    }
+
+    /** Is it the owner's own copy of the room, saved or being edited? */
+    boolean changed() {
+        return overrides();
+    }
+
     /** Mob Races' id: its place in the Parlor is a whole table's, never a machine's. */
     static final String MOB_RACES = com.dierks.homecraft.games.chance.mobraces.MobRacesSettings.ID;
 

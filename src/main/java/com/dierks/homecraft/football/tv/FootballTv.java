@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -120,6 +121,10 @@ public final class FootballTv implements Deck {
     /** It goes on from the play before in a game that is on: then one sees all of it, how the ball is brought and they gather. */
     private boolean goesOn;
     private Screen stage;
+    /** The other stages that show the same moment. */
+    private final List<Side> sides = new ArrayList<>();
+    /** Was it on one of them a tick ago? */
+    private boolean elsewhere;
     /** Follows a whole game by itself; null while single plays are shown. */
     private LiveShow live;
     private FeedNews news;
@@ -207,7 +212,7 @@ public final class FootballTv implements Deck {
 
     private void light() {
         if (picture != null && tape != null) {
-            picture.sky(sky != null ? sky : Sky.at(tape.kickoff()));
+            picture.sky(sky());
         }
     }
 
@@ -415,7 +420,7 @@ public final class FootballTv implements Deck {
         tape = null;
         picture = null;
         ready = null;
-        down();
+        allDown();
         silence();
     }
 
@@ -435,6 +440,103 @@ public final class FootballTv implements Deck {
         }
     }
 
+    private void allDown() {
+        down();
+        elsewhere = false;
+        sides.forEach(this::down);
+    }
+
+    // ---- other stages beside the big screen -----------------------------------------------------------------------------
+
+    /** One of them, and for how many ticks it is left alone after something went wrong with it. */
+    private static final class Side {
+        final Beside stage;
+        Collection<? extends Player> now = List.of();
+        int rests;
+        /** What went wrong the last time: the same is told once. */
+        String trouble = "";
+
+        Side(Beside stage) {
+            this.stage = stage;
+        }
+    }
+
+    /** So long a stage that failed is left alone, ticks. */
+    static final int RESTS = 20 * 60;
+
+    /** From now on that stage shows the same moment as the big screen, for whoever looks at it. Told once, when it is made. */
+    public void beside(Beside other) {
+        sides.add(new Side(other));
+    }
+
+    /** The light over the field just now. */
+    public Sky sky() {
+        return sky != null ? sky : tape == null ? Sky.DAY : Sky.at(tape.kickoff());
+    }
+
+    /** Is there a moment of a game to be shown, on whatever stage? */
+    public boolean running() {
+        return ready != null;
+    }
+
+    private void down(Side s) {
+        s.now = List.of();
+        try {
+            s.stage.down();
+        } catch (RuntimeException | LinkageError e) {
+            fails(s, e);
+        }
+    }
+
+    /** Only that stage goes dark, and it is tried again in a while: the game and the big screen go on. */
+    private void fails(Side s, Throwable e) {
+        boolean first = s.rests == 0;
+        s.rests = RESTS;
+        s.now = List.of();
+        if (!s.trouble.equals(String.valueOf(e))) {
+            s.trouble = String.valueOf(e);
+            log.log(Level.WARNING, "Football: " + s.stage.getClass().getSimpleName() + " could not show the game and is left out; it is tried again every minute", e);
+        }
+        if (first) {
+            try {
+                s.stage.down();
+            } catch (RuntimeException | LinkageError worse) {
+                log.log(Level.FINE, "Football: and it could not be taken down", worse);
+            }
+        }
+    }
+
+    /** Who looks at the other stages: they hear it too. */
+    private Collection<Player> lookOn(Collection<? extends Player> screen) {
+        Collection<Player> all = new LinkedHashSet<>(screen);
+        for (Side s : sides) {
+            if (s.rests > 0) {
+                s.rests--;
+                continue;
+            }
+            try {
+                s.now = s.stage.watching();
+                all.addAll(s.now);
+            } catch (RuntimeException | LinkageError e) {
+                fails(s, e);
+            }
+        }
+        return all;
+    }
+
+    private void drawBeside(int glide) {
+        for (Side s : sides) {
+            if (s.now.isEmpty()) {
+                continue;
+            }
+            try {
+                s.stage.draw(picture, glide);
+            } catch (RuntimeException | LinkageError e) {
+                fails(s, e);
+            }
+        }
+    }
+
     private void silence() {
         if (heard) {
             sounds.hear(List.of(), null);
@@ -449,42 +551,69 @@ public final class FootballTv implements Deck {
     public interface Stages {
         /** @return null while it can't be put up (its chunk is not loaded) */
         Screen make();
+
+        /** Where it would hang, for whoever hears the game while nobody is before the screen; null: nowhere. */
+        default TvStage.Wall wall() {
+            return null;
+        }
     }
 
     /**
      * Every tick on the main thread.
      *
-     * @param watching who may see it and is there now
+     * @param watching who may see the big screen and is there now; who looks at the stages {@link #beside} it they tell themselves
      */
     public void tick(Collection<? extends Player> watching, Stages stages) {
+        Collection<Player> all = lookOn(watching);
         if (live != null) {
-            follow(!watching.isEmpty());
+            follow(!all.isEmpty());
         }
         if (live == null || wish != null) {
             look();
         }
-        if (ready == null || watching.isEmpty()) {
-            down();
+        if (ready == null || all.isEmpty()) {
+            allDown();
             silence();
             return;
         }
         boolean lost = stage != null && !stage.alive(); // somebody took the screen away: the play goes on where it was
-        if (lost) {
+        if (lost || watching.isEmpty()) {
             down();
         }
-        if (stage == null) {
+        boolean raised = false;
+        if (stage == null && !watching.isEmpty()) {
             stage = stages.make();
-            if (stage == null) {
-                silence();
-                return;
+            if (stage != null) {
+                stage.raise(picture);
+                raised = true;
+                fresh |= !lost && !elsewhere;
             }
-            stage.raise(picture);
-            fresh |= !lost;
         }
-        stage.viewers(watching);
-        heard = true;
-        sounds.hear(watching, stage.wall());
-        if (!fresh && ++ticks < EVERY && !lost) {
+        boolean others = false;
+        for (Side s : sides) {
+            if (!s.now.isEmpty()) {
+                others = true;
+            } else if (s.rests == 0) {
+                down(s);
+            }
+        }
+        if (stage == null && !others) {
+            silence();
+            return;
+        }
+        fresh |= stage == null && !elsewhere && !heard; // nobody was there, and whoever comes looks at another stage
+        elsewhere = others;
+        if (stage != null) {
+            stage.viewers(watching);
+        }
+        TvStage.Wall wall = stage != null ? stage.wall() : stages.wall();
+        if (wall != null) {
+            heard = true;
+            sounds.hear(all, wall);
+        } else {
+            silence();
+        }
+        if (!fresh && ++ticks < EVERY && !lost && !raised) {
             return;
         }
         double gone = ticks / 20.0;
@@ -524,7 +653,10 @@ public final class FootballTv implements Deck {
         sounds.at(at);
         picture.caption(sounds.words());
         picture.at(at);
-        stage.draw(picture, cut ? 0 : GLIDE);
+        if (stage != null) {
+            stage.draw(picture, cut || raised ? 0 : GLIDE);
+        }
+        drawBeside(cut ? 0 : GLIDE);
         fresh = false;
     }
 

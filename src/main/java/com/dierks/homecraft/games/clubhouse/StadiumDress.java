@@ -275,12 +275,20 @@ final class StadiumDress {
         hosts = NOBODY;
         guests = NOBODY;
         sky = null;
+        game = null;
     }
 
     // ---- a game ------------------------------------------------------------------------------------------------------------
 
-    /** Nobody plays: no colours, and the seats are empty. */
+    /** Is a game on, as far as this knows? Null: nothing is up. */
+    private Boolean game;
+
+    /** Nobody plays: no colours, and the seats are empty. May be said again and again. */
     void nobody() {
+        if (Boolean.FALSE.equals(game)) {
+            return;
+        }
+        game = false;
         light(Sky.DAY, 0);
         colours(NOBODY, NOBODY, 0xF4F4F4);
         for (int i = 0; i < 2; i++) {
@@ -296,6 +304,7 @@ final class StadiumDress {
 
     /** These two play now: the grass, the ribbon, the flags and the shirts of those who came. */
     void game(Tableau now) {
+        game = true;
         Kit home = now.homeKit;
         Kit away = Kit.home(now.away);
         light(now.sky, home.shirt());

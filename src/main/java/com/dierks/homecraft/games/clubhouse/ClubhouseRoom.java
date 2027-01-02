@@ -1923,6 +1923,19 @@ public final class ClubhouseRoom {
         return hand || !parlorBuilt() ? null : ClubhousePlanner.videoWall(site.box());
     }
 
+    /**
+     * The middle of the generated Parlor's low table for the little football field, at its top (x, y, z), or null. In a room the
+     * owner has changed the table may be gone: {@link #changed} says whether that has to be looked at.
+     */
+    double[] fieldTable() {
+        return hand || !parlorBuilt() ? null : ClubhousePlanner.fieldTable(site.box());
+    }
+
+    /** Is it the owner's own copy of the room, saved or being edited? */
+    boolean changed() {
+        return overrides();
+    }
+
     /** Mob Races' id: its place in the Parlor is a whole table's, never a machine's. */
     static final String MOB_RACES = com.dierks.homecraft.games.chance.mobraces.MobRacesSettings.ID;
 
@@ -2885,7 +2898,7 @@ public final class ClubhouseRoom {
                     <= HAND_REACH && Math.abs(y - handSpawn.y()) <= HAND_REACH
                     || near(handSecretRoom, x, y, z, UP_REACH) || near(handParlorRoom, x, y, z, UP_REACH);
         }
-        return site != null && (site.in(x, y, z) || under != null && under.contains(x, y, z)) || (overrides() && (near(handSecretRoom, x, y, z, UP_REACH)
+        return site != null && (site.in(x, y, z) || under != null && under.contains(x, y, z) || beyond != null && beyond.contains(x, y, z)) || (overrides() && (near(handSecretRoom, x, y, z, UP_REACH)
                 || near(handParlorRoom, x, y, z, UP_REACH)));
     }
 
@@ -2894,6 +2907,13 @@ public final class ClubhouseRoom {
 
     void under(Box town) {
         this.under = town;
+    }
+
+    /** The stadium while it is open ({@link StadiumRoom}): whoever sits in it is a visitor of the Clubhouse. */
+    private Box beyond;
+
+    void beyond(Box stadium) {
+        this.beyond = stadium;
     }
 
     /** How far from an owner-built room's arrival spot still counts as in it. */

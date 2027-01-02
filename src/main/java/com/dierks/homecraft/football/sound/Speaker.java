@@ -6,6 +6,7 @@ import com.dierks.homecraft.football.tv.Sounds;
 import com.dierks.homecraft.football.tv.TvStage;
 import org.bukkit.Location;
 import org.bukkit.SoundCategory;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
 import java.util.Collection;
@@ -75,6 +76,7 @@ public final class Speaker implements Sounds {
     private Knobs knobs = Knobs.AS_NEW;
     private Evening evening = new Evening();
     private Location place;
+    private Predicate<Player> out = p -> false;
     private Timeline timeline;
     private Clip saying;
     private long doneAt;
@@ -146,6 +148,14 @@ public final class Speaker implements Sounds {
 
     // ---- what the television tells -----------------------------------------------------------------------------------
 
+    /**
+     * Who hears the game elsewhere than before the big screen ({@link #hear}'s wall, which may be null when nobody is there): he has it
+     * with him, so he may go from seat to seat, and nothing breaks off or begins twice.
+     */
+    public void out(Predicate<Player> who) {
+        out = who;
+    }
+
     @Override
     public void hear(Collection<? extends Player> now, TvStage.Wall wall) {
         if (now.isEmpty() || !knobs.on()) {
@@ -153,8 +163,8 @@ public final class Speaker implements Sounds {
             return;
         }
         long t = clock.getAsLong();
-        double way = Math.toRadians(wall.yaw());
-        place = new Location(wall.world(), wall.x() - Math.sin(way), wall.y(), wall.z() + Math.cos(way)); // a step before the screen
+        double way = wall == null ? 0 : Math.toRadians(wall.yaw());
+        place = wall == null ? null : new Location(wall.world(), wall.x() - Math.sin(way), wall.y(), wall.z() + Math.cos(way)); // a step before the screen
         Map<UUID, Player> here = new HashMap<>();
         now.forEach(p -> here.put(p.getUniqueId(), p));
         ears.values().removeIf(e -> {
@@ -335,12 +345,17 @@ public final class Speaker implements Sounds {
 
     private void send(Ear e, String name, double seconds, double loud, double pitch, long seed) {
         float volume = (float) (knobs.volume() / 100.0 * loud);
-        if (!e.has || volume <= 0) {
+        boolean own = out.test(e.player);
+        if (!e.has || volume <= 0 || !own && place == null) {
             return;
         }
         long now = clock.getAsLong();
         e.sounding.values().removeIf(until -> until < now);
-        e.player.playSound(place, NAME + name, category(NAME + name), volume, (float) pitch, seed);
+        if (own) {
+            e.player.playSound((Entity) e.player, NAME + name, category(NAME + name), volume, (float) pitch, seed);
+        } else {
+            e.player.playSound(place, NAME + name, category(NAME + name), volume, (float) pitch, seed);
+        }
         e.sounding.merge(NAME + name, now + Math.round(seconds / pitch * 1000) + LATE, Math::max);
     }
 

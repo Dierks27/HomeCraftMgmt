@@ -503,6 +503,12 @@ final class LadyThimble implements CastleRoom {
         return true;
     }
 
+    /** Where she is now, or {@code null}: nobody else should walk through her. */
+    Spot stands() {
+        Figure lady = set.figures().get(NAME);
+        return lady == null ? null : lady.at();
+    }
+
     /** She claps, or waves: a gesture of somebody else's moment. */
     void wave() {
         Figure lady = set.figures().get(NAME);

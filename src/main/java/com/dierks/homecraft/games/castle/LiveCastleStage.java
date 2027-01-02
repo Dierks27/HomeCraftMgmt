@@ -17,11 +17,14 @@ import com.dierks.homecraft.people.People;
 import com.dierks.homecraft.people.PeopleLooks;
 import com.dierks.homecraft.people.Person;
 import com.dierks.homecraft.util.Text;
+import com.dierks.homecraft.wand.DanceFigure;
+import com.dierks.homecraft.wand.DanceTroupe;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
+import org.bukkit.EntityEffect;
 import org.bukkit.FireworkEffect;
 import org.bukkit.Input;
 import org.bukkit.Location;
@@ -51,6 +54,8 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.PolarBear;
+import org.bukkit.entity.Rabbit;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -373,6 +378,62 @@ final class LiveCastleStage implements CastleStage {
                     was.put(viewer, e.getValue().outfit());
                 }
             }
+        }
+    }
+
+    @Override
+    public boolean told(UUID id) {
+        Entity e = standing.get(id);
+        return e == null || Math.floorMod(e.getTicksLived(), 3) == 0; // as unicorn.HornTurn has it, from the client's own classes
+    }
+
+    @Override
+    public double[] mount(UUID thing, UUID animal) {
+        Entity d = standing.get(thing);
+        Entity on = standing.get(animal);
+        if (d == null || on == null || !on.addPassenger(d)) {
+            return new double[3];
+        }
+        Location at = on.getLocation();
+        on.teleport(at); // where it stands already: whoever rides it is put in their place with it
+        double a = Math.toRadians(at.getYaw());
+        Location up = d.getLocation();
+        double dx = up.getX() - at.getX();
+        double dz = up.getZ() - at.getZ();
+        return new double[]{Math.cos(a) * dx + Math.sin(a) * dz, up.getY() - at.getY(), -Math.sin(a) * dx + Math.cos(a) * dz};
+    }
+
+    /** A client makes a bear on its hind legs twice as high, and puts whoever sits on it up there: the server knows nothing of it. */
+    @Override
+    public double rises(UUID animal, DanceFigure.Act act) {
+        return act == DanceFigure.Act.REAR && standing.get(animal) instanceof PolarBear b ? b.getHeight() : 0;
+    }
+
+    @Override
+    public void turn(UUID id, float yaw, float pitch, int ticks) {
+        if (standing.get(id) instanceof Display d) {
+            d.setTeleportDuration(ticks);
+            d.setRotation(yaw, pitch);
+        }
+    }
+
+    @Override
+    public void spring(UUID id) {
+        if (standing.get(id) instanceof Rabbit r && r.isValid()) {
+            r.playEffect(EntityEffect.RABBIT_JUMP);
+        }
+    }
+
+    @Override
+    public void gesture(UUID id, DanceFigure.Act act, Gesture how) {
+        Entity e = standing.get(id);
+        if (e == null || !e.isValid()) {
+            return;
+        }
+        switch (how) {
+            case BEGINS -> DanceTroupe.begin(e, act);
+            case GOES_ON -> DanceTroupe.hold(e, act);
+            case ENDS -> DanceTroupe.end(e, act);
         }
     }
 

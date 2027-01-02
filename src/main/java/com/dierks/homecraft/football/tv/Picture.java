@@ -10,6 +10,8 @@ import com.dierks.homecraft.football.show.Body;
 import com.dierks.homecraft.football.show.Cue;
 import com.dierks.homecraft.football.show.Frame;
 import com.dierks.homecraft.football.show.Show;
+import com.dierks.homecraft.football.stage3d.Place;
+import com.dierks.homecraft.football.stage3d.Tableau;
 import com.dierks.homecraft.pack.FootballArt;
 import com.dierks.homecraft.pack.FootballArt.Pose;
 
@@ -424,6 +426,7 @@ public final class Picture {
 
     /** Fills every slot with the moment {@code t} seconds into the show; after its end everything stays, the sentence too. */
     public void at(double t) {
+        now = t;
         look(t, frame);
         mid = lens.middle(t);
         s = lens.yard(t);
@@ -1162,6 +1165,126 @@ public final class Picture {
 
     private static Look drawn(char letter, double wide, String instead, int rgb) {
         return new Look.Drawn(String.valueOf(letter), 0xFFFFFF, wide, instead, rgb);
+    }
+
+    // ---- the same moment in yards, for stages one can walk round ---------------------------------------------------------
+
+    /** The moment {@link #at} was last asked for. */
+    private double now;
+    /** No head is turned farther than that from where its man goes, radians. */
+    private static final double NECK = Math.toRadians(50);
+    /** So far he turns it when he only looks round while he waits. */
+    private static final double LOOKS_ROUND = Math.toRadians(36);
+    /** So much before the spot he stands on, in heights of a man, is a center's hand that is at the ball. */
+    private static final double HAND = FootballArt.SNAP_REACH / 16;
+    /** Over the grass a ball is counted from its middle. */
+    private static final double LIES_UP = 0.13;
+
+    /**
+     * Writes down everything there is to see on the field at the moment {@link #at} last filled, as the screen shows it: the
+     * same men in the same poses, whatever part of the field the camera looks at.
+     */
+    public void tableau(Tableau into) {
+        double t = now;
+        into.home = home;
+        into.away = away;
+        into.homeKit = homeKit;
+        into.awayKit = awayKit;
+        into.sky = sky;
+        into.empty = empty;
+        into.holder = -1;
+        into.name = "";
+        boolean shown = t >= show.snapAt() || !play.kind().acted();
+        for (int i = 0; i < Show.MEN; i++) {
+            Pose pose = pose(i, t);
+            pose = i == frame.holder ? pose.withBall() : pose == Pose.AIM ? Pose.THROW : pose == Pose.GIVE ? Pose.STAND : pose;
+            Man who = t < sets[i] ? cast.was()[i] : extra(t) ? cast.point()[i] : cast.now()[i];
+            double[] build = Cast.build(who, frame.role[i]);
+            into.on[i] = !empty;
+            into.x[i] = frame.x[i];
+            into.z[i] = frame.z[i];
+            into.up[i] = pose == Pose.JOY0 ? 0.3 : 0;
+            into.heading[i] = frame.heading[i];
+            double off = Math.IEEEremainder(frame.head[i] - frame.heading[i], 2 * Math.PI);
+            int round = looks(i, t);
+            into.head[i] = Math.abs(off) < 0.3 && round != Ways.AHEAD ? round == Ways.RIGHT ? LOOKS_ROUND : -LOOKS_ROUND : Math.max(-NECK, Math.min(NECK, off));
+            into.pose[i] = pose;
+            into.stride[i] = strides(i, t);
+            into.wide[i] = build[0];
+            into.tall[i] = build[1];
+            into.number[i] = who.number();
+            if (pose == Pose.SNAP && frame.holder < 0) { // big or small, his hand is on the ball
+                double ahead = Math.cos(frame.heading[i]);
+                double more = (frame.ballX - frame.x[i]) * Math.signum(ahead) - HAND * Place.MAN * build[0];
+                into.x[i] += Math.abs(ahead) > 0.9 && Math.abs(more) < 0.9 ? more * Math.signum(ahead) : 0;
+            }
+            if (shown && (i == frame.holder || i == party.dancer(t))) {
+                into.holder = i;
+                into.name = card != null || frame.name.isEmpty() ? "" : who.number().isEmpty() ? frame.name : who.number() + " " + frame.name;
+            }
+        }
+        for (int j = 0; j < Tableau.JUDGES; j++) {
+            int i = Tableau.PLAYERS + j;
+            into.on[i] = !empty;
+            into.x[i] = judges.x(j, t);
+            into.z[i] = judges.z(j, t);
+            into.heading[i] = judges.dir(j, t) * 2 * Math.PI / FootballArt.DIRS;
+            into.pose[i] = judges.pose(j, t);
+            into.stride[i] = stepOf(into.pose[i]);
+        }
+        int b = Tableau.BEARER;
+        double along = party.flag(t);
+        into.on[b] = !empty && !Double.isNaN(along);
+        into.flag = into.on[b] ? party.unrolled(t) : 0;
+        if (into.on[b]) {
+            into.x[b] = Party.FLAG_AT;
+            into.z[b] = along;
+            into.heading[b] = party.flagUp(t) ? -Math.PI / 2 : Math.PI / 2;
+            into.pose[b] = Pose.run(along);
+            into.stride[b] = along;
+        }
+        theBall(t, into);
+        boolean downs = play.down() > 0 && play.kind().acted() && !extra(t);
+        double to = play.x0() + play.offense().way() * play.togo();
+        boolean kick = play.kind() == Kind.PUNT || play.kind() == Kind.FIELD_GOAL;
+        into.scrimmage = downs ? play.x0() : Double.NaN;
+        into.first = downs && !kick && play.togo() > 0 && to > 0.5 && to < 99.5 ? to : Double.NaN;
+        into.homeCheers = party.cheers(Side.HOME, t);
+        into.awayCheers = party.cheers(Side.AWAY, t);
+        into.wave = (play.kind() == Kind.TIMEOUT || play.kind() == Kind.PERIOD) && t > 0 && !into.homeCheers ? t * WAVE - 40 + WAVE_WIDE / 2.0 : Double.NaN;
+    }
+
+    private void theBall(double t, Tableau into) {
+        boolean official = frame.officialBall >= 0;
+        into.ball = !empty && frame.holder < 0;
+        into.ballX = frame.ballX;
+        into.ballZ = frame.ballZ;
+        into.ballY = official ? frame.ballY : Math.max(LIES_UP, frame.ballY);
+        into.flies = into.ball && !official && frame.ballY > 0.4;
+        into.ballHeading = 0;
+        into.ballPitch = 0;
+        if (!into.flies) {
+            return;
+        }
+        look(t - 0.08, early);
+        double dx = frame.ballX - early.ballX;
+        double dz = frame.ballZ - early.ballZ;
+        into.ballHeading = Math.hypot(dx, dz) < 1e-3 ? 0 : Math.atan2(dz, dx);
+        double good = show.cues().stream().filter(c -> c.what() == Cue.What.GOOD).mapToDouble(c -> c.t() + 0.1 + SEEN).findFirst().orElse(0);
+        into.ballPitch = tumbles(t) ? Math.IEEEremainder((t - good) * 11 / FootballArt.BALLS * 2 * Math.PI, 2 * Math.PI) : Math.atan2(frame.ballY - early.ballY, Math.hypot(dx, dz));
+    }
+
+    /** What {@link Pose#run} and {@link Pose#back} make that picture of: of a man in stripes only the picture is known. */
+    private static double stepOf(Pose p) {
+        boolean back = p.ordinal() >= Pose.BACK0.ordinal() && p.ordinal() <= Pose.BACK3.ordinal();
+        return back ? 1.1 * (p.ordinal() - Pose.BACK0.ordinal()) : p.legs() ? 0.55 * (p.ordinal() - Pose.RUN0.ordinal()) : 0;
+    }
+
+    /** How far his legs have gone, between two steps too. */
+    private double strides(int man, double t) {
+        int k = step(man, t);
+        double rest = Math.max(0, Math.min(1, t / STEP - k));
+        return legs[man][k] + (legs[man][k + 1] - legs[man][k]) * rest;
     }
 
     // ---- the score strip and the sentence ----------------------------------------------------------------------------

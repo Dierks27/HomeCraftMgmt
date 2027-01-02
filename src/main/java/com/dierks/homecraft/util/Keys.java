@@ -232,6 +232,8 @@ public final class Keys {
      * machines): what the tap does ("secret:in", "machine:ore_slots", ...) (String).
      */
     public static NamespacedKey CLUB_TAP;
+    /** On a player: which of the stadium's seats he likes best, a word (String). */
+    public static NamespacedKey STADIUM_SEAT;
     /** On the Copper Golem Brush (0.38.4): the tool that picks a Copper Golem's chests (BYTE 1). */
     public static NamespacedKey GOLEM_BRUSH;
     /** On a Copper Golem: the chests it may put things in, packed x/y/z (LONG_ARRAY), and their world (String). */
@@ -313,6 +315,7 @@ public final class Keys {
         CLUB_SEAT = new NamespacedKey(plugin, "club_seat");
         KID_CABINET = new NamespacedKey(plugin, "kid_cabinet");
         CLUB_TAP = new NamespacedKey(plugin, "club_tap");
+        STADIUM_SEAT = new NamespacedKey(plugin, "stadium_seat");
         GOLEM_BRUSH = new NamespacedKey(plugin, "golem_brush");
         GOLEM_CHESTS = new NamespacedKey(plugin, "golem_chests");
         GOLEM_WORLD = new NamespacedKey(plugin, "golem_world");

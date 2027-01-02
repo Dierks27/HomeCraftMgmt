@@ -40,6 +40,11 @@ public enum Sky {
         this.shade = (green >> 16 & 255) * 7 / 10 << 16 | (green >> 8 & 255) * 7 / 10 << 8 | (green & 255) * 7 / 10;
     }
 
+    /** For a field one walks round: grass, lighter grass, the grass beside it, the lines. */
+    public int[] ground() {
+        return new int[]{green, lightGreen, edge, line};
+    }
+
     boolean falls() {
         return this == RAIN || this == SNOW;
     }

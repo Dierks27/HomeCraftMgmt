@@ -530,6 +530,16 @@ final class CastleView {
         body(name, null, p, yaw, scale);
     }
 
+    /** Whether the file {@code HCM_MOBS} names has this one. */
+    static boolean has(String name) {
+        String file = System.getenv("HCM_MOBS");
+        try {
+            return file != null && Files.readString(Path.of(file)).contains("\n" + name + " ");
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     /** {@link #body(String, double[], double, double)} with another skin ({@code null}: its own). */
     void body(String name, String skin, double[] p, double yaw, double scale) throws IOException {
         if (mobs == null) {

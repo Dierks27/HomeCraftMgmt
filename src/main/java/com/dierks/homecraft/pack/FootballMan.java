@@ -67,7 +67,7 @@ final class FootballMan {
     // ---- turning and shifting ----------------------------------------------------------------------------------------
 
     /** A turn and a shift in space. */
-    private record Turn(double[] m) {
+    record Turn(double[] m) {
 
         static final Turn NONE = new Turn(new double[]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0});
 
@@ -111,11 +111,11 @@ final class FootballMan {
         }
     }
 
-    private enum Part {
+    enum Part {
         BODY, PADS, ARM, LEG, SHELL, FACE, MASK, BALL
     }
 
-    private record Box(Part part, Turn turn, double r0, double u0, double f0, double r1, double u1, double f1) {
+    record Box(Part part, Turn turn, double r0, double u0, double f0, double r1, double u1, double f1) {
     }
 
     // ---- how a pose bends him ----------------------------------------------------------------------------------------
@@ -132,7 +132,7 @@ final class FootballMan {
     }
 
     /** One way to hold oneself, by the numbers. */
-    private static final class Bend {
+    static final class Bend {
         /** Forward from the hips, and the shoulders turned against the hips. */
         double lean = 0;
         double twist;
@@ -198,7 +198,7 @@ final class FootballMan {
     }
 
     /** How a pose bends him. The limbs stay stiff but where it couldn't be told what he does: the ball under an arm, a knee down. */
-    private static Bend bend(Pose p) {
+    static Bend bend(Pose p) {
         Bend b = new Bend();
         switch (p) {
             case STAND -> {
@@ -379,16 +379,16 @@ final class FootballMan {
     // ---- the blocks of him -------------------------------------------------------------------------------------------
 
     /** His blocks, where his head's middle is, and the turn of his shirt. */
-    private record Body(List<Box> boxes, double[] head, Turn chest) {
+    record Body(List<Box> boxes, double[] head, Turn chest) {
     }
 
     /** @param flip the ball under his left arm: the arm we see */
-    private static Body body(Pose p, boolean flip) {
+    static Body body(Pose p, boolean flip) {
         return standing(bend(p), flip);
     }
 
     /** Once to see how low his lowest corner is, then standing on the grass. */
-    private static Body standing(Bend b, boolean flip) {
+    static Body standing(Bend b, boolean flip) {
         double low = Double.MAX_VALUE;
         for (Box x : body(b, 0, flip).boxes) {
             for (int c = 0; c < 8; c++) {
@@ -398,7 +398,7 @@ final class FootballMan {
         return body(b, b.air - low, flip);
     }
 
-    private static Body body(Bend b, double up, boolean flip) {
+    static Body body(Bend b, double up, boolean flip) {
         List<Box> out = new ArrayList<>();
         double half = BODY_WIDE / 2;
         double deep = BODY_DEEP / 2;
@@ -466,7 +466,7 @@ final class FootballMan {
     }
 
     /** The ball, blocks too, its length before and behind. */
-    private static void ball(List<Box> out, Turn t) {
+    static void ball(List<Box> out, Turn t) {
         out.add(new Box(Part.BALL, t, -1.8, -1.8, -2.2, 1.8, 1.8, 2.2));
         out.add(new Box(Part.BALL, t, -1, -1, -4, 1, 1, 4));
     }
@@ -482,7 +482,7 @@ final class FootballMan {
     }
 
     /** The head, a cube with a face, and over it the helmet, open before it, with its bars; round the head's middle. */
-    private static void head(List<Box> out, Turn t) {
+    static void head(List<Box> out, Turn t) {
         double h = HEAD_SIDE / 2;
         double g = h + 2 * GEAR;
         out.add(new Box(Part.FACE, t, -h, -h, -h, h, h, h));
@@ -594,39 +594,8 @@ final class FootballMan {
         }
 
         private void colour(Box b, double[] h, double light, int i) {
-            double r = Math.abs(h[1]);
-            double u = h[2];
-            double f = h[3];
-            boolean side = Math.abs(h[4]) > 0.5;
-            int layer = FIXED;
-            int rgb = 0xFFFFFF;
-            switch (b.part) {
-                case BODY -> layer = u < 0.8 ? TROUSERS : u < 2 ? TRIM : SHIRT; // the belt
-                case PADS -> layer = b.r1 > 3 ? u > BODY_HIGH - 0.6 && r < 2.6 ? TRIM : SHIRT : u < -1.4 ? TRIM : SHIRT; // collar, hem of the sleeves
-                case ARM -> {
-                    rgb = u < (b.u0 < -14 ? b.u0 + 3 : -7.4) ? GLOVE : SKIN;
-                }
-                case LEG -> {
-                    if (u > -7) {
-                        layer = side && Math.abs(f) < 0.8 ? TRIM : TROUSERS;
-                    } else if (u > -8.5) {
-                        layer = TRIM; // the socks
-                    } else {
-                        rgb = u > -10 ? 0xF2F2F2 : 0x24262B;
-                    }
-                }
-                case SHELL -> {
-                    if (side && u > -1.6 && u < -0.2 && f > -1.2 && f < 0.4) {
-                        rgb = 0x23252A; // the hole over the ear
-                    } else {
-                        layer = r < 1 ? TRIM : HELMET;
-                    }
-                }
-                case FACE -> rgb = face(h, r, u);
-                case MASK -> rgb = 0xD9DDE2;
-                case BALL -> rgb = Math.abs(f) > 2.2 && Math.abs(f) < 3 || u > 1.3 && r < 0.6 && Math.abs(f) < 1.3 ? 0xFFFFFF : LEATHER; // stripes and laces
-            }
-            layers[layer][i] = shade(rgb, light);
+            int[] coat = coat(b, h);
+            layers[coat[0]][i] = shade(coat[1], light);
         }
 
         /** A player's face: two eyes, white outside and dark inside, each two of the model's pixels wide. */
@@ -675,8 +644,45 @@ final class FootballMan {
         }
     }
 
+    /** What covers a player there: one of the layers, and its colour (white for what is tinted); {@code h} as {@link Ray#hit}. */
+    static int[] coat(Box b, double[] h) {
+        double r = Math.abs(h[1]);
+        double u = h[2];
+        double f = h[3];
+        boolean side = Math.abs(h[4]) > 0.5;
+        int layer = FIXED;
+        int rgb = 0xFFFFFF;
+        switch (b.part) {
+            case BODY -> layer = u < 0.8 ? TROUSERS : u < 2 ? TRIM : SHIRT; // the belt
+            case PADS -> layer = b.r1 > 3 ? u > BODY_HIGH - 0.6 && r < 2.6 ? TRIM : SHIRT : u < -1.4 ? TRIM : SHIRT; // collar, hem of the sleeves
+            case ARM -> {
+                rgb = u < (b.u0 < -14 ? b.u0 + 3 : -7.4) ? GLOVE : SKIN;
+            }
+            case LEG -> {
+                if (u > -7) {
+                    layer = side && Math.abs(f) < 0.8 ? TRIM : TROUSERS;
+                } else if (u > -8.5) {
+                    layer = TRIM; // the socks
+                } else {
+                    rgb = u > -10 ? 0xF2F2F2 : 0x24262B;
+                }
+            }
+            case SHELL -> {
+                if (side && u > -1.6 && u < -0.2 && f > -1.2 && f < 0.4) {
+                    rgb = 0x23252A; // the hole over the ear
+                } else {
+                    layer = r < 1 ? TRIM : HELMET;
+                }
+            }
+            case FACE -> rgb = Canvas.face(h, r, u);
+            case MASK -> rgb = 0xD9DDE2;
+            case BALL -> rgb = Math.abs(f) > 2.2 && Math.abs(f) < 3 || u > 1.3 && r < 0.6 && Math.abs(f) < 1.3 ? 0xFFFFFF : LEATHER; // stripes and laces
+        }
+        return new int[]{layer, rgb};
+    }
+
     /** A referee's colours: a shirt in black and white stripes, white trousers, a black cap. */
-    private static int stripes(Box b, double[] h) {
+    static int stripes(Box b, double[] h) {
         boolean side = Math.abs(h[4]) > 0.5;
         int skin = 0xC08A62;
         return switch (b.part) {
@@ -698,14 +704,14 @@ final class FootballMan {
     }
 
     /** A referee has a cap with a peak and no bars before his face. */
-    private static void cap(List<Box> out, Turn t) {
+    static void cap(List<Box> out, Turn t) {
         double h = HEAD_SIDE / 2;
         out.add(new Box(Part.FACE, t, -h, -h, -h, h, h, h));
         out.add(new Box(Part.SHELL, t, -h - GEAR, 1.6, -h - GEAR, h + GEAR, h + GEAR, h + GEAR));
         out.add(new Box(Part.SHELL, t, -h + 0.5, 1.6, h, h - 0.5, 2.4, h + 2.6));
     }
 
-    private static int shade(int rgb, double by) {
+    static int shade(int rgb, double by) {
         if (rgb == 0) {
             return 0;
         }
@@ -861,6 +867,15 @@ final class FootballMan {
 
     /** One of the men on the bench, as big as those on the field, looking at us: {@code jump} 0 sitting, 1 on his feet, 2 off the ground. */
     static int[][] bench(int who, int jump) {
+        List<Box> boxes = sitter(who, jump);
+        Canvas c = new Canvas(CELL, CELL / 2.0, FEET, PX);
+        c.paint(boxes, ahead(DIRS / 4.0), false);
+        c.rim();
+        return c.layers;
+    }
+
+    /** The blocks of him, his head too. */
+    static List<Box> sitter(int who, int jump) {
         Bend b = bend(Pose.SIT);
         b.lean = who == 1 ? 26 : 14;
         if (who == 1) { // his arms on his knees
@@ -875,10 +890,7 @@ final class FootballMan {
         Body body = standing(b, false);
         List<Box> boxes = new ArrayList<>(body.boxes);
         head(boxes, Turn.NONE.at(body.head[0], body.head[1], body.head[2]).spin(who == 0 ? 0 : who == 1 ? 24 : -30));
-        Canvas c = new Canvas(CELL, CELL / 2.0, FEET, PX);
-        c.paint(boxes, ahead(DIRS / 4.0), false);
-        c.rim();
-        return c.layers;
+        return boxes;
     }
 
     /** A digit on a shirt, pixels: seen straight, and aslant. */

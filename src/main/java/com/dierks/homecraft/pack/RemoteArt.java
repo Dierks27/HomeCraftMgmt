@@ -409,6 +409,14 @@ public final class RemoteArt {
             football(p, 19, 36, 30, 17);
         }));
         FIXED.put("live", label("GO LIVE", RED, p -> p.fill(dot(24, 33, 9), 0xFFFFFF)));
+        // to the stadium, and back to the bar
+        FIXED.put("stadium", round(0x4E9E46, (p, ink) -> {
+            p.fill(Paint.ellipse(C, 40, 25, 15), 0x8A929C).fill(Paint.ellipse(C, 41, 20, 10.5), 0xC3C9D0).fill(Paint.ellipse(C, 43, 15, 7), 0x2F7A33)
+                    .fill(Paint.rect(33, 36, 35, 50), WHITE).fill(Paint.rect(26, 37, 27.5, 49), WHITE).fill(Paint.rect(40.5, 37, 42, 49), WHITE);
+            football(p, 21, 10, 26, 16);
+        }));
+        FIXED.put("bar", round(0xC98A3A, (p, ink) -> p.fill(Paint.round(18, 20, 50, 28, 4), 0xB21E2B).fill(Paint.rect(20, 28, 48, 31), GOLD)
+                .fill(Paint.poly(23, 31, 27, 31, 23, 54, 19, 54).or(Paint.poly(41, 31, 45, 31, 49, 54, 45, 54)), 0x4A2E1A).fill(Paint.rect(22, 42, 46, 45), 0x4A2E1A)));
         // Hank
         for (boolean on : new boolean[]{true, false}) {
             int face = on ? 0x8BD48A : CREAM;
@@ -421,6 +429,16 @@ public final class RemoteArt {
             FIXED.put("hank_off" + tail, round(face, on ? 0x1F5E2B : BLUE, (p, ink) -> {
                 mic(p, ink);
                 slash(p, face);
+            }));
+        }
+        // the little field on its table
+        for (boolean on : new boolean[]{true, false}) {
+            FIXED.put("field" + (on ? "_on" : ""), round(on ? 0x8BD48A : CREAM, (p, ink) -> {
+                p.fill(Paint.poly(19, 29, 49, 29, 58, 47, 10, 47), on ? 0x2E8B3D : 0x7C8A80).fill(Paint.rect(10, 47, 58, 52), 0x5A3A22);
+                for (int i = 1; i < 4; i++) {
+                    p.fill(Paint.line(19 + i * 7.5, 29, 10 + i * 12, 47, 1.6), 0xFFFFFF);
+                }
+                p.fill(Paint.line(34, 27, 34, 21, 3).or(Paint.line(27, 21, 41, 21, 3)).or(Paint.line(27, 21, 27, 11, 3)).or(Paint.line(41, 21, 41, 11, 3)), on ? 0xE0A91E : 0x9A9A8A);
             }));
         }
         // a game's own page

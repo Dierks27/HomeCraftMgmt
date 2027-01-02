@@ -495,7 +495,7 @@ would like"; "some great places and A LOT of them to hide in"; "SHE LOVES being 
   new one is built over it, the trophy hall is kept. During December one of the Elf's and a few reindeer's places move; what was
   found stays found. **Back to 0.74.0:** the jar alone builds the old house again.
 
-**0.74.0: how deep can you get?** The owner: "we both have absolutely fallen in love with the dropper game. Lilah is already doing the
+**0.74.0: how deep can you get?** The owner: "we both have absolutely fallen in love with the dropper game. The critic is already doing the
 dropper in hard mode. So the easy mode essentially can just be thrown away ... if we could slightly change the color of each level".
 - **The Dropper** has eight levels (mix `MPHTSGPX`) in wider shafts, with new kinds of drop: the Picture, the Swirl, Giant Steps, the
   Tube, and the Long Drop at the end. **The Deep Dropper** (`fresh_dropper_deep`) has ten (`SGTZXLGZNL`), with the Zigzag, the Needle and the Well,

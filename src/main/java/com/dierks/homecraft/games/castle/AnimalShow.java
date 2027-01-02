@@ -42,7 +42,8 @@ import java.util.UUID;
  *
  * <p><b>What it leaves alone.</b> It lights no rose, pays nothing and is counted nowhere: it is a show. While a ball is danced
  * (or one that was left waits for whoever comes back) its curtain is shut, and while it is on a frog that is tapped only croaks
- * along. When nobody is left in the ballroom it is over.
+ * along. A ball nobody has danced a step of yet gives way to it: small hands tap a frog in passing. When nobody is left in the
+ * ballroom it is over.
  */
 final class AnimalShow implements CastleRoom {
 
@@ -60,6 +61,15 @@ final class AnimalShow implements CastleRoom {
     static final int ALONE = 200;
     /** The curtain is shut for so long after a show. */
     static final int REST = 70;
+    /**
+     * What is heard waits so long for what is seen (ticks): a client walks an animal to where it has got to in three steps, so
+     * every hop is seen that much later than it is danced here.
+     */
+    static final int SEEN = 3;
+    /** After a ball the roses are looked at first: so much later the theatre calls. */
+    static final int ROSES = CastleEvening.ROSES + 10;
+    /** Somebody else has to be nearer by so much before the troupe turns its front to them. */
+    private static final double NEARER = 1.5;
     /** How many solos there are in a show at most. */
     static final int SOLOS = 6;
     /** So near their place they dance; further off they run, and look where they run. */
@@ -90,8 +100,9 @@ final class AnimalShow implements CastleRoom {
     private List<Dancer> troupe = List.of();
     private final List<Dancing> dancing = new ArrayList<>();
     private boolean guest;
-    /** Which way the troupe has its front. */
+    /** Which way the troupe has its front, and who stands there. */
     private Spot middle;
+    private UUID front;
     /** Ticks with nobody in the ballroom; ticks until the curtain opens again. */
     private int empty;
     private int shut;
@@ -148,7 +159,7 @@ final class AnimalShow implements CastleRoom {
 
     /** Whether a tap on it begins the show now. */
     private boolean open() {
-        return !on() && ball.rests() && shut <= 0;
+        return !on() && ball.yields() && shut <= 0;
     }
 
     private void stand() {
@@ -196,11 +207,17 @@ final class AnimalShow implements CastleRoom {
     /** What the theatre plays to itself when somebody is near: a music box, one little phrase. */
     private static final int[] BOX = {81, 86, 90, 88, 86, 90, 81};
 
-    /** Come and see: it hops, and rings. */
+    /** Come and see: it is open at once, and when the roses have been seen it hops, and rings. */
     void invites() {
-        if (!on() && ball.rests()) {
-            shut = 0;
-            stand();
+        if (on() || !ball.rests()) {
+            return;
+        }
+        shut = 0;
+        stand();
+        set.after(ROSES, () -> {
+            if (!open() || !ball.rests()) {
+                return; // somebody has begun something meanwhile
+            }
             call(1);
             for (int i = 0; i < 8; i++) { // and petals run over the floor to it
                 Spot from = floor().plus(0, 0.5, 0);
@@ -209,7 +226,7 @@ final class AnimalShow implements CastleRoom {
                 set.after(4 + 3 * i, () -> kit.stage().sparkle(new Spot(from.x() + (to.x() - from.x()) * k, from.y() + (to.y() - from.y()) * k,
                         from.z() + (to.z() - from.z()) * k, 0, 0), Particle.CHERRY_LEAVES, 5, 0.2, 0));
             }
-        }
+        });
     }
 
     private void call(double loud) {
@@ -229,10 +246,11 @@ final class AnimalShow implements CastleRoom {
         if (!on()) {
             if (open()) {
                 begin();
-            } else { // a ball first, or a moment's rest
-                oncemore = shut > 0 && ball.rests();
+            } else { // a ball first, and here it goes on; or a moment's rest
+                oncemore = shut > 0 && ball.yields();
                 set.props().bounce("theatre.curtain");
                 kit.stage().sound(stands(), "block.wool.hit", 0.9, 0.8);
+                ball.calls();
             }
         } else if (part == Part.STEP || part == Part.DRUMS || part == Part.ROUND || part == Part.SOLO) {
             set.props().bounce("theatre");
@@ -245,6 +263,10 @@ final class AnimalShow implements CastleRoom {
             play(Part.GALOP);
         } else {
             set.props().bounce("theatre");
+            if (part == Part.BOW || part == Part.AWAY) { // once more, please: as soon as they are out
+                oncemore = true;
+                kit.stage().sound(stands(), "block.amethyst_block.chime", 0.8, 1.3);
+            }
         }
     }
 
@@ -257,6 +279,9 @@ final class AnimalShow implements CastleRoom {
             dancing.add(new Dancing(i, troupe.get(i)));
         }
         middle = floor();
+        front = null;
+        oncemore = false;
+        ball.gives();
         ball.hush();
         set.props().bounce("theatre");
         kit.stage().sound(stands(), "block.amethyst_block.chime", 1, 1.3);
@@ -362,21 +387,28 @@ final class AnimalShow implements CastleRoom {
     }
 
     /**
-     * The front of the troupe is where whoever watches stands: the one nearest to the middle, but not somebody in it. It turns
-     * there for a new part, and after every other bar; for less than 40 degrees it does not trouble itself.
+     * The front of the troupe is where whoever watches stands: the one nearest to the middle, but not somebody in it; and of
+     * two who are about as near the one it was before, or it would turn to and fro. It turns there for a new part, and after
+     * every other bar; for less than 40 degrees it does not trouble itself.
      */
     private void look() {
         Spot floor = floor();
         Spot to = null;
+        UUID who = null;
+        double least = Double.MAX_VALUE;
         for (Player p : kit.visitors(Area.BALLROOM)) {
             Spot w = kit.stage().where(p);
-            if (w.from(floor) > 2.6 && (to == null || w.from(floor) < to.from(floor))) {
+            double far = w.from(floor);
+            if (far > 2.6 && far - (p.getUniqueId().equals(front) ? NEARER : 0) < least) {
+                least = far - (p.getUniqueId().equals(front) ? NEARER : 0);
                 to = w;
+                who = p.getUniqueId();
             }
         }
         if (to == null) {
             return;
         }
+        front = who;
         double yaw = floor.facing(to).yaw();
         if (Math.abs(DanceTroupe.turned(0, yaw - middle.yaw(), 180)) > 40) {
             middle = floor.turned(yaw);
@@ -449,7 +481,7 @@ final class AnimalShow implements CastleRoom {
         }
         int best = note;
         int least = 99;
-        for (int c : music.chord(at)) {
+        for (int c : music.chord(at - SEEN)) {
             int n = note + Math.floorMod(c - note + 6, 12) - 6;
             if (Math.abs(n - note) < least && Tune.Voice.VIBES.can(n)) {
                 least = Math.abs(n - note);
@@ -529,7 +561,10 @@ final class AnimalShow implements CastleRoom {
             stars();
         }
         if (music != null) {
-            music.at(at).forEach(s -> ball.hear(s.sound(), s.volume(), s.pitch()));
+            List<ShowMusic.Heard> now = music.at(at);
+            if (!now.isEmpty()) {
+                set.after(SEEN, () -> now.forEach(s -> ball.hear(s.sound(), s.volume(), s.pitch())));
+            }
         }
         if (music != null && at > 0 && at % (2 * music.bar()) == 0 && !(part == Part.GALOP && ShowDance.wheels(at))) {
             look(); // she has gone elsewhere: there is their front now
@@ -546,6 +581,10 @@ final class AnimalShow implements CastleRoom {
         }
         jumps(here);
         inTheMiddle(people);
+        Spot lady = kit.hostess() == null ? null : kit.hostess().stands();
+        if (lady != null) { // she waits by the door, where they come in
+            people.add(lady);
+        }
         dancing.forEach(d -> d.tick(people));
         glitter();
         at++;
@@ -608,16 +647,16 @@ final class AnimalShow implements CastleRoom {
                 by = p;
             }
         }
-        if (by != null != golden) {
-            golden = by != null;
-            if (golden && part != Part.SOLO) {
+        if ((by != null && part != Part.SOLO) != golden) { // in a solo it is gold already
+            golden = !golden;
+            if (golden) {
                 set.props().put("gold", Prop.art("castle_tile_gold", ball.tile(BallRules.MIDDLE).turned(Math.rint(by.facing(middle).yaw() / 90) * 90)
                         .plus(0, 0.05, 0)).light(15));
             } else {
                 set.props().take("gold");
             }
         }
-        if (golden && at(0)) {
+        if (by != null && at(0)) {
             kit.stage().sparkle(by.plus(0, 2.1, 0), Particle.HEART, 2, 0.4, 0);
         }
     }
@@ -699,7 +738,8 @@ final class AnimalShow implements CastleRoom {
             if (s.show() != cue) {
                 cue = s.show();
                 if (cue != null) {
-                    cue(this, cue);
+                    Show what = cue;
+                    set.after(SEEN, () -> cue(this, what));
                 }
             }
             double stride = DanceTroupe.stride(who.wide());
@@ -823,7 +863,7 @@ final class AnimalShow implements CastleRoom {
     public void second() {
         seconds++;
         stand();
-        if (open() && seconds % 14 == 0 && kit.nearest(floor(), 12) != null && !kit.visitors(Area.BALLROOM).isEmpty()) {
+        if (open() && ball.rests() && seconds % 14 == 0 && kit.nearest(floor(), 12) != null && !kit.visitors(Area.BALLROOM).isEmpty()) {
             call(0.4);
         }
     }

@@ -129,10 +129,123 @@ class AnimalShowTest {
         stage.tap(nell, RoyalBall.FROG + 1);
         assertEquals(Phase.CALL, ball.rules().phase(), "and then it is its own again");
         stage.run(AnimalShow.REST + 20);
+        firstStep(nell);
+        stage.run(20);
         assertTrue(stage.sees(nell).contains("castle_theatre_curtain"), "shut while there is a ball");
         stage.tap(nell, AnimalShow.THEATRE);
         assertFalse(show.on());
+        assertEquals(1, ball.rules().step(), "nothing is lost of it");
+    }
+
+    private void firstStep(Player p) {
+        for (int i = 0; i < 400 && ball.rules().step() == 0; i++) {
+            if (i % 12 == 0) {
+                int t = ball.rules().phase() == Phase.CALL ? ball.rules().start(BallRules.Colour.PINK) : ball.rules().target(BallRules.Colour.PINK);
+                stage.where.put(p, ball.tile(t));
+            }
+            stage.run(1);
+        }
+        assertEquals(1, ball.rules().step());
+    }
+
+    /** Small hands tap a frog in passing, and then the pig: that ball is no game she left. */
+    @Test
+    void aBallNobodyHasDancedAStepOfGivesWay() {
+        Player nell = watches("Nell", true);
+        int before = stage.standing.size();
+        stage.tap(nell, RoyalBall.FROG + 1);
         assertEquals(Phase.CALL, ball.rules().phase());
+        stage.run(40);
+        assertFalse(stage.sees(nell).contains("castle_theatre_curtain"));
+        stage.tap(nell, AnimalShow.THEATRE);
+        assertTrue(show.on());
+        assertEquals(Phase.REST, ball.rules().phase());
+        assertTrue(stage.kit.story().waiting().isEmpty());
+        toTheEnd();
+        stage.run(AnimalShow.REST + 20);
+        assertEquals(before, stage.standing.size(), "no couple and no shoe is left");
+    }
+
+    /** Whoever can't wait taps the theatre while they still go out: it all begins again by itself. */
+    @Test
+    void onceMore() {
+        Player nell = watches("Nell", true);
+        stage.tap(nell, AnimalShow.THEATRE);
+        to(Part.STEP);
+        stage.tap(nell, AnimalShow.THEATRE);
+        to(Part.AWAY);
+        stage.tap(nell, AnimalShow.THEATRE);
+        toTheEnd();
+        stage.run(AnimalShow.REST + 2);
+        assertEquals(Part.ENTRY, show.part());
+        toTheEnd();
+        stage.run(AnimalShow.REST + 20);
+        assertFalse(show.on(), "once, not for ever");
+    }
+
+    /** A client shows an animal three ticks later than it is told: so does the music wait for it. */
+    @Test
+    void whatIsHeardIsHeardWhenItIsSeen() {
+        Player nell = watches("Nell", true);
+        stage.tap(nell, AnimalShow.THEATRE);
+        to(Part.STEP);
+        long began = stage.now;
+        stage.sounded.clear();
+        while (stage.sounded.stream().noneMatch(h -> h.sound().equals(Tune.Voice.BASS.sound()))) {
+            stage.run(1);
+        }
+        assertEquals(AnimalShow.SEEN * 50, stage.now - began);
+    }
+
+    /** She leads somebody to the ball and waits inside the door, just where they come in. */
+    @Test
+    void nobodyWalksThroughLadyThimble() {
+        LadyThimble lady = stage.add(new LadyThimble(stage.kit, () -> List.of(CastleActivity.BALL), () -> stage.now));
+        Player nell = stage.join("Nell", true);
+        for (double z = 84; z > 44.5; z -= 0.5) { // behind her all the way
+            stage.walk(nell, 40.5, 16, z);
+            stage.run(6);
+        }
+        stage.walk(nell, 50, 16, 44.5);
+        stage.run(200);
+        stage.walk(nell, 57.5, 16, 48.4);
+        stage.run(40);
+        assertTrue(lady.stands().from(ShowDance.door(FakeStage.SITE.spot("waltz"))) < 5, "she is there: " + lady.stands());
+        stage.tap(nell, AnimalShow.THEATRE);
+        Map<Integer, Integer> near = new HashMap<>();
+        while (show.on()) {
+            stage.run(1);
+            for (int i = 0; i < Troupe.ALL && show.on(); i++) {
+                Standing s = dancer(i, 0);
+                if (s != null && s.at.from(lady.stands()) < 0.3 + Troupe.at(0).get(i).wide() / 2) {
+                    near.merge(i, 1, Integer::sum);
+                }
+            }
+        }
+        near.values().removeIf(n -> n < 12); // one may brush past her
+        assertEquals(Map.of(), near, "ticks in which somebody walks through her");
+    }
+
+    /** With two about as near the front is the first one's: it doesn't turn to and fro. */
+    @Test
+    void twoWhoWatchFromTwoSidesDontMakeItTurnToAndFro() {
+        Player nell = watches("Nell", true);
+        Player dad = watches("Dad", true);
+        stage.tap(nell, AnimalShow.THEATRE);
+        to(Part.STEP);
+        Spot middle = FakeStage.SITE.spot("waltz");
+        int turns = 0;
+        float was = Float.NaN;
+        for (int t = 0; show.part() == Part.STEP; t++) {
+            stage.where.put(nell, middle.plus(0, 0, 6 + Math.sin(t / 30.0) * 0.5));
+            stage.where.put(dad, middle.plus(0, 0, -6 - Math.cos(t / 40.0) * 0.5));
+            stage.run(1);
+            Standing chick = dancer(Troupe.CHICK, 0);
+            float side = Math.signum((float) (chick.at.z() - middle.z()));
+            turns += !Float.isNaN(was) && side != was ? 1 : 0;
+            was = side;
+        }
+        assertTrue(turns <= 1, turns + " times");
     }
 
     @Test

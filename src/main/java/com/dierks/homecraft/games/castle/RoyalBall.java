@@ -187,6 +187,31 @@ final class RoyalBall implements CastleRoom {
         return rules.phase() == Phase.REST;
     }
 
+    /** Whether the animals may have the floor: it is free, or nobody has danced a step of this ball yet (small hands tap frogs). */
+    boolean yields() {
+        return rests() || !rules.asleep() && rules.step() == 0;
+    }
+
+    /** They come: a ball that was only called for is over. */
+    void gives() {
+        if (!rests()) {
+            goodbye();
+            over();
+        }
+    }
+
+    /** What is still to be danced first: the frog that plays hops, and the shoes come from it once more. */
+    void calls() {
+        Figure f = frog < 0 ? null : set.figures().get(name(frog));
+        if (f != null && rules.playing() && !rules.asleep()) {
+            f.hop(2);
+            croak(frog, 1.3);
+            if (rules.phase() != Phase.SHOW) {
+                come(seat(frog).plus(0, 1, 0.8));
+            }
+        }
+    }
+
     /** After a ball there is more to see. */
     private void invites() {
         if (show != null) {
